@@ -30,7 +30,7 @@ this column exists to stop.
 | `auth-webauthn` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-widgets-source` `login-method` `user-passkeys` |
 | `autotrack` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `ptz-autotrack` |
 | `backup-orchestrator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `backup` |
-| `benchmark` | `@dominevo/addon-benchmark` | system | own runner | `hub-only` | `ml` | — | `addon-pages-source` `app-source` |
+| `benchmark` | `@dominevo/addon-benchmark` | system | own runner | `hub-only` | `ml` | — | `addon-pages-source` |
 | `bosch-home-connect` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `dishwasher` `integration-instances` `running-state` |
 | `bosch-homecom` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `climate-control` `device-adoption` `device-provider` `heat-pump-control` `heat-pump-status` `integration-instances` `water-heater` |
 | `bosch-shc` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
@@ -62,7 +62,7 @@ this column exists to stop.
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `broker` `device-adoption` `device-provider` `integration-instances` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
-| `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `app-source` `custom-model-registry` `model-convert` `node-removal-hook` |
+| `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |
 | `mqtt-broker` | `@dominevo/addon-mqtt-broker` | messaging | own runner | `hub-only` | — | — | `broker` `integration-instances` `mqtt-broker` |
 | `notifiers` | `@dominevo/addon-notifiers` | messaging | own runner | `hub-only` | `notifiers` | — | `addon-routes` `integration-instances` `notification-output` |

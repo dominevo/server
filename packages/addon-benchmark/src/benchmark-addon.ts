@@ -15,9 +15,8 @@ import type {
   FrameResult,
   IAddonPageProvider,
 } from '@dominevo/types'
-import { BaseAddon, addonPagesSourceCapability, appSourceCapability } from '@dominevo/types/addon'
+import { BaseAddon, addonPagesSourceCapability } from '@dominevo/types/addon'
 import type { z } from 'zod'
-import { createBenchmarkAppSourceProvider } from './app-source.js'
 import { benchmarkActions, type BenchmarkActions } from './benchmark-actions.js'
 import { benchmarkRecordKinds } from './record-kinds.js'
 /**
@@ -94,7 +93,6 @@ export class BenchmarkAddon extends BaseAddon {
     return {
       providers: [
         { capability: addonPagesSourceCapability, provider },
-        { capability: appSourceCapability, provider: createBenchmarkAppSourceProvider() },
       ],
       customActions: benchmarkActions,
       actionHandlers: {
