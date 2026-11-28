@@ -44,7 +44,7 @@ describe('the read-only enc:v1 bridge', () => {
 
   it('derives a non-32-byte key file like the retired codec (scrypt)', () => {
     fs.writeFileSync(path.join(dir, LEGACY_KEY_FILE_NAME), 'an old passphrase')
-    const key = scryptSync('an old passphrase', Buffer.from('dominevo-mqtt-broker:v1', 'utf-8'), 32)
+    const key = scryptSync('an old passphrase', Buffer.from('camstack-mqtt-broker:v1', 'utf-8'), 32)
     expect(resolveStoredPassword(encrypt('pw-2', key), loadLegacyKey(dir))).toBe('pw-2')
   })
 

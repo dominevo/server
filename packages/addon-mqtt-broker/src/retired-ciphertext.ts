@@ -29,7 +29,7 @@ export const RETIRED_CIPHERTEXT_PREFIX = 'enc:v1:'
 export const LEGACY_KEY_FILE_NAME = '.secret-key'
 
 const KEY_BYTES = 32
-const SCRYPT_SALT = Buffer.from('dominevo-mqtt-broker:v1', 'utf-8')
+const SCRYPT_SALT = Buffer.from('camstack-mqtt-broker:v1', 'utf-8')
 
 export type LegacyKey =
   | { readonly kind: 'key'; readonly key: Buffer }

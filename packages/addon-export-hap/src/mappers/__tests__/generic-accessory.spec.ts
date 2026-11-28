@@ -509,7 +509,7 @@ describe('the generic accessory', () => {
   })
 
   it('gives the generic accessory its OWN uuid namespace', async () => {
-    // Sharing `dominevo:camera:<id>` would make a switch and a camera with the
+    // Sharing `camstack:camera:<id>` would make a switch and a camera with the
     // same device id the same HomeKit accessory.
     const proxy = makeProxy(['switch'], DeviceType.Switch, {
       switch: { getStatus: async () => ({ on: false }), setState: async () => undefined },

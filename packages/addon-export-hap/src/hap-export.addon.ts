@@ -394,7 +394,7 @@ type InstanceChange = 'created' | 'updated' | 'enabled' | 'deleted'
 const DEFAULT_BRIDGE_NAME = 'Dominevo Bridge'
 
 function buildBridgeUuid(bridgeName: string): string {
-  return HapUuid.generate(`dominevo:bridge:${bridgeName}:${Date.now()}`)
+  return HapUuid.generate(`camstack:bridge:${bridgeName}:${Date.now()}`)
 }
 
 export class ExportHapAddon extends BaseAddon<ExportHapConfig> {

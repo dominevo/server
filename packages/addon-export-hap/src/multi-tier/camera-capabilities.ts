@@ -141,7 +141,7 @@ function uint32(value: number): Buffer {
  * while the accessory that references it does not.
  */
 export function sensorUuidForDevice(deviceId: number): Buffer {
-  return createHash('sha256').update(`dominevo:hap:sensor:${deviceId}`).digest().subarray(0, 16)
+  return createHash('sha256').update(`camstack:hap:sensor:${deviceId}`).digest().subarray(0, 16)
 }
 
 export function encodeVideoStreamCapability(capability: VideoStreamCapability): Buffer {

@@ -158,7 +158,7 @@ describe('buildCameraAccessory — HKSV withdrawal (a camera we cannot serve)', 
     const uuids = mapper.accessory.services.map((s) => s.UUID)
     expect(uuids).toContain(Service.CameraRTPStreamManagement.UUID)
     expect(uuids).toContain(Service.MotionSensor.UUID)
-    expect(mapper.accessory.UUID).toBe(uuid.generate(`dominevo:camera:${DEVICE_ID}`))
+    expect(mapper.accessory.UUID).toBe(uuid.generate(`camstack:camera:${DEVICE_ID}`))
     await mapper.dispose()
   })
 })

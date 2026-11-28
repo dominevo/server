@@ -75,7 +75,7 @@ function preflight(origin: string, extra: Record<string, string> = {}) {
 
 describe('normalizeOrigin / parseConfiguredOrigins', () => {
   it('canonicalises an origin and refuses anything that names a path', () => {
-    expect(normalizeOrigin('HTTPS://Dominevo.Zentik.App/')).toBe(VIEWER_PWA_ORIGIN)
+    expect(normalizeOrigin('HTTPS://CamStack.Zentik.App/')).toBe(VIEWER_PWA_ORIGIN)
     expect(normalizeOrigin('https://a.example:443')).toBe('https://a.example')
     expect(normalizeOrigin('null')).toBe(OPAQUE_ORIGIN)
     expect(normalizeOrigin('https://a.example/app')).toBeNull()

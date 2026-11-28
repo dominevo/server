@@ -69,7 +69,7 @@ async function buildWithChild(child: ChildRow, written: boolean[]) {
     },
     fetchDevice: async () => childProxy as unknown as DeviceProxy,
   } as unknown as AddonContext
-  const accessory = new Accessory('Garage', uuid.generate(`dominevo:test:${PARENT_ID}`))
+  const accessory = new Accessory('Garage', uuid.generate(`camstack:test:${PARENT_ID}`))
   const handle = await buildChildServicesFor({
     parentCtx: {
       ctx,

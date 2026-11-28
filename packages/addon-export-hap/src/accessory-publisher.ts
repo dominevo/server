@@ -43,7 +43,7 @@ export async function initHapStorage(dir: string): Promise<void> {
  * for that accessory persists.
  */
 export function deriveUsername(seed: string): string {
-  const hash = createHash('sha256').update(`dominevo:hap:${seed}`).digest()
+  const hash = createHash('sha256').update(`camstack:hap:${seed}`).digest()
   const octets = [
     // Set the locally-administered bit (0x02) and clear the multicast bit
     // (0x01) so the first octet is a valid unicast LAA address.

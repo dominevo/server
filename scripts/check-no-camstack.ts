@@ -48,6 +48,12 @@ export const ALLOWED_PATHS: readonly RegExp[] = [
 const ALLOWED_TOKENS: readonly RegExp[] = [
   /camstack\.zentik\.app/gi,
   /adr-\d{4}-[a-z0-9-]*camstack[a-z0-9-]*\.md/g, //                                   a link to an ADR whose file name carries the old name
+  // Derivation inputs frozen on purpose: HomeKit accessory uuids and MACs are
+  // hashes of these strings, and the retired MQTT ciphertext is keyed by this
+  // salt. Renaming one re-pairs every bridge / loses the old secrets, and no
+  // file rename can migrate a hash.
+  /camstack:(?:hap|camera|device|bridge|test)\b/g,
+  /camstack-mqtt-broker:v1/g,
   /check-no-camstack/g, //                                                 this guard, named where it is wired
   // The viewer submodule path.
   /(?<![A-Za-z0-9_@.-])(?<!viewer\/)(?<!api\/)camstack\/(?![A-Za-z0-9_${-])(?!(?:server|addon-x|addon-examples|docs|viewer|unraid-templates|proxmox|camstack-server)\b)/g,

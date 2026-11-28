@@ -24,7 +24,7 @@ function makeHost(publish = vi.fn(async () => {})) {
   }
   const host = new BridgeHost({
     displayName: 'Dominevo Bridge',
-    uuid: HapUuid.generate('dominevo:test:bridge'),
+    uuid: HapUuid.generate('camstack:test:bridge'),
     pincode: '123-45-678',
     logger: log,
     publish,
@@ -33,7 +33,7 @@ function makeHost(publish = vi.fn(async () => {})) {
 }
 
 function accessory(name: string): Accessory {
-  return new Accessory(name, HapUuid.generate(`dominevo:test:${name}`))
+  return new Accessory(name, HapUuid.generate(`camstack:test:${name}`))
 }
 
 describe('BridgeHost', () => {
