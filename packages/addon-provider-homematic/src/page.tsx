@@ -10,7 +10,6 @@ import {
   Skeleton,
   useUrlQueryParam,
 } from '@dominevo/ui-library'
-import { Plug } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
 import { z } from 'zod'
 import { CcuListItemSchema } from './ccu/ccu-schemas.js'
@@ -74,8 +73,6 @@ export default function HomematicCcuPage(props: AddonPageProps) {
   const integrationId = selected?.integrationId ?? ''
   return (
     <SectionedPage
-      icon={Plug}
-      title={t('page.title')}
       subtitle={selected === null ? t('page.subtitle') : selected.name}
       defaultSection="overview"
       sectionsLabel={t('page.sectionsLabel')}

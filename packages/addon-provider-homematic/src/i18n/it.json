@@ -6,7 +6,6 @@
     "failedTitle": "La CCU ha rifiutato la modifica"
   },
   "page": {
-    "title": "Homematic CCU",
     "subtitle": "Gestisci la CCU senza aprire la sua interfaccia web",
     "sectionsLabel": "Sezioni della CCU",
     "ccuPicker": "CCU",
