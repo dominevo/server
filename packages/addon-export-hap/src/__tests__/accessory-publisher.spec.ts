@@ -8,7 +8,7 @@ describe('deriveUsername', () => {
   })
 
   it('sets the locally-administered bit and clears the multicast bit', () => {
-    const mac = deriveUsername('camstack:camera:42')
+    const mac = deriveUsername('dominevo:camera:42')
     const firstOctet = parseInt(mac.split(':')[0]!, 16)
     expect(firstOctet & 0x02).toBe(0x02) // locally administered
     expect(firstOctet & 0x01).toBe(0x00) // unicast (not multicast)

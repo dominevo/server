@@ -67,7 +67,7 @@ interface WarningSink {
 }
 
 function makeAccessory(): WarningSink {
-  const accessory = new Accessory(CAMERA_NAME, uuid.generate(`camstack:camera:${DEVICE_ID}`))
+  const accessory = new Accessory(CAMERA_NAME, uuid.generate(`dominevo:camera:${DEVICE_ID}`))
   const warnings: CharacteristicWarning[] = []
   accessory.on('characteristic-warning', (warning) => warnings.push(warning))
   return { accessory, warnings }

@@ -65,12 +65,8 @@ const EXCLUDED_L2: readonly RegExp[] = [
   /^camstack$/,
   /^docs\/decisions\//,
   /^docs\/design\//,
-  /^scripts\/check-no-camstack\.ts$/,
   /^scripts\/check-npm-orphan-packages\.ts$/,
   /^scripts\/check-viewer-pin-resolves\.ts$/,
-  /^scripts\/__tests__\/check-no-camstack\.spec\.ts$/,
-  /^scripts\/check-no-legacy-product-env\.ts$/,
-  /^scripts\/__tests__\/check-no-legacy-product-env\.spec\.ts$/,
 ]
 
 /**

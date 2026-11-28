@@ -283,7 +283,7 @@ const OAUTH = [
   },
 ]
 
-const ISSUER = 'https://auth.example.com/application/o/camstack/'
+const ISSUER = 'https://auth.example.com/application/o/dominevo/'
 const identities = (userId: string) =>
   userId === 'u-admin'
     ? [

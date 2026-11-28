@@ -10,7 +10,7 @@ not rewritten. Counts are what remains after the codemod; run
 > **DONE 2026-11-28 (planning#757).** Every row below was renamed by
 > `npx tsx scripts/rename/dominevo.ts --layer 2` with no fallback to the old
 > name; a running node migrates through the separate migration tool.
-> `scripts/check-no-camstack.ts` keeps the old name out. What stays, on purpose:
+> What stays, on purpose:
 > the viewer submodule path `camstack/` (renamed with the viewer repo), the
 > external domain `camstack.zentik.app`, the operator tooling (`.claude/`,
 > `.cursor/`, `.mcp.json`), decision/design history and released changelog entries.

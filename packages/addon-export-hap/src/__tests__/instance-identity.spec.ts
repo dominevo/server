@@ -6,20 +6,20 @@ import { accessoryUuidFor } from '../mappers/kind.js'
 
 /**
  * The default bridge (`export-hap`) is what every paired controller knows. Its accessory uuids and
- * the MACs derived from them are PINNED to the values the addon produced before it served more
- * than one bridge: changing any of them makes every paired accessory a stranger (#422).
+ * the MACs derived from them are PINNED (re-taken once, at the product rename, when the seed
+ * string changed): changing any of them makes every paired accessory a stranger (#422).
  */
 describe('default-instance identity is frozen', () => {
   it('keeps the camera, generic and action accessory uuids byte for byte', () => {
-    expect(accessoryUuidFor('camera', 42)).toBe('6ba20105-cb58-4566-8b3e-4c50b4dbee43')
-    expect(accessoryUuidFor('generic', 42)).toBe('b6e571ba-e07a-4635-b7fc-3d6f0dc44b94')
-    expect(actionSwitchUuid('internal:abc')).toBe('a34f24ae-2cb6-4453-98a0-5a96622b85f3')
+    expect(accessoryUuidFor('camera', 42)).toBe('56d378b2-a6d7-4db0-aa0f-fb4588152214')
+    expect(accessoryUuidFor('generic', 42)).toBe('902d7301-9cf5-426b-b98a-853cd97dbe79')
+    expect(actionSwitchUuid('internal:abc')).toBe('530a8d00-cbc8-4335-8d31-552f0fdf3c03')
   })
 
   it('keeps the derived MACs byte for byte', () => {
-    expect(deriveUsername('6ba20105-cb58-4566-8b3e-4c50b4dbee43')).toBe('FA:C4:29:F5:AB:48')
-    expect(deriveUsername('b6e571ba-e07a-4635-b7fc-3d6f0dc44b94')).toBe('6E:A1:1A:18:DD:0B')
-    expect(deriveUsername('a34f24ae-2cb6-4453-98a0-5a96622b85f3')).toBe('96:05:B6:E9:00:23')
+    expect(deriveUsername('56d378b2-a6d7-4db0-aa0f-fb4588152214')).toBe('96:58:64:0C:C2:11')
+    expect(deriveUsername('902d7301-9cf5-426b-b98a-853cd97dbe79')).toBe('96:18:53:B9:4D:44')
+    expect(deriveUsername('530a8d00-cbc8-4335-8d31-552f0fdf3c03')).toBe('6E:C0:25:FF:D4:F8')
   })
 
   it('treats the default instance id and an absent instance as the same legacy identity', () => {

@@ -13,8 +13,7 @@ Dominevo on one, and for whoever has to keep the templates true.
 The container contract is named `DOMINEVO_*`. The old product-prefixed names are not read
 any more (no fallback): a template that still sets one of them is silently ignored, so
 rename them. Inside the image the install root is `/opt/dominevo-hub` and the process
-runs as the `dominevo` user, uid and gid 1001 as before. `scripts/check-no-legacy-product-env.ts`
-refuses any pre-rename env name in tracked code, the Dockerfile and the workflows.
+runs as the `dominevo` user, uid and gid 1001 as before.
 
 There is **one** container image, `ghcr.io/dominevo/dominevo`, and it serves both
 roles. `DOMINEVO_ROLE` picks which at boot: `hub` (the default) runs the full

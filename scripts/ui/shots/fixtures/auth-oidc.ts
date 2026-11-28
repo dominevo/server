@@ -13,7 +13,7 @@ const VALUES = {
   authentik: {
     displayName: 'Authentik',
     icon: ICON,
-    issuerUrl: 'https://auth.example.com/application/o/camstack/',
+    issuerUrl: 'https://auth.example.com/application/o/dominevo/',
     clientId: 'dominevo-web',
     clientSecret: SET,
     redirectUri: '',

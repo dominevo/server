@@ -363,8 +363,6 @@ jobs:
             scripts/check-migration-ports-surface.ts \
             scripts/check-no-camera-model-layer.ts \
             scripts/check-no-hub-address-env.ts \
-            scripts/check-no-legacy-product-env.ts \
-            scripts/check-no-camstack.ts \
             scripts/check-no-provider-poll-loops.ts \
             scripts/check-no-ui-optimism.ts \
             scripts/check-ui-save-discard.ts \

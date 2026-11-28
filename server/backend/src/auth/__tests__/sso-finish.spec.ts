@@ -138,7 +138,7 @@ const ALICE: SessionUserRecord = {
 }
 
 const OIDC_PROVIDER = 'auth-oidc/authentik'
-const ISS = 'https://auth.example.com/application/o/camstack/'
+const ISS = 'https://auth.example.com/application/o/dominevo/'
 const OIDC_USER_ID = 'oidc:authentik:sub-1'
 
 let bridgeSeq = 0

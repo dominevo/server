@@ -250,7 +250,7 @@ export function stripRetiredAuthKeys(config) {
 
 const MQTT_ENC_PREFIX = 'enc:v1:'
 const MQTT_KEY_BYTES = 32
-const MQTT_SCRYPT_SALT = Buffer.from('camstack-mqtt-broker:v1', 'utf-8')
+const MQTT_SCRYPT_SALT = Buffer.from('dominevo-mqtt-broker:v1', 'utf-8')
 
 /** The retired mqtt codec's key from `DOMINEVO_SECRET_KEY` (base64 32 bytes, else scrypt). */
 export function mqttKeyFromMaterial(material) {

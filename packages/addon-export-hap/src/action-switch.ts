@@ -23,7 +23,7 @@ export const ACTION_SWITCH_AUTO_OFF_MS = 1000
 
 /** Deterministic and distinct from every device accessory uuid. */
 export function actionSwitchUuid(actionId: string, instanceId?: string): string {
-  return uuid.generate(`camstack:hap:action:${actionId}${instanceSalt(instanceId)}`)
+  return uuid.generate(`dominevo:hap:action:${actionId}${instanceSalt(instanceId)}`)
 }
 
 export interface ActionSwitchInput {

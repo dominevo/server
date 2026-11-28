@@ -46,8 +46,8 @@ const SKIP_DIRS = new Set([
   'generated',
 ])
 
-const APP_LINK_LITERAL = /(['"`])[^'"`\n]*dominevo\.zentik\.app/
-const VIEWER_MOUNT_LITERAL = /(['"`])[^'"`\n]*\/viewer\/camstack/
+const APP_LINK_LITERAL = /(['"`])[^'"`\n]*camstack\.zentik\.app/
+const VIEWER_MOUNT_LITERAL = /(['"`])[^'"`\n]*\/viewer\/dominevo/
 
 interface Rule {
   readonly scope: string

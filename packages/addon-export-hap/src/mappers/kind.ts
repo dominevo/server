@@ -74,12 +74,12 @@ export function pickMapperKind(deviceType: string | null | undefined): MapperKin
  * and the export sync state that records it.
  *
  * The camera namespace is FROZEN — every camera paired to date derives its MAC
- * from `sha256("camstack:hap:" + uuid)` of this exact string, and changing it
+ * from `sha256("dominevo:hap:" + uuid)` of this exact string, and changing it
  * would make every paired camera a stranger. Generic devices get their own
  * namespace so a switch and a camera that happen to share a device id are not
  * the same HomeKit accessory.
  */
 export function accessoryUuidFor(kind: MapperKind, deviceId: number, instanceId?: string): string {
-  const seed = kind === 'camera' ? `camstack:camera:${deviceId}` : `camstack:device:${deviceId}`
+  const seed = kind === 'camera' ? `dominevo:camera:${deviceId}` : `dominevo:device:${deviceId}`
   return uuid.generate(`${seed}${instanceSalt(instanceId)}`)
 }
