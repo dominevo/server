@@ -39,19 +39,19 @@
     "publish:npm": "npm publish"
   },
   "optionalDependencies": {
-    "@dominevo/server": "0.1.0"
+    "@dominevo/server": "*"
   },
   "devDependencies": {
-    "@dominevo/server": "0.1.0",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/server": "*",
+    "@dominevo/types": "*",
     "@types/node": "^24",
     "tsup": "^8.5.1",
     "typescript": "~6.0.3",
     "vitest": "^3.0.0"
   },
   "dependencies": {
-    "@dominevo/develop": "0.1.0",
-    "@dominevo/mcp-develop": "0.1.0",
+    "@dominevo/develop": "*",
+    "@dominevo/mcp-develop": "*",
     "@clack/prompts": "^1.3.0",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^4.3.6"

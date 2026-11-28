@@ -55,8 +55,8 @@
     "publish:npm": "npm publish --access public"
   },
   "peerDependencies": {
-    "@dominevo/sdk": "0.1.0",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/sdk": "*",
+    "@dominevo/types": "*",
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-table": "^8.21.3",
     "@trpc/client": "^11.16.0",
@@ -101,8 +101,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@dominevo/sdk": "0.1.0",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/sdk": "*",
+    "@dominevo/types": "*",
     "@module-federation/runtime": "^2.4.0",
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-table": "^8.21.3",

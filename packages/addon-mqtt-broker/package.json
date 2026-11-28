@@ -78,7 +78,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0"
+    "@dominevo/types": "*"
   },
   "dependencies": {
     "aedes": "^0.51.3",
@@ -86,8 +86,8 @@
     "mqtt": "^5.10.0"
   },
   "devDependencies": {
-    "@dominevo/sdk": "0.1.0",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/sdk": "*",
+    "@dominevo/types": "*",
     "@types/bcryptjs": "^2.4.6",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",

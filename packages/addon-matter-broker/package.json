@@ -83,7 +83,7 @@
     "publish:npm": "npm publish --access public"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "@matter/main": "^0.17.3",
     "@matter/nodejs": "^0.17.3",
     "@matter/protocol": "^0.17.3",

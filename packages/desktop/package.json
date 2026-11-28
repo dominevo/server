@@ -162,12 +162,12 @@
     }
   },
   "dependencies": {
-    "@dominevo/server": "0.1.0",
+    "@dominevo/server": "*",
     "electron-store": "^11.0.0",
     "electron-updater": "^6.3.0"
   },
   "devDependencies": {
-    "@dominevo/node-root": "0.1.0",
+    "@dominevo/node-root": "*",
     "@electron/rebuild": "^4.0.0",
     "electron": "^42.0.0",
     "electron-builder": "^26.0.0",

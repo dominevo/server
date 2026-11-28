@@ -83,11 +83,11 @@
     "esphome-client": "2.0.0"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^2.0.0",

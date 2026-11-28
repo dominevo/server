@@ -310,7 +310,7 @@
     "publish:npm": "npm publish --access public"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "react": ">=18",
     "react-dom": ">=18",
     "werift": "0.22.9"
@@ -323,9 +323,9 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@dominevo/sdk": "0.1.0",
-    "@dominevo/types": "0.1.0",
-    "@dominevo/ui-library": "0.1.0",
+    "@dominevo/sdk": "*",
+    "@dominevo/types": "*",
+    "@dominevo/ui-library": "*",
     "@module-federation/vite": "^1.16.9",
     "@tailwindcss/vite": "^4.2.0",
     "@tanstack/react-query": "^5.90.0",

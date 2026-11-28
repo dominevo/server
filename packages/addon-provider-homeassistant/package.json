@@ -158,10 +158,10 @@
     "home-assistant-js-websocket": "^9.4.0"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0"
+    "@dominevo/types": "*"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "@types/ws": "^8.5.13",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",

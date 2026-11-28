@@ -43,8 +43,8 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@dominevo/develop": "0.1.0",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/develop": "*",
+    "@dominevo/types": "*",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^4.3.6"
   },

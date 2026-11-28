@@ -73,7 +73,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0"
+    "@dominevo/types": "*"
   },
   "dependencies": {
     "mailparser": "^3.7.1",
@@ -82,7 +82,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "@types/mailparser": "^3.4.6",
     "@types/nodemailer": "^8.0.1",
     "@types/smtp-server": "^3.5.13",

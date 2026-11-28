@@ -77,10 +77,10 @@
     "publish:npm": "npm publish --access public"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0"
+    "@dominevo/types": "*"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^3.0.0"

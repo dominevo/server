@@ -97,13 +97,13 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "react": ">=18",
     "react-dom": ">=18"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
-    "@dominevo/ui-library": "0.1.0",
+    "@dominevo/types": "*",
+    "@dominevo/ui-library": "*",
     "@module-federation/vite": "^1.16.9",
     "@vitejs/plugin-react": "^6.0.2",
     "konva": "^10.2.3",

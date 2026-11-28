@@ -81,7 +81,7 @@
     "publish:npm": "npm publish --access public"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "klf-200-api": "^8.0.0",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",

@@ -62,10 +62,10 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@dominevo/types": "0.1.0"
+    "@dominevo/types": "*"
   },
   "devDependencies": {
-    "@dominevo/ui-library": "0.1.0",
+    "@dominevo/ui-library": "*",
     "@tailwindcss/vite": "^4.2.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

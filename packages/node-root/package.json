@@ -27,7 +27,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "@types/node": "^24",
     "tsup": "^8.0.0",
     "typescript": "~6.0.3",

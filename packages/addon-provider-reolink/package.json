@@ -117,7 +117,7 @@
     "@apocaliss92/nodelink-js": "^0.14.2"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "werift": "0.22.9",
     "zod": "^4.3.6"
   },
@@ -127,7 +127,7 @@
     }
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^3.2.4",

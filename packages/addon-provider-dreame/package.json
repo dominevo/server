@@ -98,7 +98,7 @@
   "devDependencies": {
     "@apocaliss92/nodedreame": "^1.12.5",
     "@apocaliss92/nodelink-js": "^0.6.7",
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^2.0.0",

@@ -157,7 +157,7 @@
     "publish:npm": "npm publish --access public"
   },
   "peerDependencies": {
-    "@dominevo/types": "0.1.0",
+    "@dominevo/types": "*",
     "react": ">=18",
     "react-dom": ">=18"
   },
@@ -167,8 +167,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@dominevo/types": "0.1.0",
-    "@dominevo/ui-library": "0.1.0",
+    "@dominevo/types": "*",
+    "@dominevo/ui-library": "*",
     "@module-federation/vite": "^1.16.9",
     "@vitejs/plugin-react": "^6.0.2",
     "lucide-react": "^0.576.0",
