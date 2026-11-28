@@ -139,10 +139,10 @@ describe('InstanceCreateDialog — create, every kind through the same dialog', 
     fireEvent.click(screen.getByRole('button', { name: /^create$/i }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('new_1'))
-    expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ addonId, name: label, kind }))
-    expect(h.update).toHaveBeenCalledWith(
-      expect.objectContaining({ addonId, id: 'new_1', values: { host: 'broker.local' } }),
+    expect(h.create).toHaveBeenCalledWith(
+      expect.objectContaining({ addonId, name: label, kind, values: { host: 'broker.local' } }),
     )
+    expect(h.update).not.toHaveBeenCalled()
   })
 
   it('a provider scoped by addonId creates there even when the kind is not given', async () => {

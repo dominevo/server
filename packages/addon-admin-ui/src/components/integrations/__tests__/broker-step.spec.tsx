@@ -148,10 +148,11 @@ describe('BrokerStep', () => {
       expect(screen.queryByPlaceholderText('http://homeassistant:8123')).toBeNull(),
     )
     expect(mockAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ addonId: 'provider-homeassistant', name: 'Home Assistant' }),
-    )
-    expect(mockAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'ha_777', values: { baseUrl: 'http://ha:8123' } }),
+      expect.objectContaining({
+        addonId: 'provider-homeassistant',
+        name: 'Home Assistant',
+        values: { baseUrl: 'http://ha:8123' },
+      }),
     )
     // Back on the step with the new broker chosen; the operator confirms.
     expect(onResolved).not.toHaveBeenCalled()

@@ -377,11 +377,7 @@ export function InstanceEditorDialog({
                 ? { id: mintInstanceId(description.instanceMode, addonId, randomHex8) }
                 : {}),
               ...(kindId !== '' ? { kind: kindId } : {}),
-            })
-            await client.updateInstance.mutate({
-              addonId,
-              id: created.id,
-              values: item.values,
+              ...(Object.keys(item.values).length > 0 ? { values: item.values } : {}),
             })
             lastId = created.id
           } catch (err) {
@@ -419,14 +415,10 @@ export function InstanceEditorDialog({
           name,
           ...(chosen !== undefined ? { id: chosen } : {}),
           ...(kindId !== '' ? { kind: kindId } : {}),
+          // One create carries the form: a provider that needs a field to create (a storage
+          // location's provider) refuses a bare create.
+          ...(Object.keys(patch).length > 0 ? { values: patch } : {}),
         })
-        if (Object.keys(patch).length > 0) {
-          await client.updateInstance.mutate({
-            addonId,
-            id: created.id,
-            values: patch,
-          })
-        }
         return created.id
       }
       await client.updateInstance.mutate({

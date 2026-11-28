@@ -150,16 +150,13 @@ describe('InstanceEditorDialog — create several records in one confirm', () =>
     renderCreate(hub)
     await tick('e1', 'e2')
     fireEvent.click(await screen.findByRole('button', { name: 'Create 2' }))
-    await waitFor(() => expect(writes(hub, 'integrationInstances.updateInstance')).toHaveLength(2))
+    await waitFor(() => expect(writes(hub, 'integrationInstances.createInstance')).toHaveLength(2))
     const creates = writes(hub, 'integrationInstances.createInstance')
     expect(creates).toMatchObject([
-      { addonId: 'import-alexa', name: 'Kitchen', kind: 'alexa-echo' },
-      { addonId: 'import-alexa', name: 'Hall', kind: 'alexa-echo' },
+      { addonId: 'import-alexa', name: 'Kitchen', kind: 'alexa-echo', values: { echoId: 'e1' } },
+      { addonId: 'import-alexa', name: 'Hall', kind: 'alexa-echo', values: { echoId: 'e2' } },
     ])
-    expect(writes(hub, 'integrationInstances.updateInstance')).toEqual([
-      { addonId: 'import-alexa', id: 'rec-1', values: { echoId: 'e1' } },
-      { addonId: 'import-alexa', id: 'rec-2', values: { echoId: 'e2' } },
-    ])
+    expect(writes(hub, 'integrationInstances.updateInstance')).toEqual([])
   })
 
   it('a failed create stops the run and says how far it got', async () => {
@@ -168,7 +165,8 @@ describe('InstanceEditorDialog — create several records in one confirm', () =>
     await tick('e1', 'e2')
     fireEvent.click(await screen.findByRole('button', { name: 'Create 2' }))
     expect(await screen.findByText(/1 of 2 created: boom/)).toBeTruthy()
-    expect(writes(hub, 'integrationInstances.updateInstance')).toHaveLength(1)
+    expect(writes(hub, 'integrationInstances.createInstance')).toHaveLength(2)
+    expect(writes(hub, 'integrationInstances.updateInstance')).toEqual([])
   })
 
   it('one tick is an ordinary create: the typed name, the value as a single value', async () => {
@@ -179,13 +177,11 @@ describe('InstanceEditorDialog — create several records in one confirm', () =>
     fireEvent.change(name as HTMLInputElement, { target: { value: 'Bedroom speaker' } })
     await tick('e1')
     fireEvent.click(await screen.findByRole('button', { name: 'Create' }))
-    await waitFor(() => expect(writes(hub, 'integrationInstances.updateInstance')).toHaveLength(1))
+    await waitFor(() => expect(writes(hub, 'integrationInstances.createInstance')).toHaveLength(1))
     expect(writes(hub, 'integrationInstances.createInstance')).toMatchObject([
-      { name: 'Bedroom speaker' },
+      { name: 'Bedroom speaker', values: { echoId: 'e1' } },
     ])
-    expect(writes(hub, 'integrationInstances.updateInstance')).toMatchObject([
-      { id: 'rec-1', values: { echoId: 'e1' } },
-    ])
+    expect(writes(hub, 'integrationInstances.updateInstance')).toEqual([])
   })
 })
 

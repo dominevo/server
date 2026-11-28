@@ -606,7 +606,7 @@ describe('InstancesTable', () => {
       }
     })
 
-    it('add opens the picker, then the form, and creates then patches only the typed keys', async () => {
+    it('add opens the picker, then the form, and creates with only the typed keys', async () => {
       renderPanel()
       fireEvent.click(await screen.findByRole('button', { name: /Add destination/ }))
       // Loki has no record yet and SMTP takes several: two providers, so a picker — the New
@@ -632,14 +632,11 @@ describe('InstancesTable', () => {
         addonId: 'smtp-nodemailer',
         id: expect.stringMatching(/^inst-[0-9a-f]{8}$/),
         name: 'SMTP',
-      })
-      await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1))
-      expect(h.update.mock.calls[0]?.[0]).toMatchObject({
-        addonId: 'smtp-nodemailer',
         values: { host: 'mail.example.com' },
       })
-      const patch = h.update.mock.calls[0]?.[0] as { values: object }
-      expect(Object.keys(patch.values)).toEqual(['host'])
+      const sent = h.create.mock.calls[0]?.[0] as { values: object }
+      expect(Object.keys(sent.values)).toEqual(['host'])
+      expect(h.update).not.toHaveBeenCalled()
     })
 
     it('editing a record with a stored password sends no password', async () => {
