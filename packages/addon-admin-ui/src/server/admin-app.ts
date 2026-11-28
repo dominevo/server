@@ -1,13 +1,16 @@
 /**
  * The Admin app as the shell sees it (`app-source`, D1096). Its nav is
- * `buildAdminNavManifest()`, built from the table the sidebar is built from.
+ * `buildAdminNavManifest()`, built from the table the sidebar is built from,
+ * plus the addon pages the admin sidebar adds at runtime (`addon-pages`).
  */
-import type { AppDeclaration } from '@dominevo/types'
+import type { AddonPageInfo as ServerAddonPageInfo, AppDeclaration } from '@dominevo/types'
+import { flattenPages } from '../lib/addon-pages-flatten'
+import { appendAddonPageNav } from '../lib/addon-page-sections'
 import { buildAdminNavManifest } from '../lib/nav-data'
 
 export const ADMIN_APP_ID = 'admin'
 
-export function buildAdminApp(): AppDeclaration {
+export function buildAdminApp(addonPages: readonly ServerAddonPageInfo[] = []): AppDeclaration {
   return {
     id: ADMIN_APP_ID,
     label: { key: 'apps.admin', fallback: 'Admin' },
@@ -17,7 +20,7 @@ export function buildAdminApp(): AppDeclaration {
     entry: { kind: 'web', path: '/', auth: 'handoff' },
     reach: { kind: 'hub' },
     adminOnly: true,
-    nav: buildAdminNavManifest(),
+    nav: appendAddonPageNav(buildAdminNavManifest(), flattenPages(addonPages)),
     takesSharedSearch: true,
     settings: null,
   }

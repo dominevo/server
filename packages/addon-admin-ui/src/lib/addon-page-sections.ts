@@ -8,7 +8,8 @@
  * back to the id). Pages without `section` land in the legacy
  * "Addon Pages" group.
  */
-import type { AddonPageInfo } from '../layouts/AddonPageLoader'
+import type { AppNavSection } from '@dominevo/types'
+import type { AddonPageInfo } from './addon-pages-flatten'
 
 export const WELL_KNOWN_PAGE_SECTIONS = ['detection', 'cluster', 'administration'] as const
 export type WellKnownPageSection = (typeof WELL_KNOWN_PAGE_SECTIONS)[number]
@@ -69,4 +70,57 @@ export function partitionAddonPages(pages: readonly AddonPageInfo[]): Partitione
     })),
     ungrouped,
   }
+}
+
+/** The id of the nav section a custom addon section becomes. */
+const CUSTOM_SECTION_PREFIX = 'addon-section:'
+/** The id of the nav section the legacy "no section" pages become. */
+export const UNGROUPED_PAGES_SECTION_ID = 'addon-pages'
+
+type AppNavItem = AppNavSection['items'][number]
+
+function pageNavItem(page: AddonPageInfo): AppNavItem {
+  return {
+    // The same route the admin sidebar navigates to for this page.
+    id: page.path,
+    label: { key: `addonPage.${page.addonId}.${page.id}`, fallback: page.label },
+    icon: page.icon,
+    path: page.path,
+    adminOnly: true,
+  }
+}
+
+/**
+ * The admin sidebar's grouping of addon pages, as nav sections for the shell:
+ * well-known `section` ids dock into the built-in section of that id, custom
+ * ones become their own section, pages with no `section` join "Addon Pages".
+ * Built-in sections come back untouched when no page targets them.
+ */
+export function appendAddonPageNav(
+  base: readonly AppNavSection[],
+  pages: readonly AddonPageInfo[],
+): AppNavSection[] {
+  const parts = partitionAddonPages(pages)
+  const docked = base.map((section) => {
+    const extra = isWellKnown(section.id) ? (parts.known.get(section.id) ?? []) : []
+    return extra.length === 0
+      ? section
+      : { ...section, items: [...section.items, ...extra.map(pageNavItem)] }
+  })
+  const custom = parts.custom.map((section) => ({
+    id: `${CUSTOM_SECTION_PREFIX}${section.id}`,
+    label: { key: `addonSection.${section.id}`, fallback: section.label },
+    items: section.pages.map(pageNavItem),
+  }))
+  const ungrouped =
+    parts.ungrouped.length === 0
+      ? []
+      : [
+          {
+            id: UNGROUPED_PAGES_SECTION_ID,
+            label: { key: 'nav.addonPages', fallback: 'Addon Pages' },
+            items: parts.ungrouped.map(pageNavItem),
+          },
+        ]
+  return [...docked, ...custom, ...ungrouped]
 }
