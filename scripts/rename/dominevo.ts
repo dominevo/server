@@ -53,6 +53,7 @@ const EXCLUDED: readonly RegExp[] = [
   /(^|\/)package-lock\.json$/,
   /^packages\/addon-pipeline-orchestrator\/assets\/viewer\//,
   /^scripts\/rename\//,
+  /^packages\/cli\/src\/mcp\/migrate-from-camstack\//,
   /^\.git\//,
 ]
 
