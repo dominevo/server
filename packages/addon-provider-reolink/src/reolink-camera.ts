@@ -101,7 +101,10 @@ import {
   BatteryHourlyRefresh,
   type BatteryRefreshOutcome,
   carryRefreshBookkeeping,
+  REFRESH_STEP_TIMEOUT_MS,
+  type RefreshRunHandle,
   resolveBatteryRefreshIntervalMs,
+  runRefreshSteps,
 } from './battery-hourly-refresh.js'
 import { buildBatteryRefreshDeviceSection } from './battery-refresh-settings.js'
 import { refreshSnapshotCacheOnce } from './battery-snapshot-refresh.js'
@@ -8966,7 +8969,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
           this.markWakeIssued()
           return this.wakeIfSleeping('scheduled-refresh')
         },
-        refreshAll: () => this.refreshEverythingNow(),
+        refreshAll: (run) => this.refreshEverythingNow(run),
         stamp: (at) => {
           this.state.battery.lastFullRefreshAt = at
         },
@@ -8989,36 +8992,39 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * names itself in `failed` instead of throwing, so one dead read neither
    * hides the others nor stamps the window as done.
    */
-  private async refreshEverythingNow(): Promise<BatteryRefreshOutcome> {
-    const failed: string[] = []
-    const step = async (name: string, run: () => Promise<boolean | void>): Promise<void> => {
-      try {
-        if ((await run()) === false) failed.push(name)
-      } catch (err) {
-        failed.push(name)
-        this.ctx.logger.debug('battery hourly refresh: step threw', {
-          tags: { deviceId: this.id },
-          meta: {
-            step: name,
-            error: err instanceof Error ? err.message : String(err),
+  private async refreshEverythingNow(run: RefreshRunHandle): Promise<BatteryRefreshOutcome> {
+    // The two long multi-probe steps are left out when the camera went back to
+    // sleep during the refresh: probing a sleeping battery camera wakes it.
+    const asleep = (): boolean => this.sleeping
+    return runRefreshSteps({
+      deviceId: this.id,
+      logger: this.ctx.logger,
+      stepTimeoutMs: REFRESH_STEP_TIMEOUT_MS,
+      onStep: run.setStep,
+      steps: [
+        // Level, charging and (inside it) the signal/wifi link.
+        { name: 'battery', run: () => this.refreshBatteryFromApi('demand') },
+        {
+          name: 'device-info',
+          run: async () => {
+            await this.populateMetadataFromFirmware(await this.ensureApi())
           },
-        })
-      }
-    }
-    // Level, charging and (inside it) the signal/wifi link.
-    await step('battery', () => this.refreshBatteryFromApi('demand'))
-    await step('device-info', async () => {
-      await this.populateMetadataFromFirmware(await this.ensureApi())
+        },
+        {
+          name: 'cap-slices',
+          run: async () => {
+            await this.warmCapSlicesOnWake({ force: true })
+          },
+        },
+        { name: 'aux-accessories', run: () => this.alignAuxDevicesState('wake') },
+        {
+          name: 'settings-snapshot',
+          skipIf: asleep,
+          run: () => this.refreshParentSettingsSnapshot(undefined, 'scheduled'),
+        },
+        { name: 'snapshot', skipIf: asleep, run: () => this.refreshSnapshotCache() },
+      ],
     })
-    await step('cap-slices', async () => {
-      await this.warmCapSlicesOnWake({ force: true })
-    })
-    await step('aux-accessories', () => this.alignAuxDevicesState('wake'))
-    await step('settings-snapshot', () =>
-      this.refreshParentSettingsSnapshot(undefined, 'scheduled'),
-    )
-    await step('snapshot', () => this.refreshSnapshotCache())
-    return { failed }
   }
 
   /**

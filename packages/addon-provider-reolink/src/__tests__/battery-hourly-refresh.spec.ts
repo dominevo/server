@@ -188,7 +188,7 @@ describe('scheduled battery refresh (D847)', () => {
     r.stop()
   })
 
-  it('a refresh in flight is joined, never started twice', async () => {
+  it('a refresh in flight is never started twice, and later requests do not wait on it', async () => {
     let release: (outcome: BatteryRefreshOutcome) => void = () => {}
     let started = 0
     const logger = createRecordingLogger()
@@ -214,8 +214,9 @@ describe('scheduled battery refresh (D847)', () => {
     const first = ctl.tick()
     const second = ctl.noteAwake()
     const third = ctl.tick()
+    expect(await Promise.all([second, third])).toEqual([false, false])
     release({ failed: [] })
-    expect(await Promise.all([first, second, third])).toEqual([true, true, true])
+    expect(await first).toBe(true)
     expect(started).toBe(1)
   })
 

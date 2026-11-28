@@ -31,7 +31,8 @@
  *   window's wake deadline (its last {@link wakeLeadMs}), and only then wake.
  *   The deadline is what gives an awake moment the whole window to arrive
  *   first and spare the camera the wake.
- * - One refresh at a time: a second request while one runs joins it.
+ * - One refresh at a time, under a hard bound ({@link REFRESH_RUN_TIMEOUT_MS}):
+ *   a second request while one runs does not wait on it (planning#767).
  * - A failed attempt does not stamp — except one whose only failure is a stale
  *   snapshot, which is stamped (the camera answered; see `run`).
  *   Any other failure is retried at the next opportunity, at
@@ -71,6 +72,17 @@ export const RETRY_BACKOFF_MS = 10 * 60_000
  * would otherwise never refresh battery, accessories or settings.
  */
 export const STREAM_DEFER_MAX_AGE_MS = 4 * 60 * 60_000
+/**
+ * The hard bound on one refresh run (wake included). A step that never answers
+ * (planning#767: Baichuan timeouts, a recycled session, the camera back asleep)
+ * must not pin the single-flight: at expiry the run is abandoned, its late result
+ * is discarded and the attempt stays spent, so the next window of attempts retries.
+ */
+export const REFRESH_RUN_TIMEOUT_MS = 3 * 60_000
+/** The bound on ONE step of a run; six steps at this bound still fit the run bound. */
+export const REFRESH_STEP_TIMEOUT_MS = 25_000
+/** At most one "already in flight" line per this interval. */
+export const IN_FLIGHT_LOG_INTERVAL_MS = 5 * 60_000
 /** The one refresh step whose failure does not hold the window open. */
 const SOFT_FAILURE_STEP = 'snapshot'
 const MAX_WAKE_LEAD_MS = 5 * 60_000
@@ -157,6 +169,77 @@ export interface BatteryRefreshOutcome {
   readonly failed: readonly string[]
 }
 
+/** What a refresh run reports to its controller while it works. */
+export interface RefreshRunHandle {
+  /** Names the step now running; a late call from an expired run is ignored. */
+  readonly setStep: (name: string) => void
+}
+
+export interface RefreshStep {
+  readonly name: string
+  readonly run: () => Promise<boolean | void>
+  /** True = leave the step out (logged) and report it incomplete. */
+  readonly skipIf?: () => boolean
+}
+
+export interface RunRefreshStepsInput {
+  readonly deviceId: number
+  readonly logger: IScopedLogger
+  readonly steps: readonly RefreshStep[]
+  readonly stepTimeoutMs: number
+  readonly onStep: (name: string) => void
+}
+
+/**
+ * Runs the steps one after another, each under its own bound. A step that
+ * throws, returns `false`, times out or is skipped lands in `failed`; the
+ * remaining steps still run. Every step logs its start and its end.
+ */
+export async function runRefreshSteps(input: RunRefreshStepsInput): Promise<BatteryRefreshOutcome> {
+  const { logger, deviceId, stepTimeoutMs } = input
+  const tags = { deviceId }
+  const failed: string[] = []
+  for (const step of input.steps) {
+    input.onStep(step.name)
+    if (step.skipIf?.() === true) {
+      failed.push(step.name)
+      logger.info('battery hourly refresh: step skipped — the camera went back to sleep', {
+        tags,
+        meta: { step: step.name },
+      })
+      continue
+    }
+    const startedAt = Date.now()
+    logger.info('battery hourly refresh: step start', { tags, meta: { step: step.name } })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), stepTimeoutMs)
+    })
+    let result: 'ok' | 'false' | 'timeout' | 'threw' = 'ok'
+    let error: string | undefined
+    const work = step.run().then(
+      (v): 'ok' | 'false' => (v === false ? 'false' : 'ok'),
+      (err: unknown): 'threw' => {
+        error = err instanceof Error ? err.message : String(err)
+        return 'threw'
+      },
+    )
+    result = await Promise.race([work, timedOut])
+    clearTimeout(timer)
+    if (result !== 'ok') failed.push(step.name)
+    const meta = { step: step.name, result, ms: Date.now() - startedAt, error }
+    if (result === 'timeout') {
+      logger.warn('battery hourly refresh: step timed out — moving on', {
+        tags,
+        meta: { ...meta, boundMs: stepTimeoutMs },
+      })
+    } else {
+      logger.info('battery hourly refresh: step end', { tags, meta })
+    }
+  }
+  return { failed }
+}
+
 export interface BatteryRefreshDeps {
   readonly deviceId: number
   readonly logger: IScopedLogger
@@ -175,7 +258,7 @@ export interface BatteryRefreshDeps {
   /** The provider's existing wake path; resolves whether the camera is up. */
   readonly wake: () => Promise<boolean>
   /** Reads every fact and the snapshot. Never stamps; the controller does. */
-  readonly refreshAll: () => Promise<BatteryRefreshOutcome>
+  readonly refreshAll: (run: RefreshRunHandle) => Promise<BatteryRefreshOutcome>
   readonly stamp: (at: number) => void
   /** Persisted attempt bookkeeping: a restart neither forgets an attempt nor repeats it. */
   readonly attemptLedger?: RefreshAttemptLedger
@@ -264,6 +347,11 @@ export function attemptLedgerOverSlice(
 
 export class BatteryHourlyRefresh {
   private inFlight: Promise<boolean> | null = null
+  private inFlightSince = 0
+  private activeRun = 0
+  private runCounter = 0
+  private currentStep: string | undefined
+  private lastInFlightLogAt = Number.NEGATIVE_INFINITY
   private attemptWindow = Number.NEGATIVE_INFINITY
   private attempts = 0
   private lastAttemptAt: number | undefined
@@ -289,7 +377,12 @@ export class BatteryHourlyRefresh {
   }
 
   private async consider(trigger: RefreshTrigger): Promise<boolean> {
-    if (this.inFlight !== null) return this.inFlight
+    if (this.inFlight !== null) {
+      // Never joined: a caller must not wait on a run that may be stuck; the run's
+      // own bound ends it. Said once per interval, not every tick.
+      this.noteInFlight(trigger)
+      return false
+    }
     const nowMs = this.deps.now()
     const intervalMs = this.deps.intervalMs()
     const offsetMs = intervalMs > 0 ? staggerOffsetMs(this.deps.deviceId, intervalMs) : 0
@@ -328,11 +421,65 @@ export class BatteryHourlyRefresh {
       attempts: this.attempts,
       lastAttemptAt: nowMs,
     })
-    const run = this.run(decision.kind, trigger).finally(() => {
-      this.inFlight = null
+    const id = ++this.runCounter
+    this.activeRun = id
+    this.currentStep = undefined
+    this.inFlightSince = nowMs
+    const run = this.boundedRun(id, decision.kind, trigger).finally(() => {
+      if (this.activeRun === id) {
+        this.activeRun = 0
+        this.inFlight = null
+      }
     })
     this.inFlight = run
     return run
+  }
+
+  private noteInFlight(trigger: RefreshTrigger): void {
+    const now = this.deps.now()
+    if (now - this.lastInFlightLogAt < IN_FLIGHT_LOG_INTERVAL_MS) return
+    this.lastInFlightLogAt = now
+    this.deps.logger.info('battery hourly refresh: already in flight — not starting another', {
+      tags: { deviceId: this.deps.deviceId },
+      meta: {
+        trigger,
+        inFlightMs: now - this.inFlightSince,
+        step: this.currentStep ?? null,
+        boundMs: REFRESH_RUN_TIMEOUT_MS,
+      },
+    })
+  }
+
+  /** The run under its hard bound; on expiry the run is abandoned and counts as failed. */
+  private async boundedRun(
+    id: number,
+    kind: 'refresh-awake' | 'wake-then-refresh',
+    trigger: string,
+  ): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<'expired'>((resolve) => {
+      timer = setTimeout(() => resolve('expired'), REFRESH_RUN_TIMEOUT_MS)
+    })
+    const result = await Promise.race([this.run(id, kind, trigger), expired])
+    clearTimeout(timer)
+    if (result !== 'expired') return result
+    if (this.activeRun === id) {
+      this.deps.logger.warn(
+        'battery hourly refresh timed out — abandoned, retried after the backoff',
+        {
+          tags: { deviceId: this.deps.deviceId },
+          meta: {
+            step: this.currentStep ?? null,
+            boundMs: REFRESH_RUN_TIMEOUT_MS,
+            attempt: this.attempts,
+            retryAfterMs: RETRY_BACKOFF_MS,
+          },
+        },
+      )
+      this.activeRun = 0
+      this.inFlight = null
+    }
+    return false
   }
 
   /** Once, at the first decision: take the persisted bookkeeping of the window a restart interrupted. */
@@ -387,17 +534,21 @@ export class BatteryHourlyRefresh {
   }
 
   private async run(
+    id: number,
     kind: 'refresh-awake' | 'wake-then-refresh',
     trigger: string,
   ): Promise<boolean> {
     const { logger, deviceId } = this.deps
+    const live = (): boolean => this.activeRun === id
     try {
       if (kind === 'wake-then-refresh') {
+        this.currentStep = 'wake'
         logger.info('battery hourly refresh: not awake in the window — waking once', {
           tags: { deviceId },
           meta: { attempt: this.attempts },
         })
         const up = await this.deps.wake()
+        if (!live()) return false
         if (!up) {
           logger.warn('battery hourly refresh: the wake did not bring the camera up', {
             tags: { deviceId },
@@ -414,7 +565,13 @@ export class BatteryHourlyRefresh {
           meta: { trigger, attempt: this.attempts },
         })
       }
-      const outcome = await this.deps.refreshAll()
+      const outcome = await this.deps.refreshAll({
+        setStep: (name) => {
+          if (live()) this.currentStep = name
+        },
+      })
+      // An expired run's late answer changes nothing: no stamp, no log.
+      if (!live()) return false
       // A stale snapshot is not a failed refresh: the camera answered, it just
       // had no newer picture, and asking again only repeats a full refresh (a
       // wake, when asleep) for the same answer. It is the one failure that does
@@ -441,6 +598,7 @@ export class BatteryHourlyRefresh {
       })
       return true
     } catch (err) {
+      if (!live()) return false
       logger.warn('battery hourly refresh failed — retried at the next chance', {
         tags: { deviceId },
         meta: {

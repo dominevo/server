@@ -93,7 +93,10 @@ describe('Reolink battery-cam scheduled full refresh — wiring', () => {
   })
 
   describe('refreshEverythingNow', () => {
-    const body = sliceMethodBody(cameraSource, 'private async refreshEverythingNow()')
+    const body = sliceMethodBody(
+      cameraSource,
+      'private async refreshEverythingNow(run: RefreshRunHandle)',
+    )
 
     it('reads every fact and the snapshot, SEQUENTIALLY (one round-trip at a time on BCUDP)', () => {
       expect(body).not.toContain('Promise.all')
@@ -109,8 +112,10 @@ describe('Reolink battery-cam scheduled full refresh — wiring', () => {
       expect([...order].sort((x, y) => x - y)).toEqual(order)
     })
 
-    it('names every step that did not land instead of swallowing it', () => {
-      expect(body).toContain('failed.push(name)')
+    it('runs the steps through the bounded step runner, which names every step that did not land', () => {
+      // The naming itself is proved behaviourally in battery-refresh-bound.spec.ts.
+      expect(body).toContain('runRefreshSteps(')
+      expect(body).toContain('stepTimeoutMs: REFRESH_STEP_TIMEOUT_MS')
     })
   })
 

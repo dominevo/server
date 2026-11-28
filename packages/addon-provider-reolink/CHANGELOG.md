@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- A battery camera's hourly refresh can no longer hang forever: each refresh run and each of its steps is time-bounded, a stuck run is abandoned and retried, and wake-ups no longer wait on a running refresh.
 
 ## [0.1.0] - 2026-11-28
 
