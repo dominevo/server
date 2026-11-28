@@ -2,7 +2,7 @@
 <!--
   TEMPLATE. `public/index.html` is rendered from this file by
   scripts/write-manifest-for-build.js, which replaces __WEB_MOUNT_PREFIX__ with
-  the mount the build targets (`/` for `npm run web`, `/viewer/camstack/` on
+  the mount the build targets (`/` for `npm run web`, `/viewer/dominevo/` on
   the hub). Edit THIS file; a hand edit of index.html is lost at the next build.
 -->
 <html lang="%LANG_ISO_CODE%">
@@ -26,16 +26,16 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09" />
     <!--
       Literal, not the Expo title token: an installed Chrome app titles its window
-      "<manifest name> - <document title>" when the two differ, which read
-      "Camstack - CamStack". Keep this equal to the manifest `name`.
+      "<manifest name> - <document title>" when the two differ. Keep this equal to
+      the manifest `name`.
     -->
-    <title>CamStack Viewer</title>
-    <meta name="application-name" content="CamStack Viewer" />
-    <meta name="apple-mobile-web-app-title" content="CamStack" />
+    <title>Dominevo</title>
+    <meta name="application-name" content="Dominevo" />
+    <meta name="apple-mobile-web-app-title" content="Dominevo" />
     <!--
       Absolute, under the mount: the hub serves this shell for every
       extension-less route, so a relative `./manifest.json` resolved from
-      /viewer/camstack/camera/101 to a 404 and "Add to Home Screen" from any
+      /viewer/dominevo/camera/101 to a 404 and "Add to Home Screen" from any
       deep route produced a bookmark instead of an app.
     -->
     <link rel="icon" type="image/png" href="__WEB_MOUNT_PREFIX__favicon.png" />
@@ -61,7 +61,7 @@
         flex: 1;
       }
     </style>
-    <style id="camstack-shell">
+    <style id="dominevo-shell">
       /* The OS bands (status bar, home indicator) show the body behind the
          translucent status bar: paint them with the app background, per
          scheme, instead of the default white. */

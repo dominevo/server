@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   TEMPLATE. `public/index.html` is rendered from this file by
-  scripts/write-manifest-for-build.js, which replaces /viewer/camstack/ with
-  the mount the build targets (`/` for `npm run web`, `/viewer/camstack/` on
+  scripts/write-manifest-for-build.js, which replaces /viewer/dominevo/ with
+  the mount the build targets (`/` for `npm run web`, `/viewer/dominevo/` on
   the hub). Edit THIS file; a hand edit of index.html is lost at the next build.
 -->
 <html lang="en">
@@ -26,21 +26,21 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09" />
     <!--
       Literal, not the Expo title token: an installed Chrome app titles its window
-      "<manifest name> - <document title>" when the two differ, which read
-      "Camstack - CamStack". Keep this equal to the manifest `name`.
+      "<manifest name> - <document title>" when the two differ. Keep this equal to
+      the manifest `name`.
     -->
-    <title>CamStack Viewer</title>
-    <meta name="application-name" content="CamStack Viewer" />
-    <meta name="apple-mobile-web-app-title" content="CamStack" />
+    <title>Dominevo</title>
+    <meta name="application-name" content="Dominevo" />
+    <meta name="apple-mobile-web-app-title" content="Dominevo" />
     <!--
       Absolute, under the mount: the hub serves this shell for every
       extension-less route, so a relative `./manifest.json` resolved from
-      /viewer/camstack/camera/101 to a 404 and "Add to Home Screen" from any
+      /viewer/dominevo/camera/101 to a 404 and "Add to Home Screen" from any
       deep route produced a bookmark instead of an app.
     -->
-    <link rel="icon" type="image/png" href="/viewer/camstack/favicon.png" />
-    <link rel="apple-touch-icon" href="/viewer/camstack/icon-192.png" />
-    <link rel="manifest" href="/viewer/camstack/manifest.json" />
+    <link rel="icon" type="image/png" href="/viewer/dominevo/favicon.png" />
+    <link rel="apple-touch-icon" href="/viewer/dominevo/icon-192.png" />
+    <link rel="manifest" href="/viewer/dominevo/manifest.json" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -61,14 +61,14 @@
         flex: 1;
       }
     </style>
-    <style id="camstack-shell">
+    <style id="dominevo-shell">
       /* The OS bands (status bar, home indicator) show the body behind the
          translucent status bar: paint them with the app background, per
          scheme, instead of the default white. */
       body { background: #fafaf9 }
       @media (prefers-color-scheme: dark) { body { background: #0c0a09 } }
     </style>
-  <link rel="icon" href="/viewer/camstack/favicon.ico"/></head>
+  <link rel="icon" href="/viewer/dominevo/favicon.ico"/></head>
 
   <body>
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
@@ -77,6 +77,6 @@
     </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-  <script src="/viewer/camstack/_expo/static/js/web/__expo-metro-runtime-1f8f5d3ca6b7f58204d51e14506d73fb.js" defer></script><script src="/viewer/camstack/_expo/static/js/web/__common-52e0f22a13d0f94964bc5ea9909587ad.js" defer></script><script src="/viewer/camstack/_expo/static/js/web/index-7d2760ac9744405b6a0ddac6ff4acafc.js" defer></script>
+  <script src="/viewer/dominevo/_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js" defer></script><script src="/viewer/dominevo/_expo/static/js/web/__common-bcfb1c5647fd41bfef4ab64f757ee4ba.js" defer></script><script src="/viewer/dominevo/_expo/static/js/web/index-88d7675c84a7768e3a25e9c61f94d253.js" defer></script>
 </body>
 </html>
