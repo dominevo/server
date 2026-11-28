@@ -9,9 +9,9 @@ Produces, under ``<work-dir>/stage/plateDetection/yolox-tiny-plate``, the three
 formats the catalog entry points at, plus the model card and the upstream
 licence files:
 
-    onnx/camstack-yolox-tiny-plate.onnx             (fp32, ~19 MB)
-    openvino/camstack-yolox-tiny-plate.{xml,bin}    (fp16 weights, ~10 MB)
-    coreml/camstack-yolox-tiny-plate.mlpackage      (fp16, ~10 MB)
+    onnx/dominevo-yolox-tiny-plate.onnx             (fp32, ~19 MB)
+    openvino/dominevo-yolox-tiny-plate.{xml,bin}    (fp16 weights, ~10 MB)
+    coreml/dominevo-yolox-tiny-plate.mlpackage      (fp16, ~10 MB)
     README.md                                       (model card)
     SOURCE.md                                       (pinned upstream + how to rebuild)
     LICENSE, NOTICE                                 (upstream, verbatim)
@@ -88,7 +88,7 @@ TEST_IMAGE_URL = ("https://raw.githubusercontent.com/faisalthaheem/open-lpr/"
 TEST_IMAGE = ("jeep.jpg", "40780444dd9eb88175e4697b9e3239f2d6dd59968b19ee4d0fca23255295d483", 120_044)
 
 FOLDER = "plateDetection/yolox-tiny-plate"
-NAME = "camstack-yolox-tiny-plate"
+NAME = "dominevo-yolox-tiny-plate"
 IMGSZ = 640
 INPUT_NAME = "images"
 OUTPUT_NAME = "output0"
@@ -113,7 +113,7 @@ tags:
   - object-detection
   - license-plate-detection
   - yolox
-  - camstack
+  - dominevo
 ---
 
 # YOLOX-tiny licence-plate detector — Dominevo build
@@ -233,7 +233,7 @@ def _edit_graph(src: Path, dst: Path) -> None:
         raise SystemExit(f"unexpected upstream I/O {upstream_in!r} -> {upstream_out!r}")
 
     # The public input keeps upstream's name; the upstream graph reads a new one.
-    inner = "camstack_images_bgr255"
+    inner = "dominevo_images_bgr255"
     for node in graph.node:
         for i, name in enumerate(node.input):
             if name == upstream_in:
@@ -247,30 +247,30 @@ def _edit_graph(src: Path, dst: Path) -> None:
         return numpy_helper.from_array(np.array(values, dtype=np.int64), name)
 
     graph.initializer.extend([
-        numpy_helper.from_array(np.array(255.0, dtype=np.float32), "camstack_scale_255"),
-        i64([2, 1, 0], "camstack_rgb_to_bgr"),
-        i64([0], "camstack_s0"), i64([4], "camstack_s4"),
-        i64([5], "camstack_s5"), i64([6], "camstack_s6"), i64([2], "camstack_axis2"),
+        numpy_helper.from_array(np.array(255.0, dtype=np.float32), "dominevo_scale_255"),
+        i64([2, 1, 0], "dominevo_rgb_to_bgr"),
+        i64([0], "dominevo_s0"), i64([4], "dominevo_s4"),
+        i64([5], "dominevo_s5"), i64([6], "dominevo_s6"), i64([2], "dominevo_axis2"),
     ])
     head = [
-        helper.make_node("Mul", [INPUT_NAME, "camstack_scale_255"], ["camstack_scaled"],
-                         name="camstack_scale_255"),
-        helper.make_node("Gather", ["camstack_scaled", "camstack_rgb_to_bgr"], [inner],
-                         axis=1, name="camstack_rgb_to_bgr"),
+        helper.make_node("Mul", [INPUT_NAME, "dominevo_scale_255"], ["dominevo_scaled"],
+                         name="dominevo_scale_255"),
+        helper.make_node("Gather", ["dominevo_scaled", "dominevo_rgb_to_bgr"], [inner],
+                         axis=1, name="dominevo_rgb_to_bgr"),
     ]
     tail = [
-        helper.make_node("Slice", [upstream_out, "camstack_s0", "camstack_s4", "camstack_axis2"],
-                         ["camstack_box"], name="camstack_box"),
-        helper.make_node("Slice", [upstream_out, "camstack_s4", "camstack_s5", "camstack_axis2"],
-                         ["camstack_obj"], name="camstack_obj"),
-        helper.make_node("Slice", [upstream_out, "camstack_s5", "camstack_s6", "camstack_axis2"],
-                         ["camstack_cls"], name="camstack_cls"),
-        helper.make_node("Mul", ["camstack_obj", "camstack_cls"], ["camstack_score"],
-                         name="camstack_score"),
-        helper.make_node("Concat", ["camstack_box", "camstack_score"], ["camstack_cat"],
-                         axis=2, name="camstack_cat"),
-        helper.make_node("Transpose", ["camstack_cat"], [OUTPUT_NAME], perm=[0, 2, 1],
-                         name="camstack_to_v8_layout"),
+        helper.make_node("Slice", [upstream_out, "dominevo_s0", "dominevo_s4", "dominevo_axis2"],
+                         ["dominevo_box"], name="dominevo_box"),
+        helper.make_node("Slice", [upstream_out, "dominevo_s4", "dominevo_s5", "dominevo_axis2"],
+                         ["dominevo_obj"], name="dominevo_obj"),
+        helper.make_node("Slice", [upstream_out, "dominevo_s5", "dominevo_s6", "dominevo_axis2"],
+                         ["dominevo_cls"], name="dominevo_cls"),
+        helper.make_node("Mul", ["dominevo_obj", "dominevo_cls"], ["dominevo_score"],
+                         name="dominevo_score"),
+        helper.make_node("Concat", ["dominevo_box", "dominevo_score"], ["dominevo_cat"],
+                         axis=2, name="dominevo_cat"),
+        helper.make_node("Transpose", ["dominevo_cat"], [OUTPUT_NAME], perm=[0, 2, 1],
+                         name="dominevo_to_v8_layout"),
     ]
     nodes = head + list(graph.node) + tail
     del graph.node[:]
@@ -281,7 +281,7 @@ def _edit_graph(src: Path, dst: Path) -> None:
     )
     del graph.value_info[:]
     model = onnx.shape_inference.infer_shapes(model)
-    model.producer_name = "camstack"
+    model.producer_name = "dominevo"
     model.doc_string = (
         "YOLOX-tiny licence-plate detector by the open-lpr project (Apache-2.0; "
         f"{UPSTREAM_REPO} @ {UPSTREAM_COMMIT}). Input `images`: RGB NCHW float in [0,1]; "

@@ -49,7 +49,7 @@ export function readTlsMode(dataDir: string): TlsMode {
     if (raw === 'uploaded') return 'uploaded'
     if (raw === 'disabled') return 'disabled'
   }
-  const certPath = join(tlsDir(dataDir), 'camstack.crt')
+  const certPath = join(tlsDir(dataDir), 'dominevo.crt')
   return existsSync(certPath) ? 'generated' : 'disabled'
 }
 
@@ -113,7 +113,7 @@ function readStoredUpload(dir: string): StoredUploadInfo | null {
 }
 
 function readLocalCaConstrained(dir: string): boolean | null {
-  const caPath = join(dir, 'camstack-ca.crt')
+  const caPath = join(dir, 'dominevo-ca.crt')
   if (!existsSync(caPath)) return null
   try {
     return isConstrainedCa(new PeculiarCertificate(readFileSync(caPath, 'utf-8')))
@@ -135,7 +135,7 @@ function readCaReplacedAt(dir: string): string | null {
   }
 }
 
-/** Where an upload's own CA is kept — never over the local CA's `camstack-ca.crt`. */
+/** Where an upload's own CA is kept — never over the local CA's `dominevo-ca.crt`. */
 export const UPLOADED_CA_FILE = 'uploaded-ca.crt'
 
 interface IssuerCert {
@@ -174,7 +174,7 @@ function uploadedIssuer(dir: string, leaf: X509Certificate, chainPem: string): I
 }
 
 function generatedIssuer(dir: string): IssuerCert | null {
-  const caPath = join(dir, 'camstack-ca.crt')
+  const caPath = join(dir, 'dominevo-ca.crt')
   if (!existsSync(caPath)) return null
   const pem = readFileSync(caPath, 'utf-8')
   return { pem, cert: new X509Certificate(pem) }
@@ -192,7 +192,7 @@ export function readTlsAccessStatus(
   servedLeafFingerprint: string | null,
 ): TlsAccessStatus {
   const dir = tlsDir(dataDir)
-  const certPath = join(dir, 'camstack.crt')
+  const certPath = join(dir, 'dominevo.crt')
   const mode = readTlsMode(dataDir)
   if (!existsSync(certPath)) {
     const ca = mode === 'uploaded' ? null : generatedIssuer(dir)

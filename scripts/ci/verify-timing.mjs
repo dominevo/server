@@ -2,7 +2,7 @@
 /**
  * One JSON line per `verify:push` run, plus the stage summary it prints.
  *
- * The file is `~/.cache/camstack/verify-timings.jsonl` (override with
+ * The file is `~/.cache/dominevo/verify-timings.jsonl` (override with
  * `VERIFY_TIMINGS_FILE`). It is outside the repo so parallel worktrees append
  * to the same history and git never sees it.
  */

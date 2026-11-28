@@ -1575,7 +1575,7 @@ export class SkillRuntime {
     const allowTranscodeKey = deviceSettingKey(this.instanceId, deviceId, 'allowTranscode')
     return [
       {
-        // Single source-stream picker. Pinned to the three camstack
+        // Single source-stream picker. Pinned to the three dominevo
         // profile slots (`high`/`mid`/`low`) plus the smart-`auto`
         // fallback — NOT raw native camStream ids. The runtime
         // picker (`pickPreferredRtspEntry`) translates the choice to
@@ -1585,7 +1585,7 @@ export class SkillRuntime {
         key: streamPreferenceKey,
         label: 'Source stream (Alexa / Echo)',
         description:
-          'Which camstack profile slot the Echo pulls. Auto = the broker picks the slot closest to 720p at session start (the Echo doesn’t adapt mid-session, so pin a specific profile if Auto picks badly on your hardware).',
+          'Which dominevo profile slot the Echo pulls. Auto = the broker picks the slot closest to 720p at session start (the Echo doesn’t adapt mid-session, so pin a specific profile if Auto picks badly on your hardware).',
         options: STREAM_PREFERENCE_OPTIONS,
         required: true,
         value: settings.streamPreference,

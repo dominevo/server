@@ -26,12 +26,12 @@ describe('Cross-node event flow (agent -> hub only)', () => {
     tmpDirs.length = 0
   })
 
-  it('agent event reaches hub via camstack.evt.* broadcast', async () => {
+  it('agent event reaches hub via dominevo.evt.* broadcast', async () => {
     cluster = createTestCluster(['agent-gpu'])
     await cluster.start()
 
     // `ctx.eventBus.emit` is the real production path — it broadcasts
-    // `camstack.evt.<category>`, the hub's `$event-bus` service picks it
+    // `dominevo.evt.<category>`, the hub's `$event-bus` service picks it
     // up, and the wildcard subscriber installed by `createTestCluster`
     // populates `cluster.receivedEvents` for assertion.
     const dir = tmpDir('agent-gpu')
@@ -74,7 +74,7 @@ describe('Cross-node event flow (agent -> hub only)', () => {
           async handler(ctx: any) {
             // Emulate a detection addon publishing a result event. The
             // transport is one Moleculer event per category —
-            // `broker.broadcast('camstack.evt.<category>', ...)`. Use it
+            // `broker.broadcast('dominevo.evt.<category>', ...)`. Use it
             // directly here — this mirrors what `createBrokerEventBus`
             // does on behalf of addon code.
             ctx.broker.broadcast(clusterEventTopic(EventCategory.DetectionResult), {

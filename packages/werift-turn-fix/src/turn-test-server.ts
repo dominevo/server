@@ -16,8 +16,8 @@ export interface TurnTestServer {
   stop(): Promise<void>
 }
 
-const USERNAME = 'camstack'
-const CREDENTIAL = 'camstack'
+const USERNAME = 'dominevo'
+const CREDENTIAL = 'dominevo'
 
 /**
  * Start a loopback long-term-credential TURN server on an ephemeral port in
@@ -33,7 +33,7 @@ export async function startTurnServer(): Promise<TurnTestServer> {
   const server = new Turn({
     authMech: 'long-term',
     credentials: { [USERNAME]: CREDENTIAL },
-    realm: 'camstack.local',
+    realm: 'dominevo.local',
     listeningIps: ['127.0.0.1'],
     relayIps: ['127.0.0.1'],
     listeningPort: port,

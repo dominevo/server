@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Reolink camera device provider addon for Dominevo — native Baichuan protocol",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "reolink",
     "baichuan",
     "provider",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-reolink"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -31,7 +31,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Reolink Provider",
     "addons": [
       {

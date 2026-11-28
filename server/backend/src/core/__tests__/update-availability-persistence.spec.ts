@@ -41,7 +41,7 @@ describe('UpdateAvailabilityEmitter durable dedup', () => {
   let dataDir = ''
 
   beforeEach(() => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-update-avail-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-update-avail-'))
   })
 
   afterEach(() => {

@@ -8,7 +8,7 @@ import {
 import type { LocalChannel } from '../../transport/local-transport.js'
 
 const sockPath = () =>
-  join(tmpdir(), `camstack-test-${process.pid}-${Math.random().toString(36).slice(2)}.sock`)
+  join(tmpdir(), `dominevo-test-${process.pid}-${Math.random().toString(36).slice(2)}.sock`)
 
 describe('UdsLocalTransport', () => {
   let server: UdsLocalTransportServer | null = null

@@ -5,7 +5,7 @@
  * It writes INTO THE REPOSITORY (`docs/reference/api.md` + `api-schemas.md`) and
  * runs from `npm run docs:generate`, with `--check` wired into `docs:check`.
  *
- * It used to write to `~/.claude/skills/camstack-api-reference/references` —
+ * It used to write to `~/.claude/skills/dominevo-api-reference/references` —
  * outside the repo, on one machine — and nothing in `package.json`,
  * `.husky/pre-commit` or `.github/workflows/ci.yml` ran it. The most detailed
  * index this project has (149 capabilities, every method, every resolved Zod

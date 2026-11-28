@@ -32,7 +32,7 @@ const loopback = ep({
   priority: 1000,
 })
 const lan = ep({ baseUrl: 'https://192.0.2.10:4443', priority: 0 })
-const localName = ep({ baseUrl: 'http://camstack.local:4480', priority: 0 })
+const localName = ep({ baseUrl: 'http://dominevo.local:4480', priority: 0 })
 const dockerBridge = ep({
   baseUrl: 'https://172.17.0.2:4443',
   interfaceKind: 'docker',

@@ -692,7 +692,7 @@ export class RootUpdateService {
       lastCheckedAtMs: this.checkCache?.checkedAtMs ?? null,
       // Seed-vs-contract verdict: `runningVersion` can be perfectly current
       // (applyServerUpdate) while the IMAGE is weeks old from a dead repo —
-      // 2026-08-02, hub on `camstack-server:intel-1.1.74` with every other
+      // 2026-08-02, hub on `dominevo-server:intel-1.1.74` with every other
       // field green. See `image-contract.ts` for the full account.
       imageContract: assessImageContract({
         seedVersion: this.seedVersion(),
@@ -1212,7 +1212,7 @@ export class RootUpdateService {
         fs.writeFileSync(
           path.join(stagingDir, 'package.json'),
           JSON.stringify(
-            { name: 'camstack-node-root', private: true, allowScripts: CLOSURE_ALLOW_SCRIPTS },
+            { name: 'dominevo-node-root', private: true, allowScripts: CLOSURE_ALLOW_SCRIPTS },
             null,
             2,
           ),
@@ -1375,7 +1375,7 @@ export class RootUpdateService {
     }
     const next = {
       ...raw,
-      name: 'camstack-node-root',
+      name: 'dominevo-node-root',
       private: true,
       allowScripts: CLOSURE_ALLOW_SCRIPTS,
     }
@@ -1429,7 +1429,7 @@ export class RootUpdateService {
       overrides[pkgName] = fileRef(filename)
     }
     return {
-      name: 'camstack-node-root',
+      name: 'dominevo-node-root',
       private: true,
       allowScripts: CLOSURE_ALLOW_SCRIPTS,
       dependencies: { [this.spec.packageName]: fileRef(rootTgz) },

@@ -21,7 +21,7 @@ describe('resolveDesktopProduct', () => {
   })
 
   it('is the node product for every other packaged name', () => {
-    expect(resolveDesktopProduct(env({ appName: 'camstack' }))).toBe('node')
+    expect(resolveDesktopProduct(env({ appName: 'dominevo' }))).toBe('node')
     expect(resolveDesktopProduct(env({ appName: 'Dominevo' }))).toBe('node')
     expect(resolveDesktopProduct(env({ appName: '@dominevo/desktop' }))).toBe('node')
     expect(resolveDesktopProduct(env({ appName: '' }))).toBe('node')
@@ -43,7 +43,7 @@ describe('resolveDesktopProduct', () => {
     expect(resolveDesktopProduct(env({ appName: VIEWER_APP_NAME, override: 'node' }))).toBe(
       'viewer',
     )
-    expect(resolveDesktopProduct(env({ appName: 'camstack', override: 'viewer' }))).toBe('node')
+    expect(resolveDesktopProduct(env({ appName: 'dominevo', override: 'viewer' }))).toBe('node')
   })
 
   it('names the override variable so the docs and the code cannot drift', () => {

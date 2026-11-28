@@ -18,9 +18,9 @@ let dataDir = ''
 let dbDir = ''
 
 beforeEach(() => {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-premig-restore-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-premig-restore-'))
   dbDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
-  fs.mkdirSync(path.join(dbDir, 'camstack.db.pre-migration'), { recursive: true })
+  fs.mkdirSync(path.join(dbDir, 'dominevo.db.pre-migration'), { recursive: true })
 })
 
 afterEach(() => {
@@ -52,8 +52,8 @@ function writeMarker(body: object): void {
 
 describe('applyPendingPreMigrationRestore', () => {
   it('replaces the database with the snapshot, drops the stale sidecars, keeps the snapshot', () => {
-    const live = path.join(dbDir, 'camstack.db')
-    const snap = path.join(dbDir, 'camstack.db.pre-migration', 'abc12345-x.db')
+    const live = path.join(dbDir, 'dominevo.db')
+    const snap = path.join(dbDir, 'dominevo.db.pre-migration', 'abc12345-x.db')
     makeDb(live, 'migrated')
     makeDb(snap, 'before')
     fs.writeFileSync(`${live}-wal`, 'stale')
@@ -61,11 +61,11 @@ describe('applyPendingPreMigrationRestore', () => {
     writeMarker({
       requests: [
         {
-          livePath: path.join('addons-data', 'sqlite-settings', 'camstack.db'),
+          livePath: path.join('addons-data', 'sqlite-settings', 'dominevo.db'),
           snapshotPath: path.join(
             'addons-data',
             'sqlite-settings',
-            'camstack.db.pre-migration',
+            'dominevo.db.pre-migration',
             'abc12345-x.db',
           ),
         },
@@ -82,7 +82,7 @@ describe('applyPendingPreMigrationRestore', () => {
   })
 
   it('refuses a path that leaves the data dir and leaves the database alone', () => {
-    const live = path.join(dbDir, 'camstack.db')
+    const live = path.join(dbDir, 'dominevo.db')
     makeDb(live, 'migrated')
     writeMarker({ requests: [{ livePath: '../outside.db', snapshotPath: '../outside-snap.db' }] })
     const lines: string[] = []
@@ -92,11 +92,11 @@ describe('applyPendingPreMigrationRestore', () => {
   })
 
   it('keeps the marker and the database when the snapshot is missing', () => {
-    const live = path.join(dbDir, 'camstack.db')
+    const live = path.join(dbDir, 'dominevo.db')
     makeDb(live, 'migrated')
     writeMarker({
       requests: [
-        { livePath: 'addons-data/sqlite-settings/camstack.db', snapshotPath: 'nope/missing.db' },
+        { livePath: 'addons-data/sqlite-settings/dominevo.db', snapshotPath: 'nope/missing.db' },
       ],
     })
     applyPendingPreMigrationRestore(dataDir, quiet)
@@ -104,7 +104,7 @@ describe('applyPendingPreMigrationRestore', () => {
   })
 
   it('does nothing without a marker', () => {
-    const live = path.join(dbDir, 'camstack.db')
+    const live = path.join(dbDir, 'dominevo.db')
     makeDb(live, 'migrated')
     applyPendingPreMigrationRestore(dataDir, quiet)
     expect(readTag(live)).toBe('migrated')

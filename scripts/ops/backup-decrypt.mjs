@@ -6,7 +6,7 @@
 //   node scripts/ops/backup-decrypt.mjs <archive.tar.gz.csbk> <out.tar.gz> --key-file <file>
 //   node scripts/ops/backup-decrypt.mjs <archive.tar.gz.csbk> <out.tar.gz> < keyfile
 //
-// The backup SECRET key (`camstack-backup-secret-v1:…`, shown once when
+// The backup SECRET key (`dominevo-backup-secret-v1:…`, shown once when
 // encryption was set up on the Backup page) is read from --key-file or stdin —
 // never from an argument or an environment variable, so it lands in no shell
 // history and no process list. It is never printed. The output is the plain
@@ -32,10 +32,10 @@ import { pipeline } from 'node:stream/promises'
 const MAGIC = Buffer.from('CSBKENC1', 'ascii')
 const HEADER_BYTES = 8 + 1 + 4 + 8 + 32 + 16
 const TAG_BYTES = 16
-const SECRET_PREFIX = 'camstack-backup-secret-v1:'
+const SECRET_PREFIX = 'dominevo-backup-secret-v1:'
 const PKCS8_PREFIX = Buffer.from('302e020100300506032b656e04220420', 'hex')
 const SPKI_PREFIX = Buffer.from('302a300506032b656e032100', 'hex')
-const INFO_LABEL = Buffer.from('camstack-backup-v1', 'ascii')
+const INFO_LABEL = Buffer.from('dominevo-backup-v1', 'ascii')
 
 function fail(message) {
   process.stderr.write(`backup-decrypt: ${message}\n`)

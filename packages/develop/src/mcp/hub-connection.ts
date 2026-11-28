@@ -24,7 +24,7 @@ export interface HubConnectOptions {
   /** `--server` of the MCP entry. */
   readonly server?: string
   readonly env?: Readonly<Record<string, string | undefined>>
-  /** The session cache directory (tests); defaults to `~/.camstack`. */
+  /** The session cache directory (tests); defaults to `~/.dominevo`. */
   readonly sessionDir?: string
   readonly transport?: HubTransport
   /** The exact `dominevo login` command to show (tests); default: derived from PATH. */

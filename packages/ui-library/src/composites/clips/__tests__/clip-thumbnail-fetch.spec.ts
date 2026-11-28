@@ -2,7 +2,7 @@
  * The mint route answers 200 with an image or **204 with a reason**, and the
  * refusal has to be LATCHED, not retried.
  *
- * An `<img src>` cannot see a 204's `x-camstack-reason` header: it fires
+ * An `<img src>` cannot see a 204's `x-dominevo-reason` header: it fires
  * `onerror` with nothing to say, which is how a named refusal ("the camera is
  * busy") becomes an anonymous broken tile. So a mint goes through `fetch` —
  * with the session cookie, no token in the URL (D549 decision 22) — and the
@@ -14,7 +14,7 @@ import { fetchMintedThumbnail } from '../clip-thumbnail-fetch.js'
 function responseOf(status: number, reason?: string, extra: Record<string, string> = {}): Response {
   return new Response(status === 204 ? null : new Blob(['x'], { type: 'image/jpeg' }), {
     status,
-    headers: reason === undefined ? extra : { 'x-camstack-reason': reason, ...extra },
+    headers: reason === undefined ? extra : { 'x-dominevo-reason': reason, ...extra },
   })
 }
 
@@ -38,8 +38,8 @@ describe('fetchMintedThumbnail', () => {
   it('reports a DEFERRED 204 as deferred, with the server’s own retry hint', async () => {
     const result = await fetchMintedThumbnail('/mint', async () =>
       responseOf(204, 'queue-full: 16 waiting for host 192.168.10.20', {
-        'x-camstack-reason-code': 'queue-full',
-        'x-camstack-disposition': 'deferred',
+        'x-dominevo-reason-code': 'queue-full',
+        'x-dominevo-disposition': 'deferred',
         'retry-after': '5',
       }),
     )
@@ -51,8 +51,8 @@ describe('fetchMintedThumbnail', () => {
   it('reports a FINAL 204 as unavailable, with words keyed on the code', async () => {
     const result = await fetchMintedThumbnail('/mint', async () =>
       responseOf(204, 'sleeping: a still would wake this standalone battery camera', {
-        'x-camstack-reason-code': 'sleeping',
-        'x-camstack-disposition': 'final',
+        'x-dominevo-reason-code': 'sleeping',
+        'x-dominevo-disposition': 'final',
       }),
     )
     expect(result.kind).toBe('unavailable')
@@ -72,8 +72,8 @@ describe('fetchMintedThumbnail', () => {
   it('a deferred 204 with NO retry hint still defers — the client has its own floor', async () => {
     const result = await fetchMintedThumbnail('/mint', async () =>
       responseOf(204, 'queue-full', {
-        'x-camstack-reason-code': 'queue-full',
-        'x-camstack-disposition': 'deferred',
+        'x-dominevo-reason-code': 'queue-full',
+        'x-dominevo-disposition': 'deferred',
       }),
     )
     expect(result.kind).toBe('deferred')

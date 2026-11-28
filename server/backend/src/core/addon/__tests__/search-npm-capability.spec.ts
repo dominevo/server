@@ -29,14 +29,14 @@ const BROKEN = '@dominevo/addon-broken'
 
 const SEARCH_BODY = {
   objects: [TAILSCALE, CLOUDFLARE, BROKEN].map((name) => ({
-    package: { name, version: '1.0.0', description: name, keywords: ['camstack', 'addon'] },
+    package: { name, version: '1.0.0', description: name, keywords: ['dominevo', 'addon'] },
   })),
 }
 
 const MANIFESTS: Readonly<Record<string, unknown>> = {
   [TAILSCALE]: {
     version: '1.0.0',
-    camstack: {
+    dominevo: {
       addons: [
         {
           id: 'tailscale-client',
@@ -48,7 +48,7 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
   },
   [CLOUDFLARE]: {
     version: '1.0.0',
-    camstack: { addons: [{ id: 'cloudflare-tunnel', capabilities: [{ name: 'network-access' }] }] },
+    dominevo: { addons: [{ id: 'cloudflare-tunnel', capabilities: [{ name: 'network-access' }] }] },
   },
 }
 

@@ -19,7 +19,7 @@ let door: ISettingsStoreProvider
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), 'addon-settings-node-rows-'))
-  backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await backend.initialize()
   door = createDataStoreDispatch(() => [backend])
 })

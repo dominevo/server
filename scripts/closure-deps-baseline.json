@@ -1,5 +1,5 @@
 {
-  "_comment": "Known-dead camstack.runtimeDependencies entries: names with no installable range in dependencies/peerDependencies, so stripBundledDeps drops them and npm installs nothing — the addon only works because vite inlined the library into dist. Ratchet for check-closure-shipped-deps.ts: fixing one (declare the range, or delete the dead entry) requires removing it here; adding a new one fails CI.",
+  "_comment": "Known-dead dominevo.runtimeDependencies entries: names with no installable range in dependencies/peerDependencies, so stripBundledDeps drops them and npm installs nothing — the addon only works because vite inlined the library into dist. Ratchet for check-closure-shipped-deps.ts: fixing one (declare the range, or delete the dead entry) requires removing it here; adding a new one fails CI.",
   "deadRuntimeDependencies": {
     "@dominevo/addon-provider-amcrest": ["onvif"],
     "@dominevo/addon-provider-hikvision": ["onvif"]

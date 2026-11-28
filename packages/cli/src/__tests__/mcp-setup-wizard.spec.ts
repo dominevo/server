@@ -539,7 +539,7 @@ describe('setup_wizard: onboarding audit fixes', () => {
     ['a LAN address', 'https://192.168.1.50:3443'],
     ['a loopback address', 'https://localhost:3443'],
     ['the plain-http LAN port', 'http://hub.example.test:3000'],
-    ['a .local name', 'https://camstack.local'],
+    ['a .local name', 'https://dominevo.local'],
   ])('remote access: %s is not a public endpoint', async (_name, resolved) => {
     const answer = await wizard(
       healthy({

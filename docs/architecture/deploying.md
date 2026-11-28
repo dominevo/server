@@ -18,7 +18,7 @@ the Unraid template — and one image behind both.
     `intel-latest` manifest.
     `github.com/dominevo/server` stays **private**, which is why the Unraid
     templates are distributed from a separate public repository
-    ([camstack/unraid-templates](https://github.com/dominevo/unraid-templates))
+    ([dominevo/unraid-templates](https://github.com/dominevo/unraid-templates))
     rather than from here: a template's `<Icon>` and `<TemplateURL>` are fetched
     anonymously by Unraid, so pointing them into this repo returns 404 to
     everyone outside the org — and looks fine to anyone whose browser is already
@@ -72,8 +72,8 @@ wheel whose CUDA provider does not link the CUDA major the image ships.
 ## Docker Compose
 
 The Compose example lives in the public docs (`dominevo/docs`), not in this
-repo. It carries both services: `camstack` starts by
-default, `camstack-agent` sits behind the `agent` profile because a hub and an
+repo. It carries both services: `dominevo` starts by
+default, `dominevo-agent` sits behind the `agent` profile because a hub and an
 agent on one host under host networking would collide on every port.
 
 ```bash
@@ -84,8 +84,8 @@ docker compose --profile agent up -d                  # a worker, on another mac
 Read the example before running it — it documents every setting inline, and three
 things want your attention:
 
-- **The bind paths are relative** (`./camstack-data`,
-  `./camstack-backups`, `./camstack-recordings`). Point the recordings bind at a
+- **The bind paths are relative** (`./dominevo-data`,
+  `./dominevo-backups`, `./dominevo-recordings`). Point the recordings bind at a
   disk with room; it is the one that grows. `/backups` is a declared `VOLUME`
   like `/data`, so leaving it unmapped mints an anonymous volume.
 - **Optional hardware ships commented out.** `/dev/dri` and `/dev/accel` are
@@ -117,10 +117,10 @@ because a ceiling is what makes a thread leak visible.
 
 The container must be given `/dev/dri` (the GPU render nodes) — the Proxmox
 compose files pass it with `devices: - /dev/dri:/dev/dri`. The AMD image's
-entrypoint then drops privileges from root to user `camstack` (via
-`gosu`), and at that point it grants `camstack` access to `/dev/dri/renderD*` and
+entrypoint then drops privileges from root to user `dominevo` (via
+`gosu`), and at that point it grants `dominevo` access to `/dev/dri/renderD*` and
 `card*` nodes — granting the **initial root process** alone via Docker's
-`group_add` does **not** apply to the dropped user, so `camstack` would get
+`group_add` does **not** apply to the dropped user, so `dominevo` would get
 `EACCES` on those render nodes. The entrypoint is where the permission grant
 really happens.
 
@@ -179,7 +179,7 @@ All optional, all `advanced` in the Unraid template:
 | --- | --- | --- |
 | `DOMINEVO_PORT` | `4443` | The hub's HTTPS port. With bridge networking change the published mapping instead. |
 | `DOMINEVO_HOST` | `0.0.0.0` | The address the hub binds. |
-| `DOMINEVO_DATA` | `camstack-data` (`/data` in the image) | The data directory. |
+| `DOMINEVO_DATA` | `dominevo-data` (`/data` in the image) | The data directory. |
 
 These three are the whole bootstrap config: there is no `config.yaml` ([D1018](../decisions/adr-1018-the-bootstrap-config-is-the-environment-there-is-no-config-yaml.md)). For one release, a leftover file whose port, host or data path differs is still applied, with a WARN naming the variable to set; delete the file once you have set it.
 
@@ -212,13 +212,13 @@ A hub whose stored CA predates the constraint replaces it once at the next boot;
 Local access page then asks you to download and trust the CA again.
 
 A CA created from 2026-10-21 on is named after the hub — subject
-`CamStack Local CA — <name>`, cut to the 64 characters a CN may hold — so the CAs of
+`Dominevo Local CA — <name>`, cut to the 64 characters a CN may hold — so the CAs of
 two hubs installed on one phone can be told apart in its settings. A CA created at
 boot takes the hub's hostname (the stored server name is not readable that early;
-a container id or `localhost` gives the plain `CamStack Local CA`); one created by
+a container id or `localhost` gives the plain `Dominevo Local CA`); one created by
 **Regenerate** or **Revert to generated** on the hub takes the server name. An existing CA is never
 reissued to rename it: every device that trusts it would have to install it again.
-The leaf keeps the CN `camstack.local`, which is also one of its SANs.
+The leaf keeps the CN `dominevo.local`, which is also one of its SANs.
 
 ## Browser origins that may call the hub
 

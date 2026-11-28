@@ -12,7 +12,7 @@ import { createSharedContext } from '../lib/shared-context'
 export type DeviceQuickDetailOpen = (deviceId: number) => void
 
 const DeviceQuickDetailContext = createSharedContext<DeviceQuickDetailOpen | null>(
-  'camstack:device-quick-detail',
+  'dominevo:device-quick-detail',
   null,
 )
 

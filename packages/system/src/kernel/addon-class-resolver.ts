@@ -1,6 +1,6 @@
-import type { ICamstackAddon } from '@dominevo/types'
+import type { IDominevoAddon } from '@dominevo/types'
 
-type AddonConstructor = new () => ICamstackAddon
+type AddonConstructor = new () => IDominevoAddon
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

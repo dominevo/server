@@ -3,7 +3,7 @@
  * RAM at the detection size — never shipped across a process per call (D9).
  *
  * Source, in order:
- *  1. the public bench clip (`camstack-bench-v1`, CC-licensed composite with
+ *  1. the public bench clip (`dominevo-bench-v1`, CC-licensed composite with
  *     a synthetic plate — `docs/benchmarks/bench-clip.md`), downloaded once
  *     into the runner's data dir and accepted ONLY when its sha256 matches
  *     the pinned revision; decoded with the node's pinned ffmpeg;
@@ -25,10 +25,10 @@ import type { BenchFrame } from './node-bench-driver.js'
  * reference images, and the run says so. `sha256: null` disables the clip.
  */
 export const BENCH_CLIP = {
-  id: 'camstack-bench-v1',
+  id: 'dominevo-bench-v1',
   revision: 'v1',
-  fileName: 'camstack-bench-v1-h264-1080p.mp4',
-  url: 'https://huggingface.co/datasets/Dominevo/dominevo-bench-clips/resolve/main/camstack-bench-v1/camstack-bench-v1-h264-1080p.mp4',
+  fileName: 'dominevo-bench-v1-h264-1080p.mp4',
+  url: 'https://huggingface.co/datasets/Dominevo/dominevo-bench-clips/resolve/main/dominevo-bench-v1/dominevo-bench-v1-h264-1080p.mp4',
   sha256: '677eea6ccb5711dafe70ac7259aa152b8fad3e5704da1a8a8c66e6b1717f1434' as string | null,
 } as const
 

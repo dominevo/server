@@ -411,7 +411,7 @@ export function getConnectionHealthStore(): ConnectionHealthStore {
       probe: () =>
         probeHub({
           origin: hubOrigin(),
-          getToken: () => localStorage.getItem('camstack_admin_token'),
+          getToken: () => localStorage.getItem('dominevo_admin_token'),
         }),
     })
   }

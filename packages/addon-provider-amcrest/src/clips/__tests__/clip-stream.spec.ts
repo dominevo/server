@@ -364,8 +364,8 @@ describe('a replay the camera cut short', () => {
     expect(JSON.stringify(short)).not.toContain('hunter2')
 
     // And it reaches the peer, on the one channel still open after a 200.
-    expect(sink.trailers?.['x-camstack-reason-code']).toBe('stream-short')
-    expect(sink.trailers?.['x-camstack-reason']).toContain('4.3 s of 45.0 s')
+    expect(sink.trailers?.['x-dominevo-reason-code']).toBe('stream-short')
+    expect(sink.trailers?.['x-dominevo-reason']).toContain('4.3 s of 45.0 s')
   })
 
   /**
@@ -402,7 +402,7 @@ describe('a replay the camera cut short', () => {
     // would only say that something was.
     if (empty === undefined) throw new Error('no "carried no media at all" line was logged')
     expect((empty.data as { meta: Record<string, unknown> }).meta.branch).toBe('stream-empty')
-    expect(sink.trailers?.['x-camstack-reason-code']).toBe('stream-empty')
+    expect(sink.trailers?.['x-dominevo-reason-code']).toBe('stream-empty')
   })
 
   /** Unknown is never folded into complete: a stream nothing measured is a

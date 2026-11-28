@@ -1,12 +1,12 @@
-import type { ICamstackAddon } from '@dominevo/types'
+import type { IDominevoAddon } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { createChildAddonCallDispatch } from '../child-addon-call-dispatch.js'
 
-function dispatchFor(addon: Partial<ICamstackAddon>) {
+function dispatchFor(addon: Partial<IDominevoAddon>) {
   return createChildAddonCallDispatch({
     getRouteProvider: () => null,
     customActions: {} as never,
-    getAddonInstance: () => addon as ICamstackAddon,
+    getAddonInstance: () => addon as IDominevoAddon,
     getDataPlanes: () => [],
   })
 }

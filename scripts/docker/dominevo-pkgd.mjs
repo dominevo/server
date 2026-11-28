@@ -2,8 +2,8 @@
 /**
  * Privileged package helper (D326).
  *
- * Started by docker-entrypoint.sh WHILE STILL ROOT, before `gosu camstack`.
- * Listens on a Unix socket the camstack user can write; runs allowlisted
+ * Started by docker-entrypoint.sh WHILE STILL ROOT, before `gosu dominevo`.
+ * Listens on a Unix socket the dominevo user can write; runs allowlisted
  * apt/apk/dnf installs. Hub-main and every addon-runner are uid 1001 and
  * must never exec apt themselves.
  *
@@ -145,7 +145,7 @@ try {
 server.listen(SOCKET, () => {
   try {
     chmodSync(SOCKET, 0o660)
-    // camstack is uid/gid 1001 in the image.
+    // dominevo is uid/gid 1001 in the image.
     chownSync(SOCKET, 0, 1001)
   } catch (err) {
     console.warn(`[dominevo-pkgd] could not chmod/chown socket: ${err.message}`)

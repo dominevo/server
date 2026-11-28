@@ -1267,7 +1267,7 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
     this.activeBackend = backend
   }
 
-  // ── Standard ICamstackAddon — three-level settings API ─────
+  // ── Standard IDominevoAddon — three-level settings API ─────
   //
   // Per-device audio settings (audio class filter + minConfidence) moved
   // to the audio-classifier pipeline step's `getConfigSchema()` and the

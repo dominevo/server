@@ -20,7 +20,7 @@ const customEntry: ModelCatalogEntry = {
   description: 'plus catalog style YOLO-NAS (flat NMS export)',
   formats: {
     onnx: {
-      url: 'camstack-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
+      url: 'dominevo-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
       sizeMB: 49,
     },
   },
@@ -138,7 +138,7 @@ describe('buildPoolModelConfigForStep — custom models', () => {
       poolRuntime: 'onnxruntime',
       modelsDir: os.tmpdir(),
     })
-    expect(config.path.endsWith('/camstack-yolo26n.onnx')).toBe(true)
+    expect(config.path.endsWith('/dominevo-yolo26n.onnx')).toBe(true)
     expect(config.postprocessor).toBe('yolo')
     // yolo26n declares `labels: []` → the step's COCO-80 fallback applies.
     expect(config.labels?.length).toBe(80)

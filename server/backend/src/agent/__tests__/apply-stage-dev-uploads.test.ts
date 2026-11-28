@@ -25,10 +25,10 @@ describe('applyStageDevUploads', () => {
     const hubRoot = path.join(tmp, 'hub')
     const versionDir = path.join(hubRoot, 'dev-uploads', VERSION)
     fs.mkdirSync(versionDir, { recursive: true })
-    fs.writeFileSync(path.join(versionDir, 'camstack-server.tgz'), Buffer.from('S'))
+    fs.writeFileSync(path.join(versionDir, 'dominevo-server.tgz'), Buffer.from('S'))
     writeDevUploadManifest(versionDir, {
       version: VERSION,
-      packages: { '@dominevo/server': 'camstack-server.tgz' },
+      packages: { '@dominevo/server': 'dominevo-server.tgz' },
     })
     const bundle = await packDevUploadVersionDir(versionDir)
     const sha = createHash('sha256').update(bundle).digest('hex')

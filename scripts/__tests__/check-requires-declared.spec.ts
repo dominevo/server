@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { missingDeclarations, type PackageFacts } from '../check-requires-declared'
 
-const addon = (camstack: Record<string, unknown>): PackageFacts => ({
+const addon = (dominevo: Record<string, unknown>): PackageFacts => ({
   dir: 'packages/addon-x',
   name: '@dominevo/addon-x',
   private: false,
-  camstack,
+  dominevo,
 })
 
 describe('check-requires-declared (D989)', () => {
   it('refuses a published addon with no declaration', () => {
     expect(missingDeclarations([addon({ addons: [] })])).toEqual([
-      'packages/addon-x (@dominevo/addon-x) declares no camstack.requires.server',
+      'packages/addon-x (@dominevo/addon-x) declares no dominevo.requires.server',
     ])
   })
 
@@ -32,7 +32,7 @@ describe('check-requires-declared (D989)', () => {
       dir: 'packages/desktop',
       name: '@dominevo/desktop',
       private: true,
-      camstack: null,
+      dominevo: null,
     }
     expect(missingDeclarations([wrapper])).toHaveLength(1)
   })
@@ -44,13 +44,13 @@ describe('check-requires-declared (D989)', () => {
           dir: 'packages/system',
           name: '@dominevo/server-framework',
           private: true,
-          camstack: { addons: [] },
+          dominevo: { addons: [] },
         },
         {
           dir: 'server/backend',
           name: '@dominevo/server',
           private: false,
-          camstack: { addons: [] },
+          dominevo: { addons: [] },
         },
       ]),
     ).toEqual([])

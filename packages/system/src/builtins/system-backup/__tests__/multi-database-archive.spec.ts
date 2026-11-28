@@ -2,7 +2,7 @@
  * P1 (D693, D852) — an archive carries the databases the run SELECTED, each as
  * its owner's verified snapshot, and no other.
  *
- * Real SQLite files (a live `camstack.db` and a live `events.db` with WAL
+ * Real SQLite files (a live `dominevo.db` and a live `events.db` with WAL
  * sidecars), real snapshots via the owner's copy routine, a real tar.gz. The
  * owner is a fake only in that it answers from the test's files.
  */
@@ -37,7 +37,7 @@ const quiet: IScopedLogger = {
 
 const DIR = path.join('addons-data', 'sqlite-settings')
 const REL: Record<DataStoreDatabase, string> = {
-  settings: path.join(DIR, 'camstack.db'),
+  settings: path.join(DIR, 'dominevo.db'),
   events: path.join(DIR, 'events.db'),
   history: path.join(DIR, 'history.db'),
 }
@@ -48,7 +48,7 @@ let service: SystemBackupService
 const open: Database.Database[] = []
 
 beforeEach(() => {
-  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-multi-db-'))
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-multi-db-'))
   dataDir = path.join(tmpRoot, 'data')
   fs.mkdirSync(path.join(dataDir, DIR), { recursive: true })
   service = new SystemBackupService(dataDir, quiet)
@@ -230,7 +230,7 @@ describe('createArchive — which databases an archive carries', () => {
     const carried = (await archivePaths(archivePath)).filter((p) => !p.endsWith('/'))
     expect(carried.toSorted()).toEqual(
       [
-        '.camstack-backup-manifest.json',
+        '.dominevo-backup-manifest.json',
         REL.events + DATABASE_SNAPSHOT_SUFFIX,
         REL.history + DATABASE_SNAPSHOT_SUFFIX,
       ].toSorted(),

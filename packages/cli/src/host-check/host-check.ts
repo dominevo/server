@@ -113,7 +113,7 @@ function hintsFor(inv: HostInventory, accelerators: readonly DetectedAccelerator
   }
   if (used.length > 0) {
     hints.push(
-      'No group_add is needed: the image entrypoint hands every passed device node to the camstack user.',
+      'No group_add is needed: the image entrypoint hands every passed device node to the dominevo user.',
     )
   }
   return hints
@@ -197,7 +197,7 @@ export function renderHostCheck(report: HostCheckReport): string {
   )
   lines.push(
     ...section(
-      'Compose (under the camstack service):',
+      'Compose (under the dominevo service):',
       p.compose === '' ? [] : p.compose.split('\n').map((l) => l.slice(2)),
     ),
   )

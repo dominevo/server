@@ -55,7 +55,7 @@ const FIXTURES: readonly Fixture[] = [
     id: 'old',
     pkg: '@dominevo/addon-old',
     version: '1.0.0',
-    packageJson: { camstack: { requires: { server: FAR_FUTURE_SERVER } } },
+    packageJson: { dominevo: { requires: { server: FAR_FUTURE_SERVER } } },
     capabilities: [],
   },
   {
@@ -76,7 +76,7 @@ const FIXTURES: readonly Fixture[] = [
     id: 'store',
     pkg: '@dominevo/addon-store',
     version: '1.0.0',
-    packageJson: { camstack: { requires: { server: FAR_FUTURE_SERVER } } },
+    packageJson: { dominevo: { requires: { server: FAR_FUTURE_SERVER } } },
     capabilities: [{ name: 'data-store-provider' }],
   },
 ]

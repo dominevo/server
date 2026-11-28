@@ -16,7 +16,7 @@
  *
  *   ~/Library/Application Support/@dominevo/desktop/data/addons/@dominevo
  *       — LIVE (addon-pipeline 1.2.43, deployed that afternoon)
- *   ~/camstack-agent-data/addons/@dominevo
+ *   ~/dominevo-agent-data/addons/@dominevo
  *       — abandoned 2026-06-28, addon-pipeline 1.1.1
  *   ~/Library/Application Support/@dominevo/electron-agent/agent-data/addons/@dominevo
  *       — abandoned 2026-07-20, addon-pipeline 1.1.70
@@ -53,11 +53,11 @@ export interface RivalRootInput {
 }
 
 /**
- * Data roots a camstack node has ever been configured to use on this machine.
+ * Data roots a dominevo node has ever been configured to use on this machine.
  *
  * Enumerated, not searched. Each entry is a layout this project has actually
  * shipped, so the list documents its own history:
- *   - `~/camstack-agent-data` — the pre-Electron agent's data root.
+ *   - `~/dominevo-agent-data` — the pre-Electron agent's data root.
  *   - `<appSupport>/@dominevo/<appId>/data` — every Electron app id the product
  *     has carried (`electron`, `electron-agent`, `desktop`). The rename left the
  *     old ids' trees behind, each a complete addon install.
@@ -77,8 +77,8 @@ export function candidateDataRoots(input: RivalRootInput): readonly string[] {
       : path.join(input.homeDir, '.config')
 
   const roots = [
-    path.join(input.homeDir, 'camstack-agent-data'),
-    path.join(input.homeDir, 'camstack-data'),
+    path.join(input.homeDir, 'dominevo-agent-data'),
+    path.join(input.homeDir, 'dominevo-data'),
     ...KNOWN_ELECTRON_APP_IDS.map((id) => path.join(appSupport, ADDON_SCOPE, id, 'data')),
     path.join(appSupport, ADDON_SCOPE, 'electron-agent', 'agent-data'),
   ]

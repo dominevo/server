@@ -37,7 +37,7 @@ import type {
 import {
   BaseAddon,
   defineAddonMigrations,
-  CAMSTACK_APP_LINK_ORIGIN,
+  DOMINEVO_APP_LINK_ORIGIN,
   checkRoleAddress,
   EventCategory,
   errMsg,
@@ -231,7 +231,7 @@ interface LocalNetworkConfig {
   readonly rememberedPublicEndpointUrl: string
   readonly rememberedPublicEndpointAddon: string
   /**
-   * Advertise this hub over mDNS (`_camstack._tcp`, D838) so `dominevo login`
+   * Advertise this hub over mDNS (`_dominevo._tcp`, D838) so `dominevo login`
    * finds it. On by default; needs UDP 5353 multicast to reach the LAN.
    */
   readonly mdnsAdvertise: boolean
@@ -926,7 +926,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
                 'Advertised to the viewer instead of the raw LAN IP, and added to the certificate SAN. Requires this name to resolve on the LAN (router DNS, mDNS, or a hosts file). Leave empty to keep using the IP.',
               descriptionKey: 'server:globalSettings.s_local-access.localHostname.description',
               maxLength: 253,
-              placeholder: 'camstack.lan',
+              placeholder: 'dominevo.lan',
             }),
           ],
         },
@@ -1516,7 +1516,7 @@ export interface LanHttpAdvertisement {
 export function appLinkEndpoint(): ConnectionEndpoint {
   return {
     label: 'Dominevo app link',
-    baseUrl: CAMSTACK_APP_LINK_ORIGIN,
+    baseUrl: DOMINEVO_APP_LINK_ORIGIN,
     kind: 'app-link',
     interfaceKind: 'public',
     plausible: true,

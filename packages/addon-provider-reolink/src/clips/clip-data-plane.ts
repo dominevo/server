@@ -12,7 +12,7 @@
  * ## The 204 contract
  *
  * A missing thumbnail is never a blank tile and never a hung request. The
- * route answers `204` with `x-camstack-reason` — `queue-full`, `sleeping`,
+ * route answers `204` with `x-dominevo-reason` — `queue-full`, `sleeping`,
  * `camera-refused`, `no-keyframe` — because a queue overflow and a sleeping
  * camera are two different operator actions and the tile has room to say
  * which. Waiting instead would hold a request open behind a camera that is
@@ -22,8 +22,8 @@
  * `queue-full` and `camera-backoff` mean the still is still coming, the rest
  * mean it will not. The branch that refused decides — nothing here maps a code
  * to a disposition, and no client parses one out of the prose — and the answer
- * travels as its own headers (`x-camstack-reason-code`,
- * `x-camstack-disposition`, plus `retry-after` on a deferred one) beside the
+ * travels as its own headers (`x-dominevo-reason-code`,
+ * `x-dominevo-disposition`, plus `retry-after` on a deferred one) beside the
  * prose, which stays verbatim because a `camera-refused` is only ever
  * explained by the camera's own words.
  *

@@ -7,7 +7,7 @@
  * download progress, alerts, and detection events.
  *
  * The transport contract:
- *   `ctx.eventBus.emit(event)` → `broker.broadcast('camstack.evt.<category>', event)`
+ *   `ctx.eventBus.emit(event)` → `broker.broadcast('dominevo.evt.<category>', event)`
  *   → hub `$event-bus` service wildcard handler → shared bus subscriber.
  *
  * Layers tested per node:
@@ -130,7 +130,7 @@ describe('Cluster event delivery — production TCP topology (hub + 2 agents)', 
 
   // Former "layer 1" (direct `broker.call('$hub.event')`) removed — the
   // action no longer exists. Cross-node emits flow exclusively through
-  // `broker.broadcast('camstack.evt.<category>', ...)` → `$event-bus` now.
+  // `broker.broadcast('dominevo.evt.<category>', ...)` → `$event-bus` now.
 
   it('layer 2: ctx.eventBus.emit from each agent (via createBrokerEventBus) reaches hub $event-bus subscriber', async () => {
     if (!(await checkTcpAvailable())) return
@@ -157,7 +157,7 @@ describe('Cluster event delivery — production TCP topology (hub + 2 agents)', 
     )
 
     // `$event-bus` must be registered before `broker.start()` so the
-    // Moleculer discovery handshake propagates the `camstack.evt.**`
+    // Moleculer discovery handshake propagates the `dominevo.evt.**`
     // subscription. The hub subscriber captures every event that lands
     // here — the per-category transport replacing the removed
     // `$hub.event` action.
@@ -257,7 +257,7 @@ describe('Cluster event delivery — production TCP topology (hub + 2 agents)', 
     )
 
     // Register `$event-bus` on every broker before start so Moleculer
-    // advertises the `camstack.evt.**` subscription during the TCP
+    // advertises the `dominevo.evt.**` subscription during the TCP
     // discovery handshake.
     registerEventBusService(hub)
     registerEventBusService(agentA)

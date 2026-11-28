@@ -212,7 +212,7 @@ export interface SeedScanFs {
  * The image seed trees: `/opt/<name>/node_modules`.
  *
  * Enumerated rather than hardcoded because their names have changed with the
- * image layout (`camstack-hub`, `camstack-seed-framework`, …) and a hardcoded
+ * image layout (`dominevo-hub`, `dominevo-seed-framework`, …) and a hardcoded
  * list would quietly stop finding the copy it was written for. Returns empty
  * when `/opt` does not exist, which is every dev machine.
  */

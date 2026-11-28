@@ -7,7 +7,7 @@ import { EVENT_TAXONOMY, colorForKind } from '../event-taxonomy.js'
 import {
   DISPLAY_PRESETS,
   PaletteRejectedError,
-  bundledCamstack,
+  bundledDominevo,
   paintHex,
   paletteFromInput,
   paletteFromStored,
@@ -20,7 +20,7 @@ import { PALETTE_MIN_DELTA_E_MARK, deltaE00 } from '../palette-cie.js'
 
 describe('display palette presets', () => {
   it('accepts Dominevo, high contrast and the colour-blind preset', () => {
-    expect(DISPLAY_PRESETS.map((row) => row.id)).toEqual(['camstack', 'high-contrast', 'okabe-ito'])
+    expect(DISPLAY_PRESETS.map((row) => row.id)).toEqual(['dominevo', 'high-contrast', 'okabe-ito'])
     for (const row of DISPLAY_PRESETS) {
       const verdict = validatePalette(row.swatches, row.fallbacks)
       expect(verdict.ok, row.id).toBe(true)
@@ -28,7 +28,7 @@ describe('display palette presets', () => {
   })
 
   it('keeps the Dominevo anchors the viewer already shipped', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     expect(ready.swatches.person).toEqual({ form: 'solid', hex: '#11a64c' })
     expect(ready.swatches.vehicle).toEqual({ form: 'solid', hex: '#3b82f6' })
     expect(ready.swatches.animal).toEqual({ form: 'solid', hex: '#ea6a09' })
@@ -45,7 +45,7 @@ describe('display palette presets', () => {
   })
 
   it('paints an audio leaf with the audio colour, and an unknown kind from the fallbacks', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     expect(paintHex(ready.swatches, ready.fallbacks, 'audio-dog')).toBe('#059eb8')
     expect(paintHex(ready.swatches, ready.fallbacks, 'AUDIO-Speech')).toBe('#059eb8')
     const unknown = paintHex(ready.swatches, ready.fallbacks, 'unicorn')
@@ -56,7 +56,7 @@ describe('display palette presets', () => {
 
 describe('validatePalette', () => {
   it('names the pair when two entries share a colour', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     const person = ready.swatches.person
     if (person === undefined) throw new Error('person missing')
     const swatches = { ...ready.swatches, vehicle: person }
@@ -72,7 +72,7 @@ describe('validatePalette', () => {
   })
 
   it('refuses a heatmap handle that clears ΔE 7 but still reads as the live cursor', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     const live = ready.swatches.live
     if (live === undefined) throw new Error('live missing')
     const swatches = {
@@ -103,7 +103,7 @@ describe('validatePalette', () => {
   })
 
   it('names the background when an entry fails 3:1', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     const swatches = {
       ...ready.swatches,
       live: { form: 'solid' as const, hex: '#0c0a09' },
@@ -126,7 +126,7 @@ describe('paletteFromInput / paletteFromStored', () => {
     expect(paletteFromStored(storedFromReady(chosen, {}))).toEqual(chosen)
 
     const custom = paletteFromInput({
-      presetId: 'camstack',
+      presetId: 'dominevo',
       overrides: { face: { form: 'solid', hex: '#1f6e6a' } },
     })
     expect(custom.customized).toBe(true)
@@ -137,13 +137,13 @@ describe('paletteFromInput / paletteFromStored', () => {
   })
 
   it('refuses a custom pair and names it', () => {
-    const person = bundledCamstack().swatches.person
+    const person = bundledDominevo().swatches.person
     if (person === undefined) throw new Error('person missing')
-    expect(() => paletteFromInput({ presetId: 'camstack', overrides: { cat: person } })).toThrow(
+    expect(() => paletteFromInput({ presetId: 'dominevo', overrides: { cat: person } })).toThrow(
       PaletteRejectedError,
     )
     try {
-      paletteFromInput({ presetId: 'camstack', overrides: { cat: person } })
+      paletteFromInput({ presetId: 'dominevo', overrides: { cat: person } })
     } catch (err) {
       expect(err).toBeInstanceOf(PaletteRejectedError)
       if (err instanceof PaletteRejectedError) {
@@ -154,21 +154,21 @@ describe('paletteFromInput / paletteFromStored', () => {
   })
 
   it('treats an empty store as the unconfigured Dominevo preset', () => {
-    expect(paletteFromStored({})).toEqual(bundledCamstack())
+    expect(paletteFromStored({})).toEqual(bundledDominevo())
     expect(paletteFromStored(undefined)).toMatchObject({ status: 'ready', source: 'unconfigured' })
   })
 
   it('does not report the default when the stored blob is unreadable', () => {
-    const broken = paletteFromStored({ presetId: 'camstack', overrides: { person: 'green' } })
+    const broken = paletteFromStored({ presetId: 'dominevo', overrides: { person: 'green' } })
     expect(broken.status).toBe('unknown')
     if (broken.status === 'unknown') expect(broken.reason).toContain('unreadable')
-    expect(broken).not.toEqual(bundledCamstack())
+    expect(broken).not.toEqual(bundledDominevo())
   })
 
   it('does not report the default when the stored palette fails the rule', () => {
-    const person = bundledCamstack().swatches.person
+    const person = bundledDominevo().swatches.person
     const broken = paletteFromStored({
-      presetId: 'camstack',
+      presetId: 'dominevo',
       overrides: { vehicle: person },
     })
     expect(broken.status).toBe('unknown')
@@ -178,7 +178,7 @@ describe('paletteFromInput / paletteFromStored', () => {
 
 describe('taxonomy colours come from the bundled palette', () => {
   it('paints every kind with the palette, and audio leaves share audio', () => {
-    const ready = bundledCamstack()
+    const ready = bundledDominevo()
     for (const entry of Object.values(EVENT_TAXONOMY)) {
       expect(entry.color, entry.kind).toBe(paintHex(ready.swatches, ready.fallbacks, entry.kind))
       expect(colorForKind(entry.kind)).toBe(entry.color)

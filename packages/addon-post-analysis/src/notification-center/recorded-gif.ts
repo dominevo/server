@@ -186,7 +186,7 @@ export function buildRecordedGifPorts(input: NcRecordedGifPortsInput): NcRecorde
         )
       }),
     writeTemp: (bytes) =>
-      stageTempClip(path.join(os.tmpdir(), `camstack-nc-gif-${randomUUID()}.mp4`), bytes, {
+      stageTempClip(path.join(os.tmpdir(), `dominevo-nc-gif-${randomUUID()}.mp4`), bytes, {
         write: (file, data) => fs.writeFile(file, data),
         remove: (file) => fs.rm(file, { force: true }),
       }),
@@ -206,7 +206,7 @@ export interface NcTempClipIo {
  *
  * The path is named BEFORE the write, because a write can create the file and
  * then fail (ENOSPC half-way): the caller's `finally` only knows a path the
- * write RETURNED, so a partial `camstack-nc-gif-*.mp4` used to stay in the temp
+ * write RETURNED, so a partial `dominevo-nc-gif-*.mp4` used to stay in the temp
  * directory for good. The write's error is re-thrown — the caller names it
  * (`stage-failed`, tagged per camera). A removal that ALSO fails is a real leak
  * and rides in that same error's message, so it reaches that one line rather

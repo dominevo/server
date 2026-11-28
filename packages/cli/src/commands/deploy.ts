@@ -219,7 +219,7 @@ export function resolveAddonPath(arg: string): string | null {
   const absolute = path.resolve(arg)
   if (fs.existsSync(absolute)) return absolute
   // Workspace shorthand: try `packages/addon-<arg>` and `packages/<arg>`
-  // relative to current working directory. Matches the camstack monorepo
+  // relative to current working directory. Matches the dominevo monorepo
   // convention (addon-<name>) plus core/agent/etc. fallbacks.
   for (const candidate of [
     path.resolve('packages', `addon-${arg}`),
@@ -279,7 +279,7 @@ export async function resolveAddonPathInteractive(arg: string): Promise<string> 
   if (candidates.length === 1) {
     const only = candidates[0]!
     console.log(
-      `[camstack] Auto-selected ${only.name} (${path.relative(cwdAbs, only.path) || '.'}, matched by ${only.matchedBy})`,
+      `[dominevo] Auto-selected ${only.name} (${path.relative(cwdAbs, only.path) || '.'}, matched by ${only.matchedBy})`,
     )
     return only.path
   }
@@ -329,7 +329,7 @@ function readBuildScript(addonDir: string, scriptName: string): string | null {
  * and makes long builds feel frozen.
  */
 function buildAddon(addonDir: string, scriptName: string): void {
-  console.log(`[camstack] Building (npm run ${scriptName}) in ${addonDir}...`)
+  console.log(`[dominevo] Building (npm run ${scriptName}) in ${addonDir}...`)
   try {
     execSync(`npm run ${scriptName}`, {
       cwd: addonDir,
@@ -351,7 +351,7 @@ function packAddon(addonDir: string): { readonly tgzPath: string; readonly clean
   if (!fs.existsSync(pkgJsonPath)) {
     throw new Error(`No package.json found in: ${addonDir}`)
   }
-  console.log(`[camstack] Packing addon from ${addonDir}...`)
+  console.log(`[dominevo] Packing addon from ${addonDir}...`)
   const packOutput = execSync('npm pack --json 2>/dev/null || npm pack', {
     cwd: addonDir,
     encoding: 'utf8',
@@ -370,7 +370,7 @@ function packAddon(addonDir: string): { readonly tgzPath: string; readonly clean
   if (!fs.existsSync(tgzPath)) {
     throw new Error(`Expected tgz file not found: ${tgzPath}`)
   }
-  console.log(`[camstack] Packed: ${tgzFilename}`)
+  console.log(`[dominevo] Packed: ${tgzFilename}`)
   return {
     tgzPath,
     cleanup: () => {
@@ -453,7 +453,7 @@ async function uploadToTarget(args: {
   // this CLI printed a tick against that agent's label. Small tarballs arrived in
   // one chunk and worked, which is why it looked intermittent. Leading fields are
   // parsed before the file part exists, on any server version.
-  const boundary = `----camstackcli${randomBytes(16).toString('hex')}`
+  const boundary = `----dominevocli${randomBytes(16).toString('hex')}`
   const CRLF = '\r\n'
   const parts: Buffer[] = []
   const appendField = (name: string, value: string): void => {
@@ -566,7 +566,7 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
         )
       } else {
         console.log(
-          `[camstack] No "${scriptName}" script — skipping build (use --build force to require one).`,
+          `[dominevo] No "${scriptName}" script — skipping build (use --build force to require one).`,
         )
       }
     }
@@ -591,9 +591,9 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
           targets.push({ nodeId: a.id, label: `${a.name} (${a.id})` })
         }
         if (agents.length === 0) {
-          console.log('[camstack] --cluster: no online agents found, pushing to hub only')
+          console.log('[dominevo] --cluster: no online agents found, pushing to hub only')
         } else {
-          console.log(`[camstack] --cluster: pushing to hub + ${agents.length} online agent(s)`)
+          console.log(`[dominevo] --cluster: pushing to hub + ${agents.length} online agent(s)`)
         }
       } catch (err) {
         // `--cluster` means "every node". If we cannot even ASK which nodes
@@ -616,7 +616,7 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
     const outcomes: { target: string; ok: boolean; detail: string }[] = []
     let propagating = false
     for (const t of targets) {
-      console.log(`[camstack] → Deploying ${path.basename(tgzPath)} to ${t.label}...`)
+      console.log(`[dominevo] → Deploying ${path.basename(tgzPath)} to ${t.label}...`)
       // Retry the upload itself through transient network errors — a core/
       // system deploy self-bounces the upload handler, so the request can
       // fail with `fetch failed` while the hub is mid-restart.
@@ -634,7 +634,7 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
           delayMs: 3_000,
           onRetry: (attempt, err) =>
             console.log(
-              `[camstack]   … ${t.label} unreachable (hub bouncing?), retry ${attempt}/4: ${err instanceof Error ? err.message : String(err)}`,
+              `[dominevo]   … ${t.label} unreachable (hub bouncing?), retry ${attempt}/4: ${err instanceof Error ? err.message : String(err)}`,
             ),
         },
       )
@@ -642,34 +642,34 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
       if (misrouted) {
         // A deploy that landed on a node nobody asked for is a FAILURE, not a
         // tick with a footnote.
-        console.error(`[camstack]   ✗ ${t.label}: ${misrouted}`)
+        console.error(`[dominevo]   ✗ ${t.label}: ${misrouted}`)
         outcomes.push({ target: t.label, ok: false, detail: misrouted })
       } else if (result.success) {
         if (result.propagatingToAgentsInBackground === true) propagating = true
         const { detail, warning } = describeDeployOutcome(result, t.nodeId !== undefined)
-        console.log(`[camstack]   ✓ ${t.label}: ${detail}`)
-        if (warning) console.warn(`[camstack]   ⚠ ${t.label}: ${warning}`)
+        console.log(`[dominevo]   ✓ ${t.label}: ${detail}`)
+        if (warning) console.warn(`[dominevo]   ⚠ ${t.label}: ${warning}`)
         outcomes.push({ target: t.label, ok: true, detail })
       } else {
         const detail = result.error ?? 'unknown'
-        console.error(`[camstack]   ✗ ${t.label}: ${detail}`)
+        console.error(`[dominevo]   ✗ ${t.label}: ${detail}`)
         outcomes.push({ target: t.label, ok: false, detail })
       }
     }
 
     const failed = outcomes.filter((o) => !o.ok)
     if (failed.length > 0) {
-      console.error(`[camstack] ${failed.length}/${outcomes.length} target(s) failed`)
+      console.error(`[dominevo] ${failed.length}/${outcomes.length} target(s) failed`)
       process.exit(1)
     }
-    console.log(`[camstack] ✓ Deployed to ${outcomes.length} target(s)`)
+    console.log(`[dominevo] ✓ Deployed to ${outcomes.length} target(s)`)
     if (propagating) {
       // Never let the tick above stand for the agents: it does not cover them.
       console.log(
-        '[camstack]   … agents are updated in the BACKGROUND and are NOT covered by the ✓ above.',
+        '[dominevo]   … agents are updated in the BACKGROUND and are NOT covered by the ✓ above.',
       )
       console.log(
-        '[camstack]     Confirm with: hub log line `propagation done` (per-agent success/error).',
+        '[dominevo]     Confirm with: hub log line `propagation done` (per-agent success/error).',
       )
     }
 
@@ -677,16 +677,16 @@ export async function deployAddon(addonPath: string, opts: DeployOptions): Promi
     // is serving again. Makes `deploy` safe to chain in a headless pipeline
     // (deploy → reload → verify) — a node that never recovers fails the run.
     if (opts.verify !== false) {
-      process.stdout.write('[camstack] Verifying hub health')
+      process.stdout.write('[dominevo] Verifying hub health')
       const healthy = await verifyHubHealthy(opts.serverUrl, { attempts: 20, delayMs: 1_500 })
       process.stdout.write('\n')
       if (!healthy) {
         console.error(
-          '[camstack] ✗ Hub did not report healthy after deploy (still bouncing or failed to restart)',
+          '[dominevo] ✗ Hub did not report healthy after deploy (still bouncing or failed to restart)',
         )
         process.exit(1)
       }
-      console.log('[camstack] ✓ Hub healthy')
+      console.log('[dominevo] ✓ Hub healthy')
     }
   } finally {
     if (cleanup) cleanup()

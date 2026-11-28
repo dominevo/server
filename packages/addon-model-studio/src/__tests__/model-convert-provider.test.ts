@@ -18,7 +18,7 @@ it('downloads onnx, runs convert, builds an entry with validated artifacts', asy
         precision: 'fp16' as const,
         sizeMB: 9,
         validated: true,
-        files: ['camstack-custom-yolo.xml', 'camstack-custom-yolo.bin'],
+        files: ['dominevo-custom-yolo.xml', 'dominevo-custom-yolo.bin'],
       },
     ],
   }))
@@ -37,8 +37,8 @@ it('downloads onnx, runs convert, builds an entry with validated artifacts', asy
   })
   expect(downloadOnnx).toHaveBeenCalled()
   expect(runConvert).toHaveBeenCalled()
-  expect(result.entry.formats.openvino?.url).toContain('camstack-custom-yolo.xml')
-  expect(result.entry.formats.openvino?.files).toEqual(['camstack-custom-yolo.bin'])
+  expect(result.entry.formats.openvino?.url).toContain('dominevo-custom-yolo.xml')
+  expect(result.entry.formats.openvino?.files).toEqual(['dominevo-custom-yolo.bin'])
   expect(result.artifacts[0]?.validated).toBe(true)
 })
 
@@ -58,7 +58,7 @@ it('preserves metadata.classMap on the converted catalog entry', async () => {
           precision: 'fp16' as const,
           sizeMB: 9,
           validated: true,
-          files: ['camstack-custom-yolo.xml', 'camstack-custom-yolo.bin'],
+          files: ['dominevo-custom-yolo.xml', 'dominevo-custom-yolo.bin'],
         },
       ],
     }),

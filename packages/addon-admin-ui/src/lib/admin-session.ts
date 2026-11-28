@@ -3,7 +3,7 @@
  * rotating refresh token, kept in localStorage and refreshed before the
  * access token expires (`SessionKeeper` from the SDK).
  *
- * The access token stays under `camstack_admin_token` — the key every other
+ * The access token stays under `dominevo_admin_token` — the key every other
  * reader in this app (media URLs, uploads, terminals) already uses — and each
  * refresh rewrites it, re-mirrors it into the httpOnly session cookie, and
  * swaps it onto the live System. Only a hub REFUSAL of the refresh signs the
@@ -13,9 +13,9 @@ import { SessionKeeper, type SessionTokens } from '@dominevo/sdk'
 import { getSystem } from './backend'
 import { hubPath } from './mount'
 
-export const ACCESS_TOKEN_KEY = 'camstack_admin_token'
-export const REFRESH_TOKEN_KEY = 'camstack_admin_refresh'
-const ACCESS_EXPIRES_KEY = 'camstack_admin_token_expires'
+export const ACCESS_TOKEN_KEY = 'dominevo_admin_token'
+export const REFRESH_TOKEN_KEY = 'dominevo_admin_refresh'
+const ACCESS_EXPIRES_KEY = 'dominevo_admin_token_expires'
 
 function read(key: string): string | null {
   try {

@@ -56,7 +56,7 @@ describe('Home Assistant exposed name', () => {
   it('names the device per connection and keeps its key', async () => {
     const names = await namesByBroker(store({ 'ha-a': 'Cancello' }), 7, ['ha-a', 'ha-b'])
     const dev: HaDeviceBlock = {
-      ids: ['camstack_7'],
+      ids: ['dominevo_7'],
       name: 'Gate cam',
       mf: 'Dominevo',
       mdl: 'camera',
@@ -98,7 +98,7 @@ describe('Home Assistant exposed name', () => {
       ['ha-b', recordingClient('ha-b', sent)],
     ])
     const dev: HaDeviceBlock = {
-      ids: ['camstack_7'],
+      ids: ['dominevo_7'],
       name: 'Gate cam',
       mf: 'Dominevo',
       mdl: 'camera',
@@ -108,7 +108,7 @@ describe('Home Assistant exposed name', () => {
         {
           deviceId: 7,
           brokerIds: ['ha-a', 'ha-b', 'ha-gone'],
-          plan: { deviceKey: 'camstack_7', cmps: {}, dev },
+          plan: { deviceKey: 'dominevo_7', cmps: {}, dev },
           exposedNames: new Map([['ha-a', 'Cancello']]),
         },
       ],
@@ -118,8 +118,8 @@ describe('Home Assistant exposed name', () => {
     )
     expect(delivered).toBe(true)
     expect(sent).toEqual([
-      { brokerId: 'ha-a', deviceKey: 'camstack_7', dev: { ...dev, name: 'Cancello' } },
-      { brokerId: 'ha-b', deviceKey: 'camstack_7', dev },
+      { brokerId: 'ha-a', deviceKey: 'dominevo_7', dev: { ...dev, name: 'Cancello' } },
+      { brokerId: 'ha-b', deviceKey: 'dominevo_7', dev },
     ])
   })
 

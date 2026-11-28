@@ -63,7 +63,7 @@ const FUSED_NMS_ENTRY: ModelCatalogEntry = {
   description: 'plus catalog style YOLO-NAS (fused NMS export)',
   formats: {
     onnx: {
-      url: 'camstack-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
+      url: 'dominevo-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
       sizeMB: 49,
     },
   },

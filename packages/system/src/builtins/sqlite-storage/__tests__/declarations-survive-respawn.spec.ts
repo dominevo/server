@@ -61,7 +61,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 async function tmpDb(): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'decl-respawn-'))
   tmpDirs.push(dir)
-  return path.join(dir, 'camstack.db')
+  return path.join(dir, 'dominevo.db')
 }
 
 describe('collection declarations survive a backend respawn', () => {

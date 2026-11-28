@@ -320,7 +320,7 @@ jobs:
       # server declares the addons published beside it and the wrapper
       # minimums. Runs AFTER the bump so it reads the versions that ship, and
       # before the build so the stamp is inside the tarball.
-      - name: Stamp minimum versions (camstack.requires)
+      - name: Stamp minimum versions (dominevo.requires)
         if: steps.detect.outputs.packages != '' && github.event.inputs.dry_run != 'true'
         run: node scripts/ci/stamp-requires.mjs "${{ steps.detect.outputs.packages }}"
 

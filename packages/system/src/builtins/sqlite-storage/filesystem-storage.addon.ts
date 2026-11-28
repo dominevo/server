@@ -38,7 +38,7 @@ export class FilesystemStorageAddon extends BaseAddon<FilesystemStorageConfig> {
 
   constructor() {
     super({
-      rootPath: 'camstack-data',
+      rootPath: 'dominevo-data',
       // Default allowed roots browsing is sandboxed to on THIS node. Operators
       // extend per node via the addon store. Defaults cover the data dir's
       // parent + common external-mount points.

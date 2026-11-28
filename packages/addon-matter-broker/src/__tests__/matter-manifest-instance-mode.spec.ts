@@ -10,7 +10,7 @@ import { matterConnectionsEntryKind } from '../broker-record-kinds.js'
 import { buildMatterInstances } from '../matter-instances.js'
 
 interface Manifest {
-  readonly camstack: { readonly addons: readonly { readonly instanceMode?: string }[] }
+  readonly dominevo: { readonly addons: readonly { readonly instanceMode?: string }[] }
 }
 
 describe('matter instance mode', () => {
@@ -24,6 +24,6 @@ describe('matter instance mode', () => {
 
     const described = await instances.describe()
 
-    expect(manifest.camstack.addons[0]?.instanceMode).toBe(described.instanceMode)
+    expect(manifest.dominevo.addons[0]?.instanceMode).toBe(described.instanceMode)
   })
 })

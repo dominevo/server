@@ -7,10 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from camstack_train.events import Emitter
-from camstack_train.manifest import failed_result
-from camstack_train.result_model import TrainingResult
-from camstack_train.run import Deps, run_job
+from dominevo_train.events import Emitter
+from dominevo_train.manifest import failed_result
+from dominevo_train.result_model import TrainingResult
+from dominevo_train.run import Deps, run_job
 
 from .fakes import FakeToolchain, detector_factory, fake_fetch, fake_trainer
 from .test_run import setup

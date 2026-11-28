@@ -14,9 +14,9 @@
  *
  * ## Three headers, one of which decides everything (D563)
  *
- * `x-camstack-reason-code` is the token the tile keys its words on,
- * `x-camstack-reason` is the camera's own prose, and
- * `x-camstack-disposition` says whether to come back. This module reads them;
+ * `x-dominevo-reason-code` is the token the tile keys its words on,
+ * `x-dominevo-reason` is the camera's own prose, and
+ * `x-dominevo-disposition` says whether to come back. This module reads them;
  * it does not classify them. A response with no disposition — every
  * provider-reolink build before D563 — is FINAL, which is precisely the
  * behaviour that shipped.

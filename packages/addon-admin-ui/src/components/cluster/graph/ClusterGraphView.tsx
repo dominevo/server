@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 const NODE_TYPES = { nodeBox: NodeBox } as const
 
 /** localStorage key for the user-dragged cluster-graph node layout. */
-const LAYOUT_STORAGE_KEY = 'camstack-cluster-graph-layout'
+const LAYOUT_STORAGE_KEY = 'dominevo-cluster-graph-layout'
 
 const NODE_WIDTH = 360
 const NODE_HEIGHT_ESTIMATE = 300

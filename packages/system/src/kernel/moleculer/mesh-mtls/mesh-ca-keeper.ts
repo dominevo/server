@@ -11,7 +11,7 @@ export type MeshCaState =
   | { readonly state: 'ready'; readonly ca: MeshCaSigner }
   | { readonly state: 'unavailable'; readonly reason: string }
 
-const SLOT = Symbol.for('camstack.mesh.ca')
+const SLOT = Symbol.for('dominevo.mesh.ca')
 const NOT_LOADED: MeshCaState = { state: 'unavailable', reason: 'not-loaded' }
 
 function isState(value: unknown): value is MeshCaState {

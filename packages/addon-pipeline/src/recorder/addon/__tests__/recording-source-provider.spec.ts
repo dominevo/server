@@ -19,7 +19,7 @@
  */
 import { recordingsLocationOfMode } from '../roots.js'
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
-import { RECORDING_SOURCE_CAMSTACK } from '@dominevo/types'
+import { RECORDING_SOURCE_DOMINEVO } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { RecordingIndex } from '../../recording-index.js'
 import type { SegmentStore } from '../../segment-store.js'
@@ -144,7 +144,7 @@ describe('buildRecordingSourceProvider — listSources', () => {
     expect(rows).toHaveLength(1)
     // The picker's default IS this value. A row spelling anything else would
     // leave every surface needing a first-row fallback.
-    expect(rows[0]?.source).toBe(RECORDING_SOURCE_CAMSTACK)
+    expect(rows[0]?.source).toBe(RECORDING_SOURCE_DOMINEVO)
     expect(rows[0]?.availability.state).toBe('ok')
   })
 

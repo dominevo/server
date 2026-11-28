@@ -154,7 +154,7 @@ function hubTrpc(opts?: {
               {
                 id: 'yolo26n',
                 name: 'YOLO26 Nano',
-                provider: 'camstack',
+                provider: 'dominevo',
                 formats:
                   nodeId === 'agent-a'
                     ? { onnx: fmt('missing', 10) }
@@ -163,7 +163,7 @@ function hubTrpc(opts?: {
               {
                 id: 'yolov9m-320-int8',
                 name: 'YOLOv9m 320 INT8',
-                provider: 'camstack',
+                provider: 'dominevo',
                 formats: {
                   openvino: fmt(nodeId === 'agent-a' ? 'missing' : 'current', 20, 'int8'),
                 },
@@ -185,7 +185,7 @@ function hubTrpc(opts?: {
               {
                 id: 'auraface-r100',
                 name: 'AuraFace R100',
-                provider: 'camstack',
+                provider: 'dominevo',
                 formats: { onnx: fmt('current', 261), openvino: fmt('current', 131) },
               },
             ],
@@ -239,7 +239,7 @@ function hubTrpc(opts?: {
                     provider: 'custom',
                     formats: {
                       onnx: {
-                        url: 'camstack-local://my-custom/a.onnx',
+                        url: 'dominevo-local://my-custom/a.onnx',
                         sizeMB: 3,
                         runtimes: ['python'],
                       },

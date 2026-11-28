@@ -26,7 +26,7 @@ import { AddonInstaller, shouldSkipClosureProvidedSeed } from '../addon-installe
 let addonsDir: string
 
 beforeEach(() => {
-  addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-bootstrap-'))
+  addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-bootstrap-'))
 })
 afterEach(() => {
   fs.rmSync(addonsDir, { recursive: true, force: true })

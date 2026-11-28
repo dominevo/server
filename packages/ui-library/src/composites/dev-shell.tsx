@@ -29,7 +29,7 @@ import { useUiText } from '../contexts/ui-text'
 import { applyFleetQueryDefaults } from '../lib/fleet-query-defaults'
 import { LoginForm } from './login-form'
 
-const STORAGE_KEY = 'camstack_dev_token'
+const STORAGE_KEY = 'dominevo_dev_token'
 
 export interface DevShellProps {
   children: (props: { trpc: TRPCClient<AppRouter>; theme: UseThemeModeReturn }) => ReactNode

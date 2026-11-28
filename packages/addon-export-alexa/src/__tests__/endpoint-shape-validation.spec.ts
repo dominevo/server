@@ -244,7 +244,7 @@ describe("R4: the object-detection scenarios declare exactly Amazon's documented
 describe('the validator catches what Amazon rejects', () => {
   const base: AlexaEndpoint = {
     endpointId: '1',
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'd',
     friendlyName: 'Cam',
     displayCategories: ['CAMERA'],

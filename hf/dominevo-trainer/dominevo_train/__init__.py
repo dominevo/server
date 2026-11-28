@@ -2,7 +2,7 @@
 
 The hub never imports this package. It talks to it through files only:
 ``job.json`` + ``dataset.tar`` in, ``bundle.tar`` + ``result.json`` out, and
-``CAMSTACK_EVENT`` lines on stdout. Ultralytics (AGPL-3.0) is imported only by
+``DOMINEVO_EVENT`` lines on stdout. Ultralytics (AGPL-3.0) is imported only by
 ``train_det`` and the export steps, inside this image.
 """
 

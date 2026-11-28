@@ -29,7 +29,7 @@ It is not the folder `docs/benchmarks/*` (hand-run evaluation records).
 The **static Auto-tune latency table** (`detector-latency.json` /
 `DETECTOR_PERF`, D745) is a different measurement: single-request warm median
 via `runPipelineTest`, one column at a time. Procedure:
-skill `camstack-benchmark-detection` and
+skill `dominevo-benchmark-detection` and
 `scripts/bench-detector-latency-column.mjs`. A `runPipelineTest` call loads its
 models into a benchmark pool of its own, never the live detection pool (D910,
 [detection-execution.md](detection-execution.md)); the pool is kept between calls,
@@ -125,7 +125,7 @@ shares (`onResultsWritten` → `benchmark-results:<node>`).
 ## The measurement
 
 Frames are decoded **once** into RAM at 640×360: the bench clip
-(`camstack-bench-v1`, one frame per second, 114 frames) when its pinned
+(`dominevo-bench-v1`, one frame per second, 114 frames) when its pinned
 sha256 matches, else the executor's reference images; the run says which.
 Every dispatch takes the next frame, so content and detail-plane work vary.
 
@@ -204,7 +204,7 @@ All admin.
 
 ## The bench clip
 
-`scripts/bench-clip/build-bench-clip.sh` builds `camstack-bench-v1` from
+`scripts/bench-clip/build-bench-clip.sh` builds `dominevo-bench-v1` from
 CC BY / CC0 / public-domain sources (MEVA, Wikimedia Commons) plus a
 fictional plate drawn on a MEVA car; `NOTICE.md` is the attribution and
 `bench-manifest.json` the segment list. The H.264 build is uploaded to the HF
@@ -227,7 +227,7 @@ checked in for the cloud-training plan (P5). It replaces the scripts of the
 
 - **Ground truth**: the hub's annotated export (`annotations.json` v2), only
   frames the operator marked complete. A pseudo ground truth from two teacher
-  detectors (`camstack_eval/pseudo_gt.py`) follows the shape of the
+  detectors (`dominevo_eval/pseudo_gt.py`) follows the shape of the
   2026-10-07 rule; its thresholds are defaults chosen here, not that run's.
 - **Pipeline-identical**: the letterbox and the YOLO decode are IMPORTED from
   `packages/addon-pipeline/python` (pool floor 0.05, NMS IoU 0.45), never

@@ -42,7 +42,7 @@ function makeTgz(tmpRoot: string, manifest: TgzManifest): string {
         version: manifest.version,
         main: 'dist/index.js',
         ...(manifest.dependencies ? { dependencies: manifest.dependencies } : {}),
-        camstack: {
+        dominevo: {
           addons: [
             {
               id: manifest.name.replace('@dominevo/', ''),
@@ -72,7 +72,7 @@ describe('AddonInstaller.installFromTgz — @dominevo/* dep stripping', () => {
   let installer: AddonInstaller
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tgz-strip-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tgz-strip-'))
     addonsDir = path.join(tmpRoot, 'addons')
     fs.mkdirSync(addonsDir, { recursive: true })
     installer = new AddonInstaller({ addonsDir })

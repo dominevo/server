@@ -3,7 +3,7 @@
  * built by `oauthLandingUrl` in `@dominevo/types`): where the page returns to,
  * and how a popup hands its outcome back to the window that opened it.
  *
- * The hand-back reuses the broker popup's message (`camstack:broker-oauth`),
+ * The hand-back reuses the broker popup's message (`dominevo:broker-oauth`),
  * so the opener's existing `watchBrokerOauthPopup` refreshes broker status
  * without knowing which page the popup ended on. Same-origin only: the message
  * goes to this page's own origin, and a cross-origin or closed opener is not

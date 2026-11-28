@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "VeSync cloud-account device-provider addon for Dominevo — Levoit / Cosori air purifiers as Fan devices (power, speed, preset, child-lock, display, air-quality + filter-life sensors)",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "vesync",
     "levoit",
     "cosori",
@@ -19,7 +19,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-vesync"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -32,7 +32,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "VeSync Provider",
     "addons": [
       {

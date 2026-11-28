@@ -72,7 +72,7 @@ describe('/adaptive-probe', () => {
     const cookie = await f.inject({
       method: 'GET',
       url: '/adaptive-probe',
-      headers: { cookie: 'camstack_session=good' },
+      headers: { cookie: 'dominevo_session=good' },
     })
     await f.close()
     expect(anon.statusCode).toBe(401)

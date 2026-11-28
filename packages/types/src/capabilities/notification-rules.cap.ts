@@ -1763,7 +1763,7 @@ export type NcRulePatch = z.infer<typeof NcRulePatchSchema>
  * Keys an older client may still name in `clear` (D692 §2.3). Accepted so its saves are never
  * refused. They are no longer rule fields: `NcRuleStore.update` only strips them from the
  * STORED row, and `NcRuleStore.load` projects what a stored row still carries (D692 §9).
- * Removed one release after the viewer pin in camstack-server stops sending them.
+ * Removed one release after the viewer pin in dominevo-server stops sending them.
  */
 export const NC_RULE_RETIRED_CLEAR_KEYS = ['waitForEnhancement', 'groupIdleSec'] as const
 

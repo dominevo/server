@@ -9,7 +9,7 @@
  *
  *   1. the phone, as an EAS OTA update (`npm run update:patch` in `camstack/`);
  *   2. the browser and the DESKTOP SHELL, as the web bundle the orchestrator
- *      serves at `/viewer/camstack/` (`npm run build:orchestrator`, then
+ *      serves at `/viewer/dominevo/` (`npm run build:orchestrator`, then
  *      `dominevo deploy packages/addon-pipeline-orchestrator`);
  *   3. this repository's record of which viewer is current — the submodule pin.
  *
@@ -43,7 +43,12 @@ import { execFileSync, execSync, spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildOtaPayload, readOtaNotifyUrl, sendOtaNotification, whatsNewNotes } from './lib/ota-notify.mjs'
+import {
+  buildOtaPayload,
+  readOtaNotifyUrl,
+  sendOtaNotification,
+  whatsNewNotes,
+} from './lib/ota-notify.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const VIEWER = path.join(ROOT, 'camstack')
@@ -105,7 +110,7 @@ function hubServesLocalBundle() {
   )
   if (!fs.existsSync(localIndex)) return false
   try {
-    const served = execSync(`curl -sk --max-time 10 ${HUB}/viewer/camstack/`, {
+    const served = execSync(`curl -sk --max-time 10 ${HUB}/viewer/dominevo/`, {
       encoding: 'utf-8',
       maxBuffer: 16 * 1024 * 1024,
     })
@@ -180,17 +185,17 @@ const marker = fs.readFileSync(BUNDLE_MARKER, 'utf-8').trim()
 if (marker !== want) die(`il bundle dice ${marker}, atteso ${want}`)
 
 // ── 4. deploy ───────────────────────────────────────────────────────────────
-// The CLI reads its own saved credentials (~/.camstack) when no token is in the
+// The CLI reads its own saved credentials (~/.dominevo) when no token is in the
 // environment; a token file here used to override them and went stale unnoticed
 // ("token not recognised" on every ship). Only an explicit env token is passed on.
 say("deploy dell'orchestrator…")
-// `camstack` on PATH when installed globally; otherwise the workspace CLI build.
-const onPath = spawnSync('camstack', ['--version'], { stdio: 'ignore' }).error === undefined
+// `dominevo` on PATH when installed globally; otherwise the workspace CLI build.
+const onPath = spawnSync('dominevo', ['--version'], { stdio: 'ignore' }).error === undefined
 const localCli = path.join(ROOT, 'packages/cli/dist/cli.js')
 if (!onPath && !fs.existsSync(localCli)) {
-  die(`'camstack' non e' nel PATH e ${localCli} non esiste: npm run build -w packages/cli`)
+  die(`'dominevo' non e' nel PATH e ${localCli} non esiste: npm run build -w packages/cli`)
 }
-const [cliCmd, cliPrefix] = onPath ? ['camstack', []] : [process.execPath, [localCli]]
+const [cliCmd, cliPrefix] = onPath ? ['dominevo', []] : [process.execPath, [localCli]]
 execFileSync(
   cliCmd,
   [...cliPrefix, 'deploy', 'packages/addon-pipeline-orchestrator', '-s', HUB, '--no-verify'],
@@ -224,12 +229,26 @@ say('pin del submodule…')
 // [Unreleased] line (check-changelog-unreleased); record one with the pin.
 run(
   'npm',
-  ['run', '-s', 'changelog:add', '--', 'addon-pipeline-orchestrator', `Serves viewer ${shipped}`, '--type', 'changed'],
+  [
+    'run',
+    '-s',
+    'changelog:add',
+    '--',
+    'addon-pipeline-orchestrator',
+    `Serves viewer ${shipped}`,
+    '--type',
+    'changed',
+  ],
   ROOT,
 )
 run(
   'git',
-  ['add', 'camstack', 'packages/addon-pipeline-orchestrator/assets/viewer', 'packages/addon-pipeline-orchestrator/CHANGELOG.md'],
+  [
+    'add',
+    'camstack',
+    'packages/addon-pipeline-orchestrator/assets/viewer',
+    'packages/addon-pipeline-orchestrator/CHANGELOG.md',
+  ],
   ROOT,
 )
 run('git', ['commit', '--no-verify', '-m', `chore(viewer): pin ${shipped}`], ROOT)
@@ -238,7 +257,7 @@ run('git', ['push', 'origin', 'HEAD'], ROOT)
 // ── 7. announce it (EAS has no webhook for an update) ───────────────────────
 const notifyUrl = readOtaNotifyUrl()
 if (notifyUrl === null) {
-  say('notifica OTA saltata: ~/.camstack/zentik-ota-url assente')
+  say('notifica OTA saltata: ~/.dominevo/zentik-ota-url assente')
 } else {
   const appConfig = fs.readFileSync(path.join(VIEWER, 'app.config.ts'), 'utf-8')
   const payload = buildOtaPayload({
@@ -247,7 +266,7 @@ if (notifyUrl === null) {
     commit: head,
     notes: whatsNewNotes(whatsNew, shipped, 'it'),
     channel: 'production',
-    projectName: 'camstack',
+    projectName: 'dominevo',
     accountName: 'zentik-notifier',
     at: Date.now(),
   })

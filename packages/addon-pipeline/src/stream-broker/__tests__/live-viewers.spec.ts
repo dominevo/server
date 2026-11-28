@@ -54,7 +54,7 @@ describe('isExternalRestreamClient', () => {
   it.each([
     'recorder/102/high/3',
     'decode/102/2',
-    'camstack-rtsp-client',
+    'dominevo-rtsp-client',
     'prebuffer',
   ])('does not count our own dial (%s)', (userAgent) => {
     expect(isExternalRestreamClient({ ...external, userAgent })).toBe(false)

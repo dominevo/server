@@ -44,7 +44,7 @@ describe('buildPoolModelConfigForStep — ssd label threading', () => {
       description: 'test',
       formats: {
         tflite: {
-          url: 'camstack-local://custom-ssd-labels/custom.tflite',
+          url: 'dominevo-local://custom-ssd-labels/custom.tflite',
           sizeMB: 1,
         },
       },

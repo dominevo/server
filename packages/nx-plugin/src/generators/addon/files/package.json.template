@@ -2,7 +2,7 @@
   "name": "@dominevo/addon-<%= fileName %>",
   "version": "0.1.0",
   "description": "<%= description %>",
-  "keywords": ["camstack", "addon", "camstack-addon"],
+  "keywords": ["dominevo", "addon", "dominevo-addon"],
   "license": "MIT",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -15,7 +15,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "<%= displayName %>",
     "addons": [
       {

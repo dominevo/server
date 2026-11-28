@@ -144,7 +144,7 @@ describe('smtp-inbound broker', () => {
     const ctx = await build({ factory })
     const { id } = await ctx.instances.createInstance({ name: 'Camera mailbox' })
     const config = SmtpInboundConfigSchema.parse(await ctx.provider.getBrokerConfig({ id }))
-    expect(config.username).toMatch(/^camstack-/)
+    expect(config.username).toMatch(/^dominevo-/)
     expect(config.password.length).toBeGreaterThan(12)
   })
 
@@ -201,7 +201,7 @@ describe('smtp-inbound broker', () => {
       messageId: `m${n}`,
       receivedAt: Date.now(),
       from: 'cam@x',
-      to: 'cam-A@camstack.local',
+      to: 'cam-A@dominevo.local',
       subject: `s${n}`,
       text: '',
       attachments: [],
@@ -386,7 +386,7 @@ describe('smtp-inbound over a real SMTP session', () => {
     await expect(
       client.sendMail({
         from: 'cam@x.test',
-        to: 'cam-ZZ@camstack.local',
+        to: 'cam-ZZ@dominevo.local',
         subject: 'x',
         text: 'x',
       }),
@@ -394,7 +394,7 @@ describe('smtp-inbound over a real SMTP session', () => {
     expect(messages).toHaveLength(0)
     await client.sendMail({
       from: 'cam@x.test',
-      to: 'cam-A@camstack.local',
+      to: 'cam-A@dominevo.local',
       subject: 'Motion Detected',
       text: 'person',
     })
@@ -427,7 +427,7 @@ describe('smtp-inbound over a real SMTP session', () => {
     await expect(
       client.sendMail({
         from: 'cam@x.test',
-        to: 'cam-A@camstack.local',
+        to: 'cam-A@dominevo.local',
         subject: 'big',
         text: 'x'.repeat(50_000),
       }),
@@ -447,7 +447,7 @@ describe('smtp-inbound over a real SMTP session', () => {
     await expect(
       bad.sendMail({
         from: 'a@x.test',
-        to: 'cam-A@camstack.local',
+        to: 'cam-A@dominevo.local',
         subject: 's',
         text: 't',
       }),

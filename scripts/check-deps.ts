@@ -64,7 +64,7 @@ function findTsFiles(dir: string): string[] {
  * matched line by line — a scaffold that EMITS `import … from '@dominevo/types'`
  * inside a template string (packages/develop) is text, not a dependency.
  */
-function extractCamstackImports(file: string): Set<string> {
+function extractDominevoImports(file: string): Set<string> {
   const content = fs.readFileSync(file, 'utf-8')
   const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false)
   const imports = new Set<string>()
@@ -150,7 +150,7 @@ for (const { name, dir, pkgJsonPath } of packageDirs) {
   const allImports = new Map<string, string[]>()
 
   for (const file of tsFiles) {
-    const imports = extractCamstackImports(file)
+    const imports = extractDominevoImports(file)
     for (const imp of imports) {
       if (imp === name) continue // self-import
       if (!allImports.has(imp)) allImports.set(imp, [])

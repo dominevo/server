@@ -2,9 +2,9 @@
  * Synthetic devices — what belongs to the SERVER, exported as devices that
  * exist inside Home Assistant and nowhere else.
  *
- * They are **not camstack devices**, deliberately (operator, 2026-08-04 and
+ * They are **not dominevo devices**, deliberately (operator, 2026-08-04 and
  * again 2026-08-09). They carry rule switches, cluster monitoring and addon
- * health, none of which is a device in camstack's model; putting them in the
+ * health, none of which is a device in dominevo's model; putting them in the
  * device list would fill it with things that are not devices. So they are built
  * HERE, by the exporter, and they have no `deviceId`.
  *
@@ -23,9 +23,9 @@
  *
  * The identity rules are the same wire format as every other device
  * (`../CLAUDE.md`), with the one difference the category forces: a real device
- * is keyed on its NUMERIC id (`device_id` `camstack-<deviceId>`, `unique_id`
+ * is keyed on its NUMERIC id (`device_id` `dominevo-<deviceId>`, `unique_id`
  * `<deviceId>_<entity>`) and these have no numeric id at all, so their own
- * `synthetic-…` id is their identity — `device_id` is `camstack-<syntheticId>`
+ * `synthetic-…` id is their identity — `device_id` is `dominevo-<syntheticId>`
  * and `unique_id` is `<syntheticId>_<entity>`, built through
  * {@link syntheticDeviceKeyFor}. The ids are prefixed `synthetic-` so they can
  * never collide with a numeric key, whatever the counter reaches.
@@ -277,7 +277,7 @@ function buildComponents(
 function plan(syntheticId: string, name: string, specs: readonly SyntheticSpec[]): HaDevicePlan {
   return {
     deviceKey: syntheticDeviceKeyFor(syntheticId),
-    // `null` is the type's own word for "synthetic": these have no camstack
+    // `null` is the type's own word for "synthetic": these have no dominevo
     // device behind them, which is the whole point of the category.
     deviceId: null,
     dev: {

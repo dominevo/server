@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import {
   type AddonStoreRead,
-  bundledCamstack,
+  bundledDominevo,
   PaletteRejectedError,
   type StoredKeyRead,
   type IScopedLogger,
@@ -65,9 +65,9 @@ describe('display palette provider', () => {
     const store = memory({ nodeBindings: { a: 1 } }, 'ok')
     const provider = createDisplayPaletteProvider(store.settings, silentLogger())
     const palette = await provider.getPalette()
-    expect(palette).toEqual(bundledCamstack())
+    expect(palette).toEqual(bundledDominevo())
     const presets = await provider.listPresets()
-    expect(presets.map((row) => row.id)).toEqual(['camstack', 'high-contrast', 'okabe-ito'])
+    expect(presets.map((row) => row.id)).toEqual(['dominevo', 'high-contrast', 'okabe-ito'])
     expect(store.snapshot()).toEqual({ nodeBindings: { a: 1 } })
   })
 
@@ -86,7 +86,7 @@ describe('display palette provider', () => {
     const failed = createDisplayPaletteProvider(memory({}, 'fail').settings, silentLogger())
     const unread = await failed.getPalette()
     expect(unread.status).toBe('unknown')
-    expect(unread).not.toEqual(bundledCamstack())
+    expect(unread).not.toEqual(bundledDominevo())
 
     const thrown = createDisplayPaletteProvider(memory({}, 'throw').settings, silentLogger())
     const blew = await thrown.getPalette()
@@ -99,15 +99,15 @@ describe('display palette provider', () => {
   })
 
   it('refuses a close pair by name and does not write', async () => {
-    const person = bundledCamstack().swatches.person
+    const person = bundledDominevo().swatches.person
     if (person === undefined) throw new Error('person missing')
     const store = memory({ nodeBindings: { a: 1 } }, 'ok')
     const provider = createDisplayPaletteProvider(store.settings, silentLogger())
     await expect(
-      provider.setPalette({ presetId: 'camstack', overrides: { vehicle: person } }),
+      provider.setPalette({ presetId: 'dominevo', overrides: { vehicle: person } }),
     ).rejects.toBeInstanceOf(PaletteRejectedError)
     try {
-      await provider.setPalette({ presetId: 'camstack', overrides: { vehicle: person } })
+      await provider.setPalette({ presetId: 'dominevo', overrides: { vehicle: person } })
     } catch (err: unknown) {
       expect(err).toBeInstanceOf(PaletteRejectedError)
       if (err instanceof PaletteRejectedError) {
@@ -127,7 +127,7 @@ describe('display palette provider', () => {
       },
       silentLogger(),
     )
-    expect(await provider.getPalette()).toEqual(bundledCamstack())
+    expect(await provider.getPalette()).toEqual(bundledDominevo())
   })
 })
 
@@ -137,7 +137,7 @@ describe('display-palette manifest', () => {
     const orchestrator = JSON.parse(
       readFileSync(path.join(root, 'packages/addon-pipeline-orchestrator/package.json'), 'utf8'),
     ) as {
-      readonly camstack: {
+      readonly dominevo: {
         readonly addons: readonly {
           readonly id: string
           readonly capabilities?: readonly { readonly name: string }[]
@@ -147,11 +147,11 @@ describe('display-palette manifest', () => {
     const system = JSON.parse(
       readFileSync(path.join(root, 'packages/system/package.json'), 'utf8'),
     ) as {
-      readonly camstack: { readonly addons: readonly { readonly id: string }[] }
+      readonly dominevo: { readonly addons: readonly { readonly id: string }[] }
     }
-    const entry = orchestrator.camstack.addons.find((addon) => addon.id === 'pipeline-orchestrator')
+    const entry = orchestrator.dominevo.addons.find((addon) => addon.id === 'pipeline-orchestrator')
     if (entry === undefined) throw new Error('pipeline-orchestrator missing')
     expect((entry.capabilities ?? []).map((cap) => cap.name)).toContain('display-palette')
-    expect(system.camstack.addons.some((addon) => addon.id === 'display-palette')).toBe(false)
+    expect(system.dominevo.addons.some((addon) => addon.id === 'display-palette')).toBe(false)
   })
 })

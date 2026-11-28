@@ -99,7 +99,7 @@ export function markPureInitializers(code: string): { code: string; count: numbe
 /** Vite plugin: annotate the transformed (TypeScript already stripped) modules under `srcDir`. */
 export function pureInitializers(srcDir: string): Plugin {
   return {
-    name: 'camstack:pure-initializers',
+    name: 'dominevo:pure-initializers',
     enforce: 'post',
     transform(code, id) {
       if (!id.startsWith(srcDir) || !(id.split('?')[0] ?? id).endsWith('.ts')) return null

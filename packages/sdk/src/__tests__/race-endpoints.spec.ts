@@ -58,7 +58,7 @@ describe('raceFastestEndpoint', () => {
     })
 
     const promise = raceFastestEndpoint(
-      ['https://camstack.example.com', 'http://192.168.10.10:4000'],
+      ['https://dominevo.example.com', 'http://192.168.10.10:4000'],
       500,
     )
     await vi.advanceTimersByTimeAsync(15)
@@ -80,12 +80,12 @@ describe('raceFastestEndpoint', () => {
     })
 
     const promise = raceFastestEndpoint(
-      ['http://192.168.10.10:4000', 'https://camstack.example.com'],
+      ['http://192.168.10.10:4000', 'https://dominevo.example.com'],
       1500,
     )
     await vi.advanceTimersByTimeAsync(60)
     const winner = await promise
-    expect(winner).toBe('https://camstack.example.com')
+    expect(winner).toBe('https://dominevo.example.com')
   })
 
   it('returns null when every candidate fails or times out', async () => {

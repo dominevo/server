@@ -13,7 +13,7 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 
-const BASE = 'https://camstack.example.top'
+const BASE = 'https://dominevo.example.top'
 
 type SystemEventSubject = NonNullable<NcOutboxPayload['subject']['systemEvent']>
 

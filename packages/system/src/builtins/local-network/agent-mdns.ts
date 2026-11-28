@@ -1,7 +1,7 @@
 /**
  * Agent mDNS advertisement (D857) — how a hub finds agents to pair.
  *
- * Every agent publishes ONE `_camstack-agent._tcp` service for its API port,
+ * Every agent publishes ONE `_dominevo-agent._tcp` service for its API port,
  * paired or not. The TXT record carries only public facts: the node id, the
  * version, the pairing state and — once paired — a short fingerprint of its
  * mesh leaf. Finding an agent grants nothing: pairing still needs the code
@@ -42,7 +42,7 @@ export function buildAgentAnnouncement(inputs: AgentMdnsInputs): HubMdnsAnnounce
   if (inputs.leafFingerprint !== null)
     txt[AGENT_MDNS_TXT_KEYS.keyFingerprint] = inputs.leafFingerprint
   return {
-    name: `camstack-agent-${inputs.nodeId}`,
+    name: `dominevo-agent-${inputs.nodeId}`,
     type: AGENT_MDNS_SERVICE_TYPE,
     port: inputs.port,
     address: null,
@@ -95,7 +95,7 @@ export class AgentMdnsAdvertiser {
       await this.withdraw()
       const handle = await this.options.publisher.publish(next)
       this.current = { key, handle }
-      this.options.logger.info('agent mDNS: advertising _camstack-agent._tcp', {
+      this.options.logger.info('agent mDNS: advertising _dominevo-agent._tcp', {
         meta: { state: inputs.state, port: inputs.port },
       })
     } catch (err: unknown) {

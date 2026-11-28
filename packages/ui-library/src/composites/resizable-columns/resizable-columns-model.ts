@@ -32,7 +32,7 @@ export function resizeSplit(
 }
 
 function storageName(key: string, count: number): string {
-  return `camstack.columns.${key}.${String(count)}`
+  return `dominevo.columns.${key}.${String(count)}`
 }
 
 function isValidSplit(value: unknown, count: number, minPct: number): value is readonly number[] {

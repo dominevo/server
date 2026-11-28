@@ -76,7 +76,7 @@ rmSync(stageDir, { recursive: true, force: true })
 mkdirSync(stageModules, { recursive: true })
 writeFileSync(
   join(stageDir, 'package.json'),
-  `${JSON.stringify({ name: 'camstack-desktop-deps-stage', private: true, version: '0.0.0' }, null, 2)}\n`,
+  `${JSON.stringify({ name: 'dominevo-desktop-deps-stage', private: true, version: '0.0.0' }, null, 2)}\n`,
 )
 
 // #681: resolve `latest` ONCE per attempt, write the release's closure-pins.json
@@ -165,7 +165,8 @@ if (!nodeAvSiblingRange) {
 // The closure pins (#681) are root `overrides`, and npm refuses a direct spec
 // that differs from an override of the same package (EOVERRIDE, even with
 // --force). So the prebuild is fetched at the pinned version when there is one.
-const stageOverrides = JSON.parse(readFileSync(join(stageDir, 'package.json'), 'utf8')).overrides ?? {}
+const stageOverrides =
+  JSON.parse(readFileSync(join(stageDir, 'package.json'), 'utf8')).overrides ?? {}
 const nodeAvSiblingSpec = stageOverrides[nodeAvSibling] ?? nodeAvSiblingRange
 if (!existsSync(join(stageModules, nodeAvSibling))) {
   console.log(`[stage-deps] fetching node-av prebuild ${nodeAvSibling}@${nodeAvSiblingSpec} …`)

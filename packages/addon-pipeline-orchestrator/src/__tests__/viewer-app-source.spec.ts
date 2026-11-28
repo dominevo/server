@@ -12,7 +12,7 @@ describe('viewer app-source', () => {
     expect(viewer?.label).toEqual({ key: 'apps.viewer', fallback: 'Viewer' })
     expect(viewer?.entry).toEqual({
       kind: 'web',
-      path: '/viewer/camstack/',
+      path: '/viewer/dominevo/',
       auth: 'session-cookie',
     })
     expect(viewer?.adminOnly).toBe(false)

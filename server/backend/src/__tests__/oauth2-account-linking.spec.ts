@@ -376,7 +376,7 @@ describe('OAuth2 account-linking flow', () => {
   // truncation.
   it('the login bounce carries the PKCE parameters too', async () => {
     const url =
-      `/api/oauth2/authorize?response_type=code&client_id=camstack-ha&integration=homeassistant` +
+      `/api/oauth2/authorize?response_type=code&client_id=dominevo-ha&integration=homeassistant` +
       `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&state=${STATE}` +
       `&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`
     const res = await app.inject({
@@ -1407,7 +1407,7 @@ describe('an authorize refusal identifies the request that produced it', () => {
   const componentUrl = (drop?: string): string => {
     const params = new URLSearchParams({
       response_type: 'code',
-      client_id: 'camstack-ha',
+      client_id: 'dominevo-ha',
       integration: 'homeassistant',
       redirect_uri: 'http://192.168.1.20:8123/auth/external/callback',
       state: STATE_VALUE,
@@ -1740,8 +1740,8 @@ describe('Alexa and Home Assistant declare through identical primitives', () => 
 // asks the REAL matcher whether the shipped descriptor permits each.
 describe('Home Assistant descriptor covers every path the component calls', () => {
   // Extracted from the published component source
-  // (camstack/homeassistant-component, custom_components/camstack/*.py).
-  // `auth.*` is unauthenticated, `camstack.push` is the component's own
+  // (dominevo/homeassistant-component, custom_components/camstack/*.py).
+  // `auth.*` is unauthenticated, `dominevo.push` is the component's own
   // inbound view — neither traverses a hub scope check.
   const COMPONENT_TRPC_PATHS: readonly string[] = [
     'deviceExport.listExposedDevices',

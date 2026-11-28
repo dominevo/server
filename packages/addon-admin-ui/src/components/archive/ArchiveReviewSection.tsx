@@ -45,7 +45,7 @@ import {
   ZoneEditingProvider,
   type DayWindow,
 } from '@dominevo/ui-library'
-import { RECORDING_SOURCE_CAMSTACK_ADDON, type CamProfile, type Clip } from '@dominevo/types'
+import { RECORDING_SOURCE_DOMINEVO_ADDON, type CamProfile, type Clip } from '@dominevo/types'
 import { useCallback, useMemo, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -126,8 +126,8 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
   // Clip sources — one option per provider, in the camera's own order.
   const sources = useVideoclipsListSources({ deviceId })
   const options = useMemo(() => clipProviderOptions(sources.data ?? []), [sources.data])
-  const provider = picked ?? defaultClipProvider(options, RECORDING_SOURCE_CAMSTACK_ADDON)
-  const recorderPlays = provider === null || provider === RECORDING_SOURCE_CAMSTACK_ADDON
+  const provider = picked ?? defaultClipProvider(options, RECORDING_SOURCE_DOMINEVO_ADDON)
+  const recorderPlays = provider === null || provider === RECORDING_SOURCE_DOMINEVO_ADDON
   const selectedClips = useClipLaneClips(deviceId, recorderPlays ? null : provider, view)
 
   // The window's tracks: where the zone and face / plate facts live. The cap
@@ -181,7 +181,7 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
   const onPickClip = useCallback((laneProvider: string, clip: Clip): void => {
     setPicked(laneProvider)
     setClipMiss(null)
-    if (laneProvider === RECORDING_SOURCE_CAMSTACK_ADDON) {
+    if (laneProvider === RECORDING_SOURCE_DOMINEVO_ADDON) {
       setActiveClip(null)
       setSeek((prev) => ({
         atMs: clip.timeRange.startMs,

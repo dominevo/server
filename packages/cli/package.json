@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "CLI tool for managing and running Dominevo server",
   "keywords": [
-    "camstack",
+    "dominevo",
     "cli",
     "camera",
     "nvr",
@@ -15,7 +15,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },

@@ -1,7 +1,7 @@
 /**
  * Motion-sensor builder — adds a `Service.MotionSensor` to the supplied
  * camera accessory and keeps `Characteristic.MotionDetected` in sync
- * with the camstack `motion-detection` cap.
+ * with the dominevo `motion-detection` cap.
  *
  * Wire-up:
  *  - Subscribes to `EventCategory.MotionOnMotionChanged` filtered by

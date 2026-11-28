@@ -34,7 +34,7 @@ import {
 } from './publish-scope.mjs'
 import {
   compareCandidate,
-  embeddedCamstackVersions,
+  embeddedDominevoVersions,
   mergeStamps,
   versionStampsFromPackageJson,
 } from './publish-output-hash.mjs'
@@ -116,8 +116,8 @@ export function compareBuiltPackage(dir, registryVersion, root) {
     versionStampsFromPackageJson(localPackage),
     versionStampsFromPackageJson(publishedPackage),
     workspaceVersions,
-    embeddedCamstackVersions(localFiles),
-    embeddedCamstackVersions(publishedFiles),
+    embeddedDominevoVersions(localFiles),
+    embeddedDominevoVersions(publishedFiles),
   ])
   return compareCandidate(localFiles, publishedFiles, stamps, [path.resolve(root)])
 }

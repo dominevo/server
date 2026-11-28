@@ -707,7 +707,7 @@ most consumers of a broker are the system itself:
   `snapshot`, `warmup`, `derived-broker`, `unknown`); a recorded-playback
   WebRTC session; an RTSP dial that declared a purpose (`/muted-detection`,
   `/recording`, `/sentry`), the muted decoder loopback, a `User-Agent` of ours
-  (`recorder…`, `decode…`, `camstack-…`, `prebuffer`), or any peer on the
+  (`recorder…`, `decode…`, `dominevo-…`, `prebuffer`), or any peer on the
   loopback (snapshot, grid compositor, the HomeKit ffmpeg leg).
 - **No counter to leak:** WebRTC reads `BrokerWebrtcServer.sessions` (the map
   `cleanupSession` empties on every teardown, including the peer vanishing);

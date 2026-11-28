@@ -9,7 +9,7 @@ from PIL import Image
 
 ov = pytest.importorskip("openvino")
 
-from camstack_eval.pipeline import OnnxDetector, OpenVinoDetector, make_detector  # noqa: E402
+from dominevo_eval.pipeline import OnnxDetector, OpenVinoDetector, make_detector  # noqa: E402
 
 SIZE = 64
 

@@ -46,7 +46,7 @@ import type { CertIdentity } from './cert-identity.js'
 cryptoProvider.set(webcrypto)
 
 /** Subject of the local root. Distinct from the leaf's CN by construction. */
-export const CA_COMMON_NAME = 'CamStack Local CA'
+export const CA_COMMON_NAME = 'Dominevo Local CA'
 
 /** Between {@link CA_COMMON_NAME} and the hub's name in a new root's subject. */
 export const CA_HUB_NAME_SEPARATOR = ' — '
@@ -60,7 +60,7 @@ function isControlCodePoint(code: number): boolean {
 }
 
 /**
- * The subject CN of a NEW local root: `CamStack Local CA — <hub name>`, so two hubs'
+ * The subject CN of a NEW local root: `Dominevo Local CA — <hub name>`, so two hubs'
  * roots installed on one phone can be told apart in its settings. The name is
  * sanitised for a CN (controls removed, whitespace collapsed) and cut so the whole
  * CN stays within 64 characters. An absent or unusable name, or one that is just
@@ -77,7 +77,7 @@ export function localCaCommonName(hubName: string | undefined): string {
     .replace(/\s+/gu, ' ')
     .trim()
   const lowered = cleaned.toLowerCase()
-  if (cleaned === '' || lowered === 'dominevo' || lowered === 'camstack') return CA_COMMON_NAME
+  if (cleaned === '' || lowered === 'dominevo') return CA_COMMON_NAME
   const room = X509_COMMON_NAME_MAX_LENGTH - CA_COMMON_NAME.length - CA_HUB_NAME_SEPARATOR.length
   const name = [...cleaned].slice(0, room).join('').trimEnd()
   return `${CA_COMMON_NAME}${CA_HUB_NAME_SEPARATOR}${name}`

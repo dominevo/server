@@ -2,7 +2,7 @@
  * Download an admin-gated data-plane URL as a file (Bearer via fetch; anchors
  * cannot carry Authorization).
  */
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 const OBJECT_URL_TTL_MS = 60_000
 
 function filenameFromDisposition(header: string | null): string | null {

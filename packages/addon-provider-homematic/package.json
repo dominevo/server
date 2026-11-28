@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Homematic / HomematicIP (CCU3 / RaspberryMatic) device-provider addon for Dominevo — wraps the nodehomematic library",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "homematic",
     "homematicip",
     "ccu",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-homematic"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -31,7 +31,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Homematic Provider",
     "addons": [
       {

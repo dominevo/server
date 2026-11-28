@@ -30,7 +30,7 @@
  * once. Neither provenance nor version number separates "stale" from "meant",
  * so the decision needs both gates:
  *
- *  1. the closure is **strictly** newer — never equal, because a `camstack
+ *  1. the closure is **strictly** newer — never equal, because a `dominevo
  *     deploy` from the workspace carries the published version number with
  *     different bytes, and overwriting that silently undoes the deploy;
  *  2. the installed copy was written **before** this closure landed. A deploy

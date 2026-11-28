@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Cloud training for Dominevo: fine-tune the root detector on your own frames, on your own GPU-cloud account",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "training",
     "fine-tune",
     "modal",
@@ -17,7 +17,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-training"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -30,7 +30,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Cloud Training",
     "addons": [
       {

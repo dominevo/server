@@ -70,7 +70,7 @@ export default function ModelStudioPage({ trpc }: AddonPageProps) {
 
   const setCatalogSource = useCallback(
     (kind: CatalogSource) => {
-      setSourceParam(kind === 'camstack' ? null : kind)
+      setSourceParam(kind === 'dominevo' ? null : kind)
     },
     [setSourceParam],
   )

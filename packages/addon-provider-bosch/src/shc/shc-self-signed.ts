@@ -35,7 +35,7 @@ export function generateSelfSignedRegistrationMaterial(
         '-out',
         certPath,
         '-subj',
-        `/CN=${clientId}/O=CamStack`,
+        `/CN=${clientId}/O=Dominevo`,
         '-addext',
         'basicConstraints=critical,CA:TRUE',
       ],

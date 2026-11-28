@@ -1026,7 +1026,7 @@ mechanism — before it, `source.kind === 'caps'` alone decided the wording,
 which was correct only while sensor was the sole `'caps'` consumer and broke
 silently the moment a second kind of rule started fetching by caps too (a
 camera-kind rule's picker would have read "every sensor" / "sensors
-unavailable"). Built directly against the camstack-server workspace SOURCE,
+unavailable"). Built directly against the dominevo-server workspace SOURCE,
 ahead of a publish (same pattern as the D690 `stateLabel` dictionary): a
 plain `npm run ts-check` is red on exactly one line,
 `rule-device-source.ts` importing `ruleDeviceCompatCapNames`, until
@@ -1378,7 +1378,7 @@ sentence and logs why.
 | Summaries editor, "Your question" | the question given to the model | no: sent to the model as written |
 | Build → Actions, scheduler points | free-text step arguments | yes: `resolveStepArgsWithTemplates` (see [device-model](device-model.md)) |
 
-The `camstack` MCP tool `configure_automation_save` vets every templated step argument
+The `dominevo` MCP tool `configure_automation_save` vets every templated step argument
 with `deviceManager.checkDeviceTemplates` before offering the save and prints the
 hub's refusal with its reason.
 
@@ -2836,7 +2836,7 @@ are what a phone notification should be.
 | `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md)): `scene-boxes` · `crop` · `clean` · `none`; absent = the kind's default (a crop for a detection, the clean scene for a sensor or a sound) |
 | `wakeSleepingCamera` | sensor rules only: may the rule wake a sleeping battery camera for its linked still ([D998](../decisions/adr-0998-a-notification-that-needs-a-sleeping-battery-camera-wakes-it-once-by-the-rules-leave-and-waits-bounded.md)); absent = yes, `false` opts out |
 | `showTriggerZone` | outline the zone that FIRED the rule on a scene picture; refused on a rule whose trigger is not a zone |
-| `showSubjectPath` | draw the subject's path on the picture, every mode a crop included ([D903](../decisions/adr-0903-the-subject-path-is-one-geometry-in-camstack-types.md)); refused on a rule whose subject is not a tracked object (a sound); dropped with `image: 'none'`; absent = off |
+| `showSubjectPath` | draw the subject's path on the picture, every mode a crop included ([D903](../decisions/adr-0903-the-subject-path-is-one-geometry-in-dominevo-types.md)); refused on a rule whose subject is not a tracked object (a sound); dropped with `image: 'none'`; absent = off |
 | `gif` / `clip` | also attach a GIF / MP4 around the event |
 | `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654); the viewer editor still keeps its own 3 / 7 until its follow-up imports these. The schema declares NO Zod default, so a rule that never chose follows the hub's |
 | `profile` | stream profile the footage is cut from; absent = the cheapest |
@@ -3404,7 +3404,7 @@ target's params always wins over it.
 
 | subject | lands on |
 | --- | --- |
-| a detection | the VIEWER camera at that instant (2026-08-18, D1 of the click-actions design): by default the Dominevo app link `https://camstack.zentik.app/camera/<id>?at=<ts>&hub=<hub origin>`, or `<base>/viewer/camstack/camera/<id>?at=<ts>` when a hub address is flagged (see below, [D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-camstack-app-link.md)) |
+| a detection | the VIEWER camera at that instant (2026-08-18, D1 of the click-actions design): by default the Dominevo app link `https://camstack.zentik.app/camera/<id>?at=<ts>&hub=<hub origin>`, or `<base>/viewer/dominevo/camera/<id>?at=<ts>` when a hub address is flagged (see below, [D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md)) |
 | `addon-update-available` | `<base>/system/addons?node=<nodeId>` |
 | `server-update-available` | `<base>/system/cluster?node=<nodeId>` |
 | `stream-offline`, `device-offline` on a camera (and legacy `camera-offline`) | `<base>/devices/<deviceId>?tab=stream-broker` |
@@ -3436,7 +3436,7 @@ An update spanning several nodes carries no `nodeId` (the intake only sets one
 when there is a single answer), so it links to the unscoped page — which is
 honest, where naming one of the nodes would not be.
 
-### Which ADDRESS a tap opens, and which address every other link uses ([D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-camstack-app-link.md), [D734](../decisions/adr-0734-address-roles-are-named-for-what-they-serve-and-notification-links-follow-the-public-endpoint.md))
+### Which ADDRESS a tap opens, and which address every other link uses ([D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md), [D734](../decisions/adr-0734-address-roles-are-named-for-what-they-serve-and-notification-links-follow-the-public-endpoint.md))
 
 A notification points at the hub through TWO roles of the Network page's
 **Addresses** table: **Notification taps** (where a tap opens; automatic is the
@@ -3457,7 +3457,7 @@ the mesh.
 | flagged for taps | a camera tap is |
 | --- | --- |
 | the app link (default) | `https://camstack.zentik.app/<viewer path>?<params>&hub=<appLinkHub>`. On a phone with the app installed, the app opens; anywhere else, the hosted viewer opens |
-| a hub address, or a custom one | `<that base>/viewer/camstack/<viewer path>?<params>` |
+| a hub address, or a custom one | `<that base>/viewer/dominevo/<viewer path>?<params>` |
 
 - `appLinkHub` comes from `getNotificationEndpoint`. It is the hub's best
   public HTTPS address, picked from the same cap's palette

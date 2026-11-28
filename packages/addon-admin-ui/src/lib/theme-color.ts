@@ -5,7 +5,7 @@
  * so iOS paints the status bar itself, in the `theme-color` colour. The mobile
  * header is `bg-surface`, so the bar and the header must be the same colour in
  * the ACTIVE theme. The colour is read from the `--color-surface` token, never
- * spelled here. The theme is chosen in-app (`camstack-theme-mode`), so the OS
+ * spelled here. The theme is chosen in-app (`dominevo-theme-mode`), so the OS
  * `prefers-color-scheme` media variants of the meta tag cannot be used.
  */
 

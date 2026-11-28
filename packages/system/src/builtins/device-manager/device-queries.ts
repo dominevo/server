@@ -87,7 +87,7 @@ export async function listPersistedByAddon(
     // `(addonId, stableId)` it is handed — it is a public mutation — and the
     // row it writes is `type: 'generic'`, `name = stableId`, no config, and
     // NOT registered. Handing that to a provider's restore is how
-    // `__camstack_probe_nonexistent__` (device 4370) made every boot log
+    // `__dominevo_probe_nonexistent__` (device 4370) made every boot log
     // `No device class registered for restored type` for an id that was
     // nothing but the answer to "does this device exist?" (D376).
     //

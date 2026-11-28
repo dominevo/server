@@ -16,8 +16,8 @@
  * HUB sets after validation, and whatever the client sent under those names is
  * stripped first — the gate is the only writer.
  */
-export const SHARE_KIND_HEADER = 'x-camstack-share-kind'
-export const SHARE_DEVICES_HEADER = 'x-camstack-share-devices'
+export const SHARE_KIND_HEADER = 'x-dominevo-share-kind'
+export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
 
 /** The forwarded header set without any share header the client supplied. */
 export function stripShareHeaders(

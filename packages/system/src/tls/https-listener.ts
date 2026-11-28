@@ -23,7 +23,7 @@ export type HttpsReloadOutcome =
   | { readonly kind: 'no-listener' }
   | { readonly kind: 'failed'; readonly error: string }
 
-const SLOT_KEY = Symbol.for('camstack.tls.https-listener')
+const SLOT_KEY = Symbol.for('dominevo.tls.https-listener')
 const EMPTY_SLOT: HttpsListenerSlot = { reload: null, servedLeafFingerprint: null }
 
 function isSlot(value: unknown): value is HttpsListenerSlot {

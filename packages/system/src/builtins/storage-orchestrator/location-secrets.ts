@@ -156,7 +156,7 @@ export function redactLocation(
  * sentinel is restored from what is already stored.
  *
  * A sentinel with NOTHING stored behind it is dropped rather than persisted —
- * writing the literal `__camstack_redacted__` as a password is a
+ * writing the literal `__dominevo_redacted__` as a password is a
  * lock-yourself-out bug that would only surface at the next connection
  * attempt, hours later, as an authentication failure with no explanation.
  */

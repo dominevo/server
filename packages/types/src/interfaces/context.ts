@@ -3,7 +3,7 @@ import type { IEventBus } from './event-bus.js'
 import type { ISettingsBackend, IStorageProvider } from './storage.js'
 
 /**
- * CamstackContext -- injected into every provider, device, and addon.
+ * DominevoContext -- injected into every provider, device, and addon.
  *
  * Each element receives a context scoped to its identity:
  * - logger is pre-scoped: (Reolink)[FrontDoor] for a device, (Reolink) for a provider
@@ -15,7 +15,7 @@ import type { ISettingsBackend, IStorageProvider } from './storage.js'
  * The `id` is an immutable progressive identifier assigned at creation time.
  * It never changes even if the element is renamed.
  */
-export interface CamstackContext {
+export interface DominevoContext {
   /** Immutable progressive ID of this element (e.g., 'provider:reolink-1', 'device:reolink-1/front-door') */
   readonly id: string
 

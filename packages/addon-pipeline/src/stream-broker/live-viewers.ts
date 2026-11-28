@@ -40,13 +40,13 @@ export function isViewerConsumerKind(kind: BrokerConsumerKind): boolean {
 /**
  * `User-Agent` prefixes our OWN processes put on their RTSP dials:
  * `recorder/<id>/…` (the writer), `decode/<id>/…` (the detection decode
- * worker), `camstack-…` (the RTSP client an agent's derived broker pulls this
+ * worker), `dominevo-…` (the RTSP client an agent's derived broker pulls this
  * restream with), `prebuffer` (the prebuffer hold).
  */
 export const INTERNAL_RESTREAM_AGENT_PREFIXES: readonly string[] = [
   'recorder',
   'decode',
-  'camstack-',
+  'dominevo-',
   'prebuffer',
 ]
 

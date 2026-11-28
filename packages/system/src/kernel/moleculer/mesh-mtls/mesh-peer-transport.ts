@@ -29,7 +29,7 @@ export interface MeshPeerTransportLookup {
   isVerifiedPeer?(nodeId: string): boolean
 }
 
-const LOOKUP_SLOT = Symbol.for('camstack.cluster.mesh-peer-transport-lookup')
+const LOOKUP_SLOT = Symbol.for('dominevo.cluster.mesh-peer-transport-lookup')
 
 /** Published by the hub broker owner; cleared on shutdown. */
 export function setProcessMeshPeerTransportLookup(lookup: MeshPeerTransportLookup | null): void {
@@ -77,7 +77,7 @@ export function dropProcessPeer(nodeId: string): number {
 // moment here, so a renewal can wait for it instead of scanning.
 
 type RegistrationListener = (nodeId: string, addonIds?: readonly string[]) => void
-const REGISTRATION_SLOT = Symbol.for('camstack.cluster.node-registration-listeners')
+const REGISTRATION_SLOT = Symbol.for('dominevo.cluster.node-registration-listeners')
 
 function registrationListeners(): Set<RegistrationListener> {
   const existing: unknown = Reflect.get(globalThis, REGISTRATION_SLOT)
@@ -133,7 +133,7 @@ export interface MeshHandshakeReporter {
   expiredLeafAdmitted?(peer: ExpiredLeafAdmission): void
 }
 
-const REPORTER_SLOT = Symbol.for('camstack.cluster.mesh-handshake-reporter')
+const REPORTER_SLOT = Symbol.for('dominevo.cluster.mesh-handshake-reporter')
 
 export function setProcessMeshHandshakeReporter(reporter: MeshHandshakeReporter | null): void {
   if (reporter === null) Reflect.deleteProperty(globalThis, REPORTER_SLOT)

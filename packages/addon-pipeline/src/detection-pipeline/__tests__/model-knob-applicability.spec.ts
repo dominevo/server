@@ -27,7 +27,7 @@ function customEntry(
     id,
     name: id,
     description: 'test custom model',
-    formats: { onnx: { url: `camstack-local://${id}/${id}.onnx`, sizeMB: 10 } },
+    formats: { onnx: { url: `dominevo-local://${id}/${id}.onnx`, sizeMB: 10 } },
     inputSize: { width: 320, height: 320 },
     labels: labels.map((l) => ({ id: l, name: l })),
     ...(postprocessor !== undefined ? { postprocessor } : {}),

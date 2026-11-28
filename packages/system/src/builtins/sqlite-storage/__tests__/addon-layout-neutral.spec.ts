@@ -1,7 +1,7 @@
 /**
  * Phase P0 is LAYOUT-NEUTRAL (D851, D853): an engine on which no collection
  * names `events` or `history` behaves as it did before the owned-file layer —
- * one file, `camstack.db`, every collection in it, nothing new on disk.
+ * one file, `dominevo.db`, every collection in it, nothing new on disk.
  *
  * Booted through the real addon, so the claim covers the wiring and not only
  * the router.
@@ -31,7 +31,7 @@ function makeLogger(): IScopedLogger {
 }
 
 describe('the engine with no events/history declaration', () => {
-  it('serves every collection from camstack.db and creates no other database file', async () => {
+  it('serves every collection from dominevo.db and creates no other database file', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sqlite-layout-neutral-'))
     tmpDirs.push(dir)
     const addon = new SqliteSettingsAddon()
@@ -67,6 +67,6 @@ describe('the engine with no events/history declaration', () => {
     await addon.shutdown()
 
     const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.db')).toSorted()
-    expect(files).toEqual(['camstack.db'])
+    expect(files).toEqual(['dominevo.db'])
   })
 })

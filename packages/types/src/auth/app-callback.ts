@@ -9,15 +9,12 @@
  * refused by the other.
  *
  * `dominevo` is the production app; `dominevo.dev` the dev client
- * (`APP_VARIANT=development`). The `camstack` schemes stay accepted: the
- * previous store app is still installed against production hubs. Exact match after canonicalisation — no
+ * (`APP_VARIANT=development`). Exact match after canonicalisation — no
  * query or fragment riders, no http(s).
  */
 export const APP_AUTH_CALLBACK_URLS: readonly string[] = [
   'dominevo://auth-callback',
   'dominevo.dev://auth-callback',
-  'camstack://auth-callback',
-  'camstack.dev://auth-callback',
 ]
 
 /** Longest raw callback value considered at all. */
@@ -41,7 +38,7 @@ export function parseAppAuthCallback(raw: string | null | undefined): string | n
   return APP_AUTH_CALLBACK_URLS.includes(canonical) ? canonical : null
 }
 
-/** True for a URL with a scheme (`camstack://…`, `https://…`) — not a hub-relative path. */
+/** True for a URL with a scheme (`dominevo://…`, `https://…`) — not a hub-relative path. */
 export function hasUrlScheme(url: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(url)
 }

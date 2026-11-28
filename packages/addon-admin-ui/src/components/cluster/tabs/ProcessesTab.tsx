@@ -11,7 +11,7 @@
  *   - root    — the node's own supervisor process
  *   - managed — forked addon workers (tracked by `$process`), the rows whose
  *               load is attributable to a named addon
- *   - system  — every other camstack-shaped process on the machine: one the
+ *   - system  — every other dominevo-shaped process on the machine: one the
  *               cluster did not spawn and cannot name
  *
  * ## What this page used to do, and why it does not (2026-08-27)

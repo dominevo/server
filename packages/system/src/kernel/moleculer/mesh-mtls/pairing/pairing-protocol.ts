@@ -44,10 +44,10 @@ import { caFingerprintCompact, isValidAgentNodeId, subjectCn } from '../mesh-ca.
 export { isValidAgentNodeId }
 
 export const PAIRING_PROTOCOL = 1 as const
-export const PAIRING_DOMAIN = 'camstack-pairing/v1'
-export const PAIRING_PROOF_TYP = 'camstack-pairing-complete+jwt'
+export const PAIRING_DOMAIN = 'dominevo-pairing/v1'
+export const PAIRING_PROOF_TYP = 'dominevo-pairing-complete+jwt'
 export const PAIRING_PROOF_USE = 'pairing-complete'
-export const PAIRING_OFFER_TYP = 'camstack-pairing-offer+jwt'
+export const PAIRING_OFFER_TYP = 'dominevo-pairing-offer+jwt'
 export const PAIRING_OFFER_USE = 'pairing-offer'
 /** An offer signature older than this (or from further ahead than 60 s) is refused. */
 export const PAIRING_OFFER_MAX_AGE_MS: number = 2 * 60_000

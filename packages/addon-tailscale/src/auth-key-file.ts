@@ -19,7 +19,7 @@ export async function withAuthKeyFile<T>(
   authKey: string,
   run: (authKeyFlag: string) => Promise<T>,
 ): Promise<T> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-ts-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-ts-'))
   try {
     restrictDirToOwnerSync(dir)
     const file = path.join(dir, 'authkey')

@@ -35,7 +35,7 @@ interface PragmaRow {
   readonly name: string
 }
 
-const DEFAULT_DB = 'server/backend/camstack-data/addons-data/sqlite-settings/camstack.db'
+const DEFAULT_DB = 'server/backend/dominevo-data/addons-data/sqlite-settings/dominevo.db'
 
 function tableHasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const rows = db.prepare(`PRAGMA table_info("${table}")`).all() as PragmaRow[]

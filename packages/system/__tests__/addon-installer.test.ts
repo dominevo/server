@@ -6,7 +6,7 @@ import * as path from 'node:path'
 import { AddonInstaller } from '../src/kernel/addon-installer'
 
 function makeTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-addon-installer-test-'))
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-addon-installer-test-'))
 }
 
 function removeDir(dir: string): void {
@@ -89,7 +89,7 @@ describe('AddonInstaller', () => {
       expect(installer.listInstalled()).toEqual([])
     })
 
-    it('returns packages that have a camstack.addons field', () => {
+    it('returns packages that have a dominevo.addons field', () => {
       const installer = makeInstaller()
       const pkgDir = path.join(tmpDir, 'addon-motion-detection')
       fs.mkdirSync(pkgDir, { recursive: true })
@@ -98,7 +98,7 @@ describe('AddonInstaller', () => {
         JSON.stringify({
           name: '@dominevo/addon-motion-detection',
           version: '0.3.1',
-          camstack: { addons: [{ id: 'vision', entry: './dist/index.js', slot: 'detector' }] },
+          dominevo: { addons: [{ id: 'vision', entry: './dist/index.js', slot: 'detector' }] },
         }),
       )
 
@@ -111,13 +111,13 @@ describe('AddonInstaller', () => {
       })
     })
 
-    it('does not return packages without camstack.addons', () => {
+    it('does not return packages without dominevo.addons', () => {
       const installer = makeInstaller()
       const pkgDir = path.join(tmpDir, 'plain-pkg')
       fs.mkdirSync(pkgDir, { recursive: true })
       fs.writeFileSync(
         path.join(pkgDir, 'package.json'),
-        JSON.stringify({ name: 'plain-pkg', version: '1.0.0', camstack: { someOtherField: true } }),
+        JSON.stringify({ name: 'plain-pkg', version: '1.0.0', dominevo: { someOtherField: true } }),
       )
 
       expect(installer.listInstalled()).toEqual([])

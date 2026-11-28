@@ -1,10 +1,10 @@
 /**
- * camstack CLI fixture smoke test.
+ * dominevo CLI fixture smoke test.
  *
  * Phase 2 of the addon CLI-vs-npm test suite. The fixture wraps the
  * built CLI (`packages/cli/dist/cli.js`) as a subprocess so suites can
  * invoke verbs (deploy / login / info / whoami) without globally
- * installing `camstack`.
+ * installing `dominevo`.
  *
  * Asserts:
  *   1. The CLI bin resolves and the wrapper returns its exit code + output.
@@ -16,32 +16,32 @@
  * that don't have the harness wired up.
  */
 import { describe, it, expect } from 'vitest'
-import { runCamstackCli } from '../fixtures/camstack-cli.ts'
+import { runDominevoCli } from '../fixtures/dominevo-cli.ts'
 
 const E2E_LIVE = process.env['DOMINEVO_E2E_LIVE'] === '1'
 const describeLive = E2E_LIVE ? describe : describe.skip
 
-describeLive('camstack CLI fixture', () => {
+describeLive('dominevo CLI fixture', () => {
   it('returns version on --version', async () => {
-    const r = await runCamstackCli(['--version'])
+    const r = await runDominevoCli(['--version'])
     expect(r.exitCode).toBe(0)
     expect(r.stdout.trim()).toMatch(/^\d+\.\d+\.\d+/)
   })
 
   it('prints help on --help', async () => {
-    const r = await runCamstackCli(['--help'])
+    const r = await runDominevoCli(['--help'])
     expect(r.exitCode).toBe(0)
-    expect(r.stdout).toContain('Usage: camstack')
+    expect(r.stdout).toContain('Usage: dominevo')
     expect(r.stdout).toContain('deploy')
   })
 
   it('returns non-zero on unknown verb', async () => {
-    const r = await runCamstackCli(['this-is-not-a-real-verb'])
+    const r = await runDominevoCli(['this-is-not-a-real-verb'])
     expect(r.exitCode).not.toBe(0)
   })
 
   it('captures stderr separately from stdout', async () => {
-    const r = await runCamstackCli(['this-is-not-a-real-verb'])
+    const r = await runDominevoCli(['this-is-not-a-real-verb'])
     // The CLI surfaces unknown-verb errors on stderr (humans + CI logs).
     expect(r.stderr.length).toBeGreaterThan(0)
   })

@@ -8,9 +8,9 @@
 Produces, under ``<work-dir>/stage/faceRecognition/auraface``, the three formats
 the catalog entry points at:
 
-    onnx/camstack-auraface-r100.onnx           (fp32, ~261 MB)
-    openvino/camstack-auraface-r100.{xml,bin}  (fp16, ~131 MB)
-    coreml/camstack-auraface-r100.mlpackage    (fp16, ~131 MB)
+    onnx/dominevo-auraface-r100.onnx           (fp32, ~261 MB)
+    openvino/dominevo-auraface-r100.{xml,bin}  (fp16, ~131 MB)
+    coreml/dominevo-auraface-r100.mlpackage    (fp16, ~131 MB)
 
 SOURCE — only one file of the pack is ours to use
 -------------------------------------------------
@@ -57,7 +57,7 @@ sys.path.insert(
 SRC_URL = "https://huggingface.co/fal/AuraFace-v1/resolve/main/glintr100.onnx"
 SRC_SHA256 = "a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60"
 SRC_BYTES = 260_694_151
-NAME = "camstack-auraface-r100"
+NAME = "dominevo-auraface-r100"
 IMGSZ = 112
 
 # fp16 round-trip gates. OpenVINO fp16 is the looser of the two in practice
@@ -138,7 +138,7 @@ def _bake_normalization(src: Path, dst: Path) -> None:
     del graph.value_info[:]
     graph.value_info.extend(keep)
 
-    model.producer_name = "camstack"
+    model.producer_name = "dominevo"
     model.doc_string = (
         # Byte-for-byte identical to the published artefact — do not reword.
         "AuraFace v1 (fal.ai) glintr100 R100 ArcFace recogniser, Apache-2.0. "

@@ -1,5 +1,5 @@
 /**
- * Privacy-mask switch builder — turns the camstack `privacy-mask` cap's
+ * Privacy-mask switch builder — turns the dominevo `privacy-mask` cap's
  * global `enabled` state into a `Service.Switch` on the camera
  * accessory.
  *

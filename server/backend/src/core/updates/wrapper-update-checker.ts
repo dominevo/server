@@ -6,7 +6,7 @@
  *
  * `applyServerUpdate` swaps the data-root closure and NEVER touches the image.
  * On 2026-08-02 the hub's `runningVersion` was perfectly current while it ran
- * `camstack-server:intel-1.1.74` — a 13-day-old image from a repository that
+ * `dominevo-server:intel-1.1.74` — a 13-day-old image from a repository that
  * had been renamed and received no builds. `checkNodeServerUpdate` answered
  * "up to date" and was right about the code. "Is my code current" and "is my
  * shell current" are two questions.
@@ -46,7 +46,7 @@ import type {
  * what makes "one shell per node" the dedup slot. Never rendered: the
  * notification body is chosen from the wrapper KIND.
  */
-export const WRAPPER_PACKAGE_NAME = 'camstack-wrapper'
+export const WRAPPER_PACKAGE_NAME = 'dominevo-wrapper'
 
 export interface WrapperUpdateCheckerOptions {
   readonly emitter: UpdateAvailabilityEmitter

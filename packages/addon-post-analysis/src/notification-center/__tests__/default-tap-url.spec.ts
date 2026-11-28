@@ -14,7 +14,7 @@ describe('defaultTapUrl', () => {
         tap: { form: 'hub', hubBaseUrl: 'https://hub.example' },
         publicBaseUrl: null,
       }),
-    ).toBe('https://hub.example/viewer/camstack/camera/101?at=1787067304462')
+    ).toBe('https://hub.example/viewer/dominevo/camera/101?at=1787067304462')
   })
 
   it('tolerates a base with a trailing slash', () => {
@@ -25,7 +25,7 @@ describe('defaultTapUrl', () => {
         tap: { form: 'hub', hubBaseUrl: 'https://hub.example/' },
         publicBaseUrl: null,
       }),
-    ).toBe('https://hub.example/viewer/camstack/camera/101?at=1000')
+    ).toBe('https://hub.example/viewer/dominevo/camera/101?at=1000')
   })
 
   it('an unknown camera taps through to nothing', () => {
@@ -70,7 +70,7 @@ describe('defaultTapUrl', () => {
   it('a camera tap with an unreadable taps role opens the hub viewer on the public endpoint', () => {
     expect(
       defaultTapUrl({ deviceId: 101, timestampMs: 1000, tap: null, publicBaseUrl: 'https://p' }),
-    ).toBe('https://p/viewer/camstack/camera/101?at=1000')
+    ).toBe('https://p/viewer/dominevo/camera/101?at=1000')
   })
 
   it('a hub address flagged for taps wins over the public endpoint (D734)', () => {
@@ -81,7 +81,7 @@ describe('defaultTapUrl', () => {
         tap: { form: 'hub', hubBaseUrl: 'http://192.0.2.10:4480' },
         publicBaseUrl: 'https://p',
       }),
-    ).toBe('http://192.0.2.10:4480/viewer/camstack/camera/101?at=1000')
+    ).toBe('http://192.0.2.10:4480/viewer/dominevo/camera/101?at=1000')
   })
 
   describe('the Dominevo app link is the taps address (D709)', () => {

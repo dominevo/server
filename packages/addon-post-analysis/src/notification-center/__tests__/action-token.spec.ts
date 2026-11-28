@@ -120,7 +120,7 @@ describe('the signature', () => {
 describe('the URL a phone receives', () => {
   it('round-trips through its own verifier', () => {
     const url = buildActionUrl({
-      baseUrl: 'https://camstack.example.top/',
+      baseUrl: 'https://dominevo.example.top/',
       routePrefix: 'addon/pipeline-analytics/nc-action',
       id: 'tok1',
       secret: SECRET,

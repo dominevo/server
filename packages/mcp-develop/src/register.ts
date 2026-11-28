@@ -1,6 +1,6 @@
 /**
  * The `develop` toolset: workspace tools plus `track_review_*`. Registered
- * both by the `camstack-mcp-develop` bin and by `dominevo mcp --toolsets develop`.
+ * both by the `dominevo-mcp-develop` bin and by `dominevo mcp --toolsets develop`.
  */
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js'
@@ -77,7 +77,7 @@ export function registerDevelopTools(
     else server.tool(name, description, schema, annotations, cb)
   }
 
-  reg('list_addons', 'List workspace packages that declare camstack.addons[]', {}, async () =>
+  reg('list_addons', 'List workspace packages that declare dominevo.addons[]', {}, async () =>
     text(listAddonPackages(root())),
   )
 
@@ -208,7 +208,7 @@ export function registerDevelopTools(
 
   reg(
     'get_skill',
-    'Read one skill markdown file (camstack-addon | camstack-capability | camstack-secrets | camstack-docs | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
+    'Read one skill markdown file (dominevo-addon | dominevo-capability | dominevo-secrets | dominevo-docs | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
     { id: z.string() },
     async ({ id }) => {
       const skill = readSkill(id)

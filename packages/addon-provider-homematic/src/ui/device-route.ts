@@ -59,6 +59,6 @@ export function belongsToDevice(address: string | null, deviceAddress: string): 
  * The admin device page. Same path as `devicePath` in addon-admin-ui
  * (`lib/customization-routes.ts`); the host's `navigate` resolves the basename.
  */
-export function camstackDevicePagePath(deviceId: number): string {
+export function dominevoDevicePagePath(deviceId: number): string {
   return `/devices/${deviceId}` // hub-path-ok: AddonPageProps.navigate, basename-aware
 }

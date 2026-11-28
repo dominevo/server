@@ -29,7 +29,7 @@ export interface SessionsRevokedEvent {
 
 export type SessionsRevokedListener = (event: SessionsRevokedEvent) => void
 
-const BUS_KEY: unique symbol = Symbol.for('camstack.login-sessions.revocation-bus')
+const BUS_KEY: unique symbol = Symbol.for('dominevo.login-sessions.revocation-bus')
 
 function listeners(): Set<SessionsRevokedListener> {
   const existing: unknown = Reflect.get(globalThis, BUS_KEY)

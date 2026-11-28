@@ -15,7 +15,7 @@ function clock(start = 1_000_000) {
 describe('CliApprovalService', () => {
   it('begins with an 8-char Crockford code and a cda_ secret', () => {
     const svc = new CliApprovalService()
-    const r = svc.begin({ ip: '192.0.2.1', client: 'camstack-cli' })
+    const r = svc.begin({ ip: '192.0.2.1', client: 'dominevo-cli' })
     expect(r.userCode).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/)
     expect(r.deviceSecret).toMatch(/^cda_[0-9a-f]{64}$/)
     expect(r.intervalSec).toBe(3)

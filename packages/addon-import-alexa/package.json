@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Alexa device-import provider for Dominevo — imports the smart-home devices in a user's Alexa account via the unofficial alexa-remote2 cookie/token client (the inverse of the Alexa exporter)",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "alexa",
     "alexa-remote2",
     "import",
@@ -17,7 +17,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-import-alexa"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -30,7 +30,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Alexa",
     "addons": [
       {

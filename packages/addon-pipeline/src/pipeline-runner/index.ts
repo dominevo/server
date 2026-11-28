@@ -7197,7 +7197,7 @@ export default class PipelineRunnerAddon
     }
   }
 
-  // ── Standard ICamstackAddon — three-level settings API (Phase 3) ─────
+  // ── Standard IDominevoAddon — three-level settings API (Phase 3) ─────
   //
   // The runner is a per-node addon with only ADDON-LEVEL settings (no
   // per-device overrides, no cluster-wide tunables). All four tuning

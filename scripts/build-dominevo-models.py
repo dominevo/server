@@ -19,7 +19,7 @@ mirror: every hosted weight file must be an output of some recipe.
 Usage:
   python build-dominevo-models.py --list                       # every recipe
   python build-dominevo-models.py --check-hosted               # recipes == mirror?
-  python build-dominevo-models.py --variant camstack-yolo26n-320
+  python build-dominevo-models.py --variant dominevo-yolo26n-320
   python build-dominevo-models.py --family yolov9              # one mirror folder
   python build-dominevo-models.py --all                        # the whole mirror
   python build-dominevo-models.py --all --formats onnx,openvino --dry-run
@@ -34,7 +34,7 @@ Usage:
       --imgsz 640 --openvino fp16,int8 --calib-dir ./my-export --name custom-yolov9m-640
 
 Outputs land in `--out` (default ./exported-models) under the MIRROR's paths,
-e.g. exported-models/objectDetection/yolo26/openvino/camstack-yolo26n-320-int8.xml.
+e.g. exported-models/objectDetection/yolo26/openvino/dominevo-yolo26n-320-int8.xml.
 
 Formats:
   onnx      Ultralytics export(format="onnx") from the upstream .pt
@@ -150,7 +150,7 @@ class Toolchain:
 
 @dataclass(frozen=True)
 class Recipe:
-    name: str  # hosted file stem, e.g. camstack-yolo26n-320
+    name: str  # hosted file stem, e.g. dominevo-yolo26n-320
     folder: str  # mirror folder, e.g. objectDetection/yolo26
     imgsz: int
     toolchain: Toolchain
@@ -198,7 +198,7 @@ def _yolo26_full(tier: str) -> Recipe:
     for, so the recipe asks (`check_recipes`, D743).
     """
     return Recipe(
-        name=f'camstack-yolo26{tier}', folder='objectDetection/yolo26', imgsz=640,
+        name=f'dominevo-yolo26{tier}', folder='objectDetection/yolo26', imgsz=640,
         toolchain=TC_2604, checkpoint=f'yolo26{tier}',
         onnx=OnnxExport(dynamic=False, opset=17),
         coreml=CoremlExport(dynamic=False, batch=1, half=True),
@@ -221,7 +221,7 @@ def _yolo26_reduced(tier: str, res: int) -> Recipe:
     `check_recipes` keeps a YOLO26 CoreML export from going flexible again.
     """
     return Recipe(
-        name=f'camstack-yolo26{tier}-{res}', folder='objectDetection/yolo26', imgsz=res,
+        name=f'dominevo-yolo26{tier}-{res}', folder='objectDetection/yolo26', imgsz=res,
         toolchain=TC_2607_REDUCED, checkpoint=f'yolo26{tier}',
         onnx=OnnxExport(dynamic=True, opset=17),
         coreml=CoremlExport(dynamic=False, batch=1, half=True),
@@ -240,7 +240,7 @@ def _yolov9(tier: str, res: int) -> Recipe:
     the FP32 one in place (D743).
     """
     return Recipe(
-        name=f'camstack-yolov9{tier}-{res}', folder='objectDetection/yolov9', imgsz=res,
+        name=f'dominevo-yolov9{tier}-{res}', folder='objectDetection/yolov9', imgsz=res,
         toolchain=TC_2607_YOLOV9, checkpoint=f'yolov9{tier}',
         onnx=OnnxExport(dynamic=False, opset=13),
         coreml=CoremlExport(dynamic=False, batch=1, half=True),
@@ -251,7 +251,7 @@ def _yolov9(tier: str, res: int) -> Recipe:
 
 def _yolo26_seg(tier: str) -> Recipe:
     return Recipe(
-        name=f'camstack-yolo26{tier}-seg', folder='segmentation/yolo26-seg', imgsz=640,
+        name=f'dominevo-yolo26{tier}-seg', folder='segmentation/yolo26-seg', imgsz=640,
         toolchain=TC_2604, checkpoint=f'yolo26{tier}-seg',
         onnx=OnnxExport(dynamic=False, opset=17),
         coreml=CoremlExport(dynamic=False, batch=1, half=True),
@@ -344,7 +344,7 @@ def checkpoint_path(recipe: Recipe) -> str:
 # own protobuf). A child per step keeps a crash to that step, reported as a
 # failure, and the parent imports none of them.
 
-_CHILD_MARKER = '@@CAMSTACK_CHILD@@'
+_CHILD_MARKER = '@@DOMINEVO_CHILD@@'
 
 _ULTRALYTICS_CHILD = f"""
 import json, sys
@@ -538,7 +538,7 @@ def adhoc_recipe(args: argparse.Namespace) -> Recipe:
         checkpoint, stem = str(local), local.stem
     else:
         checkpoint, stem = args.model, args.model
-    name = args.name or f'camstack-{stem}-{args.imgsz}'
+    name = args.name or f'dominevo-{stem}-{args.imgsz}'
     coreml_dynamic = args.dynamic and args.checkpoint is None
     return Recipe(
         name=name, folder=args.folder, imgsz=args.imgsz,
@@ -607,7 +607,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     sel = p.add_argument_group('what to build')
     sel.add_argument('--all', action='store_true', help='every hosted recipe')
     sel.add_argument('--family', action='append', choices=sorted(FAMILIES), help='one mirror folder')
-    sel.add_argument('--variant', action='append', help='a hosted file stem, e.g. camstack-yolov9m-320')
+    sel.add_argument('--variant', action='append', help='a hosted file stem, e.g. dominevo-yolov9m-320')
     sel.add_argument('--list', action='store_true', help='print the recipes and exit')
     sel.add_argument('--check-hosted', action='store_true',
                      help='compare the recipes with the live mirror and exit (non-zero on a gap)')
@@ -629,7 +629,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help='a local .pt (e.g. a fine-tune), exported exactly like --model; '
                              'pair with --calib-dir <your frames> for its INT8 IR')
     adhoc.add_argument('--imgsz', type=int, default=640)
-    adhoc.add_argument('--name', help='output stem (default camstack-<model>-<imgsz>)')
+    adhoc.add_argument('--name', help='output stem (default dominevo-<model>-<imgsz>)')
     adhoc.add_argument('--folder', default='custom')
     adhoc.add_argument('--dynamic', action='store_true', help='dynamic axes (ONNX) / flexible batch (CoreML)')
     adhoc.add_argument('--opset', type=int, default=17)

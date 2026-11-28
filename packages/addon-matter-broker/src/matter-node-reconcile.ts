@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import type { MatterNodeSnapshot } from './matter-controller.js'
-import { MatterClusterId, mapMatterEndpointToCamStack } from './matter-cluster-mapping.js'
+import { MatterClusterId, mapMatterEndpointToDominevo } from './matter-cluster-mapping.js'
 import {
   matterEndpointEntrySchema,
   type MatterEndpointEntry,
@@ -43,7 +43,7 @@ export function planEndpoints(node: MatterNodeSnapshot): EndpointPlan {
   const out: MatterEndpointEntry[] = []
   const batteryOnly: number[] = []
   for (const endpoint of node.endpoints) {
-    const mapping = mapMatterEndpointToCamStack(endpoint.clusterIds, {
+    const mapping = mapMatterEndpointToDominevo(endpoint.clusterIds, {
       deviceTypeIds: endpoint.deviceTypeIds ?? [],
       attributes: endpoint.attributes ?? [],
     })
@@ -144,7 +144,7 @@ function inventoryOf(node: MatterNodeSnapshot): EndpointInventoryLine[] {
     endpointId: endpoint.endpointId,
     deviceTypeIds: endpoint.deviceTypeIds ?? [],
     clusterIds: endpoint.clusterIds,
-    capabilities: mapMatterEndpointToCamStack(endpoint.clusterIds, {
+    capabilities: mapMatterEndpointToDominevo(endpoint.clusterIds, {
       deviceTypeIds: endpoint.deviceTypeIds ?? [],
       attributes: endpoint.attributes ?? [],
     }).capabilities,

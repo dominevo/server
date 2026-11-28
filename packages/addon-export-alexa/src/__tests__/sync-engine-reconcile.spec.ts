@@ -35,7 +35,7 @@ function ep(id: string, capabilities: readonly AlexaCapability[] = [BASE]): Alex
     endpointId: id,
     friendlyName: id,
     description: 'd',
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     displayCategories: capabilities.includes(DOORBELL) ? ['CAMERA', 'DOORBELL'] : ['CAMERA'],
     capabilities,
   }

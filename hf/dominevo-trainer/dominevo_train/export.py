@@ -39,11 +39,11 @@ class StepFailed(Exception):
 
 
 class SubprocessToolchain:
-    """Runs each step in a child (``camstack_train._steps``)."""
+    """Runs each step in a child (``dominevo_train._steps``)."""
 
     def _run(self, step: str, payload: dict) -> None:
         proc = subprocess.run(
-            [sys.executable, "-m", "camstack_train._steps", step, json.dumps(payload)],
+            [sys.executable, "-m", "dominevo_train._steps", step, json.dumps(payload)],
             capture_output=True,
             text=True,
             check=False,

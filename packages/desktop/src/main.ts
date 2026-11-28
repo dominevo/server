@@ -8,7 +8,7 @@
  *   - Agent  — joins an existing hub as a worker node
  *              (embedded window loads http://localhost:4444).
  *   - Viewer — runs NO server at all: a client shell whose window loads a
- *              remote hub's viewer SPA (https://<hub>/viewer/camstack/). It
+ *              remote hub's viewer SPA (https://<hub>/viewer/dominevo/). It
  *              spawns nothing, supervises nothing, and does not inherit the
  *              certificate bypass below. See `src/role/viewer-window.ts` and
  *              `docs/design/2026-09-08-desktop-viewer-role.md`.
@@ -124,7 +124,7 @@ const AGENT_CONFIG_FILE_NAME = 'agent.json'
 // SYNCHRONOUSLY from the store's file here; a corrupt/absent file reads as
 // 'hub' and the switch is appended exactly as before. See ADR-0402.
 //
-// The PRODUCT is read first and is the outer gate: the reduced `camstack-viewer`
+// The PRODUCT is read first and is the outer gate: the reduced `dominevo-viewer`
 // build is a viewer by construction, so `readBootRoleSync` answers 'viewer'
 // without consulting the store at all — a leftover hub store, a corrupt one and
 // an absent one can no longer put the switch back in a viewer's process.
@@ -154,7 +154,7 @@ interface AppConfig {
    *  back online after a reboot without manual intervention. */
   openAtLogin: boolean
   /**
-   * Windows agent only: the node runs as the `CamStackAgent` Windows service
+   * Windows agent only: the node runs as the `DominevoAgent` Windows service
    * (D846) instead of as a child of this app, so it survives logout and starts
    * at boot. Opt-in; the login item stays the default.
    */
@@ -456,7 +456,7 @@ function currentNodeEnv(
 function startNodeProcess(): void {
   const role = currentRole()
   if (serviceOwnsTheNode()) {
-    console.log('[main] the CamStackAgent Windows service runs the node — not starting a child')
+    console.log('[main] the DominevoAgent Windows service runs the node — not starting a child')
     refreshTrayMenu()
     return
   }
@@ -540,7 +540,7 @@ function startNodeProcess(): void {
 
 /**
  * Move the agent node between "a child of this app" (default) and the
- * `CamStackAgent` Windows service (D846). The two never run together: they
+ * `DominevoAgent` Windows service (D846). The two never run together: they
  * share one status port and one node id, so the child is stopped first and
  * started again if the service could not be installed.
  */
@@ -640,7 +640,7 @@ interface SetupPayload {
   viewerHubUrl?: string
 }
 
-ipcMain.handle('camstack:setup:save', async (_evt, raw: SetupPayload) => {
+ipcMain.handle('dominevo:setup:save', async (_evt, raw: SetupPayload) => {
   // The product has the last word: the viewer build saves a viewer whatever the
   // payload claims, and the node build never persists the role it no longer
   // offers.
@@ -698,7 +698,7 @@ ipcMain.handle('camstack:setup:save', async (_evt, raw: SetupPayload) => {
   showMainWindow()
 })
 
-ipcMain.handle('camstack:setup:cancel', async () => {
+ipcMain.handle('dominevo:setup:cancel', async () => {
   if (setupWindow) {
     setupWindow.close()
     setupWindow = null
@@ -707,14 +707,14 @@ ipcMain.handle('camstack:setup:cancel', async () => {
 
 // -- App version + auto-update bridge (main window preload-ui) --------------
 
-ipcMain.on('camstack:app:get-version-sync', (evt) => {
+ipcMain.on('dominevo:app:get-version-sync', (evt) => {
   evt.returnValue = app.getVersion()
 })
-ipcMain.handle('camstack:app:get-update-state', () => updateState)
-ipcMain.handle('camstack:app:check-updates', async () => {
+ipcMain.handle('dominevo:app:get-update-state', () => updateState)
+ipcMain.handle('dominevo:app:check-updates', async () => {
   await updater?.checkForUpdates()
 })
-ipcMain.on('camstack:app:install-update', () => {
+ipcMain.on('dominevo:app:install-update', () => {
   updater?.installAndRestart()
 })
 
@@ -913,7 +913,7 @@ function showMainWindow(): void {
   // Push the current update state as soon as the UI finishes loading, so a
   // download that completed before the window opened is reflected immediately.
   mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow?.webContents.send('camstack:update-state', updateState)
+    mainWindow?.webContents.send('dominevo:update-state', updateState)
   })
 
   loadNodeUI(0)
@@ -1037,7 +1037,7 @@ function refreshTrayMenu(): void {
       : [
           {
             label: serviceOwnsTheNode()
-              ? 'Status: running as the CamStackAgent Windows service'
+              ? 'Status: running as the DominevoAgent Windows service'
               : running
                 ? 'Status: Running'
                 : 'Status: Stopped',
@@ -1230,7 +1230,7 @@ void app.whenReady().then(async () => {
     onStateChange: (state) => {
       updateState = state
       refreshTrayMenu()
-      mainWindow?.webContents.send('camstack:update-state', state)
+      mainWindow?.webContents.send('dominevo:update-state', state)
       publishDesktopState()
     },
     onUpdateDownloaded: (version) => {

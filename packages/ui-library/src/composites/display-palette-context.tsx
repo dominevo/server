@@ -5,10 +5,10 @@
  * store was unreadable read {@link useDisplayPaletteView}.
  */
 import { createContext, useContext, type ReactNode } from 'react'
-import { bundledCamstack, type PaletteReady } from '@dominevo/types'
+import { bundledDominevo, type PaletteReady } from '@dominevo/types'
 import { getClassColor } from './detection-colors'
 
-const BUNDLED = bundledCamstack()
+const BUNDLED = bundledDominevo()
 
 export type DisplayPaletteView =
   | { readonly status: 'absent' }

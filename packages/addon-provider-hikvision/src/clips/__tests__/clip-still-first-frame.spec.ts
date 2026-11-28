@@ -294,8 +294,8 @@ describe('a Hikvision clip still', () => {
     await built.service.thumbHandler(thumbRequest(), res)
 
     expect(answered.status).toBe(204)
-    expect(answered.headers['x-camstack-reason-code']).toBe('queue-full')
-    expect(answered.headers['x-camstack-disposition']).toBe('deferred')
+    expect(answered.headers['x-dominevo-reason-code']).toBe('queue-full')
+    expect(answered.headers['x-dominevo-disposition']).toBe('deferred')
     expect(answered.headers['retry-after']).toBeDefined()
     // The camera was asked ONCE: the second tile never reached it.
     expect(built.opens()).toBe(1)
@@ -316,7 +316,7 @@ describe('a Hikvision clip still', () => {
     expect(lease).toBe('held')
     await minting
     expect(tile.answered.status).toBe(204)
-    expect(tile.answered.headers['x-camstack-reason-code']).toBe('queue-full')
-    expect(tile.answered.headers['x-camstack-disposition']).toBe('deferred')
+    expect(tile.answered.headers['x-dominevo-reason-code']).toBe('queue-full')
+    expect(tile.answered.headers['x-dominevo-disposition']).toBe('deferred')
   })
 })

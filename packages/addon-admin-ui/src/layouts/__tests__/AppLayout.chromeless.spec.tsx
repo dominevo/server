@@ -71,7 +71,7 @@ vi.mock('../AddonPageFrame', () => ({
 }))
 vi.mock('../KeepAliveOutlet', () => ({ KeepAliveOutlet: () => null }))
 
-const HELLO = { camstack: 'app-bridge', v: 1, type: 'hello' } as const
+const HELLO = { dominevo: 'app-bridge', v: 1, type: 'hello' } as const
 const originalParent = Object.getOwnPropertyDescriptor(window, 'parent')
 
 function mount() {

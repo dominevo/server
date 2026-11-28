@@ -5,7 +5,7 @@
  * The check is made the only way that cannot be fooled by the router's own
  * map: stop everything, then open the files on disk with a plain driver and
  * ask `sqlite_master`. A router that answered correctly while writing the table
- * to `camstack.db` would pass any test that stays behind the door.
+ * to `dominevo.db` would pass any test that stays behind the door.
  */
 import { existsSync } from 'node:fs'
 import Database from 'better-sqlite3'
@@ -108,7 +108,7 @@ describe('placement over real SQLite', () => {
     await router.declareCollection(ledgerDeclaration('plc:dup', 'events'))
     await harness.stopAll(router)
 
-    // Corrupt the layout on purpose: the same declaration in camstack.db.
+    // Corrupt the layout on purpose: the same declaration in dominevo.db.
     const db = new Database(harness.pathOf('settings'))
     try {
       db.exec(

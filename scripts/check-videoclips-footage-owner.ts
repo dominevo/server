@@ -74,7 +74,7 @@ function capNames(entry: ManifestAddonEntry): readonly string[] {
 
 function addonEntries(manifestPath: string): readonly ManifestAddonEntry[] {
   const raw: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  const addons = (raw as { camstack?: { addons?: unknown } }).camstack?.addons
+  const addons = (raw as { dominevo?: { addons?: unknown } }).dominevo?.addons
   return Array.isArray(addons) ? (addons as readonly ManifestAddonEntry[]) : []
 }
 

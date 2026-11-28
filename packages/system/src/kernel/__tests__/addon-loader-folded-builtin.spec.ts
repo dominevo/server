@@ -50,7 +50,7 @@ function writePackage(dir: string, packageName: string, version: string, marker:
     JSON.stringify({
       name: packageName,
       version,
-      camstack: {
+      dominevo: {
         addons: [{ id: 'device-history', entry: './dist/addon.mjs' }],
       },
     }),
@@ -63,7 +63,7 @@ function writePackage(dir: string, packageName: string, version: string, marker:
 }
 
 beforeEach(() => {
-  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-folded-'))
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-folded-'))
 })
 
 afterEach(() => {

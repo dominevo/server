@@ -13,7 +13,7 @@
  *
  * Environment:
  *   DOMINEVO_VIEWER_ROOT  the viewer checkout holding node_modules/lucide-react-native
- *                         (default: <repo>/camstack — set it when this is a worktree
+ *                         (default: <repo>/dominevo — set it when this is a worktree
  *                         whose submodule is empty)
  *   LUCIDE_SOURCE_DIR     an extracted lucide-icons/lucide checkout at the SAME
  *                         version as lucide-react (default: the tag tarball is
@@ -111,7 +111,7 @@ function readViewerIcons(viewerLucideDir: string): ViewerIcons {
 function lucideSourceDir(version: string): string {
   const fromEnv = process.env['LUCIDE_SOURCE_DIR']
   if (fromEnv !== undefined && fromEnv !== '') return fromEnv
-  const cache = join(tmpdir(), `camstack-lucide-source-${version}`)
+  const cache = join(tmpdir(), `dominevo-lucide-source-${version}`)
   const extracted = join(cache, `lucide-${version}`)
   if (existsSync(join(extracted, 'icons'))) return extracted
   mkdirSync(cache, { recursive: true })

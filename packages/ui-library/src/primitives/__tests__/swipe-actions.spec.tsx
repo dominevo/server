@@ -11,7 +11,7 @@ import {
 } from '../swipe-actions'
 
 const TRAY_WIDTH = 128
-const HINT_KEY = 'camstack.swipe-actions.hint-seen'
+const HINT_KEY = 'dominevo.swipe-actions.hint-seen'
 
 interface RowProps {
   readonly actions?: readonly SwipeAction[]

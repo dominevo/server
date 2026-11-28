@@ -374,7 +374,7 @@ describe('device-picker UX', () => {
   })
 
   it('keeps the visible Recently used order while the picker is open and stores the pick', () => {
-    window.localStorage.setItem('camstack.deviceValuePicker.recent.k', JSON.stringify([2]))
+    window.localStorage.setItem('dominevo.deviceValuePicker.recent.k', JSON.stringify([2]))
     state.resolved = { data: result([stazione, cucina]) }
     state.resolveByIds = true
     render(
@@ -397,11 +397,11 @@ describe('device-picker UX', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Cucina/ }))
     expect(recentNames()).toHaveLength(1)
     expect(recentNames()[0]).toContain('Stazione meteo')
-    expect(window.localStorage.getItem('camstack.deviceValuePicker.recent.k')).toBe('[1,2]')
+    expect(window.localStorage.getItem('dominevo.deviceValuePicker.recent.k')).toBe('[1,2]')
   })
 
   it('offers the stored recents again on the next open', () => {
-    window.localStorage.setItem('camstack.deviceValuePicker.recent.k', JSON.stringify([2]))
+    window.localStorage.setItem('dominevo.deviceValuePicker.recent.k', JSON.stringify([2]))
     state.resolved = { data: result([stazione, cucina]) }
     state.resolveByIds = true
     render(

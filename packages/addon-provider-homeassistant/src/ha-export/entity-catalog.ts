@@ -150,7 +150,7 @@ export const ZONE_MACROS: readonly string[] = ['person', 'vehicle', 'animal']
  *   - **`<macro>_last_label`.** This is where the RECOGNISED FACE and the
  *     read PLATE arrive. It was the single highest-value item in the gap
  *     against the reference integration and it shipped switched off, so
- *     the name camstack worked out was in Home Assistant and invisible.
+ *     the name dominevo worked out was in Home Assistant and invisible.
  *   - **`battery` and `charger` on a battery camera.** A battery
  *     percentage is the headline of a battery device, not a diagnostic
  *     detail about one; `sleeping` stays off because it describes the
@@ -257,7 +257,7 @@ export interface HaNumberRange {
   readonly step: number
 }
 
-/** 0..100, the shape every camstack percentage declares in its own schema. */
+/** 0..100, the shape every dominevo percentage declares in its own schema. */
 export const PERCENT_RANGE: HaNumberRange = { min: 0, max: 100, step: 1 }
 
 /**
@@ -2755,7 +2755,7 @@ export const CAPS_NOT_EXPORTED: readonly UnexportedCap[] = [
   {
     cap: 'camera-credentials',
     reason:
-      "It carries the camera's host, port and password. An entity would write that password into Home Assistant's registry and into every debug log it keeps, on a host camstack does not own. Never an entity, at any tier.",
+      "It carries the camera's host, port and password. An entity would write that password into Home Assistant's registry and into every debug log it keeps, on a host dominevo does not own. Never an entity, at any tier.",
   },
   {
     cap: 'stream-catalog',

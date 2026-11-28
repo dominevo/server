@@ -39,7 +39,7 @@ export type IPipelineStepProvider = StepDefinition
 export type CapabilityMode = 'singleton' | 'collection' | 'per-node'
 
 /**
- * Declared in addon package.json manifests under camstack.addons[].capabilities.
+ * Declared in addon package.json manifests under dominevo.addons[].capabilities.
  *
  * Mode (singleton / collection) is **not** declared here — the single source
  * of truth is the cap definition in `packages/types/src/capabilities/*.cap.ts`.

@@ -44,7 +44,7 @@ import type { MoleculerService } from '../core/moleculer/moleculer.service.js'
 function buildValidTarball(manifest: {
   name: string
   version: string
-  camstack?: { requires: { server?: string } }
+  dominevo?: { requires: { server?: string } }
 }): Buffer {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vitest-tarball-'))
   try {
@@ -303,7 +303,7 @@ describe('POST /api/addons/upload', () => {
     // `${DOMINEVO_DATA}/addons/<addonName>/`. Point DOMINEVO_DATA at an
     // isolated temp dir for the test so the side effect doesn't escape.
     const tmpRoot = await import('node:fs/promises').then((fsp) =>
-      fsp.mkdtemp('/tmp/camstack-upload-test-'),
+      fsp.mkdtemp('/tmp/dominevo-upload-test-'),
     )
     const previous = process.env['DOMINEVO_DATA']
     process.env['DOMINEVO_DATA'] = tmpRoot
@@ -352,7 +352,7 @@ describe('POST /api/addons/upload', () => {
     // @dominevo/system ships hub builtins that can't hot-reload in place — the
     // upload path must call restartServer() and SKIP the per-addon restartAddon.
     const tmpRoot = await import('node:fs/promises').then((fsp) =>
-      fsp.mkdtemp('/tmp/camstack-upload-fw-'),
+      fsp.mkdtemp('/tmp/dominevo-upload-fw-'),
     )
     const previous = process.env['DOMINEVO_DATA']
     process.env['DOMINEVO_DATA'] = tmpRoot
@@ -388,7 +388,7 @@ describe('POST /api/addons/upload', () => {
         },
         payload: buildMultipart(TGZ_BOUNDARY, {
           file: {
-            filename: 'camstack-core-9.9.9.tgz',
+            filename: 'dominevo-core-9.9.9.tgz',
             content: buildValidTarball({ name: '@dominevo/server', version: '9.9.9' }),
           },
         }),
@@ -766,7 +766,7 @@ describe('POST /api/addons/upload — requirements (planning#447, D989)', () => 
   const needsServer = buildValidTarball({
     name: 'addon-x',
     version: '1.0.0',
-    camstack: { requires: { server: '>=2.0.0' } },
+    dominevo: { requires: { server: '>=2.0.0' } },
   })
 
   async function upload(

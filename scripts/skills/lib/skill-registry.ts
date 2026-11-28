@@ -60,11 +60,11 @@ const BACKEND: NestedTarget = { dir: 'server/backend', create: true }
 const SYSTEM: NestedTarget = { dir: 'packages/system', create: false }
 const TYPES: NestedTarget = { dir: 'packages/types', create: false }
 
-const WORKFLOW_SKILL = '.claude/skills/camstack-workflow/SKILL.md'
+const WORKFLOW_SKILL = '.claude/skills/dominevo-workflow/SKILL.md'
 
 export const SKILLS: readonly SkillEntry[] = [
   {
-    id: 'camstack-workflow',
+    id: 'dominevo-workflow',
     when: 'ANY change (feature, fix, refactor, UI, server) — load FIRST; the definition of done',
     agents: [],
     cursor: {
@@ -73,38 +73,38 @@ export const SKILLS: readonly SkillEntry[] = [
       globs: [],
       alwaysApply: true,
       body: [
-        `**Any change** (implement, fix, add, refactor, build) → follow the \`camstack-workflow\` skill first: \`/camstack-workflow\`, or read \`${WORKFLOW_SKILL}\`. It sets the phases, the gates and the definition of done; the other skills give the details.`,
+        `**Any change** (implement, fix, add, refactor, build) → follow the \`dominevo-workflow\` skill first: \`/dominevo-workflow\`, or read \`${WORKFLOW_SKILL}\`. It sets the phases, the gates and the definition of done; the other skills give the details.`,
         '',
         'Ask the operator with the `AskQuestion` tool (it is reliably offered in Plan mode — Shift+Tab): one decision per question, 2–4 options, the recommendation first. No picker → a numbered list with the recommendation marked, then stop and wait.',
       ],
     },
     docs: ['docs/design/2026-10-09-repo-skills-and-ui-skill-plan.md'],
     rootRule:
-      '**Any change → load `camstack-workflow` first**: phases, gates, definition of done. The skills below give the details.',
+      '**Any change → load `dominevo-workflow` first**: phases, gates, definition of done. The skills below give the details.',
   },
   {
-    id: 'camstack-ui',
+    id: 'dominevo-ui',
     when: 'Any UI — admin-ui, ui-library, an addon page or widget, the viewer — load FIRST',
     agents: [],
     cursor: null,
     docs: ['docs/ui/README.md'],
   },
   {
-    id: 'camstack-ui-admin',
+    id: 'dominevo-ui-admin',
     when: '… then, for admin-ui / ui-library / addon pages',
     agents: [],
     cursor: null,
     docs: ['docs/ui/admin-patterns.md'],
   },
   {
-    id: 'camstack-ui-viewer',
+    id: 'dominevo-ui-viewer',
     when: '… or, for the viewer app and its embed player',
     agents: [],
     cursor: null,
     docs: ['docs/ui/viewer.md'],
   },
   {
-    id: 'camstack-addon',
+    id: 'dominevo-addon',
     when: 'A new or changed addon or manifest entry; `dominevo deploy`',
     agents: 'addon-packages',
     cursor: {
@@ -120,7 +120,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/addon-lifecycle.md', 'docs/architecture/addon-custom-actions.md'],
   },
   {
-    id: 'camstack-capability',
+    id: 'dominevo-capability',
     when: 'A new or changed `*.cap.ts`; picking a provider',
     agents: [TYPES, SYSTEM, BACKEND],
     cursor: {
@@ -136,7 +136,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/capabilities.md', 'docs/reference/capabilities.md'],
   },
   {
-    id: 'camstack-server-change',
+    id: 'dominevo-server-change',
     when: 'A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship',
     agents: [BACKEND, SYSTEM, TYPES],
     cursor: {
@@ -153,7 +153,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/update-and-release.md'],
   },
   {
-    id: 'camstack-secrets',
+    id: 'dominevo-secrets',
     when: 'A password / token / key, or a credential for a child process',
     agents: [SYSTEM, BACKEND],
     cursor: {
@@ -164,7 +164,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/secrets-keychain.md'],
   },
   {
-    id: 'camstack-diagnose',
+    id: 'dominevo-diagnose',
     when: 'Something is wrong on a running node: logs, API, where work ran',
     agents: [BACKEND],
     cursor: {
@@ -186,7 +186,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/post-analysis.md'],
   },
   {
-    id: 'camstack-publish-ci',
+    id: 'dominevo-publish-ci',
     when: 'Publishing to npm or cutting a release, through CI',
     agents: [],
     cursor: {
@@ -197,7 +197,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/update-and-release.md'],
   },
   {
-    id: 'camstack-hub-image-deploy',
+    id: 'dominevo-hub-image-deploy',
     when: 'Putting a server closure on a node: `applyServerUpdate`, images',
     agents: [],
     cursor: {
@@ -208,7 +208,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/architecture/update-and-release.md', 'docs/architecture/deploying.md'],
   },
   {
-    id: 'camstack-docs',
+    id: 'dominevo-docs',
     when: 'Finishing any work: what to document, ADRs, generated files',
     agents: [],
     cursor: {
@@ -219,7 +219,7 @@ export const SKILLS: readonly SkillEntry[] = [
     docs: ['docs/README.md', 'docs/decisions/conventions.md'],
   },
   {
-    id: 'camstack-benchmark-detection',
+    id: 'dominevo-benchmark-detection',
     when: 'Filling DETECTOR_PERF / detector-latency for a node×device',
     // types holds DETECTOR_PERF; benchmark owns runPipelineTest. Skip
     // addon-pipeline AGENTS.md — that package is already over Codex's 32 KiB.

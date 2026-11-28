@@ -19,7 +19,7 @@ export const SIGLIP2_APACHE: ModelLicense = {
   attribution: 'SigLIP 2 © Google LLC, Apache-2.0.',
   modifications:
     'input scaling y = 2x - 1 baked ahead of the patch embedding; converted to OpenVINO IR and CoreML FP16, an FP32 ONNX hosted as the verification reference (scripts/build-siglip2-model.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const SIGLIP2_TEXT_APACHE: ModelLicense = {

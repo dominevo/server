@@ -98,11 +98,11 @@ describe('enrolled gallery media lives off the footage volume', () => {
     )
     const addons = (
       raw as {
-        camstack?: {
+        dominevo?: {
           addons?: readonly { id: string; storageLocations?: readonly { id: string }[] }[]
         }
       }
-    ).camstack?.addons
+    ).dominevo?.addons
     const analytics = addons?.find((a) => a.id === 'pipeline-analytics')
     const ids = (analytics?.storageLocations ?? []).map((d) => d.id)
     // A leftover declaration would re-seed a location nobody resolves.

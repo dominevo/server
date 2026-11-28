@@ -1,5 +1,5 @@
 /**
- * Pure mapping helpers — cloud descriptor → camstack config, codec name
+ * Pure mapping helpers — cloud descriptor → dominevo config, codec name
  * normalisation, motion-event decoding, resolution/bitrate selection.
  * Kept side-effect free so they are exhaustively unit-testable without
  * the lib, the kernel, or a live camera.
@@ -12,7 +12,7 @@ import type { WyzeBitrate, WyzeCameraConfig, WyzeResolution } from './schema.js'
 /** The lib's `WyzeRfc4571Server.videoType` discriminant. */
 export type WyzeVideoType = 'H264' | 'H265'
 
-/** Canonical camstack codec name from the lib's `videoType`. */
+/** Canonical dominevo codec name from the lib's `videoType`. */
 export function codecFromVideoType(videoType: WyzeVideoType): 'h264' | 'h265' {
   return videoType === 'H265' ? 'h265' : 'h264'
 }

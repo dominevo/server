@@ -1561,7 +1561,7 @@ export interface EventCatalog {
   }
   /**
    * Periodic per-node process-tree snapshot (`NodeProcess[]` —
-   * camstack-related pids with root / managed / system classification).
+   * dominevo-related pids with root / managed / system classification).
    * One event per node per tick. Replaces polling on
    * `metricsProvider.listNodeProcesses`.
    */

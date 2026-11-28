@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-dead-code-audit.py — Find unused exports across the camstack monorepo.
+dead-code-audit.py — Find unused exports across the dominevo monorepo.
 
 Usage:
   python3 scripts/dead-code-audit.py                     # audit all packages

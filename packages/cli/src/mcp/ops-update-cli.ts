@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process'
 import type { FetchFn } from './context.js'
 import { latestOnNpm } from './setup-tools.js'
 
-export const CLI_PACKAGE = 'camstack'
+export const CLI_PACKAGE = 'dominevo'
 
 export type CliInstallMethod = 'npm-global' | 'npx' | 'unknown'
 
@@ -22,7 +22,7 @@ export interface CliInstall {
 }
 
 const NPM_GLOBAL =
-  /[\\/]lib[\\/]node_modules[\\/]camstack[\\/]|[\\/]npm[\\/]node_modules[\\/]camstack[\\/]/
+  /[\\/]lib[\\/]node_modules[\\/]dominevo[\\/]|[\\/]npm[\\/]node_modules[\\/]dominevo[\\/]/
 const OTHER_MANAGER =
   /[\\/]\.bun[\\/]|[\\/]pnpm[\\/]|[\\/]\.yarn[\\/]|[\\/]yarn[\\/]|[\\/]\.volta[\\/]/
 

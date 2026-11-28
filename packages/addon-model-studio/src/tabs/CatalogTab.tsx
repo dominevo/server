@@ -33,16 +33,16 @@ import { PluginCatalogTab } from './PluginCatalogTab.js'
 import { PlusCatalogSection } from './PlusCatalogSourceSections.js'
 import { useT } from '../i18n/index.js'
 
-export type CatalogSource = 'camstack' | 'scrypted' | 'frigate'
+export type CatalogSource = 'dominevo' | 'scrypted' | 'frigate'
 
 export function parseCatalogSource(raw: string | null): CatalogSource {
-  if (raw === 'scrypted' || raw === 'frigate' || raw === 'camstack') return raw
+  if (raw === 'scrypted' || raw === 'frigate' || raw === 'dominevo') return raw
   // Legacy ?source=custom belonged to Import — Catalog defaults to Dominevo.
-  return 'camstack'
+  return 'dominevo'
 }
 
 const SOURCE_OPTIONS: readonly { value: CatalogSource; label: string }[] = [
-  { value: 'camstack', label: 'Dominevo' },
+  { value: 'dominevo', label: 'Dominevo' },
   { value: 'scrypted', label: 'plugin catalog' },
   { value: 'frigate', label: 'plus catalog' },
 ]
@@ -106,7 +106,7 @@ function FormatDownloadRow({
   )
 }
 
-function CamStackCatalogSection({
+function DominevoCatalogSection({
   seeds,
   nodeId,
   busyKey,
@@ -130,7 +130,7 @@ function CamStackCatalogSection({
   if (families.length === 0 && ungroupedSeeds.length === 0) return null
 
   return (
-    <div className="space-y-3" data-testid="catalog-provider" data-provider="camstack">
+    <div className="space-y-3" data-testid="catalog-provider" data-provider="dominevo">
       {families.map((family) => {
         const familyCatalog = variantSources.filter((s) => s.group?.family === family.family)
         const selectedId = selectedByFamily[family.family] ?? family.tiers[0]?.baseModelId ?? ''
@@ -187,7 +187,7 @@ function CamStackCatalogSection({
   )
 }
 
-function CamStackCatalog({
+function DominevoCatalog({
   trpc,
   refreshKey,
   nodeId,
@@ -229,7 +229,7 @@ function CamStackCatalog({
   const steps = useMemo(() => catalogStepOptions(seeds), [seeds])
   const visible = useMemo(() => {
     const forStep = catalogSeedsForStep(seeds, stepId)
-    return forStep.filter((s) => s.provider === 'camstack')
+    return forStep.filter((s) => s.provider === 'dominevo')
   }, [seeds, stepId])
   const allFamilies = useMemo(() => {
     const sources = catalogGroupedSeeds(visible).map(catalogSeedAsVariantSource)
@@ -347,10 +347,10 @@ function CamStackCatalog({
 
       {visible.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface text-center text-xs text-foreground-subtle italic py-10">
-          {t('catalog.noCamstackModels')}
+          {t('catalog.noDominevoModels')}
         </div>
       ) : (
-        <CamStackCatalogSection
+        <DominevoCatalogSection
           seeds={visible}
           nodeId={nodeId}
           busyKey={busyKey}
@@ -405,8 +405,8 @@ export function CatalogTab({
         end={<NodeSelector selectedNodeId={nodeId} onSelect={setNodeId} />}
       />
 
-      {source === 'camstack' && (
-        <CamStackCatalog trpc={trpc} refreshKey={refreshKey} nodeId={nodeId} />
+      {source === 'dominevo' && (
+        <DominevoCatalog trpc={trpc} refreshKey={refreshKey} nodeId={nodeId} />
       )}
       {source === 'scrypted' && (
         <PluginCatalogTab trpc={trpc} landNodeId={nodeId} onImported={() => onRegistered?.()} />

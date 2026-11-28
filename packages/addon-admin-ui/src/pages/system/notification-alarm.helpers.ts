@@ -38,7 +38,7 @@ export type NcAlarmExclusionPhase = NcAlarmLiveView['exclusions'][number]['phase
 /**
  * Modes in the order a keypad shows them, whatever order the panel returns.
  *
- * The three a camstack panel OFFERS, and no more. `vacation` and
+ * The three a dominevo panel OFFERS, and no more. `vacation` and
  * `custom_bypass` are members of the shared `AlarmArmMode` enum (a Home
  * Assistant panel may report them) but this tab renders the coverage of the
  * panel's own `availableModes()`, so a label for a mode it never returns was a

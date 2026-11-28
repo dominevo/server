@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "matter",
     "matter.js",
     "broker",
@@ -17,7 +17,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-matter-broker"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -30,7 +30,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Matter Broker",
     "addons": [
       {

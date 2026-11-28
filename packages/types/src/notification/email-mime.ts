@@ -20,7 +20,7 @@ export const EMAIL_IMAGE_MAX_TOTAL_BYTES: number = 5 * 1024 * 1024
  * Where an HTML body leaves room for the inline images: under the text, above
  * the click link. The builder replaces it; a message with no image loses it.
  */
-export const EMAIL_IMAGE_SLOT: string = '<!--camstack-images-->'
+export const EMAIL_IMAGE_SLOT: string = '<!--dominevo-images-->'
 
 /** An image a sender still has to read (`peerBytes` ticket, not the bytes). */
 export interface EmailImagePart {
@@ -67,7 +67,7 @@ let mimeSeq = 0
 
 function nextBoundary(kind: string): string {
   mimeSeq += 1
-  return `camstack_${kind}_${mimeSeq.toString(36)}_${Date.now().toString(36)}`
+  return `dominevo_${kind}_${mimeSeq.toString(36)}_${Date.now().toString(36)}`
 }
 
 function encodeHeaderWord(value: string): string {

@@ -46,7 +46,7 @@ import { cascadeRemoveDevicesForBroker } from './alexa-broker-device-cascade.js'
 import { setBrokerDevicesOnline, type OfflineTarget } from './alexa-broker-offline.js'
 import { alexaAccounts, alexaCommands } from './alexa-gateway.js'
 import type { AlexaAppliance, AlexaStateValue } from './alexa-client.js'
-import { mapAlexaCapabilitiesToCamStack } from './alexa-domain-mapping.js'
+import { mapAlexaCapabilitiesToDominevo } from './alexa-domain-mapping.js'
 import { AlexaDevice } from './devices/alexa-device.js'
 import { AlexaEchoDevice } from './devices/alexa-echo-device.js'
 import { alexaEchoSessions } from './alexa-echo-sessions.js'
@@ -579,7 +579,7 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
         const appliance = byId.get(String(cfg['applianceId']))
         if (appliance === undefined) continue
 
-        const nextCaps = mapAlexaCapabilitiesToCamStack(appliance.interfaces).capabilities
+        const nextCaps = mapAlexaCapabilitiesToDominevo(appliance.interfaces).capabilities
         const current = Array.isArray(cfg['capabilities']) ? cfg['capabilities'] : []
         if (capsEqual(current, nextCaps)) continue
 
@@ -738,7 +738,7 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
       adoptAppliance: async ({ brokerId, appliance, integrationId, name }) => {
         const devices = this.ctx.kernel.devices
         if (!devices) throw new Error('alexa adopt: kernel.devices unavailable')
-        const mapping = mapAlexaCapabilitiesToCamStack(appliance.interfaces)
+        const mapping = mapAlexaCapabilitiesToDominevo(appliance.interfaces)
         const config = {
           applianceId: appliance.applianceId,
           brokerId,

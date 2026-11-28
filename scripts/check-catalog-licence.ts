@@ -13,7 +13,7 @@
  * ## What it checks (built-in catalogs only; custom models are the operator's)
  *
  * 1. Every entry has `license.weights`, `.upstream`, `.url`, `.hosting`.
- * 2. An entry Dominevo hosts (`camstack-hf`) states `modifications` — Apache
+ * 2. An entry Dominevo hosts (`dominevo-hf`) states `modifications` — Apache
  *    §4(b), GPL/AGPL §5(a) and the Apple AMLR all require the notice.
  * (Model Studio's curated plugin catalog and plus catalog catalogs are walked too.)
  * 3. A `nonCommercial` entry is listed in NON_COMMERCIAL_ACCEPTED with the
@@ -91,7 +91,7 @@ function main(): void {
       })
       continue
     }
-    if (l.hosting === 'camstack-hf' && !l.modifications) {
+    if (l.hosting === 'dominevo-hf' && !l.modifications) {
       problems.push({
         id: e.id,
         what: 'hosted by Dominevo but states no modifications',

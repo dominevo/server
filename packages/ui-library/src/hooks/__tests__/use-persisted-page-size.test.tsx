@@ -10,7 +10,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAGE_SIZE_ALL, usePersistedPageSize } from '../use-persisted-page-size'
 
-const KEY = 'camstack.test.pageSize'
+const KEY = 'dominevo.test.pageSize'
 const OPTIONS = [10, 25, 50, 100, PAGE_SIZE_ALL] as const
 
 function useSubject(storageKey: string | null = KEY) {

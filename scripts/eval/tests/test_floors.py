@@ -1,7 +1,7 @@
 """The D739 floor rule: the lowest floor whose false positives do not exceed
 the baseline's at the baseline's shipped floor, with a support threshold and a
 clamp around the baseline floor."""
-from camstack_eval.floors import FloorPolicy, ScoredDetection, propose_floor
+from dominevo_eval.floors import FloorPolicy, ScoredDetection, propose_floor
 
 
 def scored(*pairs):

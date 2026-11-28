@@ -12,7 +12,7 @@ function entry(partial: Partial<ModelCatalogEntry> & { id: string }): ModelCatal
     id: partial.id,
     name: partial.name ?? partial.id,
     description: partial.description ?? '',
-    formats: partial.formats ?? { onnx: { url: 'camstack-local://x/x.onnx', sizeMB: 1 } },
+    formats: partial.formats ?? { onnx: { url: 'dominevo-local://x/x.onnx', sizeMB: 1 } },
     inputSize: partial.inputSize ?? { width: 320, height: 320 },
     labels: partial.labels ?? [],
   }
@@ -24,7 +24,7 @@ function convertResultFor(format: 'openvino' | 'coreml', base: ModelCatalogEntry
       ...base,
       formats: {
         ...base.formats,
-        [format]: { url: `camstack-local://${base.id}/${base.id}.${format}`, sizeMB: 2 },
+        [format]: { url: `dominevo-local://${base.id}/${base.id}.${format}`, sizeMB: 2 },
       },
     },
     artifacts: [
@@ -68,7 +68,7 @@ describe('ensureFormatsThenDistribute', () => {
   it('converts missing engines then distributes every format to every agent', async () => {
     let current = entry({
       id: 'm1',
-      formats: { onnx: { url: 'camstack-local://m1/m1.onnx', sizeMB: 1 } },
+      formats: { onnx: { url: 'dominevo-local://m1/m1.onnx', sizeMB: 1 } },
     })
     const convert = vi.fn(
       async (input: { targets: readonly { format: string }[]; metadata: { id: string } }) => {

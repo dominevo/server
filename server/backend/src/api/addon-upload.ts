@@ -269,7 +269,7 @@ function unmetForTarget(
     return unmetAddonRequirements(manifest.requires, {
       serverVersion: readRunningServerVersion(),
       addonsDir: () => {
-        const dataDir = path.resolve(process.env['DOMINEVO_DATA'] ?? 'camstack-data')
+        const dataDir = path.resolve(process.env['DOMINEVO_DATA'] ?? 'dominevo-data')
         return process.env['DOMINEVO_ADDONS_DIR'] ?? path.resolve(dataDir, 'addons')
       },
     })
@@ -283,7 +283,7 @@ function unmetForTarget(
 interface AddonExecutionLike {
   readonly placement?: 'hub-only' | 'agent-only' | 'any-node'
 }
-interface CamstackAddonDeclLike {
+interface DominevoAddonDeclLike {
   readonly id?: unknown
   readonly execution?: AddonExecutionLike
 }
@@ -304,9 +304,9 @@ function packageHasAgentDeployable(addonsDir: string, packageName: string): bool
     const pkgPath = path.join(addonsDir, packageName, 'package.json')
     const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
     if (parsed === null || typeof parsed !== 'object') return false
-    const camstack = (parsed as { camstack?: { addons?: readonly CamstackAddonDeclLike[] } })
-      .camstack
-    const addons = camstack?.addons ?? []
+    const dominevo = (parsed as { dominevo?: { addons?: readonly DominevoAddonDeclLike[] } })
+      .dominevo
+    const addons = dominevo?.addons ?? []
     return addons.some((a) => {
       const placement = a.execution?.placement ?? 'hub-only'
       return placement === 'agent-only' || placement === 'any-node'
@@ -404,7 +404,7 @@ async function installToHub(
   deliveryLedger: DeliveryWindowLedger | undefined,
   convergence: UploadConvergence | undefined,
 ): Promise<void> {
-  const tmpDir = path.join(os.tmpdir(), `camstack-addon-upload-${Date.now()}`)
+  const tmpDir = path.join(os.tmpdir(), `dominevo-addon-upload-${Date.now()}`)
   fs.mkdirSync(tmpDir, { recursive: true })
   const tgzPath = path.join(tmpDir, filename)
   fs.writeFileSync(tgzPath, buffer)
@@ -432,7 +432,7 @@ async function installToHub(
     // non-existent path → unguarded ENOENT → HTTP 500, which aborted the
     // handler before loadNewAddons()/restartAddon() ran, so uploads landed on
     // disk but never hot-reloaded. Mirrors AddonPackageService.resolveAddonsDir().
-    const dataDir = path.resolve(process.env['DOMINEVO_DATA'] ?? 'camstack-data')
+    const dataDir = path.resolve(process.env['DOMINEVO_DATA'] ?? 'dominevo-data')
     const addonsDir = process.env['DOMINEVO_ADDONS_DIR'] ?? path.resolve(dataDir, 'addons')
     try {
       fs.writeFileSync(path.join(addonsDir, result.name, '.install-source'), 'upload')
@@ -442,7 +442,7 @@ async function installToHub(
       })
     }
 
-    // Framework / system packages (`camstack.system: true`, e.g. @dominevo/server/system)
+    // Framework / system packages (`dominevo.system: true`, e.g. @dominevo/server/system)
     // ship hub builtins (sqlite-settings, filesystem-storage, …) that CANNOT be
     // hot-reloaded in place — an in-process `restartAddon` leaves them
     // uninitialized ("SqliteSettingsBackend not initialized"), breaking auth +

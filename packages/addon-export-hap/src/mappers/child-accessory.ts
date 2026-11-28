@@ -1,5 +1,5 @@
 /**
- * Child-services builder — for a given parent camstack device,
+ * Child-services builder — for a given parent dominevo device,
  * enumerates its accessory children via
  * `proxy.deviceManager.getChildren({parentDeviceId})` and adds one
  * HomeKit Service per child ONTO THE PARENT Accessory.
@@ -12,7 +12,7 @@
  * required N pairings for one camera and clogged the bonjour table.
  *
  * Per-service uniqueness uses a `subtype` derived from the child's
- * camstack device id, so multiple children of the same kind (two
+ * dominevo device id, so multiple children of the same kind (two
  * sirens on one camera) don't collide when HAP serialises them.
  *
  * Children without `switch` / `brightness` caps (status sensors,

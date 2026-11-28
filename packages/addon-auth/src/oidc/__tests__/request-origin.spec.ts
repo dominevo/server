@@ -40,17 +40,17 @@ function row(baseUrl: string, kind: HubAddressBook['rows'][number]['kind']) {
   } as unknown as HubAddressBook['rows'][number]
 }
 
-const ALLOWED = new Set(['https://192.0.2.10:4443', 'https://camstack.example.top'])
+const ALLOWED = new Set(['https://192.0.2.10:4443', 'https://dominevo.example.top'])
 
 describe('claimedRequestOrigins', () => {
   it('prefers X-Forwarded-Host over Host', () => {
     expect(
       claimedRequestOrigins({
         host: '192.0.2.10:4443',
-        'x-forwarded-host': 'camstack.example.top',
+        'x-forwarded-host': 'dominevo.example.top',
         'x-forwarded-proto': 'https',
       }),
-    ).toEqual(['https://camstack.example.top'])
+    ).toEqual(['https://dominevo.example.top'])
   })
 
   it('tries https then http when no proto is named', () => {
@@ -71,8 +71,8 @@ describe('claimedRequestOrigins', () => {
 
   it('normalises the default port away', () => {
     expect(
-      claimedRequestOrigins({ host: 'Camstack.Example.TOP:443', 'x-forwarded-proto': 'https' }),
-    ).toEqual(['https://camstack.example.top'])
+      claimedRequestOrigins({ host: 'Dominevo.Example.TOP:443', 'x-forwarded-proto': 'https' }),
+    ).toEqual(['https://dominevo.example.top'])
   })
 
   it('refuses an authority with userinfo, a path or junk', () => {
@@ -99,12 +99,12 @@ describe('pickRequestOrigin — the allowlist', () => {
       pickRequestOrigin(
         {
           host: '127.0.0.1:4443',
-          'x-forwarded-host': 'camstack.example.top',
+          'x-forwarded-host': 'dominevo.example.top',
           'x-forwarded-proto': 'https',
         },
         ALLOWED,
       ),
-    ).toBe('https://camstack.example.top')
+    ).toBe('https://dominevo.example.top')
   })
 
   it('rejects a forged Host the hub does not advertise', () => {
@@ -117,7 +117,7 @@ describe('pickRequestOrigin — the allowlist', () => {
   it('rejects an allowlisted host on another port or scheme', () => {
     expect(pickRequestOrigin({ host: '192.0.2.10:4444' }, ALLOWED)).toBeNull()
     expect(
-      pickRequestOrigin({ host: 'camstack.example.top', 'x-forwarded-proto': 'http' }, ALLOWED),
+      pickRequestOrigin({ host: 'dominevo.example.top', 'x-forwarded-proto': 'http' }, ALLOWED),
     ).toBeNull()
   })
 })
@@ -138,7 +138,7 @@ describe('advertisedHubOrigins', () => {
           internal: { flagged: null, resolved: 'https://10.0.0.2:4443', source: 'auto' },
           publicEndpoint: {
             flagged: null,
-            resolved: 'https://camstack.example.top',
+            resolved: 'https://dominevo.example.top',
             source: 'auto',
           },
         },
@@ -147,7 +147,7 @@ describe('advertisedHubOrigins', () => {
     expect([...origins].sort()).toEqual([
       'https://10.0.0.2:4443',
       'https://192.0.2.10:4443',
-      'https://camstack.example.top',
+      'https://dominevo.example.top',
       'https://hub.tail.ts.net',
       'https://proxy.example:8443',
     ])
@@ -156,8 +156,8 @@ describe('advertisedHubOrigins', () => {
 
 describe('requestMountPrefix', () => {
   it('keeps a clean prefix without its trailing slash', () => {
-    expect(requestMountPrefix({ 'x-forwarded-prefix': '/api/camstack/p/abc/' })).toBe(
-      '/api/camstack/p/abc',
+    expect(requestMountPrefix({ 'x-forwarded-prefix': '/api/dominevo/p/abc/' })).toBe(
+      '/api/dominevo/p/abc',
     )
   })
 
@@ -176,13 +176,13 @@ describe('advertisedHubOrigins — listener origins (D794)', () => {
     book({
       rows: [
         row('http://192.0.2.10:4480', 'lan-ipv4'),
-        row('https://camstack.example.top', 'public'),
+        row('https://dominevo.example.top', 'public'),
       ],
       roles: {
         appConnections: { flagged: [], resolved: ['http://192.0.2.10:4480'], source: 'auto' },
         notificationTaps: NONE,
         internal: { flagged: null, resolved: 'http://192.0.2.10:4480', source: 'auto' },
-        publicEndpoint: { flagged: null, resolved: 'https://camstack.example.top', source: 'auto' },
+        publicEndpoint: { flagged: null, resolved: 'https://dominevo.example.top', source: 'auto' },
       },
       ...(listenerOrigins === undefined ? {} : { listenerOrigins }),
     })

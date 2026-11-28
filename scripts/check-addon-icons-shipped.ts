@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 interface ManifestPackage {
   readonly files?: readonly string[]
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly addons?: readonly { readonly id?: string; readonly icon?: unknown }[]
     readonly bundle?: { readonly icon?: unknown }
   }
@@ -41,12 +41,12 @@ export function shippedByFiles(files: readonly string[] | undefined, relPath: st
  * `exists(relPath)` answers whether the file is on disk in the package.
  */
 export function iconProblems(pkg: ManifestPackage, exists: (relPath: string) => boolean): string[] {
-  const camstack = pkg.camstack ?? {}
+  const dominevo = pkg.dominevo ?? {}
   const declared: [string, unknown][] = []
-  for (const addon of Array.isArray(camstack.addons) ? camstack.addons : []) {
+  for (const addon of Array.isArray(dominevo.addons) ? dominevo.addons : []) {
     if (addon?.icon !== undefined) declared.push([addon.id ?? '?', addon.icon])
   }
-  if (camstack.bundle?.icon !== undefined) declared.push(['(bundle)', camstack.bundle.icon])
+  if (dominevo.bundle?.icon !== undefined) declared.push(['(bundle)', dominevo.bundle.icon])
 
   const problems: string[] = []
   for (const [id, icon] of declared) {

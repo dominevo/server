@@ -20,7 +20,7 @@ describe('listDeviceSettingsScopes', () => {
   it('lists every (addon, device) pair of a store larger than one page and than the row cap', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'scopes-'))
     dirs.push(dir)
-    const backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+    const backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
     await backend.initialize()
     const door = createDataStoreDispatch(() => [backend])
     const recorder = createDeviceSettingsStore(door, 'recorder')

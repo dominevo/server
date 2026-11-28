@@ -22,7 +22,7 @@ function onPath(name: string, pathEnv: string | undefined): boolean {
 }
 
 /** The checkout-local invocation: build the CLI once, then run its entry. */
-export const REPO_LOCAL_LOGIN = 'npx nx run camstack:build && node packages/cli/dist/cli.js login'
+export const REPO_LOCAL_LOGIN = 'npx nx run dominevo:build && node packages/cli/dist/cli.js login'
 
 /**
  * The exact command that refreshes the CLI session: `dominevo login` when the
@@ -31,7 +31,7 @@ export const REPO_LOCAL_LOGIN = 'npx nx run camstack:build && node packages/cli/
 export function sessionLoginCommand(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  return onPath('camstack', env['PATH']) ? 'dominevo login' : REPO_LOCAL_LOGIN
+  return onPath('dominevo', env['PATH']) ? 'dominevo login' : REPO_LOCAL_LOGIN
 }
 
 /**

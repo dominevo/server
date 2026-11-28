@@ -12,7 +12,7 @@ const PKG = '@dominevo/addon-provider-amcrest'
 const packument = {
   peerDependencies: { '@dominevo/types': '*' },
   engines: { node: '>=24' },
-  camstack: { addons: [{ execution: { placement: 'hub-only' } }] },
+  dominevo: { addons: [{ execution: { placement: 'hub-only' } }] },
 }
 
 const answers = (extra: { [path: string]: unknown } = {}): { [path: string]: unknown } => ({

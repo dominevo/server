@@ -1,8 +1,8 @@
-import { bundledCamstack } from '@dominevo/types'
+import { bundledDominevo } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { paletteViewOf } from '../display-palette-gate'
 
-const READY = bundledCamstack()
+const READY = bundledDominevo()
 
 describe('paletteViewOf', () => {
   it('keeps the last answered palette when a background refetch fails', () => {

@@ -6,7 +6,7 @@ import type { MeshTlsMaterial } from './tls-tcp-transporter.js'
 
 export type MeshTlsEnabler = (material: MeshTlsMaterial) => void | Promise<void>
 
-const SLOT = Symbol.for('camstack.mesh.tls-enabler')
+const SLOT = Symbol.for('dominevo.mesh.tls-enabler')
 
 export function setProcessMeshTlsEnabler(enabler: MeshTlsEnabler | null): void {
   if (enabler === null) Reflect.deleteProperty(globalThis, SLOT)

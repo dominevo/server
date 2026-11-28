@@ -185,7 +185,7 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
                 id: 'yolo26n',
                 name: 'YOLO26 Nano',
                 legacy: false,
-                provider: 'camstack',
+                provider: 'dominevo',
                 group: { family: 'yolo26', tier: 'n', resolution: 640 },
                 formats: {
                   onnx: { downloaded: true, sizeMB: 6 },
@@ -195,7 +195,7 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
               {
                 id: 'yolov9c-640',
                 name: 'YOLOv9 Compact @640',
-                provider: 'camstack',
+                provider: 'dominevo',
                 group: { family: 'yolov9', tier: 'c', resolution: 640 },
                 formats: { onnx: { downloaded: false, sizeMB: 50 } },
               },
@@ -237,7 +237,7 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
       'scrfd-10g',
     ])
     expect(seeds[0]).toMatchObject({
-      provider: 'camstack',
+      provider: 'dominevo',
       stepId: 'object-detection',
       stepName: 'Object detection',
       modelId: 'yolo26n',
@@ -249,7 +249,7 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
       { format: 'openvino', downloaded: false, sizeMB: 4, onDisk: 'missing' },
     ])
     expect(seeds[2]?.group).toBeUndefined()
-    expect(seeds[2]?.provider).toBe('camstack')
+    expect(seeds[2]?.provider).toBe('dominevo')
   })
 
   it('carries what is on disk and the precision a node reports (D746), stale included', () => {
@@ -291,14 +291,14 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
                 {
                   id: 'yolo26n',
                   name: 'YOLO26 Nano',
-                  provider: 'camstack',
+                  provider: 'dominevo',
                   group: { family: 'yolo26', tier: 'n', resolution: 640 },
                   formats: { onnx: { downloaded: false, sizeMB: 6 } },
                 },
                 {
                   id: 'yolov9c-640',
                   name: 'YOLOv9 Compact @640',
-                  provider: 'camstack',
+                  provider: 'dominevo',
                   group: { family: 'yolov9', tier: 'c', resolution: 640 },
                   formats: { onnx: { downloaded: false, sizeMB: 50 } },
                 },
@@ -337,7 +337,7 @@ describe('catalogSeedsFromSchema — Dominevo provider from pipeline getSchema',
       'frigate:ssdlite-mobiledet',
     )
     const sections = catalogProviderSections(seeds)
-    expect(sections.map((s) => s.provider)).toEqual(['camstack', 'scrypted', 'frigate'])
+    expect(sections.map((s) => s.provider)).toEqual(['dominevo', 'scrypted', 'frigate'])
   })
 
   it('lists unique steps in schema order and filters seeds by step', () => {

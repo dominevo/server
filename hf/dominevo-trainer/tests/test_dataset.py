@@ -5,10 +5,10 @@ import tarfile
 
 import pytest
 
-from camstack_train.dataset import (
+from dominevo_train.dataset import (
     coco_80, coco_index_for, extract_archive, frames_from_manifest, verify_archive, write_layout,
 )
-from camstack_train.errors import EXIT_DATASET, TrainerError
+from dominevo_train.errors import EXIT_DATASET, TrainerError
 
 from .conftest import frame, subject
 
@@ -60,7 +60,7 @@ def test_incomplete_frame_with_a_box_trains(make_export, tmp_path):
 
 def test_out_of_frame_box_is_clamped_or_dropped():
     names = coco_80()
-    from camstack_train.dataset import frame_from_entry
+    from dominevo_train.dataset import frame_from_entry
 
     entry = frame("f", 1, 0, [
         {**subject("person"), "bbox": {"x": -0.2, "y": 0.0, "w": 0.4, "h": 0.5}},
@@ -78,7 +78,7 @@ def test_sha256_mismatch_is_a_dataset_error(make_export):
 
 
 def test_unknown_export_schema_refused(make_export, tmp_path):
-    path, _ = make_export([frame("f1", 1, 0, [])], schema="camstack.retrain-export/v9")
+    path, _ = make_export([frame("f1", 1, 0, [])], schema="dominevo.retrain-export/v9")
     with pytest.raises(TrainerError) as err:
         extract_archive(path, tmp_path / "x")
     assert err.value.code == "dataset-schema"

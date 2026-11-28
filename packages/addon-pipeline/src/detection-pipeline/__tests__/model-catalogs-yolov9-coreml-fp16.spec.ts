@@ -36,7 +36,7 @@ const D743_REVISIONS: Readonly<Record<string, string>> = {
 describe('YOLOv9 CoreML packages (FP16, replaced in place)', () => {
   it.each(YOLOV9)('%s keeps its original CoreML file name', (id) => {
     expect(coremlOf(id)?.url).toMatch(
-      new RegExp(`/objectDetection/yolov9/coreml/camstack-${id}\\.mlpackage$`),
+      new RegExp(`/objectDetection/yolov9/coreml/dominevo-${id}\\.mlpackage$`),
     )
   })
 

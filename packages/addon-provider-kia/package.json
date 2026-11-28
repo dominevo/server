@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "kia",
     "vehicle",
     "car",
@@ -19,7 +19,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-kia"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -32,7 +32,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Kia Connect Provider",
     "addons": [
       {

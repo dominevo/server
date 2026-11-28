@@ -46,7 +46,7 @@ function writeAddon(addonsDir: string, name: string): void {
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(
     path.join(dir, 'package.json'),
-    JSON.stringify({ name, version: '1.0.0', camstack: { addons: [{ id: name }] } }),
+    JSON.stringify({ name, version: '1.0.0', dominevo: { addons: [{ id: name }] } }),
   )
 }
 

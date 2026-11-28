@@ -62,11 +62,11 @@ _NOTICE = _REPO / "licenses" / "models" / "NOTICE-open-lpr.txt"
 _HF = "https://huggingface.co/Dominevo/dominevo-models/resolve/main"
 
 # (url, file name, sha256, bytes) of each member's CPU int8 graph.
-SRC_YUNET_INT8 = (f"{_HF}/faceDetection/yunet/tflite/camstack-yunet-2023mar_int8.tflite",
-                  "camstack-yunet-2023mar_int8.tflite",
+SRC_YUNET_INT8 = (f"{_HF}/faceDetection/yunet/tflite/dominevo-yunet-2023mar_int8.tflite",
+                  "dominevo-yunet-2023mar_int8.tflite",
                   "a369663e42539a7dc2b4152a53e7e5b6386215335d5cb979b81c44ab50b258e6", 128_640)
-SRC_YOLOX_INT8 = (f"{_HF}/plateDetection/yolox-tiny-plate/tflite/camstack-yolox-tiny-plate_int8.tflite",
-                  "camstack-yolox-tiny-plate_int8.tflite",
+SRC_YOLOX_INT8 = (f"{_HF}/plateDetection/yolox-tiny-plate/tflite/dominevo-yolox-tiny-plate_int8.tflite",
+                  "dominevo-yolox-tiny-plate_int8.tflite",
                   "cca36a2f81d8788685fa9374a849783e9bc6a3aaea96fa85531a7e6bb3310f09", 5_331_536)
 SRC_SSD = tc.SRC_SSD_QUANT
 SRC_BIRD = tc.SRC_BIRD_QUANT
@@ -76,9 +76,9 @@ MEMBERS = {
     "root": ("object-detection", "ssd-mobilenet-v2-coco-edgetpu", SRC_SSD,
              "ssd_mobilenet_v2_coco_quant_postprocess",
              "SSD MobileNet V2 COCO, Google Coral test_data, Apache-2.0 (training data: COCO)"),
-    "face": ("face-detection", "yunet-2023mar", SRC_YUNET_INT8, "camstack-yunet-2023mar_int8",
+    "face": ("face-detection", "yunet-2023mar", SRC_YUNET_INT8, "dominevo-yunet-2023mar_int8",
              "YuNet 2023mar, weights MIT (Copyright (c) 2020 Shiqi Yu); training data WIDER FACE (CC BY-NC-ND images)"),
-    "plate": ("plate-detection", "yolox-tiny-plate", SRC_YOLOX_INT8, "camstack-yolox-tiny-plate_int8",
+    "plate": ("plate-detection", "yolox-tiny-plate", SRC_YOLOX_INT8, "dominevo-yolox-tiny-plate_int8",
               "YOLOX-tiny plate detector by the open-lpr project, Apache-2.0 (NOTICE in this folder; "
               "training data terms UNKNOWN)"),
     "bird": ("bird-classifier", "bird-classifier", SRC_BIRD, "mobilenet_v2_1.0_224_inat_bird_quant",
@@ -98,7 +98,7 @@ license: other
 tags:
   - edge-tpu
   - coral
-  - camstack
+  - dominevo
 ---
 
 # Co-compiled Edge TPU set `{set_id}` — Dominevo

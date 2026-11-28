@@ -8,7 +8,7 @@
  *   - the trainer runs in ONE GPU sandbox built from the trainer's Dockerfile
  *     at the pinned HF revision, with Modal enforcing `maxRuntimeSec`;
  *   - result.json / bundle.tar are read back by a CPU "collector" sandbox;
- *   - cleanup deletes the Volume. The shared `camstack-training-cache` Volume
+ *   - cleanup deletes the Volume. The shared `dominevo-training-cache` Volume
  *     (base weights, COCO replay, baseline ONNX) is never deleted.
  *
  * The provider keeps a small ledger (jobKey → sandbox id, start, end) so a
@@ -85,10 +85,10 @@ export interface ModalProviderDeps {
 const STAGING_TIMEOUT_MS = 2 * 60 * 60_000
 const COLLECTOR_TIMEOUT_MS = 30 * 60_000
 const TRAINER_COMMAND =
-  'printf "%s" "$DOMINEVO_JOB_JSON" > /data/job.json && exec python -m camstack_train run --job /data/job.json --dataset /data/dataset.tar --out /data/out --cache /cache'
+  'printf "%s" "$DOMINEVO_JOB_JSON" > /data/job.json && exec python -m dominevo_train run --job /data/job.json --dataset /data/dataset.tar --out /data/out --cache /cache'
 
 export const jobVolumeName = (jobKey: string): string => `cst-ds-${jobKey}`
-const tagsFor = (jobKey: string): Record<string, string> => ({ camstack: 'training', jobKey })
+const tagsFor = (jobKey: string): Record<string, string> => ({ dominevo: 'training', jobKey })
 
 function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -382,7 +382,7 @@ export class ModalTrainingProvider implements ITrainingCloudProvider {
     if (probeEntryId === undefined) return statuses
     const gateway = this.deps.gateway(probeEntryId)
     if (gateway === null) return statuses
-    const strays = (await gateway.listSandboxes({ camstack: 'training' }))
+    const strays = (await gateway.listSandboxes({ dominevo: 'training' }))
       .map((s) => s.tags['jobKey'])
       .filter((k): k is string => k !== undefined && !known.has(k))
     const unique = [...new Set(strays)]

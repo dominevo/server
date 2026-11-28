@@ -262,7 +262,7 @@ async function stageFile(file: EdgetpuStagedFile, libDir: string, workRoot: stri
  * without on this line; `installPythonRequirements` stages it after pip.
  * (`ai-edge-litert` imports without the delegate and is useless without it.)
  */
-export const EDGETPU_DELEGATE_DIRECTIVE = '# camstack-native-dep: edgetpu-delegate'
+export const EDGETPU_DELEGATE_DIRECTIVE = '# dominevo-native-dep: edgetpu-delegate'
 
 export function declaresEdgetpuDelegate(requirementsText: string): boolean {
   return requirementsText.split(/\r?\n/).some((line) => line.trim() === EDGETPU_DELEGATE_DIRECTIVE)

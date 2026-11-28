@@ -68,7 +68,7 @@ async function get(
 
 beforeEach(async () => {
   resetAssetCompressionCache()
-  root = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-dataplane-'))
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-dataplane-'))
   await fs.mkdir(path.join(root, 'assets'), { recursive: true })
   await fs.writeFile(path.join(root, 'assets', 'index-abc123.js'), BUNDLE)
   await fs.writeFile(path.join(root, 'assets', 'tiny.js'), TINY)

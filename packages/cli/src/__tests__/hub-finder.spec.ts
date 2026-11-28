@@ -20,7 +20,7 @@ import type { MdnsHub } from '@dominevo/develop/hub-discovery'
 let dir: string
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-hubfinder-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-hubfinder-'))
 })
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true })
@@ -88,7 +88,7 @@ describe('findHubs', () => {
   it('reads scratchpad/.hub-url when a workspace root is given', async () => {
     fs.mkdirSync(path.join(dir, 'scratchpad'))
     fs.writeFileSync(path.join(dir, 'scratchpad', '.hub-url'), 'https://192.0.2.10:4443\n')
-    const sessions = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-empty-'))
+    const sessions = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-empty-'))
     try {
       const hubs = await findHubs({
         sessionDir: sessions,

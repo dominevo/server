@@ -43,7 +43,7 @@ export const ImportModelBundleInputSchema = z.object({
   stepId: z.string().min(1),
   /**
    * The catalog rows to register, complete, every format URL already
-   * `camstack-local://<modelId>/<file>` naming a file of the bundle. One
+   * `dominevo-local://<modelId>/<file>` naming a file of the bundle. One
    * bundle may carry several rows (a base and its INT8 variant).
    */
   entries: z.array(ModelCatalogEntrySchema).min(1).max(4),

@@ -101,7 +101,7 @@ describe('staging a registry closure', () => {
       if (args[0] === 'pack') {
         const dest = args[args.indexOf('--pack-destination') + 1]
         if (tgz !== null && dest !== undefined) {
-          fs.writeFileSync(path.join(dest, 'camstack-server-1.2.277.tgz'), tgz)
+          fs.writeFileSync(path.join(dest, 'dominevo-server-1.2.277.tgz'), tgz)
         }
         return { stdout: '' }
       }

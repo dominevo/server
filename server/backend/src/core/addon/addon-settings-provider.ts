@@ -11,7 +11,7 @@
 import { z } from 'zod'
 import { SCOPED_SETTINGS_SCOPES } from '@dominevo/types'
 import type {
-  ICamstackAddon,
+  IDominevoAddon,
   ConfigUISchema,
   ConfigUISchemaWithValues,
   ScopedSettingsScope,
@@ -23,7 +23,7 @@ import type { AddonCallGateway } from './addon-call-gateway.js'
 // ── Dependency interfaces ────────────────────────────────────────────
 
 /** Resolve an addon by id. Returns null if not loaded on this node. */
-type AddonLookup = (addonId: string) => ICamstackAddon | null
+type AddonLookup = (addonId: string) => IDominevoAddon | null
 
 // ── Input types (match the cap definition's z.infer) ─────────────────
 

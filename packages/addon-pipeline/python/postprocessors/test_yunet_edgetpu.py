@@ -1,7 +1,7 @@
 """Pins the YuNet Coral build on REAL output tensors (D710 enforcement).
 
 `yunet-2023mar` ships a `tflite` format compiled for the Edge TPU
-(`camstack-yunet-2023mar_edgetpu.tflite`). Its twelve outputs are int8, each
+(`dominevo-yunet-2023mar_edgetpu.tflite`). Its twelve outputs are int8, each
 with its own scale and zero point, and `cls_*`/`obj_*` have identical shapes.
 Three things must hold for the face step to emit what the ONNX build emits:
 

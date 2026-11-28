@@ -2,7 +2,7 @@
  * Which planned deliveries a node's server can actually run (D989).
  *
  * The hub delivers addon versions to an agent; a version that declares
- * `camstack.requires.server` above what that agent runs would be installed
+ * `dominevo.requires.server` above what that agent runs would be installed
  * onto a server that cannot host it. Such a delivery is HELD, with the
  * versions on both sides named, and goes through once the node's server has
  * been updated. The same holds for `requires.addons`: a version that needs an

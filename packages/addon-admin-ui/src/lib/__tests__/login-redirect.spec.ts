@@ -14,51 +14,51 @@ import {
 
 describe('parseLoginRedirect', () => {
   it('accepts relative in-app paths', () => {
-    expect(parseLoginRedirect('/viewer/camstack/')).toEqual({
+    expect(parseLoginRedirect('/viewer/dominevo/')).toEqual({
       kind: 'path',
-      path: '/viewer/camstack/',
+      path: '/viewer/dominevo/',
     })
     expect(parseLoginRedirect('/dashboard')).toEqual({ kind: 'path', path: '/dashboard' })
-    expect(parseLoginRedirect('/viewer/camstack/?a=1')).toEqual({
+    expect(parseLoginRedirect('/viewer/dominevo/?a=1')).toEqual({
       kind: 'path',
-      path: '/viewer/camstack/?a=1',
+      path: '/viewer/dominevo/?a=1',
     })
   })
 
   it('accepts ONLY the allowlisted app callback schemes', () => {
-    expect(parseLoginRedirect('camstack://auth-callback')).toEqual({
+    expect(parseLoginRedirect('dominevo://auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
-    expect(parseLoginRedirect('camstack.dev://auth-callback')).toEqual({
+    expect(parseLoginRedirect('dominevo.dev://auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack.dev://auth-callback',
+      url: 'dominevo.dev://auth-callback',
     })
     // Riders and lookalikes are rejected.
-    expect(parseLoginRedirect('camstack://auth-callback?x=1')).toBeNull()
-    expect(parseLoginRedirect('camstack://other')).toBeNull()
+    expect(parseLoginRedirect('dominevo://auth-callback?x=1')).toBeNull()
+    expect(parseLoginRedirect('dominevo://other')).toBeNull()
     expect(parseLoginRedirect('evil://auth-callback')).toBeNull()
   })
 
   it('canonicalizes the empty-host triple-slash form expo-linking produces', () => {
     // Linking.createURL('auth-callback') in a standalone app yields
-    // `camstack:///auth-callback` (empty host). It must be accepted and
+    // `dominevo:///auth-callback` (empty host). It must be accepted and
     // normalized to the canonical 2-slash form the code bounce uses.
-    expect(parseLoginRedirect('camstack:///auth-callback')).toEqual({
+    expect(parseLoginRedirect('dominevo:///auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
-    expect(parseLoginRedirect('camstack.dev:///auth-callback')).toEqual({
+    expect(parseLoginRedirect('dominevo.dev:///auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack.dev://auth-callback',
+      url: 'dominevo.dev://auth-callback',
     })
-    expect(parseLoginRedirect('camstack://auth-callback/')).toEqual({
+    expect(parseLoginRedirect('dominevo://auth-callback/')).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
     // Still exact on the path — no riders through the normalizer.
-    expect(parseLoginRedirect('camstack:///auth-callback?x=1')).toBeNull()
-    expect(parseLoginRedirect('camstack:////auth-callback')).toBeNull()
+    expect(parseLoginRedirect('dominevo:///auth-callback?x=1')).toBeNull()
+    expect(parseLoginRedirect('dominevo:////auth-callback')).toBeNull()
   })
 
   it('rejects open-redirect shapes', () => {
@@ -83,8 +83,8 @@ describe('parseLoginRedirect', () => {
 
 describe('buildAppCallbackUrl', () => {
   it('appends the code as a query param', () => {
-    expect(buildAppCallbackUrl('camstack://auth-callback', 'chc_ab+c')).toBe(
-      'camstack://auth-callback?code=chc_ab%2Bc',
+    expect(buildAppCallbackUrl('dominevo://auth-callback', 'chc_ab+c')).toBe(
+      'dominevo://auth-callback?code=chc_ab%2Bc',
     )
   })
 })
@@ -95,8 +95,8 @@ describe('remember/consume login redirect (sessionStorage parking)', () => {
   })
 
   it('round-trips a valid target and clears it on consume', () => {
-    rememberLoginRedirect('/viewer/camstack/')
-    expect(consumeLoginRedirect()).toEqual({ kind: 'path', path: '/viewer/camstack/' })
+    rememberLoginRedirect('/viewer/dominevo/')
+    expect(consumeLoginRedirect()).toEqual({ kind: 'path', path: '/viewer/dominevo/' })
     // One-shot: the second consume finds nothing.
     expect(consumeLoginRedirect()).toBeNull()
   })
@@ -108,23 +108,23 @@ describe('remember/consume login redirect (sessionStorage parking)', () => {
 
   it('expires a stale parked redirect', () => {
     const t0 = 1_000_000
-    rememberLoginRedirect('camstack://auth-callback', t0)
+    rememberLoginRedirect('dominevo://auth-callback', t0)
     expect(consumeLoginRedirect(t0 + 11 * 60_000)).toBeNull()
   })
 
   it('survives the round-trip within the validity window', () => {
     const t0 = 1_000_000
-    rememberLoginRedirect('camstack://auth-callback', t0)
+    rememberLoginRedirect('dominevo://auth-callback', t0)
     expect(consumeLoginRedirect(t0 + 5 * 60_000)).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
   })
 
   it('ignores corrupted storage payloads', () => {
-    window.sessionStorage.setItem('camstack:login-redirect', 'not-json')
+    window.sessionStorage.setItem('dominevo:login-redirect', 'not-json')
     expect(consumeLoginRedirect()).toBeNull()
-    window.sessionStorage.setItem('camstack:login-redirect', '{"raw":42,"at":"x"}')
+    window.sessionStorage.setItem('dominevo:login-redirect', '{"raw":42,"at":"x"}')
     expect(consumeLoginRedirect()).toBeNull()
   })
 })
@@ -135,15 +135,15 @@ describe('resolveLoginRedirect (parked value → live param fallback)', () => {
   })
 
   it('prefers the parked target and consumes it', () => {
-    rememberLoginRedirect('/viewer/camstack/')
-    expect(resolveLoginRedirect('camstack://auth-callback')).toEqual({
+    rememberLoginRedirect('/viewer/dominevo/')
+    expect(resolveLoginRedirect('dominevo://auth-callback')).toEqual({
       kind: 'path',
-      path: '/viewer/camstack/',
+      path: '/viewer/dominevo/',
     })
     // Parked value is one-shot; the NEXT resolve falls back to the param.
-    expect(resolveLoginRedirect('camstack://auth-callback')).toEqual({
+    expect(resolveLoginRedirect('dominevo://auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
   })
 
@@ -151,9 +151,9 @@ describe('resolveLoginRedirect (parked value → live param fallback)', () => {
     // The interactive-login teardown/remount cycle can consume the parked
     // value on a doomed first attempt; the login URL still carries the
     // param, so the retry must resolve from it.
-    expect(resolveLoginRedirect('camstack://auth-callback')).toEqual({
+    expect(resolveLoginRedirect('dominevo://auth-callback')).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
   })
 
@@ -164,10 +164,10 @@ describe('resolveLoginRedirect (parked value → live param fallback)', () => {
 
   it('ignores an expired parked value and still falls back to the param', () => {
     const t0 = 1_000_000
-    rememberLoginRedirect('/viewer/camstack/', t0)
-    expect(resolveLoginRedirect('camstack://auth-callback', t0 + 11 * 60_000)).toEqual({
+    rememberLoginRedirect('/viewer/dominevo/', t0)
+    expect(resolveLoginRedirect('dominevo://auth-callback', t0 + 11 * 60_000)).toEqual({
       kind: 'app-callback',
-      url: 'camstack://auth-callback',
+      url: 'dominevo://auth-callback',
     })
   })
 })
@@ -192,7 +192,7 @@ describe('parseLoginNext', () => {
     // This was live: `next` reached location.assign with no validation at all.
     expect(parseLoginNext('https://evil.example/steal')).toBeNull()
     expect(parseLoginNext('//evil.example/steal')).toBeNull()
-    expect(parseLoginNext('camstack://auth-callback')).toBeNull()
+    expect(parseLoginNext('dominevo://auth-callback')).toBeNull()
     expect(parseLoginNext('/a/..\\/b')).toBeNull()
     expect(parseLoginNext('dashboard')).toBeNull()
     expect(parseLoginNext('')).toBeNull()
@@ -243,8 +243,8 @@ describe('next parking (survives a login leg that leaves the page)', () => {
 
   it('keeps `next` and `redirect` in separate slots', () => {
     rememberLoginNext(AUTHORIZE_NEXT)
-    rememberLoginRedirect('/viewer/camstack/')
+    rememberLoginRedirect('/viewer/dominevo/')
     expect(consumeLoginNext()).toBe(AUTHORIZE_NEXT)
-    expect(consumeLoginRedirect()).toEqual({ kind: 'path', path: '/viewer/camstack/' })
+    expect(consumeLoginRedirect()).toEqual({ kind: 'path', path: '/viewer/dominevo/' })
   })
 })

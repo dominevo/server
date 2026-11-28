@@ -1,11 +1,11 @@
 /**
  * The trainer's vendored code must be byte-identical to its source.
  *
- * `hf/dominevo-trainer/camstack_train/_vendor/` carries two copies, because the
+ * `hf/dominevo-trainer/dominevo_train/_vendor/` carries two copies, because the
  * trainer image is built from the Hugging Face repo alone and cannot reach this
  * repository:
  *
- * - `camstack_eval/` = `scripts/eval/camstack_eval/` (the P5 evaluation
+ * - `dominevo_eval/` = `scripts/eval/dominevo_eval/` (the P5 evaluation
  *   harness: metrics, the D739 floor rule, the comparison);
  * - `pipeline_python/` = `packages/addon-pipeline/python/` `inference_pool.py`
  *   (with `pool_platform.py` and `webgpu_isolated.py`, which it imports at
@@ -22,7 +22,7 @@ import path, { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VENDOR = join(ROOT, 'hf/dominevo-trainer/camstack_train/_vendor')
+const VENDOR = join(ROOT, 'hf/dominevo-trainer/dominevo_train/_vendor')
 
 export interface VendorPair {
   /** Source folder, relative to the repository root. */
@@ -43,7 +43,7 @@ const PIPELINE_VENDORED: ReadonlySet<string> = new Set([
 ])
 
 export const VENDOR_PAIRS: readonly VendorPair[] = [
-  { source: 'scripts/eval/camstack_eval', copy: 'camstack_eval', include: isPython },
+  { source: 'scripts/eval/dominevo_eval', copy: 'dominevo_eval', include: isPython },
   {
     source: 'packages/addon-pipeline/python',
     copy: 'pipeline_python',
@@ -123,7 +123,7 @@ function main(): void {
     console.error('✘ the trainer vendors code that drifted from its source:')
     for (const p of problems) console.error(`    ${p}`)
     console.error(
-      '  Re-copy the source into hf/dominevo-trainer/camstack_train/_vendor/ (never edit the copy).',
+      '  Re-copy the source into hf/dominevo-trainer/dominevo_train/_vendor/ (never edit the copy).',
     )
     process.exit(1)
   }

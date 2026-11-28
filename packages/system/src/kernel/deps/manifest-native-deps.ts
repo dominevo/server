@@ -17,14 +17,14 @@ const execFileAsync = promisify(execFile)
  * installer) pass their own.
  */
 function defaultNpmCacheDir(): string {
-  return path.join(os.tmpdir(), 'camstack-npm-bootstrap')
+  return path.join(os.tmpdir(), 'dominevo-npm-bootstrap')
 }
 
 /**
  * Native node modules an addon needs at runtime but cannot be bundled
  * (`.node` binary files require ABI-matched compilation). Mirror of the
  * Python `requirements.txt` pattern in `manifest-python-deps.ts` —
- * declared in the addon's `package.json` under `camstack.nativeDependencies`,
+ * declared in the addon's `package.json` under `dominevo.nativeDependencies`,
  * installed per-addon at install time so the host's regular `npm install`
  * doesn't pull in the union of every camera driver's native deps.
  *
@@ -32,7 +32,7 @@ function defaultNpmCacheDir(): string {
  * (`docs/superpowers/specs/2026-05-09-bundles-and-builder-modernization-design.md`).
  *
  * Idempotent: hashes the `nativeDependencies` map and writes a marker
- * to `<addonDir>/.camstack-native-deps-installed`. Re-installing only
+ * to `<addonDir>/.dominevo-native-deps-installed`. Re-installing only
  * happens when the declared set changes.
  *
  * Failure modes:
@@ -53,7 +53,7 @@ export async function installManifestNativeDeps(
   const native = readNativeDeps(pkgRaw)
   if (native == null || Object.keys(native).length === 0) return
 
-  const markerFile = path.join(addonDir, '.camstack-native-deps-installed')
+  const markerFile = path.join(addonDir, '.dominevo-native-deps-installed')
   const markerHash = hashDeclaration(native)
   if (markerMatches(markerFile, markerHash)) {
     logger.debug('Native deps already installed (marker matches)', {
@@ -311,11 +311,11 @@ function candidateHoistedDirs(name: string, addonDir: string): string[] {
   return dirs
 }
 
-/** Read & validate `camstack.nativeDependencies`. Returns null when absent. */
+/** Read & validate `dominevo.nativeDependencies`. Returns null when absent. */
 function readNativeDeps(pkgRaw: Record<string, unknown>): Record<string, string> | null {
-  const camstack = asJsonObject(pkgRaw['camstack'])
-  if (!camstack) return null
-  const native = asJsonObject(camstack['nativeDependencies'])
+  const dominevo = asJsonObject(pkgRaw['dominevo'])
+  if (!dominevo) return null
+  const native = asJsonObject(dominevo['nativeDependencies'])
   if (!native) return null
   // Accept only string values — invalid entries get silently dropped
   // rather than aborting the whole install (the addon may still load if

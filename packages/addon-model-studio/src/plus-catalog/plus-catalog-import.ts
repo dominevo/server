@@ -190,7 +190,7 @@ export interface PlusCatalogImportInput {
 
 /**
  * Build the registrable `CustomModelDescriptor` for an imported plus catalog model.
- * The format URL uses the `camstack-local://<modelId>/<filename>` convention:
+ * The format URL uses the `dominevo-local://<modelId>/<filename>` convention:
  * the artifact already sits in the hub's modelsDir (landed by the upload
  * store), and `ensureModel` resolves it by URL basename without fetching.
  * Throws with an operator-actionable message on invalid input.
@@ -224,7 +224,7 @@ export function buildPlusCatalogDescriptor(input: PlusCatalogImportInput): Custo
     description: `plus catalog ${preset.label} — imported via Model Studio`,
     formats: {
       [preset.format]: {
-        url: `camstack-local://${input.modelId}/${input.filename}`,
+        url: `dominevo-local://${input.modelId}/${input.filename}`,
         sizeMB: input.sizeMB,
         runtimes: ['python'],
       },
@@ -247,7 +247,7 @@ export function buildPlusCatalogDescriptor(input: PlusCatalogImportInput): Custo
 // ---------------------------------------------------------------------------
 
 export interface PlusCatalogTemplate {
-  readonly kind: 'camstack-plus-catalog-model-template'
+  readonly kind: 'dominevo-plus-catalog-model-template'
   readonly version: 1
   readonly type: PlusCatalogModelType
   readonly format: ModelFormat
@@ -261,7 +261,7 @@ export interface PlusCatalogTemplate {
 export function buildPlusCatalogTemplate(type: PlusCatalogModelType): PlusCatalogTemplate {
   const preset = PLUS_CATALOG_MODEL_PRESETS[type]
   return {
-    kind: 'camstack-plus-catalog-model-template',
+    kind: 'dominevo-plus-catalog-model-template',
     version: 1,
     type,
     format: preset.format,
@@ -306,7 +306,7 @@ export function parsePlusCatalogTemplate(text: string): ParsedPlusCatalogTemplat
   } catch {
     throw new Error('Not a valid plus catalog model template: file is not JSON')
   }
-  if (!isRecord(parsed) || parsed.kind !== 'camstack-plus-catalog-model-template') {
+  if (!isRecord(parsed) || parsed.kind !== 'dominevo-plus-catalog-model-template') {
     throw new Error('Not a valid plus catalog model template (missing kind marker)')
   }
   const type = PLUS_CATALOG_MODEL_TYPES.find((t) => t === parsed.type)

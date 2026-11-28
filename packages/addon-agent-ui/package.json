@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Agent UI — lightweight status dashboard served by every agent node",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
     "agent",
     "ui"
@@ -14,7 +14,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-agent-ui"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -34,7 +34,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Agent UI",
     "addons": [
       {

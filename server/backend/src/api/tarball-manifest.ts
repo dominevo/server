@@ -12,7 +12,7 @@ import { type PackageRequires, PackageRequiresSchema } from '@dominevo/types'
 export interface TarballManifest {
   readonly name: string
   readonly version: string
-  /** `camstack.requires` of the package (D989); `undefined` when it declares none or it is malformed. */
+  /** `dominevo.requires` of the package (D989); `undefined` when it declares none or it is malformed. */
   readonly requires?: PackageRequires
 }
 
@@ -35,7 +35,7 @@ export function isTarballFilename(filename: string): boolean {
  * the caller can surface a precise 400 response.
  */
 export function readTarballManifest(buffer: Buffer, filename: string): TarballManifest | null {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tarball-check-'))
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tarball-check-'))
   const tgzPath = path.join(tmpDir, path.basename(filename))
   try {
     fs.writeFileSync(tgzPath, buffer)
@@ -47,10 +47,10 @@ export function readTarballManifest(buffer: Buffer, filename: string): TarballMa
     if (!parsed || typeof parsed !== 'object') return null
     const pkg = parsed as Record<string, unknown>
     if (typeof pkg['name'] !== 'string' || typeof pkg['version'] !== 'string') return null
-    const camstack: unknown = pkg['camstack']
+    const dominevo: unknown = pkg['dominevo']
     const requires =
-      typeof camstack === 'object' && camstack !== null
-        ? PackageRequiresSchema.safeParse(Reflect.get(camstack, 'requires'))
+      typeof dominevo === 'object' && dominevo !== null
+        ? PackageRequiresSchema.safeParse(Reflect.get(dominevo, 'requires'))
         : undefined
     return {
       name: pkg['name'],

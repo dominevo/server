@@ -5,7 +5,7 @@
  *
  * ## The failure this catches
  *
- * An addon page (`camstack.addons[].pages` in its package.json) is a Module
+ * An addon page (`dominevo.addons[].pages` in its package.json) is a Module
  * Federation remote. `AddonPageLoader` loads its JavaScript and nothing else:
  * the page's own compiled CSS (`dist/<pkg>.css`) is never requested. So every
  * utility class the page uses must already exist in the HOST stylesheet, and
@@ -49,7 +49,7 @@ export const BLOCK_END = '/* addon-page-sources:end */'
 const PAGE_ONLY_DIRECTIVES = /@(theme|utility|custom-variant)\b/
 
 interface PackageJsonShape {
-  readonly camstack?: { readonly addons?: readonly { readonly pages?: readonly unknown[] }[] }
+  readonly dominevo?: { readonly addons?: readonly { readonly pages?: readonly unknown[] }[] }
 }
 
 function isPackageJsonShape(value: unknown): value is PackageJsonShape {
@@ -59,7 +59,7 @@ function isPackageJsonShape(value: unknown): value is PackageJsonShape {
 /** True when a package.json declares at least one addon page. */
 export function declaresAddonPage(pkg: unknown): boolean {
   if (!isPackageJsonShape(pkg)) return false
-  return (pkg.camstack?.addons ?? []).some((a) => Array.isArray(a.pages) && a.pages.length > 0)
+  return (pkg.dominevo?.addons ?? []).some((a) => Array.isArray(a.pages) && a.pages.length > 0)
 }
 
 /** Package directory names (under `packages/`) that declare an addon page, sorted. */

@@ -10,10 +10,10 @@
  * flagged for notifications on the admin Network page). By default it is the
  * Dominevo app link, `https://camstack.zentik.app/<viewer path>?…&hub=`; the
  * operator can flag one of the hub's own addresses instead, and then the tap
- * is `<base>/viewer/camstack/<viewer path>`. Both forms, the AASA-claimed
+ * is `<base>/viewer/dominevo/<viewer path>`. Both forms, the AASA-claimed
  * route families and the `hub=` encoding live in one builder, and the Network
  * page previews through it. A second hand-written
- * `${base}/viewer/camstack/camera/${id}` in the notification centre would
+ * `${base}/viewer/dominevo/camera/${id}` in the notification centre would
  * keep minting the hub form after the operator picked the app link — the
  * phone would open a browser instead of the app, and the preview the operator
  * checked would say otherwise.
@@ -22,7 +22,7 @@
  *
  *   1. No string or template literal containing `camstack.zentik.app` in
  *      `packages/` source outside the builder (comments are fine).
- *   2. No string or template literal containing `/viewer/camstack` in the
+ *   2. No string or template literal containing `/viewer/dominevo` in the
  *      notification centre (`packages/addon-post-analysis/src`) — every
  *      viewer destination it links to goes through the builder.
  *
@@ -46,7 +46,7 @@ const SKIP_DIRS = new Set([
   'generated',
 ])
 
-const APP_LINK_LITERAL = /(['"`])[^'"`\n]*camstack\.zentik\.app/
+const APP_LINK_LITERAL = /(['"`])[^'"`\n]*dominevo\.zentik\.app/
 const VIEWER_MOUNT_LITERAL = /(['"`])[^'"`\n]*\/viewer\/camstack/
 
 interface Rule {
@@ -105,7 +105,7 @@ function main(): void {
     console.error('Viewer links are built only by buildViewerLink (@dominevo/types, D709):')
     for (const p of problems) console.error(`  ${p}`)
     console.error(
-      'Use buildViewerLink / CAMSTACK_APP_LINK_ORIGIN / HUB_VIEWER_MOUNT from @dominevo/types.',
+      'Use buildViewerLink / DOMINEVO_APP_LINK_ORIGIN / HUB_VIEWER_MOUNT from @dominevo/types.',
     )
     process.exit(1)
   }

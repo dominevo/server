@@ -54,7 +54,7 @@ export interface CloudflareTunnelConfig {
 
   // ── Origin TLS overrides (applied to the cloudflared → origin hop) ──
   /** Skip TLS verification on the cloudflared→origin hop.
-   *  Default true for camstack's self-signed cert. */
+   *  Default true for dominevo's self-signed cert. */
   readonly noTLSVerify: boolean
   /** Optional SNI hostname to send on the TLS handshake to the origin. */
   readonly originServerName: string
@@ -79,7 +79,7 @@ export interface CloudflareTunnelConfig {
   readonly customZoneName: string
   /** DNS record id of the CNAME (for cleanup on disable). */
   readonly customDnsRecordId: string
-  /** Fully-qualified public hostname (e.g. "camstack.example.com") that
+  /** Fully-qualified public hostname (e.g. "dominevo.example.com") that
    *  resolves to this Dominevo hub via the cnamed tunnel. */
   readonly customHostname: string
 

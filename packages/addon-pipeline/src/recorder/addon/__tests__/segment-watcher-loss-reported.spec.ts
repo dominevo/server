@@ -98,7 +98,7 @@ describe('the running watcher hands that loss to its caller', () => {
   })
 
   async function outDir(body: string): Promise<string> {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-watcher-'))
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-watcher-'))
     dirs.push(dir)
     await fs.writeFile(path.join(dir, 'live.m3u8'), body, 'utf8')
     return dir
@@ -187,7 +187,7 @@ describe('a drained previous run is not a roll-off; an undrained one still is', 
   })
 
   async function outDir(body: string | null): Promise<string> {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-watcher-drain-'))
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-watcher-drain-'))
     dirs.push(dir)
     if (body !== null) await fs.writeFile(path.join(dir, 'live.m3u8'), body, 'utf8')
     return dir

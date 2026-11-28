@@ -10,7 +10,7 @@
  *  2. **Absent is ABSENT.** A node with no cgroup produces `null`, never a
  *     snapshot of zeros. A zeroed reading is indistinguishable from a healthy
  *     container and would be charted as one.
- *  3. **The GPU read degrades.** debugfs is not mounted inside any camstack
+ *  3. **The GPU read degrades.** debugfs is not mounted inside any dominevo
  *     container (verified on the live hub, 2026-08-29) and a node with no
  *     Intel GPU has no such file at all. It must read `unknown`, never throw,
  *     and never cost a syscall per tick.

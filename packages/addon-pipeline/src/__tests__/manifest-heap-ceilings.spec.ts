@@ -14,7 +14,7 @@ interface ManifestAddonEntry {
   readonly execution?: ManifestExecution
 }
 interface PackageManifest {
-  readonly camstack?: { readonly addons?: readonly ManifestAddonEntry[] }
+  readonly dominevo?: { readonly addons?: readonly ManifestAddonEntry[] }
 }
 
 /**
@@ -65,7 +65,7 @@ describe('addon-pipeline media-path heap ceilings', () => {
     readFileSync(manifestPath, 'utf8'),
   ) as PackageManifest
   const entry = (id: string): ManifestAddonEntry | undefined =>
-    manifest.camstack?.addons?.find((a) => a.id === id)
+    manifest.dominevo?.addons?.find((a) => a.id === id)
 
   const CLASS_DEFAULT_IDS = [
     'pipeline-runner',
@@ -99,7 +99,7 @@ describe('addon-pipeline media-path heap ceilings', () => {
   })
 
   it('no addon on this path is left uncapped — `0` selects V8 s 4288MB host default, not "no ceiling"', () => {
-    for (const a of manifest.camstack?.addons ?? []) {
+    for (const a of manifest.dominevo?.addons ?? []) {
       expect(a.execution?.maxOldSpaceMb, `${a.id ?? '?'} is uncapped`).not.toBe(0)
     }
   })
@@ -207,7 +207,7 @@ describe('addon-pipeline media-path heap ceilings', () => {
   })
 
   it('no other addon shapes its young generation or initial old space — nothing new for the other runners', () => {
-    for (const a of manifest.camstack?.addons ?? []) {
+    for (const a of manifest.dominevo?.addons ?? []) {
       if (a.id === 'stream-broker') continue
       expect(a.execution?.semiSpaceMb, `${a.id ?? '?'} declares semiSpaceMb`).toBeUndefined()
       expect(

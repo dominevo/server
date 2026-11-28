@@ -3,8 +3,8 @@ import random
 
 import numpy as np
 
-from camstack_eval.bootstrap import _flatten, draw_weights, paired_delta, weighted_ap
-from camstack_eval.metrics import FrameMatches, ap_of_sample
+from dominevo_eval.bootstrap import _flatten, draw_weights, paired_delta, weighted_ap
+from dominevo_eval.metrics import FrameMatches, ap_of_sample
 
 
 def random_matches(seed, frames=40):

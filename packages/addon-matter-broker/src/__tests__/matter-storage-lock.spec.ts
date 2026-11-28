@@ -93,7 +93,7 @@ describe('reclaimStaleFabricLock', () => {
     const lines: LogLine[] = []
     const { fs, removed } = fakeFs({
       [`${DIR}/matter.pid`]: '263 abcd',
-      [`${DIR}/camstack-owner.json`]: owner(263, '1000'),
+      [`${DIR}/dominevo-owner.json`]: owner(263, '1000'),
       '/proc/263/stat': stat(263, '5555'),
       '/proc/263/cmdline': 'node\0runner.js',
       '/proc/sys/kernel/random/boot_id': `${BOOT}\n`,
@@ -111,7 +111,7 @@ describe('reclaimStaleFabricLock', () => {
   it('reclaims a lock written before the last boot, even when pid and start time collide', async () => {
     const { fs, removed } = fakeFs({
       [`${DIR}/matter.pid`]: '263 abcd',
-      [`${DIR}/camstack-owner.json`]: owner(263, '1000', 'boot-0'),
+      [`${DIR}/dominevo-owner.json`]: owner(263, '1000', 'boot-0'),
       '/proc/263/stat': stat(263, '1000'),
       '/proc/sys/kernel/random/boot_id': BOOT,
     })
@@ -160,7 +160,7 @@ describe('reclaimStaleFabricLock', () => {
     const lines: LogLine[] = []
     const { fs, removed } = fakeFs({
       [`${DIR}/matter.pid`]: '263 abcd',
-      [`${DIR}/camstack-owner.json`]: owner(263, '1000'),
+      [`${DIR}/dominevo-owner.json`]: owner(263, '1000'),
       '/proc/263/stat': stat(263, '1000'),
       '/proc/sys/kernel/random/boot_id': BOOT,
     })
@@ -185,7 +185,7 @@ describe('recordFabricOwner', () => {
       '/proc/sys/kernel/random/boot_id': BOOT,
     })
     await recordFabricOwner({ ...base, logger: logger([]), fs })
-    expect(JSON.parse(written[`${DIR}/camstack-owner.json`] ?? 'null')).toEqual({
+    expect(JSON.parse(written[`${DIR}/dominevo-owner.json`] ?? 'null')).toEqual({
       pid: 268,
       startTicks: '4242',
       bootId: BOOT,
@@ -214,7 +214,7 @@ describe('prepareFabricStorage', () => {
   it('a kept lock throws and leaves the live owner record untouched', async () => {
     const { fs, written } = fakeFs({
       [`${DIR}/matter.pid`]: '263 abcd',
-      [`${DIR}/camstack-owner.json`]: owner(263, '1000'),
+      [`${DIR}/dominevo-owner.json`]: owner(263, '1000'),
       '/proc/263/stat': stat(263, '1000'),
       '/proc/268/stat': stat(268, '9000'),
       '/proc/sys/kernel/random/boot_id': BOOT,
@@ -231,6 +231,6 @@ describe('prepareFabricStorage', () => {
       '/proc/sys/kernel/random/boot_id': BOOT,
     })
     await prepareFabricStorage({ ...base, logger: logger([]), fs })
-    expect(Object.keys(written)).toEqual([`${DIR}/camstack-owner.json`])
+    expect(Object.keys(written)).toEqual([`${DIR}/dominevo-owner.json`])
   })
 })

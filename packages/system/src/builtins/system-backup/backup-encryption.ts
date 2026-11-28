@@ -24,7 +24,7 @@
  *       AES-256-GCM(payloadKey, nonce, plaintext[≤ chunk]) ‖ tag(16)
  *
  * `payloadKey = HKDF-SHA256(X25519(ephemeral, recipient), salt,
- *  "camstack-backup-v1" ‖ header)` — the whole header is bound into the key,
+ *  "dominevo-backup-v1" ‖ header)` — the whole header is bound into the key,
  * so a changed byte in it fails the first chunk. The nonce is an 11-byte
  * big-endian chunk counter plus a final-chunk flag: a reordered, dropped or
  * appended chunk fails authentication, and an archive cut at a chunk boundary
@@ -60,14 +60,14 @@ const VERSION = 1
 const KEY_ID_BYTES = 8
 const SALT_BYTES = 16
 const TAG_BYTES = 16
-const INFO_LABEL = Buffer.from('camstack-backup-v1', 'ascii')
+const INFO_LABEL = Buffer.from('dominevo-backup-v1', 'ascii')
 export const BACKUP_ENCRYPTION_HEADER_BYTES: number =
   MAGIC.length + 1 + 4 + KEY_ID_BYTES + 32 + SALT_BYTES
 export const DEFAULT_BACKUP_CHUNK_BYTES: number = 64 * 1024
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
-const SECRET_PREFIX = 'camstack-backup-secret-v1:'
-const PUBLIC_PREFIX = 'camstack-backup-public-v1:'
+const SECRET_PREFIX = 'dominevo-backup-secret-v1:'
+const PUBLIC_PREFIX = 'dominevo-backup-public-v1:'
 const CHECKSUM_BYTES = 4
 
 // DER wrappers of a raw X25519 key (RFC 8410).

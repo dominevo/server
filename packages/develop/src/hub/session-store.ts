@@ -1,5 +1,5 @@
 /**
- * The `dominevo login` session cache — `~/.camstack/<host>.json` (0600), one
+ * The `dominevo login` session cache — `~/.dominevo/<host>.json` (0600), one
  * file per hub. Moved here from the CLI so every hub-talking tool (CLI,
  * `scripts/hub/hub.mjs`, the operator MCP) reads the SAME cache through the
  * SAME code. The cache holds the login JWT and its refresh token from `dominevo login`,
@@ -30,7 +30,7 @@ export interface SessionFile {
 
 /** Where the cache lives; injectable so a test never touches the real home. */
 export function defaultSessionDir(): string {
-  return path.join(os.homedir(), '.camstack')
+  return path.join(os.homedir(), '.dominevo')
 }
 
 /** Slug a server URL into a single filesystem-safe filename component. */

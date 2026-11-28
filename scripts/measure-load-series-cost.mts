@@ -203,8 +203,8 @@ const TEXT_KEY: Shape = {
 }
 
 async function measure(shape: Shape, cadenceSec: number, retentionHours: number): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-load-cost-'))
-  const dbPath = join(dir, 'camstack.db')
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-load-cost-'))
+  const dbPath = join(dir, 'dominevo.db')
   const backend = new SqliteSettingsBackend(dbPath)
   await backend.initialize()
   await backend.declareCollection({

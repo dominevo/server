@@ -8,7 +8,7 @@ export {
 export type { MatterAddonConfig, MatterConnection, MatterBrokerEntry } from './config.js'
 export {
   MatterClusterId,
-  mapMatterEndpointToCamStack,
+  mapMatterEndpointToDominevo,
   endpointLabel,
 } from './matter-cluster-mapping.js'
 export type { MatterEndpointCap, MatterEndpointMapping } from './matter-cluster-mapping.js'

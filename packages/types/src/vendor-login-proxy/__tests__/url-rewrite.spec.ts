@@ -131,7 +131,7 @@ describe('request side', () => {
     expect(rewriteFormBody(body, route)).toBe(body)
   })
   it('never forwards the hub session cookie', () => {
-    expect(filterForwardedCookies('camstack_session=SECRET; sid=1; theme=x')).toBe('sid=1; theme=x')
+    expect(filterForwardedCookies('dominevo_session=SECRET; sid=1; theme=x')).toBe('sid=1; theme=x')
   })
 })
 

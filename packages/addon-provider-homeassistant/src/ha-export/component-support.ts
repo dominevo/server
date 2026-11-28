@@ -6,9 +6,9 @@
  * cannot assume the platforms it knows about exist on the other side — a
  * `cover` announced to a 0.3.x component produces one warning line in
  * Home Assistant's log and NO entity, which from the operator's side is
- * indistinguishable from "camstack exported nothing".
+ * indistinguishable from "dominevo exported nothing".
  *
- * So the component says what it builds. `GET /api/camstack/version`
+ * So the component says what it builds. `GET /api/dominevo/version`
  * answers `{version, platforms}`, and the negotiation gates on the
  * PLATFORM LIST rather than on a version comparison: a table here mapping
  * versions to platforms would be a second copy of a fact the component
@@ -30,7 +30,7 @@
 import type { HaPlatform } from './types.js'
 
 /** Where the component publishes what it builds. A wire format. */
-export const COMPONENT_VERSION_PATH = '/api/camstack/version'
+export const COMPONENT_VERSION_PATH = '/api/dominevo/version'
 
 /**
  * The platforms every released component builds.

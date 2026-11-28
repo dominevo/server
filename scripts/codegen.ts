@@ -341,7 +341,7 @@ function runDriftGuard(): Promise<DriftResult> {
 
 /**
  * D11 guard: scan packages and server/backend/src for hand-rolled
- * `camstack.evt.*` topic constructions outside the kernel event-bus module.
+ * `dominevo.evt.*` topic constructions outside the kernel event-bus module.
  * All cross-process events must go through `ctx.eventBus`
  * (`getBrokerEventBus` / `createBrokerEventBus`). Delegates to
  * `scripts/check-event-bus-usage.ts` which contains the full scan logic.
@@ -560,7 +560,7 @@ async function main(): Promise<void> {
   const totalStart = Date.now()
 
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — parallel cap-readers\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — parallel cap-readers\x1b[0m')
   const parallelResults = await runParallel(PARALLEL_CAP_STEPS)
   if (parallelResults.some((r) => !r.ok)) fail(parallelResults)
 
@@ -568,7 +568,7 @@ async function main(): Promise<void> {
   // can read the latest list of `createCapRouter_X` exports to cross-
   // reference against the cap-def walk.
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — tRPC auto-mount\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — tRPC auto-mount\x1b[0m')
   const mountResult = await runStep(CAP_MOUNTS_STEP)
   if (!mountResult.ok) fail([mountResult])
 
@@ -577,7 +577,7 @@ async function main(): Promise<void> {
   // Catches the "added a cap, forgot to mount it" regression at codegen
   // time so a `routerNotFound` doesn't ship to clients.
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — auto-mount drift guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — auto-mount drift guard\x1b[0m')
   const driftResult = await runDriftGuard()
   if (!driftResult.ok) {
     // eslint-disable-next-line no-console
@@ -590,7 +590,7 @@ async function main(): Promise<void> {
   // D4 guard: addon manifests must declare only WHICH caps an addon
   // provides — `kind`/`defaultActive` live exclusively on the cap def.
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — capability metadata guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — capability metadata guard\x1b[0m')
   const capMetaResult = await runCapabilityMetadataGuard()
   if (!capMetaResult.ok) {
     // eslint-disable-next-line no-console
@@ -604,7 +604,7 @@ async function main(): Promise<void> {
   // green and generates a router — only `CapabilityName` loses it, and a
   // hole in a union has no arity anyone counts.
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — capability union guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — capability union guard\x1b[0m')
   const capUnionResult = await runCapabilityUnionGuard()
   if (!capUnionResult.ok) {
     // eslint-disable-next-line no-console
@@ -617,7 +617,7 @@ async function main(): Promise<void> {
   // Event-kind coverage guard: every eventful sensor/control cap must map to
   // a taxonomy kind or be explicitly exempted (complete = an invariant).
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — event-kind coverage guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — event-kind coverage guard\x1b[0m')
   const eventKindCoverageResult = await runEventKindCoverageGuard()
   if (!eventKindCoverageResult.ok) {
     // eslint-disable-next-line no-console
@@ -627,11 +627,11 @@ async function main(): Promise<void> {
   // eslint-disable-next-line no-console
   console.log('  \x1b[32m✔\x1b[0m event-kind coverage guard passed')
 
-  // D11 guard: no hand-rolled `camstack.evt.*` topic constructions outside
+  // D11 guard: no hand-rolled `dominevo.evt.*` topic constructions outside
   // the kernel event-bus module — all cross-process events go through
   // ctx.eventBus (getBrokerEventBus / createBrokerEventBus).
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — event-bus usage guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — event-bus usage guard\x1b[0m')
   const eventBusResult = await runEventBusGuard()
   if (!eventBusResult.ok) {
     // eslint-disable-next-line no-console
@@ -644,7 +644,7 @@ async function main(): Promise<void> {
   // Stage X guard: ban eval / new Function / node:vm repo-wide (the safe
   // expression engine replaces every need for dynamic code execution).
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — no-dynamic-eval guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — no-dynamic-eval guard\x1b[0m')
   const noEvalResult = await runNoDynamicEvalGuard()
   if (!noEvalResult.ok) {
     // eslint-disable-next-line no-console
@@ -658,7 +658,7 @@ async function main(): Promise<void> {
   // settings-store cap must be declareCollection()'d (or be canonical) — the
   // SQLite backend fail-fasts on undeclared collections at runtime.
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — settings-store collection guard\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — settings-store collection guard\x1b[0m')
   const collectionGuardResult = await runCollectionDeclarationGuard()
   if (!collectionGuardResult.ok) {
     // eslint-disable-next-line no-console
@@ -689,7 +689,7 @@ async function main(): Promise<void> {
     const unusable = findUnusableFrameworkDists(ROOT)
     if (unusable.length > 0) {
       // eslint-disable-next-line no-console
-      console.log('\n\x1b[1mCamstack codegen — framework dist (AppRouter prerequisite)\x1b[0m')
+      console.log('\n\x1b[1mDominevo codegen — framework dist (AppRouter prerequisite)\x1b[0m')
       for (const problem of unusable) {
         const buildResult = await runStep({
           id: `framework-dist:${problem.dir}`,
@@ -701,7 +701,7 @@ async function main(): Promise<void> {
     }
 
     // eslint-disable-next-line no-console
-    console.log('\n\x1b[1mCamstack codegen — AppRouter type expansion\x1b[0m')
+    console.log('\n\x1b[1mDominevo codegen — AppRouter type expansion\x1b[0m')
     const apiResult = await runStep(API_TYPES_STEP)
     if (!apiResult.ok) fail([apiResult])
   } else {
@@ -713,7 +713,7 @@ async function main(): Promise<void> {
 
   if (!skipBuild) {
     // eslint-disable-next-line no-console
-    console.log('\n\x1b[1mCamstack codegen — types package build\x1b[0m')
+    console.log('\n\x1b[1mDominevo codegen — types package build\x1b[0m')
     const buildResult = await runStep(TYPES_BUILD_STEP)
     if (!buildResult.ok) fail([buildResult])
   } else {
@@ -729,7 +729,7 @@ async function main(): Promise<void> {
   // repo's biome style so the two never disagree. (The `generated/` dir
   // outputs are biome-excluded by config and intentionally left raw.)
   // eslint-disable-next-line no-console
-  console.log('\n\x1b[1mCamstack codegen — format generated outputs\x1b[0m')
+  console.log('\n\x1b[1mDominevo codegen — format generated outputs\x1b[0m')
   const formatResult = await runStep({
     id: 'format-generated',
     label: 'biome format           → generated-cap-routers.ts + generated-cap-mounts.ts',
@@ -746,7 +746,7 @@ async function main(): Promise<void> {
 
   if (checkDrift) {
     // eslint-disable-next-line no-console
-    console.log('\n\x1b[1mCamstack codegen — drift check (--check)\x1b[0m')
+    console.log('\n\x1b[1mDominevo codegen — drift check (--check)\x1b[0m')
     const drift = await runGitDiffCheck()
     if (!drift.ok) {
       // eslint-disable-next-line no-console

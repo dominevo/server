@@ -14,7 +14,7 @@
  *
  * ── What it checks (needs every addon built) ───────────────────────────────
  * For each addon declared in a `packages/<pkg>/package.json` manifest
- * (`camstack.addons[].entry`):
+ * (`dominevo.addons[].entry`):
  * 1. Static: the dist closure of the entry never names `ALL_CAPABILITY_DEFINITIONS`
  *    (comments ignored).
  *    Not a schema-call count: the bundler inlines zod as bare `object(` /
@@ -68,7 +68,7 @@ export const FORBIDDEN_IDENTIFIER = 'ALL_CAPABILITY_DEFINITIONS'
  * holds. Nothing reads that schema, so it must not appear in any addon dist: when it does, the
  * types package is no longer tree-shaken and every unreachable schema comes along (D1074).
  */
-export const CANARY_LITERAL = 'camstack-types-treeshake-canary-7c1e'
+export const CANARY_LITERAL = 'dominevo-types-treeshake-canary-7c1e'
 
 /** Closure files that still carry the canary literal. */
 export function filesCarryingCanary(files: readonly string[]): readonly string[] {
@@ -106,7 +106,7 @@ export function filesNamingForbidden(files: readonly string[]): readonly string[
 }
 
 interface ManifestShape {
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly addons?: readonly {
       readonly id?: string
       readonly entry?: string
@@ -122,7 +122,7 @@ export function discoverAddonEntries(root: string): readonly AddonEntry[] {
     const manifestPath = path.join(packagesDir, pkg, 'package.json')
     if (IN_HUB_PACKAGES.has(pkg) || !fs.existsSync(manifestPath)) continue
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as ManifestShape
-    for (const addon of manifest.camstack?.addons ?? []) {
+    for (const addon of manifest.dominevo?.addons ?? []) {
       if (addon.id === undefined || addon.entry === undefined) continue
       out.push({
         key: `${pkg}:${addon.id}`,

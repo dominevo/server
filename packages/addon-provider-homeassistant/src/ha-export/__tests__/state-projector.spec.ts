@@ -26,7 +26,7 @@ import {
 import { toComponentKey } from '../topics.js'
 import type { CatalogDevice } from '../types.js'
 
-const KEY = 'camstack-reolink-101'
+const KEY = 'dominevo-reolink-101'
 
 function at(values: readonly StateValue[], topic: string): string | undefined {
   return values.find((v) => v.topic === topic)?.value
@@ -50,8 +50,8 @@ describe('macroOf', () => {
 
 describe('device status', () => {
   it('projects online as a string boolean', () => {
-    expect(at(projectDeviceStatus(KEY, true), 'camstack/camstack-reolink-101/online')).toBe('true')
-    expect(at(projectDeviceStatus(KEY, false), 'camstack/camstack-reolink-101/online')).toBe(
+    expect(at(projectDeviceStatus(KEY, true), 'dominevo/dominevo-reolink-101/online')).toBe('true')
+    expect(at(projectDeviceStatus(KEY, false), 'dominevo/dominevo-reolink-101/online')).toBe(
       'false',
     )
   })
@@ -63,8 +63,8 @@ describe('motion', () => {
       detected: true,
       timestamp: 1_770_000_000_000,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/motion_detected')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/triggered')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/motion_detected')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/triggered')).toBe('true')
   })
 
   it('stamps last_detection as an ISO timestamp HA can parse', () => {
@@ -72,7 +72,7 @@ describe('motion', () => {
       detected: true,
       timestamp: 1_770_000_000_000,
     })
-    const stamp = at(values, 'camstack/camstack-reolink-101/motion_last_detection')
+    const stamp = at(values, 'dominevo/dominevo-reolink-101/motion_last_detection')
     expect(stamp).toBe(new Date(1_770_000_000_000).toISOString())
   })
 
@@ -81,8 +81,8 @@ describe('motion', () => {
       detected: false,
       timestamp: 1_770_000_000_000,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/motion_detected')).toBe('false')
-    expect(at(values, 'camstack/camstack-reolink-101/motion_last_detection')).toBeUndefined()
+    expect(at(values, 'dominevo/dominevo-reolink-101/motion_detected')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/motion_last_detection')).toBeUndefined()
   })
 
   // A `null` timestamp means the caller already decided the source had no
@@ -91,8 +91,8 @@ describe('motion', () => {
   // it was told is not trustworthy, even while `detected` is true.
   it('does NOT stamp a timestamp when the caller reports it as unknown', () => {
     const values = projectMotion(KEY, { detected: true, timestamp: null })
-    expect(at(values, 'camstack/camstack-reolink-101/motion_detected')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/motion_last_detection')).toBeUndefined()
+    expect(at(values, 'dominevo/dominevo-reolink-101/motion_detected')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/motion_last_detection')).toBeUndefined()
   })
 })
 
@@ -110,7 +110,7 @@ describe('identification occurrence stamp', () => {
 
   it('stamps person_last_label_at with the event time whenever a label rides', () => {
     const values = projectTrackLifecycle(KEY, { ...track, label: 'Alice' }, null)
-    expect(at(values, 'camstack/camstack-reolink-101/person_last_label_at')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_last_label_at')).toBe(
       new Date(1_770_000_000_000).toISOString(),
     )
   })
@@ -124,7 +124,7 @@ describe('identification occurrence stamp', () => {
       { ...track, trackId: 't2', label: 'Alice', lastSeen: 1_770_000_060_000 },
       null,
     )
-    expect(at(again, 'camstack/camstack-reolink-101/person_last_label_at')).toBe(
+    expect(at(again, 'dominevo/dominevo-reolink-101/person_last_label_at')).toBe(
       new Date(1_770_000_060_000).toISOString(),
     )
   })
@@ -148,7 +148,7 @@ describe('identification occurrence stamp', () => {
       },
       null,
     )
-    expect(at(values, 'camstack/camstack-reolink-101/vehicle_last_label_at')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/vehicle_last_label_at')).toBe(
       new Date(1_770_000_000_000).toISOString(),
     )
   })
@@ -173,25 +173,25 @@ describe('track lifecycle', () => {
 
   it('raises the macro detector, the global triggered flag and both timestamps', () => {
     const values = projectTrackLifecycle(KEY, track, null)
-    expect(at(values, 'camstack/camstack-reolink-101/person_detected')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/triggered')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/person_last_detection')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_detected')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/triggered')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_last_detection')).toBe(
       new Date(1_770_000_000_000).toISOString(),
     )
-    expect(at(values, 'camstack/camstack-reolink-101/last_detection')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/last_detection')).toBe(
       new Date(1_770_000_000_000).toISOString(),
     )
   })
 
   it('lowers the detector when the track ends', () => {
     const values = projectTrackLifecycle(KEY, { ...track, phase: 'end' }, null)
-    expect(at(values, 'camstack/camstack-reolink-101/person_detected')).toBe('false')
-    expect(at(values, 'camstack/camstack-reolink-101/triggered')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_detected')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/triggered')).toBe('false')
   })
 
   it('projects the recognised identity onto last_label', () => {
     const values = projectTrackLifecycle(KEY, { ...track, label: 'Alice' }, null)
-    expect(at(values, 'camstack/camstack-reolink-101/person_last_label')).toBe('Alice')
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_last_label')).toBe('Alice')
   })
 
   it('projects a plate onto the vehicle label', () => {
@@ -205,7 +205,7 @@ describe('track lifecycle', () => {
       },
       null,
     )
-    expect(at(values, 'camstack/camstack-reolink-101/vehicle_last_label')).toBe('AB123CD')
+    expect(at(values, 'dominevo/dominevo-reolink-101/vehicle_last_label')).toBe('AB123CD')
   })
 
   it('emits NO label topic for a macro that has no identification', () => {
@@ -224,16 +224,16 @@ describe('track lifecycle', () => {
 
   it('projects the media URL onto the image entities, global and per macro', () => {
     const values = projectTrackLifecycle(KEY, track, 'https://hub/img?sig=abc')
-    expect(at(values, 'camstack/camstack-reolink-101/last_image')).toBe('https://hub/img?sig=abc')
-    expect(at(values, 'camstack/camstack-reolink-101/person_last_image')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/last_image')).toBe('https://hub/img?sig=abc')
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_last_image')).toBe(
       'https://hub/img?sig=abc',
     )
   })
 
   it('projects every zone the track visited', () => {
     const values = projectTrackLifecycle(KEY, track, null)
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_person_detected')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_person_last_detection')).toBe(
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_person_detected')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_person_last_detection')).toBe(
       new Date(1_770_000_000_000).toISOString(),
     )
   })
@@ -253,16 +253,16 @@ describe('zone occupancy', () => {
     const values = projectZoneOccupancy(KEY, {
       zones: [{ zoneId: 'z-drive', totalObjects: 3, byClass: { person: 2, car: 1 } }],
     })
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_person_objects')).toBe('2')
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_vehicle_objects')).toBe('1')
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_animal_objects')).toBe('0')
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_person_objects')).toBe('2')
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_vehicle_objects')).toBe('1')
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_animal_objects')).toBe('0')
   })
 
   it('reports zero rather than going silent when a zone empties', () => {
     const values = projectZoneOccupancy(KEY, {
       zones: [{ zoneId: 'z-drive', totalObjects: 0, byClass: {} }],
     })
-    expect(at(values, 'camstack/camstack-reolink-101/z_drive_person_objects')).toBe('0')
+    expect(at(values, 'dominevo/dominevo-reolink-101/z_drive_person_objects')).toBe('0')
   })
 })
 
@@ -272,8 +272,8 @@ describe('network link', () => {
       type: 'wifi',
       signalPercent: 75,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/link')).toBe('wifi')
-    expect(at(values, 'camstack/camstack-reolink-101/signal')).toBe('75')
+    expect(at(values, 'dominevo/dominevo-reolink-101/link')).toBe('wifi')
+    expect(at(values, 'dominevo/dominevo-reolink-101/signal')).toBe('75')
   })
 
   it('publishes no signal for a wired link — a wire has none, and 0 % would read as dead', () => {
@@ -281,7 +281,7 @@ describe('network link', () => {
       type: 'ethernet',
       signalPercent: null,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/link')).toBe('ethernet')
+    expect(at(values, 'dominevo/dominevo-reolink-101/link')).toBe('ethernet')
     expect(values.some((v) => v.topic.endsWith('/signal'))).toBe(false)
   })
 
@@ -297,9 +297,9 @@ describe('battery', () => {
       charging: 'dc',
       sleeping: true,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/battery')).toBe('42')
-    expect(at(values, 'camstack/camstack-reolink-101/charger')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/sleeping')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/battery')).toBe('42')
+    expect(at(values, 'dominevo/dominevo-reolink-101/charger')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/sleeping')).toBe('true')
   })
 
   it('reads charging none as not charging', () => {
@@ -308,7 +308,7 @@ describe('battery', () => {
       charging: 'none',
       sleeping: false,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/charger')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/charger')).toBe('false')
   })
 
   it('publishes no charger state when the power source is NOT YET KNOWN', () => {
@@ -319,8 +319,8 @@ describe('battery', () => {
       charging: 'unknown',
       sleeping: false,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/charger')).toBeUndefined()
-    expect(at(values, 'camstack/camstack-reolink-101/battery')).toBe('42')
+    expect(at(values, 'dominevo/dominevo-reolink-101/charger')).toBeUndefined()
+    expect(at(values, 'dominevo/dominevo-reolink-101/battery')).toBe('42')
   })
 
   it('omits the percentage when the level is NOT YET KNOWN', () => {
@@ -333,7 +333,7 @@ describe('battery', () => {
       charging: 'none',
       sleeping: false,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/battery')).toBeUndefined()
+    expect(at(values, 'dominevo/dominevo-reolink-101/battery')).toBeUndefined()
   })
 
   it('omits the percentage for a binary low-battery indicator', () => {
@@ -343,7 +343,7 @@ describe('battery', () => {
       sleeping: false,
       binary: true,
     })
-    expect(at(values, 'camstack/camstack-reolink-101/battery')).toBeUndefined()
+    expect(at(values, 'dominevo/dominevo-reolink-101/battery')).toBeUndefined()
   })
 })
 
@@ -359,8 +359,8 @@ describe('camera functions', () => {
       },
       { id: 'privacy-mask', label: 'Privacy', available: false, enabled: true },
     ])
-    expect(at(values, 'camstack/camstack-reolink-101/recording')).toBe('true')
-    expect(at(values, 'camstack/camstack-reolink-101/notifications')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/recording')).toBe('true')
+    expect(at(values, 'dominevo/dominevo-reolink-101/notifications')).toBe('false')
     expect(values.some((v) => v.topic.endsWith('/privacy_mask'))).toBe(false)
   })
 })
@@ -371,21 +371,21 @@ describe('audio_detected', () => {
       detections: [{ className: 'dog', confidence: 0.9 }],
       dbfs: -21,
     })
-    expect(at(v, 'camstack/camstack-reolink-101/audio_detected')).toBe('true')
-    expect(at(v, 'camstack/camstack-reolink-101/audio_last_sound')).toBe('dog')
+    expect(at(v, 'dominevo/dominevo-reolink-101/audio_detected')).toBe('true')
+    expect(at(v, 'dominevo/dominevo-reolink-101/audio_last_sound')).toBe('dog')
   })
 
   it('a silent window lowers it, and does NOT erase the last sound', () => {
     // "what noise was that?" is asked after the noise has ended.
     const v = projectAudioWindow(KEY, { detections: [], dbfs: -70 })
-    expect(at(v, 'camstack/camstack-reolink-101/audio_detected')).toBe('false')
-    expect(at(v, 'camstack/camstack-reolink-101/audio_last_sound')).toBeUndefined()
+    expect(at(v, 'dominevo/dominevo-reolink-101/audio_detected')).toBe('false')
+    expect(at(v, 'dominevo/dominevo-reolink-101/audio_last_sound')).toBeUndefined()
   })
 })
 
 describe('camera status', () => {
   const S = (topic: string, v: readonly StateValue[]) =>
-    at(v, `camstack/camstack-reolink-101/${topic}`)
+    at(v, `dominevo/dominevo-reolink-101/${topic}`)
 
   it('all good is ok', () => {
     const v = projectCameraStatus(KEY, {
@@ -450,15 +450,15 @@ describe('projectDoorbellSlice', () => {
   it('rings, counts, and stamps the press', () => {
     expect(
       projectDoorbellSlice(
-        'camstack-cam1',
+        'dominevo-cam1',
         { lastPressedAt: 1786288056692, pressCountSinceStart: 3 },
         true,
       ),
     ).toEqual([
-      { topic: 'camstack/camstack-cam1/doorbell_pressed', value: 'true' },
-      { topic: 'camstack/camstack-cam1/doorbell_press_count', value: '3' },
+      { topic: 'dominevo/dominevo-cam1/doorbell_pressed', value: 'true' },
+      { topic: 'dominevo/dominevo-cam1/doorbell_press_count', value: '3' },
       {
-        topic: 'camstack/camstack-cam1/doorbell_last_pressed',
+        topic: 'dominevo/dominevo-cam1/doorbell_last_pressed',
         value: '2026-08-09T15:07:36.692Z',
       },
     ])
@@ -471,12 +471,12 @@ describe('projectDoorbellSlice', () => {
    */
   it('releases the pulse without disturbing the timestamp', () => {
     const out = projectDoorbellSlice(
-      'camstack-cam1',
+      'dominevo-cam1',
       { lastPressedAt: 1786288056692, pressCountSinceStart: 3 },
       false,
     )
     expect(out[0]).toEqual({
-      topic: 'camstack/camstack-cam1/doorbell_pressed',
+      topic: 'dominevo/dominevo-cam1/doorbell_pressed',
       value: 'false',
     })
     expect(out).toHaveLength(3)
@@ -488,11 +488,11 @@ describe('projectDoorbellSlice', () => {
    */
   it('publishes NO timestamp when the doorbell has never been pressed', () => {
     const out = projectDoorbellSlice(
-      'camstack-cam1',
+      'dominevo-cam1',
       { lastPressedAt: null, pressCountSinceStart: 0 },
       false,
     )
-    expect(out.map((v) => v.topic)).not.toContain('camstack/camstack-cam1/doorbell_last_pressed')
+    expect(out.map((v) => v.topic)).not.toContain('dominevo/dominevo-cam1/doorbell_last_pressed')
     expect(out).toHaveLength(2)
   })
 })
@@ -503,7 +503,7 @@ describe('projectAudioWindow', () => {
    * exported label change under an unrelated refactor, so the strongest wins.
    */
   it('publishes the HIGHEST-confidence sound, not the first', () => {
-    const out = projectAudioWindow('camstack-cam1', {
+    const out = projectAudioWindow('dominevo-cam1', {
       detections: [
         { className: 'speech', confidence: 0.4 },
         { className: 'dog', confidence: 0.9 },
@@ -512,20 +512,20 @@ describe('projectAudioWindow', () => {
       dbfs: -32.44,
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/audio_last_sound',
+      topic: 'dominevo/dominevo-cam1/audio_last_sound',
       value: 'dog',
     })
   })
 
   /** Silence is a READING. A flat line is the point of a level entity. */
   it('publishes the level on a window with no detections', () => {
-    const out = projectAudioWindow('camstack-cam1', {
+    const out = projectAudioWindow('dominevo-cam1', {
       detections: [],
       dbfs: -70.1,
     })
     expect(out).toEqual([
-      { topic: 'camstack/camstack-cam1/audio_volume', value: '-70.1' },
-      { topic: 'camstack/camstack-cam1/audio_detected', value: 'false' },
+      { topic: 'dominevo/dominevo-cam1/audio_volume', value: '-70.1' },
+      { topic: 'dominevo/dominevo-cam1/audio_detected', value: 'false' },
     ])
   })
 
@@ -534,8 +534,8 @@ describe('projectAudioWindow', () => {
    * last thing heard — and "what was that noise" is asked after it stopped.
    */
   it('publishes NO label rather than an empty one', () => {
-    const out = projectAudioWindow('camstack-cam1', { detections: [] })
-    expect(out.map((v) => v.topic)).not.toContain('camstack/camstack-cam1/audio_last_sound')
+    const out = projectAudioWindow('dominevo-cam1', { detections: [] })
+    expect(out.map((v) => v.topic)).not.toContain('dominevo/dominevo-cam1/audio_last_sound')
   })
 })
 
@@ -545,20 +545,20 @@ describe('scene occupancy', () => {
    * classes that map to no exported macro.
    */
   it('publishes the frame-wide total and its macro breakdown', () => {
-    const out = projectZoneOccupancy('camstack-cam1', {
+    const out = projectZoneOccupancy('dominevo-cam1', {
       zones: [],
       scene: { totalObjects: 5, byClass: { person: 2, car: 1, kite: 2 } },
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/objects',
+      topic: 'dominevo/dominevo-cam1/objects',
       value: '5',
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/person_objects',
+      topic: 'dominevo/dominevo-cam1/person_objects',
       value: '2',
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/vehicle_objects',
+      topic: 'dominevo/dominevo-cam1/vehicle_objects',
       value: '1',
     })
   })
@@ -569,12 +569,12 @@ describe('scene occupancy', () => {
    * simply did not say.
    */
   it('publishes nothing for the scene when the payload carried none', () => {
-    const out = projectZoneOccupancy('camstack-cam1', {
+    const out = projectZoneOccupancy('dominevo-cam1', {
       zones: [{ zoneId: 'z1', totalObjects: 1, byClass: { person: 1 } }],
     })
-    expect(out.map((v) => v.topic)).not.toContain('camstack/camstack-cam1/objects')
+    expect(out.map((v) => v.topic)).not.toContain('dominevo/dominevo-cam1/objects')
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/z1_objects',
+      topic: 'dominevo/dominevo-cam1/z1_objects',
       value: '1',
     })
   })
@@ -779,18 +779,18 @@ describe('the derived half — the topic the catalog built IS the topic we publi
   })
 
   it('renders a boolean slice as the payload the component matches', () => {
-    const projection = projectCapSlice('camstack-zig1', 'motion', {
+    const projection = projectCapSlice('dominevo-zig1', 'motion', {
       detected: false,
     })
     expect(projection).toEqual({
       kind: 'values',
       entity: 'motion',
-      values: [{ topic: 'camstack/camstack-zig1/motion', value: 'false' }],
+      values: [{ topic: 'dominevo/dominevo-zig1/motion', value: 'false' }],
     })
   })
 
   it('renders a ms-epoch timestamp field as ISO, which is what HA parses', () => {
-    const projection = projectCapSlice('camstack-zig1', 'doorbell', {
+    const projection = projectCapSlice('dominevo-zig1', 'doorbell', {
       lastPressedAt: 1_770_000_000_000,
       pressCountSinceStart: 3,
     })
@@ -799,7 +799,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
       entity: 'doorbell',
       values: [
         {
-          topic: 'camstack/camstack-zig1/doorbell',
+          topic: 'dominevo/dominevo-zig1/doorbell',
           value: new Date(1_770_000_000_000).toISOString(),
         },
       ],
@@ -807,7 +807,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
   })
 
   it('publishes nothing — not zero, not empty — for a field that is null', () => {
-    const projection = projectCapSlice('camstack-zig1', 'doorbell', {
+    const projection = projectCapSlice('dominevo-zig1', 'doorbell', {
       lastPressedAt: null,
       pressCountSinceStart: 0,
     })
@@ -828,7 +828,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
    * dropped, because that is how the eleven went unnoticed.
    */
   it('names the capability and the field when the slice does not carry it', () => {
-    const projection = projectCapSlice('camstack-zig1', 'contact', {
+    const projection = projectCapSlice('dominevo-zig1', 'contact', {
       lastChangedAt: 1,
     })
     expect(projection).toEqual({
@@ -849,14 +849,14 @@ describe('the derived half — the topic the catalog built IS the topic we publi
    * The missing extras are still NAMED, once, for the caller to log.
    */
   it('publishes the primary and stays silent when only OPTIONAL extras are absent', () => {
-    const projection = projectCapSlice('camstack-587', 'day-night', {
+    const projection = projectCapSlice('dominevo-587', 'day-night', {
       mode: 'auto',
       lastFetchedAt: 1,
     })
     expect(projection).toEqual({
       kind: 'values',
       entity: 'day_night',
-      values: [{ topic: 'camstack/camstack-587/day_night', value: 'auto' }],
+      values: [{ topic: 'dominevo/dominevo-587/day_night', value: 'auto' }],
     })
   })
 
@@ -888,14 +888,14 @@ describe('the derived half — the topic the catalog built IS the topic we publi
   /** The fix itself: the field the cap declares is the field we read. */
   it('reads the field ContactStatusSchema actually declares', () => {
     expect(
-      projectCapSlice('camstack-zig1', 'contact', {
+      projectCapSlice('dominevo-zig1', 'contact', {
         entryOpen: true,
         lastChangedAt: 1,
       }),
     ).toEqual({
       kind: 'values',
       entity: 'contact',
-      values: [{ topic: 'camstack/camstack-zig1/contact', value: 'true' }],
+      values: [{ topic: 'dominevo/dominevo-zig1/contact', value: 'true' }],
     })
   })
 
@@ -905,7 +905,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
    * JAMMED. A boolean alone reports a jammed door as unlocked.
    */
   it('derives the lock boolean without losing `jammed`', () => {
-    const jammed = projectCapSlice('camstack-zig1', 'lock-control', {
+    const jammed = projectCapSlice('dominevo-zig1', 'lock-control', {
       state: 'jammed',
       lastChangedAt: 1,
     })
@@ -913,15 +913,15 @@ describe('the derived half — the topic the catalog built IS the topic we publi
       kind: 'values',
       entity: 'lock_control',
       values: [
-        { topic: 'camstack/camstack-zig1/lock_control', value: 'false' },
-        { topic: 'camstack/camstack-zig1/lock_control_state', value: 'jammed' },
+        { topic: 'dominevo/dominevo-zig1/lock_control', value: 'false' },
+        { topic: 'dominevo/dominevo-zig1/lock_control_state', value: 'jammed' },
       ],
     })
   })
 
   /** `not_home` is off; every other value is a zone the operator named. */
   it('derives presence from the zone string and publishes the zone too', () => {
-    const away = projectCapSlice('camstack-zig1', 'presence', {
+    const away = projectCapSlice('dominevo-zig1', 'presence', {
       state: 'not_home',
       location: null,
       gps: null,
@@ -932,12 +932,12 @@ describe('the derived half — the topic the catalog built IS the topic we publi
       kind: 'values',
       entity: 'presence',
       values: [
-        { topic: 'camstack/camstack-zig1/presence', value: 'false' },
-        { topic: 'camstack/camstack-zig1/presence_zone', value: 'not_home' },
+        { topic: 'dominevo/dominevo-zig1/presence', value: 'false' },
+        { topic: 'dominevo/dominevo-zig1/presence_zone', value: 'not_home' },
       ],
     })
 
-    const atWork = projectCapSlice('camstack-zig1', 'presence', {
+    const atWork = projectCapSlice('dominevo-zig1', 'presence', {
       state: 'Ufficio',
       location: null,
       gps: null,
@@ -945,8 +945,8 @@ describe('the derived half — the topic the catalog built IS the topic we publi
       lastChangedAt: 1,
     })
     expect(atWork.kind === 'values' ? atWork.values : []).toEqual([
-      { topic: 'camstack/camstack-zig1/presence', value: 'true' },
-      { topic: 'camstack/camstack-zig1/presence_zone', value: 'Ufficio' },
+      { topic: 'dominevo/dominevo-zig1/presence', value: 'true' },
+      { topic: 'dominevo/dominevo-zig1/presence_zone', value: 'Ufficio' },
     ])
   })
 
@@ -955,7 +955,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
    * not reported a tilt position still has a state and a position.
    */
   it('publishes the siblings of a field that is null', () => {
-    const projection = projectCapSlice('camstack-zig1', 'cover', {
+    const projection = projectCapSlice('dominevo-zig1', 'cover', {
       state: 'open',
       position: 40,
       tiltPosition: null,
@@ -965,14 +965,14 @@ describe('the derived half — the topic the catalog built IS the topic we publi
       kind: 'values',
       entity: 'cover',
       values: [
-        { topic: 'camstack/camstack-zig1/cover', value: 'open' },
-        { topic: 'camstack/camstack-zig1/cover_position', value: '40' },
+        { topic: 'dominevo/dominevo-zig1/cover', value: 'open' },
+        { topic: 'dominevo/dominevo-zig1/cover_position', value: '40' },
       ],
     })
   })
 
   it('refuses to render a value the platform cannot carry', () => {
-    const projection = projectCapSlice('camstack-zig1', 'motion', {
+    const projection = projectCapSlice('dominevo-zig1', 'motion', {
       detected: 'yes',
     })
     expect(projection).toEqual({
@@ -984,7 +984,7 @@ describe('the derived half — the topic the catalog built IS the topic we publi
   })
 
   it('produces nothing for a capability the catalog does not map', () => {
-    expect(projectCapSlice('camstack-zig1', 'stream-catalog', { profiles: [] })).toEqual({
+    expect(projectCapSlice('dominevo-zig1', 'stream-catalog', { profiles: [] })).toEqual({
       kind: 'no-entity',
       capName: 'stream-catalog',
     })
@@ -999,17 +999,17 @@ describe('both audio levels', () => {
    * window to `0`.
    */
   it('publishes dBFS and RMS at the precision each one has', () => {
-    const out = projectAudioWindow('camstack-cam1', {
+    const out = projectAudioWindow('dominevo-cam1', {
       detections: [],
       dbfs: -21.343415,
       rms: 0.008567,
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/audio_volume',
+      topic: 'dominevo/dominevo-cam1/audio_volume',
       value: '-21.3',
     })
     expect(out).toContainEqual({
-      topic: 'camstack/camstack-cam1/audio_level_rms',
+      topic: 'dominevo/dominevo-cam1/audio_level_rms',
       value: '0.0086',
     })
   })
@@ -1037,7 +1037,7 @@ describe('a fused piece ending (D683)', () => {
 
   it('a real end still clears the booleans', () => {
     const values = projectTrackLifecycle(KEY, end, null)
-    expect(at(values, 'camstack/camstack-reolink-101/person_detected')).toBe('false')
-    expect(at(values, 'camstack/camstack-reolink-101/triggered')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/person_detected')).toBe('false')
+    expect(at(values, 'dominevo/dominevo-reolink-101/triggered')).toBe('false')
   })
 })

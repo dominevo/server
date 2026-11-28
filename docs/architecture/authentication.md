@@ -166,7 +166,7 @@ verify of a session-grade token; an open WebSocket re-checks it on every call
   cutoff — any revoke-all moves it.
 - Clients: the SDK's `SessionKeeper` refreshes before expiry and reports only a
   hub refusal as sign-out; admin-ui keeps the refresh token beside the access
-  token (`camstack_admin_refresh`) and re-mirrors the cookie on each refresh.
+  token (`dominevo_admin_refresh`) and re-mirrors the cookie on each refresh.
   The viewer app (`camstack/src/auth/refresh-session.ts`) keeps the refresh
   token per server in the platform secure store and renews before expiry, on
   resume and on UNAUTHORIZED. A viewer session without a refresh token moves
@@ -202,7 +202,7 @@ deny and the mint log `requestId`, address and client, never the code or secret.
 
 The assistant tools `setup_login` / `setup_login_wait` wrap the same flow and
 return only the URL, the code and a status. `dominevo mcp update` and
-`rollback` switch the installer's managed layout and never touch `~/.camstack`.
+`rollback` switch the installer's managed layout and never touch `~/.dominevo`.
 
 ## Device certificates (D855)
 
@@ -210,7 +210,7 @@ A phone can stay signed in through a certificate whose private key never
 leaves it. The hub signs the device's public key under a third CA (EC P-256,
 key `secret://system/global/deviceCaKey`, certificate `cluster.deviceCa`),
 registers it in `device_credentials` (local-auth) and accepts, as a login,
-an ECDSA signature over `camstack-device-cert-v1 / login / <origin> / <nonce>`
+an ECDSA signature over `dominevo-device-cert-v1 / login / <origin> / <nonce>`
 (`auth.getDeviceChallenge`, `auth.loginWithDeviceCertificate`). The session is
 the normal one, with `method: device-certificate`, the credential id on the
 session row and in the JWT (`cid`).
@@ -281,7 +281,7 @@ talk-back on every camera; an admin may name another `subjectId`. An account
 link (Home Assistant) may mint only a lone share-view grant. At most 90 days;
 `'never'` only for a lone share-view grant. The token is a JWT `{ kind:
 'credential', sub, jti, scopes }` signed with the audience
-`camstack:credential`, with a `core-auth` `credential-tokens` row (hashed
+`dominevo:credential`, with a `core-auth` `credential-tokens` row (hashed
 `jti`, label, scopes, the one expiry, last use, revoked) read on every verify,
 so a revoke applies at once. The hub's raw session verify refuses that
 audience: a token can never pass for a person's session (the session cookie,
@@ -306,7 +306,7 @@ permissions, a label, and an expiry preset.
 **One credential for every tool.** There is ONE token format; only the set of
 permissions differs (an admin session can do everything). Run
 `dominevo login <host>` once: it stores the login JWT, its refresh token (`csr_…`)
-and `expiresAt` in `~/.camstack/<host>_<port>.json` (0600). The CLI, `scripts/hub/hub.mjs`,
+and `expiresAt` in `~/.dominevo/<host>_<port>.json` (0600). The CLI, `scripts/hub/hub.mjs`,
 the operator scripts (`scripts/hub/credentials.mjs`) and the MCP all resolve the
 credential through `resolveCredentials` / `resolveFreshCredentials`
 (`packages/develop/src/hub`): that session, and nothing else (D1101): `--token`,
@@ -366,7 +366,7 @@ EVERY server input — the positional, `--server`/`-s`, `$DOMINEVO_SERVER`,
 message — the hub API is https only. Never parse a server in a command.
 
 **Not naming one.** `login` (and `dominevo discover`) lists the hubs announced over
-mDNS (`_camstack._tcp`, the hub's HTTPS endpoint) unioned with the hubs this
+mDNS (`_dominevo._tcp`, the hub's HTTPS endpoint) unioned with the hubs this
 machine already knows (saved sessions, `$DOMINEVO_HUB_URL`,
 `scratchpad/.hub-url`), reachable ones only. The picker is shown for one hub as
 well as several — the found hub first (Enter accepts it), then "Enter an
@@ -398,7 +398,7 @@ by its provider: that is the bridge format, and the allowlist that keeps
    `/addon/auth-oidc/<id>/start?link=<handle>`.
 2. The OIDC addon keeps the handle in its pending state (keyed by `state`) and
    puts it in the bridge as `linkIntent`. Like every bridge it carries a `jti`
-   and the hash of the browser's `camstack_sso_state` cookie (D810).
+   and the hash of the browser's `dominevo_sso_state` cookie (D810).
 3. The finish resolves the intent, checks the provider matches, and requires
    the request's session COOKIE to name the intent's user; then it stores
    `(provider, sub)` → user in `user_external_identities` and redirects to
@@ -409,11 +409,11 @@ by its provider: that is the bridge format, and the allowlist that keeps
 
 **From the native app (D801).** The app's system browser holds no hub
 session, so step 3's cookie check cannot hold. The app passes
-`returnTo: 'camstack://auth-callback'` (allowlisted by `APP_AUTH_CALLBACK_URLS`
+`returnTo: 'dominevo://auth-callback'` (allowlisted by `APP_AUTH_CALLBACK_URLS`
 in `@dominevo/types`, the same list the admin-ui login handoff reads). The
 finish then PARKS the verified identity under a one-time `nlc_` code (60 s,
 single-use, `native-link-completions.ts`) and 302s to
-`camstack://auth-callback?link=<code>` (or `?linkError=`) — never under the hub
+`dominevo://auth-callback?link=<code>` (or `?linkError=`) — never under the hub
 mount. The app claims it with `auth.completeExternalLink({ code })` over its own
 bearer; the router links only when the caller IS the intent's user, through the
 finish's own link step. Started on the LAN or the public address alike: the
@@ -475,7 +475,7 @@ refused account link (`/api/oauth2/authorize` asked by a browser), end on
 (`oauthLandingUrl` / `parseOauthLandingFragment` in `@dominevo/types`;
 `pages/OauthLanding.tsx`). The fragment carries a status and a reason CODE from a
 closed list — never a token, a code or an error message; the page words the
-code (en/it). A popup posts `camstack:broker-oauth` to a same-origin opener and
+code (en/it). A popup posts `dominevo:broker-oauth` to a same-origin opener and
 closes; a full-page flow shows the result and returns by itself after a success.
 
 **Popup.** The login page's redirect buttons and My access → Link run the flow
@@ -489,7 +489,7 @@ window it opened, at its own origin, acks, and completes like the full-page
 return (`finalizePasskeyLogin` + `goNext` for a session, the factor step for a
 challenge, a refreshed list for a link). When that opener is unreachable
 (D794 amendment) the popup falls through: a token-free "done" on the
-same-origin `BroadcastChannel` `camstack-sso` (a login first keeps its session
+same-origin `BroadcastChannel` `dominevo-sso` (a login first keeps its session
 at the popup's origin; the opener reads it from its own storage); an opener at
 ANOTHER origin — the IdP returned to a different hub address — gets a closed
 popup on a successful link (it polls `popup.closed` and refreshes the list) or
@@ -514,7 +514,7 @@ that cannot finish. A hub reached by IP address cannot use passkeys at all
 
 ## The bridge is single-use and browser-bound (D810)
 
-`/start` sets `camstack_sso_state` (random, HttpOnly, Lax, path `/`, 10 min,
+`/start` sets `dominevo_sso_state` (random, HttpOnly, Lax, path `/`, 10 min,
 Secure over https) and keeps its SHA-256 in the pending state; the bridge
 carries it as `browserBinding`, plus a `jti`. The finish requires the request's
 cookie to match (constant-time), then records the `jti` (`used-bridge-ids.ts`,
@@ -527,7 +527,7 @@ are masked in logged URLs.
 ## The native app signs in through its own hub flows (D858)
 
 The viewer never opens the admin-ui login. Two hub flows end at the app's
-custom scheme (`camstack://auth-callback`, or `camstack.dev://…` when the app
+custom scheme (`dominevo://auth-callback`, or `dominevo.dev://…` when the app
 asks with the allow-listed `redirect`) with a one-shot handoff code, and set no
 web session or cookie. The request is read by one function,
 `parseAppFlowRequest` (`@dominevo/types`): `code_challenge` (S256, 43

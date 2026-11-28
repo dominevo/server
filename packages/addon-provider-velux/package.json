@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Velux KLF-200 integration for Dominevo — the gateway, local-gateway windows (with rain sensor) and shutter covers (positional, no tilt)",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "velux",
     "klf-200",
     "klf200",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-velux"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -31,7 +31,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Velux Provider",
     "addons": [
       {

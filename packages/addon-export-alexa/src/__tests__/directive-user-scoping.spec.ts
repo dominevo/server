@@ -55,7 +55,7 @@ function identity(userId: string): VerifiedDirectiveIdentity {
 function camEndpoint(id: string, extra: AlexaEndpoint['capabilities'] = []): AlexaEndpoint {
   return {
     endpointId: id,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'd',
     friendlyName: `cam ${id}`,
     displayCategories: ['CAMERA'],
@@ -99,7 +99,7 @@ const PTZ: AlexaEndpoint['capabilities'][number] = {
 function switchEndpoint(id: string): AlexaEndpoint {
   return {
     endpointId: id,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'd',
     friendlyName: `switch ${id}`,
     displayCategories: ['SWITCH'],

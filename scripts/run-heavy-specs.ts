@@ -31,7 +31,7 @@ export function findHeavySpecs(dir: string = ROOT): readonly string[] {
   const found: string[] = []
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('camstack-agent-')) continue
+      if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('dominevo-agent-')) continue
       found.push(...findHeavySpecs(path.join(dir, entry.name)))
     } else if (HEAVY_SPEC.test(entry.name)) {
       found.push(path.join(dir, entry.name))

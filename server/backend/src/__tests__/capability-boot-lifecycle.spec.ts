@@ -6,7 +6,7 @@
 //
 
 import { CapabilityRegistry, INFRA_CAPABILITIES } from '@dominevo/server/system'
-import type { CapabilityDeclaration, ICamstackAddon, IScopedLogger } from '@dominevo/types'
+import type { CapabilityDeclaration, IDominevoAddon, IScopedLogger } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockAnalysisAddonA } from './fixtures/mock-analysis-addon-a'
 import { MockAnalysisAddonB } from './fixtures/mock-analysis-addon-b'
@@ -27,7 +27,7 @@ function createMockLogger(): IScopedLogger {
 }
 
 interface AddonEntry {
-  readonly addon: ICamstackAddon
+  readonly addon: IDominevoAddon
   initialized: boolean
 }
 
@@ -46,7 +46,7 @@ class TestAddonHarness {
   }
 
   /** Register an addon (mimics AddonRegistryService.registerAddon) */
-  registerAddon(addon: ICamstackAddon): void {
+  registerAddon(addon: IDominevoAddon): void {
     const id = addon.manifest?.id
     if (id === undefined) throw new Error('a fixture addon declares its manifest')
     this.addonEntries.set(id, { addon, initialized: false })
@@ -57,7 +57,7 @@ class TestAddonHarness {
    *  minimal CapabilityState — it only attaches metadata (dependsOn,
    *  autoActivate). We must first call `declareCapability` with a full
    *  definition for each cap so the state exists in the registry. */
-  declareCapabilities(addon: ICamstackAddon): void {
+  declareCapabilities(addon: IDominevoAddon): void {
     const caps = this.getAddonCapabilities(addon)
     for (const cap of caps) {
       // Create a full definition so the registry has a CapabilityState.
@@ -152,7 +152,7 @@ class TestAddonHarness {
     }
   }
 
-  private getAddonCapabilities(addon: ICamstackAddon): CapabilityDeclaration[] {
+  private getAddonCapabilities(addon: IDominevoAddon): CapabilityDeclaration[] {
     const manifest = addon.manifest as any
 
     if (!manifest.capabilities) return []

@@ -17,7 +17,7 @@
  *    is `Select` — the same one the Recordings page's camera picker uses.
  *  - *"non è affatto necessario lo stato di abilitato o meno delle sources.
  *    Loro vivono lì, ad esempio hksv c'è se la camera è esportata su homekit,
- *    reolink la dà di suo così come il camstack."* [the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it on its own, as does camstack.] — a source EXISTS because of
+ *    reolink la dà di suo così come il dominevo."* [the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it on its own, as does dominevo.] — a source EXISTS because of
  *    a configuration that lives somewhere else, so this surface writes nothing.
  *
  * And one fleet fact the surface must not paper over: `listSources` derives
@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const CAMSTACK = {
+const DOMINEVO = {
   source: 'analytics',
   label: 'Dominevo recordings',
   addonId: 'pipeline-analytics',
@@ -46,7 +46,7 @@ const ONBOARD = {
   availability: { state: 'ok' },
 }
 
-let sourceRows: readonly unknown[] = [CAMSTACK, ONBOARD]
+let sourceRows: readonly unknown[] = [DOMINEVO, ONBOARD]
 
 function clip(sourceId: string) {
   return {
@@ -86,7 +86,7 @@ const { ClipsSection } = await import('../ClipsSection.js')
 
 beforeEach(() => {
   listClipsInputs.length = 0
-  sourceRows = [CAMSTACK, ONBOARD]
+  sourceRows = [DOMINEVO, ONBOARD]
 })
 
 /** The one control the section offers for choosing a provider. */
@@ -136,9 +136,9 @@ describe('ClipsSection — a provider is always NAMED', () => {
   it('defaults to the FIRST source the camera lists, which is what the control shows', () => {
     render(<ClipsSection deviceId={107} />)
     expect(listClipsInputs.at(-1)).toMatchObject({
-      provider: CAMSTACK.addonId,
+      provider: DOMINEVO.addonId,
     })
-    expect(picker().value).toBe(CAMSTACK.addonId)
+    expect(picker().value).toBe(DOMINEVO.addonId)
   })
 
   it('asks NOTHING when the camera lists no source to ask', () => {
@@ -160,7 +160,7 @@ describe('ClipsSection — one bound provider is a fleet STATE, not an empty con
   it('names the single provider and says why there is nothing to choose', () => {
     // Today's fleet: `listSources` derives from `getBindings`, and only
     // Dominevo is bound for `videoclips`.
-    sourceRows = [CAMSTACK]
+    sourceRows = [DOMINEVO]
     render(<ClipsSection deviceId={107} />)
     const only = picker()
     expect(only.disabled).toBe(true)

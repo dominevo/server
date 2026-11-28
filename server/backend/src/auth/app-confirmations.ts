@@ -3,7 +3,7 @@ import { userError } from '@dominevo/types'
  * Pending "Sign in the Dominevo app as <user>?" confirmations (D858).
  *
  * A custom URL scheme can be claimed by any app on the phone, so a browser leg
- * that ends in `camstack://…?code=…` could hand a code to an app the user never
+ * that ends in `dominevo://…?code=…` could hand a code to an app the user never
  * meant to sign in (one that started the flow itself, with its own PKCE
  * challenge, while an IdP session was live). The code is therefore minted only
  * AFTER the signed-in person confirms, on a page the hub renders:
@@ -23,7 +23,7 @@ export const APP_CONFIRM_TTL_MS = 120_000
 const MAX_PENDING = 500
 
 /** The cookie that binds a confirmation to the browser that finished the ceremony. */
-export const APP_CONFIRM_COOKIE = 'camstack_app_confirm'
+export const APP_CONFIRM_COOKIE = 'dominevo_app_confirm'
 
 export interface AppConfirmation {
   readonly userId: string

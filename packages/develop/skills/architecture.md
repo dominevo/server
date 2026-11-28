@@ -5,7 +5,7 @@ description: Architecture pointers for Dominevo plugin authors — process model
 
 # Architecture for plugin authors
 
-Deep dives live in the **camstack-server** repository under `docs/architecture/`.
+Deep dives live in the **dominevo-server** repository under `docs/architecture/`.
 Start with `docs/architecture/overview.md`. Facts that change often are in
 generated `docs/reference/*` — do not copy them into skills.
 

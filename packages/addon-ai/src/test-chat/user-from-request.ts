@@ -9,7 +9,7 @@
  */
 import type { IncomingMessage } from 'node:http'
 
-const SESSION_COOKIE = 'camstack_session'
+const SESSION_COOKIE = 'dominevo_session'
 
 function cookieValue(header: string | undefined, name: string): string | null {
   if (header === undefined || header.length === 0) return null

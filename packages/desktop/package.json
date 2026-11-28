@@ -8,11 +8,11 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/desktop"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
-  "author": "Dominevo <noreply@camstack.local>",
+  "author": "Dominevo <noreply@dominevo.local>",
   "main": "dist/main.js",
   "scripts": {
     "build": "tsup",
@@ -31,9 +31,9 @@
     "dist:linux": "npm run stage-deps && electron-builder --linux"
   },
   "build": {
-    "appId": "com.camstack.app",
+    "appId": "app.dominevo.desktop",
     "productName": "Dominevo",
-    "executableName": "camstack",
+    "executableName": "dominevo",
     "electronVersion": "42.4.1",
     "directories": {
       "output": "release"
@@ -103,7 +103,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "camstack",
+        "owner": "dominevo",
         "repo": "server",
         "releaseType": "release",
         "channel": "latest"
@@ -123,7 +123,7 @@
       "artifactName": "Dominevo-${version}-${arch}.${ext}",
       "notarize": false,
       "extendInfo": {
-        "CamstackTeamId": "${env.APPLE_TEAM_ID}"
+        "DominevoTeamId": "${env.APPLE_TEAM_ID}"
       }
     },
     "win": {
@@ -182,7 +182,7 @@
       }
     }
   },
-  "camstack": {
+  "dominevo": {
     "requires": {
       "server": ">=0.1.0"
     }

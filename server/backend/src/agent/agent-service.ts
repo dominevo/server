@@ -330,7 +330,7 @@ function readHubAddressFromConfig(configPath: string): string | null {
 /**
  * Read the addon declaration ids contributed by a deployed package.
  *
- * `loadedAddons` is keyed by `camstack.addons[].id` (the declaration
+ * `loadedAddons` is keyed by `dominevo.addons[].id` (the declaration
  * id), not the package name. A redeploy's `$agent.deploy` param is the
  * package name, so the deploy handler reads the freshly-extracted
  * `package.json` to recover the real ids it must evict before
@@ -342,9 +342,9 @@ function readDeployedAddonIds(addonDir: string): readonly string[] {
     const manifestPath = path.join(addonDir, 'package.json')
     if (!fs.existsSync(manifestPath)) return []
     const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
-      camstack?: { addons?: readonly { id?: unknown }[] }
+      dominevo?: { addons?: readonly { id?: unknown }[] }
     }
-    const entries = raw.camstack?.addons ?? []
+    const entries = raw.dominevo?.addons ?? []
     const ids: string[] = []
     for (const entry of entries) {
       if (typeof entry.id === 'string' && entry.id.length > 0) ids.push(entry.id)
@@ -621,7 +621,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               if (deps.installBundleTgz) {
                 const tgzPath = path.join(
                   os.tmpdir(),
-                  `camstack-deploy-${addonId.replace(/[^\w.-]/g, '_')}-${Date.now()}.tgz`,
+                  `dominevo-deploy-${addonId.replace(/[^\w.-]/g, '_')}-${Date.now()}.tgz`,
                 )
                 fs.writeFileSync(tgzPath, buf)
                 try {

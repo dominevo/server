@@ -18,7 +18,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * `oauth2-routes.ts` ([D101](../../../../docs/decisions/adr-0101.md)). Three
  * steps, no others:
  *
- * 1. Add `{ "name": "oauth-integration" }` to the addon's `camstack.addons[]`
+ * 1. Add `{ "name": "oauth-integration" }` to the addon's `dominevo.addons[]`
  *    manifest entry. This is also what tells the hub, at addon-LOAD time, that
  *    a descriptor is owed — see "the boot window" below.
  * 2. Return a provider from `onInitialize()`:

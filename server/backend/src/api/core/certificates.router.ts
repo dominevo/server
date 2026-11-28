@@ -158,7 +158,7 @@ export interface CertificatesRouterDeps {
   readonly agentRegistry: Pick<AgentRegistryService, 'listNodeLiveness'>
   /** A node's `node-certificates` handle, or `null` when it cannot be reached. */
   readonly nodeClient: (nodeId: string) => NodeCertificatesClient | null
-  /** The hub's data dir (holds `tls/camstack-ca.*`). */
+  /** The hub's data dir (holds `tls/dominevo-ca.*`). */
   readonly hubDataDir: string
   /** Names already certified to other nodes (the hub's own memory); `null` while it is not up. */
   readonly httpsNames?: () => AgentHttpsNamesLike | null

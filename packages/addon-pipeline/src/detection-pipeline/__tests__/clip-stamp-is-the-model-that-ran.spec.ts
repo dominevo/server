@@ -66,7 +66,7 @@ function recordingLogger(sink: Line[]): IScopedLogger {
 /** The pool config names the model in its path — the only thing a handle can know. */
 const SOURCE: PoolModelSource = {
   buildConfig: (_stepId, modelId): PoolModelConfig => ({
-    path: `/data/models/openvino/camstack-${modelId}.xml`,
+    path: `/data/models/openvino/dominevo-${modelId}.xml`,
     inputSize: 224,
     preprocessMode: 'resize',
     postprocessor: 'clip',
@@ -111,7 +111,7 @@ function harness(): Harness {
   const log = recordingLogger(lines)
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     log,
   )
   // Both CLIP models ship openvino builds (neither ships onnx): an openvino node.
@@ -136,7 +136,7 @@ function harness(): Harness {
   const manager = new PipelineModelManager(pool, SOURCE, log, { deviceKey: 'openvino:cpu' })
   const factory = new EngineFactory({
     engine: provider['currentEngine'],
-    modelsDir: '/tmp/camstack-test-models',
+    modelsDir: '/tmp/dominevo-test-models',
     logger: log,
     pythonPath: '',
   })

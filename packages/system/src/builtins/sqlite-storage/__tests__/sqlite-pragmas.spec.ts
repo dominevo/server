@@ -5,7 +5,7 @@
  * silent. `mmap_size` is a no-op on a build compiled with
  * `SQLITE_MAX_MMAP_SIZE=0`, and `cache_size` silently keeps the previous value
  * if the statement is mis-spelled. On the live hub, 20 Hz syscall sampling put
- * 210 of 2,561 samples inside `pread64` on `camstack.db` / `camstack.db-wal`
+ * 210 of 2,561 samples inside `pread64` on `dominevo.db` / `dominevo.db-wal`
  * (4 KiB page reads — cache misses) — 8.2% of wall-clock and ~20% during
  * bursts. These assertions are what stops that regressing back in unnoticed.
  */
@@ -34,7 +34,7 @@ afterEach(async () => {
 async function openBackend(): Promise<SqliteSettingsBackend> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sqlite-pragmas-'))
   tmpDirs.push(dir)
-  const b = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  const b = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await b.initialize()
   return b
 }

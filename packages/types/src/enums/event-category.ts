@@ -123,7 +123,7 @@ export enum EventCategory {
   AddonLoadRecovered = 'addon.load-recovered',
   /**
    * An addon is RUNNING although its installed package is below what the
-   * running server requires (`camstack.requires.addons` of the server, or the
+   * running server requires (`dominevo.requires.addons` of the server, or the
    * addon's own `requires.server`). Raised once per streak by the unsupported-
    * addon tracker, on the hub and on agents; AlertCenter turns it into one
    * operator alert per node and package. The addon is never held back for it.
@@ -635,7 +635,7 @@ export enum EventCategory {
    */
   MetricsNodeResourcesSnapshot = 'metrics.node-resources-snapshot',
   /**
-   * Periodic per-node process-tree snapshot (camstack-related pids
+   * Periodic per-node process-tree snapshot (dominevo-related pids
    * with root / managed / system classification). Emitted ~0.2 Hz by
    * the metrics-provider addon. Drives the Cluster → Processes tab
    * without polling `metricsProvider.listNodeProcesses`.

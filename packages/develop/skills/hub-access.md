@@ -17,7 +17,7 @@ tool that needs a second way in is a bug to fix, not an exception to grant
 dominevo login <host>        # interactive: the operator types it, once per hub
 ```
 
-The session is a file under `~/.camstack/` named for the hub address. It holds a
+The session is a file under `~/.dominevo/` named for the hub address. It holds a
 short-lived token and the refresh token that renews it. **Never read, print or
 copy that file** — not in a script, not in a log, not in a prompt.
 

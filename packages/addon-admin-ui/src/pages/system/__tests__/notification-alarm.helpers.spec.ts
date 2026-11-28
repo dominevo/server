@@ -115,7 +115,7 @@ describe('coverageSummary', () => {
 describe('alarmModeLabel', () => {
   it('renders the modes a person recognises', () => {
     expect(alarmModeLabel('away')).toBe('Away')
-    // Only the three a camstack panel OFFERS. A label for a mode it never
+    // Only the three a dominevo panel OFFERS. A label for a mode it never
     // returns was a row that could not appear and made the tab look richer
     // than it is.
     expect(alarmModeLabel('night')).toBe('Night')

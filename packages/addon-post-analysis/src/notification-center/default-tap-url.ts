@@ -8,7 +8,7 @@
  * recorded seek — not the live view and not the event detail. The web form is
  * used because it resolves from a cold start on every surface today
  * (the hub serves the SPA shell for any `/viewer` path, and an existing hub
- * session bootstraps without a login screen); the `camstack://` app form
+ * session bootstraps without a login screen); the `dominevo://` app form
  * waits on D2 (does Zentik NAVIGATE survive a custom scheme?).
  *
  * **Which address** (D709, D734): the one flagged as **Notification taps**
@@ -17,7 +17,7 @@
  * app link, and a tap is `https://camstack.zentik.app/camera/<id>?at=…&hub=
  * <hub origin>` — the native app opens when installed, the hosted viewer
  * otherwise. When the operator flags one of the hub's own addresses instead,
- * the tap is `<that base>/viewer/camstack/camera/<id>?at=…`. The URL itself is
+ * the tap is `<that base>/viewer/dominevo/camera/<id>?at=…`. The URL itself is
  * assembled by `buildViewerLink` (@dominevo/types).
  *
  * Only the TAP follows that role. Everything else a notification points at

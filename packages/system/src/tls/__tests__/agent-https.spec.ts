@@ -97,7 +97,7 @@ describe('agent HTTPS issuance (the hub signs a public key; no private key cross
       observedAddress: '192.168.1.20',
     })
     const leaf = new X509Certificate(issued.certPem)
-    const hubCa = new X509Certificate(readFileSync(join(hubDir, 'tls', 'camstack-ca.crt')))
+    const hubCa = new X509Certificate(readFileSync(join(hubDir, 'tls', 'dominevo-ca.crt')))
     expect(leaf.verify(hubCa.publicKey)).toBe(true)
     // The single-label node id is outside the CA's name constraints (D873): only the
     // address is certified, and the refusal is reported.
@@ -121,7 +121,7 @@ describe('agent HTTPS issuance (the hub signs a public key; no private key cross
 
   it("never signs the hub's own names, or a name another node holds", async () => {
     await ensureTlsCert(hubDir)
-    const hubNames = certificateNames(readFileSync(join(hubDir, 'tls', 'camstack.crt'), 'utf8'))
+    const hubNames = certificateNames(readFileSync(join(hubDir, 'tls', 'dominevo.crt'), 'utf8'))
     const request = await createAgentHttpsRequest(
       agentDir,
       'agent-1.local',
@@ -198,7 +198,7 @@ describe('agent HTTPS issuance (the hub signs a public key; no private key cross
       expect(() => installAgentHttps(agentDir, foreign)).toThrow(/pinned/)
       // The pinned material is untouched.
       expect(loadAgentHttps(agentDir)?.caCertPem).toBe(
-        readFileSync(join(hubDir, 'tls', 'camstack-ca.crt'), 'utf8'),
+        readFileSync(join(hubDir, 'tls', 'dominevo-ca.crt'), 'utf8'),
       )
     } finally {
       rmSync(otherHub, { recursive: true, force: true })

@@ -24,9 +24,9 @@
 // Extract writes:
 //   ha-bosch-config-entries.json   filtered HA config entries (secrets inside)
 //   pem/<basename>                 copied PEM material (mode 0600)
-//   camstack-import.json           Dominevo-oriented plan (paths, not inline PEM)
+//   dominevo-import.json           Dominevo-oriented plan (paths, not inline PEM)
 //
-// Apply-hub (when camstack-import.json marks readyToApply):
+// Apply-hub (when dominevo-import.json marks readyToApply):
 //   integrationInstances.createInstance (values on the create) via scripts/hub/hub.mjs
 //
 // Coordinator manual apply (.50 example):
@@ -45,7 +45,7 @@ const WORKSPACE_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 export const BOSCH_HA_DOMAINS = Object.freeze(['bosch_shc', 'homeconnect_ws', 'bosch_homecom'])
 
 /** Dominevo addon ids (provider-bosch manifest). */
-export const HA_DOMAIN_TO_CAMSTACK_ADDON = Object.freeze({
+export const HA_DOMAIN_TO_DOMINEVO_ADDON = Object.freeze({
   bosch_shc: 'bosch-shc',
   homeconnect_ws: 'bosch-home-connect',
   bosch_homecom: 'bosch-homecom',
@@ -156,10 +156,10 @@ function presentSecret(value) {
  * @param {Array<Record<string, unknown>>} entries
  * @param {{ outDir: string; pemFiles: Array<{ haPath: string; localPath: string }> }} ctx
  */
-export function buildCamstackImport(entries, ctx) {
+export function buildDominevoImport(entries, ctx) {
   const integrations = entries.map((entry) => {
     const domain = typeof entry.domain === 'string' ? entry.domain : ''
-    const addonId = HA_DOMAIN_TO_CAMSTACK_ADDON[domain] ?? null
+    const addonId = HA_DOMAIN_TO_DOMINEVO_ADDON[domain] ?? null
     const data =
       entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data)
         ? /** @type {Record<string, unknown>} */ (entry.data)
@@ -251,7 +251,7 @@ export function buildCamstackImport(entries, ctx) {
       haDomain: domain,
       haEntryId: summary.entryId,
       haTitle: summary.title,
-      camstackAddonId: addonId,
+      dominevoAddonId: addonId,
       suggestedIntegrationName: summary.title || domain,
       settings,
       secretKeys: [...new Set(secretKeys)],
@@ -506,8 +506,8 @@ function writeExtractArtifacts(outDir, entries, pemFiles) {
     },
   )
 
-  const plan = buildCamstackImport(entries, { outDir, pemFiles })
-  writeFileSync(path.join(outDir, 'camstack-import.json'), `${JSON.stringify(plan, null, 2)}\n`, {
+  const plan = buildDominevoImport(entries, { outDir, pemFiles })
+  writeFileSync(path.join(outDir, 'dominevo-import.json'), `${JSON.stringify(plan, null, 2)}\n`, {
     mode: 0o600,
   })
 }
@@ -639,7 +639,7 @@ function cmdExtract(args) {
       )
     }
     console.log(
-      `wrote ha-bosch-config-entries.json, camstack-import.json, ${pemFiles.length} PEM file(s)`,
+      `wrote ha-bosch-config-entries.json, dominevo-import.json, ${pemFiles.length} PEM file(s)`,
     )
   }
   return 0
@@ -647,14 +647,14 @@ function cmdExtract(args) {
 
 function cmdApplyHub(args) {
   const outDir = resolveOutDir(typeof args['out-dir'] === 'string' ? args['out-dir'] : undefined)
-  const planPath = path.join(outDir, 'camstack-import.json')
+  const planPath = path.join(outDir, 'dominevo-import.json')
   if (!existsSync(planPath)) {
     console.error(`missing ${planPath} — run extract first`)
     return 2
   }
   const plan = JSON.parse(readFileSync(planPath, 'utf8'))
   if (!plan.readyToApply) {
-    console.error(plan.readyToApplyReason ?? 'camstack-import.json is not ready to apply')
+    console.error(plan.readyToApplyReason ?? 'dominevo-import.json is not ready to apply')
     const example = plan.hubApplyExample
     if (example && typeof example === 'object') {
       if (typeof example.server === 'string') {
@@ -667,7 +667,7 @@ function cmdApplyHub(args) {
         }
       }
     } else {
-      console.error('Manual hub.mjs steps are documented in camstack-import.json → hubApplyExample')
+      console.error('Manual hub.mjs steps are documented in dominevo-import.json → hubApplyExample')
     }
     return 1
   }
@@ -676,13 +676,13 @@ function cmdApplyHub(args) {
   const dryRun = args['dry-run'] === true
 
   for (const item of plan.integrations) {
-    if (!item.camstackAddonId) continue
+    if (!item.dominevoAddonId) continue
     const created = hubCall(
       server,
       'POST',
       'integrationInstances.createInstance',
       {
-        addonId: item.camstackAddonId,
+        addonId: item.dominevoAddonId,
         name: item.suggestedIntegrationName,
         values: item.settings,
       },
@@ -690,10 +690,10 @@ function cmdApplyHub(args) {
     )
     const integrationId = created?.id
     if (!integrationId && !dryRun) {
-      console.error(`integrationInstances.createInstance failed for ${item.camstackAddonId}`)
+      console.error(`integrationInstances.createInstance failed for ${item.dominevoAddonId}`)
       return 2
     }
-    if (!dryRun) console.log(`applied ${item.camstackAddonId} integration id=${integrationId}`)
+    if (!dryRun) console.log(`applied ${item.dominevoAddonId} integration id=${integrationId}`)
   }
   return 0
 }

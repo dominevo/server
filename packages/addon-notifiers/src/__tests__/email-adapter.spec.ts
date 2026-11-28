@@ -298,7 +298,7 @@ describe('email images', () => {
     const sent = sendEmail.mock.calls[0]?.[0]
     expect(sent?.images?.[0]).toMatchObject({
       placement: 'inline',
-      contentId: 'camstack-image-1',
+      contentId: 'dominevo-image-1',
       mime: 'image/jpeg',
       name: 'still.jpg',
     })

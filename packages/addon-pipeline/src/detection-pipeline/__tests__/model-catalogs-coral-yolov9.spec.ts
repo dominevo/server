@@ -102,7 +102,7 @@ describe.each(BUILDS)('OBJECT_DETECTION_MODELS — $id (YOLOv9-s on the Coral)',
     const license = entryOf(build.id)?.license
     expect(license?.weights).toBe('GPL-3.0')
     expect(license?.code).toBe('GPL-3.0')
-    expect(license?.hosting).toBe('camstack-hf')
+    expect(license?.hosting).toBe('dominevo-hf')
     expect(license?.upstream?.url).toBe('https://github.com/dbro/frigate-detector-edgetpu-yolo9')
     expect(license?.attribution).toMatch(/Chien-Yao Wang, I-Hau Yeh, Hong-Yuan Mark Liao/)
   })

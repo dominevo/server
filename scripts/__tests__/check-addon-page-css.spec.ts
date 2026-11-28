@@ -22,8 +22,8 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
 describe('addon page discovery', () => {
   it('a package is a page package only when an addon declares pages', () => {
-    expect(declaresAddonPage({ camstack: { addons: [{ pages: [{ id: 'p' }] }] } })).toBe(true)
-    expect(declaresAddonPage({ camstack: { addons: [{ pages: [] }, {}] } })).toBe(false)
+    expect(declaresAddonPage({ dominevo: { addons: [{ pages: [{ id: 'p' }] }] } })).toBe(true)
+    expect(declaresAddonPage({ dominevo: { addons: [{ pages: [] }, {}] } })).toBe(false)
     expect(declaresAddonPage({ name: 'x' })).toBe(false)
   })
 

@@ -61,9 +61,9 @@ export class AddonSearchService {
       return this.cache.results
     }
 
-    // npm registry v1 search: packages with BOTH "camstack" and "addon" keywords
+    // npm registry v1 search: packages with BOTH "dominevo" and "addon" keywords
     const url =
-      'https://registry.npmjs.org/-/v1/search?text=keywords:camstack+keywords:addon&size=250'
+      'https://registry.npmjs.org/-/v1/search?text=keywords:dominevo+keywords:addon&size=250'
 
     try {
       const response = await fetch(url, {

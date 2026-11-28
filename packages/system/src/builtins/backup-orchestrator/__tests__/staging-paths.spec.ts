@@ -65,7 +65,7 @@ describe('sweepStagingDir', () => {
   let stagingDir: string
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-staging-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-staging-'))
     stagingDir = path.join(tmpRoot, STAGING_DIR_NAME)
     fs.mkdirSync(stagingDir, { recursive: true })
   })
@@ -137,7 +137,7 @@ describe('measureDirectoryFootprint', () => {
   let tmpRoot: string
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-footprint-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-footprint-'))
   })
 
   afterEach(() => {

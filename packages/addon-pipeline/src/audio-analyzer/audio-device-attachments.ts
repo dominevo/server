@@ -104,7 +104,7 @@ export interface AudioDeviceAttachmentsDeps {
    * Publish one analysed window. The orchestrator used to emit this event; it
    * now arrives from wherever the analyzer runs, which for a dispatched camera
    * is an agent — the hub's subscribers (recorder band decision,
-   * pipeline-analytics, the HA export) receive it over the `camstack.evt.*`
+   * pipeline-analytics, the HA export) receive it over the `dominevo.evt.*`
    * broadcast exactly as they receive any agent-side event.
    */
   readonly emitResult: (deviceId: number, frame: AudioResult) => void

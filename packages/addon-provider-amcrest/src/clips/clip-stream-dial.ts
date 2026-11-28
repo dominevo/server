@@ -55,10 +55,10 @@ export const CLIP_STREAM_DIAL_MAX_OUTSTANDING = 64
 
 /** The code a refusal carries beside its sentence, so a consumer can branch
  *  without parsing prose. */
-export const CLIP_STREAM_REASON_CODE_HEADER = 'x-camstack-reason-code'
+export const CLIP_STREAM_REASON_CODE_HEADER = 'x-dominevo-reason-code'
 /** What the stream IS, stated on the wire: a consumer that cannot honour a
  *  forward-only stream must not play it. */
-export const CLIP_STREAM_TRANSPORT_HEADER = 'x-camstack-clip-transport'
+export const CLIP_STREAM_TRANSPORT_HEADER = 'x-dominevo-clip-transport'
 
 /** What one minted dial names. */
 export interface ClipStreamTarget {

@@ -13,7 +13,7 @@
  *
  *   an ADOPT-ON-FIRST-USE MARKER FILE, remembered OFF the volume.
  *
- * `<root>/.camstack-location` names the location and a `volumeId` minted the
+ * `<root>/.dominevo-location` names the location and a `volumeId` minted the
  * first time the recorder ever writes there; the same `volumeId` is remembered
  * in the recorder's own durable store, which lives on a different filesystem.
  * A marker that disagrees with the remembered id — or is MISSING while an id is

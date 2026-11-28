@@ -70,7 +70,7 @@ export const AUDIO_GRADIENT_ALPHAS = [0.3, 0.42, 0.55, 0.7, 0.85, 1] as const
 
 export const PALETTE_FALLBACK_COUNT = 8
 
-export const PALETTE_PRESET_IDS = ['camstack', 'high-contrast', 'okabe-ito'] as const
+export const PALETTE_PRESET_IDS = ['dominevo', 'high-contrast', 'okabe-ito'] as const
 
 export type PalettePresetId = (typeof PALETTE_PRESET_IDS)[number]
 

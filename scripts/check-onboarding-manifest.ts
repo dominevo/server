@@ -43,7 +43,7 @@ const LIVE_URL = 'https://dominevo.app/onboarding/v1/manifest.json'
 
 const PackageSchema = z.object({
   name: z.string(),
-  camstack: z
+  dominevo: z
     .object({
       addons: z
         .array(
@@ -80,7 +80,7 @@ function repositoryFacts(): RepositoryFacts {
   const app = readFileSync(join(ROOT, 'packages/addon-admin-ui/src/App.tsx'), 'utf8')
   const mounted = [...app.matchAll(/path="([^"]+)"/g)].flatMap((m) => (m[1] ? [m[1]] : []))
   const addons = packages.flatMap((pkg) =>
-    (pkg.camstack?.addons ?? []).map((addon) => ({
+    (pkg.dominevo?.addons ?? []).map((addon) => ({
       ...addon,
       packageName: pkg.name,
     })),

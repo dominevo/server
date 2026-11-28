@@ -23,14 +23,14 @@ Usage:
     python3 scripts/rekey-device-meta-to-id.py [DB_PATH]
 
 DB_PATH defaults to the local dev DB. On unraid the container path is
-/data/addons-data/sqlite-settings/camstack.db (run inside the container, or
+/data/addons-data/sqlite-settings/dominevo.db (run inside the container, or
 point at the bind-mount on the host).
 """
 import json
 import sqlite3
 import sys
 
-DEFAULT_DB = "server/backend/camstack-data/addons-data/sqlite-settings/camstack.db"
+DEFAULT_DB = "server/backend/dominevo-data/addons-data/sqlite-settings/dominevo.db"
 SETTINGS_TABLE = "addon-settings"
 META_KEY = "device-manager.deviceMeta"
 METADATA_KEY = "device-manager.deviceMetadata"

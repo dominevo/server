@@ -35,7 +35,7 @@ const HF_README = 'hf/dominevo-models/README.md'
 const BEGIN = '<!-- BEGIN GENERATED MODEL TABLE -->'
 const END = '<!-- END GENERATED MODEL TABLE -->'
 
-export type ModelHostingValue = 'camstack-hf' | 'third-party' | 'built-in'
+export type ModelHostingValue = 'dominevo-hf' | 'third-party' | 'built-in'
 
 export interface ModelLicenseRowTrainingData {
   readonly name: string
@@ -165,7 +165,7 @@ function toRow(
     modifications: l.modifications ?? null,
     hosting: l.hosting,
     nonCommercial: l.nonCommercial === true,
-    mirrorFolders: l.hosting === 'camstack-hf' ? hostedFolders(e) : [],
+    mirrorFolders: l.hosting === 'dominevo-hf' ? hostedFolders(e) : [],
     otherSources: otherSources(e),
     licenceText: licenceTextFor(l.weights, l.upstream.name),
   }
@@ -422,7 +422,7 @@ with the upstream checkpoints it starts from:
    calibration count that file records about itself. Every hosted
    Ultralytics-derived file is rebuilt by one invocation:
    \`build-dominevo-models.py --variant <file stem>\` (for example
-   \`camstack-yolo26n-320\` or \`camstack-yolov9m-640\`), \`--family <folder>\`
+   \`dominevo-yolo26n-320\` or \`dominevo-yolov9m-640\`), \`--family <folder>\`
    or \`--all\`; \`--list\` prints the recipes and \`--check-hosted\` confirms
    against the mirror that every hosted file is a recipe output. The INT8
    builds are NNCF post-training quantisation calibrated on COCO images: 128
@@ -472,7 +472,7 @@ it.
 }
 
 export function renderHfTable(rows: readonly ModelLicenseRowData[]): string {
-  const hosted = rows.filter((r) => r.hosting === 'camstack-hf')
+  const hosted = rows.filter((r) => r.hosting === 'dominevo-hf')
   const folders = unique(hosted.flatMap((r) => r.mirrorFolders))
   const lines = [
     '| Folder | Catalog ids | Upstream | Weights licence | Licence text | Dominevo modifications |',

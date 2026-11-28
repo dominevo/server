@@ -1,4 +1,4 @@
-import type { ICamstackAddon } from './addon.js'
+import type { IDominevoAddon } from './addon.js'
 import type { FrameInput } from '../types/io.js'
 import type { PipelineConfig, PipelineStatus } from '../types/pipeline.js'
 import type { DetectionEvent } from '../types/events.js'
@@ -40,7 +40,7 @@ export interface AnalysisFrameOutput {
   readonly enrichedFrame: FrameResult | null
 }
 
-export interface IAnalysisAddon extends ICamstackAddon, ICameraAnalyticsProvider {
+export interface IAnalysisAddon extends IDominevoAddon, ICameraAnalyticsProvider {
   /**
    * Process a frame through the analysis pipeline (tracking, scene state,
    * face recognition, etc.) and emit any resulting detection events.

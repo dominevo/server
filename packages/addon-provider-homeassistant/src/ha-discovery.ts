@@ -4,7 +4,7 @@ import {
   type SourceInfo,
   type EnumSensorDateTimeFormat,
 } from '@dominevo/types'
-import { mapHaEntityToCamStack } from './ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from './ha-domain-mapping.js'
 import type { HaEntityState } from './ha-types.js'
 import type { HaEntityCategory } from './ha-discovery-types.js'
 
@@ -100,7 +100,7 @@ function toEntityEntry(raw: Record<string, unknown>): HaEntityRegistryEntry | nu
  * One candidate per enabled HA physical device. Each candidate is a
  * `DeviceType.Container` whose `prefilledConfig.entities` lists every
  * enabled entity linked to that device, pre-mapped via
- * `mapHaEntityToCamStack`. Entities whose domain has no mapping are
+ * `mapHaEntityToDominevo`. Entities whose domain has no mapping are
  * silently skipped.
  *
  * `stableId` follows the pattern `ha:<brokerId>:dev:<device.id>` so
@@ -159,7 +159,7 @@ export function buildDiscoveryCandidates(
         typeof attributes['device_class'] === 'string' ? attributes['device_class'] : null
       const deviceClass = ent.device_class ?? ent.original_device_class ?? attrDeviceClass
 
-      const mapping = mapHaEntityToCamStack({ domain, deviceClass, attributes })
+      const mapping = mapHaEntityToDominevo({ domain, deviceClass, attributes })
       if (!mapping) continue
 
       const friendlyName =

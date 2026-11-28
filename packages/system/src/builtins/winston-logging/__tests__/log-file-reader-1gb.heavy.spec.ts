@@ -17,7 +17,7 @@ import { CancelBook, serveRead } from '../log-file-read-protocol.js'
 import { readLogFilesBackward } from '../log-file-reader.js'
 import { row } from './log-file-fixture.js'
 
-const FILE = 'camstack-2026-10-21.log'
+const FILE = 'dominevo-2026-10-21.log'
 const TARGET_BYTES = 1024 * 1024 * 1024
 const T0 = Date.parse('2026-10-21T00:00:00.000Z')
 
@@ -29,7 +29,7 @@ function report(): void {
 }
 
 beforeAll(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-logbench-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-logbench-'))
   const fd = fs.openSync(path.join(dir, FILE), 'w')
   let written = 0
   let i = 0

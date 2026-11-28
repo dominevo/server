@@ -28,7 +28,7 @@ interface KnownSecretStore {
  * One store per PROCESS, even when two copies of this module are loaded (an
  * addon bundle next to the framework's): keyed on a registered symbol.
  */
-const STORE_KEY = Symbol.for('camstack.keychain.known-secrets')
+const STORE_KEY = Symbol.for('dominevo.keychain.known-secrets')
 
 function store(): KnownSecretStore {
   const existing: unknown = Reflect.get(globalThis, STORE_KEY)

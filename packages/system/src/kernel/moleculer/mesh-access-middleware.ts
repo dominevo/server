@@ -118,7 +118,7 @@ export function createMeshAccessMiddleware(options: MeshAccessMiddlewareOptions)
     }
   }
   return {
-    name: 'CamstackMeshAccess',
+    name: 'DominevoMeshAccess',
 
     localAction(next: ActionHandler<Service>, action: ActionSchema): ActionHandler<Service> {
       const name = action.name ?? ''

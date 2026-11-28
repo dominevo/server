@@ -79,8 +79,8 @@ const STORED = {
     {
       id: 'b1',
       name: 'Home mosquitto',
-      url: 'mqtt://camstack:url-secret@10.0.0.5:1883',
-      username: 'camstack',
+      url: 'mqtt://dominevo:url-secret@10.0.0.5:1883',
+      username: 'dominevo',
       password: 'broker-row-secret',
       clientIdPrefix: 'cs',
     },

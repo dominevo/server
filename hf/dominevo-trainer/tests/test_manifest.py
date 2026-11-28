@@ -3,8 +3,8 @@ from __future__ import annotations
 import hashlib
 import tarfile
 
-from camstack_train.manifest import MLPACKAGE_FILES, catalog_draft, file_rows, write_bundle
-from camstack_train.spec import parse_job
+from dominevo_train.manifest import MLPACKAGE_FILES, catalog_draft, file_rows, write_bundle
+from dominevo_train.spec import parse_job
 
 CID = "custom-yolov9m-640-ab12cd34"
 

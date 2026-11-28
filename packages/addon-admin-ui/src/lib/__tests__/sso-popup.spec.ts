@@ -122,7 +122,7 @@ describe('trustedPopupCompletion — the opener only takes its own popup, at its
     ).toBeNull()
     expect(
       trustedPopupCompletion(
-        { origin: 'https://camstack.example.top', source: popup, data },
+        { origin: 'https://dominevo.example.top', source: popup, data },
         popup,
         ORIGIN,
       ),
@@ -377,7 +377,7 @@ describe('isSsoCompletePath', () => {
   it('matches the completion route at the root or under the mount', () => {
     expect(isSsoCompletePath('/sso-complete', '')).toBe(true)
     expect(isSsoCompletePath('/sso-complete/', '')).toBe(true)
-    expect(isSsoCompletePath('/api/camstack/p/g/sso-complete', '/api/camstack/p/g')).toBe(true)
+    expect(isSsoCompletePath('/api/dominevo/p/g/sso-complete', '/api/dominevo/p/g')).toBe(true)
     expect(isSsoCompletePath('/login', '')).toBe(false)
     expect(isSsoCompletePath('/sso-complete-x', '')).toBe(false)
   })

@@ -190,7 +190,7 @@ export class TranscodeEgress {
       this.deps.audioReceiverFactory ?? ((): AudioRtpReceiver => new UdpAudioRtpReceiver())
     const makePath =
       this.deps.makeSdpFilePath ??
-      ((): string => join(tmpdir(), `camstack-egress-${randomUUID()}.sdp`))
+      ((): string => join(tmpdir(), `dominevo-egress-${randomUUID()}.sdp`))
     const receiver = factory()
     this.audioReceiver = receiver
     const { rtpUrl } = await receiver.start((rtp) => restreamer.pushAudioRtpPassthrough?.(rtp))

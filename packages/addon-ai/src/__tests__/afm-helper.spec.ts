@@ -6,7 +6,7 @@ import { AFM_MAX_CONSECUTIVE_TIMEOUTS, AppleFmHelper } from '../runtime/apple/af
 import { fakeSpawner, flush } from './support/fake-afm-process.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
 
-const BINARY = '/addon/native/afm/camstack-afm'
+const BINARY = '/addon/native/afm/dominevo-afm'
 
 function helperWith(
   spawner: ReturnType<typeof fakeSpawner>,

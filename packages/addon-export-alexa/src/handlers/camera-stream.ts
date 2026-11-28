@@ -6,7 +6,7 @@
  * `camera-streams` device cap (URLs already carry the RTSP token Mike
  * we configured) and return the first H.264 source we can find.
  *
- * Auth: the directive's `endpoint.scope.token` is a camstack JWT we
+ * Auth: the directive's `endpoint.scope.token` is a dominevo JWT we
  * minted via /oauth/token (audience=alexa-access). Reject anything
  * else.
  */

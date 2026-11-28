@@ -58,7 +58,7 @@ beforeAll(async () => {
     },
   })
   client = await loginAsAdmin(hub.port)
-  const v1Dir = mkdtempSync(join(tmpdir(), 'camstack-e2e-iso-'))
+  const v1Dir = mkdtempSync(join(tmpdir(), 'dominevo-e2e-iso-'))
   dirsToCleanup.push(v1Dir)
   v1 = buildSyntheticAddon({ name: PACKAGE_NAME, version: '1.0.0', dir: v1Dir })
 }, 240_000)

@@ -33,7 +33,7 @@ async function buildArchive(files: readonly { name: string; body: Buffer }[]): P
 
 describe('zip-stream — the system unzip binary can read what we write', () => {
   it('lists every entry, with the names we gave them', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-zip-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-zip-'))
     try {
       const archive = join(dir, 'out.zip')
       writeFileSync(
@@ -56,7 +56,7 @@ describe('zip-stream — the system unzip binary can read what we write', () => 
   })
 
   it('extracts byte-identical contents, and unzip -t reports no CRC error', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-zip-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-zip-'))
     try {
       const archive = join(dir, 'out.zip')
       // 700 bytes of a repeating pattern: a body that is not a round size, and
@@ -101,7 +101,7 @@ describe('zip-stream — the system unzip binary can read what we write', () => 
     // ASCII before they are written, and this pins that the folded name is what
     // lands on disk. Free text never enters a path anyway: the camera name is a
     // field of track.json.
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-zip-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-zip-'))
     try {
       const archive = join(dir, 'utf8.zip')
       writeFileSync(

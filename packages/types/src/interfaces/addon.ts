@@ -159,7 +159,7 @@ export interface IAddonDepsManager {
 /**
  * AddonContext -- injected into every addon at initialize().
  *
- * The context includes both the CamstackContext fields (id, logger, eventBus, storage, config)
+ * The context includes both the DominevoContext fields (id, logger, eventBus, storage, config)
  * and addon-specific extras (addonConfig, models, locationPaths, router, network).
  */
 /**
@@ -173,7 +173,7 @@ export interface IAddonDepsManager {
  */
 // ── Provider registration (return from initialize) ──────────────────────
 /**
- * A capability provider binding returned from `ICamstackAddon.initialize()`.
+ * A capability provider binding returned from `IDominevoAddon.initialize()`.
  * The kernel registers each entry in the CapabilityRegistry after init completes.
  */
 export interface ProviderRegistration<TCap extends CapabilityDefinition = CapabilityDefinition> {
@@ -207,7 +207,7 @@ export interface ProviderRegistration<TCap extends CapabilityDefinition = Capabi
 }
 
 /**
- * Return value of `ICamstackAddon.initialize()`. Both sections are optional —
+ * Return value of `IDominevoAddon.initialize()`. Both sections are optional —
  * addons that provide only capabilities omit `customActions`; addons that only
  * expose actions omit `providers`; pure consumers may return void.
  */
@@ -344,7 +344,7 @@ export interface IKernelServices {
   /**
    * Per-addon storage-location declarations across every installed addon.
    *
-   * Each inner array is one addon's `camstack.addons[].storageLocations`
+   * Each inner array is one addon's `dominevo.addons[].storageLocations`
    * declaration (addons declaring none are omitted). The storage-orchestrator
    * builtin aggregates these via `buildStorageLocationRegistry(perAddon)` to
    * seed one `<id>:default` instance per declared location.
@@ -572,7 +572,7 @@ export interface AddonContext<TConfig = Record<string, unknown>> {
    * `system-config` addon.
    *
    * The addon combines these raw reads with its own schema via
-   * `hydrateSchema()` inside the scoped and device settings readers on `ICamstackAddon`. There is no defaults
+   * `hydrateSchema()` inside the scoped and device settings readers on `IDominevoAddon`. There is no defaults
    * injection or cross-level merge at this layer.
    *
    * KEYCHAIN (D798): the view a `BaseAddon` reaches as `this.ctx.settings`
@@ -974,7 +974,7 @@ export interface CapabilitiesAccess {
   get<T = unknown>(name: string): T | undefined
 }
 
-export interface ICamstackAddon {
+export interface IDominevoAddon {
   readonly id?: string
   /** Addon declaration — injected by the framework from package.json. Do not declare in addon class. */
   readonly manifest?: AddonDeclaration
@@ -1195,7 +1195,7 @@ export interface IAdminUI {
 }
 
 /**
- * Full addon declaration — lives in package.json `camstack.addons[]`.
+ * Full addon declaration — lives in package.json `dominevo.addons[]`.
  * This is the SINGLE SOURCE OF TRUTH for addon identity and metadata.
  * Addon classes no longer declare a `manifest` property.
  */
@@ -1371,7 +1371,7 @@ export interface AddonDeclaration {
    *
    * Example:
    *   ```jsonc
-   *   "camstack": {
+   *   "dominevo": {
    *     "addons": [{
    *       "id": "detection-pipeline",
    *       "python": { "requirements": "./python/requirements.txt" }
@@ -1400,7 +1400,7 @@ export interface AddonDeclaration {
    *
    * Example:
    *   ```jsonc
-   *   "camstack": {
+   *   "dominevo": {
    *     "addons": [{
    *       "id": "smb-storage",
    *       "systemDependencies": [
@@ -1546,7 +1546,7 @@ export interface AddonPackageManifest {
    *
    * Example:
    * ```jsonc
-   * "camstack": {
+   * "dominevo": {
    *   "nativeDependencies": {
    *     "better-sqlite3": "^12.8.0",
    *     "ssh2": "^1.16.0"

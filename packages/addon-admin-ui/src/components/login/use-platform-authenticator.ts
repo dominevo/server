@@ -2,7 +2,7 @@
  * Whether the window can service a PLATFORM passkey, asked of
  * `PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()`.
  *
- * Asked only inside the desktop shell (`window.camstackAgentApp`): there the
+ * Asked only inside the desktop shell (`window.dominevoAgentApp`): there the
  * answer is `false` until the shell has configured its authenticator, and a
  * passkey button that cannot complete is worse than none. A browser keeps
  * its own roaming-key paths, so it is never asked and never hidden by this.
@@ -21,7 +21,7 @@ export async function probePlatformAuthenticator(): Promise<PlatformAuthenticato
   }
 }
 
-const isDesktopShell = (): boolean => 'camstackAgentApp' in window
+const isDesktopShell = (): boolean => 'dominevoAgentApp' in window
 
 export function usePlatformAuthenticator(): PlatformAuthenticatorAvailability {
   const [available, setAvailable] = useState<PlatformAuthenticatorAvailability>(null)

@@ -36,14 +36,14 @@ describe('server shell policy', () => {
       allowlistedShellEnv({
         PATH: '/usr/bin',
         HOME: '/data',
-        USER: 'camstack',
+        USER: 'dominevo',
         SECRET_TOKEN: 'nope',
         AWS_SECRET_ACCESS_KEY: 'nope',
       }),
     ).toEqual({
       PATH: '/usr/bin',
       HOME: '/data',
-      USER: 'camstack',
+      USER: 'dominevo',
       TERM: 'xterm-256color',
     })
   })

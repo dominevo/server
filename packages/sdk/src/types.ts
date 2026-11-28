@@ -41,8 +41,8 @@ export interface DirectClientConfig {
 
 export type BackendConnectionState = 'connected' | 'disconnected' | 'connecting'
 
-export type CamStackClientConfig = ProxyClientConfig | DirectClientConfig
+export type DominevoClientConfig = ProxyClientConfig | DirectClientConfig
 
-export function isProxyConfig(config: CamStackClientConfig): config is ProxyClientConfig {
+export function isProxyConfig(config: DominevoClientConfig): config is ProxyClientConfig {
   return 'proxyUrl' in config
 }

@@ -78,6 +78,6 @@ describe('the hub has no secret join', () => {
     for (const action of ['$hub.registerNode', '$hub.joinChallenge', '$hub.joinAuthenticate']) {
       expect(g.admitCall(NODE, action).verdict, action).toBe('deny')
     }
-    expect(g.admitEvent(NODE, 'camstack.evt.log').verdict).toBe('deny')
+    expect(g.admitEvent(NODE, 'dominevo.evt.log').verdict).toBe('deny')
   })
 })

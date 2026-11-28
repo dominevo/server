@@ -44,7 +44,7 @@ export function CaStrip({ https, mesh, now }: CaStripProps): ReactNode {
     const url = URL.createObjectURL(new Blob([pem], { type: 'application/x-pem-file' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = 'camstack-ca.crt'
+    a.download = 'dominevo-ca.crt'
     a.click()
     URL.revokeObjectURL(url)
   }

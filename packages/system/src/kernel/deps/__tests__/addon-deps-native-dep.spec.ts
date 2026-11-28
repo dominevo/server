@@ -56,7 +56,7 @@ describe('AddonDepsManager.installPythonRequirements — declared native deps', 
 
   it('stages the Coral delegate under the node data root after pip', async () => {
     const req = path.join(dir, 'requirements-edgetpu.txt')
-    fs.writeFileSync(req, 'ai-edge-litert==2.1.6\n# camstack-native-dep: edgetpu-delegate\n')
+    fs.writeFileSync(req, 'ai-edge-litert==2.1.6\n# dominevo-native-dep: edgetpu-delegate\n')
     await new AddonDepsManager(dir, logger).installPythonRequirements(req)
     expect(installPythonRequirements).toHaveBeenCalledOnce()
     expect(ensureEdgetpuDelegate).toHaveBeenCalledOnce()
@@ -75,6 +75,6 @@ describe('AddonDepsManager.installPythonRequirements — declared native deps', 
       __dirname,
       '../../../../../addon-pipeline/python/requirements-edgetpu.txt',
     )
-    expect(fs.readFileSync(shipped, 'utf8')).toMatch(/^# camstack-native-dep: edgetpu-delegate$/m)
+    expect(fs.readFileSync(shipped, 'utf8')).toMatch(/^# dominevo-native-dep: edgetpu-delegate$/m)
   })
 })

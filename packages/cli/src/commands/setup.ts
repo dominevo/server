@@ -20,7 +20,7 @@ export function describeFfmpegProvisioning(env: NodeJS.ProcessEnv): string {
 }
 
 export function getDefaultDataPath(): string {
-  return path.join(process.cwd(), 'camstack-data')
+  return path.join(process.cwd(), 'dominevo-data')
 }
 
 export function runSetup(args: readonly string[]): void {
@@ -34,19 +34,19 @@ export function runSetup(args: readonly string[]): void {
   })
   const dataPath = typeof values.data === 'string' ? values.data : getDefaultDataPath()
 
-  console.log('[camstack] Running setup...')
-  console.log(`[camstack] Data directory: ${dataPath}`)
+  console.log('[dominevo] Running setup...')
+  console.log(`[dominevo] Data directory: ${dataPath}`)
 
   fs.mkdirSync(dataPath, { recursive: true })
-  console.log('[camstack] Data directory: OK')
+  console.log('[dominevo] Data directory: OK')
 
-  console.log(`[camstack] ${describeFfmpegProvisioning(process.env)}`)
+  console.log(`[dominevo] ${describeFfmpegProvisioning(process.env)}`)
 
   let pythonFound = false
   for (const bin of ['python3', 'python']) {
     try {
       const version = execFileSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000 }).trim()
-      console.log(`[camstack] Python: ${version} (${bin})`)
+      console.log(`[dominevo] Python: ${version} (${bin})`)
       pythonFound = true
       break
     } catch {
@@ -54,8 +54,8 @@ export function runSetup(args: readonly string[]): void {
     }
   }
   if (!pythonFound) {
-    console.log('[camstack] Python: not found (optional — needed for ML detection addons)')
+    console.log('[dominevo] Python: not found (optional — needed for ML detection addons)')
   }
 
-  console.log('[camstack] Setup complete.')
+  console.log('[dominevo] Setup complete.')
 }

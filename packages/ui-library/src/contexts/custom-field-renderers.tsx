@@ -55,7 +55,7 @@ export type CustomFieldRenderer = ComponentType<CustomFieldRendererProps>
 export type CustomFieldRendererMap = Readonly<Record<string, CustomFieldRenderer>>
 
 const CustomFieldRenderersContext = createSharedContext<CustomFieldRendererMap>(
-  'camstack:custom-field-renderers',
+  'dominevo:custom-field-renderers',
   {},
 )
 

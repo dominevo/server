@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Addon-entry guard — every `camstack.addons[].entry` must actually be BUILT.
+ * Addon-entry guard — every `dominevo.addons[].entry` must actually be BUILT.
  *
  * ## The failure this catches
  *
@@ -97,8 +97,8 @@ function checkPackage(pkgDir: string, problems: Problem[]): void {
   const pkgJsonPath = path.join(pkgDir, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) return
   const pkg = readJson(pkgJsonPath)
-  const camstack = asRecord(pkg['camstack'])
-  const addons = camstack?.['addons']
+  const dominevo = asRecord(pkg['dominevo'])
+  const addons = dominevo?.['addons']
   if (!Array.isArray(addons) || addons.length === 0) return
 
   const pkgName = typeof pkg['name'] === 'string' ? pkg['name'] : path.basename(pkgDir)

@@ -2662,7 +2662,7 @@ detail-crop padding (`DEFAULT_DETAIL_CROP_CONVENTION.paddingRatio`, 0.15, in
 the runtime cuts for it. The manifest records the value it used
 (`classifierCropPadding`).
 
-Per frame the manifest (`schema: camstack.retrain-export/v3`) also carries:
+Per frame the manifest (`schema: dominevo.retrain-export/v3`) also carries:
 
 - `origin` — `track` or `recording`; a recording still has `epochMs`, lives
   under `frames/<deviceId>/recording/…` and has NO `trackId`.

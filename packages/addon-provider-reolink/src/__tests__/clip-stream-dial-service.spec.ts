@@ -140,7 +140,7 @@ function fetchOnce(
 }
 
 async function harness(options: { device?: Partial<ClipDeviceRef> } = {}) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-dial-service-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-dial-service-'))
   const catScript = join(dataDir, 'ffmpeg-as-cat.sh')
   await writeFile(catScript, '#!/bin/sh\nexec /bin/cat\n')
   await chmod(catScript, 0o755)
@@ -219,7 +219,7 @@ describe('videoclips.dialClipStream through the real service', () => {
     expect(h.getApi).not.toHaveBeenCalled()
     const out = await fetchOnce(dialed.url)
     expect(out.status).toBe(200)
-    expect(out.headers['x-camstack-clip-transport']).toBe('forward-only')
+    expect(out.headers['x-dominevo-clip-transport']).toBe('forward-only')
     expect(out.headers['content-length']).toBeUndefined()
     const text = out.body.toString('latin1')
     let at = -1

@@ -14,14 +14,14 @@ export function resolveSkillsDir(): string {
 }
 
 const SKILL_FILES: readonly { id: string; file: string; title: string }[] = [
-  { id: 'camstack-addon', file: 'camstack-addon.md', title: 'Add or extend an addon' },
+  { id: 'dominevo-addon', file: 'dominevo-addon.md', title: 'Add or extend an addon' },
   {
-    id: 'camstack-capability',
-    file: 'camstack-capability.md',
+    id: 'dominevo-capability',
+    file: 'dominevo-capability.md',
     title: 'Add or change a capability',
   },
-  { id: 'camstack-secrets', file: 'camstack-secrets.md', title: 'Secrets in an addon' },
-  { id: 'camstack-docs', file: 'camstack-docs.md', title: 'Keep documentation true' },
+  { id: 'dominevo-secrets', file: 'dominevo-secrets.md', title: 'Secrets in an addon' },
+  { id: 'dominevo-docs', file: 'dominevo-docs.md', title: 'Keep documentation true' },
   {
     id: 'architecture',
     file: 'architecture.md',
@@ -44,9 +44,9 @@ const SKILL_FILES: readonly { id: string; file: string; title: string }[] = [
  * Still accepted by `readSkill`, so a pinned agent prompt keeps working.
  */
 const SKILL_ALIASES: Readonly<Record<string, string>> = {
-  'add-addon': 'camstack-addon',
-  'add-capability': 'camstack-capability',
-  'sync-docs': 'camstack-docs',
+  'add-addon': 'dominevo-addon',
+  'add-capability': 'dominevo-capability',
+  'sync-docs': 'dominevo-docs',
 }
 
 export function listSkills(): readonly SkillInfo[] {

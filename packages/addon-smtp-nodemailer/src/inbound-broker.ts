@@ -462,7 +462,7 @@ export function mailboxSettingsSchema(): ConfigUISchema {
             type: 'text',
             key: 'domain',
             label: 'Virtual domain',
-            default: 'camstack.local',
+            default: 'dominevo.local',
             description: 'Only used to build recipient addresses; never resolved through DNS.',
           },
           {

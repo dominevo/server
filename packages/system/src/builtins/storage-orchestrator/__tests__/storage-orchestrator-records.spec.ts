@@ -84,7 +84,7 @@ async function bootOrchestrator(options: {
   }
   const ctx = {
     logger: makeLogger(),
-    nodeDataDir: '/tmp/camstack-test-data',
+    nodeDataDir: '/tmp/dominevo-test-data',
     records,
     kernel: {
       localNodeId: options.localNodeId,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { userError } from '../../i18n/camstack-error.js'
+import { userError } from '../../i18n/dominevo-error.js'
 import {
   irTransmitterCapability,
   irTransmitterErrorCode,

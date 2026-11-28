@@ -11,8 +11,8 @@ import * as path from 'node:path'
  * This package is bootstrapped with plain `tsc` on a fresh clone, before nx can
  * run (see `ci.yml`), so it must not import `@dominevo/develop` (whose build
  * needs `@dominevo/types`, a vite build). It reads the session file itself, the
- * same `~/.camstack/<host>_<port>.json` the CLI writes. It does not renew an
- * expired session: any `camstack` command does, and this one says so.
+ * same `~/.dominevo/<host>_<port>.json` the CLI writes. It does not renew an
+ * expired session: any `dominevo` command does, and this one says so.
  *
  * KEEP IN SYNC with develop, which owns the format:
  *   - `normalizeHub`    <- packages/develop/src/hub/hub-address.ts `normalizeHubAddress`
@@ -32,7 +32,7 @@ export interface ResolveInputs {
   readonly server?: string
   /** Override `process.env` for tests. */
   readonly env?: Readonly<Record<string, string | undefined>>
-  /** Session directory (tests); defaults to `~/.camstack`. */
+  /** Session directory (tests); defaults to `~/.dominevo`. */
   readonly sessionDir?: string
   /** Clock (tests). */
   readonly now?: number
@@ -203,7 +203,7 @@ function notLoggedIn(server: string | undefined): Error {
 
 export function resolveDeployConfig(inputs: ResolveInputs): ResolvedDeployConfig {
   const env = inputs.env ?? process.env
-  const dir = inputs.sessionDir ?? path.join(os.homedir(), '.camstack')
+  const dir = inputs.sessionDir ?? path.join(os.homedir(), '.dominevo')
   const typed = inputs.server ?? env['DOMINEVO_SERVER']
   let session: SavedSession | null
   let target: string | undefined
@@ -218,7 +218,7 @@ export function resolveDeployConfig(inputs: ResolveInputs): ResolvedDeployConfig
   const expiresAt = session.expiresAt ?? jwtExpiry(session.token)
   if (expiresAt !== undefined && expiresAt <= now) {
     throw new Error(
-      `The saved session for ${session.server} has expired. Run any \`camstack\` command against it (it renews itself) or \`dominevo login ${session.server}\`.`,
+      `The saved session for ${session.server} has expired. Run any \`dominevo\` command against it (it renews itself) or \`dominevo login ${session.server}\`.`,
     )
   }
   return { server: (target ?? session.server).replace(/\/+$/, ''), token: session.token }

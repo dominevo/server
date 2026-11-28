@@ -51,7 +51,7 @@ import { translate, useT } from './i18n'
  * `contextBridge`. Absent when the agent UI is opened in a plain browser or
  * runs headless — every consumer MUST feature-detect it.
  */
-interface CamstackAgentAppBridge {
+interface DominevoAgentAppBridge {
   readonly version: string
   getUpdateState(): Promise<UpdateState>
   onUpdateState(cb: (state: UpdateState) => void): () => void
@@ -71,7 +71,7 @@ interface UpdateState {
 
 declare global {
   interface Window {
-    readonly camstackAgentApp?: CamstackAgentAppBridge
+    readonly dominevoAgentApp?: DominevoAgentAppBridge
   }
 }
 
@@ -158,7 +158,7 @@ interface AppVersionBadgeProps {
 
 function AppVersionBadge({ productVersion, serverVersion, appVersion }: AppVersionBadgeProps) {
   const { t } = useT()
-  const bridge = typeof window !== 'undefined' ? window.camstackAgentApp : undefined
+  const bridge = typeof window !== 'undefined' ? window.dominevoAgentApp : undefined
   const [update, setUpdate] = useState<UpdateState | null>(null)
 
   useEffect(() => {

@@ -81,7 +81,7 @@ const COLD_START: LawnMowerControlStatus = {
  * reading is shown while the mower sleeps; a failed or empty read never
  * overwrites it (see `DreameMowerConsumables`).
  *
- * TODO: map data (`getMap()`/`mapSvg()`) is deferred — there is no camstack map
+ * TODO: map data (`getMap()`/`mapSvg()`) is deferred — there is no dominevo map
  * cap, and the mower `getMap()` even requires an injected batch fetcher.
  */
 export class DreameMowerDevice extends DreameChildDevice {

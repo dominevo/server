@@ -157,11 +157,11 @@ function adoptionHarness() {
 describe('Unraid integration: the server is a Host, a sibling of its workloads', () => {
   it('is an account-mode integration with the adoption cap, not a standalone hub', () => {
     const pkg: {
-      camstack: {
+      dominevo: {
         addons: Array<{ mode: string; capabilities: Array<{ name: string }> }>
       }
     } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8'))
-    const addon = pkg.camstack.addons[0]
+    const addon = pkg.dominevo.addons[0]
     expect(addon?.mode).toBe('account')
     expect(addon?.capabilities.map((c) => c.name)).toContain('device-adoption')
   })

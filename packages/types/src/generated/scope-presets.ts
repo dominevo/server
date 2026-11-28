@@ -43,7 +43,7 @@ export const SCOPE_PRESETS: readonly ScopePresetSpec[] = [
   {
     id: "cli-deployer",
     label: "CLI deployer",
-    description: "Push addons to the hub and tail their logs. Used by the `camstack` CLI on dev machines. No delete access — a stolen token cannot uninstall.",
+    description: "Push addons to the hub and tail their logs. Used by the `dominevo` CLI on dev machines. No delete access — a stolen token cannot uninstall.",
     rows: [
       { type: "capability", target: "addons", access: ["view", "create"] },
     ],

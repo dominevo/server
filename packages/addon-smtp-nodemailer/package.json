@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "SMTP email provider addon for Dominevo — wraps `nodemailer` and registers a `smtp-provider` cap collection entry. Used by notifier addons.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "smtp",
     "email",
     "nodemailer"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-smtp-nodemailer"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -29,7 +29,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Email (SMTP)",
     "addons": [
       {

@@ -36,7 +36,7 @@ interface DeviceContextValue {
 }
 
 const DeviceContext = createSharedContext<DeviceContextValue | null>(
-  'camstack:device-context',
+  'dominevo:device-context',
   null,
 )
 

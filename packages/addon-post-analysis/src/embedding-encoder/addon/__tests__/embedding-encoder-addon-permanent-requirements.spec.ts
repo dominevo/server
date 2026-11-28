@@ -48,7 +48,7 @@ function spyLogger(): IScopedLogger {
 }
 
 async function boot(): Promise<InstanceType<typeof EmbeddingEncoderAddon>> {
-  const nodeDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-encoder-404-'))
+  const nodeDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-encoder-404-'))
   // A fake AddonContext: only what BaseAddon.initialize and the encoder's boot
   // touch. The cast is the one documented test boundary in this file.
   const ctx = {

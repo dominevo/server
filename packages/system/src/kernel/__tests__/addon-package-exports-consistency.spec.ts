@@ -72,11 +72,11 @@ function listWorkspaceAddons(): Array<{ name: string; pkg: PackageJson; pkgPath:
     const pkgJsonPath = path.join(packagesDir, entry, 'package.json')
     if (!fs.existsSync(pkgJsonPath)) continue
     const pkg = readJson<PackageJson>(pkgJsonPath)
-    // Only addon packages — the ones with a camstack-addon keyword AND
+    // Only addon packages — the ones with a dominevo-addon keyword AND
     // an `exports['.']` entry. Skip internal libs that expose a
     // different shape (e.g. kernel exposes process-runner separately).
     if (!pkg.name) continue
-    if (!pkg.keywords?.includes('camstack-addon')) continue
+    if (!pkg.keywords?.includes('dominevo-addon')) continue
     if (!pkg.exports?.['.']) continue
     out.push({ name: pkg.name, pkg, pkgPath: pkgJsonPath })
   }

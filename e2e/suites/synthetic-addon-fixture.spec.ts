@@ -4,7 +4,7 @@
  * Phase 3 of the addon CLI-vs-npm test suite. Verifies the synthetic
  * addon builder produces a structurally valid package directory:
  *
- *   - package.json includes the camstack.addons[] manifest the kernel
+ *   - package.json includes the dominevo.addons[] manifest the kernel
  *     reads (loader's `toAddonPackageManifest`).
  *   - dist/addon.js exports a class whose prototype has `initialize`
  *     (kernel's `isAddonConstructor` check) and tags its own
@@ -47,20 +47,20 @@ describe('synthetic-addon fixture', () => {
     }
   })
 
-  it('writes a valid package.json with the camstack.addons manifest', () => {
+  it('writes a valid package.json with the dominevo.addons manifest', () => {
     const a = buildSyntheticAddon({ version: '1.0.0' })
     dirsToCleanup.push(a.dir)
 
     const pkg = JSON.parse(readFileSync(join(a.dir, 'package.json'), 'utf-8')) as {
       name: string
       version: string
-      camstack: { addons: Array<{ id: string; entry: string }> }
+      dominevo: { addons: Array<{ id: string; entry: string }> }
     }
     expect(pkg.name).toBe(a.name)
     expect(pkg.version).toBe('1.0.0')
-    expect(pkg.camstack.addons).toHaveLength(1)
-    expect(pkg.camstack.addons[0]?.id).toBe(a.addonId)
-    expect(pkg.camstack.addons[0]?.entry).toBe('./dist/addon.js')
+    expect(pkg.dominevo.addons).toHaveLength(1)
+    expect(pkg.dominevo.addons[0]?.id).toBe(a.addonId)
+    expect(pkg.dominevo.addons[0]?.entry).toBe('./dist/addon.js')
   })
 
   it('writes dist/addon.js with a kernel-loadable class', async () => {

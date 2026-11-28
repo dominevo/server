@@ -1,6 +1,6 @@
 /**
  * D989: the starter declares which servers it can host
- * (`camstack.requires.server`). A staged server outside that range is refused
+ * (`dominevo.requires.server`). A staged server outside that range is refused
  * at the swap and `current` stays — the previous server keeps running.
  */
 import * as fs from 'node:fs'
@@ -108,7 +108,7 @@ describe('STARTER_HOSTS_SERVER_MIN', () => {
     )
     const requires =
       typeof pkg === 'object' && pkg !== null
-        ? (pkg as { camstack?: { requires?: { server?: string } } }).camstack?.requires
+        ? (pkg as { dominevo?: { requires?: { server?: string } } }).dominevo?.requires
         : undefined
     expect(requires?.server).toBe(`>=${STARTER_HOSTS_SERVER_MIN}`)
   })

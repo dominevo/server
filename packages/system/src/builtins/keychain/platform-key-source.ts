@@ -18,7 +18,7 @@ export interface PlatformKeychainKey {
   readonly key: Buffer
 }
 
-const SLOT = Symbol.for('camstack.keychain.platform-key')
+const SLOT = Symbol.for('dominevo.keychain.platform-key')
 
 /** Register the platform key. Called once, by the hub's boot. */
 export function setPlatformKeychainKey(entry: PlatformKeychainKey): void {

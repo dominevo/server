@@ -29,8 +29,8 @@ describe('app handoff params (D855)', () => {
   })
 
   it('echoes the state on the callback', () => {
-    expect(buildAppCallbackUrl('camstack://auth-callback', 'chc_x', 'st-1')).toBe(
-      'camstack://auth-callback?code=chc_x&state=st-1',
+    expect(buildAppCallbackUrl('dominevo://auth-callback', 'chc_x', 'st-1')).toBe(
+      'dominevo://auth-callback?code=chc_x&state=st-1',
     )
   })
 })

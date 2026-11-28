@@ -123,7 +123,7 @@ export function isVersionNewer(target: string, current: string): boolean {
  * from `packages/<pkg>/dist`, which the CLI rebuilt before uploading, so the
  * dev loop (`dominevo deploy packages/system`) is unchanged.
  *
- * Membership is by package NAME, independent of the `camstack.system` manifest
+ * Membership is by package NAME, independent of the `dominevo.system` manifest
  * flag (`@dominevo/types` declares `system: false` yet is a framework package
  * here) — that flag drives Admin-UI grouping; this gate drives upload routing.
  */
@@ -232,7 +232,7 @@ export type RegistryLookup =
   | {
       readonly ok: true
       readonly latestVersion: string | null
-      /** `camstack.requires` the latest version declares (D989); absent when it declares none. */
+      /** `dominevo.requires` the latest version declares (D989); absent when it declares none. */
       readonly requires?: PackageRequires
     }
   | { readonly ok: false; readonly error: string }
@@ -671,7 +671,7 @@ export class AddonPackageService {
    * Check whether a package is currently protected from uninstall.
    *
    * Source of truth: the running `AddonRegistry`'s loaded manifests —
-   * any addon in this package with `camstack.addons[N].protected: true`
+   * any addon in this package with `dominevo.addons[N].protected: true`
    * marks the whole package non-removable. This replaces the legacy
    * `AddonInstaller.REQUIRED_PACKAGES` hardcoded list.
    *
@@ -850,7 +850,7 @@ export class AddonPackageService {
   ): Promise<{ buffer: Buffer; version: string; filename: string } | null> {
     const installedDir = path.join(this.resolveAddonsDir(), name)
     if (!fs.existsSync(path.join(installedDir, 'package.json'))) return null
-    const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-pack-local-'))
+    const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-local-'))
     try {
       await execFileAsync('npm', ['pack', installedDir, '--pack-destination', destDir], {
         timeout: 120_000,
@@ -899,7 +899,7 @@ export class AddonPackageService {
     const registry = process.env['DOMINEVO_NPM_REGISTRY']
     const resolvedVersion = await resolveNpmVersion(name, version ?? 'latest', registry)
     const spec = `${name}@${resolvedVersion}`
-    const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-pack-'))
+    const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-'))
     try {
       const args = ['pack', spec, '--pack-destination', destDir, ...buildNpmRegistryArgs(registry)]
       await execFileAsync('npm', args, { timeout: 120_000 })
@@ -919,9 +919,9 @@ export class AddonPackageService {
   // =========================================================================
 
   /**
-   * Search npm for camstack addon packages, optionally filtered by query and
+   * Search npm for dominevo addon packages, optionally filtered by query and
    * by a capability the package must declare. The capabilities come from each
-   * package's own `/latest` manifest (`camstack.addons[].capabilities`) — the
+   * package's own `/latest` manifest (`dominevo.addons[].capabilities`) — the
    * single source of truth (D4), no hand-kept keywords. A package whose
    * manifest could not be read carries `capabilities: null` and is excluded
    * from a capability-filtered result (unknown is not a match).
@@ -999,7 +999,7 @@ export class AddonPackageService {
     return result
   }
 
-  /** Read `camstack.addons[].capabilities` from a package's `/latest`; null on any failure. */
+  /** Read `dominevo.addons[].capabilities` from a package's `/latest`; null on any failure. */
   private async fetchPackageCapabilities(packageName: string): Promise<readonly string[] | null> {
     try {
       const url = `${this.resolveRegistryBase()}/${packageName.replace('/', '%2F')}/latest`
@@ -1008,7 +1008,7 @@ export class AddonPackageService {
       })
       if (!response.ok) return null
       const data = await fetchJsonObject(response)
-      const addons = asRecord(data['camstack'])['addons']
+      const addons = asRecord(data['dominevo'])['addons']
       const names = new Set<string>()
       for (const addon of Array.isArray(addons) ? addons : []) {
         const caps = asRecord(addon)['capabilities']
@@ -1984,7 +1984,7 @@ export class AddonPackageService {
 
   /** Resolve the top-level data directory */
   private resolveDataDir(): string {
-    return path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    return path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
   }
 
   // =========================================================================
@@ -2041,9 +2041,9 @@ export class AddonPackageService {
         const version = asString(pkgJson['version'])
         if (!name || !version || !this.isAllowedPackage(name)) continue
 
-        // Skip non-addon packages (core, types, etc.) — only check packages with camstack.addons
-        const camstackField = asRecord(pkgJson['camstack'])
-        if (!camstackField['addons']) continue
+        // Skip non-addon packages (core, types, etc.) — only check packages with dominevo.addons
+        const dominevoField = asRecord(pkgJson['dominevo'])
+        if (!dominevoField['addons']) continue
 
         // Skip workspace-installed packages (dev mode) — they always lag behind npm
         const addonDir = path.dirname(pkgJsonPath)
@@ -2211,7 +2211,7 @@ export class AddonPackageService {
     this.updateAvailability.publishSnapshot('addon', candidates, scope)
   }
 
-  /** Fetch npm search results for camstack addon packages (cached 5 min) */
+  /** Fetch npm search results for dominevo addon packages (cached 5 min) */
   private async fetchSearchFromNpm(): Promise<readonly NpmSearchResult[]> {
     if (
       this.searchCache &&
@@ -2221,7 +2221,7 @@ export class AddonPackageService {
     }
 
     const url =
-      'https://registry.npmjs.org/-/v1/search?text=keywords:camstack+keywords:addon&size=250'
+      'https://registry.npmjs.org/-/v1/search?text=keywords:dominevo+keywords:addon&size=250'
 
     try {
       const response = await fetch(url, {
@@ -2318,7 +2318,7 @@ export class AddonPackageService {
   }
 
   /**
-   * The `camstack.requires` of `name@version` as the HUB would deliver it: the
+   * The `dominevo.requires` of `name@version` as the HUB would deliver it: the
    * installed copy when it is that version, the registry's document otherwise.
    * `undefined` is "declares nothing, or could not be read".
    */
@@ -2335,7 +2335,7 @@ export class AddonPackageService {
     return target.read ? target.requires : undefined
   }
 
-  /** What a target's `camstack.requires` asks that this node does not meet (D989). */
+  /** What a target's `dominevo.requires` asks that this node does not meet (D989). */
   private unmetFor(requires: PackageRequires | undefined): readonly UnmetRequirement[] {
     return unmetAddonRequirements(requires, {
       serverVersion: this.readServerVersion(),
@@ -2344,7 +2344,7 @@ export class AddonPackageService {
   }
 
   /**
-   * The `camstack.requires` of one registry version. An unreadable answer is
+   * The `dominevo.requires` of one registry version. An unreadable answer is
    * reported as such (`read: false`) and never folded into "declares nothing":
    * the caller that installs refuses, the one that only reports may carry on.
    */
@@ -2415,7 +2415,7 @@ export class AddonPackageService {
     // builtins like device-manager/addon-pages/addon-widgets.
     const envDir = process.env.DOMINEVO_ADDONS_DIR
     if (envDir && envDir.trim().length > 0) return path.resolve(envDir)
-    const dataPath = this.configService.get<string>('server.dataPath') ?? 'camstack-data'
+    const dataPath = this.configService.get<string>('server.dataPath') ?? 'dominevo-data'
     return path.resolve(dataPath, 'addons')
   }
 
@@ -2479,7 +2479,7 @@ export class AddonPackageService {
  */
 export async function extractTgzStripped(tgz: Buffer, destDir: string): Promise<void> {
   fs.mkdirSync(destDir, { recursive: true })
-  const tmpFile = path.join(os.tmpdir(), `camstack-tgz-${randomUUID()}.tgz`)
+  const tmpFile = path.join(os.tmpdir(), `dominevo-tgz-${randomUUID()}.tgz`)
   try {
     fs.writeFileSync(tmpFile, tgz)
     await execFileAsync('tar', ['--strip-components=1', '-xzf', tmpFile, '-C', destDir], {

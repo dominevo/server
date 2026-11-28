@@ -209,7 +209,7 @@ describe('createGmailSmtpProvider', () => {
           },
           mime: 'image/jpeg',
           name: 'still.jpg',
-          contentId: 'camstack-image-1',
+          contentId: 'dominevo-image-1',
           placement: 'inline',
         },
       ],
@@ -217,11 +217,11 @@ describe('createGmailSmtpProvider', () => {
     expect(raw).toContain('multipart/related')
     const htmlAt = raw.indexOf('Content-Type: text/html')
     const html = raw.slice(htmlAt)
-    expect(html.indexOf('src="cid:camstack-image-1"')).toBeGreaterThan(html.indexOf('Hello'))
+    expect(html.indexOf('src="cid:dominevo-image-1"')).toBeGreaterThan(html.indexOf('Hello'))
     expect(html.indexOf('https://click.example/go')).toBeGreaterThan(
-      html.indexOf('cid:camstack-image-1'),
+      html.indexOf('cid:dominevo-image-1'),
     )
-    expect(raw).toContain('Content-ID: <camstack-image-1>')
+    expect(raw).toContain('Content-ID: <dominevo-image-1>')
   })
 })
 

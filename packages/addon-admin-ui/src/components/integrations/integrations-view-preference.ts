@@ -7,7 +7,7 @@
  */
 import { useCallback, useState } from 'react'
 
-export const INTEGRATIONS_VIEW_STORAGE_KEY = 'camstack.admin.integrations.view'
+export const INTEGRATIONS_VIEW_STORAGE_KEY = 'dominevo.admin.integrations.view'
 
 const VIEWS = ['table', 'grid'] as const
 

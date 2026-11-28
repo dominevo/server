@@ -142,8 +142,8 @@ function checkPackage(pkgDir: string, problems: Problem[], members: GroupMember[
   const pkgJsonPath = path.join(pkgDir, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) return
   const pkg = readJson(pkgJsonPath)
-  const camstack = asRecord(pkg['camstack'])
-  const addons = camstack?.['addons']
+  const dominevo = asRecord(pkg['dominevo'])
+  const addons = dominevo?.['addons']
   if (!Array.isArray(addons) || addons.length === 0) return
 
   const pkgName = typeof pkg['name'] === 'string' ? pkg['name'] : path.basename(pkgDir)

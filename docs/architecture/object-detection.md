@@ -500,7 +500,7 @@ The community YOLOv9-s compiled for the Coral (`yolov9s-320-edgetpu`,
 `yolov9s-512-edgetpu`) is a catalog entry like any other detector, under the
 D661 record `DBRO_YOLOV9_EDGETPU_GPL`: weights GPL-3.0 (fine-tuned from
 WongKinYiu/yolov9's GPL-3.0 checkpoint on 17 COCO classes), and
-`hosting: 'camstack-hf'` — the publisher's release files are mirrored
+`hosting: 'dominevo-hf'` — the publisher's release files are mirrored
 byte-identical on `Dominevo/dominevo-models` (`objectDetection/yolov9/tflite/`),
 with the corresponding source (the fine-tuning checkpoint and notebooks) in
 `source/yolov9-edgetpu-dbro/`, pinned by sha256. It is

@@ -22,7 +22,7 @@
  */
 import { COCO_TO_MACRO } from './coco-classmap.js'
 import { AUDIO_MACRO_LABELS } from './audio-classmap.js'
-import { bundledCamstack, paintHex } from './display-palette.js'
+import { bundledDominevo, paintHex } from './display-palette.js'
 
 // ── Category / level vocab ──────────────────────────────────────────
 
@@ -61,7 +61,7 @@ export interface EventTaxonomyEntry {
 
 // ── Bundled palette colour (the default preset, not a second table) ──
 
-const BUNDLED_PALETTE = bundledCamstack()
+const BUNDLED_PALETTE = bundledDominevo()
 
 function kindColor(kind: string): string {
   return paintHex(BUNDLED_PALETTE.swatches, BUNDLED_PALETTE.fallbacks, kind)

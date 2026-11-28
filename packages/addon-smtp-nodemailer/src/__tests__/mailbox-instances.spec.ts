@@ -30,7 +30,7 @@ describe('inbound mailboxes as integration instances', () => {
     expect(reconciled).toEqual([id])
     const row = await provider.getInstance({ id })
     expect(row).toMatchObject({ name: 'Cameras', status: { state: 'ok', label: 'Listening' } })
-    expect(String(row?.formValues['username'])).toMatch(/^camstack-/)
+    expect(String(row?.formValues['username'])).toMatch(/^dominevo-/)
     expect(row?.formValues['password']).not.toBe('')
   })
 

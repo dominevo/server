@@ -16,7 +16,7 @@
  *
  * A bare `<img>` against the `event-media` data plane
  * (`/addon/pipeline-analytics/event-media/m/<mediaId>` — D482), which is
- * `access: 'authenticated'` — that accepts the `camstack_session` cookie, and a
+ * `access: 'authenticated'` — that accepts the `dominevo_session` cookie, and a
  * cookie is the only credential an `<img>` can send. Same mechanism, and the
  * same reasoning, as `use-device-snapshot`; no bearer-token blob fetch is
  * needed and no second copy of the auth plumbing is introduced here.

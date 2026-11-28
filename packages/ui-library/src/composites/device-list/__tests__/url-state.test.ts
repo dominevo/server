@@ -54,7 +54,7 @@ describe('useDeviceListUrlState', () => {
 
   it('ignores a legacy view in localStorage rather than choking on it', () => {
     localStorage.setItem(
-      'camstack:devices:lastFilters',
+      'dominevo:devices:lastFilters',
       JSON.stringify({ view: 'cards', type: 'camera' }),
     )
     const { result } = renderHook(() => useDeviceListUrlState({ scope: 'root', lsKey: 'devices' }))

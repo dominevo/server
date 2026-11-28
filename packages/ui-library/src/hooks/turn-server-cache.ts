@@ -66,7 +66,7 @@ interface CacheEntry {
 const DEFAULT_FRESH_TTL_MS = 5 * 60_000
 /** Half of the shortest provider credential lifetime in the fleet (24 h). */
 const DEFAULT_STALE_CAP_MS = 12 * 60 * 60_000
-const DEFAULT_STORAGE_KEY = 'camstack:turn-servers:v1'
+const DEFAULT_STORAGE_KEY = 'dominevo:turn-servers:v1'
 
 function defaultStorage(): TurnCacheStorage | null {
   const g = globalThis as { localStorage?: TurnCacheStorage }

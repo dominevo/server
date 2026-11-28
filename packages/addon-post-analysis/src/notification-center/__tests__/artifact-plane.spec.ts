@@ -296,7 +296,7 @@ describe('collectArtifactEndpoints', () => {
 describe('collectArtifactEndpoints — the CONNECTED single ingress', () => {
   const logger = makeSilentLogger()
 
-  // The live hub had a connected `https://camstack…` tunnel while
+  // The live hub had a connected `https://dominevo…` tunnel while
   // `listEndpoints` answered `[]` (the cap lets a single-endpoint provider omit
   // that method entirely), so the first artifact link ever minted went out on
   // the LAN address.

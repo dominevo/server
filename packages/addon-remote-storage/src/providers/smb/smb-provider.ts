@@ -340,7 +340,7 @@ export class SmbStorageProvider implements IStorageProviderImpl {
    *
    * `resolve` exists on the cap to answer "give me a path I can open with
    * node:fs", and there is no such path for a share this provider reaches over
-   * the wire. Returning `//nas/backups/camstack` — the shape SFTP, S3 and
+   * the wire. Returning `//nas/backups/dominevo` — the shape SFTP, S3 and
    * WebDAV return — is what makes the trap possible in the first place: the
    * caller `fs.readdir`s it and gets either nothing or an unrelated local
    * directory of the same name.
@@ -786,7 +786,7 @@ export class SmbStorageProvider implements IStorageProviderImpl {
   }
 
   private async spoolFile(): Promise<string> {
-    const dir = await fsp.mkdtemp(path.join(this.spoolRoot, 'camstack-smb-'))
+    const dir = await fsp.mkdtemp(path.join(this.spoolRoot, 'dominevo-smb-'))
     return path.join(dir, 'spool.bin')
   }
 

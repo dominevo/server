@@ -15,7 +15,7 @@ The same code runs the built-in Dominevo skill and any operator's own
 | --- | --- |
 | `GET  <FUNCTION_URL>/authorize` | The hub-address step of account linking (below): a form in the Dominevo page style (en/it), then — after checking the hub — a redirect to the hub's OAuth `/authorize`. |
 | `POST <FUNCTION_URL>/token` | Checks the account-linking client id/secret, decodes the `hubUrl` claim, proxies the token request to the hub. |
-| Smart Home directive | Forwards to `${hubUrl}/addon/export-alexa/directive`, adding `X-CamStack-Broker: <broker origin>` when the broker is on. |
+| Smart Home directive | Forwards to `${hubUrl}/addon/export-alexa/directive`, adding `X-Dominevo-Broker: <broker origin>` when the broker is on. |
 | `Alexa.Authorization/AcceptGrant` | Exchanges the grant code at `api.amazon.com` **here**, stores the grant in DynamoDB, gives the hub a per-link broker credential (`POST /addon/export-alexa/oauth/broker-link`). |
 | `POST <FUNCTION_URL>/broker/token` | `Bearer <credential>` → `{ accessToken, expiresAt }` (refreshed here when < 5 min left). |
 | `POST <FUNCTION_URL>/broker/migrate` | `{ refreshToken }` from a hub linked before D753 → a broker link. |
@@ -45,7 +45,7 @@ and runs no script. The address is **checked before the browser leaves**:
 | `local_address` | `localhost`, a private or tailnet IP, `.local` … — the Lambda runs in the cloud |
 | `unreachable` | no answer to `GET /api/oauth2/integrations` (6 s) |
 | `tls_error` | answered, but the certificate is not trusted by the Lambda's CA store |
-| `not_camstack` | answered, but not with a Dominevo discovery document |
+| `not_dominevo` | answered, but not with a Dominevo discovery document |
 | `integration_missing` / `hub_starting` | the hub does not serve `export-alexa` / is still registering it |
 
 A good hub gets a 302 to `<hub>/api/oauth2/authorize?…&integration=export-alexa`.
@@ -60,8 +60,8 @@ its old hub until it is re-linked.
 
 | Pair | SSM parameter (SecureString) | Authenticates | Who else holds it |
 | --- | --- | --- | --- |
-| **LWA "Send Alexa Events"** client (skill console → Permissions → Alexa Skill Messaging) | `/camstack/alexa/lwa` | this Lambda → `api.amazon.com` (code exchange, refresh) | nobody |
-| **Account-linking** client (skill console → Account Linking) | `/camstack/alexa/skill` | Amazon → this Lambda's `/token` | Amazon |
+| **LWA "Send Alexa Events"** client (skill console → Permissions → Alexa Skill Messaging) | `/dominevo/alexa/lwa` | this Lambda → `api.amazon.com` (code exchange, refresh) | nobody |
+| **Account-linking** client (skill console → Account Linking) | `/dominevo/alexa/skill` | Amazon → this Lambda's `/token` | Amazon |
 
 Each parameter is a **SecureString** (standard tier, AWS-managed key
 `alias/aws/ssm`) whose value is a JSON string:
@@ -70,7 +70,7 @@ Each parameter is a **SecureString** (standard tier, AWS-managed key
 { "clientId": "…", "clientSecret": "…" }
 ```
 
-`/camstack/alexa/skill` may also carry `"previousClientSecret"` — accepted on
+`/dominevo/alexa/skill` may also carry `"previousClientSecret"` — accepted on
 `/token` while you rotate it (change the value in the skill console, then remove
 the previous one).
 
@@ -89,7 +89,7 @@ re-link, and lapses after 180 days without a refresh (DynamoDB TTL).
 runtime. Build:
 
 ```bash
-cd lambda-template && rm -f ../camstack-alexa-lambda.zip && zip -j ../camstack-alexa-lambda.zip *.js   # includes authorize-page.js and the generated page-style.js
+cd lambda-template && rm -f ../dominevo-alexa-lambda.zip && zip -j ../dominevo-alexa-lambda.zip *.js   # includes authorize-page.js and the generated page-style.js
 ```
 
 ## Deployment
@@ -106,7 +106,7 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
    (`amzn1.ask.skill.…`). Create the skill first to get it.
 4. **SSM Parameter Store** (free standard tier): in the Lambda's region,
    Systems Manager → Parameter Store → **Create parameter**, twice:
-   - Name `/camstack/alexa/lwa`, then `/camstack/alexa/skill`
+   - Name `/dominevo/alexa/lwa`, then `/dominevo/alexa/skill`
    - Tier **Standard**, Type **SecureString**
    - KMS key source **My current account**, KMS key ID `alias/aws/ssm`
    - Value: the JSON above.
@@ -119,14 +119,14 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
 5. **DynamoDB**:
 
    ```bash
-   aws dynamodb create-table --table-name camstack-alexa-tokens \
+   aws dynamodb create-table --table-name dominevo-alexa-tokens \
      --attribute-definitions AttributeName=linkId,AttributeType=S \
      --key-schema AttributeName=linkId,KeyType=HASH \
      --billing-mode PAY_PER_REQUEST \
      --sse-specification Enabled=true,SSEType=KMS \
      --deletion-protection-enabled
-   aws dynamodb wait table-exists --table-name camstack-alexa-tokens
-   aws dynamodb update-time-to-live --table-name camstack-alexa-tokens \
+   aws dynamodb wait table-exists --table-name dominevo-alexa-tokens
+   aws dynamodb update-time-to-live --table-name dominevo-alexa-tokens \
      --time-to-live-specification Enabled=true,AttributeName=ttl
    ```
 
@@ -140,7 +140,7 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
          "Sid": "ReadSkillParameters",
          "Effect": "Allow",
          "Action": "ssm:GetParameter",
-         "Resource": "arn:aws:ssm:REGION:ACCOUNT:parameter/camstack/alexa/*"
+         "Resource": "arn:aws:ssm:REGION:ACCOUNT:parameter/dominevo/alexa/*"
        },
        {
          "Sid": "DecryptSkillParametersViaSsm",
@@ -150,7 +150,7 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
          "Condition": {
            "StringEquals": { "kms:ViaService": "ssm.REGION.amazonaws.com" },
            "StringLike": {
-             "kms:EncryptionContext:PARAMETER_ARN": "arn:aws:ssm:REGION:ACCOUNT:parameter/camstack/alexa/*"
+             "kms:EncryptionContext:PARAMETER_ARN": "arn:aws:ssm:REGION:ACCOUNT:parameter/dominevo/alexa/*"
            }
          }
        },
@@ -158,7 +158,7 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
          "Sid": "BrokerLinks",
          "Effect": "Allow",
          "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"],
-         "Resource": "arn:aws:dynamodb:REGION:ACCOUNT:table/camstack-alexa-tokens"
+         "Resource": "arn:aws:dynamodb:REGION:ACCOUNT:table/dominevo-alexa-tokens"
        }
      ]
    }
@@ -177,15 +177,15 @@ your skill's locale: NA → `us-east-1`, EU/IN → `eu-west-1`, FE/AU → `us-we
 
 | Name | Value |
 | --- | --- |
-| `LWA_PARAM` | `/camstack/alexa/lwa` |
-| `SKILL_PARAM` | `/camstack/alexa/skill` |
-| `TOKENS_TABLE` | `camstack-alexa-tokens`. Unset = broker off: AcceptGrant hands the tokens to the hub as before D753. |
+| `LWA_PARAM` | `/dominevo/alexa/lwa` |
+| `SKILL_PARAM` | `/dominevo/alexa/skill` |
+| `TOKENS_TABLE` | `dominevo-alexa-tokens`. Unset = broker off: AcceptGrant hands the tokens to the hub as before D753. |
 | `LAMBDA_REDIRECT_URI` | Function URL + `/token`. AcceptGrant's `redirect_uri`; its origin is the broker URL advertised to hubs. |
 | `BROKER_PUBLIC_URL` | Optional override of that origin (https only). |
 | `LEGACY_HUB_FALLBACK` | `0` = a hub without `/oauth/broker-link` (pre-D753 addon) fails AcceptGrant instead of receiving the refresh token. Default on, for the cut-over. |
 | `DEBUG_DIRECTIVES` | `1` = one `directive_trace` log line per Smart Home directive: namespace / name / endpointId / payloadVersion / payload keys asked, and the answered event (ErrorResponse type and message, StateReport property names and value shapes). Never the bearer token or SDP bodies. Diagnostic; default off. |
 | `ALLOW_MIGRATION` | `0` = refuse `/broker/migrate`. Default on until every hub has migrated. |
-| `HUB_INGRESS_TOKEN` | Optional defense-in-depth header (`X-CamStack-Ingress`), copied from the addon's **Ingress token** setting. |
+| `HUB_INGRESS_TOKEN` | Optional defense-in-depth header (`X-Dominevo-Ingress`), copied from the addon's **Ingress token** setting. |
 | `HUB_INSTANCE_ID` | Optional; the hub skill instance this Lambda serves (its Export panel shows the id). `/authorize` then links the account to it (`instance=<id>`), and a token without an `instanceId` claim is sent to `/<route>/<id>`. A token WITH the claim (hubs from D1047) always goes to `/addon/export-alexa/instances/<id>/<route>`, so one Lambda can serve accounts linked to different instances. Unset = the default skill. |
 
 Legacy, read only when the matching `*_PARAM` is unset: `LWA_CLIENT_ID`,
@@ -200,10 +200,10 @@ the parameters exist and `*_PARAM` is set.
 | Account Linking | Authorization grant type | Auth Code Grant |
 | | Authorization URI | `<FUNCTION_URL>/authorize` |
 | | Access Token URI | `<FUNCTION_URL>/token` |
-| | Client ID / Secret | the `/camstack/alexa/skill` values |
+| | Client ID / Secret | the `/dominevo/alexa/skill` values |
 | | Authentication scheme | Credentials in request body (**not** HTTP Basic — the Lambda reads them from the body) |
 | | Scope, Domain list | empty |
-| Permissions | Send Alexa Events | on; its Alexa Client Id/Secret go into `/camstack/alexa/lwa` |
+| Permissions | Send Alexa Events | on; its Alexa Client Id/Secret go into `/dominevo/alexa/lwa` |
 
 ## Cut-over and compatibility
 
@@ -215,7 +215,7 @@ the parameters exist and `*_PARAM` is set.
 | old | new | Links, but the hub cannot renew the grant (no secret): events stop after ~1 h until the Lambda is upgraded. **Upgrade the Lambda first.** |
 
 A hub linked before D753 migrates itself: the first directive after the Lambda
-advertises `X-CamStack-Broker` lets it trade its refresh token for a broker
+advertises `X-Dominevo-Broker` lets it trade its refresh token for a broker
 link (`/broker/migrate`, which proves the token by refreshing it with the
 skill's secret) and delete its copy.
 

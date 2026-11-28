@@ -34,7 +34,7 @@ export interface ManifestArchiveEntry {
   readonly sizeBytes: number
   readonly label?: string
   /**
-   * Snapshot of the embedded `.camstack-backup-manifest.json`. For an
+   * Snapshot of the embedded `.dominevo-backup-manifest.json`. For an
    * ENCRYPTED archive only its outline (locations, totals, no file list): the
    * destination holds this index in clear, and the file list stays inside the
    * ciphertext.

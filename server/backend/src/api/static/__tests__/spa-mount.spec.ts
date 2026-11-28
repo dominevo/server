@@ -12,7 +12,7 @@ import {
 
 /**
  * A reverse proxy that mounts the admin UI under a path prefix (the Home
- * Assistant relay: `https://<ha>/api/camstack/p/<grant>/…` → hub `/…`) says
+ * Assistant relay: `https://<ha>/api/dominevo/p/<grant>/…` → hub `/…`) says
  * so with `X-Forwarded-Prefix`. The shell is the ONE response that has to
  * differ: it tells the page where it lives. Everything else is the page's
  * job (`@dominevo/ui-library` `hub-mount.ts`).
@@ -20,7 +20,7 @@ import {
 
 describe('parseForwardedPrefix', () => {
   it('accepts a clean absolute path without a trailing slash', () => {
-    expect(parseForwardedPrefix('/api/camstack/p/abc-123')).toBe('/api/camstack/p/abc-123')
+    expect(parseForwardedPrefix('/api/dominevo/p/abc-123')).toBe('/api/dominevo/p/abc-123')
     expect(parseForwardedPrefix('/x/g1/')).toBe('/x/g1')
     expect(parseForwardedPrefix('/a_b.c-d')).toBe('/a_b.c-d')
   })
@@ -64,7 +64,7 @@ describe('injectSpaMount', () => {
     const out = injectSpaMount(shell, '/x/g1')
     const head = out.indexOf('<head>')
     const base = out.indexOf('<base href="/x/g1/">')
-    const meta = out.indexOf('<meta name="camstack-mount" content="/x/g1/">')
+    const meta = out.indexOf('<meta name="dominevo-mount" content="/x/g1/">')
     const charset = out.indexOf('<meta charset')
     expect(base).toBeGreaterThan(head)
     expect(meta).toBeGreaterThan(base)
@@ -119,13 +119,13 @@ describe('sendSpaShell (fastify inject)', () => {
     const res = await app.inject({
       method: 'GET',
       url: '/settings',
-      headers: { [FORWARDED_PREFIX_HEADER]: '/api/camstack/p/g1' },
+      headers: { [FORWARDED_PREFIX_HEADER]: '/api/dominevo/p/g1' },
     })
     expect(res.statusCode).toBe(200)
     expect(res.headers['cache-control']).toBe('no-store')
     expect(res.headers.vary).toBe('X-Forwarded-Prefix')
-    expect(res.body).toContain('<base href="/api/camstack/p/g1/">')
-    expect(res.body).toContain('<meta name="camstack-mount" content="/api/camstack/p/g1/">')
+    expect(res.body).toContain('<base href="/api/dominevo/p/g1/">')
+    expect(res.body).toContain('<meta name="dominevo-mount" content="/api/dominevo/p/g1/">')
   })
 
   it('ignores an invalid prefix — the shell is served as if the header were absent', async () => {
@@ -144,8 +144,8 @@ describe('sendSpaShell (fastify inject)', () => {
   /**
    * The Home Assistant component (0.5.12, already released) probes the hub
    * before it will frame the panel: it asks for the index with
-   * `X-Forwarded-Prefix: /camstack-mount-probe` and searches the FIRST 16 KB
-   * of the body for the literal `name="camstack-mount"`. It has no session —
+   * `X-Forwarded-Prefix: /dominevo-mount-probe` and searches the FIRST 16 KB
+   * of the body for the literal `name="dominevo-mount"`. It has no session —
    * the shell is public and must stay public. This is the released client's
    * contract, so it is asserted the way that client reads it, not the way we
    * happen to write it.
@@ -159,14 +159,14 @@ describe('sendSpaShell (fastify inject)', () => {
     const res = await app.inject({
       method: 'GET',
       url: '/',
-      headers: { [FORWARDED_PREFIX_HEADER]: '/camstack-mount-probe' },
+      headers: { [FORWARDED_PREFIX_HEADER]: '/dominevo-mount-probe' },
     })
     expect(res.statusCode).toBe(200)
     const first16k = Buffer.from(res.rawPayload)
       .subarray(0, 16 * 1024)
       .toString('utf8')
-    expect(first16k).toContain('name="camstack-mount"')
-    expect(first16k).toContain('<base href="/camstack-mount-probe/">')
+    expect(first16k).toContain('name="dominevo-mount"')
+    expect(first16k).toContain('<base href="/dominevo-mount-probe/">')
   })
 
   it('answers 503 when the shell file is gone (a redeploy race), never a 500', async () => {

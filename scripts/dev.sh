@@ -20,14 +20,14 @@ set -e
 #   --clean-addons      : wipe each node's `<data>/addons/` so the launcher
 #                         re-links from the workspace. Use to test the
 #                         install-from-clean-slate path. Persists DB/logs/tls.
-#   --clean             : wipe the entire camstack-data dir for hub AND each
+#   --clean             : wipe the entire dominevo-data dir for hub AND each
 #                         agent (DB, logs, TLS, everything).
 #                         Equivalent to "fresh install".
 #   --no-clean          : alias for the new default — kept for muscle-memory.
 #
 # Data directories configured in server/backend/.env:
-#   DOMINEVO_DATA=camstack-data              (hub)
-#   DOMINEVO_AGENT_1_DATA=camstack-agent-1-data  (agent 1)
+#   DOMINEVO_DATA=dominevo-data              (hub)
+#   DOMINEVO_AGENT_1_DATA=dominevo-agent-1-data  (agent 1)
 # ============================================================================
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -92,8 +92,8 @@ done
 # running causes `EADDRINUSE`, duplicate native-cap registrations, and
 # zombie RTSP entries. This is idempotent: nothing to kill → no-op.
 # ----------------------------------------------------------------------------
-echo "[dev] killing any prior camstack processes (launchers, workers, sound-classifier)"
-pkill -9 -f "tsx.*camstack-server.*launcher" 2>/dev/null || true
+echo "[dev] killing any prior dominevo processes (launchers, workers, sound-classifier)"
+pkill -9 -f "tsx.*dominevo-server.*launcher" 2>/dev/null || true
 pkill -9 -f "packages/kernel/dist/process-runner" 2>/dev/null || true
 pkill -9 -f "apple-sound-classifier" 2>/dev/null || true
 pkill -9 -f "server/backend/dist/launcher" 2>/dev/null || true
@@ -119,7 +119,7 @@ get_env() {
 # Clean node data dirs per --clean-mode
 # ----------------------------------------------------------------------------
 HUB_DATA="$(get_env DOMINEVO_DATA)"
-[ -z "$HUB_DATA" ] && HUB_DATA="camstack-data"
+[ -z "$HUB_DATA" ] && HUB_DATA="dominevo-data"
 HUB_DATA_PATH="${BACKEND_DIR}/${HUB_DATA}"
 
 # Collect all node data paths (hub + any agent the user might spin up).
@@ -127,7 +127,7 @@ HUB_DATA_PATH="${BACKEND_DIR}/${HUB_DATA}"
 # agent-*-data dirs so stale state doesn't leak between runs.
 NODE_DATA_PATHS=("$HUB_DATA_PATH")
 shopt -s nullglob
-for lingering in "${BACKEND_DIR}"/camstack-agent-*-data; do
+for lingering in "${BACKEND_DIR}"/dominevo-agent-*-data; do
   NODE_DATA_PATHS+=("$lingering")
 done
 shopt -u nullglob
@@ -135,7 +135,7 @@ shopt -u nullglob
 for i in $([ "$AGENT_COUNT" -gt 0 ] && seq 0 $((AGENT_COUNT - 1))); do
   AGENT_DATA_VAR="DOMINEVO_AGENT_${i}_DATA"
   AGENT_DATA="$(get_env "$AGENT_DATA_VAR")"
-  [ -z "$AGENT_DATA" ] && AGENT_DATA="camstack-agent-${i}-data"
+  [ -z "$AGENT_DATA" ] && AGENT_DATA="dominevo-agent-${i}-data"
   AGENT_PATH="${BACKEND_DIR}/${AGENT_DATA}"
   if [[ ! " ${NODE_DATA_PATHS[*]} " =~ " ${AGENT_PATH} " ]]; then
     NODE_DATA_PATHS+=("$AGENT_PATH")
@@ -144,7 +144,7 @@ done
 
 case "$CLEAN_MODE" in
   full)
-    echo "[dev] --clean: wiping entire camstack-data dir on every node"
+    echo "[dev] --clean: wiping entire dominevo-data dir on every node"
     for p in "${NODE_DATA_PATHS[@]}"; do
       if [ -d "$p" ]; then
         echo "[dev]   rm -rf $p"
@@ -263,7 +263,7 @@ for i in $([ "$AGENT_COUNT" -gt 0 ] && seq 0 $((AGENT_COUNT - 1))); do
   # Read agent data dir from .env: DOMINEVO_AGENT_{i}_DATA
   AGENT_DATA_VAR="DOMINEVO_AGENT_${i}_DATA"
   AGENT_DATA="$(get_env "$AGENT_DATA_VAR")"
-  [ -z "$AGENT_DATA" ] && AGENT_DATA="camstack-agent-${i}-data"
+  [ -z "$AGENT_DATA" ] && AGENT_DATA="dominevo-agent-${i}-data"
 
   # Path relative to server/backend/ (same as hub's DOMINEVO_DATA)
   AGENT_DATA_PATH="${BACKEND_DIR}/${AGENT_DATA}"

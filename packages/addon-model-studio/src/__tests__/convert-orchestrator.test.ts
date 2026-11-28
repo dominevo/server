@@ -36,9 +36,9 @@ it('convertModel pins convert to the chosen node, then registers + marks availab
       description: '',
       formats: {
         openvino: {
-          url: 'camstack-local://m/camstack-m.xml',
+          url: 'dominevo-local://m/dominevo-m.xml',
           sizeMB: 9,
-          files: ['camstack-m.bin'],
+          files: ['dominevo-m.bin'],
         },
       },
       inputSize: { width: 640, height: 640 },
@@ -50,7 +50,7 @@ it('convertModel pins convert to the chosen node, then registers + marks availab
         precision: 'fp16' as const,
         sizeMB: 9,
         validated: true,
-        files: ['camstack-m.xml', 'camstack-m.bin'],
+        files: ['dominevo-m.xml', 'dominevo-m.bin'],
       },
     ],
   }))
@@ -79,7 +79,7 @@ it('convertModel pins convert to the chosen node, then registers + marks availab
   expect(convert).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({
-      context: expect.objectContaining({ __camstackNodePin: 'agent-a' }),
+      context: expect.objectContaining({ __dominevoNodePin: 'agent-a' }),
     }),
   )
   expect(register).toHaveBeenCalled()

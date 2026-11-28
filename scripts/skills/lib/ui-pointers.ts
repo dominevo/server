@@ -19,14 +19,14 @@ export type UiPointerKind = 'root' | 'admin' | 'library' | 'page' | 'agent-ui'
 const SKILL = (name: string): string => `.claude/skills/${name}/SKILL.md`
 
 const LEAD: Readonly<Record<UiPointerKind, string>> = {
-  root: '**UI work** (admin-ui, ui-library, an addon page or widget, the viewer): load the `camstack-ui` skill first — `.claude/skills/camstack-ui/SKILL.md` — then `camstack-ui-admin` or `camstack-ui-viewer`. Claude Code and Cursor list them as skills; any other agent reads them as files.',
+  root: '**UI work** (admin-ui, ui-library, an addon page or widget, the viewer): load the `dominevo-ui` skill first — `.claude/skills/dominevo-ui/SKILL.md` — then `dominevo-ui-admin` or `dominevo-ui-viewer`. Claude Code and Cursor list them as skills; any other agent reads them as files.',
   admin:
-    '**This package is the admin UI.** Before any UI change load `camstack-ui` (`.claude/skills/camstack-ui/SKILL.md`), then `camstack-ui-admin` (`.claude/skills/camstack-ui-admin/SKILL.md`). Page patterns: `docs/ui/admin-patterns.md`.',
+    '**This package is the admin UI.** Before any UI change load `dominevo-ui` (`.claude/skills/dominevo-ui/SKILL.md`), then `dominevo-ui-admin` (`.claude/skills/dominevo-ui-admin/SKILL.md`). Page patterns: `docs/ui/admin-patterns.md`.',
   library:
-    '**This package is the shared component library** (host-provided to every addon page). Before any change load `camstack-ui`, then `camstack-ui-admin` (`.claude/skills/camstack-ui-admin/SKILL.md`). A new export goes in the `src/primitives` / `src/composites` barrel, with a spec, then `npm run ui:catalogue`.',
-  page: '**This package ships an addon page** (a Module Federation remote). Before any UI change load `camstack-ui`, then `camstack-ui-admin` (`.claude/skills/camstack-ui-admin/SKILL.md`). It ships no CSS: its classes exist only because the admin-ui build scans it (D747, `npx tsx scripts/check-addon-page-css.ts`).',
+    '**This package is the shared component library** (host-provided to every addon page). Before any change load `dominevo-ui`, then `dominevo-ui-admin` (`.claude/skills/dominevo-ui-admin/SKILL.md`). A new export goes in the `src/primitives` / `src/composites` barrel, with a spec, then `npm run ui:catalogue`.',
+  page: '**This package ships an addon page** (a Module Federation remote). Before any UI change load `dominevo-ui`, then `dominevo-ui-admin` (`.claude/skills/dominevo-ui-admin/SKILL.md`). It ships no CSS: its classes exist only because the admin-ui build scans it (D747, `npx tsx scripts/check-addon-page-css.ts`).',
   'agent-ui':
-    '**This package is the agent UI.** Before any UI change load `camstack-ui`, then `camstack-ui-admin` (`.claude/skills/camstack-ui-admin/SKILL.md`); it uses the same library and theme as the admin UI.',
+    '**This package is the agent UI.** Before any UI change load `dominevo-ui`, then `dominevo-ui-admin` (`.claude/skills/dominevo-ui-admin/SKILL.md`); it uses the same library and theme as the admin UI.',
 }
 
 const COMMON_LINES: readonly string[] = [
@@ -98,25 +98,25 @@ function uiMdcBody(skills: readonly string[]): string[] {
 export function uiMdcTargets(root: string): MdcTarget[] {
   return [
     {
-      file: '.cursor/rules/camstack-ui.mdc',
+      file: '.cursor/rules/dominevo-ui.mdc',
       description:
         'Dominevo UI design system — load before planning, building or restyling any admin-ui page, ui-library component, addon page, widget or viewer screen',
       globs: [],
-      body: uiMdcBody(['camstack-ui']),
+      body: uiMdcBody(['dominevo-ui']),
     },
     {
-      file: '.cursor/rules/camstack-ui-admin.mdc',
+      file: '.cursor/rules/dominevo-ui-admin.mdc',
       description:
         'Dominevo admin UI / ui-library / addon page rules (AdminPage, AdminTabs, IntegrationHub, DataTable, Dialog, theme tokens)',
       globs: uiGlobs(root),
-      body: uiMdcBody(['camstack-ui', 'camstack-ui-admin']),
+      body: uiMdcBody(['dominevo-ui', 'dominevo-ui-admin']),
     },
     {
-      file: '.cursor/rules/camstack-ui-viewer.mdc',
+      file: '.cursor/rules/dominevo-ui-viewer.mdc',
       description:
         'Dominevo viewer (React Native) UI rules — kit, tokens.ts, SheetModal, i18n en+it; layout changes need the operator',
       globs: VIEWER_GLOBS,
-      body: uiMdcBody(['camstack-ui', 'camstack-ui-viewer']),
+      body: uiMdcBody(['dominevo-ui', 'dominevo-ui-viewer']),
     },
   ]
 }

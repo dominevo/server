@@ -76,7 +76,7 @@ export default defineConfig({
       ...(process.env.DOMINEVO_HEAVY_SPECS === '1' ? [] : ['**/*.heavy.spec.*']),
       '**/node_modules/**',
       '**/dist/**',
-      '**/camstack-data/**',
+      '**/dominevo-data/**',
       '**/performance.test.ts',
       /**
        * Agent worktrees are a SECOND checkout of this repo inside it. Without
@@ -99,10 +99,10 @@ export default defineConfig({
        * root `npx vitest run` reported 569 failures across 124 files on a tree
        * whose every package was green under `npm run test`.
        *
-       * A local dev agent's data root (`camstack-agent-<n>-data/`) holds
+       * A local dev agent's data root (`dominevo-agent-<n>-data/`) holds
        * INSTALLED addon packages, and an installed package carries its `src/`
        * — so every addon spec was collected a second time, from a copy whose
-       * imports do not resolve from there. `camstack-data/` above is the same
+       * imports do not resolve from there. `dominevo-data/` above is the same
        * idea; the agent variant was simply never added.
        *
        * `camstack/` is the Viewer submodule: a different project, with its own
@@ -113,7 +113,7 @@ export default defineConfig({
        * which is worse, not better: it makes a clean tree look broken to the
        * one person who could act on it.
        */
-      '**/camstack-agent-*-data/**',
+      '**/dominevo-agent-*-data/**',
       'camstack/**',
     ],
   },

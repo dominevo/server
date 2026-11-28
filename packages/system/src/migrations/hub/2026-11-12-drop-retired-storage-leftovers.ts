@@ -3,7 +3,7 @@
  *
  * Two hub-store `sql` steps, not one: a migration names a single file, and these leftovers do not
  * share one. The three `pipeline-analytics:*` shells are settings-store collections (a
- * `declareCollection` with no `database` lands in `camstack.db`; the kinds that replaced them
+ * `declareCollection` with no `database` lands in `dominevo.db`; the kinds that replaced them
  * still default to `settings`). `vec_object_clip` is the unsuffixed CLIP index, and every vector
  * index lives in `events.db` (P5), where the worker has already loaded sqlite-vec before this
  * body runs. `pipeline-analytics` no longer declares the tables, so the hub owns the drop.

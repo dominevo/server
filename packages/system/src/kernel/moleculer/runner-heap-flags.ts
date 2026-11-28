@@ -73,7 +73,7 @@ function mbInRange(value: unknown, range: ManifestMbRange): number | undefined {
 
 /**
  * Resolve the declared heap profile + old-space ceiling for one addon by reading its package.json
- * manifest (`camstack.addons[].execution.{heapProfile,maxOldSpaceMb}`). `addonDir` points at the
+ * manifest (`dominevo.addons[].execution.{heapProfile,maxOldSpaceMb}`). `addonDir` points at the
  * addon's built `dist`, so the manifest is one level up; we also try `addonDir` itself for layouts
  * where it IS the package root.
  * Result is cached per (dir,id) — spawns are infrequent but a runner may re-spawn on crash/restart.
@@ -188,9 +188,9 @@ interface ManifestAddonEntry {
 
 function readManifestAddons(parsed: unknown): readonly ManifestAddonEntry[] {
   if (typeof parsed !== 'object' || parsed === null) return []
-  const camstack = (parsed as { camstack?: unknown }).camstack
-  if (typeof camstack !== 'object' || camstack === null) return []
-  const addons = (camstack as { addons?: unknown }).addons
+  const dominevo = (parsed as { dominevo?: unknown }).dominevo
+  if (typeof dominevo !== 'object' || dominevo === null) return []
+  const addons = (dominevo as { addons?: unknown }).addons
   return Array.isArray(addons) ? (addons as readonly ManifestAddonEntry[]) : []
 }
 

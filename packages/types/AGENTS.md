@@ -9,13 +9,13 @@ How to add one: `docs/architecture/capabilities.md`.
 
 ## Skills for this package
 
-<!-- camstack-skills-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
+<!-- dominevo-skills-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
 Follow the skill; do not reconstruct the procedure (any agent can open the file):
 
-- A new or changed `*.cap.ts`; picking a provider → `camstack-capability` (`.claude/skills/camstack-capability/SKILL.md`)
-- A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship → `camstack-server-change` (`.claude/skills/camstack-server-change/SKILL.md`)
-- Filling DETECTOR_PERF / detector-latency for a node×device → `camstack-benchmark-detection` (`.claude/skills/camstack-benchmark-detection/SKILL.md`)
-<!-- camstack-skills-pointer:end -->
+- A new or changed `*.cap.ts`; picking a provider → `dominevo-capability` (`.claude/skills/dominevo-capability/SKILL.md`)
+- A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship → `dominevo-server-change` (`.claude/skills/dominevo-server-change/SKILL.md`)
+- Filling DETECTOR_PERF / detector-latency for a node×device → `dominevo-benchmark-detection` (`.claude/skills/dominevo-benchmark-detection/SKILL.md`)
+<!-- dominevo-skills-pointer:end -->
 
 ## Layout
 

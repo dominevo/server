@@ -47,7 +47,7 @@ function toDoor(backend: SqliteSettingsBackend): HistoryDoor {
 }
 
 export async function openRealDoor(fileName = 'history.db'): Promise<RealDoor> {
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-device-history-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-device-history-'))
   const dbPath = join(dir, fileName)
   const backend = new SqliteSettingsBackend(dbPath)
   await backend.initialize()

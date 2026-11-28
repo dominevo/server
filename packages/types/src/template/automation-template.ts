@@ -1108,7 +1108,7 @@ export function detachAutomationInstance(recipe: AutomationRecipe): AutomationRe
 
 // ── export (versioned JSON; import is #528) ─────────────────────────────
 
-export const AUTOMATION_TEMPLATE_EXPORT_FORMAT = 'camstack.automation-template'
+export const AUTOMATION_TEMPLATE_EXPORT_FORMAT = 'dominevo.automation-template'
 export const AutomationTemplateExportSchema = z.object({
   format: z.literal(AUTOMATION_TEMPLATE_EXPORT_FORMAT),
   version: z.literal(AUTOMATION_TEMPLATE_VERSION),

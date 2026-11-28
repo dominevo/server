@@ -43,7 +43,7 @@ export interface UiFinding {
   readonly message: string
 }
 
-/** `#hex` → semantic token name, from the theme (`camstack-theme.css`). */
+/** `#hex` → semantic token name, from the theme (`dominevo-theme.css`). */
 export type HexTokenMap = ReadonlyMap<string, string>
 
 const SUPPRESS = /ui-check-ok/
@@ -112,7 +112,7 @@ export function paletteReplacement(prefix: string, hue: string, opacity: string)
   }
   const semantic = SEMANTIC_BY_HUE[hue]
   if (semantic) return `\`${prefix}-${semantic}${opacity}\``
-  return '`primary` or a NEW token in camstack-theme.css (no semantic token for this hue)'
+  return '`primary` or a NEW token in dominevo-theme.css (no semantic token for this hue)'
 }
 
 const LINE_COMMENT = /^\s*(\/\/|\*|\/\*)/
@@ -208,7 +208,7 @@ function hexMessage(hex: string, tokens: HexTokenMap): string {
   const token = tokens.get(hex.toLowerCase())
   return token
     ? `raw ${hex} is the \`${token}\` token → \`text-${token}\` / \`bg-${token}\` / \`border-${token}\` (or \`var(--color-${token})\` in an SVG/canvas)`
-    : `raw ${hex} → a theme token (\`ui:tokens\`); a colour the theme lacks is added to camstack-theme.css, not inlined`
+    : `raw ${hex} → a theme token (\`ui:tokens\`); a colour the theme lacks is added to dominevo-theme.css, not inlined`
 }
 
 const ICON_TITLE_MESSAGE =
@@ -424,7 +424,7 @@ export function checkUiSource(
     if (LINE_COMMENT.test(text)) continue
 
     // The theme file IS where hex lives.
-    if (!isCss || !file.endsWith('camstack-theme.css')) {
+    if (!isCss || !file.endsWith('dominevo-theme.css')) {
       for (const m of text.matchAll(HEX)) push(lineNo, 'raw-hex', m[0], hexMessage(m[0], tokens))
       for (const m of text.matchAll(COLOR_FN)) {
         if (/var\(--/.test(text.slice(m.index ?? 0, (m.index ?? 0) + 24))) continue
@@ -460,7 +460,7 @@ export function checkUiSource(
           lineNo,
           'undeclared-token',
           m[0],
-          `\`${m[0]}\` names no theme token (\`--color-${name}\` is not in camstack-theme.css) → Tailwind emits nothing; pick one from \`ui:tokens\``,
+          `\`${m[0]}\` names no theme token (\`--color-${name}\` is not in dominevo-theme.css) → Tailwind emits nothing; pick one from \`ui:tokens\``,
         )
       }
     }

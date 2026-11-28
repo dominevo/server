@@ -335,7 +335,7 @@ export type NodeBenchFingerprint = z.infer<typeof NodeBenchFingerprintSchema>
 
 /** The frames the run used. */
 export const NodeBenchClipSchema = z.object({
-  /** `camstack-bench-v1` or `reference-images` (the fallback when the clip is not reachable). */
+  /** `dominevo-bench-v1` or `reference-images` (the fallback when the clip is not reachable). */
   id: z.string(),
   revision: z.string().nullable(),
   frames: z.number(),

@@ -8,7 +8,7 @@ import manifests from 'virtual:ui-shots-manifests'
 import { defineFixtures } from './_define'
 import { iso, NOW } from './_time'
 import {
-  bundledCamstack,
+  bundledDominevo,
   DISPLAY_PRESETS,
 } from '../../../../packages/types/src/catalogs/display-palette.ts'
 
@@ -171,7 +171,7 @@ export default defineFixtures({
       derivationAttemptedAt: null,
       derivationError: null,
     },
-    'displayPalette.getPalette': bundledCamstack(),
+    'displayPalette.getPalette': bundledDominevo(),
     'displayPalette.listPresets': DISPLAY_PRESETS.map((row) => ({
       id: row.id,
       name: row.name,

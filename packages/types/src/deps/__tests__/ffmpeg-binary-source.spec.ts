@@ -49,7 +49,7 @@ describe('chooseFfmpegBinary', () => {
   })
 
   it("never answers with the host's ffmpeg, whatever is lying around", () => {
-    expect(choose(['/usr/bin/ffmpeg', '/opt/camstack/bin/ffmpeg'])).toBeNull()
+    expect(choose(['/usr/bin/ffmpeg', '/opt/dominevo/bin/ffmpeg'])).toBeNull()
   })
 
   it('honours an operator override above everything', () => {

@@ -2,15 +2,15 @@
 /**
  * The viewer role's window: a browser on a REMOTE hub's origin.
  *
- * It starts no child process. It loads `https://<hub>/viewer/camstack/` in a
+ * It starts no child process. It loads `https://<hub>/viewer/dominevo/` in a
  * PERSISTENT session partition (`persist:hub-<id>`) so the hub's
- * `camstack_session` cookie — and therefore the login — survives a quit, and so
+ * `dominevo_session` cookie — and therefore the login — survives a quit, and so
  * two hubs never share a cookie jar or a certificate pin.
  *
  * Nothing about authentication is invented here: the window is, to the hub,
  * indistinguishable from a browser tab on the same origin, so the SPA's own
  * `auth.exchangeSession` bootstrap and the bounce to `/login` work unchanged.
- * The ONLY navigation ever intercepted is `camstack-trust:accept`, the shell
+ * The ONLY navigation ever intercepted is `dominevo-trust:accept`, the shell
  * trust page's own button (`TRUST_ACCEPT_URL`) — a scheme no hub can produce.
  * Every http(s) navigation is left alone, which is what keeps that bounce
  * working. No credential storage, no `Authorization` header injection.

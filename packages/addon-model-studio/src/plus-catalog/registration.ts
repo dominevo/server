@@ -6,7 +6,7 @@
  * TYPE — one of the plus catalog presets (which fill format / decode / input size /
  * base labelmap from the documented plus catalog characteristics) or `custom`
  * (operator declares format and decode explicitly) — and a SOURCE — an
- * uploaded artifact (addressed by the `camstack-local://` convention, D208) or
+ * uploaded artifact (addressed by the `dominevo-local://` convention, D208) or
  * a remote URL / HuggingFace path.
  *
  * Pure domain logic; the Register tab is a thin form over it.
@@ -126,7 +126,7 @@ export function buildRegistrationDescriptor(input: RegistrationInput): CustomMod
     preset?.postprocessor ?? (preset ? undefined : input.postprocessor)
   const url =
     input.source.kind === 'upload'
-      ? `camstack-local://${input.modelId}/${input.source.filename}`
+      ? `dominevo-local://${input.modelId}/${input.source.filename}`
       : input.source.url.trim()
   if (url.length === 0) throw new Error('Model URL is required')
 

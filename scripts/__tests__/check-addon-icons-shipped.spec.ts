@@ -29,7 +29,7 @@ describe('shippedByFiles', () => {
 describe('iconProblems', () => {
   const addon = (icon: unknown) => ({
     files: ['dist', 'assets'],
-    camstack: { addons: [{ id: 'core-blocks', icon }] },
+    dominevo: { addons: [{ id: 'core-blocks', icon }] },
   })
 
   it('passes a declared icon that exists and ships', () => {
@@ -56,12 +56,12 @@ describe('iconProblems', () => {
   it('checks the bundle-level icon too', () => {
     const pkg = {
       files: ['dist'],
-      camstack: { bundle: { displayName: 'X', icon: 'assets/x.svg' } },
+      dominevo: { bundle: { displayName: 'X', icon: 'assets/x.svg' } },
     }
     expect(iconProblems(pkg, has())).toEqual(['(bundle): assets/x.svg does not exist'])
   })
 
   it('an addon without an icon is not an offender', () => {
-    expect(iconProblems({ camstack: { addons: [{ id: 'keychain' }] } }, has())).toEqual([])
+    expect(iconProblems({ dominevo: { addons: [{ id: 'keychain' }] } }, has())).toEqual([])
   })
 })

@@ -94,13 +94,13 @@ describe('workload export', () => {
   })
 
   it('publishes NOTHING for a workload whose state and readings are unknown', () => {
-    const projection = projectCapSlice('camstack-981', 'workload', { ...UNKNOWN })
+    const projection = projectCapSlice('dominevo-981', 'workload', { ...UNKNOWN })
     if (projection.kind !== 'values') throw new Error(`unexpected ${projection.kind}`)
     expect(projection.values).toEqual([])
   })
 
   it('publishes the state and the readings that are reported, through the nested path', () => {
-    const projection = projectCapSlice('camstack-981', 'workload', {
+    const projection = projectCapSlice('dominevo-981', 'workload', {
       ...UNKNOWN,
       state: 'running',
       version: '1.40.2',

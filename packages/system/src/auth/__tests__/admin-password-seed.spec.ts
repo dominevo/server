@@ -93,7 +93,7 @@ const realFs = {
 }
 
 beforeEach(() => {
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-admin-seed-'))
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-admin-seed-'))
 })
 afterEach(() => {
   fs.rmSync(dataDir, { recursive: true, force: true })

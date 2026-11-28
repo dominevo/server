@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Catalog lists Dominevo seeds (source=camstack) and acquisition UIs for
+ * Catalog lists Dominevo seeds (source=dominevo) and acquisition UIs for
  * plugin catalog / plus catalog. Custom lives under Import; Installed is inventory.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -30,7 +30,7 @@ function catalogTrpc(pipelineExecutor: CatalogPipelineExecutorStub): AddonPagePr
   } as unknown as AddonPageProps['trpc']
 }
 
-function renderCatalog(trpc: AddonPageProps['trpc'], source: CatalogSource = 'camstack') {
+function renderCatalog(trpc: AddonPageProps['trpc'], source: CatalogSource = 'dominevo') {
   return render(
     <OperationModalProvider>
       <CatalogTab trpc={trpc} refreshKey={0} source={source} onSourceChange={() => {}} />
@@ -56,21 +56,21 @@ describe('CatalogTab', () => {
                       {
                         id: 'yolo26n',
                         name: 'YOLO26 Nano',
-                        provider: 'camstack',
+                        provider: 'dominevo',
                         group: { family: 'yolo26', tier: 'n', resolution: 640 },
                         formats: { onnx: { downloaded: false, sizeMB: 6 } },
                       },
                       {
                         id: 'yolo26s',
                         name: 'YOLO26 Small',
-                        provider: 'camstack',
+                        provider: 'dominevo',
                         group: { family: 'yolo26', tier: 's', resolution: 640 },
                         formats: { onnx: { downloaded: false, sizeMB: 20 } },
                       },
                       {
                         id: 'yolo26n-int8',
                         name: 'YOLO26 Nano Int8',
-                        provider: 'camstack',
+                        provider: 'dominevo',
                         group: {
                           family: 'yolo26',
                           tier: 'n',
@@ -127,7 +127,7 @@ describe('CatalogTab', () => {
                     {
                       id: 'ssd-mobilenet-v2-coco-edgetpu',
                       name: 'SSD MobileNet V2 (EdgeTPU)',
-                      provider: 'camstack',
+                      provider: 'dominevo',
                       formats: { tflite: { downloaded: false, sizeMB: 7 } },
                     },
                   ],
@@ -172,7 +172,7 @@ describe('CatalogTab', () => {
                     {
                       id: 'yolov9c-640',
                       name: 'YOLOv9 Compact @640',
-                      provider: 'camstack',
+                      provider: 'dominevo',
                       group: { family: 'yolov9', tier: 'c', resolution: 640 },
                       formats: { onnx: { downloaded: false, sizeMB: 50 } },
                     },
@@ -200,9 +200,9 @@ describe('CatalogTab', () => {
       downloadModel: { mutate: async () => undefined },
     })
 
-    renderCatalog(trpc, 'camstack')
+    renderCatalog(trpc, 'dominevo')
     expect(await screen.findByTestId('catalog-tab')).toBeTruthy()
-    expect(screen.getByTestId('catalog-provider').getAttribute('data-provider')).toBe('camstack')
+    expect(screen.getByTestId('catalog-provider').getAttribute('data-provider')).toBe('dominevo')
     const families = screen
       .getAllByTestId('catalog-family')
       .map((el) => el.getAttribute('data-family'))

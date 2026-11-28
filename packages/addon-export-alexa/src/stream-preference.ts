@@ -1,6 +1,6 @@
 import type { ConfigOption } from '@dominevo/types'
 
-// The operator picks ONE source-stream slot for Alexa. Options are the three camstack profile
+// The operator picks ONE source-stream slot for Alexa. Options are the three dominevo profile
 // slots (`high`/`mid`/`low`) plus the smart `auto` default - NOT raw native camStream ids. The
 // runtime picker (`pickPreferredRtspEntry`) translates the choice to a broker brokerId at
 // session start, falling back to the closest-resolution slot when `auto` is selected.

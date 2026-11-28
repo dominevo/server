@@ -2,9 +2,9 @@
  * Login `redirect` query-param handling — the viewer session-forwarding
  * entry point.
  *
- * The hub-served viewer (`/viewer/camstack/`) bounces an unauthenticated
+ * The hub-served viewer (`/viewer/dominevo/`) bounces an unauthenticated
  * browser to `/login?redirect=<path>`; the native viewer app opens
- * `/login?redirect=camstack://auth-callback` in an auth session. After
+ * `/login?redirect=dominevo://auth-callback` in an auth session. After
  * ANY successful login leg (password, TOTP, passkey, OIDC
  * return) the shell navigates to the validated target — a RELATIVE path
  * only, or the allowlisted app callback scheme (which receives a
@@ -79,7 +79,7 @@ export function parseAppHandoffParams(input: {
   return { codeChallenge, state, purpose }
 }
 
-const HANDOFF_STORAGE_KEY = 'camstack:login-app-handoff'
+const HANDOFF_STORAGE_KEY = 'dominevo:login-app-handoff'
 
 function parseParkedHandoff(raw: string | null | undefined): AppHandoffParams | null {
   if (!raw) return null
@@ -202,8 +202,8 @@ export function resolveLoginNext(
 
 // ── sessionStorage parking (login page mount → login completion) ─────
 
-const STORAGE_KEY = 'camstack:login-redirect'
-const NEXT_STORAGE_KEY = 'camstack:login-next'
+const STORAGE_KEY = 'dominevo:login-redirect'
+const NEXT_STORAGE_KEY = 'dominevo:login-next'
 /** A parked redirect older than this is ignored — long enough for an
  *  OIDC round-trip, short enough not to haunt a later login. */
 const MAX_AGE_MS = 10 * 60_000

@@ -28,9 +28,9 @@ function fixture(name: string): string {
 const BODIES: Readonly<Record<string, string>> = {
   [TEMPLATE_URLS.compose.hub]: fixture('hub.yml'),
   [TEMPLATE_URLS.compose.agent]: fixture('agent.yml'),
-  [TEMPLATE_URLS.proxmoxInstaller]: fixture('install-camstack-proxmox.sh'),
-  [TEMPLATE_URLS.unraid.hub]: fixture('camstack.xml'),
-  [TEMPLATE_URLS.unraid.agent]: fixture('camstack-agent.xml'),
+  [TEMPLATE_URLS.proxmoxInstaller]: fixture('install-dominevo-proxmox.sh'),
+  [TEMPLATE_URLS.unraid.hub]: fixture('dominevo.xml'),
+  [TEMPLATE_URLS.unraid.agent]: fixture('dominevo-agent.xml'),
   [TEMPLATE_URLS.latestRelease]: fixture('release.json'),
 }
 
@@ -156,7 +156,7 @@ describe('setup_install_guide — routes', () => {
     expect(run).toContain('-v /srv/cam/data:/data')
     expect(run).toContain('-e DOMINEVO_MEDIA_ROOT=/recordings')
     expect(run).toContain('ghcr.io/dominevo/dominevo:amd-latest')
-    expect(run).not.toMatch(/camstack:latest/)
+    expect(run).not.toMatch(/dominevo:latest/)
     expect(run).toContain('--group-add 44')
   })
 
@@ -200,7 +200,7 @@ describe('setup_install_guide — routes', () => {
         fakeFetch,
       ),
     )
-    const cmd = g.steps.find((s) => s.includes('install-camstack-proxmox.sh')) ?? ''
+    const cmd = g.steps.find((s) => s.includes('install-dominevo-proxmox.sh')) ?? ''
     expect(cmd).toContain('ROLE=agent')
     expect(cmd).toContain('IMAGE_TAG=ghcr.io/dominevo/dominevo:intel-latest')
     expect(cmd).toContain('RECORDINGS_HOST_PATH=/mnt/disk/rec')
@@ -292,7 +292,7 @@ describe('setup_install_guide — routes', () => {
     const text = g.steps.join('\n')
     expect(text).toContain('Dominevo-0.1.4-arm64.dmg')
     expect(text).toContain('Dominevo-0.1.4-x64.dmg')
-    expect(text).not.toContain('CamStackViewer-')
+    expect(text).not.toContain('DominevoViewer-')
     expect(text).toContain('Hub (full server)')
   })
 
@@ -326,7 +326,7 @@ describe('composeToDockerRun', () => {
 
 let dir: string
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-setup-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-setup-'))
 })
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true })

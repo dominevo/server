@@ -78,9 +78,9 @@ class EdgetpuLibraryPath(unittest.TestCase):
     LEGACY = "/data/deps/edgetpu/lib/libedgetpu.so.1"
 
     def test_a_desktop_loads_the_dylib_staged_under_its_data_root(self) -> None:
-        staged = "/Users/me/CamStack/data/deps/edgetpu/lib/libedgetpu.1.dylib"
+        staged = "/Users/me/Dominevo/data/deps/edgetpu/lib/libedgetpu.1.dylib"
         path = edgetpu_library_path(
-            {"DOMINEVO_DATA": "/Users/me/CamStack/data"}, "darwin", lambda p: p == staged
+            {"DOMINEVO_DATA": "/Users/me/Dominevo/data"}, "darwin", lambda p: p == staged
         )
         self.assertEqual(path, staged)
 

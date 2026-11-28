@@ -18,7 +18,7 @@
  */
 import { z } from 'zod'
 import { isInstanceOn, recordInstanceSwitch } from './instance-switches.js'
-import { forbiddenError } from '../i18n/camstack-error.js'
+import { forbiddenError } from '../i18n/dominevo-error.js'
 import type { CapCaller } from '../capabilities/capability-definition.js'
 import type {
   IIntegrationInstancesProvider,

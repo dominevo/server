@@ -297,7 +297,7 @@ beforeEach(async () => {
   )
   supervisor = new BlockSupervisor({
     nodeId: 'hub',
-    root: path.join(os.tmpdir(), 'camstack-room-e2e-unused'),
+    root: path.join(os.tmpdir(), 'dominevo-room-e2e-unused'),
     store,
     host: IDLE_HOST,
     compile: async () => ({ ok: false, error: 'unreachable: no code block is stored' }),

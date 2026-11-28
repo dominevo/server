@@ -15,7 +15,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Defaults
 HUB_PORT="${DOMINEVO_PORT:-4443}"
-HUB_DATA="${DOMINEVO_DATA:-camstack-data}"
+HUB_DATA="${DOMINEVO_DATA:-dominevo-data}"
 AGENT_COUNT=1
 NO_AGENT=false
 DEV_TOKEN="dev-local-$(date +%s | shasum | head -c 12)"

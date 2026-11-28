@@ -121,7 +121,7 @@ function makeMedia(
 
 describe('createEventMediaHandler — a share link sees only its own devices', () => {
   // The hub admits a share-link token on this plane and sets
-  // `x-camstack-share-devices` itself (never the client). The plane MUST
+  // `x-dominevo-share-devices` itself (never the client). The plane MUST
   // refuse a blob whose device is outside that list — a share of two cameras
   // must not become a window on every camera's event media.
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0])
@@ -134,20 +134,20 @@ describe('createEventMediaHandler — a share link sees only its own devices', (
   it('serves a device inside the scope, refuses one outside it, and refuses an unknown owner', async () => {
     const inside = makeRes()
     await handlerFor(101)(
-      makeReq('GET', '/m/1', { 'x-camstack-share-devices': '101,102' }),
+      makeReq('GET', '/m/1', { 'x-dominevo-share-devices': '101,102' }),
       inside.res,
     )
     expect(inside.recorded.statusCode).toBe(200)
     const outside = makeRes()
     await handlerFor(640)(
-      makeReq('GET', '/m/1', { 'x-camstack-share-devices': '101,102' }),
+      makeReq('GET', '/m/1', { 'x-dominevo-share-devices': '101,102' }),
       outside.res,
     )
     expect(outside.recorded.statusCode).toBe(403)
     expect(outside.recorded.body).toBeNull()
     const unknown = makeRes()
     await handlerFor(null)(
-      makeReq('GET', '/m/1', { 'x-camstack-share-devices': '101,102' }),
+      makeReq('GET', '/m/1', { 'x-dominevo-share-devices': '101,102' }),
       unknown.res,
     )
     expect(unknown.recorded.statusCode).toBe(403)

@@ -97,7 +97,7 @@ export function registerSsoRoutes(fastify: FastifyInstance, deps: SsoRoutesDeps)
       if (outcome.kind === 'error') return reply.status(outcome.status).send(outcome.body)
       reply.code(302)
       // Admin-ui paths are relative to the hub's mount (HA ingress etc.); a
-      // native app return (`camstack://…`, D801) is not a hub path at all.
+      // native app return (`dominevo://…`, D801) is not a hub path at all.
       const mount = parseForwardedPrefix(request.headers['x-forwarded-prefix']) ?? ''
       reply.header('Location', ssoReturnLocation(mount, outcome.location))
       return reply.send('')

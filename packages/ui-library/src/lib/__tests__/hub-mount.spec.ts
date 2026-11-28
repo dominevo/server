@@ -11,9 +11,9 @@ import {
 
 /**
  * The admin UI can be served under a path prefix decided at runtime by a
- * reverse proxy (the Home Assistant relay: `/api/camstack/p/<grant>/` →
+ * reverse proxy (the Home Assistant relay: `/api/dominevo/p/<grant>/` →
  * hub `/`). The hub tells the page where it is mounted by injecting
- * `<base href>` + `<meta name="camstack-mount">` into the shell; every hub
+ * `<base href>` + `<meta name="dominevo-mount">` into the shell; every hub
  * URL the page composes must come from that one fact.
  */
 
@@ -38,9 +38,9 @@ describe('mountPath', () => {
   })
 
   it('reads the injected mount meta', () => {
-    setHead('<meta name="camstack-mount" content="/api/camstack/p/g1/">')
-    expect(mountPath()).toBe('/api/camstack/p/g1/')
-    expect(routerBasename()).toBe('/api/camstack/p/g1')
+    setHead('<meta name="dominevo-mount" content="/api/dominevo/p/g1/">')
+    expect(mountPath()).toBe('/api/dominevo/p/g1/')
+    expect(routerBasename()).toBe('/api/dominevo/p/g1')
   })
 
   it('falls back to the <base> element when only that is present', () => {
@@ -49,25 +49,25 @@ describe('mountPath', () => {
   })
 
   it('normalises a mount without its trailing slash', () => {
-    setHead('<meta name="camstack-mount" content="/x/g1">')
+    setHead('<meta name="dominevo-mount" content="/x/g1">')
     expect(mountPath()).toBe('/x/g1/')
     expect(routerBasename()).toBe('/x/g1')
   })
 
   it('ignores a mount that is not a clean absolute path', () => {
-    setHead('<meta name="camstack-mount" content="https://evil.example/x/">')
+    setHead('<meta name="dominevo-mount" content="https://evil.example/x/">')
     expect(mountPath()).toBe('/')
-    setHead('<meta name="camstack-mount" content="/x/../y/">')
+    setHead('<meta name="dominevo-mount" content="/x/../y/">')
     resetHubMountForTests()
     expect(mountPath()).toBe('/')
-    setHead('<meta name="camstack-mount" content="//evil.example/">')
+    setHead('<meta name="dominevo-mount" content="//evil.example/">')
     resetHubMountForTests()
     expect(mountPath()).toBe('/')
   })
 
   it('is resolved once — a <base> added after the first read does not move the mount', () => {
     expect(mountPath()).toBe('/')
-    setHead('<meta name="camstack-mount" content="/x/g1/">')
+    setHead('<meta name="dominevo-mount" content="/x/g1/">')
     expect(mountPath()).toBe('/')
   })
 })
@@ -80,7 +80,7 @@ describe('hubPath — a same-origin path under the mount', () => {
   })
 
   it('prefixes the mount and keeps the query string', () => {
-    setHead('<meta name="camstack-mount" content="/x/g1/">')
+    setHead('<meta name="dominevo-mount" content="/x/g1/">')
     expect(hubPath('/api/webrtc?src=cam-1')).toBe('/x/g1/api/webrtc?src=cam-1')
     expect(hubPath('/addon/pipeline-analytics/event-media/k%2F1')).toBe(
       '/x/g1/addon/pipeline-analytics/event-media/k%2F1',
@@ -89,7 +89,7 @@ describe('hubPath — a same-origin path under the mount', () => {
   })
 
   it('does not prefix twice, and passes an absolute URL through untouched', () => {
-    setHead('<meta name="camstack-mount" content="/x/g1/">')
+    setHead('<meta name="dominevo-mount" content="/x/g1/">')
     expect(hubPath('/x/g1/api/webrtc')).toBe('/x/g1/api/webrtc')
     expect(hubPath('https://other.example/api/webrtc')).toBe('https://other.example/api/webrtc')
     expect(hubPath('//cdn.example/a.js')).toBe('//cdn.example/a.js')
@@ -104,7 +104,7 @@ describe('hubOrigin / hubUrl / hubWsUrl — absolute bases for the SDK and the p
   })
 
   it('carries the mount so `${serverUrl}/trpc` lands under the prefix', () => {
-    setHead('<meta name="camstack-mount" content="/x/g1/">')
+    setHead('<meta name="dominevo-mount" content="/x/g1/">')
     expect(hubOrigin()).toBe(`${window.location.origin}/x/g1`)
     expect(hubUrl('/api/webrtc?src=a')).toBe(`${window.location.origin}/x/g1/api/webrtc?src=a`)
     expect(hubWsUrl('/trpc')).toBe(`${window.location.origin.replace(/^http/, 'ws')}/x/g1/trpc`)

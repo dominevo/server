@@ -111,7 +111,7 @@ export class AgentHttpsNames {
   }
 }
 
-const SLOT = Symbol.for('camstack.agent-https.names')
+const SLOT = Symbol.for('dominevo.agent-https.names')
 
 export function setProcessAgentHttpsNames(names: AgentHttpsNames | null): void {
   if (names === null) Reflect.deleteProperty(globalThis, SLOT)

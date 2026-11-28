@@ -6,7 +6,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const ROOT = 'server/backend/camstack-data/recordings/99/mid/2026/06/16'
+const ROOT = 'server/backend/dominevo-data/recordings/99/mid/2026/06/16'
 
 // ── Load segments (start, dur) from filenames: {startMs}-{durMs}-{seq}.m4s ──
 function walk(dir) {

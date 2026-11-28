@@ -5,7 +5,7 @@ import { LokiDestination, type LokiConfig, type LokiFetch } from '../loki-destin
 const config = (over: Partial<LokiConfig> = {}): LokiConfig => ({
   enabled: true,
   url: 'http://loki:3100',
-  job: 'camstack',
+  job: 'dominevo',
   node: 'hub',
   level: 'info',
   batchIntervalMs: 5_000,

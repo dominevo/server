@@ -23,7 +23,7 @@ import sqlite3
 import re
 import sys
 
-DB = 'server/backend/camstack-data/addons-data/sqlite-settings/camstack.db'
+DB = 'server/backend/dominevo-data/addons-data/sqlite-settings/dominevo.db'
 ADDON_ID = 'provider-reolink'
 
 

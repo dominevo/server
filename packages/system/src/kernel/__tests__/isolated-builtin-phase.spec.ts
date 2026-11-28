@@ -24,9 +24,9 @@ interface ManifestAddon {
 
 function systemAddons(): readonly ManifestAddon[] {
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-    readonly camstack: { readonly addons: readonly ManifestAddon[] }
+    readonly dominevo: { readonly addons: readonly ManifestAddon[] }
   }
-  return pkg.camstack.addons
+  return pkg.dominevo.addons
 }
 
 describe('isolatedBuiltinPhase', () => {

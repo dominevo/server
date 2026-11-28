@@ -1,5 +1,5 @@
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
-import { RECORDING_SOURCE_CAMSTACK_ADDON } from '@dominevo/types'
+import { RECORDING_SOURCE_DOMINEVO_ADDON } from '@dominevo/types'
 import { Film, Pause, Play, Radio } from 'lucide-react'
 import {
   useCallback,
@@ -120,7 +120,7 @@ interface RecordingTimelineProps {
 //
 // Playback (R9 — two planes):
 // - FRAME-PUSH (default when available): when the hero player's
-//   `camstack-control` datachannel is open (RecordedPlaybackProvider +
+//   `dominevo-control` datachannel is open (RecordedPlaybackProvider +
 //   StreamPanel on the same page), coverage clicks/drags and event clicks
 //   drive the broker's `TimelineSession`/`RecordedFeeder` directly — recorded
 //   frames arrive on the SAME live WebRTC `<video>`, with drag-scrub
@@ -146,7 +146,7 @@ export function RecordingTimeline({
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
 
-  // ── R9: frame-push recorded playback over the camstack-control channel ────
+  // ── R9: frame-push recorded playback over the dominevo-control channel ────
   const recorded = useRecordedPlayback()
   const { send: sendControl, mode: recordedMode, positionMs: recordedPositionMs } = recorded
   // Operator override: force the legacy HLS VOD path even when the control
@@ -282,7 +282,7 @@ export function RecordingTimeline({
   // surface; the per-camera source picker lives in the viewer.
   const availabilityQuery = useRecordingGetAvailability({
     deviceId,
-    provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+    provider: RECORDING_SOURCE_DOMINEVO_ADDON,
     fromMs: view.fromMs,
     toMs: view.toMs,
   })
@@ -315,7 +315,7 @@ export function RecordingTimeline({
   const [nowForCalendar] = useState(() => Date.now())
   const daysQuery = useRecordingGetDaysWithRecordings({
     deviceId,
-    provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+    provider: RECORDING_SOURCE_DOMINEVO_ADDON,
     fromMs: nowForCalendar - LATEST_LOOKBACK_MS,
     toMs: nowForCalendar,
     tzOffsetMinutes: -new Date(nowForCalendar).getTimezoneOffset(),
@@ -330,7 +330,7 @@ export function RecordingTimeline({
   const latestAvailability = useRecordingGetAvailability(
     {
       deviceId,
-      provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+      provider: RECORDING_SOURCE_DOMINEVO_ADDON,
       fromMs: latestDayWindow?.fromMs ?? 0,
       toMs: latestDayWindow?.toMs ?? 0,
     },
@@ -469,7 +469,7 @@ export function RecordingTimeline({
       try {
         const playback = await system.trpcClient.recording.getPlayback.query({
           deviceId,
-          provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+          provider: RECORDING_SOURCE_DOMINEVO_ADDON,
           fromMs,
           toMs,
         })

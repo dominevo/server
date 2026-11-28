@@ -3,7 +3,7 @@ import * as path from 'node:path'
 import type { WorkspacePaths } from './types.js'
 
 /**
- * Walk up from `cwd` until we find a camstack-server workspace root
+ * Walk up from `cwd` until we find a dominevo-server workspace root
  * (package.json with workspaces covering `packages/*`).
  */
 export function findWorkspaceRoot(cwd: string = process.cwd()): string | null {
@@ -45,7 +45,7 @@ export function requireWorkspaceRoot(cwd?: string): string {
   const root = findWorkspaceRoot(cwd)
   if (!root) {
     throw new Error(
-      'Not inside a camstack-server workspace. Run from the repo root (or a subdirectory).',
+      'Not inside a dominevo-server workspace. Run from the repo root (or a subdirectory).',
     )
   }
   return root

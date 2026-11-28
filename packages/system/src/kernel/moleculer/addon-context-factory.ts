@@ -123,10 +123,10 @@ function runtimeNodeId(runtime: ContextRuntime): string {
 }
 
 /**
- * Adapt a Moleculer ServiceBroker to the camstack-types `IClusterBroker`
+ * Adapt a Moleculer ServiceBroker to the dominevo-types `IClusterBroker`
  * structural interface so addons can consume cluster-level RPC without
  * pulling a moleculer dependency. Method signatures differ slightly
- * (Moleculer's overloads are wider than the camstack contract), so we
+ * (Moleculer's overloads are wider than the dominevo contract), so we
  * forward through a thin object instead of casting at the boundary.
  */
 function adaptBrokerToCluster(broker: ServiceBroker): IClusterBroker {
@@ -216,7 +216,7 @@ interface AddonContextOptions {
   readonly dataPlaneSink?: DataPlaneSink
   /**
    * Per-addon storage-location declarations (one inner array per addon's
-   * `camstack.addons[].storageLocations`). Surfaced on
+   * `dominevo.addons[].storageLocations`). Surfaced on
    * `ctx.kernel.listStorageLocationDeclarations` so the storage-orchestrator
    * can seed the default locations (`addons-data:default`, …) on this node.
    *

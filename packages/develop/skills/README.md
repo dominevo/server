@@ -6,11 +6,11 @@ third-party use (no private hostnames, no hub-specific ops).
 
 | Skill | File | Job |
 | --- | --- | --- |
-| `camstack-addon` | [camstack-addon.md](./camstack-addon.md) | New or extended addon |
-| `camstack-capability` | [camstack-capability.md](./camstack-capability.md) | New or changed `*.cap.ts` |
-| `camstack-secrets` | [camstack-secrets.md](./camstack-secrets.md) | Password / token / key fields |
+| `dominevo-addon` | [dominevo-addon.md](./dominevo-addon.md) | New or extended addon |
+| `dominevo-capability` | [dominevo-capability.md](./dominevo-capability.md) | New or changed `*.cap.ts` |
+| `dominevo-secrets` | [dominevo-secrets.md](./dominevo-secrets.md) | Password / token / key fields |
 | `hub-access` | [hub-access.md](./hub-access.md) | Reach a hub: `dominevo login`, the one credential |
-| `camstack-docs` | [camstack-docs.md](./camstack-docs.md) | Generated vs prose docs |
+| `dominevo-docs` | [dominevo-docs.md](./dominevo-docs.md) | Generated vs prose docs |
 | `architecture` | [architecture.md](./architecture.md) | Plugin-author architecture pointers |
 | `track-review` | [track-review.md](./track-review.md) | Find wrong-class tracks, curate the re-training set (`track_review_*` MCP tools) |
 
@@ -26,9 +26,9 @@ resolve as aliases.
 ### CLI
 
 ```bash
-# From a camstack-server checkout:
+# From a dominevo-server checkout:
 dominevo develop skills
-dominevo develop skill camstack-addon
+dominevo develop skill dominevo-addon
 
 # Scaffold / validate with the same tooling agents should call:
 dominevo develop scaffold addon my-feature --kind provider
@@ -54,4 +54,4 @@ Point the agent at this directory (or load individual `.md` files) at session
 start. Prefer CLI/MCP tools over improvising wiring.
 
 Published with `@dominevo/develop` (`skills/` in the package `files` list).
-Public docs: [Develop → MCP and skills](https://docs.camstack.com/docs/develop/mcp-and-skills).
+Public docs: [Develop → MCP and skills](https://docs.dominevo.com/docs/develop/mcp-and-skills).

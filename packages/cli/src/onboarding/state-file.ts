@@ -1,7 +1,7 @@
 /**
  * What the onboarding flow remembers on THIS machine between tool calls, before
  * a hub exists to hold anything: the last feasibility verdict. One small file,
- * `~/.camstack/onboarding.json`, mode 0600. It holds no secret and no address.
+ * `~/.dominevo/onboarding.json`, mode 0600. It holds no secret and no address.
  *
  * A file that is missing, unreadable or of another shape reads as "nothing
  * remembered" — never as a verdict.
@@ -37,7 +37,7 @@ export interface OnboardingStateStore {
   write(state: OnboardingState): boolean
 }
 
-export const ONBOARDING_STATE_FILE = path.join(os.homedir(), '.camstack', 'onboarding.json')
+export const ONBOARDING_STATE_FILE = path.join(os.homedir(), '.dominevo', 'onboarding.json')
 
 export function fileStateStore(file: string = ONBOARDING_STATE_FILE): OnboardingStateStore {
   return {

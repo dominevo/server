@@ -55,10 +55,10 @@ export function readRunnerDisplayName(
   for (const dir of addonDirs) {
     try {
       const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'))
-      const camstack: unknown =
-        typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'camstack') : null
+      const dominevo: unknown =
+        typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'dominevo') : null
       const addons: unknown =
-        typeof camstack === 'object' && camstack !== null ? Reflect.get(camstack, 'addons') : null
+        typeof dominevo === 'object' && dominevo !== null ? Reflect.get(dominevo, 'addons') : null
       if (!Array.isArray(addons)) continue
       for (const entry of addons) {
         const id: unknown =

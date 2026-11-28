@@ -2,7 +2,7 @@
 """Evaluate a candidate root detector against the baseline on a holdout.
 
     python scripts/eval/evaluate.py \\
-      --export camstack-retrain.tar \\
+      --export dominevo-retrain.tar \\
       --baseline yolov9m-640.onnx --baseline-size 640 --baseline-model-id yolov9m-640-int8 \\
       --candidate custom-640.onnx --candidate-size 640 \\
       --holdout-cameras 101,102 --out report.json
@@ -10,7 +10,7 @@
 - Ground truth: the hub's annotated export (`getRetrainExportUrl` /
   `writeRetrainArchive`), COMPLETE frames only unless --include-incomplete.
 - Both models run through the pipeline's own letterbox + YOLO decode
-  (`camstack_eval/pipeline.py`), on ONNX Runtime CPU.
+  (`dominevo_eval/pipeline.py`), on ONNX Runtime CPU.
 - Baseline floors: --baseline-floors person=0.55,... or the measured row of
   --baseline-model-id in docs/benchmarks/model-floors.json (the catalog's
   floors, D739).
@@ -29,11 +29,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from camstack_eval.classes import DETECTOR_CLASSES  # noqa: E402
-from camstack_eval.compare import compare_models, select_holdout  # noqa: E402
-from camstack_eval.dataset import load_export  # noqa: E402
-from camstack_eval.floors import FloorPolicy  # noqa: E402
-from camstack_eval.pipeline import REPO_ROOT, OnnxDetector  # noqa: E402
+from dominevo_eval.classes import DETECTOR_CLASSES  # noqa: E402
+from dominevo_eval.compare import compare_models, select_holdout  # noqa: E402
+from dominevo_eval.dataset import load_export  # noqa: E402
+from dominevo_eval.floors import FloorPolicy  # noqa: E402
+from dominevo_eval.pipeline import REPO_ROOT, OnnxDetector  # noqa: E402
 
 MODEL_FLOORS = REPO_ROOT / "docs" / "benchmarks" / "model-floors.json"
 GLOBAL_FLOORS = {"person": 0.65, "vehicle": 0.5, "animal": 0.5}

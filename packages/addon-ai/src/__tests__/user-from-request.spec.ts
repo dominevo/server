@@ -22,7 +22,7 @@ describe('readUserIdFromRequest', () => {
   })
 
   it('falls back to the session cookie', () => {
-    expect(readUserIdFromRequest(req({ cookie: `camstack_session=${jwtFor('bob')}` }))).toBe('bob')
+    expect(readUserIdFromRequest(req({ cookie: `dominevo_session=${jwtFor('bob')}` }))).toBe('bob')
   })
 
   it('prefers Authorization over Cookie — the same token the hub gate used', () => {
@@ -30,7 +30,7 @@ describe('readUserIdFromRequest', () => {
       readUserIdFromRequest(
         req({
           authorization: `Bearer ${jwtFor('alice')}`,
-          cookie: `camstack_session=${jwtFor('bob')}`,
+          cookie: `dominevo_session=${jwtFor('bob')}`,
         }),
       ),
     ).toBe('alice')

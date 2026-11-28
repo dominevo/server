@@ -103,7 +103,7 @@ async function boot(withBus: boolean): Promise<Harness> {
   }
   const ctx = {
     logger,
-    nodeDataDir: '/tmp/camstack-test-data',
+    nodeDataDir: '/tmp/dominevo-test-data',
     // Documented type boundary: only `emit` and `subscribe` are reached.
     ...(withBus ? { eventBus: bus as unknown as IEventBus } : {}),
     kernel: {

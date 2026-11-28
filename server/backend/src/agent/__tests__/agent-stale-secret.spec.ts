@@ -92,7 +92,7 @@ describe('agent.json with a stale `secret`', () => {
       { authorization: `Bearer ${STALE}` },
       { authorization: `Basic ${Buffer.from(`admin:${STALE}`).toString('base64')}` },
       { 'x-cluster-secret': STALE },
-      { 'x-camstack-secret': STALE },
+      { 'x-dominevo-secret': STALE },
     ]
     for (const url of ['/api/agent/status', '/api/agent/config', '/api/agent/processes']) {
       for (const headers of attempts) {

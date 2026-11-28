@@ -50,7 +50,7 @@ export function findManifestMetadataDrift(
       continue
     }
 
-    const addons = (pkg as { camstack?: { addons?: unknown } })?.camstack?.addons
+    const addons = (pkg as { dominevo?: { addons?: unknown } })?.dominevo?.addons
     if (!Array.isArray(addons)) continue
 
     for (const addon of addons) {

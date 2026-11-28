@@ -252,7 +252,7 @@ describe('the pages in both languages', () => {
   })
 
   it('the script (and so its CSP hash) is the same in both languages; style hash matches', () => {
-    const cancel = 'camstack://auth-callback?error=cancelled'
+    const cancel = 'dominevo://auth-callback?error=cancelled'
     const pairs = [
       [appPasskeyPage(cancel, 'en'), appPasskeyPage(cancel, 'it')],
       [
@@ -281,7 +281,7 @@ describe('the pages in both languages', () => {
   })
 
   it('no Italian page carries a leftover English sentence', () => {
-    const cancel = 'camstack://auth-callback?error=cancelled'
+    const cancel = 'dominevo://auth-callback?error=cancelled'
     const it = [
       appPasskeyPage(cancel, 'it'),
       appConfirmPage({ lang: 'it', username: 'a', token: 't', cancelHref: cancel }),

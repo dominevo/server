@@ -8,16 +8,16 @@
  * hosts this page purely as the video surface.
  *
  * Auth comes from a JWT injected by the WebView (NOT from a login form):
- * the native side sets `window.__CAMSTACK_EMBED__` BEFORE the page loads.
+ * the native side sets `window.__DOMINEVO_EMBED__` BEFORE the page loads.
  * We build a fresh `System` SDK from that `{ serverUrl, token }` — the
  * same client the admin shell uses — and reuse the REAL ui-library
  * client-offer player (`CameraStreamPlayer` + `useDeviceWebrtc`); we do
  * NOT hand-roll any WebRTC signaling.
  *
  * Contract (fixed — the WebView side depends on it exactly):
- *   IN  (set before load):  window.__CAMSTACK_EMBED__ = { serverUrl, token, deviceId, target, muted }
+ *   IN  (set before load):  window.__DOMINEVO_EMBED__ = { serverUrl, token, deviceId, target, muted }
  *   OUT (every state change): window.ReactNativeWebView?.postMessage(JSON.stringify({ type:'state', state, message? }))
- *   IN  (once mounted):     window.__camstackEmbed = { setMuted(b), setTarget(t) }
+ *   IN  (once mounted):     window.__dominevoEmbed = { setMuted(b), setTarget(t) }
  */
 import { useEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
@@ -73,8 +73,8 @@ interface EmbedStateMessage {
 
 declare global {
   interface Window {
-    __CAMSTACK_EMBED__?: unknown
-    __camstackEmbed?: {
+    __DOMINEVO_EMBED__?: unknown
+    __dominevoEmbed?: {
       setMuted: (muted: boolean) => void
       setTarget: (target: EmbedTarget) => void
     }
@@ -135,9 +135,9 @@ interface ConfigReadErr {
 type ConfigReadResult = ConfigReadOk | ConfigReadErr
 
 function readEmbedConfig(): ConfigReadResult {
-  const raw = window.__CAMSTACK_EMBED__
+  const raw = window.__DOMINEVO_EMBED__
   if (raw === undefined || raw === null) {
-    return { ok: false, error: 'window.__CAMSTACK_EMBED__ is not set' } // i18n-ignore: names a window global, shown verbatim
+    return { ok: false, error: 'window.__DOMINEVO_EMBED__ is not set' } // i18n-ignore: names a window global, shown verbatim
   }
   const parsed = embedConfigSchema.safeParse(raw)
   if (!parsed.success) {
@@ -236,7 +236,7 @@ function EmbedPlayer({ system, deviceId, initialTarget, initialMuted }: EmbedPla
   // re-points the stream (the changed `streamKey`/`key` remounts the player
   // against the new tier); `setMuted` toggles the <video> via the muted prop.
   useEffect(() => {
-    window.__camstackEmbed = {
+    window.__dominevoEmbed = {
       setMuted: (next) => setMuted(next),
       setTarget: (next) => {
         const parsed = embedTargetSchema.safeParse(next)
@@ -244,7 +244,7 @@ function EmbedPlayer({ system, deviceId, initialTarget, initialMuted }: EmbedPla
       },
     }
     return () => {
-      if (window.__camstackEmbed) delete window.__camstackEmbed
+      if (window.__dominevoEmbed) delete window.__dominevoEmbed
     }
   }, [])
 

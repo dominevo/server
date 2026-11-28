@@ -18,14 +18,14 @@ import * as Types from '@dominevo/types'
 // no-ops but stay set as a safety net.
 declare global {
   interface Window {
-    __camstackUiLibrary: typeof UiLibrary
-    __camstackSdk: typeof Sdk
-    __camstackTypes: typeof Types
+    __dominevoUiLibrary: typeof UiLibrary
+    __dominevoSdk: typeof Sdk
+    __dominevoTypes: typeof Types
   }
 }
-window.__camstackUiLibrary = UiLibrary
-window.__camstackSdk = Sdk
-window.__camstackTypes = Types
+window.__dominevoUiLibrary = UiLibrary
+window.__dominevoSdk = Sdk
+window.__dominevoTypes = Types
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

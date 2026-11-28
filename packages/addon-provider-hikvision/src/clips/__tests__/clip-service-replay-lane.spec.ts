@@ -147,8 +147,8 @@ describe('the clip service’s replay lane', () => {
     // 503 — the slot is held and will not be held long. 502 would blame the
     // camera and 404 would deny the clip; neither is true.
     expect(secondRes.answered.status).toBe(503)
-    expect(secondRes.answered.headers['x-camstack-reason-code']).toBe('replay-busy')
-    expect(secondRes.answered.headers['x-camstack-reason']).toContain('one playback session')
+    expect(secondRes.answered.headers['x-dominevo-reason-code']).toBe('replay-busy')
+    expect(secondRes.answered.headers['x-dominevo-reason']).toContain('one playback session')
     // The camera was asked ONCE. That is the whole claim.
     expect(opens).toBe(1)
 

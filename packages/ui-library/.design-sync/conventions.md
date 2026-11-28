@@ -1,7 +1,7 @@
 # Dominevo UI Library — how to build with it
 
 Dominevo is a surveillance/camera platform. Its components are real, compiled React
-components on `window.CamstackUI.*` (loaded from `_ds_bundle.js`). Build screens by
+components on `window.DominevoUI.*` (loaded from `_ds_bundle.js`). Build screens by
 composing them; style your own layout glue with the Tailwind v4 utilities below.
 
 ## Dark-first — wrap every screen
@@ -55,7 +55,7 @@ Read these before styling: the compiled stylesheet `styles.css` (and its `@impor
 
 ## Idiomatic snippet
 ```tsx
-const { Button, Card, StatusBadge } = window.CamstackUI
+const { Button, Card, StatusBadge } = window.DominevoUI
 
 function CameraTile() {
   return (

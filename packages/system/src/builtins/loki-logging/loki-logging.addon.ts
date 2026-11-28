@@ -528,7 +528,7 @@ export class LokiLoggingAddon extends BaseAddon<LokiAddonConfig> {
               labelKey: 'server:globalSettings.s_loki-logging.job.label',
               description: 'The Loki `job` label. Keep it fixed — labels are indexed.',
               descriptionKey: 'server:globalSettings.s_loki-logging.job.description',
-              default: 'camstack',
+              default: 'dominevo',
             }),
             this.field({
               type: 'text',

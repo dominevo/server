@@ -74,7 +74,7 @@ export async function beginApproval(
   const res = await hubTrpcMutation(
     server,
     'auth.cliLoginBegin',
-    { client: env.clientLabel ?? 'camstack-cli' },
+    { client: env.clientLabel ?? 'dominevo-cli' },
     BeginSchema,
     env.sessionDir ? { sessionDir: env.sessionDir } : {},
   )

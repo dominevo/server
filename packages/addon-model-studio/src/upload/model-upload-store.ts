@@ -6,7 +6,7 @@
  * actions (`beginModelUpload` / `appendModelUpload` / `commitModelUpload`).
  * Chunks are appended to a staging file; commit verifies completeness and
  * moves the artifact into the node's shared modelsDir, where the
- * `camstack-local://<modelId>/<filename>` catalog-URL convention resolves it
+ * `dominevo-local://<modelId>/<filename>` catalog-URL convention resolves it
  * by basename (see `ensureModel`) and `model-distributor` can tar it to
  * agents.
  *

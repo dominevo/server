@@ -119,7 +119,7 @@ const DROP_REQUEST_HEADERS = new Set([
   'cookie',
   'origin',
   'referer',
-  'x-camstack-dataplane-secret',
+  'x-dominevo-dataplane-secret',
   'x-forwarded-for',
   'x-forwarded-host',
   'x-forwarded-proto',

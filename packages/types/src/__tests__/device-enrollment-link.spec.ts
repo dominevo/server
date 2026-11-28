@@ -7,8 +7,8 @@ describe('device enrollment deep link', () => {
     expect(link.startsWith('dominevo://enroll?')).toBe(true)
   })
 
-  it('still reads a link minted for the previous app scheme', () => {
-    for (const scheme of ['dominevo', 'dominevo.dev', 'camstack', 'camstack.dev']) {
+  it('reads a link minted for the app and the dev client schemes', () => {
+    for (const scheme of ['dominevo', 'dominevo.dev']) {
       const link = buildDeviceEnrollmentLink({ hub: 'https://hub.example.com', code: 'c1', scheme })
       expect(parseDeviceEnrollmentLink(link), scheme).toMatchObject({ code: 'c1' })
     }

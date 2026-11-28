@@ -42,7 +42,7 @@ import { type NcOutboxEntry, rowToEntry } from '../outbox.js'
 import { resolvePruneWindows } from '../prune-windows.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
-const BASE = 'https://camstack.example.top'
+const BASE = 'https://dominevo.example.top'
 const ROUTE_PREFIX = '/addon/pipeline-analytics/nc-action'
 const SECRET = 'per-install-secret'
 const PANEL_ID = TEST_PANEL_ID

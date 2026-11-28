@@ -9,7 +9,7 @@
  *   unconditionally and does not write config. Result: a row with the right
  *   name, no configuration, `online: true`, and a provider that failed its Zod
  *   schema on `host`/`password` at every boot.
- * - **4370 `__camstack_probe_nonexistent__`** — a reservation minted by
+ * - **4370 `__dominevo_probe_nonexistent__`** — a reservation minted by
  *   `allocateDeviceId` for a stableId nobody owns, never registered, handed to
  *   a provider's restore at every boot as though it were a device
  *   (`No device class registered for restored type`).
@@ -243,7 +243,7 @@ describe('a reservation is not a device', () => {
     // nobody owns, and never register it.
     const { id: ghost } = await h.provider.allocateDeviceId({
       addonId: ADDON,
-      stableId: '__camstack_probe_nonexistent__',
+      stableId: '__dominevo_probe_nonexistent__',
     })
 
     const rows = await h.provider.listPersistedByAddon({ addonId: ADDON })

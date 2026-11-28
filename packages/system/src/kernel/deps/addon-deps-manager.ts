@@ -35,7 +35,7 @@ import {
 
 /** Resolve the node-wide data root (shared by all addon processes on a node). */
 function resolveNodeRoot(): string {
-  return process.env['DOMINEVO_DATA'] ?? process.env['DOMINEVO_DATA_DIR'] ?? 'camstack-data'
+  return process.env['DOMINEVO_DATA'] ?? process.env['DOMINEVO_DATA_DIR'] ?? 'dominevo-data'
 }
 
 // In-process coalescing: concurrent calls in the SAME process for the same
@@ -160,7 +160,7 @@ export class AddonDepsManager implements IAddonDepsManager {
 
   /**
    * The native library a requirements file says its packages need
-   * (`# camstack-native-dep: edgetpu-delegate`), staged under this node's
+   * (`# dominevo-native-dep: edgetpu-delegate`), staged under this node's
    * deps dir. Runs on every call — not only the first pip install — so a
    * node whose pip marker predates the line still gets the library. A
    * platform without a build answers `unavailable` (logged, not thrown); a

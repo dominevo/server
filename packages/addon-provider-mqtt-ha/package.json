@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "mqtt",
     "home-assistant",
     "import",
@@ -17,7 +17,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-mqtt-ha"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -30,7 +30,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "MQTT Discovery",
     "addons": [
       {

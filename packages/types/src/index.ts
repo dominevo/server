@@ -1157,7 +1157,7 @@ export {
   subKindsOf,
 } from './catalogs/event-taxonomy.js'
 export {
-  bundledCamstack,
+  bundledDominevo,
   DISPLAY_PRESETS,
   formatPaletteViolations,
   mergeOverrides,
@@ -2581,16 +2581,16 @@ export {
   localizeConfigTree,
   splitTranslationRef,
 } from './i18n/translation.js'
-export type { ErrorI18nPayload } from './i18n/camstack-error.js'
+export type { ErrorI18nPayload } from './i18n/dominevo-error.js'
 export {
-  CamstackError,
+  DominevoError,
   ErrorCodeSchema,
   ErrorI18nPayloadSchema,
   FORBIDDEN_MESSAGE_PREFIX,
   forbiddenError,
   readErrorI18n,
   userError,
-} from './i18n/camstack-error.js'
+} from './i18n/dominevo-error.js'
 // ── Timelapse rules (standalone scheduled producer — NOT a cap) ──────
 export {
   assertTimelapseCadences,

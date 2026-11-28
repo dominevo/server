@@ -14,7 +14,7 @@ import { promisify } from 'node:util'
 import { parseAcceleratorFactsJson, type AcceleratorCompute } from '@dominevo/types'
 
 /** Same name `accelerator_facts.FACTS_FILENAME` writes under the system temp dir. */
-export const ACCELERATOR_FACTS_FILENAME = 'camstack-accelerator-facts.json'
+export const ACCELERATOR_FACTS_FILENAME = 'dominevo-accelerator-facts.json'
 
 /** OpenVINO import is a few seconds; past this the estimate waits for the pool's file. */
 export const ACCELERATOR_FACTS_TIMEOUT_MS = 8_000

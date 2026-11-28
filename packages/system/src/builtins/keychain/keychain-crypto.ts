@@ -10,8 +10,8 @@
  *            AES-256-GCM under the DEK, AAD = the ref — a ciphertext copied
  *            onto another ref does not authenticate.
  *   DEK:     kw1.<b64 iv>.<b64 tag>.<b64 ciphertext>
- *            AES-256-GCM under the KEK, AAD = `camstack-keychain-dek:<keyId>`.
- *   KEK id:  HMAC-SHA256(KEK, "camstack-keychain-v1"), hex — the fingerprint
+ *            AES-256-GCM under the KEK, AAD = `dominevo-keychain-dek:<keyId>`.
+ *   KEK id:  HMAC-SHA256(KEK, "dominevo-keychain-v1"), hex — the fingerprint
  *            stored next to the wrapped DEK, so a wrong master key is NAMED
  *            (`wrong-key`) instead of surfacing as a decrypt failure per value.
  *
@@ -31,7 +31,7 @@ const IV_BYTES = 12
 const TAG_BYTES = 16
 const VALUE_PREFIX = 'ck1'
 const WRAP_PREFIX = 'kw1'
-const FINGERPRINT_LABEL = 'camstack-keychain-v1'
+const FINGERPRINT_LABEL = 'dominevo-keychain-v1'
 
 /** 32 fresh random bytes — a master or a data key. */
 export function generateKey(): Buffer {
@@ -108,7 +108,7 @@ function open(
 }
 
 function dekAad(keyId: string): string {
-  return `camstack-keychain-dek:${keyId}`
+  return `dominevo-keychain-dek:${keyId}`
 }
 
 /** Wrap a data key under a master key. */

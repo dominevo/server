@@ -45,7 +45,7 @@ import { addonNameIndex } from './log-stream-names'
 import { OptionSelect } from './option-select'
 
 /** The host's session token, as every admin-side data-plane fetch reads it. */
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 export type LogExportFetch = (url: string) => Promise<Blob>
 

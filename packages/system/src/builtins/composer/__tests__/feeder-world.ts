@@ -389,7 +389,7 @@ export async function buildWorld(opts: WorldOptions = {}): Promise<World> {
   }
   const supervisor = new BlockSupervisor({
     nodeId: HUB,
-    root: path.join(os.tmpdir(), 'camstack-feeder-e2e-unused'),
+    root: path.join(os.tmpdir(), 'dominevo-feeder-e2e-unused'),
     store: blocks,
     host: IDLE_HOST,
     compile: async () => ({ ok: false, error: 'unreachable: no code block is stored' }),

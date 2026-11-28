@@ -100,7 +100,7 @@ function stableStringify(value) {
   return `{${body}}`;
 }
 
-function starCamstackDeps(section) {
+function starDominevoDeps(section) {
   const next = {};
   for (const [name, spec] of Object.entries(section)) {
     next[name] = name.startsWith("@dominevo/") ? "*" : spec;
@@ -114,12 +114,12 @@ export function normalisePackageJsonText(text) {
   const next = { ...parsed, version: VERSION_PLACEHOLDER };
   for (const section of DEP_SECTIONS) {
     if (parsed[section] !== undefined)
-      next[section] = starCamstackDeps(parsed[section]);
+      next[section] = starDominevoDeps(parsed[section]);
   }
   return stableStringify(next);
 }
 
-export function embeddedCamstackVersions(files) {
+export function embeddedDominevoVersions(files) {
   const found = [];
   const patterns = [
     /@dominevo\/[a-z0-9-]+[^@]{0,240}?version:\s*["'](\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)["']/g,
@@ -219,7 +219,7 @@ export function stripHostProvidedRuntimeImport(text) {
  */
 const TYPES_REGION =
   /\/\/#region [^\n]*\btypes\/dist\/[^\n]*\n[\s\S]*?\/\/#endregion[ \t]*\r?\n?/g;
-const TYPES_SHIM_PATH = /_camstack_mf_\d+_types__loadShare__/;
+const TYPES_SHIM_PATH = /_dominevo_mf_\d+_types__loadShare__/;
 
 export function stripEmbeddedTypes(rel, text) {
   if (TYPES_SHIM_PATH.test(rel))

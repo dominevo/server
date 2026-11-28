@@ -52,7 +52,7 @@ describe('check-addon-install-links', () => {
   it('reads capability names from string and object entries', () => {
     expect(
       declaredCapabilitiesOf({
-        camstack: { addons: [{ capabilities: ['a', { name: 'b' }] }, {}] },
+        dominevo: { addons: [{ capabilities: ['a', { name: 'b' }] }, {}] },
       }),
     ).toEqual(['a', 'b'])
   })

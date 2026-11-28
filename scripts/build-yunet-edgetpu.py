@@ -7,9 +7,9 @@
 
 produces, under ``<work>/stage/faceDetection/yunet/tflite/``:
 
-    camstack-yunet-2023mar_int8.tflite      full-integer CPU graph (the compiler's input;
+    dominevo-yunet-2023mar_int8.tflite      full-integer CPU graph (the compiler's input;
                                             what every co-compiled set is built from)
-    camstack-yunet-2023mar_edgetpu.tflite   the same graph, Edge TPU compiled alone
+    dominevo-yunet-2023mar_edgetpu.tflite   the same graph, Edge TPU compiled alone
 
 plus the evidence D710 asks for in ``<work>/report.json`` (op mapping, on-chip
 memory alone and co-compiled with the root SSD, parity) and the fixture
@@ -19,7 +19,7 @@ faceDetection/yunet``.
 
 SOURCE
 ------
-The published ``camstack-yunet-2023mar.onnx`` (built by build-yunet-model.py,
+The published ``dominevo-yunet-2023mar.onnx`` (built by build-yunet-model.py,
 pinned by sha256 below). Its input contract is baked in: RGB float [0,1] NCHW
 in, ``Mul(255)`` + ``Gather([2,1,0])`` to the upstream BGR 0..255 (D645).
 
@@ -85,11 +85,11 @@ _FIXTURE = _PY / "postprocessors" / "testdata" / "yunet_int8_outputs.json"
 _FIXTURE_IMAGE = _REPO / "packages" / "addon-pipeline" / "assets" / "reference-images" / "3-persons.jpg"
 
 _HF = "https://huggingface.co/Dominevo/dominevo-models/resolve/main/faceDetection/yunet"
-SRC_ONNX = (f"{_HF}/onnx/camstack-yunet-2023mar.onnx", "camstack-yunet-2023mar.onnx",
+SRC_ONNX = (f"{_HF}/onnx/dominevo-yunet-2023mar.onnx", "dominevo-yunet-2023mar.onnx",
             "55df63fd5a5128903ee2b6dd4315aa82979be9a1d6cf83cc154b74cd4bd2c42f", 233_080)
 
 FOLDER = "faceDetection/yunet"
-NAME = "camstack-yunet-2023mar"
+NAME = "dominevo-yunet-2023mar"
 SIZE = 640
 OUTPUTS = [f"{k}_{s}" for k in ("cls", "obj", "bbox", "kps") for s in (8, 16, 32)]
 STEP_GATE = 0.85  # model-catalogs.ts yunet-2023mar.defaultConfidence (D662)

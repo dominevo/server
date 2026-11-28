@@ -28,7 +28,7 @@ import {
 } from './sqlite-restore.js'
 
 /** Path of the manifest file embedded inside every archive. */
-const ARCHIVE_MANIFEST_NAME = '.camstack-backup-manifest.json'
+const ARCHIVE_MANIFEST_NAME = '.dominevo-backup-manifest.json'
 
 const RESTORE_MARKER_FILE = '.pending-restore.json'
 

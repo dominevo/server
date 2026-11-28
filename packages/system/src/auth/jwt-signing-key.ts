@@ -44,7 +44,7 @@ export class JwtSigningKeyUnavailableError extends Error {
   constructor(readonly reason: string) {
     super(
       `sessions are unavailable: the session signing key could not be read from the keychain (${reason}). ` +
-        'Unlock the keychain (Data → Secrets, or fix the mounted key at /run/secrets/camstack-master-key and restart).',
+        'Unlock the keychain (Data → Secrets, or fix the mounted key at /run/secrets/dominevo-master-key and restart).',
     )
     this.name = 'JwtSigningKeyUnavailableError'
   }
@@ -55,7 +55,7 @@ export interface JwtSigningKeySource {
   current(): string
 }
 
-const SLOT = Symbol.for('camstack.auth.jwt-signing-key')
+const SLOT = Symbol.for('dominevo.auth.jwt-signing-key')
 const NOT_LOADED: JwtSigningKeyState = { state: 'unavailable', reason: 'not-loaded' }
 
 function isState(value: unknown): value is JwtSigningKeyState {

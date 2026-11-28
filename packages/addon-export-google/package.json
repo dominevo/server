@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Google Home Export — hub-side smart-home fulfillment (SYNC / QUERY / EXECUTE / DISCONNECT) for the non-camera fleet, served over the hub's own OAuth account link. No Google credential is stored, sent or required.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "google",
     "google-home",
     "smart-home"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-export-google"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -29,7 +29,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Google Home Export",
     "addons": [
       {

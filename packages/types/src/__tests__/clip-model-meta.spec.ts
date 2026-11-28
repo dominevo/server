@@ -10,7 +10,7 @@ const meta = {
   textModelId: 'siglip2-b16-224-text',
   embeddingDim: 768,
   vectorIndex: 'object-clip-siglip2-b16-224',
-  tokenizerFile: 'camstack-siglip2-b16-224-tokenizer.json',
+  tokenizerFile: 'dominevo-siglip2-b16-224-tokenizer.json',
   contextLength: 64,
   padId: 0,
   searchMinScore: 0.1,

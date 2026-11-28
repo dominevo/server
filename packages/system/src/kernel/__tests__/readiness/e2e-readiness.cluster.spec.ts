@@ -159,7 +159,7 @@ describe('Readiness E2E — real Moleculer TCP (hub + agent)', () => {
     )
 
     // Register the $event-bus service on both brokers BEFORE start
-    // so the `camstack.evt.*` broadcasts reach every subscriber
+    // so the `dominevo.evt.*` broadcasts reach every subscriber
     // as soon as TCP discovery completes. If we defer to first
     // `createAddonContext` call (post-start), initial broadcasts may be
     // dropped until the next Moleculer heartbeat.
@@ -265,7 +265,7 @@ describe('Readiness E2E — real Moleculer TCP (hub + agent)', () => {
       }),
     )
     // Register the $event-bus service on both brokers BEFORE start
-    // so the `camstack.evt.*` broadcasts reach every subscriber
+    // so the `dominevo.evt.*` broadcasts reach every subscriber
     // as soon as TCP discovery completes. If we defer to first
     // `createAddonContext` call (post-start), initial broadcasts may be
     // dropped until the next Moleculer heartbeat.
@@ -334,7 +334,7 @@ describe('Readiness E2E — real Moleculer TCP (hub + agent)', () => {
       }),
     )
     // Register the $event-bus service on both brokers BEFORE start
-    // so the `camstack.evt.*` broadcasts reach every subscriber
+    // so the `dominevo.evt.*` broadcasts reach every subscriber
     // as soon as TCP discovery completes. If we defer to first
     // `createAddonContext` call (post-start), initial broadcasts may be
     // dropped until the next Moleculer heartbeat.
@@ -416,7 +416,7 @@ describe('Readiness E2E — real Moleculer TCP (hub + agent)', () => {
       }),
     )
     // Register the $event-bus service on both brokers BEFORE start
-    // so the `camstack.evt.*` broadcasts reach every subscriber
+    // so the `dominevo.evt.*` broadcasts reach every subscriber
     // as soon as TCP discovery completes. If we defer to first
     // `createAddonContext` call (post-start), initial broadcasts may be
     // dropped until the next Moleculer heartbeat.
@@ -501,7 +501,7 @@ describe('Readiness E2E — real Moleculer TCP (hub + agent)', () => {
       }),
     )
     // Register the $event-bus service on both brokers BEFORE start
-    // so the `camstack.evt.*` broadcasts reach every subscriber
+    // so the `dominevo.evt.*` broadcasts reach every subscriber
     // as soon as TCP discovery completes. If we defer to first
     // `createAddonContext` call (post-start), initial broadcasts may be
     // dropped until the next Moleculer heartbeat.

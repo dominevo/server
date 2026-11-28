@@ -44,7 +44,7 @@ export class AddonBridgeService {
     // This ensures install/uninstall works even before onModuleInit completes.
     try {
       const kernel = require('@dominevo/server/system') as typeof import('@dominevo/server/system')
-      const dataDir = process.env.DOMINEVO_DATA ?? 'camstack-data'
+      const dataDir = process.env.DOMINEVO_DATA ?? 'dominevo-data'
       const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
       this.installer = new kernel.AddonInstaller({ addonsDir })
       kernel.ensureDir(addonsDir)
@@ -62,7 +62,7 @@ export class AddonBridgeService {
 
       this.loader = new kernel.AddonLoader(this.logger.child('AddonLoader'))
 
-      const dataDir = process.env.DOMINEVO_DATA ?? 'camstack-data'
+      const dataDir = process.env.DOMINEVO_DATA ?? 'dominevo-data'
       const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
       await this.loader.loadFromDirectory(addonsDir)
 
@@ -117,7 +117,7 @@ export class AddonBridgeService {
     const kernel = await import('@dominevo/server/system')
     this.loader = new kernel.AddonLoader(this.logger.child('AddonLoader'))
 
-    const dataDir = process.env.DOMINEVO_DATA ?? 'camstack-data'
+    const dataDir = process.env.DOMINEVO_DATA ?? 'dominevo-data'
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
     await this.loader.loadFromDirectory(addonsDir)
 

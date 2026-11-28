@@ -122,7 +122,7 @@ def compile_jobs(compiler: str, work: Path, inputs: list[Path], jobs: list[tuple
     if not compiler.startswith("lima:"):
         raise SystemExit(f"unknown --compiler {compiler!r} (docker | lima:<instance>)")
     vm = compiler.split(":", 1)[1]
-    vm_work = f"/tmp/camstack-edgetpu-{work.name}"
+    vm_work = f"/tmp/dominevo-edgetpu-{work.name}"
     shell = ["limactl", "shell", "--workdir", "/", vm]
     subprocess.run([*shell, "bash", "-c", f"rm -rf {vm_work} && mkdir -p {vm_work}"], check=True)
     for item in [work / _BIN, *inputs]:

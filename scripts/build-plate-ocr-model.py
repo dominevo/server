@@ -7,9 +7,9 @@
 
 Produces, under ``<work-dir>/stage/plateRecognition/cct-s-v2-global``:
 
-    onnx/camstack-cct-s-v2-global.onnx           (fp32, ~5 MB)
-    openvino/camstack-cct-s-v2-global.{xml,bin}  (fp32, ~5 MB)
-    coreml/camstack-cct-s-v2-global.mlpackage    (fp32, ~5 MB)
+    onnx/dominevo-cct-s-v2-global.onnx           (fp32, ~5 MB)
+    openvino/dominevo-cct-s-v2-global.{xml,bin}  (fp32, ~5 MB)
+    coreml/dominevo-cct-s-v2-global.mlpackage    (fp32, ~5 MB)
 
 SOURCE — MIT code, weights published as that repo's own release assets
 ---------------------------------------------------------------------
@@ -72,7 +72,7 @@ SRC_URL = f"{BASE}/cct_s_v2_global.onnx"
 SRC_SHA256 = "384bbbd2cea3ef54761d3df70822ef3a349ee1a112aeafddbe0e3ba06bc6e47b"
 SRC_BYTES = 5_262_230
 CONFIG_URL = f"{BASE}/cct_s_v2_global_plate_config.yaml"
-NAME = "camstack-cct-s-v2-global"
+NAME = "dominevo-cct-s-v2-global"
 IN_H, IN_W = 64, 128
 # Batch is exported static at 1. NOT because this model is special — the defence
 # that matters lives at the LOAD, not here: `_static_batch_required` /
@@ -171,7 +171,7 @@ def _strip_rescale(src: Path, dst: Path) -> None:
     del graph.value_info[:]
     graph.value_info.extend(keep)
 
-    model.producer_name = "camstack"
+    model.producer_name = "dominevo"
     model.doc_string = (
         "fast-plate-ocr cct-s-v2-global (ankandrew, MIT). Input `input`: RGB NHWC "
         "float32 in [0,1] (the Dominevo pool's /255 tensor); upstream's uint8 Cast + "

@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 describe('catalogue against this workspace', () => {
   const root = findWorkspaceRoot(HERE)
   if (!root) {
-    throw new Error('expected to run inside camstack-server workspace')
+    throw new Error('expected to run inside dominevo-server workspace')
   }
 
   it('lists addon packages including smtp-nodemailer', () => {

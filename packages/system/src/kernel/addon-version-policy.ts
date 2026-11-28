@@ -57,7 +57,7 @@ export function isPrereleaseAhead(installed: string, target: string): boolean {
  * `installed === null` with a known target is a first install of that target.
  *
  * `unmet` is what the TARGET declares and this node does not meet (computed by
- * the caller from the target's `camstack.requires`). A move that would happen
+ * the caller from the target's `dominevo.requires`). A move that would happen
  * is held and says why; a node that is already on the target has nothing to hold.
  * A prerelease installed ahead of a registry target is never moved down.
  */

@@ -4,14 +4,14 @@
  * payload shape the receiver already parses (`ZENTIK_EXPO`).
  *
  * The receiver URL carries its own access code, so it is never in the repo: it
- * is read from a 0600 file (`~/.camstack/zentik-ota-url`). No file, no
+ * is read from a 0600 file (`~/.dominevo/zentik-ota-url`). No file, no
  * notification — a ship never fails because the announcement could not go out.
  */
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-export const OTA_NOTIFY_URL_FILE = path.join(os.homedir(), '.camstack', 'zentik-ota-url')
+export const OTA_NOTIFY_URL_FILE = path.join(os.homedir(), '.dominevo', 'zentik-ota-url')
 const NOTIFY_TIMEOUT_MS = 10_000
 
 /** The notes of one version from `whats-new.ts`, in one language; [] when absent. */

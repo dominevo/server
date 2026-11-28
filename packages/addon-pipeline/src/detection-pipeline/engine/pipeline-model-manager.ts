@@ -47,7 +47,7 @@ export class StepVariantLoadError extends Error {
   readonly modelId: string
   readonly poolIndex: number
   readonly reason: string | null
-  /** The model's file stem as the pool names it (`camstack-yunet-2023mar`). */
+  /** The model's file stem as the pool names it (`dominevo-yunet-2023mar`). */
   readonly poolModel: string | null
 
   constructor(stepId: string, modelId: string, poolIndex: number, cause: unknown) {

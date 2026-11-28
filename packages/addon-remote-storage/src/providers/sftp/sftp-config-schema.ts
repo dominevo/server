@@ -118,7 +118,7 @@ export const SFTP_CONFIG_SCHEMA: ConfigUISchema = {
           description: 'Absolute remote directory where files are written. Created if missing.',
           descriptionKey: 'remote-storage:sftp.s_storage.basePath.description',
           required: true,
-          placeholder: '/srv/backups/camstack',
+          placeholder: '/srv/backups/dominevo',
         },
       ],
     },

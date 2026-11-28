@@ -100,7 +100,7 @@ function isCommitted(value: unknown): value is { readonly brokerId: string } {
 }
 
 function headers(): Record<string, string> {
-  const token = localStorage.getItem('camstack_admin_token') ?? ''
+  const token = localStorage.getItem('dominevo_admin_token') ?? ''
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,

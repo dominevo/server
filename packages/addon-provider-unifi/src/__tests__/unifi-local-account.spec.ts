@@ -171,7 +171,7 @@ function accountClient(worker: FakeWorker, written: string[] = []): UnifiAiounif
   return new UnifiAiounifiClient({
     host: 'console.example',
     port: 443,
-    username: 'camstack',
+    username: 'dominevo',
     password: PASSWORD,
     site: 'default',
     allowSelfSigned: false,
@@ -189,7 +189,7 @@ describe('a local account through the aiounifi worker', () => {
     const connect = worker.seen.find((r) => r['op'] === 'connect')
     expect(connect).toMatchObject({
       passwordFile: PASSWORD_FILE,
-      username: 'camstack',
+      username: 'dominevo',
     })
     expect(JSON.stringify(worker.seen)).not.toContain(PASSWORD)
   })
@@ -240,7 +240,7 @@ describe('a local account through the aiounifi worker', () => {
       name: 'UniFi',
       connection: settingsToConnection({
         host: 'console.example',
-        username: 'camstack',
+        username: 'dominevo',
         password: PASSWORD,
       }),
       logger: quiet,
@@ -273,7 +273,7 @@ describe('a local account through the aiounifi worker', () => {
       name: 'UniFi',
       connection: settingsToConnection({
         host: 'console.example',
-        username: 'camstack',
+        username: 'dominevo',
         password: PASSWORD,
       }),
       logger: quiet,
@@ -426,7 +426,7 @@ describe('the connection test with a local account', () => {
   }
   const account = {
     host: 'console.example',
-    username: 'camstack',
+    username: 'dominevo',
     password: PASSWORD,
   }
 

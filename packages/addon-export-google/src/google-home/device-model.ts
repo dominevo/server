@@ -1,5 +1,5 @@
 /**
- * camstack device → Google Home `SyncDevice`.
+ * dominevo device → Google Home `SyncDevice`.
  *
  * Pure: everything it needs arrives in `ExportableDeviceFacts`, so the whole
  * projection is testable without a hub. The I/O that gathers those facts lives
@@ -123,7 +123,7 @@ export function buildSyncDevice(facts: ExportableDeviceFacts): SyncDevice | null
 }
 
 /**
- * camstack device kinds the `device-export` picker should offer. Derived from
+ * dominevo device kinds the `device-export` picker should offer. Derived from
  * the same catalog rather than hand-listed, so a new trait row widens the
  * picker in the same commit that makes the trait work.
  *

@@ -47,7 +47,7 @@ export const SECRET_MASK_PLACEHOLDER = '••••••••'
 const REVEAL_ERROR_MS = 5_000
 
 const SecretRevealContext = createSharedContext<SecretRevealFn | null>(
-  'camstack:secret-reveal',
+  'dominevo:secret-reveal',
   null,
 )
 

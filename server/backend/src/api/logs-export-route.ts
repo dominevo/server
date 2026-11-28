@@ -143,7 +143,7 @@ export async function collectLogExport(args: CollectLogExportArgs): Promise<LogE
 
 function attachmentStem(request: LogExportRequest): string {
   const stamp = new Date(request.until).toISOString().replace(/[:.]/g, '-')
-  return `camstack-logs-${stamp}`
+  return `dominevo-logs-${stamp}`
 }
 
 export function registerLogsExportRoute(

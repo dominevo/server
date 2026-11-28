@@ -31,7 +31,7 @@ function start(): void {
       activeVersion: 'DOMINEVO_SERVER_ACTIVE_VERSION',
       killSwitch: 'DOMINEVO_SERVER_ROOT',
     },
-    dataDir: path.resolve(process.env['DOMINEVO_DATA'] ?? 'camstack-data'),
+    dataDir: path.resolve(process.env['DOMINEVO_DATA'] ?? 'dominevo-data'),
     seedEntry: path.join(__dirname, 'launcher.js'),
     starterDir: __dirname,
     // The launcher is CJS (tsc build) — a plain require keeps the starter

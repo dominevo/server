@@ -4523,7 +4523,7 @@ export default class PipelineAnalyticsAddon
           access: planeAccess('event-media'),
           // An events share link may fetch its thumbnails here; the
           // handler refuses any blob whose camera is outside the scope the hub
-          // puts in `x-camstack-share-devices` (EVENTS-EMBED.md §7).
+          // puts in `x-dominevo-share-devices` (EVENTS-EMBED.md §7).
           share: ['events-view'],
           handler,
         })) ?? null

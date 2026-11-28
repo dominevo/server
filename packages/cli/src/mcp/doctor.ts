@@ -65,12 +65,12 @@ function nodeCheck(version: string): DoctorCheck {
     label: 'Node.js version',
     status: 'fail',
     detail: `${version} is older than the required ${MIN_NODE_MAJOR}`,
-    fix: `Install Node.js ${MIN_NODE_MAJOR} or newer, then reinstall: npm install -g camstack@latest`,
+    fix: `Install Node.js ${MIN_NODE_MAJOR} or newer, then reinstall: npm install -g dominevo@latest`,
   }
 }
 
 async function versionCheck(deps: DoctorDeps): Promise<DoctorCheck> {
-  const latest = await latestOnNpm('camstack', deps.fetch)
+  const latest = await latestOnNpm('dominevo', deps.fetch)
   if (latest.latest === null) {
     return {
       id: 'version',
@@ -85,7 +85,7 @@ async function versionCheck(deps: DoctorDeps): Promise<DoctorCheck> {
       label: 'CLI version',
       status: 'fail',
       detail: `${deps.cliVersion} installed, ${latest.latest} is on npm`,
-      fix: 'npm install -g camstack@latest, then restart the MCP in your client (OpenCode and similar keep the old process).',
+      fix: 'npm install -g dominevo@latest, then restart the MCP in your client (OpenCode and similar keep the old process).',
     }
   }
   return {

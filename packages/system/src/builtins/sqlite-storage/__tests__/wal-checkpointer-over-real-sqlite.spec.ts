@@ -88,7 +88,7 @@ afterEach(async () => {
 async function openSettingsConnection(): Promise<{ db: Database.Database; dbPath: string }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'wal-checkpointer-'))
   tmpDirs.push(dir)
-  const dbPath = path.join(dir, 'camstack.db')
+  const dbPath = path.join(dir, 'dominevo.db')
   const db = new Database(dbPath)
   openDbs.push(db)
   db.pragma('journal_mode = WAL')

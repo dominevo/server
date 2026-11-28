@@ -4,7 +4,7 @@
  *
  * ── The bug class this prevents ────────────────────────────────────────────
  * A storage-location KIND (`recordings`, `backups`, `eventMedia`, …) is
- * declared in an addon's `package.json` under `camstack.storageLocations`. The
+ * declared in an addon's `package.json` under `dominevo.storageLocations`. The
  * service that owns the kind reaches its bytes in one of two ways, and the
  * difference decides which providers may back it:
  *
@@ -53,7 +53,7 @@ const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
 const FALLBACK_ACCESS = 'local-path'
 const VALID_ACCESS: readonly string[] = ['local-path', 'cap-mediated']
 
-/** Directories that can contain a package with a camstack manifest. */
+/** Directories that can contain a package with a dominevo manifest. */
 const PACKAGE_ROOTS = ['packages', 'server', 'apps']
 
 interface FoundDeclaration {
@@ -79,9 +79,9 @@ function readManifest(pkgJsonPath: string): unknown {
 function collectFrom(pkgJsonPath: string, violations: string[]): FoundDeclaration[] {
   const manifest = readManifest(pkgJsonPath)
   if (!isRecord(manifest)) return []
-  const camstack = manifest['camstack']
-  if (!isRecord(camstack)) return []
-  const addons = camstack['addons']
+  const dominevo = manifest['dominevo']
+  if (!isRecord(dominevo)) return []
+  const addons = dominevo['addons']
   if (!Array.isArray(addons)) return []
 
   const relative = path.relative(ROOT, pkgJsonPath)

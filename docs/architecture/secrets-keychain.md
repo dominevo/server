@@ -85,7 +85,7 @@ keychain stores strings. Hidden state an addon writes itself is declared in
   ciphertext copied onto another ref does not decrypt. Rotating the KEK
   re-wraps one row.
 - **Master key** ([D788](../decisions/adr-0788-the-keychain-master-key-location-is-configuration-never-an-environment-variable.md)):
-  the file `/run/secrets/camstack-master-key` when it exists (mounted by the
+  the file `/run/secrets/dominevo-master-key` when it exists (mounted by the
   operator, read-only for Dominevo; `.previous` beside it unlocks only) → the
   desktop app's OS keychain → `<dataDir>/.keychain/master.key`. Fixed paths
   ([D991](../decisions/adr-0991-the-external-keychain-key-is-a-fixed-mounted-path.md)),

@@ -78,7 +78,7 @@ function reply(child: FakeChild, reqId: number, payload: Record<string, unknown>
 const pools: import('../shared-inference-pool.js').SharedInferencePool[] = []
 
 const MODEL = {
-  path: '/data/models/openvino/camstack-yolov9m-320-int8.xml',
+  path: '/data/models/openvino/dominevo-yolov9m-320-int8.xml',
   inputSize: 320,
   preprocessMode: 'letterbox',
   postprocessor: 'yolo',
@@ -129,13 +129,13 @@ describe('a native-load-crashed answer refuses the model and keeps the worker', 
       index: 3,
       status: 'error',
       reason: 'native-load-crashed',
-      modelId: 'camstack-yolov9m-320-int8',
+      modelId: 'dominevo-yolov9m-320-int8',
       error:
-        'OpenVINO model camstack-yolov9m-320-int8.xml crashes the native compiler on device=gpu',
+        'OpenVINO model dominevo-yolov9m-320-int8.xml crashes the native compiler on device=gpu',
     })
     await expect(load).rejects.toMatchObject({
       reason: 'native-load-crashed',
-      model: 'camstack-yolov9m-320-int8',
+      model: 'dominevo-yolov9m-320-int8',
     })
 
     expect(child.kill).not.toHaveBeenCalled()

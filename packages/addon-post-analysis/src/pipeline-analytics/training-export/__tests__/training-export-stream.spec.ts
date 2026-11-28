@@ -90,7 +90,7 @@ describe('streamDataset — the archive a training pipeline receives', () => {
     })
 
     expect(result.filesWritten).toBe(1)
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-export-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-export-'))
     try {
       const archive = join(dir, 'out.tar')
       writeFileSync(archive, Buffer.concat(sink.chunks))
@@ -128,7 +128,7 @@ describe('streamDataset — the archive a training pipeline receives', () => {
       ...noPacing,
     })
 
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-export-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-export-'))
     try {
       const archive = join(dir, 'out.tar')
       writeFileSync(archive, Buffer.concat(sink.chunks))
@@ -306,7 +306,7 @@ describe('buildManifest', () => {
 
     const manifest = JSON.parse(buildManifest(plan).toString('utf8'))
 
-    expect(manifest.format).toBe('camstack-training-export')
+    expect(manifest.format).toBe('dominevo-training-export')
     expect(manifest.tracks[0].label).toBe('postino')
     expect(manifest.tracks[0].files[0].path).toBe('tracks/101/t1/keyFrame.jpg')
     expect(buildManifest(plan).toString('utf8')).not.toContain('mediaKey')

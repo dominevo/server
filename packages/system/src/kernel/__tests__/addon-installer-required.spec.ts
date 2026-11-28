@@ -3,7 +3,7 @@
  *
  * The list now serves a single purpose: BOOTSTRAP-INSTALL on first
  * boot. Runtime uninstall protection has moved to manifest-driven
- * flags (`camstack.addons[N].protected: true`); see
+ * flags (`dominevo.addons[N].protected: true`); see
  * `AddonRegistryService.isPackageProtected()`. The cross-check
  * between the two systems is enforced by the third test below.
  *
@@ -41,7 +41,7 @@ interface PackageJson {
   readonly keywords?: readonly string[]
   readonly dependencies?: Record<string, string>
   readonly peerDependencies?: Record<string, string>
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly agentOnlyBootstrapAddons?: readonly string[]
     readonly agentBootstrapAddons?: readonly string[]
   }
@@ -89,11 +89,11 @@ function listBackendAddonDeps(): readonly string[] {
   // Agent-only bootstrap addons (carried in the closure for agent-role seeding
   // only, e.g. @dominevo/addon-agent-ui) are excluded from the HUB bootstrap
   // set — mirror `AddonInstaller.deriveBootstrapList`'s exclusion here.
-  const agentOnly = new Set(backend.camstack?.agentOnlyBootstrapAddons ?? [])
+  const agentOnly = new Set(backend.dominevo?.agentOnlyBootstrapAddons ?? [])
   return Object.keys(all).filter((n) => n.startsWith('@dominevo/addon-') && !agentOnly.has(n))
 }
 
-interface CamstackAddonEntry {
+interface DominevoAddonEntry {
   readonly id?: string
   readonly protected?: boolean
 }
@@ -101,8 +101,8 @@ interface CamstackAddonEntry {
 function packageHasProtectedAddon(packageDir: string): boolean {
   const pkgJsonPath = path.join(packageDir, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) return false
-  const raw = readJson<{ camstack?: { addons?: readonly CamstackAddonEntry[] } }>(pkgJsonPath)
-  const addons = raw.camstack?.addons ?? []
+  const raw = readJson<{ dominevo?: { addons?: readonly DominevoAddonEntry[] } }>(pkgJsonPath)
+  const addons = raw.dominevo?.addons ?? []
   return addons.some((a) => a.protected === true)
 }
 
@@ -144,11 +144,11 @@ describe('AddonInstaller.REQUIRED_PACKAGES coherence', () => {
     expect(missing).toEqual([])
   })
 
-  it('AGENT_PACKAGES is exactly server/backend package.json camstack.agentBootstrapAddons plus @dominevo/server/system', () => {
+  it('AGENT_PACKAGES is exactly server/backend package.json dominevo.agentBootstrapAddons plus @dominevo/server/system', () => {
     // Post-consolidation the agent boots the SAME `@dominevo/server` closure,
     // so its bootstrap set is the backend manifest's `agentBootstrapAddons`
     // field (single source of truth — the separate agent meta-package is gone).
-    const agentBootstrapAddons = backendPackage().camstack?.agentBootstrapAddons ?? []
+    const agentBootstrapAddons = backendPackage().dominevo?.agentBootstrapAddons ?? []
     const agent = [...AddonInstaller.AGENT_PACKAGES].toSorted()
     // Same bootstrap contract as the hub: the declared addons PLUS @dominevo/server/system.
     const expected = [...agentBootstrapAddons, '@dominevo/server'].toSorted()

@@ -1,4 +1,4 @@
-"""``python -m camstack_train run|dataset``.
+"""``python -m dominevo_train run|dataset``.
 
 ``run``: one job. The hub's provider starts the container with
 ``--job /data/job.json --dataset /data/dataset.tar --out /data/out --cache /cache``.
@@ -22,7 +22,7 @@ from .spec import job_key_of, load_job
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="camstack_train", description="Dominevo detector trainer")
+    parser = argparse.ArgumentParser(prog="dominevo_train", description="Dominevo detector trainer")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="run one training job")
     run.add_argument("--job", type=Path, required=True)
@@ -45,7 +45,7 @@ def _run(args: argparse.Namespace, deps: Optional[Deps]) -> int:
         digest = write_result(args.out / "result.json", failed_result(job_key_of(args.job), exc.as_dict()))
         emitter.done("failed", digest)
         return EXIT_BAD_SPEC
-    work = args.work or Path(tempfile.mkdtemp(prefix="camstack-train-"))
+    work = args.work or Path(tempfile.mkdtemp(prefix="dominevo-train-"))
     paths = Paths(job=args.job, dataset=args.dataset, out=args.out, cache=args.cache, work=work)
     return run_job(job, paths, deps)
 

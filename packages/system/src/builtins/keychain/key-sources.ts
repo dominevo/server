@@ -2,7 +2,7 @@
  * Where the master key comes from (D788, amended by D991). FIXED paths only —
  * no config key, NO env var carries a key or a key path:
  *
- *  1. `/run/secrets/camstack-master-key` — primary when the file EXISTS at boot
+ *  1. `/run/secrets/dominevo-master-key` — primary when the file EXISTS at boot
  *     (the Docker / Compose secrets convention; Unraid and Proxmox bind-mount a
  *     file there). A file outside the data volume: a whole-volume backup then
  *     holds the ciphertext but not the key. Dominevo only READS it — it is
@@ -15,7 +15,7 @@
  *     the whole data directory carries key and database together, and the
  *     Secrets page says so.
  *
- * `/run/secrets/camstack-master-key.previous` is consulted only to UNLOCK — so a
+ * `/run/secrets/dominevo-master-key.previous` is consulted only to UNLOCK — so a
  * move from one external key to another is a restart plus `rotateMasterKey`,
  * with no window where neither key works.
  */
@@ -33,9 +33,9 @@ import { getPlatformKeychainKey } from './platform-key-source.js'
 /** The directory the mounted key files live in (injectable for specs, never an env var). */
 export const DEFAULT_SECRETS_DIR = '/run/secrets'
 /** The mounted primary key file, under the secrets directory. */
-export const MOUNTED_KEY_FILE_NAME = 'camstack-master-key'
+export const MOUNTED_KEY_FILE_NAME = 'dominevo-master-key'
 /** The mounted unlock-only key file, under the secrets directory. */
-export const PREVIOUS_MOUNTED_KEY_FILE_NAME = 'camstack-master-key.previous'
+export const PREVIOUS_MOUNTED_KEY_FILE_NAME = 'dominevo-master-key.previous'
 /** Absolute form of both, for messages. */
 export const MOUNTED_KEY_FILE_PATH: string = `${DEFAULT_SECRETS_DIR}/${MOUNTED_KEY_FILE_NAME}`
 export const PREVIOUS_MOUNTED_KEY_FILE_PATH: string = `${DEFAULT_SECRETS_DIR}/${PREVIOUS_MOUNTED_KEY_FILE_NAME}`

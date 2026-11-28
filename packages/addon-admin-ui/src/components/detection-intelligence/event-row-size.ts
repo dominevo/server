@@ -8,7 +8,7 @@ export type EventRowSize = 0 | 1 | 2
 
 export const EVENT_ROW_SIZES: readonly EventRowSize[] = [0, 1, 2]
 export const EVENT_ROW_SIZE_DEFAULT: EventRowSize = 0
-export const EVENT_ROW_SIZE_STORAGE_KEY = 'camstack.archive.eventRowSize'
+export const EVENT_ROW_SIZE_STORAGE_KEY = 'dominevo.archive.eventRowSize'
 
 /** Thumbnail width per step: 72 px compact, then two larger steps. */
 export const EVENT_ROW_THUMB_CLASS: Readonly<Record<EventRowSize, string>> = {

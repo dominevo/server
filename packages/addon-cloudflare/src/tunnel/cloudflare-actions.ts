@@ -85,7 +85,7 @@ export const cloudflareTunnelActions = defineCustomActions({
   ),
 
   /**
-   * Audit tool: lists every `camstack` tunnel in the operator's account
+   * Audit tool: lists every `dominevo` tunnel in the operator's account
    * and deletes the ones that aren't the currently-active id. The
    * persisted CNAME is rewritten to point at the active tunnel — fixes
    * the Cloudflare "Error 1033" path where a stale tunnel was deleted

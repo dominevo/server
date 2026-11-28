@@ -25,7 +25,7 @@ describe('FeatureService', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-feature-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-feature-'))
   })
 
   afterEach(() => {

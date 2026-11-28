@@ -45,7 +45,7 @@ describe('Addon Directory Loading', () => {
       JSON.stringify({
         name: '@dominevo/addon-test',
         version: '1.0.0',
-        camstack: { addons: [{ id: 'test', entry: './dist/index.js', slot: 'detector' }] },
+        dominevo: { addons: [{ id: 'test', entry: './dist/index.js', slot: 'detector' }] },
       }),
     )
 

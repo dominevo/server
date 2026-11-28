@@ -20,10 +20,10 @@ interface ManifestEntry {
 }
 
 function manifestEntry(pkg: string, id: string): ManifestEntry {
-  const parsed: { camstack: { addons: ManifestEntry[] } } = JSON.parse(
+  const parsed: { dominevo: { addons: ManifestEntry[] } } = JSON.parse(
     readFileSync(resolve(ROOT, pkg, 'package.json'), 'utf8'),
   )
-  const entry = parsed.camstack.addons.find((a) => a.id === id)
+  const entry = parsed.dominevo.addons.find((a) => a.id === id)
   if (entry === undefined) throw new Error(`no manifest entry ${id} in ${pkg}`)
   return entry
 }

@@ -159,7 +159,7 @@ export const CREDENTIAL_TOKEN_KIND = 'credential'
  * can never be replayed as a person's session. Only the credential verifier's
  * own door (`verifyCredentialToken`) accepts it.
  */
-export const CREDENTIAL_TOKEN_AUDIENCE = 'camstack:credential'
+export const CREDENTIAL_TOKEN_AUDIENCE = 'dominevo:credential'
 
 /** Does a verified JWT payload belong to the minted-token family? */
 export function isCredentialTokenPayload(payload: unknown): boolean {

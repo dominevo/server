@@ -27,7 +27,7 @@ const hubAuth = await resolveHubAuth(
 )
 const SERVER = hubAuth.server
 const IMAGE_PATH =
-  '/Users/<local-user>/Documents/Git/camstack/camstack-server/test-output/annotated_persons-cars-animal.jpg'
+  '/Users/<local-user>/Documents/Git/dominevo/dominevo-server/test-output/annotated_persons-cars-animal.jpg'
 const DURATION_S = 10
 /**
  * The target FPS each "camera" tries to dispatch at. Real motion-

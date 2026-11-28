@@ -36,7 +36,7 @@ describe('the UI block', () => {
       const lines = uiPointerLines(kind)
       expect(lines.length).toBeGreaterThanOrEqual(6)
       expect(lines.length).toBeLessThanOrEqual(10)
-      expect(lines.join('\n')).toContain('camstack-ui')
+      expect(lines.join('\n')).toContain('dominevo-ui')
       expect(lines.join('\n')).toContain('ui:check')
     }
   })
@@ -61,7 +61,7 @@ describe('the UI block', () => {
   })
 
   it('rewrites a block whose begin marker names an older generator path', () => {
-    const old = `<!-- camstack-${UI_BLOCK_ID}:begin — written by \`npx tsx scripts/ui/gen-ui-pointers.ts\`; edit the generator, not this block -->`
+    const old = `<!-- dominevo-${UI_BLOCK_ID}:begin — written by \`npx tsx scripts/ui/gen-ui-pointers.ts\`; edit the generator, not this block -->`
     const text = `intro\n${old}\nstale\n${blockEnd(UI_BLOCK_ID)}\n`
     const next = spliceBlock(text, uiBlock('root'))
     expect(next).toBe(`intro\n${renderBlock(uiBlock('root'))}\n`)
@@ -76,7 +76,7 @@ describe('the UI Cursor rules', () => {
     expect(front).toMatch(/^description: \S/m)
     expect(front).toMatch(/^globs: packages\/addon-admin-ui\/src\/\*\*, /m)
     expect(front).toMatch(/^alwaysApply: false$/m)
-    expect(text).toContain('@.claude/skills/camstack-ui-admin/SKILL.md')
+    expect(text).toContain('@.claude/skills/dominevo-ui-admin/SKILL.md')
     // The agent-requested rule has no globs at all.
     expect(renderMdc(requested!)).not.toMatch(/^globs:/m)
   })
@@ -84,7 +84,7 @@ describe('the UI Cursor rules', () => {
   it('auto-attach to every tree the admin-ui stylesheet scans', () => {
     const css = '@source "../../ui-library/src";\n@source "../../addon-benchmark/src";\n'
     expect(scannedUiRoots(css)).toEqual(['packages/ui-library/src', 'packages/addon-benchmark/src'])
-    const admin = uiMdcTargets(REPO).find((t) => t.file.endsWith('camstack-ui-admin.mdc'))
+    const admin = uiMdcTargets(REPO).find((t) => t.file.endsWith('dominevo-ui-admin.mdc'))
     expect(admin?.globs).toContain('packages/addon-model-studio/src/**')
   })
 })

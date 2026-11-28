@@ -33,7 +33,7 @@ const CAMERA_STREAM: AlexaCapability = {
 function endpoint(patch: Partial<AlexaEndpoint> = {}): AlexaEndpoint {
   return {
     endpointId: '101',
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'Dominevo camera',
     friendlyName: 'Camera front door',
     displayCategories: ['CAMERA'],

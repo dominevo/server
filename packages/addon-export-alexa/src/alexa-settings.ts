@@ -31,7 +31,7 @@ export interface AlexaSettings {
   readonly lwaClientSecret: string
   /**
    * Origin of the skill Lambda's token broker, as advertised on the last
-   * verified directive (`x-camstack-broker`). Hidden state. Used only to
+   * verified directive (`x-dominevo-broker`). Hidden state. Used only to
    * migrate a pre-D753 push grant; a broker grant carries its own URL.
    */
   readonly advertisedBrokerUrl: string
@@ -65,7 +65,7 @@ export interface AlexaSettings {
   readonly exportedSignatures: Readonly<Record<number, string>>
   /**
    * Shared ingress token the user-owned Lambda presents (header
-   * `X-CamStack-Ingress`) on its server-to-server hub calls. Generated on
+   * `X-Dominevo-Ingress`) on its server-to-server hub calls. Generated on
    * first boot; rotated via the "Regenerate token" action. Defense-in-depth
    * on top of the per-user OAuth bearer — see `ingress-token.ts`. Custom skill
    * only: the public skill's shared Lambda cannot carry a per-hub token.

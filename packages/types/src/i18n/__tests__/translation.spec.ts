@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CamstackError, readErrorI18n, userError } from '../camstack-error.js'
+import { DominevoError, readErrorI18n, userError } from '../dominevo-error.js'
 import {
   CatalogFileSchema,
   interpolate,
@@ -93,11 +93,11 @@ describe('localizeConfigTree', () => {
   })
 })
 
-describe('CamstackError', () => {
+describe('DominevoError', () => {
   it('is an Error whose message is the English fallback', () => {
     const err = userError('device.not-found', { id: 3 }, 'Device 3 not found')
     expect(err).toBeInstanceOf(Error)
-    expect(err).toBeInstanceOf(CamstackError)
+    expect(err).toBeInstanceOf(DominevoError)
     expect(err.message).toBe('Device 3 not found')
   })
 

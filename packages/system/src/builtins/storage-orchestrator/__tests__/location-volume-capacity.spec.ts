@@ -4,10 +4,10 @@
  * The defect this pins, measured on the live hub on 2026-09-13:
  * `storage.listLocations` returned two `backups` locations — one
  * `filesystem-storage` at `/data/backups`, one `smb-storage` on
- * `//192.168.10.89/backups` with `basePath: "camstack"` — carrying
+ * `//192.168.10.89/backups` with `basePath: "dominevo"` — carrying
  * BYTE-IDENTICAL capacity (`total 506107977728`, `available 193348673536`).
  * `owned` differed correctly (9.9 GB vs 1.6 GB), so it was not a rendering
- * coincidence: the probe `path.resolve`d the share-relative `"camstack"`
+ * coincidence: the probe `path.resolve`d the share-relative `"dominevo"`
  * against the hub's own cwd, found nothing there, walked up to an existing
  * ancestor and `statfs`'d the HUB's root volume. The Storage page then told
  * the operator the SMB share was 62% full on a reading nobody took of it.
@@ -65,7 +65,7 @@ const SMB_LOCATION: StorageLocation = location({
   id: 'backups:smb',
   displayName: 'SMB',
   providerId: 'smb-storage',
-  config: { host: '192.168.10.89', share: 'backups', basePath: 'camstack' },
+  config: { host: '192.168.10.89', share: 'backups', basePath: 'dominevo' },
   nodeId: undefined,
 })
 
@@ -140,7 +140,7 @@ describe('capacity of a node-local location', () => {
 
   it('is unknown for a relative basePath, even on a node-local provider', async () => {
     const result = await readLocalVolumeCapacity(
-      location({ config: { basePath: 'camstack' } }),
+      location({ config: { basePath: 'dominevo' } }),
       true,
       'hub',
       { probe: probeOf({ '/': HUB_ROOT, '/app': HUB_ROOT }), cwd: '/app' },

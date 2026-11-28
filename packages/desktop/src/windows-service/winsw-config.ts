@@ -11,7 +11,7 @@
  * Pure: a spec in, XML text out.
  */
 
-export const SERVICE_ID = 'CamStackAgent'
+export const SERVICE_ID = 'DominevoAgent'
 export const SERVICE_DISPLAY_NAME = 'Dominevo Agent'
 
 export interface AgentServiceSpec {

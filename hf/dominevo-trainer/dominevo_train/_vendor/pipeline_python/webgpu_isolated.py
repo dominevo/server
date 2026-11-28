@@ -159,7 +159,7 @@ def load_onnx_webgpu_session(
             f"({_identity()}) — Dawn would run this model on a software adapter at "
             f"~15× the GPU latency while reporting WebGpuExecutionProvider; refusing "
             f"device webgpu. The container entrypoint must own or group-grant the "
-            f"render node to the camstack user (compose group_add is dropped by gosu)."
+            f"render node to the dominevo user (compose group_add is dropped by gosu)."
         )
 
     try:

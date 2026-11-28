@@ -33,7 +33,7 @@ export function freshSnapshotDataDir(): string {
       for (const dir of created) rmSync(dir, { recursive: true, force: true })
     })
   }
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-snapshot-spec-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-snapshot-spec-'))
   created.push(dir)
   return dir
 }

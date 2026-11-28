@@ -31,7 +31,7 @@ function wrapperEvent(
     { type: 'core', id: 'updates' },
     {
       target: 'wrapper',
-      packageName: 'camstack-wrapper',
+      packageName: 'dominevo-wrapper',
       currentVersion: '1.1.74',
       latestVersion: '1.2.32',
       nodeId,
@@ -39,7 +39,7 @@ function wrapperEvent(
       wrapperKind,
       packages: [
         {
-          packageName: 'camstack-wrapper',
+          packageName: 'dominevo-wrapper',
           currentVersion: '1.1.74',
           latestVersion: '1.2.32',
           nodeId,
@@ -81,13 +81,13 @@ describe('wrapper-update-available intake', () => {
         { type: 'core', id: 'updates' },
         {
           target: 'wrapper',
-          packageName: 'camstack-wrapper',
+          packageName: 'dominevo-wrapper',
           currentVersion: '1.1.74',
           latestVersion: '1.2.32',
           nodeId: 'hub',
           packages: [
             {
-              packageName: 'camstack-wrapper',
+              packageName: 'dominevo-wrapper',
               currentVersion: '1.1.74',
               latestVersion: '1.2.32',
               nodeId: 'hub',

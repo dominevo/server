@@ -84,7 +84,7 @@ const HANDLERS: Record<string, Handler> = {
         active: true,
         internal: false,
         lastRunMs: null,
-        createdByCamstack: true,
+        createdByDominevo: true,
         channels: [programChannel('BTN1:1')],
       },
     ],

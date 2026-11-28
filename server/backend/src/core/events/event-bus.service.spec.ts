@@ -69,7 +69,7 @@ describe('EventBusService', () => {
   const brokers: ServiceBroker[] = []
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-eventbus-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-eventbus-'))
   })
 
   afterEach(async () => {

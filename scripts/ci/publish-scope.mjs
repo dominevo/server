@@ -100,7 +100,7 @@ const SELF_CONTAINED_EXTERNALS_PATTERN = /\bexternals\s*:\s*['"]self-contained(?
  * inline it. `server/backend` inlines the private `@dominevo/node-root`.
  */
 const NO_EXTERNAL_PATTERN = /\bnoExternal\s*:\s*\[([^\]]*)\]/g
-const CAMSTACK_NAME_PATTERN = /@dominevo\\?\/([a-z0-9-]+)/g
+const DOMINEVO_NAME_PATTERN = /@dominevo\\?\/([a-z0-9-]+)/g
 
 const TYPES_DIR = 'packages/types'
 
@@ -190,7 +190,7 @@ export function inlinedSources(root = process.cwd(), packages = readWorkspace(ro
       if (BUNDLE_TYPES_MAIN_ENTRY_PATTERN.test(text)) record(dir, TYPES_DIR, 'authoritative')
       if (SELF_CONTAINED_EXTERNALS_PATTERN.test(text)) record(dir, TYPES_DIR, 'private')
       for (const list of text.matchAll(NO_EXTERNAL_PATTERN)) {
-        for (const name of list[1].matchAll(CAMSTACK_NAME_PATTERN)) {
+        for (const name of list[1].matchAll(DOMINEVO_NAME_PATTERN)) {
           const target = dirOfName(packages, name[1])
           if (target !== null) record(dir, target, 'private')
         }

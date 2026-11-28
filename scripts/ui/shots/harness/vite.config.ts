@@ -31,7 +31,7 @@ const STUBS: Readonly<Record<string, string>> = {
 interface PackageJson {
   readonly name?: string
   readonly version?: string
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly displayName?: string
     readonly addons?: readonly ({ readonly id: string } & Record<string, unknown>)[]
   }
@@ -102,11 +102,11 @@ function virtualModules(): Plugin {
     load(id) {
       if (id === `\0${MANIFESTS}`) {
         const out = readPackages().flatMap(({ pkg }) =>
-          (pkg.camstack?.addons ?? []).map((a) => ({
+          (pkg.dominevo?.addons ?? []).map((a) => ({
             ...a,
             packageName: pkg.name,
             packageVersion: pkg.version,
-            packageDisplayName: pkg.camstack?.displayName,
+            packageDisplayName: pkg.dominevo?.displayName,
           })),
         )
         return `export default ${JSON.stringify(out)}`
@@ -136,7 +136,7 @@ function virtualModules(): Plugin {
 function addonAssets(): Plugin {
   const byId = new Map<string, string>()
   for (const { dir, pkg } of readPackages())
-    for (const a of pkg.camstack?.addons ?? []) byId.set(a.id, dir)
+    for (const a of pkg.dominevo?.addons ?? []) byId.set(a.id, dir)
   return {
     name: 'ui-shots-addon-assets',
     configureServer(server) {

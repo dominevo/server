@@ -34,7 +34,7 @@ describe('ViewerPage', () => {
     renderPage()
     const frame = screen.getByTitle('Dominevo viewer')
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('/viewer/camstack/')
+    expect(frame.getAttribute('src')).toBe('/viewer/dominevo/')
     const allow = frame.getAttribute('allow') ?? ''
     // Intercom, PiP and fullscreen are features the viewer uses; a frame
     // that omits them silently disables the buttons inside it.
@@ -45,7 +45,7 @@ describe('ViewerPage', () => {
 
   it('under the Home Assistant relay: no frame, and the reason is on the page', () => {
     document.head.innerHTML =
-      '<base href="/api/camstack/p/g1/"><meta name="camstack-mount" content="/api/camstack/p/g1/">'
+      '<base href="/api/dominevo/p/g1/"><meta name="dominevo-mount" content="/api/dominevo/p/g1/">'
     renderPage()
     expect(screen.queryByTitle('Dominevo viewer')).toBeNull()
     expect(screen.getByTestId('viewer-unavailable-under-mount')).toBeTruthy()

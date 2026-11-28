@@ -1,5 +1,5 @@
 /**
- * Generic accessory orchestrator — every camstack device that is NOT a camera.
+ * Generic accessory orchestrator — every dominevo device that is NOT a camera.
  *
  * Same three steps as the camera orchestrator, and deliberately nothing more:
  *  1. resolve the typed `DeviceProxy`,

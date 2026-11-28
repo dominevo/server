@@ -11,7 +11,7 @@ AuraFace/CLIP, whose graphs bake their own normalization).
 
 This one contract, `_apply_normalization`, is the SAME function the ONNX path
 and the CoreML `multiArrayType` path both call — verified 2026-09-26 that the
-hosted `camstack-scrfd-2.5g.mlpackage`'s input is `multiArrayType`, not
+hosted `dominevo-scrfd-2.5g.mlpackage`'s input is `multiArrayType`, not
 `imageType`, so it goes through this same function. The OpenVINO PPP fast
 path (`_build_ov_ppp_model`) folds the identical scale/mean/scale sequence
 into the compiled graph instead (covered separately, without needing a real

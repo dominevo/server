@@ -6,7 +6,7 @@ model that was already on disk, and the failures all named a path INSIDE the
 cache bundle:
 
     CoreML: could not persist compiled-model cache
-    ([Errno 2] No such file or directory: '.../camstack-yolov9m-320.mlmodelc/weights')
+    ([Errno 2] No such file or directory: '.../dominevo-yolov9m-320.mlmodelc/weights')
 
 Both come from the same place. A pool is several python PROCESSES; they start
 together, all miss the cache because nobody has written it yet, all compile,

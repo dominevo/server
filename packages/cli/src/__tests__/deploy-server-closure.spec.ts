@@ -212,15 +212,15 @@ describe('dev closure stamps requires.addons from the workspace (planning#447, D
     writeAddon('packages/addon-a', {
       name: '@dominevo/addon-a',
       version: '2.1.0',
-      camstack: { addons: [{ id: 'a' }] },
+      dominevo: { addons: [{ id: 'a' }] },
     })
     writeAddon('packages/addon-private', {
       name: '@dominevo/addon-private',
       version: '9.9.9',
       private: true,
-      camstack: { addons: [{ id: 'p' }] },
+      dominevo: { addons: [{ id: 'p' }] },
     })
-    // A library, not an addon: no `camstack.addons`.
+    // A library, not an addon: no `dominevo.addons`.
     expect(workspaceAddonMinimums(tmp)).toEqual({ '@dominevo/addon-a': '>=2.1.0' })
   })
 
@@ -233,13 +233,13 @@ describe('dev closure stamps requires.addons from the workspace (planning#447, D
       file,
       JSON.stringify({
         ...raw,
-        camstack: {
+        dominevo: {
           requires: { addons: { '@dominevo/old': '>=1.0.0' }, wrapper: { image: '>=1.2.0' } },
         },
       }),
     )
     const original = fs.readFileSync(file)
-    let seen: { camstack?: { requires?: unknown } } = {}
+    let seen: { dominevo?: { requires?: unknown } } = {}
     withDevVersionPackageJson(
       pkgDir,
       '1.2.3-dev.1',
@@ -249,7 +249,7 @@ describe('dev closure stamps requires.addons from the workspace (planning#447, D
       },
       { '@dominevo/addon-a': '>=2.1.0' },
     )
-    expect(seen.camstack?.requires).toEqual({
+    expect(seen.dominevo?.requires).toEqual({
       addons: { '@dominevo/addon-a': '>=2.1.0' },
       wrapper: { image: '>=1.2.0' },
     })

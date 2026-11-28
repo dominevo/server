@@ -9,7 +9,7 @@ import {
   visibleLogColumns,
 } from '../composites/log-stream-columns'
 
-const STORAGE_KEY = 'camstack.logStream.columns'
+const STORAGE_KEY = 'dominevo.logStream.columns'
 
 function readStored(): StoredLogColumns {
   try {

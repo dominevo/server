@@ -9,7 +9,7 @@
  *
  * What is pinned here:
  *  - none of them is `ghost` any more (the class does not exist);
- *  - all of them are `system` — the class for "camstack-shaped, but this node
+ *  - all of them are `system` — the class for "dominevo-shaped, but this node
  *    did not spawn it and cannot name it";
  *  - the only class carrying an addon attribution is `managed`, which is what
  *    the Processes page exists to show.
@@ -49,7 +49,7 @@ const DESKTOP_APP = psRow({
   pid: 71514,
   ppid: 1,
   pgid: 71514,
-  command: '/Applications/camstack.app/Contents/MacOS/camstack',
+  command: '/Applications/dominevo.app/Contents/MacOS/dominevo',
 })
 
 const DESKTOP_HELPERS: readonly PsProcessRow[] = [71522, 71523, 71524].map((pid) =>
@@ -58,7 +58,7 @@ const DESKTOP_HELPERS: readonly PsProcessRow[] = [71522, 71523, 71524].map((pid)
     ppid: 71514,
     pgid: 71514,
     command:
-      '/Applications/camstack.app/Contents/Frameworks/camstack Helper (Renderer).app/Contents/MacOS/camstack Helper (Renderer) --type=renderer',
+      '/Applications/dominevo.app/Contents/Frameworks/dominevo Helper (Renderer).app/Contents/MacOS/dominevo Helper (Renderer) --type=renderer',
   }),
 )
 
@@ -125,7 +125,7 @@ describe('buildNodeProcesses', () => {
     expect(runner?.threadCount).toBeNull()
   })
 
-  it('drops rows that are not camstack-shaped', () => {
+  it('drops rows that are not dominevo-shaped', () => {
     const withStranger = buildNodeProcesses({
       psRows: [RUNNER, psRow({ pid: 999, command: '/usr/sbin/cupsd -l' })],
       selfPid: SELF_PID,

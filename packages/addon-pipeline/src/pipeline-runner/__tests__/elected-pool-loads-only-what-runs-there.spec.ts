@@ -280,7 +280,7 @@ describe('the elected pool loads only what runs on it (D657)', () => {
         labels: [{ id: 'face', name: 'Face' }],
         preprocessMode: 'letterbox' as const,
         postprocessor: 'ssd' as const,
-        formats: { tflite: { url: 'camstack-local://my-coral-face.tflite', sizeMB: 5 } },
+        formats: { tflite: { url: 'dominevo-local://my-coral-face.tflite', sizeMB: 5 } },
       },
     }
     const api = {

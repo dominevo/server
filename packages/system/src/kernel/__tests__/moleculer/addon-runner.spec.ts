@@ -230,7 +230,7 @@ describe('$process.spawnRunner unit wiring', { timeout: 15000 }, () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({
-        camstack: {
+        dominevo: {
           addons: entries.map((e) => ({
             id: e.id,
             execution: {
@@ -577,7 +577,7 @@ describe('$process.spawnRunner unit wiring', { timeout: 15000 }, () => {
       const execution = profile === null ? {} : { heapProfile: profile }
       fs.writeFileSync(
         path.join(dir, 'package.json'),
-        JSON.stringify({ camstack: { addons: [{ id, execution }] } }),
+        JSON.stringify({ dominevo: { addons: [{ id, execution }] } }),
       )
       return path.join(dir, 'dist') // addonDir points at dist; manifest is one level up
     }
@@ -635,7 +635,7 @@ describe('$process.spawnRunner unit wiring', { timeout: 15000 }, () => {
       const execution = profile === null ? {} : { heapProfile: profile }
       fs.writeFileSync(
         path.join(dir, 'package.json'),
-        JSON.stringify({ camstack: { addons: [{ id, execution }] } }),
+        JSON.stringify({ dominevo: { addons: [{ id, execution }] } }),
       )
       return path.join(dir, 'dist')
     }
@@ -1067,7 +1067,7 @@ describe.skipIf(!E2E_ENABLED)('addon-runner end-to-end (UDS-only)', { timeout: 3
         name: `@test/${addonId}`,
         version: '0.0.0',
         main: './dist/index.js',
-        camstack: {
+        dominevo: {
           addons: [
             {
               id: addonId,

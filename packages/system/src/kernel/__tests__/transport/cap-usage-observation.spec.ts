@@ -39,7 +39,7 @@ import { LocalChildRegistry } from '../../transport/local-child-registry.js'
 
 // The UDS endpoint is derived from the node id (`localEndpointPath`), so a fixed
 // id made every concurrent run (worktrees, vitest workers) bind the same
-// `camstack-hub.sock` and unlink each other's listener. A per-run id gives each
+// `dominevo-hub.sock` and unlink each other's listener. A per-run id gives each
 // run its own socket.
 const PARENT_NODE = `hub-${randomUUID().slice(0, 8)}`
 const CALLER_ID = 'addon-post-analysis'

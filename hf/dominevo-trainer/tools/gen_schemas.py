@@ -14,12 +14,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from camstack_train.result_model import TrainingResult  # noqa: E402
-from camstack_train.spec import JobSpec  # noqa: E402
+from dominevo_train.result_model import TrainingResult  # noqa: E402
+from dominevo_train.spec import JobSpec  # noqa: E402
 
 TARGETS = {
-    "job.schema.json": (JobSpec, "camstack.training/v1"),
-    "result.schema.json": (TrainingResult, "camstack.training-result/v1"),
+    "job.schema.json": (JobSpec, "dominevo.training/v1"),
+    "result.schema.json": (TrainingResult, "dominevo.training-result/v1"),
 }
 
 

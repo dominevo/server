@@ -475,7 +475,7 @@ describe('system-held secrets (D797)', () => {
   it('setSystemSecret refuses while the keychain is locked', async () => {
     await mountKey(secretsDir, generateKey())
     await boot().service.init()
-    await fsp.rm(path.join(secretsDir, 'camstack-master-key'))
+    await fsp.rm(path.join(secretsDir, 'dominevo-master-key'))
     const h = boot()
     await h.service.init()
     await expect(
@@ -554,7 +554,7 @@ describe('mounted key file appears after a default-file boot', () => {
     const h = boot()
     await h.service.init()
     await expect(h.service.rotateMasterKey('admin-1')).rejects.toThrow(
-      /\/run\/secrets\/camstack-master-key\.previous/,
+      /\/run\/secrets\/dominevo-master-key\.previous/,
     )
   })
 })

@@ -9,7 +9,7 @@ import { z } from 'zod'
  * one pre-bundled, side-effectful file; the finer regression (an initializer kept inside a
  * module that IS reached) is `check-addon-types-reachability.ts`.
  */
-export const TREESHAKE_CANARY_LITERAL = 'camstack-types-treeshake-canary-7c1e'
+export const TREESHAKE_CANARY_LITERAL = 'dominevo-types-treeshake-canary-7c1e'
 
 export const TreeshakeCanarySchema = Object.freeze({
   literal: TREESHAKE_CANARY_LITERAL,

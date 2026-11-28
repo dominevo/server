@@ -10,7 +10,7 @@ last-verified: 2026-10-23
 > **Re-measured 2026-10-23 (D845 in place).** The `amd-phoenix/amd-igpu`
 > column of `detector-latency.json` now holds GPU numbers from
 > `scripts/bench-detector-latency-column.mjs` (1 cold + 3 warm, median),
-> with the agent container's `/dev/dri/renderD128` owned by `camstack`
+> with the agent container's `/dev/dri/renderD128` owned by `dominevo`
 > (probe: `render-node=ok`, `WebGpuExecutionProvider`, raw `session.run`
 > p50 12.5 ms t-320 and 161 ms m-640, `gpu_busy_percent` 20-38 % during the
 > run). Old to new p50 (ms): t-320 188 to 40, t-640 671 to 89, s-320 401 to

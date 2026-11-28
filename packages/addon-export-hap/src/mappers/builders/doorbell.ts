@@ -1,5 +1,5 @@
 /**
- * Doorbell builder — wires camstack `doorbell.onPressed` events into
+ * Doorbell builder — wires dominevo `doorbell.onPressed` events into
  * the HAP Doorbell service so iOS Home receives a ring notification.
  *
  * The Doorbell service itself is created by the `DoorbellController`

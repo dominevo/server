@@ -7,7 +7,7 @@ import type { RouteAccess } from './addon-routes.js'
  * hub can reach the addon's `127.0.0.1` listener. Defined here (shared by the
  * core proxy and the kernel listener) to keep both off a kernel↔core import.
  */
-export const DATAPLANE_SECRET_HEADER = 'x-camstack-dataplane-secret'
+export const DATAPLANE_SECRET_HEADER = 'x-dominevo-dataplane-secret'
 
 /**
  * The authenticated caller's username, written by the HUB gate on every
@@ -16,7 +16,7 @@ export const DATAPLANE_SECRET_HEADER = 'x-camstack-dataplane-secret'
  * identity of the request, percent-encoded (a viewer's log batch is attributed with it, never
  * with a field of its own body).
  */
-export const CALLER_USERNAME_HEADER = 'x-camstack-user'
+export const CALLER_USERNAME_HEADER = 'x-dominevo-user'
 
 /**
  * Addon HTTP **data-plane** — a generic, framework-level mechanism for an addon
@@ -75,8 +75,8 @@ export interface AddonDataPlaneServeOptions {
    * token is refused here (403), whatever `access` says: a share link is a
    * bearer credential for one view of a few devices, not a session, and a
    * plane that never read the scope headers would serve every device to it.
-   * A plane that opts in receives `x-camstack-share-kind` and
-   * `x-camstack-share-devices` (comma-separated device ids) set by the hub —
+   * A plane that opts in receives `x-dominevo-share-kind` and
+   * `x-dominevo-share-devices` (comma-separated device ids) set by the hub —
    * never by the client — and MUST refuse a device outside that list.
    */
   readonly share?: readonly ShareViewKind[]

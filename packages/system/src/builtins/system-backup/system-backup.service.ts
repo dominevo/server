@@ -133,7 +133,7 @@ function throwIfCancelled(signal: AbortSignal | undefined): void {
  * below, enforced in the walk and the tar filter alike.
  */
 // `db` was the legacy location for the sqlite-settings DB
-// (`<dataDir>/db/camstack.db`). After the storage-unification refactor
+// (`<dataDir>/db/dominevo.db`). After the storage-unification refactor
 // every addon — including sqlite-settings — keeps its private state
 // under `<dataDir>/addons-data/<addonId>/`, which is captured by the
 // `addons-data` entry below. The empty orphan `<dataDir>/db/` folder
@@ -249,7 +249,7 @@ export interface OwnedDatabase {
 export const DEFAULT_BACKUP_DATABASES: readonly DataStoreDatabase[] = ['settings']
 
 /** Path of the manifest file embedded inside every archive. */
-export const ARCHIVE_MANIFEST_NAME = '.camstack-backup-manifest.json'
+export const ARCHIVE_MANIFEST_NAME = '.dominevo-backup-manifest.json'
 
 export type ArchiveEntryKind = 'file' | 'dir' | 'symlink'
 

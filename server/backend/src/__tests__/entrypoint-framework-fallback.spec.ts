@@ -58,7 +58,7 @@ describe('entrypoint — the image no longer carries a bootstrap addon seed', ()
     // it was the THIRD copy of every framework package, which is what made the
     // D45 inventory report three where the design allows two.
     expect(source).toContain('COPY --from=fetch /opt/dominevo-hub /opt/dominevo-hub')
-    expect(source).not.toContain('camstack-seed-framework')
+    expect(source).not.toContain('dominevo-seed-framework')
   })
 })
 
@@ -66,7 +66,7 @@ describe('entrypoint framework fallback', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-entrypoint-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-entrypoint-'))
   })
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true })
@@ -203,7 +203,7 @@ describe('entrypoint framework fallback', () => {
 
     runFallback(dataDir, seedTree())
 
-    expect(fs.readFileSync(path.join(dataDir, '.camstack-seed-version'), 'utf-8')).toBe('test')
+    expect(fs.readFileSync(path.join(dataDir, '.dominevo-seed-version'), 'utf-8')).toBe('test')
   })
 })
 
@@ -212,7 +212,7 @@ describe('entrypoint ownership repair', () => {
     const source = fs.readFileSync(DOCKERFILE, 'utf-8')
 
     expect(source).not.toContain(
-      'chown -R camstack:camstack "$DATA_DIR" "$CONFIG_DIR" "$FRAMEWORK_DIR" "$ADDONS_DIR"',
+      'chown -R dominevo:dominevo "$DATA_DIR" "$CONFIG_DIR" "$FRAMEWORK_DIR" "$ADDONS_DIR"',
     )
     expect(source).toContain('if [ "${DOMINEVO_REPAIR_PERMISSIONS:-0}" = "1" ]; then')
   })
@@ -249,7 +249,7 @@ describe('entrypoint — which backend is about to run', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backend-line-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backend-line-'))
   })
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true })

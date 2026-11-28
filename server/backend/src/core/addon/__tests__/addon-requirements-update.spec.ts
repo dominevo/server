@@ -49,14 +49,14 @@ function build(serverVersion: string | null): AddonPackageService {
   )
 }
 
-/** A registry whose every version document declares `camstack.requires.server`. */
+/** A registry whose every version document declares `dominevo.requires.server`. */
 function registryRequiring(server: string, latest = '1.3.0'): typeof fetch {
   return async () =>
     new Response(
       JSON.stringify({
         name: '@dominevo/addon-x',
         version: latest,
-        camstack: { requires: { server } },
+        dominevo: { requires: { server } },
       }),
       { status: 200 },
     )

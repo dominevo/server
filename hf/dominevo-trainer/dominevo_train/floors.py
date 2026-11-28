@@ -1,6 +1,6 @@
 """The candidate's per-class floors, by the D739 rule, with their reasons.
 
-The rule itself is the harness's (``_vendor/camstack_eval/floors.py``): the
+The rule itself is the harness's (``_vendor/dominevo_eval/floors.py``): the
 lowest grid floor at which the candidate raises no more false positives on the
 holdout than the baseline does at its shipped floor; a class with fewer than
 ``minSupport`` holdout positives inherits the baseline's floor; the result is
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional, Sequence
 
-from ._vendor.camstack_eval.floors import FloorPolicy, ProposedFloor, ScoredDetection, propose_floor
+from ._vendor.dominevo_eval.floors import FloorPolicy, ProposedFloor, ScoredDetection, propose_floor
 from .spec import FLOOR_CLASSES
 
 

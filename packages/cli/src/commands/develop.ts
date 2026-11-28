@@ -27,7 +27,7 @@ import {
 const HELP = `Usage: dominevo develop <subcommand> [options]
 
 Catalogue:
-  list-addons [--json]              List workspace packages with camstack.addons[]
+  list-addons [--json]              List workspace packages with dominevo.addons[]
   list-caps [--json]                List *.cap.ts capability names
   who-provides <cap> [--json]       Which addons declare a capability
   find-example <query> [--json]     Ranked core-package examples

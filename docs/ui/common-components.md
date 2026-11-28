@@ -1,7 +1,7 @@
 ---
 title: Common components and tokens
 applies-to:
-  - packages/ui-library/src/tailwind/camstack-theme.css
+  - packages/ui-library/src/tailwind/dominevo-theme.css
   - packages/ui-library/src/theme/theme-provider.tsx
   - packages/ui-library/src/lib/responsive.ts
   - packages/ui-library/src/primitives/index.ts
@@ -42,7 +42,7 @@ page's module manifest (`docs/architecture/ui.md`, "The library is host-provided
 
 ## Tokens: one palette, two spellings
 
-The web theme is `packages/ui-library/src/tailwind/camstack-theme.css`
+The web theme is `packages/ui-library/src/tailwind/dominevo-theme.css`
 (`@theme` registers the tokens so Tailwind generates `bg-*`, `text-*`,
 `border-*`, `ring-*` utilities; `.dark` / `.light` on `<html>`, set by
 `ThemeProvider`, switch the values). The viewer's is `src/theme/tokens.ts` in

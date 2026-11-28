@@ -35,7 +35,7 @@ async function boot(seedMailbox: boolean) {
           name: 'm',
           port: 2525,
           bindHost: '0.0.0.0',
-          domain: 'camstack.local',
+          domain: 'dominevo.local',
           requireAuth: true,
           username: 'u',
           password: 'p',

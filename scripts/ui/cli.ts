@@ -146,7 +146,7 @@ function parseViewerTokens(file: string): Map<string, { dark: string; light: str
 function tokens(catalogue: UiCatalogue, which: string): void {
   const viewer = parseViewerTokens(path.join(ROOT, VIEWER_TOKENS))
   if (which !== 'viewer') {
-    out('Admin UI / ui-library / addon pages — packages/ui-library/src/tailwind/camstack-theme.css')
+    out('Admin UI / ui-library / addon pages — packages/ui-library/src/tailwind/dominevo-theme.css')
     out(
       '  utility examples: bg-<token>  text-<token>  border-<token>  bg-<token>/10  var(--color-<token>)',
     )

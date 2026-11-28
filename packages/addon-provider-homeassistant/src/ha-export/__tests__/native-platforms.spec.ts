@@ -170,7 +170,7 @@ describe('the topics a native entity names', () => {
       'cover-cover',
     )
 
-    expect(native.controls?.['open']?.command_topic).toBe('camstack/camstack-812/cover_open/set')
+    expect(native.controls?.['open']?.command_topic).toBe('dominevo/dominevo-812/cover_open/set')
     expect(native.controls?.['open']?.state_topic).toBeUndefined()
   })
 
@@ -251,9 +251,9 @@ describe('what the device says about itself', () => {
     )
     const native = componentOf(plan, 'water_heater-water-heater')
 
-    expect(native.state_topic).toBe(stateTopic('camstack-812', 'water_heater_mode'))
+    expect(native.state_topic).toBe(stateTopic('dominevo-812', 'water_heater_mode'))
     expect(native.controls?.['current_temperature']?.state_topic).toBe(
-      stateTopic('camstack-812', 'water_heater'),
+      stateTopic('dominevo-812', 'water_heater'),
     )
   })
 
@@ -372,7 +372,7 @@ describe('the two tables agree', () => {
       const mapping = CAP_ENTITY_MAP[cap]
       if (mapping === undefined) continue
       const plan = buildNativeComponent({
-        deviceKey: 'camstack-x',
+        deviceKey: 'dominevo-x',
         deviceId: 812,
         capName: cap,
         label: cap,
@@ -388,7 +388,7 @@ describe('the two tables agree', () => {
     if (mapping === undefined) throw new Error('media-player has no entity mapping')
     const build = (slice: Readonly<Record<string, unknown>>) =>
       buildNativeComponent({
-        deviceKey: 'camstack-tv1',
+        deviceKey: 'dominevo-tv1',
         deviceId: 812,
         capName: 'media-player',
         label: 'TV',
@@ -450,8 +450,8 @@ describe('the lock, which is why the platform is worth having', () => {
     )
     const native = componentOf(plan, 'lock-lock-control')
 
-    expect(native.state_topic).toBe(stateTopic('camstack-812', 'lock_control_state'))
-    expect(native.command_topic).toBe('camstack/camstack-812/lock_control/set')
+    expect(native.state_topic).toBe(stateTopic('dominevo-812', 'lock_control_state'))
+    expect(native.command_topic).toBe('dominevo/dominevo-812/lock_control/set')
     // Both ends are absorbed: neither is announced a second time.
     expect(Object.keys(plan.cmps).filter((key) => key.includes('lock-control'))).toEqual([
       'lock-lock-control',

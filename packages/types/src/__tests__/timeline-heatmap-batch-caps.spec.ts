@@ -20,7 +20,7 @@ import {
   pipelineAnalyticsCapability,
 } from '../capabilities/pipeline-analytics.cap.js'
 import {
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   recordingCapability,
 } from '../capabilities/recording.cap.js'
 import {
@@ -131,7 +131,7 @@ describe('the recording batches are OURS, and the singular read names its source
         fromMs: 0,
         toMs: 1,
         tzOffsetMinutes: 0,
-        provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+        provider: RECORDING_SOURCE_DOMINEVO_ADDON,
       })
       expect(parsed.success).toBe(true)
       expect(parsed.success && 'provider' in parsed.data).toBe(false)

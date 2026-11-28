@@ -217,8 +217,8 @@ const SECTION_SOURCES: Readonly<Record<string, () => Promise<readonly SchemaSect
 /** Addon ids of a package whose manifest entry lists `cap` among its capabilities. */
 function addonIdsDeclaring(pkgDir: string, cap: string): readonly string[] {
   const raw: unknown = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf-8'))
-  const camstack = isRecord(raw) ? raw['camstack'] : undefined
-  const addons = isRecord(camstack) ? camstack['addons'] : undefined
+  const dominevo = isRecord(raw) ? raw['dominevo'] : undefined
+  const addons = isRecord(dominevo) ? dominevo['addons'] : undefined
   if (!Array.isArray(addons)) return []
   return addons.flatMap((addon) => {
     if (!isRecord(addon) || typeof addon['id'] !== 'string') return []

@@ -320,7 +320,7 @@ describe('buildDerivedTranscodeArgs — the derived encode follows the source ca
     video: { codec: 'h264', width: 1280, height: 720, bitrateKbps: 2000 },
     audio: 'passthrough',
   }
-  // The reporter's source (camstack/server#15): main at 20 fps, IDR every 4 s.
+  // The reporter's source (dominevo/server#15): main at 20 fps, IDR every 4 s.
   const source = { fps: 20, idrIntervalMs: 4000 }
   const value = (args: readonly string[], flag: string): string | undefined => {
     const i = args.indexOf(flag)

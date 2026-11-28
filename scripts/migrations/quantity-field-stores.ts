@@ -7,7 +7,7 @@
  *
  * Which tables, and how each was found:
  *
- *  settings file `camstack.db` (`sqlite-storage/sqlite-settings-backend.ts`)
+ *  settings file `dominevo.db` (`sqlite-storage/sqlite-settings-backend.ts`)
  *   - `device-runtime-state`   one row per device, `data` = the whole cap-slice
  *                              map plus `$owned` claims (D663).
  *   - `addon-device-settings`  one row per (addon, device, key); OSD bindings,

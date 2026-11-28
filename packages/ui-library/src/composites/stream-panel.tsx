@@ -536,7 +536,7 @@ export function StreamPanel({
   // this composite.
   const registeredButtons = usePlayerToolbarButtons()
   // Recorded-playback control (R9): when a RecordedPlaybackProvider is
-  // mounted (device-detail page), bind the player's `camstack-control`
+  // mounted (device-detail page), bind the player's `dominevo-control`
   // datachannel into the shared context so the Recording timeline can drive
   // frame-push recorded playback on this SAME WebRTC session. Outside a
   // provider `bindControlChannel` is null → no channel is opened and the

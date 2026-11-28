@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events'
  * 2026-08-25 11:20 UTC → 2026-08-26 18:30 UTC, hub/detection, `openvino:gpu`:
  * the Python worker was SIGABRT'd by glibc (`*** longjmp causes uninitialized
  * stack frame ***: terminated`) 1.3 s after `Pool ready`, while compiling
- * `camstack-yolov9m-320-int8.xml` for the Intel GPU. Node's `exit` handler
+ * `dominevo-yolov9m-320-int8.xml` for the Intel GPU. Node's `exit` handler
  * received `code === null, signal === 'SIGABRT'` and the guard in place at the
  * time — `if (code !== 0 && code !== null)` — treated that as nothing worth
  * reporting: no line, no `rejectAll`.

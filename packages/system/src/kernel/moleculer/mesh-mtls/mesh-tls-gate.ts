@@ -13,7 +13,7 @@ export type MeshTlsListenerState =
   | { readonly state: 'open' }
   | { readonly state: 'closed'; readonly reason: string; readonly since: number }
 
-const STATE_SLOT = Symbol.for('camstack.mesh.tls-listener-state')
+const STATE_SLOT = Symbol.for('dominevo.mesh.tls-listener-state')
 
 export function setProcessMeshTlsListenerState(state: MeshTlsListenerState | null): void {
   if (state === null) Reflect.deleteProperty(globalThis, STATE_SLOT)

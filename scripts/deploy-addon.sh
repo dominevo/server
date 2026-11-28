@@ -4,7 +4,7 @@
 #
 # The credential is the `dominevo login` session (D1101): run
 # `dominevo login <host>` once, interactively. There is no token flag, no
-# $DOMINEVO_TOKEN and no ~/.camstackrc.
+# $DOMINEVO_TOKEN and no ~/.dominevorc.
 
 set -euo pipefail
 
@@ -36,12 +36,12 @@ ADDON_PATH="${ADDON_PATH:-.}"
 
 LOCAL_CLI="$REPO_ROOT/packages/cli/dist/cli.js"
 if [ -f "$LOCAL_CLI" ]; then
-  CAMSTACK_CMD=(node "$LOCAL_CLI")
-elif command -v camstack >/dev/null 2>&1; then
-  CAMSTACK_CMD=(camstack)
+  DOMINEVO_CMD=(node "$LOCAL_CLI")
+elif command -v dominevo >/dev/null 2>&1; then
+  DOMINEVO_CMD=(dominevo)
 else
-  echo "Error: no camstack CLI. Build it (npm run build -w packages/cli) or install it." >&2
+  echo "Error: no dominevo CLI. Build it (npm run build -w packages/cli) or install it." >&2
   exit 1
 fi
 
-exec "${CAMSTACK_CMD[@]}" deploy "$ADDON_PATH" ${SERVER_ARGS[@]+"${SERVER_ARGS[@]}"}
+exec "${DOMINEVO_CMD[@]}" deploy "$ADDON_PATH" ${SERVER_ARGS[@]+"${SERVER_ARGS[@]}"}

@@ -79,7 +79,7 @@ interface Built {
 }
 
 async function build(ptz: PtzFake): Promise<Built> {
-  const accessory = new Accessory('Camera camera', uuid.generate(`camstack:camera:${DEVICE_ID}`))
+  const accessory = new Accessory('Camera camera', uuid.generate(`dominevo:camera:${DEVICE_ID}`))
   const { logger, warn } = makeLogger()
   const bctx: BuilderContext = {
     // Documented type boundary: the PTZ builder reaches for `logger` only.

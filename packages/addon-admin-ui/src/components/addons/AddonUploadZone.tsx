@@ -20,7 +20,7 @@ export function AddonUploadZone({ onUploadSuccess }: AddonUploadZoneProps) {
       setUploading(true)
       const formData = new FormData()
       formData.append('file', file)
-      const token = localStorage.getItem('camstack_admin_token') ?? ''
+      const token = localStorage.getItem('dominevo_admin_token') ?? ''
 
       try {
         const res = await fetch(hubPath('/api/addons/upload'), {

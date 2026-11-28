@@ -111,7 +111,7 @@ const ISSUE: DraftArgs = {
   kind: 'accelerator',
   title: 'NPU not offered on 192.168.1.50',
   summary:
-    'The NPU is missing. My hub is at 192.168.1.50 and the public one at 8.8.8.8. password: hunter2secretvalue and /Users/jane/.camstack/session.json',
+    'The NPU is missing. My hub is at 192.168.1.50 and the public one at 8.8.8.8. password: hunter2secretvalue and /Users/jane/.dominevo/session.json',
   nodeId: 'hub',
   expected: 'intel-npu',
 }
@@ -136,7 +136,7 @@ describe('the target repository', () => {
     expect(githubRepoOf('https://gitlab.com/owner/repo')).toBeNull()
   })
 
-  it('falls back to camstack/server and says why', async () => {
+  it('falls back to dominevo/server and says why', async () => {
     const none = ctxWithRegistry(() => new Response(JSON.stringify({})))
     expect(await resolveRepo(none.ctx, '@dominevo/addon-x')).toMatchObject({
       repo: 'dominevo/server',
@@ -169,8 +169,8 @@ describe('scrubbing for a public place', () => {
     expect(
       maskAddresses('a 192.168.1.50 b 10.1.2.3 c 172.20.0.9 d 8.8.8.8 e fe80::1ff:fe23:4567:890a'),
     ).toBe('a 192.168.x.x b 10.x.x.x c 172.20.x.x d [ip] e [ipv6]')
-    expect(maskAddresses('/Users/jane/.camstack/x and /home/bob/y')).toBe(
-      '/Users/~/.camstack/x and /home/~/y',
+    expect(maskAddresses('/Users/jane/.dominevo/x and /home/bob/y')).toBe(
+      '/Users/~/.dominevo/x and /home/~/y',
     )
     expect(maskAddresses('server 1.4.2 and 1.2.3.4.5')).toContain('1.4.2')
   })
@@ -202,8 +202,8 @@ describe('support_draft_issue', () => {
     ]) {
       expect(text).not.toContain(leaked)
     }
-    expect(text).toContain('camstack server: 1.4.2')
-    expect(text).toContain('camstack CLI: 9.9.9')
+    expect(text).toContain('dominevo server: 1.4.2')
+    expect(text).toContain('dominevo CLI: 9.9.9')
     expect(text).toContain('Intel(R) Core(TM) Ultra 7 265K')
     expect(text).toContain('misconfigured')
     expect(gh.calls).toEqual([])
@@ -267,7 +267,7 @@ describe('support_draft_issue', () => {
       outcome: 'gh-unavailable',
       repo: 'dominevo/addon-x',
       command: expect.stringContaining('gh issue create --repo dominevo/addon-x'),
-      saveBodyAs: './camstack-issue.md',
+      saveBodyAs: './dominevo-issue.md',
     })
     expect(gh.calls).toHaveLength(1)
     expect(gh.calls[0]?.args).toEqual(['auth', 'status'])
@@ -307,7 +307,7 @@ describe('support_draft_issue', () => {
       undefined,
     )
     const text = JSON.stringify(dryRunOf(dry).describe)
-    expect(text).toContain('camstack CLI: 9.9.9')
+    expect(text).toContain('dominevo CLI: 9.9.9')
     expect(text).toContain('hub: not available')
   })
 

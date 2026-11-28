@@ -407,7 +407,7 @@ export const backupCapability = {
       auth: 'admin',
     }),
     /**
-     * Read the embedded `.camstack-backup-manifest.json` from a
+     * Read the embedded `.dominevo-backup-manifest.json` from a
      * previously-created archive. The manifest carries the full
      * file/dir listing with sizes + mtimes — the readdir snapshot
      * the UI shows in the "Contents" panel. Returns `null` when the

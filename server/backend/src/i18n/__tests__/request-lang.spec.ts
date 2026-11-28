@@ -58,8 +58,8 @@ describe('resolveRequestLang', () => {
 })
 
 describe('requestLangInputFrom', () => {
-  it('prefers the x-camstack-lang header, then the lang query, then the connection param', () => {
-    expect(requestLangInputFrom({ 'x-camstack-lang': 'it' }, { lang: 'en' }).explicitLang).toBe(
+  it('prefers the x-dominevo-lang header, then the lang query, then the connection param', () => {
+    expect(requestLangInputFrom({ 'x-dominevo-lang': 'it' }, { lang: 'en' }).explicitLang).toBe(
       'it',
     )
     expect(requestLangInputFrom({}, { lang: 'it' }).explicitLang).toBe('it')

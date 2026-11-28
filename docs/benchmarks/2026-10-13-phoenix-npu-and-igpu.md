@@ -7,10 +7,10 @@ applies-to:
   - packages/addon-pipeline/python/webgpu_isolated.py
 last-verified: 2026-10-13
 
-Node: CT201 `camstack-amd-agent` (192.0.2.136) on the PVE host, Ryzen 5
+Node: CT201 `dominevo-amd-agent` (192.0.2.136) on the PVE host, Ryzen 5
 7640HS, Radeon 760M (gfx1103, RADV, Mesa 25.2.8), XDNA1 NPU `1022:1502`,
 kernel `7.0.2-6-pve`, in-tree `amdxdna`, XRT 2.27 (`/opt/xilinx`), 6 vCPU,
-8 GB. Dev hub: CT200 `camstack-hub-dev` (192.0.2.50). Decision record:
+8 GB. Dev hub: CT200 `dominevo-hub-dev` (192.0.2.50). Decision record:
 [D845](../decisions/adr-0845-a-webgpu-device-is-refused-without-an-openable-render-node-and-the-plugin-ep-is-registered-once-per-process.md).
 
 Lab toolchains live in `/opt/npu-lab` on CT201 (`venv`: ORT 1.31.0 +
@@ -59,7 +59,7 @@ the real `WebGpuIsolatedSession` child + pickle pipes: 18.0 ms (IPC ≈ 5 ms).
 Through the real `inference_pool.py` over its wire protocol (as root):
 `predictMs` 36 ms / `inferenceMs` 44 ms / wall 57 ms under CI load.
 
-Under the entrypoint's exact drop (`gosu camstack:camstack`):
+Under the entrypoint's exact drop (`gosu dominevo:dominevo`):
 `open('/dev/dri/renderD128')` → **EACCES**; the same bench still reports
 `providers=[WebGpuExecutionProvider, CPUExecutionProvider]` and runs at
 **223.6 ms** with `gpu_busy_percent` 0. The live pool's ten children had
@@ -109,7 +109,7 @@ does with a radeon ICD whose node it cannot open. Dawn never reports it.
 ### 2.4 What changed (D845) and the live before/after
 
 1. `Dockerfile` entrypoint owns `/dev/dri/renderD*` and `/dev/dri/card*`
-   for `camstack` (the loop named `/dev/accel/render*`, a non-path).
+   for `dominevo` (the loop named `/dev/accel/render*`, a non-path).
 2. `webgpu_isolated.py`: register the plugin EP once per process; refuse a
    `webgpu` device with no openable render node (`WebGpuDeviceUnavailable`,
    names uid/gid/groups); `intra_op_num_threads = 2`.
@@ -117,13 +117,13 @@ does with a radeon ICD whose node it cannot open. Dawn never reports it.
    (13 pass; the register-once test goes red with the guard disarmed).
 
 Applied on CT201 by hand (entrypoint is bind-mounted from
-`/opt/camstack/docker-entrypoint.sh`; the loader copied into
+`/opt/dominevo/docker-entrypoint.sh`; the loader copied into
 `/data/addons/@dominevo/addon-pipeline/python/`, originals kept as
 `*.bak-20261013`) and the container restarted:
 
 | | before | after |
 | --- | --- | --- |
-| `/dev/dri/renderD128` in the container | `root:993` | `camstack:camstack` |
+| `/dev/dri/renderD128` in the container | `root:993` | `dominevo:dominevo` |
 | container CPU (live cameras) | 475–568 % | 17–21 % |
 | container RAM | 4.6–4.8 GB | 3.3–3.6 GB |
 | `gpu_busy_percent`, 60 s with sessions | 0 / 0 | mean 26.6, max 52 |

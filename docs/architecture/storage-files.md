@@ -33,7 +33,7 @@ thread (D851):
 
 | `DataStoreDatabase` | File (in `<dataDir>/addons-data/sqlite-settings/`) | Served by |
 | --- | --- | --- |
-| `settings` | `camstack.db` | the runner's main thread, exactly as before |
+| `settings` | `dominevo.db` | the runner's main thread, exactly as before |
 | `events` | `events.db` | a dedicated worker thread (sqlite-vec loadable) |
 | `history` | `history.db` | a dedicated worker thread |
 
@@ -125,7 +125,7 @@ copy). Which files an archive carries, and on which cadence: `backups.md`.
 ## Records (D881)
 
 A kind declared with `database: 'events'` puts its rows in the `records` table of `events.db`; one
-declared for `settings` puts them in `camstack.db`. The same worker protocol carries the calls
+declared for `settings` puts them in `dominevo.db`. The same worker protocol carries the calls
 (`kind: 'records'`), and the table, `_record_kinds` and `_record_sequences` are created by the first
 declaration that reaches the file. `history.db` never hosts records. Everything about the API, the
 secret fields and the guards: [records.md](records.md).
@@ -159,9 +159,9 @@ persisted, found by reading the code that writes it:
 
 | File | Store | What names the field |
 | --- | --- | --- |
-| `camstack.db` | `device-runtime-state` | the cap-slice keys and the `$owned` claims (D663) |
-| `camstack.db` | `addon-settings`, `addon-device-settings`, `system-settings`, `<addonId>:addon-devices` and the other scoped copies | OSD bindings (`capName`/`valuePath`), exporter and provider bindings |
-| `camstack.db` | `records`, every kind | compositions, customizations, helpers, recipes, notification rules (`cap`/`fieldPath`, `kind: 'fields'`) |
+| `dominevo.db` | `device-runtime-state` | the cap-slice keys and the `$owned` claims (D663) |
+| `dominevo.db` | `addon-settings`, `addon-device-settings`, `system-settings`, `<addonId>:addon-devices` and the other scoped copies | OSD bindings (`capName`/`valuePath`), exporter and provider bindings |
+| `dominevo.db` | `records`, every kind | compositions, customizations, helpers, recipes, notification rules (`cap`/`fieldPath`, `kind: 'fields'`) |
 | `history.db` | `device-history:metrics`, `series` | the key `cap:<cap>.<field>`; `raw` and the rollups follow the series id |
 
 A field is rewritten only when its cap matches the map, so `battery.voltage` and
@@ -286,7 +286,7 @@ that did not answer throws; it never resolves to the schema default.
   `vec_indexes` row, is dropped at boot by `hub/2026-11-12-drop-retired-vec-object-clip`
   (`events.db`). The three empty `pipeline-analytics:package-background`, `phantom-cells` and
   `stationary-evidence` shells (the kinds live in `records`) are dropped by
-  `hub/2026-11-12-drop-retired-settings-shells` (`camstack.db`). A non-empty table is left and
+  `hub/2026-11-12-drop-retired-settings-shells` (`dominevo.db`). A non-empty table is left and
   named. `vec_object_clip_siglip2_*` is the live index and is not in either step.
 - **`device-manager:tombstones`** is declared at device-manager init, not by the first
   delete.

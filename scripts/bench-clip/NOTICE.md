@@ -1,6 +1,6 @@
-# camstack-bench-v1 — attribution
+# dominevo-bench-v1 — attribution
 
-`camstack-bench-v1` is a benchmark asset built by Dominevo from the works
+`dominevo-bench-v1` is a benchmark asset built by Dominevo from the works
 below. It is not stock footage. The people shown did not endorse Dominevo.
 Each work was trimmed, scaled (and padded) to 1920×1080, converted to 15 fps,
 re-encoded to H.264 / H.265 and concatenated with the others. The licence of

@@ -1,5 +1,5 @@
 /**
- * The camstack panel device, as the Notification Center sees it.
+ * The dominevo panel device, as the Notification Center sees it.
  *
  * One adapter, used by the addon's wiring and by every spec that drives the
  * real device through the real centre — so a method added to the port is

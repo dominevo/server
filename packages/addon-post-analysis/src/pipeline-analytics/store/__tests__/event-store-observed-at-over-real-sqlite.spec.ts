@@ -75,7 +75,7 @@ describe('a pick-up row keeps its instant over the real SQLite store (D684)', ()
 
   beforeEach(async () => {
     ledgers = eventStoreLedgers((await makeAnalyticsRecords()).records)
-    dir = mkdtempSync(join(tmpdir(), 'camstack-observed-at-'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-observed-at-'))
     backend = new SqliteSettingsBackend(join(dir, 'test.db'))
     await backend.initialize()
     store = clientOver(backend)

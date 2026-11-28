@@ -21,7 +21,7 @@ ai-edge-litert==2.1.6
 # hub image, where `edgetpu-install.sh` (beside this file) has always put it.
 # Linux x64/arm64 and Apple Silicon only; Windows has no TF 2.17.1 build.
 # DOMINEVO_EDGETPU_LIB overrides the path the pool loads.
-# camstack-native-dep: edgetpu-delegate
+# dominevo-native-dep: edgetpu-delegate
 #
 # Host prerequisite, USB: /dev/bus/usb passed through plus a
 # `--device-cgroup-rule 'c 189:* rmw'` rule (the Coral re-enumerates its USB

@@ -4,7 +4,7 @@
  * without a mirror, a settings store or a timer.
  *
  * ── Why a gate at all ──────────────────────────────────────────────────────
- * The cost model for `camstack.db` is not bytes and not rows — it is how many
+ * The cost model for `dominevo.db` is not bytes and not rows — it is how many
  * commits you offer to the WAL-checkpoint lottery on a FUSE share (D96: p50
  * 0.14 ms for the statement, up to 25 s for the unlucky commit that enters a
  * checkpoint). Runtime state at full fleet activity offers 12–19 commits/s,

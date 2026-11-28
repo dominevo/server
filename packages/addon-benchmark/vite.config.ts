@@ -23,16 +23,16 @@ import { execSync } from 'node:child_process'
  */
 
 // Ensure self-signed cert exists — generate if missing
-const tlsDir = path.resolve(__dirname, '../../server/backend/camstack-data/tls')
-const certPath = path.join(tlsDir, 'camstack.crt')
-const keyPath = path.join(tlsDir, 'camstack.key')
+const tlsDir = path.resolve(__dirname, '../../server/backend/dominevo-data/tls')
+const certPath = path.join(tlsDir, 'dominevo.crt')
+const keyPath = path.join(tlsDir, 'dominevo.key')
 
 if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
   fs.mkdirSync(tlsDir, { recursive: true })
   try {
     execSync(
       `openssl req -x509 -newkey rsa:2048 -keyout "${keyPath}" -out "${certPath}" ` +
-        `-days 825 -nodes -subj "/CN=camstack.local" ` +
+        `-days 825 -nodes -subj "/CN=dominevo.local" ` +
         `-addext "subjectAltName=DNS:localhost,IP:127.0.0.1"`,
       { stdio: 'pipe', timeout: 10000 },
     )

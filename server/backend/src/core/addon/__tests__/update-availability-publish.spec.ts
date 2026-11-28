@@ -110,7 +110,7 @@ describe('a failed registry lookup never looks like "no updates"', () => {
 
   beforeEach(() => {
     previousDataDir = process.env['DOMINEVO_DATA']
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-fallible-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-fallible-'))
     process.env['DOMINEVO_DATA'] = dataDir
     vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input.toString()
@@ -180,7 +180,7 @@ describe('update-check interval setting', () => {
 
   beforeEach(() => {
     previousDataDir = process.env['DOMINEVO_DATA']
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-interval-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-interval-'))
     process.env['DOMINEVO_DATA'] = dataDir
   })
 

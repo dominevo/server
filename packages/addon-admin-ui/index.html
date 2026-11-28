@@ -22,14 +22,14 @@
       header surface of the active theme. The stylesheet is usually not parsed
       yet here, so the `--color-surface` token is read when it is, and otherwise
       the literals below are used: they MIRROR `--color-surface` of `.dark` /
-      `.light` in camstack-theme.css (pinned by src/lib/__tests__/theme-color.spec.ts).
+      `.light` in dominevo-theme.css (pinned by src/lib/__tests__/theme-color.spec.ts).
       Once React mounts, `watchThemeColor` (src/lib/theme-color.ts) takes over
       from the token and follows every theme change.
     -->
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('camstack-theme-mode')
+          var mode = localStorage.getItem('dominevo-theme-mode')
           if (mode === 'system') {
             mode = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
           }
@@ -60,7 +60,7 @@
     -->
     <script>
       (function () {
-        var KEY = 'camstack:stale-chunk-reloads'
+        var KEY = 'dominevo:stale-chunk-reloads'
         var WINDOW_MS = 60000
         var MAX_RELOADS = 2
         function isStaleChunkError(message) {

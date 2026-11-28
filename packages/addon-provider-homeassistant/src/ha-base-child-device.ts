@@ -70,7 +70,7 @@ export abstract class HaBaseChildDevice extends BaseDevice<typeof haChildDeviceS
 
   /** Logger pre-bound with the device-scoping hierarchy
    *  (addon → integrationId → containerDeviceId → deviceId) so every log this
-   *  child emits — HA websocket state pushes AND camstack-side cap calls — is
+   *  child emits — HA websocket state pushes AND dominevo-side cap calls — is
    *  filterable by device. */
   protected readonly deviceLogger: IScopedLogger
 
@@ -307,7 +307,7 @@ export abstract class HaBaseChildDevice extends BaseDevice<typeof haChildDeviceS
     service: string,
     data?: Record<string, unknown>,
   ): Promise<unknown> {
-    // Outbound update (camstack → HA): one log per command we issue.
+    // Outbound update (dominevo → HA): one log per command we issue.
     this.deviceLogger.info('device→HA service call', {
       meta: { domain, service, entityId: this.entityId, ...(data !== undefined ? { data } : {}) },
     })
@@ -409,7 +409,7 @@ export abstract class HaBaseChildDevice extends BaseDevice<typeof haChildDeviceS
    * refresh read (the broker's cached state, D1062) both land here.
    */
   private applyEntityState(state: HaEntityState): void {
-    // Inbound update (HA → camstack): a value change is operational churn,
+    // Inbound update (HA → dominevo): a value change is operational churn,
     // so it logs at DEBUG (lifecycle events below stay INFO). Reports the
     // `old → new` transition and skips churn-free repeats of the same value.
     if (state.state !== this.lastLoggedState) {

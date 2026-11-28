@@ -10,7 +10,7 @@
  *        the agent signs `proofInput(nodeId, nonce)` with its LEAF's private key, so only the holder
  *        of a key the hub's CA certified for `nodeId` is answered; anything else is `401` and learns
  *        nothing (not even whether the node id exists).
- *   3. The answer is a JWS signed by the MESH CA key (`typ: camstack-mesh-membership+jwt`), bound to
+ *   3. The answer is a JWS signed by the MESH CA key (`typ: dominevo-mesh-membership+jwt`), bound to
  *      the nonce and the leaf fingerprint, so a man in the middle cannot forge "revoked" - the agent
  *      verifies it with the CA it pinned at pairing. The hub's HTTPS certificate is not trusted for it.
  *
@@ -36,14 +36,14 @@ export const MEMBERSHIP_PATHS = {
   query: '/api/mesh/membership',
 } as const
 
-export const MEMBERSHIP_TYP = 'camstack-mesh-membership+jwt'
+export const MEMBERSHIP_TYP = 'dominevo-mesh-membership+jwt'
 export const MEMBERSHIP_USE = 'mesh-membership'
 const MEMBERSHIP_VERSION = 1 as const
 /** A challenge nonce, and an answer, are good for this long. */
 export const MEMBERSHIP_TTL_MS = 60_000
 /** Challenges held at once; the oldest is dropped past this (an unauthenticated route stays bounded). */
 const MAX_PENDING_CHALLENGES = 1024
-const PROOF_CONTEXT = 'camstack-mesh-membership-v1'
+const PROOF_CONTEXT = 'dominevo-mesh-membership-v1'
 
 export type MembershipStatus = 'member' | 'revoked' | 'unknown'
 

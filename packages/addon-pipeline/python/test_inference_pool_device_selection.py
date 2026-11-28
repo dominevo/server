@@ -3,7 +3,7 @@
 Covers:
   - _resolve_ov_devices — the OpenVINO explicit device-candidate ordering.
   - _resolve_onnx_providers — the ONNX execution-provider ordering
-    with camstack's pin + availability filter.
+    with dominevo's pin + availability filter.
 
 Pure-python: stubs numpy / PIL / postprocessors in sys.modules so the module
 imports without the ML runtime installed (inference_pool uses
@@ -172,7 +172,7 @@ class ResolveOvDevicesTest(unittest.TestCase):
 
 
 class ResolveOnnxProvidersTest(unittest.TestCase):
-    """ONNX EP ordering + camstack's pin/availability filter."""
+    """ONNX EP ordering + dominevo's pin/availability filter."""
 
     def test_darwin_auto_prefers_coreml_cpu_last(self) -> None:
         self.assertEqual(
@@ -199,7 +199,7 @@ class ResolveOnnxProvidersTest(unittest.TestCase):
         )
 
     def test_plain_wheel_drops_unavailable_cuda(self) -> None:
-        # camstack ships the plain onnxruntime wheel (no CUDA EP) — the
+        # dominevo ships the plain onnxruntime wheel (no CUDA EP) — the
         # unavailable EP is filtered so session creation cannot raise.
         self.assertEqual(
             _resolve_onnx_providers("auto", "linux", "x86_64", [ONNX_CPU_EP]),

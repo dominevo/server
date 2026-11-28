@@ -14,8 +14,8 @@ describe('ssoReturnLocation', () => {
   })
 
   it('never prefixes a native app return', () => {
-    expect(ssoReturnLocation('/ingress', 'camstack://auth-callback?link=nlc_x')).toBe(
-      'camstack://auth-callback?link=nlc_x',
+    expect(ssoReturnLocation('/ingress', 'dominevo://auth-callback?link=nlc_x')).toBe(
+      'dominevo://auth-callback?link=nlc_x',
     )
   })
 })

@@ -46,7 +46,7 @@ function captureLogger(sink: LoggedLine[]): IScopedLogger {
 
 const SOURCE: PoolModelSource = {
   buildConfig: (_stepId, modelId): PoolModelConfig => ({
-    path: `/data/models/openvino/camstack-${modelId}.xml`,
+    path: `/data/models/openvino/dominevo-${modelId}.xml`,
     inputSize: 320,
     preprocessMode: 'letterbox',
     postprocessor: 'yunet',

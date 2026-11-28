@@ -62,7 +62,7 @@ describe('track cascade over the real SQLite settings store', () => {
   let trackStore: TrackStore
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-cascade-'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-cascade-'))
     backend = new SqliteSettingsBackend(join(dir, 'test.db'))
     await backend.initialize()
     store = clientOver(backend)

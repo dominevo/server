@@ -170,8 +170,8 @@ describe('stageClosure — dev-uploads branch', () => {
 
   it('stages from tarballs: file: dependency on the root tgz + overrides for the rest', async () => {
     const uploadsDir = seedDevUploads(DEV_VERSION, {
-      '@dominevo/server': 'camstack-server.tgz',
-      '@dominevo/types': 'camstack-types.tgz',
+      '@dominevo/server': 'dominevo-server.tgz',
+      '@dominevo/types': 'dominevo-types.tgz',
     })
     const { execNpm, calls } = makeInstallCapture(DEV_VERSION)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
@@ -187,10 +187,10 @@ describe('stageClosure — dev-uploads branch', () => {
       overrides?: Record<string, string>
     }
     expect(pkgJson.dependencies).toEqual({
-      '@dominevo/server': `file:${path.join(uploadsDir, 'camstack-server.tgz')}`,
+      '@dominevo/server': `file:${path.join(uploadsDir, 'dominevo-server.tgz')}`,
     })
     expect(pkgJson.overrides).toEqual({
-      '@dominevo/types': `file:${path.join(uploadsDir, 'camstack-types.tgz')}`,
+      '@dominevo/types': `file:${path.join(uploadsDir, 'dominevo-types.tgz')}`,
     })
 
     // The staged closure is armed for swap-on-restart (NOT under versions/).
@@ -201,7 +201,7 @@ describe('stageClosure — dev-uploads branch', () => {
 
   it('bounds the install with --before = build time + 5 min when the manifest carries one', async () => {
     const buildTimeMs = Date.parse('2026-11-24T10:00:00.000Z')
-    seedDevUploads(DEV_VERSION, { '@dominevo/server': 'camstack-server.tgz' }, buildTimeMs)
+    seedDevUploads(DEV_VERSION, { '@dominevo/server': 'dominevo-server.tgz' }, buildTimeMs)
     const { execNpm, calls } = makeInstallCapture(DEV_VERSION)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 
@@ -211,7 +211,7 @@ describe('stageClosure — dev-uploads branch', () => {
   })
 
   it('installs unbounded (no --before) when the manifest has no build time', async () => {
-    seedDevUploads(DEV_VERSION, { '@dominevo/server': 'camstack-server.tgz' })
+    seedDevUploads(DEV_VERSION, { '@dominevo/server': 'dominevo-server.tgz' })
     const { execNpm, calls } = makeInstallCapture(DEV_VERSION)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 
@@ -227,11 +227,11 @@ describe('stageClosure — dev-uploads branch', () => {
     it('merges the pins into overrides (file: entries win) and passes no --before', async () => {
       const dir = seedDevUploads(
         DEV_VERSION,
-        { '@dominevo/server': 'camstack-server.tgz', '@dominevo/types': 'camstack-types.tgz' },
+        { '@dominevo/server': 'dominevo-server.tgz', '@dominevo/types': 'dominevo-types.tgz' },
         BUILD_TIME,
       )
       fs.writeFileSync(
-        path.join(dir, 'camstack-server.tgz'),
+        path.join(dir, 'dominevo-server.tgz'),
         tarballWith({
           'closure-pins.json': JSON.stringify({ ...PINS, '@dominevo/types': '9.9.9' }),
         }),
@@ -244,7 +244,7 @@ describe('stageClosure — dev-uploads branch', () => {
       const pkgJson = calls[0]!.stagingPackageJson as { overrides?: Record<string, string> }
       expect(pkgJson.overrides).toEqual({
         ...PINS,
-        '@dominevo/types': `file:${path.join(dir, 'camstack-types.tgz')}`,
+        '@dominevo/types': `file:${path.join(dir, 'dominevo-types.tgz')}`,
       })
       expect(calls[0]!.args.some((a) => a.startsWith('--before'))).toBe(false)
     })
@@ -252,10 +252,10 @@ describe('stageClosure — dev-uploads branch', () => {
     it('keeps --before when the tarball ships no pins file', async () => {
       const dir = seedDevUploads(
         DEV_VERSION,
-        { '@dominevo/server': 'camstack-server.tgz' },
+        { '@dominevo/server': 'dominevo-server.tgz' },
         BUILD_TIME,
       )
-      fs.writeFileSync(path.join(dir, 'camstack-server.tgz'), tarballWith({ 'other.json': '{}' }))
+      fs.writeFileSync(path.join(dir, 'dominevo-server.tgz'), tarballWith({ 'other.json': '{}' }))
       const { execNpm, calls } = makeInstallCapture(DEV_VERSION)
       const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 
@@ -268,11 +268,11 @@ describe('stageClosure — dev-uploads branch', () => {
     it('keeps --before when the pins file is rejected', async () => {
       const dir = seedDevUploads(
         DEV_VERSION,
-        { '@dominevo/server': 'camstack-server.tgz' },
+        { '@dominevo/server': 'dominevo-server.tgz' },
         BUILD_TIME,
       )
       fs.writeFileSync(
-        path.join(dir, 'camstack-server.tgz'),
+        path.join(dir, 'dominevo-server.tgz'),
         tarballWith({ 'closure-pins.json': JSON.stringify({ sharp: '^0.35.0' }) }),
       )
       const { execNpm, calls } = makeInstallCapture(DEV_VERSION)
@@ -314,7 +314,7 @@ describe('stageClosure — dev-uploads branch', () => {
   it('fails staging with a clear error when the manifest is missing', async () => {
     const dir = devUploadVersionDir(serverRootDir(dataDir), DEV_VERSION)
     fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, 'camstack-server.tgz'), 'tgz', 'utf-8')
+    fs.writeFileSync(path.join(dir, 'dominevo-server.tgz'), 'tgz', 'utf-8')
     const { execNpm } = makeInstallCapture(DEV_VERSION)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 
@@ -324,7 +324,7 @@ describe('stageClosure — dev-uploads branch', () => {
   })
 
   it('fails staging when the manifest lacks the root package', async () => {
-    seedDevUploads(DEV_VERSION, { '@dominevo/types': 'camstack-types.tgz' })
+    seedDevUploads(DEV_VERSION, { '@dominevo/types': 'dominevo-types.tgz' })
     const { execNpm } = makeInstallCapture(DEV_VERSION)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 
@@ -337,7 +337,7 @@ describe('stageClosure — dev-uploads branch', () => {
 describe('confirmBootHealthy — dev-uploads cleanup', () => {
   it(`keeps only the ${DEV_UPLOADS_KEEP_COUNT} most recent dev-uploads entries`, () => {
     const versions = [100, 101, 102, 103, 104].map((e) => `1.1.54-dev.${e}`)
-    for (const v of versions) seedDevUploads(v, { '@dominevo/server': 'camstack-server.tgz' })
+    for (const v of versions) seedDevUploads(v, { '@dominevo/server': 'dominevo-server.tgz' })
     const { execNpm } = makeInstallCapture(versions[4]!)
     const svc = makeService({ DOMINEVO_SERVER_BOOT_MODE: 'data-root' }, execNpm)
 

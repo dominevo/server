@@ -24,11 +24,11 @@ const ovEntry: ModelCatalogEntry = {
   labels: [],
   formats: {
     openvino: {
-      url: 'http://example.com/openvino/camstack-ov-model.xml',
+      url: 'http://example.com/openvino/dominevo-ov-model.xml',
       sizeMB: 1,
       runtimes: ['python'],
       // Catalog-declared sibling weights file (format-agnostic downloader).
-      files: ['camstack-ov-model.bin'],
+      files: ['dominevo-ov-model.bin'],
     },
   },
 }
@@ -36,8 +36,8 @@ const ovEntry: ModelCatalogEntry = {
 describe('collectModelFiles', () => {
   it('returns the main file + declared siblings for a single-file format', () => {
     expect(collectModelFiles(ovEntry, 'openvino')).toEqual([
-      'camstack-ov-model.xml',
-      'camstack-ov-model.bin',
+      'dominevo-ov-model.xml',
+      'dominevo-ov-model.bin',
     ])
   })
 
@@ -47,8 +47,8 @@ describe('collectModelFiles', () => {
       extraFiles: [{ url: 'http://x/labels.json', filename: 'labels.json', sizeMB: 0.1 }],
     }
     expect(collectModelFiles(withExtra, 'openvino')).toEqual([
-      'camstack-ov-model.xml',
-      'camstack-ov-model.bin',
+      'dominevo-ov-model.xml',
+      'dominevo-ov-model.bin',
       'labels.json',
     ])
   })
@@ -76,39 +76,39 @@ describe('single-file format sibling files (e.g. OpenVINO IR .xml + .bin)', () =
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-ov-test-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-ov-test-'))
   })
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
   it('isModelDownloaded=false when only the .xml is present (weights missing)', () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<net/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<net/>')
     expect(isModelDownloaded(tmpDir, ovEntry, 'openvino')).toBe(false)
   })
 
   it('isModelDownloaded=false when the .bin is present but empty', () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<net/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), '')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<net/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), '')
     expect(isModelDownloaded(tmpDir, ovEntry, 'openvino')).toBe(false)
   })
 
   it('isModelDownloaded=true when both .xml and a non-empty .bin are present', () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<net/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'WEIGHTS')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<net/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'WEIGHTS')
     expect(isModelDownloaded(tmpDir, ovEntry, 'openvino')).toBe(true)
   })
 
   it('ensureModel returns the .xml path without network when both files are cached', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<net/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'WEIGHTS')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<net/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'WEIGHTS')
     const p = await ensureModel(tmpDir, ovEntry, 'openvino')
-    expect(p).toBe(path.join(tmpDir, 'camstack-ov-model.xml'))
+    expect(p).toBe(path.join(tmpDir, 'dominevo-ov-model.xml'))
   })
 
   it('deleteModelFromDisk removes BOTH the .xml and the .bin', () => {
-    const xml = path.join(tmpDir, 'camstack-ov-model.xml')
-    const bin = path.join(tmpDir, 'camstack-ov-model.bin')
+    const xml = path.join(tmpDir, 'dominevo-ov-model.xml')
+    const bin = path.join(tmpDir, 'dominevo-ov-model.bin')
     fs.writeFileSync(xml, '<net/>')
     fs.writeFileSync(bin, 'WEIGHTS')
     expect(deleteModelFromDisk(tmpDir, ovEntry, 'openvino')).toBe(true)
@@ -121,7 +121,7 @@ describe('downloadModel', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-model-test-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-model-test-'))
   })
 
   afterEach(() => {
@@ -222,7 +222,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
 
   // A fixture repo, NOT the Dominevo mirror: a mirror URL resolves its
   // revision from the generated table, and these cases need to choose theirs.
-  const HF = 'https://huggingface.co/camstack-test/fixture-models/resolve/main'
+  const HF = 'https://huggingface.co/dominevo-test/fixture-models/resolve/main'
   const pkgEntry = (revision?: string): ModelCatalogEntry => ({
     id: 'yolov9m-320',
     name: 'YOLOv9 Medium @320',
@@ -231,7 +231,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
     labels: [],
     formats: {
       coreml: {
-        url: `${HF}/objectDetection/yolov9/coreml/camstack-yolov9m-320.mlpackage`,
+        url: `${HF}/objectDetection/yolov9/coreml/dominevo-yolov9m-320.mlpackage`,
         sizeMB: 1,
         isDirectory: true,
         files: ['Manifest.json', 'Data/com.apple.CoreML/weights/weight.bin'],
@@ -249,7 +249,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
       },
     },
   })
-  const pkgDir = () => path.join(tmpDir, 'camstack-yolov9m-320.mlpackage')
+  const pkgDir = () => path.join(tmpDir, 'dominevo-yolov9m-320.mlpackage')
   const weights = () => path.join(pkgDir(), 'Data/com.apple.CoreML/weights/weight.bin')
   const marker = (name: string) => path.join(tmpDir, `${name}.revision`)
 
@@ -272,7 +272,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
   }
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-rev-test-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-rev-test-'))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -291,9 +291,9 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
 
   it('a copy recorded under another revision is stale; under the same one it is current', () => {
     writeOldPackage()
-    fs.writeFileSync(marker('camstack-yolov9m-320.mlpackage'), 'rev-fp32\n')
+    fs.writeFileSync(marker('dominevo-yolov9m-320.mlpackage'), 'rev-fp32\n')
     expect(isModelDownloaded(tmpDir, pkgEntry('rev-fp16'), 'coreml')).toBe(false)
-    fs.writeFileSync(marker('camstack-yolov9m-320.mlpackage'), 'rev-fp16\n')
+    fs.writeFileSync(marker('dominevo-yolov9m-320.mlpackage'), 'rev-fp16\n')
     expect(isModelDownloaded(tmpDir, pkgEntry('rev-fp16'), 'coreml')).toBe(true)
   })
 
@@ -304,7 +304,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
     expect(p).toBe(pkgDir())
     expect(asked).toHaveLength(2)
     expect(fs.readFileSync(weights(), 'utf8')).toBe('FP16-WEIGHTS')
-    expect(fs.readFileSync(marker('camstack-yolov9m-320.mlpackage'), 'utf8').trim()).toBe(
+    expect(fs.readFileSync(marker('dominevo-yolov9m-320.mlpackage'), 'utf8').trim()).toBe(
       'rev-fp16',
     )
     expect(isModelDownloaded(tmpDir, pkgEntry('rev-fp16'), 'coreml')).toBe(true)
@@ -312,7 +312,7 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
 
   it('ensureModel does not touch the network for a current copy', async () => {
     writeOldPackage()
-    fs.writeFileSync(marker('camstack-yolov9m-320.mlpackage'), 'rev-fp16')
+    fs.writeFileSync(marker('dominevo-yolov9m-320.mlpackage'), 'rev-fp16')
     const asked = serve(() => 'unexpected')
     await ensureModel(tmpDir, pkgEntry('rev-fp16'), 'coreml')
     expect(asked).toEqual([])
@@ -334,38 +334,38 @@ describe('format revision (an artefact replaced in place on the mirror)', () => 
   })
 
   it('ensureModel re-fetches a stale single-file format together with its siblings', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<old/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'OLD')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<old/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'OLD')
     const asked = serve((url) => (url.endsWith('.bin') ? 'NEW' : '<new/>'))
     await ensureModel(tmpDir, irEntry('r2'), 'openvino')
     expect(asked).toHaveLength(2)
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), 'utf8')).toBe('<new/>')
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'utf8')).toBe('NEW')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), 'utf8')).toBe('<new/>')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'utf8')).toBe('NEW')
     expect(isModelDownloaded(tmpDir, irEntry('r2'), 'openvino')).toBe(true)
   })
 
   it('an outdated main file whose sibling is missing is replaced, not paired with the new sibling', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<old/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<old/>')
     serve((url) => (url.endsWith('.bin') ? 'NEW' : '<new/>'))
     await ensureModel(tmpDir, irEntry('r2'), 'openvino')
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), 'utf8')).toBe('<new/>')
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'utf8')).toBe('NEW')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), 'utf8')).toBe('<new/>')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'utf8')).toBe('NEW')
   })
 
   it('a failed single-file re-fetch keeps the old files', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<old/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'OLD')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<old/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'OLD')
     serve((url) => (url.endsWith('.bin') ? null : '<new/>'))
     await expect(ensureModel(tmpDir, irEntry('r2'), 'openvino')).rejects.toThrow()
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), 'utf8')).toBe('<old/>')
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'utf8')).toBe('OLD')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), 'utf8')).toBe('<old/>')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'utf8')).toBe('OLD')
   })
 
   it('deleteModelFromDisk removes the revision record too', () => {
     writeOldPackage()
-    fs.writeFileSync(marker('camstack-yolov9m-320.mlpackage'), 'rev-fp16')
+    fs.writeFileSync(marker('dominevo-yolov9m-320.mlpackage'), 'rev-fp16')
     expect(deleteModelFromDisk(tmpDir, pkgEntry('rev-fp16'), 'coreml')).toBe(true)
-    expect(fs.existsSync(marker('camstack-yolov9m-320.mlpackage'))).toBe(false)
+    expect(fs.existsSync(marker('dominevo-yolov9m-320.mlpackage'))).toBe(false)
   })
 })
 
@@ -380,7 +380,7 @@ const sha256 = (body: string): string => createHash('sha256').update(body).diges
 describe('hosted revisions (the mirror table) and adoption by hash', () => {
   let tmpDir: string
   const MIRROR = 'https://huggingface.co/Dominevo/dominevo-models/resolve/main'
-  const FIXTURE = 'https://huggingface.co/camstack-test/fixture-models/resolve/main'
+  const FIXTURE = 'https://huggingface.co/dominevo-test/fixture-models/resolve/main'
 
   const bundle = (revision: string): ModelCatalogEntry => ({
     id: 'pkg',
@@ -390,7 +390,7 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
     labels: [],
     formats: {
       coreml: {
-        url: `${FIXTURE}/x/coreml/camstack-pkg.mlpackage`,
+        url: `${FIXTURE}/x/coreml/dominevo-pkg.mlpackage`,
         sizeMB: 1,
         isDirectory: true,
         files: ['Manifest.json', 'Data/com.apple.CoreML/weights/weight.bin'],
@@ -402,9 +402,9 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
     ...ovEntry,
     formats: {
       openvino: {
-        url: `${FIXTURE}/x/openvino/camstack-ov-model.xml`,
+        url: `${FIXTURE}/x/openvino/dominevo-ov-model.xml`,
         sizeMB: 1,
-        files: ['camstack-ov-model.bin'],
+        files: ['dominevo-ov-model.bin'],
         revision,
       },
     },
@@ -412,14 +412,14 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   const onnx = (revision: string): ModelCatalogEntry => ({
     ...ovEntry,
     id: 'onnx-model',
-    formats: { onnx: { url: `${FIXTURE}/x/onnx/camstack-onnx-model.onnx`, sizeMB: 1, revision } },
+    formats: { onnx: { url: `${FIXTURE}/x/onnx/dominevo-onnx-model.onnx`, sizeMB: 1, revision } },
   })
   const record = (name: string) => path.join(tmpDir, `${name}.revision`)
 
   function writeBundle(weights: string): void {
-    const dir = path.join(tmpDir, 'camstack-pkg.mlpackage', 'Data/com.apple.CoreML/weights')
+    const dir = path.join(tmpDir, 'dominevo-pkg.mlpackage', 'Data/com.apple.CoreML/weights')
     fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'camstack-pkg.mlpackage', 'Manifest.json'), '{}')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-pkg.mlpackage', 'Manifest.json'), '{}')
     fs.writeFileSync(path.join(dir, 'weight.bin'), weights)
   }
 
@@ -434,7 +434,7 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   }
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-hosted-rev-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-hosted-rev-'))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -442,7 +442,7 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   })
 
   it('a mirror format with no inline revision takes the one in the generated table', () => {
-    const urlPath = 'objectDetection/yolov9/coreml/camstack-yolov9m-320.mlpackage'
+    const urlPath = 'objectDetection/yolov9/coreml/dominevo-yolov9m-320.mlpackage'
     expect(HOSTED_MODEL_REVISIONS[urlPath]).toMatch(/^[0-9a-f]{64}$/)
     expect(
       resolveFormatRevision({ url: `${MIRROR}/${urlPath}`, sizeMB: 1, isDirectory: true }),
@@ -460,13 +460,13 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
 
   it('the weight file of a bundle, an IR and a single file', () => {
     expect(revisionWeightUrl(bundle('r').formats.coreml!)).toBe(
-      `${FIXTURE}/x/coreml/camstack-pkg.mlpackage/Data/com.apple.CoreML/weights/weight.bin`,
+      `${FIXTURE}/x/coreml/dominevo-pkg.mlpackage/Data/com.apple.CoreML/weights/weight.bin`,
     )
     expect(revisionWeightUrl(ir('r').formats.openvino!)).toBe(
-      `${FIXTURE}/x/openvino/camstack-ov-model.bin`,
+      `${FIXTURE}/x/openvino/dominevo-ov-model.bin`,
     )
     expect(revisionWeightUrl(onnx('r').formats.onnx!)).toBe(
-      `${FIXTURE}/x/onnx/camstack-onnx-model.onnx`,
+      `${FIXTURE}/x/onnx/dominevo-onnx-model.onnx`,
     )
   })
 
@@ -476,13 +476,13 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
     expect(isModelDownloaded(tmpDir, bundle(sha256('FP16')), 'coreml')).toBe(false)
     await ensureModel(tmpDir, bundle(sha256('FP16')), 'coreml')
     expect(asked).toEqual([])
-    expect(fs.readFileSync(record('camstack-pkg.mlpackage'), 'utf8').trim()).toBe(sha256('FP16'))
+    expect(fs.readFileSync(record('dominevo-pkg.mlpackage'), 'utf8').trim()).toBe(sha256('FP16'))
     expect(isModelDownloaded(tmpDir, bundle(sha256('FP16')), 'coreml')).toBe(true)
   })
 
   it('a copy recorded under an older revision but holding the new bytes is adopted', async () => {
     writeBundle('FP16')
-    fs.writeFileSync(record('camstack-pkg.mlpackage'), 'older\n')
+    fs.writeFileSync(record('dominevo-pkg.mlpackage'), 'older\n')
     const asked = noNetwork()
     await ensureModel(tmpDir, bundle(sha256('FP16')), 'coreml')
     expect(asked).toEqual([])
@@ -490,8 +490,8 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   })
 
   it('an IR is adopted by its .bin weights', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.xml'), '<net/>')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-ov-model.bin'), 'W')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.xml'), '<net/>')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-ov-model.bin'), 'W')
     const asked = noNetwork()
     await ensureModel(tmpDir, ir(sha256('W')), 'openvino')
     expect(asked).toEqual([])
@@ -499,7 +499,7 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   })
 
   it('a single file is adopted by its own bytes', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-onnx-model.onnx'), 'ONNX')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-onnx-model.onnx'), 'ONNX')
     const asked = noNetwork()
     await ensureModel(tmpDir, onnx(sha256('ONNX')), 'onnx')
     expect(asked).toEqual([])
@@ -507,7 +507,7 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
   })
 
   it('a copy whose bytes differ is fetched again', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'camstack-onnx-model.onnx'), 'OLD')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-onnx-model.onnx'), 'OLD')
     const asked: string[] = []
     vi.stubGlobal('fetch', async (input: string | URL) => {
       asked.push(String(input))
@@ -515,12 +515,12 @@ describe('hosted revisions (the mirror table) and adoption by hash', () => {
     })
     await ensureModel(tmpDir, onnx(sha256('NEW')), 'onnx')
     expect(asked).toHaveLength(1)
-    expect(fs.readFileSync(path.join(tmpDir, 'camstack-onnx-model.onnx'), 'utf8')).toBe('NEW')
+    expect(fs.readFileSync(path.join(tmpDir, 'dominevo-onnx-model.onnx'), 'utf8')).toBe('NEW')
   })
 
   it('adoptModelRevisions records every copy that hashes current and names the stale ones, offline', async () => {
     writeBundle('FP16')
-    fs.writeFileSync(path.join(tmpDir, 'camstack-onnx-model.onnx'), 'OLD')
+    fs.writeFileSync(path.join(tmpDir, 'dominevo-onnx-model.onnx'), 'OLD')
     const asked = noNetwork()
     const report = await adoptModelRevisions(tmpDir, [
       bundle(sha256('FP16')),

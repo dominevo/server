@@ -1,6 +1,6 @@
 # @dominevo/addon-provider-hikvision
 
-Hikvision ISAPI camera/NVR provider for Dominevo. Speaks HTTP(S) ISAPI with HTTP Digest auth and hands RTSP URLs to the camstack stream-broker for video pull (no in-process video work).
+Hikvision ISAPI camera/NVR provider for Dominevo. Speaks HTTP(S) ISAPI with HTTP Digest auth and hands RTSP URLs to the dominevo stream-broker for video pull (no in-process video work).
 
 ## v0.1 surface
 
@@ -22,7 +22,7 @@ The probe runs once per camera lifetime (after the first successful `publishToBr
 ## Deferred to v0.3+
 
 - **Child accessory devices** — model siren / supplemental light as separate child `IDevice` rows (parentDeviceId = camera) so the two switches don't have to share the parent's `switch` cap. Mirrors Reolink's `ReolinkAccessory` pattern.
-- **Two-way audio (intercom)** — `/ISAPI/System/TwoWayAudio/...` plus RTP relay; out of scope until camstack adds an intercom cap that other providers can also implement.
+- **Two-way audio (intercom)** — `/ISAPI/System/TwoWayAudio/...` plus RTP relay; out of scope until dominevo adds an intercom cap that other providers can also implement.
 - **AI thumbnail forwarding** — the alarm-stream parser sees `image/jpeg` parts that follow smart-detection events but discards them. Hook lands cleanly in `pumpAlarmStream` when consumers ask for it.
 - **PTZ position read-back** — `/PTZCtrl/channels/{id}/status` is firmware-dependent; today we return a stub `{0,0,0}` for `getPosition`.
 

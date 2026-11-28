@@ -22,7 +22,7 @@ import { CapabilityRegistry } from '@dominevo/server/system'
 import type { IScopedLogger, CapabilityDeclaration } from '@dominevo/types'
 import { MockAnalysisAddonA } from './fixtures/mock-analysis-addon-a'
 import { MockAnalysisAddonB } from './fixtures/mock-analysis-addon-b'
-import type { ICamstackAddon } from '@dominevo/types'
+import type { IDominevoAddon } from '@dominevo/types'
 
 // --- Helpers ----------------------------------------------------------------
 
@@ -38,7 +38,7 @@ function createMockLogger(): IScopedLogger {
 }
 
 interface AddonEntry {
-  readonly addon: ICamstackAddon
+  readonly addon: IDominevoAddon
   initialized: boolean
 }
 
@@ -58,14 +58,14 @@ class TestAddonHarness {
   }
 
   /** Register an addon (mimics AddonRegistryService.registerAddon) */
-  registerAddon(addon: ICamstackAddon): void {
+  registerAddon(addon: IDominevoAddon): void {
     const id = addon.manifest?.id
     if (id === undefined) throw new Error('a fixture addon declares its manifest')
     this.addonEntries.set(id, { addon, initialized: false })
   }
 
   /** Declare capabilities from an addon manifest. Mode inferred per-name. */
-  declareCapabilities(addon: ICamstackAddon): void {
+  declareCapabilities(addon: IDominevoAddon): void {
     const caps = this.getAddonCapabilities(addon)
     for (const cap of caps) {
       const mode = cap.name === 'log-destination' ? ('collection' as const) : ('singleton' as const)
@@ -112,7 +112,7 @@ class TestAddonHarness {
     entry.initialized = false
   }
 
-  private getAddonCapabilities(addon: ICamstackAddon): CapabilityDeclaration[] {
+  private getAddonCapabilities(addon: IDominevoAddon): CapabilityDeclaration[] {
     const manifest = addon.manifest as any
     if (!manifest.capabilities) return []
     return manifest.capabilities.map((cap: string | CapabilityDeclaration) => {

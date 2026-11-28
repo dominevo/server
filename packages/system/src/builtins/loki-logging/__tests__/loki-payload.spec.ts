@@ -76,12 +76,12 @@ describe('formatLokiLine', () => {
 
 describe('buildPushBody', () => {
   it('returns null for an empty batch so no request is made', () => {
-    expect(buildPushBody([], { job: 'camstack', node: 'hub' })).toBeNull()
+    expect(buildPushBody([], { job: 'dominevo', node: 'hub' })).toBeNull()
   })
 
   it('labels only job, node and level', () => {
     const body = buildPushBody([entry({ scope: 'rtsp', tags: { deviceId: 7 } })], {
-      job: 'camstack',
+      job: 'dominevo',
       node: 'hub',
     })
     // The cardinality guarantee: at most 4 × nodes streams. If deviceId or scope
@@ -92,7 +92,7 @@ describe('buildPushBody', () => {
   it('splits one stream per level', () => {
     const body = buildPushBody(
       [entry({ level: 'info' }), entry({ level: 'error' }), entry({ level: 'info' })],
-      { job: 'camstack', node: 'hub' },
+      { job: 'dominevo', node: 'hub' },
     )
     expect(body?.streams).toHaveLength(2)
     const byLevel = new Map(body?.streams.map((s) => [s.stream['level'], s.values.length]))
@@ -109,7 +109,7 @@ describe('buildPushBody', () => {
         entry({ timestamp: new Date('2026-07-26T10:00:00.000Z'), message: 'first' }),
         entry({ timestamp: new Date('2026-07-26T10:00:01.000Z'), message: 'second' }),
       ],
-      { job: 'camstack', node: 'hub' },
+      { job: 'dominevo', node: 'hub' },
     )
     const messages = body?.streams[0]?.values.map((v) => JSON.parse(v[1]).message)
     expect(messages).toEqual(['first', 'second', 'third'])
@@ -123,7 +123,7 @@ describe('buildPushBody', () => {
         entry({ timestamp: new Date(1785103200999), message: 'b' }),
         entry({ timestamp: new Date(1785103200100), message: 'a' }),
       ],
-      { job: 'camstack', node: 'hub' },
+      { job: 'dominevo', node: 'hub' },
     )
     const values = body?.streams[0]?.values ?? []
     expect(values[0]?.[0].length).toBe(values[1]?.[0].length)
@@ -132,12 +132,12 @@ describe('buildPushBody', () => {
 
   it('merges sanitized extra labels', () => {
     const body = buildPushBody([entry()], {
-      job: 'camstack',
+      job: 'dominevo',
       node: 'agent-1',
       extra: parseExtraLabels('env=home,my-site=garage'),
     })
     expect(body?.streams[0]?.stream).toEqual({
-      job: 'camstack',
+      job: 'dominevo',
       node: 'agent-1',
       level: 'info',
       env: 'home',
@@ -150,14 +150,14 @@ describe('buildPushBody', () => {
     // every pushed line inherited the destination's node ('hub'), the whole
     // fleet would collapse onto node="hub" and the source would be lost.
     const body = buildPushBody([entry({ tags: { agentId: 'agent-a' } })], {
-      job: 'camstack',
+      job: 'dominevo',
       node: 'hub',
     })
     expect(body?.streams[0]?.stream['node']).toBe('agent-a')
   })
 
   it('falls back to the configured node for an entry with no agentId tag', () => {
-    const body = buildPushBody([entry({ tags: { deviceId: 7 } })], { job: 'camstack', node: 'hub' })
+    const body = buildPushBody([entry({ tags: { deviceId: 7 } })], { job: 'dominevo', node: 'hub' })
     expect(body?.streams[0]?.stream['node']).toBe('hub')
   })
 
@@ -171,7 +171,7 @@ describe('buildPushBody', () => {
         entry({ tags: { agentId: 'agent-a' }, level: 'info' }),
         entry({ tags: { agentId: 'agent-a' }, level: 'error' }),
       ],
-      { job: 'camstack', node: 'hub' },
+      { job: 'dominevo', node: 'hub' },
     )
     const byNodeLevel = new Map(
       body?.streams.map((s) => [`${s.stream['node']}/${s.stream['level']}`, s.values.length]),

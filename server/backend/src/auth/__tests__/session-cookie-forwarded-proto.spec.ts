@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { sessionCookieIsSecure } from '../session-cookie.js'
 
 const PREFIX_HEADER = 'x-forwarded-prefix'
-const RELAYED = { [PREFIX_HEADER]: '/api/camstack/p/grant' }
+const RELAYED = { [PREFIX_HEADER]: '/api/dominevo/p/grant' }
 
 describe('sessionCookieIsSecure', () => {
   it('keeps Secure for a direct HTTPS browser hit', () => {

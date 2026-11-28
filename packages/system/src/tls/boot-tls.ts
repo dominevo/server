@@ -46,8 +46,8 @@ export interface BootTls {
  * leaf the local root did not issue is one of that rule's reissue triggers.
  */
 export async function prepareBootTls(dataDir: string, options?: CertOptions): Promise<BootTls> {
-  const certPath = join(dataDir, 'tls', 'camstack.crt')
-  const keyPath = join(dataDir, 'tls', 'camstack.key')
+  const certPath = join(dataDir, 'tls', 'dominevo.crt')
+  const keyPath = join(dataDir, 'tls', 'dominevo.key')
   const marked = readTlsMode(dataDir)
   if (marked === 'uploaded' && existsSync(certPath) && existsSync(keyPath)) {
     return {

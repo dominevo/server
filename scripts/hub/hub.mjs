@@ -5,7 +5,7 @@
 //
 // No password, no login, no certificate bypass, no token flag (D1101). Run
 // `dominevo login <host>` once, interactively: every tool uses that session
-// (~/.camstack/<host>_<port>.json), renewed automatically when it is about to expire,
+// (~/.dominevo/<host>_<port>.json), renewed automatically when it is about to expire,
 // and a 401 renews it once and retries once. A headless service is logged in once and
 // then refreshes unattended. `--token-file` and $DOMINEVO_TOKEN were removed.
 //
@@ -16,7 +16,7 @@
 // the cached session's server.
 //
 // TLS stays on. A hub with a private certificate is trusted by saving its PEM (or the issuing CA, e.g. mkcert rootCA.pem)
-// to ~/.camstack/<host>.ca.pem (or $DOMINEVO_HUB_CA_FILE); a failure prints
+// to ~/.dominevo/<host>.ca.pem (or $DOMINEVO_HUB_CA_FILE); a failure prints
 // the exact command.
 //
 // Needs the develop package built once: `npm run build -w packages/develop`.
@@ -75,7 +75,7 @@ const [method, route, rawInput] = argv
 
 if (method === 'login') {
   console.error(
-    'hub.mjs no longer logs in with a password. Use `dominevo login` (cached session at ~/.camstack/<host>.json).',
+    'hub.mjs no longer logs in with a password. Use `dominevo login` (cached session at ~/.dominevo/<host>.json).',
   )
   process.exit(1)
 }

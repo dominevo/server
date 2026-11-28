@@ -76,7 +76,7 @@ describe('createClipStreamDial', () => {
     expect(h.dial.outstanding).toBe(1)
     const out = await fetchOnce(minted.url)
     expect(out.status).toBe(200)
-    expect(out.headers['x-camstack-clip-transport']).toBe('forward-only')
+    expect(out.headers['x-dominevo-clip-transport']).toBe('forward-only')
     expect(out.headers['accept-ranges']).toBe('none')
     expect(out.body.toString()).toBe('ftypmoovmoof+mdat')
     // The whole target the dial was minted with reaches the route — the twin
@@ -100,7 +100,7 @@ describe('createClipStreamDial', () => {
     await fetchOnce(minted.url)
     const again = await fetchOnce(minted.url)
     expect(again.status).toBe(410)
-    expect(again.headers['x-camstack-reason-code']).toBe('dial-used')
+    expect(again.headers['x-dominevo-reason-code']).toBe('dial-used')
     expect(h.stream).toHaveBeenCalledTimes(1)
   })
 
@@ -113,11 +113,11 @@ describe('createClipStreamDial', () => {
     const base = minted.url.slice(0, minted.url.lastIndexOf('/'))
     const unknown = await fetchOnce(`${base}/${'x'.repeat(32)}`)
     expect(unknown.status).toBe(404)
-    expect(unknown.headers['x-camstack-reason-code']).toBe('dial-unknown')
+    expect(unknown.headers['x-dominevo-reason-code']).toBe('dial-unknown')
     clock += 1_001
     const expired = await fetchOnce(minted.url)
     expect(expired.status).toBe(410)
-    expect(expired.headers['x-camstack-reason-code']).toBe('dial-expired')
+    expect(expired.headers['x-dominevo-reason-code']).toBe('dial-expired')
     expect(h.stream).not.toHaveBeenCalled()
     expect(h.dial.outstanding).toBe(0)
     // The refusal is one line, with its code — the only line here with no
@@ -132,7 +132,7 @@ describe('createClipStreamDial', () => {
     if (minted.kind !== 'ticket') throw new Error(minted.detail)
     const head = await fetchOnce(minted.url, 'HEAD')
     expect(head.status).toBe(200)
-    expect(head.headers['x-camstack-clip-transport']).toBe('forward-only')
+    expect(head.headers['x-dominevo-clip-transport']).toBe('forward-only')
     expect(h.dial.outstanding).toBe(1)
     expect(h.stream).not.toHaveBeenCalled()
     const out = await fetchOnce(minted.url)
@@ -160,7 +160,7 @@ describe('createClipStreamDial', () => {
     if (minted.kind !== 'ticket') throw new Error(minted.detail)
     const out = await fetchOnce(minted.url)
     expect(out.status).toBe(404)
-    expect(out.headers['x-camstack-reason-code']).toBe('no-catalog-row')
+    expect(out.headers['x-dominevo-reason-code']).toBe('no-catalog-row')
   })
 
   it('dispose closes the listener: the URL stops answering', async () => {

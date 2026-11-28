@@ -68,10 +68,10 @@ describe('hostExternalEntryUrls', () => {
       },
     })
     expect(anchors).toEqual([
-      '/data/framework/node_modules/__camstack_host_external_anchor__.cjs',
-      '/res/node_modules/__camstack_host_external_anchor__.cjs',
-      '/res/app.asar.unpacked/node_modules/__camstack_host_external_anchor__.cjs',
-      '/data/addons/@dominevo/addon-pipeline/__camstack_host_external_anchor__.cjs',
+      '/data/framework/node_modules/__dominevo_host_external_anchor__.cjs',
+      '/res/node_modules/__dominevo_host_external_anchor__.cjs',
+      '/res/app.asar.unpacked/node_modules/__dominevo_host_external_anchor__.cjs',
+      '/data/addons/@dominevo/addon-pipeline/__dominevo_host_external_anchor__.cjs',
     ])
     expect(urls).toEqual([FRAMEWORK_URL, BUNDLE_URL])
   })
@@ -95,9 +95,9 @@ describe('hostExternalEntryUrls', () => {
       },
     })
     expect(anchors).toEqual([
-      '/res/node_modules/__camstack_host_external_anchor__.cjs',
-      '/res/app.asar.unpacked/node_modules/__camstack_host_external_anchor__.cjs',
-      '/data/addons/@dominevo/addon-pipeline/__camstack_host_external_anchor__.cjs',
+      '/res/node_modules/__dominevo_host_external_anchor__.cjs',
+      '/res/app.asar.unpacked/node_modules/__dominevo_host_external_anchor__.cjs',
+      '/data/addons/@dominevo/addon-pipeline/__dominevo_host_external_anchor__.cjs',
     ])
     expect(urls).toEqual([BUNDLE_URL])
   })
@@ -112,7 +112,7 @@ describe('hostExternalEntryUrls', () => {
         return '/framework/node_modules/sharp/dist/index.cjs'
       },
     })
-    expect(anchors).toEqual(['/app/__camstack_host_external_anchor__.cjs'])
+    expect(anchors).toEqual(['/app/__dominevo_host_external_anchor__.cjs'])
     expect(urls).toEqual(['file:///framework/node_modules/sharp/dist/index.cjs'])
   })
 

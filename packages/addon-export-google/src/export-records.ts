@@ -86,7 +86,7 @@ export const googleHomesKind: DefinedRecordKind<z.ZodType<GoogleHomeBody>> = def
 )
 
 /**
- * The `google-links` record: ONE row per instance id with the camstack users that completed the
+ * The `google-links` record: ONE row per instance id with the dominevo users that completed the
  * link. Not a secret: a link is a user id, a name and a time, never a Google identifier.
  */
 export type GoogleLinksBody = {

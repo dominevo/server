@@ -3,7 +3,7 @@
  * default (D939). Painting continues with the bundled Dominevo preset.
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { bundledCamstack } from '@dominevo/types'
+import { bundledDominevo } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { createDisplayPalettePainter } from '../display-palette-painter.js'
@@ -33,7 +33,7 @@ describe('createDisplayPalettePainter', () => {
   })
 
   it('paints a stored swatch once the read resolves', async () => {
-    const bundled = bundledCamstack()
+    const bundled = bundledDominevo()
     const painter = createDisplayPalettePainter(
       async () => ({
         ...bundled,

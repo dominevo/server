@@ -80,7 +80,7 @@ export interface ZoneEditingActions {
 interface ZoneEditingContextValue extends ZoneEditingState, ZoneEditingActions {}
 
 const ZoneEditingContext = createSharedContext<ZoneEditingContextValue | null>(
-  'camstack:zone-editing',
+  'dominevo:zone-editing',
   null,
 )
 

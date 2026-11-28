@@ -9,7 +9,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-admin-ui"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -27,7 +27,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Admin UI",
     "addons": [
       {

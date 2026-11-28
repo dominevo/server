@@ -643,7 +643,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
       })
     }
 
-    const scratch = await mkdtemp(join(tmpdir(), 'camstack-clip-mux-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'dominevo-clip-mux-'))
     try {
       const rawPath = join(scratch, 'clip.h264')
       const audioPath = join(scratch, 'clip.aac')

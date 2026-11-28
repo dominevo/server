@@ -43,7 +43,7 @@ export function logExportQuery(selection: LogExportSelection, now: number): stri
 }
 
 export function logExportFileName(now: number, zip = false): string {
-  return `camstack-logs-${new Date(now).toISOString().replace(/[:.]/g, '-')}.${zip ? 'zip' : 'ndjson'}`
+  return `dominevo-logs-${new Date(now).toISOString().replace(/[:.]/g, '-')}.${zip ? 'zip' : 'ndjson'}`
 }
 
 /** What a `LogStream` is looking at, as the export dialog's starting point. */

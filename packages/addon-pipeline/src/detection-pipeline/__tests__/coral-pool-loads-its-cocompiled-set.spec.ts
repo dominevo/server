@@ -47,7 +47,7 @@ function recordingLogger(sink: Line[]): IScopedLogger {
 
 const SSD = 'ssd-mobilenet-v2-coco-edgetpu'
 const PLATE = 'yolox-tiny-plate'
-const MODELS = '/tmp/camstack-coral-set-test-models'
+const MODELS = '/tmp/dominevo-coral-set-test-models'
 
 function step(
   addonId: string,
@@ -114,7 +114,7 @@ function harness() {
 }
 
 const SET_SSD = 'root-plate-bird__ssd_mobilenet_v2_coco_quant_postprocess_edgetpu.tflite'
-const SET_PLATE = 'root-plate-bird__camstack-yolox-tiny-plate_int8_edgetpu.tflite'
+const SET_PLATE = 'root-plate-bird__dominevo-yolox-tiny-plate_int8_edgetpu.tflite'
 
 describe('a Coral pool loads the co-compiled set of what is placed on it', () => {
   it('root + plate in one dispatch: both download and load from the set', async () => {
@@ -154,7 +154,7 @@ describe('a Coral pool loads the co-compiled set of what is placed on it', () =>
     await h.dispatch([step('object-detection', SSD, [step('face-detection', 'yunet-2023mar')])])
     expect(h.events).toEqual([
       'load 0 ssd_mobilenet_v2_coco_quant_postprocess_edgetpu.tflite',
-      'load 1 camstack-yunet-2023mar_edgetpu.tflite',
+      'load 1 dominevo-yunet-2023mar_edgetpu.tflite',
     ])
     const warn = h.lines.find(
       (l) => l.level === 'warn' && l.message.startsWith('Coral pool has no co-compiled set'),

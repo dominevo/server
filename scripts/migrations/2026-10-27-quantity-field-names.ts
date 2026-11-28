@@ -11,7 +11,7 @@
  *
  * Arguments:
  *   --data-dir <dir>      the hub data dir (files under addons-data/sqlite-settings/)
- *   --settings-db <file>  the settings file (camstack.db), instead of --data-dir
+ *   --settings-db <file>  the settings file (dominevo.db), instead of --data-dir
  *   --history-db <file>   the history file (history.db), instead of --data-dir
  *   --dry-run             print the per-store table and write nothing (the default)
  *   --apply               back up, rewrite each file in one transaction, verify

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 /**
- * Vitest config for the camstack E2E harness.
+ * Vitest config for the dominevo E2E harness.
  *
  * Suites spawn an isolated hub via `e2e/fixtures/electron.ts` and talk to it
  * over tRPC. Each suite gets its own `DOMINEVO_DATA` (mktemp) and port to

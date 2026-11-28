@@ -56,7 +56,7 @@ import { vectorProviderOfOwnedFile } from './vector-provider.js'
 
 /** The file name of each database inside the addon's private directory. */
 const DATABASE_FILE_NAMES: Readonly<Record<DataStoreDatabase, string>> = {
-  settings: 'camstack.db',
+  settings: 'dominevo.db',
   events: 'events.db',
   history: 'history.db',
 }
@@ -72,7 +72,7 @@ const DATABASE_FILE_NAMES: Readonly<Record<DataStoreDatabase, string>> = {
  * makes the engine replaceable.
  *
  * ONE engine process, SEVERAL owned files ([D851](../../../../../docs/decisions/adr-0851-one-sqlite-engine-serves-several-owned-files-one-thread-per-file.md)):
- * `camstack.db` (settings) is served on this thread exactly as it always was;
+ * `dominevo.db` (settings) is served on this thread exactly as it always was;
  * `events.db` and `history.db`, when a collection names them, are each served
  * by a worker thread. A {@link PlacementRouter} is the provider the door sees.
  * The layout of the files is documented in `docs/architecture/storage-files.md`.
@@ -120,14 +120,14 @@ export class SqliteSettingsAddon extends BaseAddon {
     // depends on. Asking `ctx.api.storage.resolve.query(...)` here would deadlock —
     // the storage singleton is owned by `storage-orchestrator`, which itself
     // initializes after sqlite-settings to read its location table. Resolve the
-    // path directly from `dataDir` (the deterministic `<dataDir>/addons-data/<addonId>/camstack.db`
+    // path directly from `dataDir` (the deterministic `<dataDir>/addons-data/<addonId>/dominevo.db`
     // layout the filesystem-storage default also uses).
     //
     // The addon may run isolated (`execution.isolate`). That does not change this
     // path: `ctx.dataDir` is still this addon's private dir, just in a child
     // process. Isolated infra builtins spawn BEFORE in-process builtins so the
     // door is not answering against a missing engine.
-    const dir = this.ctx.dataDir ?? path.join('camstack-data', 'addons-data', addonId)
+    const dir = this.ctx.dataDir ?? path.join('dominevo-data', 'addons-data', addonId)
     const pathSource = this.ctx.dataDir ? 'dataDir' : 'fallback (hardcoded)'
     const livePathOf = (databaseId: DataStoreDatabase): string =>
       path.join(dir, DATABASE_FILE_NAMES[databaseId])
@@ -182,7 +182,7 @@ export class SqliteSettingsAddon extends BaseAddon {
       },
     }
 
-    // `camstack.db` first, on this thread. Vectors live in `events.db` (P5).
+    // `dominevo.db` first, on this thread. Vectors live in `events.db` (P5).
     const settings = await openOwnedSqliteFile(
       {
         databaseId: 'settings',

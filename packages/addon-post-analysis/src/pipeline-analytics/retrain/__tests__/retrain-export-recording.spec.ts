@@ -52,7 +52,7 @@ describe('retrain export: recording stills and collections', () => {
       collectionsByFrame: new Map([[STILL.frameId, ['col-1']]]),
     })
     expect(manifest.schema).toBe(RETRAIN_MANIFEST_SCHEMA)
-    expect(RETRAIN_MANIFEST_SCHEMA).toBe('camstack.retrain-export/v3')
+    expect(RETRAIN_MANIFEST_SCHEMA).toBe('dominevo.retrain-export/v3')
     expect(manifest.frames[0]).toMatchObject({
       origin: 'track',
       trackId: 'track-a',

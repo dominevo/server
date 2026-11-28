@@ -18,7 +18,7 @@ cd "$REPO_ROOT"
 # Map a package `name` (scoped or unscoped) to its workspace directory by
 # reading each candidate `package.json`. Strips the assumption that the
 # directory name matches the package name minus `@dominevo/`. The
-# unscoped `camstack` CLI lives at `packages/cli/` and breaks that
+# unscoped `dominevo` CLI lives at `packages/cli/` and breaks that
 # heuristic; future renames will too.
 #
 # `server/backend` is searched too, and that omission was not cosmetic: it
@@ -172,7 +172,7 @@ export NODE_OPTIONS="--max-old-space-size=8192"
 # through `| tail -3`, which discarded the actual error — a genuine
 # deterministic break was indistinguishable from a flaky one. Capture
 # everything; surface a generous tail only on failure.
-BUILD_LOG="$(mktemp -t camstack-publish-build.XXXXXX.log)"
+BUILD_LOG="$(mktemp -t dominevo-publish-build.XXXXXX.log)"
 echo "[publish] Build log: $BUILD_LOG"
 
 BUILD_ATTEMPTS=3

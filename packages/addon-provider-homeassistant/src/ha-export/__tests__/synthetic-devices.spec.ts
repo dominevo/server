@@ -72,8 +72,8 @@ describe('syntheticPlans', () => {
     const plans = syntheticPlans(INPUT)
     expect(plans.map((p) => p.dev.name)).toEqual(['Notification Center', 'Dominevo Server'])
     expect(plans.every((p) => p.deviceId === null)).toBe(true)
-    expect(plans[0]?.deviceKey).toBe(`camstack-${NOTIFICATION_CENTER_STABLE_ID}`)
-    expect(plans[1]?.deviceKey).toBe(`camstack-${SERVER_STABLE_ID}`)
+    expect(plans[0]?.deviceKey).toBe(`dominevo-${NOTIFICATION_CENTER_STABLE_ID}`)
+    expect(plans[1]?.deviceKey).toBe(`dominevo-${SERVER_STABLE_ID}`)
   })
 
   it('gives every notification rule a writable switch', () => {
@@ -199,10 +199,10 @@ describe('syntheticPlans', () => {
 describe('projectSynthetic', () => {
   it('reports rule state and the enabled count', () => {
     const v = projectSynthetic(INPUT, NOW)
-    const nc = `camstack-${NOTIFICATION_CENTER_STABLE_ID}`
-    expect(at(v, `camstack/${nc}/${ruleEntity('rule-driveway')}`)).toBe('true')
-    expect(at(v, `camstack/${nc}/${ruleEntity('rule-garden')}`)).toBe('false')
-    expect(at(v, `camstack/${nc}/rules_enabled`)).toBe('1')
+    const nc = `dominevo-${NOTIFICATION_CENTER_STABLE_ID}`
+    expect(at(v, `dominevo/${nc}/${ruleEntity('rule-driveway')}`)).toBe('true')
+    expect(at(v, `dominevo/${nc}/${ruleEntity('rule-garden')}`)).toBe('false')
+    expect(at(v, `dominevo/${nc}/rules_enabled`)).toBe('1')
   })
 
   /**
@@ -211,23 +211,23 @@ describe('projectSynthetic', () => {
    * working cluster — the reason that class is deliberately not declared.
    */
   it('is healthy only when every node is up', () => {
-    const srv = `camstack-${SERVER_STABLE_ID}`
-    expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/cluster_healthy`)).toBe('false')
-    expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/nodes_online`)).toBe('1')
-    expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/nodes_total`)).toBe('2')
+    const srv = `dominevo-${SERVER_STABLE_ID}`
+    expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/cluster_healthy`)).toBe('false')
+    expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/nodes_online`)).toBe('1')
+    expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/nodes_total`)).toBe('2')
 
     const allUp = projectSynthetic(
       { ...INPUT, nodes: INPUT.nodes.map((n) => ({ ...n, online: true })) },
       NOW,
     )
-    expect(at(allUp, `camstack/${srv}/cluster_healthy`)).toBe('true')
+    expect(at(allUp, `dominevo/${srv}/cluster_healthy`)).toBe('true')
   })
 
   it('is addon-healthy only with zero failures', () => {
-    const srv = `camstack-${SERVER_STABLE_ID}`
-    expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/addons_healthy`)).toBe('false')
+    const srv = `dominevo-${SERVER_STABLE_ID}`
+    expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/addons_healthy`)).toBe('false')
     expect(
-      at(projectSynthetic({ ...INPUT, addonsFailed: 0 }, NOW), `camstack/${srv}/addons_healthy`),
+      at(projectSynthetic({ ...INPUT, addonsFailed: 0 }, NOW), `dominevo/${srv}/addons_healthy`),
     ).toBe('true')
   })
 
@@ -238,9 +238,9 @@ describe('projectSynthetic', () => {
    */
   it('publishes uptime as the boot instant, and none for an offline node (topology uptime is MILLISECONDS)', () => {
     const v = projectSynthetic(INPUT, NOW)
-    const srv = `camstack-${SERVER_STABLE_ID}`
-    expect(at(v, `camstack/${srv}/hub_uptime`)).toBe(new Date(NOW - 3_600_000).toISOString())
-    expect(at(v, `camstack/${srv}/agent_a_uptime`)).toBeUndefined()
+    const srv = `dominevo-${SERVER_STABLE_ID}`
+    expect(at(v, `dominevo/${srv}/hub_uptime`)).toBe(new Date(NOW - 3_600_000).toISOString())
+    expect(at(v, `dominevo/${srv}/agent_a_uptime`)).toBeUndefined()
   })
 
   it('the boot instant does not move between two passes five minutes apart', () => {
@@ -248,20 +248,20 @@ describe('projectSynthetic', () => {
       ...INPUT,
       nodes: INPUT.nodes.map((n) => (n.online ? { ...n, uptimeMs: n.uptimeMs + 300_000 } : n)),
     }
-    const srv = `camstack-${SERVER_STABLE_ID}`
-    const a = at(projectSynthetic(INPUT, NOW), `camstack/${srv}/hub_uptime`)
-    const b = at(projectSynthetic(later, NOW + 300_000), `camstack/${srv}/hub_uptime`)
+    const srv = `dominevo-${SERVER_STABLE_ID}`
+    const a = at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/hub_uptime`)
+    const b = at(projectSynthetic(later, NOW + 300_000), `dominevo/${srv}/hub_uptime`)
     expect(b).toBe(a)
   })
 
   describe('alerts (Task D1)', () => {
-    const srv = `camstack-${SERVER_STABLE_ID}`
+    const srv = `dominevo-${SERVER_STABLE_ID}`
 
     it('no alert publishes false, 0, and no last_title — never an empty string', () => {
       const v = projectSynthetic(INPUT, NOW)
-      expect(at(v, `camstack/${srv}/alerts_active`)).toBe('false')
-      expect(at(v, `camstack/${srv}/alerts_active_count`)).toBe('0')
-      expect(at(v, `camstack/${srv}/alerts_last_title`)).toBeUndefined()
+      expect(at(v, `dominevo/${srv}/alerts_active`)).toBe('false')
+      expect(at(v, `dominevo/${srv}/alerts_active_count`)).toBe('0')
+      expect(at(v, `dominevo/${srv}/alerts_last_title`)).toBeUndefined()
     })
 
     it('publishes the active count and the last title when there are alerts', () => {
@@ -274,34 +274,34 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${srv}/alerts_active`)).toBe('true')
-      expect(at(v, `camstack/${srv}/alerts_active_count`)).toBe('2')
-      expect(at(v, `camstack/${srv}/alerts_last_title`)).toBe('Disk almost full')
+      expect(at(v, `dominevo/${srv}/alerts_active`)).toBe('true')
+      expect(at(v, `dominevo/${srv}/alerts_active_count`)).toBe('2')
+      expect(at(v, `dominevo/${srv}/alerts_last_title`)).toBe('Disk almost full')
     })
   })
 
   describe('disk (Task D2)', () => {
-    const srv = `camstack-${SERVER_STABLE_ID}`
+    const srv = `dominevo-${SERVER_STABLE_ID}`
 
     it('publishes per-node footage only when it could be read, never a guessed 0', () => {
       const v = projectSynthetic(INPUT, NOW)
-      expect(at(v, `camstack/${srv}/hub_footage_used_bytes`)).toBe('128000000000')
-      expect(at(v, `camstack/${srv}/hub_footage_free_percent`)).toBe('42.3')
-      expect(at(v, `camstack/${srv}/agent_a_footage_used_bytes`)).toBeUndefined()
-      expect(at(v, `camstack/${srv}/agent_a_footage_free_percent`)).toBeUndefined()
+      expect(at(v, `dominevo/${srv}/hub_footage_used_bytes`)).toBe('128000000000')
+      expect(at(v, `dominevo/${srv}/hub_footage_free_percent`)).toBe('42.3')
+      expect(at(v, `dominevo/${srv}/agent_a_footage_used_bytes`)).toBeUndefined()
+      expect(at(v, `dominevo/${srv}/agent_a_footage_free_percent`)).toBeUndefined()
     })
 
     it('publishes oldest_footage only when a minimum could be computed', () => {
-      expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/oldest_footage`)).toBeUndefined()
+      expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/oldest_footage`)).toBeUndefined()
       const withOldest = projectSynthetic({ ...INPUT, oldestFootageMs: NOW - 86_400_000 }, NOW)
-      expect(at(withOldest, `camstack/${srv}/oldest_footage`)).toBe(
+      expect(at(withOldest, `dominevo/${srv}/oldest_footage`)).toBe(
         new Date(NOW - 86_400_000).toISOString(),
       )
     })
   })
 
   describe('node updates and image contract (Task D3)', () => {
-    const srv = `camstack-${SERVER_STABLE_ID}`
+    const srv = `dominevo-${SERVER_STABLE_ID}`
 
     it('publishes version and update_available for a non-hub node only', () => {
       const v = projectSynthetic(
@@ -313,33 +313,33 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${srv}/agent_a_version`)).toBe('1.2.80')
-      expect(at(v, `camstack/${srv}/agent_a_update_available`)).toBe('true')
+      expect(at(v, `dominevo/${srv}/agent_a_version`)).toBe('1.2.80')
+      expect(at(v, `dominevo/${srv}/agent_a_update_available`)).toBe('true')
       // The hub never gets these two — it already has server_version /
       // update_available of its own, and a second pair can disagree with it.
-      expect(at(v, `camstack/${srv}/hub_version`)).toBeUndefined()
-      expect(at(v, `camstack/${srv}/hub_update_available`)).toBeUndefined()
+      expect(at(v, `dominevo/${srv}/hub_version`)).toBeUndefined()
+      expect(at(v, `dominevo/${srv}/hub_update_available`)).toBeUndefined()
     })
 
     it('publishes image_contract only when the hub answered with one', () => {
-      expect(at(projectSynthetic(INPUT, NOW), `camstack/${srv}/image_contract`)).toBeUndefined()
+      expect(at(projectSynthetic(INPUT, NOW), `dominevo/${srv}/image_contract`)).toBeUndefined()
       const withContract = projectSynthetic({ ...INPUT, imageContractState: 'behind-series' }, NOW)
-      expect(at(withContract, `camstack/${srv}/image_contract`)).toBe('behind-series')
+      expect(at(withContract, `dominevo/${srv}/image_contract`)).toBe('behind-series')
     })
   })
 
   describe('last trigger', () => {
-    const nc = `camstack-${NOTIFICATION_CENTER_STABLE_ID}`
+    const nc = `dominevo-${NOTIFICATION_CENTER_STABLE_ID}`
     const TRIGGER_AT = NOW - 42_000
 
     it('publishes nothing at all when nothing has fired yet — every entity stays unknown', () => {
       const v = projectSynthetic(INPUT, NOW)
-      expect(at(v, `camstack/${nc}/last_trigger_at`)).toBeUndefined()
-      expect(at(v, `camstack/${nc}/last_trigger_rule`)).toBeUndefined()
-      expect(at(v, `camstack/${nc}/last_trigger_camera`)).toBeUndefined()
-      expect(at(v, `camstack/${nc}/last_trigger_label`)).toBeUndefined()
-      expect(at(v, `camstack/${nc}/last_trigger_status`)).toBeUndefined()
-      expect(at(v, `camstack/${nc}/last_trigger_image`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_at`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_rule`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_camera`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_label`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_status`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_image`)).toBeUndefined()
     })
 
     it('publishes the five facts when a trigger is known', () => {
@@ -357,12 +357,12 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${nc}/last_trigger_at`)).toBe(new Date(TRIGGER_AT).toISOString())
-      expect(at(v, `camstack/${nc}/last_trigger_rule`)).toBe('Persona su Uscio')
-      expect(at(v, `camstack/${nc}/last_trigger_camera`)).toBe('Front door')
-      expect(at(v, `camstack/${nc}/last_trigger_label`)).toBe('Alice')
-      expect(at(v, `camstack/${nc}/last_trigger_status`)).toBe('sent')
-      expect(at(v, `camstack/${nc}/last_trigger_image`)).toBe(
+      expect(at(v, `dominevo/${nc}/last_trigger_at`)).toBe(new Date(TRIGGER_AT).toISOString())
+      expect(at(v, `dominevo/${nc}/last_trigger_rule`)).toBe('Persona su Uscio')
+      expect(at(v, `dominevo/${nc}/last_trigger_camera`)).toBe('Front door')
+      expect(at(v, `dominevo/${nc}/last_trigger_label`)).toBe('Alice')
+      expect(at(v, `dominevo/${nc}/last_trigger_status`)).toBe('sent')
+      expect(at(v, `dominevo/${nc}/last_trigger_image`)).toBe(
         'https://hub.lan:4443/addon/pipeline-analytics/nc-artifact/a?exp=1&sig=x',
       )
     })
@@ -382,7 +382,7 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${nc}/last_trigger_label`)).toBe('cat')
+      expect(at(v, `dominevo/${nc}/last_trigger_label`)).toBe('cat')
     })
 
     /**
@@ -406,8 +406,8 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${nc}/last_trigger_rule`)).toBe('Persona su Uscio')
-      expect(at(v, `camstack/${nc}/last_trigger_image`)).toBeUndefined()
+      expect(at(v, `dominevo/${nc}/last_trigger_rule`)).toBe('Persona su Uscio')
+      expect(at(v, `dominevo/${nc}/last_trigger_image`)).toBeUndefined()
     })
   })
 
@@ -418,7 +418,7 @@ describe('projectSynthetic', () => {
    * `last_trigger` prefix.
    */
   describe('per-rule last trigger', () => {
-    const nc = `camstack-${NOTIFICATION_CENTER_STABLE_ID}`
+    const nc = `dominevo-${NOTIFICATION_CENTER_STABLE_ID}`
     const TRIGGER_AT = NOW - 42_000
     const RULES: SyntheticInput['rules'] = [
       { id: 'rule-driveway', name: 'Persona su Uscio', enabled: true },
@@ -429,7 +429,7 @@ describe('projectSynthetic', () => {
       const v = projectSynthetic({ ...INPUT, rules: RULES }, NOW)
       for (const suffix of ['at', 'camera', 'label', 'status', 'image']) {
         expect(
-          at(v, `camstack/${nc}/${ruleEntity('rule-driveway')}_last_trigger_${suffix}`),
+          at(v, `dominevo/${nc}/${ruleEntity('rule-driveway')}_last_trigger_${suffix}`),
         ).toBeUndefined()
       }
     })
@@ -455,7 +455,7 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      const base = `camstack/${nc}/${ruleEntity('rule-driveway')}_last_trigger`
+      const base = `dominevo/${nc}/${ruleEntity('rule-driveway')}_last_trigger`
       expect(at(v, `${base}_at`)).toBe(new Date(TRIGGER_AT).toISOString())
       expect(at(v, `${base}_camera`)).toBe('Front door')
       expect(at(v, `${base}_label`)).toBe('Alice')
@@ -464,7 +464,7 @@ describe('projectSynthetic', () => {
         'https://hub.lan:4443/addon/pipeline-analytics/nc-artifact/a?exp=1&sig=x',
       )
       // A DIFFERENT rule with no entry in the map is untouched.
-      const gardenBase = `camstack/${nc}/${ruleEntity('rule-garden')}_last_trigger`
+      const gardenBase = `dominevo/${nc}/${ruleEntity('rule-garden')}_last_trigger`
       expect(at(v, `${gardenBase}_at`)).toBeUndefined()
     })
 
@@ -491,7 +491,7 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      const base = `camstack/${nc}/${ruleEntity('rule-driveway')}_last_trigger`
+      const base = `dominevo/${nc}/${ruleEntity('rule-driveway')}_last_trigger`
       expect(at(v, `${base}_status`)).toBe('sent')
       expect(at(v, `${base}_image`)).toBeUndefined()
     })
@@ -524,15 +524,15 @@ describe('projectSynthetic', () => {
         },
         NOW,
       )
-      expect(at(v, `camstack/${nc}/${ruleEntity('rule-garden')}_last_trigger_label`)).toBe('cat')
+      expect(at(v, `dominevo/${nc}/${ruleEntity('rule-garden')}_last_trigger_label`)).toBe('cat')
     })
   })
 })
 
 describe('command routing helpers', () => {
   it("recognises its own device keys and nobody else's", () => {
-    expect(isSyntheticDeviceKey(`camstack-${SERVER_STABLE_ID}`)).toBe(true)
-    expect(isSyntheticDeviceKey('camstack-reolink-101')).toBe(false)
+    expect(isSyntheticDeviceKey(`dominevo-${SERVER_STABLE_ID}`)).toBe(true)
+    expect(isSyntheticDeviceKey('dominevo-reolink-101')).toBe(false)
   })
 
   it('turns a rule entity back into the rule id, and refuses an unknown one', () => {

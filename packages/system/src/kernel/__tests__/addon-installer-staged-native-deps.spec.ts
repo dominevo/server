@@ -5,7 +5,7 @@
  * of bug one layer down. `installFromTgz` (the `dominevo deploy` / upload path)
  * completes a staged tree with THREE steps before it swaps: strip + `npm
  * install` the declared runtime deps, `installManifestNativeDeps` for
- * `camstack.nativeDependencies`, and the post-install
+ * `dominevo.nativeDependencies`, and the post-install
  * `ensureAddonNativePrebuilds` pass that refuses to ship a traditional native
  * without its compiled `.node`.
  *
@@ -73,11 +73,11 @@ function makeCapturingLogger(sink: CapturedLog[]): IScopedLogger {
 
 const PKG = '@dominevo/addon-export-hap'
 /** Not resolvable anywhere on the host — never satisfied from a hoisted copy. */
-const NATIVE = 'camstack-fake-native'
+const NATIVE = 'dominevo-fake-native'
 const NATIVE_RANGE = '^1.2.3'
 
 interface StagedFixture {
-  /** `camstack.nativeDependencies` — name → semver range. */
+  /** `dominevo.nativeDependencies` — name → semver range. */
   readonly nativeDependencies?: Record<string, string>
   /** `dependencies` as authored (only survives the strip via runtimeDependencies). */
   readonly dependencies?: Record<string, string>
@@ -106,7 +106,7 @@ describe('AddonInstaller.applyUpdateFromStaged — native dependencies', () => {
         name: PKG,
         version: '1.0.1',
         ...(fixture.dependencies ? { dependencies: fixture.dependencies } : {}),
-        camstack: {
+        dominevo: {
           ...(fixture.nativeDependencies
             ? { nativeDependencies: { ...fixture.nativeDependencies } }
             : {}),
@@ -141,7 +141,7 @@ describe('AddonInstaller.applyUpdateFromStaged — native dependencies', () => {
     npmMock.calls = []
     npmMock.onRun = () => {}
     logs = []
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-staged-native-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-staged-native-'))
     addonsDir = path.join(tmpRoot, 'addons')
     stagingDir = path.join(tmpRoot, 'staging')
     fs.mkdirSync(addonsDir, { recursive: true })

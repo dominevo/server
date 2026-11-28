@@ -36,7 +36,7 @@ describe('legacy integration rows: who may read them', () => {
       mkdirSync(path.join(addonsDir, dir), { recursive: true })
       writeFileSync(
         path.join(addonsDir, dir, 'package.json'),
-        JSON.stringify({ camstack: { addons } }),
+        JSON.stringify({ dominevo: { addons } }),
       )
     }
     write('@dominevo/provider-ha', [

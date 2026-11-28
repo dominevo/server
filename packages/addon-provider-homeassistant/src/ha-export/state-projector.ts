@@ -4,7 +4,7 @@
  * Pure. This is where `last_detection`, `last_label` and the per-zone
  * counts become state, and it is the half of the export the operator's
  * requirement lands on: **every value has a listener in the addon that
- * publishes it.** Nothing in Home Assistant polls camstack — each
+ * publishes it.** Nothing in Home Assistant polls dominevo — each
  * function here is the projection of ONE internal source, and the addon
  * subscribes to that source.
  *
@@ -131,7 +131,7 @@ function renderCapValue(mapping: CapEntityDescriptor, raw: unknown): string | nu
     case 'number':
       return typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : null
     case 'sensor':
-      // A timestamp sensor is fed a ms epoch by every camstack slice that has
+      // A timestamp sensor is fed a ms epoch by every dominevo slice that has
       // one; HA parses ISO-8601 and renders a raw epoch as `unknown`.
       if (mapping.deviceClass === 'timestamp') {
         if (typeof raw === 'number' && Number.isFinite(raw)) return iso(raw)
@@ -340,7 +340,7 @@ export interface TrackLifecycleInput {
 /**
  * @param mediaUrl a signed, expiring URL for this track's best crop, or
  *   `null` when there is none yet. Images NEVER cross the transport —
- *   camstack mints the URL and HA fetches the bytes on demand.
+ *   dominevo mints the URL and HA fetches the bytes on demand.
  */
 export function projectTrackLifecycle(
   deviceKey: string,

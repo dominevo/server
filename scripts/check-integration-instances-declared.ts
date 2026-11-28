@@ -224,10 +224,10 @@ export function readEntries(): DeviceAddonEntry[] {
     } catch {
       continue
     }
-    const camstack: unknown =
-      typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'camstack') : null
+    const dominevo: unknown =
+      typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'dominevo') : null
     const addons: unknown =
-      typeof camstack === 'object' && camstack !== null ? Reflect.get(camstack, 'addons') : null
+      typeof dominevo === 'object' && dominevo !== null ? Reflect.get(dominevo, 'addons') : null
     if (!Array.isArray(addons)) continue
     for (const addon of addons) {
       if (typeof addon !== 'object' || addon === null) continue

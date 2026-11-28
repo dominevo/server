@@ -7,7 +7,7 @@ import {
 } from '@dominevo/types'
 import {
   MatterClusterId,
-  mapMatterEndpointToCamStack,
+  mapMatterEndpointToDominevo,
   endpointLabel,
 } from '../matter-cluster-mapping.js'
 import { parsePairingCode, isValidPairingCode } from '../matter-commissioning.js'
@@ -15,28 +15,28 @@ import { buildMatterNodeCandidate, endpointNativeId } from '../matter-discovery.
 import { settingsToMatterConnection } from '../config.js'
 import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.js'
 
-describe('mapMatterEndpointToCamStack', () => {
+describe('mapMatterEndpointToDominevo', () => {
   it('maps single clusters to their caps + device type', () => {
-    expect(mapMatterEndpointToCamStack([MatterClusterId.OnOff])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.OnOff])).toEqual({
       deviceType: DeviceType.Switch,
       capabilities: ['switch'],
     })
-    expect(mapMatterEndpointToCamStack([MatterClusterId.DoorLock])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.DoorLock])).toEqual({
       deviceType: DeviceType.Lock,
       capabilities: ['lock-control', 'event-emitter'],
     })
-    expect(mapMatterEndpointToCamStack([MatterClusterId.WindowCovering])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.WindowCovering])).toEqual({
       deviceType: DeviceType.Cover,
       capabilities: ['cover'],
     })
-    expect(mapMatterEndpointToCamStack([MatterClusterId.TemperatureMeasurement])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.TemperatureMeasurement])).toEqual({
       deviceType: DeviceType.Sensor,
       capabilities: ['temperature-sensor'],
     })
   })
 
   it('unions multi-cluster endpoints into several caps (dimmable colour bulb)', () => {
-    const mapping = mapMatterEndpointToCamStack([
+    const mapping = mapMatterEndpointToDominevo([
       MatterClusterId.OnOff,
       MatterClusterId.LevelControl,
       MatterClusterId.ColorControl,
@@ -46,20 +46,20 @@ describe('mapMatterEndpointToCamStack', () => {
   })
 
   it('returns an empty mapping for unrecognised clusters', () => {
-    const mapping = mapMatterEndpointToCamStack([0x9999, 0xabcd])
+    const mapping = mapMatterEndpointToDominevo([0x9999, 0xabcd])
     expect(mapping.capabilities).toEqual([])
     expect(mapping.deviceType).toBe(DeviceType.Generic)
   })
 
   it('maps Thermostat → climate-control (a climate device, D1033)', () => {
-    expect(mapMatterEndpointToCamStack([MatterClusterId.Thermostat])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.Thermostat])).toEqual({
       deviceType: DeviceType.Climate,
       capabilities: ['climate-control'],
     })
   })
 
   it('maps electrical power + energy measurement → power-meter (deduped)', () => {
-    const mapping = mapMatterEndpointToCamStack([
+    const mapping = mapMatterEndpointToDominevo([
       MatterClusterId.ElectricalPowerMeasurement,
       MatterClusterId.ElectricalEnergyMeasurement,
     ])
@@ -67,8 +67,8 @@ describe('mapMatterEndpointToCamStack', () => {
   })
 
   it('is order-independent in cap output', () => {
-    const a = mapMatterEndpointToCamStack([MatterClusterId.ColorControl, MatterClusterId.OnOff])
-    const b = mapMatterEndpointToCamStack([MatterClusterId.OnOff, MatterClusterId.ColorControl])
+    const a = mapMatterEndpointToDominevo([MatterClusterId.ColorControl, MatterClusterId.OnOff])
+    const b = mapMatterEndpointToDominevo([MatterClusterId.OnOff, MatterClusterId.ColorControl])
     expect(a.capabilities).toEqual(b.capabilities)
   })
 })

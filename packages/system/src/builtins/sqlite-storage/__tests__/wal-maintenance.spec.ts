@@ -72,7 +72,7 @@ interface Fixture {
 async function makeDb(): Promise<Fixture> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'wal-maint-'))
   tmpDirs.push(dir)
-  const dbPath = path.join(dir, 'camstack.db')
+  const dbPath = path.join(dir, 'dominevo.db')
   const db = new Database(dbPath)
   openDbs.push(db)
   db.pragma('journal_mode = WAL')

@@ -54,12 +54,12 @@ export function useAppShell(): AppShellState {
     }
     window.addEventListener('message', listener)
     // `ready` asks the shell for its hello; the listener is attached first so the answer is not missed.
-    send?.({ camstack: 'app-bridge', v: 1, type: 'ready', path: latestPath.current })
+    send?.({ dominevo: 'app-bridge', v: 1, type: 'ready', path: latestPath.current })
     return () => window.removeEventListener('message', listener)
   }, [navigate, send, setMode])
 
   useEffect(() => {
-    send?.({ camstack: 'app-bridge', v: 1, type: 'path', path, title: document.title })
+    send?.({ dominevo: 'app-bridge', v: 1, type: 'path', path, title: document.title })
   }, [send, path])
 
   return { chromeless, search }

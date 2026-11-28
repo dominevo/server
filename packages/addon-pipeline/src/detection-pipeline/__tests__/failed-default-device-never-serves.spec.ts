@@ -145,7 +145,7 @@ function harness(candidates: readonly string[]): Harness {
   const log = captureLogger(lines)
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models-720',
+    '/tmp/dominevo-test-models-720',
     log,
   )
   const gpu = makePool(log, 'openvino:gpu', true)

@@ -159,7 +159,7 @@ export class Z2mClient {
     payload: Readonly<Record<string, unknown>>,
     timeoutMs?: number,
   ): Promise<unknown> {
-    const transaction = `camstack-${++this.transactionSeq}`
+    const transaction = `dominevo-${++this.transactionSeq}`
     return new Promise<unknown>((resolve, reject) => {
       const cancel = this.timers.after(() => {
         this.pending.delete(transaction)

@@ -35,7 +35,7 @@ import { hubPath } from './mount'
 export const EVENT_MEDIA_ROUTE = '/addon/pipeline-analytics/event-media' // hub-path-ok: composed on an explicit origin by buildMediaUrl
 /** The same-origin path under this page's mount, for fetch and <img>. */
 export const EVENT_MEDIA_BASE = hubPath(EVENT_MEDIA_ROUTE)
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 /** Generation a reused event rowid needs on the plane URL (D694). */
 export interface MediaOwnerGeneration {

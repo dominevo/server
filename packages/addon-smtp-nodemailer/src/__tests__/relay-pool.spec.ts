@@ -51,7 +51,7 @@ describe('RelayPool', () => {
           },
           mime: 'image/jpeg',
           name: 'still.jpg',
-          contentId: 'camstack-image-1',
+          contentId: 'dominevo-image-1',
           placement: 'attachment',
         },
       ],

@@ -30,7 +30,7 @@
  *
  * ## Cost
  *
- * One `readdir` plus one small `read` per thread, for the camstack-shaped pids
+ * One `readdir` plus one small `read` per thread, for the dominevo-shaped pids
  * ONLY — on a busy node that is ~10 processes × ~10-40 threads. It rides the
  * existing 20 s process-snapshot tick and never adds a timer of its own, so it
  * is strictly cheaper than the full-process-table `ps -eo` scan that tick

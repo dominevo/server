@@ -36,10 +36,12 @@ const PREFIX = 'records/'
  * instance of the host's classes, not of the addon's. The brand plus the code
  * make `instanceof` answer by identity of the failure, not of the copy.
  */
-const RECORDS_ERROR_BRAND = Symbol.for('camstack.records-error')
+const RECORDS_ERROR_BRAND = Symbol.for('dominevo.records-error')
 
 function carriesBrand(value: unknown): value is { readonly code?: unknown } {
-  return typeof value === 'object' && value !== null && Reflect.get(value, RECORDS_ERROR_BRAND) === true
+  return (
+    typeof value === 'object' && value !== null && Reflect.get(value, RECORDS_ERROR_BRAND) === true
+  )
 }
 
 /** The base of every records failure. `detail` is the human part of the message. */

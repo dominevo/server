@@ -6,7 +6,7 @@
  * but the HUB never boots through it: `launcher.ts` derives its own list from
  * the server package.json because the slim image strips the `@dominevo/*`
  * symlinks. That second derivation dropped the
- * `camstack.agentOnlyBootstrapAddons` exclusion, so the hub npm-installed
+ * `dominevo.agentOnlyBootstrapAddons` exclusion, so the hub npm-installed
  * `@dominevo/addon-agent-ui` on every boot (observed live: manifest.json
  * entry with `source: "npm"`). Green suite, wrong function.
  *
@@ -38,26 +38,26 @@ describe('selectHubBootstrapPackages', () => {
     expect([...selected].toSorted()).toEqual(['@dominevo/addon-admin-ui', '@dominevo/server'])
   })
 
-  it('excludes camstack.agentOnlyBootstrapAddons — the hub must never install them', () => {
+  it('excludes dominevo.agentOnlyBootstrapAddons — the hub must never install them', () => {
     const selected = selectHubBootstrapPackages({
       dependencies: {
         '@dominevo/addon-admin-ui': '*',
         '@dominevo/addon-agent-ui': '*',
         '@dominevo/server': '*',
       },
-      camstack: { agentOnlyBootstrapAddons: ['@dominevo/addon-agent-ui'] },
+      dominevo: { agentOnlyBootstrapAddons: ['@dominevo/addon-agent-ui'] },
     })
     expect(selected).not.toContain('@dominevo/addon-agent-ui')
     expect([...selected].toSorted()).toEqual(['@dominevo/addon-admin-ui', '@dominevo/server'])
   })
 
-  it('tolerates a manifest with no deps and no camstack block', () => {
+  it('tolerates a manifest with no deps and no dominevo block', () => {
     expect(selectHubBootstrapPackages({})).toEqual([])
   })
 
   it('excludes every agent-only addon declared by the REAL server manifest', () => {
     const pkg = backendPackage()
-    const agentOnly = pkg.camstack?.agentOnlyBootstrapAddons ?? []
+    const agentOnly = pkg.dominevo?.agentOnlyBootstrapAddons ?? []
     // Guard the guard: an empty declaration would make this vacuously green.
     expect(agentOnly.length).toBeGreaterThan(0)
     const selected = selectHubBootstrapPackages(pkg)

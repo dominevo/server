@@ -26,14 +26,14 @@ describe('the mesh CA is separate from the constrained HTTPS CA (D873)', () => {
   it('has no name constraints, and its code never reaches the HTTPS CA generator', async () => {
     const mesh = await generateMeshCa()
     expect(readNameConstraints(new PeculiarCertificate(mesh.certPem))).toBeNull()
-    expect(mesh.cert.subject).not.toContain('CamStack Local CA')
+    expect(mesh.cert.subject).not.toContain('Dominevo Local CA')
     const source = readFileSync(
       join(__dirname, '../../kernel/moleculer/mesh-mtls/mesh-ca.ts'),
       'utf-8',
     )
     const imports = source.split('\n').filter((line) => line.startsWith('import '))
     expect(imports.join('\n')).not.toMatch(/cert-issue|cert-manager|cert-name-constraints/)
-    expect(source).not.toContain("'camstack-ca")
+    expect(source).not.toContain("'dominevo-ca")
   })
 })
 
@@ -77,7 +77,7 @@ describe('an agent HTTPS leaf validates under the constrained CA', () => {
           {
             host: '127.0.0.1',
             port,
-            ca: readFileSync(join(hubDir, 'tls', 'camstack-ca.crt'), 'utf-8'),
+            ca: readFileSync(join(hubDir, 'tls', 'dominevo-ca.crt'), 'utf-8'),
             // Chain verification only: the hub dials agents by address, not by node id.
             checkServerIdentity: () => undefined,
           },

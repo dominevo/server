@@ -1317,7 +1317,7 @@ describe('AlertCenterAddon', () => {
     it('deletes oldest read alerts when maxAlerts exceeded', async () => {
       // Phase 13: Set low maxAlerts via the new three-level settings
       // API (Phase 3 migration replaced the legacy `onConfigChange`
-      // method on `ICamstackAddon`).
+      // method on `IDominevoAddon`).
       await addon.updateScopedSettings('cluster', 'alerts', { maxAlerts: 3, retentionDays: 30 })
 
       // Create 4 alerts

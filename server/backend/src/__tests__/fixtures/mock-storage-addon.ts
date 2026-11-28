@@ -2,7 +2,7 @@
 import type {
   AddonContext,
   AddonDeclaration,
-  ICamstackAddon,
+  IDominevoAddon,
   ProviderRegistration,
 } from '@dominevo/types'
 import { fixtureCap } from './fixture-cap'
@@ -15,7 +15,7 @@ import { fixtureCap } from './fixture-cap'
  * Provide fewer and `TestAddonHarness.boot` refuses, which is exactly what it
  * should do — the fixture is what must keep up, not the invariant.
  */
-export class MockStorageAddon implements ICamstackAddon {
+export class MockStorageAddon implements IDominevoAddon {
   readonly manifest: AddonDeclaration = {
     id: 'mock-storage',
     name: 'Mock Storage',

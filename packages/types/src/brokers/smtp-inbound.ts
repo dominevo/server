@@ -15,7 +15,7 @@ export const SMTP_INBOUND_KIND = 'smtp-inbound'
 export const SMTP_INBOUND_DEFAULT_ID = 'smtp-inbound-default'
 
 export const SMTP_INBOUND_DEFAULT_PORT = 2525
-export const SMTP_INBOUND_DEFAULT_DOMAIN = 'camstack.local'
+export const SMTP_INBOUND_DEFAULT_DOMAIN = 'dominevo.local'
 export const SMTP_INBOUND_DEFAULT_MAX_MESSAGE_BYTES = 25 * 1024 * 1024
 /** The ring keeps the last N messages of one mailbox, each for at most the age below. */
 export const SMTP_INBOUND_RING_MAX_MESSAGES = 200

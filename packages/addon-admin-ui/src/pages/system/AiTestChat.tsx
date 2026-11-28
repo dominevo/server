@@ -218,7 +218,7 @@ export function AiTestChatPage() {
         const res = await fetch(TEST_CHAT_URL, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          // Same-origin, so the `camstack_session` cookie authenticates the
+          // Same-origin, so the `dominevo_session` cookie authenticates the
           // hub's data-plane gate — the same mechanism the snapshot `<img>`
           // requests already rely on.
           credentials: 'same-origin',

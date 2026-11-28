@@ -49,7 +49,7 @@
     "available": "Coral (tflite) node available: {{nodes}} — TFLite builds run there only."
   },
   "sources": {
-    "intro": "Import from plus catalog or plugin catalog. Artifacts land on the hub — use Library → Distribute for agents that need a <mono>camstack-local://</mono> copy.",
+    "intro": "Import from plus catalog or plugin catalog. Artifacts land on the hub — use Library → Distribute for agents that need a <mono>dominevo-local://</mono> copy.",
     "pluginCatalogImported": "plugin catalog model imported on hub. Distribute from Library to agents."
   },
   "importTab": {
@@ -247,7 +247,7 @@
     "opDone": "Downloaded {{format}} to {{nodeId}}",
     "loading": "Loading catalog…",
     "noModels": "No models",
-    "noCamstackModels": "No Dominevo models for this step.",
+    "noDominevoModels": "No Dominevo models for this step.",
     "sourceAria": "Catalog source"
   },
   "inventory": {

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { pushRecent } from './device-value-picker-model'
 
-const STORAGE_PREFIX = 'camstack.deviceValuePicker.recent.'
+const STORAGE_PREFIX = 'dominevo.deviceValuePicker.recent.'
 
 function read(key: string): readonly number[] {
   try {

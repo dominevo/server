@@ -162,8 +162,8 @@ describe('converge — bringing enabled blocks up', () => {
     // from here.
     const manifest = JSON.parse(
       await fs.readFile(path.join(host.spawned[0]!.addonDir, 'package.json'), 'utf-8'),
-    ) as { camstack: { addons: Array<{ entry: string }> } }
-    const entry = manifest.camstack.addons[0]!.entry
+    ) as { dominevo: { addons: Array<{ entry: string }> } }
+    const entry = manifest.dominevo.addons[0]!.entry
     await expect(fs.access(path.resolve(host.spawned[0]!.addonDir, entry))).resolves.toBeUndefined()
     expect(store.statusWrites).toContainEqual({ blockId: 'b1', status: 'starting' })
   })

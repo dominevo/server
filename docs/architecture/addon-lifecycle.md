@@ -164,7 +164,7 @@ against an async UDS proxy.
 Everything above is hub boot. An agent's Phase 1 walks
 `resolveAgentInfraCapabilities(process.env)`, which is `INFRA_CAPABILITIES`
 minus `data-store-provider` — so `sqlite-settings` is never instantiated and no
-`camstack.db` is created ([D332](../decisions/adr-0332-an-agent-has-no-store-of-its-own.md)).
+`dominevo.db` is created ([D332](../decisions/adr-0332-an-agent-has-no-store-of-its-own.md)).
 Persistence is the hub's, and the agent's `settings-store` door forwards there
 over `$hub-cap-fwd.forward` (`hub-settings-forward.ts`). A **local engine always
 wins** over that remote, so the rollback is a single env var on the container —

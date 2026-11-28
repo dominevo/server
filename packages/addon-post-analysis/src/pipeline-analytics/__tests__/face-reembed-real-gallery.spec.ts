@@ -3,7 +3,7 @@
  *
  * The rows in `fixtures/gallery-2026-08-19.json` are verbatim
  * `pipeline-analytics:identity-samples` from the incident evidence copy
- * (`/mnt/cache/appdata/camstack/db-incident-20260819/camstack-recovered.db`,
+ * (`/mnt/cache/appdata/dominevo/db-incident-20260819/dominevo-recovered.db`,
  * opened `mode=ro` — never the live database). 28 samples, 4 identities,
  * every one stamped `arcface-r100`.
  *

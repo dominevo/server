@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { haAlarmCodeRequired, haLockCodeRequired } from '../ha-code-required.js'
-import { mapHaEntityToCamStack } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from '../ha-domain-mapping.js'
 
 describe('haLockCodeRequired', () => {
   it('a code_format pattern means a PIN is required', () => {
@@ -30,7 +30,7 @@ describe('haAlarmCodeRequired', () => {
 
 describe('the mapping no longer hand-sets PIN features', () => {
   it('a PIN lock maps with no lock-pin-required feature', () => {
-    const m = mapHaEntityToCamStack({
+    const m = mapHaEntityToDominevo({
       domain: 'lock',
       deviceClass: null,
       attributes: { code_format: '^\\d{4}$' },
@@ -38,7 +38,7 @@ describe('the mapping no longer hand-sets PIN features', () => {
     expect(m?.features).not.toContain('lock-pin-required')
   })
   it('a PIN alarm panel maps with no alarm-pin-required feature', () => {
-    const m = mapHaEntityToCamStack({
+    const m = mapHaEntityToDominevo({
       domain: 'alarm_control_panel',
       deviceClass: null,
       attributes: { code_format: 'number' },

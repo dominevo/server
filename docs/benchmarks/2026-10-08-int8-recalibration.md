@@ -54,7 +54,7 @@ We used the checked-in harness, `scripts/eval/`. This change extends it:
   0.05, NMS 0.45.
 - `load_coco` and `load_pseudo_gt` add two evaluation sets.
 - AP50-95 is the COCO average over IoU 0.50:0.95.
-- A paired bootstrap (`camstack_eval/bootstrap.py`) gives the confidence
+- A paired bootstrap (`dominevo_eval/bootstrap.py`) gives the confidence
   interval of each difference.
 - `evaluate_variants.py` runs N variants of one model on one set, with a
   detection cache.
@@ -69,7 +69,7 @@ We used the checked-in harness, `scripts/eval/`. This change extends it:
 - **Hub:** 400 stored `keyFrameSmall` frames (960×540, clean, no overlay)
   from 26 cameras, 2026-10-01 → 10-08, 46 of them night/IR. The pseudo ground
   truth follows the 2026-10-07 method: YOLO26-X @1280 AND RT-DETR-X @640,
-  combined by `camstack_eval/pseudo_gt.py` with default policy. Positives:
+  combined by `dominevo_eval/pseudo_gt.py` with default policy. Positives:
   392 person, 147 vehicle, 151 animal.
 
 **Models.** Each model was run three ways: **old** (the hosted INT8 IR),
@@ -161,7 +161,7 @@ so **no floor changed**. `model-floors.json` and
     `archive/2026-10-08-int8-topleft-calibration/<same path>`.
   - Commit `6389d708a5e9` replaces them in place.
   - Local backup of all 21 old IRs, with a sha256 manifest:
-    `~/Documents/Git/camstack/int8-recal-backup/`.
+    `~/Documents/Git/dominevo/int8-recal-backup/`.
 - `packages/system/src/download/hosted-model-revisions.ts` was regenerated
   with `scripts/check-hosted-model-revisions.ts --write`; 13 revisions
   changed. Under D744 a node's copy is stale when its `.bin` sha256 differs
@@ -175,11 +175,11 @@ so **no floor changed**. `model-floors.json` and
 ```bash
 pip install -r scripts/eval/requirements.txt nncf==3.2.0 opencv-python-headless
 # mirror ONNX placed under rebuilt/<folder>/onnx/
-python scripts/build-dominevo-models.py --variant camstack-yolov9s-320 \
+python scripts/build-dominevo-models.py --variant dominevo-yolov9s-320 \
   --formats openvino --reuse-onnx --out rebuilt --calib-dir val2017
 python scripts/eval/evaluate_variants.py \
   --coco annotations/instances_val2017.json --images val2017 --skip 300 --limit 500 \
-  --model old=<hosted>-int8.xml@320 --model new=rebuilt/.../camstack-yolov9s-320-int8.xml@320 \
+  --model old=<hosted>-int8.xml@320 --model new=rebuilt/.../dominevo-yolov9s-320-int8.xml@320 \
   --model float=<hosted>-fp16.xml@320 --floors person=0.7,vehicle=0.45,animal=0.4 \
   --cache dets/yolov9s-320
 ```

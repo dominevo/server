@@ -1,6 +1,6 @@
 /**
  * The `records` capability of the engine (D881) over two real engines standing
- * in for camstack.db and events.db: the owner comes from the stamp and nothing
+ * in for dominevo.db and events.db: the owner comes from the stamp and nothing
  * else, a kind lives in the file it declared, a declaration reads no legacy
  * table (the records migration is closed, D900), and the admin methods read
  * any owner redacted.

@@ -107,7 +107,7 @@ describe('clip thumbnail route', () => {
     res.end()
     const out = await done
     expect(out.status).toBe(204)
-    expect(String(out.headers['x-camstack-reason'])).toContain('queue-full')
+    expect(String(out.headers['x-dominevo-reason'])).toContain('queue-full')
   })
 
   it('answers 204 `sleeping` for a battery camera a read must not wake', async () => {
@@ -126,7 +126,7 @@ describe('clip thumbnail route', () => {
     res.end()
     const out = await done
     expect(out.status).toBe(204)
-    expect(String(out.headers['x-camstack-reason'])).toContain('sleeping')
+    expect(String(out.headers['x-dominevo-reason'])).toContain('sleeping')
   })
 
   it('refuses a path that is not <deviceId>/<clipKey>', async () => {
@@ -196,11 +196,11 @@ describe('the 204 says whether to come back', () => {
     res.end()
     const out = await done
     expect(out.status).toBe(204)
-    expect(out.headers['x-camstack-disposition']).toBe('deferred')
-    expect(out.headers['x-camstack-reason-code']).toBe('queue-full')
+    expect(out.headers['x-dominevo-disposition']).toBe('deferred')
+    expect(out.headers['x-dominevo-reason-code']).toBe('queue-full')
     expect(out.headers['retry-after']).toBe('5')
     // The prose stays, verbatim and beside the code — never instead of it.
-    expect(String(out.headers['x-camstack-reason'])).toContain('already waiting')
+    expect(String(out.headers['x-dominevo-reason'])).toContain('already waiting')
   })
 
   it('marks a sleeping camera FINAL and sends no retry hint', async () => {
@@ -218,8 +218,8 @@ describe('the 204 says whether to come back', () => {
     await handler(req as never, res as never)
     res.end()
     const out = await done
-    expect(out.headers['x-camstack-disposition']).toBe('final')
-    expect(out.headers['x-camstack-reason-code']).toBe('sleeping')
+    expect(out.headers['x-dominevo-disposition']).toBe('final')
+    expect(out.headers['x-dominevo-reason-code']).toBe('sleeping')
     expect(out.headers['retry-after']).toBeUndefined()
   })
 
@@ -236,9 +236,9 @@ describe('the 204 says whether to come back', () => {
     await handler(req as never, res as never)
     res.end()
     const out = await done
-    expect(out.headers['x-camstack-disposition']).toBe('final')
-    expect(out.headers['x-camstack-reason-code']).toBe('camera-refused')
-    expect(String(out.headers['x-camstack-reason'])).toContain('Baichuan socket closed')
+    expect(out.headers['x-dominevo-disposition']).toBe('final')
+    expect(out.headers['x-dominevo-reason-code']).toBe('camera-refused')
+    expect(String(out.headers['x-dominevo-reason'])).toContain('Baichuan socket closed')
     // A branch that produces no media SAYS so, per camera. A FINAL refusal is
     // a real drop and is warned; a deferred one is not, or one page of 60
     // tiles against a 16-deep lane would warn 43 times a paint.
@@ -274,7 +274,7 @@ describe('clip playback route', () => {
   let file = ''
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'camstack-clip-plane-'))
+    root = await mkdtemp(join(tmpdir(), 'dominevo-clip-plane-'))
     file = join(root, 'clip.mp4')
     await writeFile(file, Buffer.from('0123456789'))
   })

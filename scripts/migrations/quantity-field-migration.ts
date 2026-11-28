@@ -60,7 +60,7 @@ interface FileSpec {
   readonly plan: (db: Db) => FilePlan
 }
 
-export const SETTINGS_DB_NAME = 'camstack.db'
+export const SETTINGS_DB_NAME = 'dominevo.db'
 export const HISTORY_DB_NAME = 'history.db'
 export const SQLITE_SETTINGS_SUBDIR = path.join('addons-data', 'sqlite-settings')
 

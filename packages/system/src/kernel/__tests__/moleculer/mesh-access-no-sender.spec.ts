@@ -38,7 +38,7 @@ async function rig() {
   broker.createService({
     name: 'sink',
     events: {
-      'camstack.evt.**'() {
+      'dominevo.evt.**'() {
         ran.push('event')
       },
     },
@@ -78,7 +78,7 @@ describe('a call with no sender is not an in-process call', () => {
 
   it('drops a transit event whose sender is missing', async () => {
     const { broker, ran } = await rig()
-    const endpoint = broker.registry.events.getAllEndpoints('camstack.evt.x')[0]
+    const endpoint = broker.registry.events.getAllEndpoints('dominevo.evt.x')[0]
     if (endpoint === undefined) throw new Error('no event endpoint')
     const ctx = new Context(broker, endpoint)
     Reflect.set(ctx, 'nodeID', undefined)

@@ -281,19 +281,19 @@ export class AddonPagesAggregatorAddon extends BaseAddon {
   /**
    * Read `server.dataPath` from the cluster yml-backed sections (same
    * source the server uses at boot), then derive the addons directory
-   * from it. Falls back to `camstack-data/addons` when no settings API
+   * from it. Falls back to `dominevo-data/addons` when no settings API
    * is available — agents and isolated tests don't see this addon, so
    * the fallback is purely defensive.
    */
   private async resolvePaths(): Promise<ResolvedPaths> {
-    const fallback: ResolvedPaths = { addonsDir: path.resolve('camstack-data', 'addons') }
+    const fallback: ResolvedPaths = { addonsDir: path.resolve('dominevo-data', 'addons') }
     if (!this.ctx.settings) return fallback
     try {
       const server = await this.ctx.settings.getSection('server')
       const dataPath =
         typeof server['dataPath'] === 'string' && server['dataPath']
           ? server['dataPath']
-          : 'camstack-data'
+          : 'dominevo-data'
       return { addonsDir: path.resolve(dataPath, 'addons') }
     } catch (err: unknown) {
       this.ctx.logger.debug('Failed to read server.dataPath — falling back', {

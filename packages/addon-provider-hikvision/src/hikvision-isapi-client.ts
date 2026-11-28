@@ -151,7 +151,7 @@ export interface HikvisionStreamingChannel {
 /**
  * Minimal HTTP client for Hikvision ISAPI. Wraps Node's built-in
  * `fetch` with HTTP Digest Auth retry, keep-alive agent reuse, and
- * convenience methods for the endpoints the camstack provider needs:
+ * convenience methods for the endpoints the dominevo provider needs:
  * deviceInfo (probe), snapshot, channel discovery, alarm stream.
  *
  * Stateful: caches the last digest challenge per realm so we issue one

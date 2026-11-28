@@ -133,8 +133,8 @@ const SKILL_ID = 'skill-client-id'
 const SKILL_SECRET = ['skill', 'secret', 'current'].join('-')
 const SKILL_SECRET_PREV = ['skill', 'secret', 'previous'].join('-')
 const HUB = 'https://hub.example.test'
-const LWA_PARAM_NAME = '/camstack/alexa/lwa'
-const SKILL_PARAM_NAME = '/camstack/alexa/skill'
+const LWA_PARAM_NAME = '/dominevo/alexa/lwa'
+const SKILL_PARAM_NAME = '/dominevo/alexa/skill'
 const BROKER_URL = 'https://broker.example.test'
 const T0 = 1_800_000_000_000
 
@@ -251,7 +251,7 @@ function makeHandler(over: Partial<HandlerDeps> & { fetch: FetchFn }) {
   const handler = lambda.createHandler({
     env: {
       LAMBDA_REDIRECT_URI: `${BROKER_URL}/token`,
-      TOKENS_TABLE: 'camstack-alexa-tokens',
+      TOKENS_TABLE: 'dominevo-alexa-tokens',
       ...over.env,
     },
     fetch: over.fetch,
@@ -536,7 +536,7 @@ describe('DynamoDB token store', () => {
   it('makes every write conditional and maps a lost race to false', async () => {
     const sent: Array<{ name: string; input: Record<string, unknown> }> = []
     const ddb = store.createDynamoTokenStore({
-      tableName: 'camstack-alexa-tokens',
+      tableName: 'dominevo-alexa-tokens',
       send: async (name, input) => {
         sent.push({ name, input })
         if (input.ConditionExpression === 'version = :v') {
@@ -553,7 +553,7 @@ describe('DynamoDB token store', () => {
       'attribute_not_exists(linkId)',
       'version = :v',
     ])
-    expect(sent.every((s) => s.input.TableName === 'camstack-alexa-tokens')).toBe(true)
+    expect(sent.every((s) => s.input.TableName === 'dominevo-alexa-tokens')).toBe(true)
   })
 })
 

@@ -32,7 +32,7 @@ fields: files plus `ctx.peerBytes` ([D613](../decisions/adr-0613.md)).
 
 ## The shape
 
-One physical table per database file that hosts kinds (`camstack.db`, `events.db`; never `history.db`):
+One physical table per database file that hosts kinds (`dominevo.db`, `events.db`; never `history.db`):
 
 ```
 records(rid, kind_id, id, device_id, at, expires_at, rev, updated_at, data JSONB, UNIQUE(kind_id, id))
@@ -176,7 +176,7 @@ the three `backup_*` tables lost their fallback paths that way
 ## Shipping
 
 Types, system and the generated routers change, so none of it is live until a `@dominevo/server`
-closure containing them is installed on the hub (`camstack-server-change`); one hub restart. An
+closure containing them is installed on the hub (`dominevo-server-change`); one hub restart. An
 addon's own kinds ship with the addon (`dominevo deploy`).
 
 ## Not built yet

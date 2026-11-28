@@ -47,7 +47,7 @@ agent-a frame.
 - **Both YOLOv9 640 INT8 IRs crash the OpenVINO GPU compile on this N100**
   (OpenVINO 2025.4.1, GPU arch v12.4.0): the probe child dies by SIGSEGV
   (`*** longjmp causes uninitialized stack frame ***`), the verdict `crashed` is
-  cached in `/data/models/.ov-cache/camstack-yolov9{m,s}-640-int8.GPU.ovprobe.json`,
+  cached in `/data/models/.ov-cache/dominevo-yolov9{m,s}-640-int8.GPU.ovprobe.json`,
   and every request is refused (`native-load-crashed`). Other 640-input models
   (yunet, yolox-tiny-plate) and the YOLOv9 320 INT8 / 640 FP16 IRs compile.
 - The FP16 `yolov9m-640` on the N100 gives the reference's answer (83 / 103),

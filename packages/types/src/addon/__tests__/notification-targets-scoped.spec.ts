@@ -9,7 +9,7 @@ import type { CapCaller } from '../../capabilities/capability-definition.js'
 import type { IIntegrationInstancesProvider } from '../../capabilities/integration-instances.cap.js'
 import type { IScopedLogger } from '../../interfaces/logging.js'
 import type { TargetKind } from '../../capabilities/notification-output.cap.js'
-import { FORBIDDEN_MESSAGE_PREFIX } from '../../i18n/camstack-error.js'
+import { FORBIDDEN_MESSAGE_PREFIX } from '../../i18n/dominevo-error.js'
 import { makeInMemoryRecords } from '../../records/in-memory-records.js'
 import {
   buildNotificationTargetInstances,

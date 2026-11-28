@@ -4,7 +4,7 @@
  *
  * A hub on the LAN serves a self-signed (or privately issued) certificate. The
  * operator tells the tools to trust it by dropping a PEM next to the session
- * cache as `~/.camstack/<host>_<port>.ca.pem` (or naming another file in
+ * cache as `~/.dominevo/<host>_<port>.ca.pem` (or naming another file in
  * `$DOMINEVO_HUB_CA_FILE`): the hub's own certificate when it is self-signed,
  * or the CA that issued it (e.g. mkcert's `rootCA.pem`, never its key). The PEM
  * is a trust anchor for THAT hub only: standard verification still runs against
@@ -24,7 +24,7 @@ export interface HubTlsConfig {
   readonly caFile?: string
 }
 
-/** `~/.camstack/<host>.ca.pem` — the default pin file for a hub. */
+/** `~/.dominevo/<host>.ca.pem` — the default pin file for a hub. */
 export function hubCaFileForServer(serverUrl: string, dir: string = defaultSessionDir()): string {
   return path.join(dir, `${slugForServer(serverUrl)}.ca.pem`)
 }

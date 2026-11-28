@@ -51,7 +51,7 @@ export interface ServerUploadRouteOptions {
   readonly authService: UploadAuthTokenVerifier
   readonly addonRegistry: UploadAuthAddonRegistry
   readonly logger: ServerUploadLogger
-  /** Test override — defaults to `$DOMINEVO_DATA` (or `camstack-data`). */
+  /** Test override — defaults to `$DOMINEVO_DATA` (or `dominevo-data`). */
   readonly dataDir?: string
 }
 
@@ -86,7 +86,7 @@ function hasPathTraversal(name: string): boolean {
   return name.includes('/') || name.includes('\\') || name.includes('..')
 }
 
-/** `@dominevo/server` → `camstack-server.tgz` — server-derived, never client-named. */
+/** `@dominevo/server` → `dominevo-server.tgz` — server-derived, never client-named. */
 function flattenedTgzName(packageName: string): string {
   return `${packageName.replace(/^@/, '').replace(/\//g, '-')}.tgz`
 }
@@ -199,7 +199,7 @@ export function registerServerUploadRoute(
       return reply.status(400).send({ error: validated.error })
     }
 
-    const dataDir = path.resolve(options.dataDir ?? process.env['DOMINEVO_DATA'] ?? 'camstack-data')
+    const dataDir = path.resolve(options.dataDir ?? process.env['DOMINEVO_DATA'] ?? 'dominevo-data')
     const versionDir = devUploadVersionDir(serverRootDir(dataDir), version)
     fs.mkdirSync(versionDir, { recursive: true })
     const packages: Record<string, string> = {}

@@ -13,16 +13,23 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { firstRelease, isStub } from './lib/changelog'
 import { applyGenerated, friendlyName, renderGenerated } from './lib/readme-docs'
-import { readWorkspacePackages, resolvePackage, type WorkspacePackage } from './lib/workspace-packages'
+import {
+  readWorkspacePackages,
+  resolvePackage,
+  type WorkspacePackage,
+} from './lib/workspace-packages'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const TODAY = '2026-10-27'
 
 function firstEntries(pkg: WorkspacePackage): readonly string[] {
-  const camstack = pkg.manifest['camstack']
+  const dominevo = pkg.manifest['dominevo']
   const addons =
-    camstack !== null && typeof camstack === 'object' && 'addons' in camstack && Array.isArray(camstack.addons)
-      ? camstack.addons
+    dominevo !== null &&
+    typeof dominevo === 'object' &&
+    'addons' in dominevo &&
+    Array.isArray(dominevo.addons)
+      ? dominevo.addons
       : []
   const lines = [
     pkg.description.length > 0
@@ -31,12 +38,16 @@ function firstEntries(pkg: WorkspacePackage): readonly string[] {
   ]
   const names = addons
     .map((addon: unknown) =>
-      addon !== null && typeof addon === 'object' && 'name' in addon && typeof addon.name === 'string'
+      addon !== null &&
+      typeof addon === 'object' &&
+      'name' in addon &&
+      typeof addon.name === 'string'
         ? addon.name
         : '',
     )
     .filter(Boolean)
-  if (names.length > 0) lines.push(`Provides the addon${names.length > 1 ? 's' : ''} ${names.join(', ')}.`)
+  if (names.length > 0)
+    lines.push(`Provides the addon${names.length > 1 ? 's' : ''} ${names.join(', ')}.`)
   return lines
 }
 
@@ -73,7 +84,8 @@ export function generateFor(root: string, pkg: WorkspacePackage): readonly strin
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
   const packages = readWorkspacePackages(ROOT)
   const query = process.argv[2]
-  const targets = query === undefined ? packages : [resolvePackage(packages, query)].filter((p) => p !== null)
+  const targets =
+    query === undefined ? packages : [resolvePackage(packages, query)].filter((p) => p !== null)
   let count = 0
   for (const pkg of targets) {
     for (const file of generateFor(ROOT, pkg)) {

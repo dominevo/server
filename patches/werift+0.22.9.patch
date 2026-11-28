@@ -7,7 +7,7 @@ index 74cf126..0c5cedf 100644
                  protocol.localCandidate = new candidate_1.Candidate((0, candidate_1.candidateFoundation)("host", "udp", candidateAddress[0]), 1, "udp", (0, candidate_1.candidatePriority)("host"), candidateAddress[0], candidateAddress[1], "host", undefined, undefined, undefined, this.generation, this.localUsername);
                  this.pairLocalProtocol(protocol);
 -                this.appendLocalCandidate(protocol.localCandidate);
-+                // camstack: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
++                // dominevo: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
 +                if (!this.options.forceTurn) {
 +                    this.appendLocalCandidate(protocol.localCandidate);
 +                }
@@ -19,7 +19,7 @@ index 74cf126..0c5cedf 100644
                              log("error", error);
                          });
 -                        if (candidate) {
-+                        // camstack: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
++                        // dominevo: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
 +                        if (candidate && !this.options.forceTurn) {
                              this.appendLocalCandidate(candidate);
                          }
@@ -33,18 +33,18 @@ index 3e8b013..f481aa5 100644
  var csrcOffset = 12;
  var csrcSize = 4;
 +
-+// camstack: D868 — SRTP output arena (see lib/rtp/src/rtp/rtp.js).
-+var CAMSTACK_SRTP_ARENA_BYTES = 262144;
-+var camstackSrtpArena = Buffer.allocUnsafeSlow(0);
-+var camstackSrtpArenaOffset = 0;
-+function camstackSrtpOut(size) {
-+  if (size > CAMSTACK_SRTP_ARENA_BYTES >> 2) return Buffer.allocUnsafeSlow(size);
-+  if (camstackSrtpArenaOffset + size > camstackSrtpArena.length) {
-+    camstackSrtpArena = Buffer.allocUnsafeSlow(CAMSTACK_SRTP_ARENA_BYTES);
-+    camstackSrtpArenaOffset = 0;
++// dominevo: D868 — SRTP output arena (see lib/rtp/src/rtp/rtp.js).
++var DOMINEVO_SRTP_ARENA_BYTES = 262144;
++var dominevoSrtpArena = Buffer.allocUnsafeSlow(0);
++var dominevoSrtpArenaOffset = 0;
++function dominevoSrtpOut(size) {
++  if (size > DOMINEVO_SRTP_ARENA_BYTES >> 2) return Buffer.allocUnsafeSlow(size);
++  if (dominevoSrtpArenaOffset + size > dominevoSrtpArena.length) {
++    dominevoSrtpArena = Buffer.allocUnsafeSlow(DOMINEVO_SRTP_ARENA_BYTES);
++    dominevoSrtpArenaOffset = 0;
 +  }
-+  const out = camstackSrtpArena.subarray(camstackSrtpArenaOffset, camstackSrtpArenaOffset + size);
-+  camstackSrtpArenaOffset += size;
++  const out = dominevoSrtpArena.subarray(dominevoSrtpArenaOffset, dominevoSrtpArenaOffset + size);
++  dominevoSrtpArenaOffset += size;
 +  return out;
 +}
  var RtpHeader = class _RtpHeader {
@@ -67,7 +67,7 @@ index 3e8b013..f481aa5 100644
    encryptRtp(header, payload, rolloverCounter) {
 -    const headerBuffer = header.serialize(header.serializeSize);
 +    const hdrSize = header.serializeSize;
-+    const out = camstackSrtpOut(hdrSize + payload.length + this.authTagLength);
++    const out = dominevoSrtpOut(hdrSize + payload.length + this.authTagLength);
 +    const headerBuffer = header.serialize(hdrSize, out.subarray(0, hdrSize));
      const counter = this.generateCounter(
        header.sequenceNumber,
@@ -89,7 +89,7 @@ index 3e8b013..f481aa5 100644
    encryptRtp(header, payload, rolloverCounter) {
 -    const hdr = header.serialize(header.serializeSize);
 +    const hdrSize = header.serializeSize;
-+    const out = camstackSrtpOut(hdrSize + payload.length + this.aeadAuthTagLen);
++    const out = dominevoSrtpOut(hdrSize + payload.length + this.aeadAuthTagLen);
 +    const hdr = header.serialize(hdrSize, out.subarray(0, hdrSize));
      const iv = this.rtpInitializationVector(header, rolloverCounter);
      const cipher = createCipheriv3("aes-128-gcm", this.srtpSessionKey, iv);
@@ -110,7 +110,7 @@ index 3e8b013..f481aa5 100644
          );
          this.pairLocalProtocol(protocol);
 -        this.appendLocalCandidate(protocol.localCandidate);
-+        // camstack: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
++        // dominevo: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
 +        if (!this.options.forceTurn) {
 +          this.appendLocalCandidate(protocol.localCandidate);
 +        }
@@ -122,7 +122,7 @@ index 3e8b013..f481aa5 100644
                    log22("error", error);
                  });
 -                if (candidate) {
-+                // camstack: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
++                // dominevo: relay-only SDP under forceTurn (werift forceTurn candidate leak) — see werift-turn-fix spec
 +                if (candidate && !this.options.forceTurn) {
                    this.appendLocalCandidate(candidate);
                  }
@@ -145,25 +145,25 @@ index 97b2767..b8ee886 100644
  const csrcOffset = 12;
  const csrcSize = 4;
 +
-+// camstack: D868 — SRTP output arena. Every outgoing RTP packet used to cost a
++// dominevo: D868 — SRTP output arena. Every outgoing RTP packet used to cost a
 +// Buffer.alloc for the header and a Buffer.concat for header + ciphertext + tag.
 +// The packet now lands in a dense slice of a 256 KiB arena that is never reused
 +// (a full arena is left to the GC and lives as long as the datagram in flight).
-+const CAMSTACK_SRTP_ARENA_BYTES = 262144;
-+let camstackSrtpArena = Buffer.allocUnsafeSlow(0);
-+let camstackSrtpArenaOffset = 0;
-+function camstackSrtpOut(size) {
-+    if (size > CAMSTACK_SRTP_ARENA_BYTES >> 2)
++const DOMINEVO_SRTP_ARENA_BYTES = 262144;
++let dominevoSrtpArena = Buffer.allocUnsafeSlow(0);
++let dominevoSrtpArenaOffset = 0;
++function dominevoSrtpOut(size) {
++    if (size > DOMINEVO_SRTP_ARENA_BYTES >> 2)
 +        return Buffer.allocUnsafeSlow(size);
-+    if (camstackSrtpArenaOffset + size > camstackSrtpArena.length) {
-+        camstackSrtpArena = Buffer.allocUnsafeSlow(CAMSTACK_SRTP_ARENA_BYTES);
-+        camstackSrtpArenaOffset = 0;
++    if (dominevoSrtpArenaOffset + size > dominevoSrtpArena.length) {
++        dominevoSrtpArena = Buffer.allocUnsafeSlow(DOMINEVO_SRTP_ARENA_BYTES);
++        dominevoSrtpArenaOffset = 0;
 +    }
-+    const out = camstackSrtpArena.subarray(camstackSrtpArenaOffset, camstackSrtpArenaOffset + size);
-+    camstackSrtpArenaOffset += size;
++    const out = dominevoSrtpArena.subarray(dominevoSrtpArenaOffset, dominevoSrtpArenaOffset + size);
++    dominevoSrtpArenaOffset += size;
 +    return out;
 +}
-+exports.camstackSrtpOut = camstackSrtpOut;
++exports.dominevoSrtpOut = dominevoSrtpOut;
  /*
   *  0                   1                   2                   3
   *  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -174,7 +174,7 @@ index 97b2767..b8ee886 100644
 -    serialize(size) {
 -        const buf = Buffer.alloc(size);
 +    serialize(size, into) {
-+        // camstack: D868 — SRTP writes the header straight into its output buffer.
++        // dominevo: D868 — SRTP writes the header straight into its output buffer.
 +        const buf = into ? into.fill(0, 0, size) : Buffer.alloc(size);
          let offset = 0;
          const v_p_x_cc = new src_1.BitWriter(8);
@@ -188,9 +188,9 @@ index e0c1380..13aa5aa 100644
      }
      encryptRtp(header, payload, rolloverCounter) {
 -        const headerBuffer = header.serialize(header.serializeSize);
-+        // camstack: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++        // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
 +        const hdrSize = header.serializeSize;
-+        const out = rtp_1.camstackSrtpOut(hdrSize + payload.length + this.authTagLength);
++        const out = rtp_1.dominevoSrtpOut(hdrSize + payload.length + this.authTagLength);
 +        const headerBuffer = header.serialize(hdrSize, out.subarray(0, hdrSize));
          const counter = this.generateCounter(header.sequenceNumber, rolloverCounter, header.ssrc, this.srtpSessionSalt);
          const cipher = (0, crypto_1.createCipheriv)("aes-128-ctr", this.srtpSessionKey, counter);
@@ -212,9 +212,9 @@ index 8d9d498..4cdd15b 100644
      }
      encryptRtp(header, payload, rolloverCounter) {
 -        const hdr = header.serialize(header.serializeSize);
-+        // camstack: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++        // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
 +        const hdrSize = header.serializeSize;
-+        const out = rtp_1.camstackSrtpOut(hdrSize + payload.length + this.aeadAuthTagLen);
++        const out = rtp_1.dominevoSrtpOut(hdrSize + payload.length + this.aeadAuthTagLen);
 +        const hdr = header.serialize(hdrSize, out.subarray(0, hdrSize));
          const iv = this.rtpInitializationVector(header, rolloverCounter);
          const cipher = (0, crypto_1.createCipheriv)("aes-128-gcm", this.srtpSessionKey, iv);

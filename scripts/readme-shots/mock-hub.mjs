@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const require = createRequire(
-  '/Users/gianlucaruocco/Documents/Git/camstack/camstack-server/package.json',
+  '/Users/gianlucaruocco/Documents/Git/dominevo/dominevo-server/package.json',
 )
 const { WebSocketServer } = require('ws')
 const superjson = require('superjson')
@@ -303,7 +303,7 @@ function cors(req, res) {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '*'
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Vary', 'Origin')
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, x-camstack-lang')
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, x-dominevo-lang')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
 }
 

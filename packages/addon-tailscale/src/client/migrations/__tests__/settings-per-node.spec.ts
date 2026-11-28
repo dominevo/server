@@ -14,7 +14,7 @@ const MARKER = makeSecretMarker(REF)
 const NEIGHBOUR = 'keep-me'
 const BARE: Record<string, unknown> = {
   clientMode: 'onboard',
-  hostname: 'camstack-hub',
+  hostname: 'dominevo-hub',
   acceptRoutes: true,
   acceptDns: false,
   advertisedRoutes: '192.0.2.0/24',

@@ -161,7 +161,7 @@ describe('/authorize — the hub address step', () => {
 
   it('a server that is not a Dominevo hub, or does not serve Alexa linking, is told apart', async () => {
     const notHub = await run({ hubUrl: HUB, fetch: async () => reply(404, 'nope') }).result
-    expect(notHub.body).toContain('data-reason="not_camstack"')
+    expect(notHub.body).toContain('data-reason="not_dominevo"')
     const noAlexa = await run({
       hubUrl: HUB,
       fetch: async () =>

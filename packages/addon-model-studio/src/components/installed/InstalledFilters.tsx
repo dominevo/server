@@ -21,7 +21,7 @@ import { providerLabel } from './provider-label.js'
 export type InstalledProviderFilter = 'all' | ModelProviderId
 
 export const PROVIDER_ORDER: readonly ModelProviderId[] = [
-  'camstack',
+  'dominevo',
   'scrypted',
   'frigate',
   'custom',

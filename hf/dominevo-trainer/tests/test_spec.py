@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from camstack_train.errors import EXIT_BAD_SPEC, TrainerError
-from camstack_train.spec import load_job, parse_job
+from dominevo_train.errors import EXIT_BAD_SPEC, TrainerError
+from dominevo_train.spec import load_job, parse_job
 
 
 def test_valid_job_parses(job_dict):
@@ -16,7 +16,7 @@ def test_valid_job_parses(job_dict):
 
 
 def test_unknown_schema_exits_64(job_dict):
-    job_dict["schema"] = "camstack.training/v2"
+    job_dict["schema"] = "dominevo.training/v2"
     with pytest.raises(TrainerError) as err:
         parse_job(job_dict)
     assert err.value.exit_code == EXIT_BAD_SPEC

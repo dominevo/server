@@ -2,7 +2,7 @@
  * The post-swap required-addon update (planning#447, D989).
  *
  * A server closure declares the oldest addon packages it works with
- * (`camstack.requires.addons`). After the swap an addon below that minimum still
+ * (`dominevo.requires.addons`). After the swap an addon below that minimum still
  * runs and raises the unsupported-version alert (`core/addon/hub-addon-support.ts`,
  * D1017); this job is what brings it current. It runs on every boot, whether or not the
  * operator enabled auto-update: the minimum is a fact the server needs, not a

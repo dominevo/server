@@ -26,7 +26,7 @@
  * stay OUT of the labels and go in the line body as JSON. Labels are only the
  * handful of values with a small, bounded set:
  *
- *   job    a fixed string, operator-configured (default `camstack`)
+ *   job    a fixed string, operator-configured (default `dominevo`)
  *   node   the ORIGIN node's id — the agent that EMITTED the entry, not the
  *          node running this destination. The hub is the single Loki egress
  *          for the whole cluster (agents forward their logs to it via the

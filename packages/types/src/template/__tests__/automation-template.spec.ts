@@ -341,7 +341,7 @@ describe('the automation payload', () => {
   it('exports as a versioned JSON document', () => {
     const doc = exportAutomationTemplate('Motion', MOTION)
     expect(AutomationTemplateExportSchema.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
-    expect(doc.format).toBe('camstack.automation-template')
+    expect(doc.format).toBe('dominevo.automation-template')
     expect(doc.version).toBe(1)
   })
 })

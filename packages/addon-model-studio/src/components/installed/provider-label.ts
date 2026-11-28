@@ -9,7 +9,7 @@ import type { useT } from '../../i18n/index.js'
 type ProviderT = ReturnType<typeof useT>['t']
 
 const PRODUCT_NAME: Readonly<Record<string, string>> = {
-  camstack: 'Dominevo',
+  dominevo: 'Dominevo',
   scrypted: 'plugin catalog',
   frigate: 'plus catalog',
 }

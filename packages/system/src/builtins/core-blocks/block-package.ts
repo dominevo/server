@@ -12,7 +12,7 @@
  *
  *   `dist/block.js` — the author's TypeScript, transpiled.
  *   `dist/index.js` — a generated wrapper that adapts the author's contract
- *                     (`export default (ctx) => disposer`) to `ICamstackAddon`.
+ *                     (`export default (ctx) => disposer`) to `IDominevoAddon`.
  *
  * The wrapper exists so the author never writes `super({})`, which is the trap
  * that killed `CoreBlocksAddon` in production while the build stayed green and
@@ -166,7 +166,7 @@ export function renderBlockManifest(blockId: string, blockName: string): string 
       private: true,
       type: 'module',
       main: './dist/index.js',
-      camstack: {
+      dominevo: {
         addons: [
           {
             id: blockAddonId(blockId),

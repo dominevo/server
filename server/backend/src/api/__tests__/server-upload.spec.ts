@@ -269,7 +269,7 @@ describe('POST /api/server-upload — happy path', () => {
     const res = await injectUpload({
       files: [
         { filename: 'dominevo-server.tgz', buffer: makeTgz('@dominevo/server', DEV_VERSION) },
-        { filename: 'camstack-types.tgz', buffer: makeTgz('@dominevo/types', DEV_VERSION) },
+        { filename: 'dominevo-types.tgz', buffer: makeTgz('@dominevo/types', DEV_VERSION) },
       ],
       fields: { version: DEV_VERSION },
     })

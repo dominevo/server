@@ -1,6 +1,6 @@
 /**
  * `dominevo discover` — list the hubs `dominevo login` would offer (D838):
- * the ones the LAN announces over mDNS (`_camstack._tcp`, the hub's HTTPS
+ * the ones the LAN announces over mDNS (`_dominevo._tcp`, the hub's HTTPS
  * endpoint) plus the ones this machine already knows, reachable ones only,
  * each with the SOURCE that named it.
  *
@@ -28,7 +28,7 @@ export async function runDiscover(args: readonly string[]): Promise<void> {
   })
   if (typeof values.namespace === 'string') {
     console.warn(
-      '[camstack] --namespace is ignored: hubs are found over mDNS, not the mesh channel.',
+      '[dominevo] --namespace is ignored: hubs are found over mDNS, not the mesh channel.',
     )
   }
   const seconds =
@@ -39,12 +39,12 @@ export async function runDiscover(args: readonly string[]): Promise<void> {
     throw new Error('--timeout must be a number of seconds >= 1.')
 
   if (values.json !== true) {
-    console.log(`[camstack] Looking for hubs (LAN mDNS + known hubs, ${seconds}s)…`)
+    console.log(`[dominevo] Looking for hubs (LAN mDNS + known hubs, ${seconds}s)…`)
   }
   const hubs = await findHubs({
     workspaceRoot: process.cwd(),
     mdnsTimeoutMs: seconds * 1000,
-    onProblem: (message) => console.warn(`[camstack] mDNS: ${message}`),
+    onProblem: (message) => console.warn(`[dominevo] mDNS: ${message}`),
   })
 
   if (values.json === true) {
@@ -53,12 +53,12 @@ export async function runDiscover(args: readonly string[]): Promise<void> {
   }
   if (hubs.length === 0) {
     console.log(
-      '[camstack] No hub responded. Pass --server https://<host>:<port> to `dominevo login`, ' +
+      '[dominevo] No hub responded. Pass --server https://<host>:<port> to `dominevo login`, ' +
         'or check the hub is reachable (mDNS needs UDP 5353 multicast on the LAN).',
     )
     return
   }
-  console.log(`[camstack] Found ${hubs.length} hub(s):`)
+  console.log(`[dominevo] Found ${hubs.length} hub(s):`)
   for (const hub of hubs) {
     console.log(`  • ${describeHub(hub)}`)
     console.log(`      → dominevo login -s ${hub.url}`)

@@ -77,7 +77,7 @@ export const S3_CONFIG_SCHEMA: ConfigUISchema = {
           description:
             'Optional prefix prepended to every object key. Leave empty to use the bucket root.',
           descriptionKey: 'remote-storage:s3.s_storage.basePath.description',
-          placeholder: 'camstack/',
+          placeholder: 'dominevo/',
         },
       ],
     },

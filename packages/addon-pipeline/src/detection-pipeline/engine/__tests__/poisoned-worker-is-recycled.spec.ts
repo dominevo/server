@@ -152,7 +152,7 @@ async function makeHarness(
 }
 
 const YUNET = {
-  path: '/data/models/openvino/camstack-yunet-2023mar.xml',
+  path: '/data/models/openvino/dominevo-yunet-2023mar.xml',
   inputSize: 320,
   preprocessMode: 'letterbox',
   postprocessor: 'yunet',
@@ -166,12 +166,12 @@ function answerCompileTimeout(child: FakeChild, reqId: number): void {
     index: 3,
     status: 'error',
     reason: 'compile-timeout',
-    modelId: 'camstack-yunet-2023mar',
+    modelId: 'dominevo-yunet-2023mar',
     poisoned: true,
     timeoutMs: 120_000,
     // The worker answers AT its soft bound, 120 s after the compile started.
     compileElapsedMs: 120_000,
-    error: 'load of camstack-yunet-2023mar (index 3) did not return within 120000ms',
+    error: 'load of dominevo-yunet-2023mar (index 3) did not return within 120000ms',
   })
 }
 
@@ -242,7 +242,7 @@ describe('a compile past its SOFT bound is left running (fix round 1, item 1b)',
     reply(h.child, 0xffffffff, {
       event: 'compile-finished-late',
       index: 3,
-      modelId: 'camstack-yunet-2023mar',
+      modelId: 'dominevo-yunet-2023mar',
       ok: true,
       elapsedMs: 130_000,
     })
@@ -274,7 +274,7 @@ describe('a compile past its SOFT bound is left running (fix round 1, item 1b)',
       reason: 'compile-hung',
       command: 'load',
       modelIndex: 3,
-      model: 'camstack-yunet-2023mar',
+      model: 'dominevo-yunet-2023mar',
       pid: 4242,
       device: 'gpu',
     })
@@ -555,10 +555,10 @@ describe('round 2 — the hard clock and the event channel', () => {
       index: 4,
       status: 'error',
       reason: 'worker-poisoned',
-      modelId: 'camstack-scrfd',
+      modelId: 'dominevo-scrfd',
       poisoned: true,
       compileElapsedMs: 500_000,
-      error: 'the load of camstack-yunet-2023mar is still running past its bound',
+      error: 'the load of dominevo-yunet-2023mar is still running past its bound',
     })
     await expect(load).rejects.toThrow()
     const hard = mod.POOL_MODEL_LOAD_BOUNDS.openvino.hardMs
@@ -585,11 +585,11 @@ describe('round 2 — the hard clock and the event channel', () => {
     reply(h.child, 0xffffffff, {
       event: 'compile-finished-late',
       index: 3,
-      modelId: 'camstack-yunet-2023mar',
+      modelId: 'dominevo-yunet-2023mar',
       ok: true,
       elapsedMs: 130_000,
     })
-    expect(seen).toEqual([{ model: 'camstack-yunet-2023mar', ok: true }])
+    expect(seen).toEqual([{ model: 'dominevo-yunet-2023mar', ok: true }])
   })
 })
 
@@ -619,7 +619,7 @@ describe('round 3 — the GIL grace cannot be chained, and a frozen compile cost
     await vi.advanceTimersByTimeAsync(10_000) // the liveness probe's deadline
     const line = poisonLine(h)
     expect(line, 'a load that missed its own deadline ends the grace').toBeDefined()
-    expect(line!.meta).toMatchObject({ reason: 'compile-hung', model: 'camstack-yunet-2023mar' })
+    expect(line!.meta).toMatchObject({ reason: 'compile-hung', model: 'dominevo-yunet-2023mar' })
   })
 
   it('a load whose HOST deadline expires is a compile timeout of that model, and its recycle is not charged', async () => {
@@ -631,7 +631,7 @@ describe('round 3 — the GIL grace cannot be chained, and a frozen compile cost
     await vi.advanceTimersByTimeAsync(deadline)
     const err = await load
     expect(err).toBeInstanceOf(mod.PoolModelLoadError)
-    expect(err).toMatchObject({ reason: 'compile-timeout', model: 'camstack-yunet-2023mar' })
+    expect(err).toMatchObject({ reason: 'compile-timeout', model: 'dominevo-yunet-2023mar' })
     await vi.advanceTimersByTimeAsync(10_000)
     expect(h.pool.getDeathCause()).toMatchObject({
       reason: 'compile-hung',
@@ -650,7 +650,7 @@ describe('round 3 — the GIL grace cannot be chained, and a frozen compile cost
       index: 4,
       status: 'error',
       reason: 'worker-poisoned',
-      modelId: 'camstack-scrfd',
+      modelId: 'dominevo-scrfd',
       poisoned: true,
       error: 'an earlier compile is still running',
     })
@@ -669,7 +669,7 @@ describe('round 3 — the GIL grace cannot be chained, and a frozen compile cost
     reply(h.child, 0xffffffff, {
       event: 'compile-finished-late',
       index: 3,
-      modelId: 'camstack-yunet-2023mar',
+      modelId: 'dominevo-yunet-2023mar',
       ok: true,
       elapsedMs: 130_000,
     })
@@ -726,11 +726,11 @@ describe('release review — the one-load-per-worker invariant is watched', () =
     const h = await makeHarness()
     void h.pool.loadModel(3, YUNET as never).catch(() => undefined)
     void h.pool
-      .loadModel(4, { ...YUNET, path: '/data/models/openvino/camstack-scrfd.xml' } as never)
+      .loadModel(4, { ...YUNET, path: '/data/models/openvino/dominevo-scrfd.xml' } as never)
       .catch(() => undefined)
     expect(queued(h)?.meta).toMatchObject({
-      model: 'camstack-scrfd',
-      queuedBehind: ['camstack-yunet-2023mar'],
+      model: 'dominevo-scrfd',
+      queuedBehind: ['dominevo-yunet-2023mar'],
     })
   })
 

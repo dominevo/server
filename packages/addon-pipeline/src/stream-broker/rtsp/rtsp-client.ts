@@ -491,7 +491,7 @@ export class NativeRtspClient {
       this.cseq++
       const headers: Record<string, string> = {
         CSeq: String(this.cseq),
-        'User-Agent': 'camstack-rtsp-client',
+        'User-Agent': 'dominevo-rtsp-client',
         ...extraHeaders,
       }
 

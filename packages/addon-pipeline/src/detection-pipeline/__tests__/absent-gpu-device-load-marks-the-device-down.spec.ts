@@ -56,7 +56,7 @@ const FACE = step('face-detection', 'yunet-2023mar')
 
 const SOURCE: PoolModelSource = {
   buildConfig: (_stepId, modelId): PoolModelConfig => ({
-    path: `/data/models/openvino/camstack-${modelId}.xml`,
+    path: `/data/models/openvino/dominevo-${modelId}.xml`,
     inputSize: 320,
     preprocessMode: 'letterbox',
     postprocessor: 'yolo',
@@ -98,7 +98,7 @@ function makePool(log: IScopedLogger, deviceKey: string): Pool {
 function makeProvider(lines: LoggedLine[]): DetectionPipelineProvider {
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     captureLogger(lines),
   )
   // Nothing to download: this is about the LOAD, not the artifact.
@@ -131,7 +131,7 @@ describe('a load answered `no-gpu-device`', () => {
       throw new PoolModelLoadError(
         'Failed to load model at index 0: OpenVINO sees no supported GPU',
         'no-gpu-device',
-        'camstack-yunet-2023mar',
+        'dominevo-yunet-2023mar',
       )
     })
 

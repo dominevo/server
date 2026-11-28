@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-STAGE="$(mktemp -d "${TMPDIR:-/tmp}/camstack-hf-cards.XXXXXX")"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/dominevo-hf-cards.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 # ── Stage ────────────────────────────────────────────────────────────────────

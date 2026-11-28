@@ -440,7 +440,7 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
     this.detector = null
   }
 
-  // ── Standard ICamstackAddon — three-level settings API (Phase 3) ─────
+  // ── Standard IDominevoAddon — three-level settings API (Phase 3) ─────
   //
   // motion-wasm is a pure per-device addon: every parameter is tuned on
   // a per-camera basis. It implements only `getDeviceSettings` /

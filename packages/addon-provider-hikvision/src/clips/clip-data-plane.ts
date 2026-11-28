@@ -18,7 +18,7 @@
  * written by an ffmpeg that is still reading the camera when the first byte
  * leaves. There is no length, `accept-ranges` is `none`, a `Range` header is
  * IGNORED (a 206 over something with no length would be a lie), the peer may
- * not cache it, and `x-camstack-clip-transport: forward-only` says what it is
+ * not cache it, and `x-dominevo-clip-transport: forward-only` says what it is
  * so a consumer that dials it and does not read the header refuses to play.
  *
  * **The status line is written on the first muxed byte, never before**: until

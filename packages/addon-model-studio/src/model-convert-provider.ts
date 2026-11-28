@@ -72,7 +72,7 @@ function buildEntry(
     const binFile = bestOv.files.find((f) => f.endsWith('.bin'))
     if (xmlFile !== undefined) {
       formats.openvino = {
-        url: `camstack-local://${metadata.id}/${xmlFile}`,
+        url: `dominevo-local://${metadata.id}/${xmlFile}`,
         sizeMB: bestOv.sizeMB,
         runtimes: ['python'],
         ...(binFile !== undefined ? { files: [binFile] } : {}),
@@ -86,7 +86,7 @@ function buildEntry(
     const pkgFile = cmArtifact.files[0]
     if (pkgFile !== undefined) {
       formats.coreml = {
-        url: `camstack-local://${metadata.id}/${pkgFile}`,
+        url: `dominevo-local://${metadata.id}/${pkgFile}`,
         sizeMB: cmArtifact.sizeMB,
         isDirectory: true,
       }

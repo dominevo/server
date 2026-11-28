@@ -1,4 +1,4 @@
-# AGENTS.md — camstack-server
+# AGENTS.md — dominevo-server
 
 Dominevo is a kernel plus addons. The kernel owns processes, transport and
 registries; every feature is an addon. Node.js 24+, TypeScript 5.7+, Fastify 5,
@@ -132,7 +132,7 @@ change the record — do not quietly work around it.
   never any non-dot entry at the shared root. `eventMedia` → `events/`,
   `recordingsLow` → `low/`, `recordings` → `high|mid`. A drained location
   looked full because high footage was writing next to it. (D327)
-- **The live SQLite file is the `sqlite-settings` bind**, identified by `docker inspect`, never a sibling `camstack.db`. Never sqlite3 while Dominevo runs. Never `@dominevo/server` under `/data/addons`. (D328, D147)
+- **The live SQLite file is the `sqlite-settings` bind**, identified by `docker inspect`, never a sibling `dominevo.db`. Never sqlite3 while Dominevo runs. Never `@dominevo/server` under `/data/addons`. (D328, D147)
 - **A live SQLite file is reached only through its owner's connection.** No `fs` open/read/close of a `.db`/`-wal`/`-shm` in the owning process (closing any descriptor drops SQLite's locks), and no second connection from another process, not even a PASSIVE checkpoint. A live database is never backed up as files: the owner writes a verified snapshot (`database-snapshot`) and the archive carries that. (D679, D693, guard `check-sqlite-files-not-opened-by-fs`)
 - **A device fact is kept fresh in the addon that owns the device — a consumer never keeps a second copy.** The freshness window belongs to the reader (`OPERATOR_WRITTEN_STALE_MS`, `serve-and-revalidate` on a polled cap). Every read the cap exposes gets the same discipline, and a read never joins a refresh already in flight: it answers from the slice, empty included. WHEN a migrated provider re-reads a device is the core's: the state-refresh scheduler calls its `device-state-refresh`. (D224, supersedes D221; amended by D1062)
 - **The motion area bar judges a merged SUBJECT, relative to the motion view.** Components are merged first; the group's rectangle is the union of the original boxes; the bar is a fraction of the view. A group over `maxCoverageFraction` is weather, and its components are re-judged individually. Per camera, opt-in: a positive `minArea` keeps the legacy per-component rule, `0` moves that camera. One `WasmMotionDetector` serves every camera on a node and is resized per frame (`ensureSize`). (D394)
@@ -188,17 +188,17 @@ logic (UDS channels) · a new Moleculer action for business logic · nested
 sub-objects on a cap provider · a parallel `private cachedX` field when the cap has
 `runtimeState` · `setAll({ ...snapshot, ...patch })` (`setAll` already merges) · a
 second generic runner or a grouping policy outside `resolveRunnerId` · a
-hand-rolled `camstack.evt.*` topic.
+hand-rolled `dominevo.evt.*` topic.
 
 ## Working style
 
-<!-- camstack-workflow-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
-- **Any change → load `camstack-workflow` first**: phases, gates, definition of done. The skills below give the details.
-<!-- camstack-workflow-pointer:end -->
+<!-- dominevo-workflow-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
+- **Any change → load `dominevo-workflow` first**: phases, gates, definition of done. The skills below give the details.
+<!-- dominevo-workflow-pointer:end -->
 - **Pure implementation runs on a smaller model**, through the project agents
-  in `.claude/agents/` (`camstack-implementer`, `camstack-ui-engineer`,
-  `camstack-test-fixer`, `camstack-docs-writer` …) — never `general-purpose`,
-  which starts without these rules. Routing: `camstack-workflow`, "Who does
+  in `.claude/agents/` (`dominevo-implementer`, `dominevo-ui-engineer`,
+  `dominevo-test-fixer`, `dominevo-docs-writer` …) — never `general-purpose`,
+  which starts without these rules. Routing: `dominevo-workflow`, "Who does
   the work".
 - **A change to a published package adds a changelog line** with `npm run changelog:add -- <package> "<what changed for the operator, one line, English>"`; a publish without it is refused (`check-changelog-unreleased`).
 - All documentation, comments and commit messages are written in English.
@@ -229,10 +229,10 @@ hand-rolled `camstack.evt.*` topic.
 - **`npm run verify:push` is GREEN before every push** — it runs the CI
   gates themselves (TS7 typecheck against the pins, affected tests); a local
   `tsc` is not them. Main red when you start → fix it first. Then watch your
-  CI run; red on your sha is yours (`camstack-workflow` §7).
+  CI run; red on your sha is yours (`dominevo-workflow` §7).
 - **Viewer (`camstack/`):** before every commit and push in that submodule,
   `npm run verify:push` GREEN there (TypeScript Check gates + `ui:check` on
-  changed UI files) — `camstack-ui-viewer`.
+  changed UI files) — `dominevo-ui-viewer`.
 - **Never `git add -A` / `git add .`** — the untracked tree is huge and
   lint-staged then fails and reverts your working tree. Name every path.
 - **Parallel agents get their own worktree.** One clone has one git index, so one
@@ -245,29 +245,29 @@ hand-rolled `camstack.evt.*` topic.
 
 Wiring points are silent when missed: follow the skill, do not improvise.
 
-<!-- camstack-skills-table:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
+<!-- dominevo-skills-table:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
 | Doing this | Skill |
 | --- | --- |
-| ANY change (feature, fix, refactor, UI, server) — load FIRST; the definition of done | `camstack-workflow` |
-| Any UI — admin-ui, ui-library, an addon page or widget, the viewer — load FIRST | `camstack-ui` |
-| … then, for admin-ui / ui-library / addon pages | `camstack-ui-admin` |
-| … or, for the viewer app and its embed player | `camstack-ui-viewer` |
-| A new or changed addon or manifest entry; `dominevo deploy` | `camstack-addon` |
-| A new or changed `*.cap.ts`; picking a provider | `camstack-capability` |
-| A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship | `camstack-server-change` |
-| A password / token / key, or a credential for a child process | `camstack-secrets` |
-| Something is wrong on a running node: logs, API, where work ran | `camstack-diagnose` |
+| ANY change (feature, fix, refactor, UI, server) — load FIRST; the definition of done | `dominevo-workflow` |
+| Any UI — admin-ui, ui-library, an addon page or widget, the viewer — load FIRST | `dominevo-ui` |
+| … then, for admin-ui / ui-library / addon pages | `dominevo-ui-admin` |
+| … or, for the viewer app and its embed player | `dominevo-ui-viewer` |
+| A new or changed addon or manifest entry; `dominevo deploy` | `dominevo-addon` |
+| A new or changed `*.cap.ts`; picking a provider | `dominevo-capability` |
+| A change to `server/backend`, `system`, `types` or `sdk`: test, build, ship | `dominevo-server-change` |
+| A password / token / key, or a credential for a child process | `dominevo-secrets` |
+| Something is wrong on a running node: logs, API, where work ran | `dominevo-diagnose` |
 | Track media complaints (no photo, wrong thumbnail, ended too soon) | `audit-debug-tracks` |
-| Publishing to npm or cutting a release, through CI | `camstack-publish-ci` |
-| Putting a server closure on a node: `applyServerUpdate`, images | `camstack-hub-image-deploy` |
-| Finishing any work: what to document, ADRs, generated files | `camstack-docs` |
-| Filling DETECTOR_PERF / detector-latency for a node×device | `camstack-benchmark-detection` |
-<!-- camstack-skills-table:end -->
+| Publishing to npm or cutting a release, through CI | `dominevo-publish-ci` |
+| Putting a server closure on a node: `applyServerUpdate`, images | `dominevo-hub-image-deploy` |
+| Finishing any work: what to document, ADRs, generated files | `dominevo-docs` |
+| Filling DETECTOR_PERF / detector-latency for a node×device | `dominevo-benchmark-detection` |
+<!-- dominevo-skills-table:end -->
 
 Skills are `.claude/skills/<name>/SKILL.md` (Codex: open the file). For UI:
 
-<!-- camstack-ui-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
-**UI work** (admin-ui, ui-library, an addon page or widget, the viewer): load the `camstack-ui` skill first — `.claude/skills/camstack-ui/SKILL.md` — then `camstack-ui-admin` or `camstack-ui-viewer`. Claude Code and Cursor list them as skills; any other agent reads them as files.
+<!-- dominevo-ui-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
+**UI work** (admin-ui, ui-library, an addon page or widget, the viewer): load the `dominevo-ui` skill first — `.claude/skills/dominevo-ui/SKILL.md` — then `dominevo-ui-admin` or `dominevo-ui-viewer`. Claude Code and Cursor list them as skills; any other agent reads them as files.
 
 - Search before building: `npm run ui:find -- "<need>"`, `npm run ui:show -- <Name>`, `npm run ui:tokens`.
 - Library components and theme tokens only: no hex, no palette classes (`bg-red-500`), no colour or spacing in `style=`.
@@ -275,7 +275,7 @@ Skills are `.claude/skills/<name>/SKILL.md` (Codex: open the file). For UI:
 - Done = the skill’s done-gate: `npm run ui:check -- <files>` with 0 new findings, plus `npm run ui:shots` before/after (dark + light, desktop 1440×900 + phone 390×844).
 - After `ui:shots`: **Read the PNG files** under `scratchpad/ui-shots/<label>/` (Cursor `Read` accepts images) so before/after appear in the transcript — do not stop at `report.md` alone. Any agent / harness, not only Claude Code.
 - Viewer layout changes are co-designed with the operator: ask first.
-<!-- camstack-ui-pointer:end -->
+<!-- dominevo-ui-pointer:end -->
 
 - **Never a bare landing page.** A server route that ends a flow (OAuth
   callback, account link, sign-in, magic link) redirects to the existing

@@ -7,28 +7,21 @@ describe('parseAppAuthCallback', () => {
     expect(APP_AUTH_CALLBACK_URLS).toEqual([
       'dominevo://auth-callback',
       'dominevo.dev://auth-callback',
-      'camstack://auth-callback',
-      'camstack.dev://auth-callback',
     ])
     expect(parseAppAuthCallback('dominevo:///auth-callback')).toBe('dominevo://auth-callback')
     expect(parseAppAuthCallback('dominevo.dev://auth-callback/')).toBe(
       'dominevo.dev://auth-callback',
     )
-    expect(parseAppAuthCallback('camstack://auth-callback')).toBe('camstack://auth-callback')
-    expect(parseAppAuthCallback('camstack:///auth-callback')).toBe('camstack://auth-callback')
-    expect(parseAppAuthCallback('camstack.dev://auth-callback/')).toBe(
-      'camstack.dev://auth-callback',
-    )
   })
 
   it('refuses riders, other schemes, web URLs and oversize input', () => {
     for (const raw of [
-      'camstack://auth-callback?x=1',
-      'camstack://auth-callback#x',
+      'dominevo://auth-callback?x=1',
+      'dominevo://auth-callback#x',
       'evil://auth-callback',
-      'https://camstack/auth-callback',
-      'camstack:////auth-callback',
-      `camstack://auth-callback${'/'.repeat(600)}`,
+      'https://dominevo/auth-callback',
+      'dominevo:////auth-callback',
+      `dominevo://auth-callback${'/'.repeat(600)}`,
       '',
       null,
     ]) {
@@ -39,7 +32,7 @@ describe('parseAppAuthCallback', () => {
 
 describe('hasUrlScheme', () => {
   it('tells a scheme URL from a hub path', () => {
-    expect(hasUrlScheme('camstack://auth-callback?link=x')).toBe(true)
+    expect(hasUrlScheme('dominevo://auth-callback?link=x')).toBe(true)
     expect(hasUrlScheme('/system/my-access')).toBe(false)
   })
 })

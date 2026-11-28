@@ -53,7 +53,7 @@ repo path mentioned must resolve.
 | [architecture/network.md](architecture/network.md) | you are touching hub addresses, the public endpoint, tunnels, mesh or the Network page |
 | [architecture/ui.md](architecture/ui.md) | you need the Admin UI's architecture: mounting, data flow, where a settings schema lands |
 | [addons/](addons/) | you are changing one of the addons whose package notes outgrew its `AGENTS.md` (the `AGENTS.md` links here) |
-| [ui/](ui/README.md) | you are BUILDING UI in either client: components, tokens, page patterns, anti-patterns (the `camstack-ui` skill applies them) |
+| [ui/](ui/README.md) | you are BUILDING UI in either client: components, tokens, page patterns, anti-patterns (the `dominevo-ui` skill applies them) |
 | [decisions/](decisions/conventions.md) | you want to know *why*, or you want to change a rule |
 | the private planning repo | what was already tried, the backlog, or an idea not yet scheduled |
 

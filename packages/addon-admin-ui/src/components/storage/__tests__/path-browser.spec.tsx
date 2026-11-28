@@ -88,13 +88,13 @@ describe('PathBrowser chips', () => {
         ? Promise.reject(new Error('path "/" is not within an allowed root'))
         : Promise.resolve({ ...ROOT_LISTING, path, entries: [] }),
     )
-    listAllowedRootsQuery.mockResolvedValue(['/mnt', '/Volumes', '/media', '/home/camstack'])
+    listAllowedRootsQuery.mockResolvedValue(['/mnt', '/Volumes', '/media', '/home/dominevo'])
 
     render(<PathBrowser nodeId="hub" value="" onChange={vi.fn()} />)
 
     await waitFor(() => expect(screen.getByRole('button', { name: '/mnt' })).toBeVisible())
     expect(screen.getByRole('button', { name: '/Volumes' })).toBeVisible()
-    expect(screen.getByRole('button', { name: '/home/camstack' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '/home/dominevo' })).toBeVisible()
   })
 
   it('degrades to manual entry when the node hosts no browse provider', async () => {

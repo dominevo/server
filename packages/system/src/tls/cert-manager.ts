@@ -55,12 +55,12 @@ export interface EnsureTlsResult {
 }
 
 export interface CertOptions {
-  /** Common Name for the leaf (default: 'camstack.local') */
+  /** Common Name for the leaf (default: 'dominevo.local') */
   readonly commonName?: string
   /**
    * The hub's human name (D861). Read only when a NEW local root is created: its subject
-   * becomes `CamStack Local CA — <hubName>` ({@link localCaCommonName}). An existing root
-   * is never reissued because this changed. Absent: the plain `CamStack Local CA`.
+   * becomes `Dominevo Local CA — <hubName>` ({@link localCaCommonName}). An existing root
+   * is never reissued because this changed. Absent: the plain `Dominevo Local CA`.
    */
   readonly hubName?: string
   /** Leaf validity in days. Clamped to `MAX_LEAF_VALIDITY_DAYS`. */
@@ -75,12 +75,12 @@ export interface CertOptions {
   readonly hostFacts?: HostFacts
 }
 
-const DEFAULT_COMMON_NAME = 'camstack.local'
+const DEFAULT_COMMON_NAME = 'dominevo.local'
 
 /**
  * Ensure the hub has a usable TLS identity under `<dataDir>/tls`, made of
- * a long-lived local **root** (`camstack-ca.crt`) and a short **leaf**
- * chained to it (`camstack.crt` = leaf + root, `camstack.key`).
+ * a long-lived local **root** (`dominevo-ca.crt`) and a short **leaf**
+ * chained to it (`dominevo.crt` = leaf + root, `dominevo.key`).
  *
  * ## The regeneration rule (D227)
  *
@@ -111,7 +111,7 @@ const DEFAULT_COMMON_NAME = 'camstack.local'
  * bugs this rule fixes.
  *
  * **The root is rotated only for root-level reasons.** SAN drift rotates
- * the leaf alone, so trust granted to `camstack-ca.crt` survives every
+ * the leaf alone, so trust granted to `dominevo-ca.crt` survives every
  * address change the hub will ever see.
  */
 export async function ensureTlsCert(
@@ -120,10 +120,10 @@ export async function ensureTlsCert(
 ): Promise<EnsureTlsResult> {
   const tlsDir = join(dataDir, 'tls')
   const paths = {
-    certPath: join(tlsDir, 'camstack.crt'),
-    keyPath: join(tlsDir, 'camstack.key'),
-    caCertPath: join(tlsDir, 'camstack-ca.crt'),
-    caKeyPath: join(tlsDir, 'camstack-ca.key'),
+    certPath: join(tlsDir, 'dominevo.crt'),
+    keyPath: join(tlsDir, 'dominevo.key'),
+    caCertPath: join(tlsDir, 'dominevo-ca.crt'),
+    caKeyPath: join(tlsDir, 'dominevo-ca.key'),
   }
 
   const commonName = options?.commonName ?? DEFAULT_COMMON_NAME
@@ -167,7 +167,7 @@ export async function ensureTlsCert(
 
 /**
  * Operator "Regenerate": issue a new leaf under the existing local CA.
- * Never rotates the root — trust granted to `camstack-ca.crt` survives.
+ * Never rotates the root — trust granted to `dominevo-ca.crt` survives.
  */
 export async function reissueTlsLeaf(
   dataDir: string,
@@ -175,10 +175,10 @@ export async function reissueTlsLeaf(
 ): Promise<EnsureTlsResult> {
   const tlsDir = join(dataDir, 'tls')
   const paths = {
-    certPath: join(tlsDir, 'camstack.crt'),
-    keyPath: join(tlsDir, 'camstack.key'),
-    caCertPath: join(tlsDir, 'camstack-ca.crt'),
-    caKeyPath: join(tlsDir, 'camstack-ca.key'),
+    certPath: join(tlsDir, 'dominevo.crt'),
+    keyPath: join(tlsDir, 'dominevo.key'),
+    caCertPath: join(tlsDir, 'dominevo-ca.crt'),
+    caKeyPath: join(tlsDir, 'dominevo-ca.key'),
   }
   if (!existsSync(paths.caCertPath) || !existsSync(paths.caKeyPath)) {
     return ensureTlsCert(dataDir, options)
@@ -213,10 +213,10 @@ export async function replaceUnconstrainedLocalCa(
 ): Promise<boolean> {
   const tlsDir = join(dataDir, 'tls')
   const paths = {
-    certPath: join(tlsDir, 'camstack.crt'),
-    keyPath: join(tlsDir, 'camstack.key'),
-    caCertPath: join(tlsDir, 'camstack-ca.crt'),
-    caKeyPath: join(tlsDir, 'camstack-ca.key'),
+    certPath: join(tlsDir, 'dominevo.crt'),
+    keyPath: join(tlsDir, 'dominevo.key'),
+    caCertPath: join(tlsDir, 'dominevo-ca.crt'),
+    caKeyPath: join(tlsDir, 'dominevo-ca.key'),
   }
   if (!existsSync(paths.caCertPath) || !existsSync(paths.caKeyPath)) return false
   try {
@@ -382,7 +382,7 @@ export function caReplacementMarkerFile(dataDir: string): string {
  * unconstrained CA, key first. Idempotent; returns whether anything was removed.
  */
 export function retirePreviousLocalCa(dataDir: string): boolean {
-  const base = join(dataDir, 'tls', 'camstack-ca')
+  const base = join(dataDir, 'tls', 'dominevo-ca')
   const files = [`${base}.key.previous`, `${base}.crt.previous`]
   const present = files.filter((file) => existsSync(file))
   for (const file of present) rmSync(file, { force: true })

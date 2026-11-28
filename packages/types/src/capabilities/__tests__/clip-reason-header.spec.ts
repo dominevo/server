@@ -26,7 +26,7 @@ const REAL_REFUSAL =
 async function statusFor(headerValue: string): Promise<number | string> {
   const server = createServer((_req, res) => {
     try {
-      res.writeHead(502, { 'x-camstack-reason': headerValue })
+      res.writeHead(502, { 'x-dominevo-reason': headerValue })
       res.end()
     } catch (err) {
       // What production did: the handler dies mid-response and the socket

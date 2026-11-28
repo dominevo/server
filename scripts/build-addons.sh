@@ -16,7 +16,7 @@ built=0
 
 # Addons excluded from the default install. They stay in the workspace
 # (so contributors can still build / test them) but don't get shipped
-# to `camstack-data/addons/` by `build-addons.sh`. Operators who want
+# to `dominevo-data/addons/` by `build-addons.sh`. Operators who want
 # them back flip the skip-list and re-run.
 SKIP_ADDONS=()
 

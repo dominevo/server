@@ -28,7 +28,7 @@ const FRAMEWORK_ALLOWLIST: ReadonlySet<string> = new Set([
 interface PackageJson {
   readonly name?: string
   readonly types?: string
-  readonly camstack?: { readonly addons?: readonly unknown[] }
+  readonly dominevo?: { readonly addons?: readonly unknown[] }
   readonly exports?: Record<string, unknown>
 }
 
@@ -54,7 +54,7 @@ function main(): void {
     const pkg = readPackageJson(dir)
     const name = pkg.name ?? entry.name
     if (FRAMEWORK_ALLOWLIST.has(name)) continue
-    if (pkg.camstack?.addons === undefined || pkg.camstack.addons.length === 0) continue
+    if (pkg.dominevo?.addons === undefined || pkg.dominevo.addons.length === 0) continue
     if (!hasTypesEntry(pkg)) continue
     errors.push(
       `${name}: declares \`types\` but self-contained addon builds emit no .d.ts — remove \`types\` and \`exports["."].types\` from package.json`,

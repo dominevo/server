@@ -74,14 +74,14 @@ describe('toHubOrigin', () => {
   })
 
   it('reduces a base with a path, query or fragment to its origin', () => {
-    expect(toHubOrigin('https://cam.example.top/viewer/camstack/?x=1#y')).toBe(
+    expect(toHubOrigin('https://cam.example.top/viewer/dominevo/?x=1#y')).toBe(
       'https://cam.example.top',
     )
   })
 
   it('refuses credentials, non-http schemes and garbage', () => {
     expect(toHubOrigin('https://user:pw@cam.example.top')).toBeNull()
-    expect(toHubOrigin('camstack://auth-callback')).toBeNull()
+    expect(toHubOrigin('dominevo://auth-callback')).toBeNull()
     expect(toHubOrigin('not a url')).toBeNull()
   })
 

@@ -77,11 +77,11 @@ function writePkg(content: unknown): string {
 }
 
 describe('readPackageManifestAddons', () => {
-  it('reads camstack.addons declarations without importing the entry module', () => {
+  it('reads dominevo.addons declarations without importing the entry module', () => {
     const dir = writePkg({
       name: '@dominevo/addon-pipeline',
       version: '1.0.4',
-      camstack: {
+      dominevo: {
         addons: [
           {
             id: 'pipeline-runner',
@@ -109,7 +109,7 @@ describe('readPackageManifestAddons', () => {
     const dir = writePkg({
       name: '@dominevo/x',
       version: '2.0.0',
-      camstack: { addons: [{ id: 'ok' }, { noId: true }, 42, null] },
+      dominevo: { addons: [{ id: 'ok' }, { noId: true }, 42, null] },
     })
     expect(readPackageManifestAddons(dir)?.declarations.map((d) => d.id)).toEqual(['ok'])
 

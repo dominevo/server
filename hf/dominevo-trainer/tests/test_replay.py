@@ -4,8 +4,8 @@ import io
 import json
 import zipfile
 
-from camstack_train.dataset import coco_80
-from camstack_train.replay import ANNOTATIONS_URL, prepare_replay, select_images
+from dominevo_train.dataset import coco_80
+from dominevo_train.replay import ANNOTATIONS_URL, prepare_replay, select_images
 
 ANN = {
     "categories": [{"id": 1, "name": "person"}, {"id": 3, "name": "car"}, {"id": 44, "name": "bottle"}],

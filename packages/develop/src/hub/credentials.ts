@@ -4,7 +4,7 @@
  * servers. One mechanism, no copy (D1101, which retires the D835 overrides).
  *
  * A client reaches a hub in exactly ONE way: the `dominevo login` session
- * cached in `~/.camstack/<host>_<port>.json` (0600), renewed unattended by
+ * cached in `~/.dominevo/<host>_<port>.json` (0600), renewed unattended by
  * `session-refresh.ts`. There is no flag, no token file and no environment
  * variable that carries a credential. A headless service logs in once, then
  * the session refreshes itself.

@@ -99,7 +99,7 @@ export async function unpackDevUploadVersionBundle(args: {
 
   const tmpTgz = path.join(
     os.tmpdir(),
-    `camstack-dev-uploads-${version.replace(/[^\w.-]/g, '_')}-${Date.now()}.tgz`,
+    `dominevo-dev-uploads-${version.replace(/[^\w.-]/g, '_')}-${Date.now()}.tgz`,
   )
   try {
     fs.writeFileSync(tmpTgz, bundle)

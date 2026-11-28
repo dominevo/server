@@ -4,7 +4,7 @@
  *
  * The bootstrap config is built-in defaults plus `DOMINEVO_PORT`,
  * `DOMINEVO_HOST` and `DOMINEVO_DATA`; everything a yaml once carried lives in
- * the keychain (master key at `/run/secrets/camstack-master-key`, D991), the
+ * the keychain (master key at `/run/secrets/dominevo-master-key`, D991), the
  * settings store or a capability. The one-release transition reader was
  * removed 2026-11-12. This guard keeps a second bootstrap source from coming
  * back: no runtime file names `config.yaml` / `config.yml` or the old

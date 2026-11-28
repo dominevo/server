@@ -37,7 +37,7 @@ async function extractAll(archivePath: string, targetDir: string): Promise<void>
   await tar.extract({
     file: archivePath,
     cwd: targetDir,
-    filter: (p) => !p.endsWith('.camstack-backup-manifest.json'),
+    filter: (p) => !p.endsWith('.dominevo-backup-manifest.json'),
   })
 }
 
@@ -107,7 +107,7 @@ describe('SystemBackupService', () => {
   let service: SystemBackupService
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-sysbackup-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-sysbackup-'))
     dataDir = path.join(tmpRoot, 'data')
     fs.mkdirSync(dataDir, { recursive: true })
     fs.writeFileSync(path.join(dataDir, 'config.yaml'), 'cluster: prod\n')
@@ -338,7 +338,7 @@ describe('SystemBackupService', () => {
       fs.writeFileSync(path.join(legacyStaging, 'old-backup.tar.gz'), 'stale-archive')
       const sqliteDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
       fs.mkdirSync(sqliteDir, { recursive: true })
-      fs.writeFileSync(path.join(sqliteDir, 'camstack.db'), 'db')
+      fs.writeFileSync(path.join(sqliteDir, 'dominevo.db'), 'db')
 
       const archivePath = path.join(tmpRoot, 'snap2.tar.gz')
       const result = await service.createArchive({
@@ -349,7 +349,7 @@ describe('SystemBackupService', () => {
       const restoreDir = path.join(tmpRoot, 'restored-excl')
       await extractAll(archivePath, restoreDir)
       expect(
-        fs.existsSync(path.join(restoreDir, 'addons-data', 'sqlite-settings', 'camstack.db')),
+        fs.existsSync(path.join(restoreDir, 'addons-data', 'sqlite-settings', 'dominevo.db')),
       ).toBe(true)
       expect(fs.existsSync(path.join(restoreDir, 'addons-data', 'recorder', 'state.json'))).toBe(
         true,
@@ -419,7 +419,7 @@ describe('SystemBackupService', () => {
       const Sqlite = (await import('better-sqlite3')).default
       const addonDataDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
       fs.mkdirSync(addonDataDir, { recursive: true })
-      const dbPath = path.join(addonDataDir, 'camstack.db')
+      const dbPath = path.join(addonDataDir, 'dominevo.db')
       // The runner's shape: WAL, no auto-checkpoint, committed rows resident
       // in the -wal, the connection left open.
       const live = new Sqlite(dbPath)
@@ -475,7 +475,7 @@ describe('SystemBackupService', () => {
               },
             },
           }),
-        ).rejects.toThrow(/addons-data\/sqlite-settings\/camstack\.db has no owner/)
+        ).rejects.toThrow(/addons-data\/sqlite-settings\/dominevo\.db has no owner/)
         expect(fs.existsSync(archivePath)).toBe(false)
         expect(
           lines.some((l) => l.level === 'error' && l.message.includes('no owner snapshot')),
@@ -487,13 +487,13 @@ describe('SystemBackupService', () => {
   })
 
   describe('owner snapshots (D693)', () => {
-    const LIVE_REL = 'addons-data/sqlite-settings/camstack.db'
+    const LIVE_REL = 'addons-data/sqlite-settings/dominevo.db'
 
     async function openLiveDatabase(): Promise<OpenLiveDatabase> {
       const Sqlite = (await import('better-sqlite3')).default
       const addonDataDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
       fs.mkdirSync(addonDataDir, { recursive: true })
-      const livePath = path.join(addonDataDir, 'camstack.db')
+      const livePath = path.join(addonDataDir, 'dominevo.db')
       const live = new Sqlite(livePath)
       live.pragma('journal_mode = WAL')
       live.pragma('wal_autocheckpoint = 0')
@@ -578,7 +578,7 @@ describe('SystemBackupService', () => {
             snapshotPath: LIVE_REL + DATABASE_SNAPSHOT_SUFFIX,
           },
         ])
-        // Layout-neutral: with only camstack.db owned, nothing is "omitted".
+        // Layout-neutral: with only dominevo.db owned, nothing is "omitted".
         expect(result.manifest.omittedDatabases).toBeUndefined()
         // The snapshot existed for this archive only.
         expect(fs.existsSync(livePath + DATABASE_SNAPSHOT_SUFFIX)).toBe(false)
@@ -741,7 +741,7 @@ describe('SystemBackupService', () => {
       try {
         const elsewhereDir = path.join(tmpRoot, 'elsewhere')
         fs.mkdirSync(elsewhereDir)
-        const elsewhere = path.join(elsewhereDir, 'camstack.db')
+        const elsewhere = path.join(elsewhereDir, 'dominevo.db')
         fs.writeFileSync(elsewhere + DATABASE_SNAPSHOT_SUFFIX, 'copy')
         await expect(
           service.createArchive({
@@ -829,14 +829,14 @@ describe('SystemBackupService', () => {
 
     it('never archives a snapshot or a work directory it did not ask for', async () => {
       const sqliteDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
-      fs.mkdirSync(path.join(sqliteDir, `camstack.db${DATABASE_SNAPSHOT_PARTIAL_SUFFIX}`), {
+      fs.mkdirSync(path.join(sqliteDir, `dominevo.db${DATABASE_SNAPSHOT_PARTIAL_SUFFIX}`), {
         recursive: true,
       })
       fs.writeFileSync(
-        path.join(sqliteDir, `camstack.db${DATABASE_SNAPSHOT_PARTIAL_SUFFIX}`, 'copy'),
+        path.join(sqliteDir, `dominevo.db${DATABASE_SNAPSHOT_PARTIAL_SUFFIX}`, 'copy'),
         'half',
       )
-      fs.writeFileSync(path.join(sqliteDir, `camstack.db${DATABASE_SNAPSHOT_SUFFIX}`), 'stale')
+      fs.writeFileSync(path.join(sqliteDir, `dominevo.db${DATABASE_SNAPSHOT_SUFFIX}`), 'stale')
       fs.writeFileSync(path.join(sqliteDir, 'keep.json'), '{}')
       const archivePath = path.join(tmpRoot, 'stale.tar.gz')
       const result = await service.createArchive({ archivePath, locations: ['addons-data'] })

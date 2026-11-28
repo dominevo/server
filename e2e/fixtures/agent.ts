@@ -185,7 +185,7 @@ export async function spawnAgent(opts: SpawnAgentOptions): Promise<SpawnedAgent>
   const readyTimeout = opts.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS
   const ownDataDir: TestDataDir | null = opts.dataDir
     ? null
-    : createTestDataDir('camstack-e2e-agent-')
+    : createTestDataDir('dominevo-e2e-agent-')
   const dataDir = opts.dataDir ?? ownDataDir!.path
 
   const env: NodeJS.ProcessEnv = {

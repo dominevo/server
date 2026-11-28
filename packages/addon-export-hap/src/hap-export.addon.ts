@@ -1,5 +1,5 @@
 /**
- * HomeKit (HAP) export addon — publishes selected camstack devices as
+ * HomeKit (HAP) export addon — publishes selected dominevo devices as
  * standalone HomeKit accessories.
  *
  * Operator flow:
@@ -10,7 +10,7 @@
  *   3. The setup URI (`X-HM://…`) is logged AND surfaced via the
  *      `getStatus` cap method so the wizard UI can render the QR.
  *   4. Operator opens iOS Home → + → scan QR → enter pincode.
- *   5. Operator hits "Expose to HomeKit" on individual camstack devices.
+ *   5. Operator hits "Expose to HomeKit" on individual dominevo devices.
  *      Each exposed device is published as its OWN accessory with its own
  *      mDNS advertisement, sharing one setup code — cameras cannot be
  *      bridged, so nothing is.
@@ -286,7 +286,7 @@ export function resolveMultiTierService(
 //
 // One source-stream picker per exporter — Alexa and HomeKit share the
 // list (Alexa's is in `export-alexa.addon.ts`). Options are the three
-// camstack profile slots (`high`/`mid`/`low`) plus the smart `auto`
+// dominevo profile slots (`high`/`mid`/`low`) plus the smart `auto`
 // default; native camStream ids are intentionally excluded to keep
 // operator choices portable across camera swaps.
 
@@ -394,7 +394,7 @@ type InstanceChange = 'created' | 'updated' | 'enabled' | 'deleted'
 const DEFAULT_BRIDGE_NAME = 'Dominevo Bridge'
 
 function buildBridgeUuid(bridgeName: string): string {
-  return HapUuid.generate(`camstack:bridge:${bridgeName}:${Date.now()}`)
+  return HapUuid.generate(`dominevo:bridge:${bridgeName}:${Date.now()}`)
 }
 
 export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
@@ -1356,7 +1356,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // node-persist's in-memory cache, so the next publish would advertise
     // `sf=0` — iOS Home then refuses to show the camera in "Add
     // Accessory". The accessory UUID is derived deterministically from
-    // the camstack device id (see `buildCameraAccessory`), so we can
+    // the dominevo device id (see `buildCameraAccessory`), so we can
     // recompute it here without touching the now-disposed mapper.
     //
     // But ONLY when the camera is genuinely being withdrawn. A settings change
@@ -2243,7 +2243,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         ? []
         : [
             {
-              // Single source-stream picker. Pinned to the three camstack
+              // Single source-stream picker. Pinned to the three dominevo
               // profile slots (`high`/`mid`/`low`) plus the smart-`auto`
               // fallback — NOT raw native camStream ids. The runtime
               // picker translates the choice to a broker brokerId at
@@ -2253,7 +2253,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
               key: streamPreferenceKey,
               label: 'Source stream (HomeKit)',
               description:
-                'Which camstack profile slot HomeKit pulls. Auto = the broker picks the slot closest to 1080p at session start.',
+                'Which dominevo profile slot HomeKit pulls. Auto = the broker picks the slot closest to 1080p at session start.',
               options: HAP_STREAM_PREFERENCE_OPTIONS,
               required: true,
               value: settings.streamPreference,

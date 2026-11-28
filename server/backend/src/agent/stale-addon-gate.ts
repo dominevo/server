@@ -41,7 +41,7 @@ export interface StaleGateContext {
   readonly serverRequiresAddons: Readonly<Record<string, string>>
   /** Installed addon package versions, by package name. */
   readonly installedVersions: Readonly<Record<string, string | null>>
-  /** The `camstack.requires` of the package in `addonDir`; `UnreadableRequires` when it cannot be read. */
+  /** The `dominevo.requires` of the package in `addonDir`; `UnreadableRequires` when it cannot be read. */
   readonly requiresOfDir: (addonDir: string) => PackageRequires | UnreadableRequires | undefined
 }
 
@@ -180,7 +180,7 @@ export function groupCandidatesForSpawn(
 }
 
 /**
- * `camstack.requires` of the package.json in `dir`: `undefined` when the package
+ * `dominevo.requires` of the package.json in `dir`: `undefined` when the package
  * declares none, `UnreadableRequires` when the file is missing, not JSON, or
  * declares a `requires` the schema rejects (never a pass).
  */
@@ -193,17 +193,17 @@ export function readPackageRequires(dir: string): PackageRequires | UnreadableRe
   }
   if (typeof raw !== 'object' || raw === null)
     return { unreadable: 'package.json is not an object' }
-  const camstack: unknown = Reflect.get(raw, 'camstack')
-  if (camstack === undefined) return undefined
-  if (typeof camstack !== 'object' || camstack === null) {
-    return { unreadable: 'package.json "camstack" is not an object' }
+  const dominevo: unknown = Reflect.get(raw, 'dominevo')
+  if (dominevo === undefined) return undefined
+  if (typeof dominevo !== 'object' || dominevo === null) {
+    return { unreadable: 'package.json "dominevo" is not an object' }
   }
-  const declared: unknown = Reflect.get(camstack, 'requires')
+  const declared: unknown = Reflect.get(dominevo, 'requires')
   if (declared === undefined) return undefined
   const parsed = PackageRequiresSchema.safeParse(declared)
   return parsed.success
     ? parsed.data
     : {
-        unreadable: `camstack.requires is malformed: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
+        unreadable: `dominevo.requires is malformed: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
       }
 }

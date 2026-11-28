@@ -241,12 +241,12 @@ describe('resolveProbeOrigin — the probe must reach the HUB, not the page', ()
 
   it('keeps a path prefix — a relay mounts the hub UNDER a path — and drops only the slash', () => {
     // The Home Assistant component reaches the hub through
-    // `https://<ha>/api/camstack/p/<grant>/…`; `serverUrl` there is that whole
+    // `https://<ha>/api/dominevo/p/<grant>/…`; `serverUrl` there is that whole
     // base (`hubOrigin()`), and `/adaptive-probe` exists only under it. The
     // bare origin would be HA itself. No caller passes a page path here: the
     // web viewer and the embed pass `window.location.origin`.
-    expect(resolveProbeOrigin('https://ha.example/api/camstack/p/g1/', undefined)).toBe(
-      'https://ha.example/api/camstack/p/g1',
+    expect(resolveProbeOrigin('https://ha.example/api/dominevo/p/g1/', undefined)).toBe(
+      'https://ha.example/api/dominevo/p/g1',
     )
     expect(resolveProbeOrigin('https://hub.example/', undefined)).toBe('https://hub.example')
   })

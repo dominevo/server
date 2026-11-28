@@ -26,7 +26,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { ServiceBroker } from 'moleculer'
-import type { AddonDeclaration, ICamstackAddon } from '@dominevo/types'
+import type { AddonDeclaration, IDominevoAddon } from '@dominevo/types'
 import { createAddonService } from '../../moleculer/addon-service-factory.js'
 import { createHubService } from '../../moleculer/hub-service.js'
 import { createMeshAccessMiddleware } from '../../moleculer/mesh-access-middleware.js'
@@ -117,7 +117,7 @@ async function startHub(): Promise<Harness> {
     capabilities: [{ name: 'keychain-admin', methods: ['reveal'] }],
   } as unknown as AddonDeclaration
   hub.createService(
-    createAddonService({} as unknown as ICamstackAddon, declaration, {
+    createAddonService({} as unknown as IDominevoAddon, declaration, {
       providers: new Map([['keychain-admin', provider]]),
     }),
   )
@@ -139,7 +139,7 @@ async function startHub(): Promise<Harness> {
   hub.createService({
     name: 'probe-listener',
     events: {
-      'camstack.evt.probe': (ctx: { params: { tag: string } }) => {
+      'dominevo.evt.probe': (ctx: { params: { tag: string } }) => {
         events.push(ctx.params.tag)
       },
     },
@@ -298,8 +298,8 @@ describe('mesh gate — node identity is the certificate', () => {
     await good.waitForServices(['probe-listener'])
     await bare.waitForServices(['probe-listener'])
 
-    bare.broadcast('camstack.evt.probe', { tag: 'from-bare' })
-    good.broadcast('camstack.evt.probe', { tag: 'from-good' })
+    bare.broadcast('dominevo.evt.probe', { tag: 'from-bare' })
+    good.broadcast('dominevo.evt.probe', { tag: 'from-good' })
     await new Promise((r) => setTimeout(r, 100))
     expect(h.events).toEqual(['from-good'])
   }, 30_000)

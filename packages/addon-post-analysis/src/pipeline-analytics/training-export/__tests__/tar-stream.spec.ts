@@ -21,7 +21,7 @@ function buildArchive(files: readonly { name: string; body: Buffer }[]): Buffer 
 
 describe('tar-stream — the system tar binary can read what we write', () => {
   it('lists every entry, with the names we gave them', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-tar-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-tar-'))
     try {
       const archive = join(dir, 'out.tar')
       writeFileSync(
@@ -44,7 +44,7 @@ describe('tar-stream — the system tar binary can read what we write', () => {
   })
 
   it('extracts byte-identical contents — including a body that is not a block multiple', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-tar-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-tar-'))
     try {
       const archive = join(dir, 'out.tar')
       // 700 bytes: spans two blocks and needs padding, the case a naive writer
@@ -63,7 +63,7 @@ describe('tar-stream — the system tar binary can read what we write', () => {
   })
 
   it('round-trips an empty file rather than emitting a malformed entry', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-tar-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-tar-'))
     try {
       const archive = join(dir, 'out.tar')
       writeFileSync(archive, buildArchive([{ name: 'empty.json', body: Buffer.alloc(0) }]))
@@ -77,7 +77,7 @@ describe('tar-stream — the system tar binary can read what we write', () => {
   })
 
   it('writes a long path through the ustar prefix split', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-tar-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-tar-'))
     try {
       const deep = `tracks/101/${'a'.repeat(60)}/${'b'.repeat(60)}/keyFrame.jpg`
       expect(deep.length).toBeGreaterThan(100)

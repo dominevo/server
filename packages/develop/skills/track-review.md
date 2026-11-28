@@ -31,10 +31,10 @@ CA, not by disabling the check. Triage and frame work with any login;
 up front, before any hub call, when the credential is not admin. Tokens are never printed.
 
 ```json
-{ "mcpServers": { "camstack-develop": {
+{ "mcpServers": { "dominevo-develop": {
   "command": "npx", "args": ["@dominevo/mcp-develop"],
   "env": { "DOMINEVO_HUB_URL": "https://hub.local:4443",
-           "DOMINEVO_HUB_CA_FILE": "/home/me/.camstack/hub-ca.pem" } } } }
+           "DOMINEVO_HUB_CA_FILE": "/home/me/.dominevo/hub-ca.pem" } } } }
 ```
 
 ## 1. Triage — rank, do not judge

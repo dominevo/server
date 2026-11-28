@@ -9,7 +9,7 @@
  * operator confirmed during pairing.
  *
  *   ticket  = b64url(header) '.' b64url(payload) '.' b64url(ES256 signature)
- *   header  = { alg: 'ES256', typ: 'camstack-agent-ui-unlock+jwt' }
+ *   header  = { alg: 'ES256', typ: 'dominevo-agent-ui-unlock+jwt' }
  *   payload = { v: 1, use: 'agent-ui-unlock', nodeId, iat (ms), exp (ms), jti }
  *
  * The `typ` and `use` pins keep a join token or a pairing proof (also signed
@@ -18,7 +18,7 @@
 import { createPrivateKey, randomBytes, sign, verify, X509Certificate } from 'node:crypto'
 import { isLocalOnlyHostname, isPrivateAddress } from '../../tls/agent-https.js'
 
-export const AGENT_UI_UNLOCK_TYP = 'camstack-agent-ui-unlock+jwt'
+export const AGENT_UI_UNLOCK_TYP = 'dominevo-agent-ui-unlock+jwt'
 export const AGENT_UI_UNLOCK_USE = 'agent-ui-unlock'
 export const AGENT_UI_UNLOCK_VERSION = 1 as const
 /** Ticket lifetime — long enough for a redirect hop, short enough to steal poorly. */

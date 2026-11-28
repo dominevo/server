@@ -93,7 +93,7 @@ export const DEFAULT_EMAIL_PUSH_PORT = 2525
 
 /** Virtual mail domain — only used to extract the camera id from the
  *  recipient (`cam-<id>@<domain>`). Never resolved via DNS. */
-export const DEFAULT_EMAIL_PUSH_DOMAIN = 'camstack.local'
+export const DEFAULT_EMAIL_PUSH_DOMAIN = 'dominevo.local'
 
 /** Reolink snapshots fit comfortably; 25 MB covers video attachments
  *  too without letting a runaway upload exhaust memory. */

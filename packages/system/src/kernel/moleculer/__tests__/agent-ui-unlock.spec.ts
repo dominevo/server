@@ -71,7 +71,7 @@ describe('agent-ui unlock tickets (D821, ES256 by the mesh CA, D857)', () => {
   it('a token of another kind signed by the same CA is not an unlock ticket', async () => {
     const ca = await generateMeshCa()
     const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')
-    const head = part({ alg: 'ES256', typ: 'camstack-pairing-proof' })
+    const head = part({ alg: 'ES256', typ: 'dominevo-pairing-proof' })
     const body = part({ sub: 'agent-a', exp: Math.floor(Date.now() / 1000) + 600 })
     const signature = sign('sha256', Buffer.from(`${head}.${body}`), {
       key: ca.keyPem,

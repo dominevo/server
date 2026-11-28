@@ -121,7 +121,7 @@ const sourceRefreshPayload = z.object({
 })
 
 /**
- * Adapt a camstack scoped logger to the lib's `Logger` shape (just
+ * Adapt a dominevo scoped logger to the lib's `Logger` shape (just
  * `log(...)`). Lib lines are prefixed with `[AutoDetect]` /
  * `[BaichuanClient]` / etc. — we forward them at info level on the
  * caller's scope so any tags bound on `scopedLogger` (`addonId`,

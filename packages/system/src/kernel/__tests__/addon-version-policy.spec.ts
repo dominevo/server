@@ -134,7 +134,7 @@ function installed(root: string, name: string, version: string): void {
 
 describe('ensureRequiredPackages follows registry latest', () => {
   it('moves an installed addon down to a lower latest and logs from, to and the reason', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-latest-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-latest-'))
     tmpDirs.push(addonsDir)
     installed(addonsDir, '@dominevo/addon-pipeline', '1.2.7')
     const { logger, lines } = capturingLogger()
@@ -161,7 +161,7 @@ describe('ensureRequiredPackages follows registry latest', () => {
   })
 
   it('installs nothing when the registry cannot be read', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-latest-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-latest-'))
     tmpDirs.push(addonsDir)
     installed(addonsDir, '@dominevo/addon-pipeline', '1.2.7')
     const installer = new AddonInstaller({
@@ -182,7 +182,7 @@ describe('ensureRequiredPackages follows registry latest', () => {
   })
 
   it('leaves a copy that already matches latest', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-latest-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-latest-'))
     tmpDirs.push(addonsDir)
     installed(addonsDir, '@dominevo/addon-pipeline', '1.2.6')
     const installer = new AddonInstaller({
@@ -199,7 +199,7 @@ describe('ensureRequiredPackages holds a version the running server cannot host 
   const needsNewer = async () => ({ server: '>=9.0.0' as const })
 
   it('does not install a first-boot addon whose latest needs a newer server, and names both versions', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-requires-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-requires-'))
     tmpDirs.push(addonsDir)
     const { logger, lines } = capturingLogger()
     const installer = new AddonInstaller(
@@ -222,7 +222,7 @@ describe('ensureRequiredPackages holds a version the running server cannot host 
   })
 
   it('holds the install when the requirements cannot be read', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-requires-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-requires-'))
     tmpDirs.push(addonsDir)
     const installer = new AddonInstaller({
       addonsDir,
@@ -237,7 +237,7 @@ describe('ensureRequiredPackages holds a version the running server cannot host 
   })
 
   it('installs when the server meets the minimum', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-requires-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-requires-'))
     tmpDirs.push(addonsDir)
     const installer = new AddonInstaller({
       addonsDir,
@@ -253,7 +253,7 @@ describe('ensureRequiredPackages holds a version the running server cannot host 
   })
 
   it('does not move an installed copy to a latest that needs a newer server', async () => {
-    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-requires-'))
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-requires-'))
     tmpDirs.push(addonsDir)
     installed(addonsDir, '@dominevo/addon-pipeline', '1.2.7')
     const installer = new AddonInstaller({
@@ -276,7 +276,7 @@ describe('first boot falls back to the newest version this server can host (plan
       return range === undefined ? undefined : { server: range }
     }
   const dirFor = (): string => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-fallback-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-fallback-'))
     tmpDirs.push(dir)
     return dir
   }

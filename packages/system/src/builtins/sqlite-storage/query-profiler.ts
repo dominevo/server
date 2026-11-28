@@ -20,7 +20,7 @@ import { sqlShape } from './statement-shape.js'
  * A 120 s census of the runner's main thread (2 216 samples at 54 ms) read
  * `D=41% R=50% S=9%` against 13.9 s of CPU: the thread was blocked in
  * `pread64 → filemap_read → folio_wait_bit_common` — synchronous 4 KiB page-ins
- * on `camstack.db` — for two fifths of wall-clock, at a sustained 418 read
+ * on `dominevo.db` — for two fifths of wall-clock, at a sustained 418 read
  * syscalls per second. What it could NOT say is which query issued them.
  *
  * ## Why an aggregate, and not only a slow-query log

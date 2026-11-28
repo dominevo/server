@@ -6,16 +6,16 @@ import { applyStamp, computeStamps } from '../ci/stamp-requires.mjs'
 
 interface Entry {
   dir: string
-  pkg: { name: string; version: string; camstack?: Record<string, unknown> }
+  pkg: { name: string; version: string; dominevo?: Record<string, unknown> }
 }
 
 const addon = (name: string, version: string): Entry => ({
   dir: `packages/${name}`,
-  pkg: { name: `@dominevo/${name}`, version, camstack: { addons: [] } },
+  pkg: { name: `@dominevo/${name}`, version, dominevo: { addons: [] } },
 })
 const server: Entry = {
   dir: 'server/backend',
-  pkg: { name: '@dominevo/server', version: '1.2.718', camstack: { addons: [] } },
+  pkg: { name: '@dominevo/server', version: '1.2.718', dominevo: { addons: [] } },
 }
 const wrapperMinimums = { desktop: '>=0.1.6', image: '>=1.2.700' }
 
@@ -49,7 +49,7 @@ describe('stamp-requires (D989)', () => {
       pkg: {
         name: '@dominevo/addon-p',
         version: '1.0.0',
-        camstack: {
+        dominevo: {
           addons: [{ pages: [{ id: 'p' }] }],
           requires: { addons: { '@dominevo/other': '>=1.0.0' } },
         },
@@ -84,11 +84,11 @@ describe('stamp-requires (D989)', () => {
     const file = path.join(root, dir, 'package.json')
     fs.writeFileSync(
       file,
-      `${JSON.stringify({ name: '@dominevo/addon-a', version: '1.0.5', camstack: { addons: [] } }, null, 2)}\n`,
+      `${JSON.stringify({ name: '@dominevo/addon-a', version: '1.0.5', dominevo: { addons: [] } }, null, 2)}\n`,
     )
     expect(applyStamp(dir, { server: '>=1.2.718' }, root)).toBe(true)
     const stamped = fs.readFileSync(file, 'utf-8')
-    expect(JSON.parse(stamped).camstack).toEqual({ addons: [], requires: { server: '>=1.2.718' } })
+    expect(JSON.parse(stamped).dominevo).toEqual({ addons: [], requires: { server: '>=1.2.718' } })
     expect(applyStamp(dir, { server: '>=1.2.718' }, root)).toBe(false)
     expect(fs.readFileSync(file, 'utf-8')).toBe(stamped)
   })

@@ -146,7 +146,7 @@ describe('planClosureDedupe', () => {
       neverLink: new Set(['onnxruntime-node']),
     })
     expect(plan.links).toEqual([])
-    expect(plan.keeps).toContainEqual({ name: '@dominevo/types', reason: 'camstack-package' })
+    expect(plan.keeps).toContainEqual({ name: '@dominevo/types', reason: 'dominevo-package' })
     expect(plan.keeps).toContainEqual({ name: 'onnxruntime-node', reason: 'never-link' })
   })
 
@@ -175,7 +175,7 @@ describe('collectAddonTreeState', () => {
   let tmpRoot: string
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-dedupe-state-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-dedupe-state-'))
   })
 
   afterEach(() => {
@@ -222,7 +222,7 @@ describe('executeClosureDedupe', () => {
   let tmpRoot: string
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-dedupe-exec-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-dedupe-exec-'))
   })
 
   afterEach(() => {
@@ -292,7 +292,7 @@ describe('executeClosureDedupe', () => {
 
 describe('helpers', () => {
   it('readClosureVersions reads only what exists', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-dedupe-vers-'))
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-dedupe-vers-'))
     try {
       writePackage(tmp, { name: 'zod', version: '4.5.4' })
       const versions = readClosureVersions(tmp, ['zod', 'missing'])
@@ -310,7 +310,7 @@ describe('helpers', () => {
   })
 
   it('resolveClosureNodeModulesDir prefers the explicit seam and requires existence', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-dedupe-root-'))
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-dedupe-root-'))
     try {
       expect(resolveClosureNodeModulesDir(tmp)).toBe(tmp)
       expect(resolveClosureNodeModulesDir(path.join(tmp, 'missing'))).toBeNull()

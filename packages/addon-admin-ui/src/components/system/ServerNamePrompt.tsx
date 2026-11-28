@@ -35,7 +35,7 @@ import { useAuth } from '../../contexts/auth-context'
 import { useSaveBootstrapForm } from '../../hooks/use-bootstrap-form'
 import { useServerName } from '../../hooks/use-server-name'
 
-const DISMISS_KEY = 'camstack_server_name_prompt_dismissed'
+const DISMISS_KEY = 'dominevo_server_name_prompt_dismissed'
 
 export function isServerNamePromptDismissed(): boolean {
   try {

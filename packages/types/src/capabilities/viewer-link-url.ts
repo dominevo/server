@@ -18,10 +18,10 @@
  *   `hub=` tells it which hub to talk to. `hub=` is filled automatically from
  *   the hub's own best public HTTPS address ({@link pickAppLinkHub}).
  * - `hub` — one of the hub's own addresses is flagged:
- *   `<hub base>/viewer/camstack/<path>?<query>` (the pre-D709 form).
+ *   `<hub base>/viewer/dominevo/<path>?<query>` (the pre-D709 form).
  *
  * The paths are the viewer's own routes, verbatim (§2.3 of that design), and
- * only the families the app claims in its AASA (`camstack/web-server/
+ * only the families the app claims in its AASA (`dominevo/web-server/
  * app-links.ts`): `/camera/*`, `/events*`, `/notifications*`. A destination
  * is a typed union rather than a free path so a caller cannot mint a central
  * link the domain would 404.
@@ -34,10 +34,10 @@
 import type { ConnectionEndpoint } from './local-network.cap.js'
 
 /** The central link domain the viewer app claims (Universal Links / App Links). */
-export const CAMSTACK_APP_LINK_ORIGIN = 'https://camstack.zentik.app'
+export const DOMINEVO_APP_LINK_ORIGIN = 'https://camstack.zentik.app'
 
 /** Where the hub serves the viewer SPA. */
-export const HUB_VIEWER_MOUNT = '/viewer/camstack'
+export const HUB_VIEWER_MOUNT = '/viewer/dominevo'
 
 /** Which form a viewer link takes — see the module header. */
 export type ViewerLinkForm = 'hub' | 'app'
@@ -73,7 +73,7 @@ export interface ViewerLinkInput {
 export function isAppLinkBase(baseUrl: string | null | undefined): boolean {
   if (baseUrl === null || baseUrl === undefined || baseUrl === '') return false
   try {
-    return new URL(baseUrl).origin === CAMSTACK_APP_LINK_ORIGIN
+    return new URL(baseUrl).origin === DOMINEVO_APP_LINK_ORIGIN
   } catch {
     return false
   }
@@ -186,7 +186,7 @@ export function buildViewerLink(input: ViewerLinkInput): string | null {
   if (input.base.form === 'app') {
     const origin = base === '' ? null : toAppLinkHubOrigin(base)
     const query = origin === null ? route.query : [...route.query, ['hub', origin] as const]
-    return `${CAMSTACK_APP_LINK_ORIGIN}${route.path}${encodeQuery(query)}`
+    return `${DOMINEVO_APP_LINK_ORIGIN}${route.path}${encodeQuery(query)}`
   }
   if (base === '' || isAppLinkBase(base)) return null
   return `${base}${HUB_VIEWER_MOUNT}${route.path}${encodeQuery(route.query)}`

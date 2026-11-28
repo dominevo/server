@@ -54,7 +54,7 @@ describe('systemEvents.getRecent — per-device ring', () => {
   const brokers: ServiceBroker[] = []
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-devring-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-devring-'))
   })
 
   afterEach(async () => {

@@ -46,9 +46,9 @@ describe('the still-refusal vocabulary', () => {
   })
 
   it('keeps the prose header it already had, and adds the two that are parseable', () => {
-    expect(CLIP_STILL_REASON_HEADER).toBe('x-camstack-reason')
-    expect(CLIP_STILL_REASON_CODE_HEADER).toBe('x-camstack-reason-code')
-    expect(CLIP_STILL_DISPOSITION_HEADER).toBe('x-camstack-disposition')
+    expect(CLIP_STILL_REASON_HEADER).toBe('x-dominevo-reason')
+    expect(CLIP_STILL_REASON_CODE_HEADER).toBe('x-dominevo-reason-code')
+    expect(CLIP_STILL_DISPOSITION_HEADER).toBe('x-dominevo-disposition')
   })
 })
 

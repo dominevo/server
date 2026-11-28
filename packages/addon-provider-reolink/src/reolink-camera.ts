@@ -804,7 +804,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * `(e) => this.handleSimpleEvent(e)` on each subscribe call (as
    * the previous code did across login / adoptApi / watchdog
    * paths) silently accumulated multiple listeners — same event
-   * dispatched N times on the camstack side, and `offSimpleEvent`
+   * dispatched N times on the dominevo side, and `offSimpleEvent`
    * couldn't remove the old one without the original ref. Net
    * effect was that subscriptions drifted out of sync with the
    * camera's TCP push channel: device 15 (Carol) went silent for
@@ -3234,7 +3234,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   } | null> | null = null
 
   /**
-   * Map a nodelink `BatteryInfo` push payload into the camstack
+   * Map a nodelink `BatteryInfo` push payload into the dominevo
    * `BatteryStatus` shape (Slice 13). `sleeping` honours the runtime
    * `this.sleeping` flag — the BatteryInfo's own `sleeping` field is
    * present on some firmwares but absent on others, so the runtime
@@ -7111,7 +7111,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
 
   /**
    * Translate a Reolink Baichuan `doorbell` simple-event into a
-   * camstack-side doorbell press: bump the counters, emit the cap
+   * dominevo-side doorbell press: bump the counters, emit the cap
    * event, and bridge to the typed `EventCategory.DoorbellOnPressed`
    * so non-cap consumers (UI toast, notifier) can subscribe without
    * holding a cap reference.
@@ -7611,7 +7611,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
 
   /**
    * Translate normalized (-1..1) pan/tilt to discrete Baichuan
-   * directional commands. Camstack ptz uses ONVIF-style continuous
+   * directional commands. Dominevo ptz uses ONVIF-style continuous
    * motion vectors; Reolink Baichuan needs discrete directional
    * commands (Left/Right/Up/Down). Magnitudes map to speed (0–63
    * typical). Continuous=true issues 'start' (camera moves until next
@@ -8666,7 +8666,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   /**
-   * Adapt the camstack scoped logger to the `Console` shape the lib expects.
+   * Adapt the dominevo scoped logger to the `Console` shape the lib expects.
    * Drops the structured `meta` object — the lib only formats the message,
    * not our hierarchical log fields.
    */
@@ -9421,7 +9421,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    *      grows past one entry per device.
    *   2. Verify the connection is ready (socket + login). The
    *      lib's own `ensureSimpleEventSubscribed` checks this too,
-   *      but failing fast at the camstack layer keeps the
+   *      but failing fast at the dominevo layer keeps the
    *      re-subscribe attempts in lock-step with the connection
    *      state we observe — important for the `event-health`
    *      interval that fires every 60s.
@@ -9607,7 +9607,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   /**
-   * Bridge a boxed native-AI detection frame to the camstack event bus.
+   * Bridge a boxed native-AI detection frame to the dominevo event bus.
    * One `DetectionCameraNative` payload per `ReolinkDetectionEvent` (all
    * boxes in one payload), `source: 'onboard'`, gated on the
    * `native-object-detection` cap toggle.
@@ -12324,7 +12324,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   }
 
   /**
-   * Bridge Reolink hardware events to the camstack event bus:
+   * Bridge Reolink hardware events to the dominevo event bus:
    * online and sleeping are TWO ORTHOGONAL
    * axes, each driven exclusively by their own firmware push events.
    *

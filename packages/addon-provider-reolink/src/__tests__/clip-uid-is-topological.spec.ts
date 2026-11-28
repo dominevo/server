@@ -100,7 +100,7 @@ function fakeApi() {
 }
 
 async function standaloneWithoutUid() {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-uid-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-uid-'))
   scratchDirs.push(dataDir)
   const api = fakeApi()
   const logger = createRecordingLogger()

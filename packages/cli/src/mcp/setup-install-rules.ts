@@ -50,7 +50,7 @@ export const InstallGuideInputSchema = z.object({
 })
 export type InstallGuideInput = z.infer<typeof InstallGuideInputSchema>
 
-const RAW = 'https://raw.githubusercontent.com/camstack'
+const RAW = 'https://raw.githubusercontent.com/dominevo'
 
 /** The official templates, by route and role. */
 export const TEMPLATE_URLS = {
@@ -58,10 +58,10 @@ export const TEMPLATE_URLS = {
     hub: `${RAW}/proxmox/main/compose/hub.yml`,
     agent: `${RAW}/proxmox/main/compose/agent.yml`,
   },
-  proxmoxInstaller: `${RAW}/proxmox/main/install-camstack-proxmox.sh`,
+  proxmoxInstaller: `${RAW}/proxmox/main/install-dominevo-proxmox.sh`,
   unraid: {
-    hub: `${RAW}/unraid-templates/main/templates/camstack.xml`,
-    agent: `${RAW}/unraid-templates/main/templates/camstack-agent.xml`,
+    hub: `${RAW}/unraid-templates/main/templates/dominevo.xml`,
+    agent: `${RAW}/unraid-templates/main/templates/dominevo-agent.xml`,
   },
   latestRelease: 'https://api.github.com/repos/dominevo/server/releases/latest',
 } as const

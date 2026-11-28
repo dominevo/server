@@ -23,7 +23,7 @@
 import { CommandOriginClaimSchema, type CommandOriginClaim } from './audit/device-transition.js'
 
 /** tRPC `op.context` key carrying a per-call node pin. */
-export const CAP_NODE_PIN_CONTEXT_KEY = '__camstackNodePin'
+export const CAP_NODE_PIN_CONTEXT_KEY = '__dominevoNodePin'
 
 /** The tRPC request-options shape produced by {@link nodePin}. */
 export interface NodePinnedRequestOptions {
@@ -79,7 +79,7 @@ export function readNodePin(context: unknown): string | undefined {
 }
 
 /** tRPC `op.context` key carrying a per-call command origin claim (D1022). */
-export const CAP_COMMAND_ORIGIN_CONTEXT_KEY = '__camstackCommandOrigin'
+export const CAP_COMMAND_ORIGIN_CONTEXT_KEY = '__dominevoCommandOrigin'
 
 /** The tRPC request-options shape produced by {@link commandOrigin}. */
 export interface CommandOriginRequestOptions {

@@ -2,7 +2,7 @@
  * Per-suite isolated data directory.
  *
  * Each suite calls `createTestDataDir()` which mktemp's a fresh directory
- * under `/tmp/camstack-e2e-XXXX`. The hub fixture passes this as
+ * under `/tmp/dominevo-e2e-XXXX`. The hub fixture passes this as
  * `DOMINEVO_DATA` so the spawned process has zero contamination from any
  * operator hub running on the dev machine.
  *
@@ -18,7 +18,7 @@ export interface TestDataDir {
   cleanup(): void
 }
 
-export function createTestDataDir(prefix = 'camstack-e2e-'): TestDataDir {
+export function createTestDataDir(prefix = 'dominevo-e2e-'): TestDataDir {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
   return {
     path: dataDir,

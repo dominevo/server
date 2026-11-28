@@ -16,7 +16,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 /**
  * migrations — the ledger and the controls of the boot-time migration engine
  * (D987). Hub-only and internal: `sqlite-settings` is the registrant, because the
- * ledger lives INSIDE the database files it serves (`camstack.db`, `events.db`,
+ * ledger lives INSIDE the database files it serves (`dominevo.db`, `events.db`,
  * `history.db`) and only its connection or worker may touch them (D679).
  *
  * The engine itself runs in the owner's `afterOpen`, before any provider is

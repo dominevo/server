@@ -70,8 +70,8 @@ describe('the media write slot, over the real SQLite settings store', () => {
   let mediaStore: MediaStore
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-media-slot-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-media-slot-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     store = clientOver(backend)
     await MediaStore.declare(store)

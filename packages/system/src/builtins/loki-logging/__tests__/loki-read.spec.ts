@@ -26,7 +26,7 @@ function fakeRange(data: readonly Fake[]): { range: LokiRangeQuery; calls: strin
   const body = {
     data: {
       result: data.map((d) => ({
-        stream: { job: 'camstack', node: 'hub', level: d.level },
+        stream: { job: 'dominevo', node: 'hub', level: d.level },
         values: [[`${String(d.ms)}000000`, JSON.stringify(d.line)]],
       })),
     },
@@ -51,12 +51,12 @@ describe('LogQL for a read', () => {
           fromAddonId: 'provider-x@1.0.0',
           text: 'a.b "c"',
         },
-        { job: 'camstack' },
+        { job: 'dominevo' },
       ),
     ).toBe(
-      '{job="camstack",node="agent-1",level=~"warn|error"} |= "\\"deviceId\\":101" |= "\\"addonId\\":\\"provider-x" |~ "(?i)a\\\\.b \\"c\\""',
+      '{job="dominevo",node="agent-1",level=~"warn|error"} |= "\\"deviceId\\":101" |= "\\"addonId\\":\\"provider-x" |~ "(?i)a\\\\.b \\"c\\""',
     )
-    expect(buildLogQl({}, { job: 'camstack' })).toBe('{job="camstack"}')
+    expect(buildLogQl({}, { job: 'dominevo' })).toBe('{job="dominevo"}')
   })
 })
 
@@ -74,7 +74,7 @@ describe('readLokiBackward', () => {
     for (let guard = 0; guard < 100; guard += 1) {
       const page = await readLokiBackward({
         query: { limit: 4, deviceId: 7, ...(before !== undefined ? { before } : {}) },
-        labels: { job: 'camstack' },
+        labels: { job: 'dominevo' },
         range,
         isCancelled: () => false,
         now: () => NOW,
@@ -98,7 +98,7 @@ describe('readLokiBackward', () => {
     ])
     const page = await readLokiBackward({
       query: { deviceId: 61, limit: 10 },
-      labels: { job: 'camstack' },
+      labels: { job: 'dominevo' },
       range,
       isCancelled: () => false,
       now: () => NOW,
@@ -110,7 +110,7 @@ describe('readLokiBackward', () => {
     const { range } = fakeRange([])
     const page = await readLokiBackward({
       query: { limit: 10 },
-      labels: { job: 'camstack' },
+      labels: { job: 'dominevo' },
       range,
       isCancelled: () => true,
       now: () => NOW,
@@ -125,7 +125,7 @@ describe('LokiDestination.read', () => {
   const config: LokiConfig = {
     enabled: true,
     url: 'http://loki.example.com:3100/',
-    job: 'camstack',
+    job: 'dominevo',
     node: 'hub',
     level: 'info',
     batchIntervalMs: 1000,
@@ -159,7 +159,7 @@ describe('LokiDestination.read', () => {
             data: {
               result: [
                 {
-                  stream: { job: 'camstack', node: 'hub', level: 'warn' },
+                  stream: { job: 'dominevo', node: 'hub', level: 'warn' },
                   values: [
                     [
                       `${String(Date.now() - 1000)}000000`,

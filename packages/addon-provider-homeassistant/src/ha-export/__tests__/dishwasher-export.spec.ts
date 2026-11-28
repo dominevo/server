@@ -58,7 +58,7 @@ describe('dishwasher export', () => {
   })
 
   it('publishes NOTHING for an appliance nobody has heard from — Home Assistant shows unknown, not off', () => {
-    const projection = projectCapSlice('camstack-dw', 'dishwasher', {
+    const projection = projectCapSlice('dominevo-dw', 'dishwasher', {
       ...UNKNOWN,
     })
     expect(projection.kind).toBe('values')
@@ -67,7 +67,7 @@ describe('dishwasher export', () => {
   })
 
   it('publishes what is known and only that', () => {
-    const projection = projectCapSlice('camstack-dw', 'dishwasher', {
+    const projection = projectCapSlice('dominevo-dw', 'dishwasher', {
       ...UNKNOWN,
       availability: 'available',
       operationState: 'Run',

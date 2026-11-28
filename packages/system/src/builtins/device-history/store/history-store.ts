@@ -491,7 +491,7 @@ export class HistoryStore {
     return this.door.count.query({ namespace: HISTORY_NAMESPACE, collection: collectionOf(tier) })
   }
 
-  // ── opt-outs (camstack.db) ─────────────────────────────────────────
+  // ── opt-outs (dominevo.db) ─────────────────────────────────────────
 
   async loadOptOuts(): Promise<ReadonlySet<number>> {
     const rows = await this.door.query.query({

@@ -11,7 +11,7 @@
  *
  * One name, two readers (the OIDC addon that sets it, the hub that checks it).
  */
-export const SSO_STATE_COOKIE = 'camstack_sso_state'
+export const SSO_STATE_COOKIE = 'dominevo_sso_state'
 
 /** Seconds the state cookie lives — the pending IdP state lasts 5 minutes, the bridge 5 more. */
 export const SSO_STATE_COOKIE_MAX_AGE_SEC = 600

@@ -398,7 +398,7 @@ export const CcuProgramSchema = z.object({
   /** Epoch milliseconds. `null` when the CCU has no last run, or the run is epoch 0. */
   lastRunMs: z.number().nullable(),
   /** The name is the key-event program Dominevo creates (`Dominevo: … events`). */
-  createdByCamstack: z.boolean(),
+  createdByDominevo: z.boolean(),
   channels: z.array(ProgramChannelSchema),
 })
 export type CcuProgram = z.infer<typeof CcuProgramSchema>

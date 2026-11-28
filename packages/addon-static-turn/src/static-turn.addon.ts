@@ -271,7 +271,7 @@ export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
               labelKey: 'static-turn:globalSettings.s_turn.username.label',
               description: 'coturn long-term-credential username.',
               descriptionKey: 'static-turn:globalSettings.s_turn.username.description',
-              placeholder: 'camstack',
+              placeholder: 'dominevo',
             },
             {
               type: 'password',

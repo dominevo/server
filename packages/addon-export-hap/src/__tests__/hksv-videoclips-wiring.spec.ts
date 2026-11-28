@@ -91,10 +91,10 @@ describe('the manifest', () => {
 
 /** Read the addon's declared capability names without trusting any shape. */
 function declaredCapabilityNames(manifest: unknown): readonly string[] {
-  if (typeof manifest !== 'object' || manifest === null || !('camstack' in manifest)) return []
-  const { camstack } = manifest
-  if (typeof camstack !== 'object' || camstack === null || !('addons' in camstack)) return []
-  const { addons } = camstack
+  if (typeof manifest !== 'object' || manifest === null || !('dominevo' in manifest)) return []
+  const { dominevo } = manifest
+  if (typeof dominevo !== 'object' || dominevo === null || !('addons' in dominevo)) return []
+  const { addons } = dominevo
   if (!Array.isArray(addons)) return []
   const names: string[] = []
   for (const addon of addons) {

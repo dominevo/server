@@ -15,7 +15,7 @@
  *  - Hailo: not supported yet.
  * The variant table and the generation rules live in `../mcp/image-variants.ts`.
  * No `group_add` is needed: the image entrypoint hands every passed node to
- * the `camstack` user and drops supplementary groups.
+ * the `dominevo` user and drops supplementary groups.
  */
 import {
   intelVariantForDeviceId,

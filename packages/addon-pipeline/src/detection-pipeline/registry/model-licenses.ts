@@ -37,7 +37,7 @@ export const ULTRALYTICS_AGPL: ModelLicense = {
   attribution:
     '© Ultralytics, AGPL-3.0. Corresponding source: the upstream Ultralytics checkpoint and build-dominevo-models.py (with convert_lib.py) published at https://huggingface.co/Dominevo/dominevo-models/tree/main/source.',
   modifications: 'exported to ONNX, OpenVINO IR and CoreML (scripts/build-dominevo-models.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const ULTRALYTICS_YOLOV9_AGPL: ModelLicense = {
@@ -69,7 +69,7 @@ export const DBRO_YOLOV9_EDGETPU_GPL: ModelLicense = {
   attribution:
     'YOLOv9-s EdgeTPU weights © 2025 Dan Brown (fine-tuned to 17 COCO classes, INT8, compiled for the Edge TPU; https://github.com/dbro/frigate-detector-edgetpu-yolo9, repository MIT). Derived from the YOLOv9 code and yolov9-s checkpoint of Chien-Yao Wang, I-Hau Yeh, Hong-Yuan Mark Liao, GPL-3.0 (https://github.com/WongKinYiu/yolov9). Corresponding source: the fine-tuning checkpoint (yolov9-s-relu6-best.pt), the fine-tuning and conversion notebooks and the publisher LICENSE, mirrored at https://huggingface.co/Dominevo/dominevo-models/tree/main/source/yolov9-edgetpu-dbro.',
   modifications: 'none: the publisher release files are mirrored byte-identical',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const CORAL_APACHE: ModelLicense = {
@@ -102,7 +102,7 @@ export const RFDETR_APACHE: ModelLicense = {
   attribution: 'RF-DETR © Roboflow, Apache-2.0.',
   modifications:
     'RF-DETR-M fine-tuned to 2 classes at 576; exported to ONNX, OpenVINO IR and CoreML; training checkpoint .pth also published',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const YUNET_MIT: ModelLicense = {
@@ -118,7 +118,7 @@ export const YUNET_MIT: ModelLicense = {
     'YuNet weights Copyright (c) 2020 Shiqi Yu, MIT. Training code: ShiqiYu/libfacedetection.train, BSD-3-Clause.',
   modifications:
     'input contract baked into the graph (the pool RGB /255 becomes the upstream BGR 0..255: Mul(255) plus a channel Gather); internal tensor names cleared in the OpenVINO IR; ONNX fp32, OpenVINO IR fp32, CoreML fp16 (scripts/build-yunet-model.py); Edge TPU build: the bake folded into the first Conv, full-integer int8 post-training quantisation calibrated on Dominevo person crops, compiled with edgetpu_compiler 14 (scripts/build-yunet-edgetpu.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const AURAFACE_APACHE: ModelLicense = {
@@ -131,7 +131,7 @@ export const AURAFACE_APACHE: ModelLicense = {
   attribution: 'AuraFace v1 by fal.ai, Apache-2.0.',
   modifications:
     'input scaling y = 2x - 1 baked ahead of the first Conv (scripts/build-auraface-model.py); converted to OpenVINO IR and CoreML FP16',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 /**
@@ -158,7 +158,7 @@ export const OPEN_LPR_YOLOX_APACHE: ModelLicense = {
     'open-lpr models, Copyright the open-lpr contributors, Apache-2.0 (https://huggingface.co/faisalthaheem/open-lpr-models, tag detector-2026.10.1). YOLOX architecture and COCO pretraining by Megvii (https://github.com/Megvii-BaseDetection/YOLOX), Apache-2.0. The upstream NOTICE is reproduced verbatim (`NOTICE-open-lpr.txt`).',
   modifications:
     'input contract baked into the graph (static 1x3x640x640 RGB /255 becomes the upstream BGR 0..255: Mul(255) plus a channel Gather) and the output reshaped to the YOLOv8 layout (cx, cy, w, h, obj*cls); ONNX fp32, OpenVINO IR fp16, CoreML fp16 (scripts/build-yolox-plate-model.py); Edge TPU build: the Focus stem rewritten as the equivalent 6x6 stride-2 Conv with the input bake folded into it, the graph cut before the grid decode (raw per-stride head), full-integer int8 post-training quantisation calibrated on Dominevo vehicle crops, compiled with edgetpu_compiler 14 (scripts/build-yolox-plate-edgetpu.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const FAST_PLATE_OCR_MIT: ModelLicense = {
@@ -177,7 +177,7 @@ export const FAST_PLATE_OCR_MIT: ModelLicense = {
     'fast-plate-ocr, MIT License, copyright (c) 2024 ankandrew (full notice: licenses/models/MIT-fast-plate-ocr.txt).',
   modifications:
     'input head removed (recorded in the ONNX doc_string); converted to OpenVINO IR and CoreML',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 const OPEN_IMAGES_DATA = {
@@ -199,7 +199,7 @@ export const ANIMAL_CLASSIFIER_APACHE: ModelLicense = {
     'EfficientNet-Lite0 via timm (Ross Wightman), Apache-2.0. Open Images V7 annotations © Google LLC, CC BY 4.0; images listed by Google as CC BY 2.0, without warranty.',
   modifications:
     'fine-tuned by Dominevo on the Open Images V7 animal subset (8 classes); exported to ONNX, OpenVINO IR and CoreML',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const AIY_BIRDS_APACHE: ModelLicense = {
@@ -212,7 +212,7 @@ export const AIY_BIRDS_APACHE: ModelLicense = {
   attribution: 'Coral Edge TPU models and AIY Vision Birds V1 © Google LLC, Apache-2.0.',
   modifications:
     'converted from TensorFlow with tf2onnx; OpenVINO IR and CoreML derived from it; the Edge TPU build is the Google full-integer quantised TFLite of the same model, compiled with edgetpu_compiler 14 (scripts/build-bird-classifier-edgetpu.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const VEHICLE_TYPE_V1_NC: ModelLicense = {
@@ -231,7 +231,7 @@ export const VEHICLE_TYPE_V1_NC: ModelLicense = {
   attribution:
     'torchvision MobileNetV3, BSD-3-Clause. Trained on the Vehicle classification dataset by DrBimmer (https://huggingface.co/datasets/DrBimmer/vehicle-classification), CC BY-NC 4.0.',
   modifications: 'fine-tuned by Dominevo (8 classes); exported to ONNX, OpenVINO IR and CoreML',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
   nonCommercial: true,
 }
 
@@ -246,7 +246,7 @@ export const U2NET_APACHE: ModelLicense = {
   url: 'https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE',
   attribution: 'U²-Net © Xuebin Qin et al., Apache-2.0.',
   modifications: 'converted to ONNX, OpenVINO IR and CoreML',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const SIGLIP2_APACHE: ModelLicense = {
@@ -261,7 +261,7 @@ export const SIGLIP2_APACHE: ModelLicense = {
   attribution: 'SigLIP 2 © Google LLC, Apache-2.0.',
   modifications:
     'input scaling y = 2x - 1 baked ahead of the patch embedding; converted to OpenVINO IR and CoreML FP16, an FP32 ONNX hosted as the verification reference (scripts/build-siglip2-model.py)',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const YAMNET_APACHE: ModelLicense = {
@@ -280,7 +280,7 @@ export const YAMNET_APACHE: ModelLicense = {
   attribution:
     'YAMNet © Google LLC, Apache-2.0. AudioSet ontology and labels © Google LLC, CC BY 4.0.',
   modifications: 'converted from TensorFlow with tf2onnx; OpenVINO IR derived from it',
-  hosting: 'camstack-hf',
+  hosting: 'dominevo-hf',
 }
 
 export const APPLE_SOUNDANALYSIS: ModelLicense = {

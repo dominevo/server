@@ -60,7 +60,7 @@ const STATUS: RequestCensusStatus = {
     {
       plane: 'ws',
       procedure: 'deviceManager.listAll',
-      userAgent: 'camstack-viewer/1.2.3',
+      userAgent: 'dominevo-viewer/1.2.3',
       ip: '192.168.10.10',
       principal: 'apocaliss92 (admin)',
       calls: 8,

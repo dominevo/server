@@ -252,7 +252,7 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
     if (this.config.clientMode === 'onboard') {
       this.daemon = new TailscaledDaemon(
         this.ctx.deps,
-        this.ctx.dataDir ?? 'camstack-data',
+        this.ctx.dataDir ?? 'dominevo-data',
         this.ctx.logger.child('tailscaled'),
       )
       try {
@@ -506,7 +506,7 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
       const s = await this.requireCli().status()
       const joined = s.BackendState === 'Running'
       const meshIp = s.Self?.TailscaleIPs?.[0] ?? ''
-      // DNSName comes as "camstack.tail-abc.ts.net." with trailing dot.
+      // DNSName comes as "dominevo.tail-abc.ts.net." with trailing dot.
       const magicDnsHostname = (s.Self?.DNSName ?? '').replace(/\.$/, '')
       const peerCount = s.Peer ? Object.keys(s.Peer).length : 0
       const port = await this.resolveHubPort()
@@ -1262,7 +1262,7 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
               description:
                 'Override the hostname advertised in the tailnet. Empty = use the OS hostname.',
               descriptionKey: 'tailscale:globalSettings.s_identity.hostname.description',
-              placeholder: 'camstack-hub',
+              placeholder: 'dominevo-hub',
               ...(tailnet === null ? {} : { default: tailnet.hostname }),
             }),
           ],

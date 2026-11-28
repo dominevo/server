@@ -127,7 +127,7 @@ describe('TerminalSessionManager', () => {
     const { manager, ptys } = makeManager({
       topEnabled: true,
       glancesEnabled: true,
-      glancesPythonPath: '/camstack/python/bin/python3',
+      glancesPythonPath: '/dominevo/python/bin/python3',
     })
 
     expect((await manager.listProfiles()).map((profile) => profile.profileId)).toEqual([
@@ -138,7 +138,7 @@ describe('TerminalSessionManager', () => {
     ])
     await manager.openSession({ profileId: 'glances', cols: 80, rows: 24 })
     expect(ptys[0]!.spawnOptions).toMatchObject({
-      file: '/camstack/python/bin/python3',
+      file: '/dominevo/python/bin/python3',
       args: ['-m', 'glances'],
     })
   })
@@ -147,7 +147,7 @@ describe('TerminalSessionManager', () => {
     const { manager } = makeManager({
       topEnabled: true,
       glancesEnabled: true,
-      glancesPythonPath: '/camstack/python/bin/python3',
+      glancesPythonPath: '/dominevo/python/bin/python3',
     })
     const profiles = await manager.listProfiles()
     const glances = profiles.find((profile) => profile.profileId === 'glances')
@@ -488,7 +488,7 @@ const SHELL_ENV = {
   HOME: '/data',
   LANG: 'C',
   TERM: 'xterm-256color',
-  USER: 'camstack',
+  USER: 'dominevo',
   SECRET_TOKEN: 'must-not-leak',
   AWS_SECRET_ACCESS_KEY: 'must-not-leak',
 } as const
@@ -565,7 +565,7 @@ describe('server shell', () => {
       HOME: '/data',
       LANG: 'C',
       TERM: 'xterm-256color',
-      USER: 'camstack',
+      USER: 'dominevo',
     })
     expect(
       ptyEnvironment({ ...SHELL_ENV }, ptys[0]!.spawnOptions.env, 'replace'),

@@ -32,7 +32,7 @@ function writePackage(addonsDir: string, name: string, addons: readonly Manifest
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(
     path.join(dir, 'package.json'),
-    JSON.stringify({ name, version: '1.0.0', camstack: { addons } }),
+    JSON.stringify({ name, version: '1.0.0', dominevo: { addons } }),
     'utf-8',
   )
   return dir

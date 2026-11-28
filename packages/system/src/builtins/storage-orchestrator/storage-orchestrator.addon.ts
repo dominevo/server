@@ -1616,7 +1616,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
    *
    * Shared roots (`/recordings` hosting high + low + events) are scored by
    * class subtree (`<camera>/high|mid`, `/low`, `/events`), not by a raw
-   * `readdir` of the root — camera dirs and `.camstack-location` would
+   * `readdir` of the root — camera dirs and `.dominevo-location` would
    * otherwise make every class look occupied. The walk stays shallow: one
    * dirent per camera, then first-entry of the named subtree. A `find` of
    * segments is precisely what must not happen here.
@@ -1642,7 +1642,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     // A remote-backed location's bytes are not on this filesystem. The
     // docblock above has always SAID so; the code did not do it, and the two
     // had never disagreed only because no remote location existed. A remote
-    // location carries a plain-looking `basePath` (`/backups/camstack`) that
+    // location carries a plain-looking `basePath` (`/backups/dominevo`) that
     // `fs.readdir` on the hub answers `ENOENT` for, and ENOENT is read as
     // `empty` two lines down — so a full share, unreachable or simply
     // elsewhere, would have passed D293's delete guard as vacant. A leftover

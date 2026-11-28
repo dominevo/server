@@ -33,7 +33,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 
 import { BackupEncryptionCard } from '../BackupEncryptionCard'
 
-const SECRET = 'camstack-backup-secret-v1:AAAAexampleexampleexampleexampleexampleexample'
+const SECRET = 'dominevo-backup-secret-v1:AAAAexampleexampleexampleexampleexampleexample'
 
 describe('BackupEncryptionCard', () => {
   beforeEach(() => {
@@ -45,7 +45,7 @@ describe('BackupEncryptionCard', () => {
     setupMutateAsync.mockResolvedValue({
       keyId: '0123456789abcdef',
       secretKey: SECRET,
-      publicKey: 'camstack-backup-public-v1:x',
+      publicKey: 'dominevo-backup-public-v1:x',
       createdAt: 1,
       replacedKeyId: null,
     })

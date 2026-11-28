@@ -231,7 +231,7 @@ process.on('SIGINT', () => immediateChildCleanup('SIGINT'))
 // ---- Orphan cleanup ----
 
 /**
- * Kill leftover camstack processes from a previous crash.
+ * Kill leftover dominevo processes from a previous crash.
  * Targets: coreml_inference.py (Python engines).
  * Only kills processes whose parent is PID 1 (orphaned) to avoid killing children of a live server.
  */
@@ -271,7 +271,7 @@ function cleanupOrphanProcesses(): void {
   }
 
   if (killed > 0) {
-    console.log(`[cleanup] Killed ${killed} orphaned camstack process(es) from a previous run`)
+    console.log(`[cleanup] Killed ${killed} orphaned dominevo process(es) from a previous run`)
   }
 }
 
@@ -1711,7 +1711,7 @@ async function bootstrap() {
       )
     },
   })
-  const VIEWER_MOUNT = '/viewer/camstack'
+  const VIEWER_MOUNT = '/viewer/dominevo'
 
   // Register UI routes before Fastify starts, but resolve their forked
   // providers after listen. During a cold boot the control plane is therefore

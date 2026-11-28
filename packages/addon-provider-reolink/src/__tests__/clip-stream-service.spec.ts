@@ -171,7 +171,7 @@ const SLICE_HAZARD = 97
 async function harness(
   options: { device?: Partial<ClipDeviceRef>; units?: number; sliceBytes?: number } = {},
 ) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-stream-service-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-stream-service-'))
   scratchDirs.push(dataDir)
   // ffmpeg as `cat`: a real child process, so the stdin/stdout/close wiring
   // is the one production drives. It ignores its arguments.
@@ -323,7 +323,7 @@ describe('the stream route through the real service', () => {
     const h = await harness()
     const out = await h.get('f'.repeat(40))
     expect(out.status).toBe(404)
-    expect(out.headers['x-camstack-reason-code']).toBe('no-catalog-row')
+    expect(out.headers['x-dominevo-reason-code']).toBe('no-catalog-row')
     expect(h.download).not.toHaveBeenCalled()
     const warn = h.logger.warns.find((l) =>
       l.message.includes('no catalog row for this clip stream'),
@@ -338,7 +338,7 @@ describe('the stream route through the real service', () => {
     expect(openKey).not.toBe(listed)
     const out = await h.get(openKey)
     expect(out.status).toBe(409)
-    expect(out.headers['x-camstack-reason-code']).toBe('clip-in-progress')
+    expect(out.headers['x-dominevo-reason-code']).toBe('clip-in-progress')
     expect(h.download).not.toHaveBeenCalled()
     const warn = h.logger.warns.find((l) => l.message.includes('still writing'))
     expect(warn?.extras.tags).toEqual({ deviceId: 107 })
@@ -349,7 +349,7 @@ describe('the stream route through the real service', () => {
     const h = await harness({ device: { isBattery: true, sleeping: true } })
     const out = await h.get('a'.repeat(40))
     expect(out.status).toBe(409)
-    expect(out.headers['x-camstack-reason-code']).toBe('sleeping')
+    expect(out.headers['x-dominevo-reason-code']).toBe('sleeping')
     expect(h.download).not.toHaveBeenCalled()
     const warn = h.logger.warns.find((l) => l.message.includes('sleeping camera'))
     expect(warn?.extras.tags).toEqual({ deviceId: 107 })

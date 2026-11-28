@@ -24,7 +24,7 @@ import {
   BaseAddon,
   errMsg,
   type ProviderRegistration,
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   RecordingStatusSchema,
 } from '@dominevo/types'
 import {
@@ -189,7 +189,7 @@ export class LivenessMonitorAddon extends BaseAddon<LivenessMonitorConfig> {
     // (D625).
     const recent = await this.ctx.api.recording.getAvailability.query({
       deviceId,
-      provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+      provider: RECORDING_SOURCE_DOMINEVO_ADDON,
       fromMs: nowMs - staleAfterMs,
       toMs: nowMs,
     })
@@ -199,7 +199,7 @@ export class LivenessMonitorAddon extends BaseAddon<LivenessMonitorConfig> {
     }
     const day = await this.ctx.api.recording.getAvailability.query({
       deviceId,
-      provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+      provider: RECORDING_SOURCE_DOMINEVO_ADDON,
       fromMs: nowMs - RECORDING_LOOKBACK_MS,
       toMs: nowMs,
     })

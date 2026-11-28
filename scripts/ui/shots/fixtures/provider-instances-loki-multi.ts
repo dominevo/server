@@ -28,7 +28,7 @@ export default defineFixtures({
               configured: true,
               formValues: {
                 url: 'http://loki.example.com:3100',
-                job: 'camstack',
+                job: 'dominevo',
                 password: SET,
               },
             },
@@ -39,7 +39,7 @@ export default defineFixtures({
               status: { state: 'ok' },
               formValues: {
                 url: 'http://loki-stg.example.com:3100',
-                job: 'camstack-stg',
+                job: 'dominevo-stg',
               },
             },
           ]

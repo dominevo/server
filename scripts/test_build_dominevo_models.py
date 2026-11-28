@@ -1,6 +1,6 @@
 """check_recipes in build-dominevo-models.py (D742, D743).
 
-Run: python3 -m unittest scripts/test_build_camstack_models.py
+Run: python3 -m unittest scripts/test_build_dominevo_models.py
 Needs only the standard library: the build script imports no backend at module
 level.
 """
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 _SCRIPT = Path(__file__).resolve().parent / 'build-dominevo-models.py'
-_spec = importlib.util.spec_from_file_location('build_camstack_models', _SCRIPT)
+_spec = importlib.util.spec_from_file_location('build_dominevo_models', _SCRIPT)
 assert _spec is not None and _spec.loader is not None
 bcm = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = bcm  # dataclasses resolve annotations through it
@@ -38,26 +38,26 @@ class CheckRecipesTest(unittest.TestCase):
         self.assertEqual(fp32, [])
 
     def test_an_fp32_coreml_export_is_refused(self) -> None:
-        bad = bcm.check_recipes((_recipe('camstack-yolov9m-320', checkpoint='yolov9m', half=False),))
+        bad = bcm.check_recipes((_recipe('dominevo-yolov9m-320', checkpoint='yolov9m', half=False),))
         self.assertEqual(len(bad), 1)
-        self.assertIn('camstack-yolov9m-320', bad[0])
+        self.assertIn('dominevo-yolov9m-320', bad[0])
         self.assertIn('FP16', bad[0])
 
     def test_an_fp32_yolo26_coreml_export_is_refused(self) -> None:
-        bad = bcm.check_recipes((_recipe('camstack-yolo26n', checkpoint='yolo26n', half=False),))
+        bad = bcm.check_recipes((_recipe('dominevo-yolo26n', checkpoint='yolo26n', half=False),))
         self.assertEqual(len(bad), 1)
 
     def test_a_flexible_yolo26_coreml_export_is_still_refused(self) -> None:
-        bad = bcm.check_recipes((_recipe('camstack-yolo26n-320', checkpoint='yolo26n', dynamic=True),))
+        bad = bcm.check_recipes((_recipe('dominevo-yolo26n-320', checkpoint='yolo26n', dynamic=True),))
         self.assertEqual(len(bad), 1)
         self.assertIn('static', bad[0])
 
     def test_a_flexible_fp16_yolov9_export_passes(self) -> None:
-        ok = _recipe('camstack-yolov9m-320', checkpoint='yolov9m', dynamic=True)
+        ok = _recipe('dominevo-yolov9m-320', checkpoint='yolov9m', dynamic=True)
         self.assertEqual(bcm.check_recipes((ok,)), [])
 
     def test_a_recipe_without_coreml_passes(self) -> None:
-        r = dataclasses.replace(_recipe('camstack-x', checkpoint='yolov9t', half=False), coreml=None)
+        r = dataclasses.replace(_recipe('dominevo-x', checkpoint='yolov9t', half=False), coreml=None)
         self.assertEqual(bcm.check_recipes((r,)), [])
 
     def test_an_adhoc_coreml_export_is_fp16(self) -> None:
@@ -84,7 +84,7 @@ class LocalCheckpointTest(unittest.TestCase):
         args = bcm.parse_args(['--checkpoint', str(self.pt), '--imgsz', '640'])
         recipe = bcm.adhoc_recipe(args)
         self.assertEqual(bcm.checkpoint_path(recipe), str(self.pt.resolve()))
-        self.assertEqual(recipe.name, 'camstack-custom-yolov9m-ft-640')
+        self.assertEqual(recipe.name, 'dominevo-custom-yolov9m-ft-640')
         self.assertEqual(bcm.check_recipes((recipe,)), [])
 
     def test_an_id_still_downloads_its_asset(self) -> None:
@@ -108,7 +108,7 @@ class LocalCheckpointTest(unittest.TestCase):
 
     def test_a_checkpoint_selects_the_adhoc_recipe(self) -> None:
         args = bcm.parse_args(['--checkpoint', str(self.pt)])
-        self.assertEqual([r.name for r in bcm.select(args)], ['camstack-custom-yolov9m-ft-640'])
+        self.assertEqual([r.name for r in bcm.select(args)], ['dominevo-custom-yolov9m-ft-640'])
 
 
 class ReuseOnnxTest(unittest.TestCase):
@@ -118,7 +118,7 @@ class ReuseOnnxTest(unittest.TestCase):
         import tempfile
         self._tmp = tempfile.TemporaryDirectory()
         self.out = Path(self._tmp.name)
-        self.recipe = next(r for r in bcm.RECIPES if r.name == 'camstack-yolov9m-640')
+        self.recipe = next(r for r in bcm.RECIPES if r.name == 'dominevo-yolov9m-640')
         self.calls: list[str] = []
         self._orig = (bcm.build_onnx, bcm.build_openvino)
         bcm.build_onnx = lambda recipe, out: self.calls.append('export') or (out / 'exported.onnx')

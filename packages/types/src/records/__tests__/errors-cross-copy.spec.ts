@@ -10,7 +10,7 @@ import {
 /** What another bundled copy of this module throws: not built by these classes. */
 function foreignRecordsError(code: string): Error {
   const foreign = new Error(`records/${code}: from the host`)
-  return Object.assign(foreign, { code, [Symbol.for('camstack.records-error')]: true })
+  return Object.assign(foreign, { code, [Symbol.for('dominevo.records-error')]: true })
 }
 
 describe('records errors across copies of @dominevo/types', () => {

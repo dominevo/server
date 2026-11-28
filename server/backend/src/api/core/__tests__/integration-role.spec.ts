@@ -51,7 +51,7 @@ describe('package manifests', () => {
       const file = join(packagesDir, dir, 'package.json')
       if (!existsSync(file)) continue
       const parsed: {
-        camstack?: {
+        dominevo?: {
           addons?: Array<{
             id: string
             integrationRole?: string
@@ -59,7 +59,7 @@ describe('package manifests', () => {
           }>
         }
       } = JSON.parse(readFileSync(file, 'utf8'))
-      for (const entry of parsed.camstack?.addons ?? []) {
+      for (const entry of parsed.dominevo?.addons ?? []) {
         const names = (entry.capabilities ?? []).map((c) => (typeof c === 'string' ? c : c.name))
         const dual =
           names.includes('integration-instances') &&

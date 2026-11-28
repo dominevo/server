@@ -4,7 +4,7 @@
  * DDL the plan lists; a spec compares `sqlite_master` with it.
  *
  * The opt-out table is configuration, not history: it names no database and so
- * lives in `camstack.db`, which the nightly backup carries.
+ * lives in `dominevo.db`, which the nightly backup carries.
  */
 import type { DeclareCollectionInput } from '@dominevo/types'
 import type { RollupTier } from '../time/bucket-time.js'
@@ -129,7 +129,7 @@ export const HISTORY_DECLARATIONS: readonly DeclareCollectionInput[] = [
   },
   {
     // Since when a device has been absent from EVERY successful device listing. Kept beside
-    // the opt-outs (camstack.db): a restart must neither reset it to now nor lose it.
+    // the opt-outs (dominevo.db): a restart must neither reset it to now nor lose it.
     namespace: HISTORY_NAMESPACE,
     collection: COLLECTIONS.departures,
     columns: [

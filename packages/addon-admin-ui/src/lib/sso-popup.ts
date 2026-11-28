@@ -21,10 +21,10 @@
 
 import { externalLinkNotice } from './sso-return'
 
-export const SSO_POPUP_MESSAGE = 'camstack:sso-return'
-export const SSO_POPUP_ACK = 'camstack:sso-ack'
+export const SSO_POPUP_MESSAGE = 'dominevo:sso-return'
+export const SSO_POPUP_ACK = 'dominevo:sso-ack'
 /** Window name: a second click reuses the open popup instead of stacking a new one. */
-export const SSO_POPUP_NAME = 'camstack-sso'
+export const SSO_POPUP_NAME = 'dominevo-sso'
 /** The admin-ui route the hub's SSO finish lands a popup on (`SSO_POPUP_COMPLETE_PATH`). */
 export const SSO_POPUP_COMPLETE_ROUTE = '/sso-complete'
 /** How long the popup waits for the opener's ack before completing in itself. */
@@ -157,11 +157,11 @@ export interface SsoChannel {
 }
 
 /** The `BroadcastChannel` name of {@link SsoChannel}. */
-export const SSO_POPUP_CHANNEL = 'camstack-sso'
+export const SSO_POPUP_CHANNEL = 'dominevo-sso'
 /** Popup → opener on the channel: the flow finished (no token in it). */
-export const SSO_POPUP_DONE = 'camstack:sso-done'
+export const SSO_POPUP_DONE = 'dominevo:sso-done'
 /** Opener → popup on the channel: taken — the popup may close. */
-export const SSO_POPUP_DONE_ACK = 'camstack:sso-done-ack'
+export const SSO_POPUP_DONE_ACK = 'dominevo:sso-done-ack'
 
 /** What the channel says: a login finished (session stored at this origin), or a link's outcome. */
 export type SsoDoneSignal =

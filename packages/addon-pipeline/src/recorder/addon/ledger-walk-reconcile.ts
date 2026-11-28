@@ -50,7 +50,7 @@
  *    re-plugged onto another port at 12:44 and the container wrote against a
  *    filesystem that was no longer there. The discriminator is the volume
  *    marker `PlacementService` already writes at the root
- *    (`.camstack-location`): it lives on the DISK, so a mount that went away
+ *    (`.dominevo-location`): it lives on the DISK, so a mount that went away
  *    takes it with it while leaving the mountpoint directory readable. The
  *    anchor is read before the pass and again before every hour that would
  *    forget anything — the "second read to agree in the destroying direction"

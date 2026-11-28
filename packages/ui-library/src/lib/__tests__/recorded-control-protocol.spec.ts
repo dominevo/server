@@ -1,5 +1,5 @@
 /**
- * Unit tests for the client-side `camstack-control` wire codec (R9).
+ * Unit tests for the client-side `dominevo-control` wire codec (R9).
  *
  * The shapes mirror the broker's `control-protocol.ts`
  * (packages/addon-pipeline/src/stream-broker/recorded/control-protocol.ts) —

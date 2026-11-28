@@ -5,7 +5,7 @@
  *
  * Cross-process events MUST travel exclusively through `ctx.eventBus`
  * (`getBrokerEventBus` / `createBrokerEventBus`). The files permitted to
- * construct `camstack.evt.*` topic strings or call `broker.broadcast` /
+ * construct `dominevo.evt.*` topic strings or call `broker.broadcast` /
  * `broker.emit` with such a topic are:
  *
  *   packages/kernel/src/moleculer/event-bus.ts
@@ -21,12 +21,12 @@
  *
  * Detection rules (line-based scan — simple and robust):
  *
- *   Rule 1 — camstack.evt. literal
- *     Flags any non-comment line that contains the string `camstack.evt.`.
+ *   Rule 1 — dominevo.evt. literal
+ *     Flags any non-comment line that contains the string `dominevo.evt.`.
  *     "Comment line" = a line whose trimmed content starts with `//` or `*`
  *     (the `*` catches JSDoc `* text` and block-comment ` * text` lines).
  *     Rationale: inline comments explaining that a module uses this prefix
- *     (e.g. "camstack.evt.<category>") are documentation and don't introduce
+ *     (e.g. "dominevo.evt.<category>") are documentation and don't introduce
  *     a raw topic construction. If a comment would confusingly contain the
  *     literal AND the file is otherwise clean, that is acceptable — we
  *     tolerate doc comments mentioning the prefix.
@@ -37,17 +37,17 @@
  *     Exempt: only the three files above are legitimate re-exporters of the
  *     constant itself.
  *
- *   Rule 3 — raw broker broadcast/emit with camstack.evt topic
+ *   Rule 3 — raw broker broadcast/emit with dominevo.evt topic
  *     Flags any line that contains `.broadcast(` or `.emit(` immediately
  *     followed (within the same line) by a string argument that starts with
- *     `'camstack.evt.` or `"camstack.evt.`.
+ *     `'dominevo.evt.` or `"dominevo.evt.`.
  *     This catches the most obvious form of hand-rolled cluster emit. The
  *     multi-line form (topic on a separate line) is already caught by Rule 1.
  *
  *   Rule 4 — clusterEventTopic identifier reference
  *     Flags any non-comment line that references the identifier
  *     `clusterEventTopic` outside the three exempt files.
- *     `clusterEventTopic(category)` builds a `camstack.evt.*` topic from a
+ *     `clusterEventTopic(category)` builds a `dominevo.evt.*` topic from a
  *     non-literal argument, bypassing Rules 1–3. Cross-process events MUST
  *     travel through `ctx.eventBus` — never via a hand-built topic regardless
  *     of how the topic string is constructed.
@@ -61,7 +61,7 @@ const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
 
 // ---------------------------------------------------------------------------
 // Files that are exempt from ALL checks. These are the ONLY files permitted
-// to reference EVENT_TOPIC_PREFIX or construct camstack.evt.* topics:
+// to reference EVENT_TOPIC_PREFIX or construct dominevo.evt.* topics:
 //
 //   1. event-bus.ts — owns the event-bus implementation and transport layer
 //   2. addon-context-factory.ts — re-exports EVENT_TOPIC_PREFIX in kernel API
@@ -114,13 +114,13 @@ function checkFile(filePath: string): readonly Violation[] {
     const raw = lines[i]!
     const lineNo = i + 1
 
-    // Rule 1: camstack.evt. literal on a non-comment line.
-    if (!isCommentLine(raw) && raw.includes('camstack.evt.')) {
+    // Rule 1: dominevo.evt. literal on a non-comment line.
+    if (!isCommentLine(raw) && raw.includes('dominevo.evt.')) {
       violations.push({
         file: filePath,
         line: lineNo,
         content: raw.trim(),
-        reason: 'contains raw `camstack.evt.` topic prefix — use ctx.eventBus instead (D11)',
+        reason: 'contains raw `dominevo.evt.` topic prefix — use ctx.eventBus instead (D11)',
       })
     }
 
@@ -135,10 +135,10 @@ function checkFile(filePath: string): readonly Violation[] {
       })
     }
 
-    // Rule 3: broker.broadcast / broker.emit with a camstack.evt topic string on the same line.
+    // Rule 3: broker.broadcast / broker.emit with a dominevo.evt topic string on the same line.
     if (
       (raw.includes('.broadcast(') || raw.includes('.emit(')) &&
-      (raw.includes("'camstack.evt.") || raw.includes('"camstack.evt.'))
+      (raw.includes("'dominevo.evt.") || raw.includes('"dominevo.evt.'))
     ) {
       // Avoid double-reporting if Rule 1 already flagged this line.
       const alreadyFlagged = violations.some((v) => v.file === filePath && v.line === lineNo)
@@ -148,13 +148,13 @@ function checkFile(filePath: string): readonly Violation[] {
           line: lineNo,
           content: raw.trim(),
           reason:
-            'raw broker.broadcast/emit with a `camstack.evt.*` topic — use ctx.eventBus instead (D11)',
+            'raw broker.broadcast/emit with a `dominevo.evt.*` topic — use ctx.eventBus instead (D11)',
         })
       }
     }
 
     // Rule 4: clusterEventTopic identifier reference on a non-comment line.
-    // clusterEventTopic(category) constructs a camstack.evt.* topic from a non-literal
+    // clusterEventTopic(category) constructs a dominevo.evt.* topic from a non-literal
     // argument, bypassing Rules 1–3. Cross-process events must go through ctx.eventBus,
     // never via a hand-built topic — regardless of how the topic string is constructed.
     if (!isCommentLine(raw) && raw.includes('clusterEventTopic')) {
@@ -219,7 +219,7 @@ for (const filePath of allFiles) {
 if (allViolations.length === 0) {
   // eslint-disable-next-line no-console
   console.log(
-    '  \x1b[32m✔\x1b[0m event-bus usage guard passed — no hand-rolled camstack.evt topics found',
+    '  \x1b[32m✔\x1b[0m event-bus usage guard passed — no hand-rolled dominevo.evt topics found',
   )
   process.exit(0)
 }
@@ -228,7 +228,7 @@ if (allViolations.length === 0) {
 console.error('\n\x1b[31m✘ event-bus usage violations detected:\x1b[0m')
 // eslint-disable-next-line no-console
 console.error(
-  '  Cross-process events must be emitted through ctx.eventBus (getBrokerEventBus /\n  createBrokerEventBus). Never construct `camstack.evt.*` topics by hand. (D11)\n',
+  '  Cross-process events must be emitted through ctx.eventBus (getBrokerEventBus /\n  createBrokerEventBus). Never construct `dominevo.evt.*` topics by hand. (D11)\n',
 )
 for (const v of allViolations) {
   // eslint-disable-next-line no-console

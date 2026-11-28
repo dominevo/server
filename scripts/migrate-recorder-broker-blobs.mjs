@@ -40,8 +40,8 @@
  *
  * ## Running it
  *
- *   node scripts/migrate-recorder-broker-blobs.mjs <path-to-camstack.db>
- *   node scripts/migrate-recorder-broker-blobs.mjs <path-to-camstack.db> --apply
+ *   node scripts/migrate-recorder-broker-blobs.mjs <path-to-dominevo.db>
+ *   node scripts/migrate-recorder-broker-blobs.mjs <path-to-dominevo.db> --apply
  *
  * Without `--apply` it opens the file READ-ONLY, reports exactly what it would
  * write, and touches nothing.
@@ -315,7 +315,7 @@ function main() {
   const apply = args.includes('--apply')
   const dbPath = args.find((a) => !a.startsWith('--'))
   if (!dbPath) {
-    fail('usage: migrate-recorder-broker-blobs.mjs <path-to-camstack.db> [--apply]')
+    fail('usage: migrate-recorder-broker-blobs.mjs <path-to-dominevo.db> [--apply]')
   }
   const resolved = path.resolve(dbPath)
   if (!existsSync(resolved)) fail(`no such file: ${resolved}`)

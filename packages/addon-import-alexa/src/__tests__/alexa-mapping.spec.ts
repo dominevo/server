@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { mapAlexaCapabilitiesToCamStack } from '../alexa-domain-mapping.js'
+import { mapAlexaCapabilitiesToDominevo } from '../alexa-domain-mapping.js'
 import { buildAlexaApplianceCandidate, mappableAppliance } from '../alexa-discovery.js'
 import { settingsToAlexaConnection, connectionToCredentials } from '../config.js'
 import {
@@ -21,28 +21,28 @@ import { mapCommandToAlexaAction } from '../alexa-command-map.js'
 import { StubAlexaClient } from '../alexa-client.js'
 import type { AlexaCommand } from '../alexa-client.js'
 
-describe('mapAlexaCapabilitiesToCamStack', () => {
+describe('mapAlexaCapabilitiesToDominevo', () => {
   it('maps single Alexa interfaces to their caps + device type', () => {
-    expect(mapAlexaCapabilitiesToCamStack(['Alexa.PowerController'])).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(['Alexa.PowerController'])).toEqual({
       deviceType: DeviceType.Switch,
       capabilities: ['switch'],
     })
-    expect(mapAlexaCapabilitiesToCamStack(['Alexa.LockController'])).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(['Alexa.LockController'])).toEqual({
       deviceType: DeviceType.Lock,
       capabilities: ['lock-control'],
     })
-    expect(mapAlexaCapabilitiesToCamStack(['Alexa.ThermostatController'])).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(['Alexa.ThermostatController'])).toEqual({
       deviceType: DeviceType.Climate,
       capabilities: ['climate-control'],
     })
-    expect(mapAlexaCapabilitiesToCamStack(['Alexa.ContactSensor'])).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(['Alexa.ContactSensor'])).toEqual({
       deviceType: DeviceType.Sensor,
       capabilities: ['contact'],
     })
   })
 
   it('unions a multi-interface colour bulb into several caps', () => {
-    const mapping = mapAlexaCapabilitiesToCamStack([
+    const mapping = mapAlexaCapabilitiesToDominevo([
       'Alexa.PowerController',
       'Alexa.BrightnessController',
       'Alexa.ColorController',
@@ -52,7 +52,7 @@ describe('mapAlexaCapabilitiesToCamStack', () => {
   })
 
   it('dedupes Color + ColorTemperature to a single color cap', () => {
-    const mapping = mapAlexaCapabilitiesToCamStack([
+    const mapping = mapAlexaCapabilitiesToDominevo([
       'Alexa.ColorController',
       'Alexa.ColorTemperatureController',
     ])
@@ -60,14 +60,14 @@ describe('mapAlexaCapabilitiesToCamStack', () => {
   })
 
   it('returns an empty mapping for unrecognised interfaces', () => {
-    const mapping = mapAlexaCapabilitiesToCamStack(['Alexa.Speaker', 'Alexa.Unknown'])
+    const mapping = mapAlexaCapabilitiesToDominevo(['Alexa.Speaker', 'Alexa.Unknown'])
     expect(mapping.capabilities).toEqual([])
     expect(mapping.deviceType).toBe(DeviceType.Generic)
   })
 
   it('is order-independent in cap output', () => {
-    const a = mapAlexaCapabilitiesToCamStack(['Alexa.ColorController', 'Alexa.PowerController'])
-    const b = mapAlexaCapabilitiesToCamStack(['Alexa.PowerController', 'Alexa.ColorController'])
+    const a = mapAlexaCapabilitiesToDominevo(['Alexa.ColorController', 'Alexa.PowerController'])
+    const b = mapAlexaCapabilitiesToDominevo(['Alexa.PowerController', 'Alexa.ColorController'])
     expect(a.capabilities).toEqual(b.capabilities)
   })
 })
@@ -182,13 +182,13 @@ describe('decodeSmarthomeDevices', () => {
     })
   })
 
-  it('maps onto camstack caps end-to-end via the domain mapping', () => {
+  it('maps onto dominevo caps end-to-end via the domain mapping', () => {
     const [bulb, lock] = decodeSmarthomeDevices(body)
-    expect(mapAlexaCapabilitiesToCamStack(bulb!.interfaces)).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(bulb!.interfaces)).toEqual({
       deviceType: DeviceType.Light,
       capabilities: ['switch', 'brightness'],
     })
-    expect(mapAlexaCapabilitiesToCamStack(lock!.interfaces)).toEqual({
+    expect(mapAlexaCapabilitiesToDominevo(lock!.interfaces)).toEqual({
       deviceType: DeviceType.Lock,
       capabilities: ['lock-control'],
     })

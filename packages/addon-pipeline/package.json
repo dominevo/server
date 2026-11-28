@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "pipeline",
     "detection",
     "motion",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-pipeline"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -61,7 +61,7 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "camstack": {
+  "dominevo": {
     "displayName": "Pipeline",
     "bundle": {
       "displayName": "Pipeline",

@@ -3,7 +3,7 @@
  *
  * A hub on the LAN serves a self-signed (or privately issued) certificate. The
  * CLI never switches verification off: it trusts the PEM the operator pinned
- * for THAT hub (`~/.camstack/<host>_<port>.ca.pem`, or `$DOMINEVO_HUB_CA_FILE`),
+ * for THAT hub (`~/.dominevo/<host>_<port>.ca.pem`, or `$DOMINEVO_HUB_CA_FILE`),
  * through the same `resolveHubTls` / `createHubAgent` the MCP and `develop`
  * use (D835). A hub with a publicly trusted certificate needs no pin.
  *
@@ -24,7 +24,7 @@ export interface HubRequestOptions {
   readonly headers?: Readonly<Record<string, string>>
   readonly body?: string | Buffer
   readonly timeoutMs?: number
-  /** Where pinned CAs live; defaults to `~/.camstack`. */
+  /** Where pinned CAs live; defaults to `~/.dominevo`. */
   readonly sessionDir?: string
   /** Environment for `DOMINEVO_HUB_CA_FILE`; defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build `camstack-bench-v1` — the public clip the node benchmark measures on.
+# Build `dominevo-bench-v1` — the public clip the node benchmark measures on.
 #
 # A ~2 min composite of CC BY / CC0 / public-domain footage only (no stock
 # libraries): MEVA (Kitware / IARPA DIVA, CC BY 4.0) for people, faces,
@@ -9,13 +9,13 @@
 # plate detection + OCR have a known text and no personal data.
 #
 # Output (in $OUT, default ./out):
-#   camstack-bench-v1-h264-1080p.mp4   1920x1080, 15 fps, H.264 High, no
+#   dominevo-bench-v1-h264-1080p.mp4   1920x1080, 15 fps, H.264 High, no
 #                                      B-frames, 2 s closed GOP, fragmented MP4
-#   camstack-bench-v1-h265-1080p.mp4   the same in H.265 (hvc1)
+#   dominevo-bench-v1-h265-1080p.mp4   the same in H.265 (hvc1)
 #   SHA256SUMS                         pin the h264 hash in
 #     packages/addon-pipeline/src/pipeline-runner/node-bench/bench-frames.ts
 #     (BENCH_CLIP.sha256) after uploading to the HF dataset repo
-#     Dominevo/dominevo-bench-clips under camstack-bench-v1/.
+#     Dominevo/dominevo-bench-clips under dominevo-bench-v1/.
 # NOTICE.md and bench-manifest.json next to this script ship with the files.
 #
 # Needs: ffmpeg (libx264, libx265, drawtext), curl. Network: the public MEVA
@@ -34,7 +34,7 @@ done
 mkdir -p "$OUT" "$WORK"
 
 MEVA=https://mevadata-public-01.s3.amazonaws.com/drops-123-r13
-UA="camstack-bench-clip/1 (https://github.com/dominevo/server)"
+UA="dominevo-bench-clip/1 (https://github.com/dominevo/server)"
 FPS=15
 # Every segment: 1920x1080 (scaled to fit, padded), 15 fps, no audio.
 NORM="scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=$FPS,format=yuv420p,setsar=1"
@@ -104,8 +104,8 @@ ffmpeg -v error -y -f concat -safe 0 -i "$WORK/list.txt" -c copy "$WORK/master.m
 GOP=$((FPS * 2))
 ffmpeg -v error -y -i "$WORK/master.mp4" -an -c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p \
   -bf 0 -g $GOP -keyint_min $GOP -sc_threshold 0 -b:v 4M -maxrate 4M -bufsize 8M \
-  -movflags +frag_keyframe+empty_moov+default_base_moof "$OUT/camstack-bench-v1-h264-1080p.mp4"
+  -movflags +frag_keyframe+empty_moov+default_base_moof "$OUT/dominevo-bench-v1-h264-1080p.mp4"
 ffmpeg -v error -y -i "$WORK/master.mp4" -an -c:v libx265 -tag:v hvc1 \
   -x265-params "keyint=$GOP:min-keyint=$GOP:scenecut=0:bframes=0:log-level=error" -b:v 2M \
-  -movflags +frag_keyframe+empty_moov+default_base_moof "$OUT/camstack-bench-v1-h265-1080p.mp4"
-(cd "$OUT" && shasum -a 256 camstack-bench-v1-*.mp4 >SHA256SUMS && cat SHA256SUMS)
+  -movflags +frag_keyframe+empty_moov+default_base_moof "$OUT/dominevo-bench-v1-h265-1080p.mp4"
+(cd "$OUT" && shasum -a 256 dominevo-bench-v1-*.mp4 >SHA256SUMS && cat SHA256SUMS)

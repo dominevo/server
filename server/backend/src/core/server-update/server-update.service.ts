@@ -95,7 +95,7 @@ export class ServerUpdateService extends RootUpdateService {
       options.dataDir ??
         options.env?.['DOMINEVO_DATA'] ??
         process.env['DOMINEVO_DATA'] ??
-        'camstack-data',
+        'dominevo-data',
     )
     // Resolved before `super` so the base class can stamp `tags.nodeId` on
     // every line it emits — `this.nodeId` below is the same value, kept for

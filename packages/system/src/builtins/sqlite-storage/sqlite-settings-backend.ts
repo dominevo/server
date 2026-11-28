@@ -91,7 +91,7 @@ interface DeclaredCollection {
   readonly keyColumns: readonly string[]
 }
 
-/** How one file of the engine is opened. All optional: the defaults are `camstack.db`'s. */
+/** How one file of the engine is opened. All optional: the defaults are `dominevo.db`'s. */
 export interface SqliteSettingsBackendOptions {
   /** Which file this is — names it in log lines. Default `settings`. */
   readonly databaseId?: DataStoreDatabase

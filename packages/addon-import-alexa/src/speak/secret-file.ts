@@ -48,7 +48,7 @@ export async function withSpeakSecretFiles(
   input: SpeakSecretInput,
   body: (paths: SpeakSecretPaths) => Promise<void>,
 ): Promise<SpeakSecretResult> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-alexa-'))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-alexa-'))
   const paths: SpeakSecretPaths = {
     dir,
     refreshTokenPath: path.join(dir, 'refresh-token'),

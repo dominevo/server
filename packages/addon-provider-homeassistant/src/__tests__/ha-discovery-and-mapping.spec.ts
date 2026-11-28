@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType, DeviceRole, DeviceFeature } from '@dominevo/types'
 import { HaDiscoveredDeviceSchema } from '../ha-discovery-types.js'
-import { mapHaEntityToCamStack, inferParentDeviceType } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo, inferParentDeviceType } from '../ha-domain-mapping.js'
 
 describe('ha-discovery data shape', () => {
   it('discovered device schema accepts a typical Aqara plug record', () => {
@@ -85,10 +85,10 @@ describe('ha-discovery data shape', () => {
   })
 })
 
-describe('mapHaEntityToCamStack — domain mapping table', () => {
+describe('mapHaEntityToDominevo — domain mapping table', () => {
   describe('switch family', () => {
     it('switch with device_class outlet → Switch with the Outlet role (D875)', () => {
-      const m = mapHaEntityToCamStack({ domain: 'switch', deviceClass: 'outlet', attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'switch', deviceClass: 'outlet', attributes: {} })
       expect(m).toEqual({
         deviceType: DeviceType.Switch,
         role: DeviceRole.Outlet,
@@ -97,12 +97,12 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('switch.* → DeviceType.Switch + cap switch', () => {
-      const m = mapHaEntityToCamStack({ domain: 'switch', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'switch', deviceClass: null, attributes: {} })
       expect(m).toEqual({ deviceType: DeviceType.Switch, role: null, capabilities: ['switch'] })
     })
 
     it('input_boolean → DeviceType.Switch + role BinaryHelper', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'input_boolean',
         deviceClass: null,
         attributes: {},
@@ -113,7 +113,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('light', () => {
     it('dumb on/off light → switch only', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'light',
         deviceClass: null,
         attributes: { supported_color_modes: ['onoff'] },
@@ -123,7 +123,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('dimmer (brightness mode) → switch + brightness', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'light',
         deviceClass: null,
         attributes: { supported_color_modes: ['brightness'] },
@@ -132,7 +132,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('CCT bulb (color_temp) → switch + brightness + color + LightColorMired flag', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'light',
         deviceClass: null,
         attributes: { supported_color_modes: ['color_temp'] },
@@ -142,7 +142,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('full Hue (rgb + hs + color_temp) → all three color flags', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'light',
         deviceClass: null,
         attributes: { supported_color_modes: ['rgb', 'hs', 'color_temp'] },
@@ -159,7 +159,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('cover', () => {
     it('basic cover → no position/tilt flags', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'cover',
         deviceClass: 'window',
         attributes: { supported_features: 0 },
@@ -169,7 +169,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('positionable cover (SET_POSITION=4) → CoverPositionable flag', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'cover',
         deviceClass: 'window',
         attributes: { supported_features: 4 },
@@ -179,7 +179,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
     it('the cover KIND (role) follows the HA device_class (D869)', () => {
       const roleOf = (deviceClass: string | null) =>
-        mapHaEntityToCamStack({ domain: 'cover', deviceClass, attributes: {} })?.role
+        mapHaEntityToDominevo({ domain: 'cover', deviceClass, attributes: {} })?.role
       expect(roleOf('blind')).toBe(DeviceRole.CoverBlind)
       expect(roleOf('shade')).toBe(DeviceRole.CoverBlind)
       expect(roleOf('shutter')).toBe(DeviceRole.CoverShutter)
@@ -195,7 +195,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
     it('STOP (8) → CoverStoppable; a cover without the STOP bit does not declare it', () => {
       const featuresOf = (sf: number) =>
-        mapHaEntityToCamStack({
+        mapHaEntityToDominevo({
           domain: 'cover',
           deviceClass: 'blind',
           attributes: { supported_features: sf },
@@ -207,7 +207,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('positionable + tilt (4 | 128 = 132) → both flags', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'cover',
         deviceClass: 'blind',
         attributes: { supported_features: 132 },
@@ -220,12 +220,12 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('lock', () => {
     it('basic lock → no PIN flag', () => {
-      const m = mapHaEntityToCamStack({ domain: 'lock', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'lock', deviceClass: null, attributes: {} })
       expect(m?.features).toEqual([])
     })
 
     it('lock with supported_features=1 (OPEN bit) → LockOpen flag', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'lock',
         deviceClass: null,
         attributes: { supported_features: 1 },
@@ -234,7 +234,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('lock with supported_features=0 → no LockOpen flag', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'lock',
         deviceClass: null,
         attributes: { supported_features: 0 },
@@ -243,7 +243,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     })
 
     it('lock with PIN + OPEN (supported_features=1 + code_format) → only LockOpen (PIN is slice state)', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'lock',
         deviceClass: null,
         attributes: { supported_features: 1, code_format: '^\\d{4}$' },
@@ -254,7 +254,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('fan', () => {
     it('full ceiling fan (1|2|4|8 = 15) → speed + osc + direction + preset', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'fan',
         deviceClass: null,
         attributes: { supported_features: 15 },
@@ -273,7 +273,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('climate', () => {
     it('dual-setpoint thermostat (TARGET_TEMPERATURE_RANGE=2) → ClimateDualSetpoint', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'climate',
         deviceClass: null,
         attributes: { supported_features: 2 },
@@ -284,7 +284,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('media_player', () => {
     it('Sonos-like (2|4|32|512|2048 = 2598) → seek + volume + next + play_media + select_source', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'media_player',
         deviceClass: null,
         attributes: { supported_features: 2598 },
@@ -324,13 +324,13 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
       role,
       cap,
     }) => {
-      const m = mapHaEntityToCamStack({ domain: 'sensor', deviceClass, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'sensor', deviceClass, attributes: {} })
       expect(m?.role).toBe(role)
       expect(m?.capabilities).toEqual([cap])
     })
 
     it('unknown device_class falls back to numeric-sensor', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'sensor',
         deviceClass: 'unknown_thing',
         attributes: {},
@@ -343,7 +343,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
       // Free-text HA sensors (IP address, SSID, firmware version, status text)
       // have device_class=null. Number(stringState) = NaN — must map to
       // enum-sensor so the raw string value is stored and rendered verbatim.
-      const m = mapHaEntityToCamStack({ domain: 'sensor', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'sensor', deviceClass: null, attributes: {} })
       expect(m?.role).toBe(DeviceRole.EnumSensor)
       expect(m?.capabilities).toEqual(['enum-sensor'])
     })
@@ -351,7 +351,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     it('null device_class + °C unit → temperature-sensor (helper/statistics)', () => {
       // HA `daily` / template helpers often omit device_class but still expose
       // unit_of_measurement °C — adopt as TemperatureSensor, not free-text enum.
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'sensor',
         deviceClass: null,
         attributes: { unit_of_measurement: '°C' },
@@ -362,7 +362,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
     it('null device_class + bare % unit stays enum-sensor (ambiguous)', () => {
       // `%` is shared by battery / humidity / many helpers — do not guess.
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'sensor',
         deviceClass: null,
         attributes: { unit_of_measurement: '%' },
@@ -374,7 +374,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     it('temperature device_class → numeric-sensor (not enum-sensor)', () => {
       // Regression guard: numeric device_class values must still map to
       // numeric-sensor/specialized caps despite the null→enum-sensor change.
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'sensor',
         deviceClass: 'temperature',
         attributes: {},
@@ -402,13 +402,13 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
       role,
       cap,
     }) => {
-      const m = mapHaEntityToCamStack({ domain: 'binary_sensor', deviceClass, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'binary_sensor', deviceClass, attributes: {} })
       expect(m?.role).toBe(role)
       expect(m?.capabilities).toEqual([cap])
     })
 
     it('unknown device_class falls back to binary cap + BinarySensor role', () => {
-      const m = mapHaEntityToCamStack({
+      const m = mapHaEntityToDominevo({
         domain: 'binary_sensor',
         deviceClass: null,
         attributes: {},
@@ -420,35 +420,35 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
 
   describe('control / script / automation / notifier / presence', () => {
     it('input_number → NumericControl', () => {
-      const m = mapHaEntityToCamStack({ domain: 'input_number', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'input_number', deviceClass: null, attributes: {} })
       expect(m?.role).toBe(DeviceRole.NumericControl)
       expect(m?.capabilities).toEqual(['control'])
     })
 
     it('select → SelectControl', () => {
-      const m = mapHaEntityToCamStack({ domain: 'select', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'select', deviceClass: null, attributes: {} })
       expect(m?.role).toBe(DeviceRole.SelectControl)
     })
 
     it('script → script-runner', () => {
-      const m = mapHaEntityToCamStack({ domain: 'script', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'script', deviceClass: null, attributes: {} })
       expect(m?.capabilities).toEqual(['script-runner'])
     })
 
     it('automation → automation-control', () => {
-      const m = mapHaEntityToCamStack({ domain: 'automation', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'automation', deviceClass: null, attributes: {} })
       expect(m?.capabilities).toEqual(['automation-control'])
     })
 
     it('notify → notifier cap + GenericNotifier role', () => {
-      const m = mapHaEntityToCamStack({ domain: 'notify', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'notify', deviceClass: null, attributes: {} })
       expect(m?.role).toBe(DeviceRole.GenericNotifier)
       expect(m?.capabilities).toEqual(['notifier'])
     })
 
     it('person / device_tracker → presence', () => {
-      const p = mapHaEntityToCamStack({ domain: 'person', deviceClass: null, attributes: {} })
-      const t = mapHaEntityToCamStack({
+      const p = mapHaEntityToDominevo({ domain: 'person', deviceClass: null, attributes: {} })
+      const t = mapHaEntityToDominevo({
         domain: 'device_tracker',
         deviceClass: null,
         attributes: {},
@@ -464,7 +464,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
     // stream-broker out of the picture for snapshot-only sources like a vacuum
     // map. Same shape as the `image.*` domain.
     it('camera → Image device with the image cap (no stream broker)', () => {
-      const m = mapHaEntityToCamStack({ domain: 'camera', deviceClass: null, attributes: {} })
+      const m = mapHaEntityToDominevo({ domain: 'camera', deviceClass: null, attributes: {} })
       expect(m).not.toBeNull()
       expect(m?.deviceType).toBe(DeviceType.Image)
       expect(m?.capabilities).toContain('image')
@@ -475,7 +475,7 @@ describe('mapHaEntityToCamStack — domain mapping table', () => {
   describe('unsupported domains', () => {
     it('unknown domain → null', () => {
       expect(
-        mapHaEntityToCamStack({
+        mapHaEntityToDominevo({
           domain: 'climate_remote_control',
           deviceClass: null,
           attributes: {},

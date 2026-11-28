@@ -3,7 +3,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 import { DeviceType } from '../device/device-type.js'
 import { IrTimingsSchema, TransmitSettingsSchema } from '../ir/ir-timings.js'
 import { IrNativeCodeSchema, IrNativeFormatSchema } from '../ir/native.js'
-import { readErrorI18n } from '../i18n/camstack-error.js'
+import { readErrorI18n } from '../i18n/dominevo-error.js'
 import { t } from '../device/cap-vocabulary/l10n.js'
 
 /** The setting keys a transmitter may declare as settable (`getInfo.settable`). */

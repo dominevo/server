@@ -28,7 +28,7 @@
  *   REGISTERED — every `<x>Capability` identifier that appears inside an object
  *                literal that also has a `provider:` key. That is the
  *                `ProviderRegistration` shape and nothing else uses it.
- *   DECLARED   — every name in every `camstack.addons[].capabilities[]` of that
+ *   DECLARED   — every name in every `dominevo.addons[].capabilities[]` of that
  *                package's `package.json`.
  *
  * A REGISTERED capability declared by NO manifest in the package is a violation.
@@ -133,7 +133,7 @@ function registeredIdentifiers(source: string): ReadonlySet<string> {
 
 function declaredCapabilities(pkg: Record<string, unknown>): ReadonlySet<string> {
   const declared = new Set<string>()
-  const addons = asRecord(pkg['camstack'])?.['addons']
+  const addons = asRecord(pkg['dominevo'])?.['addons']
   if (!Array.isArray(addons)) return declared
   for (const rawAddon of addons) {
     const addon = asRecord(rawAddon)
@@ -156,7 +156,7 @@ function checkPackage(
   const pkgJsonPath = path.join(pkgDir, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) return
   const pkg = readJson(pkgJsonPath)
-  const addons = asRecord(pkg['camstack'])?.['addons']
+  const addons = asRecord(pkg['dominevo'])?.['addons']
   if (!Array.isArray(addons) || addons.length === 0) return
 
   const pkgName = typeof pkg['name'] === 'string' ? pkg['name'] : path.basename(pkgDir)

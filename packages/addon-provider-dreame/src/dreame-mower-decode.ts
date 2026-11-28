@@ -11,7 +11,7 @@ import type { ConsumableItem, DeviceFault, ErrorStatus, LawnMowerActivity } from
 
 /**
  * Pure decode helper for the Dreame mower. Translate the library's
- * {@link MowerStatus} enum (siid 2 piid 1) into the camstack
+ * {@link MowerStatus} enum (siid 2 piid 1) into the dominevo
  * `lawn-mower-control` canonical activity (`idle` / `mowing` / `paused` /
  * `docked` / `error`). Unit-tested in isolation.
  *

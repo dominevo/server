@@ -123,7 +123,7 @@ async function makeRig(): Promise<Rig> {
   const lines: LoggedLine[] = []
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     captureLogger(lines),
     null,
     null,

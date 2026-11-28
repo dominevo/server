@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "gree",
     "air-conditioner",
     "hvac",
@@ -19,7 +19,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-gree"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -32,7 +32,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Gree Provider",
     "addons": [
       {

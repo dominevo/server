@@ -19,8 +19,8 @@
  *
  * ## "Not yet" and "never" are two answers (D563)
  *
- * The 204 carries a CODE (`x-camstack-reason-code`), the camera's own PROSE
- * (`x-camstack-reason`) and a DISPOSITION (`x-camstack-disposition`). Only the
+ * The 204 carries a CODE (`x-dominevo-reason-code`), the camera's own PROSE
+ * (`x-dominevo-reason`) and a DISPOSITION (`x-dominevo-disposition`). Only the
  * disposition decides whether the tile comes back — this file does not
  * classify codes, because a client that pattern-matches a server's words
  * drifts the first time a word changes, and it already had: the route sends

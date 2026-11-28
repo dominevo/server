@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Standalone in-process node-av decoder addon for Dominevo",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "decoder",
     "node-av",
     "pipeline"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-decoder-nodeav"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -29,7 +29,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Video Decoder",
     "system": false,
     "addons": [

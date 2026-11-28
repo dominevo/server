@@ -83,7 +83,7 @@ describe('buildRegistrationDescriptor — custom type', () => {
       source: { kind: 'upload', filename: 'weird-model.onnx', sizeMB: 12 },
     })
     expect(d.stepId).toBe('object-detection')
-    expect(d.entry.formats.onnx?.url).toBe('camstack-local://my-model/weird-model.onnx')
+    expect(d.entry.formats.onnx?.url).toBe('dominevo-local://my-model/weird-model.onnx')
     expect(d.entry.formats.onnx?.runtimes).toEqual(['python'])
     expect(d.entry.postprocessor).toBe('yolonas')
     expect(d.entry.provider).toBe('custom')

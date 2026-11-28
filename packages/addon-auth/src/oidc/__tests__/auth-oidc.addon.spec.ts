@@ -195,7 +195,7 @@ const VIEWER_PROVIDER = {
   issuerUrl: 'https://idp.example.com',
   clientId: 'cs-client-1',
   clientSecret: 'cs-secret-1',
-  redirectUri: 'https://camstack.example.com/addon/auth-oidc/acme/callback',
+  redirectUri: 'https://dominevo.example.com/addon/auth-oidc/acme/callback',
   scopes: 'openid profile email',
   usernameClaim: 'preferred_username' as const,
   defaultRole: 'appConnections' as const,
@@ -415,7 +415,7 @@ describe('AuthOidcAddon — buildLoginUrl', () => {
     expect(parsed.searchParams.get('code_challenge')).toBeTruthy()
     expect(parsed.searchParams.get('nonce')).toBeTruthy()
     expect(parsed.searchParams.get('redirect_uri')).toBe(
-      'https://camstack.example.com/addon/auth-oidc/acme/callback',
+      'https://dominevo.example.com/addon/auth-oidc/acme/callback',
     )
   })
 
@@ -1126,7 +1126,7 @@ describe('AuthOidcAddon — route handlers', () => {
     expect(captured.status).toBe(302)
     const loc = captured.headers.get('location')!
     // Absolute, on the pinned redirect URI's origin (D791).
-    expect(loc).toMatch(/^https:\/\/camstack\.example\.com\/api\/auth\/sso\/finish\?bridge=/)
+    expect(loc).toMatch(/^https:\/\/dominevo\.example\.com\/api\/auth\/sso\/finish\?bridge=/)
     expect(ssoBridge!.signBridgeToken).toHaveBeenCalledTimes(1)
     const signCall = ssoBridge!.signBridgeToken.mock.calls[0]?.[0]
     expect(signCall.claims).toEqual({
@@ -1144,7 +1144,7 @@ describe('AuthOidcAddon — route handlers', () => {
 
   describe('the bridge is bound to the browser that started the sign-in', () => {
     function stateCookieOf(setCookie: string | undefined): string {
-      const match = /camstack_sso_state=([^;]+)/.exec(setCookie ?? '')
+      const match = /dominevo_sso_state=([^;]+)/.exec(setCookie ?? '')
       if (match === null || match[1] === undefined) throw new Error('no state cookie set')
       return match[1]
     }
@@ -1727,9 +1727,9 @@ describe('AuthOidcAddon — native app flow (D858)', () => {
     const params = new URL(location).searchParams
     expect(params.get('state')).toMatch(/^a\.[A-Za-z0-9_-]+$/)
     expect(params.get('code_challenge')).not.toBe(CHALLENGE)
-    expect(location).not.toContain('camstack://')
+    expect(location).not.toContain('dominevo://')
     expect(location).not.toContain('app-state-0123456789')
-    expect(res.headers.get('set-cookie')).toContain('camstack_sso_state=')
+    expect(res.headers.get('set-cookie')).toContain('dominevo_sso_state=')
   })
 
   it.each([
@@ -1740,8 +1740,8 @@ describe('AuthOidcAddon — native app flow (D858)', () => {
     ['a state with markup', { state: '<script>' }],
     ['an unknown purpose', { purpose: 'renew' }],
     ['a foreign redirect', { redirect: 'https://evil.example/cb' }],
-    ['a redirect with a rider', { redirect: 'camstack://auth-callback?x=1' }],
-    ['a look-alike scheme', { redirect: 'camstack.evil://auth-callback' }],
+    ['a redirect with a rider', { redirect: 'dominevo://auth-callback?x=1' }],
+    ['a look-alike scheme', { redirect: 'dominevo.evil://auth-callback' }],
     ['a link intent', { link: 'abcdefghijklmnopqrstuvwx' }],
     ['a popup', { popup: '1' }],
   ])('an app start with %s is refused with a page, before anything is stored', async (_n, patch) => {
@@ -1765,7 +1765,7 @@ describe('AuthOidcAddon — native app flow (D858)', () => {
   it('accepts the dev client scheme when the app names it', async () => {
     stubIdp()
     const { start, callback, ssoBridge } = await boot()
-    const started = await start({ ...APP_QUERY, redirect: 'camstack.dev:///auth-callback' })
+    const started = await start({ ...APP_QUERY, redirect: 'dominevo.dev:///auth-callback' })
     expect(started.status).toBe(302)
     const authorize = new URL(started.headers.get('location')!)
     joseMock.jwtVerify.mockResolvedValueOnce({
@@ -1773,7 +1773,7 @@ describe('AuthOidcAddon — native app flow (D858)', () => {
     } as never)
     await callback({ code: 'C', state: authorize.searchParams.get('state')! })
     expect(ssoBridge.signBridgeToken.mock.calls[0]?.[0].claims.app.redirect).toBe(
-      'camstack.dev://auth-callback',
+      'dominevo.dev://auth-callback',
     )
   })
 
@@ -1789,7 +1789,7 @@ describe('AuthOidcAddon — native app flow (D858)', () => {
     expect(res.status).toBe(302)
     const location = res.headers.get('location')!
     expect(location).toMatch(
-      /^https:\/\/camstack\.example\.com\/api\/auth\/sso\/finish-app\?bridge=/,
+      /^https:\/\/dominevo\.example\.com\/api\/auth\/sso\/finish-app\?bridge=/,
     )
     expect(new URL(location).searchParams.get('popup')).toBeNull()
     const claims = ssoBridge.signBridgeToken.mock.calls[0]?.[0].claims

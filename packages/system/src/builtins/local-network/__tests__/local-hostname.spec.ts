@@ -15,15 +15,15 @@ describe('parseLocalHostname', () => {
   })
 
   it('accepts a lowercased DNS name', () => {
-    expect(parseLocalHostname('camstack.lan')).toEqual({ ok: true, value: 'camstack.lan' })
+    expect(parseLocalHostname('dominevo.lan')).toEqual({ ok: true, value: 'dominevo.lan' })
     expect(parseLocalHostname('Hub.HOME')).toEqual({ ok: true, value: 'hub.home' })
     expect(parseLocalHostname('nvr.local')).toEqual({ ok: true, value: 'nvr.local' })
   })
 
   it('rejects a URL, a port suffix, and a path', () => {
-    expect(parseLocalHostname('http://camstack.lan').ok).toBe(false)
+    expect(parseLocalHostname('http://dominevo.lan').ok).toBe(false)
     expect(parseLocalHostname('hub:4480').ok).toBe(false)
-    expect(parseLocalHostname('camstack.lan/path').ok).toBe(false)
+    expect(parseLocalHostname('dominevo.lan/path').ok).toBe(false)
   })
 
   it('rejects a bare IPv4 or IPv6', () => {

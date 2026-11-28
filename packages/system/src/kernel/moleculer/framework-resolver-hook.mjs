@@ -37,7 +37,7 @@ let anchorParentURL = null
 export function initialize(data) {
   const frameworkDir = data && typeof data.frameworkDir === 'string' ? data.frameworkDir : null
   anchorParentURL = frameworkDir
-    ? pathToFileURL(path.join(frameworkDir, 'node_modules', '__camstack_resolver_anchor__.js')).href
+    ? pathToFileURL(path.join(frameworkDir, 'node_modules', '__dominevo_resolver_anchor__.js')).href
     : null
 }
 

@@ -8,7 +8,7 @@ import { isPackedChangelogPath, readPackedChangelog } from '../read-packed-file.
 const tmpDirs: string[] = []
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-docs-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-docs-'))
   tmpDirs.push(dir)
   return dir
 }

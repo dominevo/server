@@ -8,7 +8,7 @@
  * and `/.well-known/assetlinks.json`. Modelled on the Zentik notifier, which
  * runs this exact pair in production.
  *
- * The AASA scopes the app to the viewer mount only (`/viewer/camstack/*`):
+ * The AASA scopes the app to the viewer mount only (`/viewer/dominevo/*`):
  * the hub root also serves the admin UI and data planes, and a tap on those
  * must stay in the browser.
  *
@@ -21,13 +21,11 @@
 
 /** Apple team + bundle ids, mirrored from the viewer's app.config.ts. */
 const APPLE_TEAM_ID = 'C3F24V5NS5'
-const BUNDLE_ID = 'com.apocaliss92.camstack'
-const BUNDLE_ID_DEV = 'com.apocaliss92.camstack.dev'
-/** The Dominevo viewer app (store id `app.dominevo.viewer`); the camstack ids above stay for the installed previous app. */
-const BUNDLE_ID_DOMINEVO = 'app.dominevo.viewer'
+const BUNDLE_ID = 'app.dominevo.viewer'
+const BUNDLE_ID_DEV = 'app.dominevo.viewer.dev'
 
 /** The only path family the app claims on this domain. */
-const VIEWER_COMPONENT = '/viewer/camstack/*'
+const VIEWER_COMPONENT = '/viewer/dominevo/*'
 
 export interface AppLinkFiles {
   readonly appleAppSiteAssociation: Record<string, unknown>
@@ -35,9 +33,7 @@ export interface AppLinkFiles {
 }
 
 export function buildAppLinkFiles(androidCertSha256: readonly string[]): AppLinkFiles {
-  const appIds = [BUNDLE_ID_DOMINEVO, BUNDLE_ID, BUNDLE_ID_DEV].map(
-    (id) => `${APPLE_TEAM_ID}.${id}`,
-  )
+  const appIds = [BUNDLE_ID, BUNDLE_ID_DEV].map((id) => `${APPLE_TEAM_ID}.${id}`)
   return {
     appleAppSiteAssociation: {
       applinks: {
@@ -53,7 +49,7 @@ export function buildAppLinkFiles(androidCertSha256: readonly string[]): AppLink
       },
       webcredentials: { apps: appIds },
     },
-    assetLinks: [BUNDLE_ID_DOMINEVO, BUNDLE_ID, BUNDLE_ID_DEV].map((pkg) => ({
+    assetLinks: [BUNDLE_ID, BUNDLE_ID_DEV].map((pkg) => ({
       relation: ['delegate_permission/common.handle_all_urls'],
       target: {
         namespace: 'android_app',

@@ -3,7 +3,7 @@
  *
  * `/recordings` holds high + low + events as sibling class subtrees under
  * each camera. A shallow `readdir` of the root sees camera dirs (and
- * `.camstack-location`) and reports occupied for EVERY class — which is
+ * `.dominevo-location`) and reports occupied for EVERY class — which is
  * how a drained `eventMedia:default` / `recordingsLow:default` refused
  * delete while `recordings:default` was still writing high footage there.
  */
@@ -35,7 +35,7 @@ describe('probeLocalDirectoryOccupancy', () => {
   it('treats eventMedia as empty when the shared root only has high footage', async () => {
     const root = await scratch()
     await put(root, '104/high/2026/09/01/seg.m4s')
-    await writeFile(path.join(root, '.camstack-location'), '{}')
+    await writeFile(path.join(root, '.dominevo-location'), '{}')
     await mkdir(path.join(root, '.rec-tmp'))
     expect(await probeLocalDirectoryOccupancy({ type: 'eventMedia', basePath: root })).toBe('empty')
   })
@@ -102,7 +102,7 @@ describe('probeLocalDirectoryOccupancy', () => {
   it('treats a drained recordings root with only empty date folders as empty', async () => {
     const root = await scratch()
     await mkdir(path.join(root, '3836', 'high', '2026', '10'), { recursive: true })
-    await writeFile(path.join(root, '.camstack-location'), '{}')
+    await writeFile(path.join(root, '.dominevo-location'), '{}')
     await mkdir(path.join(root, '.rec-tmp'))
     expect(await probeLocalDirectoryOccupancy({ type: 'recordings', basePath: root })).toBe('empty')
   })

@@ -11,7 +11,7 @@
  * than build it here). vite emits only into `dist/`, so `assets/viewer` survives
  * the addon build; `assets` is in the package `files`, so it ships on
  * `dominevo deploy`. The hub's `main.ts` resolves the `viewer-ui` singleton at
- * boot and mounts the SPA at `/viewer/camstack`.
+ * boot and mounts the SPA at `/viewer/dominevo`.
  *
  * `index.js` runs from `dist/`, so the SPA root is one level up + `assets/viewer`.
  */

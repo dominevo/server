@@ -6,7 +6,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/sdk"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -21,7 +21,7 @@
       "require": "./dist/index.cjs"
     }
   },
-  "camstack": {
+  "dominevo": {
     "system": false,
     "displayName": "SDK",
     "description": "Backend client + tRPC helpers used by CLI and admin UI."

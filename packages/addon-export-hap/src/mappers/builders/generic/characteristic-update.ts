@@ -1,7 +1,7 @@
 /**
  * How a capability status becomes characteristic writes.
  *
- * Kept in its own module — with no hap-nodejs *service* and no camstack proxy —
+ * Kept in its own module — with no hap-nodejs *service* and no dominevo proxy —
  * so both the generic capability table and the camera's own builders can read a
  * status the same way without importing each other.
  */

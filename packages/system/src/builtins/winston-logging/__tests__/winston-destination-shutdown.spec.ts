@@ -18,7 +18,7 @@ describe('WinstonDestination — shutdown', () => {
     process.on('uncaughtException', onUncaught)
     try {
       for (let i = 0; i < 100; i++) {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-winston-shutdown-'))
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-winston-shutdown-'))
         const dest = new WinstonDestination({ inProcess: true, backgroundPassMs: 0 })
         await dest.initialize({ level: 'info', retentionDays: 30, logsDir: dir })
         await dest.shutdown()

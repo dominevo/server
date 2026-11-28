@@ -346,6 +346,6 @@ describe('DeviceTemplateField: insert dialog columns', () => {
       key: 'ArrowRight',
     })
     expect(basis('filters')).toBe('17%')
-    expect(window.localStorage.getItem('camstack.columns.device-template-insert.3')).toContain('17')
+    expect(window.localStorage.getItem('dominevo.columns.device-template-insert.3')).toContain('17')
   })
 })

@@ -46,7 +46,7 @@ export interface UploadCertificateOptions {
  * The leaf (or chain) and key are written twice: as the served pair, and as a kept copy
  * (`uploaded.crt` / `uploaded.key`, with the issuing CA in `uploaded-ca.crt`) that
  * "Revert to generated" leaves in place so the upload can be selected again. The local
- * CA (`camstack-ca.crt` + key) is never touched - it did not sign the upload, and it is
+ * CA (`dominevo-ca.crt` + key) is never touched - it did not sign the upload, and it is
  * what every device that trusts it still needs.
  */
 export async function storeUploadedCertificate(
@@ -70,8 +70,8 @@ export async function storeUploadedCertificate(
   } else {
     rmSync(caPath, { force: true })
   }
-  await writeFile(join(dir, 'camstack.crt'), certText)
-  writeOwnerOnlyFileSync(join(dir, 'camstack.key'), keyText)
+  await writeFile(join(dir, 'dominevo.crt'), certText)
+  writeOwnerOnlyFileSync(join(dir, 'dominevo.key'), keyText)
   writeTlsMode(dataDir, 'uploaded')
 }
 
@@ -86,8 +86,8 @@ export async function useStoredUploadedCertificate(dataDir: string): Promise<voi
   if (!existsSync(certPath) || !existsSync(keyPath)) {
     throw userError('tls.no-stored-upload', {}, 'No uploaded certificate is kept on this node.')
   }
-  copyFileSync(certPath, join(dir, 'camstack.crt'))
-  copyFileSync(keyPath, join(dir, 'camstack.key'))
+  copyFileSync(certPath, join(dir, 'dominevo.crt'))
+  copyFileSync(keyPath, join(dir, 'dominevo.key'))
   writeTlsMode(dataDir, 'uploaded')
 }
 
@@ -114,11 +114,11 @@ export async function revertToGeneratedCertificate(
   if (
     readTlsMode(dataDir) === 'uploaded' &&
     !existsSync(keptCert) &&
-    existsSync(join(dir, 'camstack.crt')) &&
-    existsSync(join(dir, 'camstack.key'))
+    existsSync(join(dir, 'dominevo.crt')) &&
+    existsSync(join(dir, 'dominevo.key'))
   ) {
-    copyFileSync(join(dir, 'camstack.crt'), keptCert)
-    copyFileSync(join(dir, 'camstack.key'), keptKey)
+    copyFileSync(join(dir, 'dominevo.crt'), keptCert)
+    copyFileSync(join(dir, 'dominevo.key'), keptKey)
   }
   writeTlsMode(dataDir, 'generated')
   await ensureTlsCert(dataDir, options)
@@ -129,8 +129,8 @@ export async function revertToGeneratedCertificate(
  * "the certificate changed" and "clients see it" are the same moment.
  */
 export function applyCertificateToListener(dataDir: string): HttpsReloadOutcome {
-  const certPath = join(dataDir, 'tls', 'camstack.crt')
-  const keyPath = join(dataDir, 'tls', 'camstack.key')
+  const certPath = join(dataDir, 'tls', 'dominevo.crt')
+  const keyPath = join(dataDir, 'tls', 'dominevo.key')
   if (!existsSync(certPath) || !existsSync(keyPath)) {
     return { kind: 'failed', error: `No certificate pair under ${join(dataDir, 'tls')}` }
   }

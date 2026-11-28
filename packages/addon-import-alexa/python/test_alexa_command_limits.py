@@ -67,7 +67,7 @@ class LoggingTests(unittest.TestCase):
             log.info("Backing off _request(...) for 1.2s (AlexapyTooManyRequestsError: 429)")
             log.info("cookie=SECRET csrf=SECRET")
             log.warning("HTTP (URL: https://x/?token=SECRET) error status 500")
-            logging.getLogger("camstack.worker").warning("our own warning")
+            logging.getLogger("dominevo.worker").warning("our own warning")
         finally:
             logging.getLogger().removeHandler(handler)
         out = stream.getvalue()

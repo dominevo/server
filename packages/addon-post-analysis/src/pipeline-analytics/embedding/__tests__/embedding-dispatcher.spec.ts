@@ -117,7 +117,7 @@ function makeEncoder(): EncoderStub {
 // ── Fixtures ────────────────────────────────────────────────────────
 function makeHandle(overrides: Partial<FrameHandle> = {}): FrameHandle {
   return {
-    shmId: 'camstack.frames.cam-1.0',
+    shmId: 'dominevo.frames.cam-1.0',
     slot: 3,
     seq: 42,
     width: 8,

@@ -1,7 +1,7 @@
 """The hub's annotated export → an Ultralytics YOLO layout.
 
 Input: the retrain archive (``annotations.json`` first, then ``frames/…`` JPEGs;
-schema ``camstack.retrain-export/v2`` or ``/v3``), exactly what
+schema ``dominevo.retrain-export/v2`` or ``/v3``), exactly what
 ``pipelineAnalytics.writeRetrainArchive`` streams.
 
 What becomes a label (COCO-80 ids, the head the fleet's root keeps):
@@ -42,11 +42,11 @@ from pathlib import Path, PurePosixPath
 from typing import Iterable, Optional
 
 from ._vendor import ensure_pipeline_on_path
-from ._vendor.camstack_eval.classes import COCO_TO_MACRO
+from ._vendor.dominevo_eval.classes import COCO_TO_MACRO
 from .errors import dataset_error
 
 MANIFEST = "annotations.json"
-ACCEPTED_SCHEMAS = ("camstack.retrain-export/v2", "camstack.retrain-export/v3")
+ACCEPTED_SCHEMAS = ("dominevo.retrain-export/v2", "dominevo.retrain-export/v3")
 IGNORED_MACROS = ("package", "face", "plate")
 
 

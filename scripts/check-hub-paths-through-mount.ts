@@ -7,9 +7,9 @@
  *
  * The admin UI can be served under a PATH PREFIX decided at runtime by a
  * reverse proxy: the Home Assistant component frames it through a
- * same-origin relay, `https://<ha>/api/camstack/p/<grant>/…` → hub `/…`, so
+ * same-origin relay, `https://<ha>/api/dominevo/p/<grant>/…` → hub `/…`, so
  * the browser never has to trust the hub's local certificate. The hub injects
- * `<base href>` + `<meta name="camstack-mount">` into the shell, and
+ * `<base href>` + `<meta name="dominevo-mount">` into the shell, and
  * `packages/ui-library/src/lib/hub-mount.ts` turns that into `hubPath()` /
  * `hubUrl()` / `hubOrigin()`.
  *

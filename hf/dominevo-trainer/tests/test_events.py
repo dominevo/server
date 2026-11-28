@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from camstack_train.events import PREFIX, Emitter, parse_line
+from dominevo_train.events import PREFIX, Emitter, parse_line
 
 
 def lines(buf: io.StringIO) -> list[dict]:

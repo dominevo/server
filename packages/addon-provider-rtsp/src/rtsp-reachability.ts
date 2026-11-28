@@ -65,7 +65,7 @@ export async function probeRtspReachable(url: string, timeoutMs: number): Promis
       connected = true
       // Best-effort RTSP OPTIONS — a response upgrades our confidence, but
       // the TCP connect alone already proves reachability.
-      const request = `OPTIONS ${url} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: camstack-reachability\r\n\r\n`
+      const request = `OPTIONS ${url} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: dominevo-reachability\r\n\r\n`
       socket.write(request, () => {
         /* ignore write errors — the connect already answered the question */
       })

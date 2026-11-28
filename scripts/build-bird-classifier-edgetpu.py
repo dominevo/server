@@ -204,7 +204,7 @@ def _compile(compiler: str, work: Path) -> Path:
         # Lima 2's default template shares no writable host directory, so the
         # inputs are copied into the VM and the outputs copied back.
         vm = compiler.split(":", 1)[1]
-        vm_work = "/tmp/camstack-bird-edgetpu"
+        vm_work = "/tmp/dominevo-bird-edgetpu"
         subprocess.run(["limactl", "shell", vm, "bash", "-c",
                         f"rm -rf {vm_work} && mkdir -p {vm_work}/compiled {vm_work}/cocompiled"], check=True)
         for item in ("bird_quant.tflite", "ssd_quant.tflite", "edgetpu_compiler_bin"):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { darkColors, lightColors } from '../defaults'
-import type { CamStackColorTokens } from '../types'
+import type { DominevoColorTokens } from '../types'
 
 function channel(hex: string, offset: number): number {
   const v = parseInt(hex.slice(offset, offset + 2), 16) / 255
@@ -18,7 +18,7 @@ function contrast(a: string, b: string): number {
 
 const NAMES = ['success', 'warning', 'danger', 'info', 'primary', 'neutral'] as const
 
-function pair(colors: CamStackColorTokens, name: (typeof NAMES)[number]): [string, string] {
+function pair(colors: DominevoColorTokens, name: (typeof NAMES)[number]): [string, string] {
   return [colors[`${name}Fill`], colors[`${name}On`]]
 }
 

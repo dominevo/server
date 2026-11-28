@@ -10,7 +10,7 @@
  * interface. Sub-second, so the pre-commit hook can regenerate it.
  *
  * Consumed by `scripts/ui/cli.ts` (`ui:find`, `ui:show`, `ui:tokens`) and by
- * the `camstack-ui` skills, which tell an agent to search it before building.
+ * the `dominevo-ui` skills, which tell an agent to search it before building.
  */
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
@@ -71,7 +71,7 @@ export interface UiCatalogue {
 
 export const CATALOGUE_PATH = 'docs/reference/ui-components.json'
 export const LIBRARY_BARREL = 'packages/ui-library/src/index.ts'
-export const THEME_CSS = 'packages/ui-library/src/tailwind/camstack-theme.css'
+export const THEME_CSS = 'packages/ui-library/src/tailwind/dominevo-theme.css'
 export const VIEWER_KIT_DIR = 'camstack/src/components/ui'
 export const NEED_TABLE = 'docs/ui/need-x-use-y.md'
 

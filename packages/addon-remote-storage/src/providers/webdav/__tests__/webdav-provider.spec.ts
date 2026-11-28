@@ -39,7 +39,7 @@ const makeLocation = (overrides?: Partial<Record<string, unknown>>): StorageLoca
     authMethod: 'basic',
     username: 'me',
     password: 'secret',
-    basePath: '/Camstack',
+    basePath: '/Dominevo',
     ...overrides,
   },
   isSystem: false,
@@ -211,7 +211,7 @@ describe('WebDavStorageProvider — testLocation', () => {
         authMethod: 'basic',
         username: 'me',
         password: 'pw',
-        basePath: '/Camstack',
+        basePath: '/Dominevo',
       },
     })
     expect(result.ok).toBe(true)
@@ -228,7 +228,7 @@ describe('WebDavStorageProvider — testLocation', () => {
         authMethod: 'basic',
         username: 'me',
         password: 'pw',
-        basePath: '/Camstack',
+        basePath: '/Dominevo',
       },
     })
     expect(result.ok).toBe(false)
@@ -248,7 +248,7 @@ describe('WebDavStorageProvider — small-file primitives', () => {
   it('round-trips a payload via write + read', async () => {
     const payload = new Uint8Array([0xde, 0xad, 0xbe, 0xef])
     await provider.write({ location, relativePath: 'foo.bin', data: payload })
-    expect(backend.files.has('/Camstack/foo.bin')).toBe(true)
+    expect(backend.files.has('/Dominevo/foo.bin')).toBe(true)
     const out = await provider.read({ location, relativePath: 'foo.bin' })
     expect(Buffer.from(out)).toEqual(Buffer.from(payload))
   })
@@ -294,8 +294,8 @@ describe('WebDavStorageProvider — chunked upload + download', () => {
     }
     await provider.finalizeUpload({ uploadId })
 
-    expect(backend.files.has('/Camstack/archive.bin')).toBe(true)
-    expect(backend.files.has('/Camstack/archive.bin.partial')).toBe(false)
+    expect(backend.files.has('/Dominevo/archive.bin')).toBe(true)
+    expect(backend.files.has('/Dominevo/archive.bin.partial')).toBe(false)
 
     const { downloadId, sizeBytes } = await provider.beginDownload({
       location,

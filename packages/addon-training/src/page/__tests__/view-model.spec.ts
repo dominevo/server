@@ -144,7 +144,7 @@ const cls = (recall: number) => ({
 
 function result(): TrainingResult {
   return {
-    schema: 'camstack.training-result/v1',
+    schema: 'dominevo.training-result/v1',
     jobKey: 'j1',
     status: 'succeeded',
     error: null,

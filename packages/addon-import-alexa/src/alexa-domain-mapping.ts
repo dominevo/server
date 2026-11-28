@@ -80,7 +80,7 @@ export interface AlexaApplianceMapping {
  * device type + caps. Pure + total: an appliance with no recognised interface
  * maps to a Generic device with no caps (the adoption layer skips empty ones).
  */
-export function mapAlexaCapabilitiesToCamStack(
+export function mapAlexaCapabilitiesToDominevo(
   interfaceNames: readonly string[],
 ): AlexaApplianceMapping {
   const caps = new Set<AlexaCap>()

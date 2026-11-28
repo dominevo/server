@@ -65,7 +65,7 @@ afterEach(async () => {
 async function seededBackend(): Promise<SqliteSettingsBackend> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'auth-guard-'))
   tmpDirs.push(dir)
-  const backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  const backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await backend.initialize()
   backends.push(backend)
   for (const [key, value] of Object.entries(STALE_ROWS)) {

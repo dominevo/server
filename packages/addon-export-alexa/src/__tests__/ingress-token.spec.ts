@@ -54,7 +54,7 @@ describe('ingress-token', () => {
   describe('readIngressHeader', () => {
     it('reads the header case-insensitively', () => {
       expect(readIngressHeader({ [INGRESS_HEADER]: 'tok' })).toBe('tok')
-      expect(readIngressHeader({ 'X-CamStack-Ingress': 'tok' })).toBe('tok')
+      expect(readIngressHeader({ 'X-Dominevo-Ingress': 'tok' })).toBe('tok')
     })
     it('returns undefined when absent', () => {
       expect(readIngressHeader({ authorization: 'Bearer x' })).toBeUndefined()

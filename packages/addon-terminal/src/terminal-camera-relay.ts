@@ -14,7 +14,7 @@ import {
 import type { ScreenBuffer } from './terminal-session-manager.js'
 import { createXtermScreen } from './xterm-screen.js'
 
-const MJPEG_BOUNDARY = 'camstack-terminal-frame'
+const MJPEG_BOUNDARY = 'dominevo-terminal-frame'
 const SESSION_IDLE_MS = 30_000
 const SNAPSHOT_STARTUP_WAIT_MS = 1_500
 const SNAPSHOT_SETTLE_QUIET_MS = 300

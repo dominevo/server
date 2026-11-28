@@ -2124,7 +2124,7 @@ export {
 } from './videoclips.cap.js'
 export {
   buildViewerLink,
-  CAMSTACK_APP_LINK_ORIGIN,
+  DOMINEVO_APP_LINK_ORIGIN,
   HUB_VIEWER_MOUNT,
   isAppLinkBase,
   type NotificationLinkEndpoint,
@@ -3356,8 +3356,8 @@ export {
 } from './device-mesh.cap.js'
 export {
   type IRecordingProvider,
-  RECORDING_SOURCE_CAMSTACK,
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   type RecordingAvailability,
   RecordingAvailabilitySchema,
   type RecordingDays,

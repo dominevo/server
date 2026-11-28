@@ -5,7 +5,7 @@
  * default: the painter keeps the bundled Dominevo preset and says so once.
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { bundledCamstack, paintHex, paletteResultSchema, type PaletteReady } from '@dominevo/types'
+import { bundledDominevo, paintHex, paletteResultSchema, type PaletteReady } from '@dominevo/types'
 
 const REFRESH_MS = 30_000
 
@@ -46,7 +46,7 @@ export function createDisplayPalettePainter(
   read: () => Promise<unknown>,
   logger: IScopedLogger,
 ): DisplayPalettePainter {
-  let ready: PaletteReady = bundledCamstack()
+  let ready: PaletteReady = bundledDominevo()
   let announced = false
   let refreshing = false
   let fetchedAt = 0
@@ -63,12 +63,12 @@ export function createDisplayPalettePainter(
       .then((value) => {
         const parsed = paletteResultSchema.safeParse(value)
         if (!parsed.success) {
-          ready = bundledCamstack()
+          ready = bundledDominevo()
           say('palette read did not match the schema')
           return
         }
         if (parsed.data.status === 'unknown') {
-          ready = bundledCamstack()
+          ready = bundledDominevo()
           say(parsed.data.reason)
           return
         }
@@ -76,7 +76,7 @@ export function createDisplayPalettePainter(
         announced = false
       })
       .catch((err: unknown) => {
-        ready = bundledCamstack()
+        ready = bundledDominevo()
         say(err instanceof Error ? err.message : String(err))
       })
       .finally(() => {

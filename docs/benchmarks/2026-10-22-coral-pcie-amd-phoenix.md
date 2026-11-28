@@ -37,7 +37,7 @@ share`). No Edge TPU error in the 10 minutes after enabling.
 ## Method
 
 `scripts/bench-detector-latency-column.mjs` (skill
-`camstack-benchmark-detection`), one model at a time:
+`dominevo-benchmark-detection`), one model at a time:
 `restartAddon(detection-pipeline)` → `rearmInferenceDevice` → 1 cold + 5 warm
 `benchmark.runPipelineTest` (`plane: 'frame'`, the step alone, reference
 `3-persons.jpg`); p50 = median of the warm step latency. The step latency is
@@ -82,7 +82,7 @@ plus a bind of `/dev/bus/usb`, the agent compose mounting `/dev/bus/usb` with
 `device_cgroup_rules: ['c 189:* rmw']`). It enumerates as `1a6e:089a` and comes
 back as `18d1:9302` on its first invoke; device key `edgetpu:usb`, enabled at
 weight 1 like the PCIe units. The YOLOv9-s rows are the community builds
-mirrored on `camstack-models` (`yolov9s-320-edgetpu`, `yolov9s-512-edgetpu`,
+mirrored on `dominevo-models` (`yolov9s-320-edgetpu`, `yolov9s-512-edgetpu`,
 decoded by `yolo-split-dfl`). Same harness, 1 cold + 3 warm, pool recycled
 between models, node serving its live cameras.
 
@@ -120,7 +120,7 @@ operator's own frames?
 
 ### Frames and method
 
-The annotated retrain export (`camstack.retrain-export/v3`, layout `frames`):
+The annotated retrain export (`dominevo.retrain-export/v3`, layout `frames`):
 **91 frames from 18 cameras**, 136 operator boxes (61 person, 60 animal,
 13 vehicle, 2 package — not scored), 11 operator-marked model errors, 11
 frames with no subject, 23 night/IR frames, 56 frames marked complete. It is

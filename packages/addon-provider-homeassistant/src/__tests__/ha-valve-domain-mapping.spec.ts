@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { mapHaEntityToCamStack, inferParentDeviceType } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo, inferParentDeviceType } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — valve', () => {
   it('valve.* → DeviceType.Valve, capabilities: [valve]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'valve', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'valve', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Valve)
     expect(m?.role).toBeNull()
@@ -12,7 +12,7 @@ describe('ha-domain-mapping — valve', () => {
   })
 
   it('carries supported_features through for the child; no feature is listed (derived from the cap, #459)', () => {
-    const withPos = mapHaEntityToCamStack({
+    const withPos = mapHaEntityToDominevo({
       domain: 'valve',
       deviceClass: 'water',
       attributes: { supported_features: 1 | 2 | 4 | 8 },
@@ -22,27 +22,27 @@ describe('ha-domain-mapping — valve', () => {
   })
 
   it('omits supportedFeatures when the attribute is absent', () => {
-    const m = mapHaEntityToCamStack({ domain: 'valve', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'valve', deviceClass: null, attributes: {} })
     expect(m?.supportedFeatures).toBeUndefined()
   })
 })
 
 describe('ha-domain-mapping — valve parent-type priority', () => {
   it('a valve-only device infers DeviceType.Valve', () => {
-    const valve = mapHaEntityToCamStack({ domain: 'valve', deviceClass: null, attributes: {} })
+    const valve = mapHaEntityToDominevo({ domain: 'valve', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([valve])).toBe(DeviceType.Valve)
   })
 
   it('a device with both cover + valve infers Cover (Cover precedes Valve)', () => {
-    const cover = mapHaEntityToCamStack({ domain: 'cover', deviceClass: null, attributes: {} })
-    const valve = mapHaEntityToCamStack({ domain: 'valve', deviceClass: null, attributes: {} })
+    const cover = mapHaEntityToDominevo({ domain: 'cover', deviceClass: null, attributes: {} })
+    const valve = mapHaEntityToDominevo({ domain: 'valve', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([valve, cover])).toBe(DeviceType.Cover)
     expect(inferParentDeviceType([cover, valve])).toBe(DeviceType.Cover)
   })
 
   it('valve outranks a sensor-only sibling', () => {
-    const valve = mapHaEntityToCamStack({ domain: 'valve', deviceClass: null, attributes: {} })
-    const sensor = mapHaEntityToCamStack({
+    const valve = mapHaEntityToDominevo({ domain: 'valve', deviceClass: null, attributes: {} })
+    const sensor = mapHaEntityToDominevo({
       domain: 'sensor',
       deviceClass: 'temperature',
       attributes: {},

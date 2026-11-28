@@ -1,5 +1,5 @@
 /**
- * The `camstack` entry. It imports nothing the real CLI needs: on a Node that
+ * The `dominevo` entry. It imports nothing the real CLI needs: on a Node that
  * is too old it prints the installer line and stops, instead of failing with a
  * syntax or missing-API error from somewhere deep in `main.js`.
  */

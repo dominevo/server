@@ -16,7 +16,7 @@ const baseEntry: ModelCatalogEntry = {
   name: 'My Plus',
   description: 'plus catalog personal model (yolonas) — imported via Model Studio',
   formats: {
-    onnx: { url: 'camstack-local://my-plus/my-plus.onnx', sizeMB: 49, runtimes: ['python'] },
+    onnx: { url: 'dominevo-local://my-plus/my-plus.onnx', sizeMB: 49, runtimes: ['python'] },
   },
   inputSize: { width: 320, height: 320 },
   labels: [{ id: 'person', name: 'person' }],
@@ -30,10 +30,10 @@ const convertedEntry: ModelCatalogEntry = {
   description: 'Converted via Model Studio P3',
   formats: {
     openvino: {
-      url: 'camstack-local://my-plus/camstack-my-plus.xml',
+      url: 'dominevo-local://my-plus/dominevo-my-plus.xml',
       sizeMB: 25,
       runtimes: ['python'],
-      files: ['camstack-my-plus.bin'],
+      files: ['dominevo-my-plus.bin'],
     },
   },
   inputSize: { width: 320, height: 320 },
@@ -74,7 +74,7 @@ describe('runPlusConversions — per-format isolation (D54)', () => {
         precision: 'fp16' as const,
         sizeMB: 25,
         validated: true,
-        files: ['camstack-my-plus.xml', 'camstack-my-plus.bin'],
+        files: ['dominevo-my-plus.xml', 'dominevo-my-plus.bin'],
       },
     ],
   }

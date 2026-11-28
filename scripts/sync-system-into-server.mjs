@@ -7,7 +7,7 @@
  *   packages/system/package.json   ->  server/backend/system/package.json
  *
  * The generated `system/package.json` is the BUILTINS manifest the addon loader
- * reads (`camstack.addons`, entries relative to `system/`). It carries the
+ * reads (`dominevo.addons`, entries relative to `system/`). It carries the
  * package name `@dominevo/server` and the server's own version: the builtins are
  * the server's, there is no second package and no second version.
  *
@@ -25,13 +25,13 @@ const serverDir = path.join(repoRoot, 'server', 'backend')
 const dstDir = path.join(serverDir, 'system')
 
 export function buildBuiltinsManifest(systemManifest, serverManifest) {
-  const camstack = systemManifest.camstack ?? {}
+  const dominevo = systemManifest.dominevo ?? {}
   return {
     name: serverManifest.name,
     version: serverManifest.version,
     description: 'Dominevo builtins — shipped inside @dominevo/server (generated, do not edit)',
     license: serverManifest.license,
-    camstack,
+    dominevo,
   }
 }
 
@@ -48,7 +48,8 @@ export function syncSystemIntoServer() {
   fs.mkdirSync(dstDir, { recursive: true })
   fs.cpSync(distSrc, path.join(dstDir, 'dist'), { recursive: true })
   const assetsSrc = path.join(srcDir, 'assets')
-  if (fs.existsSync(assetsSrc)) fs.cpSync(assetsSrc, path.join(dstDir, 'assets'), { recursive: true })
+  if (fs.existsSync(assetsSrc))
+    fs.cpSync(assetsSrc, path.join(dstDir, 'assets'), { recursive: true })
   fs.writeFileSync(
     path.join(dstDir, 'package.json'),
     `${JSON.stringify(buildBuiltinsManifest(systemManifest, serverManifest), null, 2)}\n`,

@@ -545,7 +545,7 @@ export interface CameraStreamPlayerProps {
   reconnectSignal?: number
   /**
    * Optional control data-channel hook (client-offer mode only). When
-   * provided, the player opens a `camstack-control` `RTCDataChannel` on the
+   * provided, the player opens a `dominevo-control` `RTCDataChannel` on the
    * PeerConnection BEFORE building the offer (so it is negotiated into the
    * m=application section) and hands the channel to this callback for each new
    * connection. Used by the recorded-playback timeline embed to drive the
@@ -1498,7 +1498,7 @@ export function CameraStreamPlayer({
         // server's `TimelineSession` picks it up via `ondatachannel`. No-op when
         // no `onControlChannel` consumer is wired (plain live player).
         if (onControlChannelRef.current) {
-          const control = pc.createDataChannel('camstack-control')
+          const control = pc.createDataChannel('dominevo-control')
           control.addEventListener('message', (ev) => {
             if (isLandMessage(ev.data)) markLandRef.current()
           })
@@ -1812,7 +1812,7 @@ export function CameraStreamPlayer({
         // section would be missing from the new offer and timeline control would drop
         // after a downgrade. Guarded → live-only consumers are unaffected.
         if (onControlChannelRef.current) {
-          const control = pc.createDataChannel('camstack-control')
+          const control = pc.createDataChannel('dominevo-control')
           control.addEventListener('message', (ev) => {
             if (isLandMessage(ev.data)) markLandRef.current()
           })

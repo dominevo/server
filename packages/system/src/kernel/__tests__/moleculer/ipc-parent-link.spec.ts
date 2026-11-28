@@ -194,7 +194,7 @@ describe('ipcParentLink', () => {
           type: 'query',
           path: 'platformProbe.getCapabilities',
           input: undefined,
-          context: { __camstackNodePin: 'agent-a' },
+          context: { __dominevoNodePin: 'agent-a' },
           signal: null as never,
         },
         next: () => observable(() => () => {}),

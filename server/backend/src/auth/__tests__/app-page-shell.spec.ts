@@ -18,7 +18,7 @@ const hash = (text: string): string =>
 const styleOf = (html: string): string => /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? ''
 const scriptOf = (html: string): string | undefined => /<script>([\s\S]*)<\/script>/.exec(html)?.[1]
 
-const CANCEL = 'camstack://auth-callback?error=cancelled'
+const CANCEL = 'dominevo://auth-callback?error=cancelled'
 
 interface ServedPage {
   readonly name: string

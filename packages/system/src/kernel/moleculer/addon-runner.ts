@@ -36,7 +36,7 @@
  * - DOMINEVO_RUNNER_ADDONS    — JSON array of `{ addonId, addonDir }`
  * - DOMINEVO_PARENT_NODE_ID   — hub or agent nodeID
  * - DOMINEVO_PARENT_UDS_PATH  — REQUIRED: the parent's UDS endpoint
- * - DOMINEVO_DATA_DIR         — addon data root (default ./camstack-data)
+ * - DOMINEVO_DATA_DIR         — addon data root (default ./dominevo-data)
  * - DOMINEVO_LOG_LEVEL        — log level (default debug)
  *
  * Exits non-zero on fatal init failures so the parent process supervisor
@@ -56,7 +56,7 @@ import type {
   AddonDeclaration,
   AddonInitResult,
   ChildCustomActionCatalogs,
-  ICamstackAddon,
+  IDominevoAddon,
   SecretsAccess,
 } from '@dominevo/types'
 import { rehydrateSwitchesOnHubConnect } from './hub-connect-switches.js'
@@ -155,7 +155,7 @@ interface AddonPackageManifest {
 interface LoadedAddon {
   readonly addonId: string
   readonly declaration: AddonDeclaration
-  readonly addon: ICamstackAddon
+  readonly addon: IDominevoAddon
   readonly initResult: AddonInitResult | null
 }
 
@@ -199,15 +199,15 @@ async function loadAddonModule(
 ): Promise<{
   declaration: AddonDeclaration
   mod: Record<string, unknown>
-  AddonClass: new () => ICamstackAddon
+  AddonClass: new () => IDominevoAddon
 }> {
   const pkgJsonPath = path.join(addonDir, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) {
     throw new Error(`No package.json at ${addonDir}`)
   }
   const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as Record<string, unknown>
-  const camstack = pkgJson['camstack'] as AddonPackageManifest | undefined
-  const declaration = camstack?.addons?.find((a) => a.id === addonId)
+  const dominevo = pkgJson['dominevo'] as AddonPackageManifest | undefined
+  const declaration = dominevo?.addons?.find((a) => a.id === addonId)
   if (!declaration?.entry) {
     throw new Error(`Addon "${addonId}" not found in ${pkgJsonPath} manifest`)
   }
@@ -231,7 +231,7 @@ async function main(): Promise<void> {
   const runnerId = process.env['DOMINEVO_RUNNER_ID']
   const addonsJson = process.env['DOMINEVO_RUNNER_ADDONS']
   const parentNodeId = process.env['DOMINEVO_PARENT_NODE_ID']
-  const dataDir = process.env['DOMINEVO_DATA_DIR'] ?? './camstack-data'
+  const dataDir = process.env['DOMINEVO_DATA_DIR'] ?? './dominevo-data'
 
   if (!runnerId || !addonsJson || !parentNodeId) {
     console.error(
@@ -282,7 +282,7 @@ async function main(): Promise<void> {
   const loadedModules: Array<{
     spec: RunnerAddonSpec
     declaration: AddonDeclaration
-    AddonClass: new () => ICamstackAddon
+    AddonClass: new () => IDominevoAddon
   }> = []
   for (const spec of specs) {
     try {
@@ -401,7 +401,7 @@ async function main(): Promise<void> {
    * the addon's global/device settings methods. Populated during the init loop;
    * read lazily at call time (the dispatcher only fires after init completes).
    */
-  const loadedAddonInstances = new Map<string, ICamstackAddon>()
+  const loadedAddonInstances = new Map<string, IDominevoAddon>()
 
   /**
    * Per-addon custom-action registry — populated during the init loop. Read by
@@ -577,7 +577,7 @@ async function main(): Promise<void> {
       // Lazy native-deps install: an addon dir swapped in by a
       // LifecycleJob update has no node_modules/<native> yet. Installing here, in
       // the addon's OWN process, keeps the hub responsive and the update fast.
-      // Idempotent via the .camstack-native-deps-installed marker; no-op for
+      // Idempotent via the .dominevo-native-deps-installed marker; no-op for
       // pure-JS addons. Failures are fatal to THIS runner only (the addon needs
       // its native to run) — the supervisor surfaces it.
       try {

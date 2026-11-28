@@ -43,9 +43,9 @@ function parseAddonEntry(raw: unknown): AddonManifestEntry | null {
 function summarizePackage(pkgDir: string, workspaceRoot: string): AddonPackageSummary | null {
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   if (!pkg) return null
-  const camstack = asRecord(pkg['camstack'])
-  if (!camstack) return null
-  const addonsRaw = camstack['addons']
+  const dominevo = asRecord(pkg['dominevo'])
+  if (!dominevo) return null
+  const addonsRaw = dominevo['addons']
   if (!Array.isArray(addonsRaw) || addonsRaw.length === 0) return null
 
   const addons: AddonManifestEntry[] = []
@@ -57,12 +57,12 @@ function summarizePackage(pkgDir: string, workspaceRoot: string): AddonPackageSu
 
   const packageName = typeof pkg['name'] === 'string' ? pkg['name'] : path.basename(pkgDir)
   const displayName =
-    typeof camstack['displayName'] === 'string' ? camstack['displayName'] : undefined
+    typeof dominevo['displayName'] === 'string' ? dominevo['displayName'] : undefined
   const description =
     typeof pkg['description'] === 'string'
       ? pkg['description']
-      : typeof camstack['description'] === 'string'
-        ? camstack['description']
+      : typeof dominevo['description'] === 'string'
+        ? dominevo['description']
         : undefined
 
   return {
@@ -75,7 +75,7 @@ function summarizePackage(pkgDir: string, workspaceRoot: string): AddonPackageSu
   }
 }
 
-/** Every workspace package that declares `camstack.addons[]`. */
+/** Every workspace package that declares `dominevo.addons[]`. */
 export function listAddonPackages(workspaceRoot: string): readonly AddonPackageSummary[] {
   const { packagesDir } = resolveWorkspacePaths(workspaceRoot)
   if (!fs.existsSync(packagesDir)) return []

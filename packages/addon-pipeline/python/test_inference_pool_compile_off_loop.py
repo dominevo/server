@@ -1,7 +1,7 @@
 """A model load never runs on the event loop, and never runs unbounded (D653).
 
 2026-09-26, hub `openvino:gpu`: ONE synchronous `core.compile_model()` of
-`camstack-yunet-2023mar.xml` never returned. It ran inline on the asyncio loop,
+`dominevo-yunet-2023mar.xml` never returned. It ran inline on the asyncio loop,
 so from 18:33:48 until a container restart at 22:41 the worker read no request
 and wrote no reply — 786 client-side timeouts across six cameras, 123 of 123
 `mem_stats` probes lost, and a pool that looked alive the whole time.
@@ -51,7 +51,7 @@ from inference_pool import (  # noqa: E402
     _model_load_timeout_sec,
 )
 
-YUNET = "/models/openvino/camstack-yunet-2023mar.xml"
+YUNET = "/models/openvino/dominevo-yunet-2023mar.xml"
 
 
 def _load_cmd(index: int = 0, path: str = YUNET) -> dict:
@@ -121,7 +121,7 @@ class CompileRunsOffTheLoop(unittest.TestCase):
             self.assertEqual(stats["status"], "ok")
             in_flight = stats["modelLoad"]["inFlight"]
             self.assertIsNotNone(in_flight)
-            self.assertEqual(in_flight["modelId"], "camstack-yunet-2023mar")
+            self.assertEqual(in_flight["modelId"], "dominevo-yunet-2023mar")
             self.assertEqual(in_flight["index"], 0)
             h.release.set()
             loaded = await h.wait_for_reply(1)
@@ -156,7 +156,7 @@ class CompileIsBounded(unittest.TestCase):
             reply = await h.wait_for_reply(1, timeout=2.0)
             self.assertEqual(reply["status"], "error")
             self.assertEqual(reply["reason"], "compile-timeout")
-            self.assertEqual(reply["modelId"], "camstack-yunet-2023mar")
+            self.assertEqual(reply["modelId"], "dominevo-yunet-2023mar")
             self.assertEqual(reply["index"], 0)
             self.assertTrue(reply["poisoned"])
             self.assertEqual(reply["timeoutMs"], 200)
@@ -165,7 +165,7 @@ class CompileIsBounded(unittest.TestCase):
             self.assertFalse(h.models[0].loaded)
             snap = h.loader.snapshot()
             self.assertIsNotNone(snap["poisonedBy"])
-            self.assertEqual(snap["poisonedBy"]["modelId"], "camstack-yunet-2023mar")
+            self.assertEqual(snap["poisonedBy"]["modelId"], "dominevo-yunet-2023mar")
             self.assertEqual(snap["timedOut"], 1)
             h.release.set()
 
@@ -176,11 +176,11 @@ class CompileIsBounded(unittest.TestCase):
             h = _Harness(timeout_sec=0.2)
             await h.router.submit(1, _load_cmd())
             await h.wait_for_reply(1, timeout=2.0)
-            await h.router.submit(2, _load_cmd(1, "/models/openvino/camstack-scrfd.xml"))
+            await h.router.submit(2, _load_cmd(1, "/models/openvino/dominevo-scrfd.xml"))
             refused = await h.wait_for_reply(2, timeout=0.5)
             self.assertEqual(refused["status"], "error")
             self.assertEqual(refused["reason"], "worker-poisoned")
-            self.assertEqual(refused["modelId"], "camstack-scrfd")
+            self.assertEqual(refused["modelId"], "dominevo-scrfd")
             # Round 2: the refusal reports how long the EARLIER compile has
             # run, so the host's hard bound counts from its start.
             self.assertGreaterEqual(refused["compileElapsedMs"], 200)
@@ -229,7 +229,7 @@ class CompileIsBounded(unittest.TestCase):
             self.assertEqual(len(h.events), 1)
             self.assertEqual(h.loader._pending_notifications, set())
             self.assertEqual(h.events[0]["event"], "compile-finished-late")
-            self.assertEqual(h.events[0]["modelId"], "camstack-yunet-2023mar")
+            self.assertEqual(h.events[0]["modelId"], "dominevo-yunet-2023mar")
             self.assertTrue(h.events[0]["ok"])
             self.assertIn(YUNET, cache)
             self.assertIsNone(h.loader.snapshot()["poisonedBy"])

@@ -295,7 +295,7 @@ describe('resolveClientOfferTranscodeToBaseline (capability-driven)', () => {
   // available `ultrafast` preset produced more loss-prone keyframes
   // than the source ones, and the audio drift that motivated it was
   // actually a separate timestamp bug (fix #25). Porch Main 5.1
-  // stays passthrough (memory: camstack-ios-h264-passthrough); cam
+  // stays passthrough (memory: dominevo-ios-h264-passthrough); cam
   // 127 main also passes through, and Wi-Fi loss recovery for it is
   // deferred to a PLI propagation upstream task.
   it('PASSTHROUGH: 4K Main 5.1 source + High-capable client (iOS 18 fix)', () => {

@@ -418,7 +418,7 @@ export const localNetworkCapability = {
      * belongs to whoever already owns it). This method used to take a `port`
      * and echo it onto every LAN and loopback URL it advertised, which made
      * every client a second authority on a socket only the hub binds. A viewer
-     * configured with a port-less public URL (`https://camstack.example.top`)
+     * configured with a port-less public URL (`https://dominevo.example.top`)
      * infers 443 from the scheme, asks with 443, and was handed
      * `https://192.168.10.9:443` for a hub listening on 4443. That candidate
      * cannot ever answer, and losing its race reads in the log exactly like

@@ -8,7 +8,7 @@ function image(placement: EmailMimeImage['placement']): EmailMimeImage {
     bytes: JPEG,
     mime: 'image/jpeg',
     name: 'still.jpg',
-    contentId: 'camstack-image-1',
+    contentId: 'dominevo-image-1',
     placement,
   }
 }
@@ -31,12 +31,12 @@ describe('email MIME images', () => {
     })
     expect(raw).toContain('multipart/related')
     const htmlBody = htmlPart(raw)
-    const cidAt = htmlBody.indexOf('src="cid:camstack-image-1"')
+    const cidAt = htmlBody.indexOf('src="cid:dominevo-image-1"')
     const linkAt = htmlBody.indexOf('https://click.example/go')
     const bodyAt = htmlBody.indexOf('Hello')
     expect(cidAt).toBeGreaterThan(bodyAt)
     expect(linkAt).toBeGreaterThan(cidAt)
-    expect(raw).toContain('Content-ID: <camstack-image-1>')
+    expect(raw).toContain('Content-ID: <dominevo-image-1>')
     expect(raw).toContain('Content-Disposition: inline')
   })
 
@@ -51,6 +51,6 @@ describe('email MIME images', () => {
     expect(raw).toContain('multipart/mixed')
     expect(raw).toContain('Content-Disposition: attachment; filename="still.jpg"')
     expect(raw).not.toContain('multipart/related')
-    expect(raw).not.toContain('cid:camstack-image-1')
+    expect(raw).not.toContain('cid:dominevo-image-1')
   })
 })

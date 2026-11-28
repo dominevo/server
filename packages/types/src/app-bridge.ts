@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 /**
  * The `postMessage` bridge between the viewer shell and an embedded app (D1096).
- * Every message is `{ camstack: 'app-bridge', v: 1, type, ... }`; anything else
+ * Every message is `{ dominevo: 'app-bridge', v: 1, type, ... }`; anything else
  * parses to `null` and is ignored.
  */
-const Envelope = { camstack: z.literal('app-bridge'), v: z.literal(1) } as const
+const Envelope = { dominevo: z.literal('app-bridge'), v: z.literal(1) } as const
 
 export const ShellToAppMessageSchema = z.discriminatedUnion('type', [
   z.object({ ...Envelope, type: z.literal('hello') }),

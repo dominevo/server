@@ -27,7 +27,7 @@ DESTS=(
   "$ROOT/packages/desktop/assets/icon.svg"
 )
 
-# The docs repo (camstack/docs) lives outside this tree at a sibling
+# The docs repo (dominevo/docs) lives outside this tree at a sibling
 # clone. Sync only when the path exists locally — CI / fresh clones
 # without the sibling repo silently skip.
 DOCS_DEST="$ROOT/../docs/app/icon.svg"

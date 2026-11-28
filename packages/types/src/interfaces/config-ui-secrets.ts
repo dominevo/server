@@ -33,7 +33,7 @@ import type { ConfigField } from './config-ui.js'
  * plausibly choose as a real password would turn that convenience into a way
  * to lock yourself out, hence the sentinel shape.
  */
-export const REDACTED_SECRET = '__camstack_redacted__'
+export const REDACTED_SECRET = '__dominevo_redacted__'
 
 /** Is this field's stored value a credential? */
 export function isSecretConfigField(field: ConfigField): boolean {

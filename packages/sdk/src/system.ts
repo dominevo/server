@@ -1,5 +1,5 @@
 /**
- * System — single, unified entry point for the camstack client API.
+ * System — single, unified entry point for the dominevo client API.
  *
  * Devices are returned as typed `DeviceProxy` objects (auto-injecting
  * `deviceId` + `nodeId`), system caps are exposed as typed namespaces
@@ -76,7 +76,7 @@ export interface SystemConfig {
   readonly maxRetryDelayMs?: number
   /**
    * The client's current UI language (e.g. `'it'`), read on EVERY request so a
-   * language switch applies without a reconnect. Sent as the `x-camstack-lang`
+   * language switch applies without a reconnect. Sent as the `x-dominevo-lang`
    * header (HTTP) and the `lang` connection param (WS); the hub answers settings
    * labels and error messages in it (D863). Absent / `undefined` = the hub decides
    * from `Accept-Language`.
@@ -1179,7 +1179,7 @@ export class System {
       const h: Record<string, string> = {}
       if (this.token) h['Authorization'] = `Bearer ${this.token}`
       const lang = this.getLanguage()
-      if (lang) h['x-camstack-lang'] = lang
+      if (lang) h['x-dominevo-lang'] = lang
       return h
     }
 
@@ -1224,7 +1224,7 @@ export class System {
 
       const anonymousHeaders = (): Record<string, string> => {
         const lang = this.getLanguage()
-        return lang ? { 'x-camstack-lang': lang } : {}
+        return lang ? { 'x-dominevo-lang': lang } : {}
       }
       return createTRPCClient<BackendAppRouter>({
         links: [

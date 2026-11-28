@@ -26,11 +26,11 @@ export interface ExposedDeviceEntry {
 /**
  * A Google account that completed linking.
  *
- * `userId` is the CAMSTACK user our own OAuth server minted the token for — not
+ * `userId` is the DOMINEVO user our own OAuth server minted the token for — not
  * a Google identifier. Nothing here ever learns which Google account linked:
  * Google hands us back our own token and we never call a Google profile
  * endpoint. Two Google accounts linked by the same operator are therefore
- * indistinguishable, which is why the link is recorded per camstack user.
+ * indistinguishable, which is why the link is recorded per dominevo user.
  *
  * Written on SYNC (the first thing a completed link does) and dropped on
  * `action.devices.DISCONNECT`.

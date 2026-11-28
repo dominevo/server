@@ -6,7 +6,7 @@ PLATFORM="${2:?}"   # darwin, linux
 ARCH="${3:?}"       # arm64, x64
 
 NODE_VERSION="22.14.0"
-TARBALL_NAME="camstack-v${VERSION}-${PLATFORM}-${ARCH}"
+TARBALL_NAME="dominevo-v${VERSION}-${PLATFORM}-${ARCH}"
 BUILD_DIR="dist/${TARBALL_NAME}"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -65,8 +65,8 @@ cd "${ROOT_DIR}"
 # 8. Copy CLI output and shell wrapper
 echo "==> Copying CLI..."
 cp packages/cli/dist/cli.js "${BUILD_DIR}/cli/"
-cp bin/camstack "${BUILD_DIR}/bin/"
-chmod +x "${BUILD_DIR}/bin/camstack"
+cp bin/dominevo "${BUILD_DIR}/bin/"
+chmod +x "${BUILD_DIR}/bin/dominevo"
 
 # 9. Create tarball
 echo "==> Creating tarball..."

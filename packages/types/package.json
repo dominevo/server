@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem",
   "keywords": [
-    "camstack",
+    "dominevo",
     "types",
     "typescript",
     "camera",
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/types"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -85,7 +85,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "system": false,
     "displayName": "Types",
     "description": "Shared cap definitions, schemas, and runtime contracts. Required at server boot; updating restarts the hub."

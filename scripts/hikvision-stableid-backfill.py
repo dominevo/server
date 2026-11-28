@@ -17,14 +17,14 @@ Per-device runtime/config rows in `addon-device-settings` are keyed
 by NUMERIC id, not stableId, so they don't need to move.
 
 Server MUST be stopped before running. Backup first:
-  cp camstack.db /tmp/camstack-pre-hikvision-backfill-$(date +%Y%m%d-%H%M%S).db.bak
+  cp dominevo.db /tmp/dominevo-pre-hikvision-backfill-$(date +%Y%m%d-%H%M%S).db.bak
 """
 import json
 import sqlite3
 import re
 import sys
 
-DB = "server/backend/camstack-data/addons-data/sqlite-settings/camstack.db"
+DB = "server/backend/dominevo-data/addons-data/sqlite-settings/dominevo.db"
 ADDON_ID = "provider-hikvision"
 
 

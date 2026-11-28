@@ -82,7 +82,7 @@ function scriptAwareInstall(serverVersion: string, nodeAvWanted: string): NpmExe
         lockfileVersion: 3,
         packages: {
           '': {
-            name: 'camstack-node-root',
+            name: 'dominevo-node-root',
             dependencies: { '@dominevo/server': savedSpec(args, serverVersion) },
           },
           'node_modules/@dominevo/server': { version: serverVersion },
@@ -127,7 +127,7 @@ describe('stageClosure seeds from current/', () => {
     fs.writeFileSync(
       path.join(current, 'package.json'),
       JSON.stringify({
-        name: 'camstack-node-root',
+        name: 'dominevo-node-root',
         private: true,
         dependencies: { '@dominevo/server': '1.1.50' },
       }),

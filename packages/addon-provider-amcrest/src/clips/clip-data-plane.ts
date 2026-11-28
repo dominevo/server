@@ -45,7 +45,7 @@ export const CLIP_THUMB_PREFIX = 'clip-thumb'
 
 /** The code a refusal carries beside its sentence, so a consumer can branch
  *  without parsing prose. */
-export const CLIP_FILE_REASON_CODE_HEADER = 'x-camstack-reason-code'
+export const CLIP_FILE_REASON_CODE_HEADER = 'x-dominevo-reason-code'
 
 /**
  * A clip key is `<startSec>-<endSec>` and nothing else may reach the

@@ -16,7 +16,7 @@ import json
 import sqlite3
 import sys
 
-DB = "server/backend/camstack-data/addons-data/sqlite-settings/camstack.db"
+DB = "server/backend/dominevo-data/addons-data/sqlite-settings/dominevo.db"
 SETTINGS_TABLE = "addon-settings"
 META_KEY = "device-manager.deviceMeta"
 

@@ -5,7 +5,7 @@ import type { ValidationFinding, ValidationResult } from '../types.js'
 
 /**
  * Port of `scripts/check-addon-entries.ts` as a library API (no process.exit).
- * Every `camstack.addons[].entry` must have a source file and, when the
+ * Every `dominevo.addons[].entry` must have a source file and, when the
  * package uses an explicit vite `entries` map, a matching key.
  */
 export function checkAddonEntries(workspaceRoot: string, packageDir?: string): ValidationResult {
@@ -57,8 +57,8 @@ function entryToStem(entry: string): string | null {
 function checkPackage(pkgDir: string, findings: ValidationFinding[]): void {
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   if (!pkg) return
-  const camstack = asRecord(pkg['camstack'])
-  const addons = camstack?.['addons']
+  const dominevo = asRecord(pkg['dominevo'])
+  const addons = dominevo?.['addons']
   if (!Array.isArray(addons) || addons.length === 0) return
 
   const pkgName = typeof pkg['name'] === 'string' ? pkg['name'] : path.basename(pkgDir)

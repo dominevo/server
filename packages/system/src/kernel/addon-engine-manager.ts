@@ -1,4 +1,4 @@
-import type { ICamstackAddon, AddonContext, IEngineManager, IEngineInstance } from '@dominevo/types'
+import type { IDominevoAddon, AddonContext, IEngineManager, IEngineInstance } from '@dominevo/types'
 import { AddonLoader } from './addon-loader.js'
 import { createHash } from 'node:crypto'
 
@@ -8,12 +8,12 @@ type EngineClassifyAudioFn = NonNullable<IEngineInstance['classifyAudio']>
 /**
  * Narrow a dynamic addon method to a callable with the given signature.
  *
- * Type-level bridge: ICamstackAddon does not yet declare process/classifyAudio;
+ * Type-level bridge: IDominevoAddon does not yet declare process/classifyAudio;
  * dynamic dispatch is guarded by a `typeof === 'function'` check. Remove once
  * the addon interface is extended with an engine trait.
  */
 function resolveAddonMethod<F extends (...args: never[]) => unknown>(
-  target: ICamstackAddon,
+  target: IDominevoAddon,
   name: string,
 ): F | null {
   const fn: unknown = Reflect.get(target, name)
@@ -21,8 +21,8 @@ function resolveAddonMethod<F extends (...args: never[]) => unknown>(
   return fn.bind(target) as F
 }
 
-/** Wrap an ICamstackAddon as IEngineInstance — typed process/classifyAudio access */
-function toEngineInstance(addon: ICamstackAddon, addonId: string): IEngineInstance {
+/** Wrap an IDominevoAddon as IEngineInstance — typed process/classifyAudio access */
+function toEngineInstance(addon: IDominevoAddon, addonId: string): IEngineInstance {
   const processFn = resolveAddonMethod<EngineProcessFn>(addon, 'process')
   const classifyAudioFn = resolveAddonMethod<EngineClassifyAudioFn>(addon, 'classifyAudio')
   return {
@@ -35,7 +35,7 @@ function toEngineInstance(addon: ICamstackAddon, addonId: string): IEngineInstan
 }
 
 export class AddonEngineManager implements IEngineManager {
-  private engines = new Map<string, ICamstackAddon>()
+  private engines = new Map<string, IDominevoAddon>()
 
   constructor(
     private readonly loader: AddonLoader,
@@ -67,7 +67,7 @@ export class AddonEngineManager implements IEngineManager {
   }
 
   /** Get all active engines */
-  getActiveEngines(): Map<string, ICamstackAddon> {
+  getActiveEngines(): Map<string, IDominevoAddon> {
     return new Map(this.engines)
   }
 

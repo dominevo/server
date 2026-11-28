@@ -49,7 +49,7 @@ export const DEVICE_CA_KEY_REF: string = buildSecretRef({
 export const DEVICE_CA_SETTINGS_SECTION = 'cluster'
 export const DEVICE_CA_FIELD = 'deviceCa'
 
-export const DEVICE_CA_COMMON_NAME = 'CamStack Device CA'
+export const DEVICE_CA_COMMON_NAME = 'Dominevo Device CA'
 export const DEVICE_CA_VALIDITY_DAYS = 3650
 
 const KEY_ALGORITHM: WebCrypto.EcKeyGenParams = { name: 'ECDSA', namedCurve: 'P-256' }
@@ -173,8 +173,8 @@ export interface IssueDeviceLeafInput {
 }
 
 /**
- * Sign a device leaf: CN = credential id; SAN URIs `camstack:credential:<id>`
- * and `camstack:user:<userId>`; EKU clientAuth; 365 days by default.
+ * Sign a device leaf: CN = credential id; SAN URIs `dominevo:credential:<id>`
+ * and `dominevo:user:<userId>`; EKU clientAuth; 365 days by default.
  */
 export async function issueDeviceLeaf(
   ca: DeviceCaSigner,

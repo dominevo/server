@@ -15,7 +15,7 @@ a hub runs none of it: the viewer role spawns no node process at all, so
 `artifactName` is deliberately NOT `Dominevo-*`. The release workflow
 matches artifacts by glob, and two matrix legs sharing one glob is how the
 v1.2.3 DMG got overwritten by the other architecture's build. This product
-owns `CamStackViewer-*` and nothing else does.
+owns `DominevoViewer-*` and nothing else does.
 `appId` differs too: the viewer and the hub app must be installable side by
 side on one machine — the operator who runs a hub here is the same person
 who wants to watch it from the sofa.

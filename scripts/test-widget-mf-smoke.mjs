@@ -1,5 +1,5 @@
 /**
- * Smoke test: open the prod-bundled admin-ui served by the camstack
+ * Smoke test: open the prod-bundled admin-ui served by the dominevo
  * server and verify the Module Federation pipeline:
  *   1) admin-ui boots without console errors
  *   2) /api/addon-widgets/<addon>/remoteEntry.js loads (host registers

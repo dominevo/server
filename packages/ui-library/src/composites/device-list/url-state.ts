@@ -52,7 +52,7 @@ export interface DeviceListUrlState {
 
 export interface UseDeviceListUrlStateOptions {
   readonly scope: 'root' | 'nested'
-  /** LocalStorage key prefix, e.g. `'devices'` → `camstack:devices:lastFilters`. */
+  /** LocalStorage key prefix, e.g. `'devices'` → `dominevo:devices:lastFilters`. */
   readonly lsKey: string
 }
 
@@ -111,7 +111,7 @@ function paramKey(scope: 'root' | 'nested', base: UrlParamKey): string {
 
 function readFromLS(lsKey: string): PersistedFilters {
   try {
-    const raw = localStorage.getItem(`camstack:${lsKey}:lastFilters`)
+    const raw = localStorage.getItem(`dominevo:${lsKey}:lastFilters`)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return {}
@@ -123,7 +123,7 @@ function readFromLS(lsKey: string): PersistedFilters {
 
 function writeToLS(lsKey: string, filters: PersistedFilters): void {
   try {
-    localStorage.setItem(`camstack:${lsKey}:lastFilters`, JSON.stringify(filters))
+    localStorage.setItem(`dominevo:${lsKey}:lastFilters`, JSON.stringify(filters))
   } catch {
     /* ignore quota */
   }

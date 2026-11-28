@@ -1,5 +1,5 @@
 /**
- * Build the Alexa Smart Home endpoint payload for a single camstack
+ * Build the Alexa Smart Home endpoint payload for a single dominevo
  * device. The Discovery handler aggregates these into an
  * `Alexa.Discovery/Discover.Response`.
  *
@@ -17,7 +17,7 @@
  *   - PTZ autotrack — when the parent camera exposes the
  *     `ptz-autotrack` cap — becomes a synthetic child endpoint
  *     `${parentId}__autotrack` with PowerController. We don't model it
- *     as a true child device on the camstack side; the autotrack toggle
+ *     as a true child device on the dominevo side; the autotrack toggle
  *     lives on the camera's own cap, so the Alexa endpoint id encodes
  *     the routing.
  */
@@ -449,7 +449,7 @@ export function buildParentCameraEndpoint(input: BuildParentEndpointInput): Alex
 
   return {
     endpointId: String(input.deviceId),
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'Dominevo camera',
     friendlyName: input.friendlyName.length > 0 ? input.friendlyName : `Camera ${input.deviceId}`,
     displayCategories,
@@ -498,7 +498,7 @@ export interface BuildChildEndpointInput {
 }
 
 /**
- * Compose a child accessory's Alexa friendly name. camstack child devices
+ * Compose a child accessory's Alexa friendly name. dominevo child devices
  * are usually already named with their parent prefix (e.g. parent
  * "Camera hall" → child "Camera hall Siren"), so blindly
  * prefixing the parent again yields "Camera hall — Camera hall
@@ -536,7 +536,7 @@ export function buildChildAccessoryEndpoint(input: BuildChildEndpointInput): Ale
 
   return {
     endpointId: `${input.parentDeviceId}__${input.childDeviceId}`,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: `Dominevo ${input.kind}`,
     friendlyName,
     displayCategories,
@@ -560,7 +560,7 @@ export interface BuildAutotrackEndpointInput {
 export function buildAutotrackEndpoint(input: BuildAutotrackEndpointInput): AlexaEndpoint {
   return {
     endpointId: `${input.parentDeviceId}__autotrack`,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'Dominevo autotrack toggle',
     friendlyName:
       input.parentName.length > 0
@@ -598,7 +598,7 @@ export interface BuildPrivacyEndpointInput {
 export function buildPrivacyEndpoint(input: BuildPrivacyEndpointInput): AlexaEndpoint {
   return {
     endpointId: `${input.parentDeviceId}__privacy`,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'Dominevo privacy mask toggle',
     friendlyName:
       input.parentName.length > 0
@@ -675,7 +675,7 @@ export function buildAlarmPanelEndpoint(input: BuildAlarmPanelEndpointInput): Al
 
   return {
     endpointId: `${input.deviceId}__alarm`,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: 'Dominevo alarm panel',
     friendlyName:
       input.friendlyName.trim().length > 0 ? input.friendlyName.trim() : `Alarm ${input.deviceId}`,
@@ -717,7 +717,7 @@ export function buildDetectionSensorEndpoint(input: BuildDetectionSensorInput): 
     input.cameraName.trim().length > 0 ? input.cameraName.trim() : `Camera ${input.deviceId}`
   return {
     endpointId: detectionSensorEndpointId(input.deviceId, input.detectionClass),
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: `Dominevo ${input.detectionClass} detection`,
     friendlyName: `${camera} ${label}`,
     displayCategories: ['MOTION_SENSOR'],

@@ -34,7 +34,7 @@ const ClientToken = z
 /**
  * What the batch says about the app that shipped it, all optional so an old
  * viewer (which sends none of it) is still accepted. The USER is deliberately
- * not here: it comes from the hub's auth (`x-camstack-user`), never the body.
+ * not here: it comes from the hub's auth (`x-dominevo-user`), never the body.
  */
 export const ClientLogContextSchema = z.object({
   platform: ClientToken.optional(),

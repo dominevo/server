@@ -120,7 +120,7 @@ export async function probeGoogleOauthClient(
 ): Promise<GoogleClientProbeResult> {
   const started = Date.now()
   const body = new URLSearchParams({
-    code: 'camstack-probe-invalid',
+    code: 'dominevo-probe-invalid',
     client_id: cfg.clientId,
     client_secret: cfg.clientSecret,
     redirect_uri: cfg.redirectUri,

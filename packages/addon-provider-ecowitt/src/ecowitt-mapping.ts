@@ -2,7 +2,7 @@ import type { BatteryUnit, Quantity, SensorCategory } from '@apocaliss92/nodewit
 import { DeviceRole, DeviceType, type ReadingQuantity } from '@dominevo/types'
 
 /**
- * Pure mapping from an Ecowitt {@link Quantity} to the camstack typed sensor cap
+ * Pure mapping from an Ecowitt {@link Quantity} to the dominevo typed sensor cap
  * the accessory child registers. Unit-tested in isolation.
  *
  * Per the plan, the station is modelled as typed sensors (model A), NOT the
@@ -37,7 +37,7 @@ export function irradianceToLux(wattsPerSquareMetre: number): number {
 }
 
 /**
- * Map an Ecowitt quantity to its camstack sensor cap. Pure, total.
+ * Map an Ecowitt quantity to its dominevo sensor cap. Pure, total.
  *
  * Only temperature/humidity/pressure get a dedicated typed cap (the thermostat
  * surface consumes them); every other quantity rides `numeric-sensor` and is
@@ -343,7 +343,7 @@ export function isEcowittGroupType(type: string): boolean {
 
 /**
  * Map a sensor's self-describing nodewitt {@link SensorCategory} (+ its channel)
- * to the camstack {@link EcowittDeviceGroup} it belongs to. Pure, total.
+ * to the dominevo {@link EcowittDeviceGroup} it belongs to. Pure, total.
  *
  * The split:
  *   - `weather-station`              → `'weather-station'`.

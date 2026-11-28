@@ -1,5 +1,5 @@
 /**
- * Folding the trainer's output into a job record: `CAMSTACK_EVENT` lines move
+ * Folding the trainer's output into a job record: `DOMINEVO_EVENT` lines move
  * the stage and the epoch series; every line (events included, compacted)
  * joins a bounded log tail. Providers never parse progress — this is the one
  * place that does, for every provider alike.

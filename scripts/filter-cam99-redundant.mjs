@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 const DEVICE = 99
 const PROFILES = ['mid', 'high', 'low']
-const BASE = `server/backend/camstack-data/recordings/${DEVICE}`
+const BASE = `server/backend/dominevo-data/recordings/${DEVICE}`
 
 function walk(dir) {
   let out = []

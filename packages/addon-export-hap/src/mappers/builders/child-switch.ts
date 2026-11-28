@@ -1,5 +1,5 @@
 /**
- * Child-switch builder — turns a camstack accessory child device (siren,
+ * Child-switch builder — turns a dominevo accessory child device (siren,
  * floodlight, spotlight, …) into a HomeKit Service ON THE PARENT
  * camera Accessory.
  *
@@ -25,7 +25,7 @@
  * gate `Service.Lightbulb` on the child's `DeviceType` — only Light /
  * Generic devices keep the Lightbulb shape; Siren, Switch, and others
  * fall back to `Service.Switch`. Volume control for sirens is exposed
- * through the camstack admin UI; iOS Home only needs the on/off toggle.
+ * through the dominevo admin UI; iOS Home only needs the on/off toggle.
  *
  * Child devices without `switch` / `brightness` cap (status sensors,
  * IR LED, etc.) return a no-op handle.

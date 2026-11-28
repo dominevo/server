@@ -340,7 +340,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     return this._config
   }
 
-  // ── ICamstackAddon lifecycle ──────────────────────────────────────────
+  // ── IDominevoAddon lifecycle ──────────────────────────────────────────
 
   async initialize(context: AddonContext): Promise<AddonInitResult | void> {
     const secrets = context.secrets
@@ -2156,14 +2156,14 @@ function collectFieldKeys(fields: readonly ConfigField[]): readonly string[] {
 }
 
 /**
- * Normalize an `ICamstackAddon.initialize()` return value into the
+ * Normalize an `IDominevoAddon.initialize()` return value into the
  * `AddonInitResult` envelope. Arrays are wrapped into `{ providers }`;
  * envelopes pass through; void stays void.
  *
  * Exported so the kernel boot path and the backend addon registry can
  * share the same normalizer instead of duplicating the shim. Addons that
  * extend `BaseAddon` already emit the envelope, so this helper is only a
- * safety net for direct `ICamstackAddon` implementations (mostly tests).
+ * safety net for direct `IDominevoAddon` implementations (mostly tests).
  */
 export function normalizeAddonInitResult(
   result: ProviderRegistration[] | AddonInitResult | void,

@@ -5,8 +5,8 @@
  *
  * Invariants:
  *   - `SYSTEM_PACKAGE` resolves to a workspace package whose `package.json`
- *     declares `camstack.system: true`.
- *   - `SYSTEM_PACKAGE` is the only workspace package with `camstack.system: true`
+ *     declares `dominevo.system: true`.
+ *   - `SYSTEM_PACKAGE` is the only workspace package with `dominevo.system: true`
  *     (drift in either direction breaks live-update).
  *   - `isFrameworkPackage` accepts the pure-JS framework packages
  *     (`@dominevo/{system,types,sdk}`) whose `dist/` is live-mirrored into the
@@ -37,12 +37,12 @@ function readPackageJson(pkgJsonPath: string): PackageJsonView | null {
     const obj = raw as Record<string, unknown>
     const name = obj['name']
     if (typeof name !== 'string') return null
-    const camstack = obj['camstack']
+    const dominevo = obj['dominevo']
     const isSystem =
-      camstack !== null &&
-      typeof camstack === 'object' &&
-      !Array.isArray(camstack) &&
-      (camstack as Record<string, unknown>)['system'] === true
+      dominevo !== null &&
+      typeof dominevo === 'object' &&
+      !Array.isArray(dominevo) &&
+      (dominevo as Record<string, unknown>)['system'] === true
     return { name, system: isSystem, path: pkgJsonPath }
   } catch {
     return null
@@ -66,19 +66,19 @@ function discoverWorkspacePackages(): readonly PackageJsonView[] {
 const FRAMEWORK_WORKSPACE_PACKAGE = '@dominevo/server-framework'
 
 describe('framework package — manifest parity', () => {
-  it('SYSTEM_PACKAGE exists in `packages/` with camstack.system: true', () => {
+  it('SYSTEM_PACKAGE exists in `packages/` with dominevo.system: true', () => {
     const pkgs = discoverWorkspacePackages()
     // The kernel + builtins are the private workspace `@dominevo/server-framework`,
     // shipped inside the `@dominevo/server` tarball as `@dominevo/server/system` (D989).
     const match = pkgs.find((p) => p.name === FRAMEWORK_WORKSPACE_PACKAGE)
     expect(match, `expected ${FRAMEWORK_WORKSPACE_PACKAGE} in packages/`).toBeDefined()
-    expect(match?.system, `${FRAMEWORK_WORKSPACE_PACKAGE} must declare camstack.system: true`).toBe(
+    expect(match?.system, `${FRAMEWORK_WORKSPACE_PACKAGE} must declare dominevo.system: true`).toBe(
       true,
     )
   })
 
   it.todo(
-    'every workspace package with camstack.system: true is SYSTEM_PACKAGE — pending manifest clean-up of @dominevo/{types,sdk,shm-ring,ui-library}',
+    'every workspace package with dominevo.system: true is SYSTEM_PACKAGE — pending manifest clean-up of @dominevo/{types,sdk,shm-ring,ui-library}',
   )
 })
 

@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Binds camera on-screen-display slots to live state and recognitions",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "osd",
     "overlay"
   ],
@@ -15,7 +15,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-osd-manager"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -28,7 +28,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "OSD Manager",
     "addons": [
       {

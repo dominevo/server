@@ -1,7 +1,7 @@
 /**
  * PLACEMENT of device-history's tables through the REAL D851 router: the
  * history tables live ONLY in `history.db` (a real worker thread), the opt-out
- * switch lives in `camstack.db`, and the store works end to end across the two.
+ * switch lives in `dominevo.db`, and the store works end to end across the two.
  *
  * Checked the only way the router's own map cannot fool: stop everything, then
  * open the files with a plain driver and ask `sqlite_master`. Heavy (worker
@@ -38,7 +38,7 @@ function tablesOf(file: string): readonly string[] {
 }
 
 describe('device-history placement over the real router', () => {
-  it('puts the history tables in history.db and the opt-out switch in camstack.db', async () => {
+  it('puts the history tables in history.db and the opt-out switch in dominevo.db', async () => {
     harness = makeHarness()
     const router = await harness.router()
     const door = {

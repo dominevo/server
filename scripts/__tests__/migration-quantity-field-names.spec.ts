@@ -423,8 +423,8 @@ function age(file: string): void {
 }
 
 beforeEach(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-quantity-migration-'))
-  settingsDb = path.join(dir, 'camstack.db')
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-quantity-migration-'))
+  settingsDb = path.join(dir, 'dominevo.db')
   historyDb = path.join(dir, 'history.db')
   lines = []
   await writeSettingsFile()
@@ -877,7 +877,7 @@ describe('quantity-field migration', () => {
     fs.utimesSync(settingsDb, new Date(), new Date())
     const result = run({ minIdleSeconds: 30 })
     expect(result.exitCode).toBe(EXIT_REFUSED)
-    expect(lines.join('\n')).toMatch(/camstack\.db was written \d+s ago/)
+    expect(lines.join('\n')).toMatch(/dominevo\.db was written \d+s ago/)
   })
 
   it('fails closed when it cannot tell, unless the operator says the hub is stopped', () => {

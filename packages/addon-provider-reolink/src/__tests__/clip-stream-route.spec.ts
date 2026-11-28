@@ -152,8 +152,8 @@ describe('the clip stream route', () => {
     await run(req as never, res as never)
     const out = await settled
     expect(out.status).toBe(status)
-    expect(out.headers['x-camstack-reason-code']).toBe(code)
-    expect(String(out.headers['x-camstack-reason'])).toContain(code)
+    expect(out.headers['x-dominevo-reason-code']).toBe(code)
+    expect(String(out.headers['x-dominevo-reason'])).toContain(code)
     expect(out.body.byteLength).toBe(0)
     const line = logger.infos.find((l) => l.message.includes('not served'))
     expect(line?.extras.tags).toEqual({ deviceId: 107 })

@@ -157,7 +157,7 @@ function IssuedCode({ enrollUrl, expiresAt, hubKnown, onRestart }: IssuedCodePro
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-[11px] text-foreground-subtle">
             {t(
-              'certificates.pairDeviceDialog.openTheCamstackAppOn',
+              'certificates.pairDeviceDialog.openTheDominevoAppOn',
               'Open the Dominevo app on the phone and scan this code. It works once.',
             )}
           </p>

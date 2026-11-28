@@ -1,5 +1,5 @@
 /**
- * The UI catalogue is what `ui:find` / `ui:show` and the camstack-ui skills
+ * The UI catalogue is what `ui:find` / `ui:show` and the dominevo-ui skills
  * stand on: if it misses an export, an agent builds a second one.
  */
 import * as path from 'node:path'

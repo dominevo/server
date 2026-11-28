@@ -4,7 +4,7 @@
  * `recording` stopped being a system singleton on 2026-09-24: a camera's
  * recorded coverage now has SOURCES, listed beside each other, and the
  * operator picks one per camera. This file is the recorder's source — the
- * reserved `camstack` row, which is also the DEFAULT, because the absence of
+ * reserved `dominevo` row, which is also the DEFAULT, because the absence of
  * an operator choice means this value and nothing else.
  *
  * It is deliberately thin. Every read here is the same body the archive's
@@ -35,7 +35,7 @@ import {
   CLIP_BROKER_PACED_RATES,
   deriveRecordingMode,
   errMsg,
-  RECORDING_SOURCE_CAMSTACK,
+  RECORDING_SOURCE_DOMINEVO,
 } from '@dominevo/types'
 import { loadDeviceConfig } from './config-store.js'
 import {
@@ -86,7 +86,7 @@ async function ourAvailability(
     // ledger nobody could read.
     deps.logger.warn('recording source: the archive could not be asked about this camera', {
       tags: { deviceId },
-      meta: { source: RECORDING_SOURCE_CAMSTACK, error: errMsg(err) },
+      meta: { source: RECORDING_SOURCE_DOMINEVO, error: errMsg(err) },
     })
     return { state: 'unreachable', reason: errMsg(err) }
   }
@@ -98,7 +98,7 @@ export function buildRecordingSourceProvider(deps: RecordingProviderDeps): IReco
   return {
     listSources: async ({ deviceId }): Promise<readonly RecordingSource[]> => [
       {
-        source: RECORDING_SOURCE_CAMSTACK,
+        source: RECORDING_SOURCE_DOMINEVO,
         label: OUR_LABEL,
         availability: await ourAvailability(deps, deviceId),
       },
@@ -121,7 +121,7 @@ export function buildRecordingSourceProvider(deps: RecordingProviderDeps): IReco
       } catch (err: unknown) {
         deps.logger.warn('recording availability could not be read', {
           tags: { deviceId },
-          meta: { source: RECORDING_SOURCE_CAMSTACK, error: errMsg(err), fromMs, toMs },
+          meta: { source: RECORDING_SOURCE_DOMINEVO, error: errMsg(err), fromMs, toMs },
         })
         // NOT an empty bar: `unreadable` says nobody looked, and the surface
         // has to draw that differently from "this camera has no footage here".
@@ -144,7 +144,7 @@ export function buildRecordingSourceProvider(deps: RecordingProviderDeps): IReco
       } catch (err: unknown) {
         deps.logger.warn('recording days could not be read', {
           tags: { deviceId },
-          meta: { source: RECORDING_SOURCE_CAMSTACK, error: errMsg(err), fromMs, toMs },
+          meta: { source: RECORDING_SOURCE_DOMINEVO, error: errMsg(err), fromMs, toMs },
         })
         return { deviceId, read: 'unreadable', days: [] }
       }
@@ -166,7 +166,7 @@ export function buildRecordingSourceProvider(deps: RecordingProviderDeps): IReco
       } catch (err: unknown) {
         deps.logger.warn('recording playback could not be built', {
           tags: { deviceId },
-          meta: { source: RECORDING_SOURCE_CAMSTACK, error: errMsg(err), fromMs, toMs },
+          meta: { source: RECORDING_SOURCE_DOMINEVO, error: errMsg(err), fromMs, toMs },
         })
         return { kind: 'none', reason: `the recorder could not answer: ${errMsg(err)}` }
       }

@@ -401,7 +401,7 @@ export class AgentRegistryService {
 
   /** Reads the dry-run switch per round, so flipping the setting needs no restart. */
   private convergenceDryRun: () => boolean = () => true
-  /** How a delivery's `camstack.requires` is read (D989); unwired, every delivery passes. */
+  /** How a delivery's `dominevo.requires` is read (D989); unwired, every delivery passes. */
   private deliveryRequiresOf: RequiresOf | null = null
   /** The server version each node last reported on `$agent.status`; `null` = reported none. */
   private readonly nodeServerVersions = new Map<string, string | null>()

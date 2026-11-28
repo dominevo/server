@@ -823,7 +823,7 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
       fromBus('update.available', {
         target: 'wrapper',
         wrapperKind: 'docker',
-        packageName: 'camstack/hub',
+        packageName: 'dominevo/hub',
         currentVersion: '2026.09.01',
         latestVersion: '2026.09.20',
         nodeId: 'hub',

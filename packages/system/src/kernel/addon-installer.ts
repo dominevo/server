@@ -13,18 +13,18 @@ interface PackageJsonView {
   readonly name: string
   readonly version: string
   readonly raw: Record<string, unknown>
-  readonly camstackAddons: readonly unknown[] | null
+  readonly dominevoAddons: readonly unknown[] | null
 }
 
 /**
  * Minimal typed view of a meta-package `package.json` as consumed by the
- * bootstrap-list derivations. `camstack.agentOnlyBootstrapAddons` names the
+ * bootstrap-list derivations. `dominevo.agentOnlyBootstrapAddons` names the
  * addons carried in the closure for agent-role seeding that the HUB bootstrap
- * set must exclude; `camstack.agentBootstrapAddons` feeds the agent list.
+ * set must exclude; `dominevo.agentBootstrapAddons` feeds the agent list.
  */
 interface BootstrapManifest {
   readonly dependencies?: Readonly<Record<string, string>>
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly agentBootstrapAddons?: readonly string[]
     readonly agentOnlyBootstrapAddons?: readonly string[]
   }
@@ -33,15 +33,15 @@ interface BootstrapManifest {
 type InstalledSource = 'npm' | 'local' | 'upload' | 'bundled'
 
 /**
- * Names declared in `camstack.nativeDependencies` — per-addon natives that
+ * Names declared in `dominevo.nativeDependencies` — per-addon natives that
  * the closure dedupe must never replace with a link (their install path owns
  * ABI/prebuild handling; see `deps/manifest-native-deps.ts`).
  */
 function readNativeDependencyNames(pkg: Record<string, unknown> | undefined): ReadonlySet<string> {
   if (pkg === undefined) return new Set()
-  const camstack = asJsonObject(pkg['camstack'])
-  if (camstack === null) return new Set()
-  const native = asJsonObject(camstack['nativeDependencies'])
+  const dominevo = asJsonObject(pkg['dominevo'])
+  if (dominevo === null) return new Set()
+  const native = asJsonObject(dominevo['nativeDependencies'])
   return native === null ? new Set() : new Set(Object.keys(native))
 }
 
@@ -68,10 +68,10 @@ function readPackageJson(pkgJsonPath: string): PackageJsonView | null {
   const name = asString(raw['name'])
   const version = asString(raw['version'])
   if (!name || !version) return null
-  const camstack = asJsonObject(raw['camstack'])
-  const addonsField = camstack ? camstack['addons'] : undefined
-  const camstackAddons = Array.isArray(addonsField) ? addonsField : null
-  return { name, version, raw, camstackAddons }
+  const dominevo = asJsonObject(raw['dominevo'])
+  const addonsField = dominevo ? dominevo['addons'] : undefined
+  const dominevoAddons = Array.isArray(addonsField) ? addonsField : null
+  return { name, version, raw, dominevoAddons }
 }
 
 /** The one bootstrap package the server closure carries itself. */
@@ -130,7 +130,7 @@ export interface AddonInstallerConfig {
   /**
    * The `@dominevo/server` version this process runs. When set, a registry
    * install at boot (`ensureRequiredPackages`) first reads the target's
-   * `camstack.requires` and holds back a version that needs a newer server
+   * `dominevo.requires` and holds back a version that needs a newer server
    * (D989, planning#447): it is NOT installed, the reason names both versions.
    * An unreadable `requires` document is held too — a failed read is never a
    * pass. `null` is "the running version could not be read" and passes nothing
@@ -138,7 +138,7 @@ export interface AddonInstallerConfig {
    */
   readonly serverVersion?: string | null
   /**
-   * `camstack.requires` of `packageName@spec` (`undefined` = declares none).
+   * `dominevo.requires` of `packageName@spec` (`undefined` = declares none).
    * Throws when the registry document cannot be read. Production leaves it
    * unset and asks the registry; specs inject it.
    */
@@ -403,7 +403,7 @@ export class AddonInstaller {
     // They are declared as a runtime dependency (so the closure carries them)
     // AND listed here so this derivation excludes them, keeping the hub
     // REQUIRED_PACKAGES identical to the pre-single-root-consolidation set.
-    const agentOnly = new Set(parsed.camstack?.agentOnlyBootstrapAddons ?? [])
+    const agentOnly = new Set(parsed.dominevo?.agentOnlyBootstrapAddons ?? [])
     // Bootstrap set = every @dominevo/addon-* PLUS @dominevo/server/system. core is the
     // system package that provides the REQUIRED infrastructure builtins
     // (storage-provider / settings / logging via its filesystem-storage etc.
@@ -438,19 +438,19 @@ export class AddonInstaller {
 
   /**
    * Agent-only bootstrap packages — derived from the `@dominevo/server`
-   * meta-package's `camstack.agentBootstrapAddons` manifest field (single
+   * meta-package's `dominevo.agentBootstrapAddons` manifest field (single
    * source of truth; the separate agent meta-package is gone).
    * The agent runtime boots from the SAME `@dominevo/server` closure, so its
    * bootstrap addon set is declared alongside the hub's. Adding an agent
    * bootstrap addon = adding it to `server/backend/package.json`'s
-   * `camstack.agentBootstrapAddons`.
+   * `dominevo.agentBootstrapAddons`.
    */
   static readonly AGENT_PACKAGES: readonly string[] =
     AddonInstaller.deriveAgentBootstrapList('@dominevo/server')
 
   /**
    * Derive the agent bootstrap addon list from a meta-package's
-   * `camstack.agentBootstrapAddons` manifest field, prepending
+   * `dominevo.agentBootstrapAddons` manifest field, prepending
    * `@dominevo/server/system` (the required infrastructure builtins carrier — same
    * rationale as `deriveBootstrapList`). Mirrors `deriveBootstrapList`'s
    * `require.resolve` nuance: the meta-package may be absent in a deployment
@@ -467,9 +467,9 @@ export class AddonInstaller {
     }
     const raw = fs.readFileSync(pkgPath, 'utf-8')
     const parsed = JSON.parse(raw) as {
-      readonly camstack?: { readonly agentBootstrapAddons?: readonly string[] }
+      readonly dominevo?: { readonly agentBootstrapAddons?: readonly string[] }
     }
-    const addons = parsed.camstack?.agentBootstrapAddons ?? []
+    const addons = parsed.dominevo?.agentBootstrapAddons ?? []
     return Object.freeze(['@dominevo/server', ...addons])
   }
 
@@ -1157,7 +1157,7 @@ export class AddonInstaller {
     packageName: string,
     version?: string,
   ): Promise<{ name: string; version: string }> {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-addon-npm-'))
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-addon-npm-'))
     const packageSpec = version ? `${packageName}@${version}` : packageName
 
     this.logger.info(`${packageName} — installing from npm`)
@@ -1373,7 +1373,7 @@ export class AddonInstaller {
    * ONE implementation for every path that materialises an addon tree —
    * `installFromTgz` (deploy/upload) and `applyUpdateFromStaged` (OTA). The OTA
    * path did not have it, and that is a whole outage class: an addon declaring
-   * `camstack.runtimeDependencies` was broken by its FIRST OTA update, its dist
+   * `dominevo.runtimeDependencies` was broken by its FIRST OTA update, its dist
    * landing without `node_modules`. Every load then threw `Cannot find module`
    * and the retry loop replayed it — `@dominevo/addon-export-hap`, 126 failed
    * load retries over 10.5h on 2026-08-12; `@dominevo/addon-remote-storage`
@@ -1386,7 +1386,7 @@ export class AddonInstaller {
    * local additions to a system package silently never reach the deployed
    * addon. Addon dists are self-contained besides, so `stripBundledDeps` keeps
    * only what the manifest explicitly declares in
-   * `camstack.runtimeDependencies` (see fs-utils / ADR-0027). Nothing left to
+   * `dominevo.runtimeDependencies` (see fs-utils / ADR-0027). Nothing left to
    * install is the COMMON case: skip npm rather than pay an empty round-trip.
    *
    * **Failure is FATAL.** This used to warn-and-continue on the tgz path ("the
@@ -1454,7 +1454,7 @@ export class AddonInstaller {
 
   /**
    * Make `pkgDir`'s NATIVE modules loadable on THIS host, before it is swapped
-   * in: install whatever `camstack.nativeDependencies` declares, then ensure
+   * in: install whatever `dominevo.nativeDependencies` declares, then ensure
    * every traditional native present in the tree actually carries a compiled
    * `.node` for the running ABI.
    *
@@ -1498,7 +1498,7 @@ export class AddonInstaller {
     }
 
     // Manifest-driven native deps. Mirror of `python.requirements` — declared in
-    // `camstack.nativeDependencies`, installed per-addon so the host's regular
+    // `dominevo.nativeDependencies`, installed per-addon so the host's regular
     // `npm install` doesn't pull in every camera driver's native deps. Installed
     // into the PREPARED tree: a failure throws before anything live is touched.
     try {
@@ -1626,8 +1626,8 @@ export class AddonInstaller {
       if (!pkgView) {
         throw new Error(`Invalid package.json at ${pkgJsonPath}`)
       }
-      if (!pkgView.camstackAddons) {
-        throw new Error(`Package ${pkgView.name} has no camstack.addons manifest`)
+      if (!pkgView.dominevoAddons) {
+        throw new Error(`Package ${pkgView.name} has no dominevo.addons manifest`)
       }
 
       const targetDir = path.join(this.addonsDir, pkgView.name)
@@ -1772,7 +1772,7 @@ export class AddonInstaller {
    *
    * "Skips npm entirely" is true only of the REGISTRY round-trip: the staged
    * tree is the raw unpacked tarball, so the addon's own
-   * `camstack.runtimeDependencies` AND `camstack.nativeDependencies` still have
+   * `dominevo.runtimeDependencies` AND `dominevo.nativeDependencies` still have
    * to be installed into it, exactly as `installFromTgz` does. Skipping the
    * first broke every runtime-dep addon on its first OTA update; skipping the
    * second broke every addon with a native module the same way, one layer down
@@ -2188,7 +2188,7 @@ export class AddonInstaller {
         const pkgPath = path.join(dir, 'package.json')
         if (!fs.existsSync(pkgPath)) return null
         const pkg = readPackageJson(pkgPath)
-        if (!pkg || !pkg.camstackAddons) return null
+        if (!pkg || !pkg.dominevoAddons) return null
         const sourceFile = path.join(dir, '.install-source')
         const installSource = fs.existsSync(sourceFile)
           ? parseInstallSource(fs.readFileSync(sourceFile, 'utf-8').trim())
@@ -2267,11 +2267,11 @@ export class AddonInstaller {
 
   /** Check if page bundles declared in package.json are missing from dist/ */
   private isDistIncomplete(pkgData: Record<string, unknown>, sourceDir: string): boolean {
-    const camstack = pkgData['camstack'] as
+    const dominevo = pkgData['dominevo'] as
       | { addons?: Array<{ pages?: Array<{ bundle?: string }> }> }
       | undefined
-    if (!camstack?.addons) return false
-    for (const addon of camstack.addons) {
+    if (!dominevo?.addons) return false
+    for (const addon of dominevo.addons) {
       if (!addon.pages) continue
       for (const page of addon.pages) {
         if (page.bundle && !fs.existsSync(path.join(sourceDir, 'dist', page.bundle))) return true

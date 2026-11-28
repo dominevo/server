@@ -112,7 +112,7 @@ const cases: readonly Case[] = [
       url: URL,
       headers: [
         { name: 'Authorization', value: 'Bearer s3cr3t' },
-        { name: 'X-Source', value: 'camstack' },
+        { name: 'X-Source', value: 'dominevo' },
         { name: '', value: 'dropped-empty-name' },
         { name: 'X-Bad', value: 42 },
       ],
@@ -122,7 +122,7 @@ const cases: readonly Case[] = [
       // Empty-name and non-string-value rows are ignored.
       expect(plan.headers).toEqual({
         Authorization: 'Bearer s3cr3t',
-        'X-Source': 'camstack',
+        'X-Source': 'dominevo',
       })
     },
   },

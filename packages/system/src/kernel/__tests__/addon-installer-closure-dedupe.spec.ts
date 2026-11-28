@@ -65,7 +65,7 @@ function makeTgz(tmpRoot: string): string {
       version: '1.0.0',
       main: 'dist/index.js',
       dependencies: { werift: '^0.22.9', 'vendor-lib': '^1.0.0' },
-      camstack: {
+      dominevo: {
         runtimeDependencies: ['werift', 'vendor-lib'],
         addons: [
           {
@@ -95,7 +95,7 @@ describe('AddonInstaller.installFromTgz — closure dedupe', () => {
     // host environment.
     savedFrameworkDir = process.env['DOMINEVO_FRAMEWORK_DIR']
     delete process.env['DOMINEVO_FRAMEWORK_DIR']
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-closure-dedupe-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-closure-dedupe-'))
     addonsDir = path.join(tmpRoot, 'addons')
     closureNodeModules = path.join(tmpRoot, 'closure', 'node_modules')
     fs.mkdirSync(addonsDir, { recursive: true })

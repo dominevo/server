@@ -1,6 +1,6 @@
 import type { CamProfile, RecordingConfig } from '@dominevo/types'
 import {
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   RecordingConfigSchema,
   RecordingStatusSchema,
   selectAssignedProfileSlots,
@@ -96,7 +96,7 @@ export function RecordingPanel({ deviceId }: HostWidgetProps): JSX.Element {
   // show", and `recording` requires the source to be named since D625.
   const availabilityQuery = useRecordingGetAvailability({
     deviceId,
-    provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+    provider: RECORDING_SOURCE_DOMINEVO_ADDON,
     fromMs: toMs - DAY_MS,
     toMs,
   })

@@ -3,7 +3,7 @@ import type { AddonDeclaration, IAddonDepsManager, IScopedLogger } from '@domine
 
 /**
  * Auto-install the pip requirements file declared in an addon's manifest
- * (`camstack.addons[].python.requirements`) into the embedded portable
+ * (`dominevo.addons[].python.requirements`) into the embedded portable
  * Python before `onInitialize()` runs.
  *
  * Idempotent: `installPythonRequirements` skips when the file's content

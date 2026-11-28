@@ -12,7 +12,7 @@
  *
  * `metrics.node-processes-snapshot` is what the OS says is actually running,
  * whether or not anybody claims it. It is still needed, for one job: **the
- * difference**. A camstack-shaped process no contribution mentions is either a
+ * difference**. A dominevo-shaped process no contribution mentions is either a
  * leak or a cost family nobody has taught to report, and both are findings —
  * so it gets its own bucket and is never folded into a camera that happens to
  * be nearby. That bucket is the panel's unclaimed badge, and it is the only

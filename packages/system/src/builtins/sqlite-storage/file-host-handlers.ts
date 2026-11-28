@@ -1,6 +1,6 @@
 /**
  * What a thread does with a request once it has one — shared by the main
- * thread (which serves `camstack.db` in place) and the file-host worker (which
+ * thread (which serves `dominevo.db` in place) and the file-host worker (which
  * serves `events.db` / `history.db`), so the two cannot disagree about what an
  * op means.
  */

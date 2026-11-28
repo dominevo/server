@@ -7,7 +7,7 @@ export {
   connectionToCredentials,
 } from './config.js'
 export type { AlexaAddonConfig, AlexaConnection, AlexaBrokerEntry } from './config.js'
-export { mapAlexaCapabilitiesToCamStack } from './alexa-domain-mapping.js'
+export { mapAlexaCapabilitiesToDominevo } from './alexa-domain-mapping.js'
 export type { AlexaCap, AlexaApplianceMapping } from './alexa-domain-mapping.js'
 export { buildAlexaApplianceCandidate, mappableAppliance } from './alexa-discovery.js'
 export {

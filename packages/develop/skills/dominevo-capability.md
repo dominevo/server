@@ -1,5 +1,5 @@
 ---
-name: camstack-capability
+name: dominevo-capability
 description: Add or change a Dominevo capability (`*.cap.ts`) end to end — decide whether one is needed at all, pick its cardinality (singleton, collection, device-native, wrapper, internal, node-hosted), codegen and the two hand-edits it cannot do, registerProvider and the manifest, provider selection through bindings, CAP_INPUT_DEFAULTS, a capability-driven UI, typed routing errors, and what must be published for it to reach a running hub. Use for "new cap", "add a method", "add a field to a cap", "two addons implement the same cap", "No procedure found on path", "provider not available".
 ---
 
@@ -11,8 +11,8 @@ A capability is a typed contract between addons, defined once in
 `docs/reference/capabilities.md` and `docs/reference/api.md`. Read the first
 before you design anything.
 
-> Skill names with no file in this pack (`camstack-ui`, `camstack-ui-admin`,
-> `camstack-server-change`, `camstack-diagnose`, `camstack-publish-ci`) are
+> Skill names with no file in this pack (`dominevo-ui`, `dominevo-ui-admin`,
+> `dominevo-server-change`, `dominevo-diagnose`, `dominevo-publish-ci`) are
 > server-repository skills under `.claude/skills/`; this text stands on its own.
 
 ## Tooling
@@ -129,7 +129,7 @@ arrives `undefined` on the addon path. Prefer top-level defaults.
   impl)`. Device scope: `ctx.registerNativeCap(cap, impl)` from a `BaseDevice`
   subclass. Providers are flat — no nested sub-objects.
 - **Declare it in the manifest** of the same package
-  (`camstack.addons[].capabilities`) —
+  (`dominevo.addons[].capabilities`) —
   `scripts/check-registered-caps-declared.ts` fails a registered-but-undeclared
   cap. A builtin that registers in `onInitialize` is no exception.
 - **Agents:** an agent declares capabilities from a hand-curated array in
@@ -162,7 +162,7 @@ arrives `undefined` on the addon path. Prefer top-level defaults.
   add a hand-written card. Device-page UI goes through the device aggregate:
   `deviceConfig` (generic cap) or `exposesDeviceSettings` with the three
   injected methods (owned cap) — never a parallel tab system. Decision rule and
-  traps: the `camstack-addon` skill, "A UI surface on a DEVICE page".
+  traps: the `dominevo-addon` skill, "A UI surface on a DEVICE page".
 - **A device cap changes what the device LOOKS like — audit every surface it
   reaches, in the same piece of work.** A new or changed `deviceNative` /
   device cap (a method, a state field, a new mode) is not done until each
@@ -181,7 +181,7 @@ arrives `undefined` on the addon path. Prefer top-level defaults.
   field no surface reads (a countdown, a mode, `activeUntil`) is a feature the
   operator cannot see; a field a card draws but the cap no longer sends is a
   card that lies. Viewer layout is co-designed with the operator before it is
-  built (`camstack-ui-viewer`); the card/row are UI work (`camstack-ui`).
+  built (`dominevo-ui-viewer`); the card/row are UI work (`dominevo-ui`).
 - **"Absent" only from an answered query** (D315): ask
   `capabilities.getCapability` / `useCapabilityPresence`, never infer absence
   from `(data ?? [])`, and never throw the literal "provider not available"
@@ -207,8 +207,8 @@ gh workflow run "Publish Packages" --ref main -f bump=patch -f scope=affected \
 ```
 
 Then the server-side chain — publish → `applyServerUpdate` on the hub AND every
-agent → one more restart for builtins → verify — is the `camstack-server-change`
-skill; CI mechanics are `camstack-publish-ci`. Then `dominevo deploy` the
+agent → one more restart for builtins → verify — is the `dominevo-server-change`
+skill; CI mechanics are `dominevo-publish-ci`. Then `dominevo deploy` the
 providing addon (its provider must have the method).
 
 Two 404s, two causes:
@@ -234,5 +234,5 @@ spec:        <spec file> — <result>
 surfaces:    device card <changed|unchanged: why>; device row <changed|unchanged: why>; viewer accessory row/panel <changed|unchanged: why>
 shipped:     <"not shipped" | published system+server X.Y.Z, applied on <nodes>, addon deployed>
 verified:    <the call and its answer, or "not deployed">
-docs:        camstack-docs gate — <files | none needed: reason>
+docs:        dominevo-docs gate — <files | none needed: reason>
 ```

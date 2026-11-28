@@ -157,6 +157,6 @@ describe('EventsSection rows layout', () => {
     expect(thumb()).toHaveClass('w-[72px]')
     fireEvent.change(screen.getByTestId('event-row-size'), { target: { value: '2' } })
     expect(thumb()).toHaveClass('w-40')
-    expect(window.localStorage.getItem('camstack.archive.eventRowSize')).toBe('2')
+    expect(window.localStorage.getItem('dominevo.archive.eventRowSize')).toBe('2')
   })
 })

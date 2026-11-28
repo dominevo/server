@@ -167,8 +167,8 @@ async function roundTrip(data: Buffer, chunkBytes: number): Promise<Buffer> {
 describe('backup keys', () => {
   it('a generated pair: the secret key derives the public key and the same key id', () => {
     const keys = generateBackupKeyPair()
-    expect(keys.secretKey).toMatch(/^camstack-backup-secret-v1:/)
-    expect(keys.publicKey).toMatch(/^camstack-backup-public-v1:/)
+    expect(keys.secretKey).toMatch(/^dominevo-backup-secret-v1:/)
+    expect(keys.publicKey).toMatch(/^dominevo-backup-public-v1:/)
     expect(keys.keyId).toMatch(/^[0-9a-f]{16}$/)
     expect(parseBackupSecretKey(keys.secretKey).keyId).toBe(keys.keyId)
     expect(parseBackupPublicKey(keys.publicKey).keyId).toBe(keys.keyId)
@@ -179,7 +179,7 @@ describe('backup keys', () => {
     const keys = generateBackupKeyPair()
     const body = keys.secretKey.split(':')[1] ?? ''
     const flipped = `${body[0] === 'A' ? 'B' : 'A'}${body.slice(1)}`
-    expect(() => parseBackupSecretKey(`camstack-backup-secret-v1:${flipped}`)).toThrow(
+    expect(() => parseBackupSecretKey(`dominevo-backup-secret-v1:${flipped}`)).toThrow(
       BackupKeyFormatError,
     )
     expect(() => parseBackupSecretKey(keys.publicKey)).toThrow(BackupKeyFormatError)

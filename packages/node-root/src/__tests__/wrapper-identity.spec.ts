@@ -7,7 +7,7 @@ import { detectWrapperIdentity, type WrapperIdentityInputs } from '../wrapper-id
  *
  * The 2026-08-02 case is the reason. `check-deployment-templates.ts` proved
  * every day that the templates DECLARED `ghcr.io/dominevo/dominevo:intel-latest`
- * while the hub actually ran `camstack-server:intel-1.1.74` from a renamed
+ * while the hub actually ran `dominevo-server:intel-1.1.74` from a renamed
  * repository nothing rebuilt. A `DOMINEVO_WRAPPER=docker` env would be exactly
  * that same declaration, so `kind` may never come from one.
  */

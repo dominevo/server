@@ -14,18 +14,18 @@ describe('mcp-develop wiring (library surface)', () => {
     const skills = listSkills()
     expect(skills.map((s) => s.id)).toEqual(
       expect.arrayContaining([
-        'camstack-addon',
-        'camstack-capability',
-        'camstack-secrets',
-        'camstack-docs',
+        'dominevo-addon',
+        'dominevo-capability',
+        'dominevo-secrets',
+        'dominevo-docs',
         'architecture',
         'track-review',
       ]),
     )
     // The pre-rename ids still resolve, to the renamed files.
     expect(readSkill('track-review')?.content).toContain('track_review_apply')
-    expect(readSkill('add-addon')?.info.id).toBe('camstack-addon')
-    expect(readSkill('sync-docs')?.content).toContain('name: camstack-docs')
+    expect(readSkill('add-addon')?.info.id).toBe('dominevo-addon')
+    expect(readSkill('sync-docs')?.content).toContain('name: dominevo-docs')
   })
 })
 

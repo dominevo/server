@@ -252,7 +252,7 @@ describe('the workflow entry point', () => {
 
   it('is registered first, with a root rule and an always-applied Cursor rule', () => {
     const wf = SKILLS[0]!
-    expect(wf.id).toBe('camstack-workflow')
+    expect(wf.id).toBe('dominevo-workflow')
     expect(wf.rootRule).toBeDefined()
     expect(wf.cursor?.alwaysApply).toBe(true)
     expect(renderMdc(skillMdcTargets([wf])[0]!).split('\n').length).toBeLessThan(15)

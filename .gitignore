@@ -5,10 +5,10 @@ dist/
 .env.reolink*
 *.tsbuildinfo
 data/
-camstack-data/
-camstack-agent-*/
+dominevo-data/
+dominevo-agent-*/
 .nx/
-.camstack-ffmpeg/
+.dominevo-ffmpeg/
 
 # tsc artifacts that occasionally leak into source dirs when a build
 # script is run with the wrong cwd (`tsc --emitDeclarationOnly` without
@@ -77,12 +77,12 @@ hf-models/
 # name — a new tracked agent is a deliberate line here, not an accident.
 !.claude/agents/
 .claude/agents/*
-!.claude/agents/camstack-ui-engineer.md
-!.claude/agents/camstack-implementer.md
-!.claude/agents/camstack-test-fixer.md
-!.claude/agents/camstack-docs-writer.md
-!.claude/agents/camstack-diagnostician.md
-!.claude/agents/camstack-reviewer.md
+!.claude/agents/dominevo-ui-engineer.md
+!.claude/agents/dominevo-implementer.md
+!.claude/agents/dominevo-test-fixer.md
+!.claude/agents/dominevo-docs-writer.md
+!.claude/agents/dominevo-diagnostician.md
+!.claude/agents/dominevo-reviewer.md
 
 __pycache__/
 yolo11n-seg_saved_model/
@@ -107,7 +107,7 @@ packages/addon-tailscale/*.tgz
 packages/*/*.tgz
 
 # Agent runtime data dir from empirical agent testing
-camstack-data-agent/
+dominevo-data-agent/
 .DS_Store
 server/backend/log.prev.txt
 

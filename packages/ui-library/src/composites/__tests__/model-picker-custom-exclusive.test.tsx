@@ -19,14 +19,14 @@ const MODELS: readonly ModelOption[] = [
     name: 'YOLO26 Nano',
     formats: { onnx: { downloaded: true, sizeMB: 10 } },
     group: { family: 'yolo26', tier: 'n', resolution: 640 },
-    provider: 'camstack',
+    provider: 'dominevo',
   },
   {
     id: 'yolo26s',
     name: 'YOLO26 Small',
     formats: { onnx: { downloaded: false, sizeMB: 35 } },
     group: { family: 'yolo26', tier: 's', resolution: 640 },
-    provider: 'camstack',
+    provider: 'dominevo',
   },
   {
     id: 'scrypted-yolov9s-relu-onnx',
@@ -55,7 +55,7 @@ describe('ModelPicker — provider-first', () => {
   it('hides the provider row when every model is Dominevo', () => {
     render(
       <ModelPicker
-        models={MODELS.filter((m) => m.provider === 'camstack')}
+        models={MODELS.filter((m) => m.provider === 'dominevo')}
         value="yolo26n"
         onChange={() => {}}
       />,

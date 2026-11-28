@@ -61,13 +61,13 @@ describe('sessionUserIdFromCookie', () => {
 
 describe('ssoBrowserBinding — the hash of THIS request’s SSO state cookie', () => {
   it('hashes the state cookie value, ignoring the session cookie beside it', () => {
-    const header = 'camstack_session=abc; camstack_sso_state=the-state; other=1'
+    const header = 'dominevo_session=abc; dominevo_sso_state=the-state; other=1'
     expect(ssoBrowserBinding(header)).toBe(createHash('sha256').update('the-state').digest('hex'))
   })
 
   it('is null without the cookie, or with an empty one', () => {
     expect(ssoBrowserBinding(undefined)).toBeNull()
-    expect(ssoBrowserBinding('camstack_session=abc')).toBeNull()
-    expect(ssoBrowserBinding('camstack_sso_state=')).toBeNull()
+    expect(ssoBrowserBinding('dominevo_session=abc')).toBeNull()
+    expect(ssoBrowserBinding('dominevo_sso_state=')).toBeNull()
   })
 })

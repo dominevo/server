@@ -1,5 +1,5 @@
 /**
- * Which camstack profile slot HomeKit Secure Video records from, and whether it
+ * Which dominevo profile slot HomeKit Secure Video records from, and whether it
  * may be recorded at all.
  *
  * ## The measurement this file encodes

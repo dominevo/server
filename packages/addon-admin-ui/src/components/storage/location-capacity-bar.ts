@@ -316,7 +316,7 @@ export function resolveCapacityBar(
   if (labels.owned !== null) {
     legend.push({
       segment: 'owned',
-      label: i18n.t('helpers.locationCapacityBar.legendCamstack'),
+      label: i18n.t('helpers.locationCapacityBar.legendDominevo'),
       value: labels.owned,
       alarming: false,
     })

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type {
-  ICamstackAddon,
+  IDominevoAddon,
   AddonDeclaration,
   AddonContext,
   PipelineEngineChoice,
@@ -25,7 +25,7 @@ const mockFrame: FrameInput = {
 }
 
 // --- Mock detector ---
-class MockDetectorAddon implements ICamstackAddon {
+class MockDetectorAddon implements IDominevoAddon {
   readonly id = 'mock-detector'
   readonly manifest: AddonDeclaration = {
     id: 'mock-detector',
@@ -56,7 +56,7 @@ class MockDetectorAddon implements ICamstackAddon {
 }
 
 // --- Mock cropper ---
-class MockCropperAddon implements ICamstackAddon {
+class MockCropperAddon implements IDominevoAddon {
   readonly id = 'mock-cropper'
   readonly manifest: AddonDeclaration = {
     id: 'mock-cropper',
@@ -87,7 +87,7 @@ class MockCropperAddon implements ICamstackAddon {
 }
 
 // --- Mock classifier ---
-class MockClassifierAddon implements ICamstackAddon {
+class MockClassifierAddon implements IDominevoAddon {
   readonly id = 'mock-classifier'
   readonly manifest: AddonDeclaration = {
     id: 'mock-classifier',
@@ -110,7 +110,7 @@ class MockClassifierAddon implements ICamstackAddon {
 }
 
 // --- Mock error addon ---
-class MockErrorAddon implements ICamstackAddon {
+class MockErrorAddon implements IDominevoAddon {
   readonly id = 'mock-error'
   readonly manifest: AddonDeclaration = {
     id: 'mock-error',
@@ -135,7 +135,7 @@ const baseContext: Partial<Omit<AddonContext, 'addonConfig'>> = {
 /** The engine is irrelevant to routing; any valid choice will do. */
 const TEST_ENGINE: PipelineEngineChoice = { runtime: 'python', backend: 'onnx', format: 'onnx' }
 
-function buildSetup(...addonEntries: Array<[string, new () => ICamstackAddon]>): {
+function buildSetup(...addonEntries: Array<[string, new () => IDominevoAddon]>): {
   runner: PipelineRunner
   manager: AddonEngineManager
 } {

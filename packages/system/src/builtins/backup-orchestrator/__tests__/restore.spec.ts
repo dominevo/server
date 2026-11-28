@@ -85,7 +85,7 @@ describe('downloadArchiveToCache (Task 12)', () => {
   let tmpDir: string
 
   beforeEach(async () => {
-    tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'camstack-backup-restore-test-'))
+    tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dominevo-backup-restore-test-'))
   })
 
   afterEach(async () => {

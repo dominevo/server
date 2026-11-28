@@ -17,7 +17,7 @@
  *   2. pages that claim nothing at all (the coverage gap);
  *   3. claimed globs that match no tracked file (dead).
  *
- * Globs are relative to camstack-server; a `camstack/…` glob is the viewer
+ * Globs are relative to dominevo-server; a `camstack/…` glob is the viewer
  * submodule, judged in the viewer's own history.
  *
  * The docs checkout is `DOMINEVO_DOCS_DIR`, else `../docs` beside this repo; when
@@ -25,7 +25,7 @@
  *
  * Exit code is ALWAYS 0 unless `--strict` (then 1 on any stale or dead page).
  * It is deliberately not in the commit hook nor in a workflow: it is read at the
- * end of a piece of work (the `camstack-docs` skill), not enforced on it.
+ * end of a piece of work (the `dominevo-docs` skill), not enforced on it.
  *
  * Usage:
  *   npm run docs:public-stale

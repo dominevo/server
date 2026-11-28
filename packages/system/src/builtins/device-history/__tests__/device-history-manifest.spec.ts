@@ -11,10 +11,10 @@ const pkgPath = path.resolve(import.meta.dirname, '../../../../package.json')
 
 function deviceHistoryManifest(): AddonDeclaration {
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
-    readonly camstack: { readonly addons: readonly AddonDeclaration[] }
+    readonly dominevo: { readonly addons: readonly AddonDeclaration[] }
   }
-  const entry = pkg.camstack.addons.find((a) => a.id === 'device-history')
-  if (entry === undefined) throw new Error('device-history missing from camstack.addons')
+  const entry = pkg.dominevo.addons.find((a) => a.id === 'device-history')
+  if (entry === undefined) throw new Error('device-history missing from dominevo.addons')
   return entry
 }
 

@@ -80,7 +80,7 @@ function makeFrameRef(): FrameRef {
 function makeProvider(bus: IEventBus): DetectionPipelineProvider {
   return new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     stubLogger(),
     bus,
   )

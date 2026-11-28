@@ -40,7 +40,7 @@ function frame(width: number, height: number): DecodedFrame {
 }
 
 const HANDLE: FrameHandle = {
-  shmId: 'camstack.frames.cam-1.0',
+  shmId: 'dominevo.frames.cam-1.0',
   slot: 3,
   seq: 42,
   width: FW,

@@ -67,7 +67,7 @@ const LOCATIONS: readonly StorageLocation[] = [
   location({ id: 'recordings:agent', nodeId: 'agent-a', config: { basePath: lockedDir } }),
   location({ id: 'recordings:old', mode: 'readonly', config: { basePath: lockedDir } }),
   location({ id: 'backups:nas', providerId: 'smb-storage', config: { basePath: lockedDir } }),
-  location({ id: 'backups:rel', config: { basePath: 'camstack' } }),
+  location({ id: 'backups:rel', config: { basePath: 'dominevo' } }),
 ]
 
 describe('storage roots the node cannot write', () => {

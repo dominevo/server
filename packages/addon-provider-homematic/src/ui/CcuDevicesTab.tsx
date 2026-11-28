@@ -31,7 +31,7 @@ import type { CcuTrpc } from './ccu-client.js'
 import { percentOrDash, textOrDash } from './format.js'
 import { ChannelConfigDialog } from './ChannelConfigDialog.js'
 import { CcuDeviceDetail } from './CcuDeviceDetail.js'
-import { camstackDevicePagePath, DEVICE_PARAM, resolveDeviceSelection } from './device-route.js'
+import { dominevoDevicePagePath, DEVICE_PARAM, resolveDeviceSelection } from './device-route.js'
 import { deviceKeyEventState, EVENTS_LABEL, keyEventStatuses } from './key-event-programs.js'
 import { centralKey } from './central-key.js'
 import { DeleteDeviceDialog, type DeleteDraft } from './DeleteDeviceDialog.js'
@@ -62,7 +62,7 @@ function signalText(row: CcuDeviceRow): string {
   return row.rssi === null ? '—' : `${row.rssi} dBm`
 }
 
-export { camstackDevicePagePath }
+export { dominevoDevicePagePath }
 
 function deviceMenuPrefix(
   row: CcuDeviceRow,
@@ -80,7 +80,7 @@ function openDeviceItem(
 ): KebabMenuItem | null {
   const deviceId = row.deviceId
   if (deviceId === null) return null
-  const path = camstackDevicePagePath(deviceId)
+  const path = dominevoDevicePagePath(deviceId)
   return {
     id: 'open-device',
     label,
@@ -96,7 +96,7 @@ function DeviceName(props: {
   const { row, navigate } = props
   const label = row.name ?? row.address
   const deviceId = row.deviceId
-  const path = deviceId === null ? null : camstackDevicePagePath(deviceId)
+  const path = deviceId === null ? null : dominevoDevicePagePath(deviceId)
   return (
     <div className="flex flex-col">
       {path === null ? (

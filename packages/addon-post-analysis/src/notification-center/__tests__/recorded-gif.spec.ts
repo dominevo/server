@@ -124,7 +124,7 @@ describe('stageTempClip — a write that fails part-way leaves no file behind', 
         onDisk.delete(file)
       },
     }
-    await expect(stageTempClip('/tmp/camstack-nc-gif-x.mp4', REQ.mp4, io)).rejects.toThrow('ENOSPC')
+    await expect(stageTempClip('/tmp/dominevo-nc-gif-x.mp4', REQ.mp4, io)).rejects.toThrow('ENOSPC')
     expect([...onDisk]).toEqual([])
   })
 
@@ -137,8 +137,8 @@ describe('stageTempClip — a write that fails part-way leaves no file behind', 
         throw new Error('EACCES')
       },
     }
-    await expect(stageTempClip('/tmp/camstack-nc-gif-z.mp4', REQ.mp4, io)).rejects.toThrow(
-      /ENOSPC.*camstack-nc-gif-z\.mp4 was NOT removed.*EACCES/,
+    await expect(stageTempClip('/tmp/dominevo-nc-gif-z.mp4', REQ.mp4, io)).rejects.toThrow(
+      /ENOSPC.*dominevo-nc-gif-z\.mp4 was NOT removed.*EACCES/,
     )
   })
 
@@ -159,13 +159,13 @@ describe('stageTempClip — a write that fails part-way leaves no file behind', 
 
   it('returns the path it wrote, and removes nothing, when the write lands', async () => {
     const removed: string[] = []
-    const file = await stageTempClip('/tmp/camstack-nc-gif-y.mp4', REQ.mp4, {
+    const file = await stageTempClip('/tmp/dominevo-nc-gif-y.mp4', REQ.mp4, {
       write: async () => undefined,
       remove: async (f) => {
         removed.push(f)
       },
     })
-    expect(file).toBe('/tmp/camstack-nc-gif-y.mp4')
+    expect(file).toBe('/tmp/dominevo-nc-gif-y.mp4')
     expect(removed).toEqual([])
   })
 })

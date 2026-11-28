@@ -152,7 +152,7 @@ function payloadFor(fileName: string): Buffer {
 }
 
 async function harness(options: HarnessOptions = {}): Promise<Harness> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-read-bytes-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-read-bytes-'))
   scratchDirs.push(dataDir)
   const realFfmpeg = await writeStubFfmpeg(dataDir)
   const ffmpegBinaryPath = options.brokenMux === true ? join(dataDir, 'no-such-ffmpeg') : realFfmpeg

@@ -42,7 +42,7 @@ const DEFAULT_LOCATION_SUBDIRS: Readonly<Record<StorageLocationType, string>> = 
   'event-images': 'event-images',
   models: 'models',
   'addons-data': 'addons-data',
-  cache: '/tmp/camstack-cache',
+  cache: '/tmp/dominevo-cache',
   logs: 'logs',
   backups: 'backups',
 }
@@ -58,7 +58,7 @@ const DEFAULT_LOCATION_SUBDIRS: Readonly<Record<StorageLocationType, string>> = 
  *   {rootPath}/models/
  *   {rootPath}/addons-data/
  *   {rootPath}/logs/
- *   /tmp/camstack-cache/   (cache is always local)
+ *   /tmp/dominevo-cache/   (cache is always local)
  *
  * Individual location paths can be overridden.
  */
@@ -80,7 +80,7 @@ export class FilesystemStorageProvider implements IStorageProvider {
         this.locationPaths.set(loc, path.resolve(override))
       } else {
         const subdir = DEFAULT_LOCATION_SUBDIRS[loc] ?? loc
-        // Absolute paths (like /tmp/camstack-cache) are used as-is
+        // Absolute paths (like /tmp/dominevo-cache) are used as-is
         this.locationPaths.set(
           loc,
           path.isAbsolute(subdir) ? subdir : path.join(this.rootPath, subdir),

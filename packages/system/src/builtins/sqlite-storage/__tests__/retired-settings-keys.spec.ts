@@ -262,7 +262,7 @@ describe('against a real SqliteSettingsBackend', () => {
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retired-keys-'))
-    backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+    backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
     await backend.initialize()
   })
 

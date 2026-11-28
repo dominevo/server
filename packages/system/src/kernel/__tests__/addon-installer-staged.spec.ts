@@ -19,7 +19,7 @@ describe('AddonInstaller.applyUpdateFromStaged', () => {
   let installer: AddonInstaller
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-staged-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-staged-'))
     addonsDir = path.join(tmpRoot, 'addons')
     stagingDir = path.join(tmpRoot, 'staging')
     fs.mkdirSync(addonsDir, { recursive: true })

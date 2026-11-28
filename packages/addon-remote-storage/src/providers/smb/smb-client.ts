@@ -12,7 +12,7 @@
  * The cost is stated plainly because it does not go away: **the provider
  * cannot work without the `smbclient` binary on PATH.** It is absent from the
  * Dominevo container image. The binary is obtained through the framework's
- * manifest-declared system dependencies (`camstack.addons[].systemDependencies`
+ * manifest-declared system dependencies (`dominevo.addons[].systemDependencies`
  * → `installManifestSystemDeps`), which runs before this addon's capabilities
  * register — and when that fails, {@link SmbBinaryUnavailableError} is what
  * every method of the provider raises, so a missing binary reads as a REFUSAL
@@ -41,7 +41,7 @@ export class SmbBinaryUnavailableError extends Error {
   constructor() {
     super(
       `smb-storage: the "${SMB_BINARY}" binary is not available on this node. ` +
-        `It is declared in the addon manifest under camstack.addons[].systemDependencies ` +
+        `It is declared in the addon manifest under dominevo.addons[].systemDependencies ` +
         `and installed by the runner before this addon initialises; check the runner log ` +
         `for "system dependency install failed". Until it resolves, this provider refuses ` +
         `every operation — its locations are UNREACHABLE, which is not the same as empty.`,

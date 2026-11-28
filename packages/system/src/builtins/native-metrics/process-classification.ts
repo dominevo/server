@@ -1,5 +1,5 @@
 /**
- * Classification of the camstack-shaped processes on one node.
+ * Classification of the dominevo-shaped processes on one node.
  *
  * Pure: no `ps`, no broker, no clock. Everything the verdict depends on
  * arrives as an argument, so a `ps` row becoming a class is pinned by
@@ -19,7 +19,7 @@
  *   root    — this node's own pid.
  *   managed — a forked addon worker the kernel's `$process.list` names, so its
  *             CPU and RSS can be attributed to that addon.
- *   system  — every other camstack-shaped process on the machine: one the node
+ *   system  — every other dominevo-shaped process on the machine: one the node
  *             did not spawn and cannot name. Reported, never attributed.
  *
  * ── What used to be here, and why it must not come back as it was ──────────
@@ -35,10 +35,10 @@
  * there — it did not age out, it never knew production:
  *
  *   - in a container, pid 1 is `tini -- docker-entrypoint.sh … starter.js`. It
- *     matches the camstack command pattern, its ppid is 0, and pid 0 is not in
+ *     matches the dominevo command pattern, its ppid is 0, and pid 0 is not in
  *     the `ps` snapshot → ghost. Every containerised node called its own init
  *     an orphan, permanently. **The init of a container is not an orphan.**
- *   - on the desktop node, `/Applications/camstack.app` is launched by launchd
+ *   - on the desktop node, `/Applications/dominevo.app` is launched by launchd
  *     (ppid 1) and its three Electron helpers hang off it → four ghosts, which
  *     were the operator's running app.
  *
@@ -81,7 +81,7 @@ export interface ManagedProcessEntry {
 }
 
 export interface BuildNodeProcessesInput {
-  /** Every visible `ps` row on this node, camstack-shaped or not. */
+  /** Every visible `ps` row on this node, dominevo-shaped or not. */
   readonly psRows: readonly PsProcessRow[]
   /** This node's own pid. */
   readonly selfPid: number
@@ -94,16 +94,16 @@ export interface BuildNodeProcessesInput {
 }
 
 /**
- * Regex matching camstack-related command lines. We surface anything with
- * an obvious camstack fingerprint so operators can spot stray inference
+ * Regex matching dominevo-related command lines. We surface anything with
+ * an obvious dominevo fingerprint so operators can spot stray inference
  * pools, leaked tsx watchers, and zombie node workers in the Cluster →
  * Agent → Processes tab.
  *
  * Patterns mirror `scripts/hunt-zombies.sh` — keep them in sync when
  * adding a new long-lived subprocess.
  */
-export const CAMSTACK_CMD_RE: RegExp =
-  /(camstack|dominevo|tsx\s+watch\s.*launcher\.ts|packages\/agent\/dist\/cli\.js|inference_pool\.py|bench-(inference-pool|nodeav)|node .*\/packages\/)/
+export const DOMINEVO_CMD_RE: RegExp =
+  /(dominevo|tsx\s+watch\s.*launcher\.ts|packages\/agent\/dist\/cli\.js|inference_pool\.py|bench-(inference-pool|nodeav)|node .*\/packages\/)/
 
 /**
  * Classify one pid.
@@ -126,7 +126,7 @@ export function classifyProcess(
 export function buildNodeProcesses(input: BuildNodeProcessesInput): readonly NodeProcess[] {
   const out: NodeProcess[] = []
   for (const p of input.psRows) {
-    if (!CAMSTACK_CMD_RE.test(p.command)) continue
+    if (!DOMINEVO_CMD_RE.test(p.command)) continue
     const managed = input.managed.get(p.pid)
     const split = input.cpuSplits.get(p.pid)
     const classification = classifyProcess(p.pid, input.selfPid, input.managed)

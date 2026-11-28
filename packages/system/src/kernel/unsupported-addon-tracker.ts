@@ -6,7 +6,7 @@ import { EventCategory } from '@dominevo/types'
  * The operator alert for an addon that RUNS below the version the server needs.
  *
  * An addon whose installed package is under the running server's minimum
- * (`camstack.requires.addons`, or its own `requires.server`) is always started:
+ * (`dominevo.requires.addons`, or its own `requires.server`) is always started:
  * a held-back addon is invisible and silently loses its function, and the
  * `CrashSupervisor` (D6) already bounds a crash loop. What the operator needs is
  * to SEE it, so this tracker turns the gate's verdict into one alert pair on the

@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const require = createRequire(
-  '/Users/gianlucaruocco/Documents/Git/camstack/camstack-server/package.json',
+  '/Users/gianlucaruocco/Documents/Git/dominevo/dominevo-server/package.json',
 )
 const { chromium } = require('playwright')
 
@@ -49,7 +49,7 @@ function seed(page) {
       localStorage.setItem(key, token)
       localStorage.setItem('v2.theme', theme)
       localStorage.setItem('v2.language', 'en')
-      localStorage.setItem('camstack.v2.whats-new.seen', '1.0.660')
+      localStorage.setItem('dominevo.v2.whats-new.seen', '1.0.660')
     },
     { servers, id, key, token: token(), theme: 'dark' },
   )

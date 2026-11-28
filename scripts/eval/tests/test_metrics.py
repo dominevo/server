@@ -1,7 +1,7 @@
 """Matching, P/R at a floor, AP50 and the per-bucket recall."""
 import pytest
 
-from camstack_eval.metrics import (
+from dominevo_eval.metrics import (
     Detection,
     FrameTruth,
     GroundTruthBox,

@@ -17,7 +17,7 @@ import { GroundTruthFileSchema, type GroundTruthFile } from './ground-truth.js'
 import { decodeTapeText, type Tape } from './tape-codec.js'
 import { TapeLightingSchema, type TapeRecord } from './tape-schema.js'
 
-const BUNDLE_FORMAT = 'camstack-tape-bundle'
+const BUNDLE_FORMAT = 'dominevo-tape-bundle'
 const BUNDLE_VERSION = 1
 
 const TapeBundleManifestSchema = z.strictObject({

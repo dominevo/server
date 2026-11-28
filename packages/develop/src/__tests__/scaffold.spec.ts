@@ -16,13 +16,13 @@ afterEach(() => {
 })
 
 function makeFakeWorkspace(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-develop-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-develop-'))
   tmpDirs.push(root)
   fs.mkdirSync(path.join(root, 'packages', 'types', 'src', 'capabilities'), { recursive: true })
   fs.mkdirSync(path.join(root, 'tools', 'build'), { recursive: true })
   fs.writeFileSync(
     path.join(root, 'package.json'),
-    JSON.stringify({ name: 'camstack', private: true, workspaces: ['packages/*'] }),
+    JSON.stringify({ name: 'dominevo', private: true, workspaces: ['packages/*'] }),
     'utf8',
   )
   fs.writeFileSync(
@@ -52,10 +52,10 @@ describe('scaffoldAddon', () => {
     expect(result.relativeDir).toBe('packages/addon-weather-station')
     const pkgPath = path.join(result.packageDir, 'package.json')
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
-      camstack: { addons: { id: string; entry: string }[] }
+      dominevo: { addons: { id: string; entry: string }[] }
     }
-    expect(pkg.camstack.addons[0]?.id).toBe('weather-station')
-    expect(pkg.camstack.addons[0]?.entry).toBe('./dist/weather-station.addon.js')
+    expect(pkg.dominevo.addons[0]?.id).toBe('weather-station')
+    expect(pkg.dominevo.addons[0]?.entry).toBe('./dist/weather-station.addon.js')
 
     const vite = fs.readFileSync(path.join(result.packageDir, 'vite.config.ts'), 'utf8')
     expect(vite).toContain("'weather-station.addon'")

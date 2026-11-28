@@ -29,7 +29,7 @@ def main() -> int:
             for precision in target["precisions"]:
                 emit({"phase": "convert", "pct": 0, "detail": f"openvino/{precision}"})
                 suffix = "" if precision == "fp16" else f"-{precision}"
-                xml = out_dir / f"camstack-{model_id}{suffix}.xml"
+                xml = out_dir / f"dominevo-{model_id}{suffix}.xml"
                 if precision == "fp16":
                     cl.export_openvino(onnx_path, str(xml), fp16=True)
                 else:
@@ -48,7 +48,7 @@ def main() -> int:
                 })
         elif fmt == "coreml":
             emit({"phase": "convert", "pct": 0, "detail": "coreml"})
-            pkg = out_dir / f"camstack-{model_id}.mlpackage"
+            pkg = out_dir / f"dominevo-{model_id}.mlpackage"
             cl.export_coreml_from_onnx(onnx_path, str(pkg), imgsz)
             cl.validate_coreml(str(pkg))
             size_mb = sum(f.stat().st_size for f in pkg.rglob("*") if f.is_file()) / 1e6

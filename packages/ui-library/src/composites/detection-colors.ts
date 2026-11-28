@@ -4,9 +4,9 @@
  * A mounted {@link DisplayPaletteProvider} paints the cluster's effective
  * palette instead. There is no second hex table here.
  */
-import { PALETTE_ENTRY_IDS, bundledCamstack, paintHex, type PaletteReady } from '@dominevo/types'
+import { PALETTE_ENTRY_IDS, bundledDominevo, paintHex, type PaletteReady } from '@dominevo/types'
 
-const BUNDLED = bundledCamstack()
+const BUNDLED = bundledDominevo()
 
 /** Marks that are palette entries and not detection classes. */
 const MARK_IDS = new Set(['live', 'recording', 'heatmapScrub'])

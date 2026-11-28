@@ -13,7 +13,7 @@ import {
  * and the library getter returns `100 - raw` to expose the HA-style scale
  * (`0` = closed … `100` = open). This fixture takes the RAW wire value and
  * applies that same `100 - raw`, so a test can drive the whole read path from
- * the wire and assert the camstack cover position that results.
+ * the wire and assert the dominevo cover position that results.
  */
 function fakeCoverSnapshot(input: {
   wirePosition: number | null
@@ -58,7 +58,7 @@ describe('toCoverStatus — standard (non-inverted) HomePilot device', () => {
     expect(status.lastChangedAt).toBe(1_000)
   })
 
-  it('maps a fully-closed wire reading to camstack position 0 / closed', () => {
+  it('maps a fully-closed wire reading to dominevo position 0 / closed', () => {
     // Wire Position=100 (fully CLOSED on the wire) → library normalizes to 0.
     const closed = fakeCoverSnapshot({ wirePosition: 100 })
     const status = toCoverStatus(closed, { invertPosition: false }, 1)
@@ -91,14 +91,14 @@ describe('toCoverStatus — INVERTED HomePilot device (inverted_cover_position)'
     // This unit reports an already-HA-oriented position on the wire, so the
     // library's blanket `100 - raw` lands BACKWARDS. Wire Position=0 → library
     // normalizes to 100, but the shutter is actually fully CLOSED. invertPosition
-    // re-inverts (100 → 0) to recover the correct camstack position.
+    // re-inverts (100 → 0) to recover the correct dominevo position.
     const snap = fakeCoverSnapshot({ wirePosition: 0 })
     const status = toCoverStatus(snap, { invertPosition: true }, 1)
     expect(status.position).toBe(0)
     expect(status.state).toBe('closed')
   })
 
-  it('re-inverts a fully-open inverted device to camstack position 100 / open', () => {
+  it('re-inverts a fully-open inverted device to dominevo position 100 / open', () => {
     const snap = fakeCoverSnapshot({ wirePosition: 100 })
     const status = toCoverStatus(snap, { invertPosition: true }, 1)
     expect(status.position).toBe(100)
@@ -134,8 +134,8 @@ describe('toLibraryPosition — write path symmetry', () => {
     expect(toLibraryPosition(100, true)).toBe(0)
   })
 
-  it('round-trips: a written position reads back as the same camstack position', () => {
-    // Operator sets camstack position 25 on an inverted device. The library
+  it('round-trips: a written position reads back as the same dominevo position', () => {
+    // Operator sets dominevo position 25 on an inverted device. The library
     // receives toLibraryPosition(25,true)=75, applies its own 100-raw → wire=25.
     // Reading the wire back: fixture library-normalizes wire 25 → 75, then the
     // inversion flag re-inverts → 25. Same value the operator asked for.

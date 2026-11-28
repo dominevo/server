@@ -246,7 +246,7 @@ export class SirenAccessory extends BaseDevice<typeof sirenAccessorySchema> {
       // Mirror `typeScheduleList` → `motionSirenDetectType` so the
       // Settings form reflects firmware truth (operator changed
       // detect classes from the Reolink app → next align refresh
-      // updates camstack's UI). Inverse of `buildSirenTypeScheduleList`:
+      // updates dominevo's UI). Inverse of `buildSirenTypeScheduleList`:
       // for each item, the type is "active" when ANY hour in its 168-
       // char `valueTable` is `'1'`. Active types ordered canonically
       // (MD,people,vehicle,dog_cat) and joined CSV.

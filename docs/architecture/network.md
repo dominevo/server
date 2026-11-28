@@ -38,10 +38,10 @@ Each row is a `ConnectionEndpoint` (`kind`, `interfaceKind`, `priority`, optiona
 
 | Row | `kind` / `interfaceKind` | Where it comes from | Priority | Example |
 | --- | --- | --- | --- | --- |
-| Local name | `lan-ipv4` / `lan` | The LAN http listener's local hostname, only when the LAN http listener is on and listening | 0 | `http://camstack.local:4480` |
+| Local name | `lan-ipv4` / `lan` | The LAN http listener's local hostname, only when the LAN http listener is on and listening | 0 | `http://dominevo.local:4480` |
 | LAN IPv4 | `lan-ipv4` | The preferred interface first, then every other non-internal, non-link-local IPv4 interface | 0, then 10+ | `https://192.168.1.9:4443` |
 | LAN IPv6 | `lan-ipv6` | Plausible, non-link-local IPv6 interfaces (skipped when IPv4-only) | 10+ | `https://[2001:db8::9]:4443` |
-| Public tunnel | `public` / `public` | The tunnel hostname (section 4) | 100 | `https://camstack.example.com` |
+| Public tunnel | `public` / `public` | The tunnel hostname (section 4) | 100 | `https://dominevo.example.com` |
 | Mesh | `public` / `vpn` | The mesh endpoint (section 4); always https | 150 | `https://hub.tailnet.example.ts.net:4443` |
 | Loopback | `loopback` | Only when the caller asks for it | 1000 | `https://127.0.0.1:4443` |
 | App link | `app-link` | Only with `includeAppLink: true` (the Network page); priority -1; never raced, never ranked | -1 | `https://camstack.zentik.app` |
@@ -81,12 +81,12 @@ no credentials, no path, never loopback; a plain-http address may carry
 `publicEndpoint` only when the operator passes `acceptInsecureHttp` (passkeys and
 most identity providers refuse http).
 
-Examples, with a hub at `192.168.1.9` and a stable tunnel `camstack.example.com`:
+Examples, with a hub at `192.168.1.9` and a stable tunnel `dominevo.example.com`:
 
 - `appConnections` automatic = `https://192.168.1.9:4443` and
-  `https://camstack.example.com`. At home the app wins on the LAN row; away it
+  `https://dominevo.example.com`. At home the app wins on the LAN row; away it
   wins on the tunnel.
-- `publicEndpoint` automatic = `https://camstack.example.com`. With no tunnel and
+- `publicEndpoint` automatic = `https://dominevo.example.com`. With no tunnel and
   no mesh it falls to the LAN address, which no cloud can reach.
   Once automatic has resolved to the tunnel it is **sticky** (D1085): the
   local-network owner remembers the address and the addon that supplied it, and
@@ -153,7 +153,7 @@ Cap methods (`local-network.cap.ts`): `getAddresses`, `addCustomAddress`,
 | OIDC callback, passkey relying party | `publicEndpoint` | A browser returns here | `addon-auth/src/hub-browser-origin.ts` |
 | Device enrolment link | `publicEndpoint`, then every `appConnections` address | A phone leaves the LAN | `system/src/builtins/local-auth/local-auth.addon.ts` |
 | Agent downloads and pairing offer | `internal` | The agent dials on the LAN | `server/backend/src/api/hub-cluster-url.ts`, `server/backend/src/api/core/agent-pairing.router.ts` |
-| mDNS `_camstack._tcp` advertisement | `internal` | Clients find the hub on the LAN (D838); TXT carries `nodeId`, `version`, `role`, `url`, `hubId` | `system/src/builtins/local-network/hub-mdns.ts` |
+| mDNS `_dominevo._tcp` advertisement | `internal` | Clients find the hub on the LAN (D838); TXT carries `nodeId`, `version`, `role`, `url`, `hubId` | `system/src/builtins/local-network/hub-mdns.ts` |
 | Reolink webhook | `internal` | A camera posts to the hub's LAN http host | `addon-provider-reolink/src/baichuan-webhook-shared.ts` |
 | Camera relay broker host | `internal` | A broker on another node dials it | `addon-provider-dreame/src/devices/dreame-camera-stream.ts` |
 | SMTP | `internal` | Host for the mail client | `addon-smtp-nodemailer/src/smtp.addon.ts` |
@@ -163,7 +163,7 @@ deprecated-setter sibling of `getAddresses`).
 
 ## 6. Discovery over mDNS (D838)
 
-The hub publishes ONE `_camstack._tcp` service for its HTTPS endpoint, so
+The hub publishes ONE `_dominevo._tcp` service for its HTTPS endpoint, so
 `dominevo login`, `dominevo discover` and an agent's local UI find it on the LAN.
 The TXT record carries `nodeId`, `version`, `role=hub`, `url` and `hubId`; `url` is
 the `internal` role, never ranked again by the advertiser
@@ -171,7 +171,7 @@ the `internal` role, never ranked again by the advertiser
 nothing: every client still signs in, and an agent adopts an announced address
 only after the pinned-CA check. mDNS needs UDP 5353 multicast on the LAN (a
 dedicated container IP or host networking, not Docker bridge); the `mdnsAdvertise`
-setting turns it off. Agents advertise `_camstack-agent._tcp` so a hub can find
+setting turns it off. Agents advertise `_dominevo-agent._tcp` so a hub can find
 them to pair. The transport details and the CLI browse are in
 [transport](transport.md#clients-find-a-hub-over-mdns-not-the-mesh-channel-d838).
 
@@ -192,7 +192,7 @@ them to pair. The transport details and the CLI browse are in
 Worked example, 2026-11-21. After a hub restart with the tunnel already running,
 `local-network` had missed the one-shot `NetworkTunnelStarted` event. The palette
 had no public row, so `publicEndpoint` resolved to `http://192.168.1.9:4480`
-(a LAN row) instead of `https://camstack.example.com`. Alexa account linking
+(a LAN row) instead of `https://dominevo.example.com`. Alexa account linking
 baked that LAN URL into the OAuth code as the `hubUrl` claim; the cloud Lambda
 could not reach it and timed out on the token exchange. The fix was the
 pull-reconcile from `network-access.getStatus` (commit 049b97221), not a manual

@@ -33,12 +33,12 @@ export function asBrokerLike(broker: ServiceBroker): BrokerLike {
 }
 
 /**
- * Topic prefix for clustered EventBus broadcasts. The `camstack.evt.`
+ * Topic prefix for clustered EventBus broadcasts. The `dominevo.evt.`
  * namespace keeps our events disjoint from Moleculer internal events
  * (`$node.*`, `$services.*`) — the `$event-bus` service's
- * `camstack.evt.**` wildcard handler therefore never sees them.
+ * `dominevo.evt.**` wildcard handler therefore never sees them.
  */
-export const EVENT_TOPIC_PREFIX = 'camstack.evt.'
+export const EVENT_TOPIC_PREFIX = 'dominevo.evt.'
 
 /** Moleculer event-name wildcard the `$event-bus` service subscribes to. */
 const EVENT_TOPIC_WILDCARD = `${EVENT_TOPIC_PREFIX}**`
@@ -293,8 +293,8 @@ function acceptInboundCrossNode(broker: ServiceBroker, category: string): boolea
  * a post-start `createService` propagates via the ~10s heartbeat and
  * makes cross-node delivery unreliable in the meantime.
  *
- * The service's single wildcard handler (`camstack.evt.**`) is the
- * inbound bridge: every `broker.broadcast('camstack.evt.<cat>', event)`
+ * The service's single wildcard handler (`dominevo.evt.**`) is the
+ * inbound bridge: every `broker.broadcast('dominevo.evt.<cat>', event)`
  * from any node lands here. Self-origin echoes are dropped (the
  * emitting node already delivered synchronously in `emit`).
  *
@@ -377,7 +377,7 @@ export function getBrokerEventBus(
       // same-process contract without any broadcast roundtrip.
       deliverShared(state, enriched)
       // Cluster fan-out — one Moleculer event per category under the
-      // `camstack.evt.` namespace. The echo back to the `$event-bus`
+      // `dominevo.evt.` namespace. The echo back to the `$event-bus`
       // service on this broker is filtered out by its handler
       // (`sourceNodeId` matches), so we don't double-fire local
       // subscribers.

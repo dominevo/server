@@ -1,10 +1,10 @@
-# Tracked in camstack/server as hf/dominevo-trainer/; edit it there, not on the Hub.
+# Tracked in dominevo/server as hf/dominevo-trainer/; edit it there, not on the Hub.
 [build-system]
 requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "camstack-train"
+name = "dominevo-train"
 version = "0.1.0"
 description = "Dominevo detector trainer: fine-tunes the YOLOv9 root on a hub's annotated export"
 readme = "README.md"
@@ -37,10 +37,10 @@ test = [
 ]
 
 [project.scripts]
-camstack-train = "camstack_train.cli:main"
+dominevo-train = "dominevo_train.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["camstack_train*"]
+include = ["dominevo_train*"]
 namespaces = true
 
 [tool.setuptools.package-data]

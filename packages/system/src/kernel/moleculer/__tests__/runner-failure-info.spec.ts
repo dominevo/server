@@ -39,7 +39,7 @@ describe('runner failure info', () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({
-        camstack: { addons: [{ id: 'core-block-abc', name: 'Programmazione TV' }] },
+        dominevo: { addons: [{ id: 'core-block-abc', name: 'Programmazione TV' }] },
       }),
     )
     expect(readRunnerDisplayName([dir], 'core-block-abc')).toBe('Programmazione TV')

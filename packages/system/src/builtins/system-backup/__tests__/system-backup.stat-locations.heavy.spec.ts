@@ -26,7 +26,7 @@ describe('SystemBackupService', () => {
   let service: SystemBackupService
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-sysbackup-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-sysbackup-'))
     dataDir = path.join(tmpRoot, 'data')
     fs.mkdirSync(dataDir, { recursive: true })
     fs.writeFileSync(path.join(dataDir, 'config.yaml'), 'cluster: prod\n')

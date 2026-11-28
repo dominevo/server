@@ -4,7 +4,7 @@
  *
  * ## Why this file exists
  *
- * Every memory number camstack had before it was PER PROCESS: the `[mem]`
+ * Every memory number dominevo had before it was PER PROCESS: the `[mem]`
  * heartbeat per runner (`packages/system/src/kernel/heap-watch.ts`) and the
  * `ps`-derived `memoryRssBytes` on each `NodeProcess`. On 2026-08-29 the hub's
  * 39 processes summed to 15.81 GiB while the container reported 23.14 GiB, and
@@ -131,7 +131,7 @@ const V1_UNLIMITED_SENTINEL = 9223372036854771712
  * ```
  *
  * v2 wins when present: on a hybrid host the unified hierarchy is the one
- * carrying `memory.current`, and every camstack deployment is v2 (verified on
+ * carrying `memory.current`, and every dominevo deployment is v2 (verified on
  * the live hub, which reports the single line `0::/`).
  *
  * Returns `null` when the file names no memory hierarchy at all — which is
@@ -430,7 +430,7 @@ export class ContainerMemoryProbe {
    * The GPU number, probed once.
    *
    * It is host-wide and lives in debugfs, so it is absent far more often than
-   * it is present — inside every camstack container today. One `open` decides
+   * it is present — inside every dominevo container today. One `open` decides
    * it for the life of the process; after that an unreadable file costs
    * nothing at all, not even a syscall.
    */

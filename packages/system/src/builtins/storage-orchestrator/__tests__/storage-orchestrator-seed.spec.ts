@@ -149,7 +149,7 @@ describe('seedDefaults (declaration-driven)', () => {
       type: 'recordings',
       displayName: 'NAS Recordings',
       providerId: 'sftp-remote',
-      config: { host: 'nas.local', basePath: '/volume1/camstack' },
+      config: { host: 'nas.local', basePath: '/volume1/dominevo' },
       isSystem: false,
     })
     svc.seedDefaults({

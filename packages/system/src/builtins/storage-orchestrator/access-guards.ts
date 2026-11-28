@@ -49,7 +49,7 @@ export function resolveRefusalFor(
  * which refuses a delete.
  *
  * The direction that matters is the one this closes. A remote location carries
- * a plain-looking `basePath` (`/backups/camstack`); `fs.readdir` of it on the
+ * a plain-looking `basePath` (`/backups/dominevo`); `fs.readdir` of it on the
  * hub answers `ENOENT`, and `ENOENT` is deliberately read as `empty` — because
  * for a LOCAL location an absent root means there is nothing the delete can
  * strand. Applied to a remote row, that same reasoning turns a full share into

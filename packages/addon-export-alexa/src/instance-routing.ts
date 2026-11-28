@@ -3,7 +3,7 @@
  * request is resolved in this order:
  *
  *   1. the instance id in the PATH (`/directive/:instanceId`): explicit, nothing else is consulted;
- *   2. the `X-CamStack-Ingress` header, matched against each enabled skill's own token: a
+ *   2. the `X-Dominevo-Ingress` header, matched against each enabled skill's own token: a
  *      Lambda that already sends its token reaches its skill with no URL change;
  *   3. the LEGACY skill (`export-alexa`) when it exists and is enabled: the URLs a skill linked
  *      before multi-instance still answer it. Its own ingress check still applies afterwards.

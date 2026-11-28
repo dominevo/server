@@ -153,7 +153,7 @@ function harness(benchFailing: ReadonlySet<string> = new Set()): Harness {
       readAddonStore: async () => ({}),
       writeAddonStore: async () => undefined,
     },
-    '/tmp/camstack-test-models-d910',
+    '/tmp/dominevo-test-models-d910',
     log,
   )
   const live = makePool(log, 'openvino:gpu', new Set())

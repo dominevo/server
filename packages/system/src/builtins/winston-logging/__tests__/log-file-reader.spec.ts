@@ -13,14 +13,14 @@ import { CancelBook, serveRead } from '../log-file-read-protocol.js'
 import { readLogFilesBackward, type FileReadOutcome } from '../log-file-reader.js'
 import { appendRows, busyRows, row, writeRows } from './log-file-fixture.js'
 
-const DAY1 = 'camstack-2026-10-20.log'
-const DAY2 = 'camstack-2026-10-21.log'
+const DAY1 = 'dominevo-2026-10-20.log'
+const DAY2 = 'dominevo-2026-10-21.log'
 const T1 = Date.parse('2026-10-20T08:00:00.000Z')
 const T2 = Date.parse('2026-10-21T08:00:00.000Z')
 
 let dir: string
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-logread-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-logread-'))
 })
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true })

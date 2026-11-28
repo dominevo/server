@@ -28,7 +28,7 @@ function tablesOf(file: string): readonly string[] {
 }
 
 describe('records over a worker-served events.db', () => {
-  it('a kind for events lives only in events.db, survives a restart, and a settings kind stays in camstack.db', async () => {
+  it('a kind for events lives only in events.db, survives a restart, and a settings kind stays in dominevo.db', async () => {
     harness = makeHarness()
     let router = await harness.router()
     let provider = new RecordsProvider(router, silentLogger())

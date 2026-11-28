@@ -1,6 +1,6 @@
 /**
  * The return flow (D805, D806): register only from `ready`, with complete
- * rows whose every URL is `camstack-local://` and whose files are exactly the
+ * rows whose every URL is `dominevo-local://` and whose files are exactly the
  * bundle's; a canary pins the ACCELERATOR (a model is chosen by the
  * accelerator that runs it, D927) — INT8 where it ran INT8 — and remembers
  * what it replaced; rollback restores it EXACTLY (an absent pin stays absent);
@@ -52,7 +52,7 @@ describe('training return flow', () => {
     ])
     for (const entry of sent?.entries ?? []) {
       for (const fmt of Object.values(entry.formats)) {
-        expect(fmt?.url.startsWith(`camstack-local://${entry.id}/`)).toBe(true)
+        expect(fmt?.url.startsWith(`dominevo-local://${entry.id}/`)).toBe(true)
         expect(fmt?.revision).toMatch(/^[0-9a-f]{64}$/)
       }
     }

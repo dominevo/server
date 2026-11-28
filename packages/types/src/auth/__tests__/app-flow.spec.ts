@@ -42,11 +42,11 @@ describe('parseAppFlowRequest', () => {
   })
 
   it('canonicalises the allow-listed redirect variants', () => {
-    for (const redirect of ['camstack.dev:///auth-callback', 'camstack.dev://auth-callback/']) {
+    for (const redirect of ['dominevo.dev:///auth-callback', 'dominevo.dev://auth-callback/']) {
       const parsed = parseAppFlowRequest({ ...OK, redirect })
       expect(parsed).toMatchObject({
         ok: true,
-        request: { redirect: 'camstack.dev://auth-callback' },
+        request: { redirect: 'dominevo.dev://auth-callback' },
       })
     }
   })
@@ -63,9 +63,9 @@ describe('parseAppFlowRequest', () => {
     [{ purpose: 'renew' }, 'bad-purpose'],
     [{ purpose: undefined }, 'bad-purpose'],
     [{ redirect: 'https://evil.example/cb' }, 'bad-redirect'],
-    [{ redirect: 'camstack://auth-callback?x=1' }, 'bad-redirect'],
-    [{ redirect: 'camstack://auth-callback#frag' }, 'bad-redirect'],
-    [{ redirect: 'camstack://other' }, 'bad-redirect'],
+    [{ redirect: 'dominevo://auth-callback?x=1' }, 'bad-redirect'],
+    [{ redirect: 'dominevo://auth-callback#frag' }, 'bad-redirect'],
+    [{ redirect: 'dominevo://other' }, 'bad-redirect'],
     [{ redirect: 'javascript:alert(1)' }, 'bad-redirect'],
   ])('refuses %j as %s', (patch, reason) => {
     expect(parseAppFlowRequest({ ...OK, ...patch })).toEqual({ ok: false, reason })
@@ -88,11 +88,11 @@ describe('the page language (lang)', () => {
 
 describe('appFlowLocation', () => {
   it('echoes the state exactly and encodes values', () => {
-    expect(appFlowLocation('camstack://auth-callback', { code: 'chc_1' }, 'a.b-c')).toBe(
-      'camstack://auth-callback?code=chc_1&state=a.b-c',
+    expect(appFlowLocation('dominevo://auth-callback', { code: 'chc_1' }, 'a.b-c')).toBe(
+      'dominevo://auth-callback?code=chc_1&state=a.b-c',
     )
-    expect(appFlowLocation('camstack://auth-callback', { error: 'sso-not-linked' })).toBe(
-      'camstack://auth-callback?error=sso-not-linked',
+    expect(appFlowLocation('dominevo://auth-callback', { error: 'sso-not-linked' })).toBe(
+      'dominevo://auth-callback?error=sso-not-linked',
     )
   })
 })

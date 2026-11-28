@@ -196,7 +196,7 @@ describe('LoggingService', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-logging-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-logging-'))
   })
 
   afterEach(() => {

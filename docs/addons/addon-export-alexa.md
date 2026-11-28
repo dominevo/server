@@ -36,7 +36,7 @@ against a per-link credential (`lambda-template/broker.js`,
   `scripts/check-no-client-secrets.ts` fails CI on the shape.
 - The hub renews only through the broker. A grant with a `refreshToken` and no
   `brokerCredential` is LEGACY: it is migrated (`/broker/migrate`) as soon as a
-  verified directive carries `x-camstack-broker`, then the refresh token is
+  verified directive carries `x-dominevo-broker`, then the refresh token is
   deleted. The hub cannot renew it on its own.
 - Ship order is **Lambda first, hub second**. A new hub behind an old Lambda
   links but cannot renew — events stop after ~1h.
@@ -60,7 +60,7 @@ Consequences worth stating out loud:
   from Admin → System → Identity → Linked Sessions alone is _not_ an unlink.
 - **Nothing here knows which AMAZON account is linked.** Alexa hands our own
   token back; we never call `api.amazon.com/user/profile`. `LinkedAccount.userId`
-  and the `oauth_sessions` row both carry the CAMSTACK user who consented. Two
+  and the `oauth_sessions` row both carry the DOMINEVO user who consented. Two
   Amazon accounts linked by the same operator are indistinguishable — hence an
   all-or-nothing unlink rather than a per-account one.
 - **Scopes are frozen at consent.** `oauth2-routes.ts` reads
@@ -113,7 +113,7 @@ roles — and checks it before sending the browser on (https, not a local addres
 `GET /api/oauth2/integrations` answers as a Dominevo hub that serves
 `export-alexa`, certificate trusted by the Lambda). Every refusal is shown on the
 same page with a reason code (`not_https`, `local_address`, `unreachable`,
-`tls_error`, `not_camstack`, `integration_missing`, `hub_starting`). The hub shows
+`tls_error`, `not_dominevo`, `integration_missing`, `hub_starting`). The hub shows
 the value to type as **Hub address to enter in the Alexa app** (the setup block,
 `setup-block.ts`: the palette's `publicEndpoint` role).
 
@@ -140,7 +140,7 @@ The addon is multi-instance: each skill is an integration instance (a `skills` r
 - **Routing** (`instance-routing.ts`): `/directive`, `/oauth/broker-link` and `/oauth/lwa-tokens` are
   `perInstance` routes (D1046), so `/addon/export-alexa/instances/<id>/directive` names the skill.
   The pre-D1046 addresses `/directive/:instanceId` (and the two callbacks) stay: a Lambda built with
-  `HUB_INSTANCE_ID` calls them. Without an id (or with the addon id): the `X-CamStack-Ingress` header
+  `HUB_INSTANCE_ID` calls them. Without an id (or with the addon id): the `X-Dominevo-Ingress` header
   picks the skill that owns the token, else the canonical URL answers `export-alexa` (its own
   ingress check still applies). A path naming an unknown or disabled skill never falls through to
   another one. `/snapshot/:file` and `snapshotSigningKey` are global: the signed URL names no skill.

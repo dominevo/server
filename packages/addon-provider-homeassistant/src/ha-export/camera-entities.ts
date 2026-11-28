@@ -7,11 +7,11 @@
  * muted/unmuted), each carrying a broker RTSP url on a `state_topic`,
  * behind two url gates: a refusal for a credential in the authority and a
  * refusal for a loopback host. On 2026-08-14 the live registry was read:
- * `platform: camstack` held **165 entities and exactly two `camera` ones**
- * — one per exported camera, `unique_id` `camstack_<deviceId>_camera`.
+ * `platform: dominevo` held **165 entities and exactly two `camera` ones**
+ * — one per exported camera, `unique_id` `dominevo_<deviceId>_camera`.
  * None of the twelve announced stream components existed.
  *
- * They never could. `custom_components/camstack/camera.py` builds its
+ * They never could. `custom_components/dominevo/camera.py` builds its
  * cameras from the export MEMBERSHIP, not from `cmps`: a still comes from
  * `snapshot.getSnapshot` and live video from `webrtcSession.handleOffer`,
  * which is native WebRTC and has no use for an RTSP address. The
@@ -33,7 +33,7 @@
  *
  * The component's membership entity IS the adaptive stream: it negotiates
  * no target, it is the device's primary camera (`_attr_name = None`), and
- * it carries `camstack_<deviceId>_camera` — the component builds that one
+ * it carries `dominevo_<deviceId>_camera` — the component builds that one
  * itself, from the export membership, mirroring `deviceKeyFor`'s numeric
  * rule. Announcing a component for it would claim the same
  * `unique_id` — Home Assistant keys its registry on
@@ -49,7 +49,7 @@
  * assigned profiles — the pictures an operator picks between on a
  * dashboard. The raw `cam-stream` sources (the camera's own main/sub
  * substreams) are registered-and-off: they are the same pictures the
- * profiles already serve, one layer below the slot the rest of camstack
+ * profiles already serve, one layer below the slot the rest of dominevo
  * dials, and an operator who wants one switches it on per camera.
  */
 

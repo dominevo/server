@@ -44,7 +44,7 @@ function programSearchText(program: CcuProgram): readonly string[] {
   return [
     program.name,
     program.active ? 'active' : 'inactive',
-    program.createdByCamstack ? 'camstack' : '',
+    program.createdByDominevo ? 'dominevo' : '',
     ...program.channels.flatMap((channel) => [
       channel.address,
       channel.channelName ?? '',
@@ -199,7 +199,7 @@ export function CcuProgramsTab(props: CcuProgramsTabProps) {
         id: 'edit',
         label: t('programs.edit'),
         icon: Pencil,
-        hidden: !program.createdByCamstack,
+        hidden: !program.createdByDominevo,
         disabled: busy,
         onClick: () => {
           setFormError(null)
@@ -281,8 +281,8 @@ export function CcuProgramsTab(props: CcuProgramsTabProps) {
       key: 'origin',
       header: t('programs.colOrigin'),
       render: (row) =>
-        row.createdByCamstack ? <Badge>{t('programs.camstack')}</Badge> : t('programs.other'),
-      sortValue: (row) => (row.createdByCamstack ? 0 : 1),
+        row.createdByDominevo ? <Badge>{t('programs.dominevo')}</Badge> : t('programs.other'),
+      sortValue: (row) => (row.createdByDominevo ? 0 : 1),
     },
     {
       mobile: 'keep',

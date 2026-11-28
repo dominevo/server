@@ -3865,13 +3865,13 @@ export class AdaptiveSession {
   }
 
   /**
-   * Subscribe to the client-created `camstack-control` data channel. The embed player is the
+   * Subscribe to the client-created `dominevo-control` data channel. The embed player is the
    * offerer (handleOffer flow), so its data channel arrives via `onDataChannel`. Called right
    * after the RTCPeerConnection is created in both negotiation flows.
    */
   private wireControlChannel(): void {
     this.pc?.onDataChannel.subscribe((channel: WeriftDataChannel) => {
-      if (channel.label !== 'camstack-control') return
+      if (channel.label !== 'dominevo-control') return
       this.controlChannel = channel
       channel.onMessage.subscribe((data: string | Buffer) => {
         const raw = typeof data === 'string' ? data : Buffer.from(data).toString('utf8')

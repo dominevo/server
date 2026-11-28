@@ -48,7 +48,7 @@ describe('buildOtaPayload', () => {
     commit: 'd5b5cf38',
     notes: ['A.', 'B.'],
     channel: 'production',
-    projectName: 'camstack',
+    projectName: 'dominevo',
     accountName: 'zentik-notifier',
     at: Date.UTC(2026, 10, 8, 14, 0),
   })
@@ -61,7 +61,7 @@ describe('buildOtaPayload', () => {
     }
     expect(['ios', 'android']).toContain(payload.platform)
     expect(payload.status).toBe('finished')
-    expect(payload.buildDetailsPageUrl).toContain('/projects/camstack/updates')
+    expect(payload.buildDetailsPageUrl).toContain('/projects/dominevo/updates')
   })
 
   it('carries version, channel and notes where the receiver prints them', () => {

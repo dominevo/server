@@ -11,7 +11,7 @@
  * ## The failure this catches
  *
  * The pack began as a sanitized copy of the repo skills. Two copies of one
- * procedure drift: by 2026-10-09 the repo `camstack-addon` was 358 lines and
+ * procedure drift: by 2026-10-09 the repo `dominevo-addon` was 358 lines and
  * the pack's 126, and the pack still told authors to deploy the wrong package
  * after a cap change. Nobody reads both; whichever an agent loaded, it was
  * partly wrong. The cure is one text per fact, so this guard fails when:

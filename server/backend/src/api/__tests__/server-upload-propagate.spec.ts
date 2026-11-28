@@ -59,10 +59,10 @@ afterEach(async () => {
 function seedHubUpload(): void {
   const versionDir = devUploadVersionDir(serverRootDir(dataDir), VERSION)
   fs.mkdirSync(versionDir, { recursive: true })
-  fs.writeFileSync(path.join(versionDir, 'camstack-server.tgz'), Buffer.from('S'))
+  fs.writeFileSync(path.join(versionDir, 'dominevo-server.tgz'), Buffer.from('S'))
   writeDevUploadManifest(versionDir, {
     version: VERSION,
-    packages: { '@dominevo/server': 'camstack-server.tgz' },
+    packages: { '@dominevo/server': 'dominevo-server.tgz' },
   })
 }
 

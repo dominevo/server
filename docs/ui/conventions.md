@@ -21,7 +21,7 @@ last-verified: 2026-10-09
 
 The rules every UI change in this repository follows — admin UI, ui-library and
 addon pages. Part of [`docs/ui/`](README.md); the workflow that applies them is
-the `camstack-ui` skill. Moved here from `docs/architecture/ui.md` on
+the `dominevo-ui` skill. Moved here from `docs/architecture/ui.md` on
 2026-10-09 unchanged in substance; that page keeps the architecture.
 
 ## Use the library

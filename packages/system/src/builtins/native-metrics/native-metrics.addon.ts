@@ -45,7 +45,7 @@ import { NodeLoadRing } from './node-load-ring.js'
 import { readProcessTable } from './proc-process-table.js'
 import {
   buildNodeProcesses,
-  CAMSTACK_CMD_RE,
+  DOMINEVO_CMD_RE,
   type ManagedProcessEntry,
   type PsProcessRow,
 } from './process-classification.js'
@@ -761,10 +761,10 @@ export default class NativeMetricsAddon extends BaseAddon<NativeMetricsConfig> {
   }
 
   /**
-   * Walk the OS process table and classify each camstack-shaped process.
+   * Walk the OS process table and classify each dominevo-shaped process.
    *
    * Classification is IDENTITY-driven: `root` is this pid, `managed` is a pid
-   * the kernel's `$process.list` names, and every other camstack-shaped
+   * the kernel's `$process.list` names, and every other dominevo-shaped
    * process is `system`. The rules — and why there is no longer an ancestry
    * walk behind them — live in `process-classification.ts`.
    */
@@ -780,11 +780,11 @@ export default class NativeMetricsAddon extends BaseAddon<NativeMetricsConfig> {
       managed.set(w.pid, { addonId: w.addonId, nodeId: w.nodeId })
     }
 
-    // Thread-level CPU split, for the camstack-shaped pids ONLY. It rides
+    // Thread-level CPU split, for the dominevo-shaped pids ONLY. It rides
     // this tick (no timer of its own) and is strictly cheaper than the
     // whole-process-table read above, which has already run.
-    const camstackPids = ps.filter((p) => CAMSTACK_CMD_RE.test(p.command)).map((p) => p.pid)
-    const cpuSplits = await this.threadCpu.sample(camstackPids)
+    const dominevoPids = ps.filter((p) => DOMINEVO_CMD_RE.test(p.command)).map((p) => p.pid)
+    const cpuSplits = await this.threadCpu.sample(dominevoPids)
 
     return buildNodeProcesses({
       psRows: ps,

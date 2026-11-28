@@ -11,7 +11,7 @@ const hf = (path: string) => hfModelUrl(HF_REPO, path)
  * file so it lands beside the model. It has its own file name on purpose: see
  * `ClipModelMeta.tokenizerFile`.
  */
-export const SIGLIP2_TOKENIZER_FILE = 'camstack-siglip2-b16-224-tokenizer.json'
+export const SIGLIP2_TOKENIZER_FILE = 'dominevo-siglip2-b16-224-tokenizer.json'
 
 const ovFormat = (url: string, sizeMB: number): ModelFormatEntry => {
   const base = url.split('/').pop() ?? ''
@@ -67,9 +67,9 @@ export const CLIP_IMAGE_MODELS: readonly ModelCatalogEntry[] = [
     inputNormalization: 'none',
     clip: SIGLIP2_META,
     formats: {
-      openvino: ovFormat(hf('clip/siglip2/openvino/camstack-siglip2-b16-224-vision.xml'), 186),
+      openvino: ovFormat(hf('clip/siglip2/openvino/dominevo-siglip2-b16-224-vision.xml'), 186),
       coreml: {
-        url: hf('clip/siglip2/coreml/camstack-siglip2-b16-224-vision.mlpackage'),
+        url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),
         sizeMB: 185,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
@@ -95,13 +95,13 @@ export const CLIP_TEXT_MODELS: readonly ModelCatalogEntry[] = [
     labels: [],
     formats: {
       onnx: {
-        url: hf('clip/siglip2/onnx/camstack-siglip2-b16-224-text.onnx'),
+        url: hf('clip/siglip2/onnx/dominevo-siglip2-b16-224-text.onnx'),
         sizeMB: 565,
         // The Gemma SentencePiece tokenizer with a Lowercase normalizer, under
         // its own name, distinct from the generic `tokenizer.json`.
         files: [SIGLIP2_TOKENIZER_FILE],
       },
-      openvino: ovFormat(hf('clip/siglip2/openvino/camstack-siglip2-b16-224-text.xml'), 565),
+      openvino: ovFormat(hf('clip/siglip2/openvino/dominevo-siglip2-b16-224-text.xml'), 565),
     },
   },
 ]

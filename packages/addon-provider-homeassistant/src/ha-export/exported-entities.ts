@@ -4,7 +4,7 @@
  * An action is a `button`: pressing it runs the action through `actions.run`.
  * A notification target is a `notify` entity: a message sent to it goes out
  * through `notification-output.send` to that target. Both live on ONE
- * synthetic device — they are list entries, never camstack devices (D954), so
+ * synthetic device — they are list entries, never dominevo devices (D954), so
  * nothing here touches the device registry or the membership store.
  *
  * The selection is this addon's own setting. The class holds it, validates an

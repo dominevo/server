@@ -9,7 +9,7 @@
  * The generated addon:
  *   - has a unique scoped name (caller-supplied; default
  *     `@dominevo/e2e-fixture-noop`).
- *   - declares ONE camstack addon entry pointing at `dist/addon.js`.
+ *   - declares ONE dominevo addon entry pointing at `dist/addon.js`.
  *   - exports a default class with `async initialize()` that returns an
  *     empty ProviderRegistration list. This satisfies the kernel's
  *     `resolveAddonClass` probe (looks for `prototype.initialize`) and
@@ -61,7 +61,7 @@ const DEFAULT_NAME = '@dominevo/e2e-fixture-noop'
 export function buildSyntheticAddon(options: SyntheticAddonOptions): SyntheticAddon {
   const name = options.name ?? DEFAULT_NAME
   const version = options.version
-  const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'camstack-fixture-addon-'))
+  const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'dominevo-fixture-addon-'))
   const addonId = 'e2e-fixture-noop'
   const placement: SyntheticAddonPlacement = options.placement ?? 'hub-only'
 
@@ -73,11 +73,11 @@ export function buildSyntheticAddon(options: SyntheticAddonOptions): SyntheticAd
     name,
     version,
     description: 'Synthetic no-op addon for the e2e CLI-vs-npm suite',
-    keywords: ['camstack', 'camstack-addon', 'addon', 'e2e-fixture'],
+    keywords: ['dominevo', 'dominevo-addon', 'addon', 'e2e-fixture'],
     license: 'MIT',
     main: './dist/index.js',
     files: ['dist', 'assets'],
-    camstack: {
+    dominevo: {
       displayName: 'E2E Fixture (no-op)',
       addons: [
         {

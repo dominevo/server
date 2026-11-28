@@ -20,7 +20,7 @@ import { DetectionSensitivitySettingsSchema } from '../detection-sensitivity-set
 import { RETIRED_TRACKING_KEYS, TrackingSettingsSchema } from '../tracking-settings.js'
 import { TRACK_DROP_REASONS } from '../pipeline/tracker-v2/types.js'
 
-export const TAPE_FORMAT = 'camstack-tracking-tape'
+export const TAPE_FORMAT = 'dominevo-tracking-tape'
 export const TAPE_VERSION = 2
 /** The recorder's id on every header. The addon carries no version at runtime;
  *  the import date is recorded in the fixture's `manifest.json`. */

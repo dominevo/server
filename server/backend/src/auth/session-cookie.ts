@@ -1,7 +1,7 @@
 /** Browser session cookie carrying the hub JWT. Set by POST /api/auth/session
  *  after a tRPC login; read by the addon-route catch-all for `authenticated`
  *  routes hit by a plain browser navigation. */
-export const SESSION_COOKIE = 'camstack_session'
+export const SESSION_COOKIE = 'dominevo_session'
 
 interface CookieSpec {
   readonly name: string
@@ -47,7 +47,7 @@ export function clearSessionCookie(opts: { readonly secure?: boolean } = {}): Co
  * Extract the session JWT from a raw `Cookie` request header. Plugin-free
  * (works on both Fastify requests and bare WS upgrade `IncomingMessage`s)
  * so callers don't depend on `@fastify/cookie` decoration order. Returns
- * `null` when the header is absent or carries no `camstack_session` pair.
+ * `null` when the header is absent or carries no `dominevo_session` pair.
  */
 export function readSessionCookieFromHeader(header: string | undefined): string | null {
   if (!header) return null

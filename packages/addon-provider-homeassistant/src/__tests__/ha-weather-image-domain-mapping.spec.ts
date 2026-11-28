@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { mapHaEntityToCamStack, inferParentDeviceType } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo, inferParentDeviceType } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — weather', () => {
   it('weather.* → DeviceType.Weather, capabilities: [weather], role null', () => {
-    const m = mapHaEntityToCamStack({ domain: 'weather', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'weather', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Weather)
     expect(m?.role).toBeNull()
@@ -14,7 +14,7 @@ describe('ha-domain-mapping — weather', () => {
 
 describe('ha-domain-mapping — image', () => {
   it('image.* → DeviceType.Image, capabilities: [image], role null', () => {
-    const m = mapHaEntityToCamStack({ domain: 'image', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'image', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Image)
     expect(m?.role).toBeNull()
@@ -24,18 +24,18 @@ describe('ha-domain-mapping — image', () => {
 
 describe('ha-domain-mapping — weather/image parent-type priority', () => {
   it('a weather-only device infers DeviceType.Weather', () => {
-    const weather = mapHaEntityToCamStack({ domain: 'weather', deviceClass: null, attributes: {} })
+    const weather = mapHaEntityToDominevo({ domain: 'weather', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([weather])).toBe(DeviceType.Weather)
   })
 
   it('an image-only device infers DeviceType.Image', () => {
-    const image = mapHaEntityToCamStack({ domain: 'image', deviceClass: null, attributes: {} })
+    const image = mapHaEntityToDominevo({ domain: 'image', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([image])).toBe(DeviceType.Image)
   })
 
   it('a sensor + weather device infers Weather (Weather precedes Sensor)', () => {
-    const weather = mapHaEntityToCamStack({ domain: 'weather', deviceClass: null, attributes: {} })
-    const sensor = mapHaEntityToCamStack({
+    const weather = mapHaEntityToDominevo({ domain: 'weather', deviceClass: null, attributes: {} })
+    const sensor = mapHaEntityToDominevo({
       domain: 'sensor',
       deviceClass: 'temperature',
       attributes: {},
@@ -45,15 +45,15 @@ describe('ha-domain-mapping — weather/image parent-type priority', () => {
   })
 
   it('a device with both weather + image infers Weather (Weather precedes Image)', () => {
-    const weather = mapHaEntityToCamStack({ domain: 'weather', deviceClass: null, attributes: {} })
-    const image = mapHaEntityToCamStack({ domain: 'image', deviceClass: null, attributes: {} })
+    const weather = mapHaEntityToDominevo({ domain: 'weather', deviceClass: null, attributes: {} })
+    const image = mapHaEntityToDominevo({ domain: 'image', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([image, weather])).toBe(DeviceType.Weather)
     expect(inferParentDeviceType([weather, image])).toBe(DeviceType.Weather)
   })
 
   it('an image + sensor device infers Image (Image precedes Sensor)', () => {
-    const image = mapHaEntityToCamStack({ domain: 'image', deviceClass: null, attributes: {} })
-    const sensor = mapHaEntityToCamStack({
+    const image = mapHaEntityToDominevo({ domain: 'image', deviceClass: null, attributes: {} })
+    const sensor = mapHaEntityToDominevo({
       domain: 'sensor',
       deviceClass: 'temperature',
       attributes: {},

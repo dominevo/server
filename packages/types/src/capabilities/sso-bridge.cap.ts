@@ -77,7 +77,7 @@ const SsoBridgeClaimsSchema = z.object({
    */
   issuer: z.string().optional(),
   /**
-   * SHA-256 (hex) of the `camstack_sso_state` cookie the IdP `/start` set in
+   * SHA-256 (hex) of the `dominevo_sso_state` cookie the IdP `/start` set in
    * the browser that began this sign-in. `/api/auth/sso/finish` requires the
    * request to present the matching cookie — a login bridge is useless in
    * any other browser.

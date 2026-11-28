@@ -116,13 +116,13 @@ async function providerHarness(): Promise<ProviderHarness> {
   const lines: Array<{ message: string; tags: unknown; meta: unknown }> = []
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     captureLogger(lines),
   )
   provider['ensureEngineFactory'] = async () => {
     provider['engineFactory'] ??= new EngineFactory({
       engine: provider['currentEngine'],
-      modelsDir: '/tmp/camstack-test-models',
+      modelsDir: '/tmp/dominevo-test-models',
       logger: captureLogger([]),
       pythonPath: '',
     })
@@ -131,7 +131,7 @@ async function providerHarness(): Promise<ProviderHarness> {
   provider['createBenchmarkFactory'] = async () =>
     new EngineFactory({
       engine: provider['currentEngine'],
-      modelsDir: '/tmp/camstack-test-models',
+      modelsDir: '/tmp/dominevo-test-models',
       logger: captureLogger([]),
       pythonPath: '',
     })

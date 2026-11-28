@@ -5,7 +5,7 @@ import * as os from 'node:os'
 import {
   copyDirRecursive,
   ensureDir,
-  stripCamstackDeps,
+  stripDominevoDeps,
   stripBundledDeps,
   copyExtraFileDirs,
 } from '../fs-utils.js'
@@ -14,7 +14,7 @@ describe('ensureDir', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-fsutils-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-fsutils-'))
   })
 
   afterEach(() => {
@@ -39,7 +39,7 @@ describe('copyDirRecursive', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-fsutils-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-fsutils-'))
   })
 
   afterEach(() => {
@@ -64,7 +64,7 @@ describe('copyExtraFileDirs', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-fsutils-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-fsutils-'))
   })
 
   afterEach(() => {
@@ -134,22 +134,22 @@ describe('stripBundledDeps', () => {
     expect(result.dependencies).toBeUndefined()
   })
 
-  it('keeps deps named in camstack.runtimeDependencies (version from the manifest)', () => {
+  it('keeps deps named in dominevo.runtimeDependencies (version from the manifest)', () => {
     const pkg = {
       ...basePkg,
-      camstack: { runtimeDependencies: ['zod'] },
+      dominevo: { runtimeDependencies: ['zod'] },
     }
     const result = stripBundledDeps(pkg)
     expect(result.dependencies).toEqual({ zod: '^4.0.0' })
   })
 
   it('folds a kept peer dep into dependencies so --omit=peer cannot drop it', () => {
-    // Only camstack.runtimeDependencies is kept now (RUNTIME_NATIVE_KEEP is
+    // Only dominevo.runtimeDependencies is kept now (RUNTIME_NATIVE_KEEP is
     // empty); a kept dep declared as a PEER must still fold into dependencies.
     const pkg = {
       name: '@dominevo/addon-pipeline',
       version: '1.0.0',
-      camstack: { runtimeDependencies: ['some-runtime-lib'] },
+      dominevo: { runtimeDependencies: ['some-runtime-lib'] },
       dependencies: { 'lucide-react': '^0.4.0' },
       peerDependencies: { 'some-runtime-lib': '^1.2.3' },
     }
@@ -161,17 +161,17 @@ describe('stripBundledDeps', () => {
   it('never keeps @dominevo/* even when listed in runtimeDependencies', () => {
     const pkg = {
       ...basePkg,
-      camstack: { runtimeDependencies: ['@dominevo/types', 'zod'] },
+      dominevo: { runtimeDependencies: ['@dominevo/types', 'zod'] },
     }
     const result = stripBundledDeps(pkg)
     expect(result.dependencies).toEqual({ zod: '^4.0.0' })
   })
 
-  it('system packages (camstack.system: true) keep the legacy strip — they are not self-contained bundles', () => {
+  it('system packages (dominevo.system: true) keep the legacy strip — they are not self-contained bundles', () => {
     const pkg = {
       name: '@dominevo/core',
       version: '1.0.0',
-      camstack: { system: true },
+      dominevo: { system: true },
       dependencies: { '@dominevo/types': '*', 'better-sqlite3': '^11.0.0', yaml: '^2.0.0' },
     }
     const result = stripBundledDeps(pkg)
@@ -179,7 +179,7 @@ describe('stripBundledDeps', () => {
   })
 })
 
-describe('stripCamstackDeps', () => {
+describe('stripDominevoDeps', () => {
   it('removes @dominevo/* dependencies', () => {
     const pkg = {
       name: '@dominevo/addon-motion-detection',
@@ -194,7 +194,7 @@ describe('stripCamstackDeps', () => {
       },
     }
 
-    const result = stripCamstackDeps(pkg)
+    const result = stripDominevoDeps(pkg)
 
     expect(result.dependencies).toEqual({ lodash: '^4.17.21' })
     expect(result.devDependencies).toBeUndefined() // devDeps always stripped
@@ -203,7 +203,7 @@ describe('stripCamstackDeps', () => {
 
   it('handles package with no dependencies', () => {
     const pkg = { name: 'test', version: '1.0.0' }
-    const result = stripCamstackDeps(pkg)
+    const result = stripDominevoDeps(pkg)
     expect(result.dependencies).toBeUndefined()
   })
 
@@ -217,7 +217,7 @@ describe('stripCamstackDeps', () => {
       },
     }
 
-    const result = stripCamstackDeps(pkg)
+    const result = stripDominevoDeps(pkg)
     expect(result.peerDependencies).toEqual({ express: '^4.0.0' })
   })
 
@@ -229,7 +229,7 @@ describe('stripCamstackDeps', () => {
   // Regression guard: shm-ring must be stripped from dependencies AND
   // devDependencies (it was previously declared in addon-pipeline's
   // peerDependencies + devDependencies).
-  it('strips @dominevo/shm-ring while retaining non-camstack deps', () => {
+  it('strips @dominevo/shm-ring while retaining non-dominevo deps', () => {
     const pkg = {
       name: '@dominevo/addon-pipeline',
       version: '0.1.0',
@@ -246,7 +246,7 @@ describe('stripCamstackDeps', () => {
       },
     }
 
-    const result = stripCamstackDeps(pkg)
+    const result = stripDominevoDeps(pkg)
 
     // dependencies: all @dominevo/* removed, lodash retained.
     expect(result.dependencies).toEqual({ lodash: '^4' })
@@ -259,7 +259,7 @@ describe('stripCamstackDeps', () => {
     // to undefined once stripped.
     expect(result.peerDependencies).toBeUndefined()
 
-    // devDependencies is always stripped wholesale by stripCamstackDeps,
+    // devDependencies is always stripped wholesale by stripDominevoDeps,
     // so shm-ring there is removed along with the entire section.
     expect(result.devDependencies).toBeUndefined()
 

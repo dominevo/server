@@ -26,7 +26,7 @@ def export(path):
                 "annotations": [{"id": str(i), "macroClass": "person", "kind": "subject",
                                  "source": "operator", "bbox": {"x": 0, "y": 0, "w": 0.5, "h": 1}}],
             })
-        body = json.dumps({"schema": "camstack.retrain-export/v2", "frames": frames}).encode()
+        body = json.dumps({"schema": "dominevo.retrain-export/v2", "frames": frames}).encode()
         info = tarfile.TarInfo("annotations.json")
         info.size = len(body)
         tar.addfile(info, io.BytesIO(body))

@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from ._vendor.camstack_eval.classes import DETECTOR_CLASSES, macro_of
+from ._vendor.dominevo_eval.classes import DETECTOR_CLASSES, macro_of
 
 ANNOTATIONS_URL = "http://images.cocodataset.org/annotations/annotations_trainval2017.zip"
 ANNOTATIONS_MEMBER = "annotations/instances_val2017.json"

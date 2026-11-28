@@ -46,7 +46,7 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
   const anon = (): TrpcContext => ({
     user: null,
     req: {
-      headers: { 'user-agent': 'camstack-cli' },
+      headers: { 'user-agent': 'dominevo-cli' },
       socket: { remoteAddress: '127.0.0.1' },
     } as never,
   })
@@ -80,7 +80,7 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
   })
 
   it('approve needs a fresh authentication', async () => {
-    const begun = await router.createCaller(anon()).cliLoginBegin({ client: 'camstack-cli/1' })
+    const begun = await router.createCaller(anon()).cliLoginBegin({ client: 'dominevo-cli/1' })
     await expect(
       as(user({ id: `u-${uid}` })).cliLoginApprove({ userCode: begun.userCode }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -88,12 +88,12 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
 
   it('poll: pending, then approved mints once, then 401', async () => {
     const caller = router.createCaller(anon())
-    const begun = await caller.cliLoginBegin({ client: 'camstack-cli/1' })
+    const begun = await caller.cliLoginBegin({ client: 'dominevo-cli/1' })
     expect(await caller.cliLoginPoll({ deviceSecret: begun.deviceSecret })).toMatchObject({
       status: 'pending',
     })
     const view = await as(user()).cliLoginDescribe({ userCode: begun.userCode.toLowerCase() })
-    expect(view.client).toBe('camstack-cli/1')
+    expect(view.client).toBe('dominevo-cli/1')
     const reauthToken = auth.signReauthToken({
       userId: 'u-1',
       method: 'password',
@@ -117,7 +117,7 @@ describe('auth.router — terminal sign-in approval (D988)', () => {
     const view = await as(user()).cliLoginDescribe({ userCode: begun.userCode })
     expect(view).toMatchObject({
       client: 'self-label',
-      userAgent: 'camstack-cli',
+      userAgent: 'dominevo-cli',
       ip: '127.0.0.1',
       approverIp: '127.0.0.1',
     })

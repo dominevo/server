@@ -110,7 +110,7 @@ const FaceInfoSchema = z.object({
    * snapshot surfaces made on 2026-08-08.
    *
    * Served by the `event-media` plane, which resolves a raw MediaStore key and
-   * is `access: 'authenticated'`: a bare `<img>` carries the `camstack_session`
+   * is `access: 'authenticated'`: a bare `<img>` carries the `dominevo_session`
    * cookie, so no header plumbing is needed. The bytes then ride the browser's
    * HTTP cache with an ETag and `immutable`, instead of the WebSocket.
    *

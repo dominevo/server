@@ -91,7 +91,7 @@ describe('gateway — detection ChangeReports go only to endpoints Alexa knows',
     const sig = endpointsSignature([
       {
         endpointId: '101__det_person',
-        manufacturerName: 'camstack',
+        manufacturerName: 'dominevo',
         description: 'd',
         friendlyName: 'x',
         displayCategories: ['MOTION_SENSOR'],

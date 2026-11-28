@@ -1,6 +1,6 @@
 import type { AddonCallInput, AddonSettingsMethod } from '../transport/child-cap-protocol.js'
 import type { CustomActionRegistry } from '../custom-action-registry.js'
-import type { ICamstackAddon, AddonDataPlaneEndpoint, ScopedSettingsScope } from '@dominevo/types'
+import type { IDominevoAddon, AddonDataPlaneEndpoint, ScopedSettingsScope } from '@dominevo/types'
 
 /**
  * Serializable HTTP route descriptor sent from a forked child to the hub over
@@ -32,7 +32,7 @@ export interface ChildAddonCallDispatchDeps {
   /** The runner-wide custom-action registry (populated during the init loop). */
   customActions: CustomActionRegistry
   /** Resolve the loaded addon instance by id — used for the `settings` surface. */
-  getAddonInstance: (addonId: string) => ICamstackAddon | null
+  getAddonInstance: (addonId: string) => IDominevoAddon | null
   /** Ids of every addon this runner hosts — named in the refusal for an addon it does not. */
   listAddonIds?: () => readonly string[]
   /** Resolve an addon's live HTTP data-plane endpoints (published by its
@@ -112,7 +112,7 @@ function requireScopedTarget(
  * raw method result; the hub reshapes get-results and acks updates.
  */
 async function dispatchSettings(
-  addon: ICamstackAddon,
+  addon: IDominevoAddon,
   addonId: string,
   method: AddonSettingsMethod,
   args: SettingsArgs,

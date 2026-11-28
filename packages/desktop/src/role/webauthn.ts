@@ -22,10 +22,10 @@ export interface TouchIdConfig {
 }
 
 /** The suffix of the keychain access group: `<TEAM_ID>.<bundle id>.webauthn`. */
-export const WEBAUTHN_GROUP_SUFFIX = 'com.camstack.app.webauthn'
+export const WEBAUTHN_GROUP_SUFFIX = 'app.dominevo.desktop.webauthn'
 
 /** The Info.plist key electron-builder stamps the signing team id under (`extendInfo`). */
-export const TEAM_ID_INFO_KEY = 'CamstackTeamId'
+export const TEAM_ID_INFO_KEY = 'DominevoTeamId'
 
 /** A team id is ten upper-case alphanumerics; anything else (empty, an unexpanded macro) is none. */
 export function parseTeamIdFromInfoPlist(xml: string): string | null {

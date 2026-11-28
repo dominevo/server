@@ -1,7 +1,7 @@
 /**
  * Constructor defaults are `mode: 'quick'`. A store that has not answered
  * therefore looks exactly like "the operator wants a trycloudflare URL".
- * Auto-starting that is how `camstack.<local-user>.top` went 530: the
+ * Auto-starting that is how `dominevo.<local-user>.top` went 530: the
  * named tunnel never came up, notifications still minted the marked hostname.
  */
 import { describe, expect, it } from 'vitest'

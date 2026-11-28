@@ -36,12 +36,12 @@ const WRAPPER_MINIMUMS_FILE = path.join(
 
 /** A package is an addon when it declares addon entries. */
 function isAddon(pkg) {
-  return typeof pkg.camstack === 'object' && pkg.camstack !== null && 'addons' in pkg.camstack
+  return typeof pkg.dominevo === 'object' && pkg.dominevo !== null && 'addons' in pkg.dominevo
 }
 
 /** An addon contributes pages (Module Federation remotes mounted by the admin UI). */
 function declaresPages(pkg) {
-  const addons = pkg.camstack?.addons
+  const addons = pkg.dominevo?.addons
   return Array.isArray(addons) && addons.some((a) => Array.isArray(a?.pages) && a.pages.length > 0)
 }
 
@@ -55,7 +55,7 @@ export function computeStamps({ packages, serverVersion, wrapperMinimums, adminU
   const addonVersions = {}
   for (const { dir, pkg } of packages) {
     if (dir === SERVER_DIR || pkg.private === true || !isAddon(pkg)) continue
-    const requires = { ...(pkg.camstack.requires ?? {}), server: `>=${serverVersion}` }
+    const requires = { ...(pkg.dominevo.requires ?? {}), server: `>=${serverVersion}` }
     if (declaresPages(pkg) && pkg.name !== ADMIN_UI_PACKAGE && adminUiVersion !== undefined) {
       requires.addons = { ...(requires.addons ?? {}), [ADMIN_UI_PACKAGE]: `>=${adminUiVersion}` }
     }
@@ -65,7 +65,7 @@ export function computeStamps({ packages, serverVersion, wrapperMinimums, adminU
   const server = packages.find((entry) => entry.dir === SERVER_DIR)
   if (server !== undefined) {
     stamps.set(SERVER_DIR, {
-      ...(server.pkg.camstack?.requires ?? {}),
+      ...(server.pkg.dominevo?.requires ?? {}),
       addons: addonVersions,
       wrapper: wrapperMinimums,
     })
@@ -81,9 +81,9 @@ function readJson(file) {
 export function applyStamp(dir, requires, root = '.') {
   const file = path.join(root, dir, 'package.json')
   const pkg = readJson(file)
-  const before = JSON.stringify(pkg.camstack?.requires ?? null)
+  const before = JSON.stringify(pkg.dominevo?.requires ?? null)
   if (before === JSON.stringify(requires)) return false
-  pkg.camstack = { ...(pkg.camstack ?? {}), requires }
+  pkg.dominevo = { ...(pkg.dominevo ?? {}), requires }
   fs.writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`)
   return true
 }

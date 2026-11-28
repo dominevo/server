@@ -54,11 +54,11 @@ async function world(options: { readFails?: boolean; bare?: boolean } = {}) {
         ),
     )
   put(`${ADDON}.authKey@hub`, hubRow('authKey', KEY))
-  put(`${ADDON}.hostname@hub`, hubRow('hostname', 'camstack-hub'))
+  put(`${ADDON}.hostname@hub`, hubRow('hostname', 'dominevo-hub'))
   put(`${ADDON}.acceptRoutes@hub`, hubRow('acceptRoutes', true))
   if (options.bare !== false) {
     put(`${ADDON}.authKey`, bareRow('authKey', KEY))
-    put(`${ADDON}.hostname`, bareRow('hostname', 'camstack-hub'))
+    put(`${ADDON}.hostname`, bareRow('hostname', 'dominevo-hub'))
   }
   const records = makeInMemoryRecords(ADDON)
   await records.records.declare({ tailnet: tailnetKind })
@@ -132,7 +132,7 @@ describe('tailscale-client/2026-11-06-authkey-to-instance', () => {
     const result = await w.run(AUTHKEY_TO_INSTANCE_ID)
     expect(result).toMatchObject({ kind: 'procedure', result: { outcome: 'done' } })
     const row = await w.handle.getResolved(TAILNET_RECORD_ID)
-    expect(row?.data).toMatchObject({ authKey: KEY, hostname: 'camstack-hub' })
+    expect(row?.data).toMatchObject({ authKey: KEY, hostname: 'dominevo-hub' })
     expect(w.rows()[`${ADDON}.authKey@hub`]).toBeUndefined()
     expect(w.rows()[`${ADDON}.acceptRoutes@hub`]?.['value']).toBe(NEIGHBOUR.acceptRoutes)
     expect(JSON.stringify(result)).not.toContain(KEY)
@@ -150,7 +150,7 @@ describe('tailscale-client/2026-11-06-authkey-to-instance', () => {
         : { id: TAILNET_RECORD_ID, body: record.data, enabled: true, secrets: 'resolved' },
       { authKey: '', hostname: '' },
     )
-    expect(credentials).toEqual({ authKey: KEY, hostname: 'camstack-hub' })
+    expect(credentials).toEqual({ authKey: KEY, hostname: 'dominevo-hub' })
   })
 
   it('a rerun is a no-op', async () => {
@@ -217,7 +217,7 @@ describe('tailscale-client/2026-11-06-drop-moved-keys', () => {
     const w = await world()
     await expect(w.applyDrop()).rejects.toThrow('no tailnet record exists')
     expect(w.rows()[`${ADDON}.authKey`]?.['value']).toBe(KEY)
-    expect(w.rows()[`${ADDON}.hostname@hub`]?.['value']).toBe('camstack-hub')
+    expect(w.rows()[`${ADDON}.hostname@hub`]?.['value']).toBe('dominevo-hub')
   })
 
   it('refuses when a row changed between the read and the apply', async () => {

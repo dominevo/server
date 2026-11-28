@@ -22,7 +22,7 @@ setGlobalDispatcher(new Agent({ connect: { rejectUnauthorized: false } }))
 const HOST = 'https://localhost:4443'
 const wsUrl = HOST.replace('https:', 'wss:') + '/trpc'
 const STABLE_ID = process.argv[2] ?? 'rtsp-1776343662504'
-const LOG_PATH = '/Users/<local-user>/Documents/Git/camstack/camstack-server/server/backend/log.txt'
+const LOG_PATH = '/Users/<local-user>/Documents/Git/dominevo/dominevo-server/server/backend/log.txt'
 
 async function login() {
   const ws = createWSClient({ url: wsUrl, connectionParams: () => ({}) })

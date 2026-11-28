@@ -50,22 +50,22 @@ export const CORS_ALLOWED_METHODS = 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTION
 /**
  * Request headers a cross-origin caller may send. `authorization` is the
  * whole point; `range` is recorded-media seeking; the `trpc-*` / `x-trpc-*`
- * names are what `@trpc/client` links may add; `x-camstack-lang` is the
- * language the SDK sends on every request. NOT `x-camstack-exchange`:
+ * names are what `@trpc/client` links may add; `x-dominevo-lang` is the
+ * language the SDK sends on every request. NOT `x-dominevo-exchange`:
  * the cookie→bearer exchange is a same-origin mechanism and a cross-origin
  * page has no business asking for it.
  */
 export const CORS_ALLOWED_HEADERS =
-  'authorization, content-type, range, if-range, if-none-match, cache-control, trpc-accept, x-trpc-source, x-trpc-batch-mode, x-camstack-lang'
+  'authorization, content-type, range, if-range, if-none-match, cache-control, trpc-accept, x-trpc-source, x-trpc-batch-mode, x-dominevo-lang'
 
 /**
  * Response headers a cross-origin script may read. The byte-range trio is
  * recorded playback (a seek reads `content-range`); `content-disposition` is
- * export downloads; `retry-after` is the rate limiter; the `x-camstack-*`
+ * export downloads; `retry-after` is the rate limiter; the `x-dominevo-*`
  * trio is the clip-still contract (a 204 that says WHY there is no image).
  */
 export const CORS_EXPOSED_HEADERS =
-  'content-range, accept-ranges, content-length, content-disposition, etag, retry-after, x-camstack-reason, x-camstack-reason-code, x-camstack-disposition'
+  'content-range, accept-ranges, content-length, content-disposition, etag, retry-after, x-dominevo-reason, x-dominevo-reason-code, x-dominevo-disposition'
 
 /** Preflight cache. Chromium caps at 7200 s; Firefox honours up to 86400. */
 export const CORS_PREFLIGHT_MAX_AGE_SEC = 7200

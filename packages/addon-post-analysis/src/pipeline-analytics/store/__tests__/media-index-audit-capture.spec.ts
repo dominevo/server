@@ -55,8 +55,8 @@ describe('D481 — capture every prepared statement against pipeline-analytics:m
   let seen: string[]
 
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-d481-capture-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-d481-capture-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     store = clientOver(backend)
     await MediaStore.declare(store)

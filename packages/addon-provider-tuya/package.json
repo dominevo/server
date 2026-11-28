@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Tuya / Smart Life device-provider addon for Dominevo — account-onboarded (Tuya IoT cloud fetch of device localKeys) + LOCAL DP control via the @apocaliss92/nodetuya encrypted-LAN client, exposing switch / water-heater-family kettle entities",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "tuya",
     "smartlife",
     "localtuya",
@@ -19,7 +19,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-tuya"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -32,7 +32,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Tuya Provider",
     "addons": [
       {

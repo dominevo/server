@@ -43,7 +43,7 @@ import {
   parseAdminBase,
 } from '@dominevo/types'
 
-/** Which HA page this camstack device corresponds to. */
+/** Which HA page this dominevo device corresponds to. */
 export type HaAdminLinkSubject =
   /** An HA device-registry entry — the container case. */
   | { readonly kind: 'device'; readonly haDeviceId: string }

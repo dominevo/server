@@ -173,7 +173,7 @@ export class BuildNotificationPorts extends BuildNotificationPortsBase {
             logger: this.ctx.logger.child('Timelapse'),
             run: execFileCapturingStdout,
             writeTemp: async (bytes: Uint8Array) => {
-              const file = path.join(os.tmpdir(), `camstack-tl-${randomUUID()}.mp4`)
+              const file = path.join(os.tmpdir(), `dominevo-tl-${randomUUID()}.mp4`)
               await fs.writeFile(file, bytes)
               return file
             },

@@ -13,8 +13,8 @@ import { AUDIO_CLASSIFIER_MODELS } from '../../detection-pipeline/registry/model
 // hand-built URL, which kept any file already on disk forever.
 describe('YAMNet model files ride the catalog download path', () => {
   let modelsDir: string
-  const onnx = () => path.join(modelsDir, 'camstack-yamnet.onnx')
-  const labels = () => path.join(modelsDir, 'camstack-yamnet-labels.json')
+  const onnx = () => path.join(modelsDir, 'dominevo-yamnet.onnx')
+  const labels = () => path.join(modelsDir, 'dominevo-yamnet-labels.json')
 
   function serve(): string[] {
     const asked: string[] = []
@@ -27,7 +27,7 @@ describe('YAMNet model files ride the catalog download path', () => {
   }
 
   beforeEach(() => {
-    modelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-yamnet-'))
+    modelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-yamnet-'))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -37,9 +37,9 @@ describe('YAMNet model files ride the catalog download path', () => {
   it('the catalog entry is the one the analyzer loads, labels included', () => {
     const entry = AUDIO_CLASSIFIER_MODELS.find((m) => m.id === 'yamnet-onnx')
     expect(entry?.formats.onnx?.url).toMatch(
-      /\/audioClassification\/yamnet\/onnx\/camstack-yamnet\.onnx$/,
+      /\/audioClassification\/yamnet\/onnx\/dominevo-yamnet\.onnx$/,
     )
-    expect(entry?.extraFiles?.map((f) => f.filename)).toEqual(['camstack-yamnet-labels.json'])
+    expect(entry?.extraFiles?.map((f) => f.filename)).toEqual(['dominevo-yamnet-labels.json'])
   })
 
   it('a copy that is not the revision on the mirror is fetched again', async () => {
@@ -48,7 +48,7 @@ describe('YAMNet model files ride the catalog download path', () => {
     const asked = serve()
     const files = await ensureYamnetFiles(modelsDir)
     expect(files).toEqual({ modelPath: onnx(), labelsPath: labels() })
-    expect(asked.filter((u) => u.endsWith('camstack-yamnet.onnx'))).toHaveLength(1)
+    expect(asked.filter((u) => u.endsWith('dominevo-yamnet.onnx'))).toHaveLength(1)
     expect(fs.readFileSync(onnx(), 'utf8')).toBe('NEW')
   })
 

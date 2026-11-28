@@ -18,7 +18,7 @@ function ownsPage(addonId: string, remoteName: string): boolean {
 }
 
 describe('addon manifest — pages wiring', () => {
-  const addon = manifest.camstack.addons[0]
+  const addon = manifest.dominevo.addons[0]
   if (!addon) throw new Error('manifest declares no addons')
 
   it('declares the addon-pages-source capability alongside osd-manager', () => {
@@ -28,7 +28,7 @@ describe('addon manifest — pages wiring', () => {
   })
 
   it('docks its page under Detection', () => {
-    expect(manifest.camstack.addons[0]?.pages?.[0]?.section).toBe('detection')
+    expect(manifest.dominevo.addons[0]?.pages?.[0]?.section).toBe('detection')
   })
 
   it('declares exactly one page for the OSD manager route', () => {

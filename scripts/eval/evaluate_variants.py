@@ -10,7 +10,7 @@
 
 - Sets: COCO (`--coco` + `--images`; `--skip` the calibration images, which
   come first in file-name order), a pseudo ground truth (`--pseudo-gt`, schema
-  `camstack.pseudo-gt/v1`) or the hub's annotated export (`--export`).
+  `dominevo.pseudo-gt/v1`) or the hub's annotated export (`--export`).
 - A model is ``label=path@size``; an ``.xml`` runs on OpenVINO (CPU, FP32, the
   pool's own PrePostProcessor), anything else on ONNX Runtime CPU.
 - ``--cache``: each model's raw detections are stored per set and re-used, so
@@ -18,7 +18,7 @@
   an x86 interpreter and float models natively — and reported together.
 - Report per macro class: P/R at ``--floors`` (the baseline's shipped floors),
   AP50 and AP50-95, and for every other model the paired-bootstrap 95 %
-  interval of its AP difference to the baseline (`camstack_eval/bootstrap.py`).
+  interval of its AP difference to the baseline (`dominevo_eval/bootstrap.py`).
 - ``--budget-model``/``--budget-floors``: the D739 floor each model gets
   against that reference's false-positive budget (default: the baseline at
   ``--floors``).
@@ -34,11 +34,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from camstack_eval.bootstrap import AP50, AP50_95, ap_rounds, draw_weights, paired_delta  # noqa: E402
-from camstack_eval.classes import DETECTOR_CLASSES, to_macro  # noqa: E402
-from camstack_eval.dataset import EvalFrame, load_coco, load_export, load_pseudo_gt  # noqa: E402
-from camstack_eval.floors import FloorPolicy, ScoredDetection, propose_floor  # noqa: E402
-from camstack_eval.metrics import (  # noqa: E402
+from dominevo_eval.bootstrap import AP50, AP50_95, ap_rounds, draw_weights, paired_delta  # noqa: E402
+from dominevo_eval.classes import DETECTOR_CLASSES, to_macro  # noqa: E402
+from dominevo_eval.dataset import EvalFrame, load_coco, load_export, load_pseudo_gt  # noqa: E402
+from dominevo_eval.floors import FloorPolicy, ScoredDetection, propose_floor  # noqa: E402
+from dominevo_eval.metrics import (  # noqa: E402
     COCO_IOUS,
     Detection,
     evaluate_class,
@@ -97,7 +97,7 @@ def detections_for(label: str, path: str, size: int, frames: list[EvalFrame], ca
         print(f"  {label}: cache {file.name} is for other weights — re-running", file=sys.stderr)
     if not run:
         raise SystemExit(f"{label}: no cached detections for {key} (run it first)")
-    from camstack_eval.pipeline import make_detector
+    from dominevo_eval.pipeline import make_detector
 
     detector = make_detector(path, size)
     started = time.time()
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--coco", help="COCO instances_*.json")
-    src.add_argument("--pseudo-gt", help="camstack.pseudo-gt/v1 JSON")
+    src.add_argument("--pseudo-gt", help="dominevo.pseudo-gt/v1 JSON")
     src.add_argument("--export", help="the hub's annotated export (tar or directory)")
     p.add_argument("--images", help="image folder (COCO; pseudo-GT default: the JSON's folder)")
     p.add_argument("--skip", type=int, default=0, help="COCO: drop the first N images (the calibration set)")

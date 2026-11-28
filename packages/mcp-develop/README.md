@@ -2,7 +2,7 @@
 
 > **The standalone server is retired.** The tools ship inside the CLI:
 > `npm i -g dominevo`, then
-> `claude mcp add camstack -- dominevo mcp --toolsets develop`.
+> `claude mcp add dominevo -- dominevo mcp --toolsets develop`.
 > This package stays as the library behind that toolset
 > (`registerDevelopTools`); it no longer has a binary.
 

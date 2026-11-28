@@ -65,9 +65,9 @@ describe('model-convert schemas', () => {
         description: 'converted',
         formats: {
           openvino: {
-            url: 'camstack-local://x/camstack-custom-yolo.xml',
+            url: 'dominevo-local://x/dominevo-custom-yolo.xml',
             sizeMB: 9,
-            files: ['camstack-custom-yolo.bin'],
+            files: ['dominevo-custom-yolo.bin'],
           },
         },
         inputSize: { width: 640, height: 640 },
@@ -79,7 +79,7 @@ describe('model-convert schemas', () => {
           precision: 'fp16',
           sizeMB: 9,
           validated: true,
-          files: ['camstack-custom-yolo.xml', 'camstack-custom-yolo.bin'],
+          files: ['dominevo-custom-yolo.xml', 'dominevo-custom-yolo.bin'],
         },
       ],
     }

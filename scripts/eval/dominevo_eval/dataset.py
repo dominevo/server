@@ -1,5 +1,5 @@
 """The hub's annotated export (`annotations.json`, schema
-`camstack.retrain-export/v2`) as an evaluation set.
+`dominevo.retrain-export/v2`) as an evaluation set.
 
 Only frames the operator marked ``complete`` ("all subjects boxed") are ground
 truth by default: on any other frame an unboxed person would be scored as a
@@ -151,14 +151,14 @@ def load_coco(
 
 
 def load_pseudo_gt(source: str, frames_dir: Optional[str] = None) -> list[EvalFrame]:
-    """A pseudo ground truth (schema ``camstack.pseudo-gt/v1``): per frame the
+    """A pseudo ground truth (schema ``dominevo.pseudo-gt/v1``): per frame the
     positives and the "don't care" boxes of `pseudo_gt.pseudo_ground_truth`,
     normalised ``(x, y, w, h)``. Frames are read from ``frames_dir`` (default:
     the folder holding the JSON)."""
     path = Path(source)
     data = json.loads(path.read_text("utf-8"))
-    if data.get("schema") != "camstack.pseudo-gt/v1":
-        raise ValueError(f"{source}: not a camstack.pseudo-gt/v1 file")
+    if data.get("schema") != "dominevo.pseudo-gt/v1":
+        raise ValueError(f"{source}: not a dominevo.pseudo-gt/v1 file")
     root = Path(frames_dir) if frames_dir else path.parent
 
     def boxes(rows: list[dict]) -> tuple[GroundTruthBox, ...]:

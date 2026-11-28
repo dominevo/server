@@ -30,7 +30,7 @@
 # only the order and the early exit differ. `VERIFY_CODEGEN_CHECK=1` adds
 # `npm run codegen:check` after the source guards (not a CI gate today).
 #
-# Each run appends one JSON line to ~/.cache/camstack/verify-timings.jsonl
+# Each run appends one JSON line to ~/.cache/dominevo/verify-timings.jsonl
 # (VERIFY_TIMINGS_FILE overrides the path) and prints a stage summary: `stages`
 # (seconds per stage that ran), `stageResults` (pass | fail | skipped per
 # stage) and `failedStage`. Outside CI the test stage runs the heavy and light
@@ -103,7 +103,7 @@ finish_timing() {
   local rc=$? end_ms verdict timings name
   end_ms=$(now_ms)
   if [[ $rc -eq 0 ]]; then verdict=GREEN; else verdict=RED; fi
-  timings="${VERIFY_TIMINGS_FILE:-${HOME}/.cache/camstack/verify-timings.jsonl}"
+  timings="${VERIFY_TIMINGS_FILE:-${HOME}/.cache/dominevo/verify-timings.jsonl}"
   if [[ -n "${STAGES_FILE:-}" && -f "$STAGES_FILE" ]]; then
     for name in $STAGE_ORDER; do
       if ! grep -q "^${name}	" "$STAGES_FILE"; then

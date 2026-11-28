@@ -1,5 +1,5 @@
 /**
- * A scripted stand-in for the `camstack-afm` child: it records every request
+ * A scripted stand-in for the `dominevo-afm` child: it records every request
  * line the supervisor writes and lets a test answer, stay silent, write junk
  * or exit — the whole decision tree without a Mac or a model.
  */

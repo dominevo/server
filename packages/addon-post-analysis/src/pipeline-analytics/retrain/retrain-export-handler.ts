@@ -138,7 +138,7 @@ function parseRetrainDeviceIds(url: string): readonly number[] {
 
 function retrainArchiveFilename(nowMs: number): string {
   const stamp = new Date(nowMs).toISOString().replace(/[:.]/g, '-')
-  return `camstack-retrain-${stamp}.tar`.replace(/[\r\n"]/g, '')
+  return `dominevo-retrain-${stamp}.tar`.replace(/[\r\n"]/g, '')
 }
 
 export function createRetrainExportHandler(deps: RetrainExportHandlerDeps): DataPlaneHandler {
@@ -165,11 +165,11 @@ export function createRetrainExportHandler(deps: RetrainExportHandlerDeps): Data
       'content-type': 'application/x-tar',
       'content-disposition': `attachment; filename="${retrainArchiveFilename(deps.now())}"`,
       'cache-control': 'no-store',
-      'x-camstack-retrain-frames': String(plan.manifest.frameCount),
-      'x-camstack-retrain-annotations': String(plan.manifest.annotationCount),
-      'x-camstack-retrain-model-errors': String(plan.manifest.modelErrorCount),
-      'x-camstack-retrain-batch': plan.manifest.batchId,
-      'x-camstack-retrain-layout': plan.manifest.layout,
+      'x-dominevo-retrain-frames': String(plan.manifest.frameCount),
+      'x-dominevo-retrain-annotations': String(plan.manifest.annotationCount),
+      'x-dominevo-retrain-model-errors': String(plan.manifest.modelErrorCount),
+      'x-dominevo-retrain-batch': plan.manifest.batchId,
+      'x-dominevo-retrain-layout': plan.manifest.layout,
     })
     if (method === 'HEAD') {
       res.end()

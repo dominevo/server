@@ -3,7 +3,7 @@
  * the bootstrapped npm, launched as `<bundled node> npm-cli.js`. npm then runs
  * every lifecycle script through `sh -c`, and `sh` looks `node` up on PATH.
  *
- * Measured 2026-09-13 on the Mac-mini agent, whose camstack process runs with
+ * Measured 2026-09-13 on the Mac-mini agent, whose dominevo process runs with
  * `PATH=/usr/bin:/bin:/usr/sbin:/sbin`:
  *
  *   npm error command sh -c node install/check.js
@@ -21,7 +21,7 @@ import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildNpmChildEnv } from '../npm-command.js'
 
-const EXEC = '/Applications/camstack.app/Contents/Resources/node/bin/node'
+const EXEC = '/Applications/dominevo.app/Contents/Resources/node/bin/node'
 const BIN = path.dirname(EXEC)
 
 describe('buildNpmChildEnv', () => {

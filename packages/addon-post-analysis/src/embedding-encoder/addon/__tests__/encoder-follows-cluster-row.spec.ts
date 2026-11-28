@@ -188,7 +188,7 @@ describe('ClipTextEngines — one tower per model, built from its metadata', () 
     expect(built[0]!.meta).toMatchObject({
       contextLength: 64,
       padId: 0,
-      tokenizerFile: 'camstack-siglip2-b16-224-tokenizer.json',
+      tokenizerFile: 'dominevo-siglip2-b16-224-tokenizer.json',
     })
     expect(vector).toHaveLength(768)
     expect(model.meta.vectorIndex).toBe('object-clip-siglip2-b16-224')

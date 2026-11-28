@@ -380,12 +380,12 @@ jobs:
         if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
         uses: actions/cache@v4
         with:
-          path: .camstack-ffmpeg
+          path: .dominevo-ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('packages/types/src/deps/ffmpeg-artifacts.ts') }}
 
       - name: Provision the pinned ffmpeg (the binary the product runs)
         if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
-        run: npx tsx scripts/ci-provision-ffmpeg.ts "${{ github.workspace }}/.camstack-ffmpeg"
+        run: npx tsx scripts/ci-provision-ffmpeg.ts "${{ github.workspace }}/.dominevo-ffmpeg"
         env:
           NODE_OPTIONS: "--max-old-space-size=2048"
 

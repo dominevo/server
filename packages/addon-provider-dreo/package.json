@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Dreo smart-device (fan / air-circulator / purifier / heater / humidifier) device-provider addon for Dominevo — runs the maintained Python Dreo library (pydreo-community, REST + WebSocket) in a bundled worker",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "dreo",
     "fan",
     "air-circulator",
@@ -21,7 +21,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-dreo"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -34,7 +34,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Dreo Provider",
     "addons": [
       {

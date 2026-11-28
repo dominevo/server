@@ -19,7 +19,7 @@ HUB_IP="127.0.0.1"
 HUB_PORT="${DOMINEVO_PORT:-4443}"
 TOKEN="${DOMINEVO_HUB_TOKEN:-dev-local}"  # agent-join:line
 AGENT_NAME=""
-AGENT_DATA="camstack-data-agent"
+AGENT_DATA="dominevo-data-agent"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do

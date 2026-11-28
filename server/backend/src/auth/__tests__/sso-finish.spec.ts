@@ -349,13 +349,13 @@ describe('SSO finish — linking an OIDC identity (D782)', () => {
 })
 
 describe('SSO finish — a link started from the native app (D801)', () => {
-  const APP = 'camstack://auth-callback'
+  const APP = 'dominevo://auth-callback'
 
   it('parks the identity under a one-time code and returns to the app — no cookie needed', async () => {
     const { auth, finish, intents, links, parked } = setup([ALICE], { sessionUserId: null })
     const handle = intents.create(ALICE.id, OIDC_PROVIDER, APP)
     const location = locationOf(await finish(oidcBridge(auth, { linkIntent: handle })))
-    expect(location).toMatch(/^camstack:\/\/auth-callback\?link=nlc_/)
+    expect(location).toMatch(/^dominevo:\/\/auth-callback\?link=nlc_/)
     // Nothing is linked yet: only the app's claim, bound to its bearer, links.
     expect(links.size).toBe(0)
     const code = decodeURIComponent(location.split('link=')[1] ?? '')

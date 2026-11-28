@@ -12,10 +12,10 @@
  *
  * `sendSpaShell` (`api/static/spa-mount.ts`) now owns that policy, and one
  * more thing besides: under `X-Forwarded-Prefix` it injects the `<base href>`
- * and the `camstack-mount` meta that tell the page where it is mounted. So an
+ * and the `dominevo-mount` meta that tell the page where it is mounted. So an
  * admin shell sent any OTHER way is now two silent faults, not one — a stale
  * shell AND a page that composes every hub URL at the root while the Home
- * Assistant relay serves it under `/api/camstack/p/<grant>/`. Neither is
+ * Assistant relay serves it under `/api/dominevo/p/<grant>/`. Neither is
  * visible in review: at the root mount the two spellings behave identically.
  *
  * `/viewer/*` is the Expo viewer app, not this SPA; it owns its own base and

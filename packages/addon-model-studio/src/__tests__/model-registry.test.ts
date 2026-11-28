@@ -71,7 +71,7 @@ describe('renameCustomModel', () => {
       provider: 'frigate',
       formats: {
         tflite: {
-          url: 'camstack-local://frigate-plus-be9c11b4/x.tflite',
+          url: 'dominevo-local://frigate-plus-be9c11b4/x.tflite',
           sizeMB: 4,
         },
       },
@@ -114,11 +114,11 @@ describe('renameCustomModel', () => {
     const row = pinned()
     expect(() => renameCustomModel([row], {}, 'nope', 'x')).toThrow(/not registered/)
     expect(() => renameCustomModel([row], {}, row.entry.id, 'x'.repeat(81))).toThrow(/limit is 80/)
-    const camstack: CustomModelDescriptor = {
+    const dominevo: CustomModelDescriptor = {
       stepId: 'object-detection',
-      entry: { ...descriptor('yolov9s').entry, provider: 'camstack' },
+      entry: { ...descriptor('yolov9s').entry, provider: 'dominevo' },
     }
-    expect(() => renameCustomModel([camstack], {}, 'yolov9s', 'Mine')).toThrow(/Dominevo catalog/)
+    expect(() => renameCustomModel([dominevo], {}, 'yolov9s', 'Mine')).toThrow(/Dominevo catalog/)
   })
 })
 

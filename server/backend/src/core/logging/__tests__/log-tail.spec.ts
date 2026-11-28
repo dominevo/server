@@ -31,7 +31,7 @@ function collector(): { dest: ILogDestination; lines: LogEntry[] } {
 describe('LoggingService — the in-memory tail (D898)', () => {
   let tmpDir: string
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-log-tail-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-log-tail-'))
   })
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true })

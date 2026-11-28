@@ -4,7 +4,7 @@ import * as path from 'node:path'
 
 /**
  * Auto-inference plugin. Any workspace package whose `package.json`
- * declares `camstack.addons[]` automatically gains a `deploy` target
+ * declares `dominevo.addons[]` automatically gains a `deploy` target
  * wired to `@dominevo/nx-plugin:deploy` — no manual project.json edit
  * required.
  *
@@ -54,7 +54,7 @@ export const createNodesV2: CreateNodesV2 = [
  * deploy target. We require:
  *   1. valid JSON,
  *   2. `name` field present,
- *   3. `camstack.addons` is a non-empty array.
+ *   3. `dominevo.addons` is a non-empty array.
  *
  * Anything else returns null — caller skips the entry.
  */
@@ -64,10 +64,10 @@ function readProjectName(workspaceRoot: string, configFile: string): string | nu
     const raw = fs.readFileSync(absPath, 'utf-8')
     const pkg = JSON.parse(raw) as {
       name?: unknown
-      camstack?: { addons?: unknown }
+      dominevo?: { addons?: unknown }
     }
     if (typeof pkg.name !== 'string') return null
-    const addons = pkg.camstack?.addons
+    const addons = pkg.dominevo?.addons
     if (!Array.isArray(addons) || addons.length === 0) return null
     return pkg.name
   } catch {

@@ -6,11 +6,11 @@ import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 /**
- * `scripts/install/camstack-install.sh` runs for real, against fakes on PATH:
+ * `scripts/install/dominevo-install.sh` runs for real, against fakes on PATH:
  * `curl` serves a local "Node mirror", `npm` lays down a CLI that answers
  * `--version`. No network, no real Node download.
  */
-const SCRIPT = path.resolve(__dirname, '../install/camstack-install.sh')
+const SCRIPT = path.resolve(__dirname, '../install/dominevo-install.sh')
 const ARCHIVE_NAMES: Record<string, string> = {
   'linux-x64': 'node-v24.9.0-linux-x64.tar.gz',
   'linux-arm64': 'node-v24.9.0-linux-arm64.tar.gz',
@@ -53,14 +53,14 @@ function buildMirror(corruptSha: boolean): void {
   fs.writeFileSync(path.join(out, 'SHASUMS256.txt'), `${listed}  ${name}\n`)
 }
 
-/** `npm install --prefix <dir> camstack@<v>` -> a CLI whose `--version` works. */
+/** `npm install --prefix <dir> dominevo@<v>` -> a CLI whose `--version` works. */
 function npmScript(): string {
   return `#!/bin/sh
 if [ "$1" = "view" ]; then echo "9.9.9"; exit 0; fi
 if [ "$1" = "install" ]; then
   prefix="$3"
-  mkdir -p "$prefix/node_modules/camstack/dist"
-  printf 'echo' > "$prefix/node_modules/camstack/dist/cli.js"
+  mkdir -p "$prefix/node_modules/dominevo/dist"
+  printf 'echo' > "$prefix/node_modules/dominevo/dist/cli.js"
   exit 0
 fi
 exit 1
@@ -100,7 +100,7 @@ function runInstaller(extraEnv: Record<string, string>): { status: number | null
 }
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-install-spec-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-install-spec-'))
   home = path.join(dir, 'home')
   bin = path.join(dir, 'fakebin')
   mirror = path.join(dir, 'mirror')
@@ -110,37 +110,37 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-describe('camstack-install.sh', () => {
+describe('dominevo-install.sh', () => {
   it('on a host without Node 24: fetches a sha256-verified runtime, stages the CLI, writes the launcher', () => {
     buildMirror(false)
     const { status, out } = runInstaller({})
     expect(out).toContain('installed')
     expect(status).toBe(0)
-    const root = path.join(home, '.local', 'share', 'camstack')
+    const root = path.join(home, '.local', 'share', 'dominevo')
     expect(fs.existsSync(path.join(root, 'runtime', 'bin', 'node'))).toBe(true)
     expect(fs.readlinkSync(path.join(root, 'current'))).toBe(path.join(root, 'cli', '1.2.3'))
     expect(
-      fs.existsSync(path.join(root, 'cli', '1.2.3', 'node_modules', 'camstack', 'dist', 'cli.js')),
+      fs.existsSync(path.join(root, 'cli', '1.2.3', 'node_modules', 'dominevo', 'dist', 'cli.js')),
     ).toBe(true)
-    const launcher = fs.readFileSync(path.join(home, '.local', 'bin', 'camstack'), 'utf8')
+    const launcher = fs.readFileSync(path.join(home, '.local', 'bin', 'dominevo'), 'utf8')
     expect(launcher).toContain(`ROOT="${root}"`)
-    expect(fs.statSync(path.join(home, '.local', 'bin', 'camstack')).mode & 0o111).not.toBe(0)
+    expect(fs.statSync(path.join(home, '.local', 'bin', 'dominevo')).mode & 0o111).not.toBe(0)
   })
 
-  it('warns and names another camstack binary already on PATH', () => {
+  it('warns and names another dominevo binary already on PATH', () => {
     buildMirror(false)
-    const other = path.join(bin, 'camstack')
+    const other = path.join(bin, 'dominevo')
     write(other, '#!/bin/sh\necho other\n')
     const { status, out } = runInstaller({})
     expect(status).toBe(0)
-    expect(out).toContain('another camstack is already on your PATH')
+    expect(out).toContain('another dominevo is already on your PATH')
     expect(out).toContain(other)
   })
 
-  it('stays quiet about PATH when no other camstack exists', () => {
+  it('stays quiet about PATH when no other dominevo exists', () => {
     buildMirror(false)
     const { out } = runInstaller({})
-    expect(out).not.toContain('another camstack')
+    expect(out).not.toContain('another dominevo')
   })
 
   it('refuses a runtime whose sha256 does not match, and installs nothing', () => {
@@ -148,10 +148,10 @@ describe('camstack-install.sh', () => {
     const { status, out } = runInstaller({})
     expect(status).not.toBe(0)
     expect(out).toContain('sha256 mismatch')
-    const root = path.join(home, '.local', 'share', 'camstack')
+    const root = path.join(home, '.local', 'share', 'dominevo')
     expect(fs.existsSync(path.join(root, 'runtime'))).toBe(false)
     expect(fs.existsSync(path.join(root, 'current'))).toBe(false)
-    expect(fs.existsSync(path.join(home, '.local', 'bin', 'camstack'))).toBe(false)
+    expect(fs.existsSync(path.join(home, '.local', 'bin', 'dominevo'))).toBe(false)
   })
 
   it('uses the host Node when it is 24 or newer: no download, no runtime directory', () => {
@@ -159,19 +159,19 @@ describe('camstack-install.sh', () => {
     write(path.join(bin, 'npm'), npmScript())
     const { status } = runInstaller({ DOMINEVO_NODE_DIST: 'https://mirror.test/never' })
     expect(status).toBe(0)
-    const root = path.join(home, '.local', 'share', 'camstack')
+    const root = path.join(home, '.local', 'share', 'dominevo')
     expect(fs.existsSync(path.join(root, 'runtime'))).toBe(false)
     expect(fs.readlinkSync(path.join(root, 'current'))).toBe(path.join(root, 'cli', '1.2.3'))
   })
 
-  it('a second version keeps the first as `previous` and never touches ~/.camstack', () => {
+  it('a second version keeps the first as `previous` and never touches ~/.dominevo', () => {
     write(path.join(bin, 'node'), '#!/bin/sh\necho 24\n')
     write(path.join(bin, 'npm'), npmScript())
-    const session = path.join(home, '.camstack', 'session.json')
+    const session = path.join(home, '.dominevo', 'session.json')
     write(session, '{"keep":"me"}', 0o600)
     expect(runInstaller({ DOMINEVO_VERSION: '1.2.3' }).status).toBe(0)
     expect(runInstaller({ DOMINEVO_VERSION: '1.2.4' }).status).toBe(0)
-    const root = path.join(home, '.local', 'share', 'camstack')
+    const root = path.join(home, '.local', 'share', 'dominevo')
     expect(fs.readlinkSync(path.join(root, 'current'))).toBe(path.join(root, 'cli', '1.2.4'))
     expect(fs.readlinkSync(path.join(root, 'previous'))).toBe(path.join(root, 'cli', '1.2.3'))
     expect(fs.readFileSync(session, 'utf8')).toBe('{"keep":"me"}')

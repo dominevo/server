@@ -15,8 +15,8 @@
  * export. Pure `throw` would also work; the call-on-undefined is more
  * representative.
  */
-const camstackBroken = globalThis.__camstackBrokenFixtureBootstrap
-camstackBroken.startNonExistentService('this should never run')
+const dominevoBroken = globalThis.__dominevoBrokenFixtureBootstrap
+dominevoBroken.startNonExistentService('this should never run')
 
 module.exports = {
   default: () => {

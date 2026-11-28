@@ -37,7 +37,7 @@ function stubLogger(): IScopedLogger {
 function makeProvider(): DetectionPipelineProvider {
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     stubLogger(),
   )
   // The node-default pool is not what these tests are about — keep it from

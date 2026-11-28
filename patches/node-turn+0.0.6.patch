@@ -9,7 +9,7 @@ index c584d65..445c383 100644
 +const ChannelMsg = require('./channelMessage');
  const CONSTANTS = require('./constants');
  
-+// camstack: relay client→peer ChannelData (node-turn gap) — see werift-turn-fix.
++// dominevo: relay client→peer ChannelData (node-turn gap) — see werift-turn-fix.
 +// node-turn forwards peer→client ChannelData (allocation.js) but DROPS the
 +// reverse direction: message.read() rejects any frame whose top 2 bits aren't
 +// zero, and a ChannelData channel number (0x4000–0x7FFE) has bit 1 set. So a
@@ -66,7 +66,7 @@ index c584d65..445c383 100644
        // shoud detect destination address for dst but https://github.com/nodejs/node/issues/1649
        const src = new Address(rinfo.address, rinfo.port);
        const transport = new Transport(CONSTANTS.TRANSPORT.PROTOCOL.UDP, src, dst, udpSocket);
-+      // camstack: relay client→peer ChannelData (node-turn gap) — see werift-turn-fix.
++      // dominevo: relay client→peer ChannelData (node-turn gap) — see werift-turn-fix.
 +      // Try the ChannelData relay BEFORE message.read() (which would drop it);
 +      // fall through to normal STUN handling when it isn't a bound ChannelData.
 +      try {

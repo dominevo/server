@@ -18,7 +18,7 @@
  * make an unreachable recorder look exactly like a camera nobody records
  * (D393). The callers already handle a throw and log it as a read failure.
  */
-import { RECORDING_SOURCE_CAMSTACK_ADDON } from '@dominevo/types'
+import { RECORDING_SOURCE_DOMINEVO_ADDON } from '@dominevo/types'
 
 /** The bit of the addon api this module needs. Structural, so the real
  *  `ctx.api` satisfies it and a test double can too. */
@@ -59,7 +59,7 @@ export async function ourRecordingAvailability(
 ): Promise<OurAvailability> {
   const answer = await api.recording.getAvailability.query({
     deviceId: input.deviceId,
-    provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+    provider: RECORDING_SOURCE_DOMINEVO_ADDON,
     fromMs: input.fromMs,
     toMs: input.toMs,
     ...(input.profile !== undefined ? { profile: input.profile } : {}),

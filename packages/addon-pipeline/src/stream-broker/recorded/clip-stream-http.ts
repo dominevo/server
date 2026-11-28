@@ -8,8 +8,8 @@
  * socket and the three events.
  *
  * A status other than 200 is a REFUSAL, named by the provider's own headers
- * (`x-camstack-reason-code`, `x-camstack-reason`), never a stream of nothing.
- * A 200 that does not declare `x-camstack-clip-transport: forward-only` is
+ * (`x-dominevo-reason-code`, `x-dominevo-reason`), never a stream of nothing.
+ * A 200 that does not declare `x-dominevo-clip-transport: forward-only` is
  * refused too: it means the URL is not the stream route, and playing a
  * progressive file through a forward-only feeder would look like it worked
  * until the first seek.

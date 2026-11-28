@@ -59,7 +59,7 @@ export function shouldUpgradeAfterProbe(mbps: number): boolean {
 /**
  * An http(s) base — origin plus any path prefix, no trailing slash — or null
  * for anything that cannot serve the probe. The prefix is kept because a hub
- * reached through a path-mounted relay (`https://<ha>/api/camstack/p/<g>`)
+ * reached through a path-mounted relay (`https://<ha>/api/dominevo/p/<g>`)
  * serves `/adaptive-probe` UNDER that prefix; the bare origin is the relay.
  */
 function httpOrigin(value: string | undefined): string | null {
@@ -81,7 +81,7 @@ function httpOrigin(value: string | undefined): string | null {
  * `adaptive-probe.routes.ts`) and it is only true for the web viewer and the
  * iframe embed, both served by the hub. The NATIVE viewer loads this same
  * player from an asset bundled with the app (`useNativeEmbedSource` resolves
- * `assets/embed/camstack-embed.html` through `Image.resolveAssetSource`), so
+ * `assets/embed/dominevo-embed.html` through `Image.resolveAssetSource`), so
  * inside the WKWebView `window.location.origin` is `file://` — and
  * `file:///adaptive-probe` is not a request any hub can answer. The probe
  * therefore returned null on EVERY native connect, `downlinkMbps` was never

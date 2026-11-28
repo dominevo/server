@@ -16,7 +16,7 @@ function location(providerId: string): StorageLocation {
     type: 'recordings',
     displayName: 'NAS',
     providerId,
-    config: { basePath: '/backups/camstack' },
+    config: { basePath: '/backups/dominevo' },
     isSystem: false,
     createdAt: now,
     updatedAt: now,
@@ -43,7 +43,7 @@ describe('storage.resolve on a remote-backed location', () => {
 
 describe('occupancy: unreachable is not empty', () => {
   it('will not probe a remote-backed location with the local filesystem', () => {
-    // `fs.readdir('/backups/camstack')` on the hub answers ENOENT, and ENOENT
+    // `fs.readdir('/backups/dominevo')` on the hub answers ENOENT, and ENOENT
     // is deliberately read as `empty`. Letting that reasoning reach a remote
     // row turns a full share into a vacant one and walks D293's delete guard
     // straight past it.

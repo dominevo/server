@@ -45,7 +45,7 @@ function root(p: string, expectation: RootExpectation): InventoryRoot {
 
 const ACTIVE_ROOT = '/data/server-root/current/node_modules'
 const SEED_HUB = '/opt/dominevo-hub/node_modules'
-const SEED_FRAMEWORK = '/opt/camstack-seed-framework/node_modules'
+const SEED_FRAMEWORK = '/opt/dominevo-seed-framework/node_modules'
 const STALE_FRAMEWORK = '/data/framework/node_modules'
 
 /** The layout every node in the fleet boots with: the deposit plus two seeds. */
@@ -290,7 +290,7 @@ describe('seedNodeModulesRoots', () => {
     const present = new Set(['/opt', SEED_HUB, SEED_FRAMEWORK])
     const roots = seedNodeModulesRoots({
       existsSync: (p) => present.has(p),
-      readdirSync: () => ['dominevo-hub', 'camstack-seed-framework', 'not-a-package-tree'],
+      readdirSync: () => ['dominevo-hub', 'dominevo-seed-framework', 'not-a-package-tree'],
     })
     expect(roots).toEqual([SEED_HUB, SEED_FRAMEWORK])
   })
@@ -508,7 +508,7 @@ describe('formatShadowingNotes', () => {
  * this guard must not do itself.
  */
 describe('the closure directory is active, not unexpected', () => {
-  const seedRoots = ['/opt/dominevo-hub/node_modules', '/opt/camstack-seed-framework/node_modules']
+  const seedRoots = ['/opt/dominevo-hub/node_modules', '/opt/dominevo-seed-framework/node_modules']
   const closure = '/data/server-root/current/node_modules'
   const nested = '/data/server-root/current/node_modules/@dominevo/server/node_modules'
 

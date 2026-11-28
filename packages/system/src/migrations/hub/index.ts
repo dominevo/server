@@ -1,6 +1,6 @@
 /**
  * The hub-store migration catalogue (D987): every migration the hub applies to
- * `camstack.db`, `events.db` and `history.db` at boot, in declaration order.
+ * `dominevo.db`, `events.db` and `history.db` at boot, in declaration order.
  *
  * The engine shipped empty and is proven on test migrations; each real
  * conversion arrives with the shape change that needs it, as one entry here with

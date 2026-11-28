@@ -22,10 +22,10 @@ interface ManifestAddon {
 }
 
 function addonsOf(pkgDir: string): readonly ManifestAddon[] {
-  const pkg: { camstack?: { addons?: ManifestAddon[] } } = JSON.parse(
+  const pkg: { dominevo?: { addons?: ManifestAddon[] } } = JSON.parse(
     readFileSync(join(ROOT, pkgDir, 'package.json'), 'utf8'),
   )
-  return pkg.camstack?.addons ?? []
+  return pkg.dominevo?.addons ?? []
 }
 
 function addon(pkgDir: string, id: string): ManifestAddon {

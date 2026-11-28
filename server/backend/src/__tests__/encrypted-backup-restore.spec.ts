@@ -71,7 +71,7 @@ function expectTreeRestored(): void {
 }
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-enc-restore-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-enc-restore-'))
   dataDir = path.join(root, 'data')
   staging = path.join(root, 'data', 'backup-staging')
   share = path.join(root, 'smb-share')

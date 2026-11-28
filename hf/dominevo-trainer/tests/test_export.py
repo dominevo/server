@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from camstack_train.errors import TrainerError
-from camstack_train.export import artefact_names, calibration_frames, export_all, remove_export
+from dominevo_train.errors import TrainerError
+from dominevo_train.export import artefact_names, calibration_frames, export_all, remove_export
 
 from .fakes import FakeToolchain
 

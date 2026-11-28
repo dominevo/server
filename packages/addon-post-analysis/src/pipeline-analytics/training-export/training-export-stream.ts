@@ -105,7 +105,7 @@ function manifestTrack(track: PlannedTrack): ManifestTrack {
  */
 export function buildManifest(plan: TrainingExportPlan): Buffer {
   const body = {
-    format: 'camstack-training-export',
+    format: 'dominevo-training-export',
     version: 1,
     generatedAt: plan.generatedAt,
     selection: "tracks in retrain staging (retrainStatus: 'staging')",

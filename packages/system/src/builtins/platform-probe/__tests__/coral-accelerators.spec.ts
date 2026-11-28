@@ -102,11 +102,11 @@ describe('classifyCoralAccelerator', () => {
   it('falls back to a delegate the deps downloader STAGED under the node data root (desktop)', () => {
     // A macOS desktop has no /sys: the staged dylib is its only Coral signal,
     // and it lives under the app's data directory, never under /data.
-    const staged = '/Users/me/CamStack/data/deps/edgetpu/lib/libedgetpu.1.dylib'
+    const staged = '/Users/me/Dominevo/data/deps/edgetpu/lib/libedgetpu.1.dylib'
     const fs = makeFs({ exists: (p) => p === staged })
     const host = {
       platform: 'darwin' as const,
-      dataDir: '/Users/me/CamStack/data',
+      dataDir: '/Users/me/Dominevo/data',
       override: undefined,
     }
     expect(classifyCoralAccelerator(fs, host)).toEqual({

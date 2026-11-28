@@ -6,7 +6,7 @@
  * Register hands the staged bundle to `custom-model-registry.importModelBundle`
  * over `ctx.peerBytes`, with the catalog rows completed here (labels, licence,
  * the base's D741 floors) and every format URL rewritten to
- * `camstack-local://`. A canary pins the root detector of each chosen
+ * `dominevo-local://`. A canary pins the root detector of each chosen
  * ACCELERATOR — a model is chosen by the accelerator that runs it (D927) — to
  * the variant that matches what that accelerator ran (INT8 where its pin was
  * INT8), and remembers EXACTLY what it replaced so a rollback restores it.
@@ -35,7 +35,7 @@ function localFormat(
 ): ModelFormatEntry | undefined {
   if (fmt === undefined) return undefined
   return {
-    url: `camstack-local://${id}/${fmt.url}`,
+    url: `dominevo-local://${id}/${fmt.url}`,
     sizeMB: fmt.sizeMB,
     revision: fmt.revision,
     ...(fmt.isDirectory !== undefined ? { isDirectory: fmt.isDirectory } : {}),

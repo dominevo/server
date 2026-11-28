@@ -277,11 +277,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The capability names a package.json's `camstack.addons[].capabilities[].name` declare. */
+/** The capability names a package.json's `dominevo.addons[].capabilities[].name` declare. */
 export function capsOfManifest(raw: unknown): Set<string> {
   const caps = new Set<string>()
-  const camstack = isRecord(raw) ? raw['camstack'] : undefined
-  const addons = isRecord(camstack) ? camstack['addons'] : undefined
+  const dominevo = isRecord(raw) ? raw['dominevo'] : undefined
+  const addons = isRecord(dominevo) ? dominevo['addons'] : undefined
   if (!Array.isArray(addons)) return caps
   for (const addon of addons) {
     const list = isRecord(addon) ? addon['capabilities'] : undefined

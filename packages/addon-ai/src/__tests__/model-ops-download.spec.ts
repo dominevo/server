@@ -40,7 +40,7 @@ let harness: Harness
 let dir: string
 
 beforeEach(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'camstack-gguf-'))
+  dir = mkdtempSync(path.join(tmpdir(), 'dominevo-gguf-'))
   const state: { cutMainAfter: number | null; mainRequests: number } = {
     cutMainAfter: null,
     mainRequests: 0,

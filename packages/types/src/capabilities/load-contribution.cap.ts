@@ -34,7 +34,7 @@
  *
  * ## The external observer still has a job
  *
- * `metrics.node-processes-snapshot` measures every camstack-shaped process on
+ * `metrics.node-processes-snapshot` measures every dominevo-shaped process on
  * the node whether or not anybody claims it. Contributions cover what the
  * addons know about; the snapshot covers what is actually running. **The
  * difference is the finding** — a process nobody claims is either a leak or a

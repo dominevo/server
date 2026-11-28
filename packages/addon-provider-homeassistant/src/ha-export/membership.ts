@@ -16,7 +16,7 @@
  * Pure and immutable: every operation returns a new record.
  */
 
-/** targetId → the camstack device ids exported to it (as strings). */
+/** targetId → the dominevo device ids exported to it (as strings). */
 export type ExportMembership = Readonly<Record<string, readonly string[]>>
 
 export function devicesForBroker(

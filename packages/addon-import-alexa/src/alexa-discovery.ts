@@ -1,7 +1,7 @@
 import { DeviceType, type DiscoveredChildDevice } from '@dominevo/types'
 import type { EchoDevice } from './speak/worker-protocol.js'
 import type { AlexaAppliance } from './alexa-client.js'
-import { mapAlexaCapabilitiesToCamStack } from './alexa-domain-mapping.js'
+import { mapAlexaCapabilitiesToDominevo } from './alexa-domain-mapping.js'
 
 /**
  * Build one adoption candidate per Alexa appliance. Pure: no I/O, no
@@ -19,7 +19,7 @@ export function buildAlexaApplianceCandidate(input: {
   readonly adoptedDeviceId: number | null
 }): DiscoveredChildDevice {
   const { appliance, adoptedDeviceId } = input
-  const mapping = mapAlexaCapabilitiesToCamStack(appliance.interfaces)
+  const mapping = mapAlexaCapabilitiesToDominevo(appliance.interfaces)
   return {
     childNativeId: appliance.applianceId,
     name: appliance.name,
@@ -37,7 +37,7 @@ export function buildAlexaApplianceCandidate(input: {
 
 /** True when an appliance maps to at least one cap (worth surfacing/adopting). */
 export function mappableAppliance(appliance: AlexaAppliance): boolean {
-  return mapAlexaCapabilitiesToCamStack(appliance.interfaces).capabilities.length > 0
+  return mapAlexaCapabilitiesToDominevo(appliance.interfaces).capabilities.length > 0
 }
 
 /** `echo:<serial>`: how an Echo is named among an account's adoption candidates. */

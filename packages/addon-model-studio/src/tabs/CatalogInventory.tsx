@@ -31,7 +31,7 @@ import { Trans, useT } from '../i18n/index.js'
 export interface CatalogInventoryProps {
   readonly trpc: AddonPageProps['trpc']
   readonly refreshKey: number
-  readonly provider: Exclude<ModelProviderId, 'camstack'>
+  readonly provider: Exclude<ModelProviderId, 'dominevo'>
   readonly nodeId: string
 }
 

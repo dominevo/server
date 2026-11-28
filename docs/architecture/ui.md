@@ -94,7 +94,7 @@ floor travels with the page:
   naming both versions instead of mounting the page (`strictVersion` stays off;
   the check is ours).
 - At publish, `scripts/ci/stamp-requires.mjs` writes
-  `camstack.requires.addons['@dominevo/addon-admin-ui'] = '>=<admin-ui version>'`
+  `dominevo.requires.addons['@dominevo/addon-admin-ui'] = '>=<admin-ui version>'`
   into every addon that declares pages, and the hub refuses to install or start
   such an addon on an older admin UI (`unmetAddonRequirements`).
 
@@ -140,8 +140,8 @@ This page is the ARCHITECTURE of the admin UI: how it is mounted, how data
 reaches it, where a settings schema lands, and why each surface is shaped the
 way it is. The rules for BUILDING a surface — which component, which token,
 which page pattern, what not to do — are in [`docs/ui/`](../ui/README.md), and
-the workflow that applies them is the `camstack-ui` skill
-(`.claude/skills/camstack-ui/SKILL.md`).
+the workflow that applies them is the `dominevo-ui` skill
+(`.claude/skills/dominevo-ui/SKILL.md`).
 
 | You need                                                                                             | Read                                               |
 | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -155,7 +155,7 @@ the workflow that applies them is the `camstack-ui` skill
 ## The admin UI under a path prefix
 
 The admin UI is not always at the hub's root. The Home Assistant component
-frames it through a same-origin relay — `https://<ha>/api/camstack/p/<grant>/…`
+frames it through a same-origin relay — `https://<ha>/api/dominevo/p/<grant>/…`
 → `https://<hub>:4443/…` — so the browser never has to trust the hub's local
 certificate. The relay forwards the path WITHOUT the prefix and names it in
 `X-Forwarded-Prefix`; the hub answers a shell that says where it is mounted
@@ -163,8 +163,8 @@ certificate. The relay forwards the path WITHOUT the prefix and names it in
 
 | Layer       | Where                                                                                                 | What it does                                                                                                                                                                                                           |
 | ----------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| relay → hub | `X-Forwarded-Prefix: /api/camstack/p/<grant>` on every request                                        | no header = today's behaviour                                                                                                                                                                                          |
-| hub         | `server/backend/src/api/static/spa-mount.ts`                                                          | injects `<base href="<prefix>/">` + `<meta name="camstack-mount">` first in `<head>`; validates the prefix (`/[A-Za-z0-9_\-./]*`, no `..`, no `//`) and ignores anything else; `no-store` + `Vary: X-Forwarded-Prefix` |
+| relay → hub | `X-Forwarded-Prefix: /api/dominevo/p/<grant>` on every request                                        | no header = today's behaviour                                                                                                                                                                                          |
+| hub         | `server/backend/src/api/static/spa-mount.ts`                                                          | injects `<base href="<prefix>/">` + `<meta name="dominevo-mount">` first in `<head>`; validates the prefix (`/[A-Za-z0-9_\-./]*`, no `..`, no `//`) and ignores anything else; `no-store` + `Vary: X-Forwarded-Prefix` |
 | page        | `packages/ui-library/src/lib/hub-mount.ts`, re-exported as `packages/addon-admin-ui/src/lib/mount.ts` | the ONE reader: `hubPath()`, `hubOrigin()`, `hubUrl()`, `hubWsUrl()`, `routerBasename()`                                                                                                                               |
 | build       | `vite base: './'`, relative `href`s in `index.html` and the manifest                                  | assets resolve through `<base>`; chunks through `import.meta.url`                                                                                                                                                      |
 
@@ -206,8 +206,8 @@ What is NOT covered: the backend part travels with `@dominevo/server`, so a
 `dominevo deploy packages/addon-admin-ui` alone ships a relative build that
 works at the root but is not injected until a server carrying `spa-mount.ts`
 is published and applied; server-side redirects other than the login bounce
-(`/api/oauth2/authorize`, `/viewer` → `/viewer/camstack/`) still send
-root-absolute `Location`s; and the viewer app under `/viewer/camstack/` has
+(`/api/oauth2/authorize`, `/viewer` → `/viewer/dominevo/`) still send
+root-absolute `Location`s; and the viewer app under `/viewer/dominevo/` has
 its own base and is unchanged.
 
 ### One device's card as a page (`/embed/device/<deviceId>`)
@@ -216,7 +216,7 @@ its own base and is unchanged.
 a plug or climate device, the hero card for the rest, History, actions) for ONE
 device with no admin chrome — the page a viewer WebView loads.
 It sits in `App.tsx` inside `ProtectedRoute` but outside `AppLayout`, so it
-signs in through the admin's STORED session (`camstack_admin_token` in
+signs in through the admin's STORED session (`dominevo_admin_token` in
 localStorage); the httpOnly cookie alone does not sign it in, and no token is
 ever in the URL. The viewer's device detail (`camstack/src/device-embed/`) is
 this page: its WebView seeds that key with the viewer's access token before the
@@ -261,7 +261,7 @@ real embed, because a foreign host relays the hub under its own origin:
 | Who frames what                            | Origin the browser sees                          | Why it is allowed                                                               |
 | ------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------- |
 | admin UI → viewer, at `/live`              | the hub's                                        | same document origin                                                            |
-| HA sidebar panel → admin UI                | Home Assistant's, via `/api/camstack/p/<grant>/` | the relay forwards the header; `'self'` is evaluated against the relay's origin |
+| HA sidebar panel → admin UI                | Home Assistant's, via `/api/dominevo/p/<grant>/` | the relay forwards the header; `'self'` is evaluated against the relay's origin |
 | HA grid / events card → the viewer's embed | Home Assistant's, same relay                     | same                                                                            |
 | desktop shell, native WebView, share link  | top-level                                        | no ancestor, policy does not apply                                              |
 
@@ -273,13 +273,13 @@ it work is `SameSite=None`, which was rejected.
 
 **The admin UI frames the viewer at the ROOT mount only.** `/live` (not
 `/viewer`, which is the hub's own redirect and is excluded from the SPA
-fallback) renders an `<iframe src={hubPath('/viewer/camstack/')}>` with
+fallback) renders an `<iframe src={hubPath('/viewer/dominevo/')}>` with
 `allow="autoplay; fullscreen; microphone; picture-in-picture"`; the cookie the
 auth context re-establishes on boot signs the viewer in through its own
 `auth.exchangeSession`. Under a mount prefix `lib/viewer-embed.ts` refuses to
 frame and the page says why: the viewer is an Expo export whose base path is
-baked in at build time (`expo-router` strips a fixed `/viewer/camstack` off the
-pathname, the shell references `/viewer/camstack/_expo/…` root-absolute, and
+baked in at build time (`expo-router` strips a fixed `/viewer/dominevo` off the
+pathname, the shell references `/viewer/dominevo/_expo/…` root-absolute, and
 the session bootstrap uses the serving ORIGIN as `serverUrl`), so through the
 relay it is a page of 404s on Home Assistant's origin. Making the viewer
 mount-aware — its own `hub-mount.ts`, a relative shell, `serverUrl` from the
@@ -291,18 +291,18 @@ branch to flip.
 1. _Admin UI_ — the integration's sidebar panel, on by default (Settings →
    Devices & services → Dominevo → Configure → "Show sidebar panel"). It is
    relayed; there is nothing to paste. A dashboard link to it is a `button`
-   card with `tap_action: {action: navigate, navigation_path: /camstack}`.
+   card with `tap_action: {action: navigate, navigation_path: /dominevo}`.
 2. _Viewer_ — the hub's own address, opened in a NEW TAB (top-level, so the
    cookie jar and the certificate exception behave as in the desktop shell):
    a `button` card with
-   `tap_action: {action: url, url_path: https://<hub>:4443/viewer/camstack/}`.
-   A live wall or an events reel INSIDE a dashboard is the `camstack-grid-card`
-   / `camstack-events-card` the component registers, which frame the viewer's
+   `tap_action: {action: url, url_path: https://<hub>:4443/viewer/dominevo/}`.
+   A live wall or an events reel INSIDE a dashboard is the `dominevo-grid-card`
+   / `dominevo-events-card` the component registers, which frame the viewer's
    embed through the relay under a device-scoped share token.
 
 None of the Home Assistant behaviour above was driven in a Home Assistant
 instance during this change; it is read from the component's source
-(`proxy.py`, `frontend/__init__.py`, `camstack-panel.js`) and from the CSP
+(`proxy.py`, `frontend/__init__.py`, `dominevo-panel.js`) and from the CSP
 specification's definition of `'self'`.
 
 ## The hub serves the viewer and admin bundles from a lazy resolution ([D876](../decisions/adr-0876-the-hub-serves-the-viewer-and-admin-ui-from-a-lazy-single-flight-resolution-that-follows-the-provider.md))
@@ -603,7 +603,7 @@ text, so a half-migrated addon is valid and no client changes.
 
 - **Request language**: profile language (none exists yet) > the app's `lang`
   (the SDK's `getLanguage` option: the admin UI passes its i18n language)
-  (`x-camstack-lang` header, `lang` query / connection param) > `Accept-Language`
+  (`x-dominevo-lang` header, `lang` query / connection param) > `Accept-Language`
   > `en`; on the context as `ctx.lang` (`server/backend/src/i18n/request-lang.ts`).
 - **Catalogs**: flat `key -> text` JSON. Core namespace `server` =
   `packages/system/src/i18n/{en,it}.json` (errors and core labels). An addon
@@ -951,7 +951,7 @@ addon for X" button links `addonCatalogHref(cap)`. The page shows two groups:
 "Installed" (the filter applied to `addons.list`) and "Available to install"
 (`CapabilityCatalog`: `addons.searchAvailable({ capability })`, the npm packages
 whose published manifest declares the cap, with the page's Install action). The
-search reads each package's `/latest` `camstack.addons[].capabilities` — a
+search reads each package's `/latest` `dominevo.addons[].capabilities` — a
 package whose lookup failed has `capabilities: null` and is not offered. A query
 that has not answered is "searching", a failed one "could not search", and only
 an answered empty one says nothing declares the cap. A cap with no installable

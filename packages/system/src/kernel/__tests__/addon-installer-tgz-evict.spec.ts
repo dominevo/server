@@ -41,7 +41,7 @@ function makeTgz(tmpRoot: string, manifest: TgzManifest): string {
         name: manifest.name,
         version: manifest.version,
         main: 'dist/index.js',
-        camstack: {
+        dominevo: {
           addons: [
             {
               id: manifest.name.replace('@dominevo/', ''),
@@ -82,7 +82,7 @@ describe('AddonInstaller.installFromTgz — rename-aside eviction (FUSE held-ope
   let tgzV2: string
 
   beforeAll(() => {
-    fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tgz-fixture-'))
+    fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tgz-fixture-'))
     tgzV1 = makeTgz(fixtureRoot, { name: PKG, version: '1.0.0' })
     tgzV2 = makeTgz(fixtureRoot, { name: PKG, version: '2.0.0' })
   })
@@ -92,7 +92,7 @@ describe('AddonInstaller.installFromTgz — rename-aside eviction (FUSE held-ope
   })
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tgz-evict-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tgz-evict-'))
     addonsDir = path.join(tmpRoot, 'addons')
     fs.mkdirSync(addonsDir, { recursive: true })
     installer = new AddonInstaller({ addonsDir })

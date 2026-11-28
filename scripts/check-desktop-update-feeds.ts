@@ -12,7 +12,7 @@
  * Measured on release v1.2.338, downloading the live file:
  *
  *     version: 1.2.338
- *     path: CamStackViewer-1.2.338-arm64.dmg
+ *     path: DominevoViewer-1.2.338-arm64.dmg
  *
  * — the FULL app's macOS updater, pointed at the reduced product. It failed
  * safe only by accident: `MacUpdater` applies a `.zip` and the viewer shipped
@@ -186,7 +186,7 @@ function main(): void {
         for (const [file, legs] of byFile) {
           if (legs.length > 1) {
             violations.push(
-              `on ${platform}/${arch} the products ${legs.join(' and ')} both publish \`${file}\` — one feed cannot answer for two apps; the last leg to finish wins (measured: v1.2.338 latest-mac.yml named CamStackViewer-1.2.338-arm64.dmg)`,
+              `on ${platform}/${arch} the products ${legs.join(' and ')} both publish \`${file}\` — one feed cannot answer for two apps; the last leg to finish wins (measured: v1.2.338 latest-mac.yml named DominevoViewer-1.2.338-arm64.dmg)`,
             )
           }
         }

@@ -389,9 +389,9 @@ export class MoleculerService {
     // the sqlite settings DB) under the SAME data path as the hub's main
     // process. The configured key is `server.dataPath` (populated from the
     // DOMINEVO_DATA env var); reading the non-existent `dataDir` key here
-    // made every child silently fall back to the relative `camstack-data`,
+    // made every child silently fall back to the relative `dominevo-data`,
     // so the DB escaped the mounted data dir in container deployments.
-    const dataDir = this.config.get<string>('server.dataPath') ?? 'camstack-data'
+    const dataDir = this.config.get<string>('server.dataPath') ?? 'dominevo-data'
 
     // UDS local transport: the hub hosts a LocalChildRegistry so its
     // forked addon-runners route cap calls directly over a Unix-domain
@@ -813,7 +813,7 @@ export class MoleculerService {
     // Register the $event-bus service BEFORE broker.start(). Moleculer
     // announces service subscriptions to remote nodes only during discovery
     // handshake, not dynamically after post-start `createService()`.
-    // Without this, cross-node broadcasts (camstack.evt.<category>) would
+    // Without this, cross-node broadcasts (dominevo.evt.<category>) would
     // arrive unreliably for the first ~10s after each node joins.
     registerEventBusService(this.broker)
 
@@ -889,7 +889,7 @@ export class MoleculerService {
 
     // Wire the hub's EventBusService into the broker so hub-addon
     // emissions fan out to every remote process via
-    // `camstack.evt.<category>`, and incoming $event-bus events land on
+    // `dominevo.evt.<category>`, and incoming $event-bus events land on
     // the same local bus that subscribers already use. The
     // EventBusService's `emit` override handles the "only broadcast
     // locally-originated events" guard, and id-based dedup absorbs the

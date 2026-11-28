@@ -23,7 +23,7 @@ import { CliLoginApproval, requestAge } from '../CliLoginApproval'
 const VIEW = {
   requestId: 'r-1',
   ip: '203.0.113.7',
-  client: 'camstack-cli/1.2',
+  client: 'dominevo-cli/1.2',
   createdAt: Date.now() - 30_000,
   expiresAt: Date.now() + 270_000,
 }
@@ -50,7 +50,7 @@ describe('CliLoginApproval', () => {
     fireEvent.change(screen.getByLabelText('Sign-in code'), { target: { value: 'abcd-efgh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(screen.getByTestId('cli-login-ip').textContent).toBe('203.0.113.7'))
-    expect(screen.getByTestId('cli-login-client').textContent).toBe('camstack-cli/1.2')
+    expect(screen.getByTestId('cli-login-client').textContent).toBe('dominevo-cli/1.2')
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(onApproved).toHaveBeenCalled())
     expect(approveMutate).toHaveBeenCalledWith({ userCode: 'abcd-efgh' })

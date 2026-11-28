@@ -148,7 +148,7 @@ function buildImportedDescriptor(
     catalog.formats = {
       ...catalog.formats,
       coreml: {
-        url: `camstack-local://${entry.id}/${localName}`,
+        url: `dominevo-local://${entry.id}/${localName}`,
         sizeMB: previous?.sizeMB ?? entry.files.reduce((sum, file) => sum + file.size, 0) / 1e6,
         isDirectory: true,
         files: previous?.files ?? [
@@ -163,7 +163,7 @@ function buildImportedDescriptor(
     catalog.formats = {
       ...catalog.formats,
       openvino: {
-        url: `camstack-local://${entry.id}/${localName}`,
+        url: `dominevo-local://${entry.id}/${localName}`,
         sizeMB: previous?.sizeMB ?? entry.files.reduce((sum, file) => sum + file.size, 0) / 1e6,
         files: [`${entry.id}.bin`],
         runtimes: ['python'],
@@ -173,7 +173,7 @@ function buildImportedDescriptor(
     catalog.formats = {
       ...catalog.formats,
       [format]: {
-        url: `camstack-local://${entry.id}/${localName}`,
+        url: `dominevo-local://${entry.id}/${localName}`,
         sizeMB: previous?.sizeMB ?? entry.files.reduce((sum, file) => sum + file.size, 0) / 1e6,
         ...(previous?.runtimes !== undefined ? { runtimes: previous.runtimes } : {}),
       },

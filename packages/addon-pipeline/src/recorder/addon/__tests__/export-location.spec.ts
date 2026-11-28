@@ -52,7 +52,7 @@ interface ManifestAddonEntry {
 
 function declFrom(pkgJsonPath: string, addonId: string): ManifestStorageLocation | undefined {
   const raw: unknown = JSON.parse(readFileSync(pkgJsonPath, 'utf8'))
-  const addons = (raw as { camstack?: { addons?: readonly ManifestAddonEntry[] } }).camstack?.addons
+  const addons = (raw as { dominevo?: { addons?: readonly ManifestAddonEntry[] } }).dominevo?.addons
   return addons
     ?.find((a) => a.id === addonId)
     ?.storageLocations?.find((d) => d.id === ARTIFACTS_MEDIA_LOCATION)

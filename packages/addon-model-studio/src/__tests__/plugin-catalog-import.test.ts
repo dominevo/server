@@ -260,7 +260,7 @@ describe('importPluginCatalogCatalogModel', () => {
     ])
     expect(descriptor.entry.classMap).toEqual(PLUGIN_CATALOG_IDENTITY_CLASS_MAP)
     expect(descriptor.entry.labels).toEqual(entry.model.labels)
-    expect(descriptor.entry.formats.onnx?.url).toMatch(/^camstack-local:\/\//)
+    expect(descriptor.entry.formats.onnx?.url).toMatch(/^dominevo-local:\/\//)
     expect(descriptor.entry.formats.onnx?.url).not.toContain('evil')
     expect(resolvePluginCatalogImportedFormat(entry.id, descriptor)).toBe('onnx')
     for (const url of harness.downloads) {
@@ -318,7 +318,7 @@ describe('resolvePluginCatalogImportedFormat', () => {
       entry: {
         ...coreml.model,
         formats: {
-          onnx: { url: 'camstack-local://decoy/decoy.onnx', sizeMB: 1 },
+          onnx: { url: 'dominevo-local://decoy/decoy.onnx', sizeMB: 1 },
           [coreml.format]: coreml.model.formats.coreml,
         },
       },

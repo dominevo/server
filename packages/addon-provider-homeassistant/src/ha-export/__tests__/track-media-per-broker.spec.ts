@@ -58,11 +58,11 @@ function harness(
     mediaRole: (id: string) => roles[id] ?? 'internal',
   })
   Reflect.set(addon, 'mediaSecret', 'secret')
-  Reflect.set(addon, 'keyByDeviceId', new Map([[101, 'camstack-reolink-101']]))
+  Reflect.set(addon, 'keyByDeviceId', new Map([[101, 'dominevo-reolink-101']]))
   Reflect.set(
     addon,
     'exported',
-    new Map([['camstack-reolink-101', { brokerIds: ['lan-ha', 'remote-ha'] }]]),
+    new Map([['dominevo-reolink-101', { brokerIds: ['lan-ha', 'remote-ha'] }]]),
   )
   Reflect.set(
     addon,

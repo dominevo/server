@@ -78,12 +78,12 @@ describe('ModelCatalogEntrySchema.license', () => {
         weights: 'Apache-2.0',
         upstream: { name: 'fal.ai AuraFace v1', url: 'https://huggingface.co/fal/AuraFace-v1' },
         url: 'https://huggingface.co/fal/AuraFace-v1',
-        hosting: 'camstack-hf',
+        hosting: 'dominevo-hf',
         modifications: 'input scaling baked into the graph; converted to OpenVINO/CoreML FP16',
       },
     })
     expect(parsed.license?.weights).toBe('Apache-2.0')
-    expect(parsed.license?.hosting).toBe('camstack-hf')
+    expect(parsed.license?.hosting).toBe('dominevo-hf')
   })
 
   it('lifts a legacy string licence (persisted custom-model rows) into { weights }', () => {

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Build the Apple Foundation Models helper (`native/afm/camstack-afm`).
+ * Build the Apple Foundation Models helper (`native/afm/dominevo-afm`).
  *
  * The binary is COMMITTED and shipped in the npm tarball (`files: native`), the
  * `addon-pipeline` Swift precedent: a Mac node may have only the Command Line
  * Tools with an older SDK, so it never compiles anything itself.
  *
- * Rebuilt only when the Swift source changed — `camstack-afm.source-sha256`
- * records the source the binary was built from and `camstack-afm.binary-sha256`
+ * Rebuilt only when the Swift source changed — `dominevo-afm.source-sha256`
+ * records the source the binary was built from and `dominevo-afm.binary-sha256`
  * the binary that build produced, so an ordinary `npm run build` does not
  * rewrite a committed binary, and `afm-binary.spec.ts` fails when EITHER moved
  * without a rebuild (a hand-copied binary included).
@@ -26,10 +26,10 @@ const DEPLOYMENT_TARGET = 'arm64-apple-macos26.0'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dir = path.join(root, 'native', 'afm')
-const source = path.join(dir, 'camstack-afm.swift')
-const binary = path.join(dir, 'camstack-afm')
-const stamp = path.join(dir, 'camstack-afm.source-sha256')
-const binaryStamp = path.join(dir, 'camstack-afm.binary-sha256')
+const source = path.join(dir, 'dominevo-afm.swift')
+const binary = path.join(dir, 'dominevo-afm')
+const stamp = path.join(dir, 'dominevo-afm.source-sha256')
+const binaryStamp = path.join(dir, 'dominevo-afm.binary-sha256')
 const force = process.argv.includes('--force')
 
 const say = (msg) => process.stdout.write(`[build-afm] ${msg}\n`)

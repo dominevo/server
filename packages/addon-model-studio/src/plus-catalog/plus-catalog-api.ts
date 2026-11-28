@@ -546,7 +546,7 @@ function orderedLabels(labelMap: Readonly<Record<string, string>>): readonly str
 /**
  * Build the registrable descriptor for a downloaded plus catalog model. The
  * artifact is hub-local (landed by the server-side download), so the URL uses
- * the `camstack-local://` convention (D208) — other nodes get it via
+ * the `dominevo-local://` convention (D208) — other nodes get it via
  * Distribute.
  */
 export function plusInfoToDescriptor(
@@ -568,7 +568,7 @@ export function plusInfoToDescriptor(
     description: `plus catalog personal model (${info.type}) — imported via Model Studio`,
     formats: {
       [decode.format]: {
-        url: `camstack-local://${opts.modelId}/${opts.filename}`,
+        url: `dominevo-local://${opts.modelId}/${opts.filename}`,
         sizeMB: opts.sizeMB,
         runtimes: ['python'] as const,
       },

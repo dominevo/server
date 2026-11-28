@@ -1,9 +1,9 @@
 import type { DecodedFrame, FrameHandle, IScopedLogger } from '@dominevo/types'
 import type { FrameBox } from '../../shared/frame/box-drawer.js'
 import { drawBoxedFrame, drawBoxedJpeg } from '../../shared/frame/box-drawer.js'
-import { bundledCamstack, paintHex } from '@dominevo/types'
+import { bundledDominevo, paintHex } from '@dominevo/types'
 
-const BUNDLED_PALETTE = bundledCamstack()
+const BUNDLED_PALETTE = bundledDominevo()
 import { extractCrop } from '../../shared/frame/crop-extractor.js'
 import { MEDIA_QUALITY } from '../../shared/frame/media-quality.js'
 import { resolveFrame } from '../../shared/frame/resolve-frame.js'

@@ -44,7 +44,7 @@ const model = (id: string, name: string) => ({
   name,
   formats: { openvino: { downloaded: true, sizeMB: 9, onDisk: 'current' } },
   group: { family: 'yolo', tier: 'n', resolution: 640 },
-  provider: 'camstack',
+  provider: 'dominevo',
   defaultConfidence: 0.5,
 })
 

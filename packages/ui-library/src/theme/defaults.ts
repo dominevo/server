@@ -1,6 +1,6 @@
-import type { CamStackColorTokens, CamStackTheme } from './types'
+import type { DominevoColorTokens, DominevoTheme } from './types'
 
-const providerColors: CamStackColorTokens['provider'] = {
+const providerColors: DominevoColorTokens['provider'] = {
   onvif: '#3b82f6',
   hikvision: '#a855f7',
   reolink: '#06b6d4',
@@ -8,7 +8,7 @@ const providerColors: CamStackColorTokens['provider'] = {
   rtsp: '#78716c',
 }
 
-export const darkColors: CamStackColorTokens = {
+export const darkColors: DominevoColorTokens = {
   primary: '#f59e42',
   primaryForeground: '#0c0a09',
   background: '#0c0a09',
@@ -40,7 +40,7 @@ export const darkColors: CamStackColorTokens = {
   provider: providerColors,
 }
 
-export const lightColors: CamStackColorTokens = {
+export const lightColors: DominevoColorTokens = {
   primary: '#e67e22',
   primaryForeground: '#ffffff',
   background: '#fafaf9',
@@ -72,7 +72,7 @@ export const lightColors: CamStackColorTokens = {
   provider: providerColors,
 }
 
-export const defaultTheme: CamStackTheme = {
+export const defaultTheme: DominevoTheme = {
   colors: {
     dark: darkColors,
     light: lightColors,

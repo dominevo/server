@@ -64,7 +64,7 @@ const ServerUpdateStateSchema = z.enum([
  * deliver today. `applyServerUpdate` swaps the data-root closure and NEVER
  * touches the image, so `runningVersion` can be perfectly current while the
  * container is weeks old, from a renamed repository nothing rebuilds — which
- * is exactly what happened on 2026-08-02 (hub on `camstack-server:intel-1.1.74`
+ * is exactly what happened on 2026-08-02 (hub on `dominevo-server:intel-1.1.74`
  * while every existing surface said "up to date"). The seed version is the one
  * image fingerprint a container can see from inside (no docker socket).
  *
@@ -114,7 +114,7 @@ const ImageContractSchema = z.object({
  *
  * On 2026-08-02 `check-deployment-templates.ts` proved every day that the
  * templates declared `ghcr.io/dominevo/dominevo:intel-latest` while the hub
- * actually ran `camstack-server:intel-1.1.74` from a repository that had been
+ * actually ran `dominevo-server:intel-1.1.74` from a repository that had been
  * renamed and received no builds. The declaration was right; reality was not;
  * nothing compared them. A `DOMINEVO_WRAPPER=docker` written into a template
  * would be exactly that same declaration, so `kind` is NEVER an env var.

@@ -41,10 +41,10 @@ describe('/api/auth/sso/finish route', () => {
     const res = await fastify.inject({
       method: 'GET',
       url: '/api/auth/sso/finish?bridge=forged',
-      headers: { cookie: 'camstack_sso_state=abc' },
+      headers: { cookie: 'dominevo_sso_state=abc' },
     })
     expect(res.statusCode).toBe(401)
-    expect(String(res.headers['set-cookie'])).toMatch(/^camstack_sso_state=; .*Max-Age=0/)
+    expect(String(res.headers['set-cookie'])).toMatch(/^dominevo_sso_state=; .*Max-Age=0/)
     expect(res.headers['referrer-policy']).toBe('no-referrer')
     await fastify.close()
   })

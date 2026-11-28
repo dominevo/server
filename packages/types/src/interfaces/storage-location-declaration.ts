@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * `StorageLocationDeclaration` — a single storage-location entry declared by
- * an addon in its `package.json` under `camstack.storageLocations`.
+ * an addon in its `package.json` under `dominevo.storageLocations`.
  *
  * Design intent:
  * - **Addon declares its needs** — each addon describes the logical storage

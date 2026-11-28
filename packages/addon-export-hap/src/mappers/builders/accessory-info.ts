@@ -38,7 +38,7 @@ export async function populateAccessoryInfo(
     info.setCharacteristic(Characteristic.FirmwareRevision, stringOr(metadata?.firmware, '0.0.0'))
     info.setCharacteristic(
       Characteristic.SerialNumber,
-      stringOr(metadata?.sn, `camstack-${proxy.deviceId}`),
+      stringOr(metadata?.sn, `dominevo-${proxy.deviceId}`),
     )
   } catch {
     /* metadata is best-effort; never fatal */

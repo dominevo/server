@@ -362,11 +362,11 @@ export async function issueAgentHttpsLeaf(input: {
   readonly takenByOthers?: ReadonlySet<string>
   readonly now?: Date
 }): Promise<IssuedAgentHttps> {
-  const caCertPath = join(input.hubDataDir, 'tls', 'camstack-ca.crt')
-  const caKeyPath = join(input.hubDataDir, 'tls', 'camstack-ca.key')
-  const hubLeafPath = join(input.hubDataDir, 'tls', 'camstack.crt')
+  const caCertPath = join(input.hubDataDir, 'tls', 'dominevo-ca.crt')
+  const caKeyPath = join(input.hubDataDir, 'tls', 'dominevo-ca.key')
+  const hubLeafPath = join(input.hubDataDir, 'tls', 'dominevo.crt')
   if (!existsSync(caCertPath) || !existsSync(caKeyPath)) {
-    throw new Error('the hub has no local CA to sign with (no tls/camstack-ca.crt + key)')
+    throw new Error('the hub has no local CA to sign with (no tls/dominevo-ca.crt + key)')
   }
   // Never a name the hub's own certificate holds, nor one another node already has.
   const excluded = new Set<string>(input.takenByOthers ?? [])

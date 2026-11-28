@@ -25,7 +25,7 @@ export function checkNodeVersion(version: string): NodeGuardVerdict {
     ok: false,
     exitCode: NODE_TOO_OLD_EXIT_CODE,
     message:
-      `camstack needs Node ${MIN_NODE_MAJOR} or newer (this is Node ${version}). ` +
-      `Install it with the camstack installer: ${INSTALLER_COMMAND}`,
+      `dominevo needs Node ${MIN_NODE_MAJOR} or newer (this is Node ${version}). ` +
+      `Install it with the dominevo installer: ${INSTALLER_COMMAND}`,
   }
 }

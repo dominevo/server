@@ -16,7 +16,7 @@ const FORM = {
       columns: 2,
       fields: [
         { type: 'text', key: 'url', label: 'Loki URL', default: '' },
-        { type: 'text', key: 'job', label: 'Job label', default: 'camstack' },
+        { type: 'text', key: 'job', label: 'Job label', default: 'dominevo' },
         { type: 'text', key: 'username', label: 'Username', default: '' },
         { type: 'password', key: 'password', label: 'Password' },
       ],
@@ -39,8 +39,8 @@ export default defineFixtures({
         configured: true,
         formValues: {
           url: 'http://loki.example.com:3100',
-          job: 'camstack',
-          username: 'camstack',
+          job: 'dominevo',
+          username: 'dominevo',
           password: { $secret: 'ref', v: 1, set: true },
         },
       },

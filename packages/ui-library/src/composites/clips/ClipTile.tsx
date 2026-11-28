@@ -3,7 +3,7 @@
  *
  * The picture is resolved by `resolveTileMedia` — vouched JPEG, an offer, or
  * the reason there is none (D549 decision 5). An offer is fetched rather than
- * dropped into an `<img src>`, because the route's **204 + x-camstack-reason**
+ * dropped into an `<img src>`, because the route's **204 + x-dominevo-reason**
  * is invisible to an `<img>`: it fires `onerror` with nothing to say. The
  * refusal is LATCHED for the life of the tile and never retried behind the
  * operator's back.

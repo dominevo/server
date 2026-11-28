@@ -197,7 +197,7 @@ export function parseMediaAddress(rawPath: string): MediaAddress | null {
 }
 
 /** Set by the HUB for a share-link token admitted on this plane; never by a client. */
-export const SHARE_DEVICES_HEADER = 'x-camstack-share-devices'
+export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
 
 /** The device ids a share scope allows, or `null` when the request carries no scope. */
 function shareScopeDevices(headers: IncomingMessage['headers']): ReadonlySet<number> | null {

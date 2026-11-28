@@ -153,10 +153,10 @@ describe('the file a pool loads', () => {
         entryForPool: (sid, entry) => factory.entryForPool(sid, entry),
       })
     // Nothing placed yet: the model's own build.
-    expect(config(PLATE).path).toBe('/models/camstack-yolox-tiny-plate_edgetpu.tflite')
+    expect(config(PLATE).path).toBe('/models/dominevo-yolox-tiny-plate_edgetpu.tflite')
     factory.notePlacement([ROOT, PLATE])
     expect(config(PLATE).path).toBe(
-      '/models/root-plate-bird__camstack-yolox-tiny-plate_int8_edgetpu.tflite',
+      '/models/root-plate-bird__dominevo-yolox-tiny-plate_int8_edgetpu.tflite',
     )
     expect(config(ROOT).path).toBe(
       '/models/root-plate-bird__ssd_mobilenet_v2_coco_quant_postprocess_edgetpu.tflite',
@@ -188,7 +188,7 @@ describe('a set switch reloads the resident slots from the new files', () => {
     vi.spyOn(pool, 'unloadModel').mockImplementation(async (index) => {
       calls.push(`unload ${index}`)
     })
-    let plateFile = '/models/camstack-yolox-tiny-plate_edgetpu.tflite'
+    let plateFile = '/models/dominevo-yolox-tiny-plate_edgetpu.tflite'
     const source: PoolModelSource = {
       buildConfig: (stepId): PoolModelConfig => ({
         path: stepId === PLATE.stepId ? plateFile : '/models/bird-classifier_edgetpu.tflite',
@@ -213,7 +213,7 @@ describe('a set switch reloads the resident slots from the new files', () => {
     await manager.loadAdditional([step(PLATE), step(BIRD)])
     expect(await manager.reloadChangedPaths()).toEqual([])
 
-    plateFile = '/models/root-plate-bird__camstack-yolox-tiny-plate_int8_edgetpu.tflite'
+    plateFile = '/models/root-plate-bird__dominevo-yolox-tiny-plate_int8_edgetpu.tflite'
     calls.length = 0
     const reloaded = await manager.reloadChangedPaths()
     expect(reloaded).toEqual([{ stepId: PLATE.stepId, modelId: PLATE.modelId }])

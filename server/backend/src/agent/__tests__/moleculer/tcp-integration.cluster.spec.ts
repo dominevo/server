@@ -14,7 +14,7 @@ import {
 import { createAgentService } from '../../agent-service.js'
 import type { AgentServiceDeps } from '../../agent-service.js'
 import type {
-  ICamstackAddon,
+  IDominevoAddon,
   AddonDeclaration,
   AddonContext,
   InternalAddonContext,
@@ -116,7 +116,7 @@ const METRICS_DECLARATION = {
 } as unknown as AddonDeclaration
 
 /** Minimal NativeMetricsAddon wrapper for testing. */
-class TestNativeMetricsAddon implements ICamstackAddon {
+class TestNativeMetricsAddon implements IDominevoAddon {
   provider: NativeMetricsProvider | null = null
   private currentIntervalMs = 500
 
@@ -127,7 +127,7 @@ class TestNativeMetricsAddon implements ICamstackAddon {
     this.provider.startSampling(this.currentIntervalMs)
     // `registerProvider` is kernel-only (`InternalAddonContext`); the
     // factory hands the addon an internal context at runtime even though
-    // the `ICamstackAddon.initialize` signature types it as the public
+    // the `IDominevoAddon.initialize` signature types it as the public
     // `AddonContext`.
     const internal = context as InternalAddonContext
     internal.registerProvider?.('metrics-provider', this.provider)
@@ -299,7 +299,7 @@ describe.skip('TCP Integration', { timeout: 60000 }, () => {
       // Wait for first CPU sample
       await new Promise((r) => setTimeout(r, 300))
 
-      const schema = createAddonService(addon as unknown as ICamstackAddon, METRICS_DECLARATION, {
+      const schema = createAddonService(addon as unknown as IDominevoAddon, METRICS_DECLARATION, {
         providers: capturedProviders,
       })
       agent.createService(schema)

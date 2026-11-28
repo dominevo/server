@@ -16,7 +16,7 @@ let installArgs: readonly string[] = []
 
 function deps(entry?: string): McpUpdateDeps {
   return {
-    entryPath: entry ?? path.join(root, 'current', 'node_modules', 'camstack', 'dist', 'cli.js'),
+    entryPath: entry ?? path.join(root, 'current', 'node_modules', 'dominevo', 'dist', 'cli.js'),
     env: {},
     home,
     latestVersion: async () => '2.0.0',
@@ -28,7 +28,7 @@ function deps(entry?: string): McpUpdateDeps {
         fs.mkdirSync(staged, { recursive: true })
         fs.writeFileSync(
           path.join(staged, 'package-lock.json'),
-          JSON.stringify({ packages: { 'node_modules/camstack': { integrity: downloaded } } }),
+          JSON.stringify({ packages: { 'node_modules/dominevo': { integrity: downloaded } } }),
         )
         return { ok: installOk, output: 'npm out' }
       }
@@ -43,11 +43,11 @@ const target = (name: string) => fs.readlinkSync(path.join(root, name))
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-up-'))
-  root = path.join(home, '.local', 'share', 'camstack')
+  root = path.join(home, '.local', 'share', 'dominevo')
   fs.mkdirSync(path.join(root, 'cli', '1.0.0'), { recursive: true })
   fs.symlinkSync(path.join(root, 'cli', '1.0.0'), path.join(root, 'current'), 'dir')
-  fs.mkdirSync(path.join(home, '.camstack'), { recursive: true })
-  fs.writeFileSync(path.join(home, '.camstack', 'hub.json'), '{"token":"keep"}', { mode: 0o600 })
+  fs.mkdirSync(path.join(home, '.dominevo'), { recursive: true })
+  fs.writeFileSync(path.join(home, '.dominevo', 'hub.json'), '{"token":"keep"}', { mode: 0o600 })
   printed = []
   doctorOk = true
   installOk = true
@@ -81,7 +81,7 @@ describe('dominevo mcp update / rollback', () => {
     expect(await runMcpRollback(deps())).toBe(0)
     expect(target('current')).toBe(path.join(root, 'cli', '1.0.0'))
     expect(target('previous')).toBe(path.join(root, 'cli', '2.0.0'))
-    expect(fs.readFileSync(path.join(home, '.camstack', 'hub.json'), 'utf8')).toBe(
+    expect(fs.readFileSync(path.join(home, '.dominevo', 'hub.json'), 'utf8')).toBe(
       '{"token":"keep"}',
     )
   })
@@ -92,7 +92,7 @@ describe('dominevo mcp update / rollback', () => {
   })
 
   it('a non-managed layout prints instructions and writes nothing', async () => {
-    const code = await runMcpUpdate(['2.0.0'], deps('/usr/lib/node_modules/camstack/dist/cli.js'))
+    const code = await runMcpUpdate(['2.0.0'], deps('/usr/lib/node_modules/dominevo/dist/cli.js'))
     expect(code).toBe(0)
     expect(printed.join('\n')).toMatch(/npm install -g/)
     expect(fs.existsSync(path.join(root, 'cli', '2.0.0'))).toBe(false)

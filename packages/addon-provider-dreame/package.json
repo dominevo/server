@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "dreame",
     "vacuum",
     "mower",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-dreame"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -31,7 +31,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Dreame Provider",
     "addons": [
       {

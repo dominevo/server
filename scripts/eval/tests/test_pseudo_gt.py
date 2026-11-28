@@ -1,8 +1,8 @@
 """Pseudo ground truth from two teachers (the 2026-10-07 method): a box counts
 when both teachers agree on it, or one is very confident; a box only one
 teacher half-believes is "don't care"."""
-from camstack_eval.metrics import Detection
-from camstack_eval.pseudo_gt import PseudoGtPolicy, pseudo_ground_truth
+from dominevo_eval.metrics import Detection
+from dominevo_eval.pseudo_gt import PseudoGtPolicy, pseudo_ground_truth
 
 POLICY = PseudoGtPolicy(agree_score=0.3, solo_score=0.8, care_score=0.3)
 BOX = (0.1, 0.1, 0.2, 0.4)

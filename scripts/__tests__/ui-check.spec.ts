@@ -46,7 +46,7 @@ describe('colours', () => {
 
   it('leaves the theme file alone — it is where the hex lives', () => {
     const css = '--color-danger: #f87171;\n'
-    expect(rules('packages/ui-library/src/tailwind/camstack-theme.css', css)).toEqual([])
+    expect(rules('packages/ui-library/src/tailwind/dominevo-theme.css', css)).toEqual([])
     expect(rules('packages/addon-x/src/page.css', css)).toEqual(['raw-hex'])
   })
 })

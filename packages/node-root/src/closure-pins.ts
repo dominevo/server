@@ -110,7 +110,7 @@ export async function fetchClosurePins(
   /** The staging dir: the pack then sees the same `.npmrc` as the install that follows. */
   cwd: string,
 ): Promise<ClosurePinsRead> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-pins-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pins-'))
   try {
     await execNpm(
       [

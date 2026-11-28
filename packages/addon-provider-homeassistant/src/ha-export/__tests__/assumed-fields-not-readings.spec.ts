@@ -19,7 +19,7 @@ const BASE = {
 }
 
 function topicsOf(slice: Readonly<Record<string, unknown>>): readonly string[] {
-  const projection = projectCapSlice('camstack-tv1', 'media-player', slice)
+  const projection = projectCapSlice('dominevo-tv1', 'media-player', slice)
   if (projection.kind !== 'values') throw new Error(`expected values, got ${projection.kind}`)
   return projection.values.map((v) => v.topic)
 }
@@ -36,7 +36,7 @@ describe('media-player: a value the driver only assumes is not published as a re
   })
 
   it('publishes nothing for a null volume (never 0)', () => {
-    const projection = projectCapSlice('camstack-tv1', 'media-player', {
+    const projection = projectCapSlice('dominevo-tv1', 'media-player', {
       ...BASE,
       volumeLevel: null,
     })

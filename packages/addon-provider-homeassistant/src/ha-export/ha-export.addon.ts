@@ -4,7 +4,7 @@
  * Contract: `docs/superpowers/specs/2026-08-04-ha-native-export-design.md`.
  * Read it before changing the entity map or the transport.
  *
- * **This addon PUSHES. Home Assistant never polls camstack for a value.**
+ * **This addon PUSHES. Home Assistant never polls dominevo for a value.**
  * Every entity in the catalog is fed by a listener here, on the authority
  * that already owns the value — device slices, motion, the track
  * lifecycle, zone occupancy, the camera switches. The projector turns
@@ -1390,7 +1390,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       }
 
       /**
-       * The synthetic devices — server-owned surfaces that are not camstack
+       * The synthetic devices — server-owned surfaces that are not dominevo
        * devices. They are appended to the SAME `exported` map so they travel
        * the ordinary announce + push path: one code path for identity,
        * batching and dedup, rather than a parallel one that would drift.
@@ -2577,7 +2577,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
   }
 
   /**
-   * One `GET /api/camstack/version`, turned into the three answers the
+   * One `GET /api/dominevo/version`, turned into the three answers the
    * tracker distinguishes.
    *
    * A 404 is the OLD component saying it has no such endpoint, which is
@@ -2753,7 +2753,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       return
     }
     /**
-     * A synthetic device has no camstack device behind it, so
+     * A synthetic device has no dominevo device behind it, so
      * `resolveCommand` — which routes by device type and bound caps — cannot
      * speak for it. Its commands go straight to the authority that already
      * owns the function, exactly as a camera switch does: the export writes
@@ -3036,7 +3036,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
    * A public, signed, expiring route Home Assistant can fetch bytes from.
    *
    * Public because the fetcher is HA's frontend or a phone, neither of
-   * which holds a camstack token; signed and expiring so a leaked link
+   * which holds a dominevo token; signed and expiring so a leaked link
    * stops working on its own.
    */
   private async serveMediaPlane(): Promise<void> {
@@ -3485,7 +3485,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
 /**
  * Device kinds the picker offers.
  *
- * Every kind camstack models: coverage is decided by a device's
+ * Every kind dominevo models: coverage is decided by a device's
  * CAPABILITIES, not its type, and restricting the picker by type is what
  * confined the previous exporter to cameras.
  */

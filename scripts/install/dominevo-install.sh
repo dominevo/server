@@ -9,15 +9,15 @@
 #   $DOMINEVO_HOME/cli/<version>/    one staged CLI per version (npm --prefix)
 #   $DOMINEVO_HOME/current           symlink to the active cli/<version>
 #   $DOMINEVO_HOME/previous          symlink to the one before
-#   $DOMINEVO_BIN_DIR/camstack       launcher
+#   $DOMINEVO_BIN_DIR/dominevo       launcher
 #
 # It never asks for, reads or writes a credential: sign-in sessions live in
-# ~/.camstack and are the CLI's business. No sudo. No secret through the
+# ~/.dominevo and are the CLI's business. No sudo. No secret through the
 # environment or argv: the variables below only choose paths and versions.
 #
-#   DOMINEVO_HOME          default ~/.local/share/camstack
+#   DOMINEVO_HOME          default ~/.local/share/dominevo
 #   DOMINEVO_BIN_DIR       default ~/.local/bin
-#   DOMINEVO_VERSION       default: the latest `camstack` on npm
+#   DOMINEVO_VERSION       default: the latest `dominevo` on npm
 #   DOMINEVO_NODE_DIST     default https://nodejs.org/dist (a mirror, for tests)
 #   DOMINEVO_NPM_REGISTRY  default: npm's own configuration
 set -eu
@@ -26,11 +26,11 @@ MIN_NODE_MAJOR=24
 NODE_LINE="v${MIN_NODE_MAJOR}.x"
 
 say() { printf '%s\n' "$*"; }
-fail() { printf 'camstack installer: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'dominevo installer: %s\n' "$*" >&2; exit 1; }
 
 HOME_DIR="${HOME:-}"
 [ -n "$HOME_DIR" ] || fail 'HOME is not set.'
-ROOT="${DOMINEVO_HOME:-$HOME_DIR/.local/share/camstack}"
+ROOT="${DOMINEVO_HOME:-$HOME_DIR/.local/share/dominevo}"
 BIN_DIR="${DOMINEVO_BIN_DIR:-$HOME_DIR/.local/bin}"
 NODE_DIST="${DOMINEVO_NODE_DIST:-https://nodejs.org/dist}"
 
@@ -62,7 +62,7 @@ host_node_major() {
 }
 
 mkdir -p "$ROOT" "$BIN_DIR"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/camstack-install.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/dominevo-install.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 # --- 1. runtime -------------------------------------------------------------
@@ -101,24 +101,24 @@ fi
 # --- 2. the CLI -------------------------------------------------------------
 VERSION="${DOMINEVO_VERSION:-}"
 if [ -z "$VERSION" ]; then
-  VERSION="$("$NPM" view camstack version 2>/dev/null)" || fail 'could not read the latest camstack version from npm; set DOMINEVO_VERSION.'
+  VERSION="$("$NPM" view dominevo version 2>/dev/null)" || fail 'could not read the latest dominevo version from npm; set DOMINEVO_VERSION.'
 fi
 case "$VERSION" in
   *[!0-9A-Za-z.-]* | '') fail "\"$VERSION\" is not a version." ;;
 esac
 
 STAGED="$ROOT/cli/$VERSION"
-if [ ! -d "$STAGED/node_modules/camstack" ]; then
+if [ ! -d "$STAGED/node_modules/dominevo" ]; then
   mkdir -p "$STAGED"
   # A published package's install scripts never run on this machine.
-  if ! "$NPM" install --prefix "$STAGED" "camstack@$VERSION" --no-audit --no-fund --ignore-scripts >"$TMP/npm.log" 2>&1; then
+  if ! "$NPM" install --prefix "$STAGED" "dominevo@$VERSION" --no-audit --no-fund --ignore-scripts >"$TMP/npm.log" 2>&1; then
     rm -rf "$STAGED"
     cat "$TMP/npm.log" >&2
-    fail "npm could not install camstack@$VERSION; nothing was changed."
+    fail "npm could not install dominevo@$VERSION; nothing was changed."
   fi
 fi
-ENTRY="$STAGED/node_modules/camstack/dist/cli.js"
-"$NODE" "$ENTRY" --version >/dev/null 2>&1 || fail "camstack@$VERSION does not start on this Node; the active version is unchanged."
+ENTRY="$STAGED/node_modules/dominevo/dist/cli.js"
+"$NODE" "$ENTRY" --version >/dev/null 2>&1 || fail "dominevo@$VERSION does not start on this Node; the active version is unchanged."
 
 # --- 3. switch the pointers atomically ---------------------------------------
 swap_link() { # swap_link <link> <target>
@@ -132,24 +132,24 @@ fi
 swap_link "$ROOT/current" "$STAGED"
 
 # --- 4. the launcher ----------------------------------------------------------
-LAUNCHER="$BIN_DIR/camstack"
-# Another `camstack` already on PATH (an npm -g install, a brew one) may win over
+LAUNCHER="$BIN_DIR/dominevo"
+# Another `dominevo` already on PATH (an npm -g install, a brew one) may win over
 # this launcher: name it instead of staying silent.
-OTHER="$(command -v camstack 2>/dev/null || true)"
+OTHER="$(command -v dominevo 2>/dev/null || true)"
 cat >"$LAUNCHER.tmp.$$" <<LAUNCH
 #!/bin/sh
 # Written by the Dominevo installer. Uses the managed Node when there is one.
 ROOT="$ROOT"
 if [ -x "\$ROOT/runtime/bin/node" ]; then NODE="\$ROOT/runtime/bin/node"; else NODE="\$(command -v node)"; fi
-exec "\$NODE" "\$ROOT/current/node_modules/camstack/dist/cli.js" "\$@"
+exec "\$NODE" "\$ROOT/current/node_modules/dominevo/dist/cli.js" "\$@"
 LAUNCH
 chmod 755 "$LAUNCHER.tmp.$$"
 mv -f "$LAUNCHER.tmp.$$" "$LAUNCHER"
 
-say "camstack $VERSION installed: $LAUNCHER"
+say "dominevo $VERSION installed: $LAUNCHER"
 if [ -n "$OTHER" ] && [ "$OTHER" != "$LAUNCHER" ]; then
-  say "Warning: another camstack is already on your PATH: $OTHER"
-  say "  Depending on PATH order it may run instead of $LAUNCHER. Remove it (e.g. npm uninstall -g camstack) or put $BIN_DIR first."
+  say "Warning: another dominevo is already on your PATH: $OTHER"
+  say "  Depending on PATH order it may run instead of $LAUNCHER. Remove it (e.g. npm uninstall -g dominevo) or put $BIN_DIR first."
 fi
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;

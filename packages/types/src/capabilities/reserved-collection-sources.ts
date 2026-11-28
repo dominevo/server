@@ -7,7 +7,7 @@
  *
  * `recording`'s default is ours, always (the operator's ruling, 2026-09-24).
  * The way that is made structural rather than a sort order is a RESERVED id:
- * the absence of an operator choice MEANS `camstack`, so a surface never needs
+ * the absence of an operator choice MEANS `dominevo`, so a surface never needs
  * a "first row" fallback and there is nowhere to put one. `clip-sources.ts`
  * ends with `?? sources[0]`, and `videoclips.listSources` on 592 answers the
  * ONBOARD row first — for clips that fallback was argued for, for a timeline it
@@ -41,7 +41,7 @@ export interface ReservedCollectionSource {
  * than none.
  */
 export const RESERVED_COLLECTION_SOURCES: readonly ReservedCollectionSource[] = [
-  { capName: 'recording', sourceId: 'camstack', addonId: 'recorder' },
+  { capName: 'recording', sourceId: 'dominevo', addonId: 'recorder' },
 ]
 
 /**

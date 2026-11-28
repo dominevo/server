@@ -41,7 +41,7 @@ export async function copyDirRecursive(src: string, dest: string): Promise<void>
  * `addons/` stays node_modules-free, which is what lets the backup tar the whole
  * folder with no exclusion list (see ADR-0027). An addon that genuinely needs an
  * un-bundleable runtime dep declares it explicitly in
- * `camstack.runtimeDependencies`.
+ * `dominevo.runtimeDependencies`.
  *
  * (Historically this mirrored the build preset's COMMON_NATIVE_DEPS and
  * per-addon-installed node-av/sharp/onnxruntime-node/ssh2/werift/systeminformation
@@ -50,12 +50,12 @@ export async function copyDirRecursive(src: string, dest: string): Promise<void>
  */
 export const RUNTIME_NATIVE_KEEP: readonly string[] = []
 
-/** Read `camstack.runtimeDependencies` (extra non-native deps the dist
+/** Read `dominevo.runtimeDependencies` (extra non-native deps the dist
  *  requires at runtime — versions come from the manifest's own dep maps). */
 function readRuntimeDependencies(pkg: Record<string, unknown>): readonly string[] {
-  const camstack = pkg.camstack
-  if (camstack === null || typeof camstack !== 'object' || Array.isArray(camstack)) return []
-  const raw = (camstack as Record<string, unknown>).runtimeDependencies // wire-boundary: manifest JSON
+  const dominevo = pkg.dominevo
+  if (dominevo === null || typeof dominevo !== 'object' || Array.isArray(dominevo)) return []
+  const raw = (dominevo as Record<string, unknown>).runtimeDependencies // wire-boundary: manifest JSON
   if (!Array.isArray(raw)) return []
   return raw.filter((entry): entry is string => typeof entry === 'string')
 }
@@ -64,7 +64,7 @@ function readRuntimeDependencies(pkg: Record<string, unknown>): readonly string[
  * Strip every dependency an addon's self-contained dist has already bundled,
  * keeping ONLY what must resolve from node_modules at runtime:
  *
- *   keep = RUNTIME_NATIVE_KEEP ∪ camstack.runtimeDependencies (minus @dominevo/*)
+ *   keep = RUNTIME_NATIVE_KEEP ∪ dominevo.runtimeDependencies (minus @dominevo/*)
  *
  * Addon dists are fully bundled (vite `externals: 'self-contained'`), yet the
  * blanket `npm install` of the manifest's dependencies re-installed the whole
@@ -77,15 +77,15 @@ function readRuntimeDependencies(pkg: Record<string, unknown>): readonly string[
  * Returns a new object (immutable).
  */
 export function stripBundledDeps(pkg: Record<string, unknown>): Record<string, unknown> {
-  // System packages (`camstack.system: true` — core, ui-library, …) are NOT
+  // System packages (`dominevo.system: true` — core, ui-library, …) are NOT
   // self-contained addon bundles; their declared deps are real. Legacy strip.
-  const camstack = pkg.camstack
+  const dominevo = pkg.dominevo
   const isSystem =
-    camstack !== null &&
-    typeof camstack === 'object' &&
-    !Array.isArray(camstack) &&
-    (camstack as Record<string, unknown>).system === true // wire-boundary: manifest JSON
-  if (isSystem) return stripCamstackDeps(pkg)
+    dominevo !== null &&
+    typeof dominevo === 'object' &&
+    !Array.isArray(dominevo) &&
+    (dominevo as Record<string, unknown>).system === true // wire-boundary: manifest JSON
+  if (isSystem) return stripDominevoDeps(pkg)
 
   const keep = new Set<string>([...RUNTIME_NATIVE_KEEP, ...readRuntimeDependencies(pkg)])
   const kept: Record<string, string> = {}
@@ -114,7 +114,7 @@ export function stripBundledDeps(pkg: Record<string, unknown>): Record<string, u
  *
  * Returns a new object (immutable).
  */
-export function stripCamstackDeps(pkg: Record<string, unknown>): Record<string, unknown> {
+export function stripDominevoDeps(pkg: Record<string, unknown>): Record<string, unknown> {
   const result = { ...pkg }
 
   for (const depType of ['dependencies', 'peerDependencies', 'devDependencies']) {
@@ -190,7 +190,7 @@ export function isSourceNewer(packageDir: string): boolean {
 
 /**
  * Install a single npm package into a target directory (package.json + dist/).
- * No validation on camstack.addons -- works for any @dominevo/* package.
+ * No validation on dominevo.addons -- works for any @dominevo/* package.
  *
  * ASYNC: uses `execFile`/`fs.promises` throughout so a package install on a
  * live node never blocks the event loop (the `npm pack` + tar extract + copy to
@@ -198,7 +198,7 @@ export function isSourceNewer(packageDir: string): boolean {
  * `copyDirRecursive` for the wedge this prevents.
  */
 export async function installPackageFromNpm(packageName: string, targetDir: string): Promise<void> {
-  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'camstack-install-'))
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dominevo-install-'))
 
   try {
     // npm pack downloads the tgz without installing

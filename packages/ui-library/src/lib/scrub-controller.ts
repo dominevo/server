@@ -4,7 +4,7 @@
  * Ported from the proven srcV2 viewer implementation
  * (camstack/srcV2/recording/scrub-controller.ts): the same throttle,
  * commit-dedupe, and live→recorded-bypass semantics, now driving the
- * admin-ui `RecordingTimeline` through the `camstack-control` datachannel.
+ * admin-ui `RecordingTimeline` through the `dominevo-control` datachannel.
  *
  * Two layers:
  *   1. Pure reducer + helpers (unit-tested, no React deps):

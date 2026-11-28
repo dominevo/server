@@ -95,7 +95,7 @@ export interface ExportSourcePlaylist {
    * This is built here (below) and consumed by `ExportEngine`, which declares
    * it in its own input type — it was simply never declared on the type in
    * between, so the field travelled from producer to consumer through a hole
-   * in the contract. `tsc` said so; nothing else could, because `camstack
+   * in the contract. `tsc` said so; nothing else could, because `dominevo
    * deploy` builds with vite and vite does not typecheck.
    */
   readonly concatEntries: readonly ExportConcatSegment[]

@@ -108,7 +108,7 @@ describe('backup configuration lives only in records (D902)', () => {
   let settings: SqliteSettingsBackend
 
   beforeEach(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backup-records-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backup-records-'))
     settings = new SqliteSettingsBackend(':memory:')
     await settings.initialize()
   })

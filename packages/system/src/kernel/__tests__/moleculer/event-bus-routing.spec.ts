@@ -251,7 +251,7 @@ describe('event-bus cross-broker routing', { timeout: 30_000 }, () => {
     expect(aCount).toBe(1)
   })
 
-  it('emits one Moleculer event per category under the camstack.evt.* namespace', async () => {
+  it('emits one Moleculer event per category under the dominevo.evt.* namespace', async () => {
     registerEventBusService(brokerA)
     registerEventBusService(brokerB)
     const seen: string[] = []
@@ -270,7 +270,7 @@ describe('event-bus cross-broker routing', { timeout: 30_000 }, () => {
       data: {},
     })
 
-    expect(seen).toContain('camstack.evt.pipeline.progress')
-    expect(seen).not.toContain('camstack.cluster.event')
+    expect(seen).toContain('dominevo.evt.pipeline.progress')
+    expect(seen).not.toContain('dominevo.cluster.event')
   })
 })

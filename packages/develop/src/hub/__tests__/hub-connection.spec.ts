@@ -7,7 +7,7 @@ import { describeSavedSession, tryConnectHub } from '../../mcp/hub-connection.js
 describe('tryConnectHub — no session is a result, not a throw', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-hubconn-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-hubconn-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })

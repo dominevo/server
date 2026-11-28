@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { amcrestExtrasSnapshotSchema } from './extra-settings.js'
 
-/** Addon id — must match `package.json`'s `camstack.addons[0].id`. */
+/** Addon id — must match `package.json`'s `dominevo.addons[0].id`. */
 export const AMCREST_ADDON_ID = 'provider-amcrest'
 
 /** Single-sensor Amcrest/Dahua cameras are always channel 1. Multi-channel

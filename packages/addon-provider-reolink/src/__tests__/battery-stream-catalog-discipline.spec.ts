@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
  *   writes. GetEnc (cmd_id 56) returns a MULTI-packet Compression XML
  *   (main/sub/third), unlike the single-packet aux replies.
  *
- *   camstack used to fire a CONCURRENT BURST on every wake —
+ *   dominevo used to fire a CONCURRENT BURST on every wake —
  *   `onWakeTransition` → `Promise.allSettled([alignAuxDevicesState(),
  *   refreshParentSettingsSnapshot()])`, with `alignAuxDevicesState` itself
  *   fanning out PIR + floodlight + siren concurrently — PLUS a force-wake +

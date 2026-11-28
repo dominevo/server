@@ -21,7 +21,7 @@ export const DEFAULT_CAMERA_NUMBER = 1
 
 /**
  * Hikvision smart-detection class strings observed in alarm XML.
- * Mapped to the loose camstack `CameraNativeDetection.className`
+ * Mapped to the loose dominevo `CameraNativeDetection.className`
  * convention so other providers (Reolink) emit the same
  * strings for the same physical concept.
  */

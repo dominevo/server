@@ -32,7 +32,7 @@ import {
 } from '@dominevo/types'
 import { extractBundleTar } from './bundle-tar.js'
 
-const LOCAL_SCHEME = 'camstack-local://'
+const LOCAL_SCHEME = 'dominevo-local://'
 
 export interface DistributionOutcome {
   readonly modelId: string

@@ -4,7 +4,7 @@
  * Ported from the proven srcV2 viewer implementation
  * (camstack/srcV2/recording/__tests__/scrub-controller.spec.ts) — the same
  * pure reducer / throttle / commit-dedupe / live-bypass semantics now drive
- * the admin-ui RecordingTimeline through the `camstack-control` datachannel.
+ * the admin-ui RecordingTimeline through the `dominevo-control` datachannel.
  */
 import { describe, it, expect, vi } from 'vitest'
 import {

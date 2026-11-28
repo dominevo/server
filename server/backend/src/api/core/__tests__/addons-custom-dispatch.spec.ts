@@ -174,7 +174,7 @@ describe('dispatchCustomAction (api.addons.custom live path)', () => {
 
   // ── The addonId is the MANIFEST id, never the npm package name ────────
   //
-  // `addons.custom` keys on `camstack.addons[].id`. A caller who reaches for
+  // `addons.custom` keys on `dominevo.addons[].id`. A caller who reaches for
   // the package name (`@dominevo/addon-post-analysis` instead of
   // `pipeline-analytics`) gets a NOT_FOUND that is indistinguishable from "the
   // addon is broken / the action never registered" — that exact ambiguity cost

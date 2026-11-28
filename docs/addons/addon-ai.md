@@ -171,15 +171,15 @@ about a log line — the no-op `makeTestLogger()` cannot prove a drop was report
 
 ## Apple Foundation Models (`apple-foundation`) — [D639](../../docs/decisions/adr-0639-apple-foundation-models-runs-as-a-supervised-child-behind-llm-runtime.md)
 
-A prebuilt Swift helper, `native/afm/camstack-afm`, run by THIS node's
+A prebuilt Swift helper, `native/afm/dominevo-afm`, run by THIS node's
 `llm-runtime` as a supervised child on darwin only (`src/runtime/apple/`).
 Line-delimited JSON over stdio; the Swift source and `afm-protocol.ts` are one
 contract and change together.
 
 - **The binary is committed and shipped (`files`).** A Mac node may have only
   the Command Line Tools with an older SDK, so it never compiles. Rebuild with
-  `npm run build:native` on a Mac with SDK 26+. `camstack-afm.source-sha256`
-  and `camstack-afm.binary-sha256` stamp the source and the binary it produced;
+  `npm run build:native` on a Mac with SDK 26+. `dominevo-afm.source-sha256`
+  and `dominevo-afm.binary-sha256` stamp the source and the binary it produced;
   `afm-binary.spec.ts` fails when either moved, and checks the PACKED tarball
   carries the binary at 0755.
 - **The child's stdin has an error listener, always.** EPIPE into a dead helper

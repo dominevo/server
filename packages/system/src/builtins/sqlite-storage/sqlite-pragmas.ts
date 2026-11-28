@@ -3,8 +3,8 @@
  *
  * Every number here is sized against a MEASURED database, not a blog post.
  * On the live hub (2026-08-06), 20 Hz syscall sampling of hub-main put **210
- * of 2,561 samples inside `pread64`** — 161 on `camstack.db` and 49 on
- * `camstack.db-wal`, all 4 KiB page reads, i.e. page-cache misses. That is
+ * of 2,561 samples inside `pread64`** — 161 on `dominevo.db` and 49 on
+ * `dominevo.db-wal`, all 4 KiB page reads, i.e. page-cache misses. That is
  * 8.2% of wall-clock and ~20% during bursts, on the single thread that also
  * serves every tRPC request. fds 79/81 of hub-main were the two files, so the
  * cost is proven in-process rather than inferred.
@@ -128,7 +128,7 @@ export const SQLITE_WAL_AUTOCHECKPOINT_BOUND_PAGES = 10_000
  * ## 2026-08-25 — both numbers above had become numbers for a different database
  *
  * Everything above was sized against a **130 MB** file. The live hub's
- * `camstack.db` is **858 MB** (900,124,672 bytes on disk) and the two knobs had
+ * `dominevo.db` is **858 MB** (900,124,672 bytes on disk) and the two knobs had
  * not moved: a 64 MiB cache covering 7% of the file instead of the ~50% the
  * sizing argued for, and a 256 MiB map covering its first 30%.
  *
@@ -146,7 +146,7 @@ export const SQLITE_WAL_AUTOCHECKPOINT_BOUND_PAGES = 10_000
  *
  *     pread64 -> vfs_read -> filemap_read -> filemap_get_pages -> folio_wait_bit_common
  *
- * `/proc/<pid>/syscall` named the file and the arguments: fd -> `camstack.db`,
+ * `/proc/<pid>/syscall` named the file and the arguments: fd -> `dominevo.db`,
  * count `0x1000` (one SQLite page), at a sustained **418 read syscalls/s**. And
  * every sampled offset — 0x14480000, 0x1bb81000, 0x1d216000, 0x2f866000,
  * 0x2fecf000 … — was **beyond 0x10000000**, i.e. outside the 256 MiB map. Not

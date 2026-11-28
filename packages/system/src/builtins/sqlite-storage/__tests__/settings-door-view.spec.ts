@@ -35,7 +35,7 @@ describe('settings door view occupies sqlite through an await', () => {
   it('round-trips runtime state through the door, not ISettingsStore', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sqlite-door-view-'))
     tmpDirs.push(dir)
-    const backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+    const backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
     await backend.initialize()
     const door = createDataStoreDispatch(() => [backend])
     const view = createDoorSettingsView('device-manager', door, {

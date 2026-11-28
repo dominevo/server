@@ -46,7 +46,7 @@ function location(over: Partial<StorageLocation> = {}): StorageLocation {
     type: 'backups',
     displayName: 'NAS',
     providerId: 'smb-storage',
-    config: { host: 'nas.local', share: 'backups', basePath: 'camstack', password: 'hunter2' },
+    config: { host: 'nas.local', share: 'backups', basePath: 'dominevo', password: 'hunter2' },
     isSystem: false,
     createdAt: now,
     updatedAt: now,
@@ -146,7 +146,7 @@ describe('a missing smbclient binary refuses, and is never mistaken for an empty
   it('testLocation reports the binary, not a connection error', async () => {
     const provider = makeProvider({ hasBinary: async () => false })
     const result = await provider.testLocation({
-      config: { host: 'nas.local', share: 'backups', basePath: 'camstack' },
+      config: { host: 'nas.local', share: 'backups', basePath: 'dominevo' },
     })
     expect(result.ok).toBe(false)
     expect(result.error).toContain('smbclient')
@@ -286,7 +286,7 @@ describe('two locations on one share', () => {
   it('refuses a second record on the same (host, share, basePath)', () => {
     const provider = makeProvider()
     const duplicate = provider.findDuplicateShare(
-      { host: 'NAS.local', share: 'Backups', basePath: '/camstack/' },
+      { host: 'NAS.local', share: 'Backups', basePath: '/dominevo/' },
       'backups:nas-b',
       [existing],
     )
@@ -297,7 +297,7 @@ describe('two locations on one share', () => {
     const provider = makeProvider()
     expect(
       provider.findDuplicateShare(
-        { host: 'nas.local', share: 'backups', basePath: 'camstack-2' },
+        { host: 'nas.local', share: 'backups', basePath: 'dominevo-2' },
         'backups:nas-b',
         [existing],
       ),
@@ -320,15 +320,15 @@ describe('nothing operator-facing carries a credential', () => {
     )
     // The shape that matters: a raw message naming the account and the
     // password does not survive the mapping.
-    const leaky = new Error('smbclient -U camstack --password hunter2 //nas/backups failed')
+    const leaky = new Error('smbclient -U dominevo --password hunter2 //nas/backups failed')
     expect(mapSmbError(leaky)).not.toContain('hunter2')
-    expect(mapSmbError(leaky)).not.toContain('camstack')
+    expect(mapSmbError(leaky)).not.toContain('dominevo')
   })
 
   it('testLocation reports a mapped reason, never the raw output', async () => {
     const provider = makeProvider()
     client.list = async () => {
-      throw new Error('smbclient -U camstack --password hunter2: NT_STATUS_LOGON_FAILURE')
+      throw new Error('smbclient -U dominevo --password hunter2: NT_STATUS_LOGON_FAILURE')
     }
     const result = await provider.testLocation({ config: location().config })
     expect(result.ok).toBe(false)
@@ -349,8 +349,8 @@ describe('paths that reach smbclient’s command string', () => {
   })
 
   it('passes the names Dominevo actually generates', () => {
-    expect(safeSmbRelativePath('camstack-2026-08-30_02-00-00.zip')).toBe(
-      'camstack-2026-08-30_02-00-00.zip',
+    expect(safeSmbRelativePath('dominevo-2026-08-30_02-00-00.zip')).toBe(
+      'dominevo-2026-08-30_02-00-00.zip',
     )
     expect(safeSmbRelativePath('/nested/dir/file.bin')).toBe('nested/dir/file.bin')
   })
@@ -369,8 +369,8 @@ describe('config parsing', () => {
   })
 
   it('compares share identity case-insensitively, as SMB does', () => {
-    expect(shareIdentity({ host: 'NAS', share: 'Backups', basePath: '/CamStack/' })).toBe(
-      shareIdentity({ host: 'nas', share: 'backups', basePath: 'camstack' }),
+    expect(shareIdentity({ host: 'NAS', share: 'Backups', basePath: '/Dominevo/' })).toBe(
+      shareIdentity({ host: 'nas', share: 'backups', basePath: 'dominevo' }),
     )
   })
 })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../../device/device-type.js'
 import {
-  RECORDING_SOURCE_CAMSTACK,
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   RecordingAvailabilitySchema,
   RecordingManifestSchema,
   RecordingPlaybackSchema,
@@ -68,13 +68,13 @@ describe('recording cap', () => {
     )
   })
 
-  it('reserves the camstack source id for the recorder, and nobody else', () => {
-    expect(RECORDING_SOURCE_CAMSTACK).toBe('camstack')
-    expect(reservedSourceOwner('recording', RECORDING_SOURCE_CAMSTACK)).toBe(
-      RECORDING_SOURCE_CAMSTACK_ADDON,
+  it('reserves the dominevo source id for the recorder, and nobody else', () => {
+    expect(RECORDING_SOURCE_DOMINEVO).toBe('dominevo')
+    expect(reservedSourceOwner('recording', RECORDING_SOURCE_DOMINEVO)).toBe(
+      RECORDING_SOURCE_DOMINEVO_ADDON,
     )
     // Not reserved anywhere else, and no other id on this cap is reserved.
-    expect(reservedSourceOwner('videoclips', RECORDING_SOURCE_CAMSTACK)).toBeNull()
+    expect(reservedSourceOwner('videoclips', RECORDING_SOURCE_DOMINEVO)).toBeNull()
     expect(reservedSourceOwner('recording', 'native:reolink:onboard')).toBeNull()
   })
 

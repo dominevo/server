@@ -12,7 +12,7 @@
 /** How far from the top of the viewport an element must start to be considered. */
 export const DEBUG_LAYERS_TOP_PX = 120
 
-export const DEBUG_LAYERS_STORAGE_KEY = 'camstack.debugLayers'
+export const DEBUG_LAYERS_STORAGE_KEY = 'dominevo.debugLayers'
 
 /** The computed-style properties the classifier reads (a `CSSStyleDeclaration` satisfies it). */
 export interface StyleLike {
@@ -123,11 +123,11 @@ export function resolveDebugLayers(
 }
 
 /** Remembers the "no backdrop blur" experiment for the session, beside the mode flag. */
-export const DEBUG_NO_BLUR_STORAGE_KEY = 'camstack.debugLayers.noBlur'
+export const DEBUG_NO_BLUR_STORAGE_KEY = 'dominevo.debugLayers.noBlur'
 
 /** Remember the bisect switches that default ON; the stored value `0` means switched off. */
-export const DEBUG_OUTLINES_STORAGE_KEY = 'camstack.debugLayers.outlines'
-export const DEBUG_TOP_LAYER_STORAGE_KEY = 'camstack.debugLayers.topLayer'
+export const DEBUG_OUTLINES_STORAGE_KEY = 'dominevo.debugLayers.outlines'
+export const DEBUG_TOP_LAYER_STORAGE_KEY = 'dominevo.debugLayers.topLayer'
 
 /** Class on `<html>` while the experiment runs; the rule that uses it is in `index.css`. */
 export const DEBUG_NO_BLUR_CLASS = 'debug-no-backdrop-blur'

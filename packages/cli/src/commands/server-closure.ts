@@ -22,7 +22,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 
-const CAMSTACK_SCOPE_PREFIX = '@dominevo/'
+const DOMINEVO_SCOPE_PREFIX = '@dominevo/'
 
 export interface WorkspacePackage {
   readonly name: string
@@ -158,7 +158,7 @@ function walkClosure(
     const manifest = readPackageManifest(pkg.dir)
     if (manifest !== null) {
       for (const dep of depNames(manifest.raw, fields)) {
-        if (dep.startsWith(CAMSTACK_SCOPE_PREFIX) && workspace.has(dep)) visit(dep)
+        if (dep.startsWith(DOMINEVO_SCOPE_PREFIX) && workspace.has(dep)) visit(dep)
       }
     }
     ordered.push(pkg)
@@ -178,7 +178,7 @@ export function discoverServerClosure(workspaceRoot: string): ServerClosure {
   if (serverManifest === null) {
     throw new Error(
       `No parseable package.json at ${path.join('server/backend', 'package.json')} — ` +
-        'run `dominevo deploy-server` from the camstack-server workspace root.',
+        'run `dominevo deploy-server` from the dominevo-server workspace root.',
     )
   }
   const workspace = loadWorkspacePackages(workspaceRoot)
@@ -198,15 +198,15 @@ export function discoverServerClosure(workspaceRoot: string): ServerClosure {
  * public addon package of the workspace at `>=<its workspace version>`, the
  * same stamp `scripts/ci/stamp-requires.mjs` writes for a release, so the hub
  * judges a dev closure exactly like a published one. A package is an addon when
- * it declares `camstack.addons`.
+ * it declares `dominevo.addons`.
  */
 export function workspaceAddonMinimums(workspaceRoot: string): Readonly<Record<string, string>> {
   const minimums: Record<string, string> = {}
   for (const pkg of loadWorkspacePackages(workspaceRoot).values()) {
     const manifest = readPackageManifest(pkg.dir)
     if (manifest === null || manifest.raw['private'] === true) continue
-    const camstack = manifest.raw['camstack']
-    if (typeof camstack !== 'object' || camstack === null || !('addons' in camstack)) continue
+    const dominevo = manifest.raw['dominevo']
+    if (typeof dominevo !== 'object' || dominevo === null || !('addons' in dominevo)) continue
     minimums[manifest.name] = `>=${manifest.version}`
   }
   return minimums
@@ -224,7 +224,7 @@ export function withDevVersionPackageJson<T>(
   devVersion: string,
   intraSetNames: ReadonlySet<string>,
   fn: () => T,
-  /** Replaces `camstack.requires.addons` for the duration (the server of a dev closure). */
+  /** Replaces `dominevo.requires.addons` for the duration (the server of a dev closure). */
   requiresAddons?: Readonly<Record<string, string>>,
 ): T {
   const pkgJsonPath = path.join(pkgDir, 'package.json')
@@ -247,17 +247,17 @@ export function withDevVersionPackageJson<T>(
     manifest[field] = rewritten
   }
   if (requiresAddons !== undefined) {
-    const camstack = manifest['camstack']
+    const dominevo = manifest['dominevo']
     const base: Record<string, unknown> =
-      typeof camstack === 'object' && camstack !== null && !Array.isArray(camstack)
-        ? { ...camstack }
+      typeof dominevo === 'object' && dominevo !== null && !Array.isArray(dominevo)
+        ? { ...dominevo }
         : {}
     const requires = base['requires']
     const baseRequires: Record<string, unknown> =
       typeof requires === 'object' && requires !== null && !Array.isArray(requires)
         ? { ...requires }
         : {}
-    manifest['camstack'] = { ...base, requires: { ...baseRequires, addons: requiresAddons } }
+    manifest['dominevo'] = { ...base, requires: { ...baseRequires, addons: requiresAddons } }
   }
   fs.writeFileSync(pkgJsonPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8')
   try {

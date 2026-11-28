@@ -1,7 +1,7 @@
 // The ONE credential doorway for operator scripts (scripts/hub/hub.mjs is the other
 // face of it). A script never opens a token file of its own and never logs in with a
 // password: it asks for `resolveHubAuth()` and gets a bearer from the `dominevo login`
-// session in ~/.camstack/<host>_<port>.json, renewed automatically when it is about to
+// session in ~/.dominevo/<host>_<port>.json, renewed automatically when it is about to
 // expire (packages/develop/src/hub/session-refresh.ts). Nothing else is a credential
 // (D1101): no token flag, no token file, no environment token.
 //

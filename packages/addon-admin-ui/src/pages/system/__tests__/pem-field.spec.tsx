@@ -58,11 +58,11 @@ describe('PemField', () => {
     render(<Harness kind="certificate" />)
 
     fireEvent.change(screen.getByTestId('pem-certificate-file'), {
-      target: { files: [new File([CERT], 'camstack.local.pem')] },
+      target: { files: [new File([CERT], 'dominevo.local.pem')] },
     })
 
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(CERT))
-    expect(screen.getByTestId('pem-certificate-file-name')).toHaveTextContent('camstack.local.pem')
+    expect(screen.getByTestId('pem-certificate-file-name')).toHaveTextContent('dominevo.local.pem')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

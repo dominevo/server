@@ -15,7 +15,7 @@ import { ClipArtifactStore } from '../clips/clip-artifact-store.js'
 let root = ''
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'camstack-clip-store-'))
+  root = await mkdtemp(join(tmpdir(), 'dominevo-clip-store-'))
 })
 afterEach(async () => {
   await rm(root, { recursive: true, force: true })

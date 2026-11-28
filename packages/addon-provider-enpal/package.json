@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Enpal solar-box device-provider addon for Dominevo — PV, battery, grid, house and heat-pump readings from the box's own web-page channel, its local InfluxDB or its device page",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "enpal",
     "solar",
     "battery",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-enpal"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -31,7 +31,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Enpal Provider",
     "addons": [
       {

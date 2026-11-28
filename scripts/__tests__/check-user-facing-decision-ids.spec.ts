@@ -30,7 +30,7 @@ describe('what the guard flags', () => {
 
   it('flags a manifest description', () => {
     const src = JSON.stringify(
-      { camstack: { addons: [{ description: 'refused (D296).' }] } },
+      { dominevo: { addons: [{ description: 'refused (D296).' }] } },
       null,
       2,
     )

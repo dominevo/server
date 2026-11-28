@@ -1,6 +1,6 @@
 /**
  * Browse the LAN for agents over mDNS (D857): every agent publishes ONE
- * `_camstack-agent._tcp` service for its API port, paired or not. The hub lists
+ * `_dominevo-agent._tcp` service for its API port, paired or not. The hub lists
  * them so the operator picks an agent to pair instead of typing an address.
  *
  * The TXT record carries only public facts (node id, version, pairing state, and
@@ -72,7 +72,7 @@ export function agentsFromResponses(responses: readonly MdnsResponse[]): readonl
   return [...found.values()]
 }
 
-/** Listen for `_camstack-agent._tcp` for `timeoutMs`; never throws (no multicast = no agents). */
+/** Listen for `_dominevo-agent._tcp` for `timeoutMs`; never throws (no multicast = no agents). */
 export async function browseAgentsMdns(options: BrowseOptions): Promise<readonly MdnsAgent[]> {
   const responses: MdnsResponse[] = []
   const problem = (error: unknown): void =>

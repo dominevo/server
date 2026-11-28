@@ -15,7 +15,7 @@ import {
 
 let dir: string
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-hub-access-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-hub-access-'))
 })
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true })

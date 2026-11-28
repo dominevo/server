@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Waste collection schedules via the vendored HACS waste_collection_schedule Python core — full source catalog as calendar-source.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "waste",
     "calendar",
     "garbage"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-waste-collections"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -29,7 +29,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Waste Collection",
     "addons": [
       {

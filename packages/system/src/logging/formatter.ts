@@ -8,7 +8,7 @@
  *
  *   [Nest] 54994  - 04/20/2026, 12:45:53 AM     LOG [InstanceLoader] TrpcModule dependencies initialized +0ms
  *
- * Mapping for camstack — cluster-aware:
+ * Mapping for dominevo — cluster-aware:
  *   - `[Nest]` (brand bracket)   → `[<agent>/<addonId>]` so operators see
  *                                   at a glance which node emitted the line
  *                                   (matches the cluster topology)

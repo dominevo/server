@@ -1,6 +1,6 @@
 import { DeviceType, type DiscoveredChildDevice } from '@dominevo/types'
 import type { MatterNodeSnapshot } from './matter-controller.js'
-import { endpointLabel, mapMatterEndpointToCamStack } from './matter-cluster-mapping.js'
+import { endpointLabel, mapMatterEndpointToDominevo } from './matter-cluster-mapping.js'
 
 /**
  * Build one adoption candidate (a {@link DeviceType.Container}) per commissioned
@@ -20,7 +20,7 @@ export function buildMatterNodeCandidate(input: {
 
   const children: DiscoveredChildDevice[] = []
   for (const endpoint of node.endpoints) {
-    const mapping = mapMatterEndpointToCamStack(endpoint.clusterIds, {
+    const mapping = mapMatterEndpointToDominevo(endpoint.clusterIds, {
       deviceTypeIds: endpoint.deviceTypeIds ?? [],
       attributes: endpoint.attributes ?? [],
     })

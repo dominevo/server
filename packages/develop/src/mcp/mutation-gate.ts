@@ -38,7 +38,7 @@ export type AuditSink = (record: AuditRecord) => void
 
 /** Default sink: one JSON line on stderr (stdout belongs to the MCP wire). */
 export const stderrAudit: AuditSink = (record) => {
-  process.stderr.write(`[camstack-ops:audit] ${JSON.stringify(scrubValue(record))}\n`)
+  process.stderr.write(`[dominevo-ops:audit] ${JSON.stringify(scrubValue(record))}\n`)
 }
 
 /** Key-sorted JSON, so two spellings of the same arguments digest alike. */
@@ -87,7 +87,7 @@ export interface IssuedToken {
 }
 
 export const MUTATIONS_DISABLED_REASON =
-  'mutations are disabled: start the server with --allow-mutations (the camstack-ops entry in .mcp.json does not set it by default)'
+  'mutations are disabled: start the server with --allow-mutations (the dominevo-ops entry in .mcp.json does not set it by default)'
 
 export class MutationGate {
   private readonly outstanding = new Map<string, Outstanding>()

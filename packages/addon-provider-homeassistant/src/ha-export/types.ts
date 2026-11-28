@@ -4,14 +4,14 @@
  * Contract: `docs/superpowers/specs/2026-08-04-ha-native-export-design.md`.
  *
  * Everything in this file is a WIRE FORMAT. The custom component
- * (`camstack/homeassistant-component`) builds its entity registry from
+ * (`dominevo/homeassistant-component`) builds its entity registry from
  * `unique_id` and its component keys; changing either orphans every
  * entity in an operator's installation, taking its recorder history and
  * dashboard placement with it. Treat a rename here as a migration, not
  * an edit.
  *
  * Every identity in that format is keyed on the device's NUMERIC id —
- * `dev.ids[0]` / `entity_change.device_id` is `camstack-<deviceId>` and
+ * `dev.ids[0]` / `entity_change.device_id` is `dominevo-<deviceId>` and
  * `unique_id` is `<deviceId>_<entity>`, the same identity Alexa, HomeKit
  * and Google already export. `stableId` is provider-internal and appears
  * nowhere on this wire. The rule is built in one place, `topics.ts`
@@ -26,7 +26,7 @@ import type { ItemEntity } from './item-entities.js'
  * Home Assistant platforms the export can name.
  *
  * Naming one is not the same as the component BUILDING it: the component
- * announces the platforms it builds at `/api/camstack/version`, and
+ * announces the platforms it builds at `/api/dominevo/version`, and
  * `component-support.ts` negotiates. A platform emitted into an older
  * component is logged there and produces no entity, which is why every
  * native platform below has a degraded fallback — see
@@ -107,7 +107,7 @@ export interface HaComponent {
   /**
    * `number` bounds. Home Assistant's MQTT number defaults to
    * **min 1 / max 100 / step 1** when a discovery payload omits them, and
-   * those defaults are wrong for almost everything camstack writes: a cover
+   * those defaults are wrong for almost everything dominevo writes: a cover
    * cannot be closed (`position: 0` is below the default minimum), a
    * thermostat cannot be set below 1 °C or to 20.5, and a colour temperature
    * in mireds runs to 1000. They are emitted for every `number` this export
@@ -256,7 +256,7 @@ export interface EntityChangeMessage {
 
 /**
  * Liveness. The component marks every entity unavailable when these
- * stop, so this is the one source of truth for "camstack is alive" —
+ * stop, so this is the one source of truth for "dominevo is alive" —
  * there is deliberately no second availability signal to disagree with.
  */
 export interface HeartbeatMessage {

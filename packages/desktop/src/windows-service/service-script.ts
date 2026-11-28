@@ -17,8 +17,8 @@
  */
 import { buildWinswXml, type AgentServiceSpec, SERVICE_ID } from './winsw-config'
 
-export const SERVICE_EXE_NAME = 'camstack-agent.exe'
-export const SERVICE_XML_NAME = 'camstack-agent.xml'
+export const SERVICE_EXE_NAME = 'dominevo-agent.exe'
+export const SERVICE_XML_NAME = 'dominevo-agent.xml'
 
 /** Well-known SIDs: locale-independent, unlike the names "Administrators"/"SYSTEM". */
 const SID_ADMINISTRATORS = '*S-1-5-32-544'
@@ -27,10 +27,10 @@ const SID_SYSTEM = '*S-1-5-18'
 export interface ServiceLayout {
   /** `%ProgramData%\Dominevo` — holds only the last-action log. */
   readonly rootDir: string
-  /** `%ProgramData%\CamStack\service` — admin-only: WinSW exe, XML, logs. */
+  /** `%ProgramData%\Dominevo\service` — admin-only: WinSW exe, XML, logs. */
   readonly serviceDir: string
   /**
-   * `%ProgramData%\CamStack\agent-data` — the service's data dir, admin-only.
+   * `%ProgramData%\Dominevo\agent-data` — the service's data dir, admin-only.
    * It holds the addons the node runs, so a user must not be able to write it:
    * code in a user-writable directory executed as SYSTEM is a privilege
    * escalation. The user's own data dir is therefore never the service's.

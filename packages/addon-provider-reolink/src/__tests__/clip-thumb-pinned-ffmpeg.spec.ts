@@ -72,7 +72,7 @@ function fakeApi() {
 }
 
 async function serviceWith(resolveFfmpeg: () => Promise<string>) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-ffmpeg-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-ffmpeg-'))
   scratchDirs.push(dataDir)
   const api = fakeApi()
   const logger = createRecordingLogger()

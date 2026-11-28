@@ -147,7 +147,7 @@ function renderSection() {
 beforeEach(() => {
   vi.clearAllMocks()
   gtTruncated = false
-  localStorage.setItem('camstack_admin_token', 'tok')
+  localStorage.setItem('dominevo_admin_token', 'tok')
 })
 
 describe('Events → Debug → Tracking tapes', () => {

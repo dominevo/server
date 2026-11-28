@@ -64,7 +64,7 @@ export const MAX_MODELS = 8
 const ACTIVE_RUN_STATES: readonly string[] = ['draining', 'measuring', 'restoring']
 
 export const CONTRIBUTE_HOW: readonly string[] = [
-  'The measured medians belong in the Auto-tune latency table: docs/benchmarks/detector-latency.json and packages/types/src/pipeline/auto-tune/detector-performance.ts, changed together (detector-performance.spec.ts fails until they agree), in the camstack/server repository.',
+  'The measured medians belong in the Auto-tune latency table: docs/benchmarks/detector-latency.json and packages/types/src/pipeline/auto-tune/detector-performance.ts, changed together (detector-performance.spec.ts fails until they agree), in the dominevo/server repository.',
   'Use support_draft_pr with kind "benchmark", the column ("<hardwareClass>/<accelerator>") and these cells to get the branch plan and the `gh pr create` command.',
 ]
 

@@ -8,7 +8,7 @@ import {
 } from './capability-definition.js'
 
 /**
- * `device-export` — collection cap for addons that export camstack
+ * `device-export` — collection cap for addons that export dominevo
  * devices to external ecosystems (HomeAssistant via MQTT discovery,
  * HomeKit/HAP, Alexa Smart Home, …).
  *
@@ -135,7 +135,7 @@ const DeviceExportStatusSchema = z.object({
   setup: ExportSetupSchema.optional(),
 })
 
-const DeviceKindSchema = z.string() // camstack device kind (e.g. 'camera', 'switch')
+const DeviceKindSchema = z.string() // dominevo device kind (e.g. 'camera', 'switch')
 
 /**
  * EXPOSED NAME. What one instance calls a device on its platform, when it should not be the

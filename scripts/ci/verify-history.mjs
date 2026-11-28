@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * What the previous `verify:push` of the same base learned, read from
- * `~/.cache/camstack/verify-timings.jsonl` (override with `VERIFY_TIMINGS_FILE`).
+ * `~/.cache/dominevo/verify-timings.jsonl` (override with `VERIFY_TIMINGS_FILE`).
  *
  * The test stage starts the projects that failed last time first, so a fix that
  * did not work is seen in minutes instead of after the whole suite. The base is
@@ -19,7 +19,7 @@ import path from 'node:path'
 export function timingsFile(env) {
   const override = env.VERIFY_TIMINGS_FILE ?? ''
   return override === ''
-    ? path.join(homedir(), '.cache', 'camstack', 'verify-timings.jsonl')
+    ? path.join(homedir(), '.cache', 'dominevo', 'verify-timings.jsonl')
     : override
 }
 

@@ -23,7 +23,7 @@ import {
 import { createAgentService } from '../../agent-service.js'
 import type { AgentServiceDeps } from '../../agent-service.js'
 import {
-  type ICamstackAddon,
+  type IDominevoAddon,
   type AddonDeclaration,
   type AddonContext,
   type IMetricsProvider,
@@ -47,7 +47,7 @@ function actionIsAvailable(broker: ServiceBroker, actionName: string): boolean {
 }
 
 /** Minimal NativeMetricsAddon wrapper that captures the registered provider. */
-class TestNativeMetricsAddon implements ICamstackAddon {
+class TestNativeMetricsAddon implements IDominevoAddon {
   provider: NativeMetricsProvider | null = null
   private currentIntervalMs = 500
 
@@ -145,7 +145,7 @@ async function initAndCreateService(
     providers.set(capName, reg.provider)
     context.registerProvider(capName, reg.provider)
   }
-  const schema = createAddonService(addon as unknown as ICamstackAddon, declaration, { providers })
+  const schema = createAddonService(addon as unknown as IDominevoAddon, declaration, { providers })
   return { schema, providers }
 }
 
@@ -525,7 +525,7 @@ describe('Group 3: $hub API — every action', () => {
     hub.createService(createHubService(hubDeps))
     // `$hub.event` is gone — we wire the `$event-bus` wildcard subscriber
     // so the legacy `hubDeps.receivedEvents` / `hubDeps.storedEvents`
-    // arrays get populated when agents broadcast via `camstack.evt.*`.
+    // arrays get populated when agents broadcast via `dominevo.evt.*`.
     // Must happen before `broker.start()` so discovery propagates the
     // subscription.
     captureClusterEvents(hub, hubDeps)
@@ -1266,7 +1266,7 @@ describe('Group 8: Concurrent operations', () => {
 
   it('3 agents broadcast events simultaneously — all events received', async () => {
     // Updated from the legacy `$hub.event` fan-in. Each agent broadcasts
-    // on the `camstack.evt.*` channel; the wildcard subscriber installed
+    // on the `dominevo.evt.*` channel; the wildcard subscriber installed
     // by `createTestCluster` on the hub captures every event.
     cluster = createTestCluster(['agent-1', 'agent-2', 'agent-3'])
     await cluster.start()
@@ -1342,7 +1342,7 @@ describe('Group 8: Concurrent operations', () => {
       context.registerProvider(capName, reg.provider)
     }
     await new Promise((r) => setTimeout(r, 200))
-    const schema = createAddonService(addon as unknown as ICamstackAddon, METRICS_DECLARATION, {
+    const schema = createAddonService(addon as unknown as IDominevoAddon, METRICS_DECLARATION, {
       providers: capturedProviders,
     })
     agentBroker.createService(schema)

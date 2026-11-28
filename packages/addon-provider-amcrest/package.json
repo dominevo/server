@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config)",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "amcrest",
     "dahua",
     "cgi",
@@ -19,7 +19,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-amcrest"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -32,7 +32,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Amcrest Provider",
     "addons": [
       {

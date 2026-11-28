@@ -51,7 +51,7 @@ describe('split persistence', () => {
   })
   it('ignores a stored value that is not a usable split', () => {
     for (const bad of ['not json', '[1,2]', '[50,50,0]', '{"a":1}', '[10,10,10]']) {
-      window.localStorage.setItem('camstack.columns.k.3', bad)
+      window.localStorage.setItem('dominevo.columns.k.3', bad)
       expect(readStoredSplit('k', [15, 65, 20])).toEqual([15, 65, 20])
     }
   })

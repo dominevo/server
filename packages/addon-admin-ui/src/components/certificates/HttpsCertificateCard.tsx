@@ -72,7 +72,7 @@ export function HttpsCertificateCard(): ReactNode {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'camstack-ca.crt'
+    a.download = 'dominevo-ca.crt'
     a.click()
     URL.revokeObjectURL(url)
   }

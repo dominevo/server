@@ -21,7 +21,7 @@ function addon(capabilities: readonly string[]): Record<string, unknown> {
     version: '1.2.3',
     description: 'Demo addon for Dominevo',
     files: ['dist'],
-    camstack: {
+    dominevo: {
       displayName: 'Demo',
       addons: [
         {

@@ -1,4 +1,4 @@
-<!-- Hand-written 2026-09-26 (plan in the planning repo: superpowers/plans/2026-09-26-model-license-compliance.md, Task 2) in camstack/server hf/dominevo-models/. Edit it there, not on the Hub. -->
+<!-- Hand-written 2026-09-26 (plan in the planning repo: superpowers/plans/2026-09-26-model-license-compliance.md, Task 2) in dominevo/server hf/dominevo-models/. Edit it there, not on the Hub. -->
 
 # packageDetection/rfdetr-package: RF-DETR-M package detector
 
@@ -10,7 +10,7 @@
 | Code licence | Apache-2.0 |
 | **Weights licence** | Apache-2.0 ([`LICENSES/Apache-2.0.txt`](../../LICENSES/Apache-2.0.txt)) |
 | Training data | fine-tuning set not recorded (**unverified**) |
-| Dominevo modifications | fine-tuned to 2 classes at 576; exported to ONNX, OpenVINO IR and CoreML. `camstack-rfdetr-package.pth` is the training checkpoint the exports were made from |
+| Dominevo modifications | fine-tuned to 2 classes at 576; exported to ONNX, OpenVINO IR and CoreML. `dominevo-rfdetr-package.pth` is the training checkpoint the exports were made from |
 | Commercial use | permitted by Apache-2.0; fine-tuning data terms unverified |
 
 Dominevo redistributes the files in this folder; every change from the upstream is stated above. Converting a model does not change its licence. The collection statement is [`LICENSE`](../../LICENSE); every model's attribution is in [`THIRD_PARTY_MODELS.md`](../../THIRD_PARTY_MODELS.md).

@@ -128,7 +128,7 @@ const UNREADABLE_PROTECTION_REASON = (name: string): string =>
 const PackumentShape = z.looseObject({
   peerDependencies: z.record(z.string(), z.string()).optional(),
   engines: z.record(z.string(), z.string()).optional(),
-  camstack: z
+  dominevo: z
     .looseObject({
       addons: z
         .array(
@@ -177,7 +177,7 @@ async function compatibilityOf(
         unreadable: 'unexpected registry document',
       }
     }
-    const placements = (parsed.data.camstack?.addons ?? [])
+    const placements = (parsed.data.dominevo?.addons ?? [])
       .map((a) => a.execution?.placement)
       .filter((p): p is string => p !== undefined)
     return {

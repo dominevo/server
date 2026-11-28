@@ -1,4 +1,4 @@
-import type { CamStackTheme, DeepPartial } from './types'
+import type { DominevoTheme, DeepPartial } from './types'
 import { defaultTheme } from './defaults'
 
 function deepMerge<T extends object>(target: T, source: DeepPartial<T>): T {
@@ -25,7 +25,7 @@ function deepMerge<T extends object>(target: T, source: DeepPartial<T>): T {
   return result
 }
 
-export function createTheme(overrides?: DeepPartial<CamStackTheme>): CamStackTheme {
+export function createTheme(overrides?: DeepPartial<DominevoTheme>): DominevoTheme {
   if (!overrides) return structuredClone(defaultTheme)
   return deepMerge(structuredClone(defaultTheme), overrides)
 }

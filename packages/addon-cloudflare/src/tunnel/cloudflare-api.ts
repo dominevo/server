@@ -128,7 +128,7 @@ export class CloudflareApi {
    * Look up an existing tunnel by name. Returns the first non-deleted
    * match. Used by `enableCustom` to make tunnel creation idempotent —
    * a previous attempt that crashed mid-flow may have left a
-   * 'camstack' tunnel behind; this lets us reuse / delete-and-recreate
+   * 'dominevo' tunnel behind; this lets us reuse / delete-and-recreate
    * rather than failing with "tunnel with this name already exists".
    */
   async findTunnelByName(accountId: string, name: string): Promise<CloudflareTunnel | null> {
@@ -220,7 +220,7 @@ export class CloudflareApi {
 
   /**
    * List every cfd_tunnel in the account. Used by the cleanup action
-   * to find stale "camstack" tunnels left behind by a previous crash
+   * to find stale "dominevo" tunnels left behind by a previous crash
    * or an operator who manually re-created the tunnel from the
    * Cloudflare dashboard.
    */

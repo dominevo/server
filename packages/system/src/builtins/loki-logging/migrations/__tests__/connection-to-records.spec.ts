@@ -170,7 +170,7 @@ describe('loki-logging/2026-11-02-connection-to-records', () => {
           name: 'Loki',
           url: 'http://other',
           level: 'info',
-          job: 'camstack',
+          job: 'dominevo',
           extraLabels: '',
           tenantId: '',
           username: '',

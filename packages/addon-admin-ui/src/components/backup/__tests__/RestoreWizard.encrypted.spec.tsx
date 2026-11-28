@@ -76,7 +76,7 @@ describe('RestoreWizard — encrypted archives', () => {
     expect(submit.disabled).toBe(true)
     const field = screen.getByLabelText(/backup key/i) as HTMLInputElement
     expect(field.type).toBe('password')
-    fireEvent.change(field, { target: { value: 'camstack-backup-secret-v1:abc' } })
+    fireEvent.change(field, { target: { value: 'dominevo-backup-secret-v1:abc' } })
     expect(submit.disabled).toBe(false)
     await act(async () => {
       fireEvent.click(submit)
@@ -84,7 +84,7 @@ describe('RestoreWizard — encrypted archives', () => {
     expect(mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         backupId: 'enc',
-        backupSecretKey: 'camstack-backup-secret-v1:abc',
+        backupSecretKey: 'dominevo-backup-secret-v1:abc',
       }),
     )
   })

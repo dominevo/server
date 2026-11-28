@@ -101,8 +101,8 @@ describe('the shared fake settings store decodes JSON text like the real backend
   let backend: SqliteSettingsBackend
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-fake-parity-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-fake-parity-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
   })
 

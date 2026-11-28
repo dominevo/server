@@ -109,7 +109,7 @@ describe('ShmLockCanary transitions', () => {
       shmInode: () => '3769403373',
       readProcLocks: () => text.value,
     }
-    return { c: new ShmLockCanary({ dbPath: '/x/camstack.db', logger, deps }), lines }
+    return { c: new ShmLockCanary({ dbPath: '/x/dominevo.db', logger, deps }), lines }
   }
 
   it('logs held once, a loss once at WARN, a recovery once — never a heartbeat', () => {
@@ -132,7 +132,7 @@ describe('ShmLockCanary transitions', () => {
   it('on Linux a failed look is a WARN naming the error, not "cannot look here"', () => {
     const { logger, lines } = makeLogger()
     const c = new ShmLockCanary({
-      dbPath: '/x/camstack.db',
+      dbPath: '/x/dominevo.db',
       logger,
       deps: {
         platform: 'linux',
@@ -174,7 +174,7 @@ describe.skipIf(!onLinux)('ShmLockCanary over the real kernel (Linux)', () => {
   it('sees the lock a live WAL connection holds — and sees it vanish after one closeSync on the -shm', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'shm-canary-'))
     dirs.push(dir)
-    const dbPath = path.join(dir, 'camstack.db')
+    const dbPath = path.join(dir, 'dominevo.db')
     const db = new Database(dbPath)
     dbs.push(db)
     db.pragma('journal_mode = WAL')

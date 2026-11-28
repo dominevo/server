@@ -58,7 +58,7 @@ const SWIPE_HINT_PEEK_PX = 24
 const SWIPE_HINT_DELAY_MS = 600
 const SWIPE_HINT_HOLD_MS = 700
 /** Set once the hint has played in this browser. */
-const SWIPE_HINT_STORAGE_KEY = 'camstack.swipe-actions.hint-seen'
+const SWIPE_HINT_STORAGE_KEY = 'dominevo.swipe-actions.hint-seen'
 
 /** Storage can be blocked or absent; then the hint simply does not play. */
 function claimSwipeHint(): boolean {

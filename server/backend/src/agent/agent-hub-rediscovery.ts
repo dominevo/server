@@ -3,7 +3,7 @@
  *
  * Pairing records the hub's address AND its announced identity (`hubId`,
  * random, generated once on the hub). If the address is ever missing, the
- * agent browses `_camstack._tcp` and adopts the one hub announcing that exact
+ * agent browses `_dominevo._tcp` and adopts the one hub announcing that exact
  * id - never another hub on the same LAN, never a hub announcing none. The
  * address is persisted only after that hub answers a membership query the
  * pinned CA verifies (the id itself is public). The next boot then dials it.

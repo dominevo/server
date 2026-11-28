@@ -13,14 +13,14 @@ const noop = async () => {
 
 export const Hero = () => (
   <Frame>
-    <LoginForm serverUrl="https://hub.camstack.local:8443" onLogin={noop} />
+    <LoginForm serverUrl="https://hub.dominevo.local:8443" onLogin={noop} />
   </Frame>
 )
 
 export const WithError = () => (
   <Frame>
     <LoginForm
-      serverUrl="https://hub.camstack.local:8443"
+      serverUrl="https://hub.dominevo.local:8443"
       error="Invalid username or password."
       onLogin={noop}
     />

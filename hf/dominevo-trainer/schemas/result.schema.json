@@ -519,7 +519,7 @@
       "type": "object"
     }
   },
-  "$id": "camstack.training-result/v1",
+  "$id": "dominevo.training-result/v1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "A succeeded result carries every block; a failed one the error and whatever was known.",
@@ -639,7 +639,7 @@
       "type": "string"
     },
     "schema": {
-      "const": "camstack.training-result/v1",
+      "const": "dominevo.training-result/v1",
       "title": "Schema",
       "type": "string"
     },

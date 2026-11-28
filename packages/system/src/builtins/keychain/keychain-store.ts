@@ -1,7 +1,7 @@
 /**
  * The keychain's three tables, behind the `settings-store` door (D44) — the
  * same database file as every other collection, which is the point: what a
- * stray copy of `camstack.db` holds of them is ciphertext, wrapped key material
+ * stray copy of `dominevo.db` holds of them is ciphertext, wrapped key material
  * and an audit trail, never a value.
  *
  * The repository takes a narrow door port rather than the whole tRPC client so

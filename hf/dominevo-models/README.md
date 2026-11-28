@@ -1,6 +1,6 @@
 ---
 license: other
-license_name: camstack-models-collection
+license_name: dominevo-models-collection
 license_link: LICENSE
 tags:
   - onnx
@@ -12,7 +12,7 @@ tags:
 library_name: onnx
 ---
 
-<!-- Tracked in camstack/server as hf/dominevo-models/README.md; edit it there, not on the Hub. The table between the GENERATED markers is written by scripts/gen-model-licenses.ts from the catalog licence records (D661) — run `npm run models:notices`; everything else is hand-written. -->
+<!-- Tracked in dominevo/server as hf/dominevo-models/README.md; edit it there, not on the Hub. The table between the GENERATED markers is written by scripts/gen-model-licenses.ts from the catalog licence records (D661) — run `npm run models:notices`; everything else is hand-written. -->
 
 # Dominevo model mirror
 

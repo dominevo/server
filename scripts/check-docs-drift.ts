@@ -166,7 +166,7 @@ function collectDocs(): string[] {
 /**
  * The repository's skills (`.claude/skills/**`) are prose that names paths
  * like any doc — and they rotted unseen, because `.claude` is excluded above
- * (it also holds agent worktrees). `add-capability`'s (now `camstack-capability`) "Ship it" section went
+ * (it also holds agent worktrees). `add-capability`'s (now `dominevo-capability`) "Ship it" section went
  * stale exactly this way. Walked explicitly, worktrees never reached.
  */
 function skillDocs(): string[] {
@@ -249,7 +249,7 @@ function extractPathRefs(doc: string, body: string): PathRef[] {
 /**
  * Paths of every registered git SUBMODULE, with a trailing slash.
  *
- * A submodule is a gitlink: `git ls-files` reports the mount point (`camstack`)
+ * A submodule is a gitlink: `git ls-files` reports the mount point (`dominevo`)
  * and nothing below it, so every path inside one has always fallen through to
  * the `fs.existsSync` arm. That arm answers a question about the CHECKOUT, not
  * about the documentation — and the two environments disagree. A developer's
@@ -307,7 +307,7 @@ const BUILD_OUTPUT_SEGMENTS: readonly string[] = ['dist', 'build']
 /**
  * A reference resolves if it is a tracked file, a tracked directory prefix, a
  * glob with at least one match, a path inside a registered submodule, a path
- * into build output, or simply present on disk (`camstack-data/` paths are
+ * into build output, or simply present on disk (`dominevo-data/` paths are
  * git-ignored but real and worth documenting).
  */
 function resolves(ref: string, tracked: ReadonlySet<string>): boolean {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { agentsFromResponses } from '../agent-browse.js'
 import type { MdnsResponse } from '../mdns-browse.js'
 
-const service = '_camstack-agent._tcp.local'
+const service = '_dominevo-agent._tcp.local'
 
 function response(
   instance: string,
@@ -25,13 +25,13 @@ function response(
 describe('agentsFromResponses', () => {
   it('lists an unpaired and a paired agent with their state, version and fingerprint', () => {
     const agents = agentsFromResponses([
-      response('camstack-agent-agent-a', [
+      response('dominevo-agent-agent-a', [
         'nodeId=agent-a',
         'state=unpaired',
         'version=1.2.3',
         'name=garage-arm64',
       ]),
-      response('camstack-agent-mac', ['nodeId=mac', 'state=paired', 'fp=0123456789abcdef'], {
+      response('dominevo-agent-mac', ['nodeId=mac', 'state=paired', 'fp=0123456789abcdef'], {
         from: '192.168.1.31',
         port: 4445,
       }),

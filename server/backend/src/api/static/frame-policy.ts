@@ -16,7 +16,7 @@
  *
  *  - the admin UI frames the viewer (`/viewer`), same origin by construction;
  *  - Home Assistant frames the admin UI and the viewer's embed through a
- *    relay on ITS OWN origin (`https://<ha>/api/camstack/p/<grant>/…`, see
+ *    relay on ITS OWN origin (`https://<ha>/api/dominevo/p/<grant>/…`, see
  *    `spa-mount.ts`). The relay forwards this header unchanged and the
  *    browser evaluates `'self'` against the document's origin — Home
  *    Assistant's — so the relayed frame is allowed exactly because it is

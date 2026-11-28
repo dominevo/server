@@ -1,5 +1,5 @@
 import type { ServiceSchema, Context } from 'moleculer'
-import type { ICamstackAddon, AddonDeclaration } from '@dominevo/types'
+import type { IDominevoAddon, AddonDeclaration } from '@dominevo/types'
 import { deserializeTypedArrays } from './typed-array-serde.js'
 import { capBareAction } from '../transport/cap-action-name.js'
 
@@ -65,7 +65,7 @@ function normalizeCapability(
 }
 
 /**
- * Wrap an ICamstackAddon as a Moleculer ServiceSchema.
+ * Wrap an IDominevoAddon as a Moleculer ServiceSchema.
  *
  * Methods for each capability are resolved in this order:
  * 1. `declaration.capabilities[].methods` from package.json
@@ -79,7 +79,7 @@ function normalizeCapability(
  * singleton provider calls `broker.call('<addonId>.settings.<method>')`.
  */
 function createAddonService(
-  addon: ICamstackAddon,
+  addon: IDominevoAddon,
   declaration: AddonDeclaration,
   options?: {
     readonly methodResolver?: MethodResolver
@@ -180,7 +180,7 @@ function createAddonService(
 
   // ── Auto-expose three-level settings actions ──────────────────────
   //
-  // Every addon that implements the settings methods on ICamstackAddon
+  // Every addon that implements the settings methods on IDominevoAddon
   // gets them exposed under a `settings.*` namespace so the hub's
   // addon-settings singleton provider can call them on remote nodes via
   // `broker.call('<addonId>.settings.<method>', params, { nodeID })`.
@@ -300,7 +300,7 @@ interface SettingsUpdateParams {
  * or throws.
  */
 function addSettingsActions(
-  addon: ICamstackAddon,
+  addon: IDominevoAddon,
   actions: Record<string, { handler: (ctx: Context) => Promise<unknown> }>,
 ): void {
   if (typeof addon.getDeviceSettings === 'function') {

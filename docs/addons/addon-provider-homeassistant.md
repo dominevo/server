@@ -21,7 +21,7 @@ history and its dashboard placement, with nothing in any log.
    is its slug). Derived from the NUMERIC device id, never from `stableId`:
    `(addonId, stableId)` is the addon-facing identity and this export was the
    only place it left the hub. Alexa (`endpointId`), HomeKit
-   (`camstack:camera:<deviceId>`) and Google (`id`) all key on the number; this
+   (`dominevo:camera:<deviceId>`) and Google (`id`) all key on the number; this
    is the fourth export aligning with the other three.
 2. **The component key** — `<platform>-<entity-kebab>`. The component computes
    its entity's identity as `<device_id>_<component_key>`, so the key is as
@@ -29,10 +29,10 @@ history and its dashboard placement, with nothing in any log.
 3. **The topics** — built only in `src/ha-export/topics.ts`. Never derive one by
    editing another; the previous exporter did (`stateTopic.replace(…)`) and it
    broke the moment two components had different layouts.
-4. **`device_id` / `dev.ids[0]`** — `camstack-<deviceId>`, built ONLY by
+4. **`device_id` / `dev.ids[0]`** — `dominevo-<deviceId>`, built ONLY by
    `deviceKeyFor`. Changing it makes HA create a second device and orphan every
    entity on the first. A synthetic device has no numeric id and is the one
-   documented exception: `camstack-<syntheticId>`, via `syntheticDeviceKeyFor`.
+   documented exception: `dominevo-<syntheticId>`, via `syntheticDeviceKeyFor`.
 
 **The claim that used to justify (1) and (4) — "numeric ids are reallocated by a
 re-sync" — is false.** `allocateNextDeviceId`
@@ -42,8 +42,8 @@ re-issued, so the worst case after a re-adoption is an ORPHANED entity, never a
 mis-addressed one — the same worst case a changed `stableId` already had. Do not
 reinstate it.
 
-**The component composes the key in exactly one place**, `CamStackDevice.device_key`
-(`custom_components/camstack/coordinator.py`), and only because the camera entity
+**The component composes the key in exactly one place**, `DominevoDevice.device_key`
+(`custom_components/dominevo/coordinator.py`), and only because the camera entity
 comes from the export MEMBERSHIP, which carries no `dev.ids[0]`. Every pushed
 entity takes the key verbatim off the wire. The two compositions are pinned to the
 same literal by `__tests__/entity-catalog.spec.ts` ("the cross-side identity
@@ -281,7 +281,7 @@ still with no default branch ([D48](../../docs/decisions/adr-0048.md)).
 
 `homeassistant-export` also exports actions as `button` entities and
 notification targets as `notify` entities, on ONE synthetic device
-(`ha-export/exported-entities.ts`). Neither is a camstack device, so nothing
+(`ha-export/exported-entities.ts`). Neither is a dominevo device, so nothing
 touches the device registry. A button press runs `actions.run`; a `notify`
 message goes through `notification-output.send`. `notify` is a platform the
 custom component must BUILD: it is negotiated like the others

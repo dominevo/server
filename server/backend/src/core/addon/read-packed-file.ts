@@ -30,7 +30,7 @@ export function isPackedChangelogPath(entry: string): boolean {
  * `CHANGELOG.md`. Throws when `tar` itself fails.
  */
 export async function readPackedChangelog(tgz: Buffer): Promise<string | null> {
-  const tmpFile = path.join(os.tmpdir(), `camstack-docs-${randomUUID()}.tgz`)
+  const tmpFile = path.join(os.tmpdir(), `dominevo-docs-${randomUUID()}.tgz`)
   fs.writeFileSync(tmpFile, tgz)
   try {
     const listed = await execFileAsync('tar', ['-tzf', tmpFile], {

@@ -1,5 +1,5 @@
 /**
- * What an addon version declares it needs (`camstack.requires`, D989), judged
+ * What an addon version declares it needs (`dominevo.requires`, D989), judged
  * against what this node runs. The declaration is read from the registry's
  * version document of the TARGET; an unreadable or absent block is "declares
  * nothing", an unreadable running server is "unknown", which never passes.
@@ -15,13 +15,13 @@ import {
 import { readInstalledAddonVersions } from './installed-addon-versions.js'
 import { resolveHubClosurePackageDir } from './package-dir-utils.js'
 
-/** `camstack.requires` of one registry version document; `undefined` when it declares none. */
+/** `dominevo.requires` of one registry version document; `undefined` when it declares none. */
 export function requiresOfVersionDoc(
   doc: Readonly<Record<string, unknown>>,
 ): PackageRequires | undefined {
-  const camstack = doc['camstack']
-  if (typeof camstack !== 'object' || camstack === null) return undefined
-  const parsed = PackageRequiresSchema.safeParse((camstack as Record<string, unknown>)['requires'])
+  const dominevo = doc['dominevo']
+  if (typeof dominevo !== 'object' || dominevo === null) return undefined
+  const parsed = PackageRequiresSchema.safeParse((dominevo as Record<string, unknown>)['requires'])
   return parsed.success ? parsed.data : undefined
 }
 
@@ -67,9 +67,9 @@ export function readRunningServerAddonMinimums(): Readonly<Record<string, string
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'))
     if (typeof raw !== 'object' || raw === null) return {}
-    const camstack: unknown = Reflect.get(raw, 'camstack')
-    if (typeof camstack !== 'object' || camstack === null) return {}
-    const parsed = PackageRequiresSchema.safeParse(Reflect.get(camstack, 'requires'))
+    const dominevo: unknown = Reflect.get(raw, 'dominevo')
+    if (typeof dominevo !== 'object' || dominevo === null) return {}
+    const parsed = PackageRequiresSchema.safeParse(Reflect.get(dominevo, 'requires'))
     return parsed.success ? (parsed.data.addons ?? {}) : {}
   } catch {
     return {}

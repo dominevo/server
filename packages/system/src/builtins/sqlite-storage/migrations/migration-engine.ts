@@ -6,7 +6,7 @@
  * drives, per file: read what is pending, take the pre-migration snapshot, apply
  * each migration in its own transaction. The per-file work is
  * `migration-pass.ts`, executed where the connection lives (here for
- * `camstack.db`, in the file-host worker for `events.db` and `history.db`); this
+ * `dominevo.db`, in the file-host worker for `events.db` and `history.db`); this
  * class holds what is NOT per file: the boot id, the hold, the snapshotter, the
  * statuses that order one file's migrations after another's, and the log lines.
  *
@@ -796,7 +796,7 @@ export class MigrationOwnerRefusal extends Error {
   }
 }
 
-/** The database file an owner migration's ledger row lives in: its store, else `camstack.db`. */
+/** The database file an owner migration's ledger row lives in: its store, else `dominevo.db`. */
 function ledgerFileOf(meta: MigrationMeta): DataStoreDatabase {
   return databaseOfStore(meta.store) ?? 'settings'
 }

@@ -41,7 +41,7 @@
 export type DesktopProduct = 'node' | 'viewer'
 
 /** `extraMetadata.name` in `electron-builder.viewer.json`. */
-export const VIEWER_APP_NAME = 'camstack-viewer'
+export const VIEWER_APP_NAME = 'dominevo-viewer'
 
 /** `extraMetadata.productName` in `electron-builder.viewer.json`. */
 export const VIEWER_PRODUCT_NAME = 'Dominevo Viewer'

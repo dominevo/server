@@ -33,7 +33,7 @@ function readSource(id: string): Buffer | null {
  */
 export function bundleModulesManifest(): Plugin {
   return {
-    name: 'camstack-bundle-modules-manifest',
+    name: 'dominevo-bundle-modules-manifest',
     generateBundle(_options, bundle) {
       const modules: Record<string, string> = {}
       for (const output of Object.values(bundle)) {

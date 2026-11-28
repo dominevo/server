@@ -14,7 +14,7 @@
  * not `generated/capability-router-map`, which re-exports all 266 capabilities)
  * so this entry's runtime graph stays small.
  *
- * See memory: camstack_runner_ram_and_build_rootcause.
+ * See memory: dominevo_runner_ram_and_build_rootcause.
  */
 
 // --- Addon-authoring surface (BaseAddon + the admin-ui capability) ---
@@ -24,8 +24,8 @@ export {
   findMigrationsBlocked,
 } from './addon/migrations-blocked-error.js'
 export { MIGRATION_API_VERSION } from './migrations/api/migration-api-version.js'
-export { ErrorI18nPayloadSchema, readErrorI18n } from './i18n/camstack-error.js'
-export type { ErrorI18nPayload } from './i18n/camstack-error.js'
+export { ErrorI18nPayloadSchema, readErrorI18n } from './i18n/dominevo-error.js'
+export type { ErrorI18nPayload } from './i18n/dominevo-error.js'
 export { commandOrigin, nodePin, readCommandOrigin, readNodePin } from './cap-call-context.js'
 export type { CommandOriginRequestOptions } from './cap-call-context.js'
 export {
@@ -151,7 +151,7 @@ export { DEVICE_SCOPED_CAPS, isDeviceScopedCap } from './generated/device-scoped
 export type {
   AddonDeclaration,
   AddonInitResult,
-  ICamstackAddon,
+  IDominevoAddon,
   ProviderRegistration,
 } from './interfaces/addon.js'
 export { CALLER_USERNAME_HEADER, DATAPLANE_SECRET_HEADER } from './interfaces/addon-data-plane.js'

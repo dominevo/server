@@ -91,7 +91,7 @@ const OLD = {
   emailPushPort: 2525,
   emailPushDomain: 'cams.home',
   emailPushRequireAuth: true,
-  emailPushAuthUsername: 'camstack-ab12cd34',
+  emailPushAuthUsername: 'dominevo-ab12cd34',
   emailPushAuthPassword: 'pw-secret',
   ...MARK,
 }
@@ -109,7 +109,7 @@ describe('email push -> mailbox migration', () => {
         port: 2525,
         domain: 'cams.home',
         requireAuth: true,
-        username: 'camstack-ab12cd34',
+        username: 'dominevo-ab12cd34',
         password: 'pw-secret',
       },
     ])

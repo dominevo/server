@@ -82,17 +82,17 @@ export function findCatalogLiterals(file: string, source: string): readonly Cata
 }
 
 interface PackageManifest {
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly addons?: readonly {
       readonly capabilities?: readonly (string | { readonly name?: string })[]
     }[]
   }
 }
 
-/** Capability names declared by `camstack.addons[].capabilities` of one manifest. */
+/** Capability names declared by `dominevo.addons[].capabilities` of one manifest. */
 export function declaredCapabilitiesOf(manifest: PackageManifest): readonly string[] {
   const names: string[] = []
-  for (const addon of manifest.camstack?.addons ?? []) {
+  for (const addon of manifest.dominevo?.addons ?? []) {
     for (const cap of addon.capabilities ?? []) {
       const name = typeof cap === 'string' ? cap : cap.name
       if (name !== undefined && name.length > 0) names.push(name)

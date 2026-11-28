@@ -34,7 +34,7 @@ export {
 export {
   copyDirRecursive,
   ensureDir,
-  stripCamstackDeps,
+  stripDominevoDeps,
   copyExtraFileDirs,
   installPackageFromNpm,
   isSourceNewer,

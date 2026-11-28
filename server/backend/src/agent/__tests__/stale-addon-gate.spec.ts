@@ -200,7 +200,7 @@ describe('readPackageRequires reads the real package.json', () => {
   }
 
   it('returns the declared requires', () => {
-    const dir = dirWith(JSON.stringify({ camstack: { requires: { server: '>=1.2.0' } } }))
+    const dir = dirWith(JSON.stringify({ dominevo: { requires: { server: '>=1.2.0' } } }))
     expect(readPackageRequires(dir)).toEqual({ server: '>=1.2.0' })
   })
 
@@ -212,7 +212,7 @@ describe('readPackageRequires reads the real package.json', () => {
     for (const dir of [
       dirWith(null),
       dirWith('{ not json'),
-      dirWith(JSON.stringify({ camstack: { requires: { server: 'latest' } } })),
+      dirWith(JSON.stringify({ dominevo: { requires: { server: 'latest' } } })),
     ]) {
       expect(isUnreadableRequires(readPackageRequires(dir))).toBe(true)
     }

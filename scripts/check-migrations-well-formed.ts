@@ -142,10 +142,10 @@ function sourcesCall(dir: string, needle: string): boolean {
 
 function manifestIds(pkgDir: string): readonly string[] {
   const pkg: unknown = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8'))
-  const camstack =
-    typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'camstack') : undefined
+  const dominevo =
+    typeof pkg === 'object' && pkg !== null ? Reflect.get(pkg, 'dominevo') : undefined
   const addons: unknown =
-    typeof camstack === 'object' && camstack !== null ? Reflect.get(camstack, 'addons') : undefined
+    typeof dominevo === 'object' && dominevo !== null ? Reflect.get(dominevo, 'addons') : undefined
   if (!Array.isArray(addons)) return []
   return addons.flatMap((addon: unknown) => {
     const id = stringField(addon, 'id')

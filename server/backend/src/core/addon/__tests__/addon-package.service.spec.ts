@@ -21,17 +21,17 @@ describe('system package identity', () => {
     expect(isFrameworkPackage('@dominevo/addon-pipeline')).toBe(false)
   })
 
-  it('only @dominevo/server/system declares camstack.system:true', () => {
+  it('only @dominevo/server/system declares dominevo.system:true', () => {
     const pkgs = ['types', 'sdk']
     for (const p of pkgs) {
       const m = JSON.parse(
         readFileSync(resolve(MONOREPO_ROOT, `packages/${p}/package.json`), 'utf8'),
-      ) as Record<string, unknown> & { camstack?: { system?: unknown } }
-      expect(m.camstack?.system, p).toBe(false)
+      ) as Record<string, unknown> & { dominevo?: { system?: unknown } }
+      expect(m.dominevo?.system, p).toBe(false)
     }
     const sys = JSON.parse(
       readFileSync(resolve(MONOREPO_ROOT, 'packages/system/package.json'), 'utf8'),
-    ) as Record<string, unknown> & { camstack?: { system?: unknown } }
-    expect(sys.camstack?.system).toBe(true)
+    ) as Record<string, unknown> & { dominevo?: { system?: unknown } }
+    expect(sys.dominevo?.system).toBe(true)
   })
 })

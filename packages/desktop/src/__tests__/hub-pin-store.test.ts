@@ -16,14 +16,14 @@ const FP = 'sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 
 describe('normalizeHubOrigin', () => {
   it('keeps an explicit scheme, port and drops the path', () => {
-    expect(normalizeHubOrigin('https://192.168.10.9:4443/viewer/camstack/')).toBe(
+    expect(normalizeHubOrigin('https://192.168.10.9:4443/viewer/dominevo/')).toBe(
       'https://192.168.10.9:4443',
     )
     expect(normalizeHubOrigin('http://hub.local:4480')).toBe('http://hub.local:4480')
   })
 
   it('defaults a bare host to https', () => {
-    expect(normalizeHubOrigin('camstack.example.top')).toBe('https://camstack.example.top')
+    expect(normalizeHubOrigin('dominevo.example.top')).toBe('https://dominevo.example.top')
   })
 
   it('rejects anything that is not a usable http(s) address', () => {
@@ -49,7 +49,7 @@ describe('hub identity', () => {
   })
 
   it('builds the viewer and probe URLs off the same origin', () => {
-    expect(viewerUrlForOrigin('https://h:4443')).toBe('https://h:4443/viewer/camstack/')
+    expect(viewerUrlForOrigin('https://h:4443')).toBe('https://h:4443/viewer/dominevo/')
     expect(healthUrlForOrigin('https://h:4443')).toBe('https://h:4443/health')
   })
 })

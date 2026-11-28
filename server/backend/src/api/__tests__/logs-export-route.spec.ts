@@ -132,7 +132,7 @@ describe('GET /api/logs/export', () => {
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toContain('application/x-ndjson')
     expect(res.headers['content-disposition']).toMatch(
-      /attachment; filename="camstack-logs-.*\.ndjson"/,
+      /attachment; filename="dominevo-logs-.*\.ndjson"/,
     )
     expect(reads[0]).toMatchObject({ since: NOW - 6 * 60 * MIN, until: NOW })
     expect(reads[0]?.deviceId).toBeUndefined()
@@ -171,9 +171,9 @@ describe('GET /api/logs/export', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toBe('application/zip')
-    expect(res.headers['content-disposition']).toMatch(/filename="camstack-logs-.*\.zip"/)
+    expect(res.headers['content-disposition']).toMatch(/filename="dominevo-logs-.*\.zip"/)
     const entry = unzipSingle(res.rawPayload)
-    expect(entry.name).toMatch(/^camstack-logs-.*\.ndjson$/)
+    expect(entry.name).toMatch(/^dominevo-logs-.*\.ndjson$/)
     expect(entry.text).toBe(plain.body)
     expect(entry.crc).toBe(zlib.crc32(Buffer.from(plain.body, 'utf8')))
     expect(logged[1]?.meta).toMatchObject({ status: 'completed', zip: true })

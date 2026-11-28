@@ -92,7 +92,7 @@ const BulkRecordSchema = z.object({
  * The database FILES one `sqlite-settings` engine process owns (D851).
  * Closed on purpose: a file is a thing the engine opens, backs up and gives a
  * serving thread, so a new one is a code change, never a string a caller
- * invents. `settings` is `camstack.db` and the default for every collection
+ * invents. `settings` is `dominevo.db` and the default for every collection
  * that names no file.
  */
 const DataStoreDatabaseSchema = z.enum(['settings', 'events', 'history'])

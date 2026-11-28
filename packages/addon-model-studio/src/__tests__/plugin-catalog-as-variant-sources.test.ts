@@ -22,7 +22,7 @@ function modelEntry(
     name: id,
     description: id,
     formats: {
-      [format]: { url: `camstack-local://${id}/artifact`, sizeMB, runtimes: ['python'] },
+      [format]: { url: `dominevo-local://${id}/artifact`, sizeMB, runtimes: ['python'] },
     },
     inputSize: { width: 320, height: 320 },
     labels: [],

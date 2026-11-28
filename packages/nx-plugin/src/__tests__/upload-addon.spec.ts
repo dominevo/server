@@ -9,7 +9,7 @@ describe('uploadAddon', () => {
   let tarball: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-upload-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-upload-'))
     tarball = path.join(tmpDir, 'fake-addon.tgz')
     fs.writeFileSync(tarball, 'not-a-real-tarball-but-bytes')
   })

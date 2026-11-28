@@ -811,7 +811,7 @@ describe('review fixes: owner identity, finish re-checks, declare failure, preco
           mkdirSync(path.join(addonsDir, dir), { recursive: true })
           writeFileSync(
             path.join(addonsDir, dir, 'package.json'),
-            JSON.stringify({ camstack: { addons } }),
+            JSON.stringify({ dominevo: { addons } }),
           )
         }
         writeManifest('@dominevo/provider-ha', [

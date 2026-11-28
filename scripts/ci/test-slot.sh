@@ -34,11 +34,11 @@
 #
 # Env:
 #   DOMINEVO_TEST_SLOTS     number of slots (default 2)
-#   DOMINEVO_TEST_SLOT_DIR  slot directory (default /tmp/camstack-test-slots)
+#   DOMINEVO_TEST_SLOT_DIR  slot directory (default /tmp/dominevo-test-slots)
 #   DOMINEVO_TEST_SLOT_POLL seconds between attempts (default 2)
 set -uo pipefail
 
-SLOT_DIR="${DOMINEVO_TEST_SLOT_DIR:-/tmp/camstack-test-slots}"
+SLOT_DIR="${DOMINEVO_TEST_SLOT_DIR:-/tmp/dominevo-test-slots}"
 SLOTS="${DOMINEVO_TEST_SLOTS:-2}"
 POLL="${DOMINEVO_TEST_SLOT_POLL:-2}"
 AGENT_MAX_WORKERS=3

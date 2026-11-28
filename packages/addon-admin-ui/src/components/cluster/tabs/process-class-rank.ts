@@ -6,7 +6,7 @@
  * A-Z order tells an operator nothing. This rank is severity, worst first, so
  * ascending puts the processes that need attention at the top.
  *
- * `system` outranks `managed` because a camstack-shaped command the cluster
+ * `system` outranks `managed` because a dominevo-shaped command the cluster
  * does not manage is the more interesting row of the two; `root` is last
  * because a supervisor is never the problem being hunted.
  */

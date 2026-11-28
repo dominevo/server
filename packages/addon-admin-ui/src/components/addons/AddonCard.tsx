@@ -125,7 +125,7 @@ export interface AddonListItem {
 /**
  * Try the addon's bundled SVG (`/api/addon-assets/<addonId>/<icon>`) first
  * — that's what `addon-provider-{reolink,hikvision,rtsp,onvif,…}`
- * already ship via `package.json -> camstack.addons[].icon`. Fall back to
+ * already ship via `package.json -> dominevo.addons[].icon`. Fall back to
  * a lucide glyph (Package for bundles, Puzzle for singles) when the asset
  * 404s, which keeps every addon row rendering even before icons are
  * authored for the new packages.
@@ -330,7 +330,7 @@ export interface BundleGroup {
   version: string
   installSource?: 'npm' | 'local' | 'upload'
   /**
-   * Optional metadata from the package manifest's `camstack.bundle` field
+   * Optional metadata from the package manifest's `dominevo.bundle` field
    * (Phase C of bundles refactor). When present, the bundle card uses
    * `bundle.displayName` as its header and renders the description in
    * the expanded body. Single-entry packages and multi-entry packages
@@ -496,7 +496,7 @@ export function AddonCard({
   const displayPkgName = bundle?.packageName ?? manifest.packageName
   const displayVersion = bundle?.version ?? manifest.packageVersion ?? manifest.version
   const displayInstallSource = bundle?.installSource ?? addon.installSource
-  // Prefer the manifest's `camstack.bundle.description` (operator-curated)
+  // Prefer the manifest's `dominevo.bundle.description` (operator-curated)
   // over the first child addon's individual description for bundles.
   const displayDescription = bundle
     ? (bundle.bundle?.description ?? bundle.addons[0]?.manifest.description)

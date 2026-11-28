@@ -50,7 +50,7 @@ describe('ThemeProvider + useThemeMode', () => {
   it('persists mode to localStorage', () => {
     const { result } = renderHook(() => useThemeMode(), { wrapper })
     act(() => result.current.setMode('light'))
-    expect(localStorage.getItem('camstack-theme-mode')).toBe('light')
+    expect(localStorage.getItem('dominevo-theme-mode')).toBe('light')
   })
 
   it('toggleMode cycles dark -> light -> system -> dark', () => {

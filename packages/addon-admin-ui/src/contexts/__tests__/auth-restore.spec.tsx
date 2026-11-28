@@ -141,9 +141,9 @@ afterEach(async () => {
 })
 
 function storeExpiredSession(): void {
-  localStorage.setItem('camstack_admin_token', EXPIRED)
-  localStorage.setItem('camstack_admin_refresh', 'csr_1')
-  localStorage.setItem('camstack_admin_token_expires', String((NOW_S - 3600) * 1000))
+  localStorage.setItem('dominevo_admin_token', EXPIRED)
+  localStorage.setItem('dominevo_admin_refresh', 'csr_1')
+  localStorage.setItem('dominevo_admin_token_expires', String((NOW_S - 3600) * 1000))
 }
 
 describe('cold restore with an expired access token', () => {
@@ -157,7 +157,7 @@ describe('cold restore with an expired access token', () => {
     await waitFor(() => expect(screen.getByTestId('who').textContent).toBe('admin'))
     expect(hub.refreshUrls.length).toBeGreaterThan(0)
     expect(hub.wsRefresh).toBe(false)
-    expect(localStorage.getItem('camstack_admin_refresh')).toBe('csr_2')
+    expect(localStorage.getItem('dominevo_admin_refresh')).toBe('csr_2')
     expect(hub.handshakes).not.toContain(EXPIRED)
   })
 
@@ -170,7 +170,7 @@ describe('cold restore with an expired access token', () => {
       </AuthProvider>,
     )
     await waitFor(() => expect(screen.getByTestId('who').textContent).toBe('anonymous'))
-    expect(localStorage.getItem('camstack_admin_token')).toBeNull()
+    expect(localStorage.getItem('dominevo_admin_token')).toBeNull()
     expect(hub.handshakes).not.toContain(EXPIRED)
   })
 })

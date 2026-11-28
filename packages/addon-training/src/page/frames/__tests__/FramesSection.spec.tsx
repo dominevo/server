@@ -347,7 +347,7 @@ describe('FramesSection corpus chrome', () => {
     fireEvent.click(screen.getByTestId('corpus-export'))
     expect(authedDownload).toHaveBeenCalledWith(
       expect.stringContaining('/addon/pipeline-analytics/retrain-export'),
-      'camstack-retrain-export.tar',
+      'dominevo-retrain-export.tar',
     )
   })
   describe('the open frame in the URL', () => {

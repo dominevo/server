@@ -8,7 +8,7 @@ describe('PythonEnvManager', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-python-test-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-python-test-'))
   })
 
   afterEach(() => {

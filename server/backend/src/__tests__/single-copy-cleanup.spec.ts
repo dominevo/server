@@ -133,7 +133,7 @@ describe('planSingleCopyCleanup — per-candidate refusals', () => {
   it('never removes an image tree under /opt — that is the fallback source', () => {
     const seed: CleanupCandidate = {
       kind: 'legacy-framework-tree',
-      path: '/opt/camstack-seed-framework/node_modules',
+      path: '/opt/dominevo-seed-framework/node_modules',
       pkg: null,
       version: '1.2.78',
     }

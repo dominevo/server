@@ -24,7 +24,7 @@ import {
   parsePickerGroupBy,
 } from './device-picker-model'
 
-export const DEVICE_PICKER_GROUP_STORAGE_KEY = 'camstack.admin.device-picker.group-by'
+export const DEVICE_PICKER_GROUP_STORAGE_KEY = 'dominevo.admin.device-picker.group-by'
 
 /**
  * Under `listSiteZones`'s own prefix, so the Locations page's invalidation of

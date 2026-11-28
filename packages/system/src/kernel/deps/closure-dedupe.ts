@@ -3,7 +3,7 @@
  * closure already provides.
  *
  * `installRuntimeDependencies` materialises each addon's declared
- * `camstack.runtimeDependencies` (and their whole transitive tree) under
+ * `dominevo.runtimeDependencies` (and their whole transitive tree) under
  * `<addonsDir>/<pkg>/node_modules`. Measured on the live hub (2026-09-04):
  * 196 MB across 23 addons, largely re-copies of libraries sitting one
  * directory away in `/data/server-root/current/node_modules` — `mediabunny`
@@ -137,7 +137,7 @@ export interface DedupeCandidate {
 }
 
 export type ClosureKeepReason =
-  | 'camstack-package'
+  | 'dominevo-package'
   | 'never-link'
   | 'not-in-closure'
   | 'version-incompatible'
@@ -166,7 +166,7 @@ export interface ClosureDedupeInput {
    * own manifest + every dependent that resolves to the top-level copy).
    */
   readonly requirements: ReadonlyMap<string, readonly string[]>
-  /** Names that must never be linked (e.g. `camstack.nativeDependencies`). */
+  /** Names that must never be linked (e.g. `dominevo.nativeDependencies`). */
   readonly neverLink: ReadonlySet<string>
 }
 
@@ -181,7 +181,7 @@ export function planClosureDedupe(input: ClosureDedupeInput): ClosureDedupePlan 
   const keeps: ClosureKeep[] = []
   for (const candidate of input.candidates) {
     if (candidate.name.startsWith('@dominevo/')) {
-      keeps.push({ name: candidate.name, reason: 'camstack-package' })
+      keeps.push({ name: candidate.name, reason: 'dominevo-package' })
       continue
     }
     if (input.neverLink.has(candidate.name)) {

@@ -11,7 +11,7 @@ Run:
     --runtime coreml \
     --cameras 4 \
     --iterations 500 \
-    --model /.../camstack-yolov9s.mlpackage \
+    --model /.../dominevo-yolov9s.mlpackage \
     --image /.../3-persons.jpg
 """
 from __future__ import annotations

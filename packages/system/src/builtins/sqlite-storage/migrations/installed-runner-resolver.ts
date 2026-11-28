@@ -15,7 +15,7 @@ import { z } from 'zod'
  * installed resolves to itself, so a stamp is never accepted for a stranger.
  */
 const ManifestSchema = z.object({
-  camstack: z
+  dominevo: z
     .object({
       addons: z.array(
         z.object({
@@ -56,7 +56,7 @@ function declarationsIn(dir: string): readonly { id: string; decl: Declaration }
       JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf-8')),
     )
     if (!parsed.success) return []
-    return (parsed.data.camstack?.addons ?? []).map((addon) => ({
+    return (parsed.data.dominevo?.addons ?? []).map((addon) => ({
       id: addon.id,
       decl: addon.execution === undefined ? {} : { execution: addon.execution },
     }))

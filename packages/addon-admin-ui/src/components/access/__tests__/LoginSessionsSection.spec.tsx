@@ -161,7 +161,7 @@ describe('LoginSessionsSection', () => {
       {
         requestId: 'r-1',
         ip: '203.0.113.7',
-        client: 'camstack-cli/1.2',
+        client: 'dominevo-cli/1.2',
         createdAt: NOW - 20_000,
         expiresAt: NOW + 280_000,
       },

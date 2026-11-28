@@ -106,21 +106,21 @@ describe('auth — native link and browser handoff (D801)', () => {
   it('beginExternalLink carries an allowlisted app return into the intent', async () => {
     const { url } = await caller().beginExternalLink({
       provider: 'auth-oidc/authentik',
-      returnTo: 'camstack:///auth-callback',
+      returnTo: 'dominevo:///auth-callback',
       reauthToken: proof(),
     })
     const handle = new URL(url, 'https://hub').searchParams.get('link') ?? ''
     expect(intents.consume(handle)).toEqual({
       userId: 'u-alice',
       provider: 'auth-oidc/authentik',
-      returnTo: 'camstack://auth-callback',
+      returnTo: 'dominevo://auth-callback',
     })
   })
 
   it('refuses any other return target', async () => {
     for (const returnTo of [
       'https://evil.example/cb',
-      'camstack://auth-callback?x=1',
+      'dominevo://auth-callback?x=1',
       'evil://auth-callback',
     ]) {
       await expect(

@@ -7,7 +7,7 @@ model on the local ANE:
 
   1. sequential   — for img: model.predict(img)   (single thread)
   2. thread-pool  — N parallel calls dispatched to ThreadPoolExecutor(N)
-                    (matches current camstack inference_pool with concurrency=N)
+                    (matches current dominevo inference_pool with concurrency=N)
   3. list-of-dicts — model.predict([{input: img1}, {input: img2}, ...])
                     (single API call, CoreML iterates internally)
   4. multi-proc   — N python procs each holding its own MLModel,
@@ -33,7 +33,7 @@ import numpy as np
 from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_MODEL = REPO / "camstack-data" / "models" / "camstack-yolov9s.mlpackage"
+DEFAULT_MODEL = REPO / "dominevo-data" / "models" / "dominevo-yolov9s.mlpackage"
 DEFAULT_IMAGE = REPO / "test-output" / "annotated_3-persons.jpg"
 
 

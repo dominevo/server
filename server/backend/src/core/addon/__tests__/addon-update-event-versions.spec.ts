@@ -42,7 +42,7 @@ import { addonUpdatePayload } from '../addon-registry.service.js'
  *
  * The broken lookup's second chance was `require.resolve('<pkg>/package.json')`,
  * and in this repo that RESOLVES for a real addon — the worktree walks up into
- * `camstack-server/node_modules/@dominevo/*`. A test named after the live
+ * `dominevo-server/node_modules/@dominevo/*`. A test named after the live
  * package therefore read `0.1.51` out of the developer's checkout and never
  * reproduced the hub, which has no addon in its own node_modules and so falls
  * all the way through to `'0.0.0'`. This name resolves nowhere, on any machine.
@@ -99,7 +99,7 @@ function writePackage(dir: string, version: string): void {
       name: PACKAGE,
       version,
       main: 'dist/index.js',
-      camstack: { addons: [{ id: 'terminal', name: 'Terminal' }] },
+      dominevo: { addons: [{ id: 'terminal', name: 'Terminal' }] },
     }),
   )
   fs.writeFileSync(path.join(dir, 'dist', 'index.js'), 'module.exports = {}\n')

@@ -13,22 +13,22 @@ import { createRoot } from 'react-dom/client'
 
 declare global {
   interface Window {
-    __camstackUiLibrary: typeof UiLibrary
-    __camstackSdk: typeof Sdk
-    __camstackTypes: typeof Types
+    __dominevoUiLibrary: typeof UiLibrary
+    __dominevoSdk: typeof Sdk
+    __dominevoTypes: typeof Types
   }
 }
-window.__camstackUiLibrary = UiLibrary
-window.__camstackSdk = Sdk
-window.__camstackTypes = Types
+window.__dominevoUiLibrary = UiLibrary
+window.__dominevoSdk = Sdk
+window.__dominevoTypes = Types
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ['fx', 'theme'] as const) {
   const v = params.get(key)
   if (v) sessionStorage.setItem(`ui-shots:${key}`, v)
 }
-localStorage.setItem('camstack-theme-mode', sessionStorage.getItem('ui-shots:theme') ?? 'light')
-localStorage.setItem('camstack:sidebar-collapsed-groups', '[]')
+localStorage.setItem('dominevo-theme-mode', sessionStorage.getItem('ui-shots:theme') ?? 'light')
+localStorage.setItem('dominevo:sidebar-collapsed-groups', '[]')
 
 // After the storage writes: the theme provider and the sidebar read them at import.
 await import('./harness.css')

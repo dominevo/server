@@ -49,7 +49,7 @@
  */
 import {
   buildSubjectPath,
-  bundledCamstack,
+  bundledDominevo,
   eventKindLabel,
   type EventKindLabelLocale,
   type IScopedLogger,
@@ -300,7 +300,7 @@ export interface NcOverlayInput {
   readonly paintClass?: (kind: string) => string
 }
 
-const BUNDLED_PALETTE = bundledCamstack()
+const BUNDLED_PALETTE = bundledDominevo()
 
 function bundledPaint(kind: string): string {
   return paintHex(BUNDLED_PALETTE.swatches, BUNDLED_PALETTE.fallbacks, kind)

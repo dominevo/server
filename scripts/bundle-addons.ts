@@ -57,7 +57,7 @@ function copyDirRecursive(src: string, dest: string): void {
   }
 }
 
-function stripCamstackDeps(pkg: Record<string, unknown>): Record<string, unknown> {
+function stripDominevoDeps(pkg: Record<string, unknown>): Record<string, unknown> {
   const result = { ...pkg }
   for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
     const deps = result[field] as Record<string, string> | undefined
@@ -111,7 +111,7 @@ for (const packageName of REQUIRED_PACKAGES) {
 
   // Copy package.json (stripped)
   const pkgData = JSON.parse(fs.readFileSync(sourcePkgJson, 'utf-8'))
-  const stripped = stripCamstackDeps(pkgData)
+  const stripped = stripDominevoDeps(pkgData)
   fs.writeFileSync(path.join(addonTargetDir, 'package.json'), JSON.stringify(stripped, null, 2))
 
   // Copy dist/

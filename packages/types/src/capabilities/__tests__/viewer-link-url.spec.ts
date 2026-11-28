@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ConnectionEndpoint } from '../local-network.cap.js'
 import {
   buildViewerLink,
-  CAMSTACK_APP_LINK_ORIGIN,
+  DOMINEVO_APP_LINK_ORIGIN,
   isAppLinkBase,
   pickAppLinkHub,
   toAppLinkHubOrigin,
@@ -30,7 +30,7 @@ describe('buildViewerLink — hub form', () => {
         base: { form: 'hub', hubBaseUrl: 'https://hub.example/' },
         destination: camera,
       }),
-    ).toBe('https://hub.example/viewer/camstack/camera/101?at=1787067304462')
+    ).toBe('https://hub.example/viewer/dominevo/camera/101?at=1787067304462')
   })
   it('no base means no link', () => {
     expect(buildViewerLink({ base: { form: 'hub', hubBaseUrl: null }, destination: camera })).toBe(
@@ -40,7 +40,7 @@ describe('buildViewerLink — hub form', () => {
   it('never mounts the viewer under the app-link domain', () => {
     expect(
       buildViewerLink({
-        base: { form: 'hub', hubBaseUrl: CAMSTACK_APP_LINK_ORIGIN },
+        base: { form: 'hub', hubBaseUrl: DOMINEVO_APP_LINK_ORIGIN },
         destination: camera,
       }),
     ).toBeNull()
@@ -51,7 +51,7 @@ describe('buildViewerLink — app form', () => {
   it('opens the viewer route on the central domain and carries the hub origin', () => {
     expect(
       buildViewerLink({
-        base: { form: 'app', hubBaseUrl: 'https://cam.example.top/viewer/camstack/' },
+        base: { form: 'app', hubBaseUrl: 'https://cam.example.top/viewer/dominevo/' },
         destination: camera,
       }),
     ).toBe(
@@ -103,7 +103,7 @@ describe('pickAppLinkHub', () => {
   it('ignores the app-link entry itself and plain-http public entries', () => {
     expect(
       pickAppLinkHub([
-        ep({ baseUrl: CAMSTACK_APP_LINK_ORIGIN, kind: 'app-link', interfaceKind: 'public' }),
+        ep({ baseUrl: DOMINEVO_APP_LINK_ORIGIN, kind: 'app-link', interfaceKind: 'public' }),
         ep({ baseUrl: 'http://cam.example.top', kind: 'public', interfaceKind: 'public' }),
       ]),
     ).toBeNull()

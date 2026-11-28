@@ -16,7 +16,7 @@ const WORKER = fileURLToPath(new URL('../log-file-read-worker.ts', import.meta.u
 let dir: string
 let dest: WinstonDestination
 beforeEach(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-winston-read-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-winston-read-'))
   dest = new WinstonDestination({
     workerPath: WORKER,
     workerExecArgv: ['--import', 'tsx'],

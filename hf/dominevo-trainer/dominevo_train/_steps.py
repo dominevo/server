@@ -1,9 +1,9 @@
 """The heavy export steps, each run in its own child process.
 
-``python -m camstack_train._steps <step> '<json args>'``. A crash inside
+``python -m dominevo_train._steps <step> '<json args>'``. A crash inside
 coremltools, NNCF or a converter takes down that child only; the parent
 records the step as failed (``export.SubprocessToolchain``). The recipes mirror
-``scripts/build-dominevo-models.py`` / ``convert_lib.py`` in camstack/server
+``scripts/build-dominevo-models.py`` / ``convert_lib.py`` in dominevo/server
 (the yolov9 recipe: static ONNX at opset 13, ``nms=False``, batch 1; CoreML
 ``half=True`` — FP16, D743; OpenVINO from the ONNX via ``ov.convert_model``,
 never the Ultralytics OV exporter), and are not imported from them.

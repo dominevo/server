@@ -14,11 +14,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ServiceBroker } from 'moleculer'
 import { createAddonService } from '../../moleculer/addon-service-factory.js'
-import type { ICamstackAddon, AddonDeclaration, ConfigUISchemaWithValues } from '@dominevo/types'
+import type { IDominevoAddon, AddonDeclaration, ConfigUISchemaWithValues } from '@dominevo/types'
 
 // ── Test addon factory ──────────────────────────────────────────────
 
-function makeSettingsAddon(overrides?: Partial<ICamstackAddon>): ICamstackAddon {
+function makeSettingsAddon(overrides?: Partial<IDominevoAddon>): IDominevoAddon {
   const deviceStores = new Map<number, Record<string, unknown>>()
 
   return {
@@ -48,7 +48,7 @@ function makeSettingsAddon(overrides?: Partial<ICamstackAddon>): ICamstackAddon 
     }),
 
     ...overrides,
-  } as unknown as ICamstackAddon
+  } as unknown as IDominevoAddon
 }
 
 const settingsDeclaration: AddonDeclaration = {
@@ -114,11 +114,11 @@ describe('Addon settings via Moleculer service', () => {
   })
 
   it('skips settings actions for addon without settings methods', async () => {
-    const addon: ICamstackAddon = {
+    const addon: IDominevoAddon = {
       manifest: { id: 'minimal-addon', name: 'Minimal' },
       initialize: vi.fn().mockResolvedValue(undefined),
       shutdown: vi.fn().mockResolvedValue(undefined),
-    } as unknown as ICamstackAddon
+    } as unknown as IDominevoAddon
 
     broker = new ServiceBroker({ nodeID: 'hub', transporter: 'Fake', logger: false })
     const schema = createAddonService(

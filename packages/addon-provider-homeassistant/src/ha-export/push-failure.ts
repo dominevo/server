@@ -7,7 +7,7 @@
  */
 
 /** Where the custom component registers its push view inside HA. */
-export const PUSH_PATH = '/api/camstack/push'
+export const PUSH_PATH = '/api/dominevo/push'
 
 const MAX_BODY_CHARS = 200
 

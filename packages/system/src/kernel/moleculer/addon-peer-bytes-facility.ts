@@ -194,13 +194,13 @@ export function createAddonPeerBytesFacility(
     const offer = offers.get(token)
     if (offer === undefined) {
       const status = taken.has(token) ? 410 : 404
-      res.writeHead(status, { 'x-camstack-peer-bytes': status === 410 ? 'offer-used' : 'no-offer' })
+      res.writeHead(status, { 'x-dominevo-peer-bytes': status === 410 ? 'offer-used' : 'no-offer' })
       res.end()
       return
     }
     if (offer.expiresAtMs <= now()) {
       offers.delete(token)
-      res.writeHead(410, { 'x-camstack-peer-bytes': 'offer-expired' }).end()
+      res.writeHead(410, { 'x-dominevo-peer-bytes': 'offer-expired' }).end()
       return
     }
     if (req.method === 'GET') {
@@ -399,7 +399,7 @@ export function createAddonPeerBytesFacility(
             ...deviceTags,
             meta: { label: options.label, error: detail },
           })
-          if (!res.headersSent) res.writeHead(503, { 'x-camstack-peer-bytes': 'file-unreadable' })
+          if (!res.headersSent) res.writeHead(503, { 'x-dominevo-peer-bytes': 'file-unreadable' })
           res.end()
           return
         }
@@ -540,7 +540,7 @@ export function createAddonPeerBytesFacility(
 
       const status = response.statusCode ?? 0
       if (status < 200 || status >= 300) {
-        const reason = response.headers['x-camstack-peer-bytes']
+        const reason = response.headers['x-dominevo-peer-bytes']
         response.resume()
         req.destroy()
         return {

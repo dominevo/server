@@ -13,10 +13,10 @@
  * executable that calls `main()` at import time).
  */
 import { errMsg, ReadinessRegistry, ReadinessTimeoutError } from '@dominevo/types/addon'
-import type { ICamstackAddon, IEventBus, IScopedLogger } from '@dominevo/types'
+import type { IDominevoAddon, IEventBus, IScopedLogger } from '@dominevo/types'
 
 export async function runWorkerDeviceRestoreWithRetry(
-  addon: ICamstackAddon,
+  addon: IDominevoAddon,
   context: {
     api?: unknown
     eventBus?: IEventBus

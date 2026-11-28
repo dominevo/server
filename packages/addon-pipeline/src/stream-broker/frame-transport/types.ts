@@ -53,7 +53,7 @@ export interface TransportEndpoint {
   readonly kind: TransportKind
   /** Serialisable URL the consumer uses to connect. Examples:
    *    tcp://127.0.0.1:47321/
-   *    unix:///tmp/camstack-broker-abc.sock
+   *    unix:///tmp/dominevo-broker-abc.sock
    *    inprocess://broker-abc */
   readonly url: string
   /** Number of currently connected consumers. */

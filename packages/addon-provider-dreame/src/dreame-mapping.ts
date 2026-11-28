@@ -14,7 +14,7 @@ export function classifyDreameModel(model: string): DreameDeviceKind {
   return 'unsupported'
 }
 
-/** The camstack {@link DeviceType} for a supported Dreame kind. */
+/** The dominevo {@link DeviceType} for a supported Dreame kind. */
 export function deviceTypeForKind(kind: 'vacuum' | 'mower'): DeviceType {
   return kind === 'vacuum' ? DeviceType.Vacuum : DeviceType.LawnMower
 }

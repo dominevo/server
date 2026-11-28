@@ -40,7 +40,7 @@ let root: string
 let dataDir: string
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-enc-archive-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-enc-archive-'))
   dataDir = path.join(root, 'data')
   for (const [rel, content] of Object.entries(FILES)) {
     fs.mkdirSync(path.dirname(path.join(dataDir, rel)), { recursive: true })

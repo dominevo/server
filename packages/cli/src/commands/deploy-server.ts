@@ -98,10 +98,10 @@ function readJson(filePath: string): unknown {
  */
 function buildPackage(pkg: WorkspacePackage): void {
   if (!hasBuildScript(pkg.dir)) {
-    console.log(`[camstack]   ${pkg.name}: no build script — skipping`)
+    console.log(`[dominevo]   ${pkg.name}: no build script — skipping`)
     return
   }
-  console.log(`[camstack]   ${pkg.name}: npm run build`)
+  console.log(`[dominevo]   ${pkg.name}: npm run build`)
   try {
     execSync('npm run build', { cwd: pkg.dir, stdio: 'inherit', timeout: BUILD_TIMEOUT_MS })
   } catch (err) {
@@ -140,7 +140,7 @@ function packPackage(
   devVersion: string,
   intraSetNames: ReadonlySet<string>,
   outDir: string,
-  /** Stamped onto the server's `camstack.requires.addons` (D989); `undefined` for every other package. */
+  /** Stamped onto the server's `dominevo.requires.addons` (D989); `undefined` for every other package. */
   requiresAddons?: Readonly<Record<string, string>>,
 ): PackedTarball {
   const output = withDevVersionPackageJson(
@@ -184,7 +184,7 @@ async function uploadClosure(args: {
   readonly tarballs: readonly PackedTarball[]
   readonly authSource?: CredentialSource
 }): Promise<void> {
-  const boundary = `----camstackdeployserver${randomBytes(16).toString('hex')}`
+  const boundary = `----dominevodeployserver${randomBytes(16).toString('hex')}`
   const CRLF = '\r\n'
   const parts: Buffer[] = [
     Buffer.from(
@@ -439,7 +439,7 @@ async function pollUntilPromoted(args: {
     if (status !== null) {
       const stateLine = `${status.updateState} (running ${status.runningVersion ?? '?'})`
       if (stateLine !== lastState) {
-        console.log(`[camstack]   ${label}: ${stateLine}`)
+        console.log(`[dominevo]   ${label}: ${stateLine}`)
         lastState = stateLine
       }
       if (status.rolledBackFrom === args.version) {
@@ -463,10 +463,10 @@ async function pollUntilPromoted(args: {
 
 function printClosure(closure: ServerClosure): void {
   console.log(
-    `[camstack] Closure from server/backend: ${closure.packSet.length} packages to pack ` +
+    `[dominevo] Closure from server/backend: ${closure.packSet.length} packages to pack ` +
       `(+${closure.buildSet.length - closure.packSet.length} build-only)`,
   )
-  for (const pkg of closure.packSet) console.log(`[camstack]   • ${pkg.name}`)
+  for (const pkg of closure.packSet) console.log(`[dominevo]   • ${pkg.name}`)
 }
 
 async function applyAndMaybeVerify(args: {
@@ -485,13 +485,13 @@ async function applyAndMaybeVerify(args: {
   })
   if (!apply.accepted) {
     if (apply.message.includes('already running')) {
-      console.log(`[camstack] ✓ ${label}: already on ${version}`)
+      console.log(`[dominevo] ✓ ${label}: already on ${version}`)
       return 'ok'
     }
-    console.error(`[camstack] ✗ ${label}: ${apply.message}`)
+    console.error(`[dominevo] ✗ ${label}: ${apply.message}`)
     return 'failed'
   }
-  console.log(`[camstack] ✓ ${label}: ${apply.message}`)
+  console.log(`[dominevo] ✓ ${label}: ${apply.message}`)
   if (opts.verify === false) return 'ok'
   await pollUntilPromoted({
     serverUrl: opts.serverUrl,
@@ -500,27 +500,27 @@ async function applyAndMaybeVerify(args: {
     ...(nodeId !== undefined ? { nodeId } : {}),
     label,
   })
-  console.log(`[camstack] ✓ ${label}: ${version} promoted`)
+  console.log(`[dominevo] ✓ ${label}: ${version} promoted`)
   return 'ok'
 }
 
 async function fanOutToAgents(opts: DeployServerOptions, version: string): Promise<void> {
   let agentTargets: readonly string[] = opts.nodeIds ?? []
   if (opts.allAgents === true) {
-    console.log('[camstack] Enumerating online agents via nodes.topology...')
+    console.log('[dominevo] Enumerating online agents via nodes.topology...')
     agentTargets = await fetchOnlineAgentIds(opts.serverUrl, opts.token)
     if (agentTargets.length === 0) {
-      console.log('[camstack] No online agents — hub-only deploy complete')
+      console.log('[dominevo] No online agents — hub-only deploy complete')
       return
     }
-    console.log(`[camstack] Agents: ${agentTargets.join(', ')}`)
+    console.log(`[dominevo] Agents: ${agentTargets.join(', ')}`)
   }
   if (agentTargets.length === 0) return
 
   const failures: string[] = []
   for (const nodeId of agentTargets) {
     try {
-      console.log(`[camstack] Propagating dev-uploads → ${nodeId}...`)
+      console.log(`[dominevo] Propagating dev-uploads → ${nodeId}...`)
       await propagateDevUploads({
         serverUrl: opts.serverUrl,
         token: opts.token,
@@ -528,8 +528,8 @@ async function fanOutToAgents(opts: DeployServerOptions, version: string): Promi
         nodeId,
         ...(opts.authSource ? { authSource: opts.authSource } : {}),
       })
-      console.log(`[camstack] ✓ ${nodeId}: uploads staged`)
-      console.log(`[camstack] Applying server update on ${nodeId}...`)
+      console.log(`[dominevo] ✓ ${nodeId}: uploads staged`)
+      console.log(`[dominevo] Applying server update on ${nodeId}...`)
       const outcome = await applyAndMaybeVerify({
         opts,
         version,
@@ -540,17 +540,17 @@ async function fanOutToAgents(opts: DeployServerOptions, version: string): Promi
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       failures.push(`${nodeId}: ${message}`)
-      console.error(`[camstack] ✗ ${nodeId}: ${message}`)
+      console.error(`[dominevo] ✗ ${nodeId}: ${message}`)
     }
   }
   if (failures.length > 0) {
     console.error(
-      `[camstack] ✗ Agent fan-out incomplete (${failures.length}/${agentTargets.length} failed):`,
+      `[dominevo] ✗ Agent fan-out incomplete (${failures.length}/${agentTargets.length} failed):`,
     )
-    for (const line of failures) console.error(`[camstack]   • ${line}`)
+    for (const line of failures) console.error(`[dominevo]   • ${line}`)
     process.exit(1)
   }
-  console.log(`[camstack] ✓ Dev closure ${version} on hub + ${agentTargets.length} agent(s)`)
+  console.log(`[dominevo] ✓ Dev closure ${version} on hub + ${agentTargets.length} agent(s)`)
 }
 
 export async function deployServer(opts: DeployServerOptions): Promise<void> {
@@ -558,15 +558,15 @@ export async function deployServer(opts: DeployServerOptions): Promise<void> {
   if (existing !== undefined && existing.length > 0) {
     if (!/-dev\.\d+$/.test(existing)) {
       console.error(
-        `[camstack] ✗ --version must be a dev-channel version (<base>-dev.<epoch>), got: ${existing}`,
+        `[dominevo] ✗ --version must be a dev-channel version (<base>-dev.<epoch>), got: ${existing}`,
       )
       process.exit(1)
     }
     console.log(
-      `[camstack] Reusing hub upload ${existing} (skip build/pack/upload) — ` +
+      `[dominevo] Reusing hub upload ${existing} (skip build/pack/upload) — ` +
         'POST /api/server-upload/propagate + apply',
     )
-    console.log(`[camstack] Applying server update to hub (${existing})...`)
+    console.log(`[dominevo] Applying server update to hub (${existing})...`)
     const hubOutcome = await applyAndMaybeVerify({
       opts,
       version: existing,
@@ -585,15 +585,15 @@ export async function deployServer(opts: DeployServerOptions): Promise<void> {
   // install refuses anything npm published after it (#681).
   const buildTimeMs = Date.now()
   const devVersion = computeDevVersion(closure.serverVersion, Math.floor(buildTimeMs / 1000))
-  console.log(`[camstack] Dev version: ${devVersion}`)
+  console.log(`[dominevo] Dev version: ${devVersion}`)
 
-  console.log(`[camstack] Building ${closure.buildSet.length} packages (dependency order)...`)
+  console.log(`[dominevo] Building ${closure.buildSet.length} packages (dependency order)...`)
   for (const pkg of closure.buildSet) buildPackage(pkg)
 
   const intraSetNames: ReadonlySet<string> = new Set(closure.packSet.map((p) => p.name))
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-deploy-server-'))
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-deploy-server-'))
   try {
-    console.log(`[camstack] Packing ${closure.packSet.length} packages at ${devVersion}...`)
+    console.log(`[dominevo] Packing ${closure.packSet.length} packages at ${devVersion}...`)
     const tarballs: PackedTarball[] = []
     const addonMinimums = workspaceAddonMinimums(workspaceRoot)
     for (const pkg of closure.packSet) {
@@ -604,11 +604,11 @@ export async function deployServer(opts: DeployServerOptions): Promise<void> {
         outDir,
         pkg.name === '@dominevo/server' ? addonMinimums : undefined,
       )
-      console.log(`[camstack]   ✓ ${pkg.name} → ${path.basename(packed.tgzPath)}`)
+      console.log(`[dominevo]   ✓ ${pkg.name} → ${path.basename(packed.tgzPath)}`)
       tarballs.push(packed)
     }
 
-    console.log(`[camstack] Uploading ${tarballs.length} tarballs to ${opts.serverUrl}...`)
+    console.log(`[dominevo] Uploading ${tarballs.length} tarballs to ${opts.serverUrl}...`)
     await uploadClosure({
       serverUrl: opts.serverUrl,
       token: opts.token,
@@ -617,9 +617,9 @@ export async function deployServer(opts: DeployServerOptions): Promise<void> {
       tarballs,
       ...(opts.authSource ? { authSource: opts.authSource } : {}),
     })
-    console.log('[camstack] ✓ Upload accepted')
+    console.log('[dominevo] ✓ Upload accepted')
 
-    console.log(`[camstack] Applying server update to ${devVersion}...`)
+    console.log(`[dominevo] Applying server update to ${devVersion}...`)
     const hubOutcome = await applyAndMaybeVerify({
       opts,
       version: devVersion,

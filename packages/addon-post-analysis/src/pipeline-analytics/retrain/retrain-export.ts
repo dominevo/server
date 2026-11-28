@@ -64,7 +64,7 @@ export const RETRAIN_CROP_MAX_SIDE = 256
  * v3 = `origin` (`track` | `recording`), `epochMs` on a recording still,
  * `collectionIds`, and `trackId` ABSENT on a recording still, which has none.
  */
-export const RETRAIN_MANIFEST_SCHEMA = 'camstack.retrain-export/v3'
+export const RETRAIN_MANIFEST_SCHEMA = 'dominevo.retrain-export/v3'
 
 /** Per-frame entry in the manifest. */
 export interface RetrainManifestFrame {

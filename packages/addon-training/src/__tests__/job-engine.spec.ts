@@ -56,10 +56,10 @@ describe('training job engine', () => {
     expect(spec.split.holdoutCameras).toEqual([102, 108])
     expect((await h.jobs.get(id))?.state).toBe('submitted')
     h.provider.advance(id, 'running')
-    h.provider.emit(id, 'CAMSTACK_EVENT {"v":1,"ts":1,"type":"stage","stage":"train"}')
+    h.provider.emit(id, 'DOMINEVO_EVENT {"v":1,"ts":1,"type":"stage","stage":"train"}')
     h.provider.emit(
       id,
-      'CAMSTACK_EVENT {"v":1,"ts":2,"type":"epoch","epoch":1,"epochs":40,"map50":0.4,"map50_95":0.2}',
+      'DOMINEVO_EVENT {"v":1,"ts":2,"type":"epoch","epoch":1,"epochs":40,"map50":0.4,"map50_95":0.2}',
     )
     await h.engine.tick()
     const job = await h.jobs.get(id)

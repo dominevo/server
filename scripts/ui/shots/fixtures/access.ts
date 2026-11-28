@@ -394,8 +394,8 @@ export default defineFixtures({
       {
         requestId: 'r-1',
         ip: '203.0.113.24',
-        client: 'camstack-cli/1.2.220 (darwin)',
-        userAgent: 'camstack-cli (node)',
+        client: 'dominevo-cli/1.2.220 (darwin)',
+        userAgent: 'dominevo-cli (node)',
         createdAt: Date.now() - 40_000,
         expiresAt: Date.now() + 260_000,
       },

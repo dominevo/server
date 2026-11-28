@@ -106,7 +106,7 @@ export function navigationSlice(
 }
 
 /**
- * Dreame CAMERA + NAVIGATION device — a SEPARATE camstack device from the
+ * Dreame CAMERA + NAVIGATION device — a SEPARATE dominevo device from the
  * `DreameVacuumDevice`, spawned only for camera-capable vacuums (those whose
  * `vacuumCapabilities.hasCamera` is true, i.e. a LinkVisual video surface). It
  * owns the `navigation` cap (drive joystick + discrete robot actions + sounds +

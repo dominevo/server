@@ -372,7 +372,7 @@ describe('FrameServer + FrameClient e2e — UdsTransport', () => {
   it.skipIf(isWindows)('delivers frames over a real Unix domain socket', async () => {
     const transport = new UdsTransport()
     const sessionId = 'sess-' + randomUUID()
-    const socketPath = path.join(os.tmpdir(), `camstack-test-${randomUUID()}.sock`)
+    const socketPath = path.join(os.tmpdir(), `dominevo-test-${randomUUID()}.sock`)
 
     const { server, client } = await buildPair(transport, sessionId, teardown, { socketPath })
 
@@ -393,14 +393,14 @@ describe('FrameServer + FrameClient e2e — UdsTransport', () => {
   /**
    * DISABLED 2026-09-14 — environment-dependent, not a code bug.
    *
-   * Both tests below use `path.join(os.tmpdir(), 'camstack-test-<prefix>-
+   * Both tests below use `path.join(os.tmpdir(), 'dominevo-test-<prefix>-
    * <uuid>.sock')` as the UDS socket path. On macOS, `os.tmpdir()` resolves
    * to the per-process `/var/folders/.../T` path (~48 chars), which pushes
    * these generated paths past macOS's ~104-byte `sockaddr_un.sun_path`
    * limit (Linux allows 108). Verified:
    *   - alone, on this Mac, default $TMPDIR: 5/5 runs, both tests fail
    *     deterministically with `listen EINVAL: invalid argument
-   *     /var/folders/.../camstack-test-burst-<uuid>.sock` (110 bytes).
+   *     /var/folders/.../dominevo-test-burst-<uuid>.sock` (110 bytes).
    *   - alone, with `TMPDIR=/tmp` (short path, like the Linux CI runner's
    *     default `/tmp`): 5/5 runs, all 13 tests in this file pass.
    *   - the full `addon-pipeline` package suite (209 files under
@@ -418,7 +418,7 @@ describe('FrameServer + FrameClient e2e — UdsTransport', () => {
   it.skipIf(isWindows)('handles high-throughput burst (100 frames) over UDS', async () => {
     const transport = new UdsTransport()
     const sessionId = 'sess-' + randomUUID()
-    const socketPath = path.join(os.tmpdir(), `camstack-test-burst-${randomUUID()}.sock`)
+    const socketPath = path.join(os.tmpdir(), `dominevo-test-burst-${randomUUID()}.sock`)
 
     const { server, client } = await buildPair(transport, sessionId, teardown, { socketPath })
 
@@ -440,7 +440,7 @@ describe('FrameServer + FrameClient e2e — UdsTransport', () => {
 
   it.skipIf(isWindows)('removes stale socket file on listen', async () => {
     const transport = new UdsTransport()
-    const socketPath = path.join(os.tmpdir(), `camstack-test-stale-${randomUUID()}.sock`)
+    const socketPath = path.join(os.tmpdir(), `dominevo-test-stale-${randomUUID()}.sock`)
     const { verifier } = createAuthPair()
     const sessionId = 'sess-' + randomUUID()
 

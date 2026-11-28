@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType, DeviceRole } from '@dominevo/types'
-import { mapHaEntityToCamStack } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — timestamp / date sensor', () => {
   it('sensor.* device_class=timestamp → DeviceType.Sensor, role DateTimeSensor, caps [enum-sensor], format datetime', () => {
-    const m = mapHaEntityToCamStack({ domain: 'sensor', deviceClass: 'timestamp', attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'sensor', deviceClass: 'timestamp', attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Sensor)
     expect(m?.role).toBe(DeviceRole.DateTimeSensor)
@@ -13,7 +13,7 @@ describe('ha-domain-mapping — timestamp / date sensor', () => {
   })
 
   it('sensor.* device_class=date → DeviceType.Sensor, role DateTimeSensor, caps [enum-sensor], format date', () => {
-    const m = mapHaEntityToCamStack({ domain: 'sensor', deviceClass: 'date', attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'sensor', deviceClass: 'date', attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Sensor)
     expect(m?.role).toBe(DeviceRole.DateTimeSensor)
@@ -22,7 +22,7 @@ describe('ha-domain-mapping — timestamp / date sensor', () => {
   })
 
   it('enum-sensor cap reuse means timestamp/date is NOT mapped to numeric-sensor', () => {
-    const timestamp = mapHaEntityToCamStack({
+    const timestamp = mapHaEntityToDominevo({
       domain: 'sensor',
       deviceClass: 'timestamp',
       attributes: {},

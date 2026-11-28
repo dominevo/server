@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "auth",
     "oidc",
     "sso",
@@ -18,7 +18,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-auth"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -40,7 +40,7 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "camstack": {
+  "dominevo": {
     "displayName": "Authentication",
     "bundle": {
       "displayName": "Authentication",

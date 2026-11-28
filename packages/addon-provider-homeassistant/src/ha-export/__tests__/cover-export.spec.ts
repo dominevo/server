@@ -98,11 +98,11 @@ describe('a cover has a stop only when it declares cover-stoppable', () => {
 describe('an offline cover is unavailable', () => {
   it('the native cover is available only on the device online topic', () => {
     const component = native(buildDerivedPlan(cover(['cover-positionable']), NATIVE))
-    const onlineTopic = stateTopic('camstack-5384', 'online')
+    const onlineTopic = stateTopic('dominevo-5384', 'online')
     expect(component.availability_topic).toBe(onlineTopic)
     expect(component.payload_available).toBe('true')
     expect(component.payload_not_available).toBe('false')
-    const offline = projectDeviceStatus('camstack-5384', false)
+    const offline = projectDeviceStatus('dominevo-5384', false)
     expect(offline).toEqual([{ topic: onlineTopic, value: 'false' }])
   })
 })

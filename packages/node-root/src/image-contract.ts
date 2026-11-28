@@ -7,7 +7,7 @@
  *
  * `scripts/check-deployment-templates.ts` proved every template declared
  * `ghcr.io/dominevo/dominevo:intel-latest` — and passed daily while the hub
- * actually ran `camstack-server:intel-1.1.74`, a 13-day-old image from a
+ * actually ran `dominevo-server:intel-1.1.74`, a 13-day-old image from a
  * repository that had been RENAMED and received no builds. A `docker pull`
  * could never have fixed it. The agent was on the right repository, pinned to
  * `intel-1.2.0`. Every existing surface was green: `runningVersion` was

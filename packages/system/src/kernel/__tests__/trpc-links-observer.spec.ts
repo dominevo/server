@@ -150,7 +150,7 @@ describe('localProviderLink — cap-usage observer hook', () => {
 // For BROKER-routed ops the link can't ask a local resolver who hosts the
 // provider — the provider lives in another process. After Moleculer service
 // discovery resolves the target action, the resolved Moleculer service name
-// IS the provider's addon-id (camstack convention: each addon registers its
+// IS the provider's addon-id (dominevo convention: each addon registers its
 // native-cap service under its own addonId). The observer must therefore
 // fire AFTER discovery with `providerAddonId = serviceName`, and only fall
 // back to the resolver callback in the degenerate case where discovery

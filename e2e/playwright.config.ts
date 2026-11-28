@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 /**
- * Playwright config for camstack browser E2E flows.
+ * Playwright config for dominevo browser E2E flows.
  *
  * Vitest owns the suite orchestration (spawn hub, fixtures, assertions).
  * Playwright is used INSIDE specs that need a real browser — typically

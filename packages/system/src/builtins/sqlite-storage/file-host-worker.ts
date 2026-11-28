@@ -1,7 +1,7 @@
 /**
  * The thread that serves ONE database file of the engine (D851): its own
  * `better-sqlite3` connection hosting the same {@link SqliteSettingsBackend}
- * class `camstack.db` runs on the main thread, plus — for `events` — the
+ * class `dominevo.db` runs on the main thread, plus — for `events` — the
  * sqlite-vec index over that connection.
  *
  * A worker entry is a separate bundle (`dist/file-host-worker.js`, wired in
@@ -10,7 +10,7 @@
  *
  * What it does NOT own: the WAL checkpoint, the `-shm` canary and the snapshot
  * of this file run in their own threads, started by the main thread's
- * `OwnedSqliteFile` exactly as for `camstack.db`. What it DOES own and the main
+ * `OwnedSqliteFile` exactly as for `dominevo.db`. What it DOES own and the main
  * thread cannot reach: the connection itself — so the statement profiler and
  * the idle-gated `wal_checkpoint(TRUNCATE)` / `incremental_vacuum` live here.
  *

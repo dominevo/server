@@ -10,7 +10,7 @@
  * `v1.2.338`: the live `latest-mac.yml` read
  *
  *     version: 1.2.338
- *     path: CamStackViewer-1.2.338-arm64.dmg
+ *     path: DominevoViewer-1.2.338-arm64.dmg
  *
  * The viewer leg finishes last and wins, so the FULL Dominevo app's macOS
  * updater was pointed at the reduced product. It failed safe only by accident:

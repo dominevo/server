@@ -103,7 +103,7 @@ function input(over: {
     type: over.type,
     displayName: over.id,
     providerId: over.providerId,
-    config: { host: 'nas.local', share: 'backups', basePath: 'camstack' },
+    config: { host: 'nas.local', share: 'backups', basePath: 'dominevo' },
     isSystem: false,
   }
 }

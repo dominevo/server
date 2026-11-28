@@ -2,7 +2,7 @@
  * `dominevo mcp` — the public MCP server (stdio), shipped inside the CLI.
  *
  *   npm i -g dominevo
- *   claude mcp add camstack -- dominevo mcp
+ *   claude mcp add dominevo -- dominevo mcp
  */
 import { assertNoRemovedTokenFlags, REMOVED_TOKEN_FLAG_OPTIONS } from './/removed-token-flags.js'
 import { parseArgs } from 'node:util'
@@ -16,7 +16,7 @@ export function mcpHelp(): string {
     '       dominevo mcp rollback',
     '',
     'Runs the Dominevo MCP server on stdio. Register it with your assistant:',
-    '  claude mcp add camstack -- dominevo mcp',
+    '  claude mcp add dominevo -- dominevo mcp',
     '',
     'Options:',
     `  --toolsets <list>     Comma list of: ${TOOLSET_NAMES.join(', ')}`,
@@ -31,7 +31,7 @@ export function mcpHelp(): string {
     'No TTY (CI, a service): log in once, interactively (`dominevo login <host>`); the session then refreshes unattended.',
     'Update: `dominevo mcp update <version>|--latest` (installer layout only) stages the version, runs',
     '`mcp doctor --json` on it, then switches the active one atomically; `dominevo mcp rollback` undoes it.',
-    'Your login sessions in ~/.camstack are never touched. Other installs get instructions.',
+    'Your login sessions in ~/.dominevo are never touched. Other installs get instructions.',
     'MCP clients such as OpenCode keep the old process: restart them after `dominevo mcp` updates.',
     '',
     "Auth is the CLI's own: run `dominevo login <host>` once in a terminal.",
@@ -91,7 +91,7 @@ async function runUpdateCommand(args: readonly string[]): Promise<number> {
     home: homedir(),
     run: runCommand,
     latestVersion: async () =>
-      (await latestOnNpm('camstack', (url, init) => fetch(url, init))).latest,
+      (await latestOnNpm('dominevo', (url, init) => fetch(url, init))).latest,
     print: (line: string) => console.log(line),
   }
   return args[0] === 'rollback' ? runMcpRollback(deps) : runMcpUpdate(args.slice(1), deps)

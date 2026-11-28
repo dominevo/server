@@ -6,7 +6,7 @@ import { syncThemeColor, watchThemeColor } from '../theme-color'
 
 const pkgRoot = path.resolve(__dirname, '../../..')
 const themeCss = fs.readFileSync(
-  path.join(pkgRoot, '../ui-library/src/tailwind/camstack-theme.css'),
+  path.join(pkgRoot, '../ui-library/src/tailwind/dominevo-theme.css'),
   'utf-8',
 )
 const indexHtml = fs.readFileSync(path.join(pkgRoot, 'index.html'), 'utf-8')

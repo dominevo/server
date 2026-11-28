@@ -4,7 +4,7 @@ CLI tool for managing and running Dominevo server.
 
 <!-- readme:generated:start (derived from the manifest; edit outside this block) -->
 
-Package `camstack` on npm.
+Package `dominevo` on npm.
 
 ## Requirements
 

@@ -1,5 +1,5 @@
 /**
- * PTZ builder — surfaces a camstack PTZ camera's preset + continuous-
+ * PTZ builder — surfaces a dominevo PTZ camera's preset + continuous-
  * move surface AND its autotrack toggle as a fan of HomeKit switches.
  *
  * HomeKit has no first-class PTZ service, so we lean on the established

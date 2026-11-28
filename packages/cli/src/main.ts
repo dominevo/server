@@ -78,9 +78,9 @@ interface CommandSpec {
 
 function printGlobalHelp(commands: readonly CommandSpec[]): void {
   const lines: string[] = []
-  lines.push(`camstack v${pkgVersion} — self-hosted camera platform`)
+  lines.push(`dominevo v${pkgVersion} — self-hosted camera platform`)
   lines.push('')
-  lines.push('Usage: camstack <command> [options]')
+  lines.push('Usage: dominevo <command> [options]')
   lines.push('')
   lines.push('Commands:')
   const widest = Math.max(...commands.map((c) => c.name.length))
@@ -93,7 +93,7 @@ function printGlobalHelp(commands: readonly CommandSpec[]): void {
   lines.push('')
   lines.push('Global flags:')
   lines.push('  -v, --version    Print version')
-  lines.push('  -h, --help       Show this help, or per-command help with `camstack <cmd> --help`')
+  lines.push('  -h, --help       Show this help, or per-command help with `dominevo <cmd> --help`')
   console.log(lines.join('\n'))
 }
 
@@ -149,7 +149,7 @@ function buildCommands(): readonly CommandSpec[] {
     },
     {
       name: 'login',
-      summary: 'Authenticate and cache your login session at ~/.camstack/<host>.json',
+      summary: 'Authenticate and cache your login session at ~/.dominevo/<host>.json',
       run: runLogin,
       help: () =>
         [
@@ -187,13 +187,13 @@ function buildCommands(): readonly CommandSpec[] {
     },
     {
       name: 'discover',
-      summary: 'List the camstack hubs on the LAN (mDNS) and the ones this machine knows',
+      summary: 'List the dominevo hubs on the LAN (mDNS) and the ones this machine knows',
       run: runDiscover,
       help: () =>
         [
           'Usage: dominevo discover [options]',
           '',
-          'Lists the hubs `dominevo login` would offer: those announcing _camstack._tcp over',
+          'Lists the hubs `dominevo login` would offer: those announcing _dominevo._tcp over',
           '  mDNS plus saved sessions, $DOMINEVO_HUB_URL and scratchpad/.hub-url,',
           '  reachable ones only, each with its source. Agents never announce this service.',
           '',
@@ -364,15 +364,15 @@ function buildCommands(): readonly CommandSpec[] {
     {
       name: 'update',
       aliases: ['upgrade'],
-      summary: 'Self-upgrade — runs `npm install -g camstack@latest`',
+      summary: 'Self-upgrade — runs `npm install -g dominevo@latest`',
       run: runUpdate,
       help: () =>
         [
           'Usage: dominevo update [options]',
-          '       camstack upgrade [options]    (alias)',
+          '       dominevo upgrade [options]    (alias)',
           '',
           'With no flags: fetches the latest version from npm, confirms,',
-          '  then runs `npm install -g camstack@<latest>`.',
+          '  then runs `npm install -g dominevo@<latest>`.',
           '',
           'Options:',
           '  -V, --version <x.y.z>  Install a specific version (pin/downgrade)',
@@ -389,19 +389,19 @@ function buildCommands(): readonly CommandSpec[] {
       name: 'info',
       summary: 'Print detailed version and platform info',
       run: () => {
-        console.log(`camstack v${pkgVersion}`)
+        console.log(`dominevo v${pkgVersion}`)
         console.log(`Platform: ${os.platform()}-${os.arch()}`)
         console.log(`Node.js: ${process.version}`)
         console.log(`CPU: ${os.cpus()[0]?.model ?? 'unknown'} (${os.cpus().length} cores)`)
         console.log(`Memory: ${Math.round(os.totalmem() / 1024 / 1024)} MB`)
       },
-      help: () => 'Usage: camstack info',
+      help: () => 'Usage: dominevo info',
     },
   ]
 }
 
 /**
- * Wrap parseArgs so the subcommand-help convention (`camstack X --help`)
+ * Wrap parseArgs so the subcommand-help convention (`dominevo X --help`)
  * intercepts BEFORE parseArgs throws on unknown flags. Returns either the
  * parsed values + positionals, or `null` if help was requested (caller
  * prints the per-command help and exits).
@@ -472,7 +472,7 @@ async function runLogin(args: readonly string[]): Promise<void> {
   if (wantsBrowser) {
     // No TTY (an assistant's shell, a service) or --browser: the operator approves in the admin UI.
     if (!explicitServer) {
-      console.error('[camstack] Name the hub: dominevo login <host> --browser')
+      console.error('[dominevo] Name the hub: dominevo login <host> --browser')
       process.exitCode = 1
       return
     }
@@ -482,10 +482,10 @@ async function runLogin(args: readonly string[]): Promise<void> {
         open: parsed.values['open'] === true,
       })
       console.log(
-        `[camstack] Logged in to ${done.server} as ${done.username} (${done.isAdmin ? 'admin' : 'not admin'}). Session cached at ${done.sessionFile}`,
+        `[dominevo] Logged in to ${done.server} as ${done.username} (${done.isAdmin ? 'admin' : 'not admin'}). Session cached at ${done.sessionFile}`,
       )
     } catch (err) {
-      console.error(`[camstack] ${err instanceof Error ? err.message : String(err)}`)
+      console.error(`[dominevo] ${err instanceof Error ? err.message : String(err)}`)
       process.exitCode = 1
     }
     return
@@ -542,7 +542,7 @@ async function resolveClosureDeployOpts(
   const nodeId = stringOpt(values, 'node')
   const cluster = boolOpt(values, 'cluster') || boolOpt(values, 'all')
   if (cluster && nodeId) {
-    console.error('[camstack] Error: --node and --cluster/--all are mutually exclusive.')
+    console.error('[dominevo] Error: --node and --cluster/--all are mutually exclusive.')
     process.exit(1)
   }
   const version = stringOpt(values, 'version')
@@ -582,7 +582,7 @@ async function runDeploy(args: readonly string[]): Promise<void> {
 
   if (boolOpt(parsed.values, 'closure')) {
     if (stringOpt(parsed.values, 'build') || boolOpt(parsed.values, 'no-build')) {
-      console.error('[camstack] Error: --closure does not take addon --build / --no-build flags.')
+      console.error('[dominevo] Error: --closure does not take addon --build / --no-build flags.')
       process.exit(1)
     }
     await deployServer(await resolveClosureDeployOpts(parsed.values))
@@ -590,7 +590,7 @@ async function runDeploy(args: readonly string[]): Promise<void> {
   }
 
   if (stringOpt(parsed.values, 'version')) {
-    console.error('[camstack] Error: --version requires --closure (server closure reuse).')
+    console.error('[dominevo] Error: --version requires --closure (server closure reuse).')
     process.exit(1)
   }
 
@@ -601,7 +601,7 @@ async function runDeploy(args: readonly string[]): Promise<void> {
   const nodeId = stringOpt(parsed.values, 'node')
   const cluster = boolOpt(parsed.values, 'cluster')
   if (nodeId && cluster) {
-    console.error('[camstack] Error: --node and --cluster are mutually exclusive.')
+    console.error('[dominevo] Error: --node and --cluster are mutually exclusive.')
     process.exit(1)
   }
   // Build mode: `--no-build` wins; `--build <mode>` next; else auto.
@@ -612,7 +612,7 @@ async function runDeploy(args: readonly string[]): Promise<void> {
   else if (buildFlag === 'force' || buildFlag === 'skip' || buildFlag === 'auto')
     buildMode = buildFlag
   else if (buildFlag) {
-    console.error(`[camstack] Error: --build must be one of: auto, force, skip (got: ${buildFlag})`)
+    console.error(`[dominevo] Error: --build must be one of: auto, force, skip (got: ${buildFlag})`)
     process.exit(1)
   }
   const buildScript = stringOpt(parsed.values, 'build-script')
@@ -647,7 +647,7 @@ async function runDeployServer(args: readonly string[]): Promise<void> {
     console.log(commandHelp('deploy-server'))
     return
   }
-  console.log('[camstack] note: `deploy-server` is an alias of `deploy --closure`')
+  console.log('[dominevo] note: `deploy-server` is an alias of `deploy --closure`')
   await deployServer(await resolveClosureDeployOpts(parsed.values))
 }
 
@@ -672,7 +672,7 @@ async function resolveCommandCredentials(
     return creds
   } catch (err) {
     if (err instanceof MissingCredentialsError) {
-      console.error(`[camstack] ${err.message}`)
+      console.error(`[dominevo] ${err.message}`)
       process.exit(1)
     }
     throw err
@@ -708,14 +708,14 @@ function optionalString(
 }
 
 async function main(): Promise<void> {
-  // TLS note: camstack hubs ship a self-signed cert on the LAN. Verification is
+  // TLS note: dominevo hubs ship a self-signed cert on the LAN. Verification is
   // never switched off: hub calls go through `src/http/hub-http.ts`, which
-  // trusts only the CA pinned for that hub (`~/.camstack/<host>_<port>.ca.pem`).
+  // trusts only the CA pinned for that hub (`~/.dominevo/<host>_<port>.ca.pem`).
 
   // Fire-and-forget update check. Reads cached state synchronously to
   // surface a banner instantly if we already know about a newer release;
   // refreshes the cache in background for next time. Never blocks.
-  maybeNotifyUpdate('camstack', pkgVersion)
+  maybeNotifyUpdate('dominevo', pkgVersion)
 
   const argv = process.argv.slice(2)
   const commands = buildCommands()
@@ -731,7 +731,7 @@ async function main(): Promise<void> {
     return
   }
   if (invocation.kind === 'unknown') {
-    console.error(`[camstack] Unknown command: ${invocation.name}`)
+    console.error(`[dominevo] Unknown command: ${invocation.name}`)
     console.error('Run `dominevo --help` for the list of commands.')
     process.exit(1)
   }
@@ -744,7 +744,7 @@ async function main(): Promise<void> {
   try {
     await cmd.run(subArgs)
   } catch (err) {
-    console.error(`[camstack] ${cmd.name} failed:`, errMsg(err))
+    console.error(`[dominevo] ${cmd.name} failed:`, errMsg(err))
     process.exit(1)
   }
 }

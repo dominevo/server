@@ -43,8 +43,8 @@ function fetchUrl(url: string, method: 'GET' | 'HEAD' = 'GET'): Promise<Fetched>
       res.on('end', () =>
         resolve({
           status: res.statusCode ?? 0,
-          code: res.headers['x-camstack-reason-code']?.toString(),
-          transport: res.headers['x-camstack-clip-transport']?.toString(),
+          code: res.headers['x-dominevo-reason-code']?.toString(),
+          transport: res.headers['x-dominevo-clip-transport']?.toString(),
           contentType: res.headers['content-type']?.toString(),
           body,
         }),

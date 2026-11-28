@@ -87,7 +87,7 @@ export const WEBDAV_CONFIG_SCHEMA: ConfigUISchema = {
             'Subdirectory under the WebDAV root where files are written. Created if missing.',
           descriptionKey: 'remote-storage:webdav.s_storage.basePath.description',
           required: true,
-          placeholder: '/Camstack/backups',
+          placeholder: '/Dominevo/backups',
         },
       ],
     },

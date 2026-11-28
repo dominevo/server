@@ -8,7 +8,7 @@ import { isRoleRetiredByProduct, roleForProduct } from '../role/effective-role'
 const tempDirs: string[] = []
 
 function makeUserDataDir(contents: string | null): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-effective-role-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-effective-role-'))
   tempDirs.push(dir)
   if (contents !== null) fs.writeFileSync(path.join(dir, STORE_FILE_NAME), contents)
   return dir

@@ -1784,7 +1784,7 @@ async function loadDeployedAddons(
   if (!fs.existsSync(addonsDir)) return
 
   // Discover deployable addons by reading each package's MANIFEST
-  // (package.json `camstack.addons[]`) — NOT by importing the entry module.
+  // (package.json `dominevo.addons[]`) — NOT by importing the entry module.
   // Importing heavy native addon entries (node-av / onnxruntime bridge / …) on
   // the agent MAIN thread is what wedged `$agent.reload` and dropped the node
   // from topology. A group-runner addon only needs its declaration to be

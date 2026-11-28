@@ -164,7 +164,7 @@ describe('backup fan-out honours StorageLocation.enabled (D62)', () => {
   let addons: BackupOrchestratorAddon[] = []
 
   beforeEach(() => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backup-enabled-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backup-enabled-'))
     // One small, real archivable location so `createArchive` succeeds without
     // tarring anything large.
     fs.mkdirSync(path.join(dataDir, 'tls'), { recursive: true })

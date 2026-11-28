@@ -27,17 +27,17 @@ import { createContext, type Context } from 'react'
 
 declare global {
   // eslint-disable-next-line no-var
-  var __camstackSharedContexts: Map<string, Context<unknown>> | undefined
+  var __dominevoSharedContexts: Map<string, Context<unknown>> | undefined
 }
 
 export function createSharedContext<T>(name: string, defaultValue: T): Context<T> {
   if (typeof globalThis === 'undefined') {
     return createContext<T>(defaultValue)
   }
-  const existingMap = globalThis.__camstackSharedContexts
+  const existingMap = globalThis.__dominevoSharedContexts
   const map: Map<string, Context<unknown>> = existingMap ?? new Map<string, Context<unknown>>()
   if (!existingMap) {
-    globalThis.__camstackSharedContexts = map
+    globalThis.__dominevoSharedContexts = map
   }
   const existing = map.get(name)
   if (existing) {

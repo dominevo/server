@@ -18,7 +18,7 @@ interface FakeParent {
   readonly postMessage: ReturnType<typeof vi.fn>
 }
 
-const HELLO = { camstack: 'app-bridge', v: 1, type: 'hello' } as const
+const HELLO = { dominevo: 'app-bridge', v: 1, type: 'hello' } as const
 
 function Probe() {
   const { chromeless, search } = useAppShell()
@@ -102,7 +102,7 @@ describe('useAppShell', () => {
   it('announces ready and reports its path to its own origin, never *', () => {
     mount()
     expect(shell.postMessage).toHaveBeenCalledWith(
-      { camstack: 'app-bridge', v: 1, type: 'ready', path: '/devices' },
+      { dominevo: 'app-bridge', v: 1, type: 'ready', path: '/devices' },
       window.location.origin,
     )
     expect(shell.postMessage).toHaveBeenCalledWith(

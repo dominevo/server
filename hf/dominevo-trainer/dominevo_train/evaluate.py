@@ -1,7 +1,7 @@
 """Baseline vs candidate on the holdout, through the hub's own evaluation harness.
 
-The harness (``_vendor/camstack_eval``, byte-identical to
-``scripts/eval/camstack_eval``) runs both models with the inference pool's
+The harness (``_vendor/dominevo_eval``, byte-identical to
+``scripts/eval/dominevo_eval``) runs both models with the inference pool's
 letterbox and decode, scores P/R/AP50 per macro class, camera, day/night and
 small subjects, and proposes the candidate's floors by the D739 rule against
 the baseline's shipped floors. Only COMPLETE holdout frames are ground truth.
@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from ._vendor import ensure_pipeline_on_path
-from ._vendor.camstack_eval.compare import compare_models
-from ._vendor.camstack_eval.dataset import EvalFrame, load_export
-from ._vendor.camstack_eval.floors import FloorPolicy
-from ._vendor.camstack_eval.metrics import Detection
+from ._vendor.dominevo_eval.compare import compare_models
+from ._vendor.dominevo_eval.dataset import EvalFrame, load_export
+from ._vendor.dominevo_eval.floors import FloorPolicy
+from ._vendor.dominevo_eval.metrics import Detection
 from .replay import Fetch
 from .spec import JobSpec
 
@@ -31,7 +31,7 @@ DetectorFactory = Callable[[str, int], Detector]
 
 def harness_detector(model_path: str, input_size: int) -> Detector:
     ensure_pipeline_on_path()
-    from ._vendor.camstack_eval.pipeline import make_detector
+    from ._vendor.dominevo_eval.pipeline import make_detector
 
     return make_detector(model_path, input_size).detect
 

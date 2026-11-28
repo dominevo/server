@@ -36,7 +36,7 @@ describe('rule fs-on-sqlite-file', () => {
 
   it('refuses a literal sidecar or database name, wrapped over lines as prettier writes it', () => {
     expect(rules('fs.readFileSync(`${dbPath}-wal`)\n')).toEqual(['fs-on-sqlite-file'])
-    expect(rules("await fsp.open(\n  path.join(dir, 'camstack.db'),\n  'r',\n)\n")).toEqual([
+    expect(rules("await fsp.open(\n  path.join(dir, 'dominevo.db'),\n  'r',\n)\n")).toEqual([
       'fs-on-sqlite-file',
     ])
     expect(rules("fs.rmSync(dbFile + '-shm', { force: true })\n")).toEqual(['fs-on-sqlite-file'])
@@ -44,7 +44,7 @@ describe('rule fs-on-sqlite-file', () => {
 
   it('matches the exact suffix: a .db.json or .dbx is not a database', () => {
     expect(rules("fs.readFileSync('settings.db.json')\nfs.writeFileSync('x.dbx', b)\n")).toEqual([])
-    expect(rules("fs.readFileSync('camstack.sqlite3')\n")).toEqual(['fs-on-sqlite-file'])
+    expect(rules("fs.readFileSync('dominevo.sqlite3')\n")).toEqual(['fs-on-sqlite-file'])
   })
 
   it('a named allowlist entry exempts that file for that rule only', () => {

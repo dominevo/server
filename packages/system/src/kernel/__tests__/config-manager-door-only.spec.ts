@@ -44,7 +44,7 @@ afterEach(async () => {
 async function realDoor(): Promise<ISettingsStoreProvider> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cm-door-only-'))
   tmpDirs.push(dir)
-  const backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  const backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await backend.initialize()
   backends.push(backend)
   return createDataStoreDispatch(() => [backend])

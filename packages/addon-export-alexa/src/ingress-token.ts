@@ -1,6 +1,6 @@
 /**
  * Ingress token — a rotatable shared secret that the user-owned Alexa Lambda
- * presents (header `X-CamStack-Ingress`) on its server-to-server calls to this
+ * presents (header `X-Dominevo-Ingress`) on its server-to-server calls to this
  * hub (`/directive`, `/oauth/lwa-tokens`). It is an ADDITIONAL defense-in-depth
  * layer on top of the per-user OAuth bearer token — not a replacement: a leaked
  * OAuth token alone won't pass when enforcement is on, and unauthenticated
@@ -49,7 +49,7 @@ export function verifyIngressToken(expected: string, provided: string | undefine
 }
 
 /** Header the Lambda sends the ingress token on. Lower-cased for Node/Fastify. */
-export const INGRESS_HEADER = 'x-camstack-ingress'
+export const INGRESS_HEADER = 'x-dominevo-ingress'
 
 /** Read the ingress header from an addon request's headers, case-insensitively. */
 export function readIngressHeader(headers: Record<string, string>): string | undefined {

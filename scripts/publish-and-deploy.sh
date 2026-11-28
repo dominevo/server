@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ──────────────────────────────────────────────────────────────────────────────
 # publish-and-deploy.sh — `publish.sh` + push the deployable subset to the
-# local hub via the `camstack` CLI.
+# local hub via the `dominevo` CLI.
 #
 # Rationale: after a sprint that touches both libraries (types/core/sdk)
 # and addons (admin-ui, providers, …), publishing is half the picture.
@@ -13,7 +13,7 @@
 # What gets published vs deployed:
 #   • Published to npm: every affected, non-private workspace package.
 #   • Deployed to the local hub: the subset that declares a
-#     `camstack.addons` manifest (i.e. is a runtime addon, not a
+#     `dominevo.addons` manifest (i.e. is a runtime addon, not a
 #     library). `@dominevo/core` is excluded — its addons are
 #     hub-side builtins that require a server restart, not a deploy.
 #
@@ -78,7 +78,7 @@ fi
 
 # ── Detect deployable packages ───────────────────────────────────────────────
 # Re-run the same affected detection publish.sh uses, but filter to packages
-# that ARE camstack addons (declare a `camstack.addons` manifest) and are
+# that ARE dominevo addons (declare a `dominevo.addons` manifest) and are
 # NOT `@dominevo/core` (whose "addons" are hub builtins, deployed via
 # server restart not CLI push).
 if [ -z "$LAST_PUBLISH_TAG" ]; then
@@ -90,7 +90,7 @@ else
 fi
 
 # Filter via node — pulls every affected workspace's package.json and
-# keeps it iff it has a camstack.addons manifest and isn't @dominevo/core.
+# keeps it iff it has a dominevo.addons manifest and isn't @dominevo/core.
 DEPLOYABLE_DIRS=$(echo "$AFFECTED_JSON" | node -e "
   const fs = require('fs'), path = require('path');
   const data = JSON.parse(fs.readFileSync('/dev/stdin','utf-8'));
@@ -107,7 +107,7 @@ DEPLOYABLE_DIRS=$(echo "$AFFECTED_JSON" | node -e "
     if (!pkgDir) continue;
     const pj = JSON.parse(fs.readFileSync(path.join(pkgDir,'package.json'),'utf-8'));
     if (pj.name === '@dominevo/core') continue;
-    if (!pj.camstack || !Array.isArray(pj.camstack.addons) || pj.camstack.addons.length === 0) continue;
+    if (!pj.dominevo || !Array.isArray(pj.dominevo.addons) || pj.dominevo.addons.length === 0) continue;
     out.push(pkgDir + '\t' + pj.name);
   }
   out.forEach(l => console.log(l));
@@ -118,17 +118,17 @@ if [ -z "$DEPLOYABLE_DIRS" ]; then
   exit 0
 fi
 
-# ── Resolve `camstack` CLI binary ────────────────────────────────────────────
+# ── Resolve `dominevo` CLI binary ────────────────────────────────────────────
 # Prefer a local workspace dev build (faster, picks up unpublished CLI
 # changes) over the globally-installed one. Fall back to global via npx
 # if the local build doesn't exist yet.
 LOCAL_CLI="$REPO_ROOT/packages/cli/dist/cli.js"
 if [ -f "$LOCAL_CLI" ]; then
-  CAMSTACK_CMD=(node "$LOCAL_CLI")
-elif command -v camstack >/dev/null 2>&1; then
-  CAMSTACK_CMD=(camstack)
+  DOMINEVO_CMD=(node "$LOCAL_CLI")
+elif command -v dominevo >/dev/null 2>&1; then
+  DOMINEVO_CMD=(dominevo)
 else
-  CAMSTACK_CMD=(npx --yes -p @dominevo/cli camstack)
+  DOMINEVO_CMD=(npx --yes -p @dominevo/cli dominevo)
 fi
 
 # Build the per-call target args once — they're identical across every
@@ -157,7 +157,7 @@ while IFS=$'\t' read -r dir pkg; do
   # `--build skip` because publish.sh already ran the build step; running
   # `npm run build` a second time wastes ~20-60s per package and risks
   # the wrong tarball going out (think of a flaky DTS emit).
-  if "${CAMSTACK_CMD[@]}" deploy "$dir" --build skip "${TARGET_ARGS[@]}"; then
+  if "${DOMINEVO_CMD[@]}" deploy "$dir" --build skip "${TARGET_ARGS[@]}"; then
     PUSHED+=("$pkg")
   else
     FAILED+=("$pkg")

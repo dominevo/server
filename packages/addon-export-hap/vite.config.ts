@@ -58,7 +58,7 @@ function inlineHapVersionReads(): Plugin {
   const version = bundledHapVersion()
   const patched = new Set<string>()
   return {
-    name: 'camstack:inline-hap-version-reads',
+    name: 'dominevo:inline-hap-version-reads',
     enforce: 'pre',
     transform(code: string, id: string) {
       const normalized = id.split('\\').join('/')

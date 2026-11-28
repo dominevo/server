@@ -39,12 +39,12 @@ describe('createAddonContext', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
-  it('creates an AddonContext with eventBus that routes to the hub via camstack.evt.* broadcast', async () => {
+  it('creates an AddonContext with eventBus that routes to the hub via dominevo.evt.* broadcast', async () => {
     hubBroker = new ServiceBroker({ nodeID: 'hub', transporter: 'Fake', logger: false })
     agentBroker = new ServiceBroker({ nodeID: 'agent', transporter: 'Fake', logger: false })
 
     // Events flow via one Moleculer event per category —
-    // `broker.broadcast('camstack.evt.<category>', ...)` handled by the
+    // `broker.broadcast('dominevo.evt.<category>', ...)` handled by the
     // per-broker `$event-bus` service's wildcard handler. The hub
     // observes the stream by subscribing to its broker bus with a
     // `'**'` category filter. Self-echoes (same nodeID as emitter) are

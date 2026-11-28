@@ -786,7 +786,7 @@ export class NcOutbox {
   private readonly knownIds = new Set<string>()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
-  /** The `meta` records kind (camstack.db): the boot-reconcile watermark. */
+  /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
   private readonly meta: RecordKindHandle<DurableLedgerBody>
   private readonly logger: IScopedLogger
   private readonly deliver: NcOutboxDeps['deliver']

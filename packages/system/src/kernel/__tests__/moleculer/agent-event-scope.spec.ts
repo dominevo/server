@@ -43,7 +43,7 @@ function testEvent(n: number): SystemEvent {
   }
 }
 
-/** Nodes agent-a would broadcast `camstack.evt.test.scope` to (test-only registry read). */
+/** Nodes agent-a would broadcast `dominevo.evt.test.scope` to (test-only registry read). */
 function eventEndpoints(b: ServiceBroker): readonly string[] {
   const registry: unknown = Reflect.get(b, 'registry')
   const events: unknown =
@@ -51,7 +51,7 @@ function eventEndpoints(b: ServiceBroker): readonly string[] {
   if (events === null || typeof events !== 'object') return []
   const getAll: unknown = Reflect.get(events, 'getAllEndpoints')
   if (typeof getAll !== 'function') return []
-  const eps: unknown = getAll.call(events, 'camstack.evt.test.scope')
+  const eps: unknown = getAll.call(events, 'dominevo.evt.test.scope')
   return Array.isArray(eps) ? eps.map((ep: unknown) => String(Reflect.get(Object(ep), 'id'))) : []
 }
 

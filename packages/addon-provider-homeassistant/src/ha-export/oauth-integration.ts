@@ -8,7 +8,7 @@ import type { OauthIntegrationDescriptor } from '@dominevo/types'
  * this grant is the Dominevo custom component inside Home Assistant, and that
  * component is `homeassistant-export`'s counterpart: export pushes to it, and it
  * pins `addonId: 'homeassistant-export'` on the cap calls it makes back. The
- * provider half runs the opposite direction (camstack → HA over the WebSocket,
+ * provider half runs the opposite direction (dominevo → HA over the WebSocket,
  * authenticated by HA's own long-lived token, nothing to do with this grant) and
  * is `instanceMode: 'multiple'`, so declaring the descriptor there would produce
  * one copy per broker instance and none at all for an operator who only exports.

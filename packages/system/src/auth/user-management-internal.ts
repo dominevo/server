@@ -21,7 +21,7 @@ import type { UserPreferencesStore } from '../builtins/local-auth/user-preferenc
 
 /** Process-global, so every bundled copy of this module agrees on the key. */
 export const USER_MANAGEMENT_INTERNAL: unique symbol = Symbol.for(
-  'camstack.user-management.internal',
+  'dominevo.user-management.internal',
 )
 
 export interface LinkExternalIdentityInput {

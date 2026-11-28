@@ -215,7 +215,7 @@ abstract class OwnedFileBase implements OwnedSqliteFile {
   }
 }
 
-/** `camstack.db`: served in place on the engine's main thread. */
+/** `dominevo.db`: served in place on the engine's main thread. */
 export class InlineOwnedFile extends OwnedFileBase {
   readonly backend: SqliteSettingsBackend
   private declared: ReadonlySet<string> = new Set()

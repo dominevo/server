@@ -6,15 +6,15 @@ import { DISPLAY_PRESETS } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { PaletteEditor } from '../palette-editor'
 
-function camstack() {
-  const row = DISPLAY_PRESETS.find((preset) => preset.id === 'camstack')
+function dominevo() {
+  const row = DISPLAY_PRESETS.find((preset) => preset.id === 'dominevo')
   if (row === undefined) throw new Error('Dominevo preset missing')
   return row
 }
 
 describe('PaletteEditor', () => {
   it('shows the bundled preset as valid', () => {
-    const row = camstack()
+    const row = dominevo()
     render(
       <PaletteEditor
         status="ready"
@@ -44,7 +44,7 @@ describe('PaletteEditor', () => {
   })
 
   it('names the pair when a custom colour collides', () => {
-    const row = camstack()
+    const row = dominevo()
     const vehicle = row.swatches.vehicle?.hex
     if (vehicle === undefined) throw new Error('vehicle swatch missing')
     render(

@@ -134,7 +134,7 @@ describe('VendorLoginProxy against a fake vendor', () => {
 
   it('does not forward the hub credentials and rewrites Origin/Referer to the vendor', async () => {
     await get(`/${ATTEMPT}/127.0.0.1:${vendorPort}/login`, {
-      cookie: 'camstack_session=HUBSECRET; sid=abc',
+      cookie: 'dominevo_session=HUBSECRET; sid=abc',
       authorization: 'Bearer HUBTOKEN',
       origin: 'https://hub.lan',
       referer: `https://hub.lan/addon/demo/vendor-login/${ATTEMPT}/127.0.0.1:${vendorPort}/prev`,

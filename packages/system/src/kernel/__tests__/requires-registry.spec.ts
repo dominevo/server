@@ -1,5 +1,5 @@
 /**
- * Reading a package's `camstack.requires` from the registry must use the same
+ * Reading a package's `dominevo.requires` from the registry must use the same
  * door the install uses: the plain HTTP document, then `npm` with the user's
  * npmrc (private registries, auth). A refusal for lack of auth is a read that
  * FAILED, never a minimum that was not met.
@@ -15,7 +15,7 @@ describe('createRequiresRegistry.requiresOf', () => {
   it('reads the requires from the HTTP version document', async () => {
     const registry = createRequiresRegistry({
       registry: 'https://r.example',
-      fetchJson: async () => response(200, { camstack: { requires: { server: '>=1.2.0' } } }),
+      fetchJson: async () => response(200, { dominevo: { requires: { server: '>=1.2.0' } } }),
       npmView: async () => {
         throw new Error('npm must not be asked')
       },
@@ -34,7 +34,7 @@ describe('createRequiresRegistry.requiresOf', () => {
       },
     })
     expect(await registry.requiresOf('@dominevo/addon-x', '1.0.0')).toEqual({ server: '>=1.4.0' })
-    expect(asked[0]).toEqual(['view', '@dominevo/addon-x@1.0.0', 'camstack.requires', '--json'])
+    expect(asked[0]).toEqual(['view', '@dominevo/addon-x@1.0.0', 'dominevo.requires', '--json'])
   })
 
   it('reports an auth failure as a failed read, not as an unmet minimum', async () => {

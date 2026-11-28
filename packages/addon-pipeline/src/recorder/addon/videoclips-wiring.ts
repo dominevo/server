@@ -30,7 +30,7 @@ import {
   type IScopedLogger,
   type IVideoclipsProvider,
   type MediaPresenceOwnerKind,
-  RECORDING_SOURCE_CAMSTACK_ADDON,
+  RECORDING_SOURCE_DOMINEVO_ADDON,
   type RecordingPlayback,
 } from '@dominevo/types'
 import { createVideoclipsProvider } from './videoclips-provider.js'
@@ -177,7 +177,7 @@ export function createRecorderVideoclipsProvider(deps: VideoclipsWiringDeps): IV
     fetchAvailability: async ({ deviceId, since, until }) => {
       const answer = await api.recording.getAvailability.query({
         deviceId,
-        provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+        provider: RECORDING_SOURCE_DOMINEVO_ADDON,
         fromMs: since,
         toMs: until,
       })
@@ -197,7 +197,7 @@ export function createRecorderVideoclipsProvider(deps: VideoclipsWiringDeps): IV
     resolvePlayback: async ({ deviceId, startMs, endMs }): Promise<ClipPlayback> => {
       const playback = await api.recording.getPlayback.query({
         deviceId,
-        provider: RECORDING_SOURCE_CAMSTACK_ADDON,
+        provider: RECORDING_SOURCE_DOMINEVO_ADDON,
         fromMs: startMs,
         toMs: endMs,
       })

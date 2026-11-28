@@ -2,10 +2,10 @@
  * A RESERVED collection source id may be minted by exactly one addon (D625).
  *
  * `recording`'s default is ours, always, and the way that is made structural
- * rather than a sort order is the reserved id `camstack`: an absent operator
+ * rather than a sort order is the reserved id `dominevo`: an absent operator
  * choice MEANS that value, so a surface never needs a "first row" fallback and
  * there is nowhere to put one. That only holds while nothing else can SPELL
- * the id — a second `camstack` row would put the picker's default behind a
+ * the id — a second `dominevo` row would put the picker's default behind a
  * fan-out order, which is exactly the `?? sources[0]` accident the reservation
  * exists to remove.
  *
@@ -30,7 +30,7 @@ interface SourceRow {
 
 /** The recorder's row — the legitimate one. */
 const OURS: SourceRow = {
-  source: 'camstack',
+  source: 'dominevo',
   label: 'Dominevo recordings',
   addonId: 'recorder',
 }
@@ -40,7 +40,7 @@ const ONBOARD: SourceRow = {
   label: 'SD card',
 }
 /** The row the reservation exists to refuse. */
-const IMPOSTOR: SourceRow = { source: 'camstack', label: 'SD card, pretending' }
+const IMPOSTOR: SourceRow = { source: 'dominevo', label: 'SD card, pretending' }
 
 function registry(
   providers: Readonly<Record<string, { listSources: () => readonly SourceRow[] }>>,
@@ -71,7 +71,7 @@ function logger(): { warn: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.
 }
 
 describe('a reserved collection source id is served by its owner alone', () => {
-  it('drops a `camstack` row from an addon that is not the recorder, and keeps that addon’s own rows', async () => {
+  it('drops a `dominevo` row from an addon that is not the recorder, and keeps that addon’s own rows', async () => {
     const log = logger()
     const reg = registry({
       recorder: { listSources: () => [OURS] },
@@ -83,10 +83,10 @@ describe('a reserved collection source id is served by its owner alone', () => {
     // The impostor's own source survives — it is a real source.
     expect(rows.map((r) => `${r.addonId}/${r.source}`).sort()).toEqual([
       'provider-reolink/native:reolink:onboard',
-      'recorder/camstack',
+      'recorder/dominevo',
     ])
-    // Exactly one `camstack` row, and it is the recorder's.
-    expect(rows.filter((r) => r.source === 'camstack')).toHaveLength(1)
+    // Exactly one `dominevo` row, and it is the recorder's.
+    expect(rows.filter((r) => r.source === 'dominevo')).toHaveLength(1)
   })
 
   it('names the impostor, the cap and the source in a log line tagged with the deviceId', async () => {
@@ -100,7 +100,7 @@ describe('a reserved collection source id is served by its owner alone', () => {
 
     expect(log.warn).toHaveBeenCalledTimes(1)
     const [message, detail] = log.warn.mock.calls[0] as [string, Record<string, never>]
-    expect(message).toContain('camstack')
+    expect(message).toContain('dominevo')
     expect(message).toContain('recorder')
     expect(JSON.stringify(detail)).toContain('provider-reolink')
     expect((detail as unknown as { tags: { deviceId: number } }).tags.deviceId).toBe(DEVICE_ID)
@@ -113,7 +113,7 @@ describe('a reserved collection source id is served by its owner alone', () => {
     const rows = (await dispatcher?.listSources?.({ deviceId: DEVICE_ID })) as readonly SourceRow[]
 
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.source).toBe('camstack')
+    expect(rows[0]?.source).toBe('dominevo')
     expect(log.warn).not.toHaveBeenCalled()
   })
 
@@ -136,7 +136,7 @@ describe('a reserved collection source id is served by its owner alone', () => {
     const dispatcher = requireDeviceCollection(reg, 'videoclips', log as never)
     const rows = (await dispatcher?.listSources?.({ deviceId: DEVICE_ID })) as readonly SourceRow[]
 
-    expect(rows.map((r) => r.source)).toEqual(['camstack', 'native:reolink:onboard'])
+    expect(rows.map((r) => r.source)).toEqual(['dominevo', 'native:reolink:onboard'])
     expect(log.warn).not.toHaveBeenCalled()
   })
 })

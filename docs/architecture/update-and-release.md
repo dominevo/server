@@ -33,7 +33,7 @@ hours. This page exists because it has cost them.
 **One published framework package ([D989](../decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md)).**
 The old system package is no longer published; its dist is built into
 `server/backend/system/` by `scripts/sync-system-into-server.mjs` <!-- drift-ok: build output directory, created by the sync script, not tracked --> and travels in
-the `@dominevo/server` tarball. Each addon declares `camstack.requires.server`, the
+the `@dominevo/server` tarball. Each addon declares `dominevo.requires.server`, the
 server declares `requires.addons` / `requires.wrapper`, wrappers declare
 `requires.server`; the publish workflow stamps them after the version bump
 (`scripts/ci/stamp-requires.mjs`). A delivery whose minimum is unmet is refused (or
@@ -62,7 +62,7 @@ package is absent. So the topology is a property of `<dataDir>`, and every
 | Hub (docker) | `/data` | `/data/addons/@dominevo` |
 | Agent (docker) | `/data` | `/data/addons/@dominevo` |
 | Desktop / Electron agent | `<userData>/data` — i.e. `~/Library/Application Support/@dominevo/<appId>/data` | `<userData>/data/addons/@dominevo` |
-| Dev | `server/backend/camstack-data` <!-- drift-ok: gitignored runtime data dir, created on first run, not present in a fresh checkout --> | `…/camstack-data/addons/@dominevo` |
+| Dev | `server/backend/dominevo-data` <!-- drift-ok: gitignored runtime data dir, created on first run, not present in a fresh checkout --> | `…/dominevo-data/addons/@dominevo` |
 
 **What may write it**
 
@@ -103,7 +103,7 @@ legacy tree and any host-provided package under the addon root.
 that block from the Dockerfile and runs it — shell in an image is otherwise
 untestable from here.
 
-**There is no second baked tree any more.** `/opt/camstack-seed-framework` was a
+**There is no second baked tree any more.** `/opt/dominevo-seed-framework` was a
 SECOND npm install of the same `@dominevo/{system,types,sdk}` plus the hoisted
 natives, existing only to be copied into `$FRAMEWORK_DIR` on that fallback boot:
 510 MB beside a 930 MB `/opt/dominevo-hub`, and the THIRD copy of every framework
@@ -170,7 +170,7 @@ refuse a boot**, and `scripts/check-inventory-never-fatal.ts` keeps it that way
 | Guard | Answers |
 | --- | --- |
 | `package-inventory.ts` ([D45](../decisions/adr-0045.md)) | how many copies of `@dominevo/server/system` / `types` / `sdk` exist under the roots THIS node resolves through |
-| `addon-root-inventory.ts` | whether a whole RIVAL data root exists on this machine — a retired Electron app id, the pre-Electron `~/camstack-agent-data` |
+| `addon-root-inventory.ts` | whether a whole RIVAL data root exists on this machine — a retired Electron app id, the pre-Electron `~/dominevo-agent-data` |
 
 The second exists because the first structurally cannot see it: its roots are
 all derived from the active `<dataDir>`. Measured on the Mac agent 2026-08-07:
@@ -186,7 +186,7 @@ Mac"; an hour was spent on one of the three nothing had loaded since June.
 
 **Editing `packages/<addon>/src/…` and rebuilding `packages/<addon>/dist/` is not
 enough.** A running node loads addons from
-`server/backend/camstack-data/addons/@dominevo/<addon>/dist/`. Until you deploy,
+`server/backend/dominevo-data/addons/@dominevo/<addon>/dist/`. Until you deploy,
 the live runner keeps loading the **old installed copy**: log lines you added never
 appear, refactors never run, and you can debug stale code for a long time without
 suspecting it.
@@ -202,7 +202,7 @@ dominevo deploy <pkg> -n <nodeId>              # to a specific agent (hub is def
 The CLI's `-n` flag is the **working** channel for agent addon deploys.
 `nodes.deployAddon` does **not** ship bundles.
 
-Auth comes from the login session at `~/.camstack/<host>.json`, created by
+Auth comes from the login session at `~/.dominevo/<host>.json`, created by
 `dominevo login` — every hub command (`deploy`, `deploy-server`, `dev`, `watch`)
 picks it up for the target server with no flags. The session is the only
 credential (D1101; skill `hub-access`): there is no token flag or variable. A
@@ -213,8 +213,8 @@ To find every stale addon after a rebase — compare installed vs workspace mtim
 ```bash
 for d in packages/addon-*; do
   name=$(basename "$d")
-  installed=$(stat -f "%Sm" "server/backend/camstack-data/addons/@dominevo/$name/dist/index.mjs" 2>/dev/null \
-            || stat -f "%Sm" "server/backend/camstack-data/addons/@dominevo/$name/dist/index.js" 2>/dev/null)
+  installed=$(stat -f "%Sm" "server/backend/dominevo-data/addons/@dominevo/$name/dist/index.mjs" 2>/dev/null \
+            || stat -f "%Sm" "server/backend/dominevo-data/addons/@dominevo/$name/dist/index.js" 2>/dev/null)
   workspace=$(stat -f "%Sm" "$d/dist/index.mjs" 2>/dev/null \
             || stat -f "%Sm" "$d/dist/index.js" 2>/dev/null \
             || stat -f "%Sm" "$d"/dist/*.addon.js 2>/dev/null | head -1)
@@ -462,7 +462,7 @@ server-side. The hub goes first because every other judgement is made against
 it: an agent's server and addons are checked against what the hub requires, and
 the hub is what delivers an agent its addons.
 
-**Every path that changes an installed version enforces `camstack.requires`**
+**Every path that changes an installed version enforces `dominevo.requires`**
 (D989). Hub: an addon whose installed version is below what the server requires
 is STILL spawned and raises one operator alert naming both versions, cleared when
 the package is updated (`hub-addon-support`, `UnsupportedAddonTracker`,
@@ -491,7 +491,7 @@ stops at the failed step and names it.
 **`applyServerUpdate` never updates the IMAGE.** The container image (starter,
 entrypoint, boot seed) only changes on a container recreate, so `runningVersion`
 can be current while the image is weeks old — on 2026-08-02 the hub ran a
-13-day-old image from a RENAMED repository (`camstack-server:intel-1.1.74`)
+13-day-old image from a RENAMED repository (`dominevo-server:intel-1.1.74`)
 with every version surface green. Each node's status therefore carries
 `imageContract` (`packages/node-root/src/image-contract.ts`): the baked seed
 version — the one image fingerprint visible from inside a container — compared
@@ -668,7 +668,7 @@ Three distinct shapes of this hit the same session:
   `dominevo deploy` was not evidence the bundle still built; it shipped an old
   one. Build with `--skip-nx-cache` and confirm a marker from your change is in
   `dist/` before trusting a deploy (§"nx-cache can bake STALE code" in
-  `camstack-homelab-ops`).
+  `dominevo-homelab-ops`).
 - **A deploy ran from an uncommitted tree.** `dominevo deploy` packs the
   working directory, not `HEAD`. Commit first, then deploy — the reverse leaves
   a hub running code that exists nowhere in git.
@@ -943,7 +943,7 @@ app stays on 1.0.x and this workflow does not build it.
 
 Both the image and the desktop app install `@dominevo/server@latest`
 (`Dockerfile`, `packages/desktop/scripts/stage-deps.mjs`). The release records
-that closure — image label `io.camstack.server.version`, and a line in the
+that closure — image label `io.dominevo.server.version`, and a line in the
 release notes. `scripts/ci/verify-release-npm.mjs` fails closed when `latest`
 cannot be resolved. It does not ask `latest` to equal the product version.
 
@@ -1006,7 +1006,7 @@ days** — so tags built one at a time, or not at all, with no signal beyond a
 run sitting in `queued`.
 
 ```bash
-gh api orgs/camstack/actions/runners \
+gh api orgs/dominevo/actions/runners \
   -q '.runners[] | "\(.name) [\(.status)] busy=\(.busy) :: \([.labels[].name]|join(","))"'
 ssh <host> 'docker start github-runner-2'
 ```
@@ -1032,8 +1032,8 @@ reach (`ETIMEDOUT 192.168.x.x:4443`). Log in to the public endpoint once and
 name it; every tool then uses that session:
 
 ```bash
-dominevo login https://camstack.<local-user>.top
-dominevo deploy packages/<pkg> --server https://camstack.<local-user>.top -n <nodeId>
+dominevo login https://dominevo.<local-user>.top
+dominevo deploy packages/<pkg> --server https://dominevo.<local-user>.top -n <nodeId>
 ```
 
 ## Release order for a camera's motion path (D673, D696)
@@ -1058,8 +1058,8 @@ is strictly newer AND the installed copy predates the closure:
 
 | Node role | Re-aligned at the server step |
 | --- | --- |
-| hub | `addon-admin-ui`, `addon-auth`, `addon-decoder-nodeav`, `addon-notifiers`, `addon-pipeline`, `addon-pipeline-orchestrator`, `addon-post-analysis` (`addon-agent-ui` is agent-only, `camstack.agentOnlyBootstrapAddons`) |
-| agent | `addon-pipeline`, `addon-decoder-nodeav`, `addon-agent-ui` (`camstack.agentBootstrapAddons`) |
+| hub | `addon-admin-ui`, `addon-auth`, `addon-decoder-nodeav`, `addon-notifiers`, `addon-pipeline`, `addon-pipeline-orchestrator`, `addon-post-analysis` (`addon-agent-ui` is agent-only, `dominevo.agentOnlyBootstrapAddons`) |
+| agent | `addon-pipeline`, `addon-decoder-nodeav`, `addon-agent-ui` (`dominevo.agentBootstrapAddons`) |
 
 The publish pins each to the version of the same run (`pin-root-deps`):
 `@dominevo/server` 1.2.430 carried `addon-pipeline` 1.2.315,
@@ -1362,7 +1362,7 @@ gets the default token only: no repository secrets, and no
 `pull_request_target`. Publish is `workflow_dispatch` from `main`. A release
 is `workflow_dispatch` from `main` only (`publish_release=true` creates the
 tag). The runner group allows exactly
-`camstack/server/.github/workflows/release.yml` on `refs/heads/main` — it
+`dominevo/server/.github/workflows/release.yml` on `refs/heads/main` — it
 cannot name a tag pattern — and the workflow's first job refuses any other
 ref. Each job sets the smallest `permissions` it needs (`contents: read` for
 CI; `packages: write` on the image push; `contents: write` only where a
@@ -1371,7 +1371,7 @@ release or the version bump is pushed).
 Nx cache is `actions/cache` over `.nx/cache` and `.nx/workspace-data`, keyed
 on the lockfile and `nx.json`. The database file is named after the machine,
 so `scripts/ci/align-nx-db.sh` copies it onto this VM before nx opens it
-(D548, D704). The pinned ffmpeg is cached under `.camstack-ffmpeg`. The Checks
+(D548, D704). The pinned ffmpeg is cached under `.dominevo-ffmpeg`. The Checks
 static job keeps an 8 GB heap (`NODE_OPTIONS=--max-old-space-size=8192`).
 
 `runner-watchdog.yml` watched the home runners' queue and is not in this repo.
@@ -1509,7 +1509,7 @@ Docker and Electron stay on the home runners (group `release`):
 | `derive-version` | `ubuntu-latest` | refuses any ref other than `refs/heads/main`. `publish_release` reads `product-version.json` and refuses when `v<version>` already exists; an artifact run bumps by `version_type`. Then `scripts/ci/verify-release-npm.mjs` records `@dominevo/server@latest` — see *The product release is not the npm version*, above |
 | `create-release` | `ubuntu-latest` | publish only: creates tag `v<version>` on `github.sha` and the GitHub Release **as a draft**, notes from `git log <previous v-tag>..HEAD` |
 | `build-docker` | `[self-hosted, linux, x64, docker, ci-release]` | buildx pushes `ghcr.io/dominevo/dominevo:intel-<version>` **and** `:intel-latest` (and the `amd-` pair) to GHCR with `GITHUB_TOKEN`; linux/amd64 unless `multi_arch` |
-| `build-electron` | `[self-hosted, linux, x64, ci-release]`, `[self-hosted, macos, arm64]` | FIVE legs, in PARALLEL: the full desktop product (mac arm64, mac x64, linux x64) **and** the viewer shell (`CamStackViewer-*`, mac arm64 + linux x64, `electron-builder.viewer.json`, no staged closure). One release, one version (D429). A publish uploads each leg to the draft; an artifact run leaves the files on the runner |
+| `build-electron` | `[self-hosted, linux, x64, ci-release]`, `[self-hosted, macos, arm64]` | FIVE legs, in PARALLEL: the full desktop product (mac arm64, mac x64, linux x64) **and** the viewer shell (`DominevoViewer-*`, mac arm64 + linux x64, `electron-builder.viewer.json`, no staged closure). One release, one version (D429). A publish uploads each leg to the draft; an artifact run leaves the files on the runner |
 | `publish-release` | `ubuntu-latest` | `gh release edit --draft=false`, the only thing that makes the release visible. A failed Docker or Electron leg leaves the draft |
 
 The legs are not serialised
@@ -1523,7 +1523,7 @@ once and is gone: it cost wall clock and moved no bytes.
 
 The Electron viewer shell is built in this same release, at the **product**
 version (D429), not at `@dominevo/server`'s version. It is a shell that loads
-`/viewer/camstack/` from the hub at runtime, so a viewer app change never needs
+`/viewer/dominevo/` from the hub at runtime, so a viewer app change never needs
 a new shell build — `ship-viewer.mjs` owns that path (OTA, the orchestrator's
 web bundle, the submodule pin). The viewer **app** stays on its own 1.0.x line
 and is not tagged here. Splitting the shell onto a `viewer-v*` tag was tried
@@ -1533,7 +1533,7 @@ A shell still on 1.2.x will not auto-update onto 0.1.0; reinstall it once.
 **One release, but not one update feed.** electron-updater reads ONE file per
 channel per platform, so two products on one release and one channel overwrite
 each other's: measured on `v1.2.338`, the `latest-mac.yml` attached to the
-release named `CamStackViewer-1.2.338-arm64.dmg` — the file the FULL app reads.
+release named `DominevoViewer-1.2.338-arm64.dmg` — the file the FULL app reads.
 Each product now declares its own `publish[].channel`, the full app keeps
 `latest` (its installed base asks for that name and cannot be told otherwise)
 and the viewer is `viewer`:
@@ -1630,7 +1630,7 @@ Answering that needs four sets, not two:
 | --- | --- | --- |
 | **A** | every `@dominevo/*` on npm, **including deprecated** | `npm access list packages @dominevo` — the registry's *search* endpoint omits deprecated packages, so it silently under-reports exactly the ones you are auditing |
 | **B** | workspace package names | every `packages/*/package.json` + `server/*/package.json` `name` |
-| **C** | workspace **addon ids** | every `camstack.addons[].id` across all of B — one package, many ids |
+| **C** | workspace **addon ids** | every `dominevo.addons[].id` across all of B — one package, many ids |
 | **D** | ids and packages actually **deployed** | `<dataDir>/addons/@dominevo/**` on each node **and** `nodes.topology` — a deployed copy can exist unregistered, and a registered addon can be running from a directory that no longer exists |
 
 `scripts/check-npm-orphan-packages.ts` keeps A ⊆ B ∪ retired from rotting again:

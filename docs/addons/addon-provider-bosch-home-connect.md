@@ -39,7 +39,7 @@ the drop is not a value now, so devices publish *unknown*, not the last reading.
 - Program select / start are POSTs to `/ro/selectedProgram` / `/ro/activeProgram` with the program's
   uid; commands (`PauseProgram`, …) are `/ro/values` writes of `true`. These shapes follow the local
   protocol as other open implementations document it and are **not yet confirmed on a live appliance** —
-  check them on first deploy (`camstack-diagnose`).
+  check them on first deploy (`dominevo-diagnose`).
 - `/ci/info` and `/ni/info` scalar fields become features `HomeConnect.Info.*` / `HomeConnect.Network.*`
   (nothing the appliance sends is dropped); the container maps the known ones to device metadata.
 

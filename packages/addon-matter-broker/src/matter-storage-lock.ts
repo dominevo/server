@@ -6,7 +6,7 @@
  * gone; this covers the live-but-not-the-owner pid.
  *
  * A pid alone cannot say who owns it, so the owner writes an identity next to the lock
- * (`camstack-owner.json`): its pid, its start time (field 22 of `/proc/<pid>/stat`, clock ticks
+ * (`dominevo-owner.json`): its pid, its start time (field 22 of `/proc/<pid>/stat`, clock ticks
  * since boot) and the boot id. The lock is kept only when a live process matches ALL three; a lock
  * with no such record (written before this existed) is stale as well.
  *
@@ -20,7 +20,7 @@ import { errMsg, type IScopedLogger } from '@dominevo/types'
 
 const LOCK_FILE = 'matter.lock'
 const PID_FILE = 'matter.pid'
-const OWNER_FILE = 'camstack-owner.json'
+const OWNER_FILE = 'dominevo-owner.json'
 const BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id'
 
 /** The file access this module needs; a test supplies its own. */

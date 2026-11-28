@@ -77,7 +77,7 @@ async function writeLegacyCert(tlsDir: string): Promise<void> {
   const now = Date.now()
   const cert = await peculiar.X509CertificateGenerator.createSelfSigned({
     serialNumber: '01',
-    name: 'CN=camstack.local',
+    name: 'CN=dominevo.local',
     notBefore: new Date(now),
     notAfter: new Date(now + 825 * 86_400_000),
     keys,
@@ -86,15 +86,15 @@ async function writeLegacyCert(tlsDir: string): Promise<void> {
       new peculiar.BasicConstraintsExtension(true, undefined, true),
       new peculiar.SubjectAlternativeNameExtension([
         { type: 'dns', value: 'localhost' },
-        { type: 'dns', value: 'camstack.local' },
+        { type: 'dns', value: 'dominevo.local' },
         { type: 'ip', value: '127.0.0.1' },
       ]),
     ],
   })
   const pkcs8 = await webcrypto.subtle.exportKey('pkcs8', keys.privateKey)
-  fs.writeFileSync(path.join(tlsDir, 'camstack.crt'), cert.toString('pem'))
+  fs.writeFileSync(path.join(tlsDir, 'dominevo.crt'), cert.toString('pem'))
   fs.writeFileSync(
-    path.join(tlsDir, 'camstack.key'),
+    path.join(tlsDir, 'dominevo.key'),
     `${peculiar.PemConverter.encode(pkcs8, 'PRIVATE KEY')}\n`,
   )
 }
@@ -103,7 +103,7 @@ describe('cert-manager', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tls-test-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tls-test-'))
   })
 
   afterEach(() => {
@@ -112,8 +112,8 @@ describe('cert-manager', () => {
 
   it('generates a cert when none exists', async () => {
     const result = await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST })
-    expect(result.certPath).toContain('camstack.crt')
-    expect(result.keyPath).toContain('camstack.key')
+    expect(result.certPath).toContain('dominevo.crt')
+    expect(result.keyPath).toContain('dominevo.key')
     expect(result.generated).toBe(true)
     expect(fs.existsSync(result.certPath)).toBe(true)
     expect(fs.existsSync(result.keyPath)).toBe(true)
@@ -143,9 +143,9 @@ describe('cert-manager', () => {
   it('generated cert has correct CN', async () => {
     const { certPath } = await ensureTlsCert(tmpDir, {
       hostFacts: FIXED_HOST,
-      commonName: 'camstack.local',
+      commonName: 'dominevo.local',
     })
-    expect(readLeaf(certPath).subject).toContain('CN=camstack.local')
+    expect(readLeaf(certPath).subject).toContain('CN=dominevo.local')
   })
 
   it('generated cert has SAN for localhost and local IPs', async () => {
@@ -238,7 +238,7 @@ describe('cert-manager', () => {
   })
 
   it('regenerates when the hostname the cert must answer for changes', async () => {
-    await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST, commonName: 'camstack.local' })
+    await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST, commonName: 'dominevo.local' })
     const second = await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST, commonName: 'hub.lan' })
     expect(second.generated).toBe(true)
     expect(second.reason).toBe('san-coverage-gap')
@@ -288,7 +288,7 @@ describe('cert-manager', () => {
 
   it('replaces a legacy self-signed cert exactly once', async () => {
     await writeLegacyCert(path.join(tmpDir, 'tls'))
-    const legacyPem = fs.readFileSync(path.join(tmpDir, 'tls', 'camstack.crt'), 'utf-8')
+    const legacyPem = fs.readFileSync(path.join(tmpDir, 'tls', 'dominevo.crt'), 'utf-8')
 
     const migrated = await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST })
     expect(migrated.generated).toBe(true)
@@ -395,7 +395,7 @@ describe('evaluateExistingCert', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tls-eval-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tls-eval-'))
   })
 
   afterEach(() => {
@@ -449,7 +449,7 @@ describe('evaluateExistingCert', () => {
 
   it('flags a leaf that is not issued by the local CA on disk', async () => {
     const { certPath, keyPath } = await ensureTlsCert(tmpDir, { hostFacts: FIXED_HOST })
-    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tls-other-'))
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tls-other-'))
     try {
       const foreign = await ensureTlsCert(other, { hostFacts: FIXED_HOST })
       const reason = evaluateExistingCert({

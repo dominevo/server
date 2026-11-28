@@ -7,7 +7,7 @@
  *
  * On 2026-08-02 `scripts/check-deployment-templates.ts` proved every day that
  * the templates DECLARED `ghcr.io/dominevo/dominevo:intel-latest`, while the
- * hub actually ran `camstack-server:intel-1.1.74` from a repository that had
+ * hub actually ran `dominevo-server:intel-1.1.74` from a repository that had
  * been renamed and received no builds. The declaration was right, reality was
  * not, and nothing compared them. A `DOMINEVO_WRAPPER=docker` written into a
  * compose template would be exactly that same declaration — so `kind` is never

@@ -1,7 +1,7 @@
 /**
  * Electron / hub spawn fixture for E2E tests.
  *
- * Spawns the camstack hub as a child process with isolated DOMINEVO_DATA
+ * Spawns the dominevo hub as a child process with isolated DOMINEVO_DATA
  * so suites never collide with the operator's running cluster. Two modes:
  *
  *   - `spawnHub({ mode: 'server' })`   — runs `npm run serve -w server/backend`

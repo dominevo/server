@@ -3,7 +3,7 @@
  *
  * Order: the signed-in user's PROFILE language when the account has one (none
  * exists yet - the field is accepted so the day it is added only the context
- * wiring changes), else the app's explicit `lang` (`x-camstack-lang` header or
+ * wiring changes), else the app's explicit `lang` (`x-dominevo-lang` header or
  * `lang` query/connection param), else the first supported tag of
  * `Accept-Language`, else English. Anything outside the allow-list is ignored,
  * never echoed.
@@ -46,7 +46,7 @@ export function requestLangInputFrom(
 ): RequestLangInput {
   const acceptLanguage = headers['accept-language']
   return {
-    explicitLang: firstHeader(headers['x-camstack-lang']) ?? query?.['lang'] ?? connectionLang,
+    explicitLang: firstHeader(headers['x-dominevo-lang']) ?? query?.['lang'] ?? connectionLang,
     ...(acceptLanguage !== undefined ? { acceptLanguage } : {}),
   }
 }

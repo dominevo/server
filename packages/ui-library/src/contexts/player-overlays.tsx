@@ -105,11 +105,11 @@ interface RegistryActions {
 }
 
 const PlayerOverlaysStateContext = createSharedContext<RegistryShape | null>(
-  'camstack:player-overlays-state',
+  'dominevo:player-overlays-state',
   null,
 )
 const PlayerOverlaysActionsContext = createSharedContext<RegistryActions | null>(
-  'camstack:player-overlays-actions',
+  'dominevo:player-overlays-actions',
   null,
 )
 

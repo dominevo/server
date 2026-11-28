@@ -11,7 +11,7 @@
  *     `last-verified`." Claims the code AND arms the reminder.
  *   - `covers:`     — "this page describes these files." Claims only.
  *
- * Globs are relative to camstack-server. A glob starting `camstack/` names the
+ * Globs are relative to dominevo-server. A glob starting `camstack/` names the
  * VIEWER (the submodule), and is matched against the viewer's own history,
  * because the server repo only sees a gitlink there.
  *
@@ -369,7 +369,7 @@ export interface RunResult {
 
 /**
  * Where the public docs checkout is: `DOMINEVO_DOCS_DIR`, else the sibling
- * `../docs` of camstack-server. Null when neither holds a docs repo.
+ * `../docs` of dominevo-server. Null when neither holds a docs repo.
  */
 export function locateDocs(serverRoot: string, env: NodeJS.ProcessEnv): string | null {
   const candidates = [env['DOMINEVO_DOCS_DIR'], path.resolve(serverRoot, '..', 'docs')]
@@ -385,8 +385,8 @@ export function run(options: RunOptions): RunResult {
       exitCode: 0,
       report: null,
       lines: [
-        'Public docs staleness — skipped: no camstack/docs checkout found.',
-        '  Clone it next to camstack-server (../docs) or set DOMINEVO_DOCS_DIR.',
+        'Public docs staleness — skipped: no dominevo/docs checkout found.',
+        '  Clone it next to dominevo-server (../docs) or set DOMINEVO_DOCS_DIR.',
       ],
     }
   }

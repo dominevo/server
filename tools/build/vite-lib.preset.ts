@@ -1,5 +1,5 @@
 /**
- * Shared Vite-lib preset for camstack Node-side packages.
+ * Shared Vite-lib preset for dominevo Node-side packages.
  *
  * Phase E of the bundles + builder modernization spec
  * (`docs/superpowers/specs/2026-05-09-bundles-and-builder-modernization-design.md`).
@@ -23,7 +23,7 @@
  *     Singletons whose identity must match across boundaries.
  *   - **JS deps**: bundled inline. Each addon ships self-contained.
  *   - **Native deps** (.node): always external. Listed in manifest's
- *     `camstack.nativeDependencies` so the addon installer runs
+ *     `dominevo.nativeDependencies` so the addon installer runs
  *     per-addon `npm install` + `electron-rebuild` at install time.
  *   - **UI externals** (react, react-dom, @tanstack/*): added when the
  *     package ships React components consumed by admin-ui.
@@ -207,7 +207,7 @@ const UI_EXTERNALS: readonly (string | RegExp)[] = [
 /**
  * Common native deps that must NEVER be bundled — they ship as `.node`
  * binaries that need ABI-matched per-runtime install. The addon
- * installer reads `camstack.nativeDependencies` from the manifest and
+ * installer reads `dominevo.nativeDependencies` from the manifest and
  * runs `npm install --prefix <addonDir>` + `electron-rebuild` (Electron)
  * or `npm rebuild` (plain Node) against the host runtime ABI.
  *
@@ -288,7 +288,7 @@ export interface ViteLibPresetOptions {
 }
 
 /**
- * Build a Vite UserConfig for a camstack Node-side library.
+ * Build a Vite UserConfig for a dominevo Node-side library.
  *
  * Usage:
  * ```ts

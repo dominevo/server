@@ -55,11 +55,11 @@ export type CertRegenerationReason =
   | 'san-coverage-gap'
 
 export interface CertEvaluationInput {
-  /** Contents of `camstack.crt` — leaf first, then the issuing CA. */
+  /** Contents of `dominevo.crt` — leaf first, then the issuing CA. */
   readonly chainPem: string
-  /** Contents of `camstack.key` — the leaf's private key. */
+  /** Contents of `dominevo.key` — the leaf's private key. */
   readonly keyPem: string
-  /** Contents of `camstack-ca.crt` — the local root. */
+  /** Contents of `dominevo-ca.crt` — the local root. */
   readonly caPem: string
   readonly identity: CertIdentity
   readonly now: Date

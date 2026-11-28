@@ -13,7 +13,7 @@ import { ModelDownloadService } from '../src/download/model-download-service'
  * stale copy is fetched again and the old one serves until the new one is
  * complete.
  */
-const FIXTURE = 'https://huggingface.co/camstack-test/fixture-models/resolve/main'
+const FIXTURE = 'https://huggingface.co/dominevo-test/fixture-models/resolve/main'
 const sha256 = (body: string): string => createHash('sha256').update(body).digest('hex')
 
 const textEntry = (revision: string): ModelCatalogEntry => ({
@@ -24,9 +24,9 @@ const textEntry = (revision: string): ModelCatalogEntry => ({
   labels: [],
   formats: {
     onnx: {
-      url: `${FIXTURE}/clip/onnx/camstack-clip-text.onnx`,
+      url: `${FIXTURE}/clip/onnx/dominevo-clip-text.onnx`,
       sizeMB: 1,
-      files: ['camstack-clip-text-tokenizer.json'],
+      files: ['dominevo-clip-text-tokenizer.json'],
       revision,
     },
   },
@@ -40,7 +40,7 @@ const listedBundle: ModelCatalogEntry = {
   labels: [],
   formats: {
     coreml: {
-      url: `${FIXTURE}/clip/coreml/camstack-clip-vision.mlpackage`,
+      url: `${FIXTURE}/clip/coreml/dominevo-clip-vision.mlpackage`,
       sizeMB: 1,
       isDirectory: true,
     },
@@ -49,8 +49,8 @@ const listedBundle: ModelCatalogEntry = {
 
 describe('ModelDownloadService honours the format revision', () => {
   let tmpDir: string
-  const main = () => path.join(tmpDir, 'camstack-clip-text.onnx')
-  const tokenizer = () => path.join(tmpDir, 'camstack-clip-text-tokenizer.json')
+  const main = () => path.join(tmpDir, 'dominevo-clip-text.onnx')
+  const tokenizer = () => path.join(tmpDir, 'dominevo-clip-text-tokenizer.json')
 
   function serve(body: (url: string) => string | null): string[] {
     const asked: string[] = []
@@ -64,7 +64,7 @@ describe('ModelDownloadService honours the format revision', () => {
   }
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-mds-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-mds-'))
     fs.writeFileSync(main(), 'OLD')
     fs.writeFileSync(tokenizer(), '{"old":true}')
   })
@@ -114,13 +114,13 @@ describe('ModelDownloadService honours the format revision', () => {
 
   it('a bundle that declares no files is listed through the Hugging Face tree API', async () => {
     const tree = JSON.stringify([
-      { type: 'file', path: 'clip/coreml/camstack-clip-vision.mlpackage/Manifest.json', size: 2 },
-      { type: 'directory', path: 'clip/coreml/camstack-clip-vision.mlpackage/Data' },
+      { type: 'file', path: 'clip/coreml/dominevo-clip-vision.mlpackage/Manifest.json', size: 2 },
+      { type: 'directory', path: 'clip/coreml/dominevo-clip-vision.mlpackage/Data' },
     ])
     const sub = JSON.stringify([
       {
         type: 'file',
-        path: 'clip/coreml/camstack-clip-vision.mlpackage/Data/weight.bin',
+        path: 'clip/coreml/dominevo-clip-vision.mlpackage/Data/weight.bin',
         size: 1,
       },
     ])

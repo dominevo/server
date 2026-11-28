@@ -49,13 +49,13 @@ function toEntry(raw: unknown): ManifestEntry | null {
   }
 }
 
-/** Every `camstack.addons[]` entry of `packages/system/package.json`. */
+/** Every `dominevo.addons[]` entry of `packages/system/package.json`. */
 function manifestEntries(): readonly ManifestEntry[] {
   const pkgPath = path.resolve(import.meta.dirname, '../../../../package.json')
   const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf-8'))
-  const camstack = isRecord(parsed) ? parsed['camstack'] : undefined
-  const addons = isRecord(camstack) ? camstack['addons'] : undefined
-  if (!Array.isArray(addons)) throw new Error('no camstack.addons')
+  const dominevo = isRecord(parsed) ? parsed['dominevo'] : undefined
+  const addons = isRecord(dominevo) ? dominevo['addons'] : undefined
+  if (!Array.isArray(addons)) throw new Error('no dominevo.addons')
   return addons.flatMap((a: unknown) => {
     const entry = toEntry(a)
     return entry === null ? [] : [entry]

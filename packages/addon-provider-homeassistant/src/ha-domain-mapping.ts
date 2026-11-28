@@ -49,7 +49,7 @@ export interface HaEntityMappingInput {
   readonly attributes: Record<string, unknown>
 }
 
-export function mapHaEntityToCamStack(input: HaEntityMappingInput): HaEntityMapping | null {
+export function mapHaEntityToDominevo(input: HaEntityMappingInput): HaEntityMapping | null {
   const { domain, deviceClass, attributes } = input
   switch (domain) {
     // ── Switch family ─────────────────────────────────────────────────

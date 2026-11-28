@@ -9,6 +9,6 @@ describe('buildSchemaSlots — model provider', () => {
       join(dirname(fileURLToPath(import.meta.url)), '../provider.ts'),
       'utf8',
     )
-    expect(src).toMatch(/provider:\s*m\.provider\s*\?\?\s*'camstack'/)
+    expect(src).toMatch(/provider:\s*m\.provider\s*\?\?\s*'dominevo'/)
   })
 })

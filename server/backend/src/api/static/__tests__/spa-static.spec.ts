@@ -102,6 +102,6 @@ describe('isRetiredPublicPath', () => {
 
   it('does not block other addon routes', () => {
     expect(isRetiredPublicPath('/addon/stream-broker/live')).toBe(false)
-    expect(isRetiredPublicPath('/viewer/camstack/embed/index.html')).toBe(false)
+    expect(isRetiredPublicPath('/viewer/dominevo/embed/index.html')).toBe(false)
   })
 })

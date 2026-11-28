@@ -41,7 +41,7 @@ export default defineFixtures({
               kind: 'push',
               status: { state: 'ok', label: 'Receiving' },
               lastCheckedAt: 1_793_000_000_000,
-              formValues: { url: 'http://loki.example.com:3100', job: 'camstack' },
+              formValues: { url: 'http://loki.example.com:3100', job: 'dominevo' },
             },
             {
               id: 'inst-4c1d9e07',
@@ -51,7 +51,7 @@ export default defineFixtures({
               kind: 'gateway',
               status: { state: 'error', label: 'Token expired', detail: 'Sign in again' },
               lastCheckedAt: 1_793_000_300_000,
-              formValues: { url: 'http://loki-stg.example.com:3100', job: 'camstack-stg' },
+              formValues: { url: 'http://loki-stg.example.com:3100', job: 'dominevo-stg' },
             },
           ]
         : (base.handlers['integrationInstances.listInstances'] as ByAddon)(i),

@@ -34,7 +34,7 @@ function loadDeclarations(): readonly ManifestStorageLocation[] {
   const raw: unknown = JSON.parse(
     readFileSync(path.join(__dirname, '..', '..', '..', 'package.json'), 'utf8'),
   )
-  const addons = (raw as { camstack?: { addons?: readonly ManifestAddonEntry[] } }).camstack?.addons
+  const addons = (raw as { dominevo?: { addons?: readonly ManifestAddonEntry[] } }).dominevo?.addons
   const analytics = addons?.find((a) => a.id === 'pipeline-analytics')
   return analytics?.storageLocations ?? []
 }

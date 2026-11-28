@@ -1,7 +1,7 @@
 /**
  * `resolveBundledAddonsDir` — the ONE tree the packaged app seeds addons from.
  *
- * Measured 2026-08-25 on `release/mac-arm64/camstack.app/Contents/Resources`:
+ * Measured 2026-08-25 on `release/mac-arm64/dominevo.app/Contents/Resources`:
  * the app shipped `node_modules/@dominevo` (285 MB, 15 packages) AND a second
  * `addons/` tree (41 MB) holding 7 of those SAME packages, copied one by one by
  * `extraResources`. The second tree was not merely redundant, it was DEGRADED —

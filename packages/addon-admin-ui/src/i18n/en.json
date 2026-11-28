@@ -2228,7 +2228,7 @@
     "cpuUnavailable": "No measurable window yet — every window so far contained a unit that started, stopped or reported no counter.",
     "memoryTitle": "Memory RSS",
     "memoryUnavailable": "No memory reported for this camera.",
-    "coverage": "Addons claim {{claimed}} of the {{observed}} camstack processes this node reports.",
+    "coverage": "Addons claim {{claimed}} of the {{observed}} dominevo processes this node reports.",
     "coverageUnknown": "No process snapshot from this node yet, so nothing can be said about what is unclaimed. That is different from \"everything is claimed\".",
     "noUnclaimed": "Nothing is unclaimed on this node.",
     "unclaimed": "{{count}} process(es) nobody claims, holding {{rss}}. Either a leak or a cost family nobody has taught to report — they stay in their own bucket and are never folded into a camera. CPU is unknown for them: the observer measures RSS and reports no cumulative CPU seconds.",
@@ -3527,7 +3527,7 @@
     },
     "locationCapacityBar": {
       "capacityUnknown": "Capacity unknown",
-      "capacityUnknownCamstackHolds": "Capacity unknown · Dominevo holds {{owned}}"
+      "capacityUnknownDominevoHolds": "Capacity unknown · Dominevo holds {{owned}}"
     },
     "locationDiscardControl": {
       "discardLeftoversOn": "Discard leftovers on \"{{displayName}}\"?",
@@ -5349,7 +5349,7 @@
       "selectedEntriesWillOverwriteLive": "Selected entries will overwrite live data on the next server restart. Unchecked entries stay current.",
       "restoreIsAppliedAtNext": "Restore is applied at next server boot. Active connections will drop when you restart.",
       "backupKey": "Backup key",
-      "camstackBackupSecretV1": "camstack-backup-secret-v1:…",
+      "dominevoBackupSecretV1": "dominevo-backup-secret-v1:…",
       "stepOf": "Step {{step}} of 3 — {{name}}",
       "confirmStep": "confirm",
       "encryptedTo": "This archive is encrypted to backup key <mono>{{keyId}}</mono>. Paste the secret key shown when that key was created. It is used to decrypt the archive on this server and is not stored.",
@@ -6025,8 +6025,8 @@
     "couldNotPrepareTheSign": "Could not prepare the sign-in handoff. You are logged in — retry below.",
     "preparingAOneTimeSign": "Preparing a one-time sign-in code…",
     "ifTheAppDoesNot": "If the app does not open automatically, tap below (the code expires in 60s).",
-    "openCamstack": "Open Dominevo",
-    "camstackAdmin": "Dominevo Admin",
+    "openDominevo": "Open Dominevo",
+    "dominevoAdmin": "Dominevo Admin",
     "username": "Username",
     "password": "Password",
     "logIn": "Log in",
@@ -6163,7 +6163,7 @@
       "noValueCanBeRead": "No value can be read or stored. If the master key is lost for good, Reset archives every stored value and starts a new keychain; every secret field then reads “not set”.",
       "withoutACopyOfThe": "Without a copy of the master key, the stored values cannot be recovered.",
       "theKeychainUnlockedWithA": "The keychain unlocked with a previous key. Rotate to move onto the configured one.",
-      "backupKeyFile": "Dominevo’s own backups leave the key out, but a backup of the whole data directory (an appdata tar) carries both. Mount the key file at <code>/run/secrets/camstack-master-key</code>, outside the data volume, keep the old one at <code>/run/secrets/camstack-master-key.previous</code>, restart, then rotate.",
+      "backupKeyFile": "Dominevo’s own backups leave the key out, but a backup of the whole data directory (an appdata tar) carries both. Mount the key file at <code>/run/secrets/dominevo-master-key</code>, outside the data volume, keep the old one at <code>/run/secrets/dominevo-master-key.previous</code>, restart, then rotate.",
       "resetByTrigger": "the RESET_KEYCHAIN trigger file",
       "resetByAdmin": "an admin ({{actor}})",
       "resetDetail": "Reset on {{when}} by {{by}}. {{archived}} stored value(s) were archived — unreadable without the lost master key. Everyone was signed out once."
@@ -6291,14 +6291,14 @@
       "loading": "Loading..."
     },
     "appLayout": {
-      "camstackAdmin": "Dominevo Admin",
+      "dominevoAdmin": "Dominevo Admin",
       "expandSidebar": "Expand sidebar",
       "collapseSidebar": "Collapse sidebar",
       "logout": "Logout",
       "user": "User",
       "adminUiV": "admin-ui v{{__APP_VERSION__}}",
       "openMenu": "Open menu",
-      "camstack": "Dominevo",
+      "dominevo": "Dominevo",
       "debugLayers": "Debug layers",
       "debugLayersOn": "Debug layers: on"
     }
@@ -7070,7 +7070,7 @@
     "goToDevices": "Go to Devices"
   },
   "changePassword": {
-    "camstackAdmin": "Dominevo Admin",
+    "dominevoAdmin": "Dominevo Admin",
     "setANewPassword": "Set a new password",
     "youMustRotateTheSeed": "You must rotate the seed password before continuing.",
     "chooseANewPasswordFor": "Choose a new password for your account.",
@@ -7689,7 +7689,7 @@
       "howThisPhoneIsListed": "How this phone is listed, e.g. Anna's iPhone.",
       "annaSIphone": "Anna's iPhone",
       "enrollmentQrCode": "Enrollment QR code",
-      "openTheCamstackAppOn": "Open the Dominevo app on the phone and scan this code. It works once.",
+      "openTheDominevoAppOn": "Open the Dominevo app on the phone and scan this code. It works once.",
       "expiredCreateANewCode": "Expired - create a new code",
       "expiresIn": "Expires in {{label}}",
       "theHubCouldNotName": "The hub could not name an address for this link, so the app must already know it.",
@@ -12572,7 +12572,7 @@
       "summaryReserveShort": "{{reserve}} — less free than that right now, the oldest data here is being deleted",
       "summaryCapBelow": "{{cap}} — already below what is stored here, the oldest is being deleted",
       "legendKeptFree": "Kept free",
-      "legendCamstack": "Dominevo",
+      "legendDominevo": "Dominevo",
       "legendUsed": "Used",
       "legendOtherData": "Other data",
       "legendFree": "Free",

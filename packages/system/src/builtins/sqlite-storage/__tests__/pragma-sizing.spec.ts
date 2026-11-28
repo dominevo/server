@@ -84,7 +84,7 @@ describe('the live connection is configured from the file on disk', () => {
   async function openAt(): Promise<{ backend: SqliteSettingsBackend; dbPath: string }> {
     const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'pragma-sizing-'))
     tmpDirs.push(dir)
-    const dbPath = path.join(dir, 'camstack.db')
+    const dbPath = path.join(dir, 'dominevo.db')
     const backend = new SqliteSettingsBackend(dbPath)
     await backend.initialize()
     return { backend, dbPath }

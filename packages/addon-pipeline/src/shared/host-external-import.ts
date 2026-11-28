@@ -89,10 +89,10 @@ export interface HostExternalOptions {
 
 /**
  * The anchor filename resolution walks up from. It never has to EXIST —
- * `createRequire` only needs a path to anchor at — but naming it after camstack
+ * `createRequire` only needs a path to anchor at — but naming it after dominevo
  * keeps a stack trace readable if one ever escapes.
  */
-const ANCHOR_FILE = '__camstack_host_external_anchor__.cjs'
+const ANCHOR_FILE = '__dominevo_host_external_anchor__.cjs'
 
 /** Node error codes that mean "the module is not there", not "it failed to load". */
 const RESOLUTION_ERROR_CODES: readonly string[] = [

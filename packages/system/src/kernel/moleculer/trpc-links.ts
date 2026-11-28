@@ -940,7 +940,7 @@ export function brokerTransportLink<TRouter extends AnyRouter>(
           if (observerOpts) {
             try {
               // For broker-routed calls, the resolved Moleculer service
-              // IS the provider addon (camstack convention: each addon
+              // IS the provider addon (dominevo convention: each addon
               // registers its native-cap service under its own addonId).
               // Falls back to the upstream resolver if discovery couldn't
               // distinguish service from cap.

@@ -194,7 +194,7 @@ export type TagViewMode = 'flat' | 'grouped'
 
 /** The `localStorage` key of one section's view mode. */
 export function tagViewStorageKey(section: string): string {
-  return `camstack.tags.view.${section}`
+  return `dominevo.tags.view.${section}`
 }
 
 /** The remembered view mode; `flat` when nothing (readable) is stored. */

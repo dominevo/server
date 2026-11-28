@@ -1,5 +1,5 @@
 /**
- * How much of a volume CAMSTACK holds — the second question the capacity bar
+ * How much of a volume DOMINEVO holds — the second question the capacity bar
  * has to answer, and the one that says whether the fix is ours.
  *
  * "The disk is 80% full" and "we hold 12% of it" are different decisions. The

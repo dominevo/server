@@ -80,7 +80,7 @@ function toEndpoint(
   const name = override.length > 0 ? override : input.name.trim()
   return {
     endpointId: `${input.deviceId}__${GENERIC_ENDPOINT_SUFFIX}`,
-    manufacturerName: 'camstack',
+    manufacturerName: 'dominevo',
     description: `Dominevo ${input.type || 'device'}`,
     friendlyName: name.length > 0 ? name : `Device ${input.deviceId}`,
     displayCategories: [plan.category],

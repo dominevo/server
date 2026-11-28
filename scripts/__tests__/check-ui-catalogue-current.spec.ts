@@ -51,7 +51,7 @@ beforeEach(() => {
     ].join('\n'),
   )
   write(
-    'packages/ui-library/src/tailwind/camstack-theme.css',
+    'packages/ui-library/src/tailwind/dominevo-theme.css',
     '@theme {\n  --color-surface: #111111;\n}\n',
   )
 })

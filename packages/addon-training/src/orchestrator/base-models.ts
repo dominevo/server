@@ -41,7 +41,7 @@ function base(
     label: `YOLOv9 ${TIER_LABEL[tier]} @${String(res)}`,
     weights: `yolov9${tier}.pt`,
     imgsz: res,
-    baselineOnnxUrl: `${HF_MODELS}/objectDetection/yolov9/onnx/camstack-yolov9${tier}-${String(res)}.onnx`,
+    baselineOnnxUrl: `${HF_MODELS}/objectDetection/yolov9/onnx/dominevo-yolov9${tier}-${String(res)}.onnx`,
     baselineFloors: floors,
     recommended: tier === 'm' && res === 640,
     tier,

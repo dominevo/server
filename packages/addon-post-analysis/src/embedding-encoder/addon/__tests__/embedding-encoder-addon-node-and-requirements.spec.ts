@@ -41,7 +41,7 @@ async function boot(localNodeId: string): Promise<{
 }> {
   const logger = spyLogger()
   const ensurePython = vi.fn(async () => null)
-  const nodeDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-encoder-'))
+  const nodeDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-encoder-'))
   // A fake AddonContext: only what BaseAddon.initialize and the encoder's boot
   // touch. The cast is the one documented test boundary in this file.
   const ctx = {

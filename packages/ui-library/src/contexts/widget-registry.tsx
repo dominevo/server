@@ -21,7 +21,7 @@
  * Why MF instead of raw ESM:
  *  - automatic dedup of shared deps (react/react-dom/@tanstack/etc.)
  *    against the host's instances — no more hand-rolled vendor stubs +
- *    importmap shims pointing at `window.__camstack*` globals.
+ *    importmap shims pointing at `window.__dominevo*` globals.
  *  - version negotiation (we pin `singleton: true` everywhere; the host
  *    wins by default).
  *  - cross-bundle context invariant preserved automatically: every
@@ -137,7 +137,7 @@ export interface WidgetMetadataEntry {
 }
 
 const WidgetRegistryContext = createSharedContext<WidgetRegistry | null>(
-  'camstack:widget-registry',
+  'dominevo:widget-registry',
   null,
 )
 

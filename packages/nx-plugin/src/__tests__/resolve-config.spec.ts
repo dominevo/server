@@ -6,7 +6,7 @@ import { resolveDeployConfig } from '../lib/resolve-config.js'
 
 /**
  * The deploy credential is the `dominevo login` session and nothing else
- * (D1101): no executor token, no $DOMINEVO_TOKEN, no ~/.camstackrc.
+ * (D1101): no executor token, no $DOMINEVO_TOKEN, no ~/.dominevorc.
  */
 const SERVER = 'https://hub.example.test:4443'
 

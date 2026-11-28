@@ -6,7 +6,7 @@ import {
   mediaOwnerPath,
 } from '../authed-media.js'
 
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 function makeResponse(ok: boolean, status: number, blob: Blob): Response {
   return {
@@ -98,8 +98,8 @@ describe('authedFetchBlob', () => {
  */
 describe('filenameFromDisposition', () => {
   it('reads the plain filename form', () => {
-    expect(filenameFromDisposition('attachment; filename="camstack-debug-2026.zip"')).toBe(
-      'camstack-debug-2026.zip',
+    expect(filenameFromDisposition('attachment; filename="dominevo-debug-2026.zip"')).toBe(
+      'dominevo-debug-2026.zip',
     )
   })
 

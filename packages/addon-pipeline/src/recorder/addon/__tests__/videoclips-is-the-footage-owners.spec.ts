@@ -41,7 +41,7 @@ function recorderEntry(): ManifestAddonEntry | undefined {
   const raw: unknown = JSON.parse(
     readFileSync(path.join(__dirname, '..', '..', '..', '..', 'package.json'), 'utf8'),
   )
-  const addons = (raw as { camstack?: { addons?: readonly ManifestAddonEntry[] } }).camstack?.addons
+  const addons = (raw as { dominevo?: { addons?: readonly ManifestAddonEntry[] } }).dominevo?.addons
   return addons?.find((a) => a.id === 'recorder')
 }
 

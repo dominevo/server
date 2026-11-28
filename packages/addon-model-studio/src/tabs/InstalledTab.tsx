@@ -65,7 +65,7 @@ import { useT } from '../i18n/index.js'
 export type { InstalledProviderFilter } from '../components/installed/InstalledFilters.js'
 
 export function parseInstalledProvider(raw: string | null): InstalledProviderFilter {
-  if (raw === 'camstack' || raw === 'scrypted' || raw === 'frigate' || raw === 'custom') {
+  if (raw === 'dominevo' || raw === 'scrypted' || raw === 'frigate' || raw === 'custom') {
     return raw
   }
   return 'all'

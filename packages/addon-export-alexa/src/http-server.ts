@@ -69,7 +69,7 @@ export interface RoutedSkill {
   /** Whether this skill's link ledger already lists the user (a link made before D1047). */
   readonly hasLinkedUser: (userId: string) => boolean
   /**
-   * The skill Lambda advertised its token broker (`x-camstack-broker`) on a
+   * The skill Lambda advertised its token broker (`x-dominevo-broker`) on a
    * directive whose bearer verified. Called with the raw header value; the
    * receiver validates it. D753.
    */
@@ -90,7 +90,7 @@ export interface HttpRouteDeps {
 }
 
 /** Header the D753 Lambda sends its broker origin on. */
-export const BROKER_HEADER = 'x-camstack-broker'
+export const BROKER_HEADER = 'x-dominevo-broker'
 
 /** Claim/current pairs already warned about per route set, so a served mismatch logs once. */
 const warnedClaimPairsByDeps = new WeakMap<HttpRouteDeps, Set<string>>()
@@ -215,7 +215,7 @@ function isDirectiveBody(body: unknown): boolean {
 
 /**
  * Defense-in-depth: when the operator enables `enforceIngressToken`, every
- * Lambda→hub server call must carry the shared `X-CamStack-Ingress` header
+ * Lambda→hub server call must carry the shared `X-Dominevo-Ingress` header
  * matching the configured secret. Rejects (401) before any OAuth work when
  * the header is missing/wrong. Disabled (returns false = "not rejected") when
  * enforcement is off, so the token can be rolled out without breaking links.
@@ -325,7 +325,7 @@ async function handleDirective(
   // our addon?" independently of whether OAuth later passes/fails, so it
   // cannot be moved below the token check. It is NOT an unauthenticated
   // log line: the ingress-token guard above (`ingressRejected`) is the
-  // gate — only our own Lambda forwards the shared `X-CamStack-Ingress`
+  // gate — only our own Lambda forwards the shared `X-Dominevo-Ingress`
   // header, so anything reaching this point already passed that channel
   // check. Do NOT downgrade to `debug` (operators need it visible) and do
   // NOT move it past OAuth.

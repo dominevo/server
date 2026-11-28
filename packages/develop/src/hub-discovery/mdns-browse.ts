@@ -1,6 +1,6 @@
 /**
  * Browse the LAN for hubs over mDNS (D838): the hub publishes ONE
- * `_camstack._tcp` service for its HTTPS endpoint. This module only listens
+ * `_dominevo._tcp` service for its HTTPS endpoint. This module only listens
  * for that service — it never reads the mesh multicast channel (D826 retired
  * it on the hub, so it can only ever show pre-D826 hubs).
  */
@@ -132,7 +132,7 @@ export function hubsFromResponses(responses: readonly MdnsResponse[]): readonly 
   return [...found.values()]
 }
 
-/** Listen for `_camstack._tcp` for `timeoutMs`; never throws (no multicast = no hubs). */
+/** Listen for `_dominevo._tcp` for `timeoutMs`; never throws (no multicast = no hubs). */
 export async function browseHubsMdns(options: BrowseOptions): Promise<readonly MdnsHub[]> {
   const responses: MdnsResponse[] = []
   const problem = (error: unknown): void =>

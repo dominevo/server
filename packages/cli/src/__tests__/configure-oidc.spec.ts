@@ -72,7 +72,7 @@ describe('configure_oidc', () => {
   })
 
   it('authentik confidential: issuer from the slug and the UI instruction for the secret', async () => {
-    const issuer = 'https://auth.example.test/application/o/camstack/'
+    const issuer = 'https://auth.example.test/application/o/dominevo/'
     const { ctx, calls } = hub(discoveryFetch(issuer))
     const out = dryRunOf(
       await configureOidc(
@@ -80,7 +80,7 @@ describe('configure_oidc', () => {
         {
           provider: 'authentik',
           host: 'auth.example.test',
-          application_slug: 'camstack',
+          application_slug: 'dominevo',
           client_id: 'cid',
           client_type: 'confidential',
         },

@@ -84,7 +84,7 @@ const shipOnly: ILogDestination = {
 let tmp: string
 let logging: LoggingService
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-logs-router-'))
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-logs-router-'))
   logging = new LoggingService(new ConfigService())
 })
 afterEach(() => {

@@ -66,7 +66,7 @@ export function PaletteEditor({
 }: PaletteEditorProps): JSX.Element {
   const { t } = useTranslation()
   const [custom, setCustom] = useState(customized === true)
-  const [baseId, setBaseId] = useState(presetId ?? presets[0]?.id ?? 'camstack')
+  const [baseId, setBaseId] = useState(presetId ?? presets[0]?.id ?? 'dominevo')
   const [draft, setDraft] = useState<PaletteSwatchMap>(swatches ?? presets[0]?.swatches ?? {})
 
   const base = presets.find((row) => row.id === baseId) ?? presets[0]

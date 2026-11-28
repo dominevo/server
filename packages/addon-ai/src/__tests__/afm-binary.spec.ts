@@ -25,19 +25,19 @@ import { makeTestLogger } from './support/logger.js'
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..')
 const NATIVE = path.join(PACKAGE_ROOT, 'native', 'afm')
-const BINARY = path.join(NATIVE, 'camstack-afm')
+const BINARY = path.join(NATIVE, 'dominevo-afm')
 
 const PackageJsonSchema = z.object({ files: z.array(z.string()) }).loose()
 const PackResultSchema = z.array(
   z.object({ files: z.array(z.object({ path: z.string(), mode: z.number() })) }).loose(),
 )
 
-describe('camstack-afm packaging', () => {
+describe('dominevo-afm packaging', () => {
   it('the published files include the helper binary', () => {
     const pkg = PackageJsonSchema.parse(
       JSON.parse(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')),
     )
-    expect(pkg.files).toContain('native/afm/camstack-afm')
+    expect(pkg.files).toContain('native/afm/dominevo-afm')
   })
 
   it('the committed binary was built from the committed source — both halves stamped', () => {
@@ -46,10 +46,10 @@ describe('camstack-afm packaging', () => {
         .update(readFileSync(path.join(NATIVE, file)))
         .digest('hex')
     const stamp = (file: string): string => readFileSync(path.join(NATIVE, file), 'utf8').trim()
-    expect(stamp('camstack-afm.source-sha256')).toBe(sha('camstack-afm.swift'))
+    expect(stamp('dominevo-afm.source-sha256')).toBe(sha('dominevo-afm.swift'))
     // The binary is bound too: a hand-copied or stale binary fails here even
     // when the source and its stamp agree.
-    expect(stamp('camstack-afm.binary-sha256')).toBe(sha('camstack-afm'))
+    expect(stamp('dominevo-afm.binary-sha256')).toBe(sha('dominevo-afm'))
   })
 
   it('the PACKED tarball carries the binary, executable', () => {
@@ -60,8 +60,8 @@ describe('camstack-afm packaging', () => {
       encoding: 'utf8',
     })
     const packed = PackResultSchema.parse(JSON.parse(out))
-    const entry = packed[0]?.files.find((f) => f.path === 'native/afm/camstack-afm')
-    expect(entry, 'native/afm/camstack-afm is not in the packed tarball').toBeDefined()
+    const entry = packed[0]?.files.find((f) => f.path === 'native/afm/dominevo-afm')
+    expect(entry, 'native/afm/dominevo-afm is not in the packed tarball').toBeDefined()
     expect((entry?.mode ?? 0) & 0o777).toBe(0o755)
   }, 60_000)
 
@@ -73,7 +73,7 @@ describe('camstack-afm packaging', () => {
   })
 })
 
-describe.runIf(process.platform === 'darwin')('camstack-afm protocol (real binary)', () => {
+describe.runIf(process.platform === 'darwin')('dominevo-afm protocol (real binary)', () => {
   const helper = new AppleFmHelper({ binaryPath: BINARY, logger: makeTestLogger() })
   afterAll(() => helper.dispose())
 

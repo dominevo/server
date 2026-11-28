@@ -104,7 +104,7 @@ async function legacyCa(): Promise<SelfSigned> {
     isCa: true,
     notBefore: new Date(now.getTime() - DAY),
     notAfter: new Date(now.getTime() + 3000 * DAY),
-    name: 'CamStack Local CA',
+    name: 'Dominevo Local CA',
   })
 }
 
@@ -281,12 +281,12 @@ describe('an unconstrained generated CA is replaced once, keeping the old until 
       signer,
       {
         ...IDENTITY,
-        dnsNames: ['spec-host.lan', 'camstack.local'],
+        dnsNames: ['spec-host.lan', 'dominevo.local'],
         ipAddresses: ['192.168.10.9', '127.0.0.1'],
-        requiredDnsNames: ['camstack.local'],
+        requiredDnsNames: ['dominevo.local'],
         requiredIpAddresses: ['127.0.0.1', '192.168.10.9'],
       },
-      'camstack.local',
+      'dominevo.local',
       397,
       new Date(),
     )
@@ -301,7 +301,7 @@ describe('an unconstrained generated CA is replaced once, keeping the old until 
 
   it('replaces the CA on the normal path, keeps the old one aside, and marks it', async () => {
     const tlsDir = path.join(dataDir, 'tls')
-    const oldFp = new X509Certificate(fs.readFileSync(path.join(tlsDir, 'camstack-ca.crt')))
+    const oldFp = new X509Certificate(fs.readFileSync(path.join(tlsDir, 'dominevo-ca.crt')))
       .fingerprint256
 
     const result = await ensureTlsCert(dataDir, { hostFacts: FIXED_HOST })
@@ -344,13 +344,13 @@ describe('an unconstrained generated CA is replaced once, keeping the old until 
 
   it('beside an uploaded certificate, only the CA is replaced and the served pair is untouched', async () => {
     writeMode(dataDir, 'uploaded')
-    const served = fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')
+    const served = fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')
 
     const boot = await prepareBootTls(dataDir, { hostFacts: FIXED_HOST })
 
     expect(boot.mode).toBe('uploaded')
     expect(boot.dormantCaReplaced).toBe(true)
-    expect(fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')).toBe(served)
+    expect(fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')).toBe(served)
     expect(readTlsAccessStatus(dataDir, null).localCaConstrained).toBe(true)
     expect(await replaceUnconstrainedLocalCa(dataDir)).toBe(false)
   })
@@ -374,13 +374,13 @@ describe('an upload must come with a CA unless its chain is public (D873)', () =
   it('refuses a private-CA leaf without its CA, with a translated code, and writes nothing', async () => {
     const mkcert = await legacyCa()
     const { chain, key } = await leafUnder(mkcert)
-    const served = fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')
+    const served = fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')
 
     await expect(
       storeUploadedCertificate(dataDir, { certPem: chain, keyPem: key }),
     ).rejects.toMatchObject({ i18nCode: 'tls.ca-required' })
 
-    expect(fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')).toBe(served)
+    expect(fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')).toBe(served)
     expect(readTlsMode(dataDir)).toBe('generated')
   })
 
@@ -458,8 +458,8 @@ describe('an upload must come with a CA unless its chain is public (D873)', () =
     const mkcert = await legacyCa()
     const { chain, key } = await leafUnder(mkcert)
     // A hub as the operator's: uploaded before the CA became mandatory.
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.crt'), chain)
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.key'), key)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), chain)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.key'), key)
     writeMode(dataDir, 'uploaded')
 
     const status = readTlsAccessStatus(dataDir, null)
@@ -505,8 +505,8 @@ describe('"Revert to generated" keeps the upload so it can be selected again (D8
   it('an upload made before uploads were kept is kept by the revert itself', async () => {
     const mkcert = await legacyCa()
     const { chain, key } = await leafUnder(mkcert)
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.crt'), chain)
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.key'), key)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), chain)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.key'), key)
     writeMode(dataDir, 'uploaded')
 
     await revertToGeneratedCertificate(dataDir, { hostFacts: FIXED_HOST })

@@ -151,7 +151,7 @@ describe('search: a failed encode is an ERROR, not "nothing matched" (D315)', ()
     await expect(
       encodeClipQuery(
         async () => {
-          throw new Error('tokenizer not found at /models/camstack-siglip2-b16-224-tokenizer.json')
+          throw new Error('tokenizer not found at /models/dominevo-siglip2-b16-224-tokenizer.json')
         },
         'a van',
         'siglip2-b16-224',
@@ -161,7 +161,7 @@ describe('search: a failed encode is an ERROR, not "nothing matched" (D315)', ()
     expect(warns).toEqual([
       {
         modelId: 'siglip2-b16-224',
-        error: 'tokenizer not found at /models/camstack-siglip2-b16-224-tokenizer.json',
+        error: 'tokenizer not found at /models/dominevo-siglip2-b16-224-tokenizer.json',
       },
     ])
   })

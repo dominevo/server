@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Nx plugin for Dominevo addon authors — `deploy` executor and `addon` generator. Drop into any Nx workspace to package + push addons to a running Dominevo hub from the CLI.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "nx",
     "nx-plugin",
     "addon",
@@ -15,7 +15,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/nx-plugin"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },

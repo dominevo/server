@@ -49,8 +49,8 @@ describe('the media row carries its subject box, over the real SQLite settings s
   let mediaStore: MediaStore
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-media-subject-box-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-media-subject-box-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     const store = clientOver(backend)
     await MediaStore.declare(store)

@@ -57,7 +57,7 @@ interface ManifestAddonEntry {
 }
 
 interface PackageManifest {
-  readonly camstack?: { readonly addons?: readonly ManifestAddonEntry[] }
+  readonly dominevo?: { readonly addons?: readonly ManifestAddonEntry[] }
 }
 
 /**
@@ -127,7 +127,7 @@ function readManifests(): readonly DeclaredRunner[] {
       const file = path.join(dir, pkg, 'package.json')
       if (!existsSync(file)) continue
       const manifest: PackageManifest = JSON.parse(readFileSync(file, 'utf8')) as PackageManifest
-      for (const addon of manifest.camstack?.addons ?? []) {
+      for (const addon of manifest.dominevo?.addons ?? []) {
         const budgetMb = addon.execution?.rssBudgetMb
         const id = addon.id
         if (budgetMb === undefined || id === undefined) continue

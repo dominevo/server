@@ -26,7 +26,7 @@ export interface InstancePickerSlotProps {
 export type InstancePickerSlot = ComponentType<InstancePickerSlotProps>
 
 const InstancePickerSlotContext = createSharedContext<InstancePickerSlot | null>(
-  'camstack:instance-picker-slot',
+  'dominevo:instance-picker-slot',
   null,
 )
 

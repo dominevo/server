@@ -200,7 +200,7 @@ describe('AuthManager.signSsoBridgeToken / verifySsoBridgeToken', () => {
       codeChallenge: 'c'.repeat(43),
       state: 'st',
       purpose: 'step-up' as const,
-      redirect: 'camstack://auth-callback',
+      redirect: 'dominevo://auth-callback',
     }
 
     it('survives the roundtrip: an app bridge must stay an app bridge', () => {

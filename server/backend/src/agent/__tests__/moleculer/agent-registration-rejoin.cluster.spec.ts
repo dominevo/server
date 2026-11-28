@@ -230,10 +230,10 @@ describe('an agent re-registers whenever its mesh link to the hub is re-establis
     })
     broker.createService(
       createAgentService({
-        addonsDir: path.join(os.tmpdir(), 'camstack-registration-rejoin', 'addons'),
-        dataDir: path.join(os.tmpdir(), 'camstack-registration-rejoin'),
+        addonsDir: path.join(os.tmpdir(), 'dominevo-registration-rejoin', 'addons'),
+        dataDir: path.join(os.tmpdir(), 'dominevo-registration-rejoin'),
         agentName: AGENT_ID,
-        configPath: path.join(os.tmpdir(), 'camstack-registration-rejoin', 'agent.json'),
+        configPath: path.join(os.tmpdir(), 'dominevo-registration-rejoin', 'agent.json'),
         loadedAddons: new Map(),
         requestRegistration: () => registration.trigger('the hub asked'),
       }),

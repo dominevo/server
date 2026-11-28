@@ -99,8 +99,8 @@ export function createDebugExportHandler(deps: DebugExportHandlerDeps): DataPlan
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="${debugArchiveFilename(deps.now())}"`,
       'cache-control': 'no-store',
-      'x-camstack-debug-tracks': String(plan.tracks.length),
-      'x-camstack-debug-media': String(plannedMediaCount(plan)),
+      'x-dominevo-debug-tracks': String(plan.tracks.length),
+      'x-dominevo-debug-media': String(plannedMediaCount(plan)),
     })
     if (method === 'HEAD') {
       res.end()

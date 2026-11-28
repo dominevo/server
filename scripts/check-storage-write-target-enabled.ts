@@ -181,7 +181,7 @@ function sourceFiles(dir: string, out: string[]): void {
         entry.name === 'dist' ||
         entry.name === 'generated' ||
         entry.name === '__tests__' ||
-        entry.name === 'camstack-data' ||
+        entry.name === 'dominevo-data' ||
         entry.name === '.claude'
       ) {
         continue

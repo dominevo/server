@@ -3,7 +3,7 @@
  *
  * Detection chain:
  *   • npx invocation (path contains `_npx/`) → no-op with friendly hint.
- *   • Otherwise → `npm install -g camstack@<latest>`.
+ *   • Otherwise → `npm install -g dominevo@<latest>`.
  *
  * The npm command inherits stdio so the operator sees real-time output
  * (download progress + post-install scripts). We pipe through the same
@@ -54,8 +54,8 @@ export async function runUpdate(args: readonly string[]): Promise<void> {
 
   if (isRunningViaNpx()) {
     console.log('You are running via npx — versions are fetched per-invocation.')
-    console.log('Just call `npx camstack@latest <cmd>` for the freshest release.')
-    console.log('To install globally: `npm install -g camstack@latest`')
+    console.log('Just call `npx dominevo@latest <cmd>` for the freshest release.')
+    console.log('To install globally: `npm install -g dominevo@latest`')
     return
   }
 
@@ -68,7 +68,7 @@ export async function runUpdate(args: readonly string[]): Promise<void> {
   } else {
     const spinner = clack.spinner()
     spinner.start('Checking npm registry')
-    const latest = await fetchLatestVersion('camstack')
+    const latest = await fetchLatestVersion('dominevo')
     if (!latest) {
       spinner.stop('Could not reach the npm registry.')
       throw new Error('Network error — try again or pass --version <x.y.z>')
@@ -102,7 +102,7 @@ export async function runUpdate(args: readonly string[]): Promise<void> {
   // Confirmation gate (skippable with --yes for scripts).
   if (!skipConfirm) {
     const ok = await clack.confirm({
-      message: `Install camstack@${target} globally with npm?`,
+      message: `Install dominevo@${target} globally with npm?`,
       initialValue: true,
     })
     if (clack.isCancel(ok) || ok === false) {
@@ -113,7 +113,7 @@ export async function runUpdate(args: readonly string[]): Promise<void> {
 
   console.log('')
   try {
-    await runNpmInstall(`camstack@${target}`)
+    await runNpmInstall(`dominevo@${target}`)
   } catch (err) {
     clack.log.error(err instanceof Error ? err.message : String(err))
     clack.log.warn(
@@ -121,5 +121,5 @@ export async function runUpdate(args: readonly string[]): Promise<void> {
     )
     throw err
   }
-  clack.outro(`✓ Installed camstack@${target}. Verify with: dominevo --version`)
+  clack.outro(`✓ Installed dominevo@${target}. Verify with: dominevo --version`)
 }

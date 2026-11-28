@@ -213,7 +213,7 @@ const EXPORT = {
 /** Three clip sources on every camera: the recorder, the camera's card, a cloud relay. */
 const CLIP_SOURCES = [
   {
-    source: 'camstack',
+    source: 'dominevo',
     label: 'Dominevo recordings',
     addonId: 'recorder',
     availability: { state: 'ok' },
@@ -284,7 +284,7 @@ function clipsFor(input: ClipsInput): readonly unknown[] {
     const startMs = NOW - 15 * MINUTE - i * every
     return {
       id: `${input.provider}-${String(i)}`,
-      source: input.provider === 'demo-onboard' ? 'onboard' : 'camstack',
+      source: input.provider === 'demo-onboard' ? 'onboard' : 'dominevo',
       kind: 'native',
       timeRange: { startMs, endMs: startMs + 2 * MINUTE },
     }
@@ -355,7 +355,7 @@ export default defineFixtures({
     'pipelineAnalytics.listOpsLog': OPS.filter((o) => o.domain === 'events'),
     'recording.listSources': [
       {
-        source: 'camstack',
+        source: 'dominevo',
         label: 'Dominevo recordings',
         addonId: 'recorder',
         availability: { state: 'ok' },

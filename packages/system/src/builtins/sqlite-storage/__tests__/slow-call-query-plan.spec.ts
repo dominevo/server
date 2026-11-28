@@ -51,7 +51,7 @@ async function openBackend(warnings: CapturedLog[]): Promise<SqliteSettingsBacke
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'query-plan-'))
   tmpDirs.push(dir)
   const backend = new SqliteSettingsBackend(
-    path.join(dir, 'camstack.db'),
+    path.join(dir, 'dominevo.db'),
     undefined,
     recordingLogger(warnings),
   )

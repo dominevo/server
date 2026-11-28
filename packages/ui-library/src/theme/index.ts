@@ -1,6 +1,6 @@
 export type {
-  CamStackColorTokens,
-  CamStackTheme,
+  DominevoColorTokens,
+  DominevoTheme,
   ThemeMode,
   DeepPartial,
   UseThemeModeReturn,

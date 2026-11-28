@@ -2,8 +2,8 @@
  * Where the hub is, for the admin UI.
  *
  * The admin UI can be served under a path prefix decided at runtime by a
- * reverse proxy (the Home Assistant relay, `/api/camstack/p/<grant>/…` →
- * hub `/…`). The hub injects `<base href>` + `<meta name="camstack-mount">`
+ * reverse proxy (the Home Assistant relay, `/api/dominevo/p/<grant>/…` →
+ * hub `/…`). The hub injects `<base href>` + `<meta name="dominevo-mount">`
  * into the shell it serves for such a request, and this is the admin UI's
  * one door to that fact. The implementation lives in `@dominevo/ui-library`
  * (`lib/hub-mount.ts`) because the library's own composites — the snapshot

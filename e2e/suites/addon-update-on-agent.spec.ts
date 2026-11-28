@@ -171,8 +171,8 @@ beforeAll(async () => {
   //    placement ensures the addon is never loaded on the hub — that
   //    is what makes the node-scope assertion in step 5 meaningful.
   registryRef = await spawnVerdaccio({ port: VERDACCIO_PORT })
-  const v1Dir = mkdtempSync(join(tmpdir(), 'camstack-e2e-agentupd-v1-'))
-  const v2Dir = mkdtempSync(join(tmpdir(), 'camstack-e2e-agentupd-v2-'))
+  const v1Dir = mkdtempSync(join(tmpdir(), 'dominevo-e2e-agentupd-v1-'))
+  const v2Dir = mkdtempSync(join(tmpdir(), 'dominevo-e2e-agentupd-v2-'))
   dirsToCleanup.push(v1Dir, v2Dir)
   const v1: SyntheticAddon = buildSyntheticAddon({
     name: PACKAGE_NAME,

@@ -155,7 +155,7 @@ describe('LinkedSignInsSection', () => {
     render(<LinkedSignInsSection />)
     await clickAndSettle(screen.getByText('Link Authentik'))
     // Opened right after the proof (blank), then pointed at the minted start URL.
-    expect(open).toHaveBeenCalledWith('about:blank', 'camstack-sso', expect.any(String))
+    expect(open).toHaveBeenCalledWith('about:blank', 'dominevo-sso', expect.any(String))
     expect((popup as unknown as { location: { href: string } }).location.href).toBe(
       '/addon/auth-oidc/authentik/start?link=li_x&popup=1',
     )
@@ -164,7 +164,7 @@ describe('LinkedSignInsSection', () => {
     Object.defineProperties(event, {
       data: {
         value: {
-          type: 'camstack:sso-return',
+          type: 'dominevo:sso-return',
           completion: { target: 'profile', query: 'linked=auth-oidc%2Fauthentik' },
         },
       },
@@ -176,7 +176,7 @@ describe('LinkedSignInsSection', () => {
     })
     expect(screen.getByText(/Linked your Authentik account/)).toBeTruthy()
     expect(popup.postMessage).toHaveBeenCalledWith(
-      { type: 'camstack:sso-ack' },
+      { type: 'dominevo:sso-ack' },
       realLocation.origin,
     )
     open.mockRestore()

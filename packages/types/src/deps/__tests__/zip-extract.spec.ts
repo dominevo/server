@@ -7,7 +7,7 @@ import { buildZip } from './zip-fixture.js'
 
 let dir: string
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'camstack-zip-'))
+  dir = mkdtempSync(join(tmpdir(), 'dominevo-zip-'))
 })
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })

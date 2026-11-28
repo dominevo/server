@@ -10,7 +10,7 @@
  * pipeline, not here.
  *
  * The finding codes and their thresholds are PORTED, not invented: they are the
- * set the `camstack-track-audit` runbook has been triaging live traffic with
+ * set the `dominevo-track-audit` runbook has been triaging live traffic with
  * (`ZERO_MEDIA`, `MISSING_FIRSTFRAME`, `LASTFRAME_STALE`, …). Re-deriving them
  * would have produced a second, differently-tuned vocabulary for the same
  * defects — and an operator comparing this tab against an audit run would have

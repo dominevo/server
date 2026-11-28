@@ -27,7 +27,7 @@ const PAGE_SCRIPT = `(function () {
   var btn = document.getElementById('go');
   var msg = document.getElementById('msg');
   var S = function (k) { return document.body.getAttribute('data-s-' + k) || ''; };
-  var APP_CALLBACK = /^camstack(\\.dev)?:\\/\\/auth-callback(\\?|$)/;
+  var APP_CALLBACK = /^dominevo(\\.dev)?:\\/\\/auth-callback(\\?|$)/;
   btn.addEventListener('click', function () {
     btn.disabled = true;
     msg.textContent = '';

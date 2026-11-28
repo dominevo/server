@@ -5,7 +5,7 @@
  * the new version is staged in `cli/<version>`, proven with
  * `mcp doctor --json`, and only then does `current` move — one atomic symlink
  * rename, `previous` kept for `rollback`. A failing doctor leaves `current`
- * exactly as it was. `~/.camstack` (the sign-in sessions) is never touched.
+ * exactly as it was. `~/.dominevo` (the sign-in sessions) is never touched.
  * Any other layout gets instructions, never a write.
  */
 import * as fs from 'node:fs'
@@ -67,7 +67,7 @@ function runtimeTool(root: string, name: string): string {
 }
 
 function runDoctor(root: string, dir: string, deps: McpUpdateDeps): Promise<CommandResult> {
-  const entry = path.join(dir, 'node_modules', 'camstack', 'dist', 'cli.js')
+  const entry = path.join(dir, 'node_modules', 'dominevo', 'dist', 'cli.js')
   return deps.run(runtimeTool(root, 'node'), [entry, 'mcp', 'doctor', '--json'])
 }
 
@@ -76,7 +76,7 @@ function lockIntegrity(staged: string): string | null {
     const raw: unknown = JSON.parse(fs.readFileSync(path.join(staged, 'package-lock.json'), 'utf8'))
     const parsed = LockSchema.safeParse(raw)
     return parsed.success
-      ? (parsed.data.packages['node_modules/camstack']?.integrity ?? null)
+      ? (parsed.data.packages['node_modules/dominevo']?.integrity ?? null)
       : null
   } catch {
     return null
@@ -96,17 +96,17 @@ async function verifyIntegrity(
   deps: McpUpdateDeps,
 ): Promise<string | null> {
   const npm = runtimeTool(root, 'npm')
-  const advertised = await deps.run(npm, ['view', `camstack@${version}`, 'dist.integrity'])
+  const advertised = await deps.run(npm, ['view', `dominevo@${version}`, 'dist.integrity'])
   const downloaded = lockIntegrity(staged)
   if (!advertised.ok || advertised.output.trim() === '') {
-    return `Could not read the registry's integrity for camstack@${version}.`
+    return `Could not read the registry's integrity for dominevo@${version}.`
   }
   if (downloaded === null || downloaded !== advertised.output.trim()) {
-    return `The downloaded camstack@${version} does not match the registry's integrity.`
+    return `The downloaded dominevo@${version} does not match the registry's integrity.`
   }
   const signatures = await deps.run(npm, ['audit', 'signatures', '--prefix', staged])
   if (!signatures.ok && /invalid.*signature/i.test(signatures.output)) {
-    return `npm reports an invalid registry signature for camstack@${version}.`
+    return `npm reports an invalid registry signature for dominevo@${version}.`
   }
   return null
 }
@@ -145,7 +145,7 @@ export async function runMcpUpdate(args: readonly string[], deps: McpUpdateDeps)
       'install',
       '--prefix',
       staged,
-      `camstack@${version}`,
+      `dominevo@${version}`,
       '--no-audit',
       '--no-fund',
       // A published package's install scripts never run on the operator's machine.
@@ -154,7 +154,7 @@ export async function runMcpUpdate(args: readonly string[], deps: McpUpdateDeps)
     if (!install.ok) {
       fs.rmSync(staged, { recursive: true, force: true })
       deps.print(
-        `Staging camstack@${version} failed; the active version is unchanged.\n${install.output}`,
+        `Staging dominevo@${version} failed; the active version is unchanged.\n${install.output}`,
       )
       return 1
     }
@@ -172,14 +172,14 @@ export async function runMcpUpdate(args: readonly string[], deps: McpUpdateDeps)
   if (!doctor.ok) {
     discard()
     deps.print(
-      `\`mcp doctor\` failed on camstack@${version}; the active version is unchanged.\n${doctor.output}`,
+      `\`mcp doctor\` failed on dominevo@${version}; the active version is unchanged.\n${doctor.output}`,
     )
     return 1
   }
   const before = readLink(current)
   if (before !== null) swapLink(path.join(root, 'previous'), before)
   swapLink(current, staged)
-  deps.print(`camstack ${version} is now active (previous kept: \`dominevo mcp rollback\`).`)
+  deps.print(`dominevo ${version} is now active (previous kept: \`dominevo mcp rollback\`).`)
   deps.print(OPENCODE_RESTART_NOTE)
   return 0
 }

@@ -131,7 +131,7 @@ export class MqttHaBrokerSession {
       return
     }
 
-    const clientId = `${details.clientIdPrefix ?? 'camstack-'}${this.deps.addonId}-${this.deps.brokerId}`
+    const clientId = `${details.clientIdPrefix ?? 'dominevo-'}${this.deps.addonId}-${this.deps.brokerId}`
 
     const client = mqtt.connect(details.url, {
       username: details.username,

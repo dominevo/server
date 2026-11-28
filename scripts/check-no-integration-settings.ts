@@ -38,7 +38,7 @@ function allowed(rel: string): boolean {
   if (rel.endsWith('migration-drop-integration-settings.spec.ts')) return true
   // The developer kit teaches that the store is retired, and its specs prove the
   // scaffolds and the knowledge index say so.
-  if (rel === path.join('packages', 'develop', 'skills', 'camstack-addon.md')) return true
+  if (rel === path.join('packages', 'develop', 'skills', 'dominevo-addon.md')) return true
   if (rel === path.join('packages', 'develop', 'src', 'scaffold', 'addon.ts')) return true
   if (rel === path.join('packages', 'develop', 'src', '__tests__', 'integration-scaffold.spec.ts'))
     return true

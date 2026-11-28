@@ -89,8 +89,8 @@ describe('the clip still route', () => {
     const first = fakeResponse()
     await deferred(request(`/1436/${KEY}`), first.res)
     expect(first.answered.status).toBe(204)
-    expect(first.answered.headers['x-camstack-reason-code']).toBe('queue-full')
-    expect(first.answered.headers['x-camstack-disposition']).toBe('deferred')
+    expect(first.answered.headers['x-dominevo-reason-code']).toBe('queue-full')
+    expect(first.answered.headers['x-dominevo-disposition']).toBe('deferred')
     expect(first.answered.headers['retry-after']).toBe('3')
 
     const final = createClipThumbHandler({
@@ -101,7 +101,7 @@ describe('the clip still route', () => {
     const second = fakeResponse()
     await final(request(`/1436/${KEY}`), second.res)
     expect(second.answered.status).toBe(204)
-    expect(second.answered.headers['x-camstack-disposition']).toBe('final')
+    expect(second.answered.headers['x-dominevo-disposition']).toBe('final')
     expect(second.answered.headers['retry-after']).toBeUndefined()
   })
 
@@ -116,7 +116,7 @@ describe('the clip still route', () => {
     })
     const { res, answered } = fakeResponse()
     await handler(request(`/1436/${KEY}`), res)
-    const reason = answered.headers['x-camstack-reason'] ?? ''
+    const reason = answered.headers['x-dominevo-reason'] ?? ''
     expect(reason).not.toContain('—')
     expect(reason).not.toContain('\n')
     expect(Buffer.from(reason, 'latin1').toString('latin1')).toBe(reason)
@@ -144,7 +144,7 @@ describe('the clip still route', () => {
     const { res, answered } = fakeResponse()
     await handler(request(`/1436/${KEY}`), res)
     expect(answered.status).toBe(204)
-    expect(answered.headers['x-camstack-disposition']).toBe('final')
-    expect(answered.headers['x-camstack-reason-code']).toBe('camera-refused')
+    expect(answered.headers['x-dominevo-disposition']).toBe('final')
+    expect(answered.headers['x-dominevo-reason-code']).toBe('camera-refused')
   })
 })

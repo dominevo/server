@@ -382,7 +382,7 @@ export class NcArtifactStore {
 
   /**
    * The camera buckets that exist under the class root. Numeric directory
-   * names only — the root is shared with `.camstack-location` markers and
+   * names only — the root is shared with `.dominevo-location` markers and
    * whatever else a storage provider keeps there, and none of that is a
    * camera bucket.
    */

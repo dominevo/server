@@ -4,7 +4,7 @@
  * (D625).
  *
  * `recording`'s default is ours, always. The way that is made structural
- * rather than a sort order is the reserved id `camstack`: the absence of an
+ * rather than a sort order is the reserved id `dominevo`: the absence of an
  * operator choice MEANS that value, so no surface needs a "first row"
  * fallback and there is nowhere to put one. `clip-sources.ts` ends with
  * `?? sources[0]` and `videoclips.listSources` on 592 answers the ONBOARD row
@@ -26,7 +26,7 @@
  * stops being a literal is reported rather than silently unguarded.
  *
  * What it looks for, per reservation:
- *  - a source ROW minting the id: `source: 'camstack'` (the only way a
+ *  - a source ROW minting the id: `source: 'dominevo'` (the only way a
  *    provider can put it on the wire), and
  *  - the exported CONSTANT that holds the id, imported into a package that is
  *    not the owner's — the same act, spelled indirectly.
@@ -83,7 +83,7 @@ function readReservations(): readonly Reservation[] {
  * The files that can export a constant MEANING a reservation: the reserved
  * cap's own definition (`recording.cap.ts`) and the reservation table. A
  * constant elsewhere that merely shares the spelling (`HUB_MDNS_SERVICE_TYPE`
- * is also `'camstack'`, the mDNS service name) is a different value.
+ * is also `'dominevo'`, the mDNS service name) is a different value.
  */
 export function reservationConstantFiles(capName: string): readonly string[] {
   return [`${capName}.cap.ts`, path.basename(TABLE)]
@@ -116,7 +116,7 @@ function packageOwning(addonId: string): string | null {
     const manifest = path.join(PACKAGES, dir, 'package.json')
     if (!fs.existsSync(manifest)) continue
     const parsed: unknown = JSON.parse(fs.readFileSync(manifest, 'utf8'))
-    const addons = (parsed as { camstack?: { addons?: { id?: string }[] } }).camstack?.addons
+    const addons = (parsed as { dominevo?: { addons?: { id?: string }[] } }).dominevo?.addons
     if (!Array.isArray(addons)) continue
     if (addons.some((a) => a.id === addonId)) return dir
   }

@@ -3,12 +3,12 @@
  *
  * Asserts three properties the new per-category transport must guarantee:
  *   A. Per-category event names: an event emitted on an agent reaches
- *      the hub subscriber under the correct `camstack.evt.<category>` topic.
+ *      the hub subscriber under the correct `dominevo.evt.<category>` topic.
  *   B. Wildcard delivery: the `$event-bus` service registered on a broker
- *      subscribes to `camstack.evt.**` so it receives all categories.
+ *      subscribes to `dominevo.evt.**` so it receives all categories.
  *   C. Internal-event isolation: Moleculer internal events (`$node.*`,
- *      `$services.*`) NEVER leak into the camstack event bus. The
- *      `camstack.evt.**` wildcard must be disjoint from `$node.connected`.
+ *      `$services.*`) NEVER leak into the dominevo event bus. The
+ *      `dominevo.evt.**` wildcard must be disjoint from `$node.connected`.
  *
  * Uses the exact production TCP topology (hub + 1 agent, static URLs,
  * `udpDiscovery: false`) matching the live cluster config.
@@ -132,7 +132,7 @@ describe('D10: Moleculer-native event bus integration', () => {
     brokers.push(hub, agent)
 
     // Register `$event-bus` on both BEFORE start so the TCP discovery
-    // handshake propagates the `camstack.evt.**` subscription to peers.
+    // handshake propagates the `dominevo.evt.**` subscription to peers.
     registerEventBusService(hub)
     registerEventBusService(agent)
 
@@ -181,7 +181,7 @@ describe('D10: Moleculer-native event bus integration', () => {
     expect(enriched['sourceNodeId']).toBe('dev-agent-0')
   }, 60_000)
 
-  it('Test B — the $event-bus service is registered and handles the camstack.evt.** wildcard', async () => {
+  it('Test B — the $event-bus service is registered and handles the dominevo.evt.** wildcard', async () => {
     if (!(await checkTcpAvailable())) return
 
     const hubPort = await findFreePort()
@@ -216,7 +216,7 @@ describe('D10: Moleculer-native event bus integration', () => {
 
     // Inspect the hub broker's service registry to confirm `$event-bus`
     // is present. Moleculer 0.15 does not expose an `events` field on
-    // service descriptors, so we confirm the wildcard (`camstack.evt.**`)
+    // service descriptors, so we confirm the wildcard (`dominevo.evt.**`)
     // operationally via end-to-end delivery of two distinct categories below.
     const registry = (hub as any).registry
     const services: any[] = registry.getServiceList({ onlyAvailable: true, withActions: true })
@@ -226,7 +226,7 @@ describe('D10: Moleculer-native event bus integration', () => {
     expect(eventBusSvc, '$event-bus service must be present in hub registry').toBeDefined()
 
     // Secondary end-to-end assertion: emit a test event from the agent and
-    // confirm the hub's `camstack.evt.**` wildcard handler delivered it —
+    // confirm the hub's `dominevo.evt.**` wildcard handler delivered it —
     // this proves the subscription is wired up and operational.
     const dir = tmpDir('b')
     tmpDirs.push(dir)
@@ -254,18 +254,18 @@ describe('D10: Moleculer-native event bus integration', () => {
       5_000,
     )
 
-    // Confirm both categories arrived, proving the `camstack.evt.**`
+    // Confirm both categories arrived, proving the `dominevo.evt.**`
     // wildcard (not just a per-category handler) is active.
     expect(received.some((e) => e.category === 'benchmark.progress')).toBe(true)
     expect(received.some((e) => e.category === 'model.download.progress')).toBe(true)
 
     // Additionally verify that the topics used for the broadcasts are in
-    // the `camstack.evt.` namespace — checked via the EVENT_TOPIC_PREFIX
+    // the `dominevo.evt.` namespace — checked via the EVENT_TOPIC_PREFIX
     // constant exported by the module under test.
-    expect(EVENT_TOPIC_PREFIX).toBe('camstack.evt.')
+    expect(EVENT_TOPIC_PREFIX).toBe('dominevo.evt.')
   }, 60_000)
 
-  it('Test C — Moleculer internal events ($node.connected) never reach the camstack event bus', async () => {
+  it('Test C — Moleculer internal events ($node.connected) never reach the dominevo event bus', async () => {
     if (!(await checkTcpAvailable())) return
 
     const hubPort = await findFreePort()
@@ -278,7 +278,7 @@ describe('D10: Moleculer-native event bus integration', () => {
     registerEventBusService(hub)
     registerEventBusService(agent)
 
-    // Start collecting camstack bus events before brokers start so we
+    // Start collecting dominevo bus events before brokers start so we
     // capture anything that might arrive during the TCP handshake phase.
     const received: SystemEvent[] = []
     getBrokerEventBus(hub).subscribe({ category: '**' }, (e) => {
@@ -306,8 +306,8 @@ describe('D10: Moleculer-native event bus integration', () => {
     // leak into the bus, they would have arrived by now.
     await new Promise((r) => setTimeout(r, 500))
 
-    // Canary probe: emit a known camstack event from the agent and wait
-    // for it to land on the hub bus. This proves the hub's `camstack.evt.**`
+    // Canary probe: emit a known dominevo event from the agent and wait
+    // for it to land on the hub bus. This proves the hub's `dominevo.evt.**`
     // subscriber is genuinely wired — if `received` were empty because the
     // subscriber broke, this waitUntil would time out and fail the test,
     // preventing the isolation assertions below from passing vacuously.
@@ -323,13 +323,13 @@ describe('D10: Moleculer-native event bus integration', () => {
     })
     await waitUntil(() => received.some((e) => e.id === 'canary-c'), 5_000)
 
-    // Core invariant: no event in the camstack bus may have a `$`-prefixed
-    // category, because `camstack.evt.**` is disjoint from `$node.*` /
+    // Core invariant: no event in the dominevo bus may have a `$`-prefixed
+    // category, because `dominevo.evt.**` is disjoint from `$node.*` /
     // `$services.*`. The hub's `$event-bus` wildcard handler must NEVER
     // be triggered by Moleculer internal events.
     expect(
       received.every((e) => !e.category.startsWith('$')),
-      `found internal Moleculer event in camstack bus: ${received
+      `found internal Moleculer event in dominevo bus: ${received
         .filter((e) => e.category.startsWith('$'))
         .map((e) => e.category)
         .join(', ')}`,
@@ -337,7 +337,7 @@ describe('D10: Moleculer-native event bus integration', () => {
 
     expect(
       received.some((e) => e.category === '$node.connected'),
-      '$node.connected must never appear on the camstack event bus',
+      '$node.connected must never appear on the dominevo event bus',
     ).toBe(false)
   }, 60_000)
 })

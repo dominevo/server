@@ -88,7 +88,7 @@ describe('quarantineAddonResidue', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-residue-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-residue-'))
   })
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true })

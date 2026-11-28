@@ -98,7 +98,7 @@ export async function makeMigrationWorld(
     writeFileSync(
       path.join(addonsDir, pkg.dir, 'package.json'),
       JSON.stringify({
-        camstack: {
+        dominevo: {
           addons: pkg.addons.map((a) => ({
             id: a.id,
             execution: {

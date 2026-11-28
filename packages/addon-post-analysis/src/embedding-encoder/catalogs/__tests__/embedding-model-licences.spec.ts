@@ -8,7 +8,7 @@ describe('CLIP catalogs declare their licence', () => {
   )('%s', (_id, e) => {
     expect(e.license?.weights).toBeTruthy()
     expect(e.license?.upstream?.url).toMatch(/^https:\/\//)
-    expect(e.license?.hosting).toBe('camstack-hf')
+    expect(e.license?.hosting).toBe('dominevo-hf')
     expect(e.license?.modifications).toBeTruthy()
   })
 

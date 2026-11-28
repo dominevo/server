@@ -6,7 +6,7 @@ import { userError } from '@dominevo/types'
  * Flow: an AUTHENTICATED browser session (the admin-ui login page, after
  * any successful login leg) mints a short-lived single-use code bound to
  * its user, then bounces to the app's custom-scheme callback
- * (`camstack://auth-callback?code=…`). The app redeems the code over the
+ * (`dominevo://auth-callback?code=…`). The app redeems the code over the
  * PUBLIC `auth.redeemHandoffCode` procedure and receives a real session
  * JWT minted through the same `mintSessionForUserId` tail every login
  * leg uses.

@@ -27,13 +27,13 @@ afterEach(() => {
 function seedVersionDir(root: string): string {
   const versionDir = path.join(root, 'dev-uploads', VERSION)
   fs.mkdirSync(versionDir, { recursive: true })
-  fs.writeFileSync(path.join(versionDir, 'camstack-server.tgz'), Buffer.from('server-bytes'))
-  fs.writeFileSync(path.join(versionDir, 'camstack-types.tgz'), Buffer.from('types-bytes'))
+  fs.writeFileSync(path.join(versionDir, 'dominevo-server.tgz'), Buffer.from('server-bytes'))
+  fs.writeFileSync(path.join(versionDir, 'dominevo-types.tgz'), Buffer.from('types-bytes'))
   writeDevUploadManifest(versionDir, {
     version: VERSION,
     packages: {
-      '@dominevo/server': 'camstack-server.tgz',
-      '@dominevo/types': 'camstack-types.tgz',
+      '@dominevo/server': 'dominevo-server.tgz',
+      '@dominevo/types': 'dominevo-types.tgz',
     },
   })
   return versionDir
@@ -64,7 +64,7 @@ describe('packDevUploadVersionDir / unpackDevUploadVersionBundle', () => {
     })
     expect(result.packageCount).toBe(2)
     expect(fs.existsSync(path.join(result.versionDir, 'manifest.json'))).toBe(true)
-    expect(fs.readFileSync(path.join(result.versionDir, 'camstack-server.tgz'))).toEqual(
+    expect(fs.readFileSync(path.join(result.versionDir, 'dominevo-server.tgz'))).toEqual(
       Buffer.from('server-bytes'),
     )
   })

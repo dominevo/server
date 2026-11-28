@@ -151,7 +151,7 @@ async function runExport(
 }
 
 function listEntries(archive: Buffer): readonly string[] {
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-debugzip-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-debugzip-'))
   try {
     const file = join(dir, 'bundle.zip')
     writeFileSync(file, archive)
@@ -163,7 +163,7 @@ function listEntries(archive: Buffer): readonly string[] {
 }
 
 function readManifest(archive: Buffer): DebugBundleManifest {
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-debugzip-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-debugzip-'))
   try {
     const file = join(dir, 'bundle.zip')
     writeFileSync(file, archive)
@@ -209,7 +209,7 @@ describe('debug export — the archive shape', () => {
 
   it('carries the media bytes verbatim', async () => {
     const out = await runExport(plan(trackEntry('trk-a', 101)))
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-debugzip-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-debugzip-'))
     try {
       const file = join(dir, 'bundle.zip')
       writeFileSync(file, out.body)
@@ -235,8 +235,8 @@ describe('debug export — the archive shape', () => {
     })
     await handler(request('HEAD', '/'), res)
     const out = captured()
-    expect(out.headers['x-camstack-debug-tracks']).toBe('2')
-    expect(out.headers['x-camstack-debug-media']).toBe('8')
+    expect(out.headers['x-dominevo-debug-tracks']).toBe('2')
+    expect(out.headers['x-dominevo-debug-media']).toBe('8')
     expect(out.body.length).toBe(0)
   })
 

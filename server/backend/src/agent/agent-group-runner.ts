@@ -12,7 +12,7 @@ export interface PackageManifestAddons {
 }
 
 /**
- * Read a package's `camstack.addons[]` declarations directly from its
+ * Read a package's `dominevo.addons[]` declarations directly from its
  * package.json — WITHOUT importing the addon entry module.
  *
  * The reload path must NOT `import()` heavy native addon entries (node-av, the
@@ -31,11 +31,11 @@ export function readPackageManifestAddons(dir: string): PackageManifestAddons | 
     const raw = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as {
       name?: unknown
       version?: unknown
-      camstack?: { addons?: unknown }
+      dominevo?: { addons?: unknown }
     }
     const packageName = typeof raw.name === 'string' ? raw.name : ''
     const packageVersion = typeof raw.version === 'string' ? raw.version : '0.0.0'
-    const entries = Array.isArray(raw.camstack?.addons) ? raw.camstack.addons : []
+    const entries = Array.isArray(raw.dominevo?.addons) ? raw.dominevo.addons : []
     const declarations: AddonDeclaration[] = []
     for (const entry of entries) {
       if (

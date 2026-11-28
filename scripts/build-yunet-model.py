@@ -8,9 +8,9 @@
 Produces, under ``<work-dir>/stage/faceDetection/yunet``, the three formats the
 catalog entry points at, plus the model card:
 
-    onnx/camstack-yunet-2023mar.onnx             (fp32, ~0.23 MB)
-    openvino/camstack-yunet-2023mar.{xml,bin}    (fp32, ~0.23 MB)
-    coreml/camstack-yunet-2023mar.mlpackage      (fp16, ~0.2 MB)
+    onnx/dominevo-yunet-2023mar.onnx             (fp32, ~0.23 MB)
+    openvino/dominevo-yunet-2023mar.{xml,bin}    (fp32, ~0.23 MB)
+    coreml/dominevo-yunet-2023mar.mlpackage      (fp16, ~0.2 MB)
     README.md                                    (licence + provenance)
 
 SOURCE
@@ -60,7 +60,7 @@ SRC_URL = (
 )
 SRC_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 SRC_BYTES = 232_589
-NAME = "camstack-yunet-2023mar"
+NAME = "dominevo-yunet-2023mar"
 IMGSZ = 640
 INPUT_NAME = "image"
 OUTPUT_NAMES = [f"{kind}_{s}" for kind in ("cls", "obj", "bbox", "kps") for s in (8, 16, 32)]
@@ -79,7 +79,7 @@ library_name: onnx
 tags:
   - face-detection
   - yunet
-  - camstack
+  - dominevo
 ---
 
 # YuNet 2023mar — Dominevo build
@@ -89,11 +89,11 @@ Selectable on the `face-detection` step as `yunet-2023mar`.
 
 | Format | File | Precision |
 | --- | --- | --- |
-| ONNX | `onnx/camstack-yunet-2023mar.onnx` | fp32 |
-| OpenVINO IR | `openvino/camstack-yunet-2023mar.{xml,bin}` | fp32 |
-| CoreML | `coreml/camstack-yunet-2023mar.mlpackage` | fp16 |
-| TFLite (Coral Edge TPU) | `tflite/camstack-yunet-2023mar_edgetpu.tflite` | int8 |
-| TFLite (CPU, the Edge TPU file's source) | `tflite/camstack-yunet-2023mar_int8.tflite` | int8 |
+| ONNX | `onnx/dominevo-yunet-2023mar.onnx` | fp32 |
+| OpenVINO IR | `openvino/dominevo-yunet-2023mar.{xml,bin}` | fp32 |
+| CoreML | `coreml/dominevo-yunet-2023mar.mlpackage` | fp16 |
+| TFLite (Coral Edge TPU) | `tflite/dominevo-yunet-2023mar_edgetpu.tflite` | int8 |
+| TFLite (CPU, the Edge TPU file's source) | `tflite/dominevo-yunet-2023mar_int8.tflite` | int8 |
 
 ## Source
 
@@ -186,18 +186,18 @@ def _bake_input_contract(src: Path, dst: Path) -> None:
     upstream_input = graph.input[0].name  # "input": BGR 0..255, fed to the first Conv
 
     graph.initializer.extend([
-        numpy_helper.from_array(np.array(255.0, dtype=np.float32), "camstack_scale_255"),
-        numpy_helper.from_array(np.array([2, 1, 0], dtype=np.int64), "camstack_rgb_to_bgr"),
+        numpy_helper.from_array(np.array(255.0, dtype=np.float32), "dominevo_scale_255"),
+        numpy_helper.from_array(np.array([2, 1, 0], dtype=np.int64), "dominevo_rgb_to_bgr"),
     ])
     graph.node.insert(
         0,
-        helper.make_node("Gather", ["camstack_scaled", "camstack_rgb_to_bgr"], [upstream_input],
-                         name="camstack_rgb_to_bgr", axis=1),
+        helper.make_node("Gather", ["dominevo_scaled", "dominevo_rgb_to_bgr"], [upstream_input],
+                         name="dominevo_rgb_to_bgr", axis=1),
     )
     graph.node.insert(
         0,
-        helper.make_node("Mul", [INPUT_NAME, "camstack_scale_255"], ["camstack_scaled"],
-                         name="camstack_scale_255"),
+        helper.make_node("Mul", [INPUT_NAME, "dominevo_scale_255"], ["dominevo_scaled"],
+                         name="dominevo_scale_255"),
     )
     graph.input.remove(graph.input[0])
     graph.input.insert(
@@ -206,7 +206,7 @@ def _bake_input_contract(src: Path, dst: Path) -> None:
     if [o.name for o in graph.output] != OUTPUT_NAMES:
         raise SystemExit(f"unexpected upstream outputs {[o.name for o in graph.output]}")
 
-    model.producer_name = "camstack"
+    model.producer_name = "dominevo"
     model.doc_string = (
         "YuNet 2023mar (OpenCV Zoo, MIT, (c) 2020 Shiqi Yu). "
         "Input `image`: RGB NCHW float in [0,1] (the Dominevo pool's /255 tensor); "

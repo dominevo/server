@@ -2,14 +2,14 @@ import type { CoverState, CoverStatus } from '@dominevo/types'
 
 /**
  * Pure mapping from a Rademacher HomePilot roller-shutter snapshot to the
- * camstack `cover` cap status. Unit-tested in isolation — no I/O, no library
+ * dominevo `cover` cap status. Unit-tested in isolation — no I/O, no library
  * handles.
  *
  * ── Position semantics + INVERSION ────────────────────────────────────────
  * On the HomePilot wire, `Position` is inverted (`0` = fully open, `100` =
  * fully closed). The `@apocaliss92/noderademacher` `CoverDevice` getter already
  * normalizes this to the HA-style scale (`position` / `slatPosition`: `0` =
- * closed, `100` = open) — the SAME scale the camstack `cover` cap uses
+ * closed, `100` = open) — the SAME scale the dominevo `cover` cap uses
  * (`position: 0 = fully closed, 100 = fully open`). So the library-normalized
  * value maps straight through.
  *
@@ -17,7 +17,7 @@ import type { CoverState, CoverStatus } from '@dominevo/types'
  * on the wire (HomePilot surfaces this as an `inverted_cover_position` sensor).
  * For those, the library's blanket `100 - raw` normalization lands BACKWARDS,
  * so the operator flags the device `invertPosition` and this mapping re-inverts
- * once (`100 - value`) to recover the correct camstack position. Tilt/slat
+ * once (`100 - value`) to recover the correct dominevo position. Tilt/slat
  * follows the same inversion. `toLibraryPosition` applies the symmetric
  * correction on the write path so `setPosition` targets the right end.
  */
@@ -90,7 +90,7 @@ export function toCoverStatus(
 }
 
 /**
- * Map a camstack cover position (`0` closed … `100` open, from a `setPosition`
+ * Map a dominevo cover position (`0` closed … `100` open, from a `setPosition`
  * mutation) to the value handed to the library's `CoverDevice.setPosition`
  * (also `0` closed … `100` open — the library re-inverts to the wire itself).
  * For a flagged-inverted unit the value is re-inverted once so the write

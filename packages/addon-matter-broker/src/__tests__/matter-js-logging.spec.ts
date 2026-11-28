@@ -18,7 +18,7 @@ function recorder(): { logger: IScopedLogger; lines: string[] } {
 
 function emit(level: LogLevel, text: string): void {
   const destination = Object.values(Logger.destinations).find(
-    (d) => d.name === 'camstack-matter-broker',
+    (d) => d.name === 'dominevo-matter-broker',
   )
   destination?.write(text, { now: new Date(), level, facility: 'test', prefix: '', values: [] })
 }

@@ -70,7 +70,7 @@ export const lokiDestinationsKind: DefinedRecordKind<z.ZodType<LokiDestinationBo
 export const LOKI_DEFAULT_BODY: Omit<LokiDestinationBody, 'name'> = {
   url: '',
   level: 'info',
-  job: 'camstack',
+  job: 'dominevo',
   extraLabels: '',
   tenantId: '',
   username: '',

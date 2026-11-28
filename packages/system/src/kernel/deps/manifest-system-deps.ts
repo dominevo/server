@@ -1,9 +1,9 @@
 /**
  * Auto-install the host binaries declared in an addon's manifest
- * (`camstack.addons[].systemDependencies`) before `onInitialize()` runs.
+ * (`dominevo.addons[].systemDependencies`) before `onInitialize()` runs.
  *
  * ── Why this is framework and not addon-local ──────────────────────────────
- * The Python precedent (`camstack.addons[].python.requirements` →
+ * The Python precedent (`dominevo.addons[].python.requirements` →
  * `installManifestPythonDeps`, called from the same place in
  * `addon-runner.ts`) already answers "this addon needs something installed,
  * satisfy it before its caps register". A binary is the same question with a

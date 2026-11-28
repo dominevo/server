@@ -139,7 +139,7 @@ export function StreamPanelContent({
   // to return to live (so nothing overlaps the video).
   const vod = useVodPlayback()
   const playbackToken =
-    typeof window !== 'undefined' ? window.localStorage.getItem('camstack_admin_token') : null
+    typeof window !== 'undefined' ? window.localStorage.getItem('dominevo_admin_token') : null
   // One mapping, unit-pinned — `format` reaches the player or a native clip's
   // MP4 is handed to hls.js and parsed as a manifest (D549 decision 22).
   const vodProps = vodPanelProps(vod.request, playbackToken)

@@ -1,6 +1,6 @@
 /**
  * A rule whose source is an EVENT DEVICE itself — a button, one key of a
- * remote — and one of the events it declares (camstack/planning#503 phase 5).
+ * remote — and one of the events it declares (dominevo/planning#503 phase 5).
  * No camera links the device: the fire is evaluated on the device alone.
  */
 import { NcRuleInputSchema, type SensorEvent } from '@dominevo/types'

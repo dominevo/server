@@ -1,5 +1,5 @@
 /**
- * Supervisor for the `camstack-afm` child — one per node, darwin only.
+ * Supervisor for the `dominevo-afm` child — one per node, darwin only.
  *
  * Why a child and not a native addon: a crash here must kill THIS process, not
  * the `ml` runner every co-located addon lives in (D29). The bound on respawns
@@ -79,7 +79,7 @@ export const AFM_DEFAULT_MAX_IN_FLIGHT = 4
 /** Generation timeouts in a row after which the helper is treated as wedged. */
 export const AFM_MAX_CONSECUTIVE_TIMEOUTS = 3
 const AFM_MAX_REMEMBERED_GENERATES = 256
-const CRASH_KEY = 'camstack-afm'
+const CRASH_KEY = 'dominevo-afm'
 
 interface Pending {
   readonly counted: boolean

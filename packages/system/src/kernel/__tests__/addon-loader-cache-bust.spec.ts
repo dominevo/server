@@ -50,7 +50,7 @@ function writeAddonPackage(dir: string, fixture: AddonFixture): string {
     JSON.stringify({
       name: PACKAGE_NAME,
       version: fixture.version,
-      camstack: { addons: [{ id: ADDON_ID, entry: './dist/index.mjs' }] },
+      dominevo: { addons: [{ id: ADDON_ID, entry: './dist/index.mjs' }] },
     }),
   )
   const entryPath = path.join(distDir, 'index.mjs')
@@ -65,7 +65,7 @@ function addonSource(marker: string): string {
 }
 
 beforeEach(() => {
-  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-cache-bust-'))
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-cache-bust-'))
 })
 
 afterEach(() => {

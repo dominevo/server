@@ -111,7 +111,7 @@ export interface ICapabilityRegistry {
 // IEngineInstance — addon engine with typed process/classifyAudio methods
 // ---------------------------------------------------------------------------
 
-/** An engine instance returned by IEngineManager — typed interface instead of raw ICamstackAddon */
+/** An engine instance returned by IEngineManager — typed interface instead of raw IDominevoAddon */
 export interface IEngineInstance {
   /** Run inference on a frame or crop */
   process(input: FrameInput | CropInput): Promise<InferenceOutput>

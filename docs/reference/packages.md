@@ -4,8 +4,8 @@
 
 # Packages
 
-64 workspace packages. Roles are derived: `camstack.system: true` →
-framework; a `camstack.addons[]` entry → addon; `server/*` → the root app;
+64 workspace packages. Roles are derived: `dominevo.system: true` →
+framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
 ## App (1)
@@ -29,13 +29,13 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 
 ## Addons (53)
 
-Each declares one or more `camstack.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
+Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
 | `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.0 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
 | `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.0 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
-| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.0 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and camstack-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
+| `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.0 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.0 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.0 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
 | `@dominevo/addon-cloudflare` | `packages/addon-cloudflare` | 0.1.0 | addons dir | Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle. |

@@ -349,7 +349,7 @@ export function collapseAddons(addons: readonly AddonFact[]): AddonRow[] {
 export function renderEnvironment(env: EnvironmentFacts): string {
   const lines: string[] = [
     '## Environment',
-    `- camstack CLI: ${env.cliVersion}`,
+    `- dominevo CLI: ${env.cliVersion}`,
     `- nodes: ${String(env.nodeCount)}`,
   ]
   for (const n of env.nodes) {

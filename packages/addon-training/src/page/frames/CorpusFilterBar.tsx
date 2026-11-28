@@ -113,7 +113,7 @@ export function CorpusFilterBar({
     setExporting(true)
     setExportError(null)
     try {
-      await authedDownload(hubPath(exportUrl.data.url), 'camstack-retrain-export.tar')
+      await authedDownload(hubPath(exportUrl.data.url), 'dominevo-retrain-export.tar')
     } catch (err: unknown) {
       setExportError(err instanceof Error ? err.message : String(err))
     } finally {

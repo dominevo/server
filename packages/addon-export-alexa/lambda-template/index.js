@@ -20,10 +20,10 @@
  *
  * Configuration (env — none of these is a secret once D753 is deployed):
  *   LWA_PARAM            SSM SecureString parameter name (e.g.
- *                        /camstack/alexa/lwa) holding {"clientId","clientSecret"}
+ *                        /dominevo/alexa/lwa) holding {"clientId","clientSecret"}
  *                        for the skill's "Send Alexa Events" LWA client.
  *   SKILL_PARAM          SSM SecureString parameter name (e.g.
- *                        /camstack/alexa/skill) holding {"clientId",
+ *                        /dominevo/alexa/skill) holding {"clientId",
  *                        "clientSecret"[,"previousClientSecret"]} for account
  *                        linking.
  *   TOKENS_TABLE         DynamoDB table of broker links. Unset = broker off
@@ -85,7 +85,7 @@ const {
 } = require('./util.js')
 
 /** The header that tells a hub where its skill's broker lives (D753). */
-const BROKER_HEADER = 'x-camstack-broker'
+const BROKER_HEADER = 'x-dominevo-broker'
 
 /**
  * Build the dependency set once per container — the secret cache and the SDK
@@ -141,7 +141,7 @@ function createHandler(overrides) {
       }
       return jsonResponse(400, { error: 'unknown_event' })
     } catch (err) {
-      deps.log.error('camstack-alexa: unhandled error', describe(err))
+      deps.log.error('dominevo-alexa: unhandled error', describe(err))
       if (event && event.directive && event.directive.header) {
         const res = errorEnvelope(
           event.directive.header,
@@ -253,7 +253,7 @@ function hubHeaders(deps, bearer) {
     // Defense-in-depth shared secret — the export-alexa "Ingress token"
     // setting. Sent only when configured; the hub enforces it when the
     // operator turns on "Require ingress token".
-    ...(deps.env.HUB_INGRESS_TOKEN ? { 'x-camstack-ingress': deps.env.HUB_INGRESS_TOKEN } : {}),
+    ...(deps.env.HUB_INGRESS_TOKEN ? { 'x-dominevo-ingress': deps.env.HUB_INGRESS_TOKEN } : {}),
   }
 }
 

@@ -45,7 +45,7 @@ const makeLocation = (overrides?: Partial<Record<string, unknown>>): StorageLoca
   providerId: 's3-storage',
   config: {
     region: 'us-east-1',
-    bucket: 'camstack-test',
+    bucket: 'dominevo-test',
     accessKeyId: 'AKIA-TEST',
     secretAccessKey: 'SECRET',
     basePath: 'backups',

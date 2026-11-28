@@ -1,11 +1,11 @@
-"""``result.json`` (schema ``camstack.training-result/v1``) and ``bundle.tar``.
+"""``result.json`` (schema ``dominevo.training-result/v1``) and ``bundle.tar``.
 
 ``bundle.tar`` holds every artefact under its FLAT catalog name (a Core ML
 package as its directory), and ``files[]`` lists one row per regular file in it
 with its size and sha256, so the hub verifies what it fetched file by file.
 
 ``catalogDraft`` is a ``ModelCatalogEntry`` per variant whose format URLs are
-RELATIVE file names (the hub rewrites them to ``camstack-local://``), with the
+RELATIVE file names (the hub rewrites them to ``dominevo-local://``), with the
 revision every format carries under D743/D744: the sha256 of its weight file
 (the ONNX itself, an IR's ``.bin``, a Core ML package's ``weight.bin``).
 """
@@ -24,7 +24,7 @@ from . import __version__
 from .dataset import sha256_file
 from .spec import JobSpec
 
-RESULT_SCHEMA = "camstack.training-result/v1"
+RESULT_SCHEMA = "dominevo.training-result/v1"
 LICENCE = "AGPL-3.0 (Ultralytics derivative)"
 MLPACKAGE_FILES = (
     "Manifest.json",

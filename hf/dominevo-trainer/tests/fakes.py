@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from camstack_train._vendor.camstack_eval.metrics import Detection
-from camstack_train.manifest import MLPACKAGE_FILES
-from camstack_train.train_det import TrainOutcome
+from dominevo_train._vendor.dominevo_eval.metrics import Detection
+from dominevo_train.manifest import MLPACKAGE_FILES
+from dominevo_train.train_det import TrainOutcome
 
 
 def fake_trainer(job, data_yaml, work, cache, emitter):

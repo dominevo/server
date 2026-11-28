@@ -5,8 +5,8 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
   /\bBearer\s+[A-Za-z0-9._\-+=/]{20,}\b/gi,
   /(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*['"]?[^\s'"]{8,}/gi,
-  /(?:\/Users\/[^/\s]+\/\.camstack\/[^\s'"]+)/g,
-  /(?:~\/\.camstack\/[^\s'"]+)/g,
+  /(?:\/Users\/[^/\s]+\/\.dominevo\/[^\s'"]+)/g,
+  /(?:~\/\.dominevo\/[^\s'"]+)/g,
 ]
 
 export function scrubSecrets(text: string): string {

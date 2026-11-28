@@ -67,7 +67,7 @@ function stageBrokenAddon(targetDataDir: string): void {
 
 beforeAll(async () => {
   if (!E2E_LIVE) return
-  dataDir = createTestDataDir('camstack-e2e-broken-')
+  dataDir = createTestDataDir('dominevo-e2e-broken-')
   stageBrokenAddon(dataDir.path)
   hub = await spawnHub({
     port: 4545,

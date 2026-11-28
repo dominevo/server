@@ -9,7 +9,7 @@ import { join } from 'node:path'
 export function localEndpointPath(nodeId: string): string {
   const safe = nodeId.replace(/[^a-zA-Z0-9_-]/g, '_')
   if (process.platform === 'win32') {
-    return `\\\\.\\pipe\\camstack-${safe}`
+    return `\\\\.\\pipe\\dominevo-${safe}`
   }
-  return join(tmpdir(), `camstack-${safe}.sock`)
+  return join(tmpdir(), `dominevo-${safe}.sock`)
 }

@@ -12,7 +12,7 @@ import {
 const tempDirs: string[] = []
 
 function makeUserDataDir(contents: string | null): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-boot-role-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-boot-role-'))
   tempDirs.push(dir)
   if (contents !== null) fs.writeFileSync(path.join(dir, STORE_FILE_NAME), contents)
   return dir

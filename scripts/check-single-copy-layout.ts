@@ -79,12 +79,12 @@ interface Marker {
 const MARKERS: readonly Marker[] = [
   {
     id: 'seed-framework-tree',
-    pattern: /camstack-seed-framework/g,
+    pattern: /dominevo-seed-framework/g,
     meaning: 'a framework tree copied outside the active closure (D45: no seed)',
   },
   {
     id: 'seed-addons-tree',
-    pattern: /camstack-seed-addons/g,
+    pattern: /dominevo-seed-addons/g,
     meaning: 'an addons tree copied outside the active closure (D45: no seed)',
   },
   {

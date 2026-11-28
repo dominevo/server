@@ -41,7 +41,7 @@ async function submit(s: Subject) {
     entryId: s.entryId,
     jobKey: JOB,
     trainer: { repo: 'Dominevo/dominevo-trainer', revision: 'ebeed67a' },
-    jobSpecJson: '{"schema":"camstack.training/v1"}',
+    jobSpecJson: '{"schema":"dominevo.training/v1"}',
     gpuType: 'L4',
     region: '',
     maxRuntimeSec: 3600,

@@ -100,7 +100,7 @@ function makeCensus(): {
 function observation(over: Partial<RequestCensusObservation> = {}): RequestCensusObservation {
   return {
     procedures: ['deviceManager.listAll'],
-    userAgent: 'camstack-viewer/1.0',
+    userAgent: 'dominevo-viewer/1.0',
     ip: '192.168.10.10',
     principal: 'apocaliss92 (admin)',
     ...over,
@@ -161,7 +161,7 @@ function fakeWsClient(): FakeWsClient {
 }
 
 /** The WS upgrade request the session derives ip + user-agent from. */
-function upgradeRequest(userAgent = 'camstack-viewer/1.0'): IncomingMessage {
+function upgradeRequest(userAgent = 'dominevo-viewer/1.0'): IncomingMessage {
   // A real IncomingMessage (what the WS adapter hands over), not a cast shape.
   const socket = new Socket()
   Object.defineProperty(socket, 'remoteAddress', { value: '192.168.10.44' })
@@ -472,7 +472,7 @@ describe('the WebSocket plane', () => {
     const { census } = makeCensus()
     census.arm(60_000)
     const client = fakeWsClient()
-    attachWsCensusSession(census, client, upgradeRequest('camstack-viewer/1.2.3'))
+    attachWsCensusSession(census, client, upgradeRequest('dominevo-viewer/1.2.3'))
     identifyWsCensusSession(client, 'apocaliss92 (admin)')
     client.send(wsFrame(1, 'query', 'deviceManager.listAll'))
     client.send(wsFrame(2, 'query', 'deviceManager.listAll'))
@@ -480,7 +480,7 @@ describe('the WebSocket plane', () => {
     const group = census.snapshot().groups[0]
     expect(group?.plane).toBe('ws')
     expect(group?.principal).toBe('apocaliss92 (admin)')
-    expect(group?.userAgent).toBe('camstack-viewer/1.2.3')
+    expect(group?.userAgent).toBe('dominevo-viewer/1.2.3')
     expect(group?.ip).toBe('192.168.10.44')
     expect(group?.calls).toBe(2)
     // One group, not two: the identity is the connection's, derived once.
@@ -708,13 +708,13 @@ describe('recordTrpcHttpRequest', () => {
       census,
       plainRequest('/trpc/deviceManager.listAll?input=%7B%7D', {
         authorization: 'Bearer tok-supersecret-value',
-        'user-agent': 'camstack-viewer/1.2.3',
+        'user-agent': 'dominevo-viewer/1.2.3',
       }),
       user,
     )
     const snap = census.snapshot()
     expect(snap.groups[0]?.principal).toBe('apocaliss92 (admin)')
-    expect(snap.groups[0]?.userAgent).toBe('camstack-viewer/1.2.3')
+    expect(snap.groups[0]?.userAgent).toBe('dominevo-viewer/1.2.3')
     expect(JSON.stringify(snap)).not.toContain('supersecret')
     expect(JSON.stringify(snap).toLowerCase()).not.toContain('bearer')
   })

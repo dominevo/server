@@ -16,7 +16,7 @@
  *  1. Every `install: { capability }` and every `addonCatalogHref(...)`
  *     argument that is a literal (or a same-file `const`) names a capability at
  *     least one `packages/addon-*` package declares in
- *     `camstack.addons[].capabilities`. Computed arguments are skipped.
+ *     `dominevo.addons[].capabilities`. Computed arguments are skipped.
  *  2. The `/system/addons?capability=` literal appears only in the builders
  *     (`ui-library/src/lib/addon-catalog-href.ts`).
  *

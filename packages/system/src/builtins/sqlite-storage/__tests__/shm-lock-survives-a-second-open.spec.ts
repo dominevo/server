@@ -56,7 +56,7 @@ describe('the runner keeps its -shm lock while the checkpoint worker runs', () =
   it('a second process opening the database does not rebuild the wal-index under the runner', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'shm-lock-'))
     tmpDirs.push(dir)
-    const dbPath = path.join(dir, 'camstack.db')
+    const dbPath = path.join(dir, 'dominevo.db')
     const shmPath = `${dbPath}-shm`
 
     const child = spawn(process.execPath, [HOLDER, dbPath, WORKER_SOURCE, '20', '400'], {

@@ -143,7 +143,7 @@ export function isRenameableEntry(entry: CustomModelDescriptor['entry']): boolea
       id: entry.id,
       description: entry.description,
       provider: entry.provider,
-    }) !== 'camstack'
+    }) !== 'dominevo'
   )
 }
 

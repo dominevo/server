@@ -1,12 +1,12 @@
-import type { ICamstackAddon } from '@dominevo/types'
+import type { IDominevoAddon } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createChildAddonCallDispatch } from '../child-addon-call-dispatch.js'
 
 /** A grouped runner: its UDS child id is the GROUP name, its addons keep their own ids. */
 function groupedRunner() {
-  const hosted = new Map<string, ICamstackAddon>([
-    ['auth-oidc', {} as ICamstackAddon],
-    ['auth-webauthn', {} as ICamstackAddon],
+  const hosted = new Map<string, IDominevoAddon>([
+    ['auth-oidc', {} as IDominevoAddon],
+    ['auth-webauthn', {} as IDominevoAddon],
   ])
   return createChildAddonCallDispatch({
     getRouteProvider: () => null,

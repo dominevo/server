@@ -101,12 +101,12 @@ export function AppLayout() {
   // is the desktop default).
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
-    const stored = window.localStorage.getItem('camstack:sidebar-collapsed')
+    const stored = window.localStorage.getItem('dominevo:sidebar-collapsed')
     return stored === '1'
   })
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem('camstack:sidebar-collapsed', sidebarCollapsed ? '1' : '0')
+    window.localStorage.setItem('dominevo:sidebar-collapsed', sidebarCollapsed ? '1' : '0')
   }, [sidebarCollapsed])
 
   // System nav group collapse state — keyed by group.key, persisted in
@@ -116,7 +116,7 @@ export function AppLayout() {
   const [collapsedGroups] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set()
     try {
-      const stored = window.localStorage.getItem('camstack:sidebar-collapsed-groups')
+      const stored = window.localStorage.getItem('dominevo:sidebar-collapsed-groups')
       if (!stored) return new Set()
       const arr = JSON.parse(stored) as unknown
       return Array.isArray(arr)
@@ -129,7 +129,7 @@ export function AppLayout() {
   useEffect(() => {
     if (typeof window === 'undefined') return
     window.localStorage.setItem(
-      'camstack:sidebar-collapsed-groups',
+      'dominevo:sidebar-collapsed-groups',
       JSON.stringify([...collapsedGroups]),
     )
   }, [collapsedGroups])
@@ -140,7 +140,7 @@ export function AppLayout() {
   useEffect(() => {
     if (isMidWidth) {
       // First-time visitors at mid width get collapsed by default.
-      const stored = window.localStorage.getItem('camstack:sidebar-collapsed')
+      const stored = window.localStorage.getItem('dominevo:sidebar-collapsed')
       if (stored === null) setSidebarCollapsed(true)
     }
   }, [isMidWidth])
@@ -407,7 +407,7 @@ export function AppLayout() {
                 ? hubPath('/brand/logo-horizontal-light.svg')
                 : hubPath('/brand/logo-horizontal-dark.svg')
             }
-            alt={t('layouts.appLayout.camstackAdmin', 'Dominevo Admin')}
+            alt={t('layouts.appLayout.dominevoAdmin', 'Dominevo Admin')}
             className="h-9 flex-1 min-w-0"
           />
         )}
@@ -685,7 +685,7 @@ export function AppLayout() {
                       ? hubPath('/brand/logo-horizontal-light.svg')
                       : hubPath('/brand/logo-horizontal-dark.svg')
                   }
-                  alt={t('layouts.appLayout.camstack', 'Dominevo')}
+                  alt={t('layouts.appLayout.dominevo', 'Dominevo')}
                   className="h-7"
                 />
               </div>

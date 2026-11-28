@@ -48,7 +48,7 @@ def _loaded_slot(nms: float = 0.45) -> ModelSlot:
     slot.model = object()
     slot.loaded = True
     slot.config = {
-        "path": "/models/camstack-yolo26n.onnx",
+        "path": "/models/dominevo-yolo26n.onnx",
         "postprocessor": "yolo",
         "confidence": 0.05,
         "nmsIouThreshold": nms,
@@ -78,7 +78,7 @@ class ReconfigureCommand(unittest.TestCase):
         _handle_command(
             models, {"cmd": "reconfigure", "index": 0, "config": {"nmsIouThreshold": 0.2}}
         )
-        self.assertEqual(models[0].config["path"], "/models/camstack-yolo26n.onnx")
+        self.assertEqual(models[0].config["path"], "/models/dominevo-yolo26n.onnx")
         self.assertEqual(models[0].config["postprocessor"], "yolo")
         self.assertEqual(models[0].config["confidence"], 0.05)
 
@@ -91,7 +91,7 @@ class ReconfigureCommand(unittest.TestCase):
         self.assertEqual(resp["status"], "error")
         self.assertIn("path", resp["error"])
         # And it did NOT half-apply.
-        self.assertEqual(models[0].config["path"], "/models/camstack-yolo26n.onnx")
+        self.assertEqual(models[0].config["path"], "/models/dominevo-yolo26n.onnx")
 
     def test_refuses_an_unloaded_slot_instead_of_writing_a_ghost_config(self) -> None:
         models = [ModelSlot()]

@@ -127,7 +127,7 @@ function flagsFor(mode: BenchOptions['flags']): readonly string[] {
   fs.writeFileSync(
     path.join(dir, 'package.json'),
     JSON.stringify({
-      camstack: { addons: [{ id: 'stream-broker', execution: { heapProfile: 'heavy' } }] },
+      dominevo: { addons: [{ id: 'stream-broker', execution: { heapProfile: 'heavy' } }] },
     }),
   )
   return runnerHeapFlags([{ addonId: 'stream-broker', addonDir: path.join(dir, 'dist') }])

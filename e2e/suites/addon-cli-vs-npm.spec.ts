@@ -69,8 +69,8 @@ const dirsToCleanup: string[] = []
 beforeAll(async () => {
   if (!E2E_LIVE) return
   registryRef = await spawnVerdaccio({ port: VERDACCIO_PORT })
-  const v1Dir = mkdtempSync(join(tmpdir(), 'camstack-e2e-v1-'))
-  const v2Dir = mkdtempSync(join(tmpdir(), 'camstack-e2e-v2-'))
+  const v1Dir = mkdtempSync(join(tmpdir(), 'dominevo-e2e-v1-'))
+  const v2Dir = mkdtempSync(join(tmpdir(), 'dominevo-e2e-v2-'))
   dirsToCleanup.push(v1Dir, v2Dir)
   const v1 = buildSyntheticAddon({ name: PACKAGE_NAME, version: '1.0.0', dir: v1Dir })
   const v2 = buildSyntheticAddon({ name: PACKAGE_NAME, version: '2.0.0', dir: v2Dir })

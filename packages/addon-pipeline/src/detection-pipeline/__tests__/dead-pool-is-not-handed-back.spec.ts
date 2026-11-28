@@ -205,7 +205,7 @@ describe('the terminal state is published and can be cleared', () => {
 })
 
 describe('a pool recycled because it hung names the hang, not "not ready" (D653)', () => {
-  const HUNG = 'worker unresponsive on load of camstack-yunet-2023mar (pid 4242)'
+  const HUNG = 'worker unresponsive on load of dominevo-yunet-2023mar (pid 4242)'
 
   it("charges the budget with the pool's own death reason", async () => {
     vi.useFakeTimers()
@@ -214,7 +214,7 @@ describe('a pool recycled because it hung names the hang, not "not ready" (D653)
     hooks.deathCause = { reason: 'unresponsive', chargesDeviceBudget: true, message: HUNG }
     killLivePool()
     await expect(p.cacheFrameInPool(FRAME)).rejects.toThrow(
-      /unresponsive on load of camstack-yunet/,
+      /unresponsive on load of dominevo-yunet/,
     )
   })
 
@@ -235,7 +235,7 @@ describe('a pool recycled because a compile HUNG is not a device crash (D653 fix
     hooks.deathCause = {
       reason: 'compile-hung',
       chargesDeviceBudget: false,
-      message: 'worker compile-hung on load of camstack-yunet-2023mar (pid 4242)',
+      message: 'worker compile-hung on load of dominevo-yunet-2023mar (pid 4242)',
     }
     for (let attempt = 0; attempt < 6; attempt++) {
       await expect(p.cacheFrameInPool(FRAME)).resolves.toMatchObject({ frameId: 1 })

@@ -76,7 +76,7 @@ export class AddonPagesService {
 
   /** Resolve the addons directory from config */
   private resolveAddonsDir(): string {
-    const dataPath = this.configService.get<string>('server.dataPath') ?? 'camstack-data'
+    const dataPath = this.configService.get<string>('server.dataPath') ?? 'dominevo-data'
     return path.resolve(dataPath, 'addons')
   }
 }

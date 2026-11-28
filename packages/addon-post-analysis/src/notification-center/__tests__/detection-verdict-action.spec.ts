@@ -26,7 +26,7 @@ import { NotificationCenter } from '../index.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
 
-const BASE = 'https://camstack.example.top'
+const BASE = 'https://dominevo.example.top'
 const ROUTE_PREFIX = '/addon/pipeline-analytics/nc-action'
 const SECRET = 'per-install-secret'
 const T0 = 1_800_000_000_000

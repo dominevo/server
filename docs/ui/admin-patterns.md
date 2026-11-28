@@ -28,7 +28,7 @@ last-verified: 2026-11-11
 # Admin UI page patterns
 
 How an admin-ui or addon page is put together. Part of [`docs/ui/`](README.md);
-the workflow is the `camstack-ui-admin` skill. The components named here are
+the workflow is the `dominevo-ui-admin` skill. The components named here are
 catalogued in [common-components.md](common-components.md).
 
 ## The skeleton of a page
@@ -40,7 +40,7 @@ catalogued in [common-components.md](common-components.md).
   (`components/AdminPage.tsx`), `AdminTabs` (`components/AdminTabs.tsx`),
   `StableTabPanel`, and `components/integration-hub/`.
 - An addon page is a Module Federation remote. Its package declares it in
-  `package.json` → `camstack.addons[].pages[]` (`id`, `label`, `icon`,
+  `package.json` → `dominevo.addons[].pages[]` (`id`, `label`, `icon`,
   `path`, `remoteName`, `bundle`), builds `dist/remoteEntry.js` with
   `vite.page.config.ts` (`@module-federation/vite`, exposing `./page`), and
   `AddonPageLoader` (`packages/addon-admin-ui/src/layouts/AddonPageLoader.tsx`)
@@ -231,7 +231,7 @@ The page's own `dist/<pkg>.css` is never requested, so every utility class a
 page uses must already be in the admin-ui stylesheet. Tailwind emits only
 the classes it finds in scanned files, and `index.css` therefore has a
 generated `@source` block with one entry for each package that declares
-`camstack.addons[].pages`. The admin-ui scanned no page package until
+`dominevo.addons[].pages`. The admin-ui scanned no page package until
 2026-10-07, so classes like `gap-x-8` and `pl-1` produced no rule and Model
 Studio's Installed card drew one label over another. Its dev server looked
 fine because it loads the page's own CSS. A new page package needs
@@ -353,13 +353,13 @@ one collapsible row per addon. They are a pill selector now; see
 
 `/integrations` keeps that table as the default and offers a card grid beside
 it (`ViewSwitch` in the page toolbar). The choice is remembered in this
-browser under `camstack.admin.integrations.view` (guarded `localStorage`;
+browser under `dominevo.admin.integrations.view` (guarded `localStorage`;
 default `table`). The grid has one card per providing ADDON (icon over the
 card's full height, friendly name, "N integrations · M devices", status; no id
 line, no chevron); the whole card opens `/integrations/<addonId>`, where the
 `?instance=` selector picks the integration. In BOTH layouts the list is split
 into a `Providers` block and a `System` block (an empty block is hidden). An
-addon declares its block on its `camstack.addons[]` entry with
+addon declares its block on its `dominevo.addons[]` entry with
 `integrationSection: 'system' | 'providers'` (per entry, since a package can host
 several addons); absent, System is every integration whose providing addon ships
 in a framework package (`manifest.packageName`, `lib/framework-packages.ts`).
@@ -379,8 +379,8 @@ Expose toggle stayed, and the row click still opens the device.
 
 The table pages at **25** by default and the viewer picks 10 / 25 / 50 / 100 /
 All under it ("Rows per page"), remembered in `localStorage` under
-`camstack.device-export.pageSize` — its own key, not the Devices page's global
-`camstack.device-list.pageSize` (25/50/100/200, default 50), so neither surface
+`dominevo.device-export.pageSize` — its own key, not the Devices page's global
+`dominevo.device-list.pageSize` (25/50/100/200, default 50), so neither surface
 inherits a size the other cannot show. The control is generic mode's
 `pageSizeSelector` (`usePersistedPageSize` + `PageSizeSelect`, the same control
 the device-mode table renders); a generic list without one keeps its fixed size

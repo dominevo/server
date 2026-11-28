@@ -1,5 +1,5 @@
 /**
- * Resolves a PUBLIC origin (e.g. `https://camstack.example.top`) for building
+ * Resolves a PUBLIC origin (e.g. `https://dominevo.example.top`) for building
  * shareable event-media URLs, by probing the hub's `network-access` providers.
  *
  * The event-media route lives on the hub; any active `network-access` tunnel

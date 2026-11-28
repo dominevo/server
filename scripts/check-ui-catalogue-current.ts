@@ -4,7 +4,7 @@
  * sources produce: ui-library exports and props, the need table, the colour
  * tokens and — when the `camstack/` submodule is checked out — the viewer kit.
  *
- * Agents search this file (`npm run ui:find`, the `camstack-dev` UI tools)
+ * Agents search this file (`npm run ui:find`, the `dominevo-dev` UI tools)
  * instead of reading the library, so a stale one sends them to a component
  * that was renamed or hides one that was added. The pre-commit hook
  * regenerates it; this guard covers a commit that bypassed the hook.

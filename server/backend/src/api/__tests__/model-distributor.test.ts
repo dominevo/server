@@ -18,9 +18,9 @@ const entry: ModelCatalogEntry = {
   labels: [],
   formats: {
     openvino: {
-      url: 'http://x/camstack-ov-model.xml',
+      url: 'http://x/dominevo-ov-model.xml',
       sizeMB: 1,
-      files: ['camstack-ov-model.bin'],
+      files: ['dominevo-ov-model.bin'],
     },
   },
 }
@@ -70,7 +70,7 @@ describe('distributeModelWith', () => {
     const tar = vi.fn(async () => Buffer.from('tgz'))
     const callAgent = vi.fn(async () => ({ path: '/agent/data/models' }))
     const res = await distributeModelWith(baseSeam({ tar, callAgent }), input)
-    expect(tar).toHaveBeenCalledWith(['camstack-ov-model.xml', 'camstack-ov-model.bin'])
+    expect(tar).toHaveBeenCalledWith(['dominevo-ov-model.xml', 'dominevo-ov-model.bin'])
     expect(callAgent).toHaveBeenCalledWith('agent-a', {
       modelId: 'ov-model',
       format: 'openvino',

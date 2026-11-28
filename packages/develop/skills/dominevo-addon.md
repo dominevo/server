@@ -1,6 +1,6 @@
 ---
-name: camstack-addon
-description: Create or change a Dominevo addon (plugin) — a device provider, notifier, storage or log destination, pipeline stage, exporter, a builtin, or any new `camstack.addons[]` manifest entry. Covers the silent wiring misses (vite entries, `super({})`), forked vs in-process behaviour, the two per-device settings stores, custom actions, device-page widgets, `dominevo deploy` and its traps (installs, may not respawn, ships what is built), and how to prove the new code is the code running. Use for "new addon", "add a provider", "my addon change has no effect", "the addon is running but nothing happens".
+name: dominevo-addon
+description: Create or change a Dominevo addon (plugin) — a device provider, notifier, storage or log destination, pipeline stage, exporter, a builtin, or any new `dominevo.addons[]` manifest entry. Covers the silent wiring misses (vite entries, `super({})`), forked vs in-process behaviour, the two per-device settings stores, custom actions, device-page widgets, `dominevo deploy` and its traps (installs, may not respawn, ships what is built), and how to prove the new code is the code running. Use for "new addon", "add a provider", "my addon change has no effect", "the addon is running but nothing happens".
 ---
 
 # Creating or changing an addon
@@ -10,8 +10,8 @@ failure that compiled, passed tests, and broke at runtime or left the docs
 lying. Long-form: `docs/architecture/addon-lifecycle.md` (processes, boot,
 crashes) and `docs/architecture/addon-custom-actions.md`.
 
-> Skill names with no file in this pack (`camstack-ui`, `camstack-ui-admin`,
-> `camstack-server-change`, `camstack-diagnose`, `camstack-publish-ci`) are
+> Skill names with no file in this pack (`dominevo-ui`, `dominevo-ui-admin`,
+> `dominevo-server-change`, `dominevo-diagnose`, `dominevo-publish-ci`) are
 > server-repository skills under `.claude/skills/`; this text stands on its own.
 
 ## Tooling (prefer this over hand-copying)
@@ -107,7 +107,7 @@ Rules that bite:
   `/addon/:addonId/*` bridge, which does not compress (`server/backend/src/main.ts`);
   own the encoding end to end and never add compression to a byte-stream route.
 - **Secrets** — any password, token or key field, `secretStatePaths`, a
-  credential for a spawned child: the `camstack-secrets` skill. Never read a
+  credential for a spawned child: the `dominevo-secrets` skill. Never read a
   credential from the environment.
 - **An addon that keeps a cloud session reports it, it does not alert by hand.**
   Create an `IntegrationSessionReporter` (`@dominevo/types`) with a `classify(err)`
@@ -122,7 +122,7 @@ Rules that bite:
 
 | # | Place | What happens if you miss it |
 | --- | --- | --- |
-| 1 | `camstack.addons[]` in the package's `package.json` | the addon does not exist |
+| 1 | `dominevo.addons[]` in the package's `package.json` | the addon does not exist |
 | 2 | **`vite.config.ts` `entries` map** | **everything compiles and the addon fails at runtime** |
 | 3 | `src/index.ts` re-export | consumers and tests cannot import it |
 | 4 | `packages/system/src/index.ts` (builtins only) | same |
@@ -196,7 +196,7 @@ npm run build -w packages/<pkg> && ls packages/<pkg>/dist/<path>/
 manifests on commit — do not describe your addon in prose a table covers. The
 rest (sessions entry, an ADR for a rejected alternative, a package
 `AGENTS.md` for traps a future session will hit — see
-`docs/addons/addon-provider-reolink.md`) follows the `camstack-docs`
+`docs/addons/addon-provider-reolink.md`) follows the `dominevo-docs`
 ladder. `npm run docs:check` fails on a dead path.
 
 **README and CHANGELOG.** Every published package carries both, and both are
@@ -221,7 +221,7 @@ An addon runs from its DEPLOYED copy under `<dataDir>/addons/@dominevo/<name>/`
 (in a workspace dev hub, the data dir under `server/backend`), never from
 `packages/<name>/dist`. Editing and rebuilding has **no runtime effect** until
 you deploy. A **builtin** travels inside `@dominevo/server` instead — the
-`camstack-server-change` skill (D16).
+`dominevo-server-change` skill (D16).
 
 ```bash
 dominevo deploy packages/addon-<name>                 # to the hub; or: dominevo deploy <name>
@@ -278,7 +278,7 @@ Traps, each of which has cost a session:
 
 **Proof the change is live**: grep the deployed bundle for a string that is
 new in this build, then exercise the behaviour (call the cap, press the
-button, watch the new log line) — the `camstack-diagnose` skill. A deployed
+button, watch the new log line) — the `dominevo-diagnose` skill. A deployed
 bundle is not the running code until the process restarted.
 
 ## Extending (second entry in one package)

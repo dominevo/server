@@ -8,7 +8,7 @@
  * and could actuate any device id he could spell into an endpoint id.
  *
  * The link already carries its identity — the token's `userId` claim is the
- * camstack user who consented, and `oauthVerifyAccessToken` returns it. What
+ * dominevo user who consented, and `oauthVerifyAccessToken` returns it. What
  * was missing is enforcement. This gate intersects the link with that user's
  * LIVE grants, read from the authority that owns them (`userManagement`), and
  * resolved with the SAME selector engine the tRPC middleware uses

@@ -83,7 +83,7 @@ describe('RtspRestreamer.countExternalViewers', () => {
       muted: true,
       declaration: { intent: 'detection', preRollRequestMs: 0 },
     })
-    dial(r, { userAgent: 'camstack-rtsp-client', remoteAddress: '192.0.2.30' })
+    dial(r, { userAgent: 'dominevo-rtsp-client', remoteAddress: '192.0.2.30' })
     dial(r, { userAgent: 'Lavf60.16.100', remoteAddress: '::ffff:127.0.0.1' })
     dial(r, { muted: true })
     dial(r, { declaration: { intent: 'sentry', preRollRequestMs: 0 } })

@@ -63,7 +63,7 @@ async function fixture(input: {
   readonly rows: number
   readonly failFromCall?: number
 }): Promise<ClipFixture> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-prefetch-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-prefetch-'))
   scratchDirs.push(dataDir)
   let stillCalls = 0
   const stills = vi.fn(async () => {

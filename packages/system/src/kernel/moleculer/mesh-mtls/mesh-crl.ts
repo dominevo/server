@@ -30,7 +30,7 @@ function normalizeSerial(serial: string): string {
   return serial.replace(/^0x/i, '').replace(/:/g, '').toLowerCase()
 }
 
-const SLOT = Symbol.for('camstack.mesh.crl')
+const SLOT = Symbol.for('dominevo.mesh.crl')
 
 export function processMeshCrl(): MeshCrl {
   const existing: unknown = Reflect.get(globalThis, SLOT)

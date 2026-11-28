@@ -133,4 +133,4 @@ guard `check-destructive-through-primitive`).
 The viewer repository measures its own drift (`npm run ui:check -- src` there):
 raw hex outside `src/theme/tokens.ts`, named colours, a raw React Native
 `Modal` where `SheetModal` exists, `Alert.alert` where `confirm.tsx` exists.
-Its baseline is in the viewer repository, `camstack/docs/ui-check.md`.
+Its baseline is in the viewer repository, `dominevo/docs/ui-check.md`.

@@ -254,7 +254,7 @@
       "type": "object"
     }
   },
-  "$id": "camstack.training/v1",
+  "$id": "dominevo.training/v1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -302,7 +302,7 @@
       "$ref": "#/$defs/Replay"
     },
     "schema": {
-      "const": "camstack.training/v1",
+      "const": "dominevo.training/v1",
       "title": "Schema",
       "type": "string"
     },

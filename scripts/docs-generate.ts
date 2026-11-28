@@ -73,7 +73,7 @@ const BANNER = [
 
 // ── Workspace model ────────────────────────────────────────────────────────
 
-/** One addon declared inside a package manifest's `camstack.addons[]`. */
+/** One addon declared inside a package manifest's `dominevo.addons[]`. */
 interface AddonManifest {
   readonly id: string
   readonly category: string
@@ -93,7 +93,7 @@ interface PackageInfo {
   readonly name: string
   readonly version: string
   readonly private: boolean
-  /** `camstack.system: true` — host-provided, cannot be uninstalled. */
+  /** `dominevo.system: true` — host-provided, cannot be uninstalled. */
   readonly system: boolean
   readonly description: string
   readonly addons: readonly AddonManifest[]
@@ -119,11 +119,11 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function parseAddonManifests(
-  camstack: Record<string, unknown> | null,
+  dominevo: Record<string, unknown> | null,
   packageName: string,
 ): AddonManifest[] {
-  if (!camstack) return []
-  const raw = camstack['addons']
+  if (!dominevo) return []
+  const raw = dominevo['addons']
   if (!Array.isArray(raw)) return []
   const out: AddonManifest[] = []
   for (const entry of raw) {
@@ -163,15 +163,15 @@ function collectPackages(): PackageInfo[] {
       const pkgJson = path.join(rootDir, entry.name, 'package.json')
       if (!fs.existsSync(pkgJson)) continue
       const pkg = readJson(pkgJson)
-      const camstack = asRecord(pkg['camstack'])
+      const dominevo = asRecord(pkg['dominevo'])
       out.push({
         dir: `${root}/${entry.name}`,
         name: asString(pkg['name'], `${root}/${entry.name}`),
         version: asString(pkg['version'], '—'),
         private: pkg['private'] === true,
-        system: camstack !== null && camstack['system'] === true,
+        system: dominevo !== null && dominevo['system'] === true,
         description: asString(pkg['description'], ''),
-        addons: parseAddonManifests(camstack, asString(pkg['name'], `${root}/${entry.name}`)),
+        addons: parseAddonManifests(dominevo, asString(pkg['name'], `${root}/${entry.name}`)),
       })
     }
   }
@@ -189,8 +189,8 @@ function rootClosureDeps(): ReadonlySet<string> {
  * Role classification, DERIVED — no hand-kept list to rot.
  *
  * Deliberately keyed off the root package's dependency closure rather than the
- * `camstack.system` manifest flag, because the two disagree: `types` and `sdk`
- * declare `camstack.system: false` yet are framework by every
+ * `dominevo.system` manifest flag, because the two disagree: `types` and `sdk`
+ * declare `dominevo.system: false` yet are framework by every
  * operational measure (the image's own seed script excludes exactly
  * `system,types,sdk,ui-library` from the addon seed — Dockerfile:76).
  * The flag means "surface it in the Admin UI's un-uninstallable section"; the
@@ -261,8 +261,8 @@ function renderPackages(pkgs: readonly PackageInfo[]): string {
     BANNER,
     '# Packages',
     '',
-    `${pkgs.length} workspace packages. Roles are derived: \`camstack.system: true\` →`,
-    'framework; a `camstack.addons[]` entry → addon; `server/*` → the root app;',
+    `${pkgs.length} workspace packages. Roles are derived: \`dominevo.system: true\` →`,
+    'framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;',
     'everything else → tooling.',
     '',
     section(
@@ -284,7 +284,7 @@ function renderPackages(pkgs: readonly PackageInfo[]): string {
     section(
       'Addons',
       [
-        'Each declares one or more `camstack.addons[]` entries and lives in',
+        'Each declares one or more `dominevo.addons[]` entries and lives in',
         '`<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) —',
         'NOT by a root-package update. The ones marked _image-seeded_ are also',
         'dependencies of the root package: the image copies them into the addons dir on',

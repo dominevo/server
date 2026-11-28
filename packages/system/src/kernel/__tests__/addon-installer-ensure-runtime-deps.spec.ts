@@ -74,7 +74,7 @@ function writeInstalledAddon(
       version: '1.0.0',
       main: 'dist/index.js',
       ...(Object.keys(dependencies).length > 0 ? { dependencies } : {}),
-      camstack: {
+      dominevo: {
         addons: [
           {
             id: name.replace('@dominevo/', ''),
@@ -100,7 +100,7 @@ describe('AddonInstaller.ensureAddonRuntimeDeps', () => {
   beforeEach(() => {
     savedFrameworkDir = process.env['DOMINEVO_FRAMEWORK_DIR']
     delete process.env['DOMINEVO_FRAMEWORK_DIR']
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-ensure-deps-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-ensure-deps-'))
     addonsDir = path.join(tmpRoot, 'addons')
     closureNodeModules = path.join(tmpRoot, 'closure', 'node_modules')
     fs.mkdirSync(addonsDir, { recursive: true })

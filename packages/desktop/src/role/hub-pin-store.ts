@@ -79,7 +79,7 @@ export function partitionForHub(hubId: string): string {
 
 /** The URL the viewer window loads for a hub. */
 export function viewerUrlForOrigin(origin: string): string {
-  return `${origin}/viewer/camstack/`
+  return `${origin}/viewer/dominevo/`
 }
 
 /** The cheap liveness probe — does not touch the SPA mount. */

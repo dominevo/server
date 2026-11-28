@@ -11,7 +11,7 @@ export function buildSdp(options: SdpOptions): string {
     `o=- ${Date.now()} 1 IN IP4 0.0.0.0`,
     `s=${streamName}`,
     't=0 0',
-    'a=tool:camstack-rtsp-restream',
+    'a=tool:dominevo-rtsp-restream',
     'm=video 0 RTP/AVP 96',
     'c=IN IP4 0.0.0.0',
     'b=AS:10000',

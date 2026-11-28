@@ -23,7 +23,7 @@ function caCommonNameOnDisk(caCertPath: string): string {
 
 describe('localCaCommonName', () => {
   it('names the hub after the plain CA name', () => {
-    expect(localCaCommonName('Casa Milano')).toBe('CamStack Local CA — Casa Milano')
+    expect(localCaCommonName('Casa Milano')).toBe('Dominevo Local CA — Casa Milano')
   })
 
   it('falls back to the plain name when there is no usable hub name', () => {
@@ -35,13 +35,13 @@ describe('localCaCommonName', () => {
   })
 
   it('strips control characters and collapses whitespace', () => {
-    expect(localCaCommonName('  Lab\u0000\nNode\u009b  2 ')).toBe('CamStack Local CA — Lab Node 2')
+    expect(localCaCommonName('  Lab\u0000\nNode\u009b  2 ')).toBe('Dominevo Local CA — Lab Node 2')
   })
 
   it('keeps the whole CN within 64 characters', () => {
     const cn = localCaCommonName('x'.repeat(200))
     expect([...cn].length).toBe(64)
-    expect(cn.startsWith('CamStack Local CA — x')).toBe(true)
+    expect(cn.startsWith('Dominevo Local CA — x')).toBe(true)
   })
 })
 
@@ -49,7 +49,7 @@ describe('the local root is named after the hub', () => {
   let tmpDir: string
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-ca-name-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-ca-name-'))
   })
 
   afterEach(() => {
@@ -62,7 +62,7 @@ describe('the local root is named after the hub', () => {
       hubName: 'Casa, Milano',
     })
     expect(result.caRotated).toBe(true)
-    expect(caCommonNameOnDisk(result.caCertPath)).toBe('CamStack Local CA — Casa, Milano')
+    expect(caCommonNameOnDisk(result.caCertPath)).toBe('Dominevo Local CA — Casa, Milano')
   })
 
   it('without a hub name the root keeps the plain name', async () => {
@@ -91,6 +91,6 @@ describe('the local root is named after the hub', () => {
     })
     expect(reissued.caRotated).toBe(false)
     expect(fs.readFileSync(reissued.caCertPath, 'utf-8')).toBe(before)
-    expect(caCommonNameOnDisk(reissued.caCertPath)).toBe('CamStack Local CA — Old Name')
+    expect(caCommonNameOnDisk(reissued.caCertPath)).toBe('Dominevo Local CA — Old Name')
   })
 })

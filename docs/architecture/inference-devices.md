@@ -634,7 +634,7 @@ remembered about how many sessions ran.
 - **Speed** from `DETECTOR_PERF` (class × accelerator → p50 / fps), locked to
   `docs/benchmarks/detector-latency.json`; **accuracy** from `DETECTOR_ACCURACY`
   (person recall at the shipped floor), locked to `model-floors.json`. Refresh a
-  column with the `camstack-benchmark-detection` skill /
+  column with the `dominevo-benchmark-detection` skill /
   `scripts/bench-detector-latency-column.mjs` (not the Node capacity ramp).
 - **Capacity floor**: a device's capacity at a model is
   `⌊fps × (1 − headroom) / camera fps⌋` parallel sessions

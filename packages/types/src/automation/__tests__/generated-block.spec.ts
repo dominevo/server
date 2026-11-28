@@ -78,7 +78,7 @@ interface Ledger {
 
 type BlockFn = (ctx: unknown) => () => void
 
-const workDir = mkdtempSync(path.join(tmpdir(), 'camstack-generated-block-'))
+const workDir = mkdtempSync(path.join(tmpdir(), 'dominevo-generated-block-'))
 let seq = 0
 
 /**

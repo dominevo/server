@@ -8,22 +8,22 @@ import {
 } from '../mdns-browse.js'
 
 describe('mDNS browse', () => {
-  const instance = 'camstack-hub._camstack._tcp.local'
+  const instance = 'dominevo-hub._dominevo._tcp.local'
   const response = (txt: string[], from = '192.0.2.10'): MdnsResponse => ({
     from,
     records: [
-      { kind: 'ptr', name: '_camstack._tcp.local', target: instance },
-      { kind: 'srv', name: instance, port: 4443, target: 'camstack-hub.local' },
+      { kind: 'ptr', name: '_dominevo._tcp.local', target: instance },
+      { kind: 'srv', name: instance, port: 4443, target: 'dominevo-hub.local' },
       { kind: 'txt', name: instance, entries: txt },
-      { kind: 'a', name: 'camstack-hub.local', address: '192.0.2.10' },
+      { kind: 'a', name: 'dominevo-hub.local', address: '192.0.2.10' },
     ],
   })
 
   it('prefers the advertised url, and falls back to the A record and port', () => {
     const withUrl = hubsFromResponses([
-      response(['nodeId=hub', 'role=hub', 'url=https://camstack.lan:4443', 'version=1.2.3']),
+      response(['nodeId=hub', 'role=hub', 'url=https://dominevo.lan:4443', 'version=1.2.3']),
     ])
-    expect(withUrl).toEqual([{ url: 'https://camstack.lan:4443', nodeId: 'hub', version: '1.2.3' }])
+    expect(withUrl).toEqual([{ url: 'https://dominevo.lan:4443', nodeId: 'hub', version: '1.2.3' }])
     const without = hubsFromResponses([response(['role=hub'])])
     expect(without[0]?.url).toBe('https://192.0.2.10:4443')
   })
@@ -64,7 +64,7 @@ describe('mDNS browse', () => {
       onProblem: (m) => void problems.push(m),
     })
     expect(hubs).toHaveLength(1)
-    expect(asked[0]).toBe('_camstack._tcp.local')
+    expect(asked[0]).toBe('_dominevo._tcp.local')
     expect(asked.length).toBeGreaterThan(1)
     expect(destroyed).toBe(true)
     expect(problems).toEqual(['addMembership failed'])

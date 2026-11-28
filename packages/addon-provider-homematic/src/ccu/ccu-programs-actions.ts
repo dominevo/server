@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import { hmKeyChannels } from '../devices/hm-key-vocabulary.js'
 import { hmName } from '../devices/hm-name.js'
 import {
-  isCamStackKeyEventProgramName,
+  isDominevoKeyEventProgramName,
   isHmipDevice,
   keyEventProgramName,
 } from './ccu-button-events.js'
@@ -103,11 +103,11 @@ function channelRow(
 ): ProgramChannel {
   const deviceAddress = deviceAddressOf(address)
   const ccu = names(address)
-  const camstack = adoptedNames.get(deviceAddress)?.trim()
+  const dominevo = adoptedNames.get(deviceAddress)?.trim()
   return {
     address,
     channelName: ccu.channelName,
-    deviceName: camstack !== undefined && camstack !== '' ? camstack : ccu.deviceName,
+    deviceName: dominevo !== undefined && dominevo !== '' ? dominevo : ccu.deviceName,
     deviceId: adopted.get(deviceAddress) ?? null,
   }
 }
@@ -141,7 +141,7 @@ async function conditionsOf(
   adopted: ReadonlyMap<string, number>,
   adoptedNames: ReadonlyMap<string, string>,
 ): Promise<ProgramChannel[]> {
-  if (!isCamStackKeyEventProgramName(program.name)) return []
+  if (!isDominevoKeyEventProgramName(program.name)) return []
   try {
     const found = await facade.getKeyEventProgram(program.name)
     const names = channelNameLookup(devices)
@@ -205,8 +205,8 @@ function deviceIdsOfKeys(
   ]
 }
 
-function isCamStackKeyEventProgram(program: HmProgram): boolean {
-  return isCamStackKeyEventProgramName(program.name)
+function isDominevoKeyEventProgram(program: HmProgram): boolean {
+  return isDominevoKeyEventProgramName(program.name)
 }
 
 function toRow(program: HmProgram, channels: readonly ProgramChannel[]): CcuProgram {
@@ -216,7 +216,7 @@ function toRow(program: HmProgram, channels: readonly ProgramChannel[]): CcuProg
     active: program.isActive,
     internal: program.isInternal,
     lastRunMs: parseLastRun(program.lastExecuteTime),
-    createdByCamstack: isCamStackKeyEventProgramName(program.name),
+    createdByDominevo: isDominevoKeyEventProgramName(program.name),
     channels: [...channels],
   }
 }
@@ -274,7 +274,7 @@ export function buildCcuProgramHandlers(deps: CcuActionDeps) {
       const names = channelNameLookup(devices)
       const programs: CcuProgram[] = []
       for (const program of facade.programs()) {
-        const channels = isCamStackKeyEventProgram(program)
+        const channels = isDominevoKeyEventProgram(program)
           ? await conditionsOf(
               deps,
               input.integrationId,

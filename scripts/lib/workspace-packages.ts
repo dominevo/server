@@ -54,7 +54,7 @@ export function publishedPackages(root: string): readonly WorkspacePackage[] {
   return readWorkspacePackages(root).filter((pkg) => !pkg.isPrivate)
 }
 
-/** Resolve `addon-ai`, `@dominevo/addon-ai`, `camstack`, or a directory. */
+/** Resolve `addon-ai`, `@dominevo/addon-ai`, `dominevo`, or a directory. */
 export function resolvePackage(
   packages: readonly WorkspacePackage[],
   query: string,

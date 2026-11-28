@@ -40,7 +40,7 @@ function downloadKeyFile(key: RevealedKey): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `camstack-backup-key-${key.keyId}.txt`
+  a.download = `dominevo-backup-key-${key.keyId}.txt`
   a.click()
   URL.revokeObjectURL(url)
 }

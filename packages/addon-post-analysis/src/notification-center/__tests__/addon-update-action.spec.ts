@@ -25,7 +25,7 @@ import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
 import { NotificationCenter } from '../index.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
-const BASE = 'https://camstack.example.top'
+const BASE = 'https://dominevo.example.top'
 const ROUTE_PREFIX = '/addon/pipeline-analytics/nc-action'
 const SECRET = 'per-install-secret'
 

@@ -39,7 +39,7 @@ export class UdsTransport implements FrameTransport {
 
   async listen(options?: TransportListenOptions): Promise<TransportEndpoint> {
     const socketPath =
-      options?.socketPath ?? path.join(os.tmpdir(), `camstack-frame-${randomUUID()}.sock`)
+      options?.socketPath ?? path.join(os.tmpdir(), `dominevo-frame-${randomUUID()}.sock`)
 
     // Remove stale socket file if it exists (common after crash).
     try {

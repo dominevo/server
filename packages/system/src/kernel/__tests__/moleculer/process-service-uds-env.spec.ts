@@ -76,7 +76,7 @@ describe('DOMINEVO_PARENT_UDS_PATH — present when parentUdsPath provided', {
         tmpDir,
         { spawnFn: fakeSpawn, processGroups: inertProcessGroups },
         undefined,
-        '/tmp/camstack-test.sock',
+        '/tmp/dominevo-test.sock',
       ),
     )
     await broker.start()
@@ -95,7 +95,7 @@ describe('DOMINEVO_PARENT_UDS_PATH — present when parentUdsPath provided', {
     const addons = [{ addonId: 'test-addon', addonDir: '/tmp/test-addon' }]
     await broker.call('$process.spawnRunner', { runnerId: 'uds-runner', addons })
     const lastCall = spawnCalls[spawnCalls.length - 1]!
-    expect(lastCall.env['DOMINEVO_PARENT_UDS_PATH']).toBe('/tmp/camstack-test.sock')
+    expect(lastCall.env['DOMINEVO_PARENT_UDS_PATH']).toBe('/tmp/dominevo-test.sock')
   })
 })
 

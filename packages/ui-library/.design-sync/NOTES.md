@@ -12,7 +12,7 @@ ignore).** A live backup of previews+grades is at `/tmp/ds-sync-backup`.
 
 ## Source shape & build
 - Shape: **package** (no Storybook). Entry: `dist/index.js` (ESM). Build: `vite build`.
-- `--node-modules` = monorepo root `camstack-server/node_modules` (react is hoisted there).
+- `--node-modules` = monorepo root `dominevo-server/node_modules` (react is hoisted there).
 - 188 components from the `.d.ts` barrel.
 
 ## Forks (`.design-sync/overrides/bundle.mjs`, declared in cfg.libOverrides)
@@ -26,7 +26,7 @@ The fork repoints its `common.mjs` import to `../../.ds-sync/lib/common.mjs` and
 
 ## CSS — Tailwind v4, MUST pre-compile (re-sync step!)
 - DS styles via Tailwind v4 utilities compiled by the host; package ships only the
-  `@theme` tokens (`src/tailwind/camstack-theme.css`).
+  `@theme` tokens (`src/tailwind/dominevo-theme.css`).
 - **Before every `package-build.mjs`**, run `bash .design-sync/build-theme-css.sh` →
   `.design-sync/.cache/compiled.css` (utilities + preflight + tokens, scanning `../src` +
   `./previews`). `cfg.cssEntry` points at it. Uses `@tailwindcss/cli@4.3.1` in `.ds-sync`.

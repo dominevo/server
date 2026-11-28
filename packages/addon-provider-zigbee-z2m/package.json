@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Connects to an existing Zigbee2MQTT server and exposes its devices.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon"
+    "dominevo-addon"
   ],
   "license": "MIT",
   "main": "./dist/index.js",
@@ -17,7 +17,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Zigbee2MQTT",
     "addons": [
       {

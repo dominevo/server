@@ -48,7 +48,7 @@ export const Disabled = () => (
     <div style={{ width: 280 }}>
       <label className="mb-1 block text-xs font-medium text-foreground-muted">Recording node</label>
       <Select
-        options={[{ value: 'hub', label: 'Hub (camstack-hub)' }]}
+        options={[{ value: 'hub', label: 'Hub (dominevo-hub)' }]}
         defaultValue="hub"
         disabled
       />

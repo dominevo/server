@@ -1,7 +1,7 @@
 {
   "lock": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo lock",
     "friendlyName": "Dev lock",
     "displayCategories": ["SMARTLOCK"],
@@ -46,7 +46,7 @@
   },
   "contact": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo sensor",
     "friendlyName": "Dev contact",
     "displayCategories": ["CONTACT_SENSOR"],
@@ -91,7 +91,7 @@
   },
   "motionPresence": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo sensor",
     "friendlyName": "Dev motionPresence",
     "displayCategories": ["MOTION_SENSOR"],
@@ -136,7 +136,7 @@
   },
   "temperature": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo sensor",
     "friendlyName": "Dev temperature",
     "displayCategories": ["TEMPERATURE_SENSOR"],
@@ -181,7 +181,7 @@
   },
   "climateSensors": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo sensor",
     "friendlyName": "Dev climateSensors",
     "displayCategories": ["TEMPERATURE_SENSOR"],
@@ -240,7 +240,7 @@
   },
   "switch": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo switch",
     "friendlyName": "Dev switch",
     "displayCategories": ["SWITCH"],
@@ -285,7 +285,7 @@
   },
   "siren": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo siren",
     "friendlyName": "Dev siren",
     "displayCategories": ["SWITCH"],
@@ -330,7 +330,7 @@
   },
   "light": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo light",
     "friendlyName": "Dev light",
     "displayCategories": ["LIGHT"],
@@ -375,7 +375,7 @@
   },
   "dimmer": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo switch",
     "friendlyName": "Dev dimmer",
     "displayCategories": ["LIGHT"],

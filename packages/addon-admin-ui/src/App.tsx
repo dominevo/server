@@ -417,7 +417,7 @@ export function App() {
                               <Route path="/showroom" element={<ShowroomPage />} />
                               {/* Login-bypassing, chrome-less live player for the native
                         iOS WKWebView. Auth comes from a JWT injected into
-                        window.__CAMSTACK_EMBED__ before load — NO auth gate,
+                        window.__DOMINEVO_EMBED__ before load — NO auth gate,
                         so it must stay OUTSIDE ProtectedRoute/AppLayout. */}
                               <Route path="/embed/player" element={<EmbedPlayerPage />} />
                               {/* One device's card with no chrome, for a viewer WebView.

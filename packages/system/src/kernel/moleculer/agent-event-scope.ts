@@ -1,9 +1,9 @@
 /**
  * An agent's events go to the hub, and to no other node (D848).
  *
- * `getBrokerEventBus(...).emit` broadcasts `camstack.evt.<cat>` to every node
+ * `getBrokerEventBus(...).emit` broadcasts `dominevo.evt.<cat>` to every node
  * whose `$event-bus` subscribes to it — and every node's does
- * (`camstack.evt.**`). On an agent that meant every telemetry event
+ * (`dominevo.evt.**`). On an agent that meant every telemetry event
  * (`pipeline.inference-result`, `pipeline.trace`, `motion.*`: ~3,000/min per
  * agent on the 2026-10-13 cluster) was also written to every PEER agent, in
  * clear text, where the peer's inbound gate (`AgentMeshAuthenticator`, D802)
@@ -80,7 +80,7 @@ export function createAgentEventScope(opts: AgentEventScopeOptions): AgentEventS
       return Promise.resolve()
     }
 
-  const hooks = { name: 'CamstackAgentEventScope', transitPublish: gate }
+  const hooks = { name: 'DominevoAgentEventScope', transitPublish: gate }
   return {
     // TECH-DEBT: documented type boundary — moleculer's middleware.d.ts declares every wrapper hook as returning the wrapped method's RESULT (`ReturnType<Transit['publish']>`), while the runtime (`wrapMethod`) expects and calls the returned WRAPPER function, which is what `gate` is.
     middleware: hooks as unknown as Middleware, // TECH-DEBT: moleculer middleware typings vs runtime wrapMethod

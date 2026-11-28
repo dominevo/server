@@ -37,7 +37,7 @@ const status = {
 
 const httpsLeaf = {
   fingerprintSha256: 'EE:FF',
-  issuer: 'CN=CamStack Local CA',
+  issuer: 'CN=Dominevo Local CA',
   sans: ['IP Address:192.0.2.50', 'DNS:agent-1'],
   notBefore: 1,
   notAfter: Date.parse('2027-02-01T00:00:00Z'),

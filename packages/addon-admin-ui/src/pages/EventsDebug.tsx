@@ -417,7 +417,7 @@ export function EventsDebugPage({
     setDownloading(true)
     setDownloadError(null)
     try {
-      await authedDownload(debugExportUrl(deviceIds), 'camstack-debug.zip')
+      await authedDownload(debugExportUrl(deviceIds), 'dominevo-debug.zip')
     } catch (err: unknown) {
       setDownloadError(err instanceof Error ? err.message : 'Export failed.')
     } finally {

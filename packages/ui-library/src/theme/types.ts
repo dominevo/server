@@ -1,4 +1,4 @@
-export interface CamStackColorTokens {
+export interface DominevoColorTokens {
   primary: string
   primaryForeground: string
   background: string
@@ -36,10 +36,10 @@ export interface CamStackColorTokens {
   }
 }
 
-export interface CamStackTheme {
+export interface DominevoTheme {
   colors: {
-    dark: CamStackColorTokens
-    light: CamStackColorTokens
+    dark: DominevoColorTokens
+    light: DominevoColorTokens
   }
   spacing: {
     xs: number

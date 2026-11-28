@@ -3,10 +3,10 @@
  * Every package a node installs separately from the server declares the
  * server it needs (D989).
  *
- *  - a published ADDON package (`camstack.addons`, not private) carries
- *    `camstack.requires.server`;
+ *  - a published ADDON package (`dominevo.addons`, not private) carries
+ *    `dominevo.requires.server`;
  *  - a WRAPPER (`packages/desktop`, `packages/node-root`) carries
- *    `camstack.requires.server`, the range of servers it can host.
+ *    `dominevo.requires.server`, the range of servers it can host.
  *
  * Without the declaration the resolver cannot refuse an addon that needs a
  * newer server than the node runs, and the update then installs something the
@@ -27,7 +27,7 @@ export interface PackageFacts {
   readonly dir: string
   readonly name: string
   readonly private: boolean
-  readonly camstack: Record<string, unknown> | null
+  readonly dominevo: Record<string, unknown> | null
 }
 
 export function missingDeclarations(packages: readonly PackageFacts[]): readonly string[] {
@@ -37,12 +37,12 @@ export function missingDeclarations(packages: readonly PackageFacts[]): readonly
     const isAddon =
       !pkg.private &&
       pkg.dir !== 'server/backend' &&
-      pkg.camstack !== null &&
-      'addons' in pkg.camstack
+      pkg.dominevo !== null &&
+      'addons' in pkg.dominevo
     if (!isWrapper && !isAddon) continue
-    const parsed = PackageRequiresSchema.safeParse(pkg.camstack?.['requires'])
+    const parsed = PackageRequiresSchema.safeParse(pkg.dominevo?.['requires'])
     if (!parsed.success || parsed.data.server === undefined) {
-      problems.push(`${pkg.dir} (${pkg.name}) declares no camstack.requires.server`)
+      problems.push(`${pkg.dir} (${pkg.name}) declares no dominevo.requires.server`)
     }
   }
   return problems
@@ -58,14 +58,14 @@ function readPackages(): readonly PackageFacts[] {
       const raw: unknown = JSON.parse(readFileSync(file, 'utf-8'))
       if (typeof raw !== 'object' || raw === null) continue
       const rec = raw as Record<string, unknown>
-      const camstack = rec['camstack']
+      const dominevo = rec['dominevo']
       out.push({
         dir: `${root}/${entry.name}`,
         name: typeof rec['name'] === 'string' ? rec['name'] : entry.name,
         private: rec['private'] === true,
-        camstack:
-          typeof camstack === 'object' && camstack !== null
-            ? (camstack as Record<string, unknown>)
+        dominevo:
+          typeof dominevo === 'object' && dominevo !== null
+            ? (dominevo as Record<string, unknown>)
             : null,
       })
     }
@@ -85,7 +85,7 @@ function main(): void {
   console.error('check-requires-declared: FAILED (D989)')
   for (const p of problems) console.error(`  ${p}`)
   console.error(
-    '  Declare camstack.requires.server in the package.json (addons are re-stamped at publish).',
+    '  Declare dominevo.requires.server in the package.json (addons are re-stamped at publish).',
   )
   process.exit(1)
 }

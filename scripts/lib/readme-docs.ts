@@ -74,8 +74,8 @@ function strings(value: unknown): readonly string[] {
 }
 
 function readAddons(pkg: WorkspacePackage): readonly ManifestAddon[] {
-  const camstack = asRecord(pkg.manifest['camstack'])
-  const addons = camstack['addons']
+  const dominevo = asRecord(pkg.manifest['dominevo'])
+  const addons = dominevo['addons']
   if (!Array.isArray(addons)) return []
   return addons.map((raw: unknown): ManifestAddon => {
     const addon = asRecord(raw)
@@ -99,8 +99,8 @@ function readAddons(pkg: WorkspacePackage): readonly ManifestAddon[] {
 export function friendlyName(pkg: WorkspacePackage): string {
   const fixed = FRAMEWORK_NAMES[pkg.dir]
   if (fixed !== undefined) return fixed
-  const camstack = asRecord(pkg.manifest['camstack'])
-  const display = str(camstack['displayName']) || str(asRecord(camstack['bundle'])['displayName'])
+  const dominevo = asRecord(pkg.manifest['dominevo'])
+  const display = str(dominevo['displayName']) || str(asRecord(dominevo['bundle'])['displayName'])
   if (display.length > 0) return display
   return readAddons(pkg)[0]?.name ?? pkg.name
 }
@@ -114,8 +114,8 @@ function sentence(text: string): string {
 export function seedProse(pkg: WorkspacePackage): string {
   const seed = SEED_PROSE[pkg.dir]
   if (seed !== undefined) return seed
-  const camstack = asRecord(pkg.manifest['camstack'])
-  const bundle = str(asRecord(camstack['bundle'])['description'])
+  const dominevo = asRecord(pkg.manifest['dominevo'])
+  const bundle = str(asRecord(dominevo['bundle'])['description'])
   const parts = [pkg.description, bundle].filter((part) => part.length > 0)
   const unique = parts.filter((part, index) => parts.indexOf(part) === index)
   return unique.length > 0 ? unique.map(sentence).join(' ') : `${friendlyName(pkg)}.`
@@ -278,7 +278,7 @@ function renderRequirements(
   addons: readonly ManifestAddon[],
 ): readonly string[] {
   const lines: string[] = []
-  const camstack = asRecord(pkg.manifest['camstack'])
+  const dominevo = asRecord(pkg.manifest['dominevo'])
   if (addons.length > 0) {
     const placements = addons.map((addon) => {
       const where = addon.placement.length > 0 ? addon.placement : 'default placement'
@@ -292,12 +292,12 @@ function renderRequirements(
       }
     }
   }
-  const runtime = strings(camstack['runtimeDependencies'])
+  const runtime = strings(dominevo['runtimeDependencies'])
   if (runtime.length > 0)
     lines.push(
       `- Runtime dependencies installed with the addon: ${runtime.map((d) => `\`${d}\``).join(', ')}.`,
     )
-  const native = asRecord(camstack['nativeDependencies'])
+  const native = asRecord(dominevo['nativeDependencies'])
   const nativeNames = Object.keys(native)
   if (nativeNames.length > 0)
     lines.push(`- Native dependencies: ${nativeNames.map((d) => `\`${d}\``).join(', ')}.`)

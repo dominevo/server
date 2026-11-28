@@ -5,7 +5,7 @@
  * fake `loadSdk` and never load the SDK.
  *
  * Execution-role permissions this needs (see README → IAM):
- *   ssm:GetParameter                     on parameter/camstack/alexa/*
+ *   ssm:GetParameter                     on parameter/dominevo/alexa/*
  *   kms:Decrypt                          on the `aws/ssm` key, only via SSM and
  *                                        only for those parameters (D761)
  *   dynamodb:GetItem/PutItem/DeleteItem  on the tokens table

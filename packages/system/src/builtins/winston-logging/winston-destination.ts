@@ -43,7 +43,7 @@ export class WinstonDestination implements ILogDestination {
     const {
       level = 'info',
       retentionDays = 30,
-      logsDir = path.join('camstack-data', 'logs'),
+      logsDir = path.join('dominevo-data', 'logs'),
     } = config ?? {}
     this.retentionDays = retentionDays
     this.reader = new LogFileReadClient({ ...this.readerOptions, logsDir })
@@ -81,7 +81,7 @@ export class WinstonDestination implements ILogDestination {
     void consoleFormat
     const fileTransport = new DailyRotateFile({
       dirname: logsDir,
-      filename: 'camstack-%DATE%.log',
+      filename: 'dominevo-%DATE%.log',
       datePattern: 'YYYY-MM-DD',
       maxFiles: `${retentionDays}d`,
       format: fileFormat,

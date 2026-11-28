@@ -62,7 +62,7 @@ export interface AboutResult {
 
 export async function about(ctx: McpContext): Promise<AboutResult> {
   const [cli, server] = await Promise.all([
-    latestOnNpm('camstack', ctx.fetch),
+    latestOnNpm('dominevo', ctx.fetch),
     latestOnNpm('@dominevo/server', ctx.fetch),
   ])
   return {
@@ -75,7 +75,7 @@ export async function about(ctx: McpContext): Promise<AboutResult> {
 export function registerSetupTools(server: McpServer, ctx: McpContext, deps: SetupDeps = {}): void {
   server.tool(
     'setup_about',
-    'Versions of the camstack CLI (installed and latest on npm), the latest @dominevo/server on npm, and the host kinds Dominevo supports. Needs no hub and no login.',
+    'Versions of the dominevo CLI (installed and latest on npm), the latest @dominevo/server on npm, and the host kinds Dominevo supports. Needs no hub and no login.',
     {},
     async (): Promise<ToolTextResult> => text(await about(ctx)),
   )

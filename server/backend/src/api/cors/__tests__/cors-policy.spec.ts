@@ -75,7 +75,7 @@ function preflight(origin: string, extra: Record<string, string> = {}) {
 
 describe('normalizeOrigin / parseConfiguredOrigins', () => {
   it('canonicalises an origin and refuses anything that names a path', () => {
-    expect(normalizeOrigin('HTTPS://Camstack.Zentik.App/')).toBe(VIEWER_PWA_ORIGIN)
+    expect(normalizeOrigin('HTTPS://Dominevo.Zentik.App/')).toBe(VIEWER_PWA_ORIGIN)
     expect(normalizeOrigin('https://a.example:443')).toBe('https://a.example')
     expect(normalizeOrigin('null')).toBe(OPAQUE_ORIGIN)
     expect(normalizeOrigin('https://a.example/app')).toBeNull()
@@ -134,18 +134,18 @@ describe('registerCorsPolicy — HTTP', () => {
 
   it('grants the language header the SDK sends on every request', async () => {
     // A preflight that omits a header the client sends fails the whole call:
-    // the viewer's sign-in from a configured origin died on `x-camstack-lang`.
+    // the viewer's sign-in from a configured origin died on `x-dominevo-lang`.
     const app = await makeApp(makePolicy().policy)
     const res = await app.inject(
       preflight(VIEWER_PWA_ORIGIN, {
-        'access-control-request-headers': 'content-type, x-camstack-lang',
+        'access-control-request-headers': 'content-type, x-dominevo-lang',
       }),
     )
 
     const granted = String(res.headers['access-control-allow-headers'])
       .split(',')
       .map((name) => name.trim())
-    expect(granted).toContain('x-camstack-lang')
+    expect(granted).toContain('x-dominevo-lang')
   })
 
   it('grants Chromium’s private-network preflight to an allowed origin only', async () => {

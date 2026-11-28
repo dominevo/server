@@ -33,7 +33,7 @@
  *  - npm packages (react, react-dom, @tanstack/react-query, @trpc/*)
  *    are read off the bundler's import graph via namespace imports.
  *  - workspace packages (`@dominevo/{ui-library,sdk,types}`) come off
- *    `window.__camstack{UiLibrary,Sdk,Types}` globals set by
+ *    `window.__dominevo{UiLibrary,Sdk,Types}` globals set by
  *    `addon-admin-ui/src/main.tsx` to avoid double-bundling them here.
  *
  * The runtime `init({ shared: ... })` call is still required so that
@@ -86,7 +86,7 @@ import * as __mfHostTrpcReactQuery from '@trpc/react-query'
 // in vite.config.ts means MF's sharing layer ensures only one copy exists
 // across host + all widget remotes, whether loaded eagerly or lazily.
 
-type GlobalKey = '__camstackUiLibrary' | '__camstackSdk' | '__camstackTypes'
+type GlobalKey = '__dominevoUiLibrary' | '__dominevoSdk' | '__dominevoTypes'
 
 function readHostGlobal(name: GlobalKey): Record<string, unknown> {
   const win = (typeof globalThis !== 'undefined' ? globalThis : undefined) as
@@ -145,9 +145,9 @@ function populateShareCache(): void {
   cache.share['@trpc/react-query'] ??= __mfHostTrpcReactQuery
   // react-konva / konva are NOT seeded synchronously here — they are
   // pre-warmed lazily below via fire-and-forget dynamic imports.
-  cache.share['@dominevo/ui-library'] ??= readHostGlobal('__camstackUiLibrary')
-  cache.share['@dominevo/sdk'] ??= readHostGlobal('__camstackSdk')
-  cache.share['@dominevo/types'] ??= readHostGlobal('__camstackTypes')
+  cache.share['@dominevo/ui-library'] ??= readHostGlobal('__dominevoUiLibrary')
+  cache.share['@dominevo/sdk'] ??= readHostGlobal('__dominevoSdk')
+  cache.share['@dominevo/types'] ??= readHostGlobal('__dominevoTypes')
 }
 
 // Returns an MF shared-scope entry backed by an async dynamic import —
@@ -220,9 +220,9 @@ export function ensureMfHostInit(): void {
       // the lazy split introduced in 3f2185e7 is preserved.
       'react-konva': lazyNpmShared(() => import('react-konva')),
       konva: lazyNpmShared(() => import('konva')),
-      '@dominevo/ui-library': npmShared(() => readHostGlobal('__camstackUiLibrary')),
-      '@dominevo/sdk': npmShared(() => readHostGlobal('__camstackSdk')),
-      '@dominevo/types': npmShared(() => readHostGlobal('__camstackTypes')),
+      '@dominevo/ui-library': npmShared(() => readHostGlobal('__dominevoUiLibrary')),
+      '@dominevo/sdk': npmShared(() => readHostGlobal('__dominevoSdk')),
+      '@dominevo/types': npmShared(() => readHostGlobal('__dominevoTypes')),
     },
   })
 }

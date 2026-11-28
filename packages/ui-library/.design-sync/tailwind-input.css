@@ -4,7 +4,7 @@
    Compiled by .design-sync/build-theme-css.sh into .design-sync/.cache/compiled.css,
    which cfg.cssEntry points at. Regenerate before each converter run. */
 @import "tailwindcss";
-@import "../src/tailwind/camstack-theme.css";
+@import "../src/tailwind/dominevo-theme.css";
 @source "../src";
 @source "./previews";
 

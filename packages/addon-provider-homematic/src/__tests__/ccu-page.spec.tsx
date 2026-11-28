@@ -976,7 +976,7 @@ describe('HomematicCcuPage programs', () => {
         active: true,
         internal: false,
         lastRunMs: Date.now() - FIVE_MIN,
-        createdByCamstack: true,
+        createdByDominevo: true,
         channels: [
           {
             address: '0001D3C99C5678:1',
@@ -992,7 +992,7 @@ describe('HomematicCcuPage programs', () => {
         active: false,
         internal: false,
         lastRunMs: null,
-        createdByCamstack: false,
+        createdByDominevo: false,
         channels: [],
       },
     ],

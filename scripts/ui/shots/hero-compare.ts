@@ -14,7 +14,7 @@ import { MOCKUP_SPECS } from './fixtures/hero-mockups'
 
 const ROOT = path.resolve(__dirname, '..', '..', '..')
 const MOCK_DEFAULT =
-  '/private/tmp/claude-501/-Users-gianlucaruocco-Documents-Git-camstack-camstack-server/a7dc4296-811a-4e15-8ef1-69a25b4b11c3/scratchpad/hero-mock/png'
+  '/private/tmp/claude-501/-Users-gianlucaruocco-Documents-Git-dominevo-dominevo-server/a7dc4296-811a-4e15-8ef1-69a25b4b11c3/scratchpad/hero-mock/png'
 
 interface Crop {
   readonly file: string

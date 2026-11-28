@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
-/** A valid staged closure whose package.json carries the given `camstack.requires`. */
+/** A valid staged closure whose package.json carries the given `dominevo.requires`. */
 function stageWith(version: string, requires: PackageRequires | undefined): NpmExecFn {
   return async (args, opts) => {
     if (args[0] !== 'install' || opts.cwd === undefined) return { stdout: '' }
@@ -54,7 +54,7 @@ function stageWith(version: string, requires: PackageRequires | undefined): NpmE
       JSON.stringify({
         name: '@dominevo/server',
         version,
-        ...(requires === undefined ? {} : { camstack: { requires } }),
+        ...(requires === undefined ? {} : { dominevo: { requires } }),
       }),
     )
     for (const rel of [

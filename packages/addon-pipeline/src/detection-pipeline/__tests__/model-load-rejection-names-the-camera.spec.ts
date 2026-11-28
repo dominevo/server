@@ -70,7 +70,7 @@ const OBJECTS = step('object-detection', 'yolo26n')
 
 const SOURCE: PoolModelSource = {
   buildConfig: (_stepId, modelId): PoolModelConfig => ({
-    path: `/data/models/openvino/camstack-${modelId}.xml`,
+    path: `/data/models/openvino/dominevo-${modelId}.xml`,
     inputSize: 320,
     preprocessMode: 'letterbox',
     postprocessor: 'yolo',
@@ -113,13 +113,13 @@ const compileTimeout = (): PoolModelLoadError =>
   new PoolModelLoadError(
     'Failed to load model at index 0: compile-timeout: did not return within 120000ms',
     'compile-timeout',
-    'camstack-yunet-2023mar',
+    'dominevo-yunet-2023mar',
   )
 
 function makeProvider(lines: LoggedLine[]): DetectionPipelineProvider {
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     captureLogger(lines),
   )
   // Nothing to download: this is about the LOAD, not the artifact.
@@ -317,7 +317,7 @@ describe('round 2 — the back-off and the queue', () => {
     await expect(dispatch(p, gpu, [FACE], 101)).rejects.toThrow(/compile-timeout/)
 
     // The worker's `compile-finished-late`, as the pool hands it to its owner.
-    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'camstack-yunet-2023mar', ok: true })
+    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'dominevo-yunet-2023mar', ok: true })
     gpu.behave(async () => ({ loadMs: 3 }))
     // No time has passed: without the lift this dispatch would be backed off.
     await expect(dispatch(p, gpu, [FACE], 101)).resolves.toBeUndefined()
@@ -366,14 +366,14 @@ describe('round 3 — a late compile lifts only ITS model', () => {
         new PoolModelLoadError(
           'Failed to load model: compile-timeout',
           'compile-timeout',
-          config.path.includes('yunet') ? 'camstack-yunet-2023mar' : 'camstack-yolo26n',
+          config.path.includes('yunet') ? 'dominevo-yunet-2023mar' : 'dominevo-yolo26n',
         ),
       ),
     )
     await expect(dispatch(p, gpu, [FACE], 101)).rejects.toThrow()
     await expect(dispatch(p, gpu, [OBJECTS], 102)).rejects.toThrow()
 
-    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'camstack-yunet-2023mar', ok: true })
+    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'dominevo-yunet-2023mar', ok: true })
     gpu.behave(async () => ({ loadMs: 3 }))
     await expect(dispatch(p, gpu, [FACE], 101)).resolves.toBeUndefined()
     await expect(dispatch(p, gpu, [OBJECTS], 102)).rejects.toThrow(/not retried/)
@@ -392,7 +392,7 @@ describe('release review — loads refused DURING a compile are lifted when it e
           : new PoolModelLoadError(
               'Failed to load model: worker-poisoned: an earlier compile is still running',
               'worker-poisoned',
-              'camstack-yolo26n',
+              'dominevo-yolo26n',
             ),
       ),
     )
@@ -405,7 +405,7 @@ describe('release review — loads refused DURING a compile are lifted when it e
   it('a successful late compile lifts the compiling model AND the loads refused meanwhile', async () => {
     vi.useFakeTimers()
     const { p, gpu } = await failBoth()
-    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'camstack-yunet-2023mar', ok: true })
+    p['noteLateCompile'](gpu.factory, 'openvino:gpu', { model: 'dominevo-yunet-2023mar', ok: true })
     await expect(dispatch(p, gpu, [OBJECTS], 102)).resolves.toBeUndefined()
     await expect(dispatch(p, gpu, [FACE], 101)).resolves.toBeUndefined()
   })
@@ -414,7 +414,7 @@ describe('release review — loads refused DURING a compile are lifted when it e
     vi.useFakeTimers()
     const { p, gpu } = await failBoth()
     p['noteLateCompile'](gpu.factory, 'openvino:gpu', {
-      model: 'camstack-yunet-2023mar',
+      model: 'dominevo-yunet-2023mar',
       ok: false,
       error: 'CL_OUT_OF_RESOURCES',
     })

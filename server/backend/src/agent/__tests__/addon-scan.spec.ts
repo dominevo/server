@@ -18,7 +18,7 @@ describe('resolveAddonPackageDirs', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-addon-scan-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-addon-scan-'))
   })
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true })
@@ -70,7 +70,7 @@ describe('planAgentAddonScan', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-addon-plan-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-addon-plan-'))
   })
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true })

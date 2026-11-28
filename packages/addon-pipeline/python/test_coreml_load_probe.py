@@ -62,7 +62,7 @@ def _write(path: str, content: bytes = b"x") -> None:
         fh.write(content)
 
 
-def _make_mlpackage(root: str, name: str = "camstack-yolo26n-320.mlpackage") -> str:
+def _make_mlpackage(root: str, name: str = "dominevo-yolo26n-320.mlpackage") -> str:
     pkg = os.path.join(root, name)
     _write(os.path.join(pkg, "Manifest.json"), b"{}")
     _write(os.path.join(pkg, "Data", "com.apple.CoreML", "model.mlmodel"), b"graph")
@@ -143,7 +143,7 @@ class EnsureCoremlLoadableTest(unittest.TestCase):
         with self.assertRaises(probe.CoremlLoadCrashed) as ctx:
             probe.ensure_coreml_loadable(self.pkg, "all", run=runner)
         self.assertEqual(ctx.exception.reason, "native-load-crashed")
-        self.assertIn("camstack-yolo26n-320", str(ctx.exception))
+        self.assertIn("dominevo-yolo26n-320", str(ctx.exception))
 
     def test_crash_is_remembered_and_not_reprobed(self) -> None:
         runner = _Runner(probe.VERDICT_CRASHED)
@@ -365,13 +365,13 @@ class ModelCommandReasonTest(unittest.TestCase):
 
         async def run() -> dict:
             loader = ip.ModelLoader(timeout_sec=5.0, load_fn=failing_load)
-            cmd = {"cmd": "load", "index": 0, "config": {"path": "/m/camstack-yolo26n-320.mlpackage"}}
+            cmd = {"cmd": "load", "index": 0, "config": {"path": "/m/dominevo-yolo26n-320.mlpackage"}}
             return await ip._handle_model_command([], cmd, loader)
 
         reply = asyncio.run(run())
         self.assertEqual(reply["status"], "error")
         self.assertEqual(reply["reason"], "native-load-crashed")
-        self.assertEqual(reply["modelId"], "camstack-yolo26n-320")
+        self.assertEqual(reply["modelId"], "dominevo-yolo26n-320")
 
 
 if __name__ == "__main__":

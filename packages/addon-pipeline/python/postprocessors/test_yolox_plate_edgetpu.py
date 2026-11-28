@@ -1,7 +1,7 @@
 """Pins the YOLOX-tiny plate Coral build on REAL output tensors (D710 enforcement).
 
 `yolox-tiny-plate` ships a `tflite` format compiled for the Edge TPU
-(`camstack-yolox-tiny-plate_edgetpu.tflite`). Unlike its other builds — which
+(`dominevo-yolox-tiny-plate_edgetpu.tflite`). Unlike its other builds — which
 bake YOLOX's grid decode into the graph and emit the YOLOv8 layout — the Coral
 graph stops at the raw head (an `Exp` and a coordinate Concat would share one
 int8 scale between pixels and probabilities): per stride, `reg_s` (dx, dy,

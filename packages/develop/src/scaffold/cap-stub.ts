@@ -6,7 +6,7 @@ import type { ScaffoldCapOptions, ScaffoldCapResult } from '../types.js'
 /**
  * Write a minimal `*.cap.ts` stub under packages/types. Does NOT edit
  * `capabilities/index.ts` or run codegen — those remain explicit next steps
- * (see camstack-capability skill).
+ * (see dominevo-capability skill).
  */
 export function scaffoldCapStub(options: ScaffoldCapOptions): ScaffoldCapResult {
   const fileName = toFileName(options.name)

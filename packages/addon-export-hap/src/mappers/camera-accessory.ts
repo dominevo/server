@@ -1,5 +1,5 @@
 /**
- * Camera accessory orchestrator — given a camstack deviceId, builds one
+ * Camera accessory orchestrator — given a dominevo deviceId, builds one
  * HomeKit Accessory representing the camera (or doorbell) plus a
  * separate Accessory per child device (siren, floodlight, …).
  *

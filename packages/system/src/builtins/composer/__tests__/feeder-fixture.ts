@@ -35,7 +35,7 @@ export const DESICCANT_DAYS: CompositionSourceRef = SOURCES.desiccantDays
 export const BATTERY_STATUS: CompositionSourceRef = SOURCES.batteryStatus
 export const BATTERY_CHARGING: CompositionSourceRef = SOURCES.batteryCharging
 
-/** The cap an HA child registers, as `mapHaEntityToCamStack` decides it for these entities. */
+/** The cap an HA child registers, as `mapHaEntityToDominevo` decides it for these entities. */
 export type HaChildCap =
   | 'binary'
   | 'button'

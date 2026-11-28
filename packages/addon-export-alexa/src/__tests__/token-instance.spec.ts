@@ -190,7 +190,7 @@ describe('the Lambda routes are per instance (D1046)', () => {
     await call(w, '/directive', {
       body: DIRECTIVE,
       instanceId: 'export-alexa',
-      headers: { 'x-camstack-ingress': 'tok-two' },
+      headers: { 'x-dominevo-ingress': 'tok-two' },
     })
     expect(w.lookups).toEqual([
       { pathInstanceId: 'alexa-skill-2', ingressHeader: undefined },

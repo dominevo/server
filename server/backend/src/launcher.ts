@@ -37,12 +37,12 @@ import { applyPendingRestore } from './pending-restore.js'
 import { applyPendingPreMigrationRestore } from './pre-migration-restore.js'
 
 /** Resolve the data directory from env or default */
-const DATA_DIR = process.env['DOMINEVO_DATA'] ?? 'camstack-data'
+const DATA_DIR = process.env['DOMINEVO_DATA'] ?? 'dominevo-data'
 
 /**
  * Derive the bootstrap package list from THIS server's own package.json — the
  * `@dominevo/addon-*` deps plus `@dominevo/server/system` (which ships the required
- * infrastructure builtins), MINUS `camstack.agentOnlyBootstrapAddons`. Read by
+ * infrastructure builtins), MINUS `dominevo.agentOnlyBootstrapAddons`. Read by
  * absolute path (the package.json sits one level up from this launcher's dist
  * dir), so it works in the slim image where the `@dominevo/*` node_modules
  * symlinks are stripped. Mirrors `AddonInstaller.deriveBootstrapList`, but
@@ -216,7 +216,7 @@ async function launch(): Promise<void> {
   // The server's own package.json is always readable next to this launcher.
   // Role-aware default bootstrap set: the hub installs every addon-* dep of
   // its own package.json; the agent installs ONLY the agent bootstrap subset
-  // (AGENT_PACKAGES, derived from `camstack.agentBootstrapAddons`).
+  // (AGENT_PACKAGES, derived from `dominevo.agentBootstrapAddons`).
   const roleDefaultBootstrap =
     role === 'agent' ? AddonInstaller.AGENT_PACKAGES : deriveBootstrapFromSelf()
   const bootstrapRequired = roleDefaultBootstrap
@@ -531,7 +531,7 @@ async function launch(): Promise<void> {
   //
   // The inventory above scans roots derived from the ACTIVE data dir, so an
   // entire rival data root — a retired Electron app id, the pre-Electron
-  // `~/camstack-agent-data` — is structurally invisible to it. Those trees hold
+  // `~/dominevo-agent-data` — is structurally invisible to it. Those trees hold
   // complete `addons/@dominevo/` installs with plausible package.json files,
   // and reading a version out of one answers a question about a node that has
   // not run since June. Measured on the Mac agent: four addon roots, four

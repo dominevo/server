@@ -363,7 +363,7 @@ export function rowsForCaps(capNames: ReadonlySet<string>): readonly HapCapServi
 }
 
 /**
- * The HomeKit accessory category per camstack device type — the icon iOS Home
+ * The HomeKit accessory category per dominevo device type — the icon iOS Home
  * draws and nothing else. Absent = `OTHER`, which is a valid accessory that
  * simply gets the generic tile.
  *

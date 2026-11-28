@@ -3,7 +3,7 @@
  * form. A separate entry (`@dominevo/ui-library/theme/tokens`) so a Node
  * process can read the tokens without loading React.
  */
-export type { CamStackColorTokens, CamStackTheme } from './types'
+export type { DominevoColorTokens, DominevoTheme } from './types'
 export { darkColors, lightColors, defaultTheme } from './defaults'
 export { themeToCss } from './theme-to-css'
 export { themeToRootCss } from './theme-to-root-css'

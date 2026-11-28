@@ -1,7 +1,7 @@
 /**
  * Shared typed React Query proxy for the backend AppRouter.
  *
- * The proxy is exposed on `window.__camstackTrpcReact` so addon-page
+ * The proxy is exposed on `window.__dominevoTrpcReact` so addon-page
  * bundles (which load AFTER the host admin-ui sets the global) reuse
  * the host's `createTRPCReact` instance instead of creating a separate
  * one. Sharing the instance is mandatory because the typed React-Query
@@ -11,7 +11,7 @@
  *
  * Boot order:
  *   1. admin-ui's `main.tsx` is the first script to evaluate this
- *      module, sees `window.__camstackTrpcReact === undefined`,
+ *      module, sees `window.__dominevoTrpcReact === undefined`,
  *      creates the proxy, stashes it on the window.
  *   2. Addon bundles are loaded later by `AddonPageLoader` — when
  *      their entrypoint evaluates this same module (resolved through
@@ -25,14 +25,14 @@ export type AppTrpcReact = CreateTRPCReact<AppRouter, unknown>
 
 declare global {
   // eslint-disable-next-line no-var
-  var __camstackTrpcReact: AppTrpcReact | undefined
+  var __dominevoTrpcReact: AppTrpcReact | undefined
 }
 
 const existing: AppTrpcReact | undefined =
-  typeof globalThis !== 'undefined' ? globalThis.__camstackTrpcReact : undefined
+  typeof globalThis !== 'undefined' ? globalThis.__dominevoTrpcReact : undefined
 
 export const trpc: AppTrpcReact = existing ?? createTRPCReact<AppRouter>()
 
 if (typeof globalThis !== 'undefined' && !existing) {
-  globalThis.__camstackTrpcReact = trpc
+  globalThis.__dominevoTrpcReact = trpc
 }

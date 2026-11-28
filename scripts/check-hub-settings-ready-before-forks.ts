@@ -10,7 +10,7 @@
  * 2026-08-25: sqlite isolate spawned, then every other runner (including
  * cloudflare-tunnel) initialised against constructor defaults because the
  * door was not up yet. The tunnel auto-started quick (`*.trycloudflare.com`);
- * notifications still minted `camstack.<local-user>.top`; Cloudflare
+ * notifications still minted `dominevo.<local-user>.top`; Cloudflare
  * answered 530 / error 1033 on every attachment URL.
  *
  * Usage: tsx scripts/check-hub-settings-ready-before-forks.ts

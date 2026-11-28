@@ -1,7 +1,7 @@
 # Contributing
 
 Pull requests are accepted. GitHub Issues and Discussions are open on
-[camstack/server](https://github.com/dominevo/server).
+[dominevo/server](https://github.com/dominevo/server).
 
 A vulnerability is not an issue. Report it as [SECURITY.md](SECURITY.md)
 describes. Questions belong in
@@ -64,7 +64,7 @@ npx @dominevo/mcp-develop
 ```json
 {
   "mcpServers": {
-    "camstack-develop": {
+    "dominevo-develop": {
       "command": "npx",
       "args": ["@dominevo/mcp-develop"]
     }
@@ -101,7 +101,7 @@ Tools on `@dominevo/mcp-develop` (workspace only, no hub):
 
 | Tool | What it does |
 | --- | --- |
-| `list_addons` | Packages in the workspace that declare `camstack.addons[]` |
+| `list_addons` | Packages in the workspace that declare `dominevo.addons[]` |
 | `get_addon` | One package by id, npm name, or path |
 | `list_capabilities` | Capability names from `packages/types` `*.cap.ts` sources |
 | `get_capability` | One capability by name |
@@ -119,14 +119,14 @@ for training). They are separate from scaffolding. The `track-review` skill
 describes the environment variables and the confirm-before-write rule.
 
 The skill pack ships in `@dominevo/develop` (`skills/`). The ids are
-`camstack-addon`, `camstack-capability`, `camstack-secrets`, `camstack-docs`,
+`dominevo-addon`, `dominevo-capability`, `dominevo-secrets`, `dominevo-docs`,
 `architecture`, and `track-review`. The page the pack links is
-[Develop → MCP and skills](https://docs.camstack.com/docs/develop/mcp-and-skills).
+[Develop → MCP and skills](https://docs.dominevo.com/docs/develop/mcp-and-skills).
 
 ### The operator MCP (`mcp-dev`, private)
 
-`camstack-dev` is the operator MCP for developing Dominevo itself. It lives in
-the private planning repo (`tools/mcp-dev`), reads a camstack-server checkout,
+`dominevo-dev` is the operator MCP for developing Dominevo itself. It lives in
+the private planning repo (`tools/mcp-dev`), reads a dominevo-server checkout,
 and is not on npm. The repo's `.mcp.json` launches it from the sibling
 `planning` clone. It takes the addon-author read tools from
 `@dominevo/mcp-develop` and adds the workspace knowledge
@@ -154,7 +154,7 @@ The published server's capability stub is `scaffold_cap_stub`.
 | Viewer | The viewer app is its own repository. In this tree, `viewer-ui` is a capability on `packages/addon-pipeline-orchestrator` |
 
 A runnable addon on its own, a bundle, tests, and a full `package.json` are
-in [camstack/addon-examples](https://github.com/dominevo/addon-examples) and
+in [dominevo/addon-examples](https://github.com/dominevo/addon-examples) and
 on the docs page
 [/docs/developers/addon-examples](https://dominevo.app/docs/developers/addon-examples).
 
@@ -175,10 +175,10 @@ on a hub without a change to this repository.
 
 Discovery is an npm keyword search, not a name prefix. The hub requests:
 
-`https://registry.npmjs.org/-/v1/search?text=keywords:camstack+keywords:addon&size=250`
+`https://registry.npmjs.org/-/v1/search?text=keywords:dominevo+keywords:addon&size=250`
 
-So the package's `keywords` must include both `camstack` and `addon`. The
-scaffold also writes `camstack-addon`; that third keyword is not what the
+So the package's `keywords` must include both `dominevo` and `addon`. The
+scaffold also writes `dominevo-addon`; that third keyword is not what the
 search query requires. The Addons page search box then filters that result by
 package name, description, or keyword. It does not look up an arbitrary name
 that failed the keyword search.
@@ -186,15 +186,15 @@ that failed the keyword search.
 Install is explicit. Choosing the package calls `addons.installPackage` with
 `{ packageName }` and no version. The installer resolves the dist-tag
 `latest`, downloads the tarball, and refuses it when `package.json` has no
-`camstack.addons` array (`Package <name> has no camstack.addons manifest`).
+`dominevo.addons` array (`Package <name> has no dominevo.addons manifest`).
 The name may be scoped (`@scope/addon-name`) or unscoped. Nothing in that
-path requires the `@dominevo/` scope or a `camstack-addon-*` prefix. The
+path requires the `@dominevo/` scope or a `dominevo-addon-*` prefix. The
 scaffold's own name is `@dominevo/addon-<name>`.
 
 A `.tgz` upload on the same page is the other way in. It has the same
 manifest requirement.
 
-`validate_addon` is stricter than the installer: an empty `camstack.addons`
+`validate_addon` is stricter than the installer: an empty `dominevo.addons`
 is an error, a missing description is a warning, and each `entry` must have
 a source file and a matching vite entries key.
 
@@ -228,12 +228,12 @@ The scaffold's `package.json` is:
 {
   "name": "@dominevo/addon-my-feature",
   "version": "0.1.0",
-  "keywords": ["camstack", "addon", "camstack-addon"],
+  "keywords": ["dominevo", "addon", "dominevo-addon"],
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "files": ["dist"],
-  "camstack": {
+  "dominevo": {
     "displayName": "My Feature",
     "addons": [
       {

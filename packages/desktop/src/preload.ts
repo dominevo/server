@@ -18,7 +18,7 @@ interface SetupPayload {
   viewerHubUrl: string
 }
 
-contextBridge.exposeInMainWorld('camstackSetup', {
-  save: (data: SetupPayload): Promise<void> => ipcRenderer.invoke('camstack:setup:save', data),
-  cancel: (): Promise<void> => ipcRenderer.invoke('camstack:setup:cancel'),
+contextBridge.exposeInMainWorld('dominevoSetup', {
+  save: (data: SetupPayload): Promise<void> => ipcRenderer.invoke('dominevo:setup:save', data),
+  cancel: (): Promise<void> => ipcRenderer.invoke('dominevo:setup:cancel'),
 })

@@ -346,8 +346,8 @@ describe('the exposed-devices table picks its own page size', () => {
     localStorage.clear()
     renderPanel()
     selectOption(screen.getByRole('combobox', { name: 'Rows per page' }), '50')
-    expect(localStorage.getItem('camstack.device-export.pageSize')).toBe('50')
+    expect(localStorage.getItem('dominevo.device-export.pageSize')).toBe('50')
     // The Devices page's global choice is a different key, left alone.
-    expect(localStorage.getItem('camstack.device-list.pageSize')).toBeNull()
+    expect(localStorage.getItem('dominevo.device-list.pageSize')).toBeNull()
   })
 })

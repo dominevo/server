@@ -39,7 +39,7 @@ import { passkeyUsableOnOrigin } from '../login/passkey-gate'
 import type { PasskeyLoginMethod } from '../login/PrimaryLoginMethods'
 
 const ENROLLMENT_WIDGET_ID = 'auth-webauthn/passkey-enrollment'
-const DISMISS_KEY_PREFIX = 'camstack_passkey_prompt_dismissed:'
+const DISMISS_KEY_PREFIX = 'dominevo_passkey_prompt_dismissed:'
 const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000 // ~30 days
 
 function isDismissed(userId: string): boolean {

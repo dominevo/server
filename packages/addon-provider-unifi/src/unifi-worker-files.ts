@@ -1,7 +1,7 @@
 /**
  * Where the bundled worker is, and how the local account's password reaches it: an owner-only
  * file in a fresh 0700 directory whose PATH travels on stdin, removed when the call settles —
- * never argv, never the environment (camstack-secrets).
+ * never argv, never the environment (dominevo-secrets).
  */
 import { existsSync } from 'node:fs'
 import * as fs from 'node:fs/promises'
@@ -25,7 +25,7 @@ export async function withSecretFile<T>(
   secret: string,
   body: (path: string) => Promise<T>,
 ): Promise<T> {
-  const dir = await fs.mkdtemp(join(os.tmpdir(), 'camstack-unifi-'))
+  const dir = await fs.mkdtemp(join(os.tmpdir(), 'dominevo-unifi-'))
   try {
     restrictDirToOwnerSync(dir)
     const path = join(dir, 'password')

@@ -90,7 +90,7 @@ const LEGACY: Record<string, unknown> = {
   customDnsRecordId: 'dns-1',
   customHostname: 'cam.example.com',
   noTLSVerify: false,
-  originServerName: 'camstack.local',
+  originServerName: 'dominevo.local',
   httpHostHeader: '',
   debugLogging: true,
   protocol: 'http2',
@@ -314,7 +314,7 @@ describe('cloudflare-tunnel migrations on real SQLite', () => {
       customTunnelId: 'tun-1',
       customHostname: 'cam.example.com',
       noTLSVerify: false,
-      originServerName: 'camstack.local',
+      originServerName: 'dominevo.local',
       debugLogging: true,
       protocol: 'http2',
     })

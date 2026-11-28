@@ -69,7 +69,7 @@ const IDLE_STATE: UpdateState = {
  *   reads ONE file per channel per platform, so without this the reduced
  *   product and the full one read — and overwrite — each other's
  *   `latest-mac.yml`. Measured on v1.2.338, where the full app's mac feed named
- *   `CamStackViewer-1.2.338-arm64.dmg`. See `product/update-channel.ts` and
+ *   `DominevoViewer-1.2.338-arm64.dmg`. See `product/update-channel.ts` and
  *   ADR-0584.
  *
  *   The channel is ALREADY in the packaged `app-update.yml` (electron-builder

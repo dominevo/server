@@ -100,7 +100,7 @@ export const SMB_CONFIG_SCHEMA: ConfigUISchema = {
           description:
             'Directory inside the share where files are written. Leave empty for the share root. Created if missing.',
           descriptionKey: 'remote-storage:smb.s_storage.basePath.description',
-          placeholder: 'camstack',
+          placeholder: 'dominevo',
         },
       ],
     },

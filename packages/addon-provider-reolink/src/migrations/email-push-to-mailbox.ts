@@ -55,7 +55,7 @@ const LEGACY_KEYS = [
 ] as const
 
 const DEFAULT_PORT = 2525
-const DEFAULT_DOMAIN = 'camstack.local'
+const DEFAULT_DOMAIN = 'dominevo.local'
 
 function text(stored: Readonly<Record<string, unknown>>, key: string): string | null {
   const value = stored[key]

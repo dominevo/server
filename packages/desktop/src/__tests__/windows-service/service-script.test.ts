@@ -37,7 +37,7 @@ describe('buildWinswXml', () => {
   const xml = buildWinswXml(spec)
 
   it('runs the bundled Node on the supervisor, handing it the starter', () => {
-    expect(xml).toContain('<id>CamStackAgent</id>')
+    expect(xml).toContain('<id>DominevoAgent</id>')
     expect(xml).toContain('node.exe</executable>')
     expect(xml).toContain(
       '<arguments>"C:\\Program Files\\Cam&amp;Stack\\resources\\service\\service-supervisor.js" "C:\\Program Files\\Cam&amp;Stack\\resources\\node_modules\\@dominevo\\server\\dist\\starter.js"</arguments>',
@@ -95,7 +95,7 @@ describe('buildInstallScript', () => {
 
   it('carries the XML INSIDE the script; the only user-owned file read while elevated is agent.json', () => {
     expect(script).toContain("$xml = @'")
-    expect(script).toContain('<id>CamStackAgent</id>')
+    expect(script).toContain('<id>DominevoAgent</id>')
     const userOwned = (script.match(/-LiteralPath '[^']*'/g) ?? []).filter((p) =>
       /Temp|AppData/i.test(p),
     )
@@ -105,8 +105,8 @@ describe('buildInstallScript', () => {
   })
 
   it('reinstalls over an existing service, then installs and starts, checking each step', () => {
-    expect(script.indexOf('uninstall')).toBeLessThan(script.indexOf("camstack-agent.exe' install"))
-    expect(script).toContain("& 'C:\\ProgramData\\Dominevo\\service\\camstack-agent.exe' install")
+    expect(script.indexOf('uninstall')).toBeLessThan(script.indexOf("dominevo-agent.exe' install"))
+    expect(script).toContain("& 'C:\\ProgramData\\Dominevo\\service\\dominevo-agent.exe' install")
     expect(script).toContain('start')
     expect(script).toContain('$LASTEXITCODE -ne 0')
   })

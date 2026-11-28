@@ -1,5 +1,5 @@
 /**
- * A fake `DeviceContext` for the camstack alarm panel — shared by the specs
+ * A fake `DeviceContext` for the dominevo alarm panel — shared by the specs
  * that drive the REAL `NcAlarmPanelDevice`.
  *
  * The casts live here — three of them, all at the documented test boundary

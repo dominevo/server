@@ -181,15 +181,15 @@ describe('the --addons subset filter', () => {
 })
 
 describe('addon discovery', () => {
-  it('reads <package>:<id> and the resolved entry from camstack.addons[], skipping the in-hub system package', () => {
+  it('reads <package>:<id> and the resolved entry from dominevo.addons[], skipping the in-hub system package', () => {
     const dir = tmp({
       'packages/addon-x/package.json': JSON.stringify({
-        camstack: {
+        dominevo: {
           addons: [{ id: 'x', entry: './dist/index.js' }, { id: 'uionly' }],
         },
       }),
       'packages/system/package.json': JSON.stringify({
-        camstack: { addons: [{ id: 'device-manager', entry: './dist/dm.js' }] },
+        dominevo: { addons: [{ id: 'device-manager', entry: './dist/dm.js' }] },
       }),
     })
     expect(discoverAddonEntries(dir)).toEqual([

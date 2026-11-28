@@ -22,7 +22,7 @@
  *
  * ## The default is OURS, and there is nowhere to say otherwise
  *
- * {@link RECORDING_SOURCE_CAMSTACK} is RESERVED. The absence of an operator
+ * {@link RECORDING_SOURCE_DOMINEVO} is RESERVED. The absence of an operator
  * choice MEANS that value; it is not a row that happened to sort first. Clips
  * end their resolver with `?? sources[0]` and that is right for clips — a
  * camera full of onboard clips that says "no clips" is the defect that work
@@ -54,16 +54,16 @@ import { t } from '../device/cap-vocabulary/l10n.js'
  * `listSources`, and the absence of an operator choice MEANS this value.
  *
  * Reserved is ENFORCED, not requested — `device-collection-dispatch.ts` drops a
- * row spelling it from any addon but {@link RECORDING_SOURCE_CAMSTACK_ADDON},
+ * row spelling it from any addon but {@link RECORDING_SOURCE_DOMINEVO_ADDON},
  * naming the impostor, and `scripts/check-reserved-collection-sources.ts`
  * fails CI on a provider package that spells it at all. A rule nothing checks
  * has already been broken somewhere.
  */
-export const RECORDING_SOURCE_CAMSTACK = 'camstack'
+export const RECORDING_SOURCE_DOMINEVO = 'dominevo'
 
-/** The one addon allowed to serve {@link RECORDING_SOURCE_CAMSTACK}: the
+/** The one addon allowed to serve {@link RECORDING_SOURCE_DOMINEVO}: the
  *  recorder, which is the addon that writes the footage (D560). */
-export const RECORDING_SOURCE_CAMSTACK_ADDON = 'recorder'
+export const RECORDING_SOURCE_DOMINEVO_ADDON = 'recorder'
 
 export const RecordingRangeSchema = z.object({
   profile: z.string(),
@@ -167,7 +167,7 @@ export type RecordingSourceAvailability = z.infer<typeof RecordingSourceAvailabi
  * particular is what stops a battery camera being woken to paint a bar.
  */
 export const RecordingSourceSchema = z.object({
-  /** The source id. {@link RECORDING_SOURCE_CAMSTACK} for ours (RESERVED), a
+  /** The source id. {@link RECORDING_SOURCE_DOMINEVO} for ours (RESERVED), a
    *  vendor namespace (`native:reolink:onboard`, …) for a camera's own store. */
   source: z.string(),
   /** Operator-facing name of the source ("Dominevo recordings", "SD card"). */

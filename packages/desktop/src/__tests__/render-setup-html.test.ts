@@ -157,6 +157,6 @@ describe('renderSetupHtml — the viewer product', () => {
   it('saves the address under the viewer role', () => {
     const html = renderSetupHtml(viewerInitial())
     expect(html).toContain("role: 'viewer'")
-    expect(html).toContain('camstackSetup.save')
+    expect(html).toContain('dominevoSetup.save')
   })
 })

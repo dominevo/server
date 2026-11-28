@@ -1,6 +1,6 @@
 /**
  * D863: the client's current language rides every HTTP request as
- * `x-camstack-lang`, read per request so a language switch needs no reconnect.
+ * `x-dominevo-lang`, read per request so a language switch needs no reconnect.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { System } from '../system.js'
@@ -23,7 +23,7 @@ function captureHeaders(): { seen: Headers[] } {
 }
 
 describe('System language header', () => {
-  it('sends x-camstack-lang from getLanguage, re-read on every request', async () => {
+  it('sends x-dominevo-lang from getLanguage, re-read on every request', async () => {
     const { seen } = captureHeaders()
     let lang: string | undefined = 'it'
     const sys = new System({
@@ -34,7 +34,7 @@ describe('System language header', () => {
     await sys.logout().catch(() => undefined)
     lang = 'en'
     await sys.logout().catch(() => undefined)
-    expect(seen.map((h) => h.get('x-camstack-lang'))).toEqual(['it', 'en'])
+    expect(seen.map((h) => h.get('x-dominevo-lang'))).toEqual(['it', 'en'])
   })
 
   it('sends no header when no language is known', async () => {
@@ -42,6 +42,6 @@ describe('System language header', () => {
     const sys = new System({ serverUrl: 'http://hub.test', useWebSocket: false })
     await sys.logout().catch(() => undefined)
     expect(seen.length).toBeGreaterThan(0)
-    expect(seen[0]?.has('x-camstack-lang')).toBe(false)
+    expect(seen[0]?.has('x-dominevo-lang')).toBe(false)
   })
 })

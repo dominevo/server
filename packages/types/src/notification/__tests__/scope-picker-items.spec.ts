@@ -47,7 +47,7 @@ describe('scope picker items', () => {
   it('offers every package an update EVENT carries, even when listPackages omits it', () => {
     expect(packagePickerItems([])).toEqual([
       { id: '@dominevo/server', name: '@dominevo/server', type: 'server', location: null },
-      { id: 'camstack-wrapper', name: 'camstack-wrapper', type: 'wrapper', location: null },
+      { id: 'dominevo-wrapper', name: 'dominevo-wrapper', type: 'wrapper', location: null },
     ])
   })
 
@@ -75,6 +75,6 @@ describe('scope picker items', () => {
   // pins each literal below to its producer constant.
   it('the literals are the ones the update producers stamp', () => {
     expect(NC_SERVER_PACKAGE_NAME).toBe('@dominevo/server')
-    expect(NC_UPDATE_EVENT_PACKAGE_NAMES).toEqual(['@dominevo/server', 'camstack-wrapper'])
+    expect(NC_UPDATE_EVENT_PACKAGE_NAMES).toEqual(['@dominevo/server', 'dominevo-wrapper'])
   })
 })

@@ -7,7 +7,7 @@
 import {
   DISPLAY_PRESETS,
   PaletteRejectedError,
-  bundledCamstack,
+  bundledDominevo,
   paletteFromInput,
   paletteFromStored,
   storedFromReady,
@@ -80,7 +80,7 @@ async function readByKey(
     logger.warn('display-palette: settings unreadable', { meta: { error: result.error } })
     return { status: 'unknown', reason: result.error ?? 'settings store cannot be read' }
   }
-  if (result.kind === 'absent') return bundledCamstack()
+  if (result.kind === 'absent') return bundledDominevo()
   return interpretStored(logger, result.value)
 }
 
@@ -99,7 +99,7 @@ async function readByStore(
     logger.warn('display-palette: settings unreadable', { meta: { error: result.error } })
     return { status: 'unknown', reason: result.error }
   }
-  if (result.kind === 'missing') return bundledCamstack()
+  if (result.kind === 'missing') return bundledDominevo()
   return interpretStored(logger, result.value[DISPLAY_PALETTE_STORE_KEY])
 }
 

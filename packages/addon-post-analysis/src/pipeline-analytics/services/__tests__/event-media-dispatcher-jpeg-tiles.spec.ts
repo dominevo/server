@@ -27,7 +27,7 @@ const NATIVE_H = 180
 const BBOX = { x: 5, y: 5, w: 10, h: 10 }
 
 const HANDLE: FrameHandle = {
-  shmId: 'camstack.frames.cam-1.0',
+  shmId: 'dominevo.frames.cam-1.0',
   slot: 3,
   seq: 42,
   width: FW,

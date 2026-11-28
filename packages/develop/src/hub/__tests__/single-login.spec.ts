@@ -48,7 +48,7 @@ describe('resolveCredentials: the session is the only source', () => {
 describe('connectHub: environment tokens are ignored', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-single-login-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-single-login-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })

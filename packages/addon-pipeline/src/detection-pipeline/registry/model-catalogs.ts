@@ -48,7 +48,7 @@ const ovFormat = (url: string, sizeMB: number): ModelFormatEntry => {
  * detection model. fp16 halves the weights (Intel iGPU/NPU sweet spot); int8 is
  * NNCF post-training-quantized (~4× smaller, fastest on CPU/iGPU at a small
  * accuracy cost). The IRs live next to the base `.xml` on HF as
- * `camstack-<id>-<precision>.xml`. Lets an operator scale the model to the node
+ * `dominevo-<id>-<precision>.xml`. Lets an operator scale the model to the node
  * (e.g. yolo26x-int8 on a 265K, yolo26n-int8 on an N100).
  */
 const ovPrecisionVariant = (
@@ -75,7 +75,7 @@ const ovPrecisionVariant = (
         : 'OpenVINO FP16 export',
   }),
   formats: {
-    openvino: ovFormat(hf(`${ovDir}/camstack-${baseId}-${precision}.xml`), sizeMB),
+    openvino: ovFormat(hf(`${ovDir}/dominevo-${baseId}-${precision}.xml`), sizeMB),
   },
   ...(legacy ? { legacy: true } : {}),
   // Group int8 variants under their family+tier so the selector nests them as
@@ -160,18 +160,18 @@ const yolov9Reduced = (
       }),
       formats: {
         onnx: {
-          url: hf(`objectDetection/yolov9/onnx/camstack-yolov9${tier}-${res}.onnx`),
+          url: hf(`objectDetection/yolov9/onnx/dominevo-yolov9${tier}-${res}.onnx`),
           sizeMB: sizes.onnx,
         },
         coreml: {
-          url: hf(`objectDetection/yolov9/coreml/camstack-yolov9${tier}-${res}.mlpackage`),
+          url: hf(`objectDetection/yolov9/coreml/dominevo-yolov9${tier}-${res}.mlpackage`),
           sizeMB: sizes.coreml,
           isDirectory: true,
           files: [...MLPACKAGE_FILES],
           runtimes: ['python'],
         },
         openvino: ovFormat(
-          hf(`objectDetection/yolov9/openvino/camstack-yolov9${tier}-${res}-fp16.xml`),
+          hf(`objectDetection/yolov9/openvino/dominevo-yolov9${tier}-${res}-fp16.xml`),
           sizes.ovFp16,
         ),
       },
@@ -194,7 +194,7 @@ const yolov9Reduced = (
       }),
       formats: {
         openvino: ovFormat(
-          hf(`objectDetection/yolov9/openvino/camstack-yolov9${tier}-${res}-int8.xml`),
+          hf(`objectDetection/yolov9/openvino/dominevo-yolov9${tier}-${res}-int8.xml`),
           sizes.ovInt8,
         ),
       },
@@ -322,20 +322,20 @@ const yolo26Reduced = (
       }),
       formats: {
         onnx: {
-          url: hf(`objectDetection/yolo26/onnx/camstack-yolo26${tier}-${res}.onnx`),
+          url: hf(`objectDetection/yolo26/onnx/dominevo-yolo26${tier}-${res}.onnx`),
           sizeMB: sizes.onnx,
         },
         // A STATIC (batch 1) export since 2026-10-07: the batch-flexible one
         // aborted the process that loaded it (D742).
         coreml: {
-          url: hf(`objectDetection/yolo26/coreml/camstack-yolo26${tier}-${res}.mlpackage`),
+          url: hf(`objectDetection/yolo26/coreml/dominevo-yolo26${tier}-${res}.mlpackage`),
           sizeMB: sizes.coreml,
           isDirectory: true,
           files: [...MLPACKAGE_FILES],
           runtimes: ['python'],
         },
         openvino: ovFormat(
-          hf(`objectDetection/yolo26/openvino/camstack-yolo26${tier}-${res}.xml`),
+          hf(`objectDetection/yolo26/openvino/dominevo-yolo26${tier}-${res}.xml`),
           sizes.ovFp32,
         ),
       },
@@ -358,7 +358,7 @@ const yolo26Reduced = (
       }),
       formats: {
         openvino: ovFormat(
-          hf(`objectDetection/yolo26/openvino/camstack-yolo26${tier}-${res}-int8.xml`),
+          hf(`objectDetection/yolo26/openvino/dominevo-yolo26${tier}-${res}-int8.xml`),
           sizes.ovInt8,
         ),
       },
@@ -393,17 +393,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     preprocessMode: 'letterbox',
     formats: {
       onnx: {
-        url: hf('objectDetection/yolo26/onnx/camstack-yolo26n.onnx'),
+        url: hf('objectDetection/yolo26/onnx/dominevo-yolo26n.onnx'),
         sizeMB: 10,
       },
       coreml: {
-        url: hf('objectDetection/yolo26/coreml/camstack-yolo26n.mlpackage'),
+        url: hf('objectDetection/yolo26/coreml/dominevo-yolo26n.mlpackage'),
         sizeMB: 5,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('objectDetection/yolo26/openvino/camstack-yolo26n.xml'), 9),
+      openvino: ovFormat(hf('objectDetection/yolo26/openvino/dominevo-yolo26n.xml'), 9),
     },
   },
   {
@@ -417,17 +417,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     preprocessMode: 'letterbox',
     formats: {
       onnx: {
-        url: hf('objectDetection/yolo26/onnx/camstack-yolo26s.onnx'),
+        url: hf('objectDetection/yolo26/onnx/dominevo-yolo26s.onnx'),
         sizeMB: 37,
       },
       coreml: {
-        url: hf('objectDetection/yolo26/coreml/camstack-yolo26s.mlpackage'),
+        url: hf('objectDetection/yolo26/coreml/dominevo-yolo26s.mlpackage'),
         sizeMB: 18,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('objectDetection/yolo26/openvino/camstack-yolo26s.xml'), 36),
+      openvino: ovFormat(hf('objectDetection/yolo26/openvino/dominevo-yolo26s.xml'), 36),
     },
   },
   {
@@ -441,17 +441,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     preprocessMode: 'letterbox',
     formats: {
       onnx: {
-        url: hf('objectDetection/yolo26/onnx/camstack-yolo26m.onnx'),
+        url: hf('objectDetection/yolo26/onnx/dominevo-yolo26m.onnx'),
         sizeMB: 78,
       },
       coreml: {
-        url: hf('objectDetection/yolo26/coreml/camstack-yolo26m.mlpackage'),
+        url: hf('objectDetection/yolo26/coreml/dominevo-yolo26m.mlpackage'),
         sizeMB: 39,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('objectDetection/yolo26/openvino/camstack-yolo26m.xml'), 78),
+      openvino: ovFormat(hf('objectDetection/yolo26/openvino/dominevo-yolo26m.xml'), 78),
     },
   },
   {
@@ -465,17 +465,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     preprocessMode: 'letterbox',
     formats: {
       onnx: {
-        url: hf('objectDetection/yolo26/onnx/camstack-yolo26l.onnx'),
+        url: hf('objectDetection/yolo26/onnx/dominevo-yolo26l.onnx'),
         sizeMB: 95,
       },
       coreml: {
-        url: hf('objectDetection/yolo26/coreml/camstack-yolo26l.mlpackage'),
+        url: hf('objectDetection/yolo26/coreml/dominevo-yolo26l.mlpackage'),
         sizeMB: 48,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('objectDetection/yolo26/openvino/camstack-yolo26l.xml'), 95),
+      openvino: ovFormat(hf('objectDetection/yolo26/openvino/dominevo-yolo26l.xml'), 95),
     },
   },
   {
@@ -489,17 +489,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     preprocessMode: 'letterbox',
     formats: {
       onnx: {
-        url: hf('objectDetection/yolo26/onnx/camstack-yolo26x.onnx'),
+        url: hf('objectDetection/yolo26/onnx/dominevo-yolo26x.onnx'),
         sizeMB: 213,
       },
       coreml: {
-        url: hf('objectDetection/yolo26/coreml/camstack-yolo26x.mlpackage'),
+        url: hf('objectDetection/yolo26/coreml/dominevo-yolo26x.mlpackage'),
         sizeMB: 107,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('objectDetection/yolo26/openvino/camstack-yolo26x.xml'), 213),
+      openvino: ovFormat(hf('objectDetection/yolo26/openvino/dominevo-yolo26x.xml'), 213),
     },
   },
   // ── Coral USB Edge TPU — Dominevo's one offered SSD ──
@@ -550,17 +550,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     postprocessor: 'yolo-seg',
     formats: {
       onnx: {
-        url: hf('segmentation/yolo26-seg/onnx/camstack-yolo26n-seg.onnx'),
+        url: hf('segmentation/yolo26-seg/onnx/dominevo-yolo26n-seg.onnx'),
         sizeMB: 11,
       },
       coreml: {
-        url: hf('segmentation/yolo26-seg/coreml/camstack-yolo26n-seg.mlpackage'),
+        url: hf('segmentation/yolo26-seg/coreml/dominevo-yolo26n-seg.mlpackage'),
         sizeMB: 6,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/camstack-yolo26n-seg.xml'), 11),
+      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/dominevo-yolo26n-seg.xml'), 11),
     },
   },
   {
@@ -577,17 +577,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     postprocessor: 'yolo-seg',
     formats: {
       onnx: {
-        url: hf('segmentation/yolo26-seg/onnx/camstack-yolo26s-seg.onnx'),
+        url: hf('segmentation/yolo26-seg/onnx/dominevo-yolo26s-seg.onnx'),
         sizeMB: 40,
       },
       coreml: {
-        url: hf('segmentation/yolo26-seg/coreml/camstack-yolo26s-seg.mlpackage'),
+        url: hf('segmentation/yolo26-seg/coreml/dominevo-yolo26s-seg.mlpackage'),
         sizeMB: 20,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/camstack-yolo26s-seg.xml'), 40),
+      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/dominevo-yolo26s-seg.xml'), 40),
     },
   },
   {
@@ -604,17 +604,17 @@ const OBJECT_DETECTION_MODEL_ENTRIES: readonly ModelCatalogEntry[] = [
     postprocessor: 'yolo-seg',
     formats: {
       onnx: {
-        url: hf('segmentation/yolo26-seg/onnx/camstack-yolo26m-seg.onnx'),
+        url: hf('segmentation/yolo26-seg/onnx/dominevo-yolo26m-seg.onnx'),
         sizeMB: 90,
       },
       coreml: {
-        url: hf('segmentation/yolo26-seg/coreml/camstack-yolo26m-seg.mlpackage'),
+        url: hf('segmentation/yolo26-seg/coreml/dominevo-yolo26m-seg.mlpackage'),
         sizeMB: 45,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/camstack-yolo26m-seg.xml'), 90),
+      openvino: ovFormat(hf('segmentation/yolo26-seg/openvino/dominevo-yolo26m-seg.xml'), 90),
     },
   },
   // Legacy plugin catalog-ReLU YOLOv9 detectors removed 2026-07-20 (kept only the Ultralytics v9 re-exports + yolo26).
@@ -996,17 +996,17 @@ export const FACE_DETECTION_MODELS: readonly ModelCatalogEntry[] = [
     // SCRFD included. The HF folder carries the model card with the MIT text.
     formats: {
       onnx: {
-        url: hf('faceDetection/yunet/onnx/camstack-yunet-2023mar.onnx'),
+        url: hf('faceDetection/yunet/onnx/dominevo-yunet-2023mar.onnx'),
         sizeMB: 0.23,
       },
       coreml: {
-        url: hf('faceDetection/yunet/coreml/camstack-yunet-2023mar.mlpackage'),
+        url: hf('faceDetection/yunet/coreml/dominevo-yunet-2023mar.mlpackage'),
         sizeMB: 0.2,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('faceDetection/yunet/openvino/camstack-yunet-2023mar.xml'), 0.36),
+      openvino: ovFormat(hf('faceDetection/yunet/openvino/dominevo-yunet-2023mar.xml'), 0.36),
       // The Coral build of THIS model (D710): the bake folded into the first
       // Conv (a Gather is no Edge TPU op), full-integer int8, uint8 input at
       // scale 1/255 — the raw pixels the edgetpu preprocess feeds ARE the
@@ -1018,7 +1018,7 @@ export const FACE_DETECTION_MODELS: readonly ModelCatalogEntry[] = [
       // (D724): on a root Coral the node keeps face-detection jumping.
       // scripts/build-yunet-edgetpu.py.
       tflite: {
-        url: hf('faceDetection/yunet/tflite/camstack-yunet-2023mar_edgetpu.tflite'),
+        url: hf('faceDetection/yunet/tflite/dominevo-yunet-2023mar_edgetpu.tflite'),
         sizeMB: 0.7,
         runtimes: ['python'],
       },
@@ -1070,17 +1070,17 @@ export const FACE_EMBEDDING_MODELS: readonly ModelCatalogEntry[] = [
     // download → bake → convert → cross-engine-verify pass.
     formats: {
       onnx: {
-        url: hf('faceRecognition/auraface/onnx/camstack-auraface-r100.onnx'),
+        url: hf('faceRecognition/auraface/onnx/dominevo-auraface-r100.onnx'),
         sizeMB: 261,
       },
       coreml: {
-        url: hf('faceRecognition/auraface/coreml/camstack-auraface-r100.mlpackage'),
+        url: hf('faceRecognition/auraface/coreml/dominevo-auraface-r100.mlpackage'),
         sizeMB: 131,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('faceRecognition/auraface/openvino/camstack-auraface-r100.xml'), 131),
+      openvino: ovFormat(hf('faceRecognition/auraface/openvino/dominevo-auraface-r100.xml'), 131),
     },
   },
 ] as const
@@ -1110,18 +1110,18 @@ export const PLATE_DETECTION_MODELS: readonly ModelCatalogEntry[] = [
     postprocessor: 'yolo',
     formats: {
       onnx: {
-        url: hf('plateDetection/yolox-tiny-plate/onnx/camstack-yolox-tiny-plate.onnx'),
+        url: hf('plateDetection/yolox-tiny-plate/onnx/dominevo-yolox-tiny-plate.onnx'),
         sizeMB: 19.3,
       },
       coreml: {
-        url: hf('plateDetection/yolox-tiny-plate/coreml/camstack-yolox-tiny-plate.mlpackage'),
+        url: hf('plateDetection/yolox-tiny-plate/coreml/dominevo-yolox-tiny-plate.mlpackage'),
         sizeMB: 9.8,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
       openvino: ovFormat(
-        hf('plateDetection/yolox-tiny-plate/openvino/camstack-yolox-tiny-plate.xml'),
+        hf('plateDetection/yolox-tiny-plate/openvino/dominevo-yolox-tiny-plate.xml'),
         10,
       ),
       // The Coral build of THIS model (D710): Focus -> one 6x6/s2 Conv (the
@@ -1131,7 +1131,7 @@ export const PLATE_DETECTION_MODELS: readonly ModelCatalogEntry[] = [
       // integer int8, uint8 input at 1/255. All 274 ops on the TPU, 5.55 MiB
       // of parameters alone. scripts/build-yolox-plate-edgetpu.py.
       tflite: {
-        url: hf('plateDetection/yolox-tiny-plate/tflite/camstack-yolox-tiny-plate_edgetpu.tflite'),
+        url: hf('plateDetection/yolox-tiny-plate/tflite/dominevo-yolox-tiny-plate_edgetpu.tflite'),
         sizeMB: 6.9,
         runtimes: ['python'],
       },
@@ -1194,18 +1194,18 @@ export const PACKAGE_DETECTION_MODELS: readonly ModelCatalogEntry[] = [
     // coreml bundle 60_455_929 B. The previous 30s drove the bar to ~380%.
     formats: {
       onnx: {
-        url: hf('packageDetection/rfdetr-package/onnx/camstack-rfdetr-package.onnx'),
+        url: hf('packageDetection/rfdetr-package/onnx/dominevo-rfdetr-package.onnx'),
         sizeMB: 115,
       },
       coreml: {
-        url: hf('packageDetection/rfdetr-package/coreml/camstack-rfdetr-package.mlpackage'),
+        url: hf('packageDetection/rfdetr-package/coreml/dominevo-rfdetr-package.mlpackage'),
         sizeMB: 58,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
       openvino: ovFormat(
-        hf('packageDetection/rfdetr-package/openvino/camstack-rfdetr-package.xml'),
+        hf('packageDetection/rfdetr-package/openvino/dominevo-rfdetr-package.xml'),
         58,
       ),
     },
@@ -1262,11 +1262,11 @@ export const PLATE_OCR_MODELS: readonly ModelCatalogEntry[] = [
     // rescale head removed (see `scripts/build-plate-ocr-model.py`).
     formats: {
       onnx: {
-        url: hf('plateRecognition/cct-s-v2-global/onnx/camstack-cct-s-v2-global.onnx'),
+        url: hf('plateRecognition/cct-s-v2-global/onnx/dominevo-cct-s-v2-global.onnx'),
         sizeMB: 5.3,
       },
       coreml: {
-        url: hf('plateRecognition/cct-s-v2-global/coreml/camstack-cct-s-v2-global.mlpackage'),
+        url: hf('plateRecognition/cct-s-v2-global/coreml/dominevo-cct-s-v2-global.mlpackage'),
         sizeMB: 5.1,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
@@ -1278,7 +1278,7 @@ export const PLATE_OCR_MODELS: readonly ModelCatalogEntry[] = [
       // absorb — measured, it moved a marginal crop's weakest character by 0.16
       // and silenced a ground-truthed plate. The saving would have been 2.5 MB.
       openvino: ovFormat(
-        hf('plateRecognition/cct-s-v2-global/openvino/camstack-cct-s-v2-global.xml'),
+        hf('plateRecognition/cct-s-v2-global/openvino/dominevo-cct-s-v2-global.xml'),
         5.0,
       ),
     },
@@ -1468,17 +1468,17 @@ export const SEGMENTATION_REFINER_MODELS: readonly ModelCatalogEntry[] = [
     preprocessMode: 'resize',
     formats: {
       onnx: {
-        url: hf('segmentationRefiner/u2netp/onnx/camstack-u2netp.onnx'),
+        url: hf('segmentationRefiner/u2netp/onnx/dominevo-u2netp.onnx'),
         sizeMB: 5,
       },
       coreml: {
-        url: hf('segmentationRefiner/u2netp/coreml/camstack-u2netp.mlpackage'),
+        url: hf('segmentationRefiner/u2netp/coreml/dominevo-u2netp.mlpackage'),
         sizeMB: 3,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
         runtimes: ['python'],
       },
-      openvino: ovFormat(hf('segmentationRefiner/u2netp/openvino/camstack-u2netp.xml'), 2.5),
+      openvino: ovFormat(hf('segmentationRefiner/u2netp/openvino/dominevo-u2netp.xml'), 2.5),
     },
   },
 ] as const
@@ -1534,9 +1534,9 @@ export const CLIP_EMBEDDING_MODELS: readonly ModelCatalogEntry[] = [
     preprocessMode: 'resize',
     inputNormalization: 'none',
     formats: {
-      openvino: ovFormat(hf('clip/siglip2/openvino/camstack-siglip2-b16-224-vision.xml'), 186),
+      openvino: ovFormat(hf('clip/siglip2/openvino/dominevo-siglip2-b16-224-vision.xml'), 186),
       coreml: {
-        url: hf('clip/siglip2/coreml/camstack-siglip2-b16-224-vision.mlpackage'),
+        url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),
         sizeMB: 185,
         isDirectory: true,
         files: [...MLPACKAGE_FILES],
@@ -1565,17 +1565,17 @@ export const AUDIO_CLASSIFIER_MODELS: readonly ModelCatalogEntry[] = [
     // labels are declared here rather than next to a hand-built URL.
     extraFiles: [
       {
-        url: hf('audioClassification/yamnet/camstack-yamnet-labels.json'),
-        filename: 'camstack-yamnet-labels.json',
+        url: hf('audioClassification/yamnet/dominevo-yamnet-labels.json'),
+        filename: 'dominevo-yamnet-labels.json',
         sizeMB: 0.01,
       },
     ],
     formats: {
       onnx: {
-        url: hf('audioClassification/yamnet/onnx/camstack-yamnet.onnx'),
+        url: hf('audioClassification/yamnet/onnx/dominevo-yamnet.onnx'),
         sizeMB: 16.1,
       },
-      openvino: ovFormat(hf('audioClassification/yamnet/openvino/camstack-yamnet.xml'), 8.2),
+      openvino: ovFormat(hf('audioClassification/yamnet/openvino/dominevo-yamnet.xml'), 8.2),
       // No `coreml` entry on purpose: the one that was here pointed at the
       // ONNX file, which `coremltools` cannot load — a label, not a model.
       // A Mac runs `apple-soundanalysis` for audio (the analyzer's darwin

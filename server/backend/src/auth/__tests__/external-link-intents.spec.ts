@@ -21,11 +21,11 @@ describe('ExternalLinkIntents', () => {
 
   it('carries a native return target through (D801)', () => {
     const intents = new ExternalLinkIntents()
-    const handle = intents.create('u-alice', 'auth-oidc/a', 'camstack://auth-callback')
+    const handle = intents.create('u-alice', 'auth-oidc/a', 'dominevo://auth-callback')
     expect(intents.consume(handle)).toEqual({
       userId: 'u-alice',
       provider: 'auth-oidc/a',
-      returnTo: 'camstack://auth-callback',
+      returnTo: 'dominevo://auth-callback',
     })
   })
 

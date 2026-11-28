@@ -1,5 +1,5 @@
 ---
-name: camstack-docs
+name: dominevo-docs
 description: Keep Dominevo documentation true after a change — what is generated and must never be hand-edited, what prose to write, ADRs, and the docs check.
 ---
 
@@ -12,7 +12,7 @@ Anything derivable from the repository is **generated**. Your job is prose.
 | File | Derived from |
 | --- | --- |
 | `docs/reference/packages.md` | workspace manifests |
-| `docs/reference/addons.md` | `camstack.addons[]` |
+| `docs/reference/addons.md` | `dominevo.addons[]` |
 | `docs/reference/capabilities.md` | `*.cap.ts` |
 | `docs/reference/guards.md` | `scripts/check-*` + CI |
 | `docs/reference/subsystems.md` | `docs/subsystems.yaml` × workspace × frontmatter |

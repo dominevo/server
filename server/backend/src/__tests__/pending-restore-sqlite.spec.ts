@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyPendingRestore } from '../pending-restore.js'
 import { applySqliteRestore, planSqliteRestore, SQLITE_SNAPSHOT_SUFFIX } from '../sqlite-restore.js'
 
-const LIVE_REL = path.join('addons-data', 'sqlite-settings', 'camstack.db')
+const LIVE_REL = path.join('addons-data', 'sqlite-settings', 'dominevo.db')
 const EVENTS_REL = path.join('addons-data', 'sqlite-settings', 'events.db')
 const quiet = (): void => undefined
 
@@ -31,7 +31,7 @@ let dataDir = ''
 let stage = ''
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-restore-sqlite-'))
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-restore-sqlite-'))
   dataDir = path.join(root, 'data')
   stage = path.join(root, 'stage')
   fs.mkdirSync(path.join(dataDir, 'addons-data', 'sqlite-settings'), { recursive: true })
@@ -265,14 +265,14 @@ describe('applyPendingRestore — SQLite databases', () => {
     const live = path.join(dataDir, LIVE_REL)
     leaveCrashedLiveDatabase(live, 'old')
     const promised =
-      path.posix.join('addons-data', 'sqlite-settings', 'camstack.db') + DATABASE_SNAPSHOT_SUFFIX
+      path.posix.join('addons-data', 'sqlite-settings', 'dominevo.db') + DATABASE_SNAPSHOT_SUFFIX
     // The manifest first, as `createArchive` writes it; the snapshot it lists is absent.
     fs.writeFileSync(
-      path.join(stage, '.camstack-backup-manifest.json'),
+      path.join(stage, '.dominevo-backup-manifest.json'),
       JSON.stringify({ archiveVersion: 1, sqliteSnapshots: [{ snapshotPath: promised }] }),
     )
     fs.writeFileSync(path.join(stage, 'config.yaml'), 'cluster: restored\n')
-    scheduleRestore(await archiveOf(['.camstack-backup-manifest.json', 'config.yaml']))
+    scheduleRestore(await archiveOf(['.dominevo-backup-manifest.json', 'config.yaml']))
     const lines: string[] = []
 
     await applyPendingRestore(dataDir, (line) => lines.push(line))
@@ -287,16 +287,16 @@ describe('applyPendingRestore — SQLite databases', () => {
 
   it('names a promised database a partial restore chose to leave out — without calling it missing', async () => {
     const promised =
-      path.posix.join('addons-data', 'sqlite-settings', 'camstack.db') + DATABASE_SNAPSHOT_SUFFIX
+      path.posix.join('addons-data', 'sqlite-settings', 'dominevo.db') + DATABASE_SNAPSHOT_SUFFIX
     writeSnapshotDatabase(path.join(stage, LIVE_REL + DATABASE_SNAPSHOT_SUFFIX), 'new', 5)
     fs.writeFileSync(
-      path.join(stage, '.camstack-backup-manifest.json'),
+      path.join(stage, '.dominevo-backup-manifest.json'),
       JSON.stringify({ archiveVersion: 1, sqliteSnapshots: [{ snapshotPath: promised }] }),
     )
     fs.writeFileSync(path.join(stage, 'config.yaml'), 'cluster: restored\n')
     scheduleRestore(
       await archiveOf([
-        '.camstack-backup-manifest.json',
+        '.dominevo-backup-manifest.json',
         'config.yaml',
         LIVE_REL + DATABASE_SNAPSHOT_SUFFIX,
       ]),
@@ -319,7 +319,7 @@ describe('applyPendingRestore — SQLite databases', () => {
     applySqliteRestore(
       dataDir,
       planSqliteRestore([
-        path.posix.join('addons-data', 'sqlite-settings', 'camstack.db') + DATABASE_SNAPSHOT_SUFFIX,
+        path.posix.join('addons-data', 'sqlite-settings', 'dominevo.db') + DATABASE_SNAPSHOT_SUFFIX,
       ]),
       (line) => lines.push(line),
       () => {

@@ -21,7 +21,7 @@ import { hubPath } from '../../lib/mount'
 import i18n from '../../i18n/index'
 
 /** The data-plane route the hub proxies to addon-ai. Same origin as the admin
- *  UI, so the `camstack_session` cookie authenticates it. */
+ *  UI, so the `dominevo_session` cookie authenticates it. */
 export const TEST_CHAT_URL = hubPath('/addon/ai/test-chat')
 /** List / resume persisted conversations — same prefix, GET. */
 export const TEST_CHAT_CHATS_URL = hubPath('/addon/ai/test-chat/chats')

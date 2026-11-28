@@ -11,7 +11,7 @@ applies-to:
   - packages/addon-model-studio/src/bundle/**
   - packages/addon-post-analysis/src/pipeline-analytics/retrain/**
   - packages/types/src/retrain-review.ts
-  - hf/dominevo-trainer/camstack_train/dataset.py
+  - hf/dominevo-trainer/dominevo_train/dataset.py
 ---
 
 # Cloud training
@@ -54,7 +54,7 @@ planJob ──► startJob / startJobBatch ─► uploading ──► submitted 
              (refusals by name;           │ offerRetrainArchive      │ provider.getJob +      │ readResult, offerArtifact,
               batch = N sequential jobs)  │ → provider.uploadDataset │ listJobEvents (30 s)   │ sha256 vs result.json,
                                           │   (streamed, hashed)     │ cost / runtime caps    │ cleanupJob (dataset gone)
-                                          └ submitJob(job.json)      └ CAMSTACK_EVENT → stage, epoch series, log tail
+                                          └ submitJob(job.json)      └ DOMINEVO_EVENT → stage, epoch series, log tail
 ready ──Register──► registered ──Canary──► canary ──Rollback──► registered
   └─Discard──► discarded         (importModelBundle, distribute)
 any ──► failed{reason}   cancelling ──► cancelled   lost   expired (artefacts GC'd)
@@ -199,7 +199,7 @@ that cannot fetch a URL (the MCP frame tool reads track media, not this).
 ### Export → trainer
 
 `offerRetrainArchive` / `writeRetrainArchive` stream `annotations.json`
-(schema `camstack.retrain-export/v3`) + `frames/*.jpg`. The trainer converts
+(schema `dominevo.retrain-export/v3`) + `frames/*.jpg`. The trainer converts
 that archive to Ultralytics layout; evaluation prefers complete frames and
 treats `model_error` regions as expected false positives.
 
@@ -246,12 +246,12 @@ views) and `defaults` for the form.
 pydantic models (`hf/dominevo-trainer/schemas/*.schema.json`) are the two
 halves; `trainer-contract.spec.ts` pins them field for field.
 
-- `job.json` (`camstack.training/v1`): every field filled by the hub.
-- `result.json` (`camstack.training-result/v1`): status, metrics for baseline,
+- `job.json` (`dominevo.training/v1`): every field filled by the hub.
+- `result.json` (`dominevo.training-result/v1`): status, metrics for baseline,
   candidate and INT8 on the holdout, D739 floors, INT8 gate, files with sha256,
   the bundle's sha256, and a catalog draft the hub completes (labels, licence,
-  the base's D741 floors, `camstack-local://` URLs).
-- Progress: `CAMSTACK_EVENT {json}` lines on stdout.
+  the base's D741 floors, `dominevo-local://` URLs).
+- Progress: `DOMINEVO_EVENT {json}` lines on stdout.
 
 ## Modal
 
@@ -260,7 +260,7 @@ dataset, `job.json` and `out/`; a CPU staging sandbox streams the dataset in
 (no GPU billed during a home upload); one GPU sandbox runs the trainer, built
 from the trainer's Dockerfile at the pinned HF commit
 (`trainer-source.ts`); CPU collector sandboxes read results back; cleanup
-deletes the job Volume and never the shared `camstack-training-cache`. The
+deletes the job Volume and never the shared `dominevo-training-cache`. The
 `modal` SDK (0.11.0, exact) is imported only in `modal-sdk-gateway.ts`; the
 provider and the shared contract suite run against a recorded gateway.
 Credentials: a `password` field (keychain) per entry.

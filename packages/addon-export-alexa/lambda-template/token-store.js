@@ -1,7 +1,7 @@
 /**
  * Broker link store — one DynamoDB item per hub link (D753).
  *
- * Table `camstack-alexa-tokens` (name from `TOKENS_TABLE`), partition key
+ * Table `dominevo-alexa-tokens` (name from `TOKENS_TABLE`), partition key
  * `linkId` (S), TTL attribute `ttl` (epoch SECONDS), encrypted at rest (SSE,
  * KMS). An item is the Lambda's half of one hub's Alexa push grant:
  *

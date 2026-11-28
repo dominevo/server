@@ -179,7 +179,7 @@ describe('POST /auth/app/passkey/begin and /finish', () => {
     const res = await finish()
     expect(res.statusCode).toBe(200)
     expect(res.json<{ confirm: string }>().confirm).toMatch(/^confirm\?confirm=[A-Za-z0-9_-]+$/)
-    expect(String(res.headers['set-cookie'])).toMatch(/^camstack_app_confirm=.*HttpOnly/)
+    expect(String(res.headers['set-cookie'])).toMatch(/^dominevo_app_confirm=.*HttpOnly/)
     expect(handoffs.pendingCount).toBe(0)
     expect(confirmations.pendingCount).toBe(1)
   })
@@ -248,8 +248,8 @@ describe('POST /auth/app/passkey/begin and /finish', () => {
     expect(evil.statusCode).toBe(400)
     expect(evil.body).not.toContain('evil.example')
     expect(handoffs.pendingCount).toBe(0)
-    const dev = await confirm(await finish({ redirect: 'camstack.dev://auth-callback' }))
-    expect(dev).toMatch(/^camstack\.dev:\/\/auth-callback\?code=/)
+    const dev = await confirm(await finish({ redirect: 'dominevo.dev://auth-callback' }))
+    expect(dev).toMatch(/^dominevo\.dev:\/\/auth-callback\?code=/)
   })
 
   it('a finish without PKCE or state is a 400 and the provider is never asked', async () => {

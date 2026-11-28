@@ -35,7 +35,7 @@ function manager(overrides: Partial<ServiceManagerDeps> = {}) {
 describe('parseScState', () => {
   it('reads the SCM state out of sc.exe query', () => {
     expect(
-      parseScState('SERVICE_NAME: CamStackAgent\n        STATE              : 4  RUNNING'),
+      parseScState('SERVICE_NAME: DominevoAgent\n        STATE              : 4  RUNNING'),
     ).toBe('running')
     expect(parseScState('        STATE              : 1  STOPPED')).toBe('stopped')
     expect(parseScState('        STATE              : 2  START_PENDING')).toBe('transitioning')
@@ -124,7 +124,7 @@ describe('isUnderProtectedRoot', () => {
   const roots = ['C:\\Program Files', 'C:\\Program Files (x86)']
 
   it('is inside, whatever the case or the slash direction', () => {
-    expect(isUnderProtectedRoot('c:/program files/camstack/resources/node/node.exe', roots)).toBe(
+    expect(isUnderProtectedRoot('c:/program files/dominevo/resources/node/node.exe', roots)).toBe(
       true,
     )
     expect(isUnderProtectedRoot('C:\\PROGRAM FILES (X86)\\Dominevo\\node.exe', roots)).toBe(true)

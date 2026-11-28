@@ -85,7 +85,7 @@ describe('dominevo login persists the refresh token', () => {
   let home: string
   const realHome = process.env['HOME']
   beforeEach(() => {
-    home = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-login-'))
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-login-'))
     process.env['HOME'] = home
     requests.length = 0
   })
@@ -103,7 +103,7 @@ describe('dominevo login persists the refresh token', () => {
     })
     const login = requests.find((r) => r.url.includes('auth.login'))
     expect(JSON.parse(login?.body ?? '{}')['0'].json.refreshable).toBe(true)
-    const file = path.join(home, '.camstack', 'hub.example.test_4443.json')
+    const file = path.join(home, '.dominevo', 'hub.example.test_4443.json')
     const saved: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
     expect(saved).toMatchObject({
       token: 'aaa.bbb.ccc',

@@ -1,7 +1,7 @@
-import type { CamStackColorTokens, CamStackTheme } from './types'
+import type { DominevoColorTokens, DominevoTheme } from './types'
 import { camelToKebab } from './theme-to-css'
 
-function colorDeclarations(colors: CamStackColorTokens): string {
+function colorDeclarations(colors: DominevoColorTokens): string {
   return Object.entries(colors)
     .filter(([key]) => key !== 'provider')
     .map(([key, value]) => `--color-${camelToKebab(key)}:${String(value)}`)
@@ -22,7 +22,7 @@ function scaleDeclarations(prefix: string, scale: Readonly<Record<string, number
  * UI's tokens reads the same names. For pages with no CSS toolchain, such as
  * the hub's standalone server-rendered pages.
  */
-export function themeToRootCss(theme: CamStackTheme): string {
+export function themeToRootCss(theme: DominevoTheme): string {
   const shared = [
     scaleDeclarations('spacing', theme.spacing),
     scaleDeclarations('radius', theme.radius),

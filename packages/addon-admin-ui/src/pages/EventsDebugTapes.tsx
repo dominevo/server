@@ -65,7 +65,7 @@ import {
 } from './events-debug-tapes.helpers'
 import { Trans, useTranslation } from 'react-i18next'
 
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 function useCallAction(): CallAction {
   const system = useSystem()

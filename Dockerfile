@@ -277,7 +277,7 @@ else
 fi
 
 SEED_VERSION="$(cat /opt/dominevo-seed-version 2>/dev/null || echo unknown)"
-RECORDED_VERSION="$(cat "$DATA_DIR/.camstack-seed-version" 2>/dev/null || echo none)"
+RECORDED_VERSION="$(cat "$DATA_DIR/.dominevo-seed-version" 2>/dev/null || echo none)"
 
 # THE FRAMEWORK FALLBACK — recreated only when the closure is BROKEN.
 #
@@ -324,7 +324,7 @@ if [ "$NEED_FRAMEWORK" = 1 ]; then
     [ -d "$src" ] || { echo "[entrypoint] FALLBACK FATAL: $src missing from the baked seed"; exit 1; }
     cp -a "$src" "$FRAMEWORK_DIR/node_modules/@dominevo/"
   done
-  printf '%s' "$SEED_VERSION" > "$DATA_DIR/.camstack-seed-version"
+  printf '%s' "$SEED_VERSION" > "$DATA_DIR/.dominevo-seed-version"
   # ONLY this boot resolves from the seeded tree. A healthy boot never exports
   # these, so a leftover /data/framework is off NODE_PATH and the single-copy
   # sweep may remove it.
@@ -655,8 +655,8 @@ ENV LIBVA_DRIVER_NAME=iHD
 # no nvcc, no headers.
 FROM runtime-common AS nvidia
 LABEL org.opencontainers.image.variant="nvidia" \
-      io.camstack.cuda="12.8" io.camstack.cudnn="9" \
-      io.camstack.onnxruntime-gpu=">=1.21,<1.27"
+      io.dominevo.cuda="12.8" io.dominevo.cudnn="9" \
+      io.dominevo.onnxruntime-gpu=">=1.21,<1.27"
 ARG CUDA_KEYRING_URL=https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
 RUN curl -fsSL -o /tmp/cuda-keyring.deb "${CUDA_KEYRING_URL}" && \
     dpkg -i /tmp/cuda-keyring.deb && rm /tmp/cuda-keyring.deb && \
@@ -696,8 +696,8 @@ ENV NVIDIA_VISIBLE_DEVICES=all \
 # UNVERIFIED on hardware: see docs/architecture/deploying.md.
 FROM runtime-common AS nvidia-legacy
 LABEL org.opencontainers.image.variant="nvidia-legacy" \
-      io.camstack.cuda="11.8" io.camstack.cudnn="8" \
-      io.camstack.onnxruntime-gpu="==1.18.*"
+      io.dominevo.cuda="11.8" io.dominevo.cudnn="8" \
+      io.dominevo.onnxruntime-gpu="==1.18.*"
 ARG CUDA_KEYRING_URL=https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
 RUN curl -fsSL -o /tmp/cuda-keyring.deb "${CUDA_KEYRING_URL}" && \
     dpkg -i /tmp/cuda-keyring.deb && rm /tmp/cuda-keyring.deb && \

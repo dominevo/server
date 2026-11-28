@@ -63,7 +63,7 @@
  * configuration that lives somewhere else. The operator put it exactly:
  * *"non è affatto necessario lo stato di abilitato o meno delle sources. Loro
  * vivono lì, ad esempio hksv c'è se la camera è esportata su homekit, reolink
- * la dà di suo così come il camstack."* [the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it on its own, as does camstack.] HKSV is there if the camera is
+ * la dà di suo così come il dominevo."* [the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it on its own, as does dominevo.] HKSV is there if the camera is
  * exported to HomeKit; the Reolink source is there because Reolink is that
  * camera's provider; Dominevo's is always there. None of that is a decision to
  * make in a clips list, so this surface offers no switch and writes no

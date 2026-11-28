@@ -44,7 +44,7 @@ export interface FaceInfo {
   readonly base64?: string
   /**
    * The crop as a data-plane URL for `<img src>` — `access: 'authenticated'`,
-   * so the `camstack_session` cookie the auth context establishes carries it
+   * so the `dominevo_session` cookie the auth context establishes carries it
    * and no Bearer header (hence no fetch+blob dance) is needed.
    *
    * Preferred over `base64`: 500 inline crops are ~2.87 MiB re-sent on every

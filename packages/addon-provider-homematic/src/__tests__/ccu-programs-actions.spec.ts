@@ -23,7 +23,7 @@ function keyDevice() {
   })
 }
 
-const CAMSTACK: HmProgram = {
+const DOMINEVO: HmProgram = {
   id: '42',
   name: PROGRAM_NAME,
   isActive: true,
@@ -72,7 +72,7 @@ describe('listCcuPrograms key references', () => {
     expect(keyProgramReferences).toHaveBeenCalledTimes(1)
     expect(keyProgramReferences).toHaveBeenCalledWith([`${KEY}:1`, `${KEY}:2`])
     expect(out.keyReferencesUnreadable).toBeUndefined()
-    expect(out.programs[0]?.createdByCamstack).toBe(false)
+    expect(out.programs[0]?.createdByDominevo).toBe(false)
     expect(out.programs[0]?.channels).toEqual([
       { address: `${KEY}:1`, channelName: 'Sinistra', deviceName: 'Pulsante bagno', deviceId: 7 },
     ])
@@ -116,7 +116,7 @@ describe('listCcuPrograms', () => {
     })
     const { deps } = fakeDeps({
       devices: () => [keyDevice()],
-      programs: () => [CAMSTACK, NIGHT, EPOCH],
+      programs: () => [DOMINEVO, NIGHT, EPOCH],
       getKeyEventProgram,
     })
     const handlers = buildCcuProgramHandlers({
@@ -134,7 +134,7 @@ describe('listCcuPrograms', () => {
         active: true,
         internal: false,
         lastRunMs: Date.parse('2026-11-13T21:04:00'),
-        createdByCamstack: true,
+        createdByDominevo: true,
         channels: [
           {
             address: `${KEY}:1`,
@@ -150,7 +150,7 @@ describe('listCcuPrograms', () => {
         active: false,
         internal: false,
         lastRunMs: null,
-        createdByCamstack: false,
+        createdByDominevo: false,
         channels: [],
       },
       {
@@ -159,7 +159,7 @@ describe('listCcuPrograms', () => {
         active: true,
         internal: true,
         lastRunMs: null,
-        createdByCamstack: false,
+        createdByDominevo: false,
         channels: [],
       },
     ])
@@ -198,7 +198,7 @@ describe('program writes', () => {
     const changed = vi.fn()
     const { deps, logger } = fakeDeps({
       devices: () => [keyDevice()],
-      programs: () => [CAMSTACK],
+      programs: () => [DOMINEVO],
       getKeyEventProgram: async () => ({ programId: '42', channelAddresses: [`${KEY}:1`] }),
       runProgram,
       setProgramActive,

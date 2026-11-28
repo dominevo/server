@@ -15,7 +15,7 @@ describe('YOLO26 @320/@256 CoreML packages', () => {
   it.each(REDUCED)('%s keeps its original CoreML file name (replaced in place)', (id) => {
     const entry = OBJECT_DETECTION_MODELS.find((m) => m.id === id)
     expect(entry?.formats.coreml?.url).toMatch(
-      new RegExp(`/objectDetection/yolo26/coreml/camstack-${id}\\.mlpackage$`),
+      new RegExp(`/objectDetection/yolo26/coreml/dominevo-${id}\\.mlpackage$`),
     )
   })
 

@@ -1406,7 +1406,7 @@ const UNRESOLVED_HINT_LIMIT = 40
 /**
  * Explain a `(addonId, action)` that did not resolve, by NAMING what does.
  *
- * `addons.custom` keys on the MANIFEST addon id (`camstack.addons[].id`), which
+ * `addons.custom` keys on the MANIFEST addon id (`dominevo.addons[].id`), which
  * is routinely not the npm package name — `@dominevo/addon-post-analysis` ships
  * `pipeline-analytics` and `embedding-encoder`, and neither is the package. A
  * bare "has no custom action X" is then indistinguishable from "the addon is

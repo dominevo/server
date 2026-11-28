@@ -299,7 +299,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
         await this.ctx.deps.installPythonRequirements(path.join(pythonDir, 'requirements.txt'))
       },
       downloadOnnx: async (url: string, destDir: string, modelId: string) => {
-        const filename = `camstack-${modelId}.onnx`
+        const filename = `dominevo-${modelId}.onnx`
         const destPath = path.join(destDir, filename)
         return downloadFile(url, destPath)
       },
@@ -559,7 +559,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
    * Build (once) the upload store, anchored at this node's writable data root:
    * staging under `<dataDir>/model-uploads`, commits into the SHARED
    * `<nodeDataDir>/models` — the same directory every inference addon loads
-   * from, which is what makes the `camstack-local://` URL convention resolve.
+   * from, which is what makes the `dominevo-local://` URL convention resolve.
    */
   private async getUploadStore(): Promise<ModelUploadStore> {
     if (this.uploadStore) return this.uploadStore
@@ -671,7 +671,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
       return { ok: true, sha256: '', bytes }
     }
 
-    // camstack-local:// — artifact must already live on hub; push via distributor.
+    // dominevo-local:// — artifact must already live on hub; push via distributor.
     const res = await api.modelDistributor.distributeModel.mutate({
       targetNodeId: input.nodeId,
       modelId: input.modelId,
@@ -1345,7 +1345,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
       if (anyDeleted) deletedNodes.push(nodeId)
     }
 
-    // Hub-local wipe even if the executor path missed (camstack-local basename).
+    // Hub-local wipe even if the executor path missed (dominevo-local basename).
     try {
       const modelsDir = await resolveModelsDir(this.ctx.nodeDataDir)
       for (const format of formats) {

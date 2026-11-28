@@ -35,7 +35,7 @@ export default defineFixtures({
         id: 'tailnet',
         name: 'Tailnet',
         configured: true,
-        formValues: { authKey: SET, hostname: 'camstack-hub' },
+        formValues: { authKey: SET, hostname: 'dominevo-hub' },
       },
     ],
     'mut:integrationInstances.updateInstance': { ok: true },
@@ -43,15 +43,15 @@ export default defineFixtures({
     'meshNetwork.getStatus': {
       joined: true,
       meshIp: '100.64.0.7',
-      magicDnsHostname: 'camstack-hub.tail1234.ts.net',
+      magicDnsHostname: 'dominevo-hub.tail1234.ts.net',
       peerCount: 2,
       endpoints: [
         {
           id: 'mesh',
           label: 'Mesh',
-          url: 'https://camstack-hub.tail1234.ts.net',
+          url: 'https://dominevo-hub.tail1234.ts.net',
           scope: 'mesh',
-          hostname: 'camstack-hub.tail1234.ts.net',
+          hostname: 'dominevo-hub.tail1234.ts.net',
           port: 443,
           protocol: 'https',
         },

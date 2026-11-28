@@ -87,7 +87,7 @@ export async function realHarness(
   wrapRunner: (door: ISettingsStoreProvider) => ISettingsStoreProvider = (d) => d,
 ): Promise<ContractHarness> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'device-settings-contract-'))
-  const backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  const backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await backend.initialize()
   const door = wrap(createDataStoreDispatch(() => [backend]))
   return {

@@ -27,20 +27,20 @@ export interface HostProbe {
 }
 
 export interface McpContext {
-  /** The running `camstack` CLI version. */
+  /** The running `dominevo` CLI version. */
   readonly cliVersion: string
   readonly hub: HubProvider
   readonly gate: MutationGate
   readonly fetch: FetchFn
   /** Streams a hub data-plane path to a file; absent means the real HTTP downloader. */
   readonly downloader?: (connection: HubConnection) => HubDownloader
-  /** Where exports land; absent means `~/.camstack/exports`. */
+  /** Where exports land; absent means `~/.dominevo/exports`. */
   readonly exportDir?: string
   /** The onboarding manifest; absent means the snapshot bundled in this CLI. */
   readonly manifest?: ManifestProvider
   /** Absent means the real machine. */
   readonly host?: HostProbe
-  /** Absent means `~/.camstack/onboarding.json`. */
+  /** Absent means `~/.dominevo/onboarding.json`. */
   readonly onboardingState?: OnboardingStateStore
   /** The names of the tools this server registered; absent means not known. */
   readonly registeredTools?: () => Promise<ReadonlySet<string>>

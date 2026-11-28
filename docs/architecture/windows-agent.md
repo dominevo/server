@@ -60,7 +60,7 @@ How it is installed: one UAC-elevated, `-EncodedCommand` PowerShell. The XML
 travels inside the script (not as a temp file someone could swap), the service
 directory and the service data directory are locked to Administrators + SYSTEM
 *before* anything is written, and the outcome is logged to
-`%ProgramData%\CamStack\service-last-action.log` so a failure can be explained.
+`%ProgramData%\Dominevo\service-last-action.log` so a failure can be explained.
 
 Rules it enforces (a service runs as SYSTEM, so it must not run code a user can
 write):
@@ -68,7 +68,7 @@ write):
 - **Installed for all users only.** The NSIS installer defaults to per-user
   (`%LOCALAPPDATA%`); the toggle refuses to install unless the app lives under
   `Program Files`, and says "reinstall choosing *Install for all users*".
-- **Its own data dir**, `%ProgramData%\CamStack\agent-data` (admin-only),
+- **Its own data dir**, `%ProgramData%\Dominevo\agent-data` (admin-only),
   seeded with the user's `agent.json` only. The user's data dir holds the addons
   the node executes and is user-writable. **Consequence:** while the service is
   on, changing the hub address or secret in the setup window changes the user's
@@ -89,7 +89,7 @@ write):
    no secret (D857): the hub pairs the agent (Cluster → Nodes, "Agents found on the network", the same six digits on
    both screens).
 4. Optional: tray → *Run as Windows service*, accept UAC. Check
-   `Get-Service CamStackAgent` and `%ProgramData%\CamStack\service\logs`.
+   `Get-Service DominevoAgent` and `%ProgramData%\Dominevo\service\logs`.
 5. Remove: tray → untick the same item (UAC again), then uninstall normally.
 
 ## Verified, and not

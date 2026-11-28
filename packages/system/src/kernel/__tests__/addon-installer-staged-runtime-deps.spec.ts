@@ -2,7 +2,7 @@
  * AddonInstaller.applyUpdateFromStaged — runtime-dependency install.
  *
  * `installFromTgz` (the `dominevo deploy` / upload path) installs an addon's
- * declared `camstack.runtimeDependencies` into the tree before swapping it in.
+ * declared `dominevo.runtimeDependencies` into the tree before swapping it in.
  * The OTA staged-swap path did NOT: it moved the staged dir into place and
  * stopped, so ANY addon declaring runtime deps was broken by its first OTA
  * update — the dist landed with no `node_modules`, every load threw
@@ -72,7 +72,7 @@ const PKG = '@dominevo/addon-remote-storage'
 interface StagedFixture {
   /** `dependencies` as authored in the published package.json. */
   readonly dependencies?: Record<string, string>
-  /** `camstack.runtimeDependencies` — the ONLY deps that survive the strip. */
+  /** `dominevo.runtimeDependencies` — the ONLY deps that survive the strip. */
   readonly runtimeDependencies?: readonly string[]
 }
 
@@ -93,7 +93,7 @@ describe('AddonInstaller.applyUpdateFromStaged — runtime dependencies', () => 
         name: PKG,
         version: '1.0.1',
         ...(fixture.dependencies ? { dependencies: fixture.dependencies } : {}),
-        camstack: {
+        dominevo: {
           ...(fixture.runtimeDependencies
             ? { runtimeDependencies: [...fixture.runtimeDependencies] }
             : {}),
@@ -116,7 +116,7 @@ describe('AddonInstaller.applyUpdateFromStaged — runtime dependencies', () => 
     npmMock.calls = []
     npmMock.onInstall = () => {}
     logs = []
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-staged-deps-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-staged-deps-'))
     addonsDir = path.join(tmpRoot, 'addons')
     stagingDir = path.join(tmpRoot, 'staging')
     fs.mkdirSync(addonsDir, { recursive: true })

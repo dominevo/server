@@ -57,7 +57,7 @@ const CAMERA: CatalogDevice = {
 describe('every stream of the camera', () => {
   /**
    * The operator's request, and the measurement behind it: on 2026-08-14
-   * the live Home Assistant carried TWO `camstack` camera entities for two
+   * the live Home Assistant carried TWO `dominevo` camera entities for two
    * exported cameras while the hub announced twelve components. Nothing
    * drops a stream here.
    */
@@ -85,7 +85,7 @@ describe('every stream of the camera', () => {
 
   /**
    * The adaptive stream is the component's OWN entity — it negotiates no
-   * target and it carries `camstack_<deviceId>_camera`, which the component
+   * target and it carries `dominevo_<deviceId>_camera`, which the component
    * composes itself from the export membership. Announcing a component for
    * it would claim that `unique_id` a second time, and Home Assistant drops
    * the loser of that race with a "does not generate unique IDs" error.
@@ -93,7 +93,7 @@ describe('every stream of the camera', () => {
    *
    * The literal below is the hub half of the collision: the component
    * prefixes an announced `unique_id` with its DOMAIN, so an announced
-   * `101_camera` and the membership entity's `camstack_101_camera` are the
+   * `101_camera` and the membership entity's `dominevo_101_camera` are the
    * same registry key. Pinned on the component side by
    * `tests/test_entities.py::test_the_camera_entity_keeps_its_own_unique_id`.
    */
@@ -160,7 +160,7 @@ describe('the component contract', () => {
   /**
    * The defect this module was rewritten for. Twelve components carrying an
    * RTSP url on a `state_topic` produced zero entities, because
-   * `custom_components/camstack/camera.py` negotiates native WebRTC and has
+   * `custom_components/dominevo/camera.py` negotiates native WebRTC and has
    * never read a url. The target is what it can act on.
    */
   it('carries the WebRTC target the component hands back to handleOffer', () => {

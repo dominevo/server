@@ -1,6 +1,6 @@
 # AI
 
-AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and camstack-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.
+AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.
 
 <!-- readme:generated:start (derived from the manifest; edit outside this block) -->
 

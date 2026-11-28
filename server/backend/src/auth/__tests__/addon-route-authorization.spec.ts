@@ -151,7 +151,7 @@ describe('addon routes authorize through the one verifier and the one scope matc
     const verdict = authorizeAddonRoute(principal?.scopes ?? [], PLANE_GRID)
     expect(verdict).toEqual({
       ok: true,
-      shareHeaders: { 'x-camstack-share-kind': 'grid-view', 'x-camstack-share-devices': '5,6' },
+      shareHeaders: { 'x-dominevo-share-kind': 'grid-view', 'x-dominevo-share-devices': '5,6' },
     })
   })
 })

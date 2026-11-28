@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from camstack_train._vendor import PIPELINE_PYTHON, ensure_pipeline_on_path
+from dominevo_train._vendor import PIPELINE_PYTHON, ensure_pipeline_on_path
 
 
 def test_harness_resolves_the_vendored_pool():
     ensure_pipeline_on_path()
-    from camstack_train._vendor.camstack_eval.pipeline import _pipeline
+    from dominevo_train._vendor.dominevo_eval.pipeline import _pipeline
 
     pool, postprocessors = _pipeline()
     assert Path(pool.__file__).resolve().parent == PIPELINE_PYTHON

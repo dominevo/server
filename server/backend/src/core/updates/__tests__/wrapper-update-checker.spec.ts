@@ -1,7 +1,7 @@
 /**
  * The fifth sweep target: is the SHELL behind the release contract?
  *
- * The 2026-08-02 hub ran `camstack-server:intel-1.1.74` — 13 days old, from a
+ * The 2026-08-02 hub ran `dominevo-server:intel-1.1.74` — 13 days old, from a
  * repository that had been renamed and received no builds — while
  * `runningVersion` was perfectly current because `applyServerUpdate` swaps the
  * data-root and never touches the image. Every existing surface said "up to

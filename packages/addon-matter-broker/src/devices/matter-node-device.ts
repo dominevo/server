@@ -18,7 +18,7 @@ import {
 import { matterNodes } from '../matter-gateway.js'
 import { matterMesh } from '../matter-mesh.js'
 import { endpointsEqual, mappableEndpoints } from '../matter-node-reconcile.js'
-import { endpointLabel, mapMatterEndpointToCamStack } from '../matter-cluster-mapping.js'
+import { endpointLabel, mapMatterEndpointToDominevo } from '../matter-cluster-mapping.js'
 import { MatterEndpointDevice } from './matter-endpoint-device.js'
 
 /** One endpoint entry persisted on the node container — drives a child spawn. */
@@ -156,7 +156,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   private derivedChildren(): AccessoryChildSpec[] {
     const specs: AccessoryChildSpec[] = []
     for (const endpoint of this.config.values.endpoints) {
-      const mapping = mapMatterEndpointToCamStack(endpoint.clusterIds, {
+      const mapping = mapMatterEndpointToDominevo(endpoint.clusterIds, {
         deviceTypeIds: endpoint.deviceTypeIds,
         attributes: endpoint.attributes,
       })

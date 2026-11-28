@@ -12,7 +12,7 @@ interface ManifestAddonEntry {
   readonly execution?: ManifestExecution
 }
 interface PackageManifest {
-  readonly camstack?: { readonly addons?: readonly ManifestAddonEntry[] }
+  readonly dominevo?: { readonly addons?: readonly ManifestAddonEntry[] }
 }
 
 /**
@@ -34,7 +34,7 @@ describe('pipeline-analytics manifest heap class', () => {
   ) as PackageManifest
 
   it('declares heapProfile heavy — it is a store engine, not a control-plane addon', () => {
-    const entry = manifest.camstack?.addons?.find((a) => a.id === 'pipeline-analytics')
+    const entry = manifest.dominevo?.addons?.find((a) => a.id === 'pipeline-analytics')
     expect(entry).toBeDefined()
     expect(entry?.execution?.heapProfile).toBe('heavy')
   })
@@ -44,7 +44,7 @@ describe('pipeline-analytics manifest heap class', () => {
     // where a flat cap turned a stall backlog into a fatal. Analytics is not
     // on the frame path; its working set fits comfortably under the class
     // default, and the ceiling is the guard against a real leak.
-    const entry = manifest.camstack?.addons?.find((a) => a.id === 'pipeline-analytics')
+    const entry = manifest.dominevo?.addons?.find((a) => a.id === 'pipeline-analytics')
     expect(entry?.execution?.maxOldSpaceMb).toBeUndefined()
   })
 
@@ -68,7 +68,7 @@ describe('pipeline-analytics manifest heap class', () => {
    * took the host down.
    */
   it('declares a 2048MB RSS budget — the ceiling above cannot see what killed it', () => {
-    const entry = manifest.camstack?.addons?.find((a) => a.id === 'pipeline-analytics')
+    const entry = manifest.dominevo?.addons?.find((a) => a.id === 'pipeline-analytics')
     expect(entry?.execution?.rssBudgetMb).toBe(2048)
   })
 })

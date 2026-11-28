@@ -39,7 +39,7 @@ afterEach(async () => {
 async function openBackend(): Promise<SqliteSettingsBackend> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'auto-pk-'))
   tmpDirs.push(dir)
-  const b = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+  const b = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
   await b.initialize()
   return b
 }

@@ -8,14 +8,14 @@ import { GroupedModelSelector } from './grouped-model-selector'
 export type ModelOption = PipelineAddonSchema['models'][number]
 
 const PROVIDER_LABEL: Readonly<Record<ModelProviderId, string>> = {
-  camstack: 'Dominevo',
+  dominevo: 'Dominevo',
   frigate: 'plus catalog',
   scrypted: 'plugin catalog',
   custom: 'Custom',
 }
 
 function providerOf(model: ModelOption): ModelProviderId {
-  return model.provider ?? 'camstack'
+  return model.provider ?? 'dominevo'
 }
 
 /**
@@ -66,7 +66,7 @@ export function ModelPicker({
 
   const defaultProvider: ModelProviderId =
     pinnedProvider ??
-    (presentProviders.includes('camstack') ? 'camstack' : (presentProviders[0] ?? 'camstack'))
+    (presentProviders.includes('dominevo') ? 'dominevo' : (presentProviders[0] ?? 'dominevo'))
 
   const [provider, setProvider] = useState<ModelProviderId>(defaultProvider)
   useEffect(() => {

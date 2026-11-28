@@ -49,7 +49,7 @@ describe('storage-admin and reads that never create a table', () => {
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storage-admin-'))
-    backend = new SqliteSettingsBackend(path.join(dir, 'camstack.db'))
+    backend = new SqliteSettingsBackend(path.join(dir, 'dominevo.db'))
     await backend.initialize()
     admin = new StorageAdminProvider(backend, silentLogger(), NO_RECORDS, NO_AUDIT)
   })

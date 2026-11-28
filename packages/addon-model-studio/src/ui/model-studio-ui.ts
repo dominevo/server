@@ -337,7 +337,7 @@ function catalogFormatEntries(
  * entries (so a downloaded plugin catalog model is visible next to plus catalog). Same
  * `family` across providers must NOT merge chips — plugin catalog YOLOv9 used to
  * fold into the Dominevo YOLOv9 card while plus catalog's `ssdlite-mobiledet`
- * stayed visible as its own card. Non-camstack groups are namespaced
+ * stayed visible as its own card. Non-dominevo groups are namespaced
  * (`<provider>:<family>`) so each provider keeps a separate card; the tab then
  * sections by `provider`.
  */
@@ -347,7 +347,7 @@ export function catalogSeedsFromSchema(schema: CatalogSchemaLike): readonly Cata
     for (const addon of slot.addons) {
       for (const model of addon.models) {
         if (model.legacy === true) continue
-        const provider = model.provider ?? 'camstack'
+        const provider = model.provider ?? 'dominevo'
         seeds.push({
           provider,
           stepId: addon.id,
@@ -380,19 +380,19 @@ export function catalogGroupForProvider(
   group: ModelVariantGroup | undefined,
 ): ModelVariantGroup | undefined {
   if (group === undefined) return undefined
-  if (provider === 'camstack') return group
+  if (provider === 'dominevo') return group
   return { ...group, family: `${provider}:${group.family}` }
 }
 
 const PROVIDER_SECTION_LABEL: Readonly<Record<ModelProviderId, string>> = {
-  camstack: 'Dominevo',
+  dominevo: 'Dominevo',
   scrypted: 'plugin catalog',
   frigate: 'plus catalog',
   custom: 'Custom',
 }
 
 const PROVIDER_SECTION_ORDER: readonly ModelProviderId[] = [
-  'camstack',
+  'dominevo',
   'scrypted',
   'frigate',
   'custom',

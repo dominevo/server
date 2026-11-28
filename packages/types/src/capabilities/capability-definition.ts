@@ -801,7 +801,7 @@ export type CapabilityPowerHint = PowerHintField | PowerHintMethods | PowerHintM
  *
  * Settings are NOT part of the capability definition — they belong to
  * the addon implementation. Each addon defines its own settings schema
- * via ICamstackAddon.getConfigSchema(), stored per-addon with optional
+ * via IDominevoAddon.getConfigSchema(), stored per-addon with optional
  * per-device overrides.
  */
 export interface CapabilityDefinition<

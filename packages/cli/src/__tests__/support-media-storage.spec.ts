@@ -9,7 +9,7 @@ const loc = (id: string, over: object = {}): object => ({
   type: id.split(':')[0],
   displayName: id,
   providerId: 'filesystem-storage',
-  config: { basePath: `/mnt/user/appdata/camstack/${id.replace(':', '-')}` },
+  config: { basePath: `/mnt/user/appdata/dominevo/${id.replace(':', '-')}` },
   nodeId: 'hub',
   isSystem: false,
   enabled: true,
@@ -303,7 +303,7 @@ describe('media_storage_check', () => {
   it('shows every root-bearing key masked and never a credential or host', () => {
     expect(
       rootsOf({
-        basePath: '/mnt/user/appdata/camstack/events',
+        basePath: '/mnt/user/appdata/dominevo/events',
         rootPath: '\\\\nas\\share\\cams\\events',
         url: 'https://u:pw@nas.example.com/x',
         bucket: 'my-bucket',
@@ -318,7 +318,7 @@ describe('media_storage_check', () => {
   })
 
   it('masks paths: unix, UNC, scheme-less credentials, short ones', () => {
-    expect(maskPath('/mnt/user/appdata/camstack/events')).toBe('/mnt/…/events')
+    expect(maskPath('/mnt/user/appdata/dominevo/events')).toBe('/mnt/…/events')
     expect(maskPath('/data/events')).toBe('/data/…')
     expect(maskPath('/data')).toBe('/data')
     expect(maskPath('bob-private/cams/events')).toBe('…/events')

@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceRole, DeviceType } from '@dominevo/types'
-import { mapHaEntityToCamStack, inferParentDeviceType } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo, inferParentDeviceType } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — humidifier', () => {
   it('humidifier.* → DeviceType.Humidifier, capabilities: [humidifier]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'humidifier', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'humidifier', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Humidifier)
     expect(m?.role).toBeNull()
@@ -15,7 +15,7 @@ describe('ha-domain-mapping — humidifier', () => {
 
 describe('ha-domain-mapping — water_heater', () => {
   it('water_heater.* → DeviceType.WaterHeater, capabilities: [water-heater]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'water_heater', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'water_heater', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.WaterHeater)
     expect(m?.role).toBeNull()
@@ -26,7 +26,7 @@ describe('ha-domain-mapping — water_heater', () => {
 
 describe('ha-domain-mapping — climate-family parent-type priority', () => {
   it('a humidifier-only device infers DeviceType.Humidifier', () => {
-    const humidifier = mapHaEntityToCamStack({
+    const humidifier = mapHaEntityToDominevo({
       domain: 'humidifier',
       deviceClass: null,
       attributes: {},
@@ -35,13 +35,13 @@ describe('ha-domain-mapping — climate-family parent-type priority', () => {
   })
 
   it('a water_heater-only device infers DeviceType.WaterHeater', () => {
-    const wh = mapHaEntityToCamStack({ domain: 'water_heater', deviceClass: null, attributes: {} })
+    const wh = mapHaEntityToDominevo({ domain: 'water_heater', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([wh])).toBe(DeviceType.WaterHeater)
   })
 
   it('a device with both climate + humidifier infers Climate (Climate precedes Humidifier)', () => {
-    const climate = mapHaEntityToCamStack({ domain: 'climate', deviceClass: null, attributes: {} })
-    const humidifier = mapHaEntityToCamStack({
+    const climate = mapHaEntityToDominevo({ domain: 'climate', deviceClass: null, attributes: {} })
+    const humidifier = mapHaEntityToDominevo({
       domain: 'humidifier',
       deviceClass: null,
       attributes: {},
@@ -51,24 +51,24 @@ describe('ha-domain-mapping — climate-family parent-type priority', () => {
   })
 
   it('humidifier precedes water_heater when a device owns both', () => {
-    const humidifier = mapHaEntityToCamStack({
+    const humidifier = mapHaEntityToDominevo({
       domain: 'humidifier',
       deviceClass: null,
       attributes: {},
     })
-    const wh = mapHaEntityToCamStack({ domain: 'water_heater', deviceClass: null, attributes: {} })
+    const wh = mapHaEntityToDominevo({ domain: 'water_heater', deviceClass: null, attributes: {} })
     expect(inferParentDeviceType([wh, humidifier])).toBe(DeviceType.Humidifier)
     expect(inferParentDeviceType([humidifier, wh])).toBe(DeviceType.Humidifier)
   })
 
   it('both outrank a sensor-only sibling', () => {
-    const humidifier = mapHaEntityToCamStack({
+    const humidifier = mapHaEntityToDominevo({
       domain: 'humidifier',
       deviceClass: null,
       attributes: {},
     })
-    const wh = mapHaEntityToCamStack({ domain: 'water_heater', deviceClass: null, attributes: {} })
-    const sensor = mapHaEntityToCamStack({
+    const wh = mapHaEntityToDominevo({ domain: 'water_heater', deviceClass: null, attributes: {} })
+    const sensor = mapHaEntityToDominevo({
       domain: 'sensor',
       deviceClass: 'temperature',
       attributes: {},
@@ -81,7 +81,7 @@ describe('ha-domain-mapping — climate-family parent-type priority', () => {
 // D1033 — a climate entity is a Climate device; the role says which thing it is.
 describe('ha-domain-mapping — climate role', () => {
   const climate = (attributes: Record<string, unknown>) =>
-    mapHaEntityToCamStack({ domain: 'climate', deviceClass: null, attributes })
+    mapHaEntityToDominevo({ domain: 'climate', deviceClass: null, attributes })
 
   it('a heating-only entity is a climate thermostat', () => {
     const m = climate({ hvac_modes: ['off', 'heat', 'auto'] })

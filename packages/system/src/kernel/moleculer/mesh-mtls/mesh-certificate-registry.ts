@@ -482,7 +482,7 @@ export class MeshCertificateRegistry {
   }
 }
 
-const SLOT = Symbol.for('camstack.mesh.certificate-registry')
+const SLOT = Symbol.for('dominevo.mesh.certificate-registry')
 
 export function setProcessMeshCertificateRegistry(registry: MeshCertificateRegistry | null): void {
   if (registry === null) Reflect.deleteProperty(globalThis, SLOT)

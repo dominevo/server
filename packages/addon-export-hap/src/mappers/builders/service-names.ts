@@ -109,7 +109,7 @@ export function privacyServiceName(): string {
  * Deliberately not localised, and deliberately not a translation table.
  *
  * The device half of the name is the operator's own text and arrives in the
- * operator's language. This half names a camstack capability (`privacy-mask`)
+ * operator's language. This half names a dominevo capability (`privacy-mask`)
  * and there is no locale in an addon's context to resolve it against; the word
  * is also identical in the operator's language. A translation layer for one
  * word would be the kind of leftover that reads as verification.

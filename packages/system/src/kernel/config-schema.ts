@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** Default data directory — used when DOMINEVO_DATA env var is not set */
-export const DEFAULT_DATA_PATH = 'camstack-data'
+export const DEFAULT_DATA_PATH = 'dominevo-data'
 
 /** Bootstrap `server` section — see {@link serverSchema}. */
 export type BootstrapServerConfig = {
@@ -34,7 +34,7 @@ const serverSchema: z.ZodType<BootstrapServerConfig> = z.object({
 /**
  * Bootstrap-time addon configuration. Nothing is read from it: the first-boot
  * addon set always comes from the package (the server's own addon-* deps on a
- * hub, `camstack.agentBootstrapAddons` on an agent). A retired key is stripped.
+ * hub, `dominevo.agentBootstrapAddons` on an agent). A retired key is stripped.
  */
 const bootstrapAddonsSchema: z.ZodType<BootstrapAddonsConfig> = z.object({})
 

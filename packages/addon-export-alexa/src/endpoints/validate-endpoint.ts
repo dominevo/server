@@ -72,7 +72,7 @@ const NEEDS_ENDPOINT_HEALTH = new Set([
   'Alexa.SmartVision.ObjectDetectionSensor',
 ])
 
-/** `displayCategories` values from alexa-discovery (the subset a camstack
+/** `displayCategories` values from alexa-discovery (the subset a dominevo
  *  device can be). */
 const DISPLAY_CATEGORIES = new Set([
   'CAMERA',

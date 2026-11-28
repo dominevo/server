@@ -13,7 +13,7 @@ import { PushHttpError } from '../push-failure.js'
 import type { HaCmps, HaDeviceBlock, PushMessage } from '../types.js'
 
 const DEV: HaDeviceBlock = {
-  ids: ['camstack-a'],
+  ids: ['dominevo-a'],
   name: 'A',
   mf: 'Dominevo',
   mdl: 'camera',
@@ -23,7 +23,7 @@ const CMPS: HaCmps = {
     platform: 'binary_sensor',
     unique_id: 'a_person_detected',
     name: 'Person detected',
-    state_topic: 'camstack/camstack-a/person_detected',
+    state_topic: 'dominevo/dominevo-a/person_detected',
   },
 }
 
@@ -68,8 +68,8 @@ describe('PushClient', () => {
   })
 
   it('batches state updates instead of sending one POST each', async () => {
-    client.publishState('camstack/camstack-a/person_detected', 'true')
-    client.publishState('camstack/camstack-a/motion_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/motion_detected', 'true')
     expect(rec.sent).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(rec.sent).toHaveLength(1)
@@ -80,24 +80,24 @@ describe('PushClient', () => {
   })
 
   it('does not resend an unchanged value', async () => {
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(rec.sent).toHaveLength(1)
   })
 
   it('sends the value again once it changes', async () => {
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
-    client.publishState('camstack/camstack-a/person_detected', 'false')
+    client.publishState('dominevo/dominevo-a/person_detected', 'false')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(rec.sent).toHaveLength(2)
   })
 
   it('collapses an oversized payload to the image signal', async () => {
     const huge = 'x'.repeat(MAX_VALUE_CHARS + 1)
-    client.publishState('camstack/camstack-a/last_image', huge)
+    client.publishState('dominevo/dominevo-a/last_image', huge)
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     const [message] = rec.sent
     if (message?.type !== 'batch') throw new Error('expected a batch')
@@ -108,13 +108,13 @@ describe('PushClient', () => {
   })
 
   it('flushes pending state before an entity_change, and sends it alone', async () => {
-    client.publishState('camstack/camstack-a/person_detected', 'true')
-    await client.publishEntityChange('camstack-a', CMPS, DEV)
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
+    await client.publishEntityChange('dominevo-a', CMPS, DEV)
     expect(rec.sent.map((m) => m.type)).toEqual(['batch', 'entity_change'])
   })
 
   it('carries the COMPLETE cmps set on entity_change, never a delta', async () => {
-    await client.publishEntityChange('camstack-a', CMPS, DEV)
+    await client.publishEntityChange('dominevo-a', CMPS, DEV)
     const [message] = rec.sent
     if (message?.type !== 'entity_change') throw new Error('expected an entity change')
     expect(Object.keys(message.cmps)).toEqual(Object.keys(CMPS))
@@ -139,7 +139,7 @@ describe('PushClient', () => {
   })
 
   it('forgets its dedup cache when the link returns, so nothing stays suppressed', async () => {
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(rec.sent).toHaveLength(1)
 
@@ -150,7 +150,7 @@ describe('PushClient', () => {
     await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS + 10)
 
     const before = rec.sent.length
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(rec.sent.length).toBe(before + 1)
   })
@@ -185,7 +185,7 @@ describe('PushClient', () => {
    * exactly the messages the re-announce exists to send.
    */
   it('clears the dedup cache BEFORE it signals, so the re-announce is not deduped away', async () => {
-    const topic = 'camstack/camstack-a/person_detected'
+    const topic = 'dominevo/dominevo-a/person_detected'
     let resent = 0
     const link = new PushClient({
       transport: rec.transport,
@@ -222,27 +222,27 @@ describe('PushClient', () => {
 
   it('counts a dropped publish rather than losing it silently', async () => {
     rec.fail = true
-    client.publishState('camstack/camstack-a/person_detected', 'true')
+    client.publishState('dominevo/dominevo-a/person_detected', 'true')
     await vi.advanceTimersByTimeAsync(BATCH_FLUSH_MS)
     expect(client.droppedCount).toBeGreaterThan(0)
   })
 
   describe('full resync', () => {
     it('an entity_change carries no `full` field unless asked', async () => {
-      await client.publishEntityChange('camstack-a', CMPS, DEV)
+      await client.publishEntityChange('dominevo-a', CMPS, DEV)
       expect(rec.sent[0]).toEqual({
         type: 'entity_change',
-        device_id: 'camstack-a',
+        device_id: 'dominevo-a',
         cmps: CMPS,
         dev: DEV,
       })
     })
 
     it('marks an entity_change as part of a full resync with `full: true`', async () => {
-      await client.publishEntityChange('camstack-a', CMPS, DEV, true)
+      await client.publishEntityChange('dominevo-a', CMPS, DEV, true)
       expect(rec.sent[0]).toEqual({
         type: 'entity_change',
-        device_id: 'camstack-a',
+        device_id: 'dominevo-a',
         cmps: CMPS,
         dev: DEV,
         full: true,
@@ -250,9 +250,9 @@ describe('PushClient', () => {
     })
 
     it('reports whether the announce was delivered', async () => {
-      expect(await client.publishEntityChange('camstack-a', CMPS, DEV)).toBe(true)
+      expect(await client.publishEntityChange('dominevo-a', CMPS, DEV)).toBe(true)
       rec.fail = true
-      expect(await client.publishEntityChange('camstack-a', CMPS, DEV)).toBe(false)
+      expect(await client.publishEntityChange('dominevo-a', CMPS, DEV)).toBe(false)
     })
   })
 

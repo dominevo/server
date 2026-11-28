@@ -2,7 +2,7 @@
  * `setup_login` / `setup_login_wait` — sign in by browser approval from an
  * assistant (D988). The device secret stays in this process's memory, keyed by
  * hub; a tool result carries only the URL, the short code and a status. The
- * session lands in `~/.camstack` (0600) and is never returned.
+ * session lands in `~/.dominevo` (0600) and is never returned.
  */
 import {
   beginApproval,

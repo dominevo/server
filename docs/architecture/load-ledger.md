@@ -454,16 +454,16 @@ is the operator's decision and was not bypassed:
   a unique index on two million rows.
 
 **Which disk it lands on, verified 2026-09-01.** The table is a
-`declareCollection` collection inside `camstack.db`. The **live** file is the
+`declareCollection` collection inside `dominevo.db`. The **live** file is the
 `sqlite-settings` bind, not all of `/data` ([D328](../decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md)):
 
 ```
-/mnt/mixed/camstack/addons-data/sqlite-settings  →  /data/addons-data/sqlite-settings
+/mnt/mixed/dominevo/addons-data/sqlite-settings  →  /data/addons-data/sqlite-settings
 ```
 
 `/mnt/mixed` = `/dev/sdb1`, **xfs**, Samsung 870 QVO. `/data` stays mounted on
-`/mnt/cache/appdata/camstack` (btrfs RAID1, [D147](../decisions/adr-0147.md)),
-so a `camstack.db` still exists under cache — **frozen at 25/08**, it is not
+`/mnt/cache/appdata/dominevo` (btrfs RAID1, [D147](../decisions/adr-0147.md)),
+so a `dominevo.db` still exists under cache — **frozen at 25/08**, it is not
 a backup. The mechanical recordings disk is a separate `filesystem-storage`
 location and the settings-store never writes there. **7.6
 rows/s end up on the mixed SSD, not on the Toshiba USB.**
@@ -508,7 +508,7 @@ Every line here is a hypothesis that consumed time before falling to a measureme
   separating `MainThread` from the `V8Worker` threads. Without this separation a
   process that allocates in bursts looks "busy" while it is collecting.
   **Since 2026-08-27 this no longer has to be done by hand**: `native-metrics` computes the same
-  delta on its 20 s tick, for camstack pids only, and publishes it as
+  delta on its 20 s tick, for dominevo pids only, and publishes it as
   `cpuMainPercent` / `cpuGcPercent` on `metrics.node-processes-snapshot`
   (`packages/system/src/builtins/native-metrics/thread-cpu-sampler.ts`). Cluster
   → Node → **Load** draws it stacked. Mind what it really contains:
@@ -598,7 +598,7 @@ defect that half of this register documents. A counter is differentiated by whoe
 already keeps a history; an average cannot be re-decomposed.
 
 **The observer stays, and has a new job.** `metrics.node-processes-snapshot`
-measures every camstack-shaped process that runs, claimed or not. The
+measures every dominevo-shaped process that runs, claimed or not. The
 **difference** is the datum: a process that no contribution names is either a
 leak or a cost family that nobody has taught to declare itself.
 `foldContributionsByCamera` keeps it in the `unclaimed` bucket and **never** folds it

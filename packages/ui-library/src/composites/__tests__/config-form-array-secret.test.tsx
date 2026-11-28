@@ -75,7 +75,7 @@ describe('editable-array — a keychain secret round-trips its view, never a val
       { id: 'authentik', displayName: 'Authentik SSO', clientSecret: AUTHENTIK },
       { id: 'google', displayName: 'Google', clientSecret: GOOGLE },
     ])
-    expect(JSON.stringify(lastCall?.[1])).not.toMatch(/\*\*\*|•|__camstack_redacted__/)
+    expect(JSON.stringify(lastCall?.[1])).not.toMatch(/\*\*\*|•|__dominevo_redacted__/)
   })
 
   it('typing sends what is typed; emptying it again sends the explicit clear, never ""', () => {

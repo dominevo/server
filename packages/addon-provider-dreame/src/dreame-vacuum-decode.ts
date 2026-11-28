@@ -12,12 +12,12 @@ import type {
 
 /**
  * Pure decode helpers for the Dreame vacuum. Translate the library's MIoT enum
- * values into the camstack `vacuum-control` slice shape. Unit-tested in
+ * values into the dominevo `vacuum-control` slice shape. Unit-tested in
  * isolation (no facade, no network) — mirrors `homematic-decode.ts`.
  */
 
 /**
- * Map a Dreame {@link MiotState} (siid 2 piid 1) onto the camstack canonical
+ * Map a Dreame {@link MiotState} (siid 2 piid 1) onto the dominevo canonical
  * `VacuumState` lifecycle (`idle` / `cleaning` / `paused` / `returning` /
  * `docked` / `error`). A `null` state (not yet observed) settles on `idle`.
  *
@@ -81,7 +81,7 @@ export function mapMiotStateToVacuumState(state: MiotState | null): VacuumState 
 }
 
 /**
- * The camstack `fanSpeed` token for a Dreame {@link SuctionLevel} — the enum
+ * The dominevo `fanSpeed` token for a Dreame {@link SuctionLevel} — the enum
  * member NAME, lower-cased (`Quiet` → `'quiet'`). Returns `null` for an
  * unobserved / unknown level.
  */
@@ -92,7 +92,7 @@ export function suctionLevelToken(level: SuctionLevel | null): string | null {
 }
 
 /**
- * Resolve a camstack `fanSpeed` token back to the Dreame {@link SuctionLevel}
+ * Resolve a dominevo `fanSpeed` token back to the Dreame {@link SuctionLevel}
  * enum value, validated against the model's `supported` levels. Returns null
  * when the token doesn't match a supported level (the caller rejects the set).
  */

@@ -1,8 +1,8 @@
 {
   "extends": null,
-  "appId": "com.camstack.viewer",
+  "appId": "app.dominevo.viewer",
   "productName": "Dominevo Viewer",
-  "executableName": "camstack-viewer",
+  "executableName": "dominevo-viewer",
   "electronVersion": "42.4.1",
   "directories": {
     "output": "release-viewer"
@@ -55,14 +55,14 @@
   ],
   "extraResources": [],
   "extraMetadata": {
-    "name": "camstack-viewer",
+    "name": "dominevo-viewer",
     "productName": "Dominevo Viewer",
     "dependencies": {
       "electron-store": "^11.0.0",
       "electron-updater": "^6.3.0"
     }
   },
-  "artifactName": "CamStackViewer-${version}-${arch}.${ext}",
+  "artifactName": "DominevoViewer-${version}-${arch}.${ext}",
   "mac": {
     "category": "public.app-category.utilities",
     "target": [
@@ -80,7 +80,7 @@
     "entitlementsInherit": "assets/entitlements.mac.plist",
     "notarize": false,
     "extendInfo": {
-      "CamstackTeamId": "${env.APPLE_TEAM_ID}"
+      "DominevoTeamId": "${env.APPLE_TEAM_ID}"
     }
   },
   "linux": {
@@ -95,7 +95,7 @@
   "publish": [
     {
       "provider": "github",
-      "owner": "camstack",
+      "owner": "dominevo",
       "repo": "server",
       "releaseType": "release",
       "channel": "viewer"

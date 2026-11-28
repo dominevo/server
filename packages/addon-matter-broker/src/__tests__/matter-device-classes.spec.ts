@@ -9,7 +9,7 @@ import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.
 import {
   MatterClusterId,
   MatterDeviceTypeId,
-  mapMatterEndpointToCamStack,
+  mapMatterEndpointToDominevo,
 } from '../matter-cluster-mapping.js'
 
 const DOOR_STATE = `${MatterClusterId.DoorLock}:3`
@@ -18,11 +18,11 @@ const CO_STATE = `${MatterClusterId.SmokeCoAlarm}:2`
 
 describe('mapping from the Descriptor fixture', () => {
   it('BooleanState on a water-leak detector is flood, never a door contact', () => {
-    const leak = mapMatterEndpointToCamStack([MatterClusterId.BooleanState], {
+    const leak = mapMatterEndpointToDominevo([MatterClusterId.BooleanState], {
       deviceTypeIds: [MatterDeviceTypeId.WaterLeakDetector],
     })
     expect(leak).toEqual({ deviceType: DeviceType.Sensor, capabilities: ['flood'] })
-    const rain = mapMatterEndpointToCamStack([MatterClusterId.BooleanState], {
+    const rain = mapMatterEndpointToDominevo([MatterClusterId.BooleanState], {
       deviceTypeIds: [MatterDeviceTypeId.RainSensor],
     })
     expect(rain.capabilities).toEqual(['flood'])
@@ -30,40 +30,40 @@ describe('mapping from the Descriptor fixture', () => {
 
   it('BooleanState on a contact sensor (or with no Descriptor) stays a contact', () => {
     expect(
-      mapMatterEndpointToCamStack([MatterClusterId.BooleanState], {
+      mapMatterEndpointToDominevo([MatterClusterId.BooleanState], {
         deviceTypeIds: [MatterDeviceTypeId.ContactSensor],
       }).capabilities,
     ).toEqual(['contact'])
-    expect(mapMatterEndpointToCamStack([MatterClusterId.BooleanState]).capabilities).toEqual([
+    expect(mapMatterEndpointToDominevo([MatterClusterId.BooleanState]).capabilities).toEqual([
       'contact',
     ])
   })
 
   it('a lock with a door sensor gains the door contact; one without does not invent it', () => {
-    const withSensor = mapMatterEndpointToCamStack(
+    const withSensor = mapMatterEndpointToDominevo(
       [MatterClusterId.DoorLock, MatterClusterId.PowerSource],
       { attributes: [DOOR_STATE] },
     )
     expect(withSensor.deviceType).toBe(DeviceType.Lock)
     expect(withSensor.capabilities).toEqual(['lock-control', 'contact', 'event-emitter', 'battery'])
-    const without = mapMatterEndpointToCamStack([MatterClusterId.DoorLock], { attributes: [] })
+    const without = mapMatterEndpointToDominevo([MatterClusterId.DoorLock], { attributes: [] })
     expect(without.capabilities).toEqual(['lock-control', 'event-emitter'])
   })
 
   it('a dimmable plug is a switch device, a dimmable light stays a light', () => {
     const clusters = [MatterClusterId.OnOff, MatterClusterId.LevelControl]
     expect(
-      mapMatterEndpointToCamStack(clusters, {
+      mapMatterEndpointToDominevo(clusters, {
         deviceTypeIds: [MatterDeviceTypeId.DimmablePlugInUnit],
       }).deviceType,
     ).toBe(DeviceType.Switch)
-    expect(mapMatterEndpointToCamStack(clusters, { deviceTypeIds: [0x0101] }).deviceType).toBe(
+    expect(mapMatterEndpointToDominevo(clusters, { deviceTypeIds: [0x0101] }).deviceType).toBe(
       DeviceType.Light,
     )
   })
 
   it('Smoke/CO alarm registers only the detectors the unit has', () => {
-    const both = mapMatterEndpointToCamStack([MatterClusterId.SmokeCoAlarm], {
+    const both = mapMatterEndpointToDominevo([MatterClusterId.SmokeCoAlarm], {
       attributes: [SMOKE_STATE, CO_STATE],
     })
     expect(both).toEqual({
@@ -71,24 +71,24 @@ describe('mapping from the Descriptor fixture', () => {
       capabilities: ['smoke', 'carbon-monoxide'],
     })
     expect(
-      mapMatterEndpointToCamStack([MatterClusterId.SmokeCoAlarm], { attributes: [SMOKE_STATE] })
+      mapMatterEndpointToDominevo([MatterClusterId.SmokeCoAlarm], { attributes: [SMOKE_STATE] })
         .capabilities,
     ).toEqual(['smoke'])
   })
 
   it('valve, air quality concentrations and a generic switch (button + events)', () => {
-    expect(mapMatterEndpointToCamStack([MatterClusterId.ValveConfigurationAndControl])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.ValveConfigurationAndControl])).toEqual({
       deviceType: DeviceType.Valve,
       capabilities: ['valve'],
     })
-    const air = mapMatterEndpointToCamStack([
+    const air = mapMatterEndpointToDominevo([
       MatterClusterId.CarbonDioxideConcentration,
       MatterClusterId.Pm25Concentration,
       MatterClusterId.Pm10Concentration,
       MatterClusterId.TvocConcentration,
     ])
     expect(air).toEqual({ deviceType: DeviceType.Sensor, capabilities: ['air-quality-sensor'] })
-    expect(mapMatterEndpointToCamStack([MatterClusterId.Switch])).toEqual({
+    expect(mapMatterEndpointToDominevo([MatterClusterId.Switch])).toEqual({
       deviceType: DeviceType.Button,
       capabilities: ['button', 'event-emitter'],
     })

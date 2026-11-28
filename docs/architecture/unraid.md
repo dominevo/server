@@ -25,7 +25,7 @@ different defaults, not because there are two images.
 !!! note "One step left before a stranger can install"
 
     As of 2026-07-26 the image is **public** and the distribution repo
-    ([camstack/unraid-templates](https://github.com/dominevo/unraid-templates))
+    ([dominevo/unraid-templates](https://github.com/dominevo/unraid-templates))
     exists, so an anonymous `docker pull` works and every
     `raw.githubusercontent.com` link in a template resolves — both re-verified
     anonymously on 2026-08-26 (an anonymous GHCR token resolves the
@@ -41,7 +41,7 @@ different defaults, not because there are two images.
 Run the hub first. One per cluster.
 
 1. **Docker → Add Container → Template**, paste
-   `https://raw.githubusercontent.com/dominevo/unraid-templates/main/templates/camstack.xml`.
+   `https://raw.githubusercontent.com/dominevo/unraid-templates/main/templates/dominevo.xml`.
 2. There is no credential in the template, and none is read from the
    container's environment ([D797](../decisions/adr-0797-no-secret-reaches-a-node-through-its-environment-the-hub-keeps-its-own-in-the-keychain.md)).
    A fresh hub seeds `admin` / `changeme`; the first sign-in with `changeme`
@@ -74,7 +74,7 @@ installed nothing, but comes up with **no addons** at all. That is the deliberat
 trade for one version of everything per node.
 
 To add a worker, install
-`https://raw.githubusercontent.com/dominevo/unraid-templates/main/templates/camstack-agent.xml`
+`https://raw.githubusercontent.com/dominevo/unraid-templates/main/templates/dominevo-agent.xml`
 on the other machine and set **Hub address** to the hub's IP. Use a different
 appdata folder from the hub. Leaving Hub address blank is fine — set it from the agent's
 dashboard on port 4444. A worker advertises itself on the network (mDNS) and is paired
@@ -140,7 +140,7 @@ not the failure mode here.
 ```bash
 # The floor actually in force, in KB (Unraid writes it; the UI shows a rounded
 # value). Compare against the pool's real free space before believing `df`.
-grep shareFloor /boot/config/shares/camstack.cfg
+grep shareFloor /boot/config/shares/dominevo.cfg
 ```
 
 Two things that make it creep back:
@@ -216,12 +216,12 @@ once. That repository, `dominevo/unraid-templates`, is the only copy of the
 templates ([D717](../decisions/adr-0717-the-unraid-templates-and-the-compose-example-are-maintained-outside-this-repo.md)):
 
 ```
-camstack/unraid-templates/
+dominevo/unraid-templates/
   ca_profile.xml          repo manifest — must be at the ROOT, <Profile> mandatory
   icon.png                copied here so the icon is publicly fetchable
   templates/
-    camstack.xml
-    camstack-agent.xml
+    dominevo.xml
+    dominevo-agent.xml
 ```
 
 ### One-time operator setup
@@ -244,14 +244,14 @@ templates are correct but unusable by anyone outside the org.
    XML in `dominevo/unraid-templates` directly whenever the container contract
    changes (D717).
 
-`<Project>` points at <https://camstack.io> and `<Support>` at the distribution
+`<Project>` points at <https://dominevo.io> and `<Support>` at the distribution
 repo's issues, because the source repo's issue tracker is private too. The guard
 fails on any URL that is not under a known public base, which is the check that
 would have caught the 404s it was written for.
 
 ## Keeping the templates true
 
-`templates/camstack.xml` and `templates/camstack-agent.xml` in
+`templates/dominevo.xml` and `templates/dominevo-agent.xml` in
 `dominevo/unraid-templates` are maintained by hand, and so is the Docker Compose
 example in the public docs. Nothing in this repo checks either of them
 ([D717](../decisions/adr-0717-the-unraid-templates-and-the-compose-example-are-maintained-outside-this-repo.md);

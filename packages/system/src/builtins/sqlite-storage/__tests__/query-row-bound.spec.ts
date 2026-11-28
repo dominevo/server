@@ -61,7 +61,7 @@ async function openBackendWith(
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'query-bound-'))
   tmpDirs.push(dir)
   const backend = new SqliteSettingsBackend(
-    path.join(dir, 'camstack.db'),
+    path.join(dir, 'dominevo.db'),
     undefined,
     recordingLogger(warnings),
   )

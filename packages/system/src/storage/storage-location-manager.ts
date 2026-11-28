@@ -18,7 +18,7 @@ export class StorageLocationManager {
       media: join(this.dataPath, 'media'),
       recordings: join(this.dataPath, 'recordings'),
       models: join(this.dataPath, 'models'),
-      cache: '/tmp/camstack-cache',
+      cache: '/tmp/dominevo-cache',
       logs: join(this.dataPath, 'logs'),
     }
 

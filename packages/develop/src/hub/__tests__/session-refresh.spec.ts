@@ -52,7 +52,7 @@ function rotating(seen: HubTransportRequest[]): HubTransport {
 describe('session refresh', () => {
   let dir: string
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-refresh-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-refresh-'))
   })
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -243,7 +243,7 @@ describe('the permission tier comes from claims, never from a prefix', () => {
   })
 
   it('a stale <host>.admin-token file is ignored, and its lookup helpers are gone', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-stale-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-stale-'))
     try {
       const stale = path.join(dir, 'hub.example.test_4443.admin-token')
       fs.writeFileSync(stale, 'opaque_stale', { mode: 0o600 })

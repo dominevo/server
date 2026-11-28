@@ -24,7 +24,7 @@
  * the result — so the address shows as a custom row instead of vanishing.
  */
 import {
-  CAMSTACK_APP_LINK_ORIGIN,
+  DOMINEVO_APP_LINK_ORIGIN,
   type ConnectionEndpoint,
   type HubAddressBook,
   type HubAddressFlags,
@@ -330,7 +330,7 @@ export function buildAddressBook(
     flags: endpoint.kind === 'app-link' ? [] : flagsOn(state, endpoint.baseUrl),
     inUse:
       endpoint.kind === 'app-link'
-        ? roles.notificationTaps.resolved === CAMSTACK_APP_LINK_ORIGIN
+        ? roles.notificationTaps.resolved === DOMINEVO_APP_LINK_ORIGIN
           ? ['notificationTaps']
           : []
         : inUseOn(roles, endpoint.baseUrl),

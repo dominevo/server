@@ -102,7 +102,7 @@ describe('resolveAgentInfraCapabilities', () => {
  *
  * The only code that can create one is `sqlite-settings`' `initialize()`
  * (`SqliteSettingsBackend` opens `<dataDir>/addons-data/sqlite-settings/
- * camstack.db`), and the only thing that calls it on an agent is Phase 1
+ * dominevo.db`), and the only thing that calls it on an agent is Phase 1
  * walking the plan. So the gate is exercised where it lives: the same
  * `planInfraBoot` the agent runs, over the same installed set, with every
  * `initialize: true` step doing what `sqlite-settings` would do — touch a file.

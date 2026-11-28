@@ -14,7 +14,7 @@ import {
 import type { HomeConnectWire } from './home-connect-wire.js'
 
 const APP_NAME = 'Dominevo'
-const APP_ID = 'camstack-hc'
+const APP_ID = 'dominevo-hc'
 
 /** Max wait for appliance `/ei/initialValues` after the socket opens. */
 export const HOME_CONNECT_INIT_RESOURCE_TIMEOUT_MS = 12_000

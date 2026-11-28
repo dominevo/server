@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 const PKG_DIR = join(__dirname, '..')
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8')) as {
-  camstack: { addons: { id: string; icon?: string }[] }
+  dominevo: { addons: { id: string; icon?: string }[] }
 }
 
 describe('@dominevo/server/system builtin icons', () => {
@@ -27,7 +27,7 @@ describe('@dominevo/server/system builtin icons', () => {
   })
 
   it.each(
-    pkg.camstack.addons.map((a) => [a.id, a.icon] as const),
+    pkg.dominevo.addons.map((a) => [a.id, a.icon] as const),
   )('%s declares its own icon: a 24-grid SVG, or a brand PNG', (id, icon) => {
     // A brand mark (a log destination's product logo) ships as the PNG the
     // brand publishes; everything else is a hand-drawn 24-grid SVG.

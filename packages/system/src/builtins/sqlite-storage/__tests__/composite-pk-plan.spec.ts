@@ -16,8 +16,8 @@ let dir: string
 let backend: SqliteSettingsBackend
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'camstack-composite-pk-'))
-  backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+  dir = mkdtempSync(join(tmpdir(), 'dominevo-composite-pk-'))
+  backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
   await backend.initialize()
   await backend.declareCollection({
     collection: RAW,
@@ -131,7 +131,7 @@ describe('composite primary keys', () => {
       records: [{ data: { seriesId: 1, ts: 1, value: 1 } }],
     })
     await backend.shutdown()
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     // No re-declare: the restored declaration still refuses an id-addressed call.
     await expect(backend.get({ collection: RAW, key: '1' })).rejects.toBeInstanceOf(

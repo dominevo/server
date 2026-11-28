@@ -186,7 +186,7 @@ describe('TurnServerCache', () => {
   it('corrupt storage entry: ignored, falls through to the fetch', async () => {
     const { cache, harness } = makeCache()
     // Poison every plausible key shape before first use.
-    harness.storage.setItem('camstack:turn-servers:v1', '{not json')
+    harness.storage.setItem('dominevo:turn-servers:v1', '{not json')
     const fetch = vi.fn(async () => SERVERS)
     const out = await cache.getOrFetch({}, fetch)
     expect(out).toEqual(SERVERS)
@@ -196,7 +196,7 @@ describe('TurnServerCache', () => {
   it('storage entry with a wrong shape: ignored, falls through to the fetch', async () => {
     const { cache, harness } = makeCache()
     harness.storage.setItem(
-      'camstack:turn-servers:v1',
+      'dominevo:turn-servers:v1',
       JSON.stringify({ servers: [{ nope: true }], fetchedAt: 999 }),
     )
     const fetch = vi.fn(async () => SERVERS)

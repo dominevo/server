@@ -152,7 +152,7 @@ export const DEBUG_RETENTION_NOTE =
 /** The archive filename, stamped so two downloads never collide in ~/Downloads. */
 export function debugArchiveFilename(nowMs: number): string {
   const stamp = new Date(nowMs).toISOString().replace(/[:.]/g, '-')
-  return `camstack-debug-${stamp}.zip`.replace(/[\r\n"]/g, '')
+  return `dominevo-debug-${stamp}.zip`.replace(/[\r\n"]/g, '')
 }
 
 /** Parse `?deviceIds=101,102` — empty means every camera. */

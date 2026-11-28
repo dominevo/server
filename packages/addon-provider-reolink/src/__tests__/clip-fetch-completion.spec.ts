@@ -180,7 +180,7 @@ interface Harness {
 }
 
 async function harness(durations: readonly number[]): Promise<Harness> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'camstack-clip-completion-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'dominevo-clip-completion-'))
   scratchDirs.push(dataDir)
   const { download, seen } = downloadReturning(durations)
   const api = fakeApi(download)

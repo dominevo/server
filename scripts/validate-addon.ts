@@ -1,12 +1,12 @@
 #!/usr/bin/env tsx
 /**
- * Addon validator — checks an addon's `package.json` `camstack` manifest
+ * Addon validator — checks an addon's `package.json` `dominevo` manifest
  * against reality, so a declared-but-missing thing is caught before it
  * reaches the hub (the class of bug behind the `export-alexa` breakages:
  * something declared that was never actually there).
  *
  * Static only — never instantiates or executes the addon:
- *   1. Manifest well-formed: `camstack.addons[]` each with id / name / entry.
+ *   1. Manifest well-formed: `dominevo.addons[]` each with id / name / entry.
  *   2. The declared `entry` and `icon` files exist on disk.
  *   3. Every declared `capabilities[].name` is a REAL capability —
  *      cross-checked against the `@dominevo/types` capability set.
@@ -25,7 +25,7 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, resolve, basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as camstackTypes from '@dominevo/types'
+import * as dominevoTypes from '@dominevo/types'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -54,7 +54,7 @@ interface ManifestAddon {
  *  optional / loosely typed — the validator narrows everything it
  *  uses. `JSON.parse` is the type boundary; the cast is deliberate. */
 interface PackageJson {
-  readonly camstack?: { readonly addons?: readonly ManifestAddon[] }
+  readonly dominevo?: { readonly addons?: readonly ManifestAddon[] }
   readonly dependencies?: Record<string, string>
   readonly devDependencies?: Record<string, string>
 }
@@ -75,7 +75,7 @@ function asArray<T>(value: unknown): readonly T[] {
  *  `scope` string — schemas / enums / helpers never do. */
 function collectValidCapNames(): ReadonlySet<string> {
   const names = new Set<string>()
-  for (const value of Object.values(camstackTypes)) {
+  for (const value of Object.values(dominevoTypes)) {
     if (
       value !== null &&
       typeof value === 'object' &&
@@ -132,14 +132,14 @@ function validateAddon(addonDir: string, validCaps: ReadonlySet<string>): Findin
     return findings
   }
 
-  const camstack = pkg.camstack
-  if (!camstack || typeof camstack !== 'object') {
-    err(label, 'package.json has no `camstack` block')
+  const dominevo = pkg.dominevo
+  if (!dominevo || typeof dominevo !== 'object') {
+    err(label, 'package.json has no `dominevo` block')
     return findings
   }
-  const addons = asArray<ManifestAddon>(camstack.addons)
+  const addons = asArray<ManifestAddon>(dominevo.addons)
   if (addons.length === 0) {
-    err(label, '`camstack.addons` is missing or empty')
+    err(label, '`dominevo.addons` is missing or empty')
     return findings
   }
 
@@ -219,7 +219,7 @@ function validateAddon(addonDir: string, validCaps: ReadonlySet<string>): Findin
 }
 
 /** Addon package directories — `packages/addon-*` that actually carry a
- *  `camstack` manifest (skips non-addon scaffolding dirs). */
+ *  `dominevo` manifest (skips non-addon scaffolding dirs). */
 function discoverAddonDirs(): string[] {
   const pkgDir = join(REPO_ROOT, 'packages')
   const dirs: string[] = []
@@ -229,7 +229,7 @@ function discoverAddonDirs(): string[] {
     if (!existsSync(pkgJson)) continue
     try {
       const pkg = parsePackageJson(readFileSync(pkgJson, 'utf8'))
-      if (pkg.camstack) dirs.push(join(pkgDir, entry.name))
+      if (pkg.dominevo) dirs.push(join(pkgDir, entry.name))
     } catch {
       /* skip unreadable package.json */
     }

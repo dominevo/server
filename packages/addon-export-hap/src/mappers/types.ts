@@ -1,10 +1,10 @@
 /**
- * Mapper contract — a Mapper translates a single camstack device into
+ * Mapper contract — a Mapper translates a single dominevo device into
  * a HomeKit `Accessory` (potentially with multiple HAP services on it)
- * and owns the live bridge to camstack runtime state (event-bus
+ * and owns the live bridge to dominevo runtime state (event-bus
  * subscriptions, cap-poll loops, …).
  *
- * One Mapper instance per (camstack deviceId, HomeKit accessory). The
+ * One Mapper instance per (dominevo deviceId, HomeKit accessory). The
  * mapper registry (`./index.ts`) picks the concrete factory from the
  * device's type (`./kind.ts`).
  *

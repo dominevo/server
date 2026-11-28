@@ -108,7 +108,7 @@ const STEP_CATALOGS = {
 
 const HUB_SEEDS: readonly CatalogSeed[] = [
   {
-    provider: 'camstack',
+    provider: 'dominevo',
     stepId: 'object-detection',
     stepName: 'Object detection',
     modelId: 'yolo26n',
@@ -119,7 +119,7 @@ const HUB_SEEDS: readonly CatalogSeed[] = [
     ],
   },
   {
-    provider: 'camstack',
+    provider: 'dominevo',
     stepId: 'object-detection',
     stepName: 'Object detection',
     modelId: 'yolov9m-320-int8',
@@ -129,7 +129,7 @@ const HUB_SEEDS: readonly CatalogSeed[] = [
     ],
   },
   {
-    provider: 'camstack',
+    provider: 'dominevo',
     stepId: 'object-detection',
     stepName: 'Object detection',
     modelId: 'ssd-mobilenet-v2-coco-edgetpu',
@@ -139,7 +139,7 @@ const HUB_SEEDS: readonly CatalogSeed[] = [
     ],
   },
   {
-    provider: 'camstack',
+    provider: 'dominevo',
     stepId: 'face-embedding',
     stepName: 'Face embedding',
     modelId: 'auraface-r100',
@@ -150,7 +150,7 @@ const HUB_SEEDS: readonly CatalogSeed[] = [
     ],
   },
   {
-    provider: 'camstack',
+    provider: 'dominevo',
     stepId: 'audio-classifier',
     stepName: 'Audio classifier',
     modelId: 'yamnet-onnx',
@@ -301,7 +301,7 @@ describe('buildInstalledInventory — one row per model × format', () => {
             name: 'plus catalog ssd',
             description: 'imported',
             provider: 'frigate',
-            formats: { tflite: { url: 'camstack-local://plus-catalog-x/x.tflite', sizeMB: 4.8 } },
+            formats: { tflite: { url: 'dominevo-local://plus-catalog-x/x.tflite', sizeMB: 4.8 } },
             inputSize: { width: 320, height: 320 },
             labels: [],
           },

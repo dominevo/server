@@ -18,8 +18,8 @@ let dir: string
 let backend: SqliteSettingsBackend
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'camstack-transact-'))
-  backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+  dir = mkdtempSync(join(tmpdir(), 'dominevo-transact-'))
+  backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
   await backend.initialize()
   await backend.declareCollection({
     collection: FRAMES,

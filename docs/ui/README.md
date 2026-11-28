@@ -11,8 +11,8 @@ admin UI is mounted, how data reaches it, where a settings schema lands — is
 component, which token and which pattern.
 
 **Workflow first.** An agent (Claude Code, Cursor, Codex) loads the
-`camstack-ui` skill (`.claude/skills/camstack-ui/SKILL.md`) and then
-`camstack-ui-admin` or `camstack-ui-viewer`. The skills are the procedure;
+`dominevo-ui` skill (`.claude/skills/dominevo-ui/SKILL.md`) and then
+`dominevo-ui-admin` or `dominevo-ui-viewer`. The skills are the procedure;
 these pages are what the procedure reads.
 
 | Page | What it answers |

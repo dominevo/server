@@ -1,6 +1,6 @@
 /**
  * RecordedPlayback — shared context wiring the hero player's
- * `camstack-control` RTCDataChannel to the Recording timeline (R9).
+ * `dominevo-control` RTCDataChannel to the Recording timeline (R9).
  *
  * The hero `StreamPanel` (host side) BINDS the channel that
  * `CameraStreamPlayer` opens on the live WebRTC session; the Recording
@@ -11,7 +11,7 @@
  * server's playback state + ~1 Hz position reports.
  *
  * This is the admin-ui port of the shipped viewer's default recorded path
- * (srcV2 → embed → `camstack-control`), replacing "manifest-window HLS only".
+ * (srcV2 → embed → `dominevo-control`), replacing "manifest-window HLS only".
  * The HLS VOD path (VodPlayback context) remains available as a fallback.
  *
  * Built on `createSharedContext` (NOT a plain `createContext`) so it crosses
@@ -55,7 +55,7 @@ const INERT: RecordedPlaybackContextValue = {
 }
 
 const RecordedPlaybackContext = createSharedContext<RecordedPlaybackContextValue>(
-  'camstack:recorded-playback',
+  'dominevo:recorded-playback',
   INERT,
 )
 

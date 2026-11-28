@@ -11,7 +11,7 @@ import { SmbStorageProvider } from './providers/smb/smb-provider.js'
  * provider from `sftp-storage` would silently replace SFTP rather than join it.
  *
  * The binary this provider wraps (`smbclient`) is declared in the package
- * manifest under `camstack.addons[].systemDependencies` and installed by the
+ * manifest under `dominevo.addons[].systemDependencies` and installed by the
  * runner BEFORE this class initialises. When that install fails the addon
  * still loads — the provider refuses every call with
  * `SmbBinaryUnavailableError`, so its locations read as unreachable rather

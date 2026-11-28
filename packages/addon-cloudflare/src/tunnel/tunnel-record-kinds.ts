@@ -75,7 +75,7 @@ export const CLOUDFLARE_TUNNEL_DEFAULT_BODY: Omit<CloudflareTunnelBody, 'name'> 
   customZoneId: '',
   customZoneName: '',
   customDnsRecordId: '',
-  customHostname: 'camstack',
+  customHostname: 'dominevo',
   noTLSVerify: true,
   originServerName: '',
   httpHostHeader: '',

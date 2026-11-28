@@ -376,7 +376,7 @@ const ACTIONS: Readonly<Record<string, unknown>> = {
         active: true,
         internal: false,
         lastRunMs: TS - 5 * 60_000,
-        createdByCamstack: true,
+        createdByDominevo: true,
         channels: [
           {
             address: '0001D3C99C5678:1',
@@ -392,7 +392,7 @@ const ACTIONS: Readonly<Record<string, unknown>> = {
         active: false,
         internal: false,
         lastRunMs: null,
-        createdByCamstack: false,
+        createdByDominevo: false,
         channels: [],
       },
       {
@@ -401,7 +401,7 @@ const ACTIONS: Readonly<Record<string, unknown>> = {
         active: true,
         internal: true,
         lastRunMs: TS - 26 * 60 * 60_000,
-        createdByCamstack: false,
+        createdByDominevo: false,
         channels: [],
       },
     ],

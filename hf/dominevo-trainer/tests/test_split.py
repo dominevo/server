@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from camstack_train.dataset import coco_80, frame_from_entry
-from camstack_train.errors import TrainerError
-from camstack_train.spec import Split
-from camstack_train.split import assign
+from dominevo_train.dataset import coco_80, frame_from_entry
+from dominevo_train.errors import TrainerError
+from dominevo_train.spec import Split
+from dominevo_train.split import assign
 
 from .conftest import frame, subject
 

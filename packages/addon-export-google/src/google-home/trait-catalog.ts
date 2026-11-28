@@ -1,5 +1,5 @@
 /**
- * The trait catalog — one ROW per camstack capability, and that row is the
+ * The trait catalog — one ROW per dominevo capability, and that row is the
  * whole story for that capability: what SYNC declares, what QUERY reads, and
  * what EXECUTE writes.
  *
@@ -132,7 +132,7 @@ export interface TraitCommandInput {
 export type TraitState = Readonly<Record<string, unknown>> | null
 
 export interface TraitDescriptor {
-  /** camstack capability name, exactly as it appears in `getBindings`. */
+  /** dominevo capability name, exactly as it appears in `getBindings`. */
   readonly capName: string
   readonly trait: GoogleTraitName
   /** Which cap status this trait's `projectState` consumes. */

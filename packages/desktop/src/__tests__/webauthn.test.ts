@@ -77,7 +77,7 @@ describe('createDialogChooser', () => {
 
 describe('team id', () => {
   const plist = (v: string): string =>
-    `<dict><key>CamstackTeamId</key>\n<string>${v}</string></dict>`
+    `<dict><key>DominevoTeamId</key>\n<string>${v}</string></dict>`
   it('parses a real team id', () => {
     expect(parseTeamIdFromInfoPlist(plist('ABCDE12345'))).toBe('ABCDE12345')
   })
@@ -90,7 +90,7 @@ describe('team id', () => {
     expect(touchIdConfigFor(null, true)).toBeNull()
     expect(touchIdConfigFor('ABCDE12345', false)).toBeNull()
     expect(touchIdConfigFor('ABCDE12345', true)?.keychainAccessGroup).toBe(
-      'ABCDE12345.com.camstack.app.webauthn',
+      'ABCDE12345.app.dominevo.desktop.webauthn',
     )
   })
 })

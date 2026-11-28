@@ -63,13 +63,13 @@ describe('findFileByName (archive-extraction fallback)', () => {
 
 describe('buildBinaryPath', () => {
   it('builds path from deps dir and binary name', () => {
-    const result = buildBinaryPath('/opt/camstack/data', 'ffmpeg')
-    expect(result).toBe('/opt/camstack/data/deps/ffmpeg')
+    const result = buildBinaryPath('/opt/dominevo/data', 'ffmpeg')
+    expect(result).toBe('/opt/dominevo/data/deps/ffmpeg')
   })
 
   it('appends .exe on windows', () => {
-    const result = buildBinaryPath('/opt/camstack/data', 'ffmpeg', 'win32')
-    expect(result).toBe('/opt/camstack/data/deps/ffmpeg.exe')
+    const result = buildBinaryPath('/opt/dominevo/data', 'ffmpeg', 'win32')
+    expect(result).toBe('/opt/dominevo/data/deps/ffmpeg.exe')
   })
 })
 
@@ -88,7 +88,7 @@ describe('buildBinaryPath', () => {
  */
 describe('downloadBinary checksum verification', () => {
   it('refuses an artifact whose bytes are not the ones we pinned, and deletes it', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-dl-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-dl-'))
     const body = Buffer.from('not the artifact you pinned')
     const realFetch = globalThis.fetch
     globalThis.fetch = (async () =>
@@ -112,7 +112,7 @@ describe('downloadBinary checksum verification', () => {
   })
 
   it('accepts the artifact when the checksum matches', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-dl-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-dl-'))
     const body = Buffer.from('the real thing')
     const digest = createHash('sha256').update(body).digest('hex')
     const realFetch = globalThis.fetch
@@ -142,7 +142,7 @@ describe('downloadBinary checksum verification', () => {
  */
 describe('downloadBinary archive fallback on a name with an extension', () => {
   it('finds ffmpeg.exe when asked for the ffmpeg binary named ffmpeg.exe', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'camstack-dl-'))
+    const dir = mkdtempSync(join(tmpdir(), 'dominevo-dl-'))
     const src = join(dir, 'src')
     mkdirSync(src)
     writeFileSync(join(src, 'ffmpeg.exe'), 'MZ-ffmpeg')

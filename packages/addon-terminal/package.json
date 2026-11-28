@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Interactive terminal sessions (pty + xterm) as a Dominevo addon",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "terminal",
     "pty",
     "xterm"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-terminal"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -29,7 +29,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Terminal",
     "addons": [
       {

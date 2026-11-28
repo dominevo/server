@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Home Assistant device provider addon for Dominevo",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "home-assistant",
     "homeassistant",
     "provider"
@@ -16,7 +16,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-provider-homeassistant"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -33,7 +33,7 @@
       "require": "./dist/ha-export/ha-export.addon.js"
     }
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Home Assistant",
     "addons": [
       {

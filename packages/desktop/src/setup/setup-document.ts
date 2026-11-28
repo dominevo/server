@@ -1,13 +1,13 @@
 /**
  * The setup window's shell: one `data:text/html` document, themed to match
- * admin-ui's `camstack-theme.css` palette so it blends with the UI it
+ * admin-ui's `dominevo-theme.css` palette so it blends with the UI it
  * transitions into. Both products render their own BODY into it — the chrome,
  * the palette and the error line are shared so the two forms cannot drift.
  */
 export interface SetupDocument {
   /** Everything above the form. */
   readonly body: string
-  /** The form's inline script — one `camstackSetup.save` call per product. */
+  /** The form's inline script — one `dominevoSetup.save` call per product. */
   readonly script: string
   /** The submit button's text. */
   readonly submitLabel: string

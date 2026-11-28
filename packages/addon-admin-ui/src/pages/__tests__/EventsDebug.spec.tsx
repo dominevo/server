@@ -164,7 +164,7 @@ function renderAt(path: string, props: { readonly deviceId?: number } = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   listedTracks = [BROKEN_TRACK, CLEAN_TRACK]
-  localStorage.setItem('camstack_admin_token', 'tok')
+  localStorage.setItem('dominevo_admin_token', 'tok')
 })
 
 describe('Events → Debug on one camera (Archive camera page)', () => {
@@ -400,7 +400,7 @@ describe('Export all', () => {
       ok: true,
       status: 200,
       headers: new Headers({
-        'content-disposition': 'attachment; filename="camstack-debug-x.zip"',
+        'content-disposition': 'attachment; filename="dominevo-debug-x.zip"',
       }),
       blob: async () => new Blob(['PK']),
     }))

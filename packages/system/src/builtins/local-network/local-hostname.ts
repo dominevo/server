@@ -18,14 +18,14 @@ export function parseLocalHostname(raw: string): ParseLocalHostnameResult {
   const trimmed = raw.trim()
   if (trimmed === '') return { ok: true, value: null }
   if (/[\s/:?#]/.test(trimmed) || trimmed.includes('\\')) {
-    return { ok: false, error: 'Enter a DNS name such as camstack.lan, without a scheme or port.' }
+    return { ok: false, error: 'Enter a DNS name such as dominevo.lan, without a scheme or port.' }
   }
   const lowered = trimmed.toLowerCase()
   if (isIP(lowered) !== 0) {
     return { ok: false, error: 'Use the address allowlist for IPs — this field is a DNS name.' }
   }
   if (!DNS_NAME.test(lowered)) {
-    return { ok: false, error: 'Enter a DNS name such as camstack.lan, without a scheme or port.' }
+    return { ok: false, error: 'Enter a DNS name such as dominevo.lan, without a scheme or port.' }
   }
   return { ok: true, value: lowered }
 }

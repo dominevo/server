@@ -62,7 +62,7 @@ function customEntry(id: string, floors?: Readonly<Record<string, number>>): Mod
     id,
     name: id,
     description: 'operator-imported detector',
-    formats: { onnx: { url: `camstack-local://${id}/${id}.onnx`, sizeMB: 10 } },
+    formats: { onnx: { url: `dominevo-local://${id}/${id}.onnx`, sizeMB: 10 } },
     inputSize: { width: 320, height: 320 },
     labels: [],
     ...(floors !== undefined ? { defaultClassFloors: { ...floors } } : {}),

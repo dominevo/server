@@ -12,7 +12,7 @@
  * This subpath re-exports ONLY the addon-facing helpers, each from its DEEP,
  * kernel-free source module, so importing it costs a few MB instead of ~64MB.
  *
- * See memory: camstack_runner_ram_and_build_rootcause.
+ * See memory: dominevo_runner_ram_and_build_rootcause.
  */
 export {
   adoptModelRevisions,

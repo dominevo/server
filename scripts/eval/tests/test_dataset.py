@@ -3,7 +3,7 @@ import io
 import json
 import tarfile
 
-from camstack_eval.dataset import load_export
+from dominevo_eval.dataset import load_export
 
 FRAME_A = "retrain:t:a"
 FRAME_B = "retrain:t:b"
@@ -29,7 +29,7 @@ def manifest():
                 "bbox": dict(zip("xywh", bbox)), "derived": {}}
 
     return {
-        "schema": "camstack.retrain-export/v2",
+        "schema": "dominevo.retrain-export/v2",
         "layout": "frames",
         "frames": [
             frame(FRAME_A, True, True, [ann("person"), ann("vehicle", "model_error"), ann("face")]),

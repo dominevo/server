@@ -6,7 +6,7 @@
 
 /**
  * The serialisation of an opaque origin. The native app's OTA embed
- * (`assets/embed/camstack-embed.html`, loaded from `file://`) sends it.
+ * (`assets/embed/dominevo-embed.html`, loaded from `file://`) sends it.
  */
 export const OPAQUE_ORIGIN = 'null'
 

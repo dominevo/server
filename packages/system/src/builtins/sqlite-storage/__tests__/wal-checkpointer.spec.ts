@@ -63,7 +63,7 @@ function harness(): {
   // EventEmitter with `postMessage` satisfies it without a cast.
   const workerFactory: WorkerFactory = () => worker
   const checkpointer = new WalCheckpointer({
-    dbPath: '/nowhere/camstack.db',
+    dbPath: '/nowhere/dominevo.db',
     logger,
     slowMs: 1_000,
     workerFactory,

@@ -19,7 +19,7 @@ export interface HubPrompts {
 }
 
 export const NO_HUB_MESSAGE =
-  'No camstack hub found on this network (mDNS) or among the hubs this machine knows. ' +
+  'No dominevo hub found on this network (mDNS) or among the hubs this machine knows. ' +
   'Pass --server https://<host>:<port>, and check the hub is reachable from here.'
 
 export async function pickHub(hubs: readonly HubCandidate[], prompts: HubPrompts): Promise<string> {

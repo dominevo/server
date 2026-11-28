@@ -458,7 +458,7 @@ describe('the deprecated join is gone', () => {
   })
 
   it('has no cluster secret Bearer fallback', () => {
-    sessionStorage.setItem('camstack_agent_ui_secret', 'old-secret')
+    sessionStorage.setItem('dominevo_agent_ui_secret', 'old-secret')
     expect(authHeaders()).toEqual({})
     sessionStorage.setItem(AGENT_SESSION_STORAGE_KEY, 'tab-session')
     expect(authHeaders()).toEqual({ Authorization: 'Bearer tab-session' })

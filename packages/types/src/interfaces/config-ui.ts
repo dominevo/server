@@ -1384,7 +1384,7 @@ export interface ConfigWidgetField extends ConfigFieldBase {
   readonly widgetConfig?: Readonly<Record<string, unknown>>
 }
 
-// IConfigurable is no longer a separate interface — config methods are part of ICamstackAddon.
+// IConfigurable is no longer a separate interface — config methods are part of IDominevoAddon.
 
 // ---------------------------------------------------------------------------
 // Schema + values fused ("hydrated") for the new three-level settings API
@@ -1392,7 +1392,7 @@ export interface ConfigWidgetField extends ConfigFieldBase {
 //
 // `ConfigUISchemaWithValues` is the shape returned by the new
 // `getAddonSettings() / getScopedSettings() / getDeviceSettings()` family of
-// methods on `ICamstackAddon`. Each leaf field carries its *current* value
+// methods on `IDominevoAddon`. Each leaf field carries its *current* value
 // inline so the admin UI form builder can render in one pass without having
 // to cross-reference a separate `values` object.
 //

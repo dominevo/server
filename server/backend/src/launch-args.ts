@@ -173,7 +173,7 @@ const realFs: LaunchFs = {
 
 /** The data dir the launcher (and the hub's own boot) read the overrides from. */
 export function launchDataDir(env: Readonly<Record<string, string | undefined>>): string {
-  return path.resolve(env['DOMINEVO_DATA'] ?? 'camstack-data')
+  return path.resolve(env['DOMINEVO_DATA'] ?? 'dominevo-data')
 }
 
 export function overridesPath(dataDir: string): string {

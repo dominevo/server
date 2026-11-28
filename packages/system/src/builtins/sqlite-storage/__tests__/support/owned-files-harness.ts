@@ -47,7 +47,7 @@ export function recordingLogger(
 const WORKER_SOURCE = fileURLToPath(new URL('../../file-host-worker.ts', import.meta.url))
 
 export const FILE_NAMES: Readonly<Record<DataStoreDatabase, string>> = {
-  settings: 'camstack.db',
+  settings: 'dominevo.db',
   events: 'events.db',
   history: 'history.db',
 }
@@ -76,7 +76,7 @@ export interface Harness {
 }
 
 export function makeHarness(overrides: Partial<OwnedFileDeps> = {}): Harness {
-  const dir = mkdtempSync(join(tmpdir(), 'camstack-owned-files-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-owned-files-'))
   const lines: LoggedLine[] = []
   const fatal: string[] = []
   const ledger: LifecycleLedger = { started: [], stopped: [] }

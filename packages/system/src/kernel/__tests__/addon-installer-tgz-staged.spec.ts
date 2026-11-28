@@ -37,7 +37,7 @@ function makeTgz(tmpRoot: string, version: string): string {
         version,
         main: 'dist/index.js',
         files: ['dist', 'python'],
-        camstack: {
+        dominevo: {
           addons: [{ id: 'test-pipe', name: PKG, version, entry: './dist/index.js' }],
         },
       },
@@ -61,7 +61,7 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
   let installer: AddonInstaller
 
   beforeEach(() => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-tgz-staged-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-tgz-staged-'))
     addonsDir = path.join(tmpRoot, 'addons')
     fs.mkdirSync(addonsDir, { recursive: true })
     installer = new AddonInstaller({ addonsDir })

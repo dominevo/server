@@ -143,7 +143,7 @@ export interface WizardResult {
 const UNKNOWN_STEP = (id: string): StepJudgement => ({
   status: 'unknown',
   detail: 'this step is newer than this CLI',
-  reason: `the docs describe a step '${id}' this camstack CLI cannot judge yet; update it (npm i -g camstack@latest)`,
+  reason: `the docs describe a step '${id}' this dominevo CLI cannot judge yet; update it (npm i -g dominevo@latest)`,
 })
 
 function judge(step: OnboardingStep, facts: OnboardingFacts): StepJudgement {

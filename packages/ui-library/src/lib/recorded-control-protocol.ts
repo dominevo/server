@@ -1,5 +1,5 @@
 /**
- * Client-side wire codec for the `camstack-control` RTCDataChannel (R9).
+ * Client-side wire codec for the `dominevo-control` RTCDataChannel (R9).
  *
  * Mirrors the broker's `control-protocol.ts`
  * (packages/addon-pipeline/src/stream-broker/recorded/control-protocol.ts):

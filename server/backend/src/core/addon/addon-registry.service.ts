@@ -62,7 +62,7 @@ import type {
   CapabilityDeclaration,
   CapabilityDefinition,
   DeviceMetaLike,
-  ICamstackAddon,
+  IDominevoAddon,
   IStorageProvider as INewStorageProvider,
   InferProvider,
   InternalAddonContext,
@@ -416,18 +416,18 @@ export interface PackageRestartResult {
 }
 
 interface AddonEntry {
-  readonly addon: ICamstackAddon
+  readonly addon: IDominevoAddon
   initialized: boolean
   source: AddonSource
   /** npm package name from package.json (e.g. '@dominevo/addon-detection-pipeline') */
   packageName: string
   /** npm package version from package.json */
   packageVersion: string
-  /** Human-readable package name from camstack.displayName */
+  /** Human-readable package name from dominevo.displayName */
   packageDisplayName?: string
   /** Optional bundle metadata when the package ships multiple addon entries. */
   bundle?: { displayName: string; description?: string; icon?: string }
-  /** Capabilities declared in package.json camstack.addons (source of truth) */
+  /** Capabilities declared in package.json dominevo.addons (source of truth) */
   declaredCapabilities: readonly CapabilityDeclaration[]
   /** Addon directory on disk */
   addonDir?: string
@@ -834,7 +834,7 @@ export class AddonRegistryService {
     // Honors DOMINEVO_ADDONS_DIR (a `node_modules`-shaped dir on Docker/Electron
     // so forked ESM addon runners resolve @dominevo/* via walk-up — see the
     // launcher). Defaults to `<dataDir>/addons` for dev.
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
 
     // Single-copy model (2026-07-18 collapse): the framework BUILTINS
@@ -917,7 +917,7 @@ export class AddonRegistryService {
         }
       }
       // Create and store addon instance — cast from @dominevo/types to server's
-      // local ICamstackAddon (structurally compatible at runtime).
+      // local IDominevoAddon (structurally compatible at runtime).
       // Wrap in try/catch so a single broken addon doesn't prevent the rest from loading.
       try {
         const addon = this.addonLoader.createInstance(registered.declaration.id)
@@ -1441,7 +1441,7 @@ export class AddonRegistryService {
    * monitor's catch path schedules the next retry.
    */
   async tryReloadPackage(packageName: string): Promise<void> {
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
     const addonDir = path.join(addonsDir, packageName)
 
@@ -1973,7 +1973,7 @@ export class AddonRegistryService {
   // `platform-probe` capability. Addons call `ctx.api.platformProbe.*`
   // during their own initialize(). The backend no longer loops addons
   // looking for `getModelRequirements` / `configure` — those hooks were
-  // removed from the ICamstackAddon contract.
+  // removed from the IDominevoAddon contract.
 
   /**
    * Loads a package's optional `i18n/<lang>.json` catalogs (D863). The
@@ -1990,7 +1990,7 @@ export class AddonRegistryService {
   }
 
   registerAddon(
-    addon: ICamstackAddon,
+    addon: IDominevoAddon,
     source: AddonSource = 'installed',
     packageName?: string,
     packageVersion?: string,
@@ -2192,7 +2192,7 @@ export class AddonRegistryService {
    * Calls addon.restoreDevices() with the list of devices saved to the DB.
    * No-op if the addon does not implement restoreDevices() or stores are not available.
    */
-  private async restoreAddonDevices(addonId: string, addon: ICamstackAddon): Promise<void> {
+  private async restoreAddonDevices(addonId: string, addon: IDominevoAddon): Promise<void> {
     if (typeof addon.restoreDevices !== 'function') return
 
     // Route through the device-persistence capability instead of
@@ -2286,7 +2286,7 @@ export class AddonRegistryService {
    * captured at boot. Never registers a new addon (that is `loadNewAddons`).
    */
   async refreshPackageFromDisk(packageName: string): Promise<void> {
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
     const freshLoader = new AddonLoader(this.loggingService.createLogger('AddonLoader'))
     await freshLoader.loadFromAddonDir(path.join(addonsDir, packageName))
@@ -2628,12 +2628,12 @@ export class AddonRegistryService {
     }
   }
 
-  getAddon(id: string): ICamstackAddon | null {
+  getAddon(id: string): IDominevoAddon | null {
     const entry = this.addonEntries.get(id)
     return entry?.addon ?? null
   }
 
-  getAddonEntry(id: string): { addon: ICamstackAddon } | null {
+  getAddonEntry(id: string): { addon: IDominevoAddon } | null {
     const entry = this.addonEntries.get(id)
     return entry ? { addon: entry.addon } : null
   }
@@ -2655,7 +2655,7 @@ export class AddonRegistryService {
   }
 
   private findAddonDirOnDisk(addonId: string): string | null {
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
     if (!fs.existsSync(addonsDir)) return null
 
@@ -2664,9 +2664,9 @@ export class AddonRegistryService {
       if (!fs.existsSync(pkgJsonPath)) return null
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as Record<string, unknown>
-        const camstack = (pkg['camstack'] as { addons?: unknown[] } | undefined) ?? {}
-        const addons = Array.isArray(camstack.addons)
-          ? (camstack.addons as Record<string, unknown>[])
+        const dominevo = (pkg['dominevo'] as { addons?: unknown[] } | undefined) ?? {}
+        const addons = Array.isArray(dominevo.addons)
+          ? (dominevo.addons as Record<string, unknown>[])
           : []
         if (addons.some((a) => a['id'] === addonId)) return pkgDir
       } catch {
@@ -2731,7 +2731,7 @@ export class AddonRegistryService {
 
   /**
    * True when the entry's manifest opted into protection (uninstall
-   * disabled). The flag is per-addon (`camstack.addons[N].protected`)
+   * disabled). The flag is per-addon (`dominevo.addons[N].protected`)
    * but the kernel uninstall API operates on packages — so a package
    * is treated as protected if ANY of its addons declares the flag.
    * Computed at call time from the running registry; no hardcoded
@@ -2865,7 +2865,7 @@ export class AddonRegistryService {
 
   /**
    * Walk `<dataDir>/addons/` for `package.json` files whose declared
-   * `camstack.addons[]` entries don't appear in `addonEntries`. Returns
+   * `dominevo.addons[]` entries don't appear in `addonEntries`. Returns
    * synthetic listing rows so the UI can show + delete them. The rows
    * carry a `process.state: 'failed'` flag so the AddonCard can render
    * the diagnostic state distinctly from a normal addon.
@@ -2883,7 +2883,7 @@ export class AddonRegistryService {
     installSource?: 'npm' | 'local' | 'upload'
     process?: AddonProcessView
   }> {
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
     if (!fs.existsSync(addonsDir)) return []
 
@@ -2904,9 +2904,9 @@ export class AddonRegistryService {
       const packageName = typeof pkg['name'] === 'string' ? pkg['name'] : ''
       const packageVersion = typeof pkg['version'] === 'string' ? pkg['version'] : '0.0.0'
       if (!packageName || seenPackages.has(packageName)) return
-      const camstack = (pkg['camstack'] as { addons?: unknown[] } | undefined) ?? {}
-      const addons = Array.isArray(camstack.addons)
-        ? (camstack.addons as Record<string, unknown>[])
+      const dominevo = (pkg['dominevo'] as { addons?: unknown[] } | undefined) ?? {}
+      const addons = Array.isArray(dominevo.addons)
+        ? (dominevo.addons as Record<string, unknown>[])
         : []
       if (addons.length === 0) return
 
@@ -2926,11 +2926,11 @@ export class AddonRegistryService {
 
       // Manifest-driven protection — agree with the live-rows path.
       const isProtected = addons.some((a) => a['protected'] === true)
-      const packageDisplayName = (camstack as { displayName?: string }).displayName
+      const packageDisplayName = (dominevo as { displayName?: string }).displayName
       // Bundle metadata — present when the package ships multiple addon
       // entries that should render as collapsible children in the UI.
       const bundleRaw = (
-        camstack as { bundle?: { displayName?: string; description?: string; icon?: string } }
+        dominevo as { bundle?: { displayName?: string; description?: string; icon?: string } }
       ).bundle
       const bundle =
         bundleRaw && typeof bundleRaw.displayName === 'string'
@@ -3013,7 +3013,7 @@ export class AddonRegistryService {
    * Called after install/uninstall to hot-load new addons without server restart.
    */
   async loadNewAddons(): Promise<{ loaded: string[]; failed: string[] }> {
-    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
 
     // Create a fresh loader to discover what's on disk (for diffing against existing)
@@ -3253,7 +3253,7 @@ export class AddonRegistryService {
           // wired here — filesystem-storage now registers under
           // `storage-provider` (the upstream collection cap), and
           // legacy callers fall back to the deterministic
-          // `camstack-data/addons-data/<addonId>` path. Task 17 will
+          // `dominevo-data/addons-data/<addonId>` path. Task 17 will
           // migrate those callers off `INewStorageProvider`
           // entirely.
           break
@@ -3523,7 +3523,7 @@ export class AddonRegistryService {
   }
 
   // Cleanup: `addonHasConfigFields` deleted. It was the last reader of
-  // the legacy `ICamstackAddon.getConfigSchema()` method, exposed via
+  // the legacy `IDominevoAddon.getConfigSchema()` method, exposed via
   // `listAddons().hasConfigSchema` for the old AddonCard settings gate.
   // `NodeAddonsSettingsPanel` now gracefully shows an empty state when
   // an addon serves no scoped settings, so the backend no
@@ -3600,7 +3600,7 @@ export class AddonRegistryService {
     }
   }
 
-  private getAddonCapabilities(addon: ICamstackAddon): CapabilityDeclaration[] {
+  private getAddonCapabilities(addon: IDominevoAddon): CapabilityDeclaration[] {
     const caps = addon?.manifest?.capabilities
     if (!caps) return []
 
@@ -3617,7 +3617,7 @@ export class AddonRegistryService {
     return null
   }
 
-  private async createAddonContext(addon: ICamstackAddon): Promise<InternalAddonContext> {
+  private async createAddonContext(addon: IDominevoAddon): Promise<InternalAddonContext> {
     const addonId = addon.manifest!.id
     const brokerNodeId = this.broker.nodeID
     const agentId = brokerNodeId.includes('/') ? brokerNodeId.split('/')[0]! : brokerNodeId
@@ -3641,14 +3641,14 @@ export class AddonRegistryService {
       : // No active storage provider yet — this is an EARLY in-process builtin
         // (notably sqlite-settings, which IS the storage provider, so it loads
         // before one is active). Honor DOMINEVO_DATA here too; hardcoding the
-        // relative `camstack-data` made the settings DB escape the mounted
+        // relative `dominevo-data` made the settings DB escape the mounted
         // data dir in container deployments.
-        path.join(process.env.DOMINEVO_DATA ?? 'camstack-data', 'addons-data', addonId)
+        path.join(process.env.DOMINEVO_DATA ?? 'dominevo-data', 'addons-data', addonId)
 
     // Node-local data ROOT — the centralized anchor for internal per-node dirs
     // (models, logs). `DOMINEVO_DATA` ?? the hub's default data dir. Mirrors the
     // kernel addon-context-factory; never the hub-singleton `storage` cap.
-    const nodeDataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'camstack-data')
+    const nodeDataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
 
     const registerProvider = (capabilityName: string, provider: unknown): void => {
       // An `integration-instances` holder is registered with its delete guarded by the link index (D1013).

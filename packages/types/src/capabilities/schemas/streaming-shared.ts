@@ -8,7 +8,7 @@ import { AUDIO_CHUNK_FORMATS } from '../../audio/audio-chunk-format.js'
 
 // ── Broker profile slots ─────────────────────────────────────────────
 //
-// Camstack supports at most 3 system-wide quality profiles per device:
+// Dominevo supports at most 3 system-wide quality profiles per device:
 // `high`, `mid`, `low`. Valid combinations: {high,mid,low}, {high,low},
 // {mid}. Every consumer (WebRTC, recording, pipeline, detection, frame
 // transport) addresses a device's stream via `${deviceId}/${profile}`;

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from camstack_train._vendor.camstack_eval.floors import FloorPolicy, ScoredDetection
-from camstack_train.floors import floors_block, floors_from_report, propose
+from dominevo_train._vendor.dominevo_eval.floors import FloorPolicy, ScoredDetection
+from dominevo_train.floors import floors_block, floors_from_report, propose
 
 POLICY = FloorPolicy(min_support=20, clamp=0.15)
 BASE = {"person": 0.6, "vehicle": 0.4, "animal": 0.55}

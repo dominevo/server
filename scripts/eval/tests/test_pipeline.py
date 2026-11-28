@@ -7,7 +7,7 @@ import onnx
 from onnx import TensorProto, helper
 from PIL import Image
 
-from camstack_eval.pipeline import OnnxDetector
+from dominevo_eval.pipeline import OnnxDetector
 
 SIZE = 64
 

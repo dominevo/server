@@ -1,6 +1,6 @@
 /**
  * spa-static — shared static-serving helpers for the SPAs the hub mounts
- * (admin-ui at `/`, viewer-ui at `/viewer/camstack`). Extracted so both
+ * (admin-ui at `/`, viewer-ui at `/viewer/dominevo`). Extracted so both
  * mount points apply IDENTICAL cache policy: content-hashed build assets are
  * immutable; the service worker / registration / web manifest + the SPA shell
  * (`index.html`) always revalidate so a redeploy actually reaches clients.

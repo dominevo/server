@@ -4,7 +4,7 @@
  *
  * Alexa keeps its OWN copy of every endpoint's capability list, and that copy
  * is only ever refreshed by an `AddOrUpdateReport` we push. Nothing about a
- * camstack-side change reaches Amazon on its own. So an interface the camera
+ * dominevo-side change reaches Amazon on its own. So an interface the camera
  * gained AFTER it was exposed — a `doorbell` cap bound later being the case
  * that cost a real press — is simply absent from Alexa's copy: the Event Gateway
  * still answers 2xx for a `DoorbellPress` against an endpoint that never

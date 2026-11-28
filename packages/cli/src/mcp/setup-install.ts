@@ -118,7 +118,7 @@ const Q_PATHS: Question = {
   options: [],
   format:
     'an object { data: <host path>, recordings: <host path>, backups?: <host path> }, absolute paths on the machine that will run Dominevo',
-  example: '{ "data": "/srv/camstack/data", "recordings": "/mnt/disk2/camstack/recordings" }',
+  example: '{ "data": "/srv/dominevo/data", "recordings": "/mnt/disk2/dominevo/recordings" }',
 }
 
 const NEED_ANSWERS_NEXT =
@@ -206,7 +206,7 @@ async function composeGuide(
     return ready(input, imageTag, {
       steps: [
         'Save docker-compose.yml (below) in an empty directory on the host.',
-        'docker compose up -d && docker compose logs -f camstack',
+        'docker compose up -d && docker compose logs -f dominevo',
         'The first boot seeds addons and pulls models: allow a few minutes.',
         ...first,
       ],
@@ -225,10 +225,10 @@ async function composeGuide(
   return ready(input, imageTag, {
     steps: [
       'Create the host directories named by the -v lines, then run the file below as a shell script.',
-      'docker logs -f camstack (the first boot seeds addons and pulls models).',
+      'docker logs -f dominevo (the first boot seeds addons and pulls models).',
       ...first,
     ],
-    files: [{ path: 'run-camstack.sh', body: `#!/bin/sh\n${run}\n`, source: url }],
+    files: [{ path: 'run-dominevo.sh', body: `#!/bin/sh\n${run}\n`, source: url }],
     edits,
   })
 }
@@ -304,7 +304,7 @@ async function proxmoxGuide(input: ResolvedInput, fetchFn: FetchFn): Promise<Ins
     ],
     files: [
       {
-        path: 'install-camstack-proxmox.sh (header)',
+        path: 'install-dominevo-proxmox.sh (header)',
         body: header,
         source: url,
       },
@@ -348,7 +348,7 @@ async function macGuide(input: ResolvedInput, fetchFn: FetchFn): Promise<Install
   const first = firstRun(input)
   return ready(input, null, {
     steps: [
-      `Download the disk image for your Mac from release ${release.tag_name}: ${dmgs.map((a) => `${a.name} (${a.browser_download_url})`).join(' or ')}. Apple silicon (M1 and later) takes arm64; Intel takes x64. The CamStackViewer files are a different app.`,
+      `Download the disk image for your Mac from release ${release.tag_name}: ${dmgs.map((a) => `${a.name} (${a.browser_download_url})`).join(' or ')}. Apple silicon (M1 and later) takes arm64; Intel takes x64. The DominevoViewer files are a different app.`,
       'Drag Dominevo into Applications and open it.',
       `The setup window asks what this Mac should be: choose ${input.role === 'hub' ? 'Hub (full server)' : 'Agent (worker)'}, then Save and start.`,
       ...first,

@@ -113,7 +113,7 @@ afterEach(async () => {
 async function seededDatabase(): Promise<SeededDatabase> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sqlite-snapshot-writes-'))
   tmpDirs.push(dir)
-  const live = path.join(dir, 'camstack.db')
+  const live = path.join(dir, 'dominevo.db')
   const db = new Database(live)
   db.pragma('journal_mode = WAL')
   db.exec(`

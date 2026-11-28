@@ -7,9 +7,9 @@
 
 produces, under ``<work>/stage/plateDetection/yolox-tiny-plate/tflite/``:
 
-    camstack-yolox-tiny-plate_int8.tflite      full-integer CPU graph (the compiler's input;
+    dominevo-yolox-tiny-plate_int8.tflite      full-integer CPU graph (the compiler's input;
                                                what every co-compiled set is built from)
-    camstack-yolox-tiny-plate_edgetpu.tflite   the same graph, Edge TPU compiled alone
+    dominevo-yolox-tiny-plate_edgetpu.tflite   the same graph, Edge TPU compiled alone
 
 plus ``<work>/report.json`` (op mapping, on-chip memory alone and co-compiled
 after the root SSD, parity) and the fixture
@@ -19,7 +19,7 @@ plateDetection/yolox-tiny-plate/tflite`` (the folder's LICENSE and NOTICE are al
 
 SOURCE
 ------
-The published ``camstack-yolox-tiny-plate.onnx`` (build-yolox-plate-model.py,
+The published ``dominevo-yolox-tiny-plate.onnx`` (build-yolox-plate-model.py,
 pinned by sha256 below): RGB [0,1] NCHW in, ``Mul(255)`` + ``Gather`` to
 upstream BGR 0..255, the YOLOv8 layout out.
 
@@ -89,15 +89,15 @@ _FIXTURE = _PY / "postprocessors" / "testdata" / "yolox_plate_int8_outputs.json"
 _FIXTURE_IMAGE = _REPO / "packages" / "addon-pipeline" / "assets" / "reference-images" / "1-car-plate.jpg"
 
 _HF = "https://huggingface.co/Dominevo/dominevo-models/resolve/main"
-SRC_ONNX = (f"{_HF}/plateDetection/yolox-tiny-plate/onnx/camstack-yolox-tiny-plate.onnx",
-            "camstack-yolox-tiny-plate.onnx",
+SRC_ONNX = (f"{_HF}/plateDetection/yolox-tiny-plate/onnx/dominevo-yolox-tiny-plate.onnx",
+            "dominevo-yolox-tiny-plate.onnx",
             "f57b5618eafe91bab19bbdcd9af9b0671dbdba30d76a6e0a3a86b0db24bb1ae6", 20_214_465)
-SRC_OCR = (f"{_HF}/plateRecognition/cct-s-v2-global/onnx/camstack-cct-s-v2-global.onnx",
-           "camstack-cct-s-v2-global.onnx",
+SRC_OCR = (f"{_HF}/plateRecognition/cct-s-v2-global/onnx/dominevo-cct-s-v2-global.onnx",
+           "dominevo-cct-s-v2-global.onnx",
            "79c3c00f906857e63453bc16cef6b4a0d34821dff685328eff565fd2da559d21", 5_262_145)
 
 FOLDER = "plateDetection/yolox-tiny-plate"
-NAME = "camstack-yolox-tiny-plate"
+NAME = "dominevo-yolox-tiny-plate"
 SIZE = 640
 OUTPUTS = ["reg_8", "score_8", "reg_16", "score_16", "reg_32", "score_32"]
 STEP_GATE = 0.5  # step-definitions.ts plate-detection.defaultConfidence
@@ -130,14 +130,14 @@ def _edit(src: Path, dst: Path) -> None:
             for a in range(3):
                 for b in range(3):
                     w6[:, c, 2 * a + dy, 2 * b + dx] = w3[:, 3 * k + c, a, b]
-    scale = float(nh.to_array(inits["camstack_scale_255"]).reshape(-1)[0])
-    bgr = nh.to_array(inits["camstack_rgb_to_bgr"]).astype(int).tolist()
+    scale = float(nh.to_array(inits["dominevo_scale_255"]).reshape(-1)[0])
+    bgr = nh.to_array(inits["dominevo_rgb_to_bgr"]).astype(int).tolist()
     folded = np.zeros_like(w6)
     for c in range(3):
         folded[:, bgr[c]] += w6[:, c] * scale
-    g.initializer.append(nh.from_array(folded, "camstack_stem6_w"))
-    new_stem = helper.make_node("Conv", [g.input[0].name, "camstack_stem6_w", stem.input[2]], [stem.output[0]],
-                                name="camstack_stem6", kernel_shape=[6, 6], strides=[2, 2], pads=[2, 2, 2, 2])
+    g.initializer.append(nh.from_array(folded, "dominevo_stem6_w"))
+    new_stem = helper.make_node("Conv", [g.input[0].name, "dominevo_stem6_w", stem.input[2]], [stem.output[0]],
+                                name="dominevo_stem6", kernel_shape=[6, 6], strides=[2, 2], pads=[2, 2, 2, 2])
     position = list(g.node).index(stem)
     g.node.insert(position, new_stem)
     g.node.remove(stem)
@@ -145,8 +145,8 @@ def _edit(src: Path, dst: Path) -> None:
     for level, s in enumerate((8, 16, 32)):
         concat = by_name["/head/Concat" if level == 0 else f"/head/Concat_{level}"]
         reg, obj, cls = concat.input
-        g.node.append(helper.make_node("Mul", [obj, cls], [f"score_{s}"], name=f"camstack_score_{s}"))
-        g.node.append(helper.make_node("Identity", [reg], [f"reg_{s}"], name=f"camstack_reg_{s}"))
+        g.node.append(helper.make_node("Mul", [obj, cls], [f"score_{s}"], name=f"dominevo_score_{s}"))
+        g.node.append(helper.make_node("Identity", [reg], [f"reg_{s}"], name=f"dominevo_reg_{s}"))
         outputs += [f"reg_{s}", f"score_{s}"]
     del g.output[:]
     for name in outputs:

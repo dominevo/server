@@ -855,7 +855,7 @@ export default class PipelineOrchestratorAddon
         },
         // Serve the Dominevo viewer web SPA (dist staged into assets/viewer by
         // the viewer repo's copy-dist-to-orchestrator.js). The hub's main.ts
-        // mounts it at /viewer/camstack; it 404s cleanly when nothing is staged.
+        // mounts it at /viewer/dominevo; it 404s cleanly when nothing is staged.
         { capability: viewerUiCapability, provider: createViewerUiProvider() },
         { capability: appSourceCapability, provider: createViewerAppSourceProvider() },
         // Cluster colour table (D940). One key in this addon's settings store.
@@ -3732,7 +3732,7 @@ export default class PipelineOrchestratorAddon
   // `DetectionWiringService.resolveDeviceSettings` for the canonical
   // consumer.
 
-  // ── Standard ICamstackAddon — Phase 3 of settings redesign ───────────
+  // ── Standard IDominevoAddon — Phase 3 of settings redesign ───────────
   //
   // The orchestrator exposes two disjoint settings levels:
   //

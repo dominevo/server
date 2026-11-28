@@ -2,13 +2,13 @@
  * Where the hub is, from inside a page the hub served.
  *
  * The admin UI is not always at the hub's root. The Home Assistant component
- * frames it through a same-origin relay — `https://<ha>/api/camstack/p/<grant>/…`
+ * frames it through a same-origin relay — `https://<ha>/api/dominevo/p/<grant>/…`
  * → `https://<hub>:4443/…` — so the browser never has to trust the hub's
  * local certificate. The relay sends `X-Forwarded-Prefix` and the hub
  * injects two things into the shell it serves for that request:
  *
  *   <base href="<prefix>/">
- *   <meta name="camstack-mount" content="<prefix>/">
+ *   <meta name="dominevo-mount" content="<prefix>/">
  *
  * This module is the ONE reader of that fact. Every URL the page composes
  * toward the hub — tRPC HTTP and WS, `/api/webrtc`, `/addon/…` data planes,
@@ -33,7 +33,7 @@
  * spelling a hub path directly.
  */
 
-const MOUNT_META_NAME = 'camstack-mount'
+const MOUNT_META_NAME = 'dominevo-mount'
 
 /** A clean absolute path: no scheme, no `//`, no `..`, no query. */
 const MOUNT_PATH_RE = /^\/(?:[A-Za-z0-9_\-.]+\/)*$/

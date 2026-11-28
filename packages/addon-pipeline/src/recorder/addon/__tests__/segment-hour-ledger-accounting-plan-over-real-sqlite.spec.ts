@@ -71,8 +71,8 @@ describe('segment-hour accounting over the real SQLite settings store', () => {
   let prepared: string[]
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-segment-hours-plan-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-segment-hours-plan-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     ledger = new SegmentHourLedger({ store: clientOver(backend), logger: silentLogger() })
     await ledger.declare()

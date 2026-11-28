@@ -12,7 +12,7 @@ describe('smtp-inbound schemas', () => {
   it('settings default to the port and domain cameras are already pointed at', () => {
     const parsed = SmtpInboundSettingsSchema.parse({})
     expect(parsed.port).toBe(2525)
-    expect(parsed.domain).toBe('camstack.local')
+    expect(parsed.domain).toBe('dominevo.local')
     expect(parsed.requireAuth).toBe(true)
   })
 

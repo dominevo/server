@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType, DeviceRole } from '@dominevo/types'
-import { mapHaEntityToCamStack, inferParentDeviceType } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo, inferParentDeviceType } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — WAVE A domains', () => {
   it('update.* → DeviceType.Update, capabilities: [update]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'update', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'update', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Update)
     expect(m?.role).toBeNull()
@@ -12,7 +12,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
   })
 
   it('siren.* → DeviceType.Siren, capabilities: [switch]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'siren', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'siren', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Siren)
     expect(m?.role).toBeNull()
@@ -20,7 +20,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
   })
 
   it('remote.* → DeviceType.Switch, capabilities: [switch]', () => {
-    const m = mapHaEntityToCamStack({ domain: 'remote', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'remote', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Switch)
     expect(m?.role).toBeNull()
@@ -28,7 +28,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
   })
 
   it('scene.* → DeviceType.Button, capabilities: [button] (no longer null)', () => {
-    const m = mapHaEntityToCamStack({ domain: 'scene', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'scene', deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Button)
     expect(m?.role).toBeNull()
@@ -40,7 +40,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
     'time',
     'datetime',
   ] as const)('%s.* → DeviceType.Control role DateTimeControl, capabilities: [control]', (domain) => {
-    const m = mapHaEntityToCamStack({ domain, deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain, deviceClass: null, attributes: {} })
     expect(m).not.toBeNull()
     expect(m?.deviceType).toBe(DeviceType.Control)
     expect(m?.role).toBe(DeviceRole.DateTimeControl)
@@ -48,7 +48,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
   })
 
   it('input_datetime.* stays Control / DateTimeControl', () => {
-    const m = mapHaEntityToCamStack({ domain: 'input_datetime', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'input_datetime', deviceClass: null, attributes: {} })
     expect(m?.deviceType).toBe(DeviceType.Control)
     expect(m?.role).toBe(DeviceRole.DateTimeControl)
     expect(m?.capabilities).toEqual(['control'])
@@ -71,7 +71,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
   it('inferParentDeviceType yields Generic for a domain with no mapping', () => {
     // An unmapped/future domain maps to null — a device with only unmapped
     // entities still falls through to Generic, confirming that path is intact.
-    const m = mapHaEntityToCamStack({
+    const m = mapHaEntityToDominevo({
       domain: 'climate_remote_control',
       deviceClass: null,
       attributes: {},
@@ -85,7 +85,7 @@ describe('ha-domain-mapping — WAVE A domains', () => {
     // camera.* is modelled as a read-only Image (the entity_picture still), so
     // a device owning only a camera entity infers Image — not a streamable
     // Camera. Keeps the stream broker out for snapshot-only sources.
-    const m = mapHaEntityToCamStack({ domain: 'camera', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'camera', deviceClass: null, attributes: {} })
     expect(m?.deviceType).toBe(DeviceType.Image)
     expect(inferParentDeviceType([m])).toBe(DeviceType.Image)
   })

@@ -56,13 +56,13 @@ function checkManifestShape(pkgDir: string, pkgName: string): readonly Validatio
       },
     ]
   }
-  const camstack = asRecord(pkg['camstack'])
-  const addons = camstack?.['addons']
+  const dominevo = asRecord(pkg['dominevo'])
+  const addons = dominevo?.['addons']
   if (!Array.isArray(addons) || addons.length === 0) {
     findings.push({
       level: 'error',
       code: 'no-addons',
-      message: `${pkgName}: camstack.addons[] is empty or missing`,
+      message: `${pkgName}: dominevo.addons[] is empty or missing`,
       path: path.join(pkgDir, 'package.json'),
     })
     return findings
@@ -98,8 +98,8 @@ function checkDeclaredCapsExist(
 ): readonly ValidationFinding[] {
   const known = new Set(listCapabilities(workspaceRoot).map((c) => c.name))
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
-  const camstack = asRecord(pkg?.['camstack'])
-  const addons = camstack?.['addons']
+  const dominevo = asRecord(pkg?.['dominevo'])
+  const addons = dominevo?.['addons']
   if (!Array.isArray(addons)) return []
 
   const findings: ValidationFinding[] = []

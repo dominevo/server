@@ -8,7 +8,7 @@
  * into the login/rotation flow.
  */
 
-const STORAGE_KEY = 'camstack:last-path'
+const STORAGE_KEY = 'dominevo:last-path'
 const MAX_LENGTH = 512
 
 /** Paths that must never be restored (auth + utility flows). */

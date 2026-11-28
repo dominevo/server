@@ -107,7 +107,7 @@ function seededAgentName(): string {
 
 function loadAgentConfig(configPath?: string, dataDirOverride?: string): AgentConfig {
   const filePath = configPath ?? 'agent.json'
-  const dataDir = dataDirOverride ?? process.env.DOMINEVO_DATA ?? './camstack-data'
+  const dataDir = dataDirOverride ?? process.env.DOMINEVO_DATA ?? './dominevo-data'
   const resolvedDataDir = path.resolve(dataDir)
 
   // Name: config file takes priority over env (allows UI rename to stick).

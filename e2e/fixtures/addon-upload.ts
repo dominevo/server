@@ -49,7 +49,7 @@ export interface UploadResult {
  * POST a .tgz to `/api/addons/upload` on the hub at `port`.
  * Caller passes the admin Bearer token. Optional `addonId` field is
  * accepted by the route but not required here — the hub derives it
- * from the package's camstack.addons[] manifest.
+ * from the package's dominevo.addons[] manifest.
  */
 export async function uploadTarball(
   port: number,
@@ -59,7 +59,7 @@ export async function uploadTarball(
 ): Promise<UploadResult> {
   const file = readFileSync(tgzPath)
   const filename = tgzPath.split('/').pop() ?? 'addon.tgz'
-  const boundary = `camstack-e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  const boundary = `dominevo-e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
   const parts: Buffer[] = []
   if (options.nodeId) {

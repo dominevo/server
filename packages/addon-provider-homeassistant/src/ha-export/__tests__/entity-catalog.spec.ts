@@ -165,8 +165,8 @@ describe('identity', () => {
    * ── THE CROSS-SIDE IDENTITY CONTRACT ──────────────────────────────────
    *
    * The hub OWNS this rule (`topics.ts`, {@link deviceKeyFor}). The
-   * component MIRRORS it in `CamStackDevice.device_key`
-   * (`custom_components/camstack/coordinator.py`) because the camera entity
+   * component MIRRORS it in `DominevoDevice.device_key`
+   * (`custom_components/dominevo/coordinator.py`) because the camera entity
    * is built from the export membership rather than pushed, so there is no
    * `dev.ids[0]` to take. Two independent compositions agree only by
    * convention, and a divergence is silent: the camera entity lands on a
@@ -175,15 +175,15 @@ describe('identity', () => {
    * So both sides assert the same literals for the same device — 101, the
    * operator's `Camera front door`. The other half is
    * `tests/test_entities.py::test_the_device_key_matches_the_hub_rule` in
-   * `camstack/homeassistant-component`. Change either composition and one
+   * `dominevo/homeassistant-component`. Change either composition and one
    * of the two goes red.
    */
   it('composes the device key and unique_id from the NUMERIC id', () => {
     const plan = buildCameraPlan(BASE)
-    expect(plan.deviceKey).toBe('camstack-101')
-    expect(plan.dev.ids[0]).toBe('camstack-101')
+    expect(plan.deviceKey).toBe('dominevo-101')
+    expect(plan.dev.ids[0]).toBe('dominevo-101')
     expect(plan.cmps['binary_sensor-online']?.unique_id).toBe('101_online')
-    expect(plan.cmps['binary_sensor-online']?.state_topic).toBe('camstack/camstack-101/online')
+    expect(plan.cmps['binary_sensor-online']?.state_topic).toBe('dominevo/dominevo-101/online')
   })
 
   /**
@@ -276,7 +276,7 @@ describe('the pressure valve', () => {
      * seen" is the timestamp half of every `for:` an operator writes, and
      * `person_last_label` is where the recognised FACE arrives — it was the
      * highest-value gap against the reference integration and it shipped
-     * switched off, so the name camstack worked out was in Home Assistant
+     * switched off, so the name dominevo worked out was in Home Assistant
      * and invisible.
      */
     expect(enabled).toContain('sensor-person-last-detection')
@@ -744,11 +744,11 @@ describe('command topics', () => {
       features: ['rebootable'],
       switches: [{ id: 'recording', label: 'Recording', available: true }],
     }).cmps
-    expect(cmps['switch-recording']?.command_topic).toBe('camstack/camstack-101/recording/set')
-    expect(cmps['button-reboot']?.command_topic).toBe('camstack/camstack-101/reboot/set')
+    expect(cmps['switch-recording']?.command_topic).toBe('dominevo/dominevo-101/recording/set')
+    expect(cmps['button-reboot']?.command_topic).toBe('dominevo/dominevo-101/reboot/set')
     expect(cmps['binary_sensor-person-detected']?.command_topic).toBeUndefined()
     expect(cmps['binary_sensor-person-detected']?.state_topic).toBe(
-      'camstack/camstack-101/person_detected',
+      'dominevo/dominevo-101/person_detected',
     )
   })
 })

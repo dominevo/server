@@ -11,7 +11,7 @@ describe('startTurnServer', () => {
   it('starts a loopback TURN server and reports its ICE server config', async () => {
     srv = await startTurnServer()
     expect(srv.iceServer.urls).toMatch(/^turn:127\.0\.0\.1:\d+/)
-    expect(srv.iceServer.username).toBe('camstack')
-    expect(srv.iceServer.credential).toBe('camstack')
+    expect(srv.iceServer.username).toBe('dominevo')
+    expect(srv.iceServer.credential).toBe('dominevo')
   })
 })

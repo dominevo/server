@@ -25,9 +25,9 @@ function harness(): {
   const addon = new HaExportAddon()
   const pushed: (readonly StateValue[])[] = []
   Reflect.set(addon, '_ctx', { logger: silent })
-  Reflect.set(addon, 'keyByDeviceId', new Map([[101, 'camstack-reolink-101']]))
+  Reflect.set(addon, 'keyByDeviceId', new Map([[101, 'dominevo-reolink-101']]))
   // The lifecycle publishes per broker (each on its own media role): one fake link captures it.
-  Reflect.set(addon, 'exported', new Map([['camstack-reolink-101', { brokerIds: ['b1'] }]]))
+  Reflect.set(addon, 'exported', new Map([['dominevo-reolink-101', { brokerIds: ['b1'] }]]))
   Reflect.set(
     addon,
     'links',
@@ -74,7 +74,7 @@ describe('HA export — a fused piece ending (D683)', () => {
     const h = harness()
     await h.onLifecycle(END)
     expect(h.pushed.flat()).toContainEqual({
-      topic: 'camstack/camstack-reolink-101/person_detected',
+      topic: 'dominevo/dominevo-reolink-101/person_detected',
       value: 'false',
     })
   })

@@ -219,7 +219,7 @@ function groupByPackage(
     if (existing) {
       existing.addons.push(addon)
     } else {
-      // Phase C: prefer the manifest's `camstack.bundle.displayName`
+      // Phase C: prefer the manifest's `dominevo.bundle.displayName`
       // when set — that's the operator-facing label for multi-entry
       // npm packages (`@dominevo/addon-pipeline` → "Pipeline"). Falls
       // back to legacy `packageDisplayName`, then to the first addon's
@@ -241,7 +241,7 @@ function groupByPackage(
   const result: Array<{ bundle: BundleGroup; representative: AddonListItem } | AddonListItem> = []
   for (const group of packageMap.values()) {
     // A bundle is rendered when:
-    // - the manifest declares `camstack.bundle` (operator's explicit
+    // - the manifest declares `dominevo.bundle` (operator's explicit
     //   intent, even if today it has only 1 entry — useful for future
     //   expansion without churn), OR
     // - the package ships ≥ 2 addon entries.
@@ -570,13 +570,13 @@ function InstalledTab({
   // package. Persisted in localStorage so the choice survives reloads.
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>(() => {
     if (typeof window === 'undefined') return 'grouped'
-    const stored = window.localStorage.getItem('camstack.addons.viewMode')
+    const stored = window.localStorage.getItem('dominevo.addons.viewMode')
     return stored === 'flat' ? 'flat' : 'grouped'
   })
   const handleSetViewMode = (mode: 'grouped' | 'flat'): void => {
     setViewMode(mode)
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('camstack.addons.viewMode', mode)
+      window.localStorage.setItem('dominevo.addons.viewMode', mode)
     }
   }
 

@@ -7,7 +7,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "server/backend"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -48,8 +48,8 @@
     "prepack": "node ../../scripts/gen-closure-pins.mjs",
     "build": "node ../../scripts/sync-system-into-server.mjs && ../../scripts/tsc7 -p tsconfig.build.json && tsup && node scripts/copy-closure-patches.mjs",
     "postinstall": "node scripts/closure-postinstall.mjs",
-    "dev": "npx concurrently -n server,ui -c blue,magenta \"DOMINEVO_RESTART_TOUCH_FILE=src/launcher.ts tsx watch --env-file=.env --ignore=./camstack-data --ignore=../../packages/core/dist --ignore=../../packages/sdk/dist --ignore=../../packages/ui-library/dist src/launcher.ts\" \"cd ../../packages/addon-admin-ui && npx vite --port 3001\"",
-    "serve": "DOMINEVO_RESTART_TOUCH_FILE=src/launcher.ts tsx watch --env-file=.env --ignore=./camstack-data --ignore=../../packages/core/dist --ignore=../../packages/sdk/dist --ignore=../../packages/ui-library/dist src/launcher.ts",
+    "dev": "npx concurrently -n server,ui -c blue,magenta \"DOMINEVO_RESTART_TOUCH_FILE=src/launcher.ts tsx watch --env-file=.env --ignore=./dominevo-data --ignore=../../packages/core/dist --ignore=../../packages/sdk/dist --ignore=../../packages/ui-library/dist src/launcher.ts\" \"cd ../../packages/addon-admin-ui && npx vite --port 3001\"",
+    "serve": "DOMINEVO_RESTART_TOUCH_FILE=src/launcher.ts tsx watch --env-file=.env --ignore=./dominevo-data --ignore=../../packages/core/dist --ignore=../../packages/sdk/dist --ignore=../../packages/ui-library/dist src/launcher.ts",
     "serve:once": "tsx --env-file=.env src/launcher.ts",
     "start": "node --env-file=.env dist/launcher.js",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json",
@@ -57,7 +57,7 @@
     "test:watch": "vitest",
     "test:cluster": "vitest run -c vitest.cluster.config.ts --reporter verbose"
   },
-  "camstack": {
+  "dominevo": {
     "agentBootstrapAddons": [
       "@dominevo/addon-pipeline",
       "@dominevo/addon-decoder-nodeav",

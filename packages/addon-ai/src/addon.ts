@@ -54,7 +54,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
  */
 function appleHelperBinaryPath(): string {
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  return path.join(packageRoot, 'native', 'afm', 'camstack-afm')
+  return path.join(packageRoot, 'native', 'afm', 'dominevo-afm')
 }
 
 interface DistributorApi {

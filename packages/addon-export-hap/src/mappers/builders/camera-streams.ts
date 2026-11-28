@@ -1,6 +1,6 @@
 /**
  * Camera streams builder — implements a `CameraStreamingDelegate` that
- * bridges camstack's RTSP restream output to HomeKit's SRTP transport
+ * bridges dominevo's RTSP restream output to HomeKit's SRTP transport
  * via a per-session ffmpeg child process.
  *
  * Audio model:
@@ -21,7 +21,7 @@
  *    builder is decode-agnostic (does NOT open a codec session itself).
  *
  * Delegate surface (`CameraStreamingDelegate`):
- *  - Snapshot: routes to the camstack `snapshot` cap. Returns the JPEG
+ *  - Snapshot: routes to the dominevo `snapshot` cap. Returns the JPEG
  *    buffer untouched.
  *  - prepareStream: allocates UDP sockets for video + audio (iOS-facing
  *    + loopback for ffmpeg), generates per-leg SRTP sessions from the

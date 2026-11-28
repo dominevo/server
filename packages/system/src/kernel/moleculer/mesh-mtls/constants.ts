@@ -34,7 +34,7 @@ export const DEFAULT_HUB_TCP_PORT = 6000
 export const DEFAULT_HUB_TLS_TCP_PORT = 6443
 
 /** Subject of the mesh root. Distinct from the HTTPS local CA. */
-export const MESH_CA_COMMON_NAME = 'CamStack Mesh CA'
+export const MESH_CA_COMMON_NAME = 'Dominevo Mesh CA'
 
 /** Client + server auth EKU OIDs (mutual TLS). */
 export const SERVER_AUTH_OID = '1.3.6.1.5.5.7.3.1'

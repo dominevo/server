@@ -52,8 +52,8 @@ function manifestAddons(packageDir: string): readonly ManifestAddon[] {
   const pkgPath = path.join(REPO_ROOT, packageDir, 'package.json')
   if (!fs.existsSync(pkgPath)) return []
   const pkg: unknown = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
-  const camstack = isRecord(pkg) ? pkg['camstack'] : undefined
-  const addons = isRecord(camstack) ? camstack['addons'] : undefined
+  const dominevo = isRecord(pkg) ? pkg['dominevo'] : undefined
+  const addons = isRecord(dominevo) ? dominevo['addons'] : undefined
   if (!Array.isArray(addons)) return []
   const out: ManifestAddon[] = []
   for (const addon of addons) {

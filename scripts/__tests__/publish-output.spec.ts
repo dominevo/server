@@ -120,7 +120,7 @@ describe('published-output normalisation', () => {
           name: '@dominevo/addon-agent-ui',
           version: '1.2.275',
           dependencies: { '@dominevo/ui-library': '1.2.330', react: '^19.0.0' },
-          camstack: { addons: [{ version: '0.1.0' }] },
+          dominevo: { addons: [{ version: '0.1.0' }] },
         }),
       ),
       file(
@@ -149,7 +149,7 @@ describe('published-output normalisation', () => {
       file(
         'package.json',
         JSON.stringify({
-          camstack: { addons: [{ version: '0.1.0' }] },
+          dominevo: { addons: [{ version: '0.1.0' }] },
           dependencies: { react: '^19.0.0', '@dominevo/ui-library': '*' },
           name: '@dominevo/addon-agent-ui',
           version: '9.9.9',
@@ -225,9 +225,9 @@ describe('embedded @dominevo/types copy', () => {
   const entry = (typesBody: string, ownBody = own): string =>
     `//#region ../types/dist/event-category-Abc12345.mjs\n${typesBody}\n//#endregion\n//#region src/own.ts\n${ownBody}`
   const shim = (names: string): string =>
-    `//#region \\0virtual:mf:__mfe_internal__x_page__loadShare___mf_0_camstack_mf_1_types__loadShare__.js\nconst l = [${names}]\n//#endregion\n`
+    `//#region \\0virtual:mf:__mfe_internal__x_page__loadShare___mf_0_dominevo_mf_1_types__loadShare__.js\nconst l = [${names}]\n//#endregion\n`
   const shimPath =
-    'dist/_virtual_mf___mfe_internal__x_page__loadShare___mf_0_camstack_mf_1_types__loadShare__.js-Abc12345.mjs'
+    'dist/_virtual_mf___mfe_internal__x_page__loadShare___mf_0_dominevo_mf_1_types__loadShare__.js-Abc12345.mjs'
 
   it('does not count a changed types region or types export list', () => {
     const local = [

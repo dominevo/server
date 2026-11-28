@@ -3,9 +3,9 @@ from __future__ import annotations
 import io
 import json
 
-from camstack_train.events import PREFIX, Emitter
-from camstack_train.run import Deps, Paths, run_job
-from camstack_train.spec import parse_job
+from dominevo_train.events import PREFIX, Emitter
+from dominevo_train.run import Deps, Paths, run_job
+from dominevo_train.spec import parse_job
 
 from .conftest import frame, subject
 from .fakes import FakeToolchain, detector_factory, fake_fetch, fake_trainer
@@ -36,7 +36,7 @@ def test_end_to_end_success(tmp_path, make_export, job_dict):
     buf = io.StringIO()
     assert run_job(job, paths, deps(buf)) == 0
     result = json.loads((paths.out / "result.json").read_text())
-    assert result["schema"] == "camstack.training-result/v1" and result["status"] == "succeeded"
+    assert result["schema"] == "dominevo.training-result/v1" and result["status"] == "succeeded"
     assert result["error"] is None
     assert result["dataset"]["frames"]["holdout"] == 3 and result["dataset"]["holdoutCameras"] == [2]
     assert result["evaluation"]["holdoutFrames"] == 3

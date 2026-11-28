@@ -140,7 +140,7 @@ export function renderNodeSetup(initial: NodeSetupInitial): string {
       return;
     }
     try {
-      await window.camstackSetup.save({ role, hubMode: mode, hubAddress: hub, hubPort: port, agentName: name });
+      await window.dominevoSetup.save({ role, hubMode: mode, hubAddress: hub, hubPort: port, agentName: name });
     } catch (err) {
       errEl.textContent = err && err.message ? err.message : String(err);
     }

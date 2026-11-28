@@ -549,7 +549,7 @@ hub                                   agent (unpaired, plain HTTP :4444)
  | POST /api/agent/pairing/complete ----------->| leaf + ES256 proof, installed only after the local confirmation
 ```
 
-- **Discovery.** Every agent advertises `_camstack-agent._tcp` on its API port (TXT
+- **Discovery.** Every agent advertises `_dominevo-agent._tcp` on its API port (TXT
   `nodeId`, `version`, `state=unpaired|pending|paired`, `fp` once paired) —
   `AgentMdnsAdvertiser`, re-announced when the state changes. The hub browses it
   (`agentPairing.listDiscoveredAgents`) or probes a typed address
@@ -598,7 +598,7 @@ a secret. Nothing in the mesh uses UDP 4445 any more — close it in firewalls.
 
 D826 turned the mesh UDP announcement off on every hub, so `dominevo login` and
 `dominevo discover` no longer listen to it. The `local-network` builtin
-advertises one `_camstack._tcp` mDNS service for the hub's HTTPS endpoint (what it
+advertises one `_dominevo._tcp` mDNS service for the hub's HTTPS endpoint (what it
 carries and which address it names: [network](network.md#6-discovery-over-mdns-d838)).
 `hubId` is a public random id (`hub-<16 hex>`, `<dataDir>/tls/hub-identity.json`,
 next to the mesh CA a backup already keeps). Finding it grants nothing (D838):

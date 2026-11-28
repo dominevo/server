@@ -24,7 +24,7 @@ const ROWS: readonly Row[] = Array.from({ length: 60 }, (_, i) => ({
   name: `Device ${String(i + 1).padStart(2, '0')}`,
 }))
 
-const KEY = 'camstack.test.generic.pageSize'
+const KEY = 'dominevo.test.generic.pageSize'
 const SELECTOR = {
   options: [10, 25, 50, 100, PAGE_SIZE_ALL],
   defaultSize: 25,

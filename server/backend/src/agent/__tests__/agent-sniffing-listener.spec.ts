@@ -28,9 +28,9 @@ afterEach(async () => {
 async function material() {
   await ensureTlsCert(dir)
   return {
-    keyPem: readFileSync(join(dir, 'tls', 'camstack.key'), 'utf8'),
-    certPem: readFileSync(join(dir, 'tls', 'camstack.crt'), 'utf8'),
-    caPem: readFileSync(join(dir, 'tls', 'camstack-ca.crt'), 'utf8'),
+    keyPem: readFileSync(join(dir, 'tls', 'dominevo.key'), 'utf8'),
+    certPem: readFileSync(join(dir, 'tls', 'dominevo.crt'), 'utf8'),
+    caPem: readFileSync(join(dir, 'tls', 'dominevo-ca.crt'), 'utf8'),
   }
 }
 
@@ -116,8 +116,8 @@ describe('one port, two protocols (first-byte sniffing)', () => {
     const before = await tlsGet(listener.port, m.caPem)
     await regenerateCertificate(dir, {})
     const next = {
-      keyPem: readFileSync(join(dir, 'tls', 'camstack.key'), 'utf8'),
-      certPem: readFileSync(join(dir, 'tls', 'camstack.crt'), 'utf8'),
+      keyPem: readFileSync(join(dir, 'tls', 'dominevo.key'), 'utf8'),
+      certPem: readFileSync(join(dir, 'tls', 'dominevo.crt'), 'utf8'),
     }
     listener.setMaterial(next)
     const after = await tlsGet(listener.port, m.caPem)

@@ -486,7 +486,7 @@ describe('climate directives: setpoints', () => {
       { deviceId: 7, target: 21.5 },
       {
         context: expect.objectContaining({
-          __camstackCommandOrigin: {
+          __dominevoCommandOrigin: {
             kind: 'on-behalf',
             source: 'alexa',
             principalId: 'u',

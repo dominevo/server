@@ -58,7 +58,7 @@ def test_clip_reference_parity_and_padding() -> None:
 
 # The hosted SigLIP2 tokenizer (sibling of the SigLIP2 text onnx).
 SIGLIP2_TOKENIZER_PATH = os.environ.get(
-    "SIGLIP2_TOKENIZER_JSON", "/tmp/siglip2/camstack-siglip2-b16-224-tokenizer.json"
+    "SIGLIP2_TOKENIZER_JSON", "/tmp/siglip2/dominevo-siglip2-b16-224-tokenizer.json"
 )
 SIGLIP2_CONTEXT_LENGTH = 64
 

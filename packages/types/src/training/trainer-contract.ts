@@ -4,7 +4,7 @@
  *
  * The trainer (`hf/dominevo-trainer`, published as the Hugging Face repo
  * `Dominevo/dominevo-trainer`) is a separate AGPL program the hub never
- * imports: `job.json` goes in, files come out, and progress is `CAMSTACK_EVENT`
+ * imports: `job.json` goes in, files come out, and progress is `DOMINEVO_EVENT`
  * lines on stdout. These schemas are the hub's half of that boundary; the
  * trainer's pydantic models (and the JSON Schemas generated from them under
  * `hf/dominevo-trainer/schemas/`) are the other half. A change here is a
@@ -15,11 +15,11 @@
  */
 import { z } from 'zod'
 
-export const TRAINING_JOB_SCHEMA = 'camstack.training/v1'
-export const TRAINING_RESULT_SCHEMA = 'camstack.training-result/v1'
+export const TRAINING_JOB_SCHEMA = 'dominevo.training/v1'
+export const TRAINING_RESULT_SCHEMA = 'dominevo.training-result/v1'
 
 /** The stdout prefix of a progress line. Anything else on stdout is log text. */
-export const CAMSTACK_EVENT_PREFIX = 'CAMSTACK_EVENT '
+export const DOMINEVO_EVENT_PREFIX = 'DOMINEVO_EVENT '
 
 /** What the trainer can export. Edge TPU is a later, separate image. */
 export const TrainingExportSchema = z.enum([
@@ -94,7 +94,7 @@ export const TrainingResultFileSchema = z.object({
 export type TrainingResultFile = z.infer<typeof TrainingResultFileSchema>
 
 const DraftFormatSchema = z.object({
-  /** RELATIVE path inside the bundle; the hub rewrites it to `camstack-local://`. */
+  /** RELATIVE path inside the bundle; the hub rewrites it to `dominevo-local://`. */
   url: z.string().min(1),
   sizeMB: z.number().nonnegative(),
   isDirectory: z.boolean().optional(),
@@ -279,11 +279,11 @@ export type TrainingEvent = z.infer<typeof TrainingEventSchema>
  * line this hub does not understand — a newer trainer may add types).
  */
 export function parseTrainingEventLine(line: string): TrainingEvent | null {
-  const start = line.indexOf(CAMSTACK_EVENT_PREFIX)
+  const start = line.indexOf(DOMINEVO_EVENT_PREFIX)
   if (start < 0) return null
   let raw: unknown
   try {
-    raw = JSON.parse(line.slice(start + CAMSTACK_EVENT_PREFIX.length))
+    raw = JSON.parse(line.slice(start + DOMINEVO_EVENT_PREFIX.length))
   } catch {
     return null
   }

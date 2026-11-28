@@ -54,7 +54,7 @@ describe('AppDeclarationSchema', () => {
 })
 
 describe('parseAppBridgeMessage', () => {
-  const env = { camstack: 'app-bridge', v: 1 }
+  const env = { dominevo: 'app-bridge', v: 1 }
   it('accepts every message of both directions', () => {
     const ok = [
       { type: 'hello' },
@@ -70,7 +70,7 @@ describe('parseAppBridgeMessage', () => {
     for (const m of ok) expect(parseAppBridgeMessage({ ...env, ...m })?.type).toBe(m.type)
   })
   it('rejects a foreign envelope, a wrong version, a bad payload and non-objects', () => {
-    expect(parseAppBridgeMessage({ camstack: 'other', v: 1, type: 'hello' })).toBeNull()
+    expect(parseAppBridgeMessage({ dominevo: 'other', v: 1, type: 'hello' })).toBeNull()
     expect(parseAppBridgeMessage({ ...env, v: 2, type: 'hello' })).toBeNull()
     expect(parseAppBridgeMessage({ ...env, type: 'theme', mode: 'blue' })).toBeNull()
     expect(parseAppBridgeMessage({ ...env, type: 'navigate' })).toBeNull()

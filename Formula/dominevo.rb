@@ -1,26 +1,26 @@
-class Camstack < Formula
+class Dominevo < Formula
   desc "Self-hosted camera platform with distributed agent pipeline"
-  homepage "https://github.com/dominevo/camstack-server"
+  homepage "https://github.com/dominevo/dominevo-server"
   license "MIT"
   version "0.2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/dominevo/camstack-server/releases/download/v#{version}/camstack-v#{version}-darwin-arm64.tar.gz"
+      url "https://github.com/dominevo/dominevo-server/releases/download/v#{version}/dominevo-v#{version}-darwin-arm64.tar.gz"
       sha256 "PLACEHOLDER"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/dominevo/camstack-server/releases/download/v#{version}/camstack-v#{version}-linux-x64.tar.gz"
+      url "https://github.com/dominevo/dominevo-server/releases/download/v#{version}/dominevo-v#{version}-linux-x64.tar.gz"
       sha256 "PLACEHOLDER"
     end
   end
 
   def install
     libexec.install Dir["*"]
-    bin.install_symlink libexec/"bin/camstack"
+    bin.install_symlink libexec/"bin/dominevo"
   end
 
   def caveats
@@ -43,11 +43,11 @@ class Camstack < Formula
   end
 
   service do
-    run [opt_bin/"camstack", "serve"]
+    run [opt_bin/"dominevo", "serve"]
     keep_alive true
-    log_path var/"log/camstack.log"
-    error_log_path var/"log/camstack-error.log"
-    working_dir var/"lib/camstack"
+    log_path var/"log/dominevo.log"
+    error_log_path var/"log/dominevo-error.log"
+    working_dir var/"lib/dominevo"
   end
 
   test do

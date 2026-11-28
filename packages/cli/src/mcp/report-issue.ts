@@ -1,5 +1,5 @@
 /**
- * `report_issue`: drafts a GitHub issue for camstack/server from what this
+ * `report_issue`: drafts a GitHub issue for dominevo/server from what this
  * install can tell, and files it only after the person read the whole text.
  *
  * Two steps through the mutation gate (D836), with one difference from the
@@ -184,7 +184,7 @@ async function createIssue(deps: SupportDeps, draft: IssueDraft): Promise<Create
   }
   const auth = await deps.runner('gh', ['auth', 'status'])
   if (auth.code !== 0) return link('gh is missing or not signed in')
-  const dir = await mkdtemp(join(tmpdir(), 'camstack-report-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dominevo-report-'))
   try {
     const bodyFile = join(dir, 'issue-body.md')
     await writeFile(bodyFile, draft.body, { mode: 0o600 })

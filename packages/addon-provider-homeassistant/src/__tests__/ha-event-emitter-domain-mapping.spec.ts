@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import { mapHaEntityToCamStack } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from '../ha-domain-mapping.js'
 
 describe('ha-domain-mapping — event.* (Phase EE-2)', () => {
   it('event.* → DeviceType.EventEmitter, capabilities: [event-emitter]', () => {
-    const m = mapHaEntityToCamStack({
+    const m = mapHaEntityToDominevo({
       domain: 'event',
       deviceClass: 'button',
       attributes: {
@@ -19,7 +19,7 @@ describe('ha-domain-mapping — event.* (Phase EE-2)', () => {
   })
 
   it('event.* with no attributes still maps (vocabulary flows live)', () => {
-    const m = mapHaEntityToCamStack({ domain: 'event', deviceClass: null, attributes: {} })
+    const m = mapHaEntityToDominevo({ domain: 'event', deviceClass: null, attributes: {} })
     expect(m?.deviceType).toBe(DeviceType.EventEmitter)
     expect(m?.capabilities).toEqual(['event-emitter'])
   })

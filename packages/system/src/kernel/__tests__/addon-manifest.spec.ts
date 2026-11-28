@@ -9,7 +9,7 @@ describe('AddonManifest', () => {
   let manifest: AddonManifest
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-manifest-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-manifest-'))
     manifest = new AddonManifest(tmpDir)
   })
 
@@ -203,15 +203,15 @@ describe('AddonManifest', () => {
         throw new Error(`malformed scoped name: ${name}`)
       const dir = path.join(tmpDir, scope, pkg)
       fs.mkdirSync(dir, { recursive: true })
-      // Addons are identified by a non-empty `camstack.addons[]` block —
+      // Addons are identified by a non-empty `dominevo.addons[]` block —
       // the same marker AddonLoader uses to discover them.
       fs.writeFileSync(
         path.join(dir, 'package.json'),
-        JSON.stringify({ name, version, camstack: { addons: [{ id: pkg }] } }),
+        JSON.stringify({ name, version, dominevo: { addons: [{ id: pkg }] } }),
       )
     }
 
-    function seedThirdParty(name: string, version: string, camstack?: unknown) {
+    function seedThirdParty(name: string, version: string, dominevo?: unknown) {
       const [scope, pkg] = name.split('/')
       if (scope === undefined || pkg === undefined)
         throw new Error(`malformed scoped name: ${name}`)
@@ -219,7 +219,7 @@ describe('AddonManifest', () => {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(
         path.join(dir, 'package.json'),
-        JSON.stringify(camstack === undefined ? { name, version } : { name, version, camstack }),
+        JSON.stringify(dominevo === undefined ? { name, version } : { name, version, dominevo }),
       )
     }
 
@@ -231,7 +231,7 @@ describe('AddonManifest', () => {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(
         path.join(dir, 'package.json'),
-        JSON.stringify({ name, version, camstack: { addons: [{ id: dirName }] } }),
+        JSON.stringify({ name, version, dominevo: { addons: [{ id: dirName }] } }),
       )
     }
 
@@ -338,13 +338,13 @@ describe('AddonManifest', () => {
       // workspace source. A `Dirent.isDirectory()` check answers FALSE for that
       // entry, so a reconcile that trusts it finds no addons at all — and with
       // pruning, wipes every entry on a dev machine.
-      const src = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-src-'))
+      const src = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-src-'))
       fs.writeFileSync(
         path.join(src, 'package.json'),
         JSON.stringify({
           name: '@dominevo/addon-linked',
           version: '4.0.0',
-          camstack: { addons: [{ id: 'linked' }] },
+          dominevo: { addons: [{ id: 'linked' }] },
         }),
       )
       fs.mkdirSync(path.join(tmpDir, '@dominevo'), { recursive: true })
@@ -360,7 +360,7 @@ describe('AddonManifest', () => {
     })
 
     it('does not prune a NON-addon package it never tracked', () => {
-      // A dir without `camstack.addons[]` is never added, so it can never
+      // A dir without `dominevo.addons[]` is never added, so it can never
       // appear as a phantom either — the two rules must agree.
       seedThirdParty('@dominevo/types', '1.0.2', { system: true })
       expect(manifest.reconcileFromDisk(tmpDir)).toBe(0)
@@ -373,14 +373,14 @@ describe('AddonManifest', () => {
       expect(manifest.reconcileFromDisk(tmpDir)).toBe(0)
     })
 
-    it('ignores hoisted third-party deps and pure framework libs (no camstack.addons[])', () => {
+    it('ignores hoisted third-party deps and pure framework libs (no dominevo.addons[])', () => {
       seedPkg('@dominevo/addon-pipeline', '1.0.2')
-      seedThirdParty('@trpc/server', '11.0.0') // no camstack block
-      seedThirdParty('@fastify/cors', '9.0.0') // no camstack block
+      seedThirdParty('@trpc/server', '11.0.0') // no dominevo block
+      seedThirdParty('@fastify/cors', '9.0.0') // no dominevo block
       seedThirdParty('@dominevo/types', '1.0.2', { system: true }) // framework lib, no addons[]
       seedThirdParty('@dominevo/sdk', '1.0.2', { system: true, addons: [] }) // empty addons[]
       const added = manifest.reconcileFromDisk(tmpDir)
-      expect(added).toBe(1) // only the camstack addon with a non-empty addons[]
+      expect(added).toBe(1) // only the dominevo addon with a non-empty addons[]
       expect(manifest.get('@dominevo/addon-pipeline')).not.toBeNull()
       expect(manifest.get('@trpc/server')).toBeNull()
       expect(manifest.get('@fastify/cors')).toBeNull()

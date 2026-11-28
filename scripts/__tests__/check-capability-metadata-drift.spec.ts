@@ -27,7 +27,7 @@ describe('findManifestMetadataDrift', () => {
 
   it('returns no drift for a clean manifest', () => {
     const file = writePkg('clean.json', {
-      camstack: {
+      dominevo: {
         addons: [{ id: 'a', capabilities: [{ name: 'detection-pipeline' }, { name: 'reboot' }] }],
       },
     })
@@ -36,7 +36,7 @@ describe('findManifestMetadataDrift', () => {
 
   it('flags a manifest entry that still carries kind', () => {
     const file = writePkg('dirty.json', {
-      camstack: {
+      dominevo: {
         addons: [{ id: 'a', capabilities: [{ name: 'detection-pipeline', kind: 'wrapper' }] }],
       },
     })
@@ -51,21 +51,21 @@ describe('findManifestMetadataDrift', () => {
 
   it('flags both kind and defaultActive on the same entry', () => {
     const file = writePkg('dirty2.json', {
-      camstack: {
+      dominevo: {
         addons: [{ id: 'a', capabilities: [{ name: 'x', kind: 'wrapper', defaultActive: true }] }],
       },
     })
     expect(findManifestMetadataDrift([file])[0]?.offendingKeys).toEqual(['kind', 'defaultActive'])
   })
 
-  it('ignores files without a camstack.addons block', () => {
+  it('ignores files without a dominevo.addons block', () => {
     const file = writePkg('plain.json', { name: 'not-an-addon' })
     expect(findManifestMetadataDrift([file])).toEqual([])
   })
 
   it('flags drift in the second addon of a multi-addon manifest', () => {
     const file = writePkg('multi.json', {
-      camstack: {
+      dominevo: {
         addons: [
           { id: 'a', capabilities: [{ name: 'clean-cap' }] },
           { id: 'b', capabilities: [{ name: 'dirty-cap', kind: 'native' }] },
@@ -79,14 +79,14 @@ describe('findManifestMetadataDrift', () => {
 
   it('ignores a capabilities array containing a non-object entry', () => {
     const file = writePkg('weird.json', {
-      camstack: { addons: [{ id: 'a', capabilities: [null, 'just-a-string', { name: 'ok' }] }] },
+      dominevo: { addons: [{ id: 'a', capabilities: [null, 'just-a-string', { name: 'ok' }] }] },
     })
     expect(findManifestMetadataDrift([file])).toEqual([])
   })
 
   it('flags a manifest entry that still carries mode', () => {
     const file = writePkg('mode.json', {
-      camstack: { addons: [{ id: 'a', capabilities: [{ name: 'storage', mode: 'singleton' }] }] },
+      dominevo: { addons: [{ id: 'a', capabilities: [{ name: 'storage', mode: 'singleton' }] }] },
     })
     const drift = findManifestMetadataDrift([file])
     expect(drift).toHaveLength(1)

@@ -88,7 +88,7 @@ function createTestCluster(agentIds: readonly string[]): TestCluster {
 
   hub.createService(createHubService(hubDeps))
 
-  // Events flow via per-category `camstack.evt.*` broadcasts.
+  // Events flow via per-category `dominevo.evt.*` broadcasts.
   registerEventBusService(hub)
   getBrokerEventBus(hub).subscribe({ category: '**' }, (event: SystemEvent) => {
     receivedEvents.push({ ...event })

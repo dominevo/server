@@ -2303,7 +2303,7 @@
     "cpuUnavailable": "Ancora nessuna finestra misurabile — finora ogni finestra conteneva un'unità che è partita, si è fermata o non ha riportato un contatore.",
     "memoryTitle": "Memoria RSS",
     "memoryUnavailable": "Nessuna memoria riportata per questa telecamera.",
-    "coverage": "Gli addon rivendicano {{claimed}} dei {{observed}} processi camstack che questo nodo riporta.",
+    "coverage": "Gli addon rivendicano {{claimed}} dei {{observed}} processi dominevo che questo nodo riporta.",
     "coverageUnknown": "Nessuno snapshot dei processi da questo nodo, quindi non si può dire nulla su ciò che non è rivendicato. È diverso da «tutto è rivendicato».",
     "noUnclaimed": "Nulla è non rivendicato su questo nodo.",
     "unclaimed": "{{count}} process(i) che nessuno rivendica, con {{rss}} occupati. O una perdita o una famiglia di costo che nessuno ha insegnato a dichiararsi — restano nel loro secchio e non vengono mai ripiegati su una telecamera. La loro CPU è sconosciuta: l'osservatore misura la RSS e non riporta secondi di CPU cumulativi.",
@@ -3602,7 +3602,7 @@
     },
     "locationCapacityBar": {
       "capacityUnknown": "Capacità sconosciuta",
-      "capacityUnknownCamstackHolds": "Capacità sconosciuta · Dominevo occupa {{owned}}"
+      "capacityUnknownDominevoHolds": "Capacità sconosciuta · Dominevo occupa {{owned}}"
     },
     "locationDiscardControl": {
       "discardLeftoversOn": "Scartare gli avanzi su \"{{displayName}}\"?",
@@ -5424,7 +5424,7 @@
       "selectedEntriesWillOverwriteLive": "Le voci selezionate sovrascriveranno i dati live al prossimo riavvio del server. Le voci deselezionate restano aggiornate.",
       "restoreIsAppliedAtNext": "Il ripristino viene applicato al prossimo avvio del server. Le connessioni attive cadranno al riavvio.",
       "backupKey": "Chiave di backup",
-      "camstackBackupSecretV1": "camstack-backup-secret-v1:…",
+      "dominevoBackupSecretV1": "dominevo-backup-secret-v1:…",
       "stepOf": "Passaggio {{step}} di 3 — {{name}}",
       "confirmStep": "conferma",
       "encryptedTo": "Questo archivio è cifrato con la chiave di backup <mono>{{keyId}}</mono>. Incolla la chiave segreta mostrata alla creazione di quella chiave. Serve a decifrare l'archivio su questo server e non viene memorizzata.",
@@ -6100,8 +6100,8 @@
     "couldNotPrepareTheSign": "Impossibile preparare il passaggio dell'accesso. Hai effettuato l'accesso: riprova qui sotto.",
     "preparingAOneTimeSign": "Preparazione di un codice di accesso monouso…",
     "ifTheAppDoesNot": "Se l'app non si apre da sola, tocca qui sotto (il codice scade tra 60 s).",
-    "openCamstack": "Apri Dominevo",
-    "camstackAdmin": "Dominevo Admin",
+    "openDominevo": "Apri Dominevo",
+    "dominevoAdmin": "Dominevo Admin",
     "username": "Nome utente",
     "password": "Password",
     "logIn": "Accedi",
@@ -6238,7 +6238,7 @@
       "noValueCanBeRead": "Nessun valore può essere letto o memorizzato. Se la chiave master è persa per sempre, Reimposta archivia tutti i valori memorizzati e avvia una nuova keychain; ogni campo segreto risulterà quindi “non impostato”.",
       "withoutACopyOfThe": "Senza una copia della chiave master, i valori memorizzati non possono essere recuperati.",
       "theKeychainUnlockedWithA": "La keychain è stata sbloccata con una chiave precedente. Ruota per passare a quella configurata.",
-      "backupKeyFile": "I backup di Dominevo lasciano fuori la chiave, ma un backup dell'intera directory dati (un tar di appdata) porta con sé entrambe. Monta il file della chiave in <code>/run/secrets/camstack-master-key</code>, fuori dal volume dati, conserva la vecchia in <code>/run/secrets/camstack-master-key.previous</code>, riavvia, poi ruota.",
+      "backupKeyFile": "I backup di Dominevo lasciano fuori la chiave, ma un backup dell'intera directory dati (un tar di appdata) porta con sé entrambe. Monta il file della chiave in <code>/run/secrets/dominevo-master-key</code>, fuori dal volume dati, conserva la vecchia in <code>/run/secrets/dominevo-master-key.previous</code>, riavvia, poi ruota.",
       "resetByTrigger": "il file trigger RESET_KEYCHAIN",
       "resetByAdmin": "un admin ({{actor}})",
       "resetDetail": "Reimpostato il {{when}} da {{by}}. {{archived}} valore/i memorizzato/i sono stati archiviati — illeggibili senza la chiave principale persa. Tutti sono stati disconnessi una volta."
@@ -6366,14 +6366,14 @@
       "loading": "Caricamento..."
     },
     "appLayout": {
-      "camstackAdmin": "Dominevo Admin",
+      "dominevoAdmin": "Dominevo Admin",
       "expandSidebar": "Espandi la barra laterale",
       "collapseSidebar": "Comprimi la barra laterale",
       "logout": "Esci",
       "user": "Utente",
       "adminUiV": "admin-ui v{{__APP_VERSION__}}",
       "openMenu": "Apri il menu",
-      "camstack": "Dominevo",
+      "dominevo": "Dominevo",
       "debugLayers": "Livelli di debug",
       "debugLayersOn": "Livelli di debug: attivi"
     }
@@ -7145,7 +7145,7 @@
     "goToDevices": "Vai ai Dispositivi"
   },
   "changePassword": {
-    "camstackAdmin": "Dominevo Admin",
+    "dominevoAdmin": "Dominevo Admin",
     "setANewPassword": "Imposta una nuova password",
     "youMustRotateTheSeed": "Devi cambiare la password iniziale prima di continuare.",
     "chooseANewPasswordFor": "Scegli una nuova password per il tuo account.",
@@ -7764,7 +7764,7 @@
       "howThisPhoneIsListed": "Come appare questo telefono nell'elenco, ad es. iPhone di Anna.",
       "annaSIphone": "iPhone di Anna",
       "enrollmentQrCode": "Codice QR di registrazione",
-      "openTheCamstackAppOn": "Apri l'app Dominevo sul telefono e inquadra questo codice. Funziona una sola volta.",
+      "openTheDominevoAppOn": "Apri l'app Dominevo sul telefono e inquadra questo codice. Funziona una sola volta.",
       "expiredCreateANewCode": "Scaduto: crea un nuovo codice",
       "expiresIn": "Scade tra {{label}}",
       "theHubCouldNotName": "L'hub non ha potuto indicare un indirizzo per questo link, quindi l'app deve già conoscerlo.",
@@ -12594,7 +12594,7 @@
       "summaryReserveShort": "{{reserve}}: in questo momento c’è meno spazio libero, i dati più vecchi qui vengono eliminati",
       "summaryCapBelow": "{{cap}}: già sotto ciò che è memorizzato qui, i dati più vecchi vengono eliminati",
       "legendKeptFree": "Tenuto libero",
-      "legendCamstack": "Dominevo",
+      "legendDominevo": "Dominevo",
       "legendUsed": "Usato",
       "legendOtherData": "Altri dati",
       "legendFree": "Libero",

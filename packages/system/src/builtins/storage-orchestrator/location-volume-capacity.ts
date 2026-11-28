@@ -21,7 +21,7 @@
  * `total 506107977728 / available 193348673536`. `owned` differed correctly
  * (9.9 GB vs 1.6 GB), so nothing about the rendering was at fault: the probe
  * simply never looked at the provider. It `path.resolve`d the SMB row's
- * share-relative `basePath: "camstack"` against the hub process's cwd, found no
+ * share-relative `basePath: "dominevo"` against the hub process's cwd, found no
  * such directory, walked up to the nearest existing ancestor — the container
  * root — and reported the HUB's own disk as the share's. The operator was told
  * an SMB share was 62% full by a reading nobody had taken of it.

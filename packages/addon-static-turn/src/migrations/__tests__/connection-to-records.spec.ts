@@ -71,7 +71,7 @@ async function world(initial: Record<string, unknown>, readFails = false) {
 
 const OLD = {
   urls: 'turn:203.0.113.7:3478?transport=udp, stun:203.0.113.7:3478',
-  username: 'camstack',
+  username: 'dominevo',
   credential: 'pw-secret',
   ...MARK,
 }
@@ -84,7 +84,7 @@ describe('static-turn/2026-11-02-connection-to-records', () => {
     const row = await w.handle.getResolved('turn-0a1b2c3d')
     expect(row?.data).toMatchObject({
       urls: OLD.urls,
-      username: 'camstack',
+      username: 'dominevo',
       credential: 'pw-secret',
     })
     expect(w.store.has('credential')).toBe(false)

@@ -260,24 +260,24 @@ export class AddonManifest {
         let pkgJson: {
           name?: string
           version?: string
-          camstack?: { addons?: unknown }
+          dominevo?: { addons?: unknown }
         }
         try {
           const parsed: unknown = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8'))
           if (typeof parsed !== 'object' || parsed == null) continue
-          pkgJson = parsed as { name?: string; version?: string; camstack?: { addons?: unknown } }
+          pkgJson = parsed as { name?: string; version?: string; dominevo?: { addons?: unknown } }
         } catch {
           continue
         }
         if (!pkgJson.name || !pkgJson.version) continue
         // Identify an installable addon the SAME way `AddonLoader` does:
-        // a `camstack.addons[]` block with at least one entry. There is no
+        // a `dominevo.addons[]` block with at least one entry. There is no
         // dedicated addons folder anymore — addons, framework system
         // packages and every hoisted third-party dep (@trpc, @fastify, …)
         // share one flat node_modules, so the manifest marker is the only
         // reliable discriminator. Skips pure framework libs (types/sdk —
-        // `camstack.system` but no addons) and all third-party deps.
-        const addons = pkgJson.camstack?.addons
+        // `dominevo.system` but no addons) and all third-party deps.
+        const addons = pkgJson.dominevo?.addons
         if (!Array.isArray(addons) || addons.length === 0) continue
         // The DIRECTORY has to be the package, not merely contain it. A
         // renamed copy is residue — `addon-residue.ts` quarantines it — and

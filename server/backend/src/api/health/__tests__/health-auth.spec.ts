@@ -13,7 +13,7 @@ describe('isAuthorizedHealthRequest', () => {
   })
 
   it('accepts a valid session cookie', () => {
-    expect(isAuthorizedHealthRequest({ cookie: 'camstack_session=valid-session' }, verify)).toBe(
+    expect(isAuthorizedHealthRequest({ cookie: 'dominevo_session=valid-session' }, verify)).toBe(
       true,
     )
   })
@@ -22,13 +22,13 @@ describe('isAuthorizedHealthRequest', () => {
     expect(isAuthorizedHealthRequest({}, verify)).toBe(false)
     expect(isAuthorizedHealthRequest({ authorization: 'Bearer nope' }, verify)).toBe(false)
     expect(isAuthorizedHealthRequest({ authorization: 'Bearer challenge' }, verify)).toBe(false)
-    expect(isAuthorizedHealthRequest({ cookie: 'camstack_session=challenge' }, verify)).toBe(false)
+    expect(isAuthorizedHealthRequest({ cookie: 'dominevo_session=challenge' }, verify)).toBe(false)
   })
 
   it('falls through a bad Bearer to a good cookie', () => {
     expect(
       isAuthorizedHealthRequest(
-        { authorization: 'Bearer nope', cookie: 'camstack_session=valid-session' },
+        { authorization: 'Bearer nope', cookie: 'dominevo_session=valid-session' },
         verify,
       ),
     ).toBe(true)

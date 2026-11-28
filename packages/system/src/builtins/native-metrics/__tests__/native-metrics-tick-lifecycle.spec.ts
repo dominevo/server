@@ -16,17 +16,17 @@
  */
 import type { SystemEvent } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CAMSTACK_CMD_RE } from '../process-classification.js'
+import { DOMINEVO_CMD_RE } from '../process-classification.js'
 
 const hoisted = vi.hoisted(() => {
   const state = {
     /**
-     * The fixture process's command line. It must NOT match `CAMSTACK_CMD_RE`:
-     * the tick samples `/proc/<pid>/task` for every camstack-shaped pid, and
+     * The fixture process's command line. It must NOT match `DOMINEVO_CMD_RE`:
+     * the tick samples `/proc/<pid>/task` for every dominevo-shaped pid, and
      * that is a real `readdir` on the libuv thread pool — its completion is not
      * ordered against `settle()`'s single `setImmediate`, so on a loaded CI
      * runner the tick had not emitted yet when the first test asserted (run
-     * 38359285595: the old value, `not-a-camstack-process`, matched the pattern
+     * 38359285595: the old value, `not-a-dominevo-process`, matched the pattern
      * by containing the word). The first test pins the fixture to the pattern.
      */
     fixtureCommand: 'sleep 60',
@@ -185,9 +185,9 @@ afterEach(() => {
 
 describe('native-metrics — a tick never outlives its context', () => {
   it('emits on both cadences while initialized (the harness reaches the real ticks)', async () => {
-    // No camstack-shaped pid means no real /proc read inside the tick: it is
+    // No dominevo-shaped pid means no real /proc read inside the tick: it is
     // microtasks end to end, so `settle()` is a complete wait, not a race.
-    expect(CAMSTACK_CMD_RE.test(hoisted.fixtureCommand)).toBe(false)
+    expect(DOMINEVO_CMD_RE.test(hoisted.fixtureCommand)).toBe(false)
     const { addon, ctx, events } = makeHarness()
     await addon.initialize(ctx)
 

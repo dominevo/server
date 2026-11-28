@@ -42,7 +42,7 @@ function make(): System {
   const trpcClient = fakeClient() as unknown as Record<string, unknown>
   const known: Record<string, unknown> = {
     trpcClient,
-    serverUrl: 'https://camstack.example.com',
+    serverUrl: 'https://dominevo.example.com',
     connectionVersion: 1,
     subscribeConnectionEvents: noop,
     onEvent: noop,

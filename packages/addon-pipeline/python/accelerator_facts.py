@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 # One file per host. The inference worker writes it; platform-probe reads it.
 # Two pools (GPU and NPU) merge by deviceKey.
-FACTS_FILENAME = "camstack-accelerator-facts.json"
+FACTS_FILENAME = "dominevo-accelerator-facts.json"
 
 _GOPS_INT8 = ("i8", "int8", "u8", "bin")
 _GOPS_FP16 = ("f16", "fp16", "bf16")

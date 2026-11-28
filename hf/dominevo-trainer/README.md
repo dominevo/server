@@ -4,11 +4,11 @@ tags:
   - object-detection
   - yolov9
   - training
-  - camstack
+  - dominevo
 library_name: ultralytics
 ---
 
-<!-- Tracked in camstack/server as hf/dominevo-trainer/; edit it there, not on the Hub. The vendored code under camstack_train/_vendor/ is a byte-identical copy of camstack/server sources, guarded by scripts/check-trainer-vendor.ts. -->
+<!-- Tracked in dominevo/server as hf/dominevo-trainer/; edit it there, not on the Hub. The vendored code under dominevo_train/_vendor/ is a byte-identical copy of dominevo/server sources, guarded by scripts/check-trainer-vendor.ts. -->
 
 # Dominevo trainer
 
@@ -28,11 +28,11 @@ built from it.
 
 In:
 
-- `/data/job.json` — schema `camstack.training/v1`, every field filled by the
+- `/data/job.json` — schema `dominevo.training/v1`, every field filled by the
   hub ([`schemas/job.schema.json`](schemas/job.schema.json)). An unknown schema
   exits 64.
 - `/data/dataset.tar` — the hub's annotated export
-  (`camstack.retrain-export/v2|v3`), verified against `dataset.sha256`.
+  (`dominevo.retrain-export/v2|v3`), verified against `dataset.sha256`.
 - `/cache` — a persistent volume: base weights, the COCO replay slice, the
   baseline ONNX.
 
@@ -41,14 +41,14 @@ Out, in `/data/out`:
 - `bundle.tar` — every artefact under its flat catalog name:
   `<id>.pt`, `<id>.onnx`, `<id>-fp16.xml/.bin`, `<id>-int8.xml/.bin`,
   `<id>.mlpackage/`.
-- `result.json` — schema `camstack.training-result/v1`
+- `result.json` — schema `dominevo.training-result/v1`
   ([`schemas/result.schema.json`](schemas/result.schema.json)): the dataset
   split, training summary, baseline vs candidate evaluation, proposed floors,
   the INT8 gate, one row per bundled file with its sha256, and a
   `catalogDraft` (a `ModelCatalogEntry` per variant, relative URLs, revisions).
   Written on failure too.
 
-Progress: one `CAMSTACK_EVENT {json}` line per event on stdout — `stage`,
+Progress: one `DOMINEVO_EVENT {json}` line per event on stdout — `stage`,
 `epoch`, `metric`, `artifact`, `error`, and a final `done` carrying the sha256
 of `result.json`. Every event has `v: 1` and `ts` (epoch ms).
 
@@ -82,7 +82,7 @@ Logs carry counts only — never a frame path or a camera name.
 ```bash
 docker build --platform linux/amd64 --build-arg TRAINER_REVISION=main -t dominevo-trainer .
 docker run --gpus all -v $PWD/data:/data -v $PWD/cache:/cache dominevo-trainer \
-  python -m camstack_train run --job /data/job.json --dataset /data/dataset.tar --out /data/out --cache /cache
+  python -m dominevo_train run --job /data/job.json --dataset /data/dataset.tar --out /data/out --cache /cache
 ```
 
 Without Docker (`pip install ".[train,export]"` into an environment that has
@@ -90,7 +90,7 @@ torch), the same command runs as is. To only convert an export for training by
 hand:
 
 ```bash
-python -m camstack_train dataset --export camstack-retrain.tar --out ./yolo-dataset
+python -m dominevo_train dataset --export dominevo-retrain.tar --out ./yolo-dataset
 ```
 
 Tests (no torch, Ultralytics or OpenVINO needed): `pip install ".[test]" && pytest`.

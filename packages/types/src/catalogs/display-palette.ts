@@ -26,8 +26,8 @@ import {
   deltaE00,
 } from './palette-cie.js'
 import {
-  CAMSTACK_FALLBACK,
-  CAMSTACK_HEX,
+  DOMINEVO_FALLBACK,
+  DOMINEVO_HEX,
   HIGH_CONTRAST_FALLBACK,
   HIGH_CONTRAST_HEX,
   OKABE_ITO_FALLBACK,
@@ -164,7 +164,7 @@ function preset(
 }
 
 export const DISPLAY_PRESETS: readonly DisplayPreset[] = [
-  preset('camstack', 'Dominevo', CAMSTACK_HEX, CAMSTACK_FALLBACK),
+  preset('dominevo', 'Dominevo', DOMINEVO_HEX, DOMINEVO_FALLBACK),
   preset('high-contrast', 'High contrast', HIGH_CONTRAST_HEX, HIGH_CONTRAST_FALLBACK),
   preset('okabe-ito', 'Colour-blind safe', OKABE_ITO_HEX, OKABE_ITO_FALLBACK),
 ]
@@ -173,8 +173,8 @@ export function presetById(id: string): DisplayPreset | undefined {
   return DISPLAY_PRESETS.find((item) => item.id === id)
 }
 
-export function bundledCamstack(): PaletteReady {
-  const presetRow = presetById('camstack')
+export function bundledDominevo(): PaletteReady {
+  const presetRow = presetById('dominevo')
   if (presetRow === undefined) throw new Error('Dominevo preset missing')
   return readyOf(presetRow, 'unconfigured', false)
 }
@@ -378,7 +378,7 @@ function isEmptyRecord(value: unknown): boolean {
  * `unknown` — never the default wearing the stored preset's name.
  */
 export function paletteFromStored(value: unknown): PaletteResult {
-  if (value === undefined || value === null || isEmptyRecord(value)) return bundledCamstack()
+  if (value === undefined || value === null || isEmptyRecord(value)) return bundledDominevo()
   const parsed = storedPaletteSchema.safeParse(value)
   if (!parsed.success) {
     return { status: 'unknown', reason: 'stored palette is unreadable' }

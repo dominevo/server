@@ -183,7 +183,7 @@ describe('plusInfoToDescriptor', () => {
       },
     )
     expect(d.stepId).toBe('object-detection')
-    expect(d.entry.formats.onnx?.url).toBe('camstack-local://my-plus-model/my-plus-model.onnx')
+    expect(d.entry.formats.onnx?.url).toBe('dominevo-local://my-plus-model/my-plus-model.onnx')
     expect(d.entry.postprocessor).toBe('yolonas')
     expect(d.entry.inputSize).toEqual({ width: 320, height: 320 })
     expect(d.entry.labels.map((l) => l.id)).toEqual(['person', 'car'])

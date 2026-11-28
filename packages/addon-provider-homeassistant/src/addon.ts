@@ -63,7 +63,7 @@ import {
   type HaDiscoveredEntity,
   type HaEntityCategory,
 } from './ha-discovery-types.js'
-import { mapHaEntityToCamStack } from './ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from './ha-domain-mapping.js'
 import { deriveIntegrationDomain } from './ha-integration-domain.js'
 import type {
   HaBusEventEnvelope,
@@ -1389,7 +1389,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
       const rawCategory = raw['entity_category']
       const entityCategory: HaEntityCategory | null =
         rawCategory === 'config' || rawCategory === 'diagnostic' ? rawCategory : null
-      const mapping = mapHaEntityToCamStack({ domain, deviceClass, attributes })
+      const mapping = mapHaEntityToDominevo({ domain, deviceClass, attributes })
       const friendlyName =
         typeof raw['name'] === 'string' && raw['name']
           ? raw['name']

@@ -54,14 +54,14 @@ function servedToolNames(
   let cached: Promise<ReadonlySet<string>> | undefined
   const list = async (): Promise<ReadonlySet<string>> => {
     const shadow = new McpServer({
-      name: 'camstack',
+      name: 'dominevo',
       version: context.cliVersion,
     })
     registerToolsets(shadow, toolsets, context, undefined)
     const [a, b] = InMemoryTransport.createLinkedPair()
     await shadow.connect(a)
     const client = new Client({
-      name: 'camstack-self',
+      name: 'dominevo-self',
       version: context.cliVersion,
     })
     await client.connect(b)
@@ -85,7 +85,7 @@ export function createPublicServer(options: PublicServerOptions): McpServer {
     ...options.context,
     registeredTools: options.context.registeredTools ?? servedToolNames(toolsets, options.context),
   }
-  const info = { name: 'camstack', version: context.cliVersion }
+  const info = { name: 'dominevo', version: context.cliVersion }
   const serverOptions = toolsets.includes('setup') ? { instructions: SERVER_INSTRUCTIONS } : {}
   const preflight =
     options.versionPreflight === false

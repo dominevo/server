@@ -2,12 +2,12 @@
 import type {
   AddonContext,
   AddonDeclaration,
-  ICamstackAddon,
+  IDominevoAddon,
   ProviderRegistration,
 } from '@dominevo/types'
 import { fixtureCap } from './fixture-cap'
 
-export class MockLogAddon implements ICamstackAddon {
+export class MockLogAddon implements IDominevoAddon {
   readonly manifest: AddonDeclaration = {
     id: 'mock-log-addon',
     name: 'Mock Log Destination',

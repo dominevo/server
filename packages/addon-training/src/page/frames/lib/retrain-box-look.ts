@@ -13,7 +13,7 @@
  * - The label text sits on a `*-fill` background with its `*-on` colour (the
  *   AA pairs of the theme); an outline label sits on the page background.
  *
- * Values are CSS custom properties of `camstack-theme.css`, never colours.
+ * Values are CSS custom properties of `dominevo-theme.css`, never colours.
  */
 
 import type { BoxDiffKind } from './retrain-live-review.js'

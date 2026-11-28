@@ -102,7 +102,7 @@ export function ChangePasswordPage() {
                 ? hubPath('/brand/logo-horizontal-light.svg')
                 : hubPath('/brand/logo-horizontal-dark.svg')
             }
-            alt={t('changePassword.camstackAdmin', 'Dominevo Admin')}
+            alt={t('changePassword.dominevoAdmin', 'Dominevo Admin')}
             className="h-12"
           />
         </div>

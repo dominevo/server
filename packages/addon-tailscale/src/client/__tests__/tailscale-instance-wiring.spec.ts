@@ -106,10 +106,10 @@ describe('TailscaleClientAddon: the tailnet instance carries the key', () => {
   })
 
   it('auto-rejoin on boot reads the record, not the node settings', async () => {
-    const w = await world({ authKey: OLD, hostname: 'camstack-hub' })
+    const w = await world({ authKey: OLD, hostname: 'dominevo-hub' })
     addons.push((await w.boot()).addon)
     await settle()
-    expect(cliCalls.up).toEqual([{ authKey: OLD, hostname: 'camstack-hub' }])
+    expect(cliCalls.up).toEqual([{ authKey: OLD, hostname: 'dominevo-hub' }])
   })
 
   it('join writes the record, and the next boot rejoins with that key', async () => {
@@ -129,7 +129,7 @@ describe('TailscaleClientAddon: the tailnet instance carries the key', () => {
   })
 
   it('logout clears the key on the record and the boot after it does not rejoin', async () => {
-    const w = await world({ authKey: OLD, hostname: 'camstack-hub' })
+    const w = await world({ authKey: OLD, hostname: 'dominevo-hub' })
     const first = await w.boot()
     addons.push(first.addon)
     await settle()
@@ -143,7 +143,7 @@ describe('TailscaleClientAddon: the tailnet instance carries the key', () => {
   })
 
   it('a key saved through the old node form is the key auto-rejoin uses', async () => {
-    const w = await world({ authKey: OLD, hostname: 'camstack-hub' })
+    const w = await world({ authKey: OLD, hostname: 'dominevo-hub' })
     const first = await w.boot()
     addons.push(first.addon)
     await settle()
@@ -154,16 +154,16 @@ describe('TailscaleClientAddon: the tailnet instance carries the key', () => {
     cliCalls.up.length = 0
     addons.push((await w.boot()).addon)
     await settle()
-    expect(cliCalls.up).toEqual([{ authKey: NEW, hostname: 'camstack-hub' }])
+    expect(cliCalls.up).toEqual([{ authKey: NEW, hostname: 'dominevo-hub' }])
   })
 
   it('the old form shows the hostname of the record, never the key, and an empty key keeps it', async () => {
-    const w = await world({ authKey: OLD, hostname: 'camstack-hub' })
+    const w = await world({ authKey: OLD, hostname: 'dominevo-hub' })
     const first = await w.boot()
     addons.push(first.addon)
     const form = await first.addon.getScopedSettingsSchema('node', 'mesh-network')
     expect(JSON.stringify(form)).not.toContain(OLD)
-    expect(JSON.stringify(form)).toContain('camstack-hub')
+    expect(JSON.stringify(form)).toContain('dominevo-hub')
     await first.addon.updateScopedSettings('node', 'mesh-network', {
       authKey: '',
       hostname: 'renamed',

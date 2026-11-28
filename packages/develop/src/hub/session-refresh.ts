@@ -46,7 +46,7 @@ const WHOAMI_TIMEOUT_MS = 5_000
 
 export interface RefreshOptions {
   readonly server: string
-  /** The session cache directory; defaults to `~/.camstack`. */
+  /** The session cache directory; defaults to `~/.dominevo`. */
   readonly dir?: string
   readonly transport?: HubTransport
   readonly tls?: HubTlsConfig

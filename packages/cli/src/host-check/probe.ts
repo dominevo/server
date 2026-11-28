@@ -1,5 +1,5 @@
 /**
- * Read-only inventory of the accelerators a Linux host has, for `camstack
+ * Read-only inventory of the accelerators a Linux host has, for `dominevo
  * host-check`. Everything comes through the `HostFs` seam so the specs run
  * over a fake /sys + /dev tree; no root, nothing written, nothing sent.
  *

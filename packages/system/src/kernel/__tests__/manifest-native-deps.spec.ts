@@ -24,23 +24,23 @@ describe('installManifestNativeDeps', () => {
   it('is a no-op when nativeDependencies is missing', async () => {
     await installManifestNativeDeps(tmpDir, { name: 'foo' }, noopLogger)
     expect(noopLogger.info).not.toHaveBeenCalled()
-    expect(fs.existsSync(path.join(tmpDir, '.camstack-native-deps-installed'))).toBe(false)
+    expect(fs.existsSync(path.join(tmpDir, '.dominevo-native-deps-installed'))).toBe(false)
   })
 
   it('is a no-op when nativeDependencies is empty', async () => {
     await installManifestNativeDeps(
       tmpDir,
-      { name: 'foo', camstack: { nativeDependencies: {} } },
+      { name: 'foo', dominevo: { nativeDependencies: {} } },
       noopLogger,
     )
     expect(noopLogger.info).not.toHaveBeenCalled()
-    expect(fs.existsSync(path.join(tmpDir, '.camstack-native-deps-installed'))).toBe(false)
+    expect(fs.existsSync(path.join(tmpDir, '.dominevo-native-deps-installed'))).toBe(false)
   })
 
   it('skips re-install when marker hash matches the declaration', async () => {
     const declaration = {
       name: 'foo',
-      camstack: {
+      dominevo: {
         nativeDependencies: { 'better-sqlite3': '^12.8.0' },
       },
     }
@@ -49,7 +49,7 @@ describe('installManifestNativeDeps', () => {
     // SHA-256 of `name@range` lines sorted alphabetically.
     const crypto = await import('node:crypto')
     const expectedHash = crypto.createHash('sha256').update('better-sqlite3@^12.8.0').digest('hex')
-    fs.writeFileSync(path.join(tmpDir, '.camstack-native-deps-installed'), expectedHash)
+    fs.writeFileSync(path.join(tmpDir, '.dominevo-native-deps-installed'), expectedHash)
 
     await installManifestNativeDeps(tmpDir, declaration, noopLogger)
     // Marker matched → no install attempted, no info log.
@@ -67,14 +67,14 @@ describe('installManifestNativeDeps', () => {
       .createHash('sha256')
       .update('better-sqlite3@^12.8.0\nsharp@^0.34.0')
       .digest('hex')
-    fs.writeFileSync(path.join(tmpDir, '.camstack-native-deps-installed'), expectedHash)
+    fs.writeFileSync(path.join(tmpDir, '.dominevo-native-deps-installed'), expectedHash)
 
     // Pass them in REVERSE order — the canonical hash should still match.
     await installManifestNativeDeps(
       tmpDir,
       {
         name: 'foo',
-        camstack: {
+        dominevo: {
           nativeDependencies: {
             sharp: '^0.34.0',
             'better-sqlite3': '^12.8.0',
@@ -96,7 +96,7 @@ describe('installManifestNativeDeps', () => {
       tmpDir,
       {
         name: 'foo',
-        camstack: {
+        dominevo: {
           nativeDependencies: { 'bad-dep': null, 'also-bad': 42 },
         },
       },

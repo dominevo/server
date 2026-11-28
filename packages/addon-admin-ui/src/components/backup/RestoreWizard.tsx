@@ -546,8 +546,8 @@ function BackupKeyField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={t(
-          'backup.restoreWizard.camstackBackupSecretV1',
-          'camstack-backup-secret-v1:…',
+          'backup.restoreWizard.dominevoBackupSecretV1',
+          'dominevo-backup-secret-v1:…',
         )}
         className="w-full rounded border border-border bg-background px-2 py-1.5 font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
       />

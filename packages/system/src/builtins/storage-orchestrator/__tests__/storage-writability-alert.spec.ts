@@ -111,7 +111,7 @@ async function boot(withBus: boolean, preloaded: readonly SeedLocationRow[]): Pr
   }
   const ctx = {
     logger,
-    nodeDataDir: '/tmp/camstack-test-data',
+    nodeDataDir: '/tmp/dominevo-test-data',
     records: await seededLocationRecords(preloaded),
     // Documented type boundary: only `emit` and `subscribe` are reached.
     ...(withBus ? { eventBus: bus as unknown as IEventBus } : {}),

@@ -1,5 +1,5 @@
 /**
- * camstack CLI subprocess wrapper.
+ * dominevo CLI subprocess wrapper.
  *
  * Resolves `packages/cli/dist/cli.js` and invokes it via `node` so suites
  * can drive the same install / deploy / login verbs an operator would
@@ -19,13 +19,13 @@ const __dirname = dirname(__filename)
 const REPO_ROOT = resolve(__dirname, '..', '..')
 const CLI_ENTRY = resolve(REPO_ROOT, 'packages/cli/dist/cli.js')
 
-export interface CamstackCliResult {
+export interface DominevoCliResult {
   readonly exitCode: number
   readonly stdout: string
   readonly stderr: string
 }
 
-export interface RunCamstackCliOptions {
+export interface RunDominevoCliOptions {
   /** Override the cwd. Default: REPO_ROOT. */
   cwd?: string
   /** Extra env merged on top of process.env. */
@@ -38,17 +38,17 @@ export interface RunCamstackCliOptions {
 
 const DEFAULT_TIMEOUT_MS = 30_000
 
-export async function runCamstackCli(
+export async function runDominevoCli(
   args: readonly string[],
-  options: RunCamstackCliOptions = {},
-): Promise<CamstackCliResult> {
+  options: RunDominevoCliOptions = {},
+): Promise<DominevoCliResult> {
   if (!existsSync(CLI_ENTRY)) {
     throw new Error(
-      `camstack CLI not built at ${CLI_ENTRY}. Run \`npm run build -w packages/cli\` first.`,
+      `dominevo CLI not built at ${CLI_ENTRY}. Run \`npm run build -w packages/cli\` first.`,
     )
   }
 
-  return await new Promise<CamstackCliResult>((resolveCli, reject) => {
+  return await new Promise<DominevoCliResult>((resolveCli, reject) => {
     const proc = spawn('node', [CLI_ENTRY, ...args], {
       cwd: options.cwd ?? REPO_ROOT,
       env: { ...process.env, ...options.env },
@@ -81,7 +81,7 @@ export async function runCamstackCli(
       if (killedByTimeout) {
         reject(
           new Error(
-            `camstack CLI timed out after ${options.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms. ` +
+            `dominevo CLI timed out after ${options.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms. ` +
               `args=${JSON.stringify(args)}\nstdout:\n${stdout}\nstderr:\n${stderr}`,
           ),
         )

@@ -17,7 +17,7 @@ describe('StorageLocationManager', () => {
 
   afterEach(() => {
     rmSync(tempDir, { recursive: true, force: true })
-    rmSync('/tmp/camstack-cache', { recursive: true, force: true })
+    rmSync('/tmp/dominevo-cache', { recursive: true, force: true })
   })
 
   it('initializeDefaults registers all 6 location backends', async () => {
@@ -76,14 +76,14 @@ describe('StorageLocationManager', () => {
 
   it('resolve joins subpath correctly within a location', async () => {
     await manager.initializeDefaults()
-    const resolved = manager.resolve('data', 'camstack.db')
-    expect(resolved).toBe(join(tempDir, 'db', 'camstack.db'))
+    const resolved = manager.resolve('data', 'dominevo.db')
+    expect(resolved).toBe(join(tempDir, 'db', 'dominevo.db'))
   })
 
-  it('resolve for cache uses /tmp/camstack-cache base', async () => {
+  it('resolve for cache uses /tmp/dominevo-cache base', async () => {
     await manager.initializeDefaults()
     const resolved = manager.resolve('cache', 'thumbnails')
-    expect(resolved).toBe('/tmp/camstack-cache/thumbnails')
+    expect(resolved).toBe('/tmp/dominevo-cache/thumbnails')
   })
 
   it('setLocationPath overrides a location with absolute path', async () => {

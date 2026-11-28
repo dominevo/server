@@ -2,7 +2,7 @@
  * useDeviceListPageSize — global page-size preference for the device-list
  * surfaces (Devices, Integrations, integration detail).
  *
- * ONE shared localStorage key (`camstack.device-list.pageSize`) so changing
+ * ONE shared localStorage key (`dominevo.device-list.pageSize`) so changing
  * the per-page size on any device-list page applies everywhere. The stored
  * value is validated against {@link DEVICE_LIST_PAGE_SIZE_OPTIONS}; any
  * garbage / out-of-range value falls back to the provided default.
@@ -20,7 +20,7 @@ export const DEVICE_LIST_PAGE_SIZE_OPTIONS: readonly number[] = [25, 50, 100, 20
 export const DEVICE_LIST_PAGE_SIZE_DEFAULT = 50
 
 /** Single global key shared across every device-list surface. */
-export const DEVICE_LIST_PAGE_SIZE_KEY = 'camstack.device-list.pageSize'
+export const DEVICE_LIST_PAGE_SIZE_KEY = 'dominevo.device-list.pageSize'
 
 export type SetDeviceListPageSize = SetPageSize
 

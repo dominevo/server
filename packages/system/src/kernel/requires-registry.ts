@@ -1,5 +1,5 @@
 /**
- * Reading `camstack.requires` and the version list of a package from the npm
+ * Reading `dominevo.requires` and the version list of a package from the npm
  * registry, through the SAME doors the install uses (planning#447, D989).
  *
  * The install fetches the registry document over plain HTTP and falls back to
@@ -23,7 +23,7 @@ export class RegistryReadError extends Error {
 }
 
 export interface RequiresRegistry {
-  /** `camstack.requires` of `packageName@spec`; `undefined` when it declares none. */
+  /** `dominevo.requires` of `packageName@spec`; `undefined` when it declares none. */
   requiresOf(packageName: string, spec: string): Promise<PackageRequires | undefined>
   /** Stable versions of the package, newest first. */
   versions(packageName: string): Promise<readonly string[]>
@@ -80,10 +80,10 @@ export function createRequiresRegistry(deps: RequiresRegistryDeps): RequiresRegi
         if (res.ok) {
           const doc: unknown = await res.json()
           if (typeof doc === 'object' && doc !== null) {
-            const camstack: unknown = Reflect.get(doc, 'camstack')
+            const dominevo: unknown = Reflect.get(doc, 'dominevo')
             const requires: unknown =
-              typeof camstack === 'object' && camstack !== null
-                ? Reflect.get(camstack, 'requires')
+              typeof dominevo === 'object' && dominevo !== null
+                ? Reflect.get(dominevo, 'requires')
                 : undefined
             return parseRequires(requires)
           }
@@ -93,7 +93,7 @@ export function createRequiresRegistry(deps: RequiresRegistryDeps): RequiresRegi
         // network failure on the HTTP door: the npm door decides
       }
       return parseRequires(
-        await viaNpm(['view', `${packageName}@${spec}`, 'camstack.requires', '--json']),
+        await viaNpm(['view', `${packageName}@${spec}`, 'dominevo.requires', '--json']),
       )
     },
 

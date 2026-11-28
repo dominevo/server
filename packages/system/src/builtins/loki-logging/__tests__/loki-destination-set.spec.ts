@@ -19,7 +19,7 @@ function config(url: string): LokiConfig {
   return {
     enabled: true,
     url,
-    job: 'camstack',
+    job: 'dominevo',
     node: 'hub',
     level: 'info',
     batchIntervalMs: 60_000,

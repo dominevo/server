@@ -2,7 +2,7 @@
  * AGENT_PACKAGES derivation — single source of truth.
  *
  * The agent bootstrap list is derived from the `@dominevo/server`
- * meta-package's `camstack.agentBootstrapAddons` manifest field (the
+ * meta-package's `dominevo.agentBootstrapAddons` manifest field (the
  * separate agent meta-package has been removed). The agent runtime boots
  * from the SAME `@dominevo/server` closure, so its bootstrap addon set is
  * declared alongside the hub's rather than in a second package.
@@ -21,28 +21,28 @@ function repoRoot(): string {
 }
 
 interface ServerPackageJson {
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly agentBootstrapAddons?: readonly string[]
     readonly agentOnlyBootstrapAddons?: readonly string[]
   }
 }
 
-function serverCamstack(): ServerPackageJson['camstack'] {
+function serverDominevo(): ServerPackageJson['dominevo'] {
   const raw = fs.readFileSync(path.join(repoRoot(), 'server', 'backend', 'package.json'), 'utf8')
   const parsed = JSON.parse(raw) as ServerPackageJson
-  return parsed.camstack
+  return parsed.dominevo
 }
 
 function serverAgentBootstrapAddons(): readonly string[] {
-  return serverCamstack()?.agentBootstrapAddons ?? []
+  return serverDominevo()?.agentBootstrapAddons ?? []
 }
 
 function serverAgentOnlyBootstrapAddons(): readonly string[] {
-  return serverCamstack()?.agentOnlyBootstrapAddons ?? []
+  return serverDominevo()?.agentOnlyBootstrapAddons ?? []
 }
 
 describe('AGENT_PACKAGES derivation', () => {
-  it('derives from @dominevo/server camstack.agentBootstrapAddons + system', () => {
+  it('derives from @dominevo/server dominevo.agentBootstrapAddons + system', () => {
     expect(AddonInstaller.AGENT_PACKAGES).toContain('@dominevo/server')
     expect(AddonInstaller.AGENT_PACKAGES).toContain('@dominevo/addon-agent-ui')
     expect(AddonInstaller.AGENT_PACKAGES).not.toContain('@dominevo/addon-admin-ui')

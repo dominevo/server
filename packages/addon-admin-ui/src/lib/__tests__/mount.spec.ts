@@ -30,13 +30,13 @@ describe('mount (admin UI)', () => {
 
   it('with the shell injection: every hub URL starts with the mount', () => {
     document.head.innerHTML =
-      '<base href="/api/camstack/p/g1/"><meta name="camstack-mount" content="/api/camstack/p/g1/">'
-    expect(mountPath()).toBe('/api/camstack/p/g1/')
-    expect(routerBasename()).toBe('/api/camstack/p/g1')
-    expect(hubPath('/api/webrtc?src=a')).toBe('/api/camstack/p/g1/api/webrtc?src=a')
-    expect(hubOrigin()).toBe(`${window.location.origin}/api/camstack/p/g1`)
+      '<base href="/api/dominevo/p/g1/"><meta name="dominevo-mount" content="/api/dominevo/p/g1/">'
+    expect(mountPath()).toBe('/api/dominevo/p/g1/')
+    expect(routerBasename()).toBe('/api/dominevo/p/g1')
+    expect(hubPath('/api/webrtc?src=a')).toBe('/api/dominevo/p/g1/api/webrtc?src=a')
+    expect(hubOrigin()).toBe(`${window.location.origin}/api/dominevo/p/g1`)
     expect(hubWsUrl('/trpc')).toBe(
-      `${window.location.origin.replace(/^http/, 'ws')}/api/camstack/p/g1/trpc`,
+      `${window.location.origin.replace(/^http/, 'ws')}/api/dominevo/p/g1/trpc`,
     )
   })
 })

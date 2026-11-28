@@ -31,7 +31,7 @@ describe('local-network lan-settings-per-node', () => {
       tlsEnabled: true,
       mdnsAdvertise: false,
       passiveDiscovery: false,
-      localHostname: 'camstack.lan',
+      localHostname: 'dominevo.lan',
       allowedAddresses: ['10.0.0.1'],
     })
     expect(await f.boot()).toEqual({ failed: [], applied: [LAN_SETTINGS_PER_NODE_ID] })

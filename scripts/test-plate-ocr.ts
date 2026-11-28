@@ -4,9 +4,9 @@ import * as fs from 'fs'
 import * as ort from 'onnxruntime-node'
 
 const ROOT = path.resolve(__dirname, '..')
-const modelsDir = path.join(ROOT, 'server/backend/camstack-data/models')
-const modelPath = path.join(modelsDir, 'camstack-paddleocr-latin-rec.onnx')
-const dictPath = path.join(modelsDir, 'camstack-paddleocr-latin-dict.txt')
+const modelsDir = path.join(ROOT, 'server/backend/dominevo-data/models')
+const modelPath = path.join(modelsDir, 'dominevo-paddleocr-latin-rec.onnx')
+const dictPath = path.join(modelsDir, 'dominevo-paddleocr-latin-dict.txt')
 
 async function main() {
   // Load charset

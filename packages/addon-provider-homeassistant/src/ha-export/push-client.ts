@@ -9,7 +9,7 @@
  *     structure rather than value.
  *   - **heartbeat** — a periodic POST that doubles as the availability
  *     signal. When it stops the component marks every entity
- *     unavailable. One source of truth for "camstack is alive".
+ *     unavailable. One source of truth for "dominevo is alive".
  *   - **per-topic dedup** — a value is sent only when it changed. Across
  *     ~880 entities this is the difference between an installation and a
  *     storm.
@@ -39,7 +39,7 @@ export const HEARTBEAT_INTERVAL_MS = 30_000
 /**
  * Above this, a value collapses to a signal.
  *
- * Images never cross the transport: camstack pushes a signed, expiring
+ * Images never cross the transport: dominevo pushes a signed, expiring
  * URL that HA fetches on demand. This bound is the backstop for anything
  * else that grows unexpectedly — an attribute blob, a long label list —
  * so one oversized value cannot become a multi-megabyte POST.
@@ -309,7 +309,7 @@ export class PushClient {
 
   /**
    * A failed POST discards work, so it may not be silent — an operator
-   * whose entities froze two days ago needs the log to say camstack is
+   * whose entities froze two days ago needs the log to say dominevo is
    * pushing into a wall, not merely that the addon is "running". Rate
    * limited, because the alternative is a storm that buries the line.
    */

@@ -30,7 +30,7 @@ describe('createNodesV2 auto-inference', () => {
   let root: string
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-plugin-'))
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-plugin-'))
   })
 
   afterEach(() => {
@@ -43,10 +43,10 @@ describe('createNodesV2 auto-inference', () => {
     fs.writeFileSync(abs, JSON.stringify(content))
   }
 
-  it('attaches a `deploy` target to any package that declares camstack.addons', async () => {
+  it('attaches a `deploy` target to any package that declares dominevo.addons', async () => {
     writePkg('packages/addon-foo/package.json', {
       name: '@dominevo/addon-foo',
-      camstack: {
+      dominevo: {
         addons: [{ id: 'foo', name: 'Foo', entry: './dist/foo.js' }],
       },
     })
@@ -62,19 +62,19 @@ describe('createNodesV2 auto-inference', () => {
     expect(deploy.cache).toBe(false)
   })
 
-  it('skips packages without camstack.addons', async () => {
+  it('skips packages without dominevo.addons', async () => {
     writePkg('packages/regular-lib/package.json', {
       name: '@scope/regular-lib',
-      description: 'no camstack manifest',
+      description: 'no dominevo manifest',
     })
     const out = await runFactory(root, ['packages/regular-lib/package.json'])
     expect(out).toHaveLength(0)
   })
 
-  it('skips packages with empty camstack.addons array', async () => {
+  it('skips packages with empty dominevo.addons array', async () => {
     writePkg('packages/empty/package.json', {
       name: '@dominevo/empty',
-      camstack: { addons: [] },
+      dominevo: { addons: [] },
     })
     const out = await runFactory(root, ['packages/empty/package.json'])
     expect(out).toHaveLength(0)
@@ -91,7 +91,7 @@ describe('createNodesV2 auto-inference', () => {
   it('uses the package "name" field as the project name', async () => {
     writePkg('addons/x/package.json', {
       name: '@org/scoped-name',
-      camstack: { addons: [{ id: 'x', name: 'X', entry: './e' }] },
+      dominevo: { addons: [{ id: 'x', name: 'X', entry: './e' }] },
     })
     const out = await runFactory(root, ['addons/x/package.json'])
     const [, payload] = out[0]!
@@ -99,10 +99,10 @@ describe('createNodesV2 auto-inference', () => {
     expect(project!.name).toBe('@org/scoped-name')
   })
 
-  it('skips packages without a `name` field even when camstack.addons is present', async () => {
+  it('skips packages without a `name` field even when dominevo.addons is present', async () => {
     writePkg('packages/anon/package.json', {
       // intentionally no name
-      camstack: { addons: [{ id: 'anon', name: 'Anon', entry: './e' }] },
+      dominevo: { addons: [{ id: 'anon', name: 'Anon', entry: './e' }] },
     })
     const out = await runFactory(root, ['packages/anon/package.json'])
     expect(out).toHaveLength(0)
@@ -111,11 +111,11 @@ describe('createNodesV2 auto-inference', () => {
   it('handles multiple matching configs in a single invocation', async () => {
     writePkg('packages/a/package.json', {
       name: '@dominevo/a',
-      camstack: { addons: [{ id: 'a', name: 'A', entry: './e' }] },
+      dominevo: { addons: [{ id: 'a', name: 'A', entry: './e' }] },
     })
     writePkg('packages/b/package.json', {
       name: '@dominevo/b',
-      camstack: { addons: [{ id: 'b', name: 'B', entry: './e' }] },
+      dominevo: { addons: [{ id: 'b', name: 'B', entry: './e' }] },
     })
     writePkg('packages/c/package.json', {
       name: '@dominevo/c-lib',

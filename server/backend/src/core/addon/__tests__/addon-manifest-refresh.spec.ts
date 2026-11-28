@@ -34,7 +34,7 @@ function writePackage(dir: string, version: string, icon: string): void {
       name: PACKAGE,
       version,
       main: 'dist/index.js',
-      camstack: {
+      dominevo: {
         addons: [{ id: ADDON_ID, name: 'Icon Change', icon, entry: 'dist/index.js' }],
       },
     }),

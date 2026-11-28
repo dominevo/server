@@ -23,11 +23,11 @@ function present(...paths: string[]): (p: string) => boolean {
 
 describe('chooseEdgetpuDelegate', () => {
   it('finds the copy staged under the node data root (the desktop case)', () => {
-    const staged = '/Users/me/Library/CamStack/data/deps/edgetpu/lib/libedgetpu.1.dylib'
+    const staged = '/Users/me/Library/Dominevo/data/deps/edgetpu/lib/libedgetpu.1.dylib'
     expect(
       chooseEdgetpuDelegate({
         platform: 'darwin',
-        dataDir: '/Users/me/Library/CamStack/data',
+        dataDir: '/Users/me/Library/Dominevo/data',
         override: undefined,
         exists: present(staged),
       }),
@@ -49,7 +49,7 @@ describe('chooseEdgetpuDelegate', () => {
     expect(
       chooseEdgetpuDelegate({
         platform: 'linux',
-        dataDir: '/srv/camstack',
+        dataDir: '/srv/dominevo',
         override: undefined,
         exists: present(LEGACY_EDGETPU_LIB),
       }),

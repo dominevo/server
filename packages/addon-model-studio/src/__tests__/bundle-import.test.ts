@@ -50,7 +50,7 @@ const FILES: Record<string, Buffer> = {
 }
 
 function entries(): ModelCatalogEntry[] {
-  const local = (id: string, file: string): string => `camstack-local://${id}/${file}`
+  const local = (id: string, file: string): string => `dominevo-local://${id}/${file}`
   return [
     {
       id: ID,

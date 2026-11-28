@@ -7,7 +7,7 @@
  * The first cut wrote to `<dataDir>/hksv-clips/`. It worked, and it gave the
  * operator no say: the one thing he asked for after seeing it was to choose the
  * disk. The repo's sanctioned mechanism for that is a declared storage location
- * — `camstack.storageLocations` in `package.json`, aggregated by the kernel,
+ * — `dominevo.storageLocations` in `package.json`, aggregated by the kernel,
  * seeded as `<id>:default` by the orchestrator and repointed from the
  * storage-locations surface.
  *

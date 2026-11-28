@@ -23,7 +23,7 @@ const silent: IScopedLogger = {
   withTags: () => silent,
 }
 
-const KEY = 'camstack-503'
+const KEY = 'dominevo-503'
 
 const TWO_ITEMS: ConsumablesStatus = {
   lastChangedAt: 1,
@@ -112,8 +112,8 @@ describe('a consumables slice change', () => {
     h.slice({ deviceId: 503, capName: 'consumables', slice: TWO_ITEMS })
     expect(h.pushed).toEqual(
       expect.arrayContaining([
-        { topic: `camstack/${KEY}/consumable_main_brush_level`, value: '63' },
-        { topic: `camstack/${KEY}/consumable_clean_water_level`, value: '40' },
+        { topic: `dominevo/${KEY}/consumable_main_brush_level`, value: '63' },
+        { topic: `dominevo/${KEY}/consumable_clean_water_level`, value: '40' },
       ]),
     )
     expect(h.reconciles.count).toBe(0)
@@ -125,7 +125,7 @@ describe('a consumables slice change', () => {
     expect(h.reconciles.count).toBe(1)
     expect(h.pushed.some((v) => v.topic.includes('clean_water'))).toBe(false)
     expect(h.pushed).toContainEqual({
-      topic: `camstack/${KEY}/consumable_main_brush_level`,
+      topic: `dominevo/${KEY}/consumable_main_brush_level`,
       value: '63',
     })
   })

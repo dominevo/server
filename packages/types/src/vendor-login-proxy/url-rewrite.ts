@@ -288,6 +288,6 @@ export function filterForwardedCookies(cookieHeader: string): string {
   return cookieHeader
     .split(';')
     .map((part) => part.trim())
-    .filter((part) => part.length > 0 && !part.toLowerCase().startsWith('camstack_'))
+    .filter((part) => part.length > 0 && !part.toLowerCase().startsWith('dominevo_'))
     .join('; ')
 }

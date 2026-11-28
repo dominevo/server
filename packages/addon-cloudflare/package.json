@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "cloudflare",
     "tunnel",
     "turn",
@@ -20,7 +20,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-cloudflare"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -36,7 +36,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Cloudflare",
     "bundle": {
       "displayName": "Cloudflare",

@@ -1,4 +1,4 @@
-"""``job.json``, schema ``camstack.training/v1``.
+"""``job.json``, schema ``dominevo.training/v1``.
 
 The hub fills EVERY field: nothing here relies on a default, and an unknown
 key is refused, so a hub and a trainer that disagree about the contract fail
@@ -16,7 +16,7 @@ from pydantic.alias_generators import to_camel
 
 from .errors import TrainerError, spec_error
 
-JOB_SCHEMA = "camstack.training/v1"
+JOB_SCHEMA = "dominevo.training/v1"
 
 ExportName = Literal["onnx", "openvino-fp16", "openvino-int8", "coreml-fp16"]
 
@@ -111,7 +111,7 @@ class Catalog(_Model):
 
 
 class JobSpec(_Model):
-    schema_: Literal["camstack.training/v1"] = Field(alias="schema")
+    schema_: Literal["dominevo.training/v1"] = Field(alias="schema")
     job_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
     target: Target
     base: Base

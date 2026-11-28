@@ -1,4 +1,4 @@
-<!-- Hand-written 2026-09-26 (plan in the planning repo: superpowers/plans/2026-09-26-model-license-compliance.md, Task 2) in camstack/server hf/dominevo-models/. Edit it there, not on the Hub. -->
+<!-- Hand-written 2026-09-26 (plan in the planning repo: superpowers/plans/2026-09-26-model-license-compliance.md, Task 2) in dominevo/server hf/dominevo-models/. Edit it there, not on the Hub. -->
 
 # segmentation/yolo26-seg: YOLO26-seg (Ultralytics), instance segmentation
 

@@ -32,7 +32,7 @@ const FIXTURE: readonly { readonly raw: string; readonly leak: string }[] = [
     leak: 'mydomain',
   },
   { raw: 'host nas.home.example.org down', leak: 'example.org' },
-  { raw: 'file /Users/jane/.camstack/x and /home/bob/y', leak: '/Users/jane' },
+  { raw: 'file /Users/jane/.dominevo/x and /home/bob/y', leak: '/Users/jane' },
   { raw: 'win C:\\Users\\Jane\\AppData', leak: 'Jane' },
   { raw: 'camera Front Door lost; garage-cam too', leak: 'Front Door' },
 ]
@@ -93,7 +93,7 @@ describe('createRedactor', () => {
   it('masks mount, data, Windows and UNC paths and scheme-less credentials', () => {
     const r = createRedactor()
     const out = r.scrub(
-      'a /mnt/user/appdata/camstack/events/x.db b /data/camstack/secret-name/y.db c C:\\Users\\bob\\cams\\db d D:\\nvr\\nvr-private\\2026 e \\\\nas\\share\\cams f //admin:pw@nas/share/x',
+      'a /mnt/user/appdata/dominevo/events/x.db b /data/dominevo/secret-name/y.db c C:\\Users\\bob\\cams\\db d D:\\nvr\\nvr-private\\2026 e \\\\nas\\share\\cams f //admin:pw@nas/share/x',
     )
     for (const leak of ['appdata', 'secret-name', 'bob', 'nvr-private', 'nas', 'admin', 'pw@']) {
       expect(out).not.toContain(leak)

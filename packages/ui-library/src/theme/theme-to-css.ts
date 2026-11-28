@@ -1,4 +1,4 @@
-import type { CamStackColorTokens, CamStackTheme } from './types'
+import type { DominevoColorTokens, DominevoTheme } from './types'
 
 export function camelToKebab(str: string): string {
   return str.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)
@@ -8,7 +8,7 @@ function colorTokenToCssVar(key: string): string {
   return `--color-${camelToKebab(key)}`
 }
 
-function generateColorBlock(colors: CamStackColorTokens): string {
+function generateColorBlock(colors: DominevoColorTokens): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(colors)) {
     if (key === 'provider') continue
@@ -17,7 +17,7 @@ function generateColorBlock(colors: CamStackColorTokens): string {
   return lines.join('\n')
 }
 
-function generateProviderColors(provider: CamStackColorTokens['provider']): string {
+function generateProviderColors(provider: DominevoColorTokens['provider']): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(provider)) {
     lines.push(`  --color-provider-${camelToKebab(key)}: ${value};`)
@@ -25,7 +25,7 @@ function generateProviderColors(provider: CamStackColorTokens['provider']): stri
   return lines.join('\n')
 }
 
-function generateSpacingTokens(spacing: CamStackTheme['spacing']): string {
+function generateSpacingTokens(spacing: DominevoTheme['spacing']): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(spacing)) {
     lines.push(`  --spacing-${key}: ${value}px;`)
@@ -33,7 +33,7 @@ function generateSpacingTokens(spacing: CamStackTheme['spacing']): string {
   return lines.join('\n')
 }
 
-function generateRadiusTokens(radius: CamStackTheme['radius']): string {
+function generateRadiusTokens(radius: DominevoTheme['radius']): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(radius)) {
     lines.push(`  --radius-${key}: ${value}px;`)
@@ -41,7 +41,7 @@ function generateRadiusTokens(radius: CamStackTheme['radius']): string {
   return lines.join('\n')
 }
 
-export function themeToCss(theme: CamStackTheme): string {
+export function themeToCss(theme: DominevoTheme): string {
   const darkColorBlock = generateColorBlock(theme.colors.dark)
   const lightColorBlock = generateColorBlock(theme.colors.light)
   const providerBlock = generateProviderColors(theme.colors.dark.provider)

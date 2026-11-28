@@ -49,7 +49,7 @@ describe('import-bosch-creds-from-ha (operator one-off)', () => {
     expect(JSON.stringify(summary)).not.toContain('never-log-this')
   })
 
-  it('builds camstack-import without inline secrets (PEM paths only in settings)', () => {
+  it('builds dominevo-import without inline secrets (PEM paths only in settings)', () => {
     const entries = script.filterBoschEntries(script.entriesFromHaStorage(fixture))
     const outDir = '/tmp/scratchpad/bosch-ha-import'
     const pemFiles = [
@@ -62,7 +62,7 @@ describe('import-bosch-creds-from-ha (operator one-off)', () => {
         localPath: `${outDir}/pem/shc-1_bosch_shc-key.pem`,
       },
     ]
-    const plan = script.buildCamstackImport(entries, { outDir, pemFiles })
+    const plan = script.buildDominevoImport(entries, { outDir, pemFiles })
     const blob = JSON.stringify(plan)
     expect(blob).not.toContain('never-log-this')
     expect(blob).not.toContain('rt-secret')

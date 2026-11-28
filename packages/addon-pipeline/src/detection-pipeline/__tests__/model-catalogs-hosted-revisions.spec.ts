@@ -40,7 +40,7 @@ describe('hosted catalog revisions (D744)', () => {
   )('%s CoreML (replaced in place under D742) resolves its static package revision', (id) => {
     const coreml = catalogs.OBJECT_DETECTION_MODELS.find((m) => m.id === id)?.formats.coreml
     expect(coreml?.url).toMatch(
-      /\/objectDetection\/yolo26\/coreml\/camstack-yolo26[nsml]-(320|256)\.mlpackage$/,
+      /\/objectDetection\/yolo26\/coreml\/dominevo-yolo26[nsml]-(320|256)\.mlpackage$/,
     )
     expect(coreml === undefined ? undefined : resolveFormatRevision(coreml)).toBe(
       YOLO26_STATIC_COREML[id],

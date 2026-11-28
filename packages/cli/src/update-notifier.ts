@@ -1,7 +1,7 @@
 /**
  * Zero-dep update notifier.
  *
- * Hits npm's registry once per 24h (cached at `~/.camstack/update-check.json`)
+ * Hits npm's registry once per 24h (cached at `~/.dominevo/update-check.json`)
  * and prints a one-line banner the next time the CLI runs if a newer version
  * is published. The check is fire-and-forget — we never block the command;
  * a missed check just delays the next reminder by 24h.
@@ -14,7 +14,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
 
-const CACHE_DIR = path.join(os.homedir(), '.camstack')
+const CACHE_DIR = path.join(os.homedir(), '.dominevo')
 const CACHE_FILE = path.join(CACHE_DIR, 'update-check.json')
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000 // 24h
 const REGISTRY_BASE = 'https://registry.npmjs.org'

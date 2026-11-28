@@ -2,7 +2,7 @@ import type { AddonPageDeclaration } from '@dominevo/types'
 
 /**
  * The CCU management page, surfaced through the `addon-pages-source` cap.
- * Mirrors the manifest `camstack.addons[].pages[]` entry — admin-ui's
+ * Mirrors the manifest `dominevo.addons[].pages[]` entry — admin-ui's
  * `AddonPageLoader` loads `addon_provider_homematic_page/page` from
  * `/api/addon-pages/provider-homematic/remoteEntry.js`.
  */

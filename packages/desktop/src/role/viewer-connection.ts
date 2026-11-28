@@ -159,7 +159,7 @@ window opens by itself as soon as the hub serves the UI.</p>`,
  * process ALREADY holds from the refusal it is showing; accepting a value the
  * page hands back would mean trusting a string that came out of a renderer.
  */
-export const TRUST_ACCEPT_URL = 'camstack-trust:accept'
+export const TRUST_ACCEPT_URL = 'dominevo-trust:accept'
 
 /** Everything the trust page needs. Filled by `cert-trust.ts`'s rejection. */
 export interface CertTrustPageInput {

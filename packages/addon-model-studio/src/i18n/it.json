@@ -49,7 +49,7 @@
     "available": "Nodo Coral (tflite) disponibile: {{nodes}} — le build TFLite girano solo lì."
   },
   "sources": {
-    "intro": "Importa da catalogo plus o catalogo plugin. Gli artefatti arrivano sull'hub — usa Libreria → Distribuisci per gli agent che richiedono una copia <mono>camstack-local://</mono>.",
+    "intro": "Importa da catalogo plus o catalogo plugin. Gli artefatti arrivano sull'hub — usa Libreria → Distribuisci per gli agent che richiedono una copia <mono>dominevo-local://</mono>.",
     "pluginCatalogImported": "Modello catalogo plugin importato sull'hub. Distribuiscilo dalla Libreria agli agent."
   },
   "importTab": {
@@ -247,7 +247,7 @@
     "opDone": "Scaricato {{format}} su {{nodeId}}",
     "loading": "Caricamento del catalogo…",
     "noModels": "Nessun modello",
-    "noCamstackModels": "Nessun modello Dominevo per questo step.",
+    "noDominevoModels": "Nessun modello Dominevo per questo step.",
     "sourceAria": "Sorgente del catalogo"
   },
   "inventory": {

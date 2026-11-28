@@ -14,7 +14,7 @@ const DEFAULT_SOURCE = {
 }
 const CONFIG_SOURCE = {
   kind: 'mounted-file' as const,
-  path: '/etc/camstack/master.key',
+  path: '/etc/dominevo/master.key',
   sharesBackupWithDatabase: false,
 }
 

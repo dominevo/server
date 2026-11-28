@@ -2,7 +2,7 @@
  * A tile's picture — vouched, offered, or absent WITH a reason. Never blank.
  *
  * `thumbnail` is a JPEG already on disk; `thumbnailMint` is a URL that MAY
- * produce one and answers 204 with `x-camstack-reason` when it cannot;
+ * produce one and answers 204 with `x-dominevo-reason` when it cannot;
  * `thumbnailUnavailable.reason` is the provider saying no mint will succeed
  * now. The three are mutually exclusive by design (D549 decision 5) and this
  * is the one place that is enforced for the surface — a tile that fell through

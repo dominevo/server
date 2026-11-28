@@ -18,7 +18,7 @@ Production (`.9`) was read, not changed.
 
 ## Method
 
-Suites, both already on disk under `~/camstack-eval`, scored by
+Suites, both already on disk under `~/dominevo-eval`, scored by
 scripts/eval/suite/lib/score.mjs (branch `eval-suites`, not merged) (greedy match, same macro, IoU ≥ 0.5):
 
 - `realcam-v1` — 300 frames, labels are **unreviewed prelabels**. The runner's
@@ -129,9 +129,9 @@ Edge TPU. Floors: person 0.4, vehicle 0.4, animal 0.3.
 ### Why the 14 plus catalog models have no row
 
 `importPlusCatalogModel` downloads on the hub that holds the key and
-registers a `camstack-local://` entry in that hub's model directory. There
+registers a `dominevo-local://` entry in that hub's model directory. There
 is no custom action that returns those bytes. `distributeModel` can push a
-`camstack-local://` file only to an agent of the same cluster
+`dominevo-local://` file only to an agent of the same cluster
 (`modelDistributor.distributeModel`); `.50` is its own cluster, not an agent
 of `.9`. `beginModelUpload` / `importModelBundle` are inbound (the caller
 must already have the file). No HTTP route serves a model file back out.
@@ -275,14 +275,14 @@ recall of 0.53.
 
 The 14 plus catalog Edge TPU models are still unmeasured, and they are the
 weights a plus catalog user on this account actually runs. Measuring them needs
-a path that does not exist: a server-side move of a `camstack-local://` file
+a path that does not exist: a server-side move of a `dominevo-local://` file
 from the prod hub to the dev hub. If that path is added, the first two to
 run are the base `yolov9s` 2026.1 (`be9c11b486ba0e2b8ea13338d4cc66ee`) and
 the account mobiledet with 1932 verified images
 (`42958636d17dd0cd4c05958b1086fce5`). They are not a substitute for the bar
 above until they clear it.
 
-Raw runs (not in git): `~/camstack-eval/{realcam-v1,coco-val2017-v1}/runs-plus-catalog/hub__edgetpu-*__f0.3.json`.
+Raw runs (not in git): `~/dominevo-eval/{realcam-v1,coco-val2017-v1}/runs-plus-catalog/hub__edgetpu-*__f0.3.json`.
 
 ## plus catalog base models (2026-10-24, second run)
 
@@ -304,7 +304,7 @@ Each file is `plus-catalog-<id>.tflite` under `.9`'s `/data/models`. Only those 
 
 The two yolov9s descriptors carry no `postprocessor`. Replayed that way, the step default `yolo` emitted zero-area `fox` boxes. The load line for `be9c11b4` was `outputs=2`, uint8, 320×320, which is the yolo-generic Edge TPU layout (`yolo-split-dfl`: one box tensor `[1, N, 64]` and one class tensor `[1, N, C]`). `.50`'s registry for those two ids now sets `postprocessor: 'yolo-split-dfl'`. Labels, floors, input size and class map are still the `.9` descriptor. `.9` was not edited. The `edgetpu:pci` benchmark slot had already loaded the unset decode, so `detection-pipeline` on `.50` was restarted once and the slot reloaded. The five mobiledet descriptors already say `postprocessor: 'ssd'`.
 
-The call is the same runner as the first section (scripts/eval/run-device-suite.mjs (branch `eval-suites`, not merged), `eval-suites`), with unbound `minConfidencePerson/Vehicle/Animal = 0.3` and no model-binding sibling, so the import's 0.65 floors do not replace the call. The 0.65 rows drop boxes under those floors afterwards. The three Corals returned the same boxes on every model. Raw runs: `~/camstack-eval/{realcam-v1,coco-val2017-v1}/runs-plus-catalog-plus/`.
+The call is the same runner as the first section (scripts/eval/run-device-suite.mjs (branch `eval-suites`, not merged), `eval-suites`), with unbound `minConfidencePerson/Vehicle/Animal = 0.3` and no model-binding sibling, so the import's 0.65 floors do not replace the call. The 0.65 rows drop boxes under those floors afterwards. The three Corals returned the same boxes on every model. Raw runs: `~/dominevo-eval/{realcam-v1,coco-val2017-v1}/runs-plus-catalog-plus/`.
 
 ### realcam-v1, final
 

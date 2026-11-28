@@ -1741,7 +1741,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       )
       // `authenticated`, not `admin`: any logged-in viewer plays recordings (same
       // reach as live), and a `<video src>`/scrub `fetch` can only carry a
-      // same-origin cookie (no Bearer header) — the embed sets `camstack_session`
+      // same-origin cookie (no Bearer header) — the embed sets `dominevo_session`
       // from its injected token so these sub-resource requests authenticate.
       const served = await this.ctx.dataPlane?.serve({
         prefix: PLAYBACK_PREFIX,

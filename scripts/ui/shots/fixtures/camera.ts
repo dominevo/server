@@ -77,7 +77,7 @@ const camera = (id: number, name: string, battery: boolean) => ({
   config: {
     host: id === 101 ? '192.0.2.31' : id === 103 ? '192.0.2.33' : '192.0.2.32',
     port: 9000,
-    username: 'camstack',
+    username: 'dominevo',
   },
   secretConfigPaths: ['password'],
   metadata: {

@@ -39,7 +39,7 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 /**
- * The `camstack.requires` of a closure's root package, or `undefined` when it
+ * The `dominevo.requires` of a closure's root package, or `undefined` when it
  * declares none or the file is unreadable. Only well-formed minimums survive:
  * a malformed one is dropped, never guessed at.
  */
@@ -55,7 +55,7 @@ export function readClosureRequires(
   } catch {
     return undefined
   }
-  const requires = record(record(record(raw)['camstack'])['requires'])
+  const requires = record(record(record(raw)['dominevo'])['requires'])
   const server = minimumOf(requires['server'])
   const addons: Record<string, string> = {}
   for (const [name, range] of Object.entries(record(requires['addons']))) {

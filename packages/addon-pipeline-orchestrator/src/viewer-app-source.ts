@@ -15,7 +15,7 @@ export function buildViewerApp(): AppDeclaration {
     label: { key: 'apps.viewer', fallback: 'Viewer' },
     icon: 'monitor',
     order: 10,
-    entry: { kind: 'web', path: '/viewer/camstack/', auth: 'session-cookie' },
+    entry: { kind: 'web', path: '/viewer/dominevo/', auth: 'session-cookie' },
     reach: { kind: 'hub' },
     adminOnly: false,
     nav: [],

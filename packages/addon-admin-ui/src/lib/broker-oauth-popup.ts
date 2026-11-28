@@ -4,7 +4,7 @@
  * the addon callback page postMessages the opener and closes.
  *
  * Message contract (addon HTML → opener):
- *   `{ type: 'camstack:broker-oauth', ok: boolean, brokerId?: string, error?: string }`
+ *   `{ type: 'dominevo:broker-oauth', ok: boolean, brokerId?: string, error?: string }`
  *
  * Admin-ui never branches on kind/addonId — it only opens whatever path
  * the instance kind's `connectPath` / `signIn` declared.
@@ -12,7 +12,7 @@
 import { hubPath } from './mount'
 import { openSsoPopup, withPopupFlag } from './sso-popup'
 
-export const BROKER_OAUTH_MESSAGE = 'camstack:broker-oauth' as const
+export const BROKER_OAUTH_MESSAGE = 'dominevo:broker-oauth' as const
 
 export interface BrokerOauthResult {
   readonly ok: boolean

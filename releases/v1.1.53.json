@@ -20,8 +20,8 @@
   },
   "serverClosurePinned": true,
   "images": {
-    "server": "ghcr.io/dominevo/camstack-server:intel-1.1.53",
-    "agent": "ghcr.io/dominevo/camstack-agent:intel-1.1.53",
+    "server": "ghcr.io/dominevo/dominevo-server:intel-1.1.53",
+    "agent": "ghcr.io/dominevo/dominevo-agent:intel-1.1.53",
     "note": "runtime image now includes python3/make/g++ (native-dep staging belt-and-braces)"
   },
   "viewer": {

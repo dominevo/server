@@ -36,7 +36,7 @@ const MeshEndpointSchema = z.object({
    *   - `public`: open internet (Funnel, public-tunnel pass-through)
    */
   scope: z.enum(['mesh', 'public']),
-  /** Full base URL (e.g. `https://camstack.tail-abc.ts.net`). */
+  /** Full base URL (e.g. `https://dominevo.tail-abc.ts.net`). */
   url: z.string(),
   /** Hostname portion (for SAN cert checks + display). */
   hostname: z.string(),
@@ -99,7 +99,7 @@ export const MeshStatusSchema = z.object({
   joined: z.boolean(),
   /** Local mesh IPv4 (e.g. `100.x.x.x` for Tailscale). Empty when not joined. */
   meshIp: z.string(),
-  /** MagicDNS / mesh hostname (e.g. `camstack.tail-abc.ts.net`). Empty if not configured. */
+  /** MagicDNS / mesh hostname (e.g. `dominevo.tail-abc.ts.net`). Empty if not configured. */
   magicDnsHostname: z.string(),
   /** Number of peers visible to this host (excluding self). */
   peerCount: z.number(),

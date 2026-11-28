@@ -28,7 +28,7 @@ const DONE_MESSAGE = 'Done — you can close this window.'
 const CLOSE_GRACE_MS = 500
 
 /** The key the admin UI keeps its session JWT under (`auth-context.tsx`). */
-const SESSION_TOKEN_KEY = 'camstack_admin_token'
+const SESSION_TOKEN_KEY = 'dominevo_admin_token'
 
 /**
  * Keep a login session at this origin, as the login page's finalize does:

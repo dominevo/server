@@ -24,7 +24,7 @@ import { createSharedContext } from '../lib/shared-context'
  * `createContext()` produces a fresh instance that never matches the
  * host's `<SystemProvider>`.
  */
-const SystemContext = createSharedContext<System | null>('camstack:system', null)
+const SystemContext = createSharedContext<System | null>('dominevo:system', null)
 
 export interface SystemProviderProps {
   readonly system: System

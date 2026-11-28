@@ -461,7 +461,7 @@ const DEFAULT_PUSH_FIRST_PACKET_TIMEOUT_MS = 8_000
  * happens, and that already cost a session here.
  */
 export function pushOnlyUrl(camStreamId: string): string {
-  return `camstack-egress-push:${camStreamId}`
+  return `dominevo-egress-push:${camStreamId}`
 }
 
 /**
@@ -471,7 +471,7 @@ export function pushOnlyUrl(camStreamId: string): string {
  * "everything connected and the screen is black" happens.
  */
 export function fragmentsOnlyUrl(pipelineKey: string): string {
-  return `camstack-egress-fragments:${pipelineKey}`
+  return `dominevo-egress-fragments:${pipelineKey}`
 }
 
 /** Heartbeat cadence for the push child's packet counter. ~10s of 25fps video. */

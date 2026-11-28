@@ -20,13 +20,13 @@ export const ErrorI18nPayloadSchema = z.object({
 })
 export type ErrorI18nPayload = z.infer<typeof ErrorI18nPayloadSchema>
 
-export class CamstackError extends Error {
+export class DominevoError extends Error {
   readonly i18nCode: string
   readonly i18nParams: TranslationParams | undefined
 
   constructor(code: string, params: TranslationParams | undefined, englishMessage: string) {
     super(englishMessage)
-    this.name = 'CamstackError'
+    this.name = 'DominevoError'
     this.i18nCode = code
     this.i18nParams = params
   }
@@ -37,8 +37,8 @@ export function userError(
   code: string,
   params: TranslationParams | undefined,
   englishFallback: string,
-): CamstackError {
-  return new CamstackError(code, params, englishFallback)
+): DominevoError {
+  return new DominevoError(code, params, englishFallback)
 }
 
 /**

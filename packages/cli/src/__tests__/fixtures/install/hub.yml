@@ -1,9 +1,9 @@
-# Dominevo hub on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
-# into /opt/camstack/docker-compose.yml inside the LXC.
+# Dominevo hub on Proxmox (AMD image). Installed by install-dominevo-proxmox.sh
+# into /opt/dominevo/docker-compose.yml inside the LXC.
 services:
-  camstack:
+  dominevo:
     image: ghcr.io/dominevo/dominevo:amd-latest
-    container_name: camstack
+    container_name: dominevo
     restart: unless-stopped
     network_mode: host
     pids_limit: 8192
@@ -29,7 +29,7 @@ services:
     # host) and the NVIDIA Container Toolkit; the installer never enables it.
     # gpus: all
     # No group_add is needed for any device above: the image entrypoint chowns
-    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `camstack` and
+    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `dominevo` and
     # opens Coral USB nodes, then drops supplementary groups (gosu), so these
     # GIDs (video=44, render=993) reach only the root entrypoint shell.
     group_add:
@@ -37,11 +37,11 @@ services:
       - "993"
       - "1001"
     volumes:
-      - /opt/camstack/data:/data
-      - /opt/camstack/backups:/backups
+      - /opt/dominevo/data:/data
+      - /opt/dominevo/backups:/backups
       # Prefer a host HD bind-mounted at this CT path (see
-      # setup-camstack-recordings-volume.sh). Rootfs is fine only for smoke tests.
-      - /opt/camstack/recordings:/recordings
+      # setup-dominevo-recordings-volume.sh). Rootfs is fine only for smoke tests.
+      - /opt/dominevo/recordings:/recordings
     environment:
       - DOMINEVO_ROLE=hub
       - DOMINEVO_MEDIA_ROOT=/recordings

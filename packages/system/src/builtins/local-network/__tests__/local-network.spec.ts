@@ -194,9 +194,9 @@ describe('buildEndpoints', () => {
   })
 
   it('appends the public tunnel at priority 100', () => {
-    const eps = buildEndpoints([lanV4], 4000, true, false, 'camstack.example.com')
+    const eps = buildEndpoints([lanV4], 4000, true, false, 'dominevo.example.com')
     const pub = eps.find((e) => e.kind === 'public')
-    expect(pub?.baseUrl).toBe('https://camstack.example.com')
+    expect(pub?.baseUrl).toBe('https://dominevo.example.com')
     expect(pub?.priority).toBe(100)
   })
 
@@ -267,7 +267,7 @@ describe('buildEndpoints', () => {
   })
 
   it('tags the public endpoint as plausible', () => {
-    const eps = buildEndpoints([lanV4], 4000, false, false, 'camstack.example.com')
+    const eps = buildEndpoints([lanV4], 4000, false, false, 'dominevo.example.com')
     const pub = eps.find((e) => e.kind === 'public')
     expect(pub?.interfaceKind).toBe('public')
     expect(pub?.plausible).toBe(true)
@@ -293,11 +293,11 @@ describe('buildEndpoints', () => {
 
   it('emits the mesh endpoint as a public-kind HTTPS URL with the stamped port', () => {
     const eps = buildEndpoints([lanV4], 4443, true, false, '', 'https', {
-      host: 'camstack.tail-abc.ts.net',
+      host: 'dominevo.tail-abc.ts.net',
       port: 4443,
     })
     const mesh = eps.find((e) => e.interfaceKind === 'vpn')
-    expect(mesh?.baseUrl).toBe('https://camstack.tail-abc.ts.net:4443')
+    expect(mesh?.baseUrl).toBe('https://dominevo.tail-abc.ts.net:4443')
     expect(mesh?.kind).toBe('public')
     expect(mesh?.plausible).toBe(true)
     expect(mesh?.priority).toBe(150)
@@ -305,7 +305,7 @@ describe('buildEndpoints', () => {
 
   it('ranks the mesh endpoint below a public funnel, with LAN IPv6 still in the LAN band', () => {
     const eps = buildEndpoints([lanV4, ipv6], 4443, true, false, 'pub.example.com', 'https', {
-      host: 'camstack.tail-abc.ts.net',
+      host: 'dominevo.tail-abc.ts.net',
       port: 4443,
     })
     const pub = eps.find((e) => e.kind === 'public' && e.interfaceKind === 'public')
@@ -380,11 +380,11 @@ describe('buildEndpoints', () => {
   it('inserts the local hostname ahead of the raw LAN IP', () => {
     const eps = buildEndpoints([lanV4], 4443, false, false, '', 'https', null, {
       ...lanHttpOn,
-      localHostname: 'camstack.lan',
+      localHostname: 'dominevo.lan',
     })
     const named = eps.find((e) => e.label === 'Local name')
     const raw = eps.find((e) => e.baseUrl.includes('192.168.10.10'))
-    expect(named?.baseUrl).toBe('http://camstack.lan:4480')
+    expect(named?.baseUrl).toBe('http://dominevo.lan:4480')
     expect(named?.kind).toBe('lan-ipv4')
     expect(named?.priority).toBeLessThan(raw?.priority ?? Number.POSITIVE_INFINITY)
   })
@@ -845,7 +845,7 @@ describe('selectAppConnectionEndpoints', () => {
     netmask: 'ffff:ffff::',
   })
 
-  const palette = buildEndpoints([lanV4, ipv6], 4480, true, false, 'camstack.example.top', 'http', {
+  const palette = buildEndpoints([lanV4, ipv6], 4480, true, false, 'dominevo.example.top', 'http', {
     host: 'hub.tail.ts.net',
     port: 4443,
   })

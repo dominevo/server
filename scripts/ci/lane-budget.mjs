@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url'
 /**
  * Median wall-clock seconds per project in the last ~80 `verify:push` runs
  * (2026-11-27, 12-core Mac, both lanes running, so contention is in the
- * numbers). Re-read `~/.cache/camstack/verify-timings.jsonl` when a package
+ * numbers). Re-read `~/.cache/dominevo/verify-timings.jsonl` when a package
  * moves. An absent name sorts first: a package this table does not know yet is
  * the one whose cost we have not measured, so it must not wait behind known
  * work.

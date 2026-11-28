@@ -13,7 +13,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * returns a value.
  *
  * The master key's LOCATION is a fixed path, never an env var (D788, D991):
- * `/run/secrets/camstack-master-key` when that file exists, the OS keychain on
+ * `/run/secrets/dominevo-master-key` when that file exists, the OS keychain on
  * a desktop hub, else
  * `<dataDir>/.keychain/master.key` — which sits beside the database in every
  * whole-volume backup, and the status says so.
@@ -21,9 +21,9 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /** Where the master key in use came from. */
 export const KeychainKeySourceKindSchema = z.enum([
-  /** `/run/secrets/camstack-master-key` — mounted by the operator, read-only for Dominevo. */
+  /** `/run/secrets/dominevo-master-key` — mounted by the operator, read-only for Dominevo. */
   'mounted-file',
-  /** `/run/secrets/camstack-master-key.previous` — unlock-only, until a rotation moves off it. */
+  /** `/run/secrets/dominevo-master-key.previous` — unlock-only, until a rotation moves off it. */
   'previous-mounted-file',
   /** The desktop app's OS keychain (Electron `safeStorage`). */
   'platform',
@@ -222,7 +222,7 @@ export const keychainAdminCapability = {
      * a new master key, write it there, re-wrap. A file or OS-keychain primary
      * that is already in use cannot be replaced from here — put the new key at
      * the source, keep the old one at
-     * `/run/secrets/camstack-master-key.previous`, restart, and rotate. No value is re-encrypted either way; the previous wrap is kept
+     * `/run/secrets/dominevo-master-key.previous`, restart, and rotate. No value is re-encrypted either way; the previous wrap is kept
      * (retired) until purged.
      */
     rotateMasterKey: method(

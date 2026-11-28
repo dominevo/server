@@ -61,7 +61,7 @@ beforeAll(async () => {
   if (!E2E_LIVE) return
   hub = await spawnHub({ port: 4547 })
   client = await loginAsAdmin(hub.port)
-  secondaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-e2e-backup-secondary-'))
+  secondaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-e2e-backup-secondary-'))
 }, 120_000)
 
 afterAll(async () => {

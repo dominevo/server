@@ -92,7 +92,7 @@ export function compareToBaseline(
 
 let ignoredDirs: ReadonlySet<string> | null = null
 
-/** Directories git ignores under ROOT (runtime data dirs such as `camstack-agent-*`), so a
+/** Directories git ignores under ROOT (runtime data dirs such as `dominevo-agent-*`), so a
  * local deployed copy of an addon is never scanned as source. */
 function gitIgnoredDirs(): ReadonlySet<string> {
   if (ignoredDirs !== null) return ignoredDirs

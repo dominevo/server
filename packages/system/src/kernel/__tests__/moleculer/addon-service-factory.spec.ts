@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ServiceBroker } from 'moleculer'
 import { createAddonService } from '../../moleculer/addon-service-factory.js'
-import type { ICamstackAddon, AddonDeclaration } from '@dominevo/types'
+import type { IDominevoAddon, AddonDeclaration } from '@dominevo/types'
 
-function makeTestAddon(overrides?: Partial<ICamstackAddon>): ICamstackAddon {
+function makeTestAddon(overrides?: Partial<IDominevoAddon>): IDominevoAddon {
   return {
     manifest: { id: 'test-addon', name: 'Test Addon' },
     initialize: vi.fn().mockResolvedValue(undefined),
@@ -11,7 +11,7 @@ function makeTestAddon(overrides?: Partial<ICamstackAddon>): ICamstackAddon {
     getConfigSchema: vi.fn().mockReturnValue({ sections: [] }),
     getConfig: vi.fn().mockReturnValue({}),
     ...overrides,
-  } as unknown as ICamstackAddon
+  } as unknown as IDominevoAddon
 }
 
 function makeTestProviders(): Map<string, unknown> {

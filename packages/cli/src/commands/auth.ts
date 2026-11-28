@@ -6,7 +6,7 @@
  * from `auth.login` / `auth.loginVerifyTotp` — the same session the hub
  * uses for admin or non-admin callers (`isAdmin` comes from the user record).
  *
- * Cache layout (`~/.camstack/<host>.json`):
+ * Cache layout (`~/.dominevo/<host>.json`):
  *   {
  *     server:   "https://hub.example.com:4443",
  *     username: "admin",
@@ -19,7 +19,7 @@
  *   }
  *
  * One file per host so the operator can be logged in to multiple
- * camstack instances simultaneously (dev hub + prod hub + …).
+ * dominevo instances simultaneously (dev hub + prod hub + …).
  *
  * UI: prompts use `@clack/prompts` (text/password/select with arrow-key
  * navigation, masked input, Ctrl-C cancel). Spinners around network ops
@@ -98,7 +98,7 @@ async function askSelect(
  * The predicate is the only place we surface a concrete payload type — every
  * intermediate hop is `unknown` so we never reach for an `as any` cast.
  *
- * TLS note: camstack hubs typically serve a self-signed cert on the LAN.
+ * TLS note: dominevo hubs typically serve a self-signed cert on the LAN.
  * Hub calls go through `hubRequest` (node:https + the hub's pinned CA) so a self-signed
  * hub is trusted WITHOUT disabling TLS verification.
  */
@@ -274,13 +274,13 @@ function isUnknown(_value: unknown): _value is unknown {
  */
 async function resolveServerInteractive(): Promise<string> {
   const spinner = clack.spinner()
-  spinner.start('Looking for a camstack hub (LAN mDNS + known hubs)')
+  spinner.start('Looking for a dominevo hub (LAN mDNS + known hubs)')
   const hubs = await findHubs({
     workspaceRoot: process.cwd(),
     onProblem: (message) => clack.log.warn(`mDNS: ${message}`),
   })
   if (hubs.length === 0) {
-    spinner.stop('No camstack hub found.')
+    spinner.stop('No dominevo hub found.')
   } else if (hubs.length === 1) {
     spinner.stop(`Hub: ${describeHub(hubs[0]!)}`)
   } else {
@@ -481,7 +481,7 @@ export async function loginCommand(opts: {
 export async function logoutCommand(opts: { server: string }): Promise<void> {
   const session = loadSession(opts.server)
   if (!session) {
-    console.log(`[camstack] No active session for ${opts.server}.`)
+    console.log(`[dominevo] No active session for ${opts.server}.`)
     return
   }
   clack.intro('dominevo logout')
@@ -509,7 +509,7 @@ export function formatSessionList(
   defaultServer: string | undefined,
 ): string {
   const lines = [
-    `[camstack] ${sessions.length} saved sessions (* = used when no --server is given):`,
+    `[dominevo] ${sessions.length} saved sessions (* = used when no --server is given):`,
   ]
   for (const s of sessions) {
     const mark = s.server === defaultServer ? '*' : ' '
@@ -541,10 +541,10 @@ export async function whoamiCommand(opts: { server?: string }): Promise<void> {
   }
   const session = loadSession(opts.server)
   if (!session) {
-    console.log(`[camstack] Not logged in${opts.server ? ` to ${opts.server}` : ''}.`)
+    console.log(`[dominevo] Not logged in${opts.server ? ` to ${opts.server}` : ''}.`)
     process.exit(1)
   }
-  console.log(`[camstack] Active session (local cache):`)
+  console.log(`[dominevo] Active session (local cache):`)
   console.log(`  server:    ${session.server}`)
   console.log(`  username:  ${session.username}`)
   console.log(`  token:     ${session.token.slice(0, 12)}…`)
@@ -569,7 +569,7 @@ export async function whoamiCommand(opts: { server?: string }): Promise<void> {
 
   // Server ping — confirms the token is still recognised. We pause
   // up to ~3s so an unreachable hub doesn't hang the CLI.
-  console.log(`[camstack] Pinging ${session.server}/api/auth/whoami…`)
+  console.log(`[dominevo] Pinging ${session.server}/api/auth/whoami…`)
   try {
     const res = await hubRequest(`${session.server}/api/auth/whoami`, {
       headers: { Authorization: `Bearer ${session.token}` },
@@ -582,13 +582,13 @@ export async function whoamiCommand(opts: { server?: string }): Promise<void> {
       // zombie token. We delete after printing so the operator still
       // sees which session got invalidated.
       clearSession(session.server)
-      console.error(`[camstack] ✗ Token rejected by server (revoked / expired).`)
-      console.error(`[camstack]   Local cache cleared. Run \`dominevo login\` to issue a new one.`)
+      console.error(`[dominevo] ✗ Token rejected by server (revoked / expired).`)
+      console.error(`[dominevo]   Local cache cleared. Run \`dominevo login\` to issue a new one.`)
       process.exit(2)
     }
     if (!res.ok) {
       const body = await res.text().catch(() => '')
-      console.error(`[camstack] ✗ Server returned ${res.status}: ${body.slice(0, 160)}`)
+      console.error(`[dominevo] ✗ Server returned ${res.status}: ${body.slice(0, 160)}`)
       process.exit(2)
     }
     interface WhoamiResp {
@@ -601,7 +601,7 @@ export async function whoamiCommand(opts: { server?: string }): Promise<void> {
       }[]
     }
     const json = (await res.json()) as WhoamiResp
-    console.log(`[camstack] ✓ Token valid on server.`)
+    console.log(`[dominevo] ✓ Token valid on server.`)
     console.log(`  kind:     ${json.kind ?? 'unknown'}`)
     if (json.userId) console.log(`  userId:   ${json.userId}`)
     if (json.username) console.log(`  username: ${json.username}`)
@@ -613,9 +613,9 @@ export async function whoamiCommand(opts: { server?: string }): Promise<void> {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    console.error(`[camstack] ⚠ Could not reach server: ${msg}`)
+    console.error(`[dominevo] ⚠ Could not reach server: ${msg}`)
     console.error(
-      `[camstack]   The local cache may be stale. Try \`dominevo login\` once the server is reachable.`,
+      `[dominevo]   The local cache may be stale. Try \`dominevo login\` once the server is reachable.`,
     )
     process.exit(2)
   }

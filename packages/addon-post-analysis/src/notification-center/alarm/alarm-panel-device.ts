@@ -151,7 +151,7 @@ export interface NcObserveOpeningOptions {
   readonly changedAt?: number
 }
 
-/** Every arm mode a camstack-owned panel offers. */
+/** Every arm mode a dominevo-owned panel offers. */
 export const NC_ALARM_MODES: readonly AlarmArmMode[] = ['home', 'away', 'night']
 
 /**

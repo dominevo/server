@@ -112,14 +112,14 @@ describe('EmbedDevicePage host messages', () => {
   })
 
   it('writes the renewed access token and drops the refresh pair', () => {
-    localStorage.setItem('camstack_admin_token', 'old')
-    localStorage.setItem('camstack_admin_refresh', 'refresh')
-    localStorage.setItem('camstack_admin_token_expires', '1')
+    localStorage.setItem('dominevo_admin_token', 'old')
+    localStorage.setItem('dominevo_admin_refresh', 'refresh')
+    localStorage.setItem('dominevo_admin_token_expires', '1')
     const system = { setToken: vi.fn(), reconnect: vi.fn() }
     applyEmbedAccessToken('fresh', system)
-    expect(localStorage.getItem('camstack_admin_token')).toBe('fresh')
-    expect(localStorage.getItem('camstack_admin_refresh')).toBeNull()
-    expect(localStorage.getItem('camstack_admin_token_expires')).toBeNull()
+    expect(localStorage.getItem('dominevo_admin_token')).toBe('fresh')
+    expect(localStorage.getItem('dominevo_admin_refresh')).toBeNull()
+    expect(localStorage.getItem('dominevo_admin_token_expires')).toBeNull()
     expect(system.setToken).toHaveBeenCalledWith('fresh')
     expect(system.reconnect).toHaveBeenCalledOnce()
   })

@@ -15,7 +15,7 @@ import { AddonInstaller } from '../addon-installer.js'
 interface SeedOpts {
   name: string
   version: string
-  withCamstackAddon?: boolean
+  withDominevoAddon?: boolean
 }
 
 function seedWorkspacePackage(workspaceDir: string, opts: SeedOpts): string {
@@ -32,8 +32,8 @@ function seedWorkspacePackage(workspaceDir: string, opts: SeedOpts): string {
     version: opts.version,
     main: 'dist/index.js',
   }
-  if (opts.withCamstackAddon !== false) {
-    pkgJson.camstack = {
+  if (opts.withDominevoAddon !== false) {
+    pkgJson.dominevo = {
       addons: [
         {
           id: shortName,
@@ -72,7 +72,7 @@ describe('AddonInstaller.applyUpdate', () => {
   let installer: AddonInstaller
 
   beforeEach(async () => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-update-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-update-'))
     workspaceDir = path.join(tmpRoot, 'workspace')
     addonsDir = path.join(tmpRoot, 'addons')
     fs.mkdirSync(workspaceDir, { recursive: true })

@@ -32,7 +32,7 @@ export const GENERATOR = 'scripts/skills/gen-skill-pointers.ts'
 export const CODEX_AGENTS_CAP_BYTES = 32 * 1024
 
 export interface BlockSpec {
-  /** Marker id — the block is fenced by `camstack-<id>:begin` / `:end`. */
+  /** Marker id — the block is fenced by `dominevo-<id>:begin` / `:end`. */
   readonly id: string
   /** Section heading used when the block is appended to a file without it. */
   readonly heading: string
@@ -48,11 +48,11 @@ export interface BlockSpec {
 }
 
 export function blockBegin(id: string): string {
-  return `<!-- camstack-${id}:begin — written by \`npx tsx ${GENERATOR}\`; edit the generator, not this block -->`
+  return `<!-- dominevo-${id}:begin — written by \`npx tsx ${GENERATOR}\`; edit the generator, not this block -->`
 }
 
 export function blockEnd(id: string): string {
-  return `<!-- camstack-${id}:end -->`
+  return `<!-- dominevo-${id}:end -->`
 }
 
 export function renderBlock(spec: BlockSpec): string {
@@ -65,7 +65,7 @@ export function renderBlock(spec: BlockSpec): string {
  * generator path is still found (and rewritten), never duplicated.
  */
 function blockSpan(text: string, id: string): { start: number; end: number } | null {
-  const start = text.indexOf(`<!-- camstack-${id}:begin`)
+  const start = text.indexOf(`<!-- dominevo-${id}:begin`)
   if (start === -1) return null
   const endMarker = blockEnd(id)
   const end = text.indexOf(endMarker, start)

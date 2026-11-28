@@ -250,10 +250,10 @@ describe('the pre-D696 provider writers are real addons (a renamed id would sile
       const manifest: unknown = JSON.parse(
         readFileSync(path.join(packages, dir, 'package.json'), 'utf-8'),
       )
-      const camstack =
-        typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'camstack') : null
+      const dominevo =
+        typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'dominevo') : null
       const addons =
-        typeof camstack === 'object' && camstack !== null ? Reflect.get(camstack, 'addons') : null
+        typeof dominevo === 'object' && dominevo !== null ? Reflect.get(dominevo, 'addons') : null
       if (!Array.isArray(addons)) continue
       for (const addon of addons) {
         const id = typeof addon === 'object' && addon !== null ? Reflect.get(addon, 'id') : null

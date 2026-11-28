@@ -44,13 +44,13 @@ describe('logExportQuery', () => {
     expect(
       logExportQuery({ components: ['a'], deviceIds: [], rangeHours: 6, zip: false }, NOW),
     ).toBe('?components=a')
-    expect(logExportFileName(NOW, true)).toBe('camstack-logs-2026-11-15T12-00-00-000Z.zip')
+    expect(logExportFileName(NOW, true)).toBe('dominevo-logs-2026-11-15T12-00-00-000Z.zip')
   })
 
   it('only the offered ranges are accepted, and the file is NDJSON', () => {
     expect(isLogExportRange(6)).toBe(true)
     expect(isLogExportRange(5)).toBe(false)
-    expect(logExportFileName(NOW)).toBe('camstack-logs-2026-11-15T12-00-00-000Z.ndjson')
+    expect(logExportFileName(NOW)).toBe('dominevo-logs-2026-11-15T12-00-00-000Z.ndjson')
   })
 })
 

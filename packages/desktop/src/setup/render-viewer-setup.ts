@@ -29,7 +29,7 @@ export function renderViewerSetup(hubUrl: string): string {
 <div class="mode-info" style="margin-top:8px">
   The full address of the hub, including the port when it is not the default —
   for example <code>https://192.168.10.9:4443</code>, or
-  <code>https://camstack.example.com</code> when the hub is reachable through a
+  <code>https://dominevo.example.com</code> when the hub is reachable through a
   tunnel. Dominevo does not search the network for hubs: type the address the
   hub's admin UI shows.
 </div>`,
@@ -46,7 +46,7 @@ export function renderViewerSetup(hubUrl: string): string {
       return;
     }
     try {
-      await window.camstackSetup.save({ role: 'viewer', viewerHubUrl });
+      await window.dominevoSetup.save({ role: 'viewer', viewerHubUrl });
     } catch (err) {
       errEl.textContent = err && err.message ? err.message : String(err);
     }

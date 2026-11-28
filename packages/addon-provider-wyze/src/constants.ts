@@ -1,6 +1,6 @@
 /**
  * Single source of truth for the Wyze provider addon id. Must match the
- * `camstack.addons[0].id` in `package.json` — both the provider's
+ * `dominevo.addons[0].id` in `package.json` — both the provider's
  * `addonId` field and `device.online`/`device.offline` event source tags
  * are correlated by the device-manager + alert center on this exact
  * string.

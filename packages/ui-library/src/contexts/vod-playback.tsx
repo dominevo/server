@@ -50,7 +50,7 @@ const INERT: VodPlaybackContextValue = {
 }
 
 const VodPlaybackContext = createSharedContext<VodPlaybackContextValue>(
-  'camstack:vod-playback',
+  'dominevo:vod-playback',
   INERT,
 )
 

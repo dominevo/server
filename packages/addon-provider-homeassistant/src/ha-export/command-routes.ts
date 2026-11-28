@@ -1,5 +1,5 @@
 /**
- * Home Assistant → camstack.
+ * Home Assistant → dominevo.
  *
  * The component POSTs `{topic, value}` onto this addon's `addon-routes`
  * surface; this module turns that pair into a typed command AND owns the

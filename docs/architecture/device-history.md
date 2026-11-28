@@ -182,7 +182,7 @@ complete one: after a hub restart a provider that is still booting leaves its
 devices out of a successful `listAll`, and change-only capture means a stable
 series was last written days ago while its device is alive. So a listing may only
 move a clock (`retention/departure-tracker.ts`, table `device-departures` in
-`camstack.db`): the first successful listing that misses a device records WHEN,
+`dominevo.db`): the first successful listing that misses a device records WHEN,
 any listing that shows it clears the record, and a series is purged only after
 the device has been absent from EVERY successful listing for 7 days. The clock is
 persisted, so a restart neither resets it to now nor reads it as old, and the
@@ -306,7 +306,7 @@ as `device_id INTEGER PRIMARY KEY`, but the engine treats an INTEGER primary key
 as a rowid alias it assigns itself (D473) and DROPS a supplied value, so the
 device id could not be written through the door. The opt-out table is `id
 INTEGER PRIMARY KEY, device_id INTEGER NOT NULL` with a unique index on
-`device_id`. Opt-outs and departures live in `camstack.db` (configuration, nightly
+`device_id`. Opt-outs and departures live in `dominevo.db` (configuration, nightly
 backup). The other seven are in `history.db`, including `applied-scales`
 (`id TEXT PRIMARY KEY NOT NULL`, `applied_at INTEGER NOT NULL`): one row per
 base-unit rescale that has finished (D944 §4), so a restart does not rescale

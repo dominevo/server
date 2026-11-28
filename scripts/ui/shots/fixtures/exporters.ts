@@ -35,7 +35,7 @@ const INSTANCES: Readonly<Record<string, readonly unknown[]>> = {
   'export-hap': [
     {
       id: 'export-hap',
-      name: 'Camstack bridge',
+      name: 'Dominevo bridge',
       configured: true,
       formValues: { label: 'Bridge' },
     },

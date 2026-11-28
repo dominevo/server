@@ -125,7 +125,7 @@ describe('encrypted backups through the orchestrator', () => {
   const key = (loc: string, rel: string): string => `${loc}::${rel}`
 
   beforeEach(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-enc-run-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-enc-run-'))
     for (const [rel, content] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(dataDir, rel)), { recursive: true })
       fs.writeFileSync(path.join(dataDir, rel), content)
@@ -250,7 +250,7 @@ describe('encrypted backups through the orchestrator', () => {
 
   it('set up: the secret key is returned once and never stored; archives become ciphertext', async () => {
     const setup = await provider.setupEncryption()
-    expect(setup.secretKey).toMatch(/^camstack-backup-secret-v1:/)
+    expect(setup.secretKey).toMatch(/^dominevo-backup-secret-v1:/)
     expect(setup.replacedKeyId).toBeNull()
     const status = await provider.getEncryption()
     expect(status).toMatchObject({ enabled: true, active: { keyId: setup.keyId } })

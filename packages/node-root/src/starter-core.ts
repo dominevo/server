@@ -60,7 +60,7 @@ export const HOST_EXTERNAL_SPECIFIERS: readonly string[] = [
  * The oldest `@dominevo/server` this starter can host (D989) — the first one
  * that ships its kernel as `@dominevo/server/system`, because the host-external
  * list above resolves that specifier and an older server imports another.
- * Declared as `camstack.requires.server` in this package's `package.json`; a
+ * Declared as `dominevo.requires.server` in this package's `package.json`; a
  * spec keeps the two equal. Raise it by hand when a server needs a newer
  * starter than the one baked into an image.
  */
@@ -96,7 +96,7 @@ export function registerActiveRootResolver(activeRootDir: string): void {
     return
   }
   const anchorURL = pathToFileURL(
-    path.join(activeRootDir, 'node_modules', '__camstack_starter_anchor__.js'),
+    path.join(activeRootDir, 'node_modules', '__dominevo_starter_anchor__.js'),
   ).href
   const hooks: Parameters<RegisterHooksFn>[0] = {
     resolve: (specifier, context, nextResolve) => {

@@ -136,7 +136,7 @@ function bridge(
             codeChallenge: app.challenge ?? pkceChallenge(VERIFIER),
             state: APP_STATE,
             purpose: app.purpose ?? 'new-session',
-            redirect: app.redirect ?? 'camstack://auth-callback',
+            redirect: app.redirect ?? 'dominevo://auth-callback',
             ...(app.lang !== undefined ? { lang: app.lang } : {}),
           },
         }
@@ -157,7 +157,7 @@ function confirmTarget(res: { headers: Record<string, unknown> }) {
   const location = String(res.headers.location)
   const token = new URL(location, 'https://hub.example').searchParams.get('confirm')
   const cookies = [res.headers['set-cookie']].flat().map(String)
-  const cookie = cookies.find((c) => c.startsWith('camstack_app_confirm='))?.split(';')[0] ?? null
+  const cookie = cookies.find((c) => c.startsWith('dominevo_app_confirm='))?.split(';')[0] ?? null
   return { location, token, cookie }
 }
 
@@ -202,14 +202,14 @@ describe('/api/auth/sso/finish-app (D858)', () => {
     expect(s.confirmations.pendingCount).toBe(1)
     // The cookies set: the state binding is spent, the confirmation is bound. No session cookie.
     const cookies = [res.headers['set-cookie']].flat().map(String)
-    expect(cookies.some((c) => /^camstack_sso_state=; .*Max-Age=0/.test(c))).toBe(true)
-    expect(cookies.some((c) => /^camstack_app_confirm=.*HttpOnly/.test(c))).toBe(true)
-    expect(cookies.some((c) => c.includes('camstack_session'))).toBe(false)
+    expect(cookies.some((c) => /^dominevo_sso_state=; .*Max-Age=0/.test(c))).toBe(true)
+    expect(cookies.some((c) => /^dominevo_app_confirm=.*HttpOnly/.test(c))).toBe(true)
+    expect(cookies.some((c) => c.includes('dominevo_session'))).toBe(false)
     expect(res.headers['referrer-policy']).toBe('no-referrer')
     expect(res.headers['cache-control']).toBe('no-store')
     // Continue then mints and answers at the app with the exact state.
     const location = await confirmed(s, res)
-    expect(location).toMatch(/^camstack:\/\/auth-callback\?/)
+    expect(location).toMatch(/^dominevo:\/\/auth-callback\?/)
     expect(new URL(location).searchParams.get('state')).toBe(APP_STATE)
     expect(location).not.toContain('token=')
     expect(s.handoffs.pendingCount).toBe(1)
@@ -266,7 +266,7 @@ describe('/api/auth/sso/finish-app (D858)', () => {
     const s = boot()
     const res = await finishApp(s, bridge(s))
     const { token, cookie } = confirmTarget(res)
-    for (const headers of [{}, { cookie: 'camstack_app_confirm=some-other-browsers-cookie' }]) {
+    for (const headers of [{}, { cookie: 'dominevo_app_confirm=some-other-browsers-cookie' }]) {
       const bad = await s.fastify.inject({
         method: 'POST',
         url: '/auth/app/confirm',
@@ -299,7 +299,7 @@ describe('/api/auth/sso/finish-app (D858)', () => {
       headers: { cookie: cookie ?? '' },
     })
     expect(page.body).toContain(
-      `href="camstack://auth-callback?error=cancelled&#38;state=${APP_STATE}"`,
+      `href="dominevo://auth-callback?error=cancelled&#38;state=${APP_STATE}"`,
     )
     expect(s.handoffs.pendingCount).toBe(0)
   })
@@ -397,8 +397,8 @@ describe('/api/auth/sso/finish-app (D858)', () => {
 
   it('the dev client scheme comes back to the dev client', async () => {
     const s = boot()
-    const res = await finishApp(s, bridge(s, { app: { redirect: 'camstack.dev://auth-callback' } }))
-    expect(await confirmed(s, res)).toMatch(/^camstack\.dev:\/\/auth-callback\?code=/)
+    const res = await finishApp(s, bridge(s, { app: { redirect: 'dominevo.dev://auth-callback' } }))
+    expect(await confirmed(s, res)).toMatch(/^dominevo\.dev:\/\/auth-callback\?code=/)
   })
 
   it('a signed redirect outside the allow-list is never followed', async () => {
@@ -412,7 +412,7 @@ describe('/api/auth/sso/finish-app (D858)', () => {
     const s = boot({})
     const res = await finishApp(s, bridge(s))
     expect(String(res.headers.location)).toBe(
-      `camstack://auth-callback?error=sso-not-linked&state=${APP_STATE}`,
+      `dominevo://auth-callback?error=sso-not-linked&state=${APP_STATE}`,
     )
     expect(s.handoffs.pendingCount).toBe(0)
   })
@@ -423,7 +423,7 @@ describe('/api/auth/sso/finish-app (D858)', () => {
     await finishApp(s, token)
     const replay = await finishApp(s, token)
     expect(String(replay.headers.location)).toBe(
-      `camstack://auth-callback?error=sso-state&state=${APP_STATE}`,
+      `dominevo://auth-callback?error=sso-state&state=${APP_STATE}`,
     )
     expect(s.handoffs.pendingCount).toBe(0)
     expect(s.confirmations.pendingCount).toBe(1)

@@ -31,8 +31,8 @@ export type ModelOutputFormat =
  *   HuggingFace API (slower).
  * - Single-file formats (no `isDirectory`, e.g. OpenVINO IR): sibling
  *   files fetched from the SAME remote directory as `url` and stored flat
- *   alongside the main file — e.g. `['camstack-yolov9t.bin']` for the IR
- *   weights next to `camstack-yolov9t.xml`.
+ *   alongside the main file — e.g. `['dominevo-yolov9t.bin']` for the IR
+ *   weights next to `dominevo-yolov9t.xml`.
  */
 export const ModelFormatEntrySchema = z.object({
   url: z.string(),
@@ -161,9 +161,9 @@ export type ModelVariantGroup = z.infer<typeof ModelVariantGroupSchema>
  * Where a catalog entry came from. The pipeline stepper partitions the picker
  * by this id (Dominevo / plus catalog / plugin catalog / Custom). Absent on older durable
  * registry rows — {@link inferModelProvider} fills it at read time. Built-in
- * catalog entries omit it and `getSchema` treats them as `camstack`.
+ * catalog entries omit it and `getSchema` treats them as `dominevo`.
  */
-export const MODEL_PROVIDER_IDS = ['camstack', 'frigate', 'scrypted', 'custom'] as const
+export const MODEL_PROVIDER_IDS = ['dominevo', 'frigate', 'scrypted', 'custom'] as const
 export const ModelProviderIdSchema = z.enum(MODEL_PROVIDER_IDS)
 export type ModelProviderId = z.infer<typeof ModelProviderIdSchema>
 
@@ -187,7 +187,7 @@ export function inferModelProvider(entry: InferModelProviderInput): ModelProvide
   return 'custom'
 }
 
-export const MODEL_HOSTING = ['camstack-hf', 'third-party', 'built-in'] as const
+export const MODEL_HOSTING = ['dominevo-hf', 'third-party', 'built-in'] as const
 export type ModelHosting = (typeof MODEL_HOSTING)[number]
 
 const ModelLicenseRecordSchema = z.object({
@@ -209,7 +209,7 @@ const ModelLicenseRecordSchema = z.object({
   url: z.string().url().optional(),
   /** Attribution the licence REQUIRES, verbatim. */
   attribution: z.string().min(1).optional(),
-  /** What Dominevo changed. Required when `hosting` is `camstack-hf` (guard). */
+  /** What Dominevo changed. Required when `hosting` is `dominevo-hf` (guard). */
   modifications: z.string().min(1).optional(),
   /** Who serves the file a node downloads. */
   hosting: z.enum(MODEL_HOSTING).optional(),
@@ -415,7 +415,7 @@ export const ModelCatalogEntrySchema = z.object({
   group: ModelVariantGroupSchema.optional(),
   /**
    * Catalog source for the pipeline stepper's provider-first picker. Absent on
-   * built-in Dominevo entries (treated as `camstack`) and on registry rows
+   * built-in Dominevo entries (treated as `dominevo`) and on registry rows
    * persisted before this field existed (`inferModelProvider` fills those).
    */
   provider: ModelProviderIdSchema.optional(),

@@ -189,7 +189,7 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
         'Rules:',
         '- One addon = one process (shared `execution.group` only when allowed).',
         '- Never import another addon; use `ctx.api`.',
-        '- Declare capabilities by name in `package.json` → `camstack.addons[].capabilities`.',
+        '- Declare capabilities by name in `package.json` → `dominevo.addons[].capabilities`.',
         '- After any `*.cap.ts` change: `npm run codegen`.',
         '- Deploy before expecting logs: `dominevo deploy packages/addon-' + fileName + '`.',
         '',
@@ -237,9 +237,9 @@ const PACKAGE_JSON = `{
   "version": "0.1.0",
   "description": "<%= description %>",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon"
+    "dominevo-addon"
   ],
   "license": "MIT",
   "type": "module",
@@ -252,7 +252,7 @@ const PACKAGE_JSON = `{
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "<%= displayName %>",
     "addons": [
       {
@@ -358,7 +358,7 @@ const ADDON_TS = `/**
  *   1. Pick capabilities (\`dominevo develop list-caps\` / \`find-example\`).
  *   2. Implement a provider conforming to the cap's \`InferProvider\`.
  *   3. Return them from \`onInitialize\` and declare names in
- *      \`package.json\` → \`camstack.addons[0].capabilities\`.
+ *      \`package.json\` → \`dominevo.addons[0].capabilities\`.
  *   4. \`dominevo deploy packages/addon-<%= fileName %>\`.
  */
 import { BaseAddon, type ProviderRegistration } from '@dominevo/types'

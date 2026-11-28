@@ -186,7 +186,7 @@ function CameraTitle({
  * Processes this node runs that no contribution claims, and the memory they
  * hold — as a count and a size, in the page's badge idiom.
  *
- * The number is the finding: a camstack-shaped process nobody claims is either
+ * The number is the finding: a dominevo-shaped process nobody claims is either
  * a leak or a cost family nobody has taught to report. It used to arrive
  * wrapped in a paragraph that said exactly that, and the paragraph was
  * rejected; the measurement is what an operator can act on, so the

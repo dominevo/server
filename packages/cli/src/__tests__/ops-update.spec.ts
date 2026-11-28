@@ -129,7 +129,7 @@ const FAST: UpdateApplyDeps = {
   now: () => clock,
   pollMs: 1000,
   jobTimeoutMs: 5000,
-  entryPath: '/usr/local/lib/node_modules/camstack/dist/cli.js',
+  entryPath: '/usr/local/lib/node_modules/dominevo/dist/cli.js',
 }
 
 async function confirmed(ctx: McpContext, args: object, deps: UpdateApplyDeps): Promise<ApplyView> {
@@ -169,7 +169,7 @@ describe('ops_update_check', () => {
     const { ctx } = ctxFor(w, async () => new Response(JSON.stringify({ version: '9.9.10' })))
     const r = CheckView.parse(
       await opsUpdateCheck(ctx, {
-        entryPath: '/x/lib/node_modules/camstack/cli.js',
+        entryPath: '/x/lib/node_modules/dominevo/cli.js',
       }),
     )
     expect(r.status).toBe('ok')
@@ -332,7 +332,7 @@ describe('ops_update_apply', () => {
     })
     // the MCP drives nothing itself any more: the hub runs every step
     expect(orchestrationCalls(calls)).toEqual([])
-    expect(ran).toEqual([['npm', 'install', '-g', 'camstack@latest']])
+    expect(ran).toEqual([['npm', 'install', '-g', 'dominevo@latest']])
     expect(r.result.mcpRestartNeeded).toBe(true)
     expect(r.result.wrapperUpdates?.map((x) => x.nodeId)).toEqual(['hub', 'a1'])
   })
@@ -446,7 +446,7 @@ describe('ops_update_apply', () => {
       {},
       {
         ...deps,
-        entryPath: '/home/u/.bun/install/global/node_modules/camstack/cli.js',
+        entryPath: '/home/u/.bun/install/global/node_modules/dominevo/cli.js',
       },
     )
     expect(r.result.steps).toEqual([
@@ -460,10 +460,10 @@ describe('ops_update_apply', () => {
 
 describe('detectCliInstall', () => {
   it('knows npm global and npx, and refuses to guess otherwise', () => {
-    expect(detectCliInstall('/usr/lib/node_modules/camstack/dist/cli.js').method).toBe('npm-global')
-    expect(detectCliInstall('/home/u/.npm/_npx/abc/node_modules/camstack/cli.js').method).toBe(
+    expect(detectCliInstall('/usr/lib/node_modules/dominevo/dist/cli.js').method).toBe('npm-global')
+    expect(detectCliInstall('/home/u/.npm/_npx/abc/node_modules/dominevo/cli.js').method).toBe(
       'npx',
     )
-    expect(detectCliInstall('/proj/node_modules/camstack/cli.js').command).toBeNull()
+    expect(detectCliInstall('/proj/node_modules/dominevo/cli.js').command).toBeNull()
   })
 })

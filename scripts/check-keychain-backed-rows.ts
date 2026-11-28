@@ -65,14 +65,14 @@ export interface Finding {
   readonly text: string
 }
 
-// `camstack-data` is a local runtime data dir (installed addons, media) and
+// `dominevo-data` is a local runtime data dir (installed addons, media) and
 // dot-dirs hold agent worktrees: walking them made the scan take 25 s.
 const SKIP_DIRS: ReadonlySet<string> = new Set([
   'node_modules',
   'dist',
   '__tests__',
   'generated',
-  'camstack-data',
+  'dominevo-data',
 ])
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

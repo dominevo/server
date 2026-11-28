@@ -19,7 +19,7 @@ import { AppLoginPathSchema } from './app-flow.js'
 export const DEVICE_CERT_SIGNATURE = 'ecdsa-p256-sha256' as const
 
 /** First line of every signed message; a change of format bumps the version. */
-export const DEVICE_SIGNATURE_MESSAGE_VERSION = 'camstack-device-cert-v1' as const
+export const DEVICE_SIGNATURE_MESSAGE_VERSION = 'dominevo-device-cert-v1' as const
 
 /** What a signature is for. A login signature can never be replayed as a renewal. */
 export const DeviceSignaturePurposeSchema = z.enum(['login', 'renew', 'revoke'])
@@ -34,13 +34,13 @@ export const DEVICE_ENROLLMENT_TTL_MS = 10 * 60_000
 export const DEVICE_NONCE_TTL_MS = 60_000
 
 /** SAN URI prefixes of a device leaf. */
-export const DEVICE_SAN_CREDENTIAL_PREFIX = 'camstack:credential:' as const
-export const DEVICE_SAN_USER_PREFIX = 'camstack:user:' as const
+export const DEVICE_SAN_CREDENTIAL_PREFIX = 'dominevo:credential:' as const
+export const DEVICE_SAN_USER_PREFIX = 'dominevo:user:' as const
 
 /**
  * The exact bytes a device signs (UTF-8, `\n` separators, no trailing newline):
  *
- *   camstack-device-cert-v1
+ *   dominevo-device-cert-v1
  *   <login|renew>
  *   <origin>            the hub origin returned by `getDeviceChallenge`
  *   <nonce>
@@ -57,13 +57,8 @@ export function buildDeviceSignatureMessage(input: {
   return [DEVICE_SIGNATURE_MESSAGE_VERSION, input.purpose, input.origin, input.nonce].join('\n')
 }
 
-/** The app schemes an enrollment link may carry: the current app and dev client, and the previous store app. */
-const ENROLLMENT_PROTOCOLS: readonly string[] = [
-  'dominevo:',
-  'dominevo.dev:',
-  'camstack:',
-  'camstack.dev:',
-]
+/** The app schemes an enrollment link may carry: the app and its dev client. */
+const ENROLLMENT_PROTOCOLS: readonly string[] = ['dominevo:', 'dominevo.dev:']
 
 /** The deep link a QR carries: `dominevo://enroll?hub=<origin>&code=<code>`. */
 export function buildDeviceEnrollmentLink(input: {

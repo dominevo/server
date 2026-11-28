@@ -10,10 +10,10 @@
 # PUBLISHED base image and replaces the `dist/` of only the packages you changed
 # with locally-built + `npm pack`ed tarballs. Base layers stay cached, so the
 # rebuild is seconds. Use `scripts/dev-pack.sh` to produce `dev-overlay/*.tgz`,
-# then build + swap-deploy (see `.claude/skills/camstack-hub-image-deploy`).
+# then build + swap-deploy (see `.claude/skills/dominevo-hub-image-deploy`).
 #
 # Scope: overlays every install location of each package across the image's
-# node_modules trees (camstack-hub, seed-framework, seed-addons). Dist-only
+# node_modules trees (dominevo-hub, seed-framework, seed-addons). Dist-only
 # changes (types/server/routers) are the intended use — if a package's runtime
 # DEPENDENCIES changed, prefer the full publish path.
 #
@@ -31,7 +31,7 @@ COPY dev-overlay/ /tmp/overlay/
 
 # For each tarball: resolve its package name, then replace EVERY installed copy
 # of that package with the packed contents. Two kinds of install location:
-#   (a) node_modules trees (camstack-hub, seed-framework) — framework/system/server
+#   (a) node_modules trees (dominevo-hub, seed-framework) — framework/system/server
 #   (b) the standalone self-contained addon seed dir
 #       (/opt/dominevo-seed-addons/@dominevo/<basename>) — one dir per addon
 # `--strip-components=1` drops the `package/` prefix.

@@ -3,7 +3,7 @@
  * `(scope, cap, …)`; a forked one is routed through the gateway's `settings` target with the
  * same arguments.
  */
-import type { ICamstackAddon } from '@dominevo/types'
+import type { IDominevoAddon } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { AddonCallGateway } from '../addon-call-gateway.js'
 import { createAddonSettingsProvider } from '../addon-settings-provider.js'
@@ -14,12 +14,12 @@ const form = {
   ],
 }
 
-function build(addon: Partial<ICamstackAddon>, forked = vi.fn()) {
+function build(addon: Partial<IDominevoAddon>, forked = vi.fn()) {
   const gateway = {
     isInProcess: () => forked.mock.calls.length === 0 && !forkedMode.on,
     callForked: forked,
   } as unknown as AddonCallGateway
-  return createAddonSettingsProvider({ getAddon: () => addon as ICamstackAddon, gateway })
+  return createAddonSettingsProvider({ getAddon: () => addon as IDominevoAddon, gateway })
 }
 const forkedMode = { on: false }
 

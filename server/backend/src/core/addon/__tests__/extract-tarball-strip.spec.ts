@@ -20,7 +20,7 @@ import { extractTgzStripped } from '../addon-package.service.js'
 const tmpDirs: string[] = []
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-test-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-test-'))
   tmpDirs.push(dir)
   return dir
 }

@@ -1,7 +1,7 @@
 import type {
   AddonDeclaration,
   AddonPackageManifest,
-  ICamstackAddon,
+  IDominevoAddon,
   IScopedLogger,
   StorageLocationDeclaration,
   StorageLocationDeclarer,
@@ -114,7 +114,7 @@ async function importAddonModuleFresh(entryPath: string): Promise<unknown> {
 }
 
 /**
- * Package.json manifest boundary: the `camstack` field is authored by third-party
+ * Package.json manifest boundary: the `dominevo` field is authored by third-party
  * addon packages. We minimally validate that it looks like an AddonPackageManifest
  * (has an `addons` array whose entries carry string `id`s) and pass it through as
  * typed. This is one documented type-level bridge — the shape contract lives in
@@ -150,7 +150,7 @@ export interface RegisteredAddon {
   readonly declaration: AddonDeclaration
   readonly packageName: string
   readonly packageVersion: string
-  /** Human-readable package name from camstack.displayName in package.json */
+  /** Human-readable package name from dominevo.displayName in package.json */
   readonly packageDisplayName?: string
   /**
    * Optional bundle metadata when the npm package ships multiple addon
@@ -158,7 +158,7 @@ export interface RegisteredAddon {
    * collapsible bundle card in the Addons admin UI.
    */
   readonly bundle?: { displayName: string; description?: string; icon?: string }
-  readonly addonClass: new () => ICamstackAddon
+  readonly addonClass: new () => IDominevoAddon
   /**
    * Full raw module namespace. Consumers can read additional named exports
    * (e.g. `customActions`) without instantiating the addon — lets the hub
@@ -200,7 +200,7 @@ export interface AddonLoadFailure {
  * Pure extraction of per-addon storage-location declarations from a set of
  * registered addons. Each registered addon carries its manifest declaration
  * (`RegisteredAddon.declaration`), whose optional `storageLocations` array is
- * the `camstack.addons[].storageLocations` entry authored in package.json.
+ * the `dominevo.addons[].storageLocations` entry authored in package.json.
  *
  * Returns ONE inner array per addon that declared at least one location;
  * addons declaring nothing are omitted entirely (no empty arrays). The result
@@ -320,7 +320,7 @@ export class AddonLoader {
     const packageName = typeof packageNameRaw === 'string' ? packageNameRaw : ''
     const packageVersionRaw = pkgJson['version']
     const packageVersion = typeof packageVersionRaw === 'string' ? packageVersionRaw : '0.0.0'
-    const manifest = toAddonPackageManifest(pkgJson['camstack'])
+    const manifest = toAddonPackageManifest(pkgJson['dominevo'])
 
     if (!manifest?.addons?.length) return
 
@@ -485,7 +485,7 @@ export class AddonLoader {
    * Per-addon storage-location declarations across every registered addon.
    *
    * Each registered addon's `declaration.storageLocations` (the
-   * `camstack.addons[].storageLocations` array from package.json) is surfaced
+   * `dominevo.addons[].storageLocations` array from package.json) is surfaced
    * as one inner array; addons declaring nothing are omitted. The result is
    * fed directly to `buildStorageLocationRegistry(perAddon)` so the
    * storage-orchestrator can aggregate declarations and seed `<id>:default`
@@ -535,7 +535,7 @@ export class AddonLoader {
    * Injects the manifest from package.json (AddonDeclaration) so the
    * addon class doesn't need to declare it.
    */
-  createInstance(addonId: string): ICamstackAddon {
+  createInstance(addonId: string): IDominevoAddon {
     const registered = this.addons.get(addonId)
     if (!registered) {
       throw new Error(`Addon "${addonId}" is not registered`)

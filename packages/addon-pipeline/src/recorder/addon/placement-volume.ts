@@ -16,7 +16,7 @@
  *
  * THE CHOSEN VARIANT — an adopt-on-first-use marker, remembered OFF the volume:
  *
- *   - `<root>/.camstack-location` holds `{ locationId, volumeId }`, the
+ *   - `<root>/.dominevo-location` holds `{ locationId, volumeId }`, the
  *     `volumeId` minted the first time the recorder ever writes there.
  *   - the same `volumeId` is remembered in the recorder's own durable store,
  *     which lives on the addon data dir — a DIFFERENT filesystem.
@@ -42,7 +42,7 @@ import type { CamProfile } from '@dominevo/types'
 import { type RecordingsLocation, resolvePlacement } from './roots.js'
 
 /** Marker file name, at the ROOT of a recordings location. */
-export const LOCATION_MARKER_FILE = '.camstack-location'
+export const LOCATION_MARKER_FILE = '.dominevo-location'
 
 /** What the marker file claims: which location, and which physical volume. */
 export interface LocationMarker {
@@ -209,7 +209,7 @@ export function failoverForUnusableLocation(
 
 // ── Real-filesystem marker I/O ────────────────────────────────────────
 
-/** Read `<root>/.camstack-location`; `null` when absent, THROWS on any other error. */
+/** Read `<root>/.dominevo-location`; `null` when absent, THROWS on any other error. */
 export async function readLocationMarker(root: string): Promise<LocationMarker | null> {
   let raw: string
   try {
@@ -227,7 +227,7 @@ export async function readLocationMarker(root: string): Promise<LocationMarker |
   return { locationId, volumeId }
 }
 
-/** Write `<root>/.camstack-location`. */
+/** Write `<root>/.dominevo-location`. */
 export async function writeLocationMarker(root: string, marker: LocationMarker): Promise<void> {
   await fs.mkdir(root, { recursive: true })
   await fs.writeFile(

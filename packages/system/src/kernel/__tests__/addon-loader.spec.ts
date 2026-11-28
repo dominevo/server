@@ -114,7 +114,7 @@ describe('AddonLoader.loadFromDirectory', () => {
     const fs = await import('node:fs/promises')
     const os = await import('node:os')
     const path = await import('node:path')
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'camstack-addons-'))
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'dominevo-addons-'))
     for (const dirName of dirNames) {
       const dir = path.join(root, '@dominevo', dirName)
       await fs.mkdir(path.join(dir, 'dist'), { recursive: true })
@@ -124,7 +124,7 @@ describe('AddonLoader.loadFromDirectory', () => {
         JSON.stringify({
           name: `@dominevo/${addonId}`,
           version: '1.0.0',
-          camstack: { addons: [{ id: addonId, entry: './dist/index.mjs' }] },
+          dominevo: { addons: [{ id: addonId, entry: './dist/index.mjs' }] },
         }),
       )
       await fs.writeFile(
@@ -172,7 +172,7 @@ describe('AddonLoader.listStorageLocationDeclarers', () => {
       JSON.stringify({
         name: `@dominevo/${name}`,
         version: '1.0.0',
-        camstack: {
+        dominevo: {
           addons: [
             {
               id: name,

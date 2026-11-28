@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik).",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "notifications",
     "notification-output"
   ],
@@ -15,7 +15,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-notifiers"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -28,7 +28,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "Notifications",
     "addons": [
       {

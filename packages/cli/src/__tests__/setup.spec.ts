@@ -18,6 +18,6 @@ describe('describeFfmpegProvisioning', () => {
 
 describe('getDefaultDataPath', () => {
   it('returns the cwd-relative data directory', () => {
-    expect(getDefaultDataPath()).toBe(path.join(process.cwd(), 'camstack-data'))
+    expect(getDefaultDataPath()).toBe(path.join(process.cwd(), 'dominevo-data'))
   })
 })

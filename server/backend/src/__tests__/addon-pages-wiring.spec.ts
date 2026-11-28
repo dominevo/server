@@ -216,7 +216,7 @@ describe('Addon Pages Integration', () => {
           icon: 'gauge',
           path: '/addon/benchmark',
           bundle: 'dist/pages/benchmark.js',
-          element: 'camstack-benchmark',
+          element: 'dominevo-benchmark',
         },
       ],
     })

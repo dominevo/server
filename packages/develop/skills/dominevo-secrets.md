@@ -1,5 +1,5 @@
 ---
-name: camstack-secrets
+name: dominevo-secrets
 description: Handle a credential in Dominevo — a password, token, API key or private key in an addon's settings, a device config, `secretStatePaths`, a token the addon mints, the hub's own secrets, or a credential a spawned child process (ffmpeg, a tunnel CLI) needs. Covers the keychain and `secret://` markers, declaring a secret by schema type, the read and clear rules, never using environment variables or argv, 0600 temp files for children, log scrubbing, the UI field, and the guards that enforce it. Use for "add a password field", "store a token", "pass a key to a subprocess", "a setting reads as { $secret }", "check-secret-fields-declared failed".
 ---
 
@@ -19,8 +19,8 @@ on argv, env or logs), D787 (marker contract), D788 (master key location is
 configuration), D789 (the admin form round-trips the marker), D797 (the hub's
 own secrets), D798 (an addon reads its own settings resolved).
 
-> Skill names with no file in this pack (`camstack-ui`, `camstack-ui-admin`,
-> `camstack-server-change`, `camstack-diagnose`, `camstack-publish-ci`) are
+> Skill names with no file in this pack (`dominevo-ui`, `dominevo-ui-admin`,
+> `dominevo-server-change`, `dominevo-diagnose`, `dominevo-publish-ci`) are
 > server-repository skills under `.claude/skills/`; this text stands on its own.
 
 ## 1. Workflow
@@ -74,7 +74,7 @@ own secrets), D798 (an addon reads its own settings resolved).
   from your config.
 - The hub's own secrets live in the keychain under owner `system`; an agent's
   identity is its mesh certificate and key in its own `agent.json` (0600). The keychain master key
-  comes from the file `/run/secrets/camstack-master-key`, the desktop app's OS
+  comes from the file `/run/secrets/dominevo-master-key`, the desktop app's OS
   keychain, or the default key file — never an env var or config (D788, D991).
 - **A child process that needs a credential gets an owner-only FILE**: a fresh
   `0700` temp dir, the value written with `mode: 0o600`, the PATH passed on
@@ -85,7 +85,7 @@ own secrets), D798 (an addon reads its own settings resolved).
 - A URL with embedded credentials is a secret on argv too: build it for the
   child from a file or a pipe the child reads, never from a string you log.
 - Client-side developer tooling is different: it holds no secret of its own.
-  The `camstack` CLI, `scripts/hub/hub.mjs` and the MCPs read the one
+  The `dominevo` CLI, `scripts/hub/hub.mjs` and the MCPs read the one
   `dominevo login` session — there is no token flag, file or variable (see the
   `hub-access` skill).
 
@@ -107,7 +107,7 @@ own secrets), D798 (an addon reads its own settings resolved).
 
 The secret field is `SecretFieldControl` (`packages/ui-library/src/composites/config-secret-field.tsx`) plus
 `PasswordInput` from the ui-library; the admin form shows "set", never the
-value (D789), and a reveal happens in a dialog. Details: `camstack-ui-admin`.
+value (D789), and a reveal happens in a dialog. Details: `dominevo-ui-admin`.
 
 ## 7. Guards — run the ones you touched
 

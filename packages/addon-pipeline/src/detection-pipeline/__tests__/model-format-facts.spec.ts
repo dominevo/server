@@ -30,9 +30,9 @@ describe('formatPrecision', () => {
   it('reads an explicit precision token from the artefact file name', () => {
     const e = entry({
       formats: {
-        openvino: { url: `${MIRROR}x/openvino/camstack-yolov9m-320-int8.xml`, sizeMB: 20 },
-        onnx: { url: `${MIRROR}x/onnx/camstack-yolo26n-fp16.onnx`, sizeMB: 5 },
-        tflite: { url: `${MIRROR}x/camstack-yunet_int8_edgetpu.tflite`, sizeMB: 1 },
+        openvino: { url: `${MIRROR}x/openvino/dominevo-yolov9m-320-int8.xml`, sizeMB: 20 },
+        onnx: { url: `${MIRROR}x/onnx/dominevo-yolo26n-fp16.onnx`, sizeMB: 5 },
+        tflite: { url: `${MIRROR}x/dominevo-yunet_int8_edgetpu.tflite`, sizeMB: 1 },
       },
     })
     expect(formatPrecision(e, 'openvino')).toBe('int8')
@@ -43,7 +43,7 @@ describe('formatPrecision', () => {
   it('an int8 variant group is int8 in every format', () => {
     const e = entry({
       group: { family: 'yolov9', tier: 'm', precision: 'int8' },
-      formats: { openvino: { url: `${MIRROR}x/openvino/camstack-yolov9m.xml`, sizeMB: 20 } },
+      formats: { openvino: { url: `${MIRROR}x/openvino/dominevo-yolov9m.xml`, sizeMB: 20 } },
     })
     expect(formatPrecision(e, 'openvino')).toBe('int8')
   })
@@ -57,7 +57,7 @@ describe('formatPrecision', () => {
 
   it('a Dominevo Core ML build is fp16 (D743), a third-party one is not assumed', () => {
     const own = entry({
-      formats: { coreml: { url: `${MIRROR}x/coreml/camstack-yolov9m-320.mlpackage`, sizeMB: 38 } },
+      formats: { coreml: { url: `${MIRROR}x/coreml/dominevo-yolov9m-320.mlpackage`, sizeMB: 38 } },
     })
     expect(formatPrecision(own, 'coreml')).toBe('fp16')
     const imported = entry({
@@ -72,8 +72,8 @@ describe('formatPrecision', () => {
   it('says nothing when the build does not tell (an unsuffixed IR is fp16 for one family and fp32 for another)', () => {
     const e = entry({
       formats: {
-        openvino: { url: `${MIRROR}x/openvino/camstack-yolo26n.xml`, sizeMB: 9 },
-        onnx: { url: `${MIRROR}x/onnx/camstack-yolo26n.onnx`, sizeMB: 10 },
+        openvino: { url: `${MIRROR}x/openvino/dominevo-yolo26n.xml`, sizeMB: 9 },
+        onnx: { url: `${MIRROR}x/onnx/dominevo-yolo26n.onnx`, sizeMB: 10 },
       },
     })
     expect(formatPrecision(e, 'openvino')).toBeUndefined()

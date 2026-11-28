@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# hunt-zombies.sh — detect (and optionally kill) leaked camstack process trees.
+# hunt-zombies.sh — detect (and optionally kill) leaked dominevo process trees.
 #
-# A camstack tree is "leaked" when its top-level ancestor (npm run serve /
+# A dominevo tree is "leaked" when its top-level ancestor (npm run serve /
 # tsx watch src/launcher.ts) has PPID=1 (reparented to init), meaning the
 # terminal/shell died without cleanly shutting down the server.
 #
@@ -27,7 +27,7 @@ for arg in "$@"; do
   esac
 done
 
-# Find camstack launcher roots (tsx watch src/launcher.ts, npm run serve for camstack).
+# Find dominevo launcher roots (tsx watch src/launcher.ts, npm run serve for dominevo).
 # A leak = top ancestor with PPID=1 (orphaned).
 LEAK_PGIDS=()
 while IFS= read -r line; do
@@ -55,9 +55,9 @@ ACTIVE_PGID=""
 # root has a non-init parent — skip this; if we got here, all are orphans.
 
 if [ ${#LEAK_PGIDS[@]} -eq 0 ]; then
-  echo "[hunt-zombies] No orphaned camstack trees found."
+  echo "[hunt-zombies] No orphaned dominevo trees found."
 else
-  echo "[hunt-zombies] Found ${#LEAK_PGIDS[@]} orphaned camstack tree(s):"
+  echo "[hunt-zombies] Found ${#LEAK_PGIDS[@]} orphaned dominevo tree(s):"
   for pgid in "${LEAK_PGIDS[@]}"; do
     echo "  --- PGID $pgid ---"
     ps -eo pid,ppid,pgid,etime,pcpu,pmem,command | awk -v p="$pgid" '$3==p' | sed 's/^/    /'
@@ -72,7 +72,7 @@ if [ "$WIDE" = "1" ]; then
     echo "[hunt-zombies --wide] Duplicate chroma-mcp under same parent (claude-mem plugin leak):"
     echo "$CHROMA_PAIRS"
   fi
-  # inference_pool.py duplicates — each camstack tree should have at most 1.
+  # inference_pool.py duplicates — each dominevo tree should have at most 1.
   INFPOOL_PER_TREE=$(ps -eo ppid,command | awk '/inference_pool\.py/ && !/awk/ {print $1}' | sort | uniq -c | awk '$1>1')
   if [ -n "$INFPOOL_PER_TREE" ]; then
     echo ""

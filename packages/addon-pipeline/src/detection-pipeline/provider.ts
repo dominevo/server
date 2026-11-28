@@ -3788,13 +3788,13 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
           `Model "${modelEntry.id}" has no ${format} format build (available: ${Object.keys(modelEntry.formats).join(', ') || 'none'}) — not retrying a permanent format mismatch`,
         )
       }
-      // A `camstack-local://` URL is a LOCAL-ARTIFACT convention, not a
+      // A `dominevo-local://` URL is a LOCAL-ARTIFACT convention, not a
       // fetchable endpoint: it names a file that must already sit in this
       // node's modelsDir (placed by a Model Studio upload/conversion, or
       // by `model-distributor`). Fail with the operator-actionable message
-      // instead of letting `fetch('camstack-local://…')` throw a cryptic
+      // instead of letting `fetch('dominevo-local://…')` throw a cryptic
       // URL-parse error after 3 pointless retries.
-      if (modelEntry.formats[format]?.url.startsWith('camstack-local://') === true) {
+      if (modelEntry.formats[format]?.url.startsWith('dominevo-local://') === true) {
         throw new Error(
           `Custom model "${modelEntry.id}" (${format}) is not present in this node's models directory — distribute it to this node from Model Studio before selecting it here`,
         )
@@ -5625,7 +5625,7 @@ export function buildSchemaSlots(
         // passed through for shape fidelity.
         ...(m.group ? { group: m.group } : {}),
         ...(m.legacy !== undefined ? { legacy: m.legacy } : {}),
-        provider: m.provider ?? 'camstack',
+        provider: m.provider ?? 'dominevo',
         // The floor in force for THIS model (D662): its own, else the step's.
         defaultConfidence: resolveModelDefaultConfidence(step, m),
         // What this ROOT model can supply (D730) — declared at import or

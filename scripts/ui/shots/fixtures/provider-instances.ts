@@ -19,7 +19,7 @@ const LOKI_FORM = {
       columns: 2,
       fields: [
         { type: 'text', key: 'url', label: 'Loki URL', default: '' },
-        { type: 'text', key: 'job', label: 'Job label', default: 'camstack' },
+        { type: 'text', key: 'job', label: 'Job label', default: 'dominevo' },
         { type: 'password', key: 'password', label: 'Password' },
       ],
     },
@@ -81,7 +81,7 @@ const INSTANCES: Readonly<Record<string, readonly unknown[]>> = {
       configured: true,
       formValues: {
         url: 'http://loki.example.com:3100',
-        job: 'camstack',
+        job: 'dominevo',
         password: SET,
       },
     },
@@ -93,7 +93,7 @@ const INSTANCES: Readonly<Record<string, readonly unknown[]>> = {
       configured: true,
       formValues: {
         urls: 'turn:turn.example.com:3478?transport=udp, stun:turn.example.com:3478',
-        username: 'camstack',
+        username: 'dominevo',
         credential: SET,
       },
     },

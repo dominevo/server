@@ -129,7 +129,7 @@ describe('a due weekly schedule with nothing to carry (D852 wiring)', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-weekly-skip-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-weekly-skip-'))
   })
 
   afterEach(async () => {

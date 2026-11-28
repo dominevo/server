@@ -270,7 +270,7 @@ export const modelStudioActions = defineCustomActions({
    * Chunked model-file upload (plus catalog import). One tRPC mutation cannot
    * carry a model file (hub HTTP body limit ~1 MB), so the page streams
    * base64 chunks: begin → append× → commit. Commit lands the artifact in the
-   * hub's shared modelsDir, where the `camstack-local://` catalog-URL
+   * hub's shared modelsDir, where the `dominevo-local://` catalog-URL
    * convention resolves it by basename and `model-distributor` can ship it to
    * agents. Abort (or an oversize chunk) discards the staging file.
    */

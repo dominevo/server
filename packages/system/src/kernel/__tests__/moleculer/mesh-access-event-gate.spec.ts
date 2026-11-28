@@ -44,7 +44,7 @@ async function rig(
   broker.createService({
     name: 'sink',
     events: {
-      'camstack.evt.**': {
+      'dominevo.evt.**': {
         handler(ctx: Context<{ tag: string }>) {
           seen.push(ctx.params.tag)
           return handler(ctx.params.tag)
@@ -57,7 +57,7 @@ async function rig(
     const ctx = new Context<{ tag: string }>(broker)
     ctx.params = { tag }
     ctx.nodeID = sender
-    ctx.eventName = 'camstack.evt.pipeline.trace'
+    ctx.eventName = 'dominevo.evt.pipeline.trace'
     ctx.eventType = 'broadcast'
     return broker.emitLocalServices(ctx)
   }

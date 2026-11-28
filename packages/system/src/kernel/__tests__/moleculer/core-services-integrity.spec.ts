@@ -46,7 +46,7 @@ const CORE_SERVICES = [
     name: '$hub',
     kernelKey: null,
     // `$hub.event` was removed — every cross-node event now flows via
-    // `broker.broadcast('camstack.evt.<category>', ...)` handled by the
+    // `broker.broadcast('dominevo.evt.<category>', ...)` handled by the
     // `$event-bus` service below.
     actions: ['getAddonConfig', 'getSettings', 'getRecentEvents', 'log', 'setLogLevel'],
   },

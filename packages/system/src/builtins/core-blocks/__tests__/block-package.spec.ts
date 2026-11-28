@@ -2,7 +2,7 @@
  * The generated package is the contract between a stored block and the addon
  * runner, and the runner reads it off disk with no schema in front of it. So
  * these tests assert the SHAPE the runner actually consumes — `package.json` →
- * `camstack.addons[].entry` → a file that exists — rather than that some files
+ * `dominevo.addons[].entry` → a file that exists — rather than that some files
  * were written.
  */
 
@@ -51,9 +51,9 @@ describe('materializeBlock', () => {
       await fs.readFile(path.join(addonDir, 'package.json'), 'utf-8'),
     ) as {
       type: string
-      camstack: { addons: Array<{ id: string; entry: string }> }
+      dominevo: { addons: Array<{ id: string; entry: string }> }
     }
-    const declared = manifest.camstack.addons[0]!
+    const declared = manifest.dominevo.addons[0]!
     expect(declared.id).toBe(addonId)
     // ESM: the wrapper and the author's code both use `import`, so a package
     // without this runs as CJS and dies on the first line.

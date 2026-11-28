@@ -160,7 +160,7 @@ const SupportedKindsSchema = z.array(z.string())
 const STATUS_POLL_INTERVAL_MS = 10_000
 
 /** Where the viewer's "rows per page" choice for this table is remembered. */
-export const DEVICE_EXPORT_PAGE_SIZE_KEY = 'camstack.device-export.pageSize'
+export const DEVICE_EXPORT_PAGE_SIZE_KEY = 'dominevo.device-export.pageSize'
 
 /**
  * The exposed-devices table's page sizes. Its own key and options, not the

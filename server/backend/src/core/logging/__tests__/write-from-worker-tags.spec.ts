@@ -17,7 +17,7 @@ import { LoggingService } from '../logging.service'
 describe('LoggingService.writeFromWorker — tag precedence', () => {
   let tmpDir: string
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-log-worker-'))
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-log-worker-'))
   })
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true })

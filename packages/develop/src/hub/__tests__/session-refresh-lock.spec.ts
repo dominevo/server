@@ -53,7 +53,7 @@ describe('session refresh lock', () => {
   const lockPath = (): string => `${sessionFileForServer(SERVER, dir)}.lock`
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-refresh-lock-'))
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-refresh-lock-'))
     saveSession(
       {
         server: SERVER,

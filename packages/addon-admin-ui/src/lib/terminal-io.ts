@@ -17,7 +17,7 @@
  */
 import { hubPath } from './mount'
 
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 /** Data-plane prefix the hub reverse-proxies to the terminal addon. */
 export const TERMINAL_IO_BASE = hubPath('/addon/terminal/io')

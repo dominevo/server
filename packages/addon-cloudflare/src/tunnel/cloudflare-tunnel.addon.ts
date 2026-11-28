@@ -117,8 +117,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     ) {
       return this.settings.localPort
     }
-    const camstack = Number.parseInt(process.env['DOMINEVO_PORT'] ?? '', 10)
-    if (Number.isFinite(camstack) && camstack > 0) return camstack
+    const dominevo = Number.parseInt(process.env['DOMINEVO_PORT'] ?? '', 10)
+    if (Number.isFinite(dominevo) && dominevo > 0) return dominevo
     const port = Number.parseInt(process.env['PORT'] ?? '', 10)
     if (Number.isFinite(port) && port > 0) return port
     return 4443
@@ -354,8 +354,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     // Re-provision when:
     //  • token missing (first time), OR
     //  • the persisted hostname isn't a FQDN yet (migration from the
-    //    pre-FQDN schema — operator's existing config had `camstack`
-    //    instead of `camstack.example.com`). Cloudflare's ingress
+    //    pre-FQDN schema — operator's existing config had `dominevo`
+    //    instead of `dominevo.example.com`). Cloudflare's ingress
     //    rule matches the literal hostname so a non-FQDN stays
     //    permanently unreachable until re-provision.
     const needsReprovision =
@@ -426,7 +426,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
   /**
    * Build the `originRequest` block applied to the cloudflared→origin
    * hop. Reads operator-configurable TLS overrides from the addon
-   * config — `noTLSVerify` defaults to true for camstack's self-signed
+   * config — `noTLSVerify` defaults to true for dominevo's self-signed
    * hub cert; the other two are optional escape hatches.
    */
   private buildOriginRequest(): {
@@ -614,7 +614,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
 
   /**
    * Server-managed custom-tunnel provisioning. Idempotent — reuses an
-   * existing 'camstack' tunnel by name and treats "DNS record already
+   * existing 'dominevo' tunnel by name and treats "DNS record already
    * exists" as success. Persists tunnel id + JWT + DNS record id back
    * into the addon config so subsequent `start()` calls skip provisioning.
    *
@@ -640,7 +640,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       // Cloudflare's DNS API accepts a short name and prepends the zone
       // on its side; but for the persisted endpoint URL + the tunnel
       // ingress hostname we need the FQDN, otherwise we display
-      // "https://camstack" instead of "https://camstack.example.com".
+      // "https://dominevo" instead of "https://dominevo.example.com".
       const zones = await api.listZones()
       const zone = zones.find((z) => z.id === input.zoneId)
       if (!zone) {
@@ -652,7 +652,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       }
       const subdomain = input.hostname.trim()
       // Strip a possibly-pasted full FQDN suffix (e.g. operator wrote
-      // "camstack.example.com"); resulting subdomain matches DNS rules.
+      // "dominevo.example.com"); resulting subdomain matches DNS rules.
       const subBare = subdomain.endsWith(`.${zone.name}`)
         ? subdomain.slice(0, -1 - zone.name.length)
         : subdomain
@@ -692,8 +692,8 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         }
       }
 
-      // Reuse or create the `camstack` tunnel.
-      const TUNNEL_NAME = 'camstack'
+      // Reuse or create the `dominevo` tunnel.
+      const TUNNEL_NAME = 'dominevo'
       let tunnel = await api.findTunnelByName(account.id, TUNNEL_NAME)
       if (tunnel) {
         this.ctx.logger.info('enableCustom: reusing existing tunnel by name', {
@@ -712,7 +712,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
 
       const localHost = await this.resolveLocalHost()
       // Auto-resolve to the hub backend HTTPS port unless the operator
-      // pinned a custom one — camstack runs on HTTPS with a self-signed
+      // pinned a custom one — dominevo runs on HTTPS with a self-signed
       // cert, so emit `https://...` + `noTLSVerify: true`.
       const useDefault = (input.localPortMode ?? 'default') === 'default'
       const targetPort = useDefault || !input.localPort ? this.resolveLocalPort() : input.localPort
@@ -841,7 +841,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
    * tunnel id mismatch makes Cloudflare's edge return 1033.
    *
    * Strategy:
-   *   1. Look up every `camstack`-named tunnel in the account.
+   *   1. Look up every `dominevo`-named tunnel in the account.
    *   2. Keep the currently persisted `customTunnelId` as the active
    *      tunnel; mark every other id as stale.
    *   3. Delete every stale tunnel via the API.
@@ -858,7 +858,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     const api = new CloudflareApi(input.token)
     const account = await api.getAccount()
     const activeId = this.settings.customTunnelId || null
-    const tunnels = await api.listTunnels(account.id, { name: 'camstack' })
+    const tunnels = await api.listTunnels(account.id, { name: 'dominevo' })
     const stale = tunnels.filter((t) => t.id !== activeId)
 
     this.ctx.logger.info('pruneStaleTunnels: scan complete', {
@@ -944,7 +944,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         customZoneId: '',
         customZoneName: '',
         customDnsRecordId: '',
-        customHostname: 'camstack',
+        customHostname: 'dominevo',
         customTunnelToken: null,
         customApiToken: null,
       },
@@ -1260,10 +1260,10 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
               label: 'Sub-domain',
               labelKey: 'cloudflare:globalSettings.s_custom.customHostname.label',
               description:
-                'Sub-domain to prepend to the selected zone (e.g. "camstack" → camstack.yourdomain.com). Use "@" or empty for the apex.',
+                'Sub-domain to prepend to the selected zone (e.g. "dominevo" → dominevo.yourdomain.com). Use "@" or empty for the apex.',
               descriptionKey: 'cloudflare:globalSettings.s_custom.customHostname.description',
-              default: 'camstack',
-              placeholder: 'camstack',
+              default: 'dominevo',
+              placeholder: 'dominevo',
               showWhen: { field: 'mode', equals: 'custom' },
             }),
             this.field({
@@ -1272,7 +1272,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
               label: 'Skip TLS verification',
               labelKey: 'cloudflare:globalSettings.s_custom.noTLSVerify.label',
               description:
-                'Cloudflared accepts the origin TLS cert without checking the CA chain. Required when the hub serves HTTPS with a self-signed cert (default for camstack).',
+                'Cloudflared accepts the origin TLS cert without checking the CA chain. Required when the hub serves HTTPS with a self-signed cert (default for dominevo).',
               descriptionKey: 'cloudflare:globalSettings.s_custom.noTLSVerify.description',
               default: true,
               showWhen: { field: 'mode', equals: 'custom' },
@@ -1286,7 +1286,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
                 'Server Name Indication sent during the TLS handshake. Leave empty unless the origin cert is issued for a specific hostname different from the LAN address.',
               descriptionKey: 'cloudflare:globalSettings.s_custom.originServerName.description',
               default: '',
-              placeholder: 'camstack.local',
+              placeholder: 'dominevo.local',
               showWhen: { field: 'mode', equals: 'custom' },
             }),
             this.field({
@@ -1298,7 +1298,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
                 'Force a specific Host header on requests forwarded to the origin. Leave empty to pass the public hostname through.',
               descriptionKey: 'cloudflare:globalSettings.s_custom.httpHostHeader.description',
               default: '',
-              placeholder: 'camstack.local',
+              placeholder: 'dominevo.local',
               showWhen: { field: 'mode', equals: 'custom' },
             }),
             {
@@ -1307,7 +1307,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
               label: 'Clean up stale tunnels',
               labelKey: 'cloudflare:globalSettings.s_custom.pruneStaleTunnelsAction.label',
               description:
-                'Runs an audit on the Cloudflare account: lists every "camstack"-named tunnel, deletes any that aren\'t the currently-active one, and rewrites the public CNAME if it points at a stale tunnel id. Use when the public domain returns "Cloudflare Tunnel error 1033".',
+                'Runs an audit on the Cloudflare account: lists every "dominevo"-named tunnel, deletes any that aren\'t the currently-active one, and rewrites the public CNAME if it points at a stale tunnel id. Use when the public domain returns "Cloudflare Tunnel error 1033".',
               descriptionKey:
                 'cloudflare:globalSettings.s_custom.pruneStaleTunnelsAction.description',
               addonId: 'cloudflare-tunnel',
@@ -1315,7 +1315,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
               paramsFromForm: { token: 'customApiToken' },
               buttonLabel: 'Run cleanup',
               confirmMessage:
-                'This will DELETE every camstack-named tunnel in your account except the active one, and rewrite the public CNAME. Continue?',
+                'This will DELETE every dominevo-named tunnel in your account except the active one, and rewrite the public CNAME. Continue?',
               variant: 'danger' as const,
               successMessage:
                 'Cleanup done. Deleted {deletedTunnelIds} stale tunnel(s); DNS repaired: {dnsRepaired}.',

@@ -19,7 +19,7 @@ export const DEFAULT_CHANNEL = 0
 
 /**
  * Map nodelink ReolinkSimpleEvent.type values to the loose
- * CameraNativeDetection class strings the rest of camstack consumes.
+ * CameraNativeDetection class strings the rest of dominevo consumes.
  * Keeping the loose-string contract — face/package etc are valid.
  */
 /**

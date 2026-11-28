@@ -71,7 +71,7 @@ export const EDGETPU_COCOMPILED_SETS: readonly CoCompiledSet[] = [
       {
         stepId: 'plate-detection',
         modelId: YOLOX,
-        url: setFile('root-plate-bird', 'camstack-yolox-tiny-plate_int8_edgetpu.tflite'),
+        url: setFile('root-plate-bird', 'dominevo-yolox-tiny-plate_int8_edgetpu.tflite'),
         sizeMB: 6.9,
         onChipMiB: 0.08,
         streamedMiB: 5.41,
@@ -95,7 +95,7 @@ export const EDGETPU_COCOMPILED_SETS: readonly CoCompiledSet[] = [
       {
         stepId: 'face-detection',
         modelId: YUNET,
-        url: setFile('face-plate-bird', 'camstack-yunet-2023mar_int8_edgetpu.tflite'),
+        url: setFile('face-plate-bird', 'dominevo-yunet-2023mar_int8_edgetpu.tflite'),
         sizeMB: 0.7,
         onChipMiB: 0.11,
         streamedMiB: 0,
@@ -103,7 +103,7 @@ export const EDGETPU_COCOMPILED_SETS: readonly CoCompiledSet[] = [
       {
         stepId: 'plate-detection',
         modelId: YOLOX,
-        url: setFile('face-plate-bird', 'camstack-yolox-tiny-plate_int8_edgetpu.tflite'),
+        url: setFile('face-plate-bird', 'dominevo-yolox-tiny-plate_int8_edgetpu.tflite'),
         sizeMB: 6.9,
         onChipMiB: 3.23,
         streamedMiB: 2.27,
@@ -126,7 +126,7 @@ export const EDGETPU_COCOMPILED_SETS: readonly CoCompiledSet[] = [
       {
         stepId: 'plate-detection',
         modelId: YOLOX,
-        url: setFile('plate-bird', 'camstack-yolox-tiny-plate_int8_edgetpu.tflite'),
+        url: setFile('plate-bird', 'dominevo-yolox-tiny-plate_int8_edgetpu.tflite'),
         sizeMB: 6.9,
         onChipMiB: 5.55,
         streamedMiB: 0,

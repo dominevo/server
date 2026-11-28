@@ -9,8 +9,8 @@
  */
 import type { ModalImageRecipe } from './dockerfile.js'
 
-export const MODAL_APP_NAME = 'camstack-training'
-export const MODAL_CACHE_VOLUME = 'camstack-training-cache'
+export const MODAL_APP_NAME = 'dominevo-training'
+export const MODAL_CACHE_VOLUME = 'dominevo-training-cache'
 /** A small public image with `sh` and `cat`, for the staging / collector sandboxes. */
 export const MODAL_TOOLS_IMAGE = 'alpine:3.20'
 

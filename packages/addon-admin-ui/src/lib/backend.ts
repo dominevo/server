@@ -26,7 +26,7 @@ export function getSystem(): System {
   if (!instance) {
     const generation = instanceGeneration
     const serverUrl = hubOrigin()
-    const token = localStorage.getItem('camstack_admin_token') ?? undefined
+    const token = localStorage.getItem('dominevo_admin_token') ?? undefined
     instance = createSystem({
       serverUrl,
       token,

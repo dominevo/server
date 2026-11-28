@@ -6,7 +6,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/ui-library"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -36,7 +36,7 @@
     },
     "./tailwind/*": "./src/tailwind/*"
   },
-  "camstack": {
+  "dominevo": {
     "system": true,
     "displayName": "UI Library",
     "description": "Shared React components and hooks for admin/agent UIs."

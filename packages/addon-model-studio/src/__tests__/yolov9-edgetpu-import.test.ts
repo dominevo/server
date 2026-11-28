@@ -70,7 +70,7 @@ describe('YOLOv9 EdgeTPU import (operator-supplied file)', () => {
     expect(descriptor.stepId).toBe('object-detection')
     expect(Object.keys(entry.formats)).toEqual(['tflite'])
     expect(entry.formats.tflite?.url).toBe(
-      'camstack-local://yolov9-s-relu6-320-edgetpu/yolov9-s-relu6-best_320_int8_edgetpu.tflite',
+      'dominevo-local://yolov9-s-relu6-320-edgetpu/yolov9-s-relu6-best_320_int8_edgetpu.tflite',
     )
     expect(entry.postprocessor).toBe('yolo-split-dfl')
     expect(entry.inputSize).toEqual({ width: 320, height: 320 })

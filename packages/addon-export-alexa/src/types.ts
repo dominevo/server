@@ -22,7 +22,7 @@ export interface ExportDeviceSettings {
    */
   readonly streamPreference: 'auto' | string
   /**
-   * Which camstack stream profile slot the Alexa Lambda reads when pulling
+   * Which dominevo stream profile slot the Alexa Lambda reads when pulling
    * a live feed. Maps to the broker source selector.
    * Defaults to `'high'` (the primary/highest-quality slot).
    */
@@ -57,14 +57,14 @@ export interface ExposedDeviceEntry {
 
 export interface LinkedAccount {
   /**
-   * The CAMSTACK user id our own OAuth provider minted, read off the bearer
+   * The DOMINEVO user id our own OAuth provider minted, read off the bearer
    * token's `userId` claim.
    *
    * NOT an Amazon identifier, despite keying everything Amazon-facing. Nothing
    * in this system ever learns which Amazon account completed the link:
    * Alexa's account-linking contract hands us our own token back, we never call
    * `api.amazon.com/user/profile`, and the `oauth_sessions` row carries the
-   * same camstack user. Two Amazon accounts linked by the same hub operator are
+   * same dominevo user. Two Amazon accounts linked by the same hub operator are
    * therefore indistinguishable here — which is exactly why the unlink control
    * is all-or-nothing rather than per-account.
    */

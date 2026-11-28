@@ -155,7 +155,7 @@ vi.mock('../../contexts/auth-context', () => ({
 
 import { LoginPage } from '../Login'
 
-const CALLBACK = 'camstack://auth-callback'
+const CALLBACK = 'dominevo://auth-callback'
 
 function setLoginUrl(withRedirect: boolean): void {
   const binding = `code_challenge=${'a'.repeat(43)}&code_challenge_method=S256&state=st-1`
@@ -350,7 +350,7 @@ describe('LoginPage native handoff', () => {
  * two debugging sessions; these tests are what stops a third.
  */
 const AUTHORIZE_NEXT =
-  '/api/oauth2/authorize?response_type=code&client_id=camstack-ha&integration=homeassistant' +
+  '/api/oauth2/authorize?response_type=code&client_id=dominevo-ha&integration=homeassistant' +
   '&redirect_uri=https%3A%2F%2Fmy.home-assistant.io%2Fredirect%2Foauth' +
   '&state=eyJmbG93X2lkIjoiYWJjIn0%3D&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM' +
   '&code_challenge_method=S256'
@@ -466,7 +466,7 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
   function post(source: Window, origin: string, completion: unknown): void {
     const event = new Event('message')
     Object.defineProperties(event, {
-      data: { value: { type: 'camstack:sso-return', completion } },
+      data: { value: { type: 'dominevo:sso-return', completion } },
       origin: { value: origin },
       source: { value: source },
     })
@@ -482,7 +482,7 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     expect(notPrevented).toBe(false)
     expect(open).toHaveBeenCalledWith(
       '/addon/auth-oidc/authentik/start?popup=1',
-      'camstack-sso',
+      'dominevo-sso',
       expect.stringContaining('toolbar=no'),
     )
     expect(assignMock).not.toHaveBeenCalled()
@@ -507,7 +507,7 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     )
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true }))
     expect(popup.postMessage).toHaveBeenCalledWith(
-      { type: 'camstack:sso-ack' },
+      { type: 'dominevo:sso-ack' },
       window.location.origin,
     )
     open.mockRestore()
@@ -520,11 +520,11 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     render(<LoginPage />)
     fireEvent.click(screen.getByText('Authentik'))
     // What the popup did at this origin before signalling.
-    localStorage.setItem('camstack_admin_token', 'kept.by.popup')
-    const popupSide = new BroadcastChannel('camstack-sso')
+    localStorage.setItem('dominevo_admin_token', 'kept.by.popup')
+    const popupSide = new BroadcastChannel('dominevo-sso')
     const acks: unknown[] = []
     popupSide.onmessage = (e: MessageEvent) => acks.push(e.data)
-    popupSide.postMessage({ type: 'camstack:sso-done', target: 'login' })
+    popupSide.postMessage({ type: 'dominevo:sso-done', target: 'login' })
     await waitFor(() =>
       expect(finalizeMock).toHaveBeenCalledWith(
         'kept.by.popup',
@@ -532,9 +532,9 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
       ),
     )
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true }))
-    await waitFor(() => expect(acks).toContainEqual({ type: 'camstack:sso-done-ack' }))
+    await waitFor(() => expect(acks).toContainEqual({ type: 'dominevo:sso-done-ack' }))
     popupSide.close()
-    localStorage.removeItem('camstack_admin_token')
+    localStorage.removeItem('dominevo_admin_token')
     open.mockRestore()
   })
 

@@ -62,7 +62,7 @@ describe('buildPlusCatalogDescriptor', () => {
     const entry = descriptor.entry
     expect(entry.id).toBe('frigate-yolonas-s')
     expect(entry.formats.onnx?.url).toBe(
-      'camstack-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
+      'dominevo-local://frigate-yolonas-s/frigate-yolonas-s.onnx',
     )
     expect(entry.formats.onnx?.sizeMB).toBe(49)
     expect(entry.inputSize).toEqual({ width: 320, height: 320 })
@@ -87,7 +87,7 @@ describe('buildPlusCatalogDescriptor', () => {
       filename: 'mobiledet.tflite',
     })
     expect(descriptor.entry.formats.tflite?.url).toBe(
-      'camstack-local://frigate-yolonas-s/mobiledet.tflite',
+      'dominevo-local://frigate-yolonas-s/mobiledet.tflite',
     )
     expect(descriptor.entry.postprocessor).toBe('ssd')
   })
@@ -110,7 +110,7 @@ describe('buildPlusCatalogDescriptor', () => {
 describe('template round-trip', () => {
   it('builds a template carrying the preset characteristics', () => {
     const template = buildPlusCatalogTemplate('yolonas')
-    expect(template.kind).toBe('camstack-plus-catalog-model-template')
+    expect(template.kind).toBe('dominevo-plus-catalog-model-template')
     expect(template.type).toBe('yolonas')
     expect(template.format).toBe('onnx')
     expect(template.inputSize).toEqual({ width: 320, height: 320 })

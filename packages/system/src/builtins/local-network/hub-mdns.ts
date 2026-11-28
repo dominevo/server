@@ -2,7 +2,7 @@
  * Hub mDNS advertisement (D838) — how `dominevo login` / `dominevo discover`
  * find a hub on the LAN.
  *
- * The hub publishes ONE `_camstack._tcp` service for its HTTPS endpoint. There
+ * The hub publishes ONE `_dominevo._tcp` service for its HTTPS endpoint. There
  * is no mesh channel in it (D826 retired mesh UDP discovery on purpose) and
  * nothing secret: the TXT record carries the node id, the hub id (#494), the
  * version, the role and the address URL — finding a hub grants nothing, every client still signs
@@ -23,7 +23,7 @@ import { isAnnouncedHubId } from '../../kernel/hub-identity.js'
 
 /** What one published service says. Every value is public. */
 export interface HubMdnsAnnouncement {
-  /** Instance name (`camstack-<hubId>`, else `camstack-<nodeId>`). */
+  /** Instance name (`dominevo-<hubId>`, else `dominevo-<nodeId>`). */
   readonly name: string
   readonly type: string
   readonly port: number
@@ -73,8 +73,8 @@ export function buildHubAnnouncement(inputs: HubMdnsInputs): HubMdnsAnnouncement
   const hubId = isAnnouncedHubId(inputs.hubId) ? inputs.hubId : null
   if (hubId !== null) txt[HUB_MDNS_TXT_KEYS.hubId] = hubId
   return {
-    // Two hubs on one LAN are two instance names, not `camstack-hub (2)`.
-    name: `camstack-${hubId ?? inputs.nodeId}`,
+    // Two hubs on one LAN are two instance names, not `dominevo-hub (2)`.
+    name: `dominevo-${hubId ?? inputs.nodeId}`,
     type: HUB_MDNS_SERVICE_TYPE,
     port,
     address: isIP(host) !== 0 ? host : null,
@@ -148,7 +148,7 @@ export class HubMdnsAdvertiser {
       await this.withdraw()
       const handle = await this.options.publisher.publish(next)
       this.current = { key, handle }
-      logger.info('hub mDNS: advertising _camstack._tcp', {
+      logger.info('hub mDNS: advertising _dominevo._tcp', {
         meta: {
           url: next.txt[HUB_MDNS_TXT_KEYS.url],
           port: next.port,

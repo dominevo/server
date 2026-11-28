@@ -84,7 +84,7 @@ describe('check-scoped-settings-declared', () => {
 
   it('reads the capability names a package manifest declares', () => {
     const caps = capsOfManifest({
-      camstack: {
+      dominevo: {
         addons: [{ capabilities: [{ name: 'a' }, 'b'] }, { capabilities: [{ name: 'c' }] }],
       },
     })

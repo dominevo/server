@@ -162,7 +162,7 @@ async function boot(options: {
   }
   const ctx = {
     logger: makeLogger(),
-    nodeDataDir: '/tmp/camstack-test-data',
+    nodeDataDir: '/tmp/dominevo-test-data',
     records,
     kernel: {
       localNodeId: 'hub',
@@ -221,9 +221,9 @@ function storedRow(
 const STORED_CONFIG = {
   host: 'nas.local',
   share: 'backup',
-  username: 'camstack',
+  username: 'dominevo',
   password: REAL_PASSWORD,
-  basePath: 'camstack',
+  basePath: 'dominevo',
 }
 
 describe('the storage cap surface never hands a credential to a caller', () => {
@@ -250,7 +250,7 @@ describe('the storage cap surface never hands a credential to a caller', () => {
     // whole config would break the Data screen and the backup destinations
     // table, which is a worse trade than the leak.
     expect(row?.config['host']).toBe('nas.local')
-    expect(row?.config['basePath']).toBe('camstack')
+    expect(row?.config['basePath']).toBe('dominevo')
   })
 
   // Deleted (D383): "redacts the password on getDefaultLocation too" — the
@@ -364,7 +364,7 @@ describe('the Test button on an existing location', () => {
    * holds the sentinel for every untouched secret — to `storage.testConfig`.
    * Without a `locationId` the orchestrator has nothing to resolve the
    * sentinel against, so the provider is handed the literal
-   * `__camstack_redacted__` and answers "authentication failed". That tells an
+   * `__dominevo_redacted__` and answers "authentication failed". That tells an
    * operator their credential is wrong when it is not, which is the same
    * confused-operator outcome as destroying it, minus the outage.
    */
@@ -375,13 +375,13 @@ describe('the Test button on an existing location', () => {
 
     const result = await harness.instances.testInstance?.({
       id: LOCATION_ID,
-      values: { ...before.config, basePath: 'camstack/nightly' },
+      values: { ...before.config, basePath: 'dominevo/nightly' },
     })
     expect(result).toMatchObject({ success: true, status: 'validated' })
     expect(harness.provider.seenConfigs.at(-1)?.['password']).toBe(REAL_PASSWORD)
     // The edited field still reaches the provider — this is a preflight of the
     // UNSAVED form, not a re-run of `testLocation`.
-    expect(harness.provider.seenConfigs.at(-1)?.['basePath']).toBe('camstack/nightly')
+    expect(harness.provider.seenConfigs.at(-1)?.['basePath']).toBe('dominevo/nightly')
   })
 })
 
@@ -417,7 +417,7 @@ describe('a location whose provider has not registered', () => {
     // The four keys the ORCHESTRATOR itself owns and reads survive, so the
     // Data screen, the capacity guard and the recorder's root resolution keep
     // working while the provider is down.
-    expect(row?.config['basePath']).toBe('camstack')
+    expect(row?.config['basePath']).toBe('dominevo')
   })
 
   /**

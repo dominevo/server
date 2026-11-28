@@ -57,7 +57,7 @@ export interface TailscaleStatusJson {
   readonly Self?: {
     readonly ID: string
     readonly HostName: string
-    readonly DNSName: string // e.g. "camstack.tail-abc.ts.net."
+    readonly DNSName: string // e.g. "dominevo.tail-abc.ts.net."
     readonly TailscaleIPs?: readonly string[]
     readonly Online: boolean
     readonly OS: string
@@ -96,7 +96,7 @@ export interface TailscaleStatusJson {
  */
 /**
  * Upstream scheme tailscale serve/funnel uses to reach the local
- * service. The camstack hub listens HTTPS-with-self-signed by default
+ * service. The dominevo hub listens HTTPS-with-self-signed by default
  * (`tls.enabled`), so 'https+insecure' is the right default — plain
  * 'http' makes tailscale speak cleartext to the hub's TLS listener
  * and the proxy returns 502.

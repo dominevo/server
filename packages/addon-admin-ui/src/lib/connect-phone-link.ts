@@ -24,10 +24,10 @@
  * a phone is. The ranking above only orders the rest of the list.
  */
 import type { ConnectionEndpoint } from '@dominevo/types'
-import { CAMSTACK_APP_LINK_ORIGIN, toAppLinkHubOrigin } from '@dominevo/types'
+import { DOMINEVO_APP_LINK_ORIGIN, toAppLinkHubOrigin } from '@dominevo/types'
 
 /** The central link domain + intent path the viewer app claims. */
-export const CENTRAL_CONNECT_URL = `${CAMSTACK_APP_LINK_ORIGIN}/connect`
+export const CENTRAL_CONNECT_URL = `${DOMINEVO_APP_LINK_ORIGIN}/connect`
 
 /** Coarse reachability class of a candidate, best-for-a-phone first. */
 export type PhoneCandidateTier = 'public' | 'mesh' | 'lan' | 'lan-ipv6'

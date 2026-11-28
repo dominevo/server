@@ -14,17 +14,17 @@ coremltools 9.0, one venv each.)
 Produces, under ``<work-dir>/stage/clip/siglip2/``, everything the catalog
 entries ``siglip2-b16-224`` (image) and ``siglip2-b16-224-text`` point at:
 
-    onnx/camstack-siglip2-b16-224-vision.onnx        fp32, the verification reference
-    onnx/camstack-siglip2-b16-224-text.onnx          fp16 weights, fp32 I/O (runs in the
+    onnx/dominevo-siglip2-b16-224-vision.onnx        fp32, the verification reference
+    onnx/dominevo-siglip2-b16-224-text.onnx          fp16 weights, fp32 I/O (runs in the
                                                      encoder's onnxruntime text path)
-    onnx/camstack-siglip2-b16-224-tokenizer.json     Gemma SentencePiece + a Lowercase normalizer
+    onnx/dominevo-siglip2-b16-224-tokenizer.json     Gemma SentencePiece + a Lowercase normalizer
                                                      (a UNIQUE name: every model's siblings land in
                                                      ONE flat models dir, where MobileCLIP's CLIP BPE
                                                      is already `tokenizer.json`)
-    openvino/camstack-siglip2-b16-224-vision.{xml,bin}   fp16
-    openvino/camstack-siglip2-b16-224-text.{xml,bin}     fp16
-    coreml/camstack-siglip2-b16-224-vision.mlpackage     fp16, ImageType input (scale 1/255)
-    coreml/camstack-siglip2-b16-224-text.mlpackage       fp16, int32 input_ids [1,64] (the encoder
+    openvino/dominevo-siglip2-b16-224-vision.{xml,bin}   fp16
+    openvino/dominevo-siglip2-b16-224-text.{xml,bin}     fp16
+    coreml/dominevo-siglip2-b16-224-vision.mlpackage     fp16, ImageType input (scale 1/255)
+    coreml/dominevo-siglip2-b16-224-text.mlpackage       fp16, int32 input_ids [1,64] (the encoder
                                                      never loads it; built for completeness)
     README.md                                        model card: Apache-2.0, source, modifications
 
@@ -89,7 +89,7 @@ from pathlib import Path
 REPO = "google/siglip2-base-patch16-224"
 # Pinned: the snapshot the 2026-09-26 spike measured.
 REVISION = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
-NAME = "camstack-siglip2-b16-224"
+NAME = "dominevo-siglip2-b16-224"
 HF_REPO_ID = "Dominevo/dominevo-models"
 HF_FOLDER = "clip/siglip2"
 IMGSZ = 224
@@ -146,7 +146,7 @@ tags:
   - clip
   - siglip2
   - semantic-search
-  - camstack
+  - dominevo
 ---
 
 # SigLIP2 B/16-224: Dominevo build
@@ -158,13 +158,13 @@ text encoder `siglip2-b16-224-text`.
 
 | agent-a | Format | File | Precision |
 | --- | --- | --- | --- |
-| vision | ONNX | `onnx/camstack-siglip2-b16-224-vision.onnx` | fp32 (reference; not in the catalog) |
-| vision | OpenVINO IR | `openvino/camstack-siglip2-b16-224-vision.{xml,bin}` | fp16 |
-| vision | CoreML | `coreml/camstack-siglip2-b16-224-vision.mlpackage` | fp16 |
-| text | ONNX | `onnx/camstack-siglip2-b16-224-text.onnx` | fp16 weights, fp32 I/O |
-| text | OpenVINO IR | `openvino/camstack-siglip2-b16-224-text.{xml,bin}` | fp16 |
-| text | CoreML | `coreml/camstack-siglip2-b16-224-text.mlpackage` | fp16, `input_ids` int32 [1,64] |
-| tokenizer | HF `tokenizers` | `onnx/camstack-siglip2-b16-224-tokenizer.json` | — |
+| vision | ONNX | `onnx/dominevo-siglip2-b16-224-vision.onnx` | fp32 (reference; not in the catalog) |
+| vision | OpenVINO IR | `openvino/dominevo-siglip2-b16-224-vision.{xml,bin}` | fp16 |
+| vision | CoreML | `coreml/dominevo-siglip2-b16-224-vision.mlpackage` | fp16 |
+| text | ONNX | `onnx/dominevo-siglip2-b16-224-text.onnx` | fp16 weights, fp32 I/O |
+| text | OpenVINO IR | `openvino/dominevo-siglip2-b16-224-text.{xml,bin}` | fp16 |
+| text | CoreML | `coreml/dominevo-siglip2-b16-224-text.mlpackage` | fp16, `input_ids` int32 [1,64] |
+| tokenizer | HF `tokenizers` | `onnx/dominevo-siglip2-b16-224-tokenizer.json` | — |
 
 ## Source
 
@@ -190,7 +190,7 @@ These files are a modified version of the upstream model (Apache-2.0 §4(b)):
    the model's 64 positions (`input_ids[:, :64]`) before the embedding lookup, so
    a caller that pads to CLIP's 77 tokens gets the same embedding for any query
    under 64 tokens.
-3. **Lower-casing tokenizer.** `camstack-siglip2-b16-224-tokenizer.json` is the upstream `tokenizer.json` with a
+3. **Lower-casing tokenizer.** `dominevo-siglip2-b16-224-tokenizer.json` is the upstream `tokenizer.json` with a
    `Lowercase` normalizer prepended: the model was trained on lower-cased text
    and the upstream processor does not lower-case.
 4. **Format conversion and precision.** OpenVINO IR and CoreML at fp16; the text

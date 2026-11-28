@@ -10,7 +10,7 @@ describe('CLIP_EMBEDDING_MODELS catalog', () => {
     const siglip = CLIP_EMBEDDING_MODELS.find((m) => m.id === 'siglip2-b16-224')
     expect(siglip?.license?.weights).toBe('Apache-2.0')
     expect(siglip?.formats.openvino?.url).toContain('/clip/siglip2/openvino/')
-    expect(siglip?.formats.openvino?.files).toEqual(['camstack-siglip2-b16-224-vision.bin'])
+    expect(siglip?.formats.openvino?.files).toEqual(['dominevo-siglip2-b16-224-vision.bin'])
     expect(siglip?.formats.coreml?.url).toContain('/clip/siglip2/coreml/')
   })
 

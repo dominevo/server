@@ -16,13 +16,13 @@ DAY = 86_400_000
 T0 = 1_760_000_000_000  # a capture instant (epoch ms)
 
 JOB = {
-    "schema": "camstack.training/v1",
+    "schema": "dominevo.training/v1",
     "jobKey": "0b6c1f7e-6a4e-4a8e-9f0b-3c2a1d4e5f60",
     "target": {"kind": "detector", "step": "object-detection"},
     "base": {"modelId": "yolov9m-640", "weights": "yolov9m.pt", "imgsz": 640},
     "baseline": {
         "modelId": "yolov9m-640",
-        "onnxUrl": "https://huggingface.co/Dominevo/dominevo-models/resolve/main/objectDetection/yolov9/onnx/camstack-yolov9m-640.onnx",
+        "onnxUrl": "https://huggingface.co/Dominevo/dominevo-models/resolve/main/objectDetection/yolov9/onnx/dominevo-yolov9m-640.onnx",
         "imgsz": 640,
         "floors": {"person": 0.6, "vehicle": 0.4, "animal": 0.55},
     },
@@ -69,7 +69,7 @@ def frame(fid: str, device: int, day: int, annotations: list[dict], complete: bo
     }
 
 
-def write_export(path: Path, frames: list[dict], schema: str = "camstack.retrain-export/v3") -> str:
+def write_export(path: Path, frames: list[dict], schema: str = "dominevo.retrain-export/v3") -> str:
     manifest = {
         "schema": schema, "layout": "frames", "generatedAt": T0, "batchId": "b1",
         "frameCount": len(frames), "annotationCount": 0, "modelErrorCount": 0,
@@ -90,7 +90,7 @@ def write_export(path: Path, frames: list[dict], schema: str = "camstack.retrain
 
 @pytest.fixture
 def make_export(tmp_path: Path) -> Callable[..., tuple[Path, str]]:
-    def build(frames: list[dict], schema: str = "camstack.retrain-export/v3") -> tuple[Path, str]:
+    def build(frames: list[dict], schema: str = "dominevo.retrain-export/v3") -> tuple[Path, str]:
         path = tmp_path / "dataset.tar"
         return path, write_export(path, frames, schema)
 

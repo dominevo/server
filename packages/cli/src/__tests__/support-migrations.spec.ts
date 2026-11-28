@@ -152,7 +152,7 @@ describe('migrations_status', () => {
         entries: [
           row(B, 'failed', {
             error:
-              'ENOENT /mnt/user/appdata/camstack/events/x.db and rtsp://admin:hunter2@10.0.0.5/s and \\\\nas\\share\\cams\\db',
+              'ENOENT /mnt/user/appdata/dominevo/events/x.db and rtsp://admin:hunter2@10.0.0.5/s and \\\\nas\\share\\cams\\db',
           }),
         ],
       },
@@ -162,7 +162,7 @@ describe('migrations_status', () => {
           manifest: { id: 'recorder' },
           process: {
             state: 'refused',
-            reason: 'cannot open C:\\Users\\bob\\cams\\db and /data/camstack/x/y.db',
+            reason: 'cannot open C:\\Users\\bob\\cams\\db and /data/dominevo/x/y.db',
           },
         },
       ],
@@ -174,7 +174,7 @@ describe('migrations_status', () => {
     expect(text).not.toContain('appdata')
     expect(text).not.toContain('bob')
     expect(text).not.toContain('nas')
-    expect(text).not.toContain('camstack/x/y')
+    expect(text).not.toContain('dominevo/x/y')
     expect(out.problems?.[0]?.error).toContain('ENOENT')
   })
 })

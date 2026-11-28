@@ -22,8 +22,8 @@
  *
  * ## What it checks
  *
- * For every addon workspace package (has `camstack.addons`, not
- * `camstack.system`), for every name in `camstack.runtimeDependencies`:
+ * For every addon workspace package (has `dominevo.addons`, not
+ * `dominevo.system`), for every name in `dominevo.runtimeDependencies`:
  *
  *  1. The name must carry an installable range (in `dependencies` or
  *     `peerDependencies` — mirroring `stripBundledDeps`, which keeps only
@@ -37,7 +37,7 @@
  *     parser (`closureSatisfiesRange`, imported — not a reimplementation), so
  *     the installer links instead of copying. A deliberate divergence must be
  *     declared in the addon manifest as
- *     `camstack.closureDivergent: { "<name>": "<why>" }` — that is the line
+ *     `dominevo.closureDivergent: { "<name>": "<why>" }` — that is the line
  *     an operator reads to learn WHY this addon carries its own copy.
  *  3. A `closureDivergent` entry that is no longer divergent (range now
  *     compatible, or the closure no longer ships the package) is stale and
@@ -187,14 +187,14 @@ function readAddonManifest(dir: string): AddonManifest | null {
   if (!fs.existsSync(pkgPath)) return null
   const raw = asRecord(readJson(pkgPath))
   if (raw === null || typeof raw['name'] !== 'string') return null
-  const camstack = asRecord(raw['camstack'])
-  if (camstack === null || !Array.isArray(camstack['addons'])) return null
-  if (camstack['system'] === true) return null
-  const runtimeDependencies = Array.isArray(camstack['runtimeDependencies'])
-    ? camstack['runtimeDependencies'].filter((n): n is string => typeof n === 'string')
+  const dominevo = asRecord(raw['dominevo'])
+  if (dominevo === null || !Array.isArray(dominevo['addons'])) return null
+  if (dominevo['system'] === true) return null
+  const runtimeDependencies = Array.isArray(dominevo['runtimeDependencies'])
+    ? dominevo['runtimeDependencies'].filter((n): n is string => typeof n === 'string')
     : []
-  const nativeDeps = asRecord(camstack['nativeDependencies'])
-  const divergentRaw = asRecord(camstack['closureDivergent'])
+  const nativeDeps = asRecord(dominevo['nativeDependencies'])
+  const divergentRaw = asRecord(dominevo['closureDivergent'])
   const closureDivergent: Record<string, string> = {}
   if (divergentRaw !== null) {
     for (const [name, reason] of Object.entries(divergentRaw)) {
@@ -257,7 +257,7 @@ function main(): void {
           )
         } else {
           violations.push(
-            `${addon.name} — camstack.runtimeDependencies names "${dep}" but neither dependencies nor peerDependencies declares a range: stripBundledDeps drops it, npm installs NOTHING for it. Either declare the range or delete the dead entry.`,
+            `${addon.name} — dominevo.runtimeDependencies names "${dep}" but neither dependencies nor peerDependencies declares a range: stripBundledDeps drops it, npm installs NOTHING for it. Either declare the range or delete the dead entry.`,
           )
         }
         continue
@@ -276,7 +276,7 @@ function main(): void {
         continue
       }
       violations.push(
-        `${addon.name} — "${dep}@${range}" refuses the closure's ${closureVersion}, so every node materialises a private copy instead of a link (D343). Align the range with the closure, or declare it: camstack.closureDivergent: { "${dep}": "<why this addon needs its own copy>" }.`,
+        `${addon.name} — "${dep}@${range}" refuses the closure's ${closureVersion}, so every node materialises a private copy instead of a link (D343). Align the range with the closure, or declare it: dominevo.closureDivergent: { "${dep}": "<why this addon needs its own copy>" }.`,
       )
     }
     for (const dep of Object.keys(addon.closureDivergent)) {
@@ -288,7 +288,7 @@ function main(): void {
         !closureSatisfiesRange(range, hoistWinner(dep, closureEntries))
       if (!stillDivergent) {
         violations.push(
-          `${addon.name} — camstack.closureDivergent["${dep}"] is STALE (${
+          `${addon.name} — dominevo.closureDivergent["${dep}"] is STALE (${
             closureEntries === undefined
               ? 'the closure no longer ships it'
               : range === undefined

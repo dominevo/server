@@ -45,7 +45,7 @@ function fakeFs(layout: Record<string, Record<string, string | null>>): AddonRoo
 }
 
 const ACTIVE_SCOPE = `${HOME}/Library/Application Support/@dominevo/desktop/data/addons/@dominevo`
-const LEGACY_SCOPE = `${HOME}/camstack-agent-data/addons/@dominevo`
+const LEGACY_SCOPE = `${HOME}/dominevo-agent-data/addons/@dominevo`
 const RETIRED_APP_SCOPE = `${HOME}/Library/Application Support/@dominevo/electron/data/addons/@dominevo`
 
 describe('candidateDataRoots', () => {
@@ -57,7 +57,7 @@ describe('candidateDataRoots', () => {
   })
 
   it('covers the pre-Electron agent data root', () => {
-    expect(candidateDataRoots(input())).toContain(`${HOME}/camstack-agent-data`)
+    expect(candidateDataRoots(input())).toContain(`${HOME}/dominevo-agent-data`)
   })
 
   it('is empty without a home directory rather than scanning from /', () => {

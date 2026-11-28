@@ -257,7 +257,7 @@ describe('deriveAgentListenPort produces a stable, unique port per nodeId', () =
 
   it('never returns 6000 (the hub fixed port)', () => {
     // Any real agent nodeId must map to a port outside the hub's reserved 6000.
-    const testNodeIds = ['dev-agent-0', 'dev-agent-1', 'agent-raspberry', 'camstack-edge']
+    const testNodeIds = ['dev-agent-0', 'dev-agent-1', 'agent-raspberry', 'dominevo-edge']
     for (const nodeId of testNodeIds) {
       expect(deriveAgentListenPort(nodeId)).not.toBe(6000)
     }

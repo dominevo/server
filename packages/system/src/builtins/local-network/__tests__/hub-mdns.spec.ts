@@ -89,8 +89,8 @@ describe('hub mDNS announcement', () => {
   it('advertises the internal-role address, its port, and a TXT with no secret', () => {
     const a = buildHubAnnouncement({ nodeId: 'hub', version: '1.2.3', internalUrl: SIGN_IN_LAN })
     expect(a).toEqual({
-      name: 'camstack-hub',
-      type: 'camstack',
+      name: 'dominevo-hub',
+      type: 'dominevo',
       port: 4443,
       address: '192.0.2.10',
       txt: { nodeId: 'hub', role: 'hub', url: SIGN_IN_LAN, version: '1.2.3' },
@@ -107,7 +107,7 @@ describe('hub mDNS announcement', () => {
       internalUrl: SIGN_IN_LAN,
     })
     expect(a?.txt['hubId']).toBe('hub-0123456789abcdef')
-    expect(a?.name).toBe('camstack-hub-0123456789abcdef')
+    expect(a?.name).toBe('dominevo-hub-0123456789abcdef')
     // The mesh node id stays `hub` on every hub; only the announced identity differs.
     expect(a?.txt['nodeId']).toBe('hub')
   })
@@ -120,7 +120,7 @@ describe('hub mDNS announcement', () => {
       internalUrl: SIGN_IN_LAN,
     })
     expect(a?.txt).not.toHaveProperty('hubId')
-    expect(a?.name).toBe('camstack-hub')
+    expect(a?.name).toBe('dominevo-hub')
   })
 
   it('takes the address from the role the book resolved, never another one', () => {
@@ -142,7 +142,7 @@ describe('hub mDNS announcement', () => {
     const a = buildHubAnnouncement({
       nodeId: 'hub',
       version: null,
-      internalUrl: 'https://camstack.lan:4443',
+      internalUrl: 'https://dominevo.lan:4443',
     })
     expect(a?.address).toBeNull()
     expect(a?.txt).not.toHaveProperty('version')

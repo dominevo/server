@@ -8,8 +8,8 @@
  */
 import { z } from 'zod'
 
-/** `camstack-YYYY-MM-DD.log`, as `winston-daily-rotate-file` names them. */
-export const LOG_FILE_NAME_RE: RegExp = /^camstack-\d{4}-\d{2}-\d{2}\.log$/
+/** `dominevo-YYYY-MM-DD.log`, as `winston-daily-rotate-file` names them. */
+export const LOG_FILE_NAME_RE: RegExp = /^dominevo-\d{4}-\d{2}-\d{2}\.log$/
 
 const CURSOR_PREFIX = 'w1.'
 

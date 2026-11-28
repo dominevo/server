@@ -19,7 +19,7 @@
  *     --column amd-phoenix/amd-igpu \
  *     --out scratchpad/detector-latency-amd-igpu.json
  *
- * Apply into docs + TS is a separate step (skill camstack-benchmark-detection).
+ * Apply into docs + TS is a separate step (skill dominevo-benchmark-detection).
  */
 import { resolveHubAuth } from './hub/credentials.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'

@@ -8,7 +8,7 @@
  * Flow (per linked Alexa account):
  *   1. Subscribe to `EventCategory.DoorbellOnPressed` once at boot.
  *   2. On each event, look up the parent camera (the doorbell button is
- *      always a child accessory of a camstack camera) and check it's
+ *      always a child accessory of a dominevo camera) and check it's
  *      exposed.
  *   3. For each linked Alexa account, POST a `DoorbellEventSource/
  *      DoorbellPress` payload to `api.amazonalexa.com/v3/events`.
@@ -118,7 +118,7 @@ export interface LwaEventGatewayDeps {
   readonly setPushState: (userId: string, push: LwaPushState) => Promise<void>
   /**
    * The broker origin the skill's Lambda advertised on the last verified
-   * directive (`x-camstack-broker`), or null. Used ONLY to migrate a pre-D753
+   * directive (`x-dominevo-broker`), or null. Used ONLY to migrate a pre-D753
    * grant; a broker grant carries its own `brokerUrl`.
    */
   readonly getAdvertisedBrokerUrl: () => string | null

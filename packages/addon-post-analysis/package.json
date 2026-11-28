@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "post-analysis",
     "enrichment",
     "embedding",
@@ -17,7 +17,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-post-analysis"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -41,7 +41,7 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "camstack": {
+  "dominevo": {
     "displayName": "Post-Analysis",
     "bundle": {
       "displayName": "Post-Analysis",

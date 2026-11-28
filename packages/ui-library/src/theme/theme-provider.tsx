@@ -43,7 +43,7 @@ function resolveMode(mode: ThemeMode): 'dark' | 'light' {
 export function ThemeProvider({
   children,
   defaultMode = 'system',
-  storageKey = 'camstack-theme-mode',
+  storageKey = 'dominevo-theme-mode',
 }: ThemeProviderProps): JSX.Element {
   const [mode, setModeState] = useState<ThemeMode>(() => getInitialMode(storageKey, defaultMode))
   const [resolvedMode, setResolvedMode] = useState<'dark' | 'light'>(() => resolveMode(mode))

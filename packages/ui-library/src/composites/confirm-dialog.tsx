@@ -146,7 +146,7 @@ export interface DialogContextValue {
 }
 
 const ConfirmContext = createSharedContext<DialogContextValue | null>(
-  'camstack:confirm-dialog',
+  'dominevo:confirm-dialog',
   null,
 )
 
@@ -432,7 +432,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
   )
 
   const style = VARIANT_STYLES[variantOf(state)]
-  const titleId = 'camstack-dialog-title'
+  const titleId = 'dominevo-dialog-title'
 
   const body =
     state.kind === 'prompt' ? (
@@ -556,7 +556,7 @@ function PromptBody({ options, value, error, inputRef, onChange }: PromptBodyPro
   // offer — `new-password` is the value browsers honour for "this is not a
   // credential to remember".
   const isPassword = !readOnly && options.inputType === 'password'
-  const inputId = 'camstack-dialog-input'
+  const inputId = 'dominevo-dialog-input'
 
   return (
     <>

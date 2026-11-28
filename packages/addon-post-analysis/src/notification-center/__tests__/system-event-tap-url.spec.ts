@@ -16,12 +16,12 @@ import { describe, expect, it } from 'vitest'
 
 import { systemEventTapPath, systemEventTapUrl } from '../system-event-tap-url.js'
 
-const BASE = 'https://camstack.example.top'
+const BASE = 'https://dominevo.example.top'
 
 describe('an addon update taps through to the Addons page, scoped to its node', () => {
   it('embeds the node the update is about', () => {
     const url = systemEventTapUrl({ kind: 'addon-update-available', nodeId: 'agent-a' }, BASE)
-    expect(url).toBe('https://camstack.example.top/system/addons?node=agent-a')
+    expect(url).toBe('https://dominevo.example.top/system/addons?node=agent-a')
     // The id is IN the URL — the property the page needs, stated separately
     // from the byte-for-byte form so a formatting change cannot quietly drop it.
     expect(url).toContain('node=agent-a')
@@ -29,7 +29,7 @@ describe('an addon update taps through to the Addons page, scoped to its node', 
 
   it('percent-encodes a node id that is not URL-safe', () => {
     expect(systemEventTapUrl({ kind: 'addon-update-available', nodeId: 'a b&c' }, BASE)).toBe(
-      'https://camstack.example.top/system/addons?node=a%20b%26c',
+      'https://dominevo.example.top/system/addons?node=a%20b%26c',
     )
   })
 
@@ -43,7 +43,7 @@ describe('an addon update taps through to the Addons page, scoped to its node', 
 describe("a node's own update taps through to the Cluster page, not to Addons", () => {
   it('goes to /system/nodes?node=', () => {
     expect(systemEventTapUrl({ kind: 'server-update-available', nodeId: 'hub' }, BASE)).toBe(
-      'https://camstack.example.top/system/nodes?node=hub',
+      'https://dominevo.example.top/system/nodes?node=hub',
     )
   })
 
@@ -60,7 +60,7 @@ describe("a node's own update taps through to the Cluster page, not to Addons", 
 describe('a camera that stopped taps through to its device page, Stream Broker tab', () => {
   it('a stream-offline names the device and the tab', () => {
     const url = systemEventTapUrl({ kind: 'stream-offline', deviceId: 102 }, BASE)
-    expect(url).toBe('https://camstack.example.top/devices/102?tab=stream-broker')
+    expect(url).toBe('https://dominevo.example.top/devices/102?tab=stream-broker')
     expect(url).toContain('/devices/102')
     expect(url).toContain('tab=stream-broker')
   })
@@ -130,7 +130,7 @@ describe('a RECOVERY taps through to the same page as the failure it undoes', ()
 
   it('stream-online is a camera by construction, exactly like stream-offline', () => {
     expect(systemEventTapUrl({ kind: 'stream-online', deviceId: 102 }, BASE)).toBe(
-      'https://camstack.example.top/devices/102?tab=stream-broker',
+      'https://dominevo.example.top/devices/102?tab=stream-broker',
     )
   })
 
@@ -164,7 +164,7 @@ describe('kinds with no action, and no reachable base', () => {
 
   it('tolerates a base with trailing slashes', () => {
     expect(systemEventTapUrl({ kind: 'server-update-available', nodeId: 'hub' }, `${BASE}//`)).toBe(
-      'https://camstack.example.top/system/nodes?node=hub',
+      'https://dominevo.example.top/system/nodes?node=hub',
     )
   })
 

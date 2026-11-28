@@ -85,7 +85,7 @@ function renderPrompt() {
   )
 }
 
-const DISMISS_KEY = 'camstack_passkey_prompt_dismissed:u-1'
+const DISMISS_KEY = 'dominevo_passkey_prompt_dismissed:u-1'
 
 beforeEach(() => {
   vi.clearAllMocks()

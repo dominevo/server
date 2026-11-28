@@ -56,7 +56,7 @@ describe('client-log ingest identity', () => {
   it('takes the user from the hub header, never from the body', async () => {
     const { shipped } = await post(
       { entries: [entry], user: 'mallory', client: { user: 'mallory', platform: 'ios' } },
-      { 'x-camstack-user': encodeURIComponent('gian luca') },
+      { 'x-dominevo-user': encodeURIComponent('gian luca') },
     )
     expect(shipped[0]?.identity.user).toBe('gian luca')
     expect(shipped[0]?.identity.platform).toBe('ios')
@@ -77,7 +77,7 @@ describe('client-log ingest identity', () => {
         entries: [entry],
         client: { platform: 'android', appVersion: '1.4.2', sessionId: 'a1b2-c3' },
       },
-      { 'x-camstack-user': 'admin' },
+      { 'x-dominevo-user': 'admin' },
     )
     expect(clientLogTags(shipped[0]!.identity)).toEqual({
       source: 'viewer',

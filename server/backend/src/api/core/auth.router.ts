@@ -295,9 +295,9 @@ function assertRealUserSession(user: { readonly userDelegated?: boolean }, what:
 
 // ── Session exchange (viewer same-origin session reuse) ──────────────
 //
-// The viewer web build is served by the hub under `/viewer/camstack/`
+// The viewer web build is served by the hub under `/viewer/dominevo/`
 // — SAME ORIGIN as the admin-ui. After an admin-ui login the session
-// JWT is mirrored into the httpOnly `camstack_session` cookie
+// JWT is mirrored into the httpOnly `dominevo_session` cookie
 // (`POST /api/auth/session`); `auth.exchangeSession` lets the viewer
 // upgrade that cookie back into a bearer token WITHOUT ever reading the
 // cookie from JS (it's httpOnly — the browser attaches it, the server
@@ -305,7 +305,7 @@ function assertRealUserSession(user: { readonly userDelegated?: boolean }, what:
 
 /** Custom header a cross-site form can never set — CSRF gate for the
  *  cookie-authenticated `exchangeSession` mutation. */
-export const EXCHANGE_SESSION_HEADER = 'x-camstack-exchange'
+export const EXCHANGE_SESSION_HEADER = 'x-dominevo-exchange'
 
 /** Read a single-valued request header off the tRPC context request. */
 function readRequestHeader(req: TrpcRequest | undefined, name: string): string | null {
@@ -929,13 +929,13 @@ export function createAuthRouter(
     /**
      * PUBLIC — upgrade the browser's httpOnly session COOKIE into a
      * bearer token (viewer same-origin session reuse). Authentication
-     * comes from the `camstack_session` cookie ONLY — never from a
+     * comes from the `dominevo_session` cookie ONLY — never from a
      * bearer header — so a hub-served SPA (the viewer under
-     * `/viewer/camstack/`) can bootstrap without its own login.
+     * `/viewer/dominevo/`) can bootstrap without its own login.
      *
      * Security properties:
      *   • CSRF: mutation (POST) + a REQUIRED custom header
-     *     (`x-camstack-exchange: 1`) that a cross-site form can't set;
+     *     (`x-dominevo-exchange: 1`) that a cross-site form can't set;
      *     belt-and-braces on top of the cookie's `SameSite=Lax`
      *     semantics (see `buildSessionCookie` — Lax already withholds
      *     the cookie from cross-site POSTs).
@@ -1006,7 +1006,7 @@ export function createAuthRouter(
     //
     // The admin-ui login page, when its `redirect` param is the app's
     // custom-scheme callback, mints a code AFTER a successful login and
-    // bounces to `camstack://auth-callback?code=…`; the app redeems it
+    // bounces to `dominevo://auth-callback?code=…`; the app redeems it
     // for a real session. TTL 60s, single-use, bound to the minting
     // user — see `HandoffCodeService`.
 

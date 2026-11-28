@@ -65,7 +65,7 @@ describe('ConfigService', () => {
 
     expect(service.getBootstrap<number>('server.port')).toBe(4443)
     expect(service.getBootstrap<string>('server.host')).toBe('0.0.0.0')
-    expect(service.getBootstrap<string>('server.dataPath')).toBe('camstack-data')
+    expect(service.getBootstrap<string>('server.dataPath')).toBe('dominevo-data')
   })
 
   it('returns features via features getter with runtime defaults', () => {

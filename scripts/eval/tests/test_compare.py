@@ -1,10 +1,10 @@
 """Baseline vs candidate on a holdout: both measured on the same frames, the
 candidate's floors proposed by the D739 rule, and the per-camera recall delta
 that a promotion gate reads."""
-from camstack_eval.compare import compare_models, select_holdout
-from camstack_eval.dataset import EvalFrame
-from camstack_eval.floors import FloorPolicy
-from camstack_eval.metrics import Detection, FrameTruth, GroundTruthBox
+from dominevo_eval.compare import compare_models, select_holdout
+from dominevo_eval.dataset import EvalFrame
+from dominevo_eval.floors import FloorPolicy
+from dominevo_eval.metrics import Detection, FrameTruth, GroundTruthBox
 
 BOX = (0.1, 0.1, 0.2, 0.4)
 FP_BOX = (0.7, 0.7, 0.1, 0.2)

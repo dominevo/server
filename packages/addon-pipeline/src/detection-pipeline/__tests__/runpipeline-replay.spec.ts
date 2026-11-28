@@ -59,7 +59,7 @@ function harness(): Harness {
   }
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models',
+    '/tmp/dominevo-test-models',
     stubLogger(),
     bus,
   )
@@ -70,7 +70,7 @@ function harness(): Harness {
     ensureEngineCalls.count += 1
     provider['engineFactory'] = new EngineFactory({
       engine: provider['currentEngine'],
-      modelsDir: '/tmp/camstack-test-models',
+      modelsDir: '/tmp/dominevo-test-models',
       logger: stubLogger(),
       pythonPath: '',
     })

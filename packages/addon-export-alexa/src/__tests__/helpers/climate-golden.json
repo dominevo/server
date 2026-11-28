@@ -1,7 +1,7 @@
 {
   "haHeatOnly": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo climate",
     "friendlyName": "Clima",
     "displayCategories": ["THERMOSTAT"],
@@ -81,7 +81,7 @@
   },
   "haHeatCoolRange": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo climate",
     "friendlyName": "Clima",
     "displayCategories": ["THERMOSTAT"],
@@ -258,7 +258,7 @@
   },
   "greeAc": {
     "endpointId": "7__dev",
-    "manufacturerName": "camstack",
+    "manufacturerName": "dominevo",
     "description": "Dominevo climate",
     "friendlyName": "Clima",
     "displayCategories": ["AIR_CONDITIONER"],

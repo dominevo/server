@@ -7,7 +7,7 @@
  */
 
 /** Tab session after redeeming a hub unlock ticket (D821). */
-export const AGENT_SESSION_STORAGE_KEY = 'camstack_agent_ui_session'
+export const AGENT_SESSION_STORAGE_KEY = 'dominevo_agent_ui_session'
 
 export class UnauthorizedError extends Error {
   constructor() {

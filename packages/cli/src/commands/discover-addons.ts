@@ -4,16 +4,16 @@
  * the operator runs them without a positional path argument — the CLI
  * doesn't ask "where is the addon?" if it can find it locally.
  *
- * Heuristics for "is this a camstack addon":
- *   • `package.json` declares `camstack.addons` (the canonical manifest
+ * Heuristics for "is this a dominevo addon":
+ *   • `package.json` declares `dominevo.addons` (the canonical manifest
  *     for shipped + dev addons).
- *   • `package.json.name` starts with `@dominevo/addon-` or `camstack-addon-`.
- *   • `package.json.keywords` contains both `camstack` and `addon`.
+ *   • `package.json.name` starts with `@dominevo/addon-` or `dominevo-addon-`.
+ *   • `package.json.keywords` contains both `dominevo` and `addon`.
  * Any one of those is sufficient. We DO NOT crawl into `node_modules`,
  * `dist`, `build`, `.git`, or any dotted dir — the search is for source
  * trees the operator is editing, not vendored deps.
  *
- * Default depth: 5. Tuned against the camstack monorepo layout
+ * Default depth: 5. Tuned against the dominevo monorepo layout
  * (`monorepo/packages/addon-X/` is depth 2; a project two repos deep
  * still gets caught) without burning forever in giant filesystem trees.
  */
@@ -25,7 +25,7 @@ export interface AddonCandidate {
   readonly path: string
   /** Display name from package.json (`name` field). */
   readonly name: string
-  /** Optional human label from camstack manifest (first addon's `name`). */
+  /** Optional human label from dominevo manifest (first addon's `name`). */
   readonly displayName?: string
   /** Distance from the search root, in `path.sep` count. */
   readonly depth: number
@@ -44,7 +44,7 @@ const SKIP_DIRS = new Set([
   '__snapshots__',
 ])
 
-interface CamstackManifest {
+interface DominevoManifest {
   addons?: ReadonlyArray<{ name?: string }>
 }
 
@@ -62,29 +62,29 @@ function readPackageJson(dir: string): Record<string, unknown> | null {
 }
 
 function classifyAddon(pkg: Record<string, unknown>): AddonCandidate['matchedBy'] | null {
-  const camstack = pkg['camstack']
-  if (camstack !== null && typeof camstack === 'object') {
-    const manifest = camstack as CamstackManifest
+  const dominevo = pkg['dominevo']
+  if (dominevo !== null && typeof dominevo === 'object') {
+    const manifest = dominevo as DominevoManifest
     if (Array.isArray(manifest.addons) && manifest.addons.length > 0) return 'manifest'
   }
   const name = pkg['name']
   if (
     typeof name === 'string' &&
-    (name.startsWith('@dominevo/addon-') || name.startsWith('camstack-addon-'))
+    (name.startsWith('@dominevo/addon-') || name.startsWith('dominevo-addon-'))
   ) {
     return 'name-prefix'
   }
   const keywords = pkg['keywords']
-  if (Array.isArray(keywords) && keywords.includes('camstack') && keywords.includes('addon')) {
+  if (Array.isArray(keywords) && keywords.includes('dominevo') && keywords.includes('addon')) {
     return 'keywords'
   }
   return null
 }
 
 function manifestDisplayName(pkg: Record<string, unknown>): string | undefined {
-  const camstack = pkg['camstack']
-  if (camstack === null || typeof camstack !== 'object') return undefined
-  const manifest = camstack as CamstackManifest
+  const dominevo = pkg['dominevo']
+  if (dominevo === null || typeof dominevo !== 'object') return undefined
+  const manifest = dominevo as DominevoManifest
   const first = Array.isArray(manifest.addons) ? manifest.addons[0] : undefined
   return first && typeof first.name === 'string' ? first.name : undefined
 }

@@ -2,11 +2,11 @@
  * spa-mount — serving the admin-UI shell under a reverse-proxy path prefix.
  *
  * The Home Assistant component frames the admin UI through a same-origin
- * relay, `https://<ha>/api/camstack/p/<grant>/…` → `https://<hub>:4443/…`, so
+ * relay, `https://<ha>/api/dominevo/p/<grant>/…` → `https://<hub>:4443/…`, so
  * the browser never has to trust the hub's local certificate. The relay
  * forwards the path WITHOUT the prefix (the hub sees `/`, `/settings`,
  * `/assets/x.js`, `/trpc`) and says where it mounted us with
- * `X-Forwarded-Prefix: /api/camstack/p/<grant>` on every request.
+ * `X-Forwarded-Prefix: /api/dominevo/p/<grant>` on every request.
  *
  * The shell is the one response that has to differ: it tells the page where
  * it lives, and every URL the page composes derives from that
@@ -26,7 +26,7 @@ export const FORWARDED_PREFIX_HEADER = 'x-forwarded-prefix'
 /** The canonical spelling, for `Vary`. */
 const FORWARDED_PREFIX_VARY = 'X-Forwarded-Prefix'
 
-const MOUNT_META_NAME = 'camstack-mount'
+const MOUNT_META_NAME = 'dominevo-mount'
 
 /**
  * A prefix is one or more clean path segments. No scheme, no `//`, no `..`,

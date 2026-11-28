@@ -20,12 +20,12 @@
 # preserving volumes, not just the couple of packages you touched. `Dockerfile.dev`
 # overlays whatever tarballs are present, so `--all` + Dockerfile.dev = full image.
 #
-# Then (on Unraid — see .claude/skills/camstack-hub-image-deploy):
+# Then (on Unraid — see .claude/skills/dominevo-hub-image-deploy):
 #   git archive --format=tar <branch> | ssh unraid '...'          # ship tree (has Dockerfile.dev)
 #   scp -r dev-overlay unraid:/tmp/B/                              # ship the packed tarballs
 #   ssh unraid 'cd /tmp/B && docker build -f Dockerfile.dev \
-#     --build-arg BASE=<current published image> -t camstack-server:dev-<tag> .'
-#   # then swap-deploy with IMG=camstack-server:dev-<tag> (no docker pull)
+#     --build-arg BASE=<current published image> -t dominevo-server:dev-<tag> .'
+#   # then swap-deploy with IMG=dominevo-server:dev-<tag> (no docker pull)
 # ──────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -133,4 +133,4 @@ done
 
 echo "[dev-pack] wrote:"
 ls -1 "$OUT"
-echo "[dev-pack] done. Ship dev-overlay/ + build Dockerfile.dev (see camstack-hub-image-deploy skill §5)."
+echo "[dev-pack] done. Ship dev-overlay/ + build Dockerfile.dev (see dominevo-hub-image-deploy skill §5)."

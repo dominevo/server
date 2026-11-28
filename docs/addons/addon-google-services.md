@@ -45,7 +45,7 @@ and From live on the broker form).
    The callback never answers with a text page: it redirects to the admin-ui
    completion page (`/sso-complete#return=oauth&status=…&reason=<code>`, built
    by `oauthLandingUrl` on the hub's public-endpoint role) which hands the
-   outcome to the opener (`camstack:broker-oauth`) and closes, or — a PWA, a
+   outcome to the opener (`dominevo:broker-oauth`) and closes, or — a PWA, a
    blocked popup — shows the result and returns to Connectivity. Scopes:
    `calendar.readonly` + `gmail.send` (`access_type=offline`, `prompt=consent`).
    If you cancel, use **Sign in** on the broker row.

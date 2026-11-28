@@ -118,7 +118,7 @@ inside an admin-only one, fails the build until the classification is updated.
    `ctx.registerNativeCap(cap, impl)` from a `BaseDevice` subclass for device
    scope.
 4. **Declare** the capability **by name** in the addon's `package.json` under
-   `camstack.addons[].capabilities`. Behavioural metadata goes in the cap
+   `dominevo.addons[].capabilities`. Behavioural metadata goes in the cap
    definition only ([D4](../decisions/adr-0004.md)).
 5. **Mounting is automatic.** Set an explicit `mount` hint only when resolution is
    not scope/mode-derivable (`server-provided`, `hub-only`, `skip`); a

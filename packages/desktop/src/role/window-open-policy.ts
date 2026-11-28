@@ -9,7 +9,7 @@
  */
 
 /** The window name the admin UI gives its SSO popup (`SSO_POPUP_NAME`). */
-export const SSO_POPUP_WINDOW_NAME = 'camstack-sso'
+export const SSO_POPUP_WINDOW_NAME = 'dominevo-sso'
 
 export type WindowOpenDecision =
   /** A child window in the hub's partition, WITHOUT the preload bridge. */

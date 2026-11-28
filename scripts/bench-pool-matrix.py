@@ -25,7 +25,7 @@ from typing import Optional
 REPO = Path(__file__).resolve().parent.parent
 POOL_SCRIPT = REPO / "packages" / "addon-detection-pipeline" / "python" / "inference_pool.py"
 
-MODELS_DIR = REPO / "camstack-data" / "models"
+MODELS_DIR = REPO / "dominevo-data" / "models"
 DEFAULT_IMAGE = REPO / "test-output" / "annotated_3-persons.jpg"
 
 MSG_COMMAND = 0x00
@@ -191,7 +191,7 @@ async def main() -> None:
     parser.add_argument("--iterations", type=int, default=80, help="iterations per camera per combo")
     parser.add_argument("--warmup", type=int, default=8)
     parser.add_argument("--models", default="yolov9t,yolov9s",
-                        help="comma-separated model labels to look up under camstack-data/models/camstack-<label>.mlpackage")
+                        help="comma-separated model labels to look up under dominevo-data/models/dominevo-<label>.mlpackage")
     parser.add_argument("--input-sizes", default="320,416,640")
     parser.add_argument("--cameras", default="1,2,4,8")
     parser.add_argument("--concurrency", default="1,2,4")
@@ -202,7 +202,7 @@ async def main() -> None:
 
     combos: list[Combo] = []
     for label in args.models.split(","):
-        path = MODELS_DIR / f"camstack-{label}.mlpackage"
+        path = MODELS_DIR / f"dominevo-{label}.mlpackage"
         if not path.exists():
             print(f"[skip] model not found: {path}", file=sys.stderr)
             continue

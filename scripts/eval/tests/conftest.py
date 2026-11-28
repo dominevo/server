@@ -1,4 +1,4 @@
-"""Make `camstack_eval` importable when pytest runs from anywhere."""
+"""Make `dominevo_eval` importable when pytest runs from anywhere."""
 import sys
 from pathlib import Path
 

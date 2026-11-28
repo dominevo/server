@@ -1,4 +1,4 @@
-"""The shape of ``result.json`` (``camstack.training-result/v1``), as pydantic.
+"""The shape of ``result.json`` (``dominevo.training-result/v1``), as pydantic.
 
 ``manifest.py`` builds the document as plain dicts; this model is the contract
 it is checked against (in the tests, and by ``tools/gen_schemas.py`` into
@@ -120,7 +120,7 @@ class CatalogDraft(_Open):
 class TrainingResult(_Open):
     """A succeeded result carries every block; a failed one the error and whatever was known."""
 
-    schema_: Literal["camstack.training-result/v1"] = Field(alias="schema")
+    schema_: Literal["dominevo.training-result/v1"] = Field(alias="schema")
     jobKey: str
     status: Literal["succeeded", "failed"]
     error: Optional[ErrorBlock]

@@ -39,13 +39,13 @@ describe('prepareBootTls', () => {
     expect(boot.mode).toBe('generated')
     expect(boot.ensured?.generated).toBe(true)
     expect(boot.pair.cert.toString('utf-8')).toBe(
-      fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8'),
+      fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8'),
     )
   })
 
   it('keeps an existing generated certificate across boots', async () => {
     await prepareBootTls(dataDir, { hostFacts: FIXED_HOST })
-    const before = fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')
+    const before = fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')
     const second = await prepareBootTls(dataDir, { hostFacts: FIXED_HOST })
     expect(second.mode).toBe('generated')
     expect(second.ensured?.generated).toBe(false)
@@ -59,8 +59,8 @@ describe('prepareBootTls', () => {
     const foreign = await ensureTlsCert(foreignDir, { hostFacts: FIXED_HOST })
     const uploadedCert = fs.readFileSync(foreign.certPath, 'utf-8')
     const uploadedKey = fs.readFileSync(foreign.keyPath, 'utf-8')
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.crt'), uploadedCert)
-    fs.writeFileSync(path.join(dataDir, 'tls', 'camstack.key'), uploadedKey)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), uploadedCert)
+    fs.writeFileSync(path.join(dataDir, 'tls', 'dominevo.key'), uploadedKey)
     writeTlsMode(dataDir, 'uploaded')
 
     const boot = await prepareBootTls(dataDir, { hostFacts: FIXED_HOST })
@@ -69,7 +69,7 @@ describe('prepareBootTls', () => {
     expect(boot.ensured).toBeUndefined()
     expect(boot.pair.cert.toString('utf-8')).toBe(uploadedCert)
     expect(boot.pair.key.toString('utf-8')).toBe(uploadedKey)
-    expect(fs.readFileSync(path.join(dataDir, 'tls', 'camstack.crt'), 'utf-8')).toBe(uploadedCert)
+    expect(fs.readFileSync(path.join(dataDir, 'tls', 'dominevo.crt'), 'utf-8')).toBe(uploadedCert)
     expect(readTlsMode(dataDir)).toBe('uploaded')
   })
 

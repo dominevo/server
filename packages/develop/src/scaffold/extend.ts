@@ -99,9 +99,9 @@ function patchPackageJson(
   const pkgPath = path.join(pkgDir, 'package.json')
   const pkg = readJsonFile(pkgPath)
   if (!pkg) throw new Error(`Cannot read ${pkgPath}`)
-  const camstack = asRecord(pkg['camstack'])
-  if (!camstack) throw new Error(`${pkgPath}: missing camstack manifest`)
-  const addons = Array.isArray(camstack['addons']) ? [...camstack['addons']] : []
+  const dominevo = asRecord(pkg['dominevo'])
+  if (!dominevo) throw new Error(`${pkgPath}: missing dominevo manifest`)
+  const addons = Array.isArray(dominevo['addons']) ? [...dominevo['addons']] : []
   addons.push({
     id: entry.id,
     name: entry.name,
@@ -110,8 +110,8 @@ function patchPackageJson(
     execution: { placement: 'hub-only' },
     capabilities: [],
   })
-  camstack['addons'] = addons
-  pkg['camstack'] = camstack
+  dominevo['addons'] = addons
+  pkg['dominevo'] = dominevo
   fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
 }
 

@@ -13,7 +13,7 @@ import {
 
 let dir: string
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'camstack-owner-'))
+  dir = mkdtempSync(join(tmpdir(), 'dominevo-owner-'))
 })
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true })

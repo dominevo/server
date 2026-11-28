@@ -1,13 +1,13 @@
 """Byte-identical copies of Dominevo code the trainer reuses, never edited here.
 
-- ``camstack_eval/`` is ``scripts/eval/camstack_eval/`` (the P5 evaluation
+- ``dominevo_eval/`` is ``scripts/eval/dominevo_eval/`` (the P5 evaluation
   harness): the letterbox + decode + metrics + D739 floor rule the hub's own
   measurements use.
 - ``pipeline_python/`` is ``packages/addon-pipeline/python/`` (the inference
   pool and its postprocessors, tests excluded): the harness imports the pool's
   preprocess and decode from it, so the trainer evaluates exactly as a node runs.
 
-``scripts/check-trainer-vendor.ts`` in camstack/server fails when either copy
+``scripts/check-trainer-vendor.ts`` in dominevo/server fails when either copy
 drifts from its source. Change the source, then re-copy.
 """
 from __future__ import annotations

@@ -33,7 +33,7 @@
  *   node scripts/capacity/pause-restore.mjs verify
  *
  * Options:
- *   --server <url>       hub base URL   (default https://camstack.<local-user>.top)
+ *   --server <url>       hub base URL   (default https://dominevo.<local-user>.top)
  *   --manifest <path>    manifest file  (default scripts/capacity/.pause-manifest.json)
  *   --max-minutes <n>    hard pause bound stamped into the manifest (default 45)
  *   --apply              actually mutate; otherwise print what WOULD happen

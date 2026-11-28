@@ -40,7 +40,7 @@ export function keyEventProgramName(device: Pick<HmDevice, 'address' | 'name'>):
 }
 
 /** True when the name is one Dominevo assigned to a key-event program. */
-export function isCamStackKeyEventProgramName(name: string): boolean {
+export function isDominevoKeyEventProgramName(name: string): boolean {
   return (
     name.startsWith(KEY_EVENT_PROGRAM_PREFIX) &&
     name.endsWith(KEY_EVENT_PROGRAM_SUFFIX) &&

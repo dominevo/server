@@ -441,7 +441,7 @@ describe('appConnections: custom addresses reach the apps without an app change'
 // ── listenerOrigins (D794) ──────────────────────────────────────────────
 
 describe('listenerOrigins: where a browser can really reach the hub', () => {
-  const HOST = 'camstack-hub.local'
+  const HOST = 'dominevo-hub.local'
 
   it('lists both listeners when LAN HTTP listens — each also has its https counterpart row (D859)', async () => {
     lanState.listening = true
@@ -472,7 +472,7 @@ describe('listenerOrigins: where a browser can really reach the hub', () => {
 // ── The HTTPS counterpart of every plain-HTTP LAN address (D859) ────────
 
 describe('LAN https counterparts', () => {
-  const HOST = 'camstack-hub.local'
+  const HOST = 'dominevo-hub.local'
   const HTTP_ROW = `http://${HOST}:4480`
   const HTTPS_ROW = `https://${HOST}:4443`
 

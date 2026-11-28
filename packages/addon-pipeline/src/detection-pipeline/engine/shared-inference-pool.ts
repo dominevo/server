@@ -126,7 +126,7 @@ export interface PoolCommandDescriptor {
   readonly cmd: string
   /** The model slot the command addresses, when it addresses one. */
   readonly modelIndex: number | null
-  /** The model's file stem (`camstack-yunet-2023mar`), when the command carries one. */
+  /** The model's file stem (`dominevo-yunet-2023mar`), when the command carries one. */
   readonly model: string | null
 }
 

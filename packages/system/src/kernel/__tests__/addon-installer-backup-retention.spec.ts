@@ -41,7 +41,7 @@ function seedWorkspacePackage(workspaceDir: string, opts: SeedOpts): string {
         name: opts.name,
         version: opts.version,
         main: 'dist/index.js',
-        camstack: {
+        dominevo: {
           addons: [
             {
               id: shortName,
@@ -92,7 +92,7 @@ describe('AddonInstaller — .backups retention', () => {
   }
 
   beforeEach(async () => {
-    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backup-retention-'))
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backup-retention-'))
     workspaceDir = path.join(tmpRoot, 'workspace')
     addonsDir = path.join(tmpRoot, 'addons')
     backupsRoot = path.join(addonsDir, '.backups')

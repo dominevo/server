@@ -34,8 +34,8 @@ describe('media census by location over the real SQLite settings store', () => {
   let prepared: string[]
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'camstack-media-census-plan-'))
-    backend = new SqliteSettingsBackend(join(dir, 'camstack.db'))
+    dir = mkdtempSync(join(tmpdir(), 'dominevo-media-census-plan-'))
+    backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
     await backend.initialize()
     store = clientOver(backend)
     await MediaStore.declare(store)

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- TECH-DEBT(test-2026-03-31): test file, mock typing */
-// Diagnostic script — run with: cd camstack-server && npx tsx /tmp/stream-diagnostic.ts
+// Diagnostic script — run with: cd dominevo-server && npx tsx /tmp/stream-diagnostic.ts
 import { StreamBrokerManager } from './server/backend/src/core/stream-broker/stream-broker-manager.service'
 import { DecoderRegistry } from './server/backend/src/core/stream-broker/decoder-registry'
 import { FfmpegDecoderProvider } from './server/backend/src/core/decoder/ffmpeg-decoder-provider'

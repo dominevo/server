@@ -465,13 +465,13 @@ def _resolve_onnx_providers(
       linux/win on x86_64/AMD64 -> ("CUDAExecutionProvider", {"device_id": N})
       always                    -> CPUExecutionProvider appended LAST
 
-    Deliberate adaptations for camstack:
+    Deliberate adaptations for dominevo:
       - an operator device pin is honored: "cuda"/"coreml" put that EP first
         (CPU still last as fallback); "cpu" compiles CPU only.
       - "webgpu" is NOT handled here — it uses an isolated child process
         (`WebGpuIsolatedSession` / webgpu_isolated.py; D823).
       - hardware entries not present in `available`
-        (ort.get_available_providers()) are dropped — camstack ships the
+        (ort.get_available_providers()) are dropped — dominevo ships the
         plain `onnxruntime` wheel on most nodes, and requesting an EP the
         build lacks raises at session creation instead of falling back.
       - platform match uses startswith so a substring test on "win" never
@@ -533,7 +533,7 @@ from webgpu_isolated import WebGpuIsolatedSession  # noqa: E402
 # Known macOS behavior: the OS-level compiled-model cache is NOT reused across
 # process restarts — every
 # `ct.models.MLModel(.mlpackage)` load RECOMPILES the model, and the stale OS
-# cache is only cleared on reboot. camstack loads the .mlpackage on every pool
+# cache is only cleared on reboot. dominevo loads the .mlpackage on every pool
 # spawn, so each spawn paid the full recompile. Fix: after the first compile,
 # copy the compiled `.mlmodelc` (get_compiled_model_path() returns a TEMP dir
 # that dies with the MLModel object) into a persistent `.coreml-cache` dir next
@@ -1102,7 +1102,7 @@ def _load_model(slot: ModelSlot, config: dict) -> None:
             "all": ct.ComputeUnit.ALL,
         }
         # NOTE: a macOS behavior can cause the .mlpackage to be RECOMPILED on
-        # every load with the compiled cache not reused until reboot. camstack
+        # every load with the compiled cache not reused until reboot. dominevo
         # loads the .mlpackage on
         # every pool spawn, so it was exposed to the same trap.
         # _acquire_coreml_model routes through a persistent `.coreml-cache`
@@ -2701,7 +2701,7 @@ def _handle_command(models: list[ModelSlot], cmd: dict) -> dict:
 # ---------------------------------------------------------------------------
 #
 # 2026-09-26, hub `openvino:gpu`: one `core.compile_model()` of
-# `camstack-yunet-2023mar.xml` for the iGPU never returned. It ran INLINE on this
+# `dominevo-yunet-2023mar.xml` for the iGPU never returned. It ran INLINE on this
 # loop, so from 18:33:48 until a container restart at 22:41 the worker read no
 # request and wrote no reply: 786 client-side timeouts on six cameras, 123 of
 # 123 `mem_stats` probes lost, and a process that looked perfectly alive.

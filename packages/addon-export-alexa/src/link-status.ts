@@ -6,7 +6,7 @@
  * opposite directions:
  *
  *   1. **The hub-side session Amazon refreshes against.** Created by
- *      `oauthExchangeCode` as a row in `oauth_sessions`, keyed by the CAMSTACK
+ *      `oauthExchangeCode` as a row in `oauth_sessions`, keyed by the DOMINEVO
  *      user who consented — there is no Amazon identifier anywhere in this
  *      system. `buildAlexaOauthIntegration` sets `refreshTokenTtlSec: 'never'`,
  *      so this half never expires: revoking the session is the ONLY way to
@@ -124,7 +124,7 @@ export function buildLinkStatusContent(input: LinkStatusInput): string {
   }
 
   lines.push(
-    `${input.linkedAccounts.length} Amazon account link(s). Each one is identified by the CAMSTACK user who consented — Amazon never tells us which Amazon account it was.`,
+    `${input.linkedAccounts.length} Amazon account link(s). Each one is identified by the DOMINEVO user who consented — Amazon never tells us which Amazon account it was.`,
   )
 
   for (const acc of input.linkedAccounts) {

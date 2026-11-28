@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 
-const URL_QUERY_EVENT = 'camstack:url-query'
+const URL_QUERY_EVENT = 'dominevo:url-query'
 
 function readParam(key: string): string | null {
   return new URLSearchParams(window.location.search).get(key)
@@ -35,11 +35,11 @@ function writeParam(key: string, value: string | null): void {
 }
 
 /** Marks a history entry an editor was opened on, so closing it can go back instead of stacking. */
-export const FORM_OPEN_STATE_KEY = 'camstackFormOpen'
+export const FORM_OPEN_STATE_KEY = 'dominevoFormOpen'
 
 /** Router-made entries keep their `state` option under `usr`. */
-export const FORM_OPEN_ROUTER_STATE: { readonly camstackFormOpen: true } = {
-  camstackFormOpen: true,
+export const FORM_OPEN_ROUTER_STATE: { readonly dominevoFormOpen: true } = {
+  dominevoFormOpen: true,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -16,7 +16,7 @@ export const HomeKitPairing = () => (
 
 export const PairingUrl = () => (
   <Frame>
-    <QrCode value="https://camstack.local/pair?token=int_0001&exp=900" size={160} />
+    <QrCode value="https://dominevo.local/pair?token=int_0001&exp=900" size={160} />
   </Frame>
 )
 

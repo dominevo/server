@@ -60,7 +60,7 @@ export function parseDeviceIds(url: string): readonly number[] {
  *  value carrying a CR or a quote is a response-splitting bug, not a filename. */
 export function archiveFilename(nowMs: number): string {
   const stamp = new Date(nowMs).toISOString().replace(/[:.]/g, '-')
-  return `camstack-training-${stamp}.tar`.replace(/[\r\n"]/g, '')
+  return `dominevo-training-${stamp}.tar`.replace(/[\r\n"]/g, '')
 }
 
 /** Adapt a `ServerResponse` to the sink, honouring backpressure. */
@@ -110,8 +110,8 @@ export function createTrainingExportHandler(deps: TrainingExportHandlerDeps): Da
       'cache-control': 'no-store',
       // The archive reflects the marks at the moment of the request; a proxy
       // that reused it would hand back a stale dataset.
-      'x-camstack-export-tracks': String(plan.trackCount),
-      'x-camstack-export-files': String(plan.fileCount),
+      'x-dominevo-export-tracks': String(plan.trackCount),
+      'x-dominevo-export-files': String(plan.fileCount),
     })
 
     if (method === 'HEAD') {

@@ -43,7 +43,7 @@
  */
 import type { z } from 'zod'
 import type { ConnectionEndpoint, HubAddressRoleSchema } from './local-network.cap.js'
-import { CAMSTACK_APP_LINK_ORIGIN, isAppLinkBase } from './viewer-link-url.js'
+import { DOMINEVO_APP_LINK_ORIGIN, isAppLinkBase } from './viewer-link-url.js'
 
 export const HUB_ADDRESS_ROLES = [
   'appConnections',
@@ -210,7 +210,7 @@ export function checkRoleAddress(
 ): HubAddressCheck {
   if (isAppLinkBase(baseUrl)) {
     return role === 'notificationTaps'
-      ? { ok: true, baseUrl: CAMSTACK_APP_LINK_ORIGIN }
+      ? { ok: true, baseUrl: DOMINEVO_APP_LINK_ORIGIN }
       : {
           ok: false,
           reason: 'The Dominevo app link is not a hub address — only notification taps can use it.',
@@ -331,7 +331,7 @@ export function resolveNotificationTapAddress(flags: HubAddressFlags): HubAddres
   if (flagged !== null && !isAppLinkBase(flagged)) {
     return { flagged, resolved: flagged, source: 'flagged' }
   }
-  return { flagged: null, resolved: CAMSTACK_APP_LINK_ORIGIN, source: 'auto' }
+  return { flagged: null, resolved: DOMINEVO_APP_LINK_ORIGIN, source: 'auto' }
 }
 
 /** AUTO app connections: LAN IPv4 + the public tunnel. Never IPv6, mesh, loopback or custom. */
@@ -408,13 +408,13 @@ export function hubAddressHostname(baseUrl: string | null): string | null {
 
 /**
  * How a client finds a hub on the LAN (D838): the hub publishes ONE mDNS
- * service for its HTTPS endpoint. `_camstack._tcp` carries the hub's `internal`
+ * service for its HTTPS endpoint. `_dominevo._tcp` carries the hub's `internal`
  * address in `url`, and nothing secret — finding a hub grants nothing, every
  * client still signs in. The mesh channel stays retired (D826).
  */
-export const HUB_MDNS_SERVICE_TYPE = 'camstack'
+export const HUB_MDNS_SERVICE_TYPE = 'dominevo'
 /** The fully-qualified name a client browses for. */
-export const HUB_MDNS_QUERY_NAME = '_camstack._tcp.local'
+export const HUB_MDNS_QUERY_NAME = '_dominevo._tcp.local'
 /** The TXT keys of the advertisement. Every value is public. */
 export const HUB_MDNS_TXT_KEYS = {
   nodeId: 'nodeId',
@@ -443,9 +443,9 @@ export function isHubId(value: unknown): value is string {
  * port, paired or not. The TXT record carries only public facts. Finding an agent grants
  * nothing: pairing still needs the six-digit code confirmed on both screens.
  */
-export const AGENT_MDNS_SERVICE_TYPE = 'camstack-agent'
+export const AGENT_MDNS_SERVICE_TYPE = 'dominevo-agent'
 /** The fully-qualified name a hub browses for. */
-export const AGENT_MDNS_QUERY_NAME = '_camstack-agent._tcp.local'
+export const AGENT_MDNS_QUERY_NAME = '_dominevo-agent._tcp.local'
 /** The TXT keys of the agent advertisement. Every value is public. */
 export const AGENT_MDNS_TXT_KEYS = {
   nodeId: 'nodeId',

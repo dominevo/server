@@ -375,7 +375,7 @@ function buildServerProviders(
     'server-management': wrap(() =>
       buildServerManagementProvider(
         services.serverUpdateService,
-        path.resolve(process.env['DOMINEVO_DATA'] ?? 'camstack-data'),
+        path.resolve(process.env['DOMINEVO_DATA'] ?? 'dominevo-data'),
       ),
     ),
     // cluster-update — backup, hub, agents, addons as one hub-side job.
@@ -491,7 +491,7 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
       nodeClient: (nodeId) => createNodeCertificatesClient(services.moleculer, nodeId),
       nodeAddonIds: (nodeId) => services.moleculer.getNodeAddonIds(nodeId),
       hubDataDir: path.resolve(
-        services.configService.get<string>('server.dataPath') ?? 'camstack-data',
+        services.configService.get<string>('server.dataPath') ?? 'dominevo-data',
       ),
       log: services.loggingService.createLogger('certificates'),
     }),
@@ -509,7 +509,7 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
       log: services.loggingService.createLogger('agent-pairing'),
       // Same root as local-network's mDNS advertisement reads the hub id from (#494).
       hubDataDir: path.resolve(
-        services.configService.get<string>('server.dataPath') ?? 'camstack-data',
+        services.configService.get<string>('server.dataPath') ?? 'dominevo-data',
       ),
     }),
     auth: createAuthRouter(

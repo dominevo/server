@@ -31,8 +31,8 @@ let dbPath: string
 let backend: SqliteSettingsBackend
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'camstack-insert-many-'))
-  dbPath = join(dir, 'camstack.db')
+  dir = mkdtempSync(join(tmpdir(), 'dominevo-insert-many-'))
+  dbPath = join(dir, 'dominevo.db')
   backend = new SqliteSettingsBackend(dbPath)
   await backend.initialize()
   await backend.declareCollection({ collection: COLLECTION, columns: COLUMNS })

@@ -23,14 +23,14 @@ pip install -r requirements.txt ultralytics openvino nncf
 python build-dominevo-models.py --list            # the recipes: one per hosted file stem
 python build-dominevo-models.py --check-hosted    # every hosted file is a recipe output?
 
-python build-dominevo-models.py --variant camstack-yolo26n-320   # one hosted model, every format
+python build-dominevo-models.py --variant dominevo-yolo26n-320   # one hosted model, every format
 python build-dominevo-models.py --family yolov9                  # one mirror folder
 python build-dominevo-models.py --all                            # the whole set
 python build-dominevo-models.py --all --formats onnx,openvino    # some formats only
 ```
 
 Results go to `./exported-models/<mirror path>`, for example
-`exported-models/objectDetection/yolo26/openvino/camstack-yolo26n-320-int8.xml`.
+`exported-models/objectDetection/yolo26/openvino/dominevo-yolo26n-320-int8.xml`.
 Each build step runs in its own Python process: on macOS, CoreML, OpenVINO and
 TensorFlow crash one another when they share one. CoreML needs macOS.
 
@@ -38,10 +38,10 @@ What the recipes encode (the hosted files record each of these):
 
 | Folder | Files | ONNX | CoreML | OpenVINO IR |
 | --- | --- | --- | --- | --- |
-| `objectDetection/yolo26` | `camstack-yolo26{n,s,m,l,x}` @640 | static, opset 17 | static, batch 1, FP16 | FP16 as `<stem>.xml` and `<stem>-fp16.xml`; INT8 `<stem>-int8.xml` (128 images) |
-| `objectDetection/yolo26` | `camstack-yolo26{n,s,m,l}-{320,256}` | dynamic axes, opset 17 | static, batch 1, FP16 | FP32 `<stem>.xml`; INT8 `<stem>-int8.xml` (128 images) |
-| `objectDetection/yolov9` | `camstack-yolov9{t,s,m,c}-{320,640}` | static, opset 13 | static, batch 1, FP16 | FP16 `<stem>-fp16.xml`; INT8 `<stem>-int8.xml` (300 images) |
-| `segmentation/yolo26-seg` | `camstack-yolo26{n,s,m}-seg` @640 | static, opset 17 | static, batch 1, FP16 | FP16 `<stem>.xml` |
+| `objectDetection/yolo26` | `dominevo-yolo26{n,s,m,l,x}` @640 | static, opset 17 | static, batch 1, FP16 | FP16 as `<stem>.xml` and `<stem>-fp16.xml`; INT8 `<stem>-int8.xml` (128 images) |
+| `objectDetection/yolo26` | `dominevo-yolo26{n,s,m,l}-{320,256}` | dynamic axes, opset 17 | static, batch 1, FP16 | FP32 `<stem>.xml`; INT8 `<stem>-int8.xml` (128 images) |
+| `objectDetection/yolov9` | `dominevo-yolov9{t,s,m,c}-{320,640}` | static, opset 13 | static, batch 1, FP16 | FP16 `<stem>-fp16.xml`; INT8 `<stem>-int8.xml` (300 images) |
+| `segmentation/yolo26-seg` | `dominevo-yolo26{n,s,m}-seg` @640 | static, opset 17 | static, batch 1, FP16 | FP16 `<stem>.xml` |
 
 Recorded tool versions (Ultralytics / PyTorch / coremltools / OpenVINO):
 YOLO26 @640 and YOLO26-seg 8.4.24 / 2.10.0 / 9.0 / 2026.2.1; YOLO26 @320 and

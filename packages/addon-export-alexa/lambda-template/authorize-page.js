@@ -38,7 +38,7 @@ const REASONS = [
   'local_address',
   'unreachable',
   'tls_error',
-  'not_camstack',
+  'not_dominevo',
   'integration_missing',
   'hub_starting',
 ]
@@ -50,13 +50,13 @@ const STRINGS = {
     intro:
       'Enter the public HTTPS address of your Dominevo hub. Alexa will then ask that hub to authorise this Echo.',
     label: 'Hub address',
-    placeholder: 'https://camstack.example.com',
+    placeholder: 'https://dominevo.example.com',
     hint: 'The address shown in Dominevo under Connectivity → Alexa. It must be reachable from the internet (a tunnel, a reverse proxy or a public address).',
     submit: 'Continue',
     code: 'Code: ',
     reasons: {
       invalid_url:
-        'That is not a web address. Enter it in full, for example https://camstack.example.com.',
+        'That is not a web address. Enter it in full, for example https://dominevo.example.com.',
       not_https: 'The address must start with https://. Alexa only talks to hubs over HTTPS.',
       local_address:
         'That address is only reachable inside your network. Alexa connects from the internet, so use the hub’s public address.',
@@ -64,7 +64,7 @@ const STRINGS = {
         'Could not reach that address from the internet. Check the address, and that the hub is running and published.',
       tls_error:
         'The hub answered, but its HTTPS certificate is not trusted. Use an address with a certificate from a public authority.',
-      not_camstack: 'That address answers, but it is not a Dominevo hub (or the hub is too old).',
+      not_dominevo: 'That address answers, but it is not a Dominevo hub (or the hub is too old).',
       integration_missing:
         'This hub does not offer Alexa linking. Install and enable the Alexa export on it, then try again.',
       hub_starting: 'The hub is still starting up. Wait a moment and try again.',
@@ -76,13 +76,13 @@ const STRINGS = {
     intro:
       'Inserisci l’indirizzo HTTPS pubblico del tuo hub Dominevo. Alexa chiederà poi a quell’hub di autorizzare questo Echo.',
     label: 'Indirizzo dell’hub',
-    placeholder: 'https://camstack.example.com',
+    placeholder: 'https://dominevo.example.com',
     hint: 'L’indirizzo mostrato in Dominevo sotto Connettività → Alexa. Deve essere raggiungibile da internet (un tunnel, un reverse proxy o un indirizzo pubblico).',
     submit: 'Continua',
     code: 'Codice: ',
     reasons: {
       invalid_url:
-        'Non è un indirizzo web. Inseriscilo per intero, ad esempio https://camstack.example.com.',
+        'Non è un indirizzo web. Inseriscilo per intero, ad esempio https://dominevo.example.com.',
       not_https: 'L’indirizzo deve iniziare con https://. Alexa parla con gli hub solo via HTTPS.',
       local_address:
         'Quell’indirizzo è raggiungibile solo dentro la tua rete. Alexa si collega da internet: usa l’indirizzo pubblico dell’hub.',
@@ -90,7 +90,7 @@ const STRINGS = {
         'Impossibile raggiungere quell’indirizzo da internet. Controlla l’indirizzo e che l’hub sia acceso e pubblicato.',
       tls_error:
         'L’hub ha risposto, ma il suo certificato HTTPS non è attendibile. Usa un indirizzo con un certificato di un’autorità pubblica.',
-      not_camstack:
+      not_dominevo:
         'Quell’indirizzo risponde, ma non è un hub Dominevo (oppure l’hub è troppo vecchio).',
       integration_missing:
         'Questo hub non offre il collegamento ad Alexa. Installa e abilita l’export Alexa, poi riprova.',
@@ -202,14 +202,14 @@ async function probeHub(base, deps) {
   } catch (err) {
     return { ok: false, reason: classifyNetworkError(err) }
   }
-  if (!res || !res.ok) return { ok: false, reason: 'not_camstack' }
+  if (!res || !res.ok) return { ok: false, reason: 'not_dominevo' }
   let body
   try {
     body = JSON.parse(await res.text())
   } catch {
-    return { ok: false, reason: 'not_camstack' }
+    return { ok: false, reason: 'not_dominevo' }
   }
-  if (!body || !Array.isArray(body.integrations)) return { ok: false, reason: 'not_camstack' }
+  if (!body || !Array.isArray(body.integrations)) return { ok: false, reason: 'not_dominevo' }
   const serves = body.integrations.some((i) => i && i.integrationId === INTEGRATION_ID)
   if (serves) return { ok: true }
   return { ok: false, reason: body.complete === false ? 'hub_starting' : 'integration_missing' }

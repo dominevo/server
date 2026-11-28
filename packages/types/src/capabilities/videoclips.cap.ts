@@ -63,7 +63,7 @@ export const MAX_CLIP_LABELS = 3
 /**
  * Every reason a still-mint route may refuse, as a TOKEN — never prose.
  *
- * The route also sends the prose (`x-camstack-reason`), because a firmware's
+ * The route also sends the prose (`x-dominevo-reason`), because a firmware's
  * own words are the only thing that explains a `camera-refused`. But the token
  * is what a surface may key a table on, and the code and the prose are
  * separate headers precisely because they had been the same one: the route
@@ -120,7 +120,7 @@ export const ClipStillDispositionSchema = z.enum(['deferred', 'final'])
 export type ClipStillDisposition = z.infer<typeof ClipStillDispositionSchema>
 
 /** The camera's / provider's own words. Kept verbatim, never parsed. */
-export const CLIP_STILL_REASON_HEADER = 'x-camstack-reason'
+export const CLIP_STILL_REASON_HEADER = 'x-dominevo-reason'
 
 /** Longest reason a header carries. Beyond this the sentence is cut. */
 export const CLIP_REASON_HEADER_MAX = 500
@@ -166,9 +166,9 @@ export function clipReasonHeaderValue(reason: string): string {
   return out.slice(0, CLIP_REASON_HEADER_MAX).trim()
 }
 /** One {@link ClipStillRefusalCodeSchema} token, alone. */
-export const CLIP_STILL_REASON_CODE_HEADER = 'x-camstack-reason-code'
+export const CLIP_STILL_REASON_CODE_HEADER = 'x-dominevo-reason-code'
 /** One {@link ClipStillDispositionSchema} token, alone. */
-export const CLIP_STILL_DISPOSITION_HEADER = 'x-camstack-disposition'
+export const CLIP_STILL_DISPOSITION_HEADER = 'x-dominevo-disposition'
 /**
  * The clip STREAM route's own statement of what it is (D597): the value is
  * `forward-only`. A producer writes it on the 200; a consumer that dials a
@@ -177,7 +177,7 @@ export const CLIP_STILL_DISPOSITION_HEADER = 'x-camstack-disposition'
  * Named here because BOTH the provider and the broker spell it, and two
  * copies of a header name is how one of them stops being checked.
  */
-export const CLIP_STREAM_TRANSPORT_HEADER = 'x-camstack-clip-transport'
+export const CLIP_STREAM_TRANSPORT_HEADER = 'x-dominevo-clip-transport'
 
 export const ClipSchema = z.object({
   /** Opaque, provider-namespaced id. The default provider encodes the time
@@ -247,7 +247,7 @@ export const ClipSchema = z.object({
    * A URL that MAY produce this clip's still, asked only for rows actually on
    * screen. The opposite of {@link ClipSchema.thumbnail}: that one is VOUCHED
    * (a JPEG is already on disk), this one is an offer. The route answers 200
-   * with the image, or 204 with `x-camstack-reason` when it could not mint one
+   * with the image, or 204 with `x-dominevo-reason` when it could not mint one
    * — a surface latches that refusal to the instant rather than retrying.
    *
    * Never both: a clip with a vouched `thumbnail` needs no mint.

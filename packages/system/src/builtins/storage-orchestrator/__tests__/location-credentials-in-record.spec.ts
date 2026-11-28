@@ -140,7 +140,7 @@ async function boot(w: World): Promise<Booted> {
   }
   const ctx = {
     logger: logger(),
-    nodeDataDir: '/tmp/camstack-test-data',
+    nodeDataDir: '/tmp/dominevo-test-data',
     records: w.records,
     secrets: w.secrets,
     kernel: {

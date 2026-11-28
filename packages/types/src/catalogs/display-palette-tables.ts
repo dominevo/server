@@ -1,5 +1,5 @@
 /** Frozen palette tables (D939). The spec refuses a table that breaks the rule. */
-export const CAMSTACK_HEX = {
+export const DOMINEVO_HEX = {
   motion: '#d946ef',
   audio: '#059eb8',
   recording: '#ef4444',
@@ -56,7 +56,7 @@ export const CAMSTACK_HEX = {
   'appliance-cycle': '#2a8c8c',
 } as const
 
-export const CAMSTACK_FALLBACK = [
+export const DOMINEVO_FALLBACK = [
   '#b34dc7',
   '#1d7d34',
   '#db6b6c',

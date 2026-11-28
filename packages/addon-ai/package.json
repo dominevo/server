@@ -1,11 +1,11 @@
 {
   "name": "@dominevo/addon-ai",
   "version": "0.1.0",
-  "description": "AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and camstack-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.",
+  "description": "AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.",
   "keywords": [
-    "camstack",
+    "dominevo",
     "addon",
-    "camstack-addon",
+    "dominevo-addon",
     "llm",
     "ai"
   ],
@@ -15,7 +15,7 @@
     "url": "https://github.com/dominevo/server.git",
     "directory": "packages/addon-ai"
   },
-  "homepage": "https://camstack-docs.zentik.app",
+  "homepage": "https://dominevo.app/docs",
   "bugs": {
     "url": "https://github.com/dominevo/server/issues"
   },
@@ -28,7 +28,7 @@
     },
     "./package.json": "./package.json"
   },
-  "camstack": {
+  "dominevo": {
     "displayName": "AI",
     "addons": [
       {
@@ -67,8 +67,8 @@
   "files": [
     "dist",
     "assets",
-    "native/afm/camstack-afm",
-    "native/afm/camstack-afm.swift",
+    "native/afm/dominevo-afm",
+    "native/afm/dominevo-afm.swift",
     "THIRD_PARTY_MODELS.md",
     "README.md",
     "CHANGELOG.md"

@@ -74,7 +74,7 @@ export function LocationCapacityBar({ location, ownedBytes }: LocationCapacityBa
         {bar.owned === null
           ? t('storage.locationCapacityBar.capacityUnknown', 'Capacity unknown')
           : t(
-              'storage.locationCapacityBar.capacityUnknownCamstackHolds',
+              'storage.locationCapacityBar.capacityUnknownDominevoHolds',
               'Capacity unknown · Dominevo holds {{owned}}',
               { owned: bar.owned },
             )}

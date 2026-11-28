@@ -128,8 +128,8 @@ describe('device enrollment', () => {
     const cert = new Peculiar(issued.certPem)
     expect(cert.subject).toBe(`CN=${issued.credentialId}`)
     const sans = cert.getExtension(SubjectAlternativeNameExtension)?.names.items.map((n) => n.value)
-    expect(sans).toContain(`camstack:credential:${issued.credentialId}`)
-    expect(sans).toContain('camstack:user:u-1')
+    expect(sans).toContain(`dominevo:credential:${issued.credentialId}`)
+    expect(sans).toContain('dominevo:user:u-1')
     const node = new X509Certificate(issued.certPem)
     expect(node.keyUsage ?? []).toBeDefined()
     // notBefore is backdated 5 min for clock skew; expiry still counts from the real issue time.

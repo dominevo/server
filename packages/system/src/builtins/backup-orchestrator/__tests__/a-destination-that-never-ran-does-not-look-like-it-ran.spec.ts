@@ -168,7 +168,7 @@ describe('a destination that never received an archive is reported as such (D384
   let provider: BackupProvider
 
   beforeEach(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backup-truth-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backup-truth-'))
     fs.mkdirSync(path.join(dataDir, 'tls'), { recursive: true })
     fs.writeFileSync(path.join(dataDir, 'tls', 'x.pem'), 'x')
     settings = new SqliteSettingsBackend(':memory:')

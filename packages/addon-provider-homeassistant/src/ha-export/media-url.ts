@@ -8,7 +8,7 @@
  *
  * The link is signed rather than protected by a session, because the
  * fetcher is HA's own frontend or a phone — neither of which holds a
- * camstack token.
+ * dominevo token.
  *
  * The HMAC itself is NOT restated here. It used to be — this module and the
  * notification artifact plane each carried their own copy, because addons never

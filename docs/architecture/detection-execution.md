@@ -507,7 +507,7 @@ is in use is the pool's own line, `[w0] EdgeTPU: delegate bound to device
 automatic share is proportional to its measured speed. Measured step latency, and why a Zen4
 CPU on OpenVINO matches it per request:
 [2026-10-22-coral-pcie-amd-phoenix.md](../benchmarks/2026-10-22-coral-pcie-amd-phoenix.md).
-`/dev/apex_*` must be chowned to `camstack` by the container entrypoint
+`/dev/apex_*` must be chowned to `dominevo` by the container entrypoint
 (`gosu` drops supplementary groups); the image's entrypoint does that only from
 the first Docker release after v1.2.583 — until then an install needs a
 host-mounted entrypoint carrying `/dev/apex_*` in its chown loop.
@@ -516,7 +516,7 @@ host-mounted entrypoint carrying `/dev/apex_*` in its chown loop.
 
 The pool loads libedgetpu (feranick's build against TF 2.17.1, the only one
 ai-edge-litert 2.1.6 can invoke). `requirements-edgetpu.txt` carries the line
-`# camstack-native-dep: edgetpu-delegate`, and `ctx.deps.installPythonRequirements`
+`# dominevo-native-dep: edgetpu-delegate`, and `ctx.deps.installPythonRequirements`
 (`packages/system/src/kernel/deps/addon-deps-manager.ts`) stages the pinned set
 right after pip, on every call: `ensureEdgetpuDelegate`
 (`packages/types/src/deps/edgetpu-delegate.ts`), SHA-256 verified before a byte
@@ -544,7 +544,7 @@ and the first staging there needs the edgetpu runtime provisioned by hand
 The community YOLOv9-s EdgeTPU builds are catalog entries
 (`yolov9s-320-edgetpu`, `yolov9s-512-edgetpu`, `model-catalogs.ts`), licence
 record `DBRO_YOLOV9_EDGETPU_GPL` (D661): weights GPL-3.0, derived from
-WongKinYiu's YOLOv9 code and `yolov9-s` checkpoint, `hosting: 'camstack-hf'` —
+WongKinYiu's YOLOv9 code and `yolov9-s` checkpoint, `hosting: 'dominevo-hf'` —
 a node downloads the file from our Hugging Face mirror, a byte-identical copy of
 the publisher's GitHub release (source in `source/yolov9-edgetpu-dbro/`), pinned
 by its sha256 (the format's `revision`, D743). They carry the publisher's
@@ -692,11 +692,11 @@ The other halves of the same gap, all entry-based now:
   (super-gradients exports bake `/255` into the graph) instead of the
   unconditional float32 `[0,1]` tensor, which was a hard onnxruntime type
   error.
-- **Artifacts travel by local convention**: `camstack-local://<id>/<file>`
+- **Artifacts travel by local convention**: `dominevo-local://<id>/<file>`
   resolves against `modelsDir`; a node that does not have the file fails
   FAST naming the missing distribution, never a cryptic `fetch()` URL-parse
   failure after three retries — moving the bytes is `model-distributor`'s job.
-- **Picker identity**: `getSchema` forwards `provider` (`camstack` when the
+- **Picker identity**: `getSchema` forwards `provider` (`dominevo` when the
   catalog entry omits it; `frigate` / `scrypted` / `custom` stamped at
   register, or inferred on read for older registry rows). The stepper's
   `ModelPicker` is provider-first — Custom is a catalog chip, not a hidden
@@ -1309,7 +1309,7 @@ The inference worker records the facts while it enumerates OpenVINO devices
 (int8 and fp16), architecture, and NPU name / TOPS when the device answers.
 The WebGPU path records adapter vendor, architecture, device and compute
 units when it can. A query that fails is null, never 0. The worker publishes
-the list to `camstack-accelerator-facts.json` in the system temp directory;
+the list to `dominevo-accelerator-facts.json` in the system temp directory;
 `getHardware` overlays that file onto the cached probe, and the boot probe
 runs the same script once when the embedded interpreter and the script are
 both present.

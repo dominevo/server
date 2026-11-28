@@ -146,7 +146,7 @@ export {
   withSystemEventClasses,
   // The display palette (D939): the viewer reads it from the hub and falls
   // back to the bundled preset when the hub answers `unknown`.
-  bundledCamstack,
+  bundledDominevo,
   paintHex,
   paletteResultSchema,
   // Which child a container presents as itself — read by the shared

@@ -12,18 +12,18 @@
  */
 
 /** Root of every topic. Namespaces the export inside HA's event bus. */
-export const TOPIC_ROOT = 'camstack'
+export const TOPIC_ROOT = 'dominevo'
 
 /** Prefix that turns a device's numeric id into its HA `device_id`. */
-export const DEVICE_KEY_PREFIX = 'camstack-'
+export const DEVICE_KEY_PREFIX = 'dominevo-'
 
 /**
- * The HA `device_id` for a camstack device. **THIS FILE OWNS THE RULE.**
+ * The HA `device_id` for a dominevo device. **THIS FILE OWNS THE RULE.**
  *
  * Derived from the NUMERIC device id, which is what the other three
  * ecosystem exports already key on: Alexa's `endpointId` is
  * `String(deviceId)`, HomeKit's accessory uuid is
- * `camstack:camera:<deviceId>` and Google's `id` is `String(deviceId)`.
+ * `dominevo:camera:<deviceId>` and Google's `id` is `String(deviceId)`.
  * Home Assistant was the only export keying on `stableId`, and `stableId`
  * is provider-internal — `(addonId, stableId)` is the addon-facing
  * identity in `device-meta-actions.ts`, not an identity meant to leave the
@@ -39,8 +39,8 @@ export const DEVICE_KEY_PREFIX = 'camstack-'
  * never a mis-addressed one — which is exactly what a changed `stableId`
  * produced too.
  *
- * The component MIRRORS this rule in `CamStackDevice.device_key`
- * (`custom_components/camstack/coordinator.py`), because the camera entity
+ * The component MIRRORS this rule in `DominevoDevice.device_key`
+ * (`custom_components/dominevo/coordinator.py`), because the camera entity
  * is built from the export membership rather than pushed. Everywhere the
  * component receives a key it takes it verbatim (`dev.ids[0]` /
  * `entity_change.device_id`) instead of composing one. The two
@@ -55,7 +55,7 @@ export function deviceKeyFor(deviceId: number): string {
 /**
  * The HA `device_id` for a SYNTHETIC device.
  *
- * Synthetic devices are built by the exporter and have no camstack device
+ * Synthetic devices are built by the exporter and have no dominevo device
  * behind them — `HaDevicePlan.deviceId` is `null` for one — so there is no
  * numeric id to key on and their own `synthetic-…` id IS their identity.
  * A separate builder rather than an overload: a caller that has a real
@@ -122,7 +122,7 @@ export function toComponentKey(platform: string, entity: string): string {
  * The derived half of the catalog names its entity after the capability
  * it comes from, and the projector has to publish to that exact name.
  * They used to be two expressions in two files, and they disagreed:
- * the catalog built `camstack/<key>/motion` while the projector
+ * the catalog built `dominevo/<key>/motion` while the projector
  * published `motion_detected`, `triggered` and a set of doorbell topics
  * of its own. **Only `battery` and `online` lined up**, so a non-camera
  * motion, contact, smoke, leak or doorbell device got entities that

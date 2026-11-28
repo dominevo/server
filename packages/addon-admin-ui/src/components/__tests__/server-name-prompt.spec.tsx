@@ -150,7 +150,7 @@ describe('ServerNamePrompt', () => {
   })
 
   it('stays away in a session that already dismissed it', () => {
-    sessionStorage.setItem('camstack_server_name_prompt_dismissed', '1')
+    sessionStorage.setItem('dominevo_server_name_prompt_dismissed', '1')
     renderPrompt()
     expect(screen.queryByText(TITLE)).toBeNull()
   })

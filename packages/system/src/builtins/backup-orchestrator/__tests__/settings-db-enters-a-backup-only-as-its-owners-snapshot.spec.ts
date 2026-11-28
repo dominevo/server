@@ -164,10 +164,10 @@ describe('the settings database enters a backup only as its owner snapshot (D693
   }
 
   beforeEach(async () => {
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-backup-owner-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-backup-owner-'))
     const sqliteDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
     fs.mkdirSync(sqliteDir, { recursive: true })
-    livePath = path.join(sqliteDir, 'camstack.db')
+    livePath = path.join(sqliteDir, 'dominevo.db')
     live = new Database(livePath)
     live.pragma('journal_mode = WAL')
     live.exec('CREATE TABLE device (id INTEGER PRIMARY KEY, name TEXT)')

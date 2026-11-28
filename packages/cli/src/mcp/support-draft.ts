@@ -181,7 +181,7 @@ function packageOf(args: DraftArgs, diagnosis: unknown): string | undefined {
 
 export async function collectFacts(ctx: McpContext, args: DraftArgs): Promise<DraftFacts> {
   const environment: { [key: string]: string } = {
-    'camstack CLI': ctx.cliVersion,
+    'dominevo CLI': ctx.cliVersion,
   }
   const unavailable: { [part: string]: string } = {}
   let diagnosis: unknown = null
@@ -197,7 +197,7 @@ export async function collectFacts(ctx: McpContext, args: DraftArgs): Promise<Dr
   }
   const { client } = outcome.connection
   const version = await serverVersion(client, args.nodeId)
-  if (version.ok) environment['camstack server'] = version.value
+  if (version.ok) environment['dominevo server'] = version.value
   else unavailable['serverVersion'] = version.reason
   if (args.nodeId !== undefined) {
     const probe = await readProbe(client, args.nodeId)
@@ -297,7 +297,7 @@ function issueCommand(draft: Draft, bodyFile: string): string {
 // ---------------------------------------------------------------------------
 // support_draft_issue
 
-export const ISSUE_BODY_FILE = './camstack-issue.md'
+export const ISSUE_BODY_FILE = './dominevo-issue.md'
 
 export interface IssueDryRun {
   readonly action: string
@@ -388,7 +388,7 @@ export function issueSpec({ ctx, deps }: IssueSpecDeps): GatedToolSpec<DraftArgs
       if (auth.code !== 0) {
         return refusal('gh-unavailable', auth.stderr === '' ? 'gh auth status failed' : auth.stderr)
       }
-      const dir = await mkdtemp(join(tmpdir(), 'camstack-support-'))
+      const dir = await mkdtemp(join(tmpdir(), 'dominevo-support-'))
       try {
         const bodyFile = join(dir, 'issue-body.md')
         await writeFile(bodyFile, draft.body, { mode: 0o600 })
@@ -419,7 +419,7 @@ export function issueSpec({ ctx, deps }: IssueSpecDeps): GatedToolSpec<DraftArgs
 // ---------------------------------------------------------------------------
 // support_draft_pr
 
-export const PR_BODY_FILE = './camstack-pr.md'
+export const PR_BODY_FILE = './dominevo-pr.md'
 
 export interface PrPlan {
   readonly action: string

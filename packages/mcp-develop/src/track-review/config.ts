@@ -30,7 +30,7 @@ export type ReviewAccess = 'read' | 'write'
 
 export interface ReviewHubOptions {
   readonly env?: Env
-  /** The session cache directory (tests); defaults to `~/.camstack`. */
+  /** The session cache directory (tests); defaults to `~/.dominevo`. */
   readonly sessionDir?: string
   readonly transport?: HubTransport
   readonly workspaceRoot?: string

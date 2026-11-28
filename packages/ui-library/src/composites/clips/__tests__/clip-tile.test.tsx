@@ -30,9 +30,9 @@ function refusal(code: string, disposition: string, retryAfter?: string): Respon
   return new Response(null, {
     status: 204,
     headers: {
-      'x-camstack-reason': `${code}: the provider's own words`,
-      'x-camstack-reason-code': code,
-      'x-camstack-disposition': disposition,
+      'x-dominevo-reason': `${code}: the provider's own words`,
+      'x-dominevo-reason-code': code,
+      'x-dominevo-disposition': disposition,
       ...(retryAfter === undefined ? {} : { 'retry-after': retryAfter }),
     },
   })
@@ -175,7 +175,7 @@ describe('a queued still is loading, not a refusal', () => {
     fetchMock.mockResolvedValue(
       new Response(null, {
         status: 204,
-        headers: { 'x-camstack-reason': 'queue-full: 16 mints already waiting' },
+        headers: { 'x-dominevo-reason': 'queue-full: 16 mints already waiting' },
       }),
     )
     draw({ ...BASE, thumbnailMint: '/mint' })

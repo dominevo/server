@@ -13,7 +13,7 @@
  */
 import { useEffect, useState } from 'react'
 
-const ADMIN_TOKEN_STORAGE_KEY = 'camstack_admin_token'
+const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
 /** Fetch a blob with the admin bearer token attached; throws on non-2xx. */
 export async function authedFetchBlob(url: string): Promise<Blob> {

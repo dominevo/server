@@ -47,7 +47,7 @@ agent needs to be read.
 
 ## The files
 
-`winston-logging` writes `<nodeDataDir>/logs/camstack-YYYY-MM-DD.log`: one JSON
+`winston-logging` writes `<nodeDataDir>/logs/dominevo-YYYY-MM-DD.log`: one JSON
 object per line, keys sorted by `format.json()`, so the top-level `timestamp`
 is always the last key. Retention is the addon's `retentionDays` (30), level
 floor its `level` (info).
@@ -134,7 +134,7 @@ The viewer batches its in-app log and POSTs it to `/addon/stream-broker/clientlo
 | Tag | Comes from | Absent when |
 | --- | --- | --- |
 | `source` = `viewer` | the ingest | never |
-| `user` | the hub's gate, via `x-camstack-user` (`CALLER_USERNAME_HEADER`, percent-encoded; whatever the client sent under that name is dropped) | the request was not authenticated as a person |
+| `user` | the hub's gate, via `x-dominevo-user` (`CALLER_USERNAME_HEADER`, percent-encoded; whatever the client sent under that name is dropped) | the request was not authenticated as a person |
 | `platform`, `appVersion`, `clientSessionId` | the batch's optional `client` object | an old viewer, or a value that is not a short token (`[\w.+:@/-]{1,64}`) |
 | `deviceId` | the entry's own `data.deviceId` | the entry names no camera |
 

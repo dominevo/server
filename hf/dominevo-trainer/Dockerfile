@@ -1,4 +1,4 @@
-# Tracked in camstack/server as hf/dominevo-trainer/Dockerfile; edit it there, not on the Hub.
+# Tracked in dominevo/server as hf/dominevo-trainer/Dockerfile; edit it there, not on the Hub.
 #
 # The Dominevo trainer image. Two builders read this file:
 #   - `docker build --platform linux/amd64 --build-arg TRAINER_REVISION=<sha> .` (any registry);
@@ -17,7 +17,7 @@ ENV PIP_NO_CACHE_DIR=1
 ENV TRAINER_REVISION=${TRAINER_REVISION}
 ENV YOLO_CONFIG_DIR=/tmp/ultralytics
 RUN apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
-RUN pip install "camstack-train[train,export] @ git+https://huggingface.co/Dominevo/dominevo-trainer@${TRAINER_REVISION}"
-RUN python -c "import camstack_train, ultralytics, openvino, nncf, coremltools; print('trainer', camstack_train.__version__)"
+RUN pip install "dominevo-train[train,export] @ git+https://huggingface.co/Dominevo/dominevo-trainer@${TRAINER_REVISION}"
+RUN python -c "import dominevo_train, ultralytics, openvino, nncf, coremltools; print('trainer', dominevo_train.__version__)"
 WORKDIR /app
-CMD ["python", "-m", "camstack_train", "--help"]
+CMD ["python", "-m", "dominevo_train", "--help"]

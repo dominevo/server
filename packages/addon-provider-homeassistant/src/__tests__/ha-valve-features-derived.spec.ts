@@ -20,7 +20,7 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { HaValveDevice } from '../devices/ha-valve-device.js'
-import { mapHaEntityToCamStack } from '../ha-domain-mapping.js'
+import { mapHaEntityToDominevo } from '../ha-domain-mapping.js'
 
 function makeValve(
   supportedFeatures: number | undefined,
@@ -135,7 +135,7 @@ describe('HA valve: ValvePositionable is derived from the bound cap', () => {
   })
 
   it('the mapping hands the child the bitmask and lists no feature', () => {
-    const m = mapHaEntityToCamStack({
+    const m = mapHaEntityToDominevo({
       domain: 'valve',
       deviceClass: null,
       attributes: { supported_features: 15 },

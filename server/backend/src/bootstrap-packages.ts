@@ -12,7 +12,7 @@
  * strips the `@dominevo/*` symlinks, so `require.resolve` yields an empty list
  * at launcher import time). Two derivations of the same list is exactly how
  * `@dominevo/addon-agent-ui` ended up installed on the hub: the installer's
- * copy honoured `camstack.agentOnlyBootstrapAddons`, this one did not, and the
+ * copy honoured `dominevo.agentOnlyBootstrapAddons`, this one did not, and the
  * hub is the side that actually boots through here.
  */
 
@@ -20,7 +20,7 @@
 export interface ServerBootstrapManifest {
   readonly version?: string
   readonly dependencies?: Readonly<Record<string, string>>
-  readonly camstack?: {
+  readonly dominevo?: {
     readonly agentOnlyBootstrapAddons?: readonly string[]
   }
 }
@@ -31,13 +31,13 @@ export interface ServerBootstrapManifest {
  * infrastructure builtins — storage-provider / settings / logging — without
  * which boot aborts).
  *
- * `camstack.agentOnlyBootstrapAddons` is subtracted. Those addons are declared
+ * `dominevo.agentOnlyBootstrapAddons` is subtracted. Those addons are declared
  * as runtime dependencies so the published `@dominevo/server` closure CARRIES
  * them for agent-role nodes to seed, but they are `execution.placement:
  * 'agent-only'` and the hub must never install them.
  */
 export function selectHubBootstrapPackages(pkg: ServerBootstrapManifest): readonly string[] {
-  const agentOnly = new Set(pkg.camstack?.agentOnlyBootstrapAddons ?? [])
+  const agentOnly = new Set(pkg.dominevo?.agentOnlyBootstrapAddons ?? [])
   return Object.keys(pkg.dependencies ?? {}).filter(
     (name) =>
       !agentOnly.has(name) && (name.startsWith('@dominevo/addon-') || name === '@dominevo/server'),

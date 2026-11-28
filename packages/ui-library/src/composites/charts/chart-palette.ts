@@ -2,7 +2,7 @@
  * The chart family's colours — theme tokens only.
  *
  * Categorical identity comes from the eight `--color-chart-series-*` tokens in
- * `tailwind/camstack-theme.css`, in FIXED order (a blue, b magenta, c yellow,
+ * `tailwind/dominevo-theme.css`, in FIXED order (a blue, b magenta, c yellow,
  * d aqua, e orange, f violet, g green, h red). A series keeps its slot for as
  * long as it is on screen: the caller assigns the index, never the rank, so a
  * filter that hides one series does not repaint the others.

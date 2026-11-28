@@ -40,7 +40,7 @@ function captureLogger(sink: LoggedLine[]): IScopedLogger {
 function makeProvider(lines: LoggedLine[]): DetectionPipelineProvider {
   const provider = new DetectionPipelineProvider(
     { readAddonStore: async () => ({}), writeAddonStore: async () => undefined },
-    '/tmp/camstack-test-models-720-followups',
+    '/tmp/dominevo-test-models-720-followups',
     captureLogger(lines),
   )
   provider['currentEngine'] = resolveDeviceEngine('openvino:gpu')

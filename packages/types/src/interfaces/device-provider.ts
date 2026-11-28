@@ -1,4 +1,4 @@
-import type { CamstackContext } from './context.js'
+import type { DominevoContext } from './context.js'
 import type { ConfigUISchema, FieldProbeResult } from './config-ui.js'
 
 export interface ProviderStatus {
@@ -22,7 +22,7 @@ export interface IDeviceProvider {
   readonly discoveryMode: 'auto' | 'manual' | 'both'
 
   /** The provider's context -- logger, storage, eventBus scoped to this provider */
-  readonly ctx: CamstackContext
+  readonly ctx: DominevoContext
 
   start(): Promise<void>
   stop(): Promise<void>

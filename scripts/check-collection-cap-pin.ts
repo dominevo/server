@@ -114,11 +114,11 @@ function addonEntries(root: string): readonly AddonEntry[] {
   const entries: AddonEntry[] = []
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-    const camstack =
-      typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'camstack') : undefined
+    const dominevo =
+      typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'dominevo') : undefined
     const addons =
-      typeof camstack === 'object' && camstack !== null
-        ? Reflect.get(camstack, 'addons')
+      typeof dominevo === 'object' && dominevo !== null
+        ? Reflect.get(dominevo, 'addons')
         : undefined
     if (Array.isArray(addons)) {
       for (const addon of addons) {

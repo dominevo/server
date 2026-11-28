@@ -152,7 +152,7 @@ function harness(): Harness {
       readAddonStore: async () => ({}),
       writeAddonStore: async () => undefined,
     },
-    '/tmp/camstack-test-models-d657',
+    '/tmp/dominevo-test-models-d657',
     log,
   )
   const failing = new Set<string>()
@@ -540,7 +540,7 @@ describe('fix round 1 — a failed step is dropped by INSTANCE, not by addon id'
       labels: [{ id: 'face', name: 'Face' }],
       preprocessMode: 'letterbox',
       formats: {
-        openvino: { url: 'camstack-local://my-openvino-face.xml', sizeMB: 1 },
+        openvino: { url: 'dominevo-local://my-openvino-face.xml', sizeMB: 1 },
       },
     }
     h.provider['customModels']['byStep'] = new Map([['face-detection', [sibling]]])
@@ -617,7 +617,7 @@ describe('round 2 — the gates judge the catalog MERGED with custom models', ()
     preprocessMode: 'letterbox',
     postprocessor: 'ssd',
     formats: {
-      tflite: { url: 'camstack-local://my-coral-face.tflite', sizeMB: 5 },
+      tflite: { url: 'dominevo-local://my-coral-face.tflite', sizeMB: 5 },
     },
   }
 

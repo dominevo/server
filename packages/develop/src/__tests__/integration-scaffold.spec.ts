@@ -21,13 +21,13 @@ const INTEGRATION_CAPS = [
 ] as const
 
 function makeWorkspace(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'camstack-develop-integration-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-develop-integration-'))
   tmpDirs.push(root)
   fs.mkdirSync(path.join(root, 'packages', 'types', 'src', 'capabilities'), { recursive: true })
   fs.mkdirSync(path.join(root, 'tools', 'build'), { recursive: true })
   fs.writeFileSync(
     path.join(root, 'package.json'),
-    JSON.stringify({ name: 'camstack', private: true, workspaces: ['packages/*'] }),
+    JSON.stringify({ name: 'dominevo', private: true, workspaces: ['packages/*'] }),
     'utf8',
   )
   for (const name of INTEGRATION_CAPS) {
@@ -41,7 +41,7 @@ function makeWorkspace(): string {
 }
 
 interface Manifest {
-  readonly camstack: {
+  readonly dominevo: {
     readonly addons: readonly {
       readonly integrationRole?: string
       readonly instanceMode?: string
@@ -112,7 +112,7 @@ describe('scaffold teaches the scoped settings API (D986)', () => {
 describe('scaffold device-integration', () => {
   it('declares role devices, the instance caps, and validates', () => {
     const { root, manifest, sources } = scaffold('device-integration')
-    const entry = manifest.camstack.addons[0]
+    const entry = manifest.dominevo.addons[0]
     expect(entry?.integrationRole).toBe('devices')
     expect(entry?.instanceMode).toBe('multiple')
     expect(entry?.capabilities.map((c) => c.name)).toEqual([
@@ -146,7 +146,7 @@ describe('scaffold device-integration', () => {
 describe('scaffold service-integration', () => {
   it('declares role services with a typed connection, a secret and a test', () => {
     const { root, manifest, sources } = scaffold('service-integration')
-    const entry = manifest.camstack.addons[0]
+    const entry = manifest.dominevo.addons[0]
     expect(entry?.integrationRole).toBe('services')
     expect(entry?.capabilities.map((c) => c.name)).toEqual(['integration-instances'])
     expect(validateAddon(root, 'probe-thing').ok).toBe(true)
@@ -162,7 +162,7 @@ describe('scaffold service-integration', () => {
 describe('scaffold exporter', () => {
   it('declares device-export + integration-instances, multiple, minted ids, action button', () => {
     const { root, manifest, sources } = scaffold('exporter')
-    const entry = manifest.camstack.addons[0]
+    const entry = manifest.dominevo.addons[0]
     expect(entry?.instanceMode).toBe('multiple')
     expect(entry?.capabilities.map((c) => c.name)).toEqual([
       'device-export',

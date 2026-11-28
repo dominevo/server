@@ -20,7 +20,7 @@ const material = {
 
 describe('registerShcClient', () => {
   it('generates a real self-signed certificate', () => {
-    const generated = generateSelfSignedRegistrationMaterial('oss_camstack')
+    const generated = generateSelfSignedRegistrationMaterial('oss_dominevo')
     expect(generated.certificatePem).toContain('BEGIN CERTIFICATE')
     expect(generated.certificatePem).not.toContain('CERTIFICATE REQUEST')
     expect(privateKeyParses(generated.privateKeyPem)).toBe(true)
@@ -38,7 +38,7 @@ describe('registerShcClient', () => {
         headers: ShcRegistrationHeaders,
       ): Promise<ShcRegistrationPostResult> => {
         expect(body['@type']).toBe('client')
-        expect(body.name).toBe('oss_CamStack_Binding')
+        expect(body.name).toBe('oss_Dominevo_Binding')
         expect(body.primaryRole).toBe('ROLE_RESTRICTED_CLIENT')
         expect(body.certificate).toBe(
           '-----BEGIN CERTIFICATE-----\rMIIB\r-----END CERTIFICATE-----',

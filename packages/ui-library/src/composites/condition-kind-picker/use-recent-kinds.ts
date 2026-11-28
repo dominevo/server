@@ -2,7 +2,7 @@ import { AUTOMATION_LEAF_KINDS, type AutomationLeafKind } from '@dominevo/types'
 import { useCallback, useState } from 'react'
 import { rememberRecentKind } from './condition-kind-picker-model'
 
-const STORAGE_PREFIX = 'camstack.conditionKindPicker.recent.'
+const STORAGE_PREFIX = 'dominevo.conditionKindPicker.recent.'
 
 function isKind(value: unknown): value is AutomationLeafKind {
   return AUTOMATION_LEAF_KINDS.some((kind) => kind === value)

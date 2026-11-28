@@ -2,8 +2,8 @@
 classes, crowd boxes as don't care, AP50-95 below AP50."""
 import json
 
-from camstack_eval.dataset import load_coco, load_pseudo_gt
-from camstack_eval.metrics import Detection, average_precision, average_precision_coco
+from dominevo_eval.dataset import load_coco, load_pseudo_gt
+from dominevo_eval.metrics import Detection, average_precision, average_precision_coco
 
 
 def write_coco(tmp_path):
@@ -50,7 +50,7 @@ def test_ap5095_rewards_a_tight_box_more_than_a_loose_one(tmp_path):
 
 def test_a_pseudo_gt_file_loads_positives_and_dont_care(tmp_path):
     (tmp_path / "pgt.json").write_text(json.dumps({
-        "schema": "camstack.pseudo-gt/v1",
+        "schema": "dominevo.pseudo-gt/v1",
         "frames": [{"file": "f.jpg", "deviceId": 101, "night": True,
                     "boxes": [{"cls": "person", "bbox": [0.1, 0.1, 0.2, 0.3]}],
                     "dontCare": [{"cls": "animal", "bbox": [0.5, 0.5, 0.1, 0.1]}]}],

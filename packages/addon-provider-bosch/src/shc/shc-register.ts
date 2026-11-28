@@ -124,7 +124,7 @@ export async function registerShcClient(
     throw new Error(SHC_PASSWORD_MISSING_ERROR)
   }
   const clientId = `oss_${randomUUID().replaceAll('-', '').slice(0, 12)}`
-  const clientName = deps.name?.trim() || 'oss_CamStack_Binding'
+  const clientName = deps.name?.trim() || 'oss_Dominevo_Binding'
   const generateMaterial = deps.generateMaterial ?? generateSelfSignedRegistrationMaterial
   const { privateKeyPem, certificatePem } = generateMaterial(clientId)
   const post = deps.post ?? defaultPost

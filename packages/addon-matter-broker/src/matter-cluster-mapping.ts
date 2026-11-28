@@ -187,7 +187,7 @@ export interface MatterEndpointMapping {
  * Pure + total: an endpoint with no recognised cluster maps to a Generic device
  * with no caps (the adoption layer skips empty endpoints).
  */
-export function mapMatterEndpointToCamStack(
+export function mapMatterEndpointToDominevo(
   presentClusterIds: readonly number[],
   hints?: MatterEndpointHints,
 ): MatterEndpointMapping {

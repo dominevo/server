@@ -148,7 +148,7 @@ export async function emailImagesFor(
     const room = EMAIL_IMAGE_MAX_TOTAL_BYTES - used
     const held = await holdImage(attachment, room, fetchAttachment, deps.logger, deviceId)
     if (held === undefined) continue
-    const contentId = `camstack-image-${out.length + 1}`
+    const contentId = `dominevo-image-${out.length + 1}`
     const offered = await offerImage(held, placement, contentId, deviceId, deps)
     if (offered === undefined) continue
     used += held.bytes.byteLength

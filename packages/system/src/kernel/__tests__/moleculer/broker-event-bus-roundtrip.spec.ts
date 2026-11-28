@@ -1,11 +1,11 @@
 /**
- * Broker event-bus round-trip — worker emit → hub via `camstack.evt.*` broadcast.
+ * Broker event-bus round-trip — worker emit → hub via `dominevo.evt.*` broadcast.
  *
  * The benchmark addon (and every other forkable addon) runs in a child
  * process. When it calls `this.ctx.eventBus.emit(event)`, the scoped
  * bus is the broker-backed implementation from
  * `createAddonContext` → `createBrokerEventBus`. That bus calls
- * `broker.broadcast('camstack.evt.<category>', event)` — one Moleculer
+ * `broker.broadcast('dominevo.evt.<category>', event)` — one Moleculer
  * event per category that reaches every broker's `$event-bus` service
  * wildcard handler. The legacy `broker.call('$hub.event', …)` path was
  * removed as redundant.
@@ -49,7 +49,7 @@ async function waitFor<T>(fn: () => T | undefined, timeout = 2000): Promise<T> {
   throw new Error(`waitFor timed out after ${timeout}ms`)
 }
 
-describe('broker event-bus round-trip — worker emit → hub via camstack.evt.* broadcast', () => {
+describe('broker event-bus round-trip — worker emit → hub via dominevo.evt.* broadcast', () => {
   let hubBroker: ServiceBroker
   let workerBroker: ServiceBroker
   let receivedEvents: SystemEvent[]
@@ -75,7 +75,7 @@ describe('broker event-bus round-trip — worker emit → hub via camstack.evt.*
     )
 
     // Register `$event-bus` on both brokers BEFORE start so the Moleculer
-    // handshake propagates the `camstack.evt.**` subscription. The hub
+    // handshake propagates the `dominevo.evt.**` subscription. The hub
     // subscriber captures every event that reaches the hub via the cluster
     // broadcast — this is the only transport after the `$hub.event` removal.
     registerEventBusService(hubBroker)

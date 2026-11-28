@@ -1,7 +1,7 @@
 /**
- * The `camstack-afm` stdio protocol, TS side: one JSON object per line, every
+ * The `dominevo-afm` stdio protocol, TS side: one JSON object per line, every
  * reply echoes the request `id`. The Swift source is
- * `native/afm/camstack-afm.swift`; the two must be edited together.
+ * `native/afm/dominevo-afm.swift`; the two must be edited together.
  *
  * Replies are EXTERNAL data — a helper built from another revision, or one
  * that printed something unexpected, must be refused by a schema here rather

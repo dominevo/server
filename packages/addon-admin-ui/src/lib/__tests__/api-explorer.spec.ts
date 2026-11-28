@@ -134,20 +134,20 @@ describe('parseInputText', () => {
 })
 
 describe('buildCurl', () => {
-  const hubBase = 'https://hub.example.com/camstack'
+  const hubBase = 'https://hub.example.com/dominevo'
 
   it('a query is a GET with the input in the superjson envelope', () => {
     const curl = buildCurl({ hubBase, path: 'addons.list', kind: 'query', input: { a: 1 } })
     expect(curl).toContain('-H "Authorization: Bearer $DOMINEVO_API_TOKEN"')
     expect(curl).toContain(
-      `'https://hub.example.com/camstack/trpc/addons.list?input=${encodeURIComponent('{"json":{"a":1}}')}'`,
+      `'https://hub.example.com/dominevo/trpc/addons.list?input=${encodeURIComponent('{"json":{"a":1}}')}'`,
     )
     expect(curl).not.toContain('-X POST')
   })
 
   it('a query without input has no ?input', () => {
     expect(buildCurl({ hubBase, path: 'system.info', kind: 'query', input: undefined })).toContain(
-      `'https://hub.example.com/camstack/trpc/system.info'`,
+      `'https://hub.example.com/dominevo/trpc/system.info'`,
     )
   })
 
@@ -155,7 +155,7 @@ describe('buildCurl', () => {
     const curl = buildCurl({ hubBase, path: 'x.set', kind: 'mutation', input: { name: "it's" } })
     expect(curl).toContain('-X POST')
     expect(curl).toContain(`--data '{"json":{"name":"it'\\''s"}}'`)
-    expect(curl).toContain(`'https://hub.example.com/camstack/trpc/x.set'`)
+    expect(curl).toContain(`'https://hub.example.com/dominevo/trpc/x.set'`)
   })
 })
 

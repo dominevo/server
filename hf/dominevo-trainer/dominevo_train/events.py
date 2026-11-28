@@ -1,4 +1,4 @@
-"""``CAMSTACK_EVENT {json}`` progress lines on stdout.
+"""``DOMINEVO_EVENT {json}`` progress lines on stdout.
 
 The hub reads the provider's log and parses these lines; it never needs to
 understand anything else the container prints. Every event carries ``v`` (the
@@ -12,7 +12,7 @@ import sys
 import time
 from typing import Any, Callable, Optional, TextIO
 
-PREFIX = "CAMSTACK_EVENT "
+PREFIX = "DOMINEVO_EVENT "
 EVENT_VERSION = 1
 
 STAGES = ("prepare", "replay", "train", "export", "eval", "package")

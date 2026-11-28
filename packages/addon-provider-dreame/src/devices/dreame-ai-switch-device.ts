@@ -13,7 +13,7 @@ const CAP_NAME = 'switch'
 const COLD: SwitchStatus = { on: false, lastChangedAt: 0 }
 
 /**
- * The AI-obstacle features camstack can surface as a Switch child. A const tuple
+ * The AI-obstacle features dominevo can surface as a Switch child. A const tuple
  * (not a free string) so the persisted `aiFeature` validates to a real
  * {@link DreameAiFeature} with no cast — and the library getter/setter accept it
  * directly. Mirror of nodedreame's `DreameAiFeature` union; `satisfies` rejects

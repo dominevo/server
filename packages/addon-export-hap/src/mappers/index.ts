@@ -1,5 +1,5 @@
 /**
- * Mapper registry — picks the concrete orchestrator for a camstack device.
+ * Mapper registry — picks the concrete orchestrator for a dominevo device.
  *
  * Two kinds, and the split is by ACCESSORY SHAPE, not by feature:
  *

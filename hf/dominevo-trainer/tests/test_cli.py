@@ -3,16 +3,16 @@ from __future__ import annotations
 import io
 import json
 
-from camstack_train.cli import main
-from camstack_train.events import Emitter
-from camstack_train.run import Deps
+from dominevo_train.cli import main
+from dominevo_train.events import Emitter
+from dominevo_train.run import Deps
 
 from .conftest import frame, subject
 from .fakes import FakeToolchain, detector_factory, fake_fetch, fake_trainer
 
 
 def test_bad_spec_exits_64_with_a_failed_result(tmp_path, job_dict):
-    job_dict["schema"] = "camstack.training/v0"
+    job_dict["schema"] = "dominevo.training/v0"
     (tmp_path / "job.json").write_text(json.dumps(job_dict))
     buf = io.StringIO()
     code = main(["run", "--job", str(tmp_path / "job.json"), "--dataset", str(tmp_path / "d.tar"),

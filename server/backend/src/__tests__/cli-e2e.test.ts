@@ -127,7 +127,7 @@ describe('CLI E2E', () => {
   )
 
   it.skipIf(!CLI_EXISTS)(
-    'camstack info prints version and platform',
+    'dominevo info prints version and platform',
     async () => {
       const output = await new Promise<string>((resolve, reject) => {
         let stdout = ''
@@ -141,7 +141,7 @@ describe('CLI E2E', () => {
         })
       })
 
-      expect(output).toContain('camstack v')
+      expect(output).toContain('dominevo v')
       expect(output).toContain('Platform:')
       expect(output).toContain('Node.js:')
     },

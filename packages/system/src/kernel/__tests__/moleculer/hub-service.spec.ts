@@ -17,9 +17,9 @@ describe('$hub service', () => {
     if (hub) await hub.stop()
   })
 
-  it('receives events from agents via camstack.evt.* broadcast', async () => {
+  it('receives events from agents via dominevo.evt.* broadcast', async () => {
     // Events flow via one Moleculer event per category —
-    // `broker.broadcast('camstack.evt.<category>', ...)`. Install the
+    // `broker.broadcast('dominevo.evt.<category>', ...)`. Install the
     // `$event-bus` service + a wildcard subscriber so the hub captures
     // every event seen on the channel.
     hub = new ServiceBroker({ nodeID: 'hub', transporter: 'Fake', logger: false })

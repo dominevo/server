@@ -44,7 +44,7 @@ function createHubService(deps: HubServiceDeps): ServiceSchema {
   return {
     name: '$hub',
     // `$hub.event` was removed — remote events now reach the hub exclusively
-    // through the `$event-bus` service via per-category `camstack.evt.<category>` broadcasts
+    // through the `$event-bus` service via per-category `dominevo.evt.<category>` broadcasts
     // (see `addon-context-factory.ts`).
     actions: {
       getAddonConfig: {

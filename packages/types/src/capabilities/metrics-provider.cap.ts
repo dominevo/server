@@ -124,14 +124,14 @@ const AddonInstanceSchema = z.object({
 
 // ── Process tree snapshot ───────────────────────────────────────────
 //
-// Each entry describes one OS process on the node that looks camstack-
+// Each entry describes one OS process on the node that looks dominevo-
 // related. Classification is IDENTITY-driven — who the process is, never
 // what its ancestry looks like:
 //
 //   root    — the current node's own pid (process.pid). Never killable.
 //   managed — forked addon worker registered in `$process.list`. The ONLY
 //             killable class: the cluster spawned it and will respawn it.
-//   system  — every other camstack-shaped process on the machine. The node
+//   system  — every other dominevo-shaped process on the machine. The node
 //             did not spawn it and cannot name it — a container's `tini` at
 //             pid 1, the operator's desktop app, a foreign tree. Never
 //             killable.
@@ -230,7 +230,7 @@ const ContainerMemorySnapshotSchema = z.object({
    * component of `currentBytes` and must not be subtracted from it; it says
    * what put the shmem there, where `shmemBytes` only says how much.
    *
-   * `null` wherever debugfs is not mounted — which is inside every camstack
+   * `null` wherever debugfs is not mounted — which is inside every dominevo
    * container today — and on any node with no Intel GPU.
    */
   gpuShmemBytes: z.number().nullable(),
@@ -425,7 +425,7 @@ export const metricsProviderCapability = {
      */
     getAddonStats: method(z.object({ addonId: z.string() }), PidResourceStatsSchema.nullable()),
     /**
-     * Snapshot of every camstack-related process on this node with a
+     * Snapshot of every dominevo-related process on this node with a
      * root/managed/system classification. Powers the Cluster → Agent →
      * Processes tab: cross-references `$process.list` against a `ps` scan so
      * per-addon CPU and RSS can be attributed, and so a process the cluster

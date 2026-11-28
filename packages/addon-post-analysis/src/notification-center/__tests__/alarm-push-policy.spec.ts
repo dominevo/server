@@ -193,7 +193,7 @@ async function makeHarness(policy: Policy = {}): Promise<Harness> {
     },
     mintActionUrl: async ({ id, expMs }) =>
       buildActionUrl({
-        baseUrl: 'https://camstack.example.top',
+        baseUrl: 'https://dominevo.example.top',
         routePrefix: '/addon/pipeline-analytics/nc-action',
         id,
         secret: 'secret',

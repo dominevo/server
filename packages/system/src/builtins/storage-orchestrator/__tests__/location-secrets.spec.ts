@@ -101,7 +101,7 @@ describe('redaction on the way out', () => {
     const out = redactLocationConfig(
       {
         host: 'nas.local',
-        username: 'camstack',
+        username: 'dominevo',
         password: 'hunter2',
         privateKey: '-----BEGIN OPENSSH PRIVATE KEY-----',
         basePath: '/srv/backups',

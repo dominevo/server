@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { ICamstackAddon, AddonDeclaration, AddonContext } from '@dominevo/types'
+import type { IDominevoAddon, AddonDeclaration, AddonContext } from '@dominevo/types'
 import { AddonLoader } from '../src/kernel/addon-loader'
 import { AddonEngineManager } from '../src/kernel/addon-engine-manager'
 
 // --- Mock addon class ---
-class MockAddon implements ICamstackAddon {
+class MockAddon implements IDominevoAddon {
   readonly id = 'mock-addon'
   readonly manifest: AddonDeclaration = {
     id: 'mock-addon',

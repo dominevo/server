@@ -42,7 +42,7 @@ export function newMailboxBody(name: string): MailboxBody {
     bindHost: defaults.bindHost,
     domain: defaults.domain,
     requireAuth: defaults.requireAuth,
-    username: `camstack-${randomBytes(4).toString('hex')}`,
+    username: `dominevo-${randomBytes(4).toString('hex')}`,
     password: randomBytes(18).toString('base64url'),
     starttls: defaults.starttls,
     maxMessageBytes: defaults.maxMessageBytes,

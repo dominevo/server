@@ -36,22 +36,22 @@ export default async function deployExecutor(
   const projectRoot = path.resolve(context.root, projectConfig.root)
 
   // Quick sanity check: the project must be a packable addon (have a
-  // package.json + a `camstack.addons` manifest). Surfacing this here
+  // package.json + a `dominevo.addons` manifest). Surfacing this here
   // beats a confusing `npm pack` error later.
   const pkgJsonPath = path.join(projectRoot, 'package.json')
   if (!fs.existsSync(pkgJsonPath)) {
     throw new Error(`deploy executor: no package.json at ${projectRoot}`)
   }
   const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as {
-    camstack?: { addons?: unknown[] }
+    dominevo?: { addons?: unknown[] }
   }
   if (
-    !pkgJson.camstack?.addons ||
-    !Array.isArray(pkgJson.camstack.addons) ||
-    pkgJson.camstack.addons.length === 0
+    !pkgJson.dominevo?.addons ||
+    !Array.isArray(pkgJson.dominevo.addons) ||
+    pkgJson.dominevo.addons.length === 0
   ) {
     throw new Error(
-      `deploy executor: ${projectName} doesn't declare any addons in package.json (no \`camstack.addons\` array). ` +
+      `deploy executor: ${projectName} doesn't declare any addons in package.json (no \`dominevo.addons\` array). ` +
         `This executor is only meaningful for runtime addon packages.`,
     )
   }

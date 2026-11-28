@@ -98,7 +98,7 @@ export default defineFixtures({
     'deviceCredentials.getDeviceCertificateSettings': { selfEnrollment: 'allowed' },
     'deviceCredentials.getDeviceCaStatus': {
       state: 'ready',
-      subject: 'CN=CamStack Device CA',
+      subject: 'CN=Dominevo Device CA',
       fingerprintSha256: HASH('device-ca'),
       validTo: 'Oct 9 09:30:00 2036 GMT',
     },
@@ -177,7 +177,7 @@ export default defineFixtures({
     'certificates.getMeshCertificates': {
       ca: {
         state: 'ready',
-        subject: 'CN=CamStack Mesh CA',
+        subject: 'CN=Dominevo Mesh CA',
         fingerprintSha256: HASH('mesh-ca'),
         validTo: 'Oct 9 09:30:00 2035 GMT',
       },
