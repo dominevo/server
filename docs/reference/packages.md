@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.1 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.2 | the update itself | — |
 
 ## Framework (4)
 
@@ -33,7 +33,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.1 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.2 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
 | `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.1 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.1 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.1 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
@@ -93,7 +93,7 @@ Build, dev and CLI packages. Not loaded at runtime.
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `dominevo` | `packages/cli` | 0.1.1 | npm, standalone tool | CLI tool for managing and running Dominevo server |
+| `dominevo` | `packages/cli` | 0.1.2 | npm, standalone tool | CLI tool for managing and running Dominevo server |
 | `@dominevo/desktop` | `packages/desktop` | _private_ | not published (private) | Dominevo — single desktop app (hub or agent, chosen at first run) |
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.1 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
 ### Changed
 
 - Creating a record (for example a storage location) now sends the form values with the create, so providers that need a field to create no longer refuse with 'pick a provider'

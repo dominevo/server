@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
 ### Added
 
 - Add the one-shot migrate_from_camstack MCP tool (setup toolset): inventory, apply and checklist for moving a node's persisted state to the Dominevo names
