@@ -2625,7 +2625,7 @@
           "name": "onControlChannel",
           "type": "(channel: RTCDataChannel) => void",
           "optional": true,
-          "doc": "Optional control data-channel hook (client-offer mode only). When provided, the player opens a `camstack-control` `RTCDataChannel` on the Pe"
+          "doc": "Optional control data-channel hook (client-offer mode only). When provided, the player opens a `dominevo-control` `RTCDataChannel` on the Pe"
         },
         {
           "name": "onVideoElement",
@@ -15826,7 +15826,7 @@
       "kind": "component",
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/recorded-playback.tsx",
-      "summary": "RecordedPlayback — shared context wiring the hero player's `camstack-control` RTCDataChannel to the Recording timeline (R9)."
+      "summary": "RecordedPlayback — shared context wiring the hero player's `dominevo-control` RTCDataChannel to the Recording timeline (R9)."
     },
     {
       "name": "RecordEntriesPanel",
@@ -21932,7 +21932,7 @@
       "kind": "hook",
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/recorded-playback.tsx",
-      "summary": "RecordedPlayback — shared context wiring the hero player's `camstack-control` RTCDataChannel to the Recording timeline (R9)."
+      "summary": "RecordedPlayback — shared context wiring the hero player's `dominevo-control` RTCDataChannel to the Recording timeline (R9)."
     },
     {
       "name": "useRegisteredHotkeys",

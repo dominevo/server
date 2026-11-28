@@ -20,15 +20,22 @@
  * rule would otherwise reach. The inventory is `scripts/rename/LAYER2.md`;
  * the tail of every run prints how much of each layer-2 identifier is left.
  *
+ * `--layer 2` runs the second pass (see `LAYER2.md`): every persisted and on-the-wire
+ * name, the manifest key, code identifiers and the file names, with no fallback to
+ * the old names. Its rules are `LAYER2_RULES`; `renameFiles` moves the tracked paths.
+ *
  * Never touched: CHANGELOG history, package-lock.json (regenerate it with
  * `npm install --package-lock-only --ignore-scripts`), the bundled viewer
  * assets (regenerated from the viewer), and this directory.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const DRY_RUN = process.argv.includes('--dry-run')
+const LAYER2 = process.argv.includes('--layer')
+  ? process.argv[process.argv.indexOf('--layer') + 1] === '2'
+  : false
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 
 /** The version every workspace package starts again from. */
@@ -47,6 +54,23 @@ const EXCLUDED: readonly RegExp[] = [
   /^packages\/addon-pipeline-orchestrator\/assets\/viewer\//,
   /^scripts\/rename\//,
   /^\.git\//,
+]
+
+/** Paths layer 2 leaves alone: history, the operator tooling and the guards that NAME the old names. */
+const EXCLUDED_L2: readonly RegExp[] = [
+  /^\.claude\//,
+  /^\.cursor\//,
+  /^\.mcp\.json$/,
+  /^\.gitmodules$/,
+  /^camstack$/,
+  /^docs\/decisions\//,
+  /^docs\/design\//,
+  /^scripts\/check-no-camstack\.ts$/,
+  /^scripts\/check-npm-orphan-packages\.ts$/,
+  /^scripts\/check-viewer-pin-resolves\.ts$/,
+  /^scripts\/__tests__\/check-no-camstack\.spec\.ts$/,
+  /^scripts\/check-no-legacy-product-env\.ts$/,
+  /^scripts\/__tests__\/check-no-legacy-product-env\.spec\.ts$/,
 ]
 
 /**
@@ -123,6 +147,64 @@ const TEXT_RULES: readonly TextRule[] = [
   },
 ]
 
+/** Layer 2: what stays `camstack` on purpose — the viewer submodule path and an external domain. */
+const PROTECTED_L2: readonly RegExp[] = [
+  /camstack\.zentik\.app/g, //                                                      DNS owned outside the repo
+  // The viewer submodule path: `camstack/src/…`, a bare `camstack/` glob or prefix. Not the hub mount
+  // (`/viewer/camstack/`, `/api/camstack/`), not an MQTT topic (`camstack/${key}`), not a repo slug.
+  /(?<![A-Za-z0-9_@.-])(?<!viewer\/)(?<!api\/)camstack\/(?![A-Za-z0-9_${-])(?!(?:server|addon-x|addon-examples|docs|viewer|unraid-templates|proxmox|camstack-server)\b)/g,
+  /(?<![A-Za-z0-9_@.-])(?<!viewer\/)(?<!api\/)camstack\/(?=(?:src|srcV2|embed|node_modules|README\.md|scripts|package\.json|locales|app)(?![A-Za-z0-9_-]))/g,
+  /\bcd camstack(?![A-Za-z0-9_/-])/g,
+  /--init camstack(?![A-Za-z0-9_/-])/g,
+  /`camstack` submodule/g,
+  /\bjoin\((?:ROOT|root), 'camstack'\)/g, //                                         the submodule dir, joined onto the root
+  /\['ls-tree', ref, 'camstack'\]/g,
+  /\['add', 'camstack', /g,
+  /'\^camstack\$|\^camstack\$/g, //                                                the gitlink path in a hook's grep
+  /(?<='coverage',\n  )'camstack',/g, //                                              run-heavy-specs SKIP_DIRS
+]
+
+/** Layer 2, ordered: the specific identities first, then the product word in every casing. */
+const LAYER2_RULES: readonly TextRule[] = [
+  {
+    id: 'L2 bundle id: com.apocaliss92.camstack.dev → app.dominevo.viewer.dev',
+    pattern: /com\.apocaliss92\.camstack\.dev(?![A-Za-z0-9_-])/g,
+    replace: 'app.dominevo.viewer.dev',
+  },
+  {
+    id: 'L2 bundle id: com.apocaliss92.camstack → app.dominevo.viewer',
+    pattern: /com\.apocaliss92\.camstack(?![A-Za-z0-9_-])/g,
+    replace: 'app.dominevo.viewer',
+  },
+  {
+    id: 'L2 bundle id: com.camstack.viewer → app.dominevo.viewer',
+    pattern: /com\.camstack\.viewer(?![A-Za-z0-9_-])/g,
+    replace: 'app.dominevo.viewer',
+  },
+  {
+    id: 'L2 bundle id: com.camstack.app → app.dominevo.desktop',
+    pattern: /com\.camstack\.app(?![A-Za-z0-9_-])/g,
+    replace: 'app.dominevo.desktop',
+  },
+  {
+    id: 'L2 docs domain: camstack-docs.zentik.app → dominevo.app/docs',
+    pattern: /camstack-docs\.zentik\.app/g,
+    replace: 'dominevo.app/docs',
+  },
+  { id: 'L2 casing: CAMSTACK → DOMINEVO', pattern: /CAMSTACK/g, replace: 'DOMINEVO' },
+  { id: 'L2 casing: CamStack / Camstack → Dominevo', pattern: /Cam[sS]tack/g, replace: 'Dominevo' },
+  { id: 'L2 casing: camStack → dominevo', pattern: /camStack/g, replace: 'dominevo' },
+  { id: 'L2 casing: camstack → dominevo', pattern: /camstack/g, replace: 'dominevo' },
+]
+
+/** `a/b/camstack-x/CamStack` → the renamed path, or the same path when nothing changes. */
+function renamedPath(file: string): string {
+  return file
+    .replace(/CAMSTACK/g, 'DOMINEVO')
+    .replace(/Cam[sS]tack/g, 'Dominevo')
+    .replace(/camstack/g, 'dominevo')
+}
+
 /** A line a package.json rule rewrites, keyed by the rule that made the change. */
 interface JsonEdit {
   readonly id: string
@@ -141,6 +223,7 @@ function bump(rule: string, file: string, n: number): void {
 }
 
 function isExcluded(file: string): boolean {
+  if (LAYER2 && EXCLUDED_L2.some((re) => re.test(file))) return true
   return EXCLUDED.some((re) => re.test(file))
 }
 
@@ -175,13 +258,14 @@ function readText(file: string): string | undefined {
 function applyTextRules(file: string, input: string): string {
   const parked: string[] = []
   let text = input
-  for (const guard of PROTECTED) {
+  const guards = LAYER2 ? PROTECTED_L2 : PROTECTED
+  for (const guard of guards) {
     text = text.replace(guard, (m) => {
       parked.push(m)
       return `\uE000L2-${parked.length - 1}\uE000`
     })
   }
-  for (const rule of TEXT_RULES) {
+  for (const rule of LAYER2 ? LAYER2_RULES : TEXT_RULES) {
     let n = 0
     text = text.replace(rule.pattern, (...args: unknown[]) => {
       n += 1
@@ -326,8 +410,28 @@ const LAYER2_PROBES: ReadonlyArray<readonly [string, RegExp]> = [
   ['huggingface camstack org', /huggingface\.co\/camstack|hf\/camstack|camstack\/camstack-models/g],
 ]
 
+function renameTrackedFiles(files: readonly string[]): number {
+  let moved = 0
+  for (const file of files) {
+    if (isExcluded(file)) continue
+    const target = renamedPath(file)
+    if (target === file) continue
+    moved += 1
+    bump('L2 file name: camstack → dominevo', file, 1)
+    if (DRY_RUN) continue
+    mkdirSync(path.dirname(path.join(ROOT, target)), { recursive: true })
+    execFileSync('git', ['mv', file, target], { cwd: ROOT })
+  }
+  return moved
+}
+
 function main(): void {
-  const files = trackedFiles().filter((f) => !isExcluded(f))
+  if (LAYER2) {
+    const moved = renameTrackedFiles(trackedFiles())
+    console.log(`layer 2: ${moved} tracked paths renamed`)
+  }
+  const all = trackedFiles()
+  const files = all.filter((f) => !isExcluded(f))
   let changed = 0
   const remaining = new Map<string, number>()
 
@@ -335,10 +439,10 @@ function main(): void {
     const original = readText(file)
     if (original === undefined) continue
     let next = original
-    if (file.endsWith('package.json') && isWorkspacePackageJson(file)) {
+    if (!LAYER2 && file.endsWith('package.json') && isWorkspacePackageJson(file)) {
       next = rewritePackageJson(file, next)
     }
-    next = rewriteSidecarJson(file, next)
+    if (!LAYER2) next = rewriteSidecarJson(file, next)
     next = applyTextRules(file, next)
     if (next !== original) {
       changed += 1

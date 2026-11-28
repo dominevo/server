@@ -7,6 +7,14 @@ nodes**: renaming one of these is a coordinated change across a live cluster
 not rewritten. Counts are what remains after the codemod; run
 `npx tsx scripts/rename/dominevo.ts --dry-run` to see them again.
 
+> **DONE 2026-11-28 (planning#757).** Every row below was renamed by
+> `npx tsx scripts/rename/dominevo.ts --layer 2` with no fallback to the old
+> name; a running node migrates through the separate migration tool.
+> `scripts/check-no-camstack.ts` keeps the old name out. What stays, on purpose:
+> the viewer submodule path `camstack/` (renamed with the viewer repo), the
+> external domain `camstack.zentik.app`, the operator tooling (`.claude/`,
+> `.cursor/`, `.mcp.json`), decision/design history and released changelog entries.
+
 | Identifier | Where it lives | Persisted / on the wire where | Proposed new name | Count |
 | --- | --- | --- | --- | --- |
 | `CAMSTACK_*` env vars (`CAMSTACK_ROLE`, `CAMSTACK_DATA`, `CAMSTACK_RUNNER_ID`, `CAMSTACK_PARENT_NODE_ID` …) | server, system, agent, desktop, Dockerfile, CI | container contract (Unraid templates, Proxmox script, Compose), runner fork env | `DOMINEVO_*` | 1927 |
