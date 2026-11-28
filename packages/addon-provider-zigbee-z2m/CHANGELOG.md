@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Zigbee2MQTT integration shows an icon on the Integrations page
+
 ## [0.1.0] - 2026-11-28
 
 ### Changed

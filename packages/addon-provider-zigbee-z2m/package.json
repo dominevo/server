@@ -23,6 +23,8 @@
       {
         "id": "provider-zigbee-z2m",
         "integrationRole": "devices",
+        "icon": "assets/icon.svg",
+        "color": "#f2a23a",
         "instanceMode": "multiple",
         "mode": "account",
         "category": "providers",
@@ -54,6 +56,7 @@
   },
   "files": [
     "dist",
+    "assets",
     "README.md",
     "CHANGELOG.md"
   ],
