@@ -6,10 +6,10 @@ date: 2026-10-13
 supersedes:
 applies-to:
   - packages/develop/skills/**
-  - .claude/skills/camstack-addon/SKILL.md
-  - .claude/skills/camstack-capability/SKILL.md
-  - .claude/skills/camstack-secrets/SKILL.md
-  - .claude/skills/camstack-docs/SKILL.md
+  - .claude/skills/dominevo-addon/SKILL.md
+  - .claude/skills/dominevo-capability/SKILL.md
+  - .claude/skills/dominevo-secrets/SKILL.md
+  - .claude/skills/dominevo-docs/SKILL.md
   - scripts/check-skill-pack-sync.ts
 ---
 

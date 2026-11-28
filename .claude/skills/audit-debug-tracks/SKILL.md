@@ -28,7 +28,7 @@ live — otherwise reason from the persisted record and say UNKNOWN.
 
 Do not open the SQLite DB with `sqlite3`. Doing so via `/mnt/user` corrupted
 production on 2026-08-19. tRPC or the nightly tars in
-`/mnt/cache/appdata/camstack/backups/`, nothing else.
+`/mnt/cache/appdata/dominevo/backups/`, nothing else.
 
 ## 2. Get the marked set, and analyse it — two calls
 
@@ -276,7 +276,7 @@ Not a method — a field, and then the train. In order:
 3. `npm run codegen` — the cap routers are generated.
 4. Ship it: a `*.cap.ts` change is a **framework** change. It reaches a node only
    inside a published `@dominevo/server` (D16) — an addon `dominevo deploy`
-   cannot expose it. See `camstack-hub-image-deploy`.
+   cannot expose it. See `dominevo-hub-image-deploy`.
 5. Consider `.strict()` on `TrackFlagsPatchSchema` in the same change, so the
    next caller's typo is a 400 instead of an invisible no-op.
 
