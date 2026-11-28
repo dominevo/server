@@ -6,6 +6,9 @@ export default defineConfig({
   target: 'node18',
   outDir: 'dist',
   clean: true,
+  // Keep the `node:` prefix: `node:sqlite` exists only under it, so stripping it emits a bare
+  // `sqlite` import that npm cannot resolve (the published 0.1.2 failed to start that way).
+  removeNodeProtocol: false,
   banner: {
     js: '#!/usr/bin/env node',
   },
