@@ -9,7 +9,10 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { trpc } from '../../trpc-react'
-import { useCapabilityPresence, type CapabilityPresence } from '../../hooks/use-capability-presence'
+import {
+  classifyDeviceNativePresence,
+  type CapabilityPresence,
+} from '../../hooks/use-capability-presence'
 import { collectMeshNetworks, type MeshNetwork } from './device-mesh-model'
 
 export const DEVICE_MESH_CAP = 'device-mesh'
@@ -30,12 +33,13 @@ export interface MeshNetworksResult {
 }
 
 export function useMeshNetworks(): MeshNetworksResult {
-  const presence = useCapabilityPresence(DEVICE_MESH_CAP)
   const utils = trpc.useUtils()
   const search = trpc.deviceManager.search.useQuery(
     { requires: { caps: [DEVICE_MESH_CAP] }, limit: SEARCH_LIMIT },
-    { enabled: presence === 'present', staleTime: TOPOLOGY_STALE_MS, refetchOnWindowFocus: true },
+    { staleTime: TOPOLOGY_STALE_MS, refetchOnWindowFocus: true },
   )
+  // Device-native: the registry row never lists a provider, the devices do.
+  const presence = classifyDeviceNativePresence({ status: search.status, data: search.data })
   const deviceIds = (search.data?.items ?? []).filter((i) => i.compatible).map((i) => i.id)
   const networks = useQuery({
     queryKey: ['device-mesh', 'networks', deviceIds.join(',')],

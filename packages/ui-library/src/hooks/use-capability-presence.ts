@@ -80,6 +80,29 @@ export function useCapabilityPresence(capabilityName: string): CapabilityPresenc
   return classifyCapability(query.data)
 }
 
+/** A `deviceManager.search` read as React Query reports it, narrowed to what presence needs. */
+export interface DeviceSearchAnswer {
+  readonly status: 'pending' | 'error' | 'success'
+  readonly data?: { readonly items: readonly { readonly compatible: boolean }[] } | undefined
+}
+
+/**
+ * Presence of a DEVICE-NATIVE capability, from a device search that requires it.
+ *
+ * A device-native capability has no addon-level provider: providers register it
+ * on the devices they own, so the registry row (`getCapability`) answers
+ * `providers: []` forever and `useCapabilityPresence` would say `absent` while
+ * the cluster has the capability on many devices. The authority is the device
+ * search: `present` when at least one compatible device carries it, `absent`
+ * only when the search ANSWERED with none, `pending` until it answers,
+ * `unknown` when it failed (D315).
+ */
+export function classifyDeviceNativePresence(answer: DeviceSearchAnswer): CapabilityPresence {
+  if (answer.status === 'pending') return 'pending'
+  if (answer.status === 'error') return 'unknown'
+  return (answer.data?.items ?? []).some((item) => item.compatible) ? 'present' : 'absent'
+}
+
 /** A registry read as React Query reports it: its status and, once settled, its row. */
 export interface CapabilityRegistryAnswer {
   readonly status: 'pending' | 'error' | 'success'
