@@ -22,9 +22,9 @@ import {
 } from './crypto.js'
 import {
   hasOldName,
-  NEW_REF_OWNER_PREFIX,
+  NEW_REF_TOKEN,
   NEW_SCOPE_PREFIX,
-  OLD_REF_OWNER_PREFIX,
+  OLD_REF_TOKEN,
   OLD_SCOPE_PREFIX,
   renamedName,
   REPORT_ONLY_TOKENS,
@@ -217,8 +217,8 @@ function keychainActions(db: DatabaseSync, keks: readonly Buffer[]): KeychainAct
   if (hasTable(db, SECRETS_TABLE)) {
     const rows = all(
       db,
-      `SELECT ref, owner, ciphertext FROM ${q(SECRETS_TABLE)} WHERE instr(ref, ?) = 1`,
-      OLD_REF_OWNER_PREFIX,
+      `SELECT ref, owner, ciphertext FROM ${q(SECRETS_TABLE)} WHERE instr(ref, ?) > 0`,
+      OLD_REF_TOKEN,
     )
     for (const row of rows) {
       const ref = str(row['ref'])
@@ -231,7 +231,7 @@ function keychainActions(db: DatabaseSync, keks: readonly Buffer[]): KeychainAct
         blockers.push(`secret ${ref}: cannot be decrypted with the data key; nothing was changed`)
         continue
       }
-      const newRef = NEW_REF_OWNER_PREFIX + ref.slice(OLD_REF_OWNER_PREFIX.length)
+      const newRef = ref.replaceAll(OLD_REF_TOKEN, NEW_REF_TOKEN)
       const keyId = envelopeKeyId(ciphertext) ?? ''
       const next = encryptValue(dek, keyId, newRef, plain)
       plain.fill(0)
@@ -291,8 +291,18 @@ function classifyMqtt(cells: readonly MqttCell[], keys: MqttKeys | null): MqttCo
 
 // ── plan ───────────────────────────────────────────────────────────────────
 
+/** Virtual tables and their shadow tables that carry the old scope: they cannot be renamed by `ALTER TABLE`, so apply refuses. */
+function virtualOldNamed(db: DatabaseSync): string[] {
+  const ordinary = new Set(ordinaryTables(db))
+  return tableNames(db).filter((n) => !ordinary.has(n) && n.includes(OLD_SCOPE_PREFIX))
+}
+
+function virtualBlockers(db: DatabaseSync): string[] {
+  return virtualOldNamed(db).map((n) => `table ${n}: a virtual or shadow table with the old name cannot be renamed here; drop or rebuild it by hand`)
+}
+
 function planTableRenames(db: DatabaseSync): TableRename[] {
-  const names = tableNames(db)
+  const names = ordinaryTables(db)
   return names
     .filter((n) => n.includes(OLD_SCOPE_PREFIX))
     .map((from) => {
@@ -362,6 +372,7 @@ export function planDb(file: string, keys: KeyInputs): DbPlan {
     const mqtt = classifyMqtt(mqttCells(db, tables), keys.mqtt)
     const blockers = [
       ...actions.blockers,
+      ...virtualBlockers(db),
       ...tableRenames
         .filter((t) => t.target === 'blocked')
         .map((t) => `table ${t.from}: ${t.to} already holds rows; resolve by hand`),
@@ -463,7 +474,8 @@ export function applyDb(file: string, keys: KeyInputs): DbApplyResult {
     db.exec('BEGIN IMMEDIATE')
     try {
       const actions = keychainActions(db, keys.keks)
-      if (actions.blockers.length > 0) throw new Error(actions.blockers.join('; '))
+      const blockers = [...actions.blockers, ...virtualBlockers(db)]
+      if (blockers.length > 0) throw new Error(blockers.join('; '))
       const tables = ordinaryTables(db)
       for (const w of actions.wrapUpdates) {
         db.prepare(`UPDATE ${q(KEYS_TABLE)} SET wrappedDek = ?, kekFingerprint = ? WHERE wrapId = ?`).run(

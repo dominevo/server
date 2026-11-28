@@ -8,7 +8,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import { decodeKeyMaterial, mqttKeysFor, type MqttKeys } from './crypto.js'
 import { applyDb, planDb, type DbApplyResult, type DbPlan, type KeyInputs } from './db.js'
-import { applyFiles, planFiles, type FilePlan } from './files.js'
+import { applyFiles, planFiles, type FileApplyResult, type FilePlan, type RenameEntry } from './files.js'
 import { verifyBackup, type BackupVerdict, type ProcessProbe } from './probe.js'
 
 export const MigrateArgsShape = {
@@ -57,6 +57,8 @@ export interface Refusal {
 export interface MigrateDeps {
   readonly probe: ProcessProbe
   readonly now: () => Date
+  /** Only a spec sets this: the function that renames one entry (default `fs.renameSync`). */
+  readonly renameEntry?: RenameEntry
 }
 
 export interface DatabaseEntry {
@@ -257,11 +259,12 @@ export interface ApplyReport {
   readonly root: string
   readonly backup: BackupVerdict
   readonly database: DbApplyResult | null
-  readonly files: { readonly done: readonly string[]; readonly skipped: readonly string[] }
+  readonly files: FileApplyResult
   readonly notices: {
     readonly mustReenroll: DbPlan['reenroll']
     readonly databasesNotRewritten: readonly string[]
     readonly archivesNotRewritten: readonly string[]
+    readonly oldNamedLeftAsIs: readonly string[]
     readonly placesNamedInTheDatabase: DbPlan['placeCells']
     readonly mqtt: DbPlan['mqtt'] | null
   }
@@ -299,7 +302,7 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
   } catch (error) {
     return { status: 'failed', stage: 'apply', error: `database step rolled back, nothing was renamed: ${error instanceof Error ? error.message : String(error)}` }
   }
-  const files = applyFiles(facts.files)
+  const files = applyFiles(facts.files, deps.renameEntry)
   const report: ApplyReport = {
     tool: 'migrate_from_camstack',
     stage: 'apply',
@@ -312,12 +315,22 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
     notices: {
       mustReenroll: facts.dbPlan?.reenroll ?? [],
       databasesNotRewritten: facts.dbEntries.filter((d) => d.role === 'other').map((d) => d.path),
-      archivesNotRewritten: facts.files.reportOnly.map((r) => r.path),
+      archivesNotRewritten: facts.files.reportOnly.filter((r) => r.category === 'archive').map((r) => r.path),
+      oldNamedLeftAsIs: facts.files.reportOnly.filter((r) => r.category === 'old-named').map((r) => r.path),
       placesNamedInTheDatabase: facts.dbPlan?.placeCells ?? [],
       mqtt: facts.dbPlan?.mqtt ?? null,
     },
   }
   const reportPath = reportTarget(args, deps.now())
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
+  if (files.failed !== undefined) {
+    return {
+      status: 'failed',
+      stage: 'apply',
+      error: `the database step is committed; the file step stopped at "${files.failed.entry}": ${files.failed.error}. Done: ${files.done.length} entries. Remaining: ${files.remaining.length} entries (listed in the report). Fix the cause and run apply again: it continues`,
+      reportPath,
+      report,
+    }
+  }
   return { status: 'applied', stage: 'apply', reportPath, report }
 }

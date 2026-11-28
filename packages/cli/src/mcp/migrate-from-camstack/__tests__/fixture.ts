@@ -23,6 +23,10 @@ export const MARKER = 'MARKED-FIELD-9f31'
 export const OLD_REF = 'secret://%40camstack%2Faddon-x/global/token'
 export const NEW_REF = 'secret://%40dominevo%2Faddon-x/global/token'
 export const SYSTEM_REF = 'secret://system/global/jwtKey'
+/** The old owner token sits in the SCOPE segment, not at the start of the ref. */
+export const INNER_REF = 'secret://system/addon%3A%40camstack%2Fy/apiKey'
+export const INNER_NEW_REF = 'secret://system/addon%3A%40dominevo%2Fy/apiKey'
+export const INNER_PLAINTEXT = 'inner-plaintext-DO-NOT-LEAK'
 
 function gcm(key: Buffer, plain: Buffer, aad: string): [string, string, string] {
   const iv = randomBytes(12)
@@ -65,11 +69,15 @@ function write(root: string, rel: string, content: string): void {
 export interface FixtureOptions {
   /** Add a row that makes the generic rewrite collide on a primary key. */
   readonly collide?: boolean
+  /** The data directory's own name (default `data`). */
+  readonly rootName?: string
+  /** A virtual table that carries the old scope. */
+  readonly virtualTable?: boolean
 }
 
 export function makeFixture(options: FixtureOptions = {}): Fixture {
   const base = mkdtempSync(path.join(tmpdir(), 'mfc-'))
-  const root = path.join(base, 'data')
+  const root = path.join(base, options.rootName ?? 'data')
   mkdirSync(root)
   write(root, '.camstack-seed-version', 'abc')
   write(root, '.keychain/master.key', `${KEK.toString('base64')}\n`)
@@ -140,6 +148,10 @@ export function makeFixture(options: FixtureOptions = {}): Fixture {
   const insert = db.prepare('INSERT INTO "keychain:secrets" VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
   insert.run(OLD_REF, '@camstack/addon-x', 'global', 'token', value(OLD_REF, SECRET_PLAINTEXT), KEY_ID, 1, 1, 1, 'u', null)
   insert.run(SYSTEM_REF, 'system', 'global', 'jwtKey', systemCiphertext, KEY_ID, 1, 1, 1, 'u', null)
+  insert.run(INNER_REF, 'system', 'addon:@camstack/y', 'apiKey', value(INNER_REF, INNER_PLAINTEXT), KEY_ID, 1, 1, 1, 'u', null)
+  db.exec('CREATE TABLE markers (id TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL)')
+  db.prepare('INSERT INTO markers VALUES (?, ?)').run('m', JSON.stringify({ apiKey: { $secret: INNER_REF } }))
+  if (options.virtualTable === true) db.exec('CREATE VIRTUAL TABLE "@camstack/x:fts" USING fts5(body)')
   db.exec('CREATE TABLE brokers (id TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL)')
   db.prepare('INSERT INTO brokers VALUES (?, ?)').run('mq', JSON.stringify({ password: oldMqttCiphertext() }))
   db.exec(
@@ -153,7 +165,8 @@ export function makeFixture(options: FixtureOptions = {}): Fixture {
   db.close()
 
   const backup = path.join(base, 'backup')
-  write(base, 'backup/dominevo-copy.txt', 'a copy of the data dir')
+  write(base, 'backup/addons-data/sqlite-settings/camstack.db', 'copy-of-the-db')
+  write(base, 'backup/.keychain/master.key', 'copy-of-the-key')
   return {
     root,
     db: dbFile,

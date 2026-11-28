@@ -36,6 +36,7 @@ export interface ReportOnly {
   readonly kind: 'report-only'
   readonly path: string
   readonly bytes: number
+  readonly category: 'archive' | 'old-named'
   readonly note: string
 }
 
@@ -75,19 +76,35 @@ function sizeOf(p: string): number {
   }
 }
 
-/** Directories whose direct entries are checked for the old name. */
-function renameScopes(root: string, extraRoots: readonly string[]): string[] {
-  const scopes = [root, path.join(root, 'tls'), path.join(root, 'addons'), path.join(root, 'addons', '.backups')]
+const MARKER = /^\.camstack-[A-Za-z0-9._-]+$/
+const SCOPE_DIR = /^@camstack$/
+const TLS_FILE = /^camstack[A-Za-z0-9._-]*$/
+const BACKUP_MARKER = /^\.camstack-backup-manifest\.json$/
+const DB_FILE = /^camstack\.db(?:-wal|-shm|\.pre-migration)?$/
+
+/** A directory whose direct entries are renamed when they match `accept`; any other old-named entry is only reported. */
+interface RenameScope {
+  readonly dir: string
+  readonly accept: RegExp
+}
+
+function renameScopes(root: string, extraRoots: readonly string[]): RenameScope[] {
+  const scopes: RenameScope[] = [
+    { dir: root, accept: MARKER },
+    { dir: path.join(root, 'tls'), accept: TLS_FILE },
+    { dir: path.join(root, 'addons'), accept: SCOPE_DIR },
+    { dir: path.join(root, 'addons', '.backups'), accept: SCOPE_DIR },
+  ]
   const dataDir = path.join(root, 'addons-data')
-  scopes.push(dataDir)
-  for (const name of safeList(dataDir)) scopes.push(path.join(dataDir, name))
+  scopes.push({ dir: dataDir, accept: /^$^/ })
+  for (const name of safeList(dataDir)) scopes.push({ dir: path.join(dataDir, name), accept: DB_FILE })
   for (const scope of ['@camstack', '@dominevo']) {
     const scopeDir = path.join(root, 'addons', scope)
-    for (const name of safeList(scopeDir)) scopes.push(path.join(scopeDir, name))
+    for (const name of safeList(scopeDir)) scopes.push({ dir: path.join(scopeDir, name), accept: MARKER })
     const backupScope = path.join(root, 'addons', '.backups', scope)
-    for (const name of safeList(backupScope)) scopes.push(path.join(backupScope, name))
+    for (const name of safeList(backupScope)) scopes.push({ dir: path.join(backupScope, name), accept: MARKER })
   }
-  for (const extra of extraRoots) scopes.push(extra)
+  for (const extra of extraRoots) scopes.push({ dir: extra, accept: MARKER })
   return scopes
 }
 
@@ -189,26 +206,42 @@ function rewriteManifestJson(doc: Json): JsonRewrite | null {
   return tally.count > 0 ? { next, edits: [`${tally.count} @camstack/ names -> @dominevo/`] } : null
 }
 
-function planRenames(scopes: readonly string[]): RenameChange[] {
-  const out: RenameChange[] = []
+function planRenames(scopes: readonly RenameScope[]): { renames: RenameChange[]; left: ReportOnly[] } {
+  const renames: RenameChange[] = []
+  const left: ReportOnly[] = []
   const seen = new Set<string>()
-  for (const dir of scopes) {
+  for (const { dir, accept } of scopes) {
     for (const name of safeList(dir)) {
       if (!hasOldName(name)) continue
       const from = path.join(dir, name)
       if (seen.has(from)) continue
       seen.add(from)
+      if (!accept.test(name)) {
+        left.push({
+          kind: 'report-only',
+          path: from,
+          bytes: sizeOf(from),
+          category: 'old-named',
+          note: 'carries the old name but is not a known marker or name-bound entry: left as it is, rename it by hand if the node needs it',
+        })
+        continue
+      }
       const to = path.join(dir, renamedName(name))
-      out.push({
-        kind: 'rename',
-        from,
-        to,
-        what: isDirectory(from) ? 'directory' : 'file',
-        conflict: existsSync(to),
-      })
+      if (/-(?:wal|shm)$/.test(name) && existsSync(path.join(dir, renamedName(name.replace(/-(?:wal|shm)$/, ''))))) {
+        // The database moved already and was checkpointed; opening the new file made fresh sidecars. The old ones are leftovers, never a conflict.
+        left.push({
+          kind: 'report-only',
+          path: from,
+          bytes: sizeOf(from),
+          category: 'old-named',
+          note: 'a leftover sidecar of a database that is already renamed (its content was checkpointed into the main file): delete it once the node runs',
+        })
+        continue
+      }
+      renames.push({ kind: 'rename', from, to, what: isDirectory(from) ? 'directory' : 'file', conflict: existsSync(to) })
     }
   }
-  return out
+  return { renames, left }
 }
 
 function planReportOnly(root: string): { reportOnly: ReportOnly[]; databases: string[] } {
@@ -230,6 +263,7 @@ function planReportOnly(root: string): { reportOnly: ReportOnly[]; databases: st
         kind: 'report-only',
         path: full,
         bytes: sizeOf(full),
+        category: 'archive',
         note: 'an archive is never rewritten; if it carries .camstack-backup-manifest.json, rename that entry inside it before a restore',
       })
     }
@@ -254,17 +288,26 @@ export function planFiles(root: string, extraRoots: readonly string[]): FilePlan
     const result = doc === undefined ? null : rewrite(doc)
     if (result !== null) jsons.push({ kind: 'rewrite-json', path: file, edits: result.edits })
   }
-  const scopes = [...renameScopes(root, extraRoots), ...backupScopes(root)]
-  const renames = planRenames(scopes)
-  const rootName = path.basename(root)
-  if (hasOldName(rootName)) {
-    const to = path.join(path.dirname(root), renamedName(rootName))
-    renames.push({ kind: 'rename', from: root, to, what: 'directory', conflict: existsSync(to) })
-  }
+  const scopes: RenameScope[] = [
+    ...renameScopes(root, extraRoots),
+    ...backupScopes(root).map((dir) => ({ dir, accept: BACKUP_MARKER })),
+  ]
+  const { renames, left } = planRenames(scopes)
   const { reportOnly, databases } = planReportOnly(root)
+  const rootNote: ReportOnly[] = hasOldName(path.basename(root))
+    ? [
+        {
+          kind: 'report-only',
+          path: root,
+          bytes: 0,
+          category: 'old-named',
+          note: 'the data directory itself carries the old name; it is never renamed here (it may be a bind mount): rename or remount it as an operator step',
+        },
+      ]
+    : []
   return {
     changes: [...jsons, ...renames.sort(byDepthDescending)],
-    reportOnly,
+    reportOnly: [...reportOnly, ...left, ...rootNote],
     databases,
   }
 }
@@ -272,38 +315,60 @@ export function planFiles(root: string, extraRoots: readonly string[]): FilePlan
 export interface FileApplyResult {
   readonly done: readonly string[]
   readonly skipped: readonly string[]
+  /** The entry that threw and why; everything after it was not attempted. */
+  readonly failed?: { readonly entry: string; readonly error: string }
+  /** Planned entries not attempted because an earlier one failed (empty when nothing failed). */
+  readonly remaining: readonly string[]
 }
 
-/** Rewrites first (paths still old), then renames deepest first. Each entry is re-checked as it runs. */
-export function applyFiles(plan: FilePlan): FileApplyResult {
+export type RenameEntry = (from: string, to: string) => void
+
+function describe(change: FileChange): string {
+  return change.kind === 'rename' ? `rename ${change.from} -> ${change.to}` : `rewrite ${change.path}`
+}
+
+/** Rewrites first (paths still old), then renames deepest first. Each entry is re-checked as it runs; the first failure stops the run. */
+export function applyFiles(plan: FilePlan, renameEntry: RenameEntry = renameSync): FileApplyResult {
   const done: string[] = []
   const skipped: string[] = []
-  for (const change of plan.changes) {
-    if (change.kind !== 'rewrite-json') continue
-    const doc = parseJson(change.path)
-    const isManifest = path.basename(change.path) === 'manifest.json'
-    const result = doc === undefined ? null : (isManifest ? rewriteManifestJson : rewritePackageJson)(doc)
-    if (result === null) {
-      skipped.push(`${change.path}: already rewritten`)
-      continue
+  const ordered = [
+    ...plan.changes.filter((c) => c.kind === 'rewrite-json'),
+    ...plan.changes.filter((c) => c.kind === 'rename'),
+  ]
+  for (const [index, change] of ordered.entries()) {
+    try {
+      if (change.kind === 'rewrite-json') {
+        const doc = parseJson(change.path)
+        const isManifest = path.basename(change.path) === 'manifest.json'
+        const result = doc === undefined ? null : (isManifest ? rewriteManifestJson : rewritePackageJson)(doc)
+        if (result === null) {
+          skipped.push(`${change.path}: already rewritten`)
+          continue
+        }
+        writeFileSync(change.path, `${JSON.stringify(result.next, null, 2)}\n`)
+        done.push(`rewrote ${change.path}: ${result.edits.join('; ')}`)
+        continue
+      }
+      if (!existsSync(change.from) && !isDanglingLink(change.from)) {
+        skipped.push(`${change.from}: gone (a checkpoint or an earlier run removed it)`)
+        continue
+      }
+      if (existsSync(change.to)) {
+        skipped.push(`${change.from}: target exists, left alone`)
+        continue
+      }
+      renameEntry(change.from, change.to)
+      done.push(`renamed ${change.from} -> ${change.to}`)
+    } catch (error) {
+      return {
+        done,
+        skipped,
+        failed: { entry: describe(change), error: error instanceof Error ? error.message : String(error) },
+        remaining: ordered.slice(index + 1).map(describe),
+      }
     }
-    writeFileSync(change.path, `${JSON.stringify(result.next, null, 2)}\n`)
-    done.push(`rewrote ${change.path}: ${result.edits.join('; ')}`)
   }
-  for (const change of plan.changes) {
-    if (change.kind !== 'rename') continue
-    if (!existsSync(change.from) && !isDanglingLink(change.from)) {
-      skipped.push(`${change.from}: gone (a checkpoint or an earlier run removed it)`)
-      continue
-    }
-    if (existsSync(change.to)) {
-      skipped.push(`${change.from}: target exists, left alone`)
-      continue
-    }
-    renameSync(change.from, change.to)
-    done.push(`renamed ${change.from} -> ${change.to}`)
-  }
-  return { done, skipped }
+  return { done, skipped, remaining: [] }
 }
 
 function isDanglingLink(p: string): boolean {

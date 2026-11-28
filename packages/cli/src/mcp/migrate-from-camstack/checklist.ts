@@ -17,6 +17,14 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     action: 'Switch every CAMSTACK_* variable to DOMINEVO_*, the volume paths to /opt/dominevo-hub and the mounted key to /run/secrets/dominevo-master-key. These live outside the repository and nothing checks them.',
   },
   {
+    area: 'master key mount',
+    action: 'The keychain key file is mounted at /run/secrets/camstack-master-key by the old container contract (packages/system/src/builtins/keychain/key-sources.ts): mount it at /run/secrets/dominevo-master-key. The container contract is changed by hand, in the Unraid template, the Proxmox script and the Compose example. The tool never moves the secret; pass the same file as masterKeyFiles when you run apply.',
+  },
+  {
+    area: 'data directory name',
+    action: 'If the data directory itself is named with the old name (for example ./camstack-data or /opt/camstack-hub), apply never renames it because it may be a bind mount. Rename or remount it yourself once the node is stopped and the report is written; the inventory lists it.',
+  },
+  {
     area: 'Alexa Lambda',
     action: 'Deploy the Lambda that sends x-dominevo-broker and x-dominevo-ingress (backup the function and keep the rollback first). Hub and Lambda must flip together; the hub no longer accepts the old headers.',
   },
@@ -58,7 +66,7 @@ export const CHECKLIST: readonly ChecklistItem[] = [
   },
   {
     area: 'addons installed on the node',
-    action: 'apply renames addons/@camstack to addons/@dominevo and rewrites package.json, but the compiled dist/ of those copies still imports @camstack/*. Redeploy every addon (dominevo deploy) or let the node reinstall them from the registry before the first start.',
+    action: 'apply renames addons/@camstack to addons/@dominevo and rewrites package.json, but the compiled dist/ of those copies still imports @camstack/*. EVERY addon must be redeployed after apply (dominevo deploy <addon> for each, or let the node reinstall them from the registry) before the node is considered migrated.',
   },
   {
     area: 'old backups',

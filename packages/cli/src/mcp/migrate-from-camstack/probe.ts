@@ -8,7 +8,7 @@
  *    inside the tree the migration is about to rename.
  */
 import { execFile } from 'node:child_process'
-import { closeSync, existsSync, openSync, readdirSync, readlinkSync, readSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 export type HolderProbe =
@@ -92,15 +92,25 @@ export const realProcessProbe: ProcessProbe = {
 // ── backup ─────────────────────────────────────────────────────────────────
 
 export type BackupVerdict =
-  | { readonly ok: true; readonly kind: 'directory' | 'archive' | 'sqlite-file'; readonly bytes: number }
+  | { readonly ok: true; readonly kind: 'directory' | 'archive'; readonly bytes: number }
   | { readonly ok: false; readonly reason: string }
 
-const SQLITE_MAGIC = 'SQLite format 3\u0000'
 const MAX_BACKUP_ENTRIES = 50_000
+const SETTINGS_DB = /^(?:camstack|dominevo)\.db$/
+const MASTER_KEY = 'master.key'
 
-function directoryBytes(dir: string): { files: number; bytes: number } {
+interface Walk {
+  readonly files: number
+  readonly bytes: number
+  readonly hasSettingsDb: boolean
+  readonly hasMasterKey: boolean
+}
+
+function walkBackup(dir: string): Walk {
   let files = 0
   let bytes = 0
+  let hasSettingsDb = false
+  let hasMasterKey = false
   const stack = [dir]
   while (stack.length > 0 && files < MAX_BACKUP_ENTRIES) {
     const current = stack.pop()
@@ -111,35 +121,40 @@ function directoryBytes(dir: string): { files: number; bytes: number } {
       else if (entry.isFile()) {
         files += 1
         bytes += statSync(full).size
+        if (SETTINGS_DB.test(entry.name)) hasSettingsDb = true
+        if (entry.name === MASTER_KEY) hasMasterKey = true
       }
     }
   }
-  return { files, bytes }
+  return { files, bytes, hasSettingsDb, hasMasterKey }
 }
 
-function firstBytes(file: string, n: number): string {
-  const fd = openSync(file, 'r')
-  try {
-    const buf = Buffer.alloc(n)
-    const read = readSync(fd, buf, 0, n, 0)
-    return buf.subarray(0, read).toString('latin1')
-  } finally {
-    closeSync(fd)
-  }
-}
-
-function tarListing(file: string): Promise<boolean> {
+function tarEntries(file: string): Promise<string[] | null> {
   return new Promise((resolve) => {
     execFile('tar', ['-tf', file], { timeout: 120_000, maxBuffer: 256 * 1024 * 1024 }, (error, out) => {
-      resolve(error === null && out.length > 0)
+      resolve(error === null && out.length > 0 ? out.split('\n').filter((l) => l !== '') : null)
     })
   })
 }
 
-/** Exists, non-empty, readable (a directory with files, a tar archive that lists, or a SQLite file), outside `root`. */
+function realOrResolved(p: string): string {
+  try {
+    return realpathSync(p)
+  } catch {
+    return path.resolve(p)
+  }
+}
+
+function missingParts(hasDb: boolean, hasKey: boolean): string | null {
+  if (hasDb && hasKey) return null
+  const missing = [hasDb ? null : 'the settings database (camstack.db or dominevo.db)', hasKey ? null : 'the keychain master.key']
+  return `the backup does not contain ${missing.filter((m) => m !== null).join(' and ')}; a copy of the whole data dir is required`
+}
+
+/** Exists, outside `root` after symlinks, and holds the settings database AND the master key (a directory copy, or a tar whose listing has both). */
 export async function verifyBackup(backupPath: string, root: string): Promise<BackupVerdict> {
-  const resolved = path.resolve(backupPath)
-  if (underRoot(resolved, path.resolve(root))) {
+  const resolved = realOrResolved(backupPath)
+  if (underRoot(resolved, realOrResolved(root))) {
     return { ok: false, reason: 'the backup is inside the directory being migrated; copy it elsewhere' }
   }
   let stat
@@ -150,16 +165,19 @@ export async function verifyBackup(backupPath: string, root: string): Promise<Ba
   }
   try {
     if (stat.isDirectory()) {
-      const { files, bytes } = directoryBytes(resolved)
-      if (files === 0 || bytes === 0) return { ok: false, reason: 'the backup directory is empty' }
-      return { ok: true, kind: 'directory', bytes }
+      const walk = walkBackup(resolved)
+      if (walk.files === 0 || walk.bytes === 0) return { ok: false, reason: 'the backup directory is empty' }
+      const missing = missingParts(walk.hasSettingsDb, walk.hasMasterKey)
+      if (missing !== null) return { ok: false, reason: missing }
+      return { ok: true, kind: 'directory', bytes: walk.bytes }
     }
     if (!stat.isFile() || stat.size === 0) return { ok: false, reason: 'the backup file is empty' }
-    if (firstBytes(resolved, 16) === SQLITE_MAGIC) {
-      return { ok: true, kind: 'sqlite-file', bytes: stat.size }
-    }
-    if (await tarListing(resolved)) return { ok: true, kind: 'archive', bytes: stat.size }
-    return { ok: false, reason: 'the backup file is not a readable archive (tar -tf failed)' }
+    const entries = await tarEntries(resolved)
+    if (entries === null) return { ok: false, reason: 'the backup file is not a readable archive (tar -tf failed); a lone .db is not a backup' }
+    const names = entries.map((e) => path.basename(e.replace(/\/$/, '')))
+    const missing = missingParts(names.some((n) => SETTINGS_DB.test(n)), names.includes(MASTER_KEY))
+    if (missing !== null) return { ok: false, reason: missing }
+    return { ok: true, kind: 'archive', bytes: stat.size }
   } catch (error) {
     return {
       ok: false,

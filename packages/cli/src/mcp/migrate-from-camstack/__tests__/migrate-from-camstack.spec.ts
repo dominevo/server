@@ -1,13 +1,18 @@
 import { createDecipheriv, createHmac, scryptSync } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { migrateFromCamstack } from '../index.js'
+import { renamedName } from '../names.js'
 import type { ProcessProbe } from '../probe.js'
 import type { MigrateDeps } from '../run.js'
 import {
   DEK,
+  INNER_NEW_REF,
+  INNER_PLAINTEXT,
+  INNER_REF,
   KEK,
   KEY_ID,
   MARKER,
@@ -261,5 +266,121 @@ describe('migrate_from_camstack apply', () => {
     const fx = makeFixture()
     expect(await migrateFromCamstack(applyArgs(fx), deps())).toMatchObject({ status: 'applied' })
     expect(await migrateFromCamstack(applyArgs(fx), deps())).toMatchObject({ status: 'nothing-to-do' })
+  })
+})
+
+describe('migrate_from_camstack review fixes', () => {
+  it('re-keys a secret whose ref carries the old token outside the owner segment', async () => {
+    const fx = makeFixture()
+    await migrateFromCamstack(applyArgs(fx), deps())
+    const db = open(path.join(path.dirname(fx.db), 'dominevo.db'))
+    expect(db.prepare('SELECT count(*) AS n FROM "keychain:secrets" WHERE ref = ?').get(INNER_REF)?.['n']).toBe(0)
+    const row = db.prepare('SELECT ciphertext FROM "keychain:secrets" WHERE ref = ?').get(INNER_NEW_REF)
+    expect(row).toBeDefined()
+    expect(decrypt(DEK, String(row?.['ciphertext']).split('.').slice(2), INNER_NEW_REF)).toBe(INNER_PLAINTEXT)
+    // the marker in another table points at the same, still resolvable, ref
+    const marker = String(db.prepare('SELECT data FROM markers').get()?.['data'])
+    expect(JSON.parse(marker).apiKey.$secret).toBe(INNER_NEW_REF)
+    db.close()
+  })
+
+  it('stops at the first failed rename, names done and remaining, writes the report, and a rerun continues', async () => {
+    const fx = makeFixture()
+    let calls = 0
+    const failing: MigrateDeps = {
+      ...deps(),
+      renameEntry: (from, to) => {
+        calls += 1
+        if (calls === 2) throw new Error('EBUSY: injected')
+        renameSync(from, to)
+      },
+    }
+    const out = await migrateFromCamstack(applyArgs(fx), failing)
+    expect(out).toMatchObject({ status: 'failed' })
+    const report = JSON.parse(readFileSync(path.join(path.dirname(fx.root), 'report.json'), 'utf8'))
+    expect(report.files.failed.error).toContain('EBUSY')
+    expect(report.files.done.length).toBeGreaterThan(0)
+    expect(report.files.remaining.length).toBeGreaterThan(0)
+    expect(JSON.stringify(out)).toContain('Remaining')
+    expect(existsSync(path.join(fx.root, 'addons/@camstack'))).toBe(true)
+    const again = await migrateFromCamstack(applyArgs(fx), deps())
+    expect(again).toMatchObject({ status: 'applied' })
+    expect(existsSync(path.join(fx.root, 'addons/@dominevo/addon-x/dist/index.js'))).toBe(true)
+    const third = await migrateFromCamstack(applyArgs(fx), deps())
+    expect(JSON.stringify(third).slice(0, 2500)).toContain('nothing-to-do')
+  })
+
+  it('never renames the data directory itself, and reports it', async () => {
+    const fx = makeFixture({ rootName: 'camstack-data' })
+    const out = JSON.stringify(await migrateFromCamstack({ stage: 'inventory', path: fx.root, nodeStopped: true }, deps()))
+    expect(out).toContain('may be a bind mount')
+    expect(await migrateFromCamstack(applyArgs(fx), deps())).toMatchObject({ status: 'applied' })
+    expect(existsSync(fx.root)).toBe(true)
+    expect(existsSync(path.join(path.dirname(fx.root), 'dominevo-data'))).toBe(false)
+  })
+
+  it('refuses a backup that is a lone .db, lacks the master key, or reaches the data dir through a symlink', async () => {
+    const fx = makeFixture()
+    const base = path.dirname(fx.root)
+    writeFileSync(path.join(base, 'lone.db'), Buffer.from('SQLite format 3\u0000 plus bytes'))
+    expect(codes(await migrateFromCamstack(applyArgs(fx, { backupPath: path.join(base, 'lone.db') }), deps()))).toContain('backup-invalid')
+    const noKey = path.join(base, 'nokey')
+    mkdirSync(noKey)
+    writeFileSync(path.join(noKey, 'camstack.db'), 'x')
+    expect(JSON.stringify(await migrateFromCamstack(applyArgs(fx, { backupPath: noKey }), deps()))).toContain('master.key')
+    const link = path.join(base, 'link-to-data')
+    symlinkSync(fx.root, link)
+    expect(JSON.stringify(await migrateFromCamstack(applyArgs(fx, { backupPath: link }), deps()))).toContain('inside the directory')
+  })
+
+  it('accepts a tar backup only when its listing holds the database and the key', async () => {
+    const fx = makeFixture()
+    const base = path.dirname(fx.root)
+    execFileSync('tar', ['-cf', path.join(base, 'good.tar'), '-C', fx.backup, '.'])
+    const partial = path.join(base, 'partial')
+    mkdirSync(partial)
+    writeFileSync(path.join(partial, 'dominevo.db'), 'x')
+    execFileSync('tar', ['-cf', path.join(base, 'partial.tar'), '-C', partial, '.'])
+    const bad = await migrateFromCamstack(applyArgs(fx, { backupPath: path.join(base, 'partial.tar') }), deps())
+    expect(codes(bad)).toContain('backup-invalid')
+    const good = await migrateFromCamstack(applyArgs(fx, { backupPath: path.join(base, 'good.tar') }), deps())
+    expect(good).toMatchObject({ status: 'applied' })
+  })
+
+  it('renames only known markers and name-bound entries, and reports the rest', async () => {
+    const fx = makeFixture()
+    const extra = path.join(path.dirname(fx.root), 'media')
+    mkdirSync(path.join(extra, 'camstack-photos'), { recursive: true })
+    writeFileSync(path.join(extra, '.camstack-location'), 'm')
+    mkdirSync(path.join(fx.root, 'addons-data', 'camstack-notes'))
+    const out = await migrateFromCamstack(applyArgs(fx, { extraRoots: [extra] }), deps())
+    expect(out).toMatchObject({ status: 'applied' })
+    expect(existsSync(path.join(extra, '.dominevo-location'))).toBe(true)
+    expect(existsSync(path.join(extra, 'camstack-photos'))).toBe(true)
+    expect(existsSync(path.join(fx.root, 'addons-data', 'camstack-notes'))).toBe(true)
+    const report = JSON.parse(readFileSync(path.join(path.dirname(fx.root), 'report.json'), 'utf8'))
+    expect(JSON.stringify(report.notices.oldNamedLeftAsIs)).toContain('camstack-photos')
+    expect(JSON.stringify(report.notices.oldNamedLeftAsIs)).toContain('camstack-notes')
+  })
+
+  it('renamedName is case-insensitive and never returns its input', () => {
+    for (const name of ['camstack.db', 'CAMSTACK', 'CamStack', 'Camstack', 'cAmStack-x']) {
+      expect(renamedName(name)).not.toBe(name)
+      expect(renamedName(name).toLowerCase()).not.toContain('camstack')
+    }
+  })
+
+  it('refuses a virtual table that carries the old scope', async () => {
+    const fx = makeFixture({ virtualTable: true })
+    const out = await migrateFromCamstack(applyArgs(fx), deps())
+    expect(codes(out)).toContain('keychain-blocked')
+    expect(JSON.stringify(out)).toContain('virtual or shadow')
+    expect(existsSync(fx.db)).toBe(true)
+  })
+
+  it('the checklist names the key mount and the redeploy of every addon', async () => {
+    const out = JSON.stringify(await migrateFromCamstack({ stage: 'checklist' }, deps()))
+    expect(out).toContain('/run/secrets/dominevo-master-key')
+    expect(out).toContain('EVERY addon must be redeployed')
   })
 })

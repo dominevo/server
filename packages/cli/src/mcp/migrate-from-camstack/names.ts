@@ -46,10 +46,10 @@ export const TOOL_NAME = 'migrate_from_camstack'
 
 /** `camstack` -> `dominevo` in every casing the codemod handles; the same rule as `renamedPath`. */
 export function renamedName(name: string): string {
-  return name
-    .replace(/CAMSTACK/g, 'DOMINEVO')
-    .replace(/Cam[sS]tack/g, 'Dominevo')
-    .replace(/camstack/g, 'dominevo')
+  return name.replace(/camstack/gi, (m) => {
+    if (m === m.toUpperCase()) return 'DOMINEVO'
+    return m.charAt(0) === m.charAt(0).toUpperCase() ? 'Dominevo' : 'dominevo'
+  })
 }
 
 /** True when a path segment still carries the old name. */
@@ -84,9 +84,9 @@ export const NEW_SCOPE_PREFIX = '@dominevo/'
 export const OLD_MANIFEST_KEY = 'camstack'
 export const NEW_MANIFEST_KEY = 'dominevo'
 
-/** The `<keychain ref>` owner prefix, url-encoded exactly as `buildSecretRef` writes it. */
-export const OLD_REF_OWNER_PREFIX = 'secret://%40camstack%2F'
-export const NEW_REF_OWNER_PREFIX = 'secret://%40dominevo%2F'
+/** The url-encoded owner token wherever it sits in a ref (the generic cell rewrite changes the markers by the same token). */
+export const OLD_REF_TOKEN = '%40camstack%2F'
+export const NEW_REF_TOKEN = '%40dominevo%2F'
 
 export const OLD_DEK_AAD_PREFIX = 'camstack-keychain-dek:'
 export const NEW_DEK_AAD_PREFIX = 'dominevo-keychain-dek:'
