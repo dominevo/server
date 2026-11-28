@@ -135,15 +135,20 @@ jobs:
             # one-line lockfile edit. Passing `--files=<changed minus lockfile>`
             # runs the SAME affected algorithm (project graph + dependent
             # cascade) on a precise input → only the genuinely-changed packages.
-            CHANGED=$(git diff --name-only "$BASE" HEAD -- . ':(exclude)package-lock.json' | paste -sd, -)
-            if [ -z "$CHANGED" ]; then
+            # The list travels in a FILE, not in the environment: one string
+            # over 128 KiB (a repo-wide rename touched thousands of files)
+            # fails exec with "Argument list too long". nx takes it as one
+            # argument, so include_dependents still has that limit.
+            CHANGED_FILE="$RUNNER_TEMP/publish-changed-files.txt"
+            git diff --name-only "$BASE" HEAD -- . ':(exclude)package-lock.json' > "$CHANGED_FILE"
+            if [ ! -s "$CHANGED_FILE" ]; then
               echo "mode=affected (no non-lockfile changes)" >> $GITHUB_OUTPUT
               PROJECTS='[]'
             elif [ "$INCLUDE_DEPENDENTS" = "true" ]; then
               # Cascade: changed packages + everything that depends on them
               # (e.g. a real @dominevo/types source change → all dependents).
               echo "mode=affected+dependents" >> $GITHUB_OUTPUT
-              PROJECTS=$(npx nx show projects --affected --files="$CHANGED" --json)
+              PROJECTS=$(npx nx show projects --affected --files="$(paste -sd, - < "$CHANGED_FILE")" --json)
             else
               # Default: only packages whose OWN files changed (no cascade).
               # A change to a shared/system lib republishes just that lib,
@@ -157,9 +162,9 @@ jobs:
               # Own files only. The bundle cascade is applied once below, and
               # a package it ADDS is a candidate: published only when its
               # built output differs (the step after the build).
-              PROJECTS=$(CHANGED_FILES="$CHANGED" node -e "
+              PROJECTS=$(CHANGED_FILES_PATH="$CHANGED_FILE" node -e "
                 import('./scripts/ci/publish-scope.mjs').then((m) => {
-                  const files=(process.env.CHANGED_FILES||'').split(',').filter(Boolean);
+                  const files=require('fs').readFileSync(process.env.CHANGED_FILES_PATH,'utf-8').split('\\n').filter(Boolean);
                   const dirs=m.directOwners(files);
                   const names=dirs.map((d)=>require('./'+d+'/package.json').name);
                   console.log(JSON.stringify(names));
