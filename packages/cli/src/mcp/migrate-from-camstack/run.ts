@@ -3,7 +3,7 @@
  * list of refusals, so an inventory already tells an assistant what apply would
  * say no to with the same arguments.
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { decodeKeyMaterial, mqttKeysFor, type MqttKeys } from './crypto.js'
@@ -78,6 +78,7 @@ interface Facts {
   readonly dbPlan: DbPlan | null
   readonly refusals: readonly Refusal[]
   readonly backup: BackupVerdict | null
+  readonly keySource: KeySource
 }
 
 const SETTINGS_DB_NAMES: readonly string[] = ['camstack.db', 'dominevo.db']
@@ -112,6 +113,24 @@ function loadKeys(root: string, args: MigrateArgs, refusals: Refusal[]): KeyInpu
     keks.push(key)
   }
   return { keks, mqtt: mqttKeysIn(root) }
+}
+
+export type KeySource = 'data-dir' | 'external' | 'none'
+
+/** Where the master key comes from, by path only: a key file outside the data dir survives the migration on its own. */
+function keySourceOf(root: string, args: MigrateArgs): KeySource {
+  const real = (p: string): string => {
+    try {
+      return realpathSync(p)
+    } catch {
+      return path.resolve(p)
+    }
+  }
+  const realRoot = real(root)
+  const supplied = (args.masterKeyFiles ?? []).filter((f) => existsSync(f))
+  if (supplied.some((f) => !`${real(f)}${path.sep}`.startsWith(`${realRoot}${path.sep}`))) return 'external'
+  if (supplied.length > 0 || existsSync(path.join(root, '.keychain', 'master.key'))) return 'data-dir'
+  return 'none'
 }
 
 function mqttKeysIn(root: string): MqttKeys | null {
@@ -182,12 +201,13 @@ async function gather(args: MigrateArgs, deps: MigrateDeps, wantApply: boolean):
   } else {
     stopped = args.nodeStopped === true
   }
+  const keySource = keySourceOf(root, args)
   let backup: BackupVerdict | null = null
   if (wantApply) {
     if (args.backupPath === undefined) {
       refusals.push({ code: 'backup-required', message: 'pass backupPath: a copy or archive of the data dir, outside it' })
     } else {
-      backup = await verifyBackup(args.backupPath, root)
+      backup = await verifyBackup(args.backupPath, root, keySource === 'data-dir')
       if (!backup.ok) refusals.push({ code: 'backup-invalid', message: backup.reason })
     }
   }
@@ -214,7 +234,7 @@ async function gather(args: MigrateArgs, deps: MigrateDeps, wantApply: boolean):
       entries.push({ ...base, opened: false, note: 'could not be opened read-only' })
     }
   }
-  return { root, files, settingsDb: settings, dbEntries: entries, dbPlan, refusals, backup }
+  return { root, files, settingsDb: settings, dbEntries: entries, dbPlan, refusals, backup, keySource }
 }
 
 function isFacts(value: Facts | Refusal): value is Facts {
@@ -230,6 +250,8 @@ export interface InventoryResult {
   readonly databases?: readonly DatabaseEntry[]
   readonly reenroll?: DbPlan['reenroll']
   readonly nodeStoppedConfirmed?: boolean
+  /** Where the master key comes from (never its bytes). */
+  readonly keySource?: KeySource
   /** What apply would refuse on with these same arguments (it also wants backupPath and confirm). */
   readonly applyWouldRefuse?: readonly Refusal[]
   readonly error?: Refusal
@@ -247,6 +269,7 @@ export async function inventory(args: MigrateArgs, deps: MigrateDeps): Promise<I
     databases: facts.dbEntries,
     ...(facts.dbPlan === null ? {} : { reenroll: facts.dbPlan.reenroll }),
     nodeStoppedConfirmed: facts.dbPlan !== null,
+    keySource: facts.keySource,
     applyWouldRefuse: facts.refusals,
   }
 }
@@ -258,6 +281,7 @@ export interface ApplyReport {
   readonly finishedAt: string
   readonly root: string
   readonly backup: BackupVerdict
+  readonly keySource: KeySource
   readonly database: DbApplyResult | null
   readonly files: FileApplyResult
   readonly notices: {
@@ -310,6 +334,7 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
     finishedAt: deps.now().toISOString(),
     root: facts.root,
     backup,
+    keySource: facts.keySource,
     database,
     files,
     notices: {

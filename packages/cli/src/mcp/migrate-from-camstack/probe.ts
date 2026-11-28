@@ -145,14 +145,14 @@ function realOrResolved(p: string): string {
   }
 }
 
-function missingParts(hasDb: boolean, hasKey: boolean): string | null {
-  if (hasDb && hasKey) return null
-  const missing = [hasDb ? null : 'the settings database (camstack.db or dominevo.db)', hasKey ? null : 'the keychain master.key']
+function missingParts(hasDb: boolean, hasKey: boolean, requireKey: boolean): string | null {
+  if (hasDb && (hasKey || !requireKey)) return null
+  const missing = [hasDb ? null : 'the settings database (camstack.db or dominevo.db)', hasKey || !requireKey ? null : 'the keychain master.key']
   return `the backup does not contain ${missing.filter((m) => m !== null).join(' and ')}; a copy of the whole data dir is required`
 }
 
-/** Exists, outside `root` after symlinks, and holds the settings database AND the master key (a directory copy, or a tar whose listing has both). */
-export async function verifyBackup(backupPath: string, root: string): Promise<BackupVerdict> {
+/** Exists, outside `root` after symlinks, and holds the settings database, and the master key when it lives in the data dir (a directory copy, or a tar whose listing has them). */
+export async function verifyBackup(backupPath: string, root: string, requireKey: boolean): Promise<BackupVerdict> {
   const resolved = realOrResolved(backupPath)
   if (underRoot(resolved, realOrResolved(root))) {
     return { ok: false, reason: 'the backup is inside the directory being migrated; copy it elsewhere' }
@@ -167,7 +167,7 @@ export async function verifyBackup(backupPath: string, root: string): Promise<Ba
     if (stat.isDirectory()) {
       const walk = walkBackup(resolved)
       if (walk.files === 0 || walk.bytes === 0) return { ok: false, reason: 'the backup directory is empty' }
-      const missing = missingParts(walk.hasSettingsDb, walk.hasMasterKey)
+      const missing = missingParts(walk.hasSettingsDb, walk.hasMasterKey, requireKey)
       if (missing !== null) return { ok: false, reason: missing }
       return { ok: true, kind: 'directory', bytes: walk.bytes }
     }
@@ -175,7 +175,7 @@ export async function verifyBackup(backupPath: string, root: string): Promise<Ba
     const entries = await tarEntries(resolved)
     if (entries === null) return { ok: false, reason: 'the backup file is not a readable archive (tar -tf failed); a lone .db is not a backup' }
     const names = entries.map((e) => path.basename(e.replace(/\/$/, '')))
-    const missing = missingParts(names.some((n) => SETTINGS_DB.test(n)), names.includes(MASTER_KEY))
+    const missing = missingParts(names.some((n) => SETTINGS_DB.test(n)), names.includes(MASTER_KEY), requireKey)
     if (missing !== null) return { ok: false, reason: missing }
     return { ok: true, kind: 'archive', bytes: stat.size }
   } catch (error) {
