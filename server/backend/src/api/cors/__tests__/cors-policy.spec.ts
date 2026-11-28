@@ -148,6 +148,21 @@ describe('registerCorsPolicy — HTTP', () => {
     expect(granted).toContain('x-dominevo-lang')
   })
 
+  it('does not grant the retired x-camstack-lang header', async () => {
+    const app = await makeApp(makePolicy().policy)
+    const res = await app.inject(
+      preflight(VIEWER_PWA_ORIGIN, {
+        'access-control-request-headers': 'content-type, x-camstack-lang',
+      }),
+    )
+
+    const granted = String(res.headers['access-control-allow-headers'])
+      .split(',')
+      .map((name) => name.trim())
+    expect(granted).not.toContain('x-camstack-lang')
+    expect(granted.some((name) => name.startsWith('x-camstack-'))).toBe(false)
+  })
+
   it('grants Chromium’s private-network preflight to an allowed origin only', async () => {
     const app = await makeApp(makePolicy().policy)
     const pna = { 'access-control-request-private-network': 'true' }

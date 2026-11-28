@@ -19,6 +19,8 @@ describe('parseAppAuthCallback', () => {
       'dominevo://auth-callback?x=1',
       'dominevo://auth-callback#x',
       'evil://auth-callback',
+      'camstack://auth-callback',
+      'camstack.dev://auth-callback',
       'https://dominevo/auth-callback',
       'dominevo:////auth-callback',
       `dominevo://auth-callback${'/'.repeat(600)}`,
