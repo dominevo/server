@@ -418,3 +418,27 @@ describe('migrate_from_camstack key source and the backup', () => {
     expect(JSON.stringify(inv)).toContain('"keySource":"external"')
   })
 })
+
+describe('migrate_from_camstack late failures', () => {
+  it('a report that cannot be written is a failed result carrying the done and remaining lists', async () => {
+    const fx = makeFixture()
+    const out = await migrateFromCamstack(applyArgs(fx, { reportPath: path.join(path.dirname(fx.root), 'no', 'such', 'dir', 'r.json') }), deps())
+    expect(out).toMatchObject({ status: 'failed' })
+    expect(JSON.stringify(out)).toContain('report could not be written')
+    expect(JSON.stringify(out)).toContain('"done":["')
+    expect(JSON.stringify(out)).toContain('"remaining":[]')
+  })
+
+  it('a key inside the data dir makes the source data-dir even when another key is outside', async () => {
+    const fx = makeFixture()
+    const base = path.dirname(fx.root)
+    const external = path.join(base, 'mounted-key')
+    writeFileSync(external, readFileSync(fx.keyFile))
+    const dbOnly = path.join(base, 'dbonly2')
+    mkdirSync(dbOnly)
+    writeFileSync(path.join(dbOnly, 'camstack.db'), 'x')
+    const out = await migrateFromCamstack(applyArgs(fx, { backupPath: dbOnly, masterKeyFiles: [external] }), deps())
+    expect(codes(out)).toContain('backup-invalid')
+  })
+})
+

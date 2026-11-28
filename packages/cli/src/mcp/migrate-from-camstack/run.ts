@@ -128,9 +128,10 @@ function keySourceOf(root: string, args: MigrateArgs): KeySource {
   }
   const realRoot = real(root)
   const supplied = (args.masterKeyFiles ?? []).filter((f) => existsSync(f))
-  if (supplied.some((f) => !`${real(f)}${path.sep}`.startsWith(`${realRoot}${path.sep}`))) return 'external'
-  if (supplied.length > 0 || existsSync(path.join(root, '.keychain', 'master.key'))) return 'data-dir'
-  return 'none'
+  const inside = (f: string): boolean => `${real(f)}${path.sep}`.startsWith(`${realRoot}${path.sep}`)
+  // Any key in use inside the data dir (the default file counts) means the backup must carry it.
+  if (supplied.some(inside) || existsSync(path.join(root, '.keychain', 'master.key'))) return 'data-dir'
+  return supplied.length > 0 ? 'external' : 'none'
 }
 
 function mqttKeysIn(root: string): MqttKeys | null {
@@ -301,6 +302,8 @@ export interface ApplyResult {
   readonly error?: string
   readonly reportPath?: string
   readonly report?: ApplyReport
+  /** On a failed file step or report write: what was done and what remains, inline. */
+  readonly files?: FileApplyResult
 }
 
 function reportTarget(args: MigrateArgs, now: Date): string {
@@ -347,7 +350,17 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
     },
   }
   const reportPath = reportTarget(args, deps.now())
-  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
+  try {
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
+  } catch (error) {
+    return {
+      status: 'failed',
+      stage: 'apply',
+      error: `the database and file steps ran (done: ${files.done.length}, remaining: ${files.remaining.length}) but the report could not be written to ${reportPath}: ${error instanceof Error ? error.message : String(error)}. The lists are in this result; do not lose them`,
+      report,
+      files,
+    }
+  }
   if (files.failed !== undefined) {
     return {
       status: 'failed',
@@ -355,6 +368,7 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
       error: `the database step is committed; the file step stopped at "${files.failed.entry}": ${files.failed.error}. Done: ${files.done.length} entries. Remaining: ${files.remaining.length} entries (listed in the report). Fix the cause and run apply again: it continues`,
       reportPath,
       report,
+      files,
     }
   }
   return { status: 'applied', stage: 'apply', reportPath, report }
