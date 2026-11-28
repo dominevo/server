@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/nx-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Nx plugin for Dominevo addon authors — `deploy` executor and `addon` generator. Drop into any Nx workspace to package + push addons to a running Dominevo hub from the CLI.",
   "keywords": [
     "dominevo",

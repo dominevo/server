@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-auth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner.",
   "keywords": [
     "dominevo",
@@ -100,7 +100,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "scripts": {

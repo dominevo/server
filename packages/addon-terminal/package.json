@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-terminal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Interactive terminal sessions (pty + xterm) as a Dominevo addon",
   "keywords": [
     "dominevo",
@@ -60,7 +60,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

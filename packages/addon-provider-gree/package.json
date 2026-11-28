@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-gree",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control",
   "keywords": [
     "dominevo",
@@ -61,7 +61,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

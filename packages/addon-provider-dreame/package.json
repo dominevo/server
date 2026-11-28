@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-dreame",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client",
   "keywords": [
     "dominevo",
@@ -78,7 +78,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

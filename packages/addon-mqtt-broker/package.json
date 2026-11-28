@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-mqtt-broker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MQTT broker registry addon for Dominevo — manages external broker entries + an optional embedded aedes broker. Consumers spin up their own `mqtt.js` clients via the `mqtt-broker` cap.",
   "keywords": [
     "dominevo",
@@ -61,7 +61,7 @@
       "aedes"
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

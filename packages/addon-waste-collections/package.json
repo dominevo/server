@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-waste-collections",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Waste collection schedules via the vendored HACS waste_collection_schedule Python core — full source catalog as calendar-source.",
   "keywords": [
     "dominevo",
@@ -58,7 +58,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

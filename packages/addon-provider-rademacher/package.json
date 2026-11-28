@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-rademacher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap)",
   "keywords": [
     "dominevo",
@@ -64,7 +64,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [

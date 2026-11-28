@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-remote-storage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Remote storage providers (SFTP, S3, WebDAV, SMB) — unifies remote backends behind the storage-provider cap",
   "keywords": [
     "dominevo",
@@ -134,7 +134,7 @@
       "samba-client"
     ],
     "requires": {
-      "server": ">=0.1.0"
+      "server": ">=0.1.1"
     }
   },
   "files": [
