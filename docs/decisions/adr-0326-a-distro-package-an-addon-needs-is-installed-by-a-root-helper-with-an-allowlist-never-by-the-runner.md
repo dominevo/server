@@ -9,7 +9,7 @@ applies-to:
   - packages/system/src/kernel/deps/system-package-broker.ts
   - packages/system/src/kernel/deps/system-package-allowlist.ts
   - packages/system/src/kernel/deps/system-package-client.ts
-  - scripts/docker/camstack-pkgd.mjs
+  - scripts/docker/dominevo-pkgd.mjs
   - scripts/docker/pkg-allowlist.json
   - Dockerfile
 ---

@@ -79,7 +79,7 @@ the sha256 of the package's `weight.bin` on the mirror as their revision.
 
 ## Enforcement
 
-- `scripts/test_build_camstack_models.py`: `check_recipes` refuses an FP32
+- `scripts/test_build_dominevo_models.py`: `check_recipes` refuses an FP32
   CoreML recipe, and every hosted recipe and ad-hoc build is FP16.
   `check_recipes` runs on every invocation of the build script (exit 2).
 - `packages/system/__tests__/model-downloader.test.ts`: a copy with no or a

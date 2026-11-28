@@ -6,7 +6,7 @@ date: 2026-10-17
 supersedes:
 applies-to:
   - packages/types/src/i18n/translation.ts
-  - packages/types/src/i18n/camstack-error.ts
+  - packages/types/src/i18n/dominevo-error.ts
   - packages/system/src/i18n/**
   - server/backend/src/i18n/request-lang.ts
   - server/backend/src/api/trpc/cap-route-error-formatter.ts

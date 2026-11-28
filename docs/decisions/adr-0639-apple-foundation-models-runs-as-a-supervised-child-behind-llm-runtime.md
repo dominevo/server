@@ -5,7 +5,7 @@ status: accepted
 date: 2026-09-25
 supersedes:
 applies-to:
-  - packages/addon-ai/native/afm/camstack-afm.swift
+  - packages/addon-ai/native/afm/dominevo-afm.swift
   - packages/addon-ai/src/runtime/apple/**
   - packages/addon-ai/src/runtime/cancel-registry.ts
   - packages/addon-ai/src/apple-profile.ts
