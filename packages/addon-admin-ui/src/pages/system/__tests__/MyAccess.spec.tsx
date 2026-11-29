@@ -27,6 +27,9 @@ vi.mock('../../../components/users/OwnSignInSections', () => ({
 vi.mock('../../../components/users/LanguageSelect', () => ({
   LanguageSelect: stub('language'),
 }))
+vi.mock('../../../components/users/ThemeSelect', () => ({
+  ThemeSelect: stub('theme'),
+}))
 vi.mock('../../../components/users/LinkedSignInsSection', () => ({
   LinkedSignInsSection: stub('linked sign-ins'),
 }))
@@ -71,7 +74,7 @@ describe('My access sections', () => {
       expect(within(strip).getByRole('tab', { name })).toBeTruthy()
     }
     expect(screen.getByText('Unrestricted access')).toBeTruthy()
-    expect(bodies()).toEqual(['language'])
+    expect(bodies()).toEqual(['language', 'theme'])
   })
 
   it('deep-links each section through ?tab=', () => {

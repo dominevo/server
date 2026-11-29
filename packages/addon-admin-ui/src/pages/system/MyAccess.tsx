@@ -28,6 +28,7 @@ import { useAuth, type AuthUser } from '../../contexts/auth-context'
 import { AdminPage } from '../../components/AdminPage'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 import { LanguageSelect } from '../../components/users/LanguageSelect'
+import { ThemeSelect } from '../../components/users/ThemeSelect'
 import { ConnectPhoneCard } from '../../components/users/ConnectPhoneCard'
 import { LinkedSignInsSection } from '../../components/users/LinkedSignInsSection'
 import {
@@ -205,6 +206,15 @@ function ProfileSection({ user }: ProfileSectionProps): ReactElement {
           <SettingRow label={t('language.label', 'Language')}>
             <LanguageSelect />
           </SettingRow>
+          <SettingRow label={t('theme.label', 'Appearance')}>
+            <ThemeSelect />
+          </SettingRow>
+          <p className="text-xs text-foreground-subtle">
+            {t(
+              'theme.description',
+              'The look of this interface on this browser only. Automatic follows your system.',
+            )}
+          </p>
         </div>
       </SectionCard>
 

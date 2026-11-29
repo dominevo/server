@@ -26,10 +26,7 @@ import {
   Loader2,
   LogOut,
   Menu,
-  Monitor,
-  Moon,
   ShieldCheck,
-  Sun,
   WifiOff,
 } from 'lucide-react'
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -40,6 +37,7 @@ import { PasskeyEnrollmentPrompt } from '../components/system/PasskeyEnrollmentP
 import { ServerNamePrompt } from '../components/system/ServerNamePrompt'
 import { AlertBell } from '../components/ui/AlertBell'
 import { LanguageMenu } from '../components/users/LanguageMenu'
+import { ThemeMenu } from '../components/users/ThemeMenu'
 import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { ActivityButton } from '../components/activity/ActivityButton'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
@@ -60,8 +58,6 @@ import { flattenPages } from './AddonPageLoader'
 import { KeepAliveOutlet } from './KeepAliveOutlet'
 import { ShellContentBoundary } from './AddonPageFrame'
 import { NavItemCapabilityGate } from '../components/PageRequiresCapability'
-
-const THEME_ICONS = { dark: Moon, light: Sun, system: Monitor } as const
 
 /** Spinner for a page chunk still loading — sized to the CONTENT area, never
  *  the viewport, so the sidebar beside it stays exactly where it was. */
@@ -259,14 +255,7 @@ export function AppLayout() {
   const CLUSTER_ITEMS = navSections[2]?.items ?? []
   const ADMIN_ITEMS = navSections[3]?.items ?? []
 
-  const themeMode = theme?.mode ?? 'system'
-  const ThemeIcon = THEME_ICONS[themeMode]
   const myAccessLabel = t('system.myAccess', 'My access')
-  const THEME_LABELS: Record<string, string> = {
-    dark: t('theme.dark'),
-    light: t('theme.light'),
-    system: t('theme.system'),
-  }
 
   // `compact` collapses the sidebar to icons-only. Active in two cases:
   //   1. Desktop sidebar at mid+ width when the user has chosen to fold
@@ -542,15 +531,7 @@ export function AppLayout() {
       <div className={`border-t border-border ${compact ? 'p-1.5 space-y-0.5' : 'p-2 space-y-1'}`}>
         {compact ? (
           <>
-            <Button
-              variant="unstyled"
-              onClick={() => theme?.toggleMode()}
-              className={navButtonCls(false)}
-              title={THEME_LABELS[themeMode]}
-              aria-label={THEME_LABELS[themeMode]}
-            >
-              <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
-            </Button>
+            <ThemeMenu triggerClassName={navButtonCls(false)} />
             <ActivityButton variant="sidebar" compact />
             <AlertBell variant="sidebar" compact />
             <LanguageMenu triggerClassName={navButtonCls(false)} />
@@ -567,13 +548,7 @@ export function AppLayout() {
           </>
         ) : (
           <div className="flex items-center justify-between px-1">
-            <IconButton
-              variant="ghost"
-              icon={ThemeIcon}
-              onClick={() => theme?.toggleMode()}
-              title={THEME_LABELS[themeMode]}
-              aria-label={THEME_LABELS[themeMode]}
-            />
+            <ThemeMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
             <ActivityButton variant="icon" panelAlign="start" />
             <AlertBell variant="icon" />
             <LanguageMenu triggerClassName={iconButtonClass('ghost', 'sm')} />

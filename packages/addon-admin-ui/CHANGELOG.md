@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Sidebar sections have an accent colour and fold from their header; the choice is remembered and the section you are in stays open
+- The sidebar theme button is now a menu (Automatic, Light, Dark, current one marked), and My access > Profile has an Appearance setting next to Language.
 
 ## [0.1.9] - 2026-11-29
 

@@ -1643,7 +1643,11 @@
   "theme": {
     "dark": "Scuro",
     "light": "Chiaro",
-    "system": "Sistema"
+    "system": "Sistema",
+    "automatic": "Automatico (sistema)",
+    "label": "Aspetto",
+    "title": "Aspetto",
+    "description": "L'aspetto di questa interfaccia, solo su questo browser. Automatico segue il sistema."
   },
   "language": {
     "select": "Lingua",

@@ -4,7 +4,7 @@
  * fetch or portal are stubbed; the layout and the section group are real.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
@@ -37,6 +37,9 @@ vi.mock('../../components/system/PasskeyEnrollmentPrompt', () => ({
 }))
 vi.mock('../../components/system/ServerNamePrompt', () => ({ ServerNamePrompt: () => null }))
 vi.mock('../../components/users/LanguageMenu', () => ({ LanguageMenu: () => null }))
+vi.mock('../../components/users/ThemeMenu', () => ({
+  ThemeMenu: () => <button type="button" aria-label="Appearance" />,
+}))
 vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
 vi.mock('../../components/ui/AlertBell', () => ({ AlertBell: () => null }))
 vi.mock('../../components/activity/ActivityButton', () => ({ ActivityButton: () => null }))
@@ -87,6 +90,11 @@ beforeEach(() => {
 })
 
 describe('AppLayout sidebar sections', () => {
+  it('the footer offers the appearance menu', () => {
+    mount('/')
+    expect(screen.getByLabelText('Appearance')).toBeTruthy()
+  })
+
   it('every section is open by default', () => {
     const { container } = mount('/devices')
     expect(expanded(container)).toEqual(['true', 'true', 'true'])
