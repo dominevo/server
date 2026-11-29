@@ -4,6 +4,10 @@
  * and a bulk Unlink. Unlinking runs the per-link call once per selected row,
  * after a confirmation that names the count; a link whose provider is gone
  * stays listed and selectable (it can still be removed).
+ *
+ * No last-method guard: every Dominevo user is created with a local password
+ * (`createUser` requires one), so unlinking sign-in accounts can never leave a
+ * user with zero ways in; the server likewise does not refuse it.
  */
 import { Button, DataTable, TABLE_SCROLL_MAX_H, useConfirm } from '@dominevo/ui-library'
 import { Loader2, Unlink, X } from 'lucide-react'
@@ -24,8 +28,12 @@ export interface LinkedSignInsTableProps {
   /** Unlink ONE link; rejects when the hub refuses. */
   readonly unlinkOne: (link: LinkedSignInRow) => Promise<unknown>
   readonly onError: (message: string | null) => void
+  /** Runs once after a whole unlink pass (refresh the list). */
+  readonly onDone: () => void
   readonly busy: boolean
 }
+
+const MAX_FAILURES_SHOWN = 3
 
 export const linkKey = (l: Pick<LinkedSignInRow, 'provider' | 'subject'>): string =>
   `${l.provider}|${l.subject}`
@@ -36,6 +44,7 @@ export function LinkedSignInsTable({
   links,
   unlinkOne,
   onError,
+  onDone,
   busy,
 }: LinkedSignInsTableProps): ReactNode {
   const { t } = useTranslation()
@@ -82,7 +91,12 @@ export function LinkedSignInsTable({
     }
     setRunning(false)
     setSelected(new Set())
-    if (failures.length > 0) onError(failures.join('; '))
+    onDone()
+    if (failures.length > 0) {
+      const more =
+        failures.length > MAX_FAILURES_SHOWN ? ` (+${failures.length - MAX_FAILURES_SHOWN})` : ''
+      onError(`${failures.slice(0, MAX_FAILURES_SHOWN).join('; ')}${more}`)
+    }
   }
 
   const disabled = busy || running

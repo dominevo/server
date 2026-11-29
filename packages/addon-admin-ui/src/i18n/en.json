@@ -1627,14 +1627,7 @@
       "needsPassword": "{{action}} needs your password or a passkey, even though you are signed in."
     },
     "sessionsList": {
-      "loadingSessions": "Loading sessions…",
-      "couldNotLoadSessions": "Could not load sessions:",
-      "thisDevice": "This device",
-      "ipUnknown": "IP unknown",
       "signOut": "Sign out",
-      "lastActive": "Last active {{when}}",
-      "expires": "Expires {{when}}",
-      "neverActive": "Never used",
       "empty": "No active sessions."
     },
     "tokenModals": {

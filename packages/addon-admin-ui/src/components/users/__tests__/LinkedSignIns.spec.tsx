@@ -264,6 +264,8 @@ describe('LinkedSignInsSection', () => {
     await waitFor(() => expect(unlinkOwnMutate).toHaveBeenCalledTimes(2))
     expect(unlinkOwnMutate).toHaveBeenCalledWith({ provider: 'auth-oidc/a', subject: 's-1' })
     expect(unlinkOwnMutate).toHaveBeenCalledWith({ provider: 'auth-oidc/b', subject: 's-2' })
+    // One refresh for the whole pass, not one per link.
+    expect(invalidateOwn).toHaveBeenCalledTimes(1)
   })
 
   it('shows the outcome the SSO finish sent back', () => {

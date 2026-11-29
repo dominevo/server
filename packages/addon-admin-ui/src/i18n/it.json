@@ -1627,14 +1627,7 @@
       "needsPassword": "{{action}} richiede la tua password o una passkey, anche se hai già effettuato l'accesso."
     },
     "sessionsList": {
-      "loadingSessions": "Caricamento sessioni…",
-      "couldNotLoadSessions": "Impossibile caricare le sessioni:",
-      "thisDevice": "Questo dispositivo",
-      "ipUnknown": "IP sconosciuto",
       "signOut": "Disconnetti",
-      "lastActive": "Ultima attività {{when}}",
-      "expires": "Scade {{when}}",
-      "neverActive": "Mai usata",
       "empty": "Nessuna sessione attiva."
     },
     "tokenModals": {

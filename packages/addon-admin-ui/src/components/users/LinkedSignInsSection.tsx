@@ -87,10 +87,9 @@ export function LinkedSignInsSection() {
       setError(err.message)
     },
   })
-  // Errors are reported by the table, which also runs the multi-row unlink.
-  const unlink = trpc.auth.unlinkOwnExternalIdentity.useMutation({
-    onSuccess: () => void utils.auth.listOwnExternalIdentities.invalidate(),
-  })
+  // The table runs the unlink pass (one or many rows), reports errors and
+  // asks for ONE refresh at the end — so no per-call onSuccess here.
+  const unlink = trpc.auth.unlinkOwnExternalIdentity.useMutation()
 
   const providers = providersQuery.data ?? []
   const links = linksQuery.data ?? []
@@ -146,6 +145,7 @@ export function LinkedSignInsSection() {
             links={links}
             unlinkOne={(l) => unlink.mutateAsync({ provider: l.provider, subject: l.subject })}
             onError={setError}
+            onDone={() => void utils.auth.listOwnExternalIdentities.invalidate()}
             busy={unlink.isPending}
           />
         )}
