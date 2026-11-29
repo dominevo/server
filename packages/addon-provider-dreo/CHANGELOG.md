@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Changed
 
 - Air circulator: set the fixed angle and the sweep bounds of both axes; values snap to 5 degrees and stay inside the model limits and minimum sweep width

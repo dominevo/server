@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-29
+
 ### Changed
 
 - fan-control: oscillation axes report minSpan, and the horizontal and vertical angle and sweep bounds are scene actions
