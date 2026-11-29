@@ -26,9 +26,10 @@ export function createUserLanguageAccess(source: UserLanguageSource): UserLangua
     async get(userId) {
       if (known.has(userId)) return known.get(userId)
       const user = await source.findById(userId)
-      if (user === null) return undefined
-      known.set(userId, user.language)
-      return user.language
+      // An unknown (deleted) user is cached too: its token must not cost a read per request.
+      const language = user?.language
+      known.set(userId, language)
+      return language
     },
     async set(userId, language) {
       await source.setLanguage(userId, language)

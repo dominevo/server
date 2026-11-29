@@ -57,6 +57,7 @@ import {
 } from '../../auth/second-factors.js'
 import { readSessionCookieFromHeader } from '../../auth/session-cookie.js'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
+import { profileLanguageOf } from '../../i18n/profile-language.js'
 import {
   createSessionMinter,
   type CredentialGate,
@@ -1153,9 +1154,11 @@ export function createAuthRouter(
           fleet,
           ctx.user.isAdmin,
         )
-        const language = await (registry === null
-          ? undefined
-          : userManagementInternal(registry)?.language.get(ctx.user.id))
+        // A failed lookup is "not chosen" here too: `me` never throws on it.
+        const language =
+          registry === null
+            ? undefined
+            : await profileLanguageOf(() => registry, ctx.user.id, options.logger)
         return { ...ctx.user, scope, ...(language !== undefined ? { language } : {}) }
       }),
 

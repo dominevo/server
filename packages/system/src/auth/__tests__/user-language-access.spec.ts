@@ -30,9 +30,12 @@ describe('profile language access', () => {
   })
 
   it('answers undefined for a user with no choice and for an unknown user', async () => {
-    const access = createUserLanguageAccess(source({ u1: undefined }))
+    const src = source({ u1: undefined })
+    const access = createUserLanguageAccess(src)
     expect(await access.get('u1')).toBeUndefined()
     expect(await access.get('ghost')).toBeUndefined()
+    expect(await access.get('ghost')).toBeUndefined()
+    expect(src.reads.filter((id) => id === 'ghost')).toEqual(['ghost'])
   })
 
   it('a write is visible to the next read without another store read', async () => {

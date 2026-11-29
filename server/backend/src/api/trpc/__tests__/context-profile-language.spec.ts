@@ -1,9 +1,13 @@
+import { type IncomingHttpHeaders, IncomingMessage } from 'node:http'
+import { Socket } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { userManagementInternal } from '../../../auth/hub-sessions.js'
-import type { AddonRegistryService } from '../../../core/addon/addon-registry.service.js'
-import type { AuthService } from '../../../core/auth/auth.service.js'
-import { createTrpcContext, type TrpcRequest } from '../trpc.context.js'
+import {
+  type ContextAddonRegistry,
+  createTrpcContext,
+  type HubCredentialVerifierDeps,
+} from '../trpc.context.js'
 
 /**
  * The request language through the REAL `createTrpcContext`: the signed-in
@@ -12,29 +16,26 @@ import { createTrpcContext, type TrpcRequest } from '../trpc.context.js'
  */
 function setup() {
   const h = sessionHarness([{ id: 'u-ann', username: 'ann', isAdmin: false, password: 'pw-ann-1' }])
-  const fakeAuth = {
-    verifyToken: (token: string) => {
+  const authService: HubCredentialVerifierDeps['authService'] = {
+    verifyToken: (token) => {
       if (token !== 'jwt-ann') throw new Error('invalid signature')
-      return {
-        userId: 'u-ann',
-        username: 'ann',
-        isAdmin: false,
-        sid: 's-1',
-        scopes: [],
-      }
+      return { userId: 'u-ann', username: 'ann', isAdmin: false, sid: 's-1', scopes: [] }
     },
-    checkSession: () => null,
-  } as unknown as AuthService
-  const registry = {
+    verifyCredentialToken: () => {
+      throw new Error('invalid signature')
+    },
+  }
+  const registry: ContextAddonRegistry = {
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => h.registry,
-  } as unknown as AddonRegistryService
-  const langOf = async (headers: Record<string, string>) => {
-    const req = { headers } as unknown as TrpcRequest
-    return (await createTrpcContext(req, fakeAuth, registry)).lang
+  }
+  const langOf = async (headers: IncomingHttpHeaders) => {
+    const req = new IncomingMessage(new Socket())
+    req.headers = headers
+    return (await createTrpcContext(req, authService, registry)).lang
   }
   return { h, langOf }
 }

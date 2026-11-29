@@ -275,6 +275,13 @@ async function resolveUser(
   return principal === null ? null : agentFromPrincipal(principal)
 }
 
+/** The part of the addon registry the HTTP context reads (narrowed so a spec can supply it typed). */
+export type ContextAddonRegistry = Pick<
+  AddonRegistryService,
+  'getPersistedAncestors' | 'getPersistedType' | 'getPersistedLocation' | 'getPersistedDeviceList'
+> &
+  HubCredentialVerifierDeps['addonRegistry']
+
 /**
  * Build the parent-chain walker for the scope-access matcher. Returns every
  * ancestor deviceId of `deviceId` (parent, grandparent, …) so a grant on a
@@ -286,7 +293,7 @@ async function resolveUser(
  * is empty for every forked provider and the inheritance this function exists to
  * provide silently did nothing (0/6 providers inherited).
  */
-function makeDeviceScopeLookup(addonRegistry: AddonRegistryService): DeviceScopeLookup {
+function makeDeviceScopeLookup(addonRegistry: ContextAddonRegistry): DeviceScopeLookup {
   return {
     getAncestors: (deviceId: number) => addonRegistry.getPersistedAncestors(deviceId),
     getType: (deviceId: number) => addonRegistry.getPersistedType(deviceId),
@@ -324,8 +331,8 @@ export function createMeshTrpcContext(principal = 'mesh'): TrpcContext {
 /** Context factory for HTTP tRPC requests (Fastify adapter). */
 export async function createTrpcContext(
   req: TrpcRequest,
-  authService: AuthService,
-  addonRegistry: AddonRegistryService,
+  authService: HubCredentialVerifierDeps['authService'],
+  addonRegistry: ContextAddonRegistry,
   logger: TrpcContextLogger | null = null,
   tokenRows: VerifierTokenRows | null = null,
 ): Promise<TrpcContext> {
@@ -341,6 +348,7 @@ export async function createTrpcContext(
   const profileLanguage = await profileLanguageOf(
     () => addonRegistry.getCapabilityRegistry(),
     user?.id,
+    logger,
   )
   return {
     user,
@@ -394,6 +402,7 @@ export async function createWsTrpcContext(
       profileLanguage: await profileLanguageOf(
         () => addonRegistry.getCapabilityRegistry(),
         user?.id,
+        logger,
       ),
     }),
     ...(user === null && token !== null && token !== '' ? { credentialRejected: true } : {}),

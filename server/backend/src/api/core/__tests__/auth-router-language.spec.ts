@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import {
+  attachUserManagementInternal,
+  getUserManagementInternal,
+  type UserManagementInternal,
+} from '@dominevo/server/system'
+import { describe, expect, it, vi } from 'vitest'
 import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
@@ -70,5 +75,45 @@ describe('auth profile language', () => {
   it('refuses a language outside the registry', async () => {
     const { alice } = setup()
     await expect(alice.setOwnLanguage({ language: 'xx' as never })).rejects.toThrow()
+  })
+
+  it('me never throws when the language lookup fails: not chosen, and a warn is logged', async () => {
+    const users = [{ id: 'u-alice', username: 'alice', isAdmin: false, password: 'pw-alice-1' }]
+    const h = sessionHarness(users)
+    const real = getUserManagementInternal(h.userManagement)
+    if (real === null) throw new Error('harness has no internal')
+    const failing: UserManagementInternal = {
+      ...real,
+      language: {
+        get: async () => {
+          throw new Error('store down')
+        },
+        set: async () => undefined,
+      },
+    }
+    const provider = attachUserManagementInternal({ listUsers: async () => users }, failing)
+    const registry = { ...h.registry, getSingleton: () => provider }
+    const warn = vi.fn()
+    const logger = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }
+    const router = createAuthRouter(h.auth, registry as never, null, undefined, undefined, null, {
+      sessions: h.backing,
+      limiters: createAuthLimiters(),
+      logger: { ...logger, withTags: () => logger, child: () => logger } as never,
+    })
+    const user: AuthenticatedAgent = {
+      id: 'u-alice',
+      username: 'alice',
+      isAdmin: false,
+      permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+      isApiKey: false,
+      interactive: true,
+      userDelegated: true,
+    }
+    const me = await router.createCaller({ user }).me()
+    expect(me?.username).toBe('alice')
+    expect(me?.language).toBeUndefined()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('store down'), {
+      tags: { userId: 'u-alice' },
+    })
   })
 })
