@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-29
+
 ### Changed
 
 - The installed app's iOS status bar and header strip are amber in light and dark.
