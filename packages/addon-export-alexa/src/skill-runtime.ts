@@ -53,6 +53,7 @@ import type { AlexaEndpoint } from './endpoints/types.js'
 import { GENERIC_DEVICE_TYPES } from './endpoints/generic-device.js'
 import { type AlexaSettings, effectiveAlexaSettings } from './alexa-settings.js'
 import { STREAM_PREFERENCE_OPTIONS } from './stream-preference.js'
+import { ENDPOINT_CACHE_TTL_MS, EndpointBuildCache } from './endpoint-cache.js'
 import { buildEndpointsForExposedDevice } from './handlers/discovery.js'
 import {
   type DetectionSensorClass,
@@ -198,6 +199,7 @@ export class SkillRuntime {
   private stateReconciler: StateReconciler | null = null
   /** The switches whose change re-shapes every exposed endpoint, as last applied. */
   private appliedShapeSwitches: string | null = null
+  private endpointCacheRef: EndpointBuildCache | null = null
   /** Per-device debounce timers for the bindings-change discovery reconcile. */
   private readonly pendingReconcileTimers = new Map<number, ReturnType<typeof setTimeout>>()
   private readonly disposers: Array<() => Promise<void> | void> = []
@@ -341,6 +343,7 @@ export class SkillRuntime {
     }
     await this.host.handles.exports.put({ id: this.instanceId, data: next })
     this.exportsRow = next
+    this.endpointCache.invalidate()
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────
@@ -534,7 +537,7 @@ export class SkillRuntime {
       listExposed: () => this.exposedDevices,
       listLinkedAccounts: () => this.view.linkedAccounts,
       hasProactiveCredentials: () => this.view.tokens.length > 0,
-      buildEndpoints: (deviceId) => this.buildEndpointsForOneDevice(deviceId),
+      buildEndpoints: (deviceId) => this.endpointCache.buildFresh(deviceId),
       filterForAccount: (userId, endpoints) => this.filterForAccount(userId, endpoints),
       afterPush: (userId, endpoints) =>
         this.requireGateway().scheduleInitialConnectivity(userId, endpoints),
@@ -681,7 +684,7 @@ export class SkillRuntime {
         // verification — the correct rule is simply that a provider reads
         // its own store directly and every OTHER reader pins by addonId.
         listExposed: async () => this.exposedDevices,
-        buildEndpoints: (deviceId) => this.buildEndpointsForOneDevice(deviceId),
+        buildEndpoints: (deviceId) => this.endpointCache.forDiscovery(deviceId),
       },
       cameraStream: {
         ctx: this.ctx,
@@ -897,6 +900,7 @@ export class SkillRuntime {
     const now = this.shapeSwitches()
     if (this.appliedShapeSwitches === null || now === this.appliedShapeSwitches) return
     this.appliedShapeSwitches = now
+    this.endpointCache.invalidate()
     // Switched off: every URL already handed to Alexa dies now, not in ten
     // minutes (the route also refuses while off).
     if (!this.view.snapshots) this.snapshotStore.clear()
@@ -930,6 +934,17 @@ export class SkillRuntime {
     }, DETECTION_CLASS_REFRESH_MS)
     timer.unref?.()
     this.addDisposer(async () => clearInterval(timer))
+  }
+
+  /** Built endpoints per device: the push path writes through, Discover reads (see `endpoint-cache.ts`). */
+  private get endpointCache(): EndpointBuildCache {
+    this.endpointCacheRef ??= new EndpointBuildCache({
+      build: (deviceId) => this.buildEndpointsForOneDevice(deviceId),
+      ttlMs: ENDPOINT_CACHE_TTL_MS,
+      now: Date.now,
+      logger: this.ctx.logger,
+    })
+    return this.endpointCacheRef
   }
 
   private get vision(): AlexaVisionRuntime {

@@ -94,6 +94,8 @@ export interface DiscoveryContext extends DeviceBuildContext {
   /** Build ONE exposed device's endpoints — the same builder the push path
    *  uses (`buildEndpointsForExposedDevice` in production). */
   readonly buildEndpoints: (deviceId: number) => Promise<readonly AlexaEndpoint[]>
+  /** Clock for the timing on the "returned endpoints" line; `Date.now` when absent. */
+  readonly now?: () => number
 }
 
 /**
@@ -124,23 +126,34 @@ export async function handleDiscovery(
   // Token is already verified by the centralized entry check in
   // handleDirective (http-server.ts). Use the threaded identity.
 
+  const now = deps.now ?? Date.now
+  const startedAt = now()
   const allExposed = await deps.listExposed()
   const exposed: ExposedDeviceEntry[] = []
   for (const entry of allExposed) {
     if (await visibility.deviceVisible(entry.deviceId)) exposed.push(entry)
   }
+  const visibleAt = now()
   // Bounded-parallel with order preserved by index: each device build is 3–5
   // sequential cross-process tRPC calls (getDevice → getBindings →
   // getChildren → per-child getBindings), so a serial loop made the response
   // scale linearly in fleet size — minutes for a 21-camera install at boot.
   const built: (readonly AlexaEndpoint[] | null)[] = new Array(exposed.length).fill(null)
   const queue = exposed.map((entry, index) => ({ entry, index }))
+  let slowestDeviceId: number | null = null
+  let slowestDeviceMs = 0
   const lane = async (): Promise<void> => {
     for (;;) {
       const item = queue.shift()
       if (item === undefined) return
+      const buildStart = now()
       try {
         built[item.index] = await deps.buildEndpoints(item.entry.deviceId)
+        const took = now() - buildStart
+        if (took >= slowestDeviceMs) {
+          slowestDeviceMs = took
+          slowestDeviceId = item.entry.deviceId
+        }
       } catch (err: unknown) {
         deps.logger.warn('alexa discovery (on-demand): skipping device — build failed', {
           tags: { deviceId: item.entry.deviceId },
@@ -151,7 +164,9 @@ export async function handleDiscovery(
   }
   const lanes = Math.min(DISCOVERY_BUILD_CONCURRENCY, Math.max(1, queue.length))
   await Promise.all(Array.from({ length: lanes }, lane))
+  const builtAt = now()
   const endpoints = await visibility.filterEndpoints(built.flatMap((b) => b ?? []))
+  const doneAt = now()
 
   deps.logger.info('alexa discovery returned endpoints', {
     meta: {
@@ -159,6 +174,12 @@ export async function handleDiscovery(
       userId: callerIdentity.userId,
       exposedDevices: allExposed.length,
       visibleDevices: exposed.length,
+      durationMs: doneAt - startedAt,
+      visibilityMs: visibleAt - startedAt,
+      buildMs: builtAt - visibleAt,
+      filterMs: doneAt - builtAt,
+      slowestDeviceId,
+      slowestDeviceMs,
     },
   })
 
