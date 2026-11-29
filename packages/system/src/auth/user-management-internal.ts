@@ -14,6 +14,7 @@
  * {@link getUserManagementInternal} answers `null` (the caller fails closed).
  */
 
+import type { UserLanguageAccess } from './user-language-access.js'
 import type { AuthAuditEvent, AuthAuditRecord } from './auth-audit-log.js'
 import type { DeviceCredentialManager } from './device-credential-manager.js'
 import type { LoginSessionManager } from './login-session-manager.js'
@@ -102,6 +103,8 @@ export interface UserManagementInternal {
    * Absent on a provider that keeps none.
    */
   readonly preferences?: UserPreferencesInternal
+  /** The user's profile language (i18n 2.5); read on every request, written by the owner only. */
+  readonly language: UserLanguageAccess
 }
 
 /** The account-preferences store, as the hub router uses it. */

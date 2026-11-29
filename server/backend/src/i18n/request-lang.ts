@@ -1,9 +1,8 @@
 /**
  * The language a request is answered in (D863).
  *
- * Order: the signed-in user's PROFILE language when the account has one (none
- * exists yet - the field is accepted so the day it is added only the context
- * wiring changes), else the app's explicit `lang` (`x-dominevo-lang` header or
+ * Order: the signed-in user's PROFILE language when the account has one
+ * (`profileLanguageOf`, read per request by the tRPC context), else the app's explicit `lang` (`x-dominevo-lang` header or
  * `lang` query/connection param), else the first supported tag of
  * `Accept-Language`, else English. Anything outside the allow-list is ignored,
  * never echoed.

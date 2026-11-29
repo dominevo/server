@@ -98,7 +98,7 @@ import {
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
-import { capabilityScopesOf, userError } from '@dominevo/types'
+import { capabilityScopesOf, LocaleSchema, userError } from '@dominevo/types'
 import { trpcUserError } from '../trpc/user-error.js'
 
 /**
@@ -371,6 +371,8 @@ const MeSchema = z
      * here — `me` is `protected`) null-principal branch.
      */
     scope: EffectiveScopeSchema.optional(),
+    /** The profile language; absent = the person has not chosen one. */
+    language: LocaleSchema.optional(),
   })
   .nullable()
 
@@ -1140,7 +1142,7 @@ export function createAuthRouter(
     me: protectedProcedure
       .input(z.void())
       .output(MeSchema)
-      .query(({ ctx }) => {
+      .query(async ({ ctx }) => {
         if (!ctx.user) return null
         // Resolve the effective scope against the live fleet so the viewer can
         // hide surfaces from a single probe (F1 #5). Admins summarise to
@@ -1151,7 +1153,25 @@ export function createAuthRouter(
           fleet,
           ctx.user.isAdmin,
         )
-        return { ...ctx.user, scope }
+        const language = await (registry === null
+          ? undefined
+          : userManagementInternal(registry)?.language.get(ctx.user.id))
+        return { ...ctx.user, scope, ...(language !== undefined ? { language } : {}) }
+      }),
+
+    /**
+     * Sets (or, with `null`, clears) the caller's OWN profile language. Bound
+     * to `ctx.user.id`; there is no way to name another user.
+     */
+    setOwnLanguage: protectedProcedure
+      .input(z.object({ language: LocaleSchema.nullable() }))
+      .output(z.object({ language: LocaleSchema.nullable() }))
+      .mutation(async ({ input, ctx }) => {
+        if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
+        const internal = registry === null ? null : userManagementInternal(registry)
+        if (internal === null) throw new Error('user-management capability not available')
+        await internal.language.set(ctx.user.id, input.language)
+        return { language: input.language }
       }),
 
     /**

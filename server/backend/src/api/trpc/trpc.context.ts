@@ -25,6 +25,7 @@ import type { FastifyRequest } from 'fastify'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service'
 import type { AuthService } from '../../core/auth/auth.service'
 import type { DeviceScopeLookup } from './scope-access.js'
+import { profileLanguageOf } from '../../i18n/profile-language.js'
 import { requestLangInputFrom, resolveRequestLang } from '../../i18n/request-lang.js'
 
 /**
@@ -336,10 +337,18 @@ export async function createTrpcContext(
     logger,
     deviceScopeLookup,
   })
+  const user = await resolveUser(extractTokenFromRequest(req), verifier, requestFacts(req))
+  const profileLanguage = await profileLanguageOf(
+    () => addonRegistry.getCapabilityRegistry(),
+    user?.id,
+  )
   return {
-    user: await resolveUser(extractTokenFromRequest(req), verifier, requestFacts(req)),
+    user,
     req,
-    lang: resolveRequestLang(requestLangInputFrom(req.headers, readQuery(req))),
+    lang: resolveRequestLang({
+      ...requestLangInputFrom(req.headers, readQuery(req)),
+      profileLanguage,
+    }),
     deviceScopeLookup,
     deviceFleet: () => addonRegistry.getPersistedDeviceList(),
     logger,
@@ -376,13 +385,17 @@ export async function createWsTrpcContext(
   return {
     user,
     req: opts.req,
-    lang: resolveRequestLang(
-      requestLangInputFrom(
+    lang: resolveRequestLang({
+      ...requestLangInputFrom(
         opts.req.headers,
         readQuery(opts.req),
         opts.info.connectionParams?.['lang'],
       ),
-    ),
+      profileLanguage: await profileLanguageOf(
+        () => addonRegistry.getCapabilityRegistry(),
+        user?.id,
+      ),
+    }),
     ...(user === null && token !== null && token !== '' ? { credentialRejected: true } : {}),
     ...(user !== null && sessionId !== undefined
       ? {

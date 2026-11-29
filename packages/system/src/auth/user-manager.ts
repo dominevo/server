@@ -1,6 +1,12 @@
 import { userError } from '@dominevo/types'
 import * as crypto from 'node:crypto'
-import type { RecordKindHandle, SettingsStoreClient, UserRecord, UserScope } from '@dominevo/types'
+import type {
+  Locale,
+  RecordKindHandle,
+  SettingsStoreClient,
+  UserRecord,
+  UserScope,
+} from '@dominevo/types'
 import { UserRecordSchema } from '@dominevo/types'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
@@ -206,6 +212,27 @@ export class UserManager {
       id,
       data: { ...next },
     })
+  }
+
+  /** Sets the profile language, or clears it (`null` = not chosen). */
+  async setLanguage(id: string, language: Locale | null): Promise<void> {
+    const existing = await this.findById(id)
+    if (!existing)
+      throw userError('system.user-not-found', { id: String(id) }, `User with id "${id}" not found`)
+    const { language: _previous, ...rest } = existing
+    const next: UserRecord = {
+      ...rest,
+      ...(language !== null ? { language } : {}),
+      updatedAt: Date.now(),
+    }
+    const kind = this.usersKind
+    if (kind !== null) {
+      const parsed = localAuthRecordKinds.users.schema.safeParse(userToBody(next))
+      if (!parsed.success) throw new Error(parsed.error.message)
+      await kind.put({ id, data: parsed.data })
+      return
+    }
+    await this.store.update.mutate({ collection: USERS_COLLECTION, id, data: { ...next } })
   }
 
   async delete(id: string): Promise<void> {

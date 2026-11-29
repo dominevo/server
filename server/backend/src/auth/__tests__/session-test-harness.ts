@@ -6,13 +6,14 @@
 import {
   attachUserManagementInternal,
   AuthAuditLog,
+  createUserLanguageAccess,
   DeviceCaStore,
   DeviceCredentialManager,
   LoginSessionManager,
   staticJwtSigningKey,
   type UserManagementInternal,
 } from '@dominevo/server/system'
-import type { SettingsStoreClient, TokenScope } from '@dominevo/types'
+import type { Locale, SettingsStoreClient, TokenScope } from '@dominevo/types'
 import { fakeSecrets } from './device-test-kit.js'
 import { AuthService } from '../../core/auth/auth.service.js'
 import { createSessionTokenCheck, sessionBackingFrom } from '../hub-sessions.js'
@@ -93,8 +94,20 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
     },
     selfEnrollmentAllowed: async () => deviceState.selfEnrollment,
   })
+  const languages = new Map<string, Locale>()
   const internal: UserManagementInternal = {
     deviceCredentials: devices,
+    language: createUserLanguageAccess({
+      findById: async (id) => {
+        const user = users.find((u) => u.id === id)
+        return user === undefined ? null : { language: languages.get(id) }
+      },
+      setLanguage: async (id, language) => {
+        if (!users.some((u) => u.id === id)) throw new Error('no such user')
+        if (language === null) languages.delete(id)
+        else languages.set(id, language)
+      },
+    }),
     linkExternalIdentity: async () => ({ success: true }),
     sessions,
     oauthSessions: {

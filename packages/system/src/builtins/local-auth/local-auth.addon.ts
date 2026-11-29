@@ -55,6 +55,7 @@ import {
   localAuthRecordStoresOf,
 } from './record-kinds.js'
 import { createOauthGrants } from './oauth-grants.js'
+import { createUserLanguageAccess } from '../../auth/user-language-access.js'
 import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
@@ -721,8 +722,16 @@ export class LocalAuthAddon extends BaseAddon {
       return this.deviceCredentials
     }
     const preferences = this.preferences
+    const users = (): UserManager => {
+      if (this.userManager === null) throw new Error('User management not available')
+      return this.userManager
+    }
     return {
       ...(preferences !== null ? { preferences } : {}),
+      language: createUserLanguageAccess({
+        findById: (id) => users().findById(id),
+        setLanguage: (id, language) => users().setLanguage(id, language),
+      }),
       sessions: {
         create: (input) => sessions().create(input),
         refresh: (token, lifetimeMs) => sessions().refresh(token, lifetimeMs),

@@ -117,6 +117,8 @@ export type {
   UserManagementInternal,
   UserPreferencesInternal,
 } from './auth/user-management-internal.js'
+export type { UserLanguageAccess } from './auth/user-language-access.js'
+export { createUserLanguageAccess } from './auth/user-language-access.js'
 export {
   type PreferencesLimitReason,
   preferencesLimitReasonOf,
