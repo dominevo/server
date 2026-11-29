@@ -4,7 +4,7 @@ title: A gesture worklet that throws drops the gesture, not the app
 status: accepted
 date: 2026-09-10
 applies-to:
-  - camstack/src/lib/worklet-guard.ts
+  - viewer/src/lib/worklet-guard.ts
 last-verified: 2026-09-10
 ---
 

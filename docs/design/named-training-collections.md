@@ -3,7 +3,7 @@ title: Named training collections — still-from-playback
 covers:
   - packages/addon-post-analysis/src/pipeline-analytics/retrain/**
   - packages/types/src/capabilities/pipeline-analytics.cap.ts
-  - camstack/src/components/camera/theater/**
+  - viewer/src/components/camera/theater/**
 ---
 
 # Named training collections — still from playback

@@ -186,7 +186,7 @@ stale-then-swap, for all 16 tiles at once.
 ### D2 — The viewer asks for the full 4K frame on 5 of its 6 surfaces
 
 Only `CameraCard` passes a width (`useCardSnapshotWidth()`,
-`camstack/src/hooks/use-responsive.ts:76-81`). `GridTile`, `GridsScreen`,
+`viewer/src/hooks/use-responsive.ts:76-81`). `GridTile`, `GridsScreen`,
 `CameraDetailScreen`, `StreamPoster`, `CustomZoneDrawOverlay`,
 `GridBuilderScreen.web` all omit `targetWidth` and are served the **full
 capture** — measured **1.05 MB** where 7.7 KB would do. The paused grid wall,
@@ -195,7 +195,7 @@ the surface most likely to have many tiles at once, is one of them.
 ### D3 — The `?v=` cache-buster makes a 304 impossible on the refresh path
 
 `buildSnapshotMediaUrl` appends `?v=<bucket>` where
-`bucket = floor(now/30000) + epoch` (`camstack/src/data/snapshot-media-url.ts:32-34`).
+`bucket = floor(now/30000) + epoch` (`viewer/src/data/snapshot-media-url.ts:32-34`).
 Both the browser cache and `expo-image` key on the full URL. When `v` rolls over
 there is no stored entry for the new URL, so **no `If-None-Match` is sent and a
 304 can never happen** on a periodic refresh. Every window is a full 200 with a

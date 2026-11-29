@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The ONE generator of every Dominevo brand raster (and the favicon SVGs).
- * Sources: camstack/assets/brand/app-icon-light.svg (default) and app-icon.svg (dark).
+ * Sources: viewer/assets/brand/app-icon-light.svg (default) and app-icon.svg (dark).
  * The mark scale is a parameter of each output: SQUARE (0.925) for tiles the
  * platform shows whole, CIRCLE (0.86) for anything cropped to a circle or a
  * maskable safe zone. Light is the default; dark exists only where a surface
@@ -12,7 +12,7 @@
  *
  * Run: node scripts/brand/generate-icons.mjs   (writes into this repo, the
  * viewer submodule and the sibling docs / homeassistant-component /
- * camstack-unraid-templates checkouts; a missing sibling is skipped).
+ * unraid-templates checkouts (BRAND_UNRAID_DIR overrides); a missing sibling is skipped).
  */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // The viewer checkout holds the source SVGs and the sharp install. A worktree
 // without the submodule points BRAND_VIEWER_DIR at a checkout that has it.
-const VIEWER_DIR = process.env.BRAND_VIEWER_DIR ?? path.join(ROOT, 'camstack');
+const VIEWER_DIR = process.env.BRAND_VIEWER_DIR ?? path.join(ROOT, 'viewer');
 const ADMIN_ONLY = process.argv.includes('--admin-only');
 const require = createRequire(path.join(VIEWER_DIR, 'package.json'));
 const sharp = require('sharp');
@@ -231,7 +231,7 @@ async function writeRest() {
   }
 
   // Unraid template icon (rounded tile)
-  const unraid = sibling('camstack-unraid-templates');
+  const unraid = process.env.BRAND_UNRAID_DIR ?? ['unraid-templates', 'dominevo-unraid-templates'].map(sibling).find((p) => fs.existsSync(p)) ?? sibling('unraid-templates');
   if (fs.existsSync(unraid)) await emit(path.join(unraid, 'icon.png'), roundedTile, 512);
 }
 

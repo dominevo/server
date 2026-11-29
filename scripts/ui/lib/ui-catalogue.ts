@@ -59,7 +59,7 @@ export interface UiCatalogue {
   readonly generatedBy: string
   readonly entries: readonly CatalogueEntry[]
   /**
-   * The viewer's React Native kit (`camstack/src/components/ui`, a submodule):
+   * The viewer's React Native kit (`viewer/src/components/ui`, a submodule):
    * area `viewer`, never merged into `entries` — a viewer `Row` is not a
    * library `Row`. Empty only when the kit was never indexed.
    */
@@ -72,7 +72,7 @@ export interface UiCatalogue {
 export const CATALOGUE_PATH = 'docs/reference/ui-components.json'
 export const LIBRARY_BARREL = 'packages/ui-library/src/index.ts'
 export const THEME_CSS = 'packages/ui-library/src/tailwind/dominevo-theme.css'
-export const VIEWER_KIT_DIR = 'camstack/src/components/ui'
+export const VIEWER_KIT_DIR = 'viewer/src/components/ui'
 export const NEED_TABLE = 'docs/ui/need-x-use-y.md'
 
 /** Barrel subtrees that are not a building block an author picks by need. */
@@ -338,7 +338,7 @@ export function buildEntries(root: string): CatalogueEntry[] {
 
 /**
  * The viewer kit's components and hooks: every `.tsx` directly under
- * `camstack/src/components/ui` (no barrel there; helper `.ts` modules and
+ * `viewer/src/components/ui` (no barrel there; helper `.ts` modules and
  * `__tests__` are not building blocks). Null when the submodule is not checked
  * out, so the caller can say so rather than silently list nothing.
  */
@@ -540,7 +540,7 @@ export function catalogueDrift(root: string): CatalogueDrift {
   const count = next.catalogue.viewerEntries.length
   const viewerNote =
     next.viewerSource === 'carried'
-      ? `viewer kit NOT re-read (camstack/ submodule absent; ${count} committed entries carried)`
+      ? `viewer kit NOT re-read (viewer/ submodule absent; ${count} committed entries carried)`
       : `viewer kit indexed (${count} entries)`
   return {
     stale,

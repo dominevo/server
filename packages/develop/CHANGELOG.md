@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Source comments and the bundled skill now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

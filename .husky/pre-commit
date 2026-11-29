@@ -86,20 +86,20 @@ fi
 # submodule pin or the bundle itself is part of the commit — the two moments
 # the two halves can diverge.
 if git diff --cached --name-only |
-  grep -qE '^camstack$|^packages/addon-pipeline-orchestrator/assets/viewer/'; then
+  grep -qE '^viewer$|^packages/addon-pipeline-orchestrator/assets/viewer/'; then
   npx tsx scripts/check-viewer-web-build.ts || exit 1
 fi
 
 # ── UI catalogue + UI check (warn only) ────────────────────────────────────
 # `docs/reference/ui-components.json` is DERIVED from the ui-library barrel, the
-# theme, `docs/ui/need-x-use-y.md` and the viewer kit (the `camstack` submodule
+# theme, `docs/ui/need-x-use-y.md` and the viewer kit (the `viewer` submodule
 # pin moving); regenerate it when one of them is staged,
 # like the other generated references (<1 s). Then `ui:check` prints the
 # off-system UI shapes in the staged UI files, each with its replacement. It
 # NEVER fails the commit and is never run in CI (operator decision, 2026-10-09):
 # it is there so drift is seen at the moment it is written.
 if git diff --cached --name-only |
-  grep -qE '^packages/ui-library/src/|^docs/ui/need-x-use-y\.md$|^camstack$'; then
+  grep -qE '^packages/ui-library/src/|^docs/ui/need-x-use-y\.md$|^viewer$'; then
   npx tsx scripts/ui/gen-ui-catalogue.ts >/dev/null || exit 1
   git add docs/reference/ui-components.json
 fi

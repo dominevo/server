@@ -18,13 +18,13 @@
  * `packages/types/src/interfaces/**` declares that every one of its top-level
  * keys is set by an operator through a UI. For each such key, some `.tsx`
  * under the UI roots (`packages/ui-library/src`, `packages/addon-admin-ui/src`,
- * `packages/addon-*\/src/widgets`, `camstack/src`, `camstack/embed/src`) must
+ * `packages/addon-*\/src/widgets`, `viewer/src`, `viewer/embed/src`) must
  * mention the key as a property or string token. A key nobody mentions is
  * reported with its schema. Textual on purpose, like the sibling guards.
  *
  * ## When the viewer is not on disk
  *
- * `camstack/` is a submodule and is absent in a fresh worktree and in CI. Two
+ * `viewer/` is a submodule and is absent in a fresh worktree and in CI. Two
  * of the five UI roots live inside it, so a field whose only control is in the
  * viewer is INVISIBLE to this guard there — and "no UI sets this field" was
  * being printed from a search that never opened the viewer. That is the D315
@@ -46,8 +46,8 @@ const SCHEMA_ROOT = path.join(ROOT, 'packages/types/src/interfaces')
 const UI_ROOTS = [
   'packages/ui-library/src',
   'packages/addon-admin-ui/src',
-  'camstack/src',
-  'camstack/embed/src',
+  'viewer/src',
+  'viewer/embed/src',
 ]
 const MARKER = '// @authored-by-ui'
 
@@ -94,7 +94,7 @@ function readAuthoredSchemas(file: string): readonly AuthoredSchema[] {
   return found
 }
 
-/** UI roots that are not on disk — every one of them is inside `camstack/`. */
+/** UI roots that are not on disk — every one of them is inside `viewer/`. */
 const unsearchableRoots: readonly string[] = UI_ROOTS.filter(
   (r) => !fs.existsSync(path.join(ROOT, r)),
 )
@@ -129,10 +129,10 @@ if (schemas.length === 0) {
 }
 if (missing.length > 0 && unsearchableRoots.length > 0) {
   console.log('⊘ authored fields UNDECIDED — these roots could not be searched:')
-  for (const r of unsearchableRoots) console.log(`  ${r} (the camstack/ submodule is not here)`)
+  for (const r of unsearchableRoots) console.log(`  ${r} (the viewer/ submodule is not here)`)
   console.log('  no control found for, and cannot rule out a viewer-only control:')
   for (const m of missing) console.log(`  ${m}`)
-  console.log('  run this with `git submodule update --init camstack` for a verdict')
+  console.log('  run this with `git submodule update --init viewer` for a verdict')
   process.exit(0)
 }
 if (missing.length > 0) {

@@ -1157,7 +1157,7 @@ export const NcConditionsSchema = z.object({
    *
    * In {@link NC_CONDITION_CATALOG} since P2, and the ORDER it got there is the
    * rule rather than an accident: the viewer mirrors the descriptor enums BY
-   * HAND (`camstack/src/data/notification-center.ts`, guarded by
+   * HAND (`viewer/src/data/notification-center.ts`, guarded by
    * `scripts/check-viewer-condition-mirror.ts`) and its rule editor strips the
    * condition fields it does not know when a rule is saved from the phone.
    * Publishing an editor for a condition the app cannot round-trip is how an

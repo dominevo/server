@@ -3,7 +3,7 @@
 > Status: proposed, 2026-07-29 (rev 2). The plan to make
 > [D31](../decisions/adr-0031.md) actually deliver. Read with
 > `packages/addon-pipeline/src/recorder/` and
-> `camstack/embed/src/{playback,scrub}/`.
+> `viewer/embed/src/{playback,scrub}/`.
 >
 > **Superseded in part, 2026-08-03.** Everything this document says about the
 > thumbnail STRIP — the `HH.strip` files, the writer, and the velocity rule that

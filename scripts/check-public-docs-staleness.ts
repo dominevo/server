@@ -17,7 +17,7 @@
  *   2. pages that claim nothing at all (the coverage gap);
  *   3. claimed globs that match no tracked file (dead).
  *
- * Globs are relative to dominevo-server; a `camstack/…` glob is the viewer
+ * Globs are relative to dominevo-server; a `viewer/…` glob is the viewer
  * submodule, judged in the viewer's own history.
  *
  * The docs checkout is `DOMINEVO_DOCS_DIR`, else `../docs` beside this repo; when
@@ -48,7 +48,7 @@ function main(): void {
   const result = run({
     serverRoot: ROOT,
     docsRoot: locateDocs(ROOT, process.env),
-    viewerRoot: process.env['DOMINEVO_VIEWER_DIR'] ?? path.join(ROOT, 'camstack'),
+    viewerRoot: process.env['DOMINEVO_VIEWER_DIR'] ?? path.join(ROOT, 'viewer'),
     strict: process.argv.includes('--strict'),
     commitsShown: commitsArg(process.argv),
   })

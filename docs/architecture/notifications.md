@@ -94,10 +94,10 @@ applies-to:
   - packages/addon-admin-ui/src/pages/system/use-notification-targets.ts
   - packages/addon-pipeline/src/recorder/addon/export-shrink-for-read.ts
   - server/backend/src/core/agent/node-directory.ts
-  - camstack/src/components/notifications/system-event-family.ts
-  - camstack/src/components/notifications/SystemEventField.tsx
-  - camstack/src/components/notifications/ScopePickers.tsx
-  - camstack/src/components/notifications/scope-pickers.helpers.ts
+  - viewer/src/components/notifications/system-event-family.ts
+  - viewer/src/components/notifications/SystemEventField.tsx
+  - viewer/src/components/notifications/ScopePickers.tsx
+  - viewer/src/components/notifications/scope-pickers.helpers.ts
   - scripts/check-nc-simulate-mirror.ts
   - scripts/check-nc-system-filter-scope.ts
   - scripts/check-nc-mirrors-in-sync.ts
@@ -1122,7 +1122,7 @@ subject's numeric `deviceId` when it has one.
 
 Since [D637](../decisions/adr-0637-a-system-rule-answers-one-family.md) split
 the one editor into three family editors, the viewer's LIVE path is
-`familyFilterVisibility` (`camstack/src/components/notifications/system-event-family.ts`):
+`familyFilterVisibility` (`viewer/src/components/notifications/system-event-family.ts`):
 the family's allowed set (`NC_SYSTEM_EVENT_FAMILY_FILTERS`) intersected with
 `systemEventFilterAppliesToAnyKind` from `@dominevo/types` — no hand-rolled
 predicate. The admin's twin is `systemEventFilterVisibilityFor` in
@@ -1410,7 +1410,7 @@ when that editor's assembled input has no value for it.
 | editor | authored (clearable) keys | builder |
 | --- | --- | --- |
 | admin UI | `template`, `schedule`, `targetUsers`, `snoozeOptions`, `snoozeAllowGlobal`, `groupingSec`, `actions` | `buildRuleClears` (`notification-rules.helpers.ts`), over `buildRuleInput` |
-| viewer (phone) | `template`, `schedule`, `snoozeOptions`, `snoozeAllowGlobal`, `groupingSec`, `confirm`; plus `targetUsers`, `actions` for a confirmed admin only | `ruleClearsFor` (`camstack/src/components/notifications/rule-editor.ts`), over `formToInput` |
+| viewer (phone) | `template`, `schedule`, `snoozeOptions`, `snoozeAllowGlobal`, `groupingSec`, `confirm`; plus `targetUsers`, `actions` for a confirmed admin only | `ruleClearsFor` (`viewer/src/components/notifications/rule-editor.ts`), over `formToInput` |
 
 In the admin UI `confirm` is not authored and is carried over unmodified via
 `rulePreservedFields` (edit AND Duplicate; Duplicate is a
@@ -1422,7 +1422,7 @@ something — a disabled all-default `confirm`, or an empty list, is absent in
 all but name, so an untouched save clears nothing. `groupingSec` is authored by
 both editors (D692): each clears it when the operator turns grouping off (the viewer
 once its D692 branch ships). Until the viewer pin is bumped, the viewer mirror
-(`camstack/src/data/notification-center.ts`) may still carry the retired keys and lack
+(`viewer/src/data/notification-center.ts`) may still carry the retired keys and lack
 `groupingSec`; `scripts/check-nc-mirrors-in-sync.ts` allows exactly that and expires on
 its own (`aheadOfViewer` / `retiredInViewer`).
 
@@ -1445,7 +1445,7 @@ such a hub reverts to the pre-D628 behaviour rather than failing the save.
 offer a control it cannot actually clear: `NC_RULE_CLEARABLE_KEYS` in
 `packages/types/src/capabilities/notification-rules.cap.ts` and the
 hand-mirrored `NcRuleClearableKeySchema` in
-`camstack/src/data/notification-center.ts`. Nothing generates or guards this
+`viewer/src/data/notification-center.ts`. Nothing generates or guards this
 mirror the way `scripts/check-viewer-condition-mirror.ts` guards the
 condition catalog — see D628's Enforcement section.
 
@@ -1496,7 +1496,7 @@ strips a `clear` it does not know.
 The lists are ADDON-LOCAL — neither family rides a cap method — so they cost
 no `@dominevo/types` release, and the viewer mirrors them by hand
 (`NcTimelapseRuleClearableKeySchema`, `NcSummaryRuleClearableKeySchema` in
-`camstack/src/data/notification-center.ts`). The consequence is a deploy
+`viewer/src/data/notification-center.ts`). The consequence is a deploy
 order: `addon-post-analysis` must be live before a viewer that sends
 `clear`, or an emptied field silently comes back on that hub.
 
@@ -4675,14 +4675,14 @@ state-word transition.
   hub did not apply this change" when it did not land. The old non-blocking
   checklist on the mode card is gone.
 - Viewer, the alarm accessory control
-  (`camstack/src/components/camera/accessory-controls/controls-alarm.tsx`, model
+  (`viewer/src/components/camera/accessory-controls/controls-alarm.tsx`, model
   in `alarm-control-model.ts`). **Disarm never waits on a read**: it is enabled
   while the role, the panel lookup or the first status read is still pending,
   while the state is unknown, while `disarming`, and while an arm is in flight
   (arm and disarm have separate single-flight locks); it falls back to the cap
   whenever the `nc` path is not yet decided. The NC path is used only for an
   admin on the NC panel's own row. Whether the hub HAS that path is decided BY
-  NAME (`classifyNcAlarmStatusError`, `camstack/src/data/nc-alarm.ts`): only
+  NAME (`classifyNcAlarmStatusError`, `viewer/src/data/nc-alarm.ts`): only
   "has no custom action 'nc.getAlarmStatus'" (and its forked / in-process
   variants) or "the alarm is not wired on this node" means an older hub or no
   panel; anything else — a respawn, a timeout — is transient, retried, and
@@ -4694,8 +4694,8 @@ state-word transition.
   A non-admin's cap refusal is re-worded to point at the notification's Arm
   anyway.
 - Viewer, Notification Center → Alarm, admin only
-  (`camstack/src/screens/notifications/AlarmSettingsScreen.tsx`, model in
-  `camstack/src/components/notifications/alarm-settings-model.ts`). The draft is
+  (`viewer/src/screens/notifications/AlarmSettingsScreen.tsx`, model in
+  `viewer/src/components/notifications/alarm-settings-model.ts`). The draft is
   a set of CHANGES (per-mode added/removed ids, added/removed recipients, typed
   delays), not a copy of the settings. **Save re-reads the config first**
   (`useFetchFreshAlarmConfig`, `staleTime: 0`), lays the draft on THAT answer
@@ -4708,7 +4708,7 @@ state-word transition.
   `nc.getAlarmSensors` and listing **openings only** — never a camera. Recipients come from
   the notification targets and are **stripped to
   `{ id, name, kind, enabled }` at parse** (`parseAlarmTargets`,
-  `camstack/src/data/use-alarm-setup.ts`), so a target's `config` never reaches
+  `viewer/src/data/use-alarm-setup.ts`), so a target's `config` never reaches
   the query cache — see
   [D634](../decisions/adr-0634-notifier-credentials-are-admin-only-and-a-stored-secret-never-follows-a-new-destination.md)
   for why that config is a credential.

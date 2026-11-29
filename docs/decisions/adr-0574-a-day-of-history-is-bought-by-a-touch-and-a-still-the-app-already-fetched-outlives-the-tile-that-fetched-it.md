@@ -5,11 +5,11 @@ status: accepted
 date: 2026-09-21
 supersedes:
 applies-to:
-  - camstack/src/components/camera/theater/lookback-walk.ts
-  - camstack/src/components/camera/theater/use-timeline-scrub.ts
-  - camstack/src/data/use-camera-clips.ts
-  - camstack/src/clips/clip-still-memory.ts
-  - camstack/src/clips/use-clip-still.ts
+  - viewer/src/components/camera/theater/lookback-walk.ts
+  - viewer/src/components/camera/theater/use-timeline-scrub.ts
+  - viewer/src/data/use-camera-clips.ts
+  - viewer/src/clips/clip-still-memory.ts
+  - viewer/src/clips/use-clip-still.ts
 ---
 
 ## Context

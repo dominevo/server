@@ -235,7 +235,7 @@ hand-rolled `dominevo.evt.*` topic.
   themselves (TS7 typecheck against the pins, affected tests); a local `tsc` is
   not them. Main red when you start → fix it first. Then watch your CI run; red
   on your sha is yours (`dominevo-workflow` §7).
-- **Viewer (`camstack/`):** before every commit and push in that submodule,
+- **Viewer (`viewer/`):** before every commit and push in that submodule,
   `npm run verify:push` GREEN there (TypeScript Check gates + `ui:check` on
   changed UI files) — `dominevo-ui-viewer`.
 - **Never `git add -A` / `git add .`** — the untracked tree is huge and

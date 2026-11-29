@@ -192,7 +192,7 @@ docs:check: <output tail — green>
 The public site is the `dominevo/docs` repository (a local clone usually sits
 next to this one, pages under `content/docs/**.mdx`). Its pages carry the same
 `applies-to:` / `covers:` / `last-verified:` frontmatter, with globs relative to
-THIS repo (`camstack/…` is the viewer) — [D751](../../../docs/decisions/adr-0751-a-public-docs-page-claims-the-server-code-it-describes-and-its-staleness-is-a-reminder.md).
+THIS repo (`viewer/…` is the viewer) — [D751](../../../docs/decisions/adr-0751-a-public-docs-page-claims-the-server-code-it-describes-and-its-staleness-is-a-reminder.md).
 At the end of the work:
 
 ```bash

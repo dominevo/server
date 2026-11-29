@@ -323,18 +323,18 @@ that disagrees with the first — the failure D62 was written for.
 
 Built tonight against the existing `singleton` cap, no server change:
 
-- `camstack/src/clips/clip-model.ts` — `Clip`, open `ClipSourceId`,
+- `viewer/src/clips/clip-model.ts` — `Clip`, open `ClipSourceId`,
   `ClipPlaybackRef` (`recorded` | `url`), source descriptors with a
   `native:<vendor>` fallback so a source the hub grows renders without a viewer
   release.
-- `camstack/src/clips/clip-timeline.ts` — the ribbon: proportional clip
+- `viewer/src/clips/clip-timeline.ts` — the ribbon: proportional clip
   segments, **fixed-height** collapsed-gap rows, epoch↔pixel mapping, the
   `resolveClipAdvance` "no holes" decision, auto-follow offset, gap labels.
   57 unit tests, three mutations verified to fail it.
-- `camstack/src/clips/clip-mapping.ts` — the `videoclips.listClips` boundary
+- `viewer/src/clips/clip-mapping.ts` — the `videoclips.listClips` boundary
   parser; drops rows it cannot draw.
-- `camstack/src/data/use-clips.ts` — `videoclips.listClips` via `capQuery`.
-- `camstack/src/components/camera/clips/` + `theater/TimelineClipsPanel.tsx` —
+- `viewer/src/data/use-clips.ts` — `videoclips.listClips` via `capQuery`.
+- `viewer/src/components/camera/clips/` + `theater/TimelineClipsPanel.tsx` —
   the surface, as a panel that takes over the timeline body.
 - Per-camera source filter in `camera-prefs-store` (`clipSources`, empty = all).
 

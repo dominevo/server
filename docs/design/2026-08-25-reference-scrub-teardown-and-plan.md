@@ -400,7 +400,7 @@ of a design that does not exist):
 - `still-source.spec.ts:3` type-imports `ScrubSegmentRow` from
   `../../scrub/scrub-pack-service.js` — a module that no longer exists.
 - `extractKeyframes()` in `fmp4-keyframes.ts:185` — no production caller.
-- `camstack/embed/src/scrub/drag-mapping.ts` — referenced only by its own spec;
+- `viewer/embed/src/scrub/drag-mapping.ts` — referenced only by its own spec;
   `EmbedPlayerPage` calls `retarget(epochMs)` with no hint. (The parked branch
   fixes exactly this.)
 - `onScrubDrawn` — plumbed end to end from `EmbedPlayerPage.tsx:752` to

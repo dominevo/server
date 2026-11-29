@@ -883,7 +883,7 @@ that an orphan is removed with its table. The answer, verified:
 | --- | --- |
 | is it written? | yes — `notification-center/index.ts:3754` and `:4155`, on group open and on each growth |
 | is it read? | yes — `NotificationCenter.listTrackGroups` (`index.ts:4130`) → `pipeline-analytics/index.ts:2172` → the `nc.listTrackGroups` custom action (`nc-actions.ts:177, 827`). A wired, auth-checked, reachable read surface |
-| does any CLIENT read it? | **no.** Zero hits for `listTrackGroups` in the viewer (`camstack/src`, `camstack/embed`), in `ui-library`, and in `server/` |
+| does any CLIENT read it? | **no.** Zero hits for `listTrackGroups` in the viewer (`viewer/src`, `viewer/embed`), in `ui-library`, and in `server/` |
 | how many rows on the live hub? | **zero** (`nc.listTrackGroups` returns `{ groups: [] }`) |
 | why zero? | `groupIdleSec` is `.optional()` with **no default** — absent means grouping OFF (`notification-rules.cap.ts:1171`, and the docblock says the absence is deliberate: *"a Zod default does not run on the addon cap path"*). **No rule on this hub sets it**, so the Phase-1 merge has never fired |
 

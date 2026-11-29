@@ -59,7 +59,7 @@ The rules of `CLAUDE.md` apply. In addition, verbatim:
   code and tests.
 - **Outside the physical perimeter**: `packages/addon-benchmark/**`,
   `packages/addon-post-analysis/**`, `packages/addon-pipeline/src/recorder/**`,
-  `packages/addon-admin-ui/**`, the `camstack/` submodule. They are read, not
+  `packages/addon-admin-ui/**`, the `viewer/` submodule. They are read, not
   touched.
 
 ---

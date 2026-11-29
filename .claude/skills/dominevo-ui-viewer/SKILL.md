@@ -1,6 +1,6 @@
 ---
 name: dominevo-ui-viewer
-description: Dominevo viewer UI — the Expo / React Native app in the `camstack/` submodule (github.com/dominevo/viewer) and its browser `embed/` player. Use with dominevo-ui when adding or changing a viewer screen, sheet, settings row, event/timeline view or the embed player, or when touching viewer colours, tokens.ts, SheetModal, PickerSheet or locales. A viewer LAYOUT change must be co-designed with the operator — ask first.
+description: Dominevo viewer UI — the Expo / React Native app in the `viewer/` submodule (github.com/dominevo/viewer) and its browser `embed/` player. Use with dominevo-ui when adding or changing a viewer screen, sheet, settings row, event/timeline view or the embed player, or when touching viewer colours, tokens.ts, SheetModal, PickerSheet or locales. A viewer LAYOUT change must be co-designed with the operator — ask first.
 ---
 
 # Dominevo UI — the viewer
@@ -52,7 +52,7 @@ Search before building: `npm run ui:find -- "<need>"` in the viewer repo.
 ## Platform rules
 
 - **Icons:** `lucide-react-native` only through `src/lib/icons.ts` (the barrel
-  is refused by `camstack/scripts/check-icon-imports.mjs`).
+  is refused by `viewer/scripts/check-icon-imports.mjs`).
 - **Values from `@dominevo/types`** come from `@dominevo/types/client` (or
   `/enums`); the bare entry is `import type` only.
 - **i18n:** every user-facing string is `t('…')` with a key in BOTH
@@ -66,7 +66,7 @@ Search before building: `npm run ui:find -- "<need>"` in the viewer repo.
 ## Verify
 
 - **Before every commit (and before push) — `npm run verify:push` GREEN** in
-  the viewer checkout (`camstack/`). Mirrors the server’s `verify:push`: it
+  the viewer checkout (`viewer/`). Mirrors the server’s `verify:push`: it
   takes the changed set (merge-base with `origin/main` + working tree) and
   runs the TypeScript Check gates — `ts-check`, full `test:v2`, native-deps
   when lock/config moved, embed web+ota build when `embed/` moved — plus

@@ -10,8 +10,8 @@ covers:
   - packages/addon-post-analysis/src/notification-center/index.ts
   - packages/addon-post-analysis/src/notification-center/nc-actions.ts
   - packages/addon-admin-ui/src/pages/system/notification-rules.helpers.ts
-  - camstack/src/components/notifications/rule-editor.ts
-  - camstack/src/data/notification-center.ts
+  - viewer/src/components/notifications/rule-editor.ts
+  - viewer/src/data/notification-center.ts
 ---
 
 ## Context

@@ -16,7 +16,7 @@
       "!**/coverage/**",
       "!**/embed-dist/**",
       "!**/scratchpad/**",
-      "!camstack/**",
+      "!viewer/**",
       "!packages/addon-pipeline-orchestrator/assets/viewer/**",
       "!**/*.wasm",
       "!**/package.json",

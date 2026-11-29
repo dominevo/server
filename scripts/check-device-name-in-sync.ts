@@ -4,7 +4,7 @@
  * `@dominevo/types` from an installed release, so it keeps a copy of
  * `format-device-name.ts`. This fails when the two diverge.
  *
- * The viewer half skips when `camstack/` is not checked out, and says so.
+ * The viewer half skips when `viewer/` is not checked out, and says so.
  * "I could not look" is not "I looked and it was fine".
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { join } from 'node:path'
 
 const ROOT = join(import.meta.dirname, '..')
 const CANONICAL = 'packages/ui-library/src/composites/device-name/format-device-name.ts'
-const VIEWER_COPY = 'camstack/src/data/device-name.ts'
+const VIEWER_COPY = 'viewer/src/data/device-name.ts'
 
 function body(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n').trim()
@@ -22,7 +22,7 @@ const viewerPresent = existsSync(join(ROOT, VIEWER_COPY))
 if (!viewerPresent) {
   console.log(`  ✔ device-name rule: canonical file is present`)
   console.log(
-    `  ⊘ viewer copy NOT checked: ${VIEWER_COPY} is absent (the camstack/ submodule is not checked out here) — run \`git submodule update --init camstack\` to check it`,
+    `  ⊘ viewer copy NOT checked: ${VIEWER_COPY} is absent (the viewer/ submodule is not checked out here) — run \`git submodule update --init viewer\` to check it`,
   )
   process.exit(0)
 }

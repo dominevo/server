@@ -4,7 +4,7 @@
  *
  * The catalog is every lucide icon BOTH surfaces can draw: the admin UI's
  * `lucide-react` (root node_modules) and the viewer's `lucide-react-native`
- * (`camstack/node_modules`, the submodule's own install). The file is generated
+ * (`viewer/node_modules`, the submodule's own install). The file is generated
  * LOCALLY and COMMITTED — CI never regenerates it (the submodule is absent
  * there), `scripts/check-icon-catalog.ts` only proves the committed file is
  * still drawable by the installed `lucide-react`.
@@ -137,12 +137,12 @@ function literal(s: string): string {
 function main(): void {
   const webDir = join(ROOT, 'node_modules/lucide-react')
   if (!existsSync(webDir)) fail('node_modules/lucide-react is missing — run npm ci')
-  const viewerRoot = process.env['DOMINEVO_VIEWER_ROOT'] ?? join(ROOT, 'camstack')
+  const viewerRoot = process.env['DOMINEVO_VIEWER_ROOT'] ?? join(ROOT, 'viewer')
   const viewerDir = join(viewerRoot, 'node_modules/lucide-react-native')
   if (!existsSync(viewerDir)) {
     fail(
       `${viewerDir} is missing. The catalog is the intersection of lucide-react and the viewer's ` +
-        'lucide-react-native, so the viewer must be installed (cd camstack && npm ci) — or point ' +
+        'lucide-react-native, so the viewer must be installed (cd viewer && npm ci) — or point ' +
         'DOMINEVO_VIEWER_ROOT at a checkout that has it. CI never regenerates this file.',
     )
   }

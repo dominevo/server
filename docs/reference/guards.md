@@ -130,7 +130,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-migration-ports-surface.ts` | GUARD: a migration reaches the world only through `MigrationApiV1` (planning#447). |
 | `scripts/check-migrations-well-formed.ts` | The migration catalogue is well formed (D987). |
 | `scripts/check-model-notices-shipped.ts` | Model-notice guard: every package that DOWNLOADS model weights, or carries the code that does, ships the third-party model notice, byte-identical to the root copy, and the Docker image bakes it in. |
-| `scripts/check-nc-mirrors-in-sync.ts` | The viewer (`camstack/`) keeps hand MIRRORS of notification-center shapes it cannot import, and nothing kept them equal (final review m4). This makes "they are the same" checkable instead of promised. |
+| `scripts/check-nc-mirrors-in-sync.ts` | The viewer (`viewer/`) keeps hand MIRRORS of notification-center shapes it cannot import, and nothing kept them equal (final review m4). This makes "they are the same" checkable instead of promised. |
 | `scripts/check-nc-no-executor.ts` | The notification centre runs Actions; it does not execute steps (planning#473, D1028). |
 | `scripts/check-nc-one-shot.ts` | A notification is ONE message and nothing follows it (D692). |
 | `scripts/check-nc-simulate-mirror.ts` | NC simulate-payload mirror guard — what the admin UI SENDS is what the server ACCEPTS. |
@@ -257,7 +257,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-topology-is-a-diagram-not-a-lookup.ts` | Disproportionate-endpoint guard — `nodes.topology` draws the cluster DIAGRAM; it is not a lookup table. |
 | `scripts/check-tree-private-data.ts` | Tree scrub guard — house names, hosts, addresses, rooms and camera ids. |
 | `scripts/check-types-browser-entry-node-free.ts` | The browser entry of `@dominevo/types` reaches no Node built-in. |
-| `scripts/check-ui-catalogue-current.ts` | The committed UI catalogue (`docs/reference/ui-components.json`) is what the sources produce: ui-library exports and props, the need table, the colour tokens and — when the `camstack/` submodule is checked out — the viewer kit. |
+| `scripts/check-ui-catalogue-current.ts` | The committed UI catalogue (`docs/reference/ui-components.json`) is what the sources produce: ui-library exports and props, the need table, the colour tokens and — when the `viewer/` submodule is checked out — the viewer kit. |
 | `scripts/check-ui-save-discard.ts` | An editable settings surface writes only on an explicit Save (planning#675). |
 | `scripts/check-user-facing-decision-ids.ts` | User-facing decision-id guard — no `D550` / `ADR-0550` in text an operator reads. |
 | `scripts/check-videoclips-footage-owner.ts` | A clip source over RECORDED FOOTAGE is declared by the addon that owns the footage (D560). |
@@ -265,7 +265,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-viewer-calls-allowed.ts` | The viewer app can do what a VIEWER may do (D921). |
 | `scripts/check-viewer-condition-mirror.ts` | Viewer condition-mirror guard — the app must be able to render every condition the hub serves. |
 | `scripts/check-viewer-link-builder-is-the-only-source.ts` | Viewer-link guard — **`buildViewerLink` (`@dominevo/types` `viewer-link-url.ts`) is the only place a link to a VIEWER page, or to the Dominevo app link domain, is assembled.** (D709) ## The failure this catches The address a notification… |
-| `scripts/check-viewer-pin-resolves.ts` | Viewer ship-chain guard — refuses a `camstack` submodule pointer that is not a viewer commit. |
+| `scripts/check-viewer-pin-resolves.ts` | Viewer ship-chain guard — refuses a `viewer` submodule pointer that is not a viewer commit. |
 | `scripts/check-viewer-web-build.ts` | Viewer ship-chain guard — refuses a commit whose EMBEDDED WEB VIEWER lags the viewer version the repository pins. |
 | `scripts/check-vitest-max-workers.ts` | Every `vitest.config.ts` takes the ONE shared worker default. |
 | `scripts/lint-double-cast.sh` | — |

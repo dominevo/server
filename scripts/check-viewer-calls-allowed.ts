@@ -2,7 +2,7 @@
 /**
  * The viewer app can do what a VIEWER may do (D921).
  *
- * Every cap call the viewer app (`camstack/src`) makes from a section a viewer
+ * Every cap call the viewer app (`viewer/src`) makes from a section a viewer
  * sees must be reachable by a viewer: labelled `viewer` (or `public`) in
  * `METHOD_ACCESS_MAP`, or `feature:<id>` when the call sits in that feature's
  * section. A call from an admin-only section is not checked.
@@ -18,7 +18,7 @@
  * seen here — they go to device caps, whose protected methods are viewer by
  * derivation.
  *
- * The camstack/ submodule is absent in CI: the guard then says so and passes.
+ * The viewer/ submodule is absent in CI: the guard then says so and passes.
  * `DOMINEVO_VIEWER_DIR=<viewer checkout>` points it at another checkout.
  */
 import * as fs from 'node:fs'
@@ -30,7 +30,7 @@ import {
 } from '../packages/types/src/index.js'
 
 const ROOT = path.join(import.meta.dirname, '..')
-const VIEWER_ROOT = process.env['DOMINEVO_VIEWER_DIR'] || path.join(ROOT, 'camstack')
+const VIEWER_ROOT = process.env['DOMINEVO_VIEWER_DIR'] || path.join(ROOT, 'viewer')
 const SRC = path.join(VIEWER_ROOT, 'src')
 
 /** A viewer-app section a file belongs to. */
@@ -50,7 +50,7 @@ interface SectionRule {
 
 const feature = (f: ViewerFeatureId): Section => ({ kind: 'feature', feature: f })
 
-/** File → section. Paths are relative to `camstack/src`. */
+/** File → section. Paths are relative to `viewer/src`. */
 export const SECTION_RULES: readonly SectionRule[] = [
   {
     match: /^(screens\/faces\/|components\/faces\/|data\/use-face-|data\/use-identity-audit\.ts$)/,
@@ -186,7 +186,7 @@ export function refusedCalls(calls: readonly ViewerCall[]): Refusal[] {
 function main(): void {
   if (!fs.existsSync(SRC)) {
     console.log(
-      `  ⊘ viewer NOT checked: ${path.relative(ROOT, SRC) || SRC} is absent (the camstack/ submodule is not checked out here) — set DOMINEVO_VIEWER_DIR=<viewer checkout>`,
+      `  ⊘ viewer NOT checked: ${path.relative(ROOT, SRC) || SRC} is absent (the viewer/ submodule is not checked out here) — set DOMINEVO_VIEWER_DIR=<viewer checkout>`,
     )
     return
   }

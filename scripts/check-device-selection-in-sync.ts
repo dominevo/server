@@ -5,7 +5,7 @@
  * `device-selection.ts` decides what every notification device picker says
  * about a selected id: removed (only from a list that ANSWERED — D315), named,
  * or unknown, and never drops one on a read (D49). The admin keeps it at
- * `packages/addon-admin-ui/src/pages/system/`; the VIEWER (`camstack/`) keeps it
+ * `packages/addon-admin-ui/src/pages/system/`; the VIEWER (`viewer/`) keeps it
  * at `src/components/notifications/`, because the viewer resolves
  * `@dominevo/types` from a published release and a helper added to the
  * workspace would not exist there. Two copies that drift make the two UIs
@@ -16,7 +16,7 @@
  * normalised. A spec that drifted would let one copy's behaviour change with
  * nothing pinning it.
  *
- * Why a guard and not an admin spec that reads the viewer file: `camstack/` is
+ * Why a guard and not an admin spec that reads the viewer file: `viewer/` is
  * a git SUBMODULE, absent in CI (`actions/checkout` without `submodules`) and
  * in a fresh worktree. A spec would have to skip there silently, inside a green
  * suite. This guard runs in the pre-commit hook — where the submodule is on
@@ -25,7 +25,7 @@
  * are different answers (D315).
  *
  * `DOMINEVO_VIEWER_DIR=<viewer checkout>` points the guard at a viewer checkout
- * instead of the `camstack/` submodule, so a worktree that has no submodule can
+ * instead of the `viewer/` submodule, so a worktree that has no submodule can
  * still check the copies against a checkout elsewhere. When it is set, a missing
  * viewer file is a PROBLEM (the operator asked for that checkout to be compared),
  * never a skip. CI sets neither, so its behaviour is unchanged. An EMPTY value
@@ -39,7 +39,7 @@ const VIEWER_DIR_ENV = 'DOMINEVO_VIEWER_DIR'
 // An EMPTY value is unset: `DOMINEVO_VIEWER_DIR=` in a shell or a CI matrix must not
 // point the guard at the repo root and fail every pair as "missing".
 const VIEWER_DIR = process.env[VIEWER_DIR_ENV] || undefined
-const VIEWER_ROOT = VIEWER_DIR ?? join(ROOT, 'camstack')
+const VIEWER_ROOT = VIEWER_DIR ?? join(ROOT, 'viewer')
 
 interface CopyPair {
   readonly label: string
@@ -191,7 +191,7 @@ if (problems.length > 0) {
 if (skipped > 0) {
   console.log(`  ✔ device-selection: admin copies present`)
   console.log(
-    `  ⊘ viewer copies NOT checked: the camstack/ submodule is not checked out here — run \`git submodule update --init camstack\`, or set \`${VIEWER_DIR_ENV}=<viewer checkout>\``,
+    `  ⊘ viewer copies NOT checked: the viewer/ submodule is not checked out here — run \`git submodule update --init viewer\`, or set \`${VIEWER_DIR_ENV}=<viewer checkout>\``,
   )
 } else {
   console.log(`  ✔ device-selection: ${String(checked)} admin/viewer pairs identical`)

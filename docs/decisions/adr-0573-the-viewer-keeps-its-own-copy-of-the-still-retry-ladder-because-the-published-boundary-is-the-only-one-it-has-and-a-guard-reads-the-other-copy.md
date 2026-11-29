@@ -5,11 +5,11 @@ status: accepted
 date: 2026-09-20
 supersedes:
 applies-to:
-  - camstack/src/clips/clip-still.ts
-  - camstack/src/clips/use-clip-still.ts
-  - camstack/src/components/camera/theater/EventThumb.tsx
-  - camstack/src/components/camera/theater/clips-from-clusters.ts
-  - camstack/src/components/camera/theater/event-cluster.ts
+  - viewer/src/clips/clip-still.ts
+  - viewer/src/clips/use-clip-still.ts
+  - viewer/src/components/camera/theater/EventThumb.tsx
+  - viewer/src/components/camera/theater/clips-from-clusters.ts
+  - viewer/src/components/camera/theater/event-cluster.ts
 ---
 
 ## Context

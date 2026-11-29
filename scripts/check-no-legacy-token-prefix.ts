@@ -32,7 +32,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LEGACY_PREFIX = new RegExp(`(?<![A-Za-z0-9_$])c${'s'}(?:a|t|v)_`)
 
 const SOURCE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|sh)$/
-/** Built output that is not authored here (the viewer web bundle is built from `camstack/`). */
+/** Built output that is not authored here (the viewer web bundle is built from `viewer/`). */
 const BUILT_RE = /(?:^|\/)(?:dist|assets)\//
 
 /** The files every allowance would name. Empty by decision (D895): add nothing. */

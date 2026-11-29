@@ -115,7 +115,7 @@ function docsFixture(pages: Record<string, string>): string {
 
 describe('pure pieces', () => {
   it('splits a viewer glob from a server glob', () => {
-    expect(splitRepo('camstack/src/x.ts')).toEqual({
+    expect(splitRepo('viewer/src/x.ts')).toEqual({
       repo: 'viewer',
       spec: 'src/x.ts',
     })
@@ -247,7 +247,7 @@ describe('the reminder against real repositories', () => {
     const server = serverFixture()
     const docs = docsFixture({
       dead: page(
-        "applies-to:\n  - 'packages/gone/**'\n  - 'camstack/src/x.ts'\n  - 'packages/a/src/engine.ts'\n",
+        "applies-to:\n  - 'packages/gone/**'\n  - 'viewer/src/x.ts'\n  - 'packages/a/src/engine.ts'\n",
       ),
     })
     const result = run({
@@ -259,16 +259,16 @@ describe('the reminder against real repositories', () => {
     expect(result.exitCode).toBe(0)
     expect(result.report?.dead[0]?.dead).toEqual([
       { glob: 'packages/gone/**', reason: 'matches-nothing' },
-      { glob: 'camstack/src/x.ts', reason: 'viewer-absent' },
+      { glob: 'viewer/src/x.ts', reason: 'viewer-absent' },
     ])
   })
 
-  it('judges a camstack/ glob in the viewer history', () => {
+  it('judges a viewer/ glob in the viewer history', () => {
     const server = serverFixture()
     const viewer = initRepo('viewer')
     commitFile(viewer, 'src/screen.tsx', '1', 'feat: screen', '2026-10-04T10:00:00+00:00')
     const docs = docsFixture({
-      app: page("last-verified: 2026-10-02\napplies-to:\n  - 'camstack/src/screen.tsx'\n"),
+      app: page("last-verified: 2026-10-02\napplies-to:\n  - 'viewer/src/screen.tsx'\n"),
     })
     const result = run({
       serverRoot: server,

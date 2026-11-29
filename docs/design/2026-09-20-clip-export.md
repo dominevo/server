@@ -77,7 +77,7 @@ Every item in the brief was checked against the code. Verdicts:
 | --- | --- |
 | `recording-export.cap.ts` is `scope:'system', mode:'singleton'` with those seven methods | **True**, and there is an eighth the brief did not name: `readExportBytes` (base64, ≤ 50 MiB, `ready` only) |
 | `ExportRecordSchema` carries those 15 fields | **True**, verbatim |
-| The viewer already drives `createExport` from a timeline selection | **True** — `camstack/src/recording/use-export-selection.ts` → `buildExportSelectionInput` → `useCreateExport`. Both traps in its docblock are real and both are pinned by `export-selection-cycle.spec.ts` |
+| The viewer already drives `createExport` from a timeline selection | **True** — `viewer/src/recording/use-export-selection.ts` → `buildExportSelectionInput` → `useCreateExport`. Both traps in its docblock are real and both are pinned by `export-selection-cycle.spec.ts` |
 | A clip has a Range-capable MP4 route on `provider-reolink`, session-cookie auth, no token in the URL | **True** — `clip-data-plane.ts`, `access:'authenticated'`, Range hand-rolled over `createReadStream().pipe(res)` per D447 |
 | `training-export-handler.ts` is a different export and explains why bytes never ride a cap channel | **True**, and its reasoning is duplicated in `recording-export.cap.ts`'s `RECORDING_EXPORT_MAX_READ_BYTES` docblock (D9/D18, the hub-main OOM) |
 | "The viewer never implemented the download half" | **FALSE.** It is implemented and shared — see § 5.4 |
@@ -467,7 +467,7 @@ Three consequences to hold:
 
 **The download half IS implemented — the brief's suspicion is wrong.**
 
-`camstack/src/components/media/use-media-download.ts` is the one shared recipe,
+`viewer/src/components/media/use-media-download.ts` is the one shared recipe,
 written after the same thing was hand-rolled three times and had already drifted:
 
 - **web**: `window.open(url, '_blank')`. The export plane is
@@ -714,7 +714,7 @@ second copy).
 
 ##### `ExportSelectionRange` and the hole warning do NOT apply — do not wire them in
 
-`camstack/src/recording/export-selection.ts` and `use-export-selection.ts` are
+`viewer/src/recording/export-selection.ts` and `use-export-selection.ts` are
 the timeline path and stay there. Three reasons, so nobody adds them for
 symmetry:
 
@@ -771,7 +771,7 @@ Found while reading. All pre-existing; none introduced by this design.
 
 ### 6.1 The viewer turns an unknown `ExportState` into `failed`
 
-`camstack/src/data/use-exports.ts`:
+`viewer/src/data/use-exports.ts`:
 
 ```ts
 function toState(v: unknown): ExportState {
@@ -898,11 +898,11 @@ on a wire shape it cannot parse.
 | **2** | A by-handle clip byte read on `videoclips` (bounded, named refusal above the bound), served by the Reolink provider from the scratch it already has. **Cap file currently owned by another agent — sequence with them.** | `packages/types`, `packages/addon-provider-reolink` | the bound proven by removing it; a refusal for a sleeping standalone camera proven before any `getApi()` |
 | **3** | The recorder's clip branch: `createExport` with `kind:'clip'` validates against `videoclips.listClips` instead of the recording index, fetches once by handle into `<artifacts>/<deviceId>/exports/<id>.mp4`, honest progress (§ 5.1), named `error` per failure branch, the existing janitor and download plane unchanged. | `packages/addon-pipeline/src/recorder/addon` | a fake provider that REFUSES, that returns short bytes, and that exceeds the bound — three distinct `error` strings |
 | **4** | The wake, now on the normal path: `wake:'authorised'` on the subject, refused below 15 %, stamping the shared cooldown, never set by a scheduler; one request = one wake (no automatic retry, no re-wake of a stale queued job); the refusal reason reaching the surface. Decide here whether § 6.7 (2) — a router-stamped principal — is a precondition. | `packages/addon-provider-reolink` + the cap | a test that a subject WITHOUT the flag never reaches `getApi()` on a sleeping standalone camera; a test that a failed clip export does not re-wake on its own |
-| **5** | **The modal, shown** (§ 5.4.1): two rows adapted (`kind` → source label, `variant` → twin), one relabelled (`range`), five untouched; the twin picker offering only the twins on the row and showing asked-vs-served (§ 5.4.2); `options.title` set at creation. No new component. | `camstack/src/components/artifacts` + `src/data/export-format.ts` | unit tests on the pure formatters (already framework-free), including a served≠asked row and a clip with no main twin |
+| **5** | **The modal, shown** (§ 5.4.1): two rows adapted (`kind` → source label, `variant` → twin), one relabelled (`range`), five untouched; the twin picker offering only the twins on the row and showing asked-vs-served (§ 5.4.2); `options.title` set at creation. No new component. | `viewer/src/components/artifacts` + `src/data/export-format.ts` | unit tests on the pure formatters (already framework-free), including a served≠asked row and a clip with no main twin |
 | **6** | **The modal, started** (§ 5.4.3) — entry path 1 only: opened FROM a chosen clip, no selection step, no query, no day. This is the operator's common case and it ships without the carousel. | admin `ClipPanel`, later the viewer | a test that no range control is rendered and that `fromMs`/`toMs` come from `clip.timeRange` |
 | **7** | **The carousel** (§ 5.4.3, entry path 2) — and the refactor that makes it honest: extract `useClipsView` out of `ClipsBrowser` so the grid and the strip are two renderings of ONE `resolveClipsView`. Camera from the existing `NewExportModal` select when absent; day defaults to today with the existing day nav; all four states rendered as text; Create disabled with a reason in every state but `listed`. | `packages/ui-library/src/composites/clips` (owned by another agent today) | a test that the strip and the grid answer identically for `index-empty`, `no-storage` and `sleeping` — the divergence this refactor exists to prevent |
 | **8** | The admin UI "Save to Library" beside the existing `ClipPanel` download. (Proving ground first — design § 7b: *"Quando sono provate andiamo invece su Viewer"* [Once they are proven we go to the Viewer instead].) | `packages/ui-library` | on a real camera, both mains and battery |
-| **9** | The viewer button near the tile → `createExport`, and the row appearing in the existing Library with no new gallery source. Reuses `useMediaDownload` and `ExportDetailModal` verbatim. | `camstack/src` | a mount test driving create → poll → `getDownloadUrl` → `download()` |
+| **9** | The viewer button near the tile → `createExport`, and the row appearing in the existing Library with no new gallery source. Reuses `useMediaDownload` and `ExportDetailModal` verbatim. | `viewer/src` | a mount test driving create → poll → `getDownloadUrl` → `download()` |
 | **10** | The debts: page `listExports`; give `getDownloadUrl` a state check; a single owned `DEFAULT_EXPORT_LIFE_MS` beside the schema (§ 6.6); a real principal for `createdBy` (§ 6.7); a chunked by-handle read so a `high` twin is never refusable on size. | across | each independently |
 
 Slices 1–4 are the feature. 5–6 are the modal, shown and started, and **6 ships

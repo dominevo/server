@@ -308,16 +308,16 @@ been able to open.
 
 ### 4.1 What already ships (do not rebuild)
 
-- `camstack/src/clips/clip-model.ts` — `Clip`, open `ClipSourceId`,
+- `viewer/src/clips/clip-model.ts` — `Clip`, open `ClipSourceId`,
   `ClipPlaybackRef`, source descriptors with a `native:<vendor>` fallback.
-- `camstack/src/clips/clip-timeline.ts`, `clip-axis.ts` — the ribbon and the
+- `viewer/src/clips/clip-timeline.ts`, `clip-axis.ts` — the ribbon and the
   compressed axis: proportional clip segments, fixed-height ellipsis rows,
   `resolveClipAdvance` (the "no holes" decision). Pure, heavily unit-tested.
-- `camstack/src/clips/clip-mapping.ts` — the `listClips` boundary parser; drops
+- `viewer/src/clips/clip-mapping.ts` — the `listClips` boundary parser; drops
   rows it cannot draw.
-- `camstack/src/data/use-clips.ts` — `videoclips.listClips` via `capQuery`, with
+- `viewer/src/data/use-clips.ts` — `videoclips.listClips` via `capQuery`, with
   an immutable-past `staleTime` and a 500-row ceiling.
-- `camstack/src/components/camera/theater/TheaterTimeline.tsx` — **clips MODE**
+- `viewer/src/components/camera/theater/TheaterTimeline.tsx` — **clips MODE**
   (`clipsMode` state, compressed axis, one cluster card per visit via
   `clip-clusters.ts`), plus `TimelineClipsPanel.tsx` as the panel form.
 - Per-camera source view-filter in `camera-prefs-store` (`clipSources`, empty =
@@ -328,27 +328,27 @@ What is missing there is only the tile fallback (§4.4).
 
 ### 4.2 New: the Library "Visits" section
 
-`camstack/src/screens/library-sections.ts` today declares
+`viewer/src/screens/library-sections.ts` today declares
 `'events' | 'artifacts' | 'exports'` and says *"Videoclips is deliberately
 absent."* That comment is what changes.
 
 | Piece | File | Detail |
 | --- | --- | --- |
-| Section key | `camstack/src/screens/library-sections.ts` | `LibrarySectionKey` gains `'visits'`. `LIBRARY_SECTION_ORDER = ['events', 'visits', 'artifacts', 'exports']` — second, because it is footage-first and the operator reaches for it right after Events. `DEFAULT_LIBRARY_SECTION` stays `'events'`: the tab keeps route `/events` and every shared `camstack://events?trackId=…` link must land where it always did. |
+| Section key | `viewer/src/screens/library-sections.ts` | `LibrarySectionKey` gains `'visits'`. `LIBRARY_SECTION_ORDER = ['events', 'visits', 'artifacts', 'exports']` — second, because it is footage-first and the operator reaches for it right after Events. `DEFAULT_LIBRARY_SECTION` stays `'events'`: the tab keeps route `/events` and every shared `camstack://events?trackId=…` link must land where it always did. |
 | Param alias | same | `librarySectionFromParam` maps the legacy `?section=videoclips` onto `'visits'`. The roadmap records that param as "null today"; a link shared while it was null must not stay null. `trackId` still outranks `section` (unchanged). |
 | Label keys | same + both locales | `v2.library.sections.visits` → EN "Visits" / IT "Visite". |
-| Shell | `camstack/src/screens/LibraryScreen.tsx` | One more branch, `<VisitsScreen embedded />`. The shell keeps owning only the section state. |
-| Screen | `camstack/src/screens/visits/VisitsScreen.tsx` (new) | §4.3. |
-| Hook | `camstack/src/data/use-visits.ts` (new) | §4.3. |
-| Tile | `camstack/src/components/visits/VisitTile.tsx` (new) | §4.4. |
-| Nav out | `camstack/app/(app)/camera/[id].tsx` + `CameraDetailScreen` + `TheaterTimeline` | A new optional `?clips=1` beside the existing `?at=<epochMs>`, plumbed to `TheaterTimeline`'s initial `clipsMode`. Tapping a visit opens the camera already seeked AND already in clips mode. Without the second half the operator lands on the to-scale timeline and the visit they tapped is a hairline. |
+| Shell | `viewer/src/screens/LibraryScreen.tsx` | One more branch, `<VisitsScreen embedded />`. The shell keeps owning only the section state. |
+| Screen | `viewer/src/screens/visits/VisitsScreen.tsx` (new) | §4.3. |
+| Hook | `viewer/src/data/use-visits.ts` (new) | §4.3. |
+| Tile | `viewer/src/components/visits/VisitTile.tsx` (new) | §4.4. |
+| Nav out | `viewer/app/(app)/camera/[id].tsx` + `CameraDetailScreen` + `TheaterTimeline` | A new optional `?clips=1` beside the existing `?at=<epochMs>`, plumbed to `TheaterTimeline`'s initial `clipsMode`. Tapping a visit opens the camera already seeked AND already in clips mode. Without the second half the operator lands on the to-scale timeline and the visit they tapped is a hairline. |
 
 ### 4.3 `VisitsScreen` and its data
 
 The screen is: a day, a camera scope, and a list of visit cards newest-first,
 grouped by camera when more than one is in scope.
 
-- **Day navigation** reuses `camstack/src/recording/day-nav.ts` — the same ‹/› +
+- **Day navigation** reuses `viewer/src/recording/day-nav.ts` — the same ‹/› +
   date semantics the theater uses. A visit list is a day's list.
 - **Camera scope** reuses the Events page's camera filter chips and its stored
   selection. Empty selection = all enabled cameras, the convention already used
@@ -356,7 +356,7 @@ grouped by camera when more than one is in scope.
 - **Data**: `use-visits.ts` issues **one independent `useQuery` per camera**,
   keyed `['v2','visits',deviceId,dayFromMs,dayToMs]`, each reusing
   `useCameraClips`'s parser. Deliberately NOT one `Promise.all`:
-  `camstack/src/data/use-tracks.ts` carries the scar — fanning per camera and
+  `viewer/src/data/use-tracks.ts` carries the scar — fanning per camera and
   merging meant "first paint blocked on the slowest camera". Here the fan-out is
   unavoidable (there is no multi-device `listClips`, §7.4), so the mitigation is
   that **each camera paints when it lands** and none waits for another. In-flight
@@ -382,7 +382,7 @@ One pure resolver, one component, three tiers. The resolver is pure so it is
 testable without a renderer — the same reason the ribbon geometry is pure.
 
 ```ts
-// camstack/src/clips/clip-tile.ts — sketch
+// viewer/src/clips/clip-tile.ts — sketch
 export type ClipTileSource =
   | { readonly kind: 'eventSnapshot'; readonly url: string }
   | { readonly kind: 'recordedStill'; readonly atMs: number }
@@ -401,9 +401,9 @@ export function resolveClipTile(input: ClipTileInput): ClipTileSource { /* … *
 
 1. **`eventSnapshot`** — `clip.thumbnailUrl` when the hub vouched for it (§3.3).
 2. **`recordedStill`** — `clip.stillAtMs` through the EXISTING
-   `camstack/src/data/still-media-url.ts`
+   `viewer/src/data/still-media-url.ts`
    (`/addon/recorder/still/<deviceId>/<epochSec>`, authenticated, `image/jpeg` or
-   204). `camstack/src/components/camera/theater/ExportFramePreview.tsx` is the
+   204). `viewer/src/components/camera/theater/ExportFramePreview.tsx` is the
    working precedent, including the `Authorization` header, the
    `cachePolicy: 'memory-disk'` and the latch-failure-to-an-instant rule
    (`isStillPreviewFailed`) — a boolean `failed` flag would stick across rows.
@@ -421,8 +421,8 @@ endpoint, used by the surface that already has the right to play those bytes.
 
 ### 4.5 i18n
 
-New keys, EN + IT, both files (`camstack/locales/en.json`,
-`camstack/locales/it.json`), same nesting style as `v2.clips.*`:
+New keys, EN + IT, both files (`viewer/locales/en.json`,
+`viewer/locales/it.json`), same nesting style as `v2.clips.*`:
 
 ```
 v2.library.sections.visits          Visits / Visite
@@ -537,7 +537,7 @@ Mutation: restore the unconditional `mediaUrl` stamp as the thumbnail source →
 `deadThumbnails` is non-empty → red. The fake must NOT pre-seed media for camera
 B; a pre-seeding fake is exactly what hid a live bug here before.
 
-### 6.4 Viewer unit — `camstack/src/clips/__tests__/clip-tile.spec.ts` (new)
+### 6.4 Viewer unit — `viewer/src/clips/__tests__/clip-tile.spec.ts` (new)
 
 | Case | Assertion |
 | --- | --- |

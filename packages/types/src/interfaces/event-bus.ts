@@ -333,7 +333,7 @@ export interface PipelineAnalyticsPlateGalleryChangedPayload {
  *
  * It drives NOTHING today — swept 2026-09-08, this payload and its
  * `…PackedUp` sibling have no subscriber anywhere in `packages/`, `server/`,
- * `camstack/` or `scripts/`. The notification path is the persist hook
+ * `viewer/` or `scripts/`. The notification path is the persist hook
  * (`pipeline-analytics/index.ts` → `notificationCenter.onPackageEventPersisted`),
  * not this event. The previous sentence here claimed it drove notifier rules
  * and the live UI, which read as verification of a wiring that does not

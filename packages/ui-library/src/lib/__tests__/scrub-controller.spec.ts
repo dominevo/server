@@ -2,7 +2,7 @@
  * Unit tests for the frame-push scrub controller (R9).
  *
  * Ported from the proven srcV2 viewer implementation
- * (camstack/srcV2/recording/__tests__/scrub-controller.spec.ts) — the same
+ * (viewer/srcV2/recording/__tests__/scrub-controller.spec.ts) — the same
  * pure reducer / throttle / commit-dedupe / live-bypass semantics now drive
  * the admin-ui RecordingTimeline through the `dominevo-control` datachannel.
  */

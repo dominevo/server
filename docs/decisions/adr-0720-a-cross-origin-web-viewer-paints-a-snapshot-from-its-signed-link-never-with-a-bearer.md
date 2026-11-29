@@ -5,8 +5,8 @@ status: accepted
 date: 2026-10-06
 supersedes:
 applies-to:
-  - camstack/src/data/snapshot-image-auth.ts
-  - camstack/src/data/use-snapshot.ts
+  - viewer/src/data/snapshot-image-auth.ts
+  - viewer/src/data/use-snapshot.ts
   - packages/system/src/builtins/snapshot/snapshot-link-url.ts
 ---
 

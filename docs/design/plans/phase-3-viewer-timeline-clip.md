@@ -7,7 +7,7 @@ status: proposed
 # Phase 3 — viewer: clip timeline
 
 Sub-plan of `../2026-08-25-viewer-track-query-plan.md`. All the work is in
-the `camstack/` submodule (the Expo/React Native viewer).
+the `viewer/` submodule (the Expo/React Native viewer).
 
 ## Context needed before touching anything
 

@@ -293,7 +293,7 @@ Live on the hub since 2026-08-09: `devices=4 entities=142`.
   `switch` provider gets `noProvider` and a 422; `brightness` is a `number`,
   fails `parseBool`, and never routes at all. **Four capabilities advertise a
   control that cannot work.**
-- Derived entity slugs are the cap name (`camstack/<key>/motion`), but the
+- Derived entity slugs are the cap name (`viewer/<key>/motion`), but the
   projectors publish `motion_detected` / `triggered`. Same mismatch for
   `doorbell`. Only `battery` and `online` line up — **so a non-camera motion or
   contact device creates an entity that never receives a value.** This is the

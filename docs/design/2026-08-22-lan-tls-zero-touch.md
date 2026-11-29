@@ -82,7 +82,7 @@ nine — this is the number that decides between the two families.
 | 1c | `expo-image` (event media, artifacts, track crops — straight to hub `https://`) | iOS SDWebImage session · Android Glide/OkHttp | separate integration, both platforms |
 | 1d | `expo-file-system` (snapshot file cache, exports) | its own native client | separate integration |
 | 1e | `react-native-video` (artifact playback) | iOS **AVPlayer / AVURLAsset** · Android ExoPlayer `HttpDataSource` | AVPlayer is the hostile one — needs an `AVAssetResourceLoaderDelegate` shim |
-| 2 | WebView embed (`camstack/src/live/LiveViewWebView.tsx` and the grid/events embeds — page is a local `file://` asset, but `createSystem()` inside it opens its own `wss://` + `https://` to the hub) | WKWebView (WebKit NetworkProcess) · Android WebView (Chromium → Conscrypt) | iOS **yes**; Android **no — see below** |
+| 2 | WebView embed (`viewer/src/live/LiveViewWebView.tsx` and the grid/events embeds — page is a local `file://` asset, but `createSystem()` inside it opens its own `wss://` + `https://` to the hub) | WKWebView (WebKit NetworkProcess) · Android WebView (Chromium → Conscrypt) | iOS **yes**; Android **no — see below** |
 | 3 | Desktop browser / hub-served web viewer | Safari, Chrome, Firefox | **never** |
 | 4a | WebRTC media (DTLS-SRTP) | nothing — self-signed by design, fingerprint in SDP | n/a, indifferent |
 | 4b | WebRTC **signalling** (`turnProvider.getTurnServers`, `intercom.startSession`) | rides 1b / 2 | inherits |
@@ -101,7 +101,7 @@ Zero taps means zero taps. "The user pastes a fingerprint" is not zero.
 One caveat applies to **every** row that uses the LAN and is stated once here:
 iOS Local Network Privacy (TN3179) prompts on the first TCP connection to a
 private address regardless of the certificate, and
-`NSLocalNetworkUsageDescription` is **absent from `camstack/app.config.ts`
+`NSLocalNetworkUsageDescription` is **absent from `viewer/app.config.ts`
 today**. That prompt is unavoidable and is not counted below.
 
 | # | Option | 1 native | 2 WebView | 3 browser | User must | Project must | Offline |
@@ -263,7 +263,7 @@ the project never holds it.
 Then `local-network.getConnectionEndpoints` advertises
 `https://192-168-1-9.<hash>.camstack.direct:4443` as the LAN candidate, and:
 
-> **The viewer needs no change.** `camstack/src/connection/endpoint-discovery.ts`
+> **The viewer needs no change.** `viewer/src/connection/endpoint-discovery.ts`
 > and `candidate-probe.ts` race whatever the hub hands them. A named LAN endpoint
 > is just a different string. **No native module, no store release, no OTA** —
 > the fix ships entirely inside a server update.
@@ -409,7 +409,7 @@ In `packages/system/src/tls/cert-manager.ts`:
   validators, P-256 is cheaper.
 
 Also, in the viewer (**owned by the viewer track — noted, not claimed**):
-`NSLocalNetworkUsageDescription` is absent from `camstack/app.config.ts`, and
+`NSLocalNetworkUsageDescription` is absent from `viewer/app.config.ts`, and
 TN3179 warns that a local-network operation attempted **in the background with
 undetermined permission is denied without showing the alert** — a plausible
 failure mode for a reconnect on wake.

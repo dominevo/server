@@ -6,7 +6,7 @@ date: 2026-09-22
 supersedes:
 applies-to:
   - packages/addon-provider-reolink/src/sleep-state-decision.ts
-  - camstack/src/data/use-snapshot-links.ts
+  - viewer/src/data/use-snapshot-links.ts
 ---
 
 ## Context

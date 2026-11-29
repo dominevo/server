@@ -167,7 +167,7 @@ verify of a session-grade token; an open WebSocket re-checks it on every call
 - Clients: the SDK's `SessionKeeper` refreshes before expiry and reports only a
   hub refusal as sign-out; admin-ui keeps the refresh token beside the access
   token (`dominevo_admin_refresh`) and re-mirrors the cookie on each refresh.
-  The viewer app (`camstack/src/auth/refresh-session.ts`) keeps the refresh
+  The viewer app (`viewer/src/auth/refresh-session.ts`) keeps the refresh
   token per server in the platform secure store and renews before expiry, on
   resume and on UNAUTHORIZED. A viewer session without a refresh token moves
   itself to a refreshing one (a `new-session` handoff redeemed with

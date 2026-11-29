@@ -120,7 +120,7 @@ what btrfs must then allocate differently.
 - **`ftp/reolink`** is a 13-month camera archive (oldest file 2025-07-19,
   newest today) split `dispensa` 384 G / `hub` 55 G, growing at ~1.5 GiB/day
   across ~200 files/day. Cold in the tail, warm at the head.
-- **`camstack/addons-data/sqlite-settings`** is `camstack.db`, **1 121 865 728 B**,
+- **`viewer/addons-data/sqlite-settings`** is `camstack.db`, **1 121 865 728 B**,
   plus a live `-wal` (5.1 MB) and `-shm`. `lsof` shows exactly **one** holder:
   PID 404351 inside the `Dominevo` container, with the file open `rw` and
   memory-mapped. There is no second writer, and no reader that would tolerate

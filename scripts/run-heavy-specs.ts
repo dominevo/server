@@ -24,7 +24,7 @@ const SKIP_DIRS: ReadonlySet<string> = new Set([
   '.claude',
   '.worktrees',
   'coverage',
-  'camstack',
+  'viewer',
 ])
 
 export function findHeavySpecs(dir: string = ROOT): readonly string[] {

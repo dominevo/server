@@ -184,7 +184,7 @@ export type FirstLevelMacro = 'person' | 'vehicle' | 'animal'
 ```
 
 And a third list of the same three lives in the viewer as a display fallback:
-`camstack/src/components/camera/theater/event-highlights.ts:33-58`
+`viewer/src/components/camera/theater/event-highlights.ts:33-58`
 (`FALLBACK_MACRO`, *"the three theater macros"*).
 
 `MACRO_LABELS` (`coco-classmap.ts:86-96`) has **four** — it includes
@@ -316,7 +316,7 @@ on the same set is the shape to use when the devices are more than one.
   `RecordingSettings.tsx` (the Off/Events/Continuous shortcuts, `:14-18`) and
   `RecordingBandsEditor.tsx` (the bands table + the trigger ticks, `:146-201`).
   The form state is in `recording-config-form.ts`.
-- **Viewer**: authorises none of this. `camstack/src/` does not contain a
+- **Viewer**: authorises none of this. `viewer/src/` does not contain a
   single reference to `audioThresholdDbfs` nor to a band editor; it only reads
   availability (`src/recording/recording-availability.ts`).
 - **D14 does not apply.** `recording` is `scope: 'system'`, `mode: 'singleton'`

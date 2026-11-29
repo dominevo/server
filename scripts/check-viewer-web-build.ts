@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MARKER = path.join(ROOT, 'packages/addon-pipeline-orchestrator/assets/viewer/.viewer-version')
-const VIEWER_PKG = path.join(ROOT, 'camstack/package.json')
+const VIEWER_PKG = path.join(ROOT, 'viewer/package.json')
 
 /** `1.0.205+fdba289` → `{ version: '1.0.205', commit: 'fdba289' }`. */
 export function parseMarker(raw: string): { version: string; commit?: string } | null {

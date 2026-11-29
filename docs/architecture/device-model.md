@@ -1150,7 +1150,7 @@ Never pick by the order a provider's response listed the children in: that order
 
 ## How a device is named
 
-A device has one stored name. What a screen paints is a different string, from one function (`formatDeviceName` in `@dominevo/ui-library`, mirrored in the viewer at `camstack/src/data/device-name.ts`).
+A device has one stored name. What a screen paints is a different string, from one function (`formatDeviceName` in `@dominevo/ui-library`, mirrored in the viewer at `viewer/src/data/device-name.ts`).
 
 A child under a container is named from its role or type, in the active locale's short form (Motion / Movimento, Battery / Batteria, Camera / Telecamera). A stored name that is only that stock word is replaced by the short noun. A name the operator wrote (`display.label`, or a remainder that is not a stock word) is kept. The compact form is the container's name alone when this child is the container's only meaningful child, or when the child's own name is the container's name. Otherwise it is `container · noun`. The full form is `container · noun` unless the noun is the container's name. Nested, under the parent row, is the noun alone. A room is appended only by the `with-location` form, and only when that room is not already one of the segments.
 

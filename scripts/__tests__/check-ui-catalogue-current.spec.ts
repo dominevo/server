@@ -28,7 +28,7 @@ function commit(): void {
 
 function withViewerKit(): void {
   write(
-    'camstack/src/components/ui/Chip.tsx',
+    'viewer/src/components/ui/Chip.tsx',
     [
       'interface ChipProps { readonly label: string }',
       '/** A small chip. */',
@@ -95,14 +95,14 @@ describe('the viewer kit', () => {
   it('is stale when a viewer component changed', () => {
     withViewerKit()
     commit()
-    write('camstack/src/components/ui/Chip.tsx', 'export function Chip2() { return null }\n')
+    write('viewer/src/components/ui/Chip.tsx', 'export function Chip2() { return null }\n')
     expect(catalogueDrift(root).stale).toBe(true)
   })
 
   it('is carried, and said to be, when the submodule is absent', () => {
     withViewerKit()
     commit()
-    fs.rmSync(path.join(root, 'camstack'), { recursive: true })
+    fs.rmSync(path.join(root, 'viewer'), { recursive: true })
     expect(buildViewerEntries(root)).toBeNull()
     const drift = catalogueDrift(root)
     expect(drift.stale).toBe(false)
@@ -113,8 +113,8 @@ describe('the viewer kit', () => {
 
   it('leaves hooks of a .tsx file in, and helpers of .ts files out', () => {
     withViewerKit()
-    write('camstack/src/components/ui/helper.ts', 'export function nextPhase() { return 1 }\n')
-    write('camstack/src/components/ui/useThing.tsx', 'export function useThing() { return 1 }\n')
+    write('viewer/src/components/ui/helper.ts', 'export function nextPhase() { return 1 }\n')
+    write('viewer/src/components/ui/useThing.tsx', 'export function useThing() { return 1 }\n')
     expect(buildViewerEntries(root)?.map((e) => `${e.name}:${e.kind}`)).toEqual([
       'Chip:component',
       'useThing:hook',

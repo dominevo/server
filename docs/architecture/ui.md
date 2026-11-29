@@ -218,7 +218,7 @@ device with no admin chrome — the page a viewer WebView loads.
 It sits in `App.tsx` inside `ProtectedRoute` but outside `AppLayout`, so it
 signs in through the admin's STORED session (`dominevo_admin_token` in
 localStorage); the httpOnly cookie alone does not sign it in, and no token is
-ever in the URL. The viewer's device detail (`camstack/src/device-embed/`) is
+ever in the URL. The viewer's device detail (`viewer/src/device-embed/`) is
 this page: its WebView seeds that key with the viewer's access token before the
 page boots and clears the refresh pair (the viewer owns the refresh). A later
 device and a renewed access token are messages the page applies without a new
@@ -227,7 +227,7 @@ once that card has left its skeleton. Its web build frames the page only when
 served by the hub (same origin, where an
 existing admin session is left alone) and otherwise opens it in a new tab. On
 web the viewer remembers the token it seeded and its sign-out removes that key
-while it still holds that token (`camstack/src/device-embed/seeded-session.ts`).
+while it still holds that token (`viewer/src/device-embed/seeded-session.ts`).
 Query: `?theme=light|dark`, `?lang=en|it`, `?host=viewer` (the host names the
 device itself: the card leaves out its name; the page is centred at a readable
 width on desktop).
@@ -1031,7 +1031,7 @@ to need a NEW cap method is the signal to stop and reconsider, not to add one.
 is `setTrackFlags({ debug: false })`: the row leaves the list, the debug export
 stops carrying it, nothing new is stored, and re-marking is one click. The
 viewer's track detail has shipped an `Analyzed` toggle doing exactly this write
-(`camstack/src/components/events/track/TrackFlagButtons.tsx`), so the two clients
+(`viewer/src/components/events/track/TrackFlagButtons.tsx`), so the two clients
 name one action the same way. A "dismissed but still marked" triage state was
 rejected: it needs a store nobody has, and it would leave the export shipping the
 tracks the operator has finished with — the thing the action exists to stop. The
@@ -1291,7 +1291,7 @@ have a screen.
 
 ## The viewer's notification rule editor — one kind, a summary, a route per section ([D631](../decisions/adr-0631-the-viewer-edits-a-rule-per-kind-on-its-own-route.md))
 
-The phone (`camstack/`) edits notification rules on its own routes, not inside
+The phone (`viewer/`) edits notification rules on its own routes, not inside
 the Rules / Targets / Snooze segment — switching segment used to throw an
 unsaved rule away.
 
@@ -1303,7 +1303,7 @@ unsaved rule away.
 | `app/(app)/timelapse-rule/[id].tsx` | the timelapse editor (`id` = `new` to create)                                                    |
 | `app/(app)/summary-rule/[id].tsx`   | the digest editor (`id` = `new` to create)                                                       |
 
-The hrefs come only from `camstack/src/navigation/rule-routes.ts`, typed as
+The hrefs come only from `viewer/src/navigation/rule-routes.ts`, typed as
 expo-router `Href`.
 
 - **The kind first, then locked.** The rules list is a strip by kind
@@ -1315,7 +1315,7 @@ expo-router `Href`.
   (`rule-editor-sections.ts`) is the shared `ruleEditorSectionsForKind` minus
   Actions for a non-admin; the viewer owns only the labels and the claim map
   (which form field each section edits, every field exactly once — spec).
-- **The draft is memory-only** (`camstack/src/store/nc-rule-draft-store.ts`,
+- **The draft is memory-only** (`viewer/src/store/nc-rule-draft-store.ts`,
   no persistence): the summary and its sub-screens share it, Save discards it
   only after every write landed, and a section opened cold (by URL) discards
   an orphan draft a tick after it unmounts unless a summary holds it. Editors
@@ -1327,7 +1327,7 @@ expo-router `Href`.
   and a pressed invalid Save lists the problems (`ruleFormProblems`, the one
   authority `isRuleFormValid` derives from).
 - **Save waits for two answers.** Who is saving (`AdminVerdict` =
-  `pending | admin | not-admin | unknown`, `camstack/src/data/use-me.ts`) and
+  `pending | admin | not-admin | unknown`, `viewer/src/data/use-me.ts`) and
   which targets are his (the viewer reads them from the caller-scoped `integrationInstances.listInstances` pinned to `notifiers`) decide which stored targets a save
   keeps (`target-ownership.ts`: an admin keeps unlisted ones verbatim, a
   non-admin's are filtered to his own). `save-gate.ts` blocks every Save — rule,
@@ -1359,7 +1359,7 @@ below): the selection as removable chips
 by (type, room) with a per-group count and **All / Clear**, big groups
 collapsed at rest. The decisions are `device-picker-model.ts`, byte-identical
 in `packages/addon-admin-ui/src/pages/system/` and
-`camstack/src/components/notifications/` (guarded by
+`viewer/src/components/notifications/` (guarded by
 `scripts/check-device-selection-in-sync.ts`, with its spec).
 
 - **Admin:** `pages/system/DevicePicker.tsx`, whose chips and search shell are
@@ -1401,7 +1401,7 @@ in `packages/addon-admin-ui/src/pages/system/` and
   (`scripts/check-device-selection-in-sync.ts`) holds 11 pairs, the last
   the device → value picker's model (`device-value-picker-model.ts`, issue #496).
   `DOMINEVO_VIEWER_DIR=<viewer checkout>` points it at a checkout when the
-  `camstack/` submodule is not present; with the variable SET, a missing viewer
+  `viewer/` submodule is not present; with the variable SET, a missing viewer
   file is a failure, not a skip.
 - **The Alarm tab is laid out like the Rules tab.** The modes are sub-tabs
   (`Tabs`, with the mode's sensor count); one mode is shown at a time. A mode is

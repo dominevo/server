@@ -15,7 +15,7 @@ to the library, never from one page.
 | You are touching | Also load | Rules |
 | --- | --- | --- |
 | `packages/addon-admin-ui/**`, `packages/ui-library/**`, an addon page or widget (`packages/addon-*/src/**/*.tsx`), the agent UI | `dominevo-ui-admin` (`.claude/skills/dominevo-ui-admin/SKILL.md`) | `docs/ui/admin-patterns.md` |
-| `camstack/**` — the viewer app (React Native) or its `embed/` player | `dominevo-ui-viewer` (`.claude/skills/dominevo-ui-viewer/SKILL.md`) | `docs/ui/viewer.md` |
+| `viewer/**` — the viewer app (React Native) or its `embed/` player | `dominevo-ui-viewer` (`.claude/skills/dominevo-ui-viewer/SKILL.md`) | `docs/ui/viewer.md` |
 | Both (a feature on both clients) | both | both |
 
 This skill owns what both share; the sub-skill owns the platform. Read the
@@ -106,7 +106,7 @@ Existing drift is reported, not fixed here: pay it on touch.
 
 One palette, two spellings. Web: `packages/ui-library/src/tailwind/dominevo-theme.css`
 (utilities `bg-<t>`, `text-<t>`, `border-<t>`, `bg-<t>/10`; `var(--color-<t>)`
-in SVG/canvas). Viewer: `camstack/src/theme/tokens.ts` (`ColorTokens` via
+in SVG/canvas). Viewer: `viewer/src/theme/tokens.ts` (`ColorTokens` via
 `useTheme().colors`). The CSS name in kebab-case is the viewer key in
 camelCase.
 
@@ -137,7 +137,7 @@ measure:      `npm run ui:shots` after --compare before: <report table> — regr
               PNGs read in-session: before+after × light/dark × desktop/phone (paths listed)
               (viewer: device/simulator + web ≈390 px and desktop)
 tests:        <spec + typecheck commands and result>
-pre-push:     <server `verify:push` GREEN | viewer `camstack/` `npm run verify:push` GREEN | n/a>
+pre-push:     <server `verify:push` GREEN | viewer `viewer/` `npm run verify:push` GREEN | n/a>
 docs:         <files touched | "none needed: reason">
 viewer rule:  <"no viewer layout change" | "layout agreed with the operator on <date>">
 ```

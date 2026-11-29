@@ -2,13 +2,13 @@
 /**
  * Writes the committed UI catalogue `docs/reference/ui-components.json` —
  * every `@dominevo/ui-library` export with its props, the viewer's React Native
- * kit (`camstack/src/components/ui`), the need → component table from
+ * kit (`viewer/src/components/ui`), the need → component table from
  * `docs/ui/need-x-use-y.md`, and the theme's colour tokens.
  *
  *   npx tsx scripts/ui/gen-ui-catalogue.ts           write
  *   npx tsx scripts/ui/gen-ui-catalogue.ts --check   fail when stale (docs:check)
  *
- * The viewer kit is read only when the `camstack/` submodule is checked out; a
+ * The viewer kit is read only when the `viewer/` submodule is checked out; a
  * checkout without it keeps the committed viewer section byte for byte and
  * says so, so the file never changes just because a clone is shallow.
  *
@@ -37,7 +37,7 @@ function main(): void {
   const viewer =
     next.viewerSource === 'indexed'
       ? `${count} viewer kit exports`
-      : `${count} viewer kit exports CARRIED from the committed file (camstack/ submodule absent — run \`git submodule update --init camstack\` to re-read)`
+      : `${count} viewer kit exports CARRIED from the committed file (viewer/ submodule absent — run \`git submodule update --init viewer\` to re-read)`
   console.log(
     `ui catalogue: ${next.catalogue.entries.length} exports, ${viewer}, ${next.catalogue.needs.length} need rows → ${CATALOGUE_PATH}`,
   )

@@ -14,10 +14,10 @@ applies-to:
   - packages/addon-admin-ui/src/pages/system/scope-pickers.tsx
   - packages/addon-admin-ui/src/pages/system/scope-pickers.helpers.ts
   - server/backend/src/core/agent/node-directory.ts
-  - camstack/src/components/notifications/system-event-family.ts
-  - camstack/src/components/notifications/SystemEventField.tsx
-  - camstack/src/components/notifications/ScopePickers.tsx
-  - camstack/src/components/notifications/scope-pickers.helpers.ts
+  - viewer/src/components/notifications/system-event-family.ts
+  - viewer/src/components/notifications/SystemEventField.tsx
+  - viewer/src/components/notifications/ScopePickers.tsx
+  - viewer/src/components/notifications/scope-pickers.helpers.ts
   - scripts/check-nc-system-filter-scope.ts
   - scripts/check-nc-mirrors-in-sync.ts
   - scripts/check-device-selection-in-sync.ts

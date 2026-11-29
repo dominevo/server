@@ -2,7 +2,7 @@
 /**
  * The committed UI catalogue (`docs/reference/ui-components.json`) is what the
  * sources produce: ui-library exports and props, the need table, the colour
- * tokens and — when the `camstack/` submodule is checked out — the viewer kit.
+ * tokens and — when the `viewer/` submodule is checked out — the viewer kit.
  *
  * Agents search this file (`npm run ui:find`, the `dominevo-dev` UI tools)
  * instead of reading the library, so a stale one sends them to a component

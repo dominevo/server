@@ -34,7 +34,7 @@ a large component. Do not open a whole architecture page.
   `npm run typecheck:pkg -- <dir>…` (tsgo) on touched packages. Never a TypeScript 6
   type check, never a full package suite unless the brief asks. Do not run
   `npm run verify:push` — the coordinator runs it once per batch, including
-  the viewer checkout when `camstack/` changed.
+  the viewer checkout when `viewer/` changed.
 
 Your FIRST action, before reading code: follow the preloaded `dominevo-ui`
 skill (if it is not in your context, invoke the Skill `dominevo-ui`, or read
@@ -72,6 +72,6 @@ Hard rules:
   paths you opened with the image-capable Read tool** (light+dark ×
   desktop+phone — a table alone is not enough), the tests and typecheck
   you ran, and the docs you touched. **Viewer work:** the scoped gate in
-  `camstack/` (TypeScript Check and `ui:check` on changed UI files). The
+  `viewer/` (TypeScript Check and `ui:check` on changed UI files). The
   coordinator runs `npm run verify:push` there once per batch.
   A claim without that evidence is not done.

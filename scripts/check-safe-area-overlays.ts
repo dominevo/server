@@ -32,7 +32,7 @@
  *
  * The two web surfaces that render into a PWA viewport:
  * `packages/addon-admin-ui/src` and `packages/ui-library/src`. The viewer
- * (`camstack/`) is React-Native and handles this through
+ * (`viewer/`) is React-Native and handles this through
  * `react-native-safe-area-context`, not CSS — a different mechanism, so
  * widening the scope here would only add noise.
  *

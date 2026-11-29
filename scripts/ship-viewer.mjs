@@ -5,11 +5,11 @@
  *
  * Releasing is NOT done from here any more. One entry, CI end to end:
  *
- *   1. in `camstack/`:  `npm run release:ota:patch` (or `release:native:*`) —
+ *   1. in `viewer/`:  `npm run release:ota:patch` (or `release:native:*`) —
  *      gates, version bump, tag `ota-<v>` / `beta-<v>`;
  *   2. the viewer CI ships it (EAS update / native beta) and sends
  *      `repository_dispatch` `viewer-released` (tag, version, sha);
- *   3. `.github/workflows/viewer-pin.yml` moves the `camstack/` pin, builds the
+ *   3. `.github/workflows/viewer-pin.yml` moves the `viewer/` pin, builds the
  *      web bundle into the orchestrator's `assets/viewer`, writes the
  *      changelog line, pushes to main and dispatches Publish Packages with
  *      `scope=forced` for `@dominevo/addon-pipeline-orchestrator`;
@@ -30,7 +30,7 @@ import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VIEWER = path.join(ROOT, 'camstack')
+const VIEWER = path.join(ROOT, 'viewer')
 const BUNDLE_DIR = path.join(ROOT, 'packages/addon-pipeline-orchestrator/assets/viewer')
 const BUNDLE_MARKER = path.join(BUNDLE_DIR, '.viewer-version')
 // Not a secret: $DOMINEVO_HUB / $DOMINEVO_HUB_URL, else the gitignored scratchpad/.hub-url.
@@ -90,7 +90,7 @@ function report() {
 if (!CHECK_ONLY) {
   process.stdout.write(
     'Releasing the viewer is one entry now, CI end to end:\n\n' +
-      '  1. in camstack/:  npm run release:ota:patch   (or release:native:patch)\n' +
+      '  1. in viewer/:  npm run release:ota:patch   (or release:native:patch)\n' +
       '  2. the viewer CI ships it and sends repository_dispatch `viewer-released`\n' +
       '  3. viewer-pin.yml pins the submodule, builds the bundle, pushes, and dispatches\n' +
       '     Publish Packages (scope=forced, orchestrator only)\n' +

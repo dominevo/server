@@ -63,11 +63,11 @@
  *        kinds, each kind alone, and with every authorable kind at once (a
  *        stray selection must not grow a foreign box either).
  *
- * The viewer (`camstack/`) is a submodule: CI checks out without it. When it
+ * The viewer (`viewer/`) is a submodule: CI checks out without it. When it
  * is absent the viewer halves of 3 and 4 are SKIPPED and the output says so —
  * "I could not look" and "it is fine" are different answers (D315); the
  * precedent is `check-nc-mirrors-in-sync.ts`. The viewer module resolves
- * `@dominevo/types` from `camstack/node_modules` (the PUBLISHED release the
+ * `@dominevo/types` from `viewer/node_modules` (the PUBLISHED release the
  * app ships with), which is exactly the copy whose tables it must agree with.
  *
  * Usage: npx tsx scripts/check-nc-system-filter-scope.ts
@@ -98,7 +98,7 @@ import {
   systemEventFilterVisibility,
   systemEventFilterVisibilityFor,
 } from '../packages/addon-admin-ui/src/pages/system/notification-system-events.js'
-import type { NcFamilyFilterVisibility } from '../camstack/src/components/notifications/system-event-family.js'
+import type { NcFamilyFilterVisibility } from '../viewer/src/components/notifications/system-event-family.js'
 import {
   evaluateRule,
   NC_SYSTEM_DEVICE_ID,
@@ -111,8 +111,8 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
-/** The viewer's family editor module — in the `camstack/` submodule. */
-const VIEWER_FAMILY_FILE = 'camstack/src/components/notifications/system-event-family.ts'
+/** The viewer's family editor module — in the `viewer/` submodule. */
+const VIEWER_FAMILY_FILE = 'viewer/src/components/notifications/system-event-family.ts'
 const viewerPresent = fs.existsSync(path.join(ROOT, VIEWER_FAMILY_FILE))
 
 /** The one module allowed to state which filter is about which kind. */
@@ -421,12 +421,12 @@ interface ViewerProbeSelection {
 async function checkViewerFamilyVisibility(): Promise<void> {
   if (!viewerPresent) {
     notes.push(
-      '⊘ viewer NOT checked: the camstack/ submodule is not checked out here — run ' +
-        '`git submodule update --init camstack` to check its family visibility and predicate scan',
+      '⊘ viewer NOT checked: the viewer/ submodule is not checked out here — run ' +
+        '`git submodule update --init viewer` to check its family visibility and predicate scan',
     )
     return
   }
-  const viewer = await import('../camstack/src/components/notifications/system-event-family.js')
+  const viewer = await import('../viewer/src/components/notifications/system-event-family.js')
   let probes = 0
   for (const family of NC_SYSTEM_EVENT_FAMILIES) {
     const kinds = systemEventKindsOfFamily(family)

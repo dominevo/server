@@ -64,7 +64,7 @@ export interface WalkOptions {
 
 /**
  * Tracked paths that are build output, not source. The viewer's web bundle is
- * built in the `camstack` submodule's repository (with its own CI) and
+ * built in the `viewer` submodule's repository (with its own CI) and
  * committed here so the orchestrator can serve it. It inlines every enum
  * member it imports from `@dominevo/types`, so a source guard naming an
  * owner-only identifier fired on it the day a pin first bundled one

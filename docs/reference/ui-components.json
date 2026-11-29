@@ -23332,7 +23332,7 @@
       "name": "AnchoredDropdown",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/AnchoredDropdown.tsx",
+      "file": "viewer/src/components/ui/AnchoredDropdown.tsx",
       "summary": "AnchoredDropdown — THE select menu for the viewer.",
       "props": [
         {
@@ -23395,7 +23395,7 @@
       "name": "AnchoredMenu",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/AnchoredMenu.tsx",
+      "file": "viewer/src/components/ui/AnchoredMenu.tsx",
       "summary": "AnchoredMenu — the chrome of {@link AnchoredDropdown} with arbitrary children. Cameras / classes on Events open through this so they are a compact card on the chip, not a full-page sheet.",
       "props": [
         {
@@ -23470,7 +23470,7 @@
       "name": "Badge",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Badge.tsx",
+      "file": "viewer/src/components/ui/Badge.tsx",
       "summary": "Badge — a compact status chip. `fill` (default) is an opaque background with AA text, so it stays legible over a photo; `outline` is a bordered, dashed-able hint for provisional states; `tint` is the soft wash of the …",
       "props": [
         {
@@ -23515,7 +23515,7 @@
       "name": "Button",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Button.tsx",
+      "file": "viewer/src/components/ui/Button.tsx",
       "summary": "Button / ConfirmFooter — THE text button of the viewer and the Cancel + primary pair that closes an editor or a form.",
       "props": [
         {
@@ -23572,7 +23572,7 @@
       "name": "CarouselPager",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/CarouselPager.tsx",
+      "file": "viewer/src/components/ui/CarouselPager.tsx",
       "summary": "CarouselPager — the shared arrows + counter shell around {@link ../ui/carousel-paging.js}, so no surface has to re-derive what \"next\" means at the last page.",
       "props": [
         {
@@ -23617,7 +23617,7 @@
       "name": "CheckboxRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/CheckboxRow.tsx",
+      "file": "viewer/src/components/ui/CheckboxRow.tsx",
       "summary": "A compact checkbox + label row for an option nested under an activation row in a floating panel (a card-sized `ToggleRow` would not fit there).",
       "props": [
         {
@@ -23644,7 +23644,7 @@
       "name": "ChipMultiselect",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ChipMultiselect.tsx",
+      "file": "viewer/src/components/ui/ChipMultiselect.tsx",
       "summary": "ChipMultiselect — a compact, wrapping row of CHECKABLE pills.",
       "props": [
         {
@@ -23677,14 +23677,14 @@
       "name": "ColorPickerRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ColorPickerRow.tsx",
+      "file": "viewer/src/components/ui/ColorPickerRow.tsx",
       "summary": "ColorPickerRow — a settings row that picks one color from a fixed preset palette (no heavy color-picker dependency). The active swatch is ringed."
     },
     {
       "name": "ConfirmFooter",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Button.tsx",
+      "file": "viewer/src/components/ui/Button.tsx",
       "summary": "Button / ConfirmFooter — THE text button of the viewer and the Cancel + primary pair that closes an editor or a form.",
       "props": [
         {
@@ -23747,14 +23747,14 @@
       "name": "ConfirmProvider",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/confirm.tsx",
+      "file": "viewer/src/components/ui/confirm.tsx",
       "summary": "The app's confirmation / notice surface — one call shape, two renderings."
     },
     {
       "name": "ConnectingIndicator",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ConnectingIndicator.tsx",
+      "file": "viewer/src/components/ui/ConnectingIndicator.tsx",
       "summary": "Connection-status OVERLAY: a small breathing dot next to a label on the menus' glass, floating over the content just under the top safe area. It is absolutely positioned — it never changes the layout under it and only…",
       "props": [
         {
@@ -23793,7 +23793,7 @@
       "name": "DisplayMenu",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/DisplayMenu.tsx",
+      "file": "viewer/src/components/ui/DisplayMenu.tsx",
       "summary": "DisplayMenu — the body of every Library page's eye menu (see `display-menu.ts` for the declaration and why it is one thing).",
       "props": [
         {
@@ -23814,7 +23814,7 @@
       "name": "EmptyState",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/EmptyState.tsx",
+      "file": "viewer/src/components/ui/EmptyState.tsx",
       "summary": "EmptyState / ErrorState — THE \"nothing here\" and \"could not load\" of the viewer: an icon, a title, an optional line of body and an optional action, centred. Every Library page, Events, the Settings lists and the notif…",
       "props": [
         {
@@ -23865,7 +23865,7 @@
       "name": "ErrorState",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/EmptyState.tsx",
+      "file": "viewer/src/components/ui/EmptyState.tsx",
       "summary": "A load that FAILED: the danger glyph and, when the page can, Retry.",
       "propsExtends": ["Omit<EmptyStateProps, 'tone' | 'action' | 'icon'>"],
       "props": [
@@ -23887,7 +23887,7 @@
       "name": "FaceConfidenceBadge",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/FaceConfidenceBadge.tsx",
+      "file": "viewer/src/components/ui/FaceConfidenceBadge.tsx",
       "summary": "Auto-assign confidence pill. Self-hides when `score` is absent.",
       "props": [
         {
@@ -23914,7 +23914,7 @@
       "name": "FaceSuggestionRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/FaceSuggestionRow.tsx",
+      "file": "viewer/src/components/ui/FaceSuggestionRow.tsx",
       "summary": "Suggested-identity confirm/dismiss row. Self-hides when there's nothing to suggest or the operator dismissed this face.",
       "props": [
         {
@@ -23971,7 +23971,7 @@
       "name": "FilterChip",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/FilterChip.tsx",
+      "file": "viewer/src/components/ui/FilterChip.tsx",
       "summary": "FilterChip — one facet of a filter bar, drawn as a pill that states its own selection and opens a menu on itself.",
       "props": [
         {
@@ -24046,7 +24046,7 @@
       "name": "GlassButton",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassButton.tsx",
+      "file": "viewer/src/components/ui/GlassButton.tsx",
       "summary": "GlassButton / GlassPressable — the one pressable of every glass control.",
       "props": [
         {
@@ -24145,7 +24145,7 @@
       "name": "GlassGroup",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassSurface.tsx",
+      "file": "viewer/src/components/ui/GlassSurface.tsx",
       "summary": "Related glass shapes (a segmented capsule, a cluster of discs) drawn as ONE glass body: on iOS 26 the system morphs and merges them as they approach. Everywhere else — iOS before 26, Android, the web, Reduce Transpare…",
       "propsExtends": ["Pick<ViewProps, 'testID' | 'pointerEvents'>"],
       "props": [
@@ -24173,7 +24173,7 @@
       "name": "GlassPanel",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassPanel.tsx",
+      "file": "viewer/src/components/ui/GlassPanel.tsx",
       "summary": "GlassPanel — the MENU material on a box of its own: a card whose background is the same `GlassSurface` (`bar` wash, no drop shadow) the anchored menus draw. Every floating panel that is not a sheet — a menu, a popover…",
       "propsExtends": [
         "Pick<\n    ViewProps,\n    'testID' | 'pointerEvents' | 'onLayout' | 'accessibilityRole' | 'accessibilityLiveRegion' | 'accessibilityLabel'\n  >"
@@ -24203,7 +24203,7 @@
       "name": "GlassPressable",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassButton.tsx",
+      "file": "viewer/src/components/ui/GlassButton.tsx",
       "summary": "GlassButton / GlassPressable — the one pressable of every glass control.",
       "props": [
         {
@@ -24272,7 +24272,7 @@
       "name": "GlassSurface",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassSurface.tsx",
+      "file": "viewer/src/components/ui/GlassSurface.tsx",
       "summary": "GlassSurface — the one glass element of the viewer.",
       "propsExtends": ["Pick<ViewProps, 'testID' | 'pointerEvents' | 'onLayout'>"],
       "props": [
@@ -24348,7 +24348,7 @@
       "name": "IconButtonGroup",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/IconButtonGroup.tsx",
+      "file": "viewer/src/components/ui/IconButtonGroup.tsx",
       "summary": "IconButtonGroup — several icon-only actions of ONE device, drawn as one capsule: adjacent segments, a hairline between them, the active one filled.",
       "props": [
         {
@@ -24369,7 +24369,7 @@
       "name": "KeyboardAwareScrollView",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/KeyboardInset.tsx",
+      "file": "viewer/src/components/ui/KeyboardInset.tsx",
       "summary": "A `ScrollView` that keeps its focused field above the keyboard: its content gains the keyboard's overlap as bottom padding, and the field is scrolled into view. `keyboardShouldPersistTaps` defaults to `handled`, so a …",
       "propsExtends": ["ScrollViewProps"],
       "props": [
@@ -24385,7 +24385,7 @@
       "name": "KeyboardInsetView",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/KeyboardInset.tsx",
+      "file": "viewer/src/components/ui/KeyboardInset.tsx",
       "summary": "A `View` that pads its bottom by the keyboard's overlap with it. The lift rides the keyboard's own animation on iOS (its event says how long); Android reports after the keyboard has moved, so the layout lands at once.",
       "propsExtends": ["ViewProps"],
       "props": [
@@ -24401,7 +24401,7 @@
       "name": "LibraryFilterBar",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/LibraryFilterBar.tsx",
+      "file": "viewer/src/components/ui/LibraryFilterBar.tsx",
       "summary": "LibraryFilterBar — THE filter bar of every Library page (Events, Media, People, Plates, Retrain). The pages stay separate; only how they filter is one thing. Layout agreed with the operator on 2026-10-21 (second pass,…",
       "props": [
         {
@@ -24476,7 +24476,7 @@
       "name": "LibraryTile",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/LibraryTile.tsx",
+      "file": "viewer/src/components/ui/LibraryTile.tsx",
       "summary": "LibraryTile — THE grid tile of every Library page: Media, People, Plates and Retrain. Agreed with the operator on 2026-10-21, replacing four shapes (a square face crop, a 2:1 plate strip, a 16:9 retrain frame with thr…",
       "props": [
         {
@@ -24635,7 +24635,7 @@
       "name": "MediaBadge",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/MediaBadge.tsx",
+      "file": "viewer/src/components/ui/MediaBadge.tsx",
       "summary": "MediaBadge — a small label drawn ON a picture: the theme's media scrim (`mediaScrim`) with `foreground` text, an optional leading icon, and — when it is a switch — `active` fills it with the accent. The track detail's…",
       "props": [
         {
@@ -24686,14 +24686,14 @@
       "name": "MenuGlassFill",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassPanel.tsx",
+      "file": "viewer/src/components/ui/GlassPanel.tsx",
       "summary": "The glass layer itself, for a container that is not a plain View (an animated menu card)."
     },
     {
       "name": "MenuRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/MenuRow.tsx",
+      "file": "viewer/src/components/ui/MenuRow.tsx",
       "summary": "MenuRow — the ONE row of an anchored menu: icon, fixed gap, label left-aligned, trailing slot, one height and padding. A destructive row changes colour and nothing else.",
       "props": [
         {
@@ -24750,7 +24750,7 @@
       "name": "MonthCalendar",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/MonthCalendar.tsx",
+      "file": "viewer/src/components/ui/MonthCalendar.tsx",
       "summary": "MonthCalendar — THE month calendar of the viewer: `‹ Month YYYY ›`, a \"Today\" row, the weekday initials and a 6×7 grid of days, Monday first.",
       "props": [
         {
@@ -24819,14 +24819,14 @@
       "name": "PickerSearchRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/PickerSheet.tsx",
+      "file": "viewer/src/components/ui/PickerSheet.tsx",
       "summary": "The sheet's search row, on its own for a list that owns its search (the device → value picker draws it above its facet chips, in a sheet or inline)."
     },
     {
       "name": "PickerSheet",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/PickerSheet.tsx",
+      "file": "viewer/src/components/ui/PickerSheet.tsx",
       "summary": "PickerSheet — the bottom sheet a picker opens: a title, the header's own buttons, a search row, and the list.",
       "props": [
         {
@@ -24883,7 +24883,7 @@
       "name": "PickerSheetButton",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/PickerSheet.tsx",
+      "file": "viewer/src/components/ui/PickerSheet.tsx",
       "summary": "PickerSheet — the bottom sheet a picker opens: a title, the header's own buttons, a search row, and the list.",
       "props": [
         {
@@ -24922,7 +24922,7 @@
       "name": "ProgressStrip",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ProgressStrip.tsx",
+      "file": "viewer/src/components/ui/ProgressStrip.tsx",
       "summary": "ProgressStrip — the ONE drawing of `lib/progress.ts`'s two arms.",
       "props": [
         {
@@ -24961,7 +24961,7 @@
       "name": "RenderErrorBoundary",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/RenderErrorBoundary.tsx",
+      "file": "viewer/src/components/ui/RenderErrorBoundary.tsx",
       "summary": "RenderErrorBoundary — a minimal React error boundary so a render failure in a fragile subtree (e.g. decoding an oversized image inside the zoomable detail hero) shows a fallback instead of unmounting the whole app.",
       "props": [
         {
@@ -24994,7 +24994,7 @@
       "name": "Row",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Row.tsx",
+      "file": "viewer/src/components/ui/Row.tsx",
       "summary": "A single settings row inside a `Section` card: leading icon + label on the left, an optional muted value / custom right slot, and a chevron when the row is pressable. Themed; draws a bottom hairline unless `last`.",
       "props": [
         {
@@ -25045,7 +25045,7 @@
       "name": "ScopeBar",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ScopeBar.tsx",
+      "file": "viewer/src/components/ui/ScopeBar.tsx",
       "summary": "The tab-level segment selector: a `SegmentedControl` on the menus' glass (operator, 2026-10-22), in a hairline-bordered bar that carries the top safe-area inset itself.",
       "props": [
         {
@@ -25078,7 +25078,7 @@
       "name": "Section",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Section.tsx",
+      "file": "viewer/src/components/ui/Section.tsx",
       "summary": "A settings section: an optional uppercase muted title followed by a single `surface` card (bordered, rounded) that wraps its rows. Rows draw their own dividers; the card just frames them. `collapsible` makes the title…",
       "props": [
         {
@@ -25129,7 +25129,7 @@
       "name": "SectionLabel",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SectionLabel.tsx",
+      "file": "viewer/src/components/ui/SectionLabel.tsx",
       "summary": "SectionLabel — THE small uppercase heading of the viewer: the title a `Section` draws above its card, and the same words over content that is not a card (a chip group in a rule editor, a list in a detail sheet, a bloc…",
       "props": [
         {
@@ -25174,7 +25174,7 @@
       "name": "SegmentBlock",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SegmentBlock.tsx",
+      "file": "viewer/src/components/ui/SegmentBlock.tsx",
       "summary": "SegmentBlock — a labelled block wrapping a `SegmentedControl` inside a Section card, for a settings sheet (the Cameras reel controls). An anchored menu uses `DisplayMenu`, whose card title IS the label.",
       "props": [
         {
@@ -25207,7 +25207,7 @@
       "name": "SegmentedControl",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SegmentedControl.tsx",
+      "file": "viewer/src/components/ui/SegmentedControl.tsx",
       "summary": "A simple equal-width segmented control. The active segment is filled with the primary color; the track sits on the elevated background so it reads as a control inside a `surface` card. Generic over the option value type.",
       "props": [
         {
@@ -25246,7 +25246,7 @@
       "name": "SelectRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SelectRow.tsx",
+      "file": "viewer/src/components/ui/SelectRow.tsx",
       "summary": "A settings row that opens the shared anchored dropdown. Tapping used to cycle to the next value — that is a wizard, not a selector. The menu shows the full list (label + optional detail) attached to THIS row, not a fu…",
       "props": [
         {
@@ -25291,7 +25291,7 @@
       "name": "SheetHeader",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SheetHeader.tsx",
+      "file": "viewer/src/components/ui/SheetHeader.tsx",
       "summary": "SheetHeader — THE top row of a sheet: the title, the sheet's own icon actions, and the close button (an `X` on a `surface` square). Every detail and picker sheet drew this row by hand — ten copies of one 32 pt button …",
       "props": [
         {
@@ -25342,7 +25342,7 @@
       "name": "SheetIconButton",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SheetHeader.tsx",
+      "file": "viewer/src/components/ui/SheetHeader.tsx",
       "summary": "SheetHeader — THE top row of a sheet: the title, the sheet's own icon actions, and the close button (an `X` on a `surface` square). Every detail and picker sheet drew this row by hand — ten copies of one 32 pt button …",
       "props": [
         {
@@ -25387,7 +25387,7 @@
       "name": "SheetModal",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SheetModal.tsx",
+      "file": "viewer/src/components/ui/SheetModal.tsx",
       "summary": "SheetModal — the ONE frame every sheet-style modal opens in.",
       "props": [
         {
@@ -25456,14 +25456,14 @@
       "name": "SkeletonBox",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SkeletonBox.tsx",
+      "file": "viewer/src/components/ui/SkeletonBox.tsx",
       "summary": "SkeletonBox — the shared loading \"shadow box\" with the CLASSIC SHIMMER: a soft translucent gradient band sweeping across the box cyclically (the standard web skeleton look), standing in for content that is still loadi…"
     },
     {
       "name": "SlidingGlassPill",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SlidingGlassPill.tsx",
+      "file": "viewer/src/components/ui/SlidingGlassPill.tsx",
       "summary": "SlidingGlassPill — THE selection indicator of a glass control: the tinted pill behind the lit entry that SLIDES (a spring) to the new slot instead of the background jumping. Extracted from the bottom tab bar so the se…",
       "props": [
         {
@@ -25496,7 +25496,7 @@
       "name": "SnapSheet",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/SnapSheet.tsx",
+      "file": "viewer/src/components/ui/SnapSheet.tsx",
       "summary": "SnapSheet — an IN-SCREEN bottom sheet with snap points (collapsed / half / full). Not a dialog: it lives inside its screen, over the content, and the content behind it stays touchable. `SheetModal` is the dialog; this…",
       "props": [
         {
@@ -25553,7 +25553,7 @@
       "name": "StepperRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/StepperRow.tsx",
+      "file": "viewer/src/components/ui/StepperRow.tsx",
       "summary": "A settings row with a -/+ stepper for an integer value, clamped to [min,max]. The store re-clamps on write, so this only governs button enablement + UX.",
       "props": [
         {
@@ -25622,7 +25622,7 @@
       "name": "ToggleRow",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/ToggleRow.tsx",
+      "file": "viewer/src/components/ui/ToggleRow.tsx",
       "summary": "A settings row with a native `Switch` on the right. Mirrors `Row`'s layout (icon + label, themed hairline) and supports an optional helper line.",
       "props": [
         {
@@ -25721,7 +25721,7 @@
       "name": "Tooltip",
       "kind": "component",
       "area": "viewer",
-      "file": "camstack/src/components/ui/Tooltip.tsx",
+      "file": "viewer/src/components/ui/Tooltip.tsx",
       "summary": "Tooltip — universal hover tooltip for icon-only controls.",
       "props": [
         {
@@ -25742,56 +25742,56 @@
       "name": "useConfirm",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/confirm.tsx",
+      "file": "viewer/src/components/ui/confirm.tsx",
       "summary": "Throws without a provider, on purpose. A silent fallback would recreate the defect this module exists to remove: a confirmation that answers nothing and a write that never runs."
     },
     {
       "name": "useGlassPressAnimation",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/GlassButton.tsx",
+      "file": "viewer/src/components/ui/GlassButton.tsx",
       "summary": "The spring behind both components."
     },
     {
       "name": "useHeaderOverflowMenu",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/HeaderOverflowMenu.tsx",
+      "file": "viewer/src/components/ui/HeaderOverflowMenu.tsx",
       "summary": "HeaderOverflowMenu — a page's `⋯` header button and the menu it opens."
     },
     {
       "name": "useInIconGroup",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/IconButtonGroup.tsx",
+      "file": "viewer/src/components/ui/IconButtonGroup.tsx",
       "summary": "True under an : an `IconButton` then draws as a flat segment."
     },
     {
       "name": "useKeyboardOverlap",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/KeyboardInset.tsx",
+      "file": "viewer/src/components/ui/KeyboardInset.tsx",
       "summary": "How much of `target` the keyboard covers. `target` must be a view whose frame does not move with the lift itself — a padded container, a scroll view's own frame — or the measurement would chase its own correction."
     },
     {
       "name": "useKeyboardReveal",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/KeyboardInset.tsx",
+      "file": "viewer/src/components/ui/KeyboardInset.tsx",
       "summary": "Scroll the focused field into the strip above the keyboard whenever the keyboard appears or changes, or the scroll view's frame changes under it (a sheet lifted). A field outside this scroll is left alone — the screen…"
     },
     {
       "name": "useNotice",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/confirm.tsx",
+      "file": "viewer/src/components/ui/confirm.tsx",
       "summary": "The app's confirmation / notice surface — one call shape, two renderings."
     },
     {
       "name": "usePrompt",
       "kind": "hook",
       "area": "viewer",
-      "file": "camstack/src/components/ui/confirm.tsx",
+      "file": "viewer/src/components/ui/confirm.tsx",
       "summary": "The app's confirmation / notice surface — one call shape, two renderings."
     }
   ]

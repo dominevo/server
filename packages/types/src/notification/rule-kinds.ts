@@ -355,7 +355,7 @@ export function isSystemDelivery(delivery: string): boolean {
  *
  * DELIBERATELY STRUCTURAL, and this is load-bearing. The viewer keeps its OWN
  * Zod mirror of the rule schema on purpose (older/newer hub tolerance —
- * `camstack/src/data/notification-center.ts`), so a parameter typed as THIS
+ * `viewer/src/data/notification-center.ts`), so a parameter typed as THIS
  * package's `NcConditions` would be unusable from the surface this module was
  * hoisted for without a cast, and this repo does not take casts. Two optional
  * `unknown`s is the whole question the classifier asks.

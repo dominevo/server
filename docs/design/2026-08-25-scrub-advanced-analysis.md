@@ -21,7 +21,7 @@ date: 2026-08-25
 
 ## 0. The path, gesture → pixel
 
-Viewer pan handler → throttled `scrubTo` (25/s, `camstack/src/recording/playback-machine.ts`)
+Viewer pan handler → throttled `scrubTo` (25/s, `viewer/src/recording/playback-machine.ts`)
 → WebRTC control datachannel → `RecordedFeeder` in the stream-broker runner
 (latest-wins + 33 ms coalesce) → `recording.locateSegment` /
 `recording.readSegmentBytes` over UDS RPC through hub-main to the recorder
@@ -132,7 +132,7 @@ live census proves the cost:
 
 - `mapFine=0 mapCoarse=0 mapUnknown=167/167` — the viewer sends no hint;
   `velPxPerS` null on every drag (`scrubTo(epochMs)` in
-  `camstack/src/recording/playback-machine.ts` still has no second argument);
+  `viewer/src/recording/playback-machine.ts` still has no second argument);
 - **282 jumps vs 3 sweeps in 48 h** — at default zoom ~8.8 s/px, every careful
   3 px move is still a ~26 s jump, outside the 4 s sweep window, so the
   continuous-flow path never engages (the 48 h baseline the spec set out to

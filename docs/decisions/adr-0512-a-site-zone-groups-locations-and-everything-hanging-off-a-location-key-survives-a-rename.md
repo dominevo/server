@@ -9,7 +9,7 @@ applies-to:
   - packages/types/src/device/location-icon.ts
   - packages/system/src/builtins/device-manager/device-meta-actions.ts
   - packages/system/src/builtins/device-manager/device-meta-types.ts
-  - camstack/src/components/cameras/camera-locations.ts
+  - viewer/src/components/cameras/camera-locations.ts
 ---
 
 ## Context

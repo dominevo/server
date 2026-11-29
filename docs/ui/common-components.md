@@ -27,7 +27,7 @@ clients' tokens correspond.
 | `packages/ui-library/src/hooks/` | data hooks: `useClusterNodes`, `useClusterTopology`, `useCapabilityPresence`, `useDeviceWebrtc`, `usePersistedPageSize`, … | `@dominevo/ui-library` |
 | `packages/ui-library/src/lib/` | `cn`, `hubPath` and the mount readers, the responsive tokens (`SECTION_CARD`, `SECTION_BODY`, `STACK_GAP`, `LIST_ROW`, …) | `@dominevo/ui-library` |
 | `packages/addon-admin-ui/src/components/` | admin-ui-LOCAL: `AdminPage`, `AdminTabs`, `StableTabPanel`, `instances/InstancesTable.tsx`, `IntercomPanel`, `TabbedSettingsForm` | relative import, admin-ui only |
-| `camstack/src/components/ui/` (viewer repo) | the React Native kit: `Section`, `Row`, `ToggleRow`, `SelectRow`, `StepperRow`, `SegmentedControl`, `SheetModal`, `PickerSheet`, `AnchoredMenu`, `AnchoredDropdown`, `confirm.tsx` | relative import, viewer only |
+| `viewer/src/components/ui/` (viewer repo) | the React Native kit: `Section`, `Row`, `ToggleRow`, `SelectRow`, `StepperRow`, `SegmentedControl`, `SheetModal`, `PickerSheet`, `AnchoredMenu`, `AnchoredDropdown`, `confirm.tsx` | relative import, viewer only |
 
 An addon page can import only the library: admin-ui-local components are not
 reachable from a Module Federation remote. A component two packages need moves

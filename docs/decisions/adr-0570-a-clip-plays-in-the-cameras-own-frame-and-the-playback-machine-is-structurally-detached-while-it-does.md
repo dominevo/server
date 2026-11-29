@@ -5,15 +5,15 @@ status: accepted
 date: 2026-09-20
 supersedes:
 applies-to:
-  - camstack/src/clips/clip-stage.ts
-  - camstack/src/clips/clips-surface.ts
-  - camstack/src/clips/clip-download.ts
-  - camstack/src/clips/clip-list-identity.ts
-  - camstack/src/clips/use-clip-stage.ts
-  - camstack/src/clips/use-clip-save.ts
-  - camstack/src/recording/playback-machine.ts
-  - camstack/src/data/use-camera-clips.ts
-  - camstack/src/components/camera/clips/ClipStageView.tsx
+  - viewer/src/clips/clip-stage.ts
+  - viewer/src/clips/clips-surface.ts
+  - viewer/src/clips/clip-download.ts
+  - viewer/src/clips/clip-list-identity.ts
+  - viewer/src/clips/use-clip-stage.ts
+  - viewer/src/clips/use-clip-save.ts
+  - viewer/src/recording/playback-machine.ts
+  - viewer/src/data/use-camera-clips.ts
+  - viewer/src/components/camera/clips/ClipStageView.tsx
 ---
 
 ## Context

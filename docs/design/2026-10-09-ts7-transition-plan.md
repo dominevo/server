@@ -97,7 +97,7 @@ therefore carry two compilers for the whole transition:
 | native checker | `typescript-7` (npm alias → `typescript@7.0.2`) | `7.0.2` | `npm run typecheck:tsgo` via `node_modules/typescript-7/bin/tsc` (`--checkers 1`, `--parity`); P1 retired `@typescript/native-preview` |
 | nested | `typescript@5.9.3` | via `@module-federation/dts-plugin@2.5.1` | admin-ui's MF plugin. `dts: false`, so it is not loaded during the build. |
 | ts-morph's own copy | TypeScript 6.0.2 bundled in `@ts-morph/common` | via `ts-morph@28.0.0` | `scripts/generate-api-types.ts`. This copy is independent of the root `typescript`. |
-| viewer (`camstack/`) | `typescript` | `~6.0.3` | `tsc --noEmit` in `ts-check`, plus `expo lint` (typescript-eslint parser) |
+| viewer (`viewer/`) | `typescript` | `~6.0.3` | `tsc --noEmit` in `ts-check`, plus `expo lint` (typescript-eslint parser) |
 
 Other relevant pins: `vite` 8.0.16, `rolldown` 1.0.3, `vitest` 4.1.9, `tsx`
 4.22.4, `tsup` 8.5.1, `vite-plugin-dts` 5.0.2 (a wrapper around
@@ -250,7 +250,7 @@ compiler change.
    - With the step in place, the `tsc --noEmit` prefix is removed from the three `build` scripts.
 7. Local: after the flip, `npm run typecheck` → tsgo (c1), and `npm run typecheck:tsc6` keeps the reference. `lint-staged` does not typecheck, so nothing changes there.
 
-**P1v — the viewer, in its own repo (independent).** In `camstack/package.json`
+**P1v — the viewer, in its own repo (independent).** In `viewer/package.json`
 `ts-check`, replace `tsc --noEmit` with `tsgo --checkers 1 --noEmit`.
 - Measured: 15.4 s / 2.36 GB → 5.6 s / 1.77 GB, 0 errors in both, no tsconfig change needed.
 - Keep `typescript@6` for `expo lint`.

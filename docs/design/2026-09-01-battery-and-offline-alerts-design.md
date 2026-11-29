@@ -142,7 +142,7 @@ over the last 5 h contain 4 `stream-offline`, 4 `stream-online`, 2 `node-offline
 | The "apply these updates" button | `packages/addon-post-analysis/src/notification-center/addon-update-buttons.ts` + `nc-actions.ts` → `NcActionGrant` — this is D324 |
 | Sentences | `packages/addon-post-analysis/src/notification-center/texts/{en,it}.json`, keys `system.<kind>.{title,body}` (+ guard `scripts/check-nc-text-catalog.ts`) |
 | Authorable list, admin | `packages/addon-admin-ui/src/pages/system/notification-system-events.ts` |
-| Authorable list, viewer (hand mirror) | `camstack/src/components/notifications/rule-editor.ts` → `NC_SYSTEM_EVENT_VALUES` |
+| Authorable list, viewer (hand mirror) | `viewer/src/components/notifications/rule-editor.ts` → `NC_SYSTEM_EVENT_VALUES` |
 
 **Adding a kind is a six-surface change with a train cost.** The enum lives in
 `@dominevo/types`, which travels inside the published `@dominevo/server`
@@ -561,7 +561,7 @@ Three properties worth keeping in mind when reading it:
 
 ### Still to do before this ships
 
-- **The viewer mirror.** `camstack/src/components/notifications/rule-editor.ts`
+- **The viewer mirror.** `viewer/src/components/notifications/rule-editor.ts`
   hand-mirrors `NC_SYSTEM_EVENT_VALUES`, and
   `scripts/check-viewer-condition-mirror.ts` requires the viewer to go FIRST —
   publishing the hub kinds before the OTA would cost an operator the condition

@@ -135,7 +135,7 @@ Plus the 4 code-review-graph single-file skills. `.claude/agents/frontend-archit
 - `packages.md`, `storage.md`, `addons.md`.
 
 **AGENTS.md files**
-- Root (368 lines), `camstack/` (the viewer), and `packages/{types, system, addon-pipeline, addon-ai, addon-provider-{hikvision, reolink, homeassistant}, addon-export-{google, alexa}}`.
+- Root (368 lines), `viewer/` (the viewer), and `packages/{types, system, addon-pipeline, addon-ai, addon-provider-{hikvision, reolink, homeassistant}, addon-export-{google, alexa}}`.
 - `.claude/worktrees/*` holds copies; any indexer must exclude them. <!-- drift-ok: a glob or a file this plan proposes -->
 
 **Memory**
@@ -159,7 +159,7 @@ Plus the 4 code-review-graph single-file skills. `.claude/agents/frontend-archit
 - `.design-sync/NOTES.md` warns that this directory has already been wiped once by `git clean`.
 
 **Viewer**
-- The viewer has its own React Native kit: `camstack/src/components/ui/*` (about 30 components) and `src/theme/tokens.ts`.
+- The viewer has its own React Native kit: `viewer/src/components/ui/*` (about 30 components) and `src/theme/tokens.ts`.
 
 ### 1.4 Auth plumbing already available
 
@@ -312,7 +312,7 @@ Plus the 4 code-review-graph single-file skills. `.claude/agents/frontend-archit
   - guards from `guards_for`;
   - `codegen:check` if any `*.cap.ts` changed;
   - `docs:check`;
-  - the viewer's `ts-check` and `test:v2` for `camstack/**`.
+  - the viewer's `ts-check` and `test:v2` for `viewer/**`.
 - **`run_checks(plan)`**: runs locally with a streamed summary.
 - Never `gh workflow run checks.yml`. The tool is deny-listed in code.
 
@@ -425,4 +425,4 @@ Plus the 4 code-review-graph single-file skills. `.claude/agents/frontend-archit
 
 **Status (2026-10-13, admin token): one command for every MCP credential.** `dominevo login --admin [--admin-days N]` also mints the `csa_` admin token (D816) in the same interactive session (re-authentication D813 with the password just typed; TOTP is asked at the login leg) and writes it to `~/.camstack/<host>.admin-token` (0600, atomic) plus a secret-free `.meta` with the expiry. `dominevo whoami` reports its presence and expiry. When an ops tool needs the admin tier and there is no live admin token (missing, expired by the meta, or the hub answers 401/403), `ops_status`, `topology` and the refused `hub_query` carry the exact command; the MCP still never handles a password and installs nothing.
 
-**Status (2026-10-13, final): P4 landed — P1–P4 landed.** D837 reverses the direction of the skills plan's section 4: the public pack (`packages/develop/skills/`) is the canonical text of `camstack-addon`, `camstack-capability` and `camstack-secrets`, and the repo skills are overlays that point at it. `camstack-docs` stays whole in the repo beside the pack's generic one. `camstack-api-reference` was a user-level skill, never in the repo or the pack, and is gone: `docs/reference/api.md` and the tools replace it. The stale `add-capability` shipping text is fixed in the pack. Guards, Checks only: `check-skill-pack-sync` and `check-ui-catalogue-current`; no styling guard (decision 6). The UI catalogue gained a `viewerEntries` section for the viewer kit (`camstack/src/components/ui`), read when the submodule is checked out and carried verbatim, with a notice, when it is not. `docs/reference/packages.md` derives "npm, standalone tool" from `private` (the Publish workflow skips exactly `private: true`) instead of "not shipped".
+**Status (2026-10-13, final): P4 landed — P1–P4 landed.** D837 reverses the direction of the skills plan's section 4: the public pack (`packages/develop/skills/`) is the canonical text of `camstack-addon`, `camstack-capability` and `camstack-secrets`, and the repo skills are overlays that point at it. `camstack-docs` stays whole in the repo beside the pack's generic one. `camstack-api-reference` was a user-level skill, never in the repo or the pack, and is gone: `docs/reference/api.md` and the tools replace it. The stale `add-capability` shipping text is fixed in the pack. Guards, Checks only: `check-skill-pack-sync` and `check-ui-catalogue-current`; no styling guard (decision 6). The UI catalogue gained a `viewerEntries` section for the viewer kit (`viewer/src/components/ui`), read when the submodule is checked out and carried verbatim, with a notice, when it is not. `docs/reference/packages.md` derives "npm, standalone tool" from `private` (the Publish workflow skips exactly `private: true`) instead of "not shipped".

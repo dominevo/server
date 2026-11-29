@@ -1,7 +1,7 @@
 name: Viewer Pin
 
 # The single entry for a viewer release reaching the hub. The viewer repo
-# (dominevo/viewer, the `camstack/` submodule) sends `repository_dispatch`
+# (dominevo/viewer, the `viewer/` submodule) sends `repository_dispatch`
 # `viewer-released` with client_payload { tag, version, sha } once its own CI
 # has shipped (OTA or native beta). This workflow moves the submodule pin to
 # that tag, rebuilds the web bundle the orchestrator serves, records a changelog
@@ -54,14 +54,14 @@ jobs:
             *) echo "::error::tag '$TAG' is not ota-<version> or beta-<version>"; exit 1 ;;
           esac
           VERSION="${TAG#*-}"
-          git -C camstack fetch --tags --force origin
-          if ! SHA=$(git -C camstack rev-parse --verify "refs/tags/${TAG}^{commit}" 2>/dev/null); then
+          git -C viewer fetch --tags --force origin
+          if ! SHA=$(git -C viewer rev-parse --verify "refs/tags/${TAG}^{commit}" 2>/dev/null); then
             echo "::error::tag $TAG does not exist in the viewer repository"; exit 1
           fi
           if [ -n "$PAYLOAD_SHA" ] && [ "$PAYLOAD_SHA" != "$SHA" ]; then
             echo "::error::tag $TAG is $SHA but the dispatch announced $PAYLOAD_SHA"; exit 1
           fi
-          CURRENT=$(git -C camstack rev-parse HEAD)
+          CURRENT=$(git -C viewer rev-parse HEAD)
           {
             echo "tag=$TAG"
             echo "version=$VERSION"
@@ -73,7 +73,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git -C camstack checkout --detach "$SHA"
+          git -C viewer checkout --detach "$SHA"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
@@ -86,7 +86,7 @@ jobs:
       # is a local bundle. `npm ci` runs the viewer's postinstall (patch-package).
       - name: Build the web bundle for the orchestrator
         if: steps.pin.outputs.changed == 'true'
-        working-directory: camstack
+        working-directory: viewer
         run: |
           npm ci
           npm run build:orchestrator
@@ -108,7 +108,7 @@ jobs:
           set -euo pipefail
           git config user.name "GitHub Actions"
           git config user.email "actions@github.com"
-          git add camstack "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/CHANGELOG.md"
+          git add viewer "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/CHANGELOG.md"
           git commit -m "chore: viewer v${VERSION} (${SHORT})"
           for i in 1 2 3; do
             git pull --rebase origin main || { git rebase --abort || true; }

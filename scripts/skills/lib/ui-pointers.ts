@@ -77,10 +77,10 @@ export function uiGlobs(root: string): string[] {
 }
 
 export const VIEWER_GLOBS: readonly string[] = [
-  'camstack/src/**',
-  'camstack/app/**',
-  'camstack/embed/src/**',
-  'camstack/locales/**',
+  'viewer/src/**',
+  'viewer/app/**',
+  'viewer/embed/src/**',
+  'viewer/locales/**',
 ]
 
 function uiMdcBody(skills: readonly string[]): string[] {

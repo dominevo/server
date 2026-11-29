@@ -23,7 +23,7 @@ Load `dominevo-workflow` first. Pure implementation goes to project agents
      Never a TypeScript 6
   type check; never a full suite unless the brief asks.
 5. Before push: `npm run verify:push` GREEN (TS7 pins + affected tests),
-   run by the coordinator once per batch. A related run is not the CI gate. **Viewer (`camstack/`):** before every
+   run by the coordinator once per batch. A related run is not the CI gate. **Viewer (`viewer/`):** before every
    commit and push, `npm run verify:push` GREEN in that checkout (TypeScript
    Check gates + `ui:check` on changed UI files) — `dominevo-ui-viewer`.
 

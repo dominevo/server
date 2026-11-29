@@ -269,7 +269,7 @@ npm run ui:shots -- --route "/system/identity?tab=access" --fixtures access --la
   tRPC path the page asked for that no fixture answers — add those to your
   area's file. Invented data only: documentation IP ranges, `example.com`.
 - The viewer is a separate Expo app; the same Playwright measurement could
-  run against its web build (`npm run web` in `camstack/`) — not wired yet
+  run against its web build (`npm run web` in `viewer/`) — not wired yet
   (`dominevo-ui-viewer`).
 
 ## 6. Document
@@ -329,7 +329,7 @@ The index is `../planning/sessions/sessions.md`; do not append to it.
   A related run, a per-package tsgo check or one green
   spec is NOT the CI gate — that gap turned 9 of 13 red runs of 2026-10-12/13
   into "pinned-or-new error(s)" nobody had seen. RED means you do not push.
-- **Viewer (`camstack/` submodule) — same rule, before every commit and
+- **Viewer (`viewer/` submodule) — same rule, before every commit and
   push:** `npm run verify:push` in the viewer checkout (GREEN). It grades the
   changed set against TypeScript Check (`ts-check` + `test:v2` + embed build
   when `embed/` moved + `ui:check` on touched UI files). Details:
@@ -376,7 +376,7 @@ ui:          <ui:check output (0 new) + ui:shots after-vs-before table | "no UI"
 docs:        <dominevo-docs done-gate | "none needed: reason">; docs:check green
 shipped:     <commits on main> · <published packages@versions | deployed to <nodes> | "nothing ships">
 pre-push:    <verify:push summary line (GREEN)> · CI run <id> on <sha>: <green | red → fixed by <sha>>
-             (viewer change: also `camstack/` `npm run verify:push` GREEN before the viewer commit)
+             (viewer change: also `viewer/` `npm run verify:push` GREEN before the viewer commit)
 open:        <what is not done or not verified | "nothing">
 ```
 

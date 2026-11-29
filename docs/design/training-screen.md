@@ -276,7 +276,7 @@ connected them.
 
 **M5 — Any retrain surface in the viewer.** Zero. The viewer has only the
 ★ toggle (`TrackFlagButtons.tsx:342-352`, gated `isAdmin`) and the filter chip.
-`retrainStatus` does not appear in `camstack/src` outside the test fixtures.
+`retrainStatus` does not appear in `viewer/src` outside the test fixtures.
 
 ---
 
@@ -315,8 +315,8 @@ work it. It is the state that the operator's request wants to change.
   in React Native they do not exist.
 - It is **host-provided** (D15): two copies = two Reacts.
 
-The viewer declares it in `package.json:60` but in `camstack/src` the only
-occurrence is **a comment**. All the real imports are in `camstack/embed/`,
+The viewer declares it in `package.json:60` but in `viewer/src` the only
+occurrence is **a comment**. All the real imports are in `viewer/embed/`,
 which is web/Vite.
 
 **So: no piece of the admin canvas is reusable in the viewer as it is.**
@@ -325,7 +325,7 @@ which is web/Vite.
 
 And this changes the cost of the project:
 
-| File (`camstack/src/components/camera/…`) | Technology | What it gives |
+| File (`viewer/src/components/camera/…`) | Technology | What it gives |
 | --- | --- | --- |
 | `ZoneDrawOverlay.tsx` (347) | `react-native-svg` + RN responder | **rect or polygon** drawing on live, normalised 0..1 |
 | `CustomZoneDrawOverlay.tsx` (386) | `react-native-svg` | polygon on a **letterboxed** snapshot, vertex drag |
@@ -438,7 +438,7 @@ share them.
 
          ┌────────────────────────┴────────────────────────┐
          ▼                                                  ▼
-  addon-admin-ui                                      camstack/src
+  addon-admin-ui                                      viewer/src
     RetrainCanvas.tsx      (DOM, already written)       RetrainCanvas.native.tsx
     RetrainAnnotationEditor  (already written)            (react-native-svg,
     RetrainFramePicker       (already written)             from ZoneDrawOverlay)

@@ -1410,7 +1410,7 @@ reachable as `npm run publish`) is a local escape hatch, not the route.
 - **Viewer releases.** One entry: the viewer's `release:ota:*` /
   `release:native:*` tags it, the viewer CI ships it and sends
   `repository_dispatch` `viewer-released` (`tag`, `version`, `sha`) →
-  `.github/workflows/viewer-pin.yml` moves the `camstack/` pin to the tag,
+  `.github/workflows/viewer-pin.yml` moves the `viewer/` pin to the tag,
   builds the web bundle into the orchestrator's `assets/viewer`, adds the
   changelog line, pushes to `main` and dispatches Publish Packages with
   `scope=forced` for `@dominevo/addon-pipeline-orchestrator` → the hub's

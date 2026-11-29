@@ -1,6 +1,6 @@
 # Viewer spec — scrub instrumentation (the client half of D69)
 
-> Status: to implement in the VIEWER app (the `camstack/` submodule →
+> Status: to implement in the VIEWER app (the `viewer/` submodule →
 > github.com/dominevo/viewer.git, `src/`). The hub half is DONE
 > ([D69](../decisions/adr-0070.md)): the feeder emits one per-drag aggregate
 > with every phase, and the `scrubTo` control message already accepts the
@@ -29,7 +29,7 @@ whole interaction on ONE clock and emit ONE line at the end. Do that for a drag.
 
 ## 1. Send the mapping hint with every `scrubTo` (REQUIRED)
 
-The bridge call already exists. In `camstack/embed/src/playback/recorded-track-session.ts`
+The bridge call already exists. In `viewer/embed/src/playback/recorded-track-session.ts`
 it is now:
 
 ```ts

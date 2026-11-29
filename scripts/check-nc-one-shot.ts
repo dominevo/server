@@ -18,7 +18,7 @@
  *     follow-up needs in order to replace the first message; without it a
  *     second send is visibly a second send. Comments are blanked first.
  *  2. Outside {@link ALLOW_LIST}, no TypeScript source under `packages/` (or
- *     `camstack/src`, when the viewer submodule is checked out) names
+ *     `viewer/src`, when the viewer submodule is checked out) names
  *     `:enhanced` or `groupIdleSec`. Tests, `.d.ts`, build output, generated
  *     cap routers and `docs/reference/` are not scanned: the tracked-file walk
  *     never yields build output (`packages/types/dist` still contains
@@ -27,7 +27,7 @@
  * Every allow-list entry names a file that MUST still contain a retired name:
  * an entry nothing needs is a hole, so the guard fails on it (stale allowance).
  *
- * `camstack/src/**` is allowed wholesale until the viewer pin bump — the
+ * `viewer/src/**` is allowed wholesale until the viewer pin bump — the
  * submodule is a separate repository. It is scanned only when it is on disk and
  * the count is printed; when absent the guard SAYS it did not look (D315).
  *
@@ -71,10 +71,10 @@ export const ALLOW_LIST: readonly OneShotAllowance[] = [
 ]
 
 /** The viewer is a separate repository: allowed until the pin bump. */
-export const VIEWER_PREFIX = 'camstack/src/'
+export const VIEWER_PREFIX = 'viewer/src/'
 
 const SCAN_ROOTS: readonly string[] = ['packages']
-const VIEWER_ROOT = 'camstack/src'
+const VIEWER_ROOT = 'viewer/src'
 
 export interface OneShotViolation {
   readonly file: string

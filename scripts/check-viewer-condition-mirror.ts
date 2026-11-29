@@ -43,7 +43,7 @@ import * as path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const CAP = path.join(ROOT, 'packages/types/src/capabilities/notification-rules.cap.ts')
-const MIRROR = path.join(ROOT, 'camstack/src/data/notification-center.ts')
+const MIRROR = path.join(ROOT, 'viewer/src/data/notification-center.ts')
 
 /**
  * The `NcConditionDescriptorSchema = z.object({ … })` block.
@@ -115,7 +115,7 @@ function main(): void {
     // not a PASS either — a tick here says the mirror was compared, and it was
     // not. Same distinction the sibling guards draw.
     console.log(
-      '⊘ viewer condition mirror NOT checked: the camstack/ submodule is not checked out here',
+      '⊘ viewer condition mirror NOT checked: the viewer/ submodule is not checked out here',
     )
     return
   }
@@ -212,8 +212,8 @@ function main(): void {
     for (const p of problems) console.error(`    ${p}`)
     console.error('')
     console.error('  The viewer mirrors the cap locally. Add the member to the enums in')
-    console.error('  camstack/src/data/notification-center.ts AND give it a widget in')
-    console.error('  camstack/src/components/notifications/ConditionField.tsx — a mirrored')
+    console.error('  viewer/src/data/notification-center.ts AND give it a widget in')
+    console.error('  viewer/src/components/notifications/ConditionField.tsx — a mirrored')
     console.error('  type with no widget parses and then renders nothing.')
     console.error('')
     console.error('  If the condition also carries a NEW FIELD on the rule, mirror that in')

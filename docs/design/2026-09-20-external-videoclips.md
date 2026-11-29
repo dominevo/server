@@ -28,10 +28,10 @@ covers:
   <hub-ip>). Hub children: 3628 (ch 0), 3629 (ch 1), 3825 (ch 3). Standalone
   battery: 640, 4263. Every probe below used 592 and 639.
 - **The viewer no longer consumes `videoclips.listClips`**
-  (`camstack/src/components/camera/clips/__tests__/clip-surface-wiring.spec.ts`
+  (`viewer/src/components/camera/clips/__tests__/clip-surface-wiring.spec.ts`
   forbids it; the theater derives clips from `listTracks` clusters). The only
   consumer today is admin-ui `EventDetailPanel.getClipPlayback`. The viewer's
-  clip vocabulary is still open by design (`camstack/src/clips/clip-model.ts`:
+  clip vocabulary is still open by design (`viewer/src/clips/clip-model.ts`:
   `CLIP_SOURCE_NATIVE_PREFIX`, `CLIP_SOURCE_HKSV`, `ClipPlaybackRef {kind:'url'}`).
 - **A capability may gain a method again** since 2026-07-30
   (`scripts/generate-api-types.ts`, Zod-derived). The 2026-08-17 doc and

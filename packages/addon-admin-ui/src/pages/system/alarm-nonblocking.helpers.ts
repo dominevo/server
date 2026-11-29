@@ -3,7 +3,7 @@ import { adminUiText } from '../../i18n/ui-text-bridge'
  * Which devices a mode's non-blocking picker offers, and what every alarm line
  * calls a device.
  *
- * MIRRORS THE PHONE (`camstack/src/components/notifications/
+ * MIRRORS THE PHONE (`viewer/src/components/notifications/
  * alarm-settings-model.ts`): the picker offers OPENINGS — devices bound to
  * `contact`, `cover` or `lock-control`, the same three caps the hub's
  * `alarm-openings.ts` reads — and, since D636, EVERY opening of the

@@ -5,18 +5,18 @@ status: accepted
 date: 2026-09-20
 supersedes:
 applies-to:
-  - camstack/src/clips/clip-sources.ts
-  - camstack/src/clips/clip-quality.ts
-  - camstack/src/clips/clip-tap.ts
-  - camstack/src/clips/clip-mapping.ts
-  - camstack/src/clips/clips-status.ts
-  - camstack/src/clips/use-clip-playback.ts
-  - camstack/src/data/use-camera-clips.ts
-  - camstack/src/components/camera/ClipSourceRow.tsx
-  - camstack/src/components/camera/clips/NativeClipModal.tsx
-  - camstack/src/components/camera/theater/clips-from-clusters.ts
-  - camstack/src/store/camera-prefs-store.ts
-  - camstack/src/grid/view-options-scope.ts
+  - viewer/src/clips/clip-sources.ts
+  - viewer/src/clips/clip-quality.ts
+  - viewer/src/clips/clip-tap.ts
+  - viewer/src/clips/clip-mapping.ts
+  - viewer/src/clips/clips-status.ts
+  - viewer/src/clips/use-clip-playback.ts
+  - viewer/src/data/use-camera-clips.ts
+  - viewer/src/components/camera/ClipSourceRow.tsx
+  - viewer/src/components/camera/clips/NativeClipModal.tsx
+  - viewer/src/components/camera/theater/clips-from-clusters.ts
+  - viewer/src/store/camera-prefs-store.ts
+  - viewer/src/grid/view-options-scope.ts
 ---
 
 ## Context

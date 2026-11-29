@@ -28,7 +28,7 @@ import {
 import { rankEntries, rankNeeds } from './lib/ui-search.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
-const VIEWER_TOKENS = 'camstack/src/theme/tokens.ts'
+const VIEWER_TOKENS = 'viewer/src/theme/tokens.ts'
 
 function out(line = ''): void {
   process.stdout.write(`${line}\n`)
@@ -60,7 +60,7 @@ function find(catalogue: UiCatalogue, query: string): void {
   const viewer = rankEntries(catalogue.viewerEntries, query).slice(0, 8)
   if (viewer.length > 0) {
     out()
-    out('Viewer kit (camstack/src/components/ui — React Native, viewer app only):')
+    out('Viewer kit (viewer/src/components/ui — React Native, viewer app only):')
     for (const e of viewer) out(`  ${describeEntry(e)}`)
   }
   out()
@@ -118,7 +118,7 @@ function show(catalogue: UiCatalogue, name: string): void {
   }
   const used = entry.area === 'viewer' ? [] : consumers(entry.name)
   if (entry.area === 'viewer')
-    out('  call sites: grep camstack/src (the submodule is not searched here)')
+    out('  call sites: grep viewer/src (the submodule is not searched here)')
   else
     out(`  used in ${used.length} file(s) outside the library${used.length > 0 ? ', e.g.:' : ''}`)
   for (const f of used.slice(0, 3)) out(`    ${f}`)

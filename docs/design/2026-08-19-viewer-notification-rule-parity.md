@@ -2,11 +2,11 @@
 title: Viewer notification-rule authoring — parity with the admin UI through shared primitives
 last-verified: 2026-08-19
 covers:
-  - camstack/src/components/notifications
-  - camstack/src/screens/notifications
-  - camstack/src/data/notification-center.ts
-  - camstack/src/data/use-notification-center.ts
-  - camstack/src/data/use-zones.ts
+  - viewer/src/components/notifications
+  - viewer/src/screens/notifications
+  - viewer/src/data/notification-center.ts
+  - viewer/src/data/use-notification-center.ts
+  - viewer/src/data/use-zones.ts
   - packages/addon-admin-ui/src/pages/system/notification-rules.helpers.ts
   - packages/addon-admin-ui/src/pages/system/notification-rule-pickers.tsx
   - packages/types/src/notification/**
@@ -169,13 +169,13 @@ Pure notification logic already hoisted for both surfaces:
 
 The viewer authors **personal** rules (server-stamped `ownerUserId`, own
 targets only) over the `addons.custom` bridge — never the cap directly
-(`camstack/src/data/notification-center.ts:1–21`; bridge actions in
+(`viewer/src/data/notification-center.ts:1–21`; bridge actions in
 `packages/addon-post-analysis/src/notification-center/nc-actions.ts:119`).
 Schemas are viewer-local Zod mirrors, by design (older/newer hub tolerance).
 
 ### 2.1 The surface
 
-`camstack/src/screens/notifications/` — `RulesTab.tsx` lists rules
+`viewer/src/screens/notifications/` — `RulesTab.tsx` lists rules
 partitioned into "My rules" / "Admin rules (read-only)"
 (`rule-row.ts` `partitionRules`); `RuleEditorScreen.tsx` is the create/edit
 form; `ConditionForm.tsx` + `ConditionField.tsx` render the catalog-driven
@@ -193,7 +193,7 @@ condition surface with RN primitives (`Section`, `SelectRow`, `StepperRow`,
 | 5 | **Raw trigger select, `system-event` included.** The user picks a delivery enum member (`RuleEditorScreen.tsx:136–142`, `NC_DELIVERY_OPTIONS` `rule-editor.ts:289–295`) instead of picking a *kind* of rule; system rules are authorable in the viewer even though the operator wants them out. | | Kind is chosen by the section, delivery is derived (§1.1) |
 | 6 | **No timelapse, no summary.** The bridge already serves both (`nc-actions.ts:265/281/290` timelapse — `caller: 'required'`, personal; `:324/342/351` summary — list is caller-scoped, upsert/delete are `auth: 'admin'`), and the rule models exist (`timelapse-rule.ts` even ships in `@dominevo/types` the viewer already depends on). The viewer calls none of them; these rules are invisible in the app. | `data/notification-center.ts` (no `nc.*Timelapse*`/`nc.*Summary*`) | §1.5 |
 | 7 | **Group order drift.** Viewer `GROUP_ORDER` puts `occupancy`,`audio` before `package` (`ConditionForm.tsx:32–44`); admin puts `package` first (`notification-condition-fields.ts:158–172`). Also the admin appends unknown server groups; the viewer silently drops them (`GROUP_ORDER.filter` at `ConditionForm.tsx:100` — a new server group renders nothing). | | |
-| 8 | **Stale duplication that is now unblockable.** `camstack/src/components/notifications/condition-taxonomy.ts:1–7` says it stays a local copy "because the viewer pins `@dominevo/types@0.1.42`". The viewer now depends on `^1.2.81` (`camstack/package.json:59`) and the installed package ships `dist/notification/condition-taxonomy` + `audio-condition` + `schedule` + `timelapse-rule`. The collapse-to-re-export the file itself asks for is actionable today. | | canonical copies in `packages/types/src/notification/` |
+| 8 | **Stale duplication that is now unblockable.** `viewer/src/components/notifications/condition-taxonomy.ts:1–7` says it stays a local copy "because the viewer pins `@dominevo/types@0.1.42`". The viewer now depends on `^1.2.81` (`viewer/package.json:59`) and the installed package ships `dist/notification/condition-taxonomy` + `audio-condition` + `schedule` + `timelapse-rule`. The collapse-to-re-export the file itself asks for is actionable today. | | canonical copies in `packages/types/src/notification/` |
 | 9 | **Labels/i18n.** Viewer uses `v2.nc.rules.*` i18n keys (en + it); admin hard-codes English strings. Same concepts, independently worded. | | |
 
 What the viewer does **better** than the admin, and must not lose: the pure
@@ -359,11 +359,11 @@ state.
 
 Viewer-only, no server change, no shared-code prerequisite.
 
-- `camstack/src/components/notifications/zone-picker.ts` (new, pure):
+- `viewer/src/components/notifications/zone-picker.ts` (new, pure):
   merge `NcZoneRef[]` + stored ids → options with `known/unknown` flags
   (lift the logic `occupancy-condition.ts` already proved; share it between
   the three zone widgets instead of writing it twice more). Node specs.
-- `camstack/src/components/notifications/ConditionField.tsx`: replace the
+- `viewer/src/components/notifications/ConditionField.tsx`: replace the
   `TagsInput` in the `zoneIdList` case (`:130–134`) and in
   `ZoneSelectionField` (`:752–770`) with a name-labelled multi-select fed by
   `useZoneRefs(conditions.devices ?? [])` (`data/use-zones.ts:24`), keeping
@@ -385,7 +385,7 @@ chain.
   `NC_OCCUPANCY_DEFAULTS` and the audio seed beside the audio defaults that
   already live in types). Specs come with it. `npm run codegen` untouched
   (no cap change).
-- Publish types; bump `camstack/package.json`. **Admin UI is NOT migrated
+- Publish types; bump `viewer/package.json`. **Admin UI is NOT migrated
   yet** (MF lag, §3) — instead extend
   `notification-rule-kinds.spec.ts` to also assert equality against the
   types copy, so the two cannot drift while they coexist.
@@ -403,7 +403,7 @@ the work is the section scaffold + filtering + specs).
 
 ### Phase 2 — timelapse and summary in the viewer — **DONE 2026-08-19**
 
-- `camstack/src/data/notification-center.ts`: the six bridge calls
+- `viewer/src/data/notification-center.ts`: the six bridge calls
   (`nc.listTimelapseRules`, `nc.upsertTimelapseRule`,
   `nc.deleteTimelapseRule`; `nc.listSummaryRules`, `nc.upsertSummaryRule`,
   `nc.deleteSummaryRule`) + hooks in `use-notification-center.ts`. Timelapse
@@ -447,7 +447,7 @@ relaxation).
 
 ### Phase 3 — collapse the debt — **DONE 2026-08-19**
 
-- `camstack/src/components/notifications/condition-taxonomy.ts` is a re-export
+- `viewer/src/components/notifications/condition-taxonomy.ts` is a re-export
   of `@dominevo/types` (its own TODO, unblocked). Explicit rather than
   `export *`: the shared module also exports `NC_BASE_CONDITION_KEYS` /
   `isBaseConditionKey` and this app's base set is deliberately different (it

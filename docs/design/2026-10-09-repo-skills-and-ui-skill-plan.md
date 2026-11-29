@@ -12,7 +12,7 @@ Status: **implemented 2026-10-09** (skills, docs split, pointers, local scripts,
 3. **Why the external agent did a poor job: a structural cause, plus a second one I found.**
    - The structural cause: agents outside Claude Code read `AGENTS.md`, not `.claude/skills`, and the `AGENTS.md` skill table (`:349-360`) has no UI entry.
    - **The second cause is worse.** The repo's own `.claude/agents/frontend-architect.md` (untracked, 261 lines) tells agents to *"AVOID generic fonts (Inter…)"*, *"Vary themes. Never converge on common choices"*, *"Break conventions: asymmetry, gradient meshes, noise textures"*, and *"Commit fully to distinctive visions"*.
-   - That is the exact opposite of a closed design system. It also cites a `useApi()` hook (0 uses in admin-ui), a stale SDK rebuild step, and a memory path that doesn't exist (`Git/camstack-server/`, missing `camstack/`).
+   - That is the exact opposite of a closed design system. It also cites a `useApi()` hook (0 uses in admin-ui), a stale SDK rebuild step, and a memory path that doesn't exist (`Git/camstack-server/`, missing `viewer/`).
    - Any coordinator that sends UI work to this agent is asking for off-system UI. **Rewrite it first.**
 4. **The fix for subagents uses three layers:**
    - the agent definition preloads the skill (the `skills:` frontmatter);
@@ -78,7 +78,7 @@ Status: **implemented 2026-10-09** (skills, docs split, pointers, local scripts,
   - Rewrite `frontend-architect` as a Dominevo-specific `camstack-ui-engineer`, tracked under `.claude/agents/`, which needs a `!.claude/agents/` gitignore re-include.
   - It sets `skills: [camstack-ui, sync-docs]` and drops the "distinctive aesthetic" doctrine entirely. In this repo the brief is "consistent with the system", not "memorable".
 - **(b) Coordinator briefs include a fixed preamble.** "Load skill X before reading code. Done = the skill's checklist pasted with evidence (`check_ui_file` output, screenshot widths)." The coordinator then verifies the evidence block rather than trusting a summary. Put this template in root `AGENTS.md`.
-- **(c) Root `AGENTS.md` and `camstack/AGENTS.md`** get a skills-table row: "Any admin-ui / ui-library / addon page / viewer screen → `camstack-ui` (`.claude/skills/camstack-ui/SKILL.md`; MCP `get_skill camstack-ui`)". This is the only layer non-Claude harnesses see.
+- **(c) Root `AGENTS.md` and `viewer/AGENTS.md`** get a skills-table row: "Any admin-ui / ui-library / addon page / viewer screen → `camstack-ui` (`.claude/skills/camstack-ui/SKILL.md`; MCP `get_skill camstack-ui`)". This is the only layer non-Claude harnesses see.
 - **(d) Tools re-assert the conventions.** `check_ui_file` is the backstop: even an agent that skipped the skill gets the violations, with the right component or token in each message.
 
 ### 2. The `camstack-ui` skill
@@ -103,7 +103,7 @@ Generate `decision-table.md` and `tokens.md` from the catalogue where possible, 
    - Exit: a table of element → component found (or "none").
 2. **Map.** Fill the gaps from library primitives and composites. Forbidden: forking a composite (`ui.md:82-97`: "extend it or add a prop"). Exit: no element is left unmapped.
 3. **Extend.**
-   - If nothing fits, extend `packages/ui-library` (or `camstack/src/components/ui`) first.
+   - If nothing fits, extend `packages/ui-library` (or `viewer/src/components/ui`) first.
    - That means tokens only, a barrel export in `src/{primitives,composites}/index.ts`, a spec, and a catalogue regeneration.
    - Never add a page-local look-alike. `shared/StatusBadge.tsx` vs the library's `StatusBadge` is the cautionary example.
    - Then note the publish implication: ui-library is host-provided (D15), so consumers need the new version.
@@ -258,7 +258,7 @@ Generate `decision-table.md` and `tokens.md` from the catalogue where possible, 
 - `docs/design/2026-10-09-developer-mcp-plan.md`
 - `AGENTS.md` (skills table `:349`)
 - `packages/ui-library/src/tailwind/camstack-theme.css`
-- `camstack/src/theme/tokens.ts`
+- `viewer/src/theme/tokens.ts`
 
 No code was changed and nothing was committed.
 ---
@@ -383,8 +383,8 @@ So the wiring is:
   `packages/addon-agent-ui/src/**`, every tree the admin-ui stylesheet
   `@source`s — page packages and widget folders — and
   `packages/addon-*/src/**/*.tsx`), `camstack-ui-viewer.mdc` (auto-attached on
-  `camstack/src/**`, `camstack/app/**`, `camstack/embed/src/**`,
-  `camstack/locales/**`). Each is a 6-line pointer plus `@` mentions of the
+  `viewer/src/**`, `viewer/app/**`, `viewer/embed/src/**`,
+  `viewer/locales/**`). Each is a 6-line pointer plus `@` mentions of the
   skill files, and the nested `AGENTS.md` files apply as well.
 - **Codex** gets the root `AGENTS.md` block and the skills-table rows, and a
   package `AGENTS.md` block when it runs inside a UI package. It opens the

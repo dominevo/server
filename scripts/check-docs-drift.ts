@@ -124,7 +124,7 @@ function isExcluded(rel: string): boolean {
  * A SUBMODULE's own markdown is not ours to check, for the same reason
  * `resolves` accepts a path inside one on sight: its references are relative to
  * ITS root, not to this one, and the verdict must not depend on who checked
- * what out. `camstack/README.md` names `scripts/write-manifest-for-build.js` —
+ * what out. `viewer/README.md` names `scripts/write-manifest-for-build.js` —
  * a real file in the viewer — and it read as a dead path here on every machine
  * with the submodule populated, while CI (which checks out without submodules)
  * saw nothing at all and passed.
@@ -139,7 +139,7 @@ function collectDocs(): string[] {
       const rel = path.relative(ROOT, abs)
       if (isExcluded(rel)) continue
       // A SUBMODULE's documentation belongs to another repository, and so do
-      // the paths in it: `camstack/README.md` names `scripts/…` meaning the
+      // the paths in it: `viewer/README.md` names `scripts/…` meaning the
       // VIEWER's scripts, which this guard then resolved against this repo's
       // `scripts/` and called dead. `resolves()` already refuses to judge paths
       // INTO a submodule for the same reason; walking into one to collect its
@@ -253,7 +253,7 @@ function extractPathRefs(doc: string, body: string): PathRef[] {
  * and nothing below it, so every path inside one has always fallen through to
  * the `fs.existsSync` arm. That arm answers a question about the CHECKOUT, not
  * about the documentation — and the two environments disagree. A developer's
- * tree has the submodule populated, so `camstack/src/data/use-snapshot.ts`
+ * tree has the submodule populated, so `viewer/src/data/use-snapshot.ts`
  * resolved; CI runs `actions/checkout` WITHOUT `submodules: true`, so the same
  * reference was a hard failure there. Four ADRs and two same-day design docs
  * went red on a guard that had been green on every machine that wrote them.
@@ -262,7 +262,7 @@ function extractPathRefs(doc: string, body: string): PathRef[] {
  * cannot verify it — it is not in this repository's history — and pretending
  * otherwise makes the verdict a function of who checked out what.
  * `docs-frontmatter.ts` already draws the same line the other way round:
- * `isSourceFile` excludes `camstack/` from the file universe the subsystem map
+ * `isSourceFile` excludes `viewer/` from the file universe the subsystem map
  * measures, for exactly this reason.
  */
 function submodulePrefixes(root: string): readonly string[] {

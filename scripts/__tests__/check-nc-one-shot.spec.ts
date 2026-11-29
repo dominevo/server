@@ -60,7 +60,7 @@ describe('no follow-up vocabulary outside the allow-list', () => {
   })
 
   it('lets the viewer checkout name them until the pin bump', () => {
-    expect(isAllowed('camstack/src/app/rules.tsx')).toBe(true)
+    expect(isAllowed('viewer/src/app/rules.tsx')).toBe(true)
   })
 
   it('does not allow a sibling of an allow-listed file', () => {

@@ -7,7 +7,7 @@
  * `z.infer<typeof ExportRecordSchema>`:
  *
  * ```ts
- * // camstack/src/data/use-exports.ts
+ * // viewer/src/data/use-exports.ts
  * function toState(v: unknown): ExportState {
  *   return typeof v === 'string' && EXPORT_STATES.has(v) ? (v as ExportState) : 'failed'
  * }

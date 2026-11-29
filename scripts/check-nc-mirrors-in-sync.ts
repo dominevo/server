@@ -1,5 +1,5 @@
 /**
- * The viewer (`camstack/`) keeps hand MIRRORS of notification-center shapes it
+ * The viewer (`viewer/`) keeps hand MIRRORS of notification-center shapes it
  * cannot import, and nothing kept them equal (final review m4). This makes
  * "they are the same" checkable instead of promised.
  *
@@ -84,7 +84,7 @@ const KEY_LISTS: readonly KeyListPair[] = [
       marker: 'export const TIMELAPSE_RULE_CLEARABLE_KEYS =',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcTimelapseRuleClearableKeySchema = z.enum(',
     },
   },
@@ -95,7 +95,7 @@ const KEY_LISTS: readonly KeyListPair[] = [
       marker: 'export const SUMMARY_RULE_CLEARABLE_KEYS =',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSummaryRuleClearableKeySchema = z.enum(',
     },
   },
@@ -106,7 +106,7 @@ const KEY_LISTS: readonly KeyListPair[] = [
       marker: 'export const NC_RULE_CLEARABLE_KEYS =',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleClearableKeySchema = z.enum(',
     },
   },
@@ -117,7 +117,7 @@ const KEY_LISTS: readonly KeyListPair[] = [
       marker: 'export const NcRuleKindSchema = z.enum(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleKindSchema = z.enum(',
     },
   },
@@ -130,7 +130,7 @@ const KEY_LISTS: readonly KeyListPair[] = [
       marker: 'export const NcSystemEventKindSchema = z.enum(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSystemEventKindSchema = z.enum(',
     },
   },
@@ -164,7 +164,7 @@ const ACCEPTS_ALL: readonly AcceptsAllPair[] = [
       marker: 'export const NcTemplateVarKindSchema = z.enum(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       objectMarker: 'export const NcTemplateVarDescriptorSchema = z.object(',
       field: 'kinds',
     },
@@ -177,7 +177,7 @@ const ACCEPTS_ALL: readonly AcceptsAllPair[] = [
     },
     minus: HELD_BACK_SYSTEM_EVENT_KINDS,
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       objectMarker: 'export const NcTemplateVarDescriptorSchema = z.object(',
       field: 'systemEventKinds',
     },
@@ -209,7 +209,7 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       marker: 'export const NcSystemEventConditionSchema = z.object(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSystemEventConditionSchema = z.object(',
     },
   },
@@ -220,7 +220,7 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       marker: 'export const NcConditionsSchema = z.object(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcConditionsSchema = z.object(',
     },
   },
@@ -233,7 +233,7 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       marker: 'export const NcRuleInputSchema = z.object(',
     },
     viewer: {
-      path: 'camstack/src/data/notification-center.ts',
+      path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleInputSchema = z.object(',
     },
   },
@@ -253,7 +253,7 @@ const FUNCTIONS: readonly FunctionPair[] = [
     label: 'prune banner decision',
     name: 'pruneBannerFor',
     admin: 'packages/addon-admin-ui/src/pages/system/notification-prunes.ts',
-    viewer: 'camstack/src/data/nc-prunes.ts',
+    viewer: 'viewer/src/data/nc-prunes.ts',
     renames: { NcPruneRecord: 'NcPruneView' },
   },
 ]
@@ -267,7 +267,7 @@ let skipped = 0
 function read(path: string): string | null {
   const full = join(ROOT, path)
   if (existsSync(full)) return readFileSync(full, 'utf8')
-  if (path.startsWith('camstack/')) return null
+  if (path.startsWith('viewer/')) return null
   problems.push(`${path} is missing — it is in THIS repository`)
   return null
 }
@@ -545,7 +545,7 @@ if (problems.length > 0) {
 if (skipped > 0) {
   console.log(`  ✔ nc mirrors: authority files present`)
   console.log(
-    `  ⊘ viewer mirrors NOT checked: the camstack/ submodule is not checked out here — run \`git submodule update --init camstack\` to check them`,
+    `  ⊘ viewer mirrors NOT checked: the viewer/ submodule is not checked out here — run \`git submodule update --init viewer\` to check them`,
   )
 } else {
   console.log(`  ✔ nc mirrors: ${String(checked)} viewer mirrors match their authority`)

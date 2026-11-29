@@ -5,14 +5,14 @@ date: 2026-08-19
 applies-to:
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
   - server/backend/src/core/app-links/well-known-app-links.ts
-  - camstack/src/navigation/pending-deep-link.ts
-  - camstack/app.config.ts
+  - viewer/src/navigation/pending-deep-link.ts
+  - viewer/app.config.ts
 last-verified: 2026-08-18
 ---
 
 > **Implemented differently (2026-10-06).** `viewer.dominevo.app` is not a
 > separate static redirector: it serves the **viewer PWA itself**
-> (`camstack/web-server/`, deployed to Railway), which also serves the
+> (`viewer/web-server/`, deployed to Railway), which also serves the
 > `.well-known` app-link files and `/connect`. With the app installed a link
 > opens the app; without it, the same viewer runs in the browser and talks to
 > the user's hub directly (CORS allowlist, D707). Notification taps use it by
@@ -42,7 +42,7 @@ last-verified: 2026-08-18
 > origin; this document is the answer to that finding),
 > `packages/addon-post-analysis/src/notification-center/default-tap-url.ts`
 > (the default tap URL that is already live),
-> `camstack/src/navigation/pending-deep-link.ts` (cold-start URL preservation,
+> `viewer/src/navigation/pending-deep-link.ts` (cold-start URL preservation,
 > live since v1.0.347).
 
 ---
@@ -114,7 +114,7 @@ trade-off is the visible one: **first contact requires a form.**
 | instance URL in `localStorage`, never in the link | hub URL in `localStorage`, **optionally seeded by `?hub=`** (§3.3, §6) | our links come from the user's *own hub*, not from public docs — the hub already knows its URL and can save the user the form |
 | closed intent registry | closed **path-family allowlist** (§2.3) | same property (no free-form destination), different shape — our intents are the viewer's routes |
 | "Open link" **button**, never auto-navigate | **automatic** `location.replace` | HA is linked from third-party documentation read by strangers; our links are minted by the user's own hub into their own notification channel. A notification tap that lands on a page demanding a second tap is a regression against today's direct hub URL, which needs zero |
-| companion app registers the domain | **already shipped**: the viewer declares `applinks:viewer.dominevo.app` (`camstack/app.config.ts:36`) and the Android `autoVerify` filter (`:66`) | this is the decisive constraint — reusing this exact domain needs **no store release** (§2.1) |
+| companion app registers the domain | **already shipped**: the viewer declares `applinks:viewer.dominevo.app` (`viewer/app.config.ts:36`) and the Android `autoVerify` filter (`:66`) | this is the decisive constraint — reusing this exact domain needs **no store release** (§2.1) |
 
 ### 1.4 The operator's question, answered precisely
 
@@ -142,7 +142,7 @@ prossimo tap?"* [once the user gets there once, will the redirect be automatic o
 ### 2.1 The domain: `viewer.dominevo.app`, because the app already vouches for it
 
 The viewer's native config already declares exactly one Universal Link
-origin: `applinks:viewer.dominevo.app` (iOS, `camstack/app.config.ts:36`) and
+origin: `applinks:viewer.dominevo.app` (iOS, `viewer/app.config.ts:36`) and
 `https://viewer.dominevo.app/*` with `autoVerify: true` (Android, `:66`).
 Today that domain has a DNS record and **serves nothing** — the AASA fetch
 fails, so the entitlement is dead weight and every https link opens a
@@ -203,7 +203,7 @@ the same way:
    native-adjacent code and a new failure mode, to strip a prefix that buys
    nothing.
 2. **The cold-start stash already knows these paths.** `STASHABLE_PREFIXES`
-   in `camstack/src/navigation/pending-deep-link.ts:20` is
+   in `viewer/src/navigation/pending-deep-link.ts:20` is
    `['/camera/', '/events', '/grid/', '/notifications']` — the central
    domain's allowlist and the stash allowlist become the *same list*, one
    invariant instead of two.
@@ -222,7 +222,7 @@ components: [ {"/": "/camera/*"}, {"/": "/events"}, {"/": "/grid/*"}, {"/": "/no
 The root `/` (landing + configuration page) and `/.well-known/*` are *not*
 claimed, so a person opening the domain to configure their browser stays in
 the browser on iOS. One known wart: the **Android** intent filter shipped
-with `pathPrefix: "/"` (`camstack/app.config.ts:73`), so a verified Android
+with `pathPrefix: "/"` (`viewer/app.config.ts:73`), so a verified Android
 install captures the root too. Acceptable — a phone with the app installed
 has no use for the browser config page — and tightened to per-family
 `pathPrefix` entries at the next native release, not before.

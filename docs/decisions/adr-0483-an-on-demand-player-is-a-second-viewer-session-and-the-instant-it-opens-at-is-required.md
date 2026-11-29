@@ -4,17 +4,17 @@ title: An on-demand player is a second VIEWER session, and the instant it opens 
 status: proposed
 date: 2026-09-12
 covers:
-  - camstack/src/recording/viewed-instant.ts
-  - camstack/src/store/reel-highlight.ts
-  - camstack/src/store/reel-highlight-store.ts
-  - camstack/src/data/use-reel-highlight.ts
-  - camstack/src/components/camera/ReelHighlightSheet.tsx
-  - camstack/src/live/ondemand-player.ts
-  - camstack/src/live/ondemand-geometry.ts
-  - camstack/src/live/use-seek-to-moment.ts
-  - camstack/src/store/ondemand-player-store.ts
-  - camstack/src/components/camera/OnDemandPlayer.tsx
-  - camstack/src/components/camera/OnDemandPlayerHost.tsx
+  - viewer/src/recording/viewed-instant.ts
+  - viewer/src/store/reel-highlight.ts
+  - viewer/src/store/reel-highlight-store.ts
+  - viewer/src/data/use-reel-highlight.ts
+  - viewer/src/components/camera/ReelHighlightSheet.tsx
+  - viewer/src/live/ondemand-player.ts
+  - viewer/src/live/ondemand-geometry.ts
+  - viewer/src/live/use-seek-to-moment.ts
+  - viewer/src/store/ondemand-player-store.ts
+  - viewer/src/components/camera/OnDemandPlayer.tsx
+  - viewer/src/components/camera/OnDemandPlayerHost.tsx
 ---
 
 ## Context

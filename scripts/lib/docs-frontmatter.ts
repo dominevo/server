@@ -262,7 +262,7 @@ export function isSourceFile(rel: string): boolean {
   if (rel.endsWith('.config.ts') || rel.endsWith('.d.ts')) return false
   if (/(^|\/)(__tests__|__mocks__|node_modules|dist|build|\.venv)\//.test(rel)) return false
   if (/\.(spec|test)\.[cm]?tsx?$/.test(rel)) return false
-  if (rel.startsWith('.claude/') || rel.startsWith('camstack/')) return false
+  if (rel.startsWith('.claude/') || rel.startsWith('viewer/')) return false
   // `docs/` and `scratchpad/` hold illustrative and throwaway code. A taxonomy
   // that had to claim a frozen spec's example file would be claiming history.
   if (rel.startsWith('docs/') || rel.startsWith('scratchpad/')) return false

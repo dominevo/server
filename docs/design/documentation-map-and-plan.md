@@ -46,7 +46,7 @@ Counts are `git ls-files`, 2026-08-14.
 | Entry + planning | `docs/README.md`, `roadmap.md`, `ideas.md`, `hosting.md` | 4 | no | dead paths |
 | Frozen specs | (planning repo: superpowers) | 327 md | no | **excluded from every guard** |
 | Frozen handovers | (planning repo: archive) | 118 | no | **excluded from every guard** |
-| Repo rules | `CLAUDE.md` (root) + `camstack/CLAUDE.md` | 2 | no | dead paths |
+| Repo rules | `CLAUDE.md` (root) + `viewer/CLAUDE.md` | 2 | no | dead paths |
 | Package traps | 6 × `packages/*/CLAUDE.md` | 6 | no | dead paths |
 | Package READMEs | `packages/sdk/README.md`, `packages/addon-provider-hikvision/README.md` | 2 | no | dead paths |
 | Repo skills | `.claude/skills/` | 8 dirs | no | **nothing checks these** |
@@ -112,7 +112,7 @@ session is the argument of §3, not a flaw in it.
 
 | Subject | Code | Documented in camstack-server? |
 | --- | --- | --- |
-| Viewer app | `camstack/` submodule (`github.com/dominevo/viewer.git`), 642 files / ~102k lines | Partially — two scrub specs in `docs/design/` target it explicitly, plus `camstack/CLAUDE.md`. No page describes the app itself. |
+| Viewer app | `viewer/` submodule (`github.com/dominevo/viewer.git`), 642 files / ~102k lines | Partially — two scrub specs in `docs/design/` target it explicitly, plus `viewer/CLAUDE.md`. No page describes the app itself. |
 | Home Assistant component | separate repo `homeassistant-component` (44 py / ~8.6k lines) | Yes — `docs/design/ecosystem-export-plan.md`, `docs/design/2026-08-08-ha-oauth-onboarding.md`, `docs/decisions/adr-0140.md` |
 | Public user docs | separate repo `github.com/dominevo/docs` | Named in `docs/README.md`, out of scope here |
 
@@ -227,7 +227,7 @@ document.
 | 21 | Update, release, OTA, agent delivery | `server/backend/src/core/agent`, `packages/node-root` | `architecture/update-and-release.md` | ✅ verified 08-14 |
 | 22 | Ecosystem exports (HAP / HA / Alexa) | `addon-export-hap`, `addon-export-alexa`, `provider-homeassistant/src/ha-export` | `design/ecosystem-export-plan.md` + 5 design docs + 12 ADRs | ⚠️ all stale; **`provider-homeassistant/src` and `/devices` (56 files) claimed by nothing** |
 | 23 | Admin UI & ui-library | `addon-admin-ui/src`, `ui-library/src` | `architecture/ui.md` | ✅ verified 08-14 |
-| 24 | Viewer app | `camstack/` submodule, 102k lines | two scrub specs + `camstack/CLAUDE.md` | ⚠️ no page describes the app |
+| 24 | Viewer app | `viewer/` submodule, 102k lines | two scrub specs + `viewer/CLAUDE.md` | ⚠️ no page describes the app |
 | 25 | Automations, blocks, declared devices | `system/src/builtins/core-blocks`, `types/src/expression` | 3 design docs + `adr-0097`, `adr-0140` | ✅ recent, but plans not an architecture page |
 
 ### 2.4 The true holes — subsystems with no live document at all

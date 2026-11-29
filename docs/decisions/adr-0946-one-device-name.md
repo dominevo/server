@@ -7,7 +7,7 @@ supersedes:
 applies-to:
   - packages/ui-library/src/composites/device-name/**
   - packages/addon-admin-ui/src/**
-  - camstack/src/data/device-name.ts
+  - viewer/src/data/device-name.ts
 ---
 
 ## Context

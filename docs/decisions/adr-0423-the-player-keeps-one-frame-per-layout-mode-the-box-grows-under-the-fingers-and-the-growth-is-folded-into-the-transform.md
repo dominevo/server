@@ -5,10 +5,10 @@ status: accepted
 date: 2026-09-09
 supersedes: D421
 applies-to:
-  - camstack/src/live/use-stream-zoom.ts
-  - camstack/src/live/zoom-render.ts
-  - camstack/src/live/zoom-trace.ts
-  - camstack/src/screens/CameraDetailScreen.tsx
+  - viewer/src/live/use-stream-zoom.ts
+  - viewer/src/live/zoom-render.ts
+  - viewer/src/live/zoom-trace.ts
+  - viewer/src/screens/CameraDetailScreen.tsx
 ---
 
 ## Context

@@ -340,7 +340,7 @@ jobs:
         run: node scripts/ci/stamp-requires.mjs "${{ steps.detect.outputs.packages }}"
 
       # ── Embedded viewer gate (only when the orchestrator publishes) ──
-      # The viewer web dist is built LOCALLY (`cd camstack && npm run
+      # The viewer web dist is built LOCALLY (`cd viewer && npm run
       # build:orchestrator`) and COMMITTED under the orchestrator's
       # assets/viewer — CI never builds it (operator decision 2026-07-13;
       # the viewer repo is private and the dist is the operator-validated
@@ -360,7 +360,7 @@ jobs:
             console.log(pkgs.filter((p) => p !== 'packages/addon-pipeline-orchestrator').join(','));
           ")
           echo "PUBLISH_PACKAGES_OVERRIDE=$FILTERED" >> "$GITHUB_ENV"
-          echo "::warning::orchestrator DROPPED from this publish (assets/viewer missing — run 'npm run build:orchestrator' in camstack/ and COMMIT the dist). Publishing: $FILTERED"
+          echo "::warning::orchestrator DROPPED from this publish (assets/viewer missing — run 'npm run build:orchestrator' in viewer/ and COMMIT the dist). Publishing: $FILTERED"
 
       # ── Build ─────────────────────────────────────────────────────
       - name: Build all packages

@@ -5,8 +5,8 @@ status: accepted
 date: 2026-09-09
 supersedes:
 applies-to:
-  - camstack/src/live/use-stream-zoom.ts
-  - camstack/src/screens/CameraDetailScreen.tsx
+  - viewer/src/live/use-stream-zoom.ts
+  - viewer/src/screens/CameraDetailScreen.tsx
 ---
 
 ## Context

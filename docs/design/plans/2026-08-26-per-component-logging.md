@@ -41,7 +41,7 @@ The rules of `CLAUDE.md` apply. In addition, verbatim:
 - **Never `git --no-verify`, never `git add -A`, never `git stash`.** Explicit
   pathspecs. The tree is shared.
 - **No task here touches the production hub.** Only code, tests and guards.
-- The `camstack/` submodule is **read-only** in this work.
+- The `viewer/` submodule is **read-only** in this work.
 
 ---
 
@@ -58,7 +58,7 @@ want to see everything X does, only X, now".
 | 3 | `StoreReadCensus` ×2 | `addon-post-analysis/.../store/read-census.ts` + twin `addon-pipeline/src/recorder/addon/store/read-census.ts`; action in `recorder/addon/debug-actions.ts:46-89`, `pipeline-analytics/index.ts:4295-4301` | custom action `debug.storeCensus` (admin), `CENSUS_MAX_WINDOW_MS = 10 min` | **attribution** of store reads at STEADY STATE | no (the action arrives after boot is over) | no | yes (`logCensus`, `read-census.ts:301`) |
 | 4 | `streamingDebug` / `webrtcDebug` | `stream-broker.ts:425` (field), `:1650,1678,1697,1717,1810,1823` (gate), `:2328` (setter); `stream-broker-manager.ts:4640,4650,5189,5199,5428,5445`; `device-scoped-providers.ts:263-273` | **per-camera switch in the device UI** | broker/WebRTC verbosity **for one camera** | no | **yes** | yes (`info`) |
 | 5 | Debug flags in providers | reolink `reolink-camera.ts:8269-8305` (`debugGeneral`, `debugSocketLogs`), read at `:9510-9511`, schema `schema.ts:507,513`; hikvision `hikvision-camera.ts:4052,4060,4161`; cloudflare `cloudflare-tunnel.addon.ts:1036` → argv at `cloudflare-tunnel.ts:290`; nodeav `nodeav-decoder-session.ts:324,412,1140-1163` | **per-device / per-addon switch in the UI** | **change what the process does**, not just how much it logs | no | yes | yes (`info`) |
-| 6 | `ALWAYS_SHIP_SCOPES` (viewer) | `camstack/src/lib/logger.ts:60-98`, `shouldShip` `:131-135`, `setLogVerbose` `:159-165`, `UNEVICTABLE_SCOPES` `:113` | **compiled** allowlist, plus `settings.advanced.debugMode` | which `info` lines **leave the phone** towards the hub | n/a | no | yes (via `/clientlog`) |
+| 6 | `ALWAYS_SHIP_SCOPES` (viewer) | `viewer/src/lib/logger.ts:60-98`, `shouldShip` `:131-135`, `setLogVerbose` `:159-165`, `UNEVICTABLE_SCOPES` `:113` | **compiled** allowlist, plus `settings.advanced.debugMode` | which `info` lines **leave the phone** towards the hub | n/a | no | yes (via `/clientlog`) |
 | — | one-off debug envs (removed 2026-10-06) | `CAMSTACK_MOLECULER_DEBUG` (`broker-factory.ts:105-114`), `CAMSTACK_DECODE_COLOR_DEBUG` (`decode-worker-child.ts:712`), `CAMSTACK_SQLITE_STORAGE_REPORT=off` (`sqlite-settings-backend.ts:1324`), `CAMSTACK_APP_DEBUG` | env, each with its own grammar | each one thing only | yes | no | varies |
 
 ### The two mechanisms that contradict each other, and why
@@ -966,7 +966,7 @@ A rule nobody checks has already been broken somewhere.
   subprocess is exactly the "second switch that contradicts the first" of D62.
   They stay where they are, owned by their addon. The only thing to do is to
   **name** them in the logging page as "not trace".
-- **Do not touch the viewer's `ALWAYS_SHIP_SCOPES`** (`camstack/src/lib/logger.ts:60`).
+- **Do not touch the viewer's `ALWAYS_SHIP_SCOPES`** (`viewer/src/lib/logger.ts:60`).
   It solves a different problem: which low-rate `info` lines **leave a phone** on
   a network the hub does not control. It is not verbosity, it is a shipping
   decision on a device the hub cannot arm. And in this work the submodule is

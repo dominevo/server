@@ -174,8 +174,8 @@ arrives `undefined` on the addon path. Prefer top-level defaults.
     device page's derived sections (`deviceConfig` / `exposesDeviceSettings`);
   - **device rows** — the inline row in device lists (`device-controls`
     `control-registry.tsx` / `*-inline.tsx`, `device-list/group.ts`) and the
-    viewer's accessory rows and panel controls (`camstack/src/accessories/`,
-    `camstack/src/components/camera/accessory-controls/`);
+    viewer's accessory rows and panel controls (`viewer/src/accessories/`,
+    `viewer/src/components/camera/accessory-controls/`);
   - shared cards render in the viewer too, so a card change is a viewer change.
   List the surfaces in the plan with "changed" / "unchanged: why". A new state
   field no surface reads (a countdown, a mode, `activeUntil`) is a feature the

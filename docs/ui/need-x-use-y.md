@@ -9,7 +9,7 @@ covers:
 
 One row per need, both clients. The admin column is `@dominevo/ui-library`
 unless the cell names an admin-ui path; the viewer column is the viewer kit
-(`camstack/src/components/ui/`, a separate repository). `npm run ui:find`
+(`viewer/src/components/ui/`, a separate repository). `npm run ui:find`
 searches this table and the library catalogue together, so keep the first
 column in the words an author would type. Every name here exists — the
 catalogue (`docs/reference/ui-components.json`) is generated from the

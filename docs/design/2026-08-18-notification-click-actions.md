@@ -209,12 +209,12 @@ desktop as often as on a phone**. That is not a detail — it decides §4.3.
 
 | | value | reference |
 | --- | --- | --- |
-| custom scheme (prod) | `camstack` | `camstack/app.config.ts:7` |
-| custom scheme (dev client) | `camstack.dev` | `camstack/app.config.ts:7` |
-| iOS associated domains | `applinks:viewer.dominevo.app` — **one domain, not the hub** | `camstack/app.config.ts:36` |
-| Android App Links | `https://viewer.dominevo.app/*`, `autoVerify: true` | `camstack/app.config.ts:69` |
+| custom scheme (prod) | `camstack` | `viewer/app.config.ts:7` |
+| custom scheme (dev client) | `camstack.dev` | `viewer/app.config.ts:7` |
+| iOS associated domains | `applinks:viewer.dominevo.app` — **one domain, not the hub** | `viewer/app.config.ts:36` |
+| Android App Links | `https://viewer.dominevo.app/*`, `autoVerify: true` | `viewer/app.config.ts:69` |
 | `assetlinks.json` | **does not exist in either repo** | (absence) |
-| AASA | ships inside the web export | `camstack/public/.well-known/apple-app-site-association:7` |
+| AASA | ships inside the web export | `viewer/public/.well-known/apple-app-site-association:7` |
 
 There is no `ios/` or `android/` directory (CNG/prebuild only), no
 `expo-router` `linking:` config and no `+native-intent` hook: deep linking is
@@ -237,40 +237,40 @@ Group segments `(app)` and `(tabs)` are not in the URL.
 | `/notifications` | the Notification Center | — |
 | `/artifacts`, `/exports` | stacked aliases of the Library sections | — |
 
-Files: `camstack/app/(app)/camera/[id].tsx:12`,
-`camstack/app/(app)/(tabs)/events.tsx:6`,
-`camstack/app/(app)/grid/adhoc.tsx:12`.
+Files: `viewer/app/(app)/camera/[id].tsx:12`,
+`viewer/app/(app)/(tabs)/events.tsx:6`,
+`viewer/app/(app)/grid/adhoc.tsx:12`.
 
 ### 3.3 What works today
 
 1. **`camstack://events?trackId=…&deviceId=…`** — the shared-track link. Built
-   at `camstack/src/data/track-share.ts:35` and turned into a URL at
-   `camstack/src/components/events/track/TrackDetailView.tsx:426`; consumed at
-   `camstack/src/screens/EventsScreen.tsx:135`, which resolves the track **by
+   at `viewer/src/data/track-share.ts:35` and turned into a URL at
+   `viewer/src/components/events/track/TrackDetailView.tsx:426`; consumed at
+   `viewer/src/screens/EventsScreen.tsx:135`, which resolves the track **by
    id** so it works for a track that is not in the loaded page, then clears the
    params at `:147`. The Library shell forces the Events section when a
-   `trackId` is present (`camstack/src/screens/library-sections.ts:67`).
+   `trackId` is present (`viewer/src/screens/library-sections.ts:67`).
 2. **The web route already resolves from a cold browser load.** The hub serves
    the SPA shell for any extensionless path under `/viewer`
    (`server/backend/src/main.ts:1327`), and the effective base is
-   `/viewer/camstack` (`camstack/app.config.ts:121`, redirect at
+   `/viewer/camstack` (`viewer/app.config.ts:121`, redirect at
    `server/backend/src/main.ts:1300`). An operator already holding a hub session
    is bootstrapped without a login screen
-   (`camstack/src/auth/HubSessionBootstrap.tsx:54`). **So
+   (`viewer/src/auth/HubSessionBootstrap.tsx:54`). **So
    `https://<hub>/viewer/camstack/camera/101` works today, with zero app
    changes.**
 3. `camstack://auth-callback?code=…` is the login handoff
-   (`camstack/src/auth/handoff.ts:18`), allowlisted hub-side at
+   (`viewer/src/auth/handoff.ts:18`), allowlisted hub-side at
    `packages/addon-admin-ui/src/lib/login-redirect.ts:36`. Note it is **not a
    route** — there is no `app/auth-callback.tsx`; it is consumed only as the
    return value of `WebBrowser.openAuthSessionAsync`
-   (`camstack/src/screens/LoginScreen.tsx:124`).
+   (`viewer/src/screens/LoginScreen.tsx:124`).
 
 ### 3.4 What does not, and must be added
 
 1. **The intended URL is discarded on a cold, unauthenticated start.** The
-   `(app)` guard does a bare `Redirect href="/"` (`camstack/app/(app)/_layout.tsx:90`)
-   and the index then redirects to `/cameras` (`camstack/app/index.tsx:44`).
+   `(app)` guard does a bare `Redirect href="/"` (`viewer/app/(app)/_layout.tsx:90`)
+   and the index then redirects to `/cameras` (`viewer/app/index.tsx:44`).
    Nothing captures the URL that was being opened. A notification tap on a phone
    whose app is cold or logged out therefore lands on the camera list, and the
    operator concludes the link is broken. **This is the single most important
@@ -280,7 +280,7 @@ Files: `camstack/app/(app)/camera/[id].tsx:12`,
    such a URL, nothing asserts it, and the `(app)` guard sits between the URL
    and the screen.
 3. **No hub identity on the link.** `trackShareTarget` emits only
-   `trackId`/`deviceId`/`ts` (`camstack/src/data/track-share.ts:38`). An app
+   `trackId`/`deviceId`/`ts` (`viewer/src/data/track-share.ts:38`). An app
    configured against hub B that opens a link minted by hub A will query the
    wrong hub and show nothing.
 4. **No push client at all.** `expo-notifications` is not a dependency and there
@@ -291,8 +291,8 @@ Files: `camstack/app/(app)/camera/[id].tsx:12`,
 5. `assetlinks.json` is missing, so the Android `autoVerify: true` filter cannot
    verify — links to `viewer.dominevo.app` show a disambiguation dialog at best.
 6. Built-but-never-parsed leftovers worth deleting or wiring while nearby:
-   `ts=` on the share link (`camstack/src/data/track-share.ts:41`) and `devices=`
-   on the embed URL (`camstack/src/grid-embed/embed-url.ts:103`).
+   `ts=` on the share link (`viewer/src/data/track-share.ts:41`) and `devices=`
+   on the embed URL (`viewer/src/grid-embed/embed-url.ts:103`).
 
 ---
 

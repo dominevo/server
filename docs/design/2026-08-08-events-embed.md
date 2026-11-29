@@ -4,7 +4,7 @@
 **Route:** `/viewer/camstack/embed/index.html?mode=events`
 
 Host integration reference (params, message tables):
-`camstack/embed/src/embed/EVENTS-EMBED.md`.
+`viewer/embed/src/embed/EVENTS-EMBED.md`.
 
 ## What was asked for
 
@@ -227,10 +227,10 @@ the uncommitted React state, and would re-request page one forever).
 ## Not done here
 
 **Viewer integration.** The events surfaces in the viewer repo
-(`camstack/src/screens/EventsScreen.tsx`, `components/events/track/TrackReel.tsx`,
+(`viewer/src/screens/EventsScreen.tsx`, `components/events/track/TrackReel.tsx`,
 `data/use-tracks.ts`) are being worked on concurrently and were not touched. The
 hook-up point is the one the live grid already uses:
-`camstack/src/grid-embed/GridLiveEmbed.tsx` is the template — a `WebView` that
+`viewer/src/grid-embed/GridLiveEmbed.tsx` is the template — a `WebView` that
 injects `window.__CAMSTACK_EVENTS__` before load, forwards commands through
 `injectedJavaScript` calling `window.__camstackEvents.*`, and routes `onMessage`
 by `type`. `buildGridEmbedUrl`'s `EmbedMode` union gains `'events'` and nothing

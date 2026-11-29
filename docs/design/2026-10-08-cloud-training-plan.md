@@ -230,7 +230,7 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
 
 ### 2. The training container
 
-**Repository.** A public repo `camstack/trainer`, AGPL-3.0, separate from camstack-server so the AGPL scope is visibly bounded.
+**Repository.** A public repo `viewer/trainer`, AGPL-3.0, separate from camstack-server so the AGPL scope is visibly bounded.
 
 - It **vendors** `convert_lib.py` and the recipe logic from `scripts/build-dominevo-models.py` via a git subtree or a copy pinned by sha, plus `edgetpu_toolchain.py`.
 - It is built and pushed by GitHub Actions to `ghcr.io/dominevo/trainer:<semver>`.
@@ -504,7 +504,7 @@ This is a Module Federation page of `addon-training`, mounted at `/addon/trainin
 
 1. **Q1: Modal first despite the beta SDK, or RunPod first despite no free tier?** Recommendation: Modal, with RunPod in Phase C. The free tier is the point of experimenting.
 2. **Q2: Data residency.** Require an EU region (1.15x+, if Starter allows it) or accept the provider default? Recommendation: default to "any", with an EU toggle shown in the confirm step. Frames stay in the user's account and are deleted after the job either way.
-3. **Q3: Where does the trainer live?** A separate public AGPL repo `camstack/trainer`, or `tools/trainer/` inside camstack-server? <!-- drift-ok: an option the plan weighed; the trainer lives in hf/dominevo-trainer --> Recommendation: a separate repo, which keeps the AGPL boundary visible and gives it its own CI.
+3. **Q3: Where does the trainer live?** A separate public AGPL repo `viewer/trainer`, or `tools/trainer/` inside camstack-server? <!-- drift-ok: an option the plan weighed; the trainer lives in hf/dominevo-trainer --> Recommendation: a separate repo, which keeps the AGPL boundary visible and gives it its own CI.
 4. **Q4: Phase A target.** Which classifier? Recommendation: a vehicle-type fine-tune from the D711 Lite0 recipe if that model exists by then, otherwise the animal classifier on the user's crops. Use an OI smoke set if the Q0 census finds no annotations.
 5. **Q5: Edge TPU in scope for Phase A/B?** Recommendation: no. Classifiers only, in Phase C, as a separate `:edgetpu` image.
 6. **Q6: Retention of staged artefacts and of the provider-side dataset.** Recommendation: cloud dataset deleted immediately after a successful fetch (24 h after a failure); hub artefacts kept 14 days after registration.

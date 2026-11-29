@@ -23,7 +23,7 @@ Evidence:
 - Assist from the server: Retrain.tsx:178-185, 290 (resolveAssistDetector).
 - Step 1 not done: RetrainFrameSchema (pipeline-analytics.cap.ts:1355-1367) and RetrainFrameListSchema (:1385-1390) carry no pipeline boxes.
 - Step 2 not done: there is no packages/retrain-core, and lib/retrain-boxes.ts:46-118 has draw and hit-test only.
-- Step 3 not done: the viewer has only ★ (camstack/src/components/events/track/TrackFlagButtons.tsx:342-351, admin-gated) and a filter chip (EventsFilterBar.tsx:145).
+- Step 3 not done: the viewer has only ★ (viewer/src/components/events/track/TrackFlagButtons.tsx:342-351, admin-gated) and a filter chip (EventsFilterBar.tsx:145).
 - Step 4 not done: `retrainStatus` appears in no .tsx except a Retrain.tsx docblock.
 - The roadmap's "no-zone blocks whole-frame assist" is stale: retrain-assist.ts:19,61,84 run kind 'objects' on the whole frame. Only package without a zone is refused (retrain-service.ts:315-325).
 - P3: only declared at pipeline-analytics/index.ts:4365. There are no collection methods among the 13 retrain cap methods (pipeline-analytics.cap.ts:2797-3017). The stub is at retrain-collection-store.ts:189-211.

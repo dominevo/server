@@ -1,6 +1,6 @@
 # Viewer spec — velocity-adaptive scrub drag + instant timestamp label + timeline warm-up
 
-> Status: to implement in the VIEWER app (the `camstack/` submodule →
+> Status: to implement in the VIEWER app (the `viewer/` submodule →
 > github.com/dominevo/viewer.git, `src/`). The hub half is DONE on the
 > `scrub-plan` work (D64): the feeder sweeps in both directions, reads GOPs by
 > byte range, and answers `{t:'warm'}`; the embed bridge already exposes
@@ -19,7 +19,7 @@ not the frame.
 
 ## 1. Port the mapping module (verbatim)
 
-Copy `camstack/embed/src/scrub/drag-mapping.ts` (Viewer
+Copy `viewer/embed/src/scrub/drag-mapping.ts` (Viewer
 repo) into the viewer as `src/utils/drag-mapping.ts` — the file is pure,
 platform-free TypeScript with zero imports. Do not adapt it; its unit spec
 (`embed/src/scrub/__tests__/drag-mapping.spec.ts`) can be copied alongside and

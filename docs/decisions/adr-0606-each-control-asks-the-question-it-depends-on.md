@@ -4,7 +4,7 @@ title: Each control asks the question it depends on
 status: accepted
 date: 2026-09-22
 applies-to:
-  - camstack/src/clips/clips-surface.ts
+  - viewer/src/clips/clips-surface.ts
 ---
 
 ## Context

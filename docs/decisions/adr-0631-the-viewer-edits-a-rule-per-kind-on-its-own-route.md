@@ -8,21 +8,21 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/nc-actions.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/timelapse-rule-clear.ts
   - packages/addon-post-analysis/src/notification-center/summary/summary-rule-clear.ts
-  - camstack/src/components/notifications/save-gate.ts
-  - camstack/src/components/notifications/target-ownership.ts
-  - camstack/src/components/notifications/rule-editor-sections.ts
+  - viewer/src/components/notifications/save-gate.ts
+  - viewer/src/components/notifications/target-ownership.ts
+  - viewer/src/components/notifications/rule-editor-sections.ts
 covers:
-  - camstack/src/components/notifications/rule-kind-nav.ts
-  - camstack/src/components/notifications/rule-editor.ts
-  - camstack/src/components/notifications/device-selection.ts
-  - camstack/src/components/notifications/rule-test-result.ts
-  - camstack/src/store/nc-rule-draft-store.ts
-  - camstack/src/navigation/rule-routes.ts
-  - camstack/src/data/use-me.ts
-  - camstack/src/screens/notifications/rule-editor/**
-  - camstack/app/(app)/rule/**
-  - camstack/app/(app)/timelapse-rule/**
-  - camstack/app/(app)/summary-rule/**
+  - viewer/src/components/notifications/rule-kind-nav.ts
+  - viewer/src/components/notifications/rule-editor.ts
+  - viewer/src/components/notifications/device-selection.ts
+  - viewer/src/components/notifications/rule-test-result.ts
+  - viewer/src/store/nc-rule-draft-store.ts
+  - viewer/src/navigation/rule-routes.ts
+  - viewer/src/data/use-me.ts
+  - viewer/src/screens/notifications/rule-editor/**
+  - viewer/app/(app)/rule/**
+  - viewer/app/(app)/timelapse-rule/**
+  - viewer/app/(app)/summary-rule/**
   - packages/addon-admin-ui/src/pages/system/device-selection.ts
   - scripts/check-device-selection-in-sync.ts
 ---

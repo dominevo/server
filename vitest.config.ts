@@ -105,7 +105,7 @@ export default defineConfig({
        * imports do not resolve from there. `dominevo-data/` above is the same
        * idea; the agent variant was simply never added.
        *
-       * `camstack/` is the Viewer submodule: a different project, with its own
+       * `viewer/` is the Viewer submodule: a different project, with its own
        * vitest setup and its own `npm run test:v2`. Running its specs under
        * this config is meaningless.
        *
@@ -114,7 +114,7 @@ export default defineConfig({
        * one person who could act on it.
        */
       '**/dominevo-agent-*-data/**',
-      'camstack/**',
+      'viewer/**',
     ],
   },
 })

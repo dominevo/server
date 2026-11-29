@@ -554,7 +554,7 @@ plus hand verification of every finding reported:**
   `this.deps.somethingCheap()` that turns out to be a door read three layers down
   would be missed. I opened the ones that looked plausible; I did not open all.
 - **`packages/cli`, `packages/desktop`, `packages/shm-ring`, `tools/`, `e2e/`, `tests/`** — not scanned. <!-- drift-ok: deleted in D763 -->
-- **The `camstack/` viewer submodule** — out of scope, but it has its own
+- **The `viewer/` viewer submodule** — out of scope, but it has its own
   fleet-query surface and the D274 reasoning applies there too.
 - **`__tests__` directories** — excluded everywhere by design.
 - **Per-frame paths.** I looked for fleet multipliers, not frame-rate ones; a

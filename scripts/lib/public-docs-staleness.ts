@@ -11,7 +11,7 @@
  *     `last-verified`." Claims the code AND arms the reminder.
  *   - `covers:`     — "this page describes these files." Claims only.
  *
- * Globs are relative to dominevo-server. A glob starting `camstack/` names the
+ * Globs are relative to dominevo-server. A glob starting `viewer/` names the
  * VIEWER (the submodule), and is matched against the viewer's own history,
  * because the server repo only sees a gitlink there.
  *
@@ -25,8 +25,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { claimGlobs, globToRegExp, parseFrontmatter, stalenessGlobs } from './docs-frontmatter.js'
 
-/** The viewer is the `camstack/` submodule; its paths are judged in its own history. */
-export const VIEWER_PREFIX = 'camstack/'
+/** The viewer is the `viewer/` submodule; its paths are judged in its own history. */
+export const VIEWER_PREFIX = 'viewer/'
 
 /** Commits written by the publish train move version numbers, nothing a page describes. */
 export const RELEASE_SUBJECTS: readonly RegExp[] = [
@@ -84,7 +84,7 @@ export interface PageVerdict {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/
 
-/** `camstack/src/x.ts` → viewer + `src/x.ts`; anything else is the server's. */
+/** `viewer/src/x.ts` → viewer + `src/x.ts`; anything else is the server's. */
 export function splitRepo(glob: string): {
   readonly repo: RepoId
   readonly spec: string

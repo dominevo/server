@@ -3,13 +3,13 @@ title: Clips on the viewer — the timeline shows the cheapest copy, the downloa
 date: 2026-09-20
 status: analysis — NOT implemented, and one question is open for the operator
 covers:
-  - camstack/src/clips/**
-  - camstack/src/components/camera/theater/clips-from-clusters.ts
-  - camstack/src/components/camera/theater/TheaterTimeline.tsx
-  - camstack/src/recording/export-selection.ts
-  - camstack/src/recording/use-export-selection.ts
-  - camstack/src/data/use-exports.ts
-  - camstack/src/screens/artifacts/library-items.ts
+  - viewer/src/clips/**
+  - viewer/src/components/camera/theater/clips-from-clusters.ts
+  - viewer/src/components/camera/theater/TheaterTimeline.tsx
+  - viewer/src/recording/export-selection.ts
+  - viewer/src/recording/use-export-selection.ts
+  - viewer/src/data/use-exports.ts
+  - viewer/src/screens/artifacts/library-items.ts
   - packages/ui-library/src/composites/clips/ClipPanel.tsx
   - packages/types/src/capabilities/videoclips.cap.ts
 ---
@@ -48,7 +48,7 @@ that changes the whole shape of the work.
 
 ### 1.1 The viewer already has a clips mode, and it does NOT read the cap
 
-`camstack/src/components/camera/theater/TheaterTimeline.tsx:486` holds
+`viewer/src/components/camera/theater/TheaterTimeline.tsx:486` holds
 `clipsMode`. When it is on:
 
 - the to-scale axis is replaced by `buildClipAxis` (`src/clips/clip-axis.ts`) —
@@ -440,7 +440,7 @@ assertion is the third option and is the one this repo has a rule against.
 
 ### 6.1 The viewer's installed `@dominevo/types` predates the whole clip line
 
-`camstack/node_modules/@dominevo/types` is **1.2.228**; the workspace is
+`viewer/node_modules/@dominevo/types` is **1.2.228**; the workspace is
 **1.2.233**. The installed `videoclips.cap.d.ts` still describes the cap as
 *"a device-scoped WRAPPER cap… exactly one active provider per device,
 substitutable"* and has **no** `streams`, no `listSources`, no `playable`, no

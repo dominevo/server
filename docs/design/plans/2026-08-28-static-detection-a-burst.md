@@ -911,7 +911,7 @@ generic criterion also becomes repetition-based.
 No entry is removed because it «seems unreachable» — **and §0.2 is the reason
 this line is not a formality**: a mechanism switched on on 29 cameras
 did not execute a single line in seven days, and nothing said so. Every removal requires
-the grep that proves it, **including the viewer repo** (`camstack/`), and everything
+the grep that proves it, **including the viewer repo** (`viewer/`), and everything
 that stays alive requires **a log line that proves it**.
 
 Documents to update: the record docs/decisions/adr-0261 (accepted **yesterday**, and its
@@ -993,7 +993,7 @@ consumers are real:
 | consumer | file:line | degradation |
 | --- | --- | --- |
 | **admin-ui `StationarySection`** | `:60` (`row.label ?? row.className`), `:41-44` (parses `track:<id>:keyFrame:<ts>` → `useAuthedImage`) | **every card becomes a grey icon with no image**, caption from licence plate to `"vehicle"` |
-| Viewer `StationaryBoxesOverlay` | `camstack/src/components/camera/StationaryBoxesOverlay.tsx` (lines 85) | caption on the class taxonomy |
+| Viewer `StationaryBoxesOverlay` | `viewer/src/components/camera/StationaryBoxesOverlay.tsx` (lines 85) | caption on the class taxonomy |
 | cap schema | `zone-analytics.cap.ts` (lines 63,65) | optional, the wire holds |
 
 **So the evidence registry keeps the `trackId` and `keyFrameMediaKey` of the

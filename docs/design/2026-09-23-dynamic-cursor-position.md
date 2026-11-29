@@ -1,6 +1,6 @@
 # Viewer analysis — a cursor that sits lower once the timeline leaves live
 
-> Status: ANALYSIS, nothing implemented. Viewer app (`camstack/` submodule,
+> Status: ANALYSIS, nothing implemented. Viewer app (`viewer/` submodule,
 > `src/components/camera/theater/`), linear timeline only. Written 2026-09-23
 > while another session was removing `clip-follow.ts` and the cursor's clip
 > arm; nothing below depends on either, and the clip arm may be gone by the

@@ -29,7 +29,7 @@ commit messages, not the worker's report.
    adoption-with-network-scan, hub / NVR / gateway integration, provider with
    and without a manual creation form, Matter commissioning, fixed
    integrations; for a cap: every caller (`grep -rn` across `packages/`,
-   `server/`, `camstack/src` if present). Then show, for each item, where the
+   `server/`, `viewer/src` if present). Then show, for each item, where the
    `<head>` code still offers it, or flag it **LOST**. A merge of N paths into
    one is the highest-risk shape: the union must be complete.
 

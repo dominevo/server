@@ -6,7 +6,7 @@ last-verified: 2026-10-21
 # The viewer's UI
 
 The viewer is the universal client (iOS, Android, web/PWA): Expo + React
-Native, in the `camstack/` submodule, which is its own repository
+Native, in the `viewer/` submodule, which is its own repository
 (`github.com/dominevo/viewer`). Its rules mirror the admin UI's, with a
 different kit. The workflow is the `dominevo-ui-viewer` skill; the viewer
 repo's `AGENTS.md` points at the same skill and carries its own catalogue and
@@ -24,7 +24,7 @@ instruction for the viewer.
 
 ## The kit
 
-`camstack/src/components/ui/` — use these before writing a `View` with
+`viewer/src/components/ui/` — use these before writing a `View` with
 styles:
 
 | Need | Component |
@@ -67,7 +67,7 @@ Library rule.
 
 ## Tokens
 
-`camstack/src/theme/tokens.ts` is the viewer's palette — `ColorTokens` for
+`viewer/src/theme/tokens.ts` is the viewer's palette — `ColorTokens` for
 dark and light, plus `RADIUS`, `SPACING`, `TYPOGRAPHY`, `TABULAR` and `BAND`.
 A component reads colours through `useTheme().colors` (`src/theme/theme-provider.tsx`)
 so it follows the theme preference; a `StyleSheet.create` holds layout only,
@@ -81,7 +81,7 @@ and `npm run ui:tokens`. A new colour goes into BOTH files.
 
 Icons are `lucide-react-native`, imported only through `src/lib/icons.ts` —
 the package root is a barrel Metro cannot tree-shake, and
-`camstack/scripts/check-icon-imports.mjs` (in the viewer's `ts-check`) refuses it. An
+`viewer/scripts/check-icon-imports.mjs` (in the viewer's `ts-check`) refuses it. An
 icon chosen by data (an event kind, an audio class) is an id the server sends
 and the viewer maps; a glyph is never concatenated into a label.
 
@@ -93,7 +93,7 @@ literal in JSX, is a bug. No decision ids (`D123`) in user-facing text.
 
 ## The embed player is web code
 
-`camstack/embed/` is the browser player (live, grid, events, recordings,
+`viewer/embed/` is the browser player (live, grid, events, recordings,
 scrub) used by the native app as OTA HTML, by the web build and by iframe
 integrations. It is Vite + Tailwind and imports the SAME
 `dominevo-theme.css` and `@dominevo/ui-library` composites as the admin UI, so

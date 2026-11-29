@@ -6,7 +6,7 @@
  * so folding the viewer serving into it avoids a second addon whose only job was
  * to hold static files. The viewer's Expo web export is COPIED into this addon's
  * `assets/viewer/` locally by the viewer repo's `scripts/copy-dist-to-orchestrator.js`
- * (run from a checkout that HAS the `camstack/` submodule + Expo toolchain — the
+ * (run from a checkout that HAS the `viewer/` submodule + Expo toolchain — the
  * publish/image CI does not, which is exactly why we copy a pre-built dist rather
  * than build it here). vite emits only into `dist/`, so `assets/viewer` survives
  * the addon build; `assets` is in the package `files`, so it ships on

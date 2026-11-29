@@ -4,7 +4,7 @@ title: A surface has ONE answer to "what is open", and a dismiss is a layer, not
 status: accepted
 date: 2026-09-22
 applies-to:
-  - camstack/src/grid/panel-dismiss.ts
+  - viewer/src/grid/panel-dismiss.ts
 ---
 
 ## Context

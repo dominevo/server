@@ -8,8 +8,8 @@ applies-to:
   - packages/types/src/client.ts
   - packages/types/vite.client.config.ts
   - packages/types/package.json
-  - camstack/metro.config.js
-  - camstack/app.config.ts
+  - viewer/metro.config.js
+  - viewer/app.config.ts
 ---
 
 ## Context

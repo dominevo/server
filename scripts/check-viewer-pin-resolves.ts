@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Viewer ship-chain guard — refuses a `camstack` submodule pointer that is not
+ * Viewer ship-chain guard — refuses a `viewer` submodule pointer that is not
  * a viewer commit.
  *
  * ## The failure this catches
@@ -8,16 +8,16 @@
  * The last step of the viewer ship chain records the submodule pointer by hand:
  *
  * ```
- * git update-index --cacheinfo 160000,<sha>,camstack
+ * git update-index --cacheinfo 160000,<sha>,viewer
  * ```
  *
  * Nothing checks the `<sha>`. On 2026-09-08 the pointers shipped with 1.0.465,
  * 1.0.466 and 1.0.467 were each a SERVER commit — the release commit that was
  * HEAD at the time, pasted where the viewer sha belonged. Every one of the
- * three looked perfect in `git log`; `git ls-tree HEAD camstack` returned a
+ * three looked perfect in `git log`; `git ls-tree HEAD viewer` returned a
  * plausible 40-hex string, the release message named the right version, and the
  * hub was serving the right bundle. The repository still could not produce that
- * viewer: `git submodule update --init camstack` on a fresh clone fails to find
+ * viewer: `git submodule update --init viewer` on a fresh clone fails to find
  * the object, because it does not exist in the viewer repository at all.
  *
  * That is the specific hazard of `--cacheinfo`: it writes whatever sha it is
@@ -38,7 +38,7 @@
  *
  * ## It must not need the submodule — CI does not check one out
  *
- * Written first as "resolve the sha in `camstack/`", which SKIPPED in CI on
+ * Written first as "resolve the sha in `viewer/`", which SKIPPED in CI on
  * every run: this workflow clones without submodules, so the guard would have
  * described the right rule and enforced nothing. A guard that cannot fire is
  * worse than no guard, because the checklist says it is covered.
@@ -61,11 +61,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SUBMODULE = path.join(ROOT, 'camstack')
+const SUBMODULE = path.join(ROOT, 'viewer')
 
-/** The sha the tree records for `camstack`, or null when there is no gitlink. */
+/** The sha the tree records for `viewer`, or null when there is no gitlink. */
 export function pinnedSha(lsTreeLine: string): string | null {
-  // `160000 commit <sha>\tcamstack`
+  // `160000 commit <sha>\tviewer`
   const match = /^160000 commit ([0-9a-f]{40})\t/.exec(lsTreeLine.trim())
   return match?.[1] ?? null
 }
@@ -97,13 +97,13 @@ function main(): void {
   // HEAD — that is how it was proven red, against the three 2026-09-08 releases
   // that carried a server sha. CI leaves it unset.
   const ref = process.env['VIEWER_PIN_REF'] ?? 'HEAD'
-  const line = execFileSync('git', ['ls-tree', ref, 'camstack'], {
+  const line = execFileSync('git', ['ls-tree', ref, 'viewer'], {
     cwd: ROOT,
     encoding: 'utf8',
   })
   const sha = pinnedSha(line)
   if (sha === null) {
-    console.log('  ⊘ no camstack gitlink in HEAD — nothing to resolve')
+    console.log('  ⊘ no viewer gitlink in HEAD — nothing to resolve')
     return
   }
   if (!fs.existsSync(path.join(SUBMODULE, '.git'))) {
@@ -112,13 +112,13 @@ function main(): void {
     // every one of the three broken pins was.
     if (isCommitIn(ROOT, sha)) {
       fail(
-        `${ref} pins camstack at ${sha}, which is a commit in THIS repository — ` +
-          `a server sha pasted into \`git update-index --cacheinfo 160000,<sha>,camstack\`. ` +
-          `Take the sha from \`git -C camstack rev-parse HEAD\`.`,
+        `${ref} pins viewer at ${sha}, which is a commit in THIS repository — ` +
+          `a server sha pasted into \`git update-index --cacheinfo 160000,<sha>,viewer\`. ` +
+          `Take the sha from \`git -C viewer rev-parse HEAD\`.`,
       )
     }
     console.log(
-      `  ~ viewer pin ${sha.slice(0, 9)} is not a server commit (the camstack/ submodule is ` +
+      `  ~ viewer pin ${sha.slice(0, 9)} is not a server commit (the viewer/ submodule is ` +
         `not checked out here, so it could not be resolved in the viewer repository)`,
     )
     return
@@ -126,14 +126,14 @@ function main(): void {
   const type = objectTypeIn(SUBMODULE, sha)
   if (type === null) {
     fail(
-      `${ref} pins camstack at ${sha}, which does not exist in the viewer repository. ` +
+      `${ref} pins viewer at ${sha}, which does not exist in the viewer repository. ` +
         `A fresh clone cannot check this submodule out. This is what pasting a SERVER sha ` +
-        `into \`git update-index --cacheinfo 160000,<sha>,camstack\` looks like — take the sha ` +
-        `from \`git -C camstack rev-parse HEAD\`, never from the server repo's log.`,
+        `into \`git update-index --cacheinfo 160000,<sha>,viewer\` looks like — take the sha ` +
+        `from \`git -C viewer rev-parse HEAD\`, never from the server repo's log.`,
     )
   }
-  if (type !== 'commit') fail(`${ref} pins camstack at ${sha}, which is a ${type}, not a commit.`)
-  console.log(`  ✔ viewer pin ${sha.slice(0, 9)} resolves in the camstack submodule`)
+  if (type !== 'commit') fail(`${ref} pins viewer at ${sha}, which is a ${type}, not a commit.`)
+  console.log(`  ✔ viewer pin ${sha.slice(0, 9)} resolves in the viewer submodule`)
 }
 
 main()

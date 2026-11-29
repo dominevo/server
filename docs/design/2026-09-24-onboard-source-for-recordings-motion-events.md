@@ -12,9 +12,9 @@ covers:
   - packages/addon-provider-reolink/src/clips/**
   - packages/addon-provider-hikvision/src/clips/**
   - packages/addon-provider-amcrest/src/clips/**
-  - camstack/src/clips/clip-sources.ts
-  - camstack/src/data/use-recording.ts
-  - camstack/src/store/camera-prefs-store.ts
+  - viewer/src/clips/clip-sources.ts
+  - viewer/src/data/use-recording.ts
+  - viewer/src/store/camera-prefs-store.ts
 ---
 
 # DECISIONS — 2026-09-24
@@ -167,7 +167,7 @@ clips"* instruction should be varied — §7.
 
 ## 1. The target shape, restated so we are judging the same thing
 
-Read against `videoclips.cap.ts`, `camstack/src/clips/clip-sources.ts` and
+Read against `videoclips.cap.ts`, `viewer/src/clips/clip-sources.ts` and
 `camera-prefs-store.ts`, the model the operator wants copied is five rules, not
 four. The brief listed four; the fifth is the one that does most of the work.
 
@@ -236,9 +236,9 @@ Beside those sit the byte-level reads a scrub and an export use —
 rather than splicing). These are the primitives the whole recorded-playback
 experience is built on: frame-step, scrub, GIF render, clip render, export.
 
-The viewer's side: `camstack/src/data/use-recording.ts:300` calls
+The viewer's side: `viewer/src/data/use-recording.ts:300` calls
 `recording.getAvailability`; `trpcClient.recording.getPlaybackManifest` is the
-one direct call in `camstack/src`. `camstack/src/timeline/coverage.ts` and
+one direct call in `viewer/src`. `viewer/src/timeline/coverage.ts` and
 `recording/recording-availability.ts` turn ranges into the bar.
 
 **What the viewer assumes:** that a recording is *our* MP4 segment tree on
@@ -257,7 +257,7 @@ Every one of those is a property of the recorder, not of the concept
 binary sensor. `MOTION_CLOSE_AFTER_MS = 15_000` closes the episode.
 
 Historical motion in the product is not this cap at all. The viewer's motion
-lane (`camstack/src/components/camera/theater/ActivityLanes.tsx`,
+lane (`viewer/src/components/camera/theater/ActivityLanes.tsx`,
 `src/timeline/density-bands.ts`) is fed from density buckets derived from
 `pipeline-analytics` detections — i.e. **from what our decoder saw**, which is
 exactly the thing the operator is trying to get an alternative to.
@@ -1173,7 +1173,7 @@ D-b says ours is always the default. The clips resolver does **not** already do
 this, and the difference matters:
 
 ```ts
-// camstack/src/clips/clip-sources.ts:183 — the clips rule
+// viewer/src/clips/clip-sources.ts:183 — the clips rule
 const fallback =
   sources.find((s) => s.sourceId === CLIP_PROVIDER_CAMSTACK_SOURCE) ?? sources[0]
 ```
@@ -1381,7 +1381,7 @@ motion log, it becomes a source on `camera-events`, not a fourth cap.
 
 ## 15. Blast radius — every call site of what moves
 
-Swept across `packages/`, `server/`, `camstack/src` and `camstack/embed/src`,
+Swept across `packages/`, `server/`, `viewer/src` and `viewer/embed/src`,
 excluding `node_modules`, `dist`, compiled bundles and the 48 stale worktree
 checkouts. **43 real invocations in 16 hand-written source files**, plus 9
 generated files and 20+ spec files. Doc-comment mentions of `recording.<method>`
@@ -1390,9 +1390,9 @@ they are part of the work.
 
 | surface | files | call sites | what changes |
 | --- | ---: | ---: | --- |
-| **Viewer** `camstack/src/data/use-recording.ts` | 1 | 6 | `getAvailability` ×2, `getAvailabilityBatch`, `getDaysWithRecordings`, `getDaysWithRecordingsBatch`, `getDeviceConfig`. Add `provider` to the 3 collection reads; repoint the 2 batch reads and `getDeviceConfig` at `recordingArchive` |
+| **Viewer** `viewer/src/data/use-recording.ts` | 1 | 6 | `getAvailability` ×2, `getAvailabilityBatch`, `getDaysWithRecordings`, `getDaysWithRecordingsBatch`, `getDeviceConfig`. Add `provider` to the 3 collection reads; repoint the 2 batch reads and `getDeviceConfig` at `recordingArchive` |
 | **Viewer** `use-timeline-activity.ts` | 1 | 2 | `getAvailabilityBatch` (grid) → archive; `getAvailability` (single) → collection + `provider` |
-| **Viewer** `camstack/embed/.../EmbedRecordingPage.tsx` | 1 | 1 | the only client `getPlaybackManifest` in the repo; becomes `getPlayback` and must handle the union. Its own header calls this path "legacy" |
+| **Viewer** `viewer/embed/.../EmbedRecordingPage.tsx` | 1 | 1 | the only client `getPlaybackManifest` in the repo; becomes `getPlayback` and must handle the union. Its own header calls this path "legacy" |
 | **Viewer** `use-storage-management.ts` | 1 | 3 | storage reads → `recordingArchive` (rename only) |
 | **Admin UI** via `ui-library` `RecordingPanel.tsx` | 1 | 3 | `getDeviceConfig`/`setDeviceConfig` → archive (rename); `getAvailability` → collection + `provider: 'camstack'` |
 | **Admin UI** via `ui-library` `RecordingTimeline.tsx` | 1 | 2 | `getAvailability` → collection; `getPlaybackManifest` → `getPlayback` union |
@@ -1414,14 +1414,14 @@ they are part of the work.
 
 **The viewer does not call `trpc.recording.<m>` — it calls
 `capQuery(client, 'recording', '<method>', input)`,** a string-keyed dynamic
-dispatch (`camstack/src/data/cap-query.ts`) used deliberately because the
+dispatch (`viewer/src/data/cap-query.ts`) used deliberately because the
 viewer's SDK types may lag the backend. So **a cap rename in the viewer is not
 type-checked.** `npm run ts-check` goes green on a viewer that will 412 at
 runtime on every storage read. There are ~12 such string literals across
 `use-recording.ts`, `use-timeline-activity.ts` and `use-storage-management.ts`.
 
 The answer is a guard, not a paragraph: a `scripts/` check that extracts every
-`capQuery(_, '<cap>', '<method>', …)` literal pair in `camstack/src` and fails
+`capQuery(_, '<cap>', '<method>', …)` literal pair in `viewer/src` and fails
 when the pair is not in the generated `method-access-map.ts`. Wired into
 `.github/workflows/ci.yml`. It is worth writing for its own sake — it closes a
 whole class of viewer defect this repo has no detector for — and it should land
@@ -1559,7 +1559,7 @@ need.
 ### Step 3 — the `capQuery` guard. *(before the rename, not after)*
 
 §15.1. A `scripts/` check that every `capQuery(_, '<cap>', '<method>')` literal
-in `camstack/src` resolves against generated `method-access-map.ts`, wired into
+in `viewer/src` resolves against generated `method-access-map.ts`, wired into
 CI. It costs an afternoon and it is the only thing that will catch the ~12
 string literals the rename breaks, because `ts-check` will not.
 

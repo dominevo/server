@@ -20,7 +20,7 @@
  * ## Where the surface lives, and why this guard CRASHED
  *
  * It was pinned to `packages/addon-pipeline/embed/**`, which no longer exists:
- * the embed moved into the viewer (`camstack/embed/`, a submodule) and the
+ * the embed moved into the viewer (`viewer/embed/`, a submodule) and the
  * Pipeline addon has no embed source or route any more. `readdirSync` on the
  * old path threw ENOENT, so the guard did not report a violation — it took the
  * whole CI guards step down with a stack trace, every run, for as long as CI
@@ -28,7 +28,7 @@
  *
  * ## The submodule, stated plainly
  *
- * `ci.yml` checks out WITHOUT `submodules`, so on CI `camstack/` is empty and
+ * `ci.yml` checks out WITHOUT `submodules`, so on CI `viewer/` is empty and
  * this guard has nothing to read. It therefore reports SKIPPED, loudly, with
  * the reason — it does not pass quietly, because a guard that cannot see its
  * subject and says "OK" is how D42 regresses unnoticed, and it does not fail
@@ -39,7 +39,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-const ROOTS = ['camstack/embed/src/pages', 'camstack/embed/src/components']
+const ROOTS = ['viewer/embed/src/pages', 'viewer/embed/src/components']
 
 /** Module names of the removed client recorded engine — must never return. */
 const FORBIDDEN = [
