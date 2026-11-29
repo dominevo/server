@@ -84,6 +84,10 @@ interface Slot {
   listening: boolean
   /** True while we are closing the subscription ourselves (stop / node gone). */
   dropping: boolean
+  /** The first contact attempt after boot has ended, with any outcome. */
+  resolved: boolean
+  /** The one immediate (no backoff) reconnect owed to a boot-time miss was spent. */
+  bootRetrySpent: boolean
 }
 
 /**
@@ -112,6 +116,18 @@ export class MatterSubscriptionSupervisor {
   /** How many times `subscribe` has been entered for a node (tests). */
   subscribeAttempts(nodeId: string): number {
     return this.#slots.get(nodeId)?.generation ?? 0
+  }
+
+  /** True once the first contact attempt of a node has ended (any outcome); before that its presence is unknown. */
+  firstAttemptResolved(nodeId: string): boolean {
+    return this.#slots.get(nodeId)?.resolved === true
+  }
+
+  /** Mark the first attempt ended and tell the owner the node's real presence, once. */
+  #resolveFirst(slot: Slot, online: boolean): void {
+    if (slot.resolved) return
+    slot.resolved = true
+    this.#onPresence(slot.peer.nodeId, online)
   }
 
   phase(nodeId: string): SubscriptionPhase | null {
@@ -203,7 +219,8 @@ export class MatterSubscriptionSupervisor {
       const current = this.#slots.get(peer.nodeId)
       if (current === undefined || current.generation !== generation || this.#stopped) return
       current.phase = 'subscribe-failed'
-      this.#schedule(peer.nodeId)
+      this.#resolveFirst(current, peer.online())
+      this.#schedule(peer.nodeId, reason === 'boot')
       return
     }
     slot.opening = false
@@ -222,12 +239,14 @@ export class MatterSubscriptionSupervisor {
         { attempt: slot.attempt, outcome: 'still-offline' },
         this.#perAttempt(slot),
       )
-      this.#schedule(peer.nodeId)
+      this.#resolveFirst(slot, false)
+      this.#schedule(peer.nodeId, reason === 'boot')
       return
     }
     slot.phase = 'subscribed'
     slot.attempt = 0
     this.#log(peer.nodeId, 'subscribed')
+    this.#resolveFirst(slot, true)
   }
 
   #handlers(): MatterSubscriptionHandlers {
@@ -269,6 +288,7 @@ export class MatterSubscriptionSupervisor {
       slot.phase = 'subscribed'
       slot.attempt = 0
       this.#log(peer.nodeId, 'subscribed', { outcome: 'kept-sustained' })
+      this.#resolveFirst(slot, true)
       await this.#refreshAfterReturn(peer)
       return true
     }
@@ -336,15 +356,21 @@ export class MatterSubscriptionSupervisor {
     }
   }
 
-  #schedule(nodeId: string): void {
+  /**
+   * Arm the next retry. `bootMiss`: the node did not answer the boot attempt; its first
+   * reconnect runs now (once per slot) instead of after the 15 s backoff, which stays for
+   * every later retry.
+   */
+  #schedule(nodeId: string, bootMiss = false): void {
     const slot = this.#slots.get(nodeId)
     if (slot === undefined || this.#stopped) return
     if (slot.timer !== null) clearTimeout(slot.timer)
-    const delay = Math.min(
-      SUBSCRIPTION_BACKOFF_MAX_MS,
-      SUBSCRIPTION_BACKOFF_INITIAL_MS * 2 ** slot.attempt,
-    )
-    slot.attempt += 1
+    const immediate = bootMiss && !slot.bootRetrySpent
+    if (immediate) slot.bootRetrySpent = true
+    const delay = immediate
+      ? 0
+      : Math.min(SUBSCRIPTION_BACKOFF_MAX_MS, SUBSCRIPTION_BACKOFF_INITIAL_MS * 2 ** slot.attempt)
+    if (!immediate) slot.attempt += 1
     if (slot.phase !== 'offline') slot.phase = 'backing-off'
     this.#log(nodeId, 'backing-off', { delayMs: delay, attempt: slot.attempt }, false)
     slot.timer = setTimeout(() => {
@@ -416,6 +442,8 @@ export class MatterSubscriptionSupervisor {
       opening: false,
       listening: false,
       dropping: false,
+      resolved: false,
+      bootRetrySpent: false,
     }
   }
 

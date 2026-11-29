@@ -36,7 +36,12 @@ export type AttributeReportListener = (brokerId: string, report: MatterAttribute
 export type EventListener = (brokerId: string, event: MatterEventReport) => void
 
 /** A subscriber to a node's reachability, fired on every inventory publish. */
-export type NodePresenceListener = (brokerId: string, nodeId: string, online: boolean) => void
+/** `online` null = the first contact attempt has not ended yet: unknown, not offline. */
+export type NodePresenceListener = (
+  brokerId: string,
+  nodeId: string,
+  online: boolean | null,
+) => void
 
 export class MatterNodeResolver {
   /** Latest node inventory per broker. */

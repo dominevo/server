@@ -1910,13 +1910,22 @@
         "notFound": "Nessun dispositivo Matter con quel codice trovato sulla rete.",
         "wrongCode": "Il codice di abbinamento è stato rifiutato.",
         "invalid": "Inserisci un codice manuale di 11 o 21 cifre, oppure un codice che inizia con MT:.",
-        "unknown": "Abbinamento non riuscito."
+        "unknown": "Abbinamento non riuscito.",
+        "alreadyCommissioned": "Questo dispositivo è già abbinato a un'altra fabric. Reimpostalo o condividilo di nuovo da quel controller.",
+        "fabricFull": "Il dispositivo non può unirsi a un'altra fabric: la sua tabella è piena.",
+        "interviewTimeout": "Il dispositivo è entrato ma non ha comunicato le sue funzioni in tempo. Riprova.",
+        "adoptionFailed": "Il dispositivo è stato abbinato ma non è stato possibile aggiungerlo a Dominevo."
       },
       "phase": {
         "discovering": "Ricerca del dispositivo",
         "pase": "Apertura di una sessione sicura",
         "commissioning": "Aggiunta a Dominevo",
-        "done": "Aggiunto"
+        "done": "Aggiunto",
+        "attestation": "Verifica dell'autenticità del dispositivo",
+        "network": "Collegamento del dispositivo alla rete",
+        "case": "Messa in sicurezza della connessione",
+        "interview": "Lettura delle funzioni del dispositivo",
+        "adopting": "Aggiunta a Dominevo"
       },
       "broker": "Fabric Matter",
       "tab": "Codice di abbinamento",

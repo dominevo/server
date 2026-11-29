@@ -37,7 +37,7 @@ function recordedPeer(nodeId: string): {
     },
   }
   const peer: Record<string, unknown> = {
-    id: nodeId,
+    peerAddress: { nodeId },
     lifecycle,
     stateOf: () => ({ autoSubscribe: true }),
     interaction: {
@@ -146,7 +146,6 @@ describe('MatterJsController subscriptions', () => {
     expect(phases.map((phase) => phase.phase)).toEqual([
       CommissionPhase.Discovering,
       CommissionPhase.Pase,
-      CommissionPhase.Commissioning,
       CommissionPhase.Failed,
     ])
     expect(phases.at(-1)?.failure).toBe('code-expired')
@@ -194,22 +193,42 @@ describe('MatterJsController commissioning failures', () => {
     expect(phases.at(-1)?.message).toContain('0x1c')
   })
 
-  it('a committed node whose first subscription fails still ends Done', async () => {
+  it('a committed node whose first subscription fails still finishes its commissioning', async () => {
     const warns: string[] = []
-    const phases: CommissionProgress[] = []
     const recorded = recordedPeer('11')
+    const lock = {
+      number: 1,
+      behaviors: { supported: {} },
+      parts: [],
+      stateOf: (id: string): unknown =>
+        id === 'descriptor' ? { deviceTypeList: [{ deviceType: 10, revision: 1 }] } : {},
+      commandsOf: (): unknown => ({}),
+    }
+    Object.assign(recorded.peer, {
+      number: 0,
+      behaviors: { supported: {} },
+      parts: [lock],
+      commandsOf: (): unknown => ({}),
+      stateOf: (id: string): unknown =>
+        id === 'basicInformation' ? { vendorName: 'Acme', productName: 'Lock' } : {},
+    })
     let committed = false
+    let listCallsAfterCommit = 0
     const controller = new MatterJsController(
       {
         brokerId: 'matter_001',
         dataDir: '/tmp/matter-test',
-        onCommissionProgress: (p) => phases.push(p),
+        interviewTimeoutMs: 500,
+        interviewPollMs: 50,
         openServer: async () => ({
           start: async () => undefined,
           close: async () => undefined,
           listPeers: () => {
-            if (committed) throw new Error('registry busy')
-            return []
+            if (!committed) return []
+            listCallsAfterCommit += 1
+            // The first listing after the commit is the subscription sync: it fails once.
+            if (listCallsAfterCommit === 1) throw new Error('registry busy')
+            return [recorded.peer]
           },
           commission: async () => {
             committed = true
@@ -223,7 +242,6 @@ describe('MatterJsController commissioning failures', () => {
     await expect(controller.commissionNode('34970112332')).resolves.toEqual({
       nodeId: '11',
     })
-    expect(phases.at(-1)?.phase).toBe(CommissionPhase.Done)
     expect(warns.some((m) => m.includes('first subscription failed'))).toBe(true)
   })
 })

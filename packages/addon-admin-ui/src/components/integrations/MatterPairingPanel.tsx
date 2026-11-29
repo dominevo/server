@@ -17,7 +17,7 @@ import {
   useBrokerInstances,
   useBrokerPublish,
 } from '@dominevo/ui-library'
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 
 /** The broker kind this dialog commissions into (this dialog IS the Matter flow). */
 const MATTER_BROKER_KIND = 'matter'
@@ -29,9 +29,32 @@ const MATTER_BROKER_KIND = 'matter'
  */
 const MATTER_BROKER_ADDON_ID = 'matter-broker'
 
-const PHASES = ['discovering', 'pase', 'commissioning', 'done'] as const
+/** The real steps of one add flow, in order; the node is adopted by the last working step. */
+const PHASES = [
+  'discovering',
+  'pase',
+  'attestation',
+  'network',
+  'case',
+  'interview',
+  'adopting',
+  'done',
+] as const
 
-type Phase = (typeof PHASES)[number] | 'failed' | 'idle'
+type StepPhase = (typeof PHASES)[number]
+
+const PHASE_DEFAULTS: Readonly<Record<StepPhase, string>> = {
+  discovering: 'Looking for the device',
+  pase: 'Opening a secure session',
+  attestation: 'Checking the device is genuine',
+  network: 'Joining the device to the network',
+  case: 'Securing the connection',
+  interview: 'Reading what the device can do',
+  adopting: 'Adding it to Dominevo',
+  done: 'Added',
+}
+
+type Phase = StepPhase | 'commissioning' | 'failed' | 'idle'
 
 interface CommissionView {
   readonly phase: Phase
@@ -48,7 +71,6 @@ interface MatterPairingPanelProps {
   /** The Matter fabric this integration is linked to; null when the link is not set. */
   readonly brokerId: string | null
   readonly onClose: () => void
-  readonly onCommissioned: () => void
 }
 
 function isCommissionView(value: unknown): value is CommissionView {
@@ -82,17 +104,38 @@ function failureCopy(failure: string | null, message: string | null): FailureCop
       defaultValue: 'Enter an 11-digit or 21-digit manual code, or a code that starts with MT:.',
     }
   }
+  if (failure === 'already-commissioned') {
+    return {
+      key: 'integrations.addMatter.failure.alreadyCommissioned',
+      defaultValue:
+        'This device is already commissioned to another fabric. Reset it or share it again from that controller.',
+    }
+  }
+  if (failure === 'fabric-full') {
+    return {
+      key: 'integrations.addMatter.failure.fabricFull',
+      defaultValue: 'The device cannot join another fabric: its fabric table is full.',
+    }
+  }
+  if (failure === 'interview-timeout') {
+    return {
+      key: 'integrations.addMatter.failure.interviewTimeout',
+      defaultValue: 'The device joined but did not report what it can do in time. Try again.',
+    }
+  }
+  if (failure === 'adoption-failed') {
+    return {
+      key: 'integrations.addMatter.failure.adoptionFailed',
+      defaultValue: 'The device was commissioned but could not be added to Dominevo.',
+    }
+  }
   return {
     key: 'integrations.addMatter.failure.unknown',
     defaultValue: message ?? 'Commissioning failed.',
   }
 }
 
-export function MatterPairingPanel({
-  brokerId,
-  onClose,
-  onCommissioned,
-}: MatterPairingPanelProps): ReactElement {
+export function MatterPairingPanel({ brokerId, onClose }: MatterPairingPanelProps): ReactElement {
   const { t } = useTranslation()
   // The fabric is the integration's own (its `brokerId`): never picked, never created here.
   const brokers = useBrokerInstances({ kind: MATTER_BROKER_KIND })
@@ -105,8 +148,7 @@ export function MatterPairingPanel({
     failure: null,
     message: null,
   })
-  const busy =
-    view.phase === 'discovering' || view.phase === 'pase' || view.phase === 'commissioning'
+  const busy = view.phase !== 'idle' && view.phase !== 'failed' && view.phase !== 'done'
   const progress = useBrokerGetState(
     {
       addonId: MATTER_BROKER_ADDON_ID,
@@ -207,25 +249,23 @@ export function MatterPairingPanel({
               defaultValue: 'Commissioning progress',
             })}
           >
-            {PHASES.map((phase) => {
+            {PHASES.map((phase, index) => {
               const current = view.phase === phase
+              const at = view.phase === 'commissioning' ? 'pase' : view.phase
+              const reached = at === 'idle' || at === 'failed' ? -1 : PHASES.indexOf(at)
+              const passed = reached > index
               return (
                 <li
                   key={phase}
-                  className={`text-xs ${current ? 'text-foreground font-medium' : 'text-foreground-subtle'}`}
+                  className={`text-xs ${current ? 'text-foreground font-medium' : passed ? 'text-foreground-muted' : 'text-foreground-subtle'}`}
                 >
                   {current && busy ? (
                     <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
+                  ) : passed || current ? (
+                    <Check className="mr-1 inline h-3 w-3 text-success" />
                   ) : null}
                   {t(`integrations.addMatter.phase.${phase}`, {
-                    defaultValue:
-                      phase === 'discovering'
-                        ? 'Discovering'
-                        : phase === 'pase'
-                          ? 'PASE'
-                          : phase === 'commissioning'
-                            ? 'Commissioning'
-                            : 'Done',
+                    defaultValue: PHASE_DEFAULTS[phase],
                   })}
                 </li>
               )
@@ -238,13 +278,7 @@ export function MatterPairingPanel({
         <Button variant="ghost" size="sm" onClick={onClose}>
           {t('common.close', { defaultValue: 'Close' })}
         </Button>
-        {view.phase === 'done' ? (
-          <Button size="sm" onClick={onCommissioned}>
-            {t('integrations.adoptDevices', {
-              defaultValue: 'Adopt devices',
-            })}
-          </Button>
-        ) : (
+        {view.phase === 'done' ? null : (
           <Button
             size="sm"
             disabled={busy || noBroker || own === null || ownDown || code.trim().length === 0}

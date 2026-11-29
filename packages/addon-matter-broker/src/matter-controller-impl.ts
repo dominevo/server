@@ -20,6 +20,8 @@
 import { join } from 'node:path'
 import { Environment, ServerNode } from '@matter/main'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
+import { describeErrorChain } from './matter-error-chain.js'
+import { progressReportingFlow } from './matter-commissioning-flow.js'
 import {
   MatterControllerNotWiredError,
   type CommissionResult,
@@ -38,6 +40,7 @@ import {
   classifyCommissionError,
   commissionFailureMessage,
   type CommissionProgress,
+  CommissionFailureCode,
   CommissionPhase,
 } from './matter-commission-progress.js'
 import { prepareFabricStorage } from './matter-storage-lock.js'
@@ -59,18 +62,30 @@ export interface MatterFabricServer {
   start(): Promise<void>
   close(): Promise<void>
   listPeers(): Iterable<unknown>
-  commission(input: { readonly pairingCode: string; readonly onPase: () => void }): Promise<unknown>
+  commission(input: {
+    readonly pairingCode: string
+    readonly onPase: () => void
+    /** A real commissioning step the device just entered (attestation, network, CASE). */
+    readonly onStep: (phase: CommissionPhase) => void
+  }): Promise<unknown>
 }
+
+/** How long a commissioned node may take to deliver its first full read. */
+const DEFAULT_INTERVIEW_TIMEOUT_MS = 90_000
+const DEFAULT_INTERVIEW_POLL_MS = 500
 
 export interface MatterJsControllerOptions extends MatterControllerOptions {
   /** Test seam. Production builds a `ServerNode` when this is omitted. */
   readonly openServer?: () => Promise<MatterFabricServer>
+  /** Bound on the interview wait after a node joined the fabric (tests shorten it). */
+  readonly interviewTimeoutMs?: number
+  readonly interviewPollMs?: number
 }
 
 /** The minimal dynamic surface we read off a commissioned peer node. */
 interface PeerNodeView {
   readonly id: string
-  readonly online: boolean
+  readonly online: boolean | null
   readonly label: string
   readonly rootEndpoint: unknown
 }
@@ -92,6 +107,9 @@ export class MatterJsController implements MatterController {
   readonly #subscriptions: MatterSubscriptionSupervisor
 
   #server: MatterFabricServer | null = null
+  /** One commissioning at a time: a second one would race the ghost cleanup. */
+  #commissioning = false
+  #lastStepPhase: CommissionPhase | null = null
   /** Last emitted value per `node:endpoint:cluster:attribute` (change detection). */
   readonly #lastValues: Map<string, unknown> = new Map()
 
@@ -161,53 +179,145 @@ export class MatterJsController implements MatterController {
    */
   async commissionNode(pairingCode: string): Promise<CommissionResult> {
     const server = this.#requireServer('commissionNode')
+    if (this.#commissioning) {
+      const reason = 'another commissioning is already in progress on this fabric'
+      this.#logger.warn('MatterJsController: commissioning refused', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { reason },
+      })
+      throw new MatterCommissioningError(
+        commissionFailureMessage(CommissionFailureCode.Unknown, reason),
+      )
+    }
+    this.#commissioning = true
+    this.#lastStepPhase = null
     this.#progress({ phase: CommissionPhase.Discovering, failure: null, message: null })
-    let committed = false
+    let joinedNodeId: string | null = null
     try {
       const node = await server.commission({
         pairingCode,
-        onPase: () => {
-          this.#progress({ phase: CommissionPhase.Pase, failure: null, message: null })
-          this.#progress({ phase: CommissionPhase.Commissioning, failure: null, message: null })
-        },
+        onPase: () => this.#progress({ phase: CommissionPhase.Pase, failure: null, message: null }),
+        onStep: (phase) => this.#stepProgress(phase),
       })
-      committed = true
       const view = this.#viewPeer(node)
-      this.#logger.info('MatterJsController: node commissioned', {
-        tags: { brokerId: this.#options.brokerId },
-        meta: { nodeId: view?.id ?? '(unknown)' },
-      })
       if (view === null) {
         throw new MatterCommissioningError('commissioned node exposed no operational id')
       }
-      // The node is on the fabric: a failed first subscription or report seed must not
-      // turn a committed commissioning into a failure. The reconcile tick retries both.
+      joinedNodeId = view.id
+      this.#logger.info('MatterJsController: node commissioned', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId: view.id },
+      })
+      this.#progress({ phase: CommissionPhase.Interview, failure: null, message: null })
+      // The node is on the fabric: a failed first subscription must not turn a committed
+      // commissioning into a failure by itself. What decides is the interview below.
       try {
         await this.syncSubscriptions()
-        this.#emitAllReports()
       } catch (err: unknown) {
         this.#logger.warn(
           'MatterJsController: node commissioned but its first subscription failed',
           {
             tags: { brokerId: this.#options.brokerId },
-            meta: { nodeId: view.id, error: errMsg(err) },
+            meta: { nodeId: view.id, error: describeErrorChain(err) },
           },
         )
       }
-      this.#progress({ phase: CommissionPhase.Done, failure: null, message: null })
+      await this.#awaitInterview(view.id)
+      this.#emitAllReports()
       return { nodeId: view.id }
     } catch (err: unknown) {
-      const message = errMsg(err)
-      const reason = committed ? `node was commissioned but ${message}` : message
+      const reason = describeErrorChain(err)
       this.#logger.warn('MatterJsController: commissioning failed', {
         tags: { brokerId: this.#options.brokerId },
-        meta: { error: message, committed },
+        meta: { error: reason, nodeJoined: joinedNodeId !== null },
       })
+      if (joinedNodeId !== null) await this.#withdrawNode(joinedNodeId)
+      await this.#purgeGhostPeers()
       this.#failCommission(reason)
       throw new MatterCommissioningError(
-        commissionFailureMessage(classifyCommissionError(message), reason),
+        commissionFailureMessage(classifyCommissionError(reason), reason),
         { cause: err },
       )
+    } finally {
+      this.#commissioning = false
+    }
+  }
+
+  /**
+   * A node that joined the fabric but never delivered its first read must not linger half
+   * known: take it off the fabric again (best effort) so the operator retries from scratch.
+   */
+  async #withdrawNode(nodeId: string): Promise<void> {
+    const server = this.#server
+    if (server === null) return
+    const peer = this.#rawPeer(server, nodeId)
+    if (peer === null) return
+    try {
+      await this.#decommission(peer)
+      this.#logger.info('MatterJsController: node withdrawn after a failed commissioning', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId },
+      })
+    } catch (err: unknown) {
+      this.#logger.warn(
+        'MatterJsController: could not withdraw the node of a failed commissioning',
+        {
+          tags: { brokerId: this.#options.brokerId },
+          meta: { nodeId, error: describeErrorChain(err) },
+        },
+      )
+    }
+  }
+
+  /**
+   * matter.js creates a client node when a commissionable device is DISCOVERED and culls it
+   * only after a TTL. One without a peer address never joined the fabric: delete it.
+   * Only called while no commissioning is in flight (the guard in `commissionNode`).
+   */
+  async #purgeGhostPeers(): Promise<void> {
+    const server = this.#server
+    if (server === null) return
+    for (const peer of Array.from(server.listPeers())) {
+      if (!isRecord(peer) || peerNodeId(peer) !== null) continue
+      const del = peer['delete']
+      if (typeof del !== 'function') {
+        this.#logger.warn('MatterJsController: ghost peer cannot be deleted (no delete method)', {
+          tags: { brokerId: this.#options.brokerId },
+        })
+        continue
+      }
+      try {
+        await Promise.resolve(Reflect.apply(del, peer, []))
+        this.#logger.info(
+          'MatterJsController: deleted a ghost peer (discovered, never commissioned)',
+          { tags: { brokerId: this.#options.brokerId } },
+        )
+      } catch (err: unknown) {
+        this.#logger.warn('MatterJsController: ghost peer delete failed', {
+          tags: { brokerId: this.#options.brokerId },
+          meta: { error: describeErrorChain(err) },
+        })
+      }
+    }
+  }
+
+  /** Wait until the node's first full read landed: its name and at least one device endpoint. */
+  async #awaitInterview(nodeId: string): Promise<void> {
+    const timeoutMs = this.#options.interviewTimeoutMs ?? DEFAULT_INTERVIEW_TIMEOUT_MS
+    const pollMs = this.#options.interviewPollMs ?? DEFAULT_INTERVIEW_POLL_MS
+    const deadline = Date.now() + timeoutMs
+    for (;;) {
+      const server = this.#server
+      const peer = server === null ? null : this.#rawPeer(server, nodeId)
+      if (isRecord(peer) && isInterviewed(peer)) return
+      if (this.#server === null) throw new Error('controller stopped during the interview')
+      if (Date.now() >= deadline) {
+        throw new Error(`node ${nodeId} interview did not complete within ${timeoutMs} ms`)
+      }
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, pollMs)
+        if (typeof timer.unref === 'function') timer.unref()
+      })
     }
   }
 
@@ -229,7 +339,13 @@ export class MatterJsController implements MatterController {
     const peers: MatterSubscribablePeer[] = []
     for (const peer of server.listPeers()) {
       const view = this.#viewPeer(peer)
-      if (view === null) continue
+      if (view === null) {
+        this.#logger.debug(
+          'MatterJsController: peer skipped by the subscription sync (no peer address)',
+          { tags: { brokerId: this.#options.brokerId } },
+        )
+        continue
+      }
       const subscribable = subscribableFromPeer(peer, view.id, this.#logger)
       if (subscribable === null) {
         this.#logger.warn('MatterJsController: peer has no attribute subscription', {
@@ -336,9 +452,10 @@ export class MatterJsController implements MatterController {
       start: () => server.start(),
       close: () => server.close(),
       listPeers: () => this.#serverPeers(server),
-      commission: ({ pairingCode, onPase }) =>
+      commission: ({ pairingCode, onPase, onStep }) =>
         server.peers.commission({
           pairingCode,
+          commissioningFlowImpl: progressReportingFlow(onStep),
           // Our supervisor owns the one sustained subscription; the library's own
           // auto-subscribe would open a second CASE session per peer.
           autoSubscribe: false,
@@ -391,6 +508,13 @@ export class MatterJsController implements MatterController {
     return null
   }
 
+  /** A real commissioning step: reported once per phase even when several steps share it. */
+  #stepProgress(phase: CommissionPhase): void {
+    if (this.#lastStepPhase === phase) return
+    this.#lastStepPhase = phase
+    this.#progress({ phase, failure: null, message: null })
+  }
+
   #progress(progress: CommissionProgress): void {
     this.#options.onCommissionProgress?.(progress)
   }
@@ -411,7 +535,7 @@ export class MatterJsController implements MatterController {
     if (id === null) return null
     return {
       id,
-      online: peerOnline(peer),
+      online: peerOnline(peer) ? true : this.#subscriptions.firstAttemptResolved(id) ? false : null,
       label: peerLabel(peer) ?? `Matter node ${id}`,
       rootEndpoint: peer,
     }
@@ -498,7 +622,7 @@ function shallowEqual(a: unknown, b: unknown): boolean {
   return false
 }
 
-/** Read a stable operational node id off a peer (`peerAddress.nodeId`/`id`). */
+/** The operational node id of a peer that joined the fabric (`peerAddress.nodeId`), else null. */
 function peerNodeId(peer: Record<string, unknown>): string | null {
   const addr = peer['peerAddress']
   if (isRecord(addr)) {
@@ -506,9 +630,15 @@ function peerNodeId(peer: Record<string, unknown>): string | null {
     if (typeof nodeId === 'number' || typeof nodeId === 'bigint') return String(nodeId)
     if (typeof nodeId === 'string' && nodeId.length > 0) return nodeId
   }
-  const id = peer['id']
-  if (typeof id === 'string' && id.length > 0) return id
+  // No `id` fallback: a client node matter.js created at discovery has an id ("peer3") but no
+  // peer address, and is not a node of this fabric.
   return null
+}
+
+/** The node answered its interview: BasicInformation is readable and a device endpoint exists. */
+function isInterviewed(peer: Record<string, unknown>): boolean {
+  if (peerLabel(peer) === null) return false
+  return readNodeEndpoints(peer).some((ep) => ep.number !== 0 && ep.deviceTypeIds.length > 0)
 }
 
 /** Liveness from the peer's `lifecycle.isOnline`. */

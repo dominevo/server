@@ -118,7 +118,10 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
         }),
     }
     this.ctx.registerNativeCap(deviceMeshCapability, mesh)
-    this.online = matterNodes.getNode(this.brokerId, this.nodeId)?.online ?? false
+    // Boot presence is the base `device-status` PRESUMPTION (`unknown: true`) until the first
+    // contact attempt ended: a node the controller has not tried yet is not offline (D393).
+    const bootOnline = matterNodes.getNode(this.brokerId, this.nodeId)?.online
+    if (typeof bootOnline === 'boolean') this.online = bootOnline
     matterNodes.bindDevice(this.nodeId, this.id)
     void this.updateSourceInfo({ id: this.nodeId, system: 'matter' })
   }
@@ -127,6 +130,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     await super.onActivate()
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
+      if (online === null) return
       if (this.online !== online) this.markOnline(online)
     })
   }
@@ -148,7 +152,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   override getAccessoryChildren(): AccessoryChildrenAnswer {
     const specs = this.derivedChildren()
     const live = matterNodes.getNode(this.brokerId, this.nodeId)
-    if (live === null || !live.online || live.endpoints.length === 0) {
+    if (live === null || live.online !== true || live.endpoints.length === 0) {
       return accessoryChildrenUnknown('matter node offline or its endpoints not read', specs)
     }
     if (!endpointsEqual(this.config.values.endpoints, mappableEndpoints(live))) {

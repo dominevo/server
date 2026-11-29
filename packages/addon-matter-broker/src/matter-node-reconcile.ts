@@ -246,7 +246,7 @@ export async function reconcileNodeEndpoints(
       const { entries: nextEndpoints, fold } = planEndpoints(node)
       const current = Array.isArray(cfg['endpoints']) ? cfg['endpoints'] : []
       if (endpointsEqual(current, nextEndpoints)) {
-        if (node.online && node.endpoints.length > 0) deps.markEndpointsRead(d.id)
+        if (node.online === true && node.endpoints.length > 0) deps.markEndpointsRead(d.id)
         continue
       }
 

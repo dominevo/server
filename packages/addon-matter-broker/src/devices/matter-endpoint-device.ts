@@ -259,6 +259,8 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     // "locked") is a memory, not a fact, and must not be presented as one.
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
+      // Unknown (first contact still running) changes nothing: the presumption stays.
+      if (online === null) return
       // A reachable node is not a lock reading: while the lock has no
       // LockState, an online event must not end the presumption (an offline
       // event always applies). Returning from offline restores the presumed

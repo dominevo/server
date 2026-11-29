@@ -41,6 +41,7 @@ export type ManagerFactory = (opts: {
   readonly onDisconnected: (id: string) => void
   readonly onNodesChanged: (id: string, nodes: readonly MatterNodeSnapshot[]) => void
   readonly onAttributeReport: (id: string, report: MatterAttributeReport) => void
+  readonly onNodeCommissioned: (id: string, node: MatterNodeSnapshot) => Promise<void>
 }) => ManagerLike
 
 export interface MatterBrokerRegistryDeps {
@@ -49,6 +50,8 @@ export interface MatterBrokerRegistryDeps {
   readonly onBrokerDisconnected?: (brokerId: string) => void
   readonly onNodesChanged?: (brokerId: string, nodes: readonly MatterNodeSnapshot[]) => void
   readonly onAttributeReport?: (brokerId: string, report: MatterAttributeReport) => void
+  /** A node finished its interview and must be adopted; a throw fails the commissioning. */
+  readonly onNodeCommissioned?: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
   readonly makeManager?: ManagerFactory
   /** Controller factory passed through to each manager (tests inject a fake). */
   readonly makeController?: MatterControllerFactory
@@ -70,6 +73,7 @@ export class MatterBrokerRegistry {
   #onBrokerDisconnected: (id: string) => void
   #onNodesChanged: (id: string, nodes: readonly MatterNodeSnapshot[]) => void
   #onAttributeReport: (id: string, report: MatterAttributeReport) => void
+  readonly #onNodeCommissioned: (id: string, node: MatterNodeSnapshot) => Promise<void>
   readonly #makeManager: ManagerFactory
 
   readonly #managers: Map<string, ManagerLike> = new Map()
@@ -82,6 +86,7 @@ export class MatterBrokerRegistry {
     this.#onBrokerDisconnected = deps.onBrokerDisconnected ?? (() => undefined)
     this.#onNodesChanged = deps.onNodesChanged ?? (() => undefined)
     this.#onAttributeReport = deps.onAttributeReport ?? (() => undefined)
+    this.#onNodeCommissioned = deps.onNodeCommissioned ?? (async () => undefined)
     this.#makeManager =
       deps.makeManager ??
       ((opts) =>
@@ -95,6 +100,7 @@ export class MatterBrokerRegistry {
           onDisconnected: opts.onDisconnected,
           onNodesChanged: opts.onNodesChanged,
           onAttributeReport: opts.onAttributeReport,
+          onNodeCommissioned: opts.onNodeCommissioned,
           ...(deps.makeController !== undefined ? { makeController: deps.makeController } : {}),
         }))
   }
@@ -182,6 +188,14 @@ export class MatterBrokerRegistry {
     const mgr = this.#managers.get(id)
     if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${id}"`)
     const current = mgr.getConnection()
+    if (sameConnection(connection, current)) {
+      // The controller already runs with exactly these settings: a restart would only tear
+      // down the CASE sessions it just opened (every runner boot used to start it twice).
+      this.#logger.debug('MatterBrokerRegistry: updateEntry skipped, the connection is unchanged', {
+        tags: { brokerId: id },
+      })
+      return { id, name: mgr.getInfo().name, connection }
+    }
     this.#logger.info('MatterBrokerRegistry: updateEntry restarts the controller', {
       tags: { brokerId: id },
       meta: {
@@ -279,6 +293,8 @@ export class MatterBrokerRegistry {
         this.#onNodesChanged(id, nodes),
       onAttributeReport: (id: string, report: MatterAttributeReport) =>
         this.#onAttributeReport(id, report),
+      onNodeCommissioned: (id: string, node: MatterNodeSnapshot) =>
+        this.#onNodeCommissioned(id, node),
     })
     this.#managers.set(entry.id, mgr)
     await mgr.start()

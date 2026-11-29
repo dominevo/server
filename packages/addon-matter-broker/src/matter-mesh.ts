@@ -308,7 +308,7 @@ export class MatterMeshService {
       return {
         nodeId: snapshot.nodeId,
         label: snapshot.label,
-        online: snapshot.online,
+        online: snapshot.online === true,
         deviceId: this.#nodes.deviceIdFor(snapshot.nodeId),
         facts,
       }

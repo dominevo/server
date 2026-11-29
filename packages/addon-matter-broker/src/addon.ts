@@ -6,6 +6,7 @@ import {
   deviceAdoptionCapability,
   DeviceType,
   errMsg,
+  linkedId,
   linkedIdOf,
   composeInstanceKinds,
   type IIntegrationInstancesProvider,
@@ -125,8 +126,9 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     this.registry = new MatterBrokerRegistry(this.ctx.logger, {
       dataDir: this.ctx.dataDir,
       onBrokerConnected: (brokerId) => {
+        // No broker-wide "online": the controller being up says nothing about any node.
+        // Each node reports its own presence once its first contact attempt ended.
         this.ctx.logger.info('Matter: broker connected', { meta: { brokerId } })
-        this.setBrokerDevicesOnline(brokerId, true)
       },
       onBrokerDisconnected: (brokerId) => {
         this.setBrokerDevicesOnline(brokerId, false)
@@ -137,6 +139,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       onAttributeReport: (brokerId, report) => {
         this.emitAttributeReport(brokerId, report)
       },
+      onNodeCommissioned: (brokerId, node) => this.autoAdoptNode(brokerId, node),
     })
 
     // Wire the outbound command sink to the live controllers (via the registry).
@@ -240,8 +243,16 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       return
     }
     try {
-      if (reg.get(id) !== null) await reg.updateEntry(id, entry.connection)
-      else await reg.createEntry(entry.name, entry.connection, { id })
+      if (reg.get(id) === null) {
+        await reg.createEntry(entry.name, entry.connection, { id })
+      } else if (sameConnection(entry.connection, reg.getConnection(id))) {
+        // Boot: `reapply()` reports every instance as changed right after `restore` started it.
+        this.ctx.logger.debug('matter instance: fabric already running with these settings', {
+          tags: { brokerId: id },
+        })
+      } else {
+        await reg.updateEntry(id, entry.connection)
+      }
     } catch (err) {
       this.ctx.logger.warn('matter instance: could not start the fabric', {
         meta: { brokerId: id, error: errMsg(err) },
@@ -397,6 +408,91 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     })
   }
 
+  // ── adoption: automatic, right after the commissioning interview ───────
+
+  /** Create the node Container from the live snapshot, with its endpoints and children. */
+  private async adoptMatterNode(input: {
+    readonly brokerId: string
+    readonly nodeId: string
+    readonly integrationId: string
+    readonly name: string
+  }): Promise<{ readonly deviceId: number; readonly accessoryDeviceIds: readonly number[] }> {
+    const { brokerId, nodeId, integrationId, name } = input
+    const devices = this.ctx.kernel.devices
+    if (!devices) throw new Error('matter adopt: kernel.devices unavailable')
+    const node = matterNodes.getNode(brokerId, nodeId)
+    const endpoints: MatterEndpointEntry[] = node !== null ? mappableEndpoints(node) : []
+    const config = { brokerId, nodeId, endpoints, system: 'matter', integrationId, name }
+    const stableId = this.generateStableId(DeviceType.Container, config)
+    const device = await devices.create(stableId, MatterNodeDevice, config, null, {
+      type: DeviceType.Container,
+      name,
+      integrationId,
+    })
+    const children = await devices.getChildren(device.id)
+    return { deviceId: device.id, accessoryDeviceIds: children.map((c) => c.id) }
+  }
+
+  /**
+   * A node finished its interview (name and endpoints are real): adopt it under the integration
+   * linked to its fabric. Throws when it cannot, so the commissioning fails with the reason
+   * instead of leaving a commissioned node nobody owns.
+   */
+  private async autoAdoptNode(brokerId: string, node: MatterNodeSnapshot): Promise<void> {
+    const linked = (await this.requireInstances().listResolved()).filter(
+      (entry) => linkedId(entry.body, 'brokerId') === brokerId,
+    )
+    const target = linked[0]
+    if (target === undefined) {
+      this.ctx.logger.warn('matter adopt: no integration is linked to the fabric', {
+        tags: { brokerId },
+        meta: { nodeId: node.nodeId, reason: 'no-integration' },
+      })
+      throw new Error(`no Matter integration is linked to fabric ${brokerId}`)
+    }
+    if (linked.length > 1) {
+      this.ctx.logger.info('matter adopt: several integrations share the fabric, using the first', {
+        tags: { brokerId },
+        meta: { nodeId: node.nodeId, integrationId: target.id, count: linked.length },
+      })
+    }
+    for (const adopted of await this.listAdoptedMatter()) {
+      if (adopted.config['brokerId'] === brokerId && adopted.config['nodeId'] === node.nodeId) {
+        this.ctx.logger.info('matter adopt: node already adopted, nothing to do', {
+          tags: { deviceId: adopted.id },
+          meta: { brokerId, nodeId: node.nodeId },
+        })
+        return
+      }
+    }
+    const name = node.label.length > 0 ? node.label : `Matter node ${node.nodeId}`
+    const { deviceId, accessoryDeviceIds } = await this.adoptMatterNode({
+      brokerId,
+      nodeId: node.nodeId,
+      integrationId: target.id,
+      name,
+    })
+    this.ctx.logger.info('matter adopt: node adopted after its interview', {
+      tags: { deviceId },
+      meta: { brokerId, nodeId: node.nodeId, name, children: accessoryDeviceIds.length },
+    })
+  }
+
+  private async listAdoptedMatter(): Promise<
+    ReadonlyArray<{ readonly id: number; readonly config: Record<string, unknown> }>
+  > {
+    const reg = this.ctx.kernel.deviceRegistry
+    const devices = this.ctx.kernel.devices
+    if (!reg || !devices) return []
+    const out: { id: number; config: Record<string, unknown> }[] = []
+    for (const d of reg.getAllForAddon(this.addonId)) {
+      if (d.parentDeviceId !== null) continue
+      const config = await devices.loadConfig(d.id).catch((): Record<string, unknown> => ({}))
+      out.push({ id: d.id, config })
+    }
+    return out
+  }
+
   // ── device-adoption cap provider ───────────────────────────────────────
 
   private buildAdoptionProvider(): IDeviceAdoptionProvider {
@@ -415,33 +511,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         if (brokerId === undefined) throw new Error(`integration ${id} has no broker`)
         return brokerId
       },
-      listAdoptedMatter: async () => {
-        const reg = this.ctx.kernel.deviceRegistry
-        const devices = this.ctx.kernel.devices
-        if (!reg || !devices) return []
-        const out: { id: number; config: Record<string, unknown> }[] = []
-        for (const d of reg.getAllForAddon(this.addonId)) {
-          if (d.parentDeviceId !== null) continue
-          const config = await devices.loadConfig(d.id).catch((): Record<string, unknown> => ({}))
-          out.push({ id: d.id, config })
-        }
-        return out
-      },
-      adoptNode: async ({ brokerId, nodeId, integrationId, name }) => {
-        const devices = this.ctx.kernel.devices
-        if (!devices) throw new Error('matter adopt: kernel.devices unavailable')
-        const node = matterNodes.getNode(brokerId, nodeId)
-        const endpoints: MatterEndpointEntry[] = node !== null ? mappableEndpoints(node) : []
-        const config = { brokerId, nodeId, endpoints, system: 'matter', integrationId, name }
-        const stableId = this.generateStableId(DeviceType.Container, config)
-        const device = await devices.create(stableId, MatterNodeDevice, config, null, {
-          type: DeviceType.Container,
-          name,
-          integrationId,
-        })
-        const children = await devices.getChildren(device.id)
-        return { deviceId: device.id, accessoryDeviceIds: children.map((c) => c.id) }
-      },
+      listAdoptedMatter: () => this.listAdoptedMatter(),
       removeDevice: async (id) => {
         await this.ctx.kernel.devices?.remove(id)
       },

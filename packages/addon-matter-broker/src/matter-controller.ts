@@ -18,8 +18,12 @@ export interface MatterNodeSnapshot {
   readonly nodeId: string
   /** Vendor / product label when the controller could read Basic Information. */
   readonly label: string
-  /** True when the controller currently has a live subscription to the node. */
-  readonly online: boolean
+  /**
+   * True when the controller has a live session to the node, false when the first
+   * contact attempt ended without one, null while that first attempt is still running
+   * (unknown is not offline: a measurement that has not answered is null, D393).
+   */
+  readonly online: boolean | null
   /** One entry per endpoint with the server cluster ids the endpoint exposes. */
   readonly endpoints: readonly MatterEndpointSnapshot[]
 }

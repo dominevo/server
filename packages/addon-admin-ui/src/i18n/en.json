@@ -1910,13 +1910,22 @@
         "notFound": "No Matter device with that code was found on the network.",
         "wrongCode": "The pairing code was rejected.",
         "invalid": "Enter an 11-digit or 21-digit manual code, or a code that starts with MT:.",
-        "unknown": "Commissioning failed."
+        "unknown": "Commissioning failed.",
+        "alreadyCommissioned": "This device is already commissioned to another fabric. Reset it or share it again from that controller.",
+        "fabricFull": "The device cannot join another fabric: its fabric table is full.",
+        "interviewTimeout": "The device joined but did not report what it can do in time. Try again.",
+        "adoptionFailed": "The device was commissioned but could not be added to Dominevo."
       },
       "phase": {
         "discovering": "Looking for the device",
         "pase": "Opening a secure session",
         "commissioning": "Adding it to Dominevo",
-        "done": "Added"
+        "done": "Added",
+        "attestation": "Checking the device is genuine",
+        "network": "Joining the device to the network",
+        "case": "Securing the connection",
+        "interview": "Reading what the device can do",
+        "adopting": "Adding it to Dominevo"
       },
       "broker": "Matter fabric",
       "tab": "Pairing code",

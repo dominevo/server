@@ -1,0 +1,287 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { IScopedLogger } from '@dominevo/types'
+import { MatterJsController, type MatterFabricServer } from '../matter-controller-impl.js'
+import { CommissionPhase, type CommissionProgress } from '../matter-commission-progress.js'
+
+interface LoggedLine {
+  readonly level: string
+  readonly message: string
+  readonly tags: Record<string, unknown> | undefined
+}
+
+function recordingLogger(lines: LoggedLine[]): IScopedLogger {
+  const push =
+    (level: string) =>
+    (message: string, extras?: { tags?: Record<string, unknown> }): void => {
+      lines.push({ level, message, tags: extras?.tags })
+    }
+  const logger: IScopedLogger = {
+    debug: push('debug'),
+    info: push('info'),
+    warn: push('warn'),
+    error: push('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+function behaviorClass(clusterId: number): unknown {
+  return class {
+    static readonly cluster = { id: clusterId }
+  }
+}
+
+interface FakePeerHandle {
+  readonly peer: Record<string, unknown>
+  readonly deleted: () => number
+  readonly decommissioned: () => number
+  readonly subscribed: () => number
+  /** The interview lands: BasicInformation and the lock endpoint appear. */
+  readonly interview: () => void
+}
+
+/** A commissioned peer; `peerAddress` absent models matter.js's discovery-time client node. */
+function fakePeer(options: {
+  readonly nodeId?: string
+  readonly interviewed: boolean
+  readonly online?: boolean
+}): FakePeerHandle {
+  let interviewed = options.interviewed
+  let deleted = 0
+  let decommissioned = 0
+  let subscribed = 0
+  const lock: unknown = {
+    number: 1,
+    behaviors: { supported: { doorLock: behaviorClass(0x0101) } },
+    parts: [],
+    stateOf: (id: string): unknown =>
+      id === 'descriptor' ? { deviceTypeList: [{ deviceType: 10, revision: 1 }] } : {},
+    commandsOf: (): unknown => ({}),
+  }
+  const peer: Record<string, unknown> = {
+    id: options.nodeId === undefined ? 'peer3' : `peer-${options.nodeId}`,
+    ...(options.nodeId !== undefined ? { peerAddress: { nodeId: BigInt(options.nodeId) } } : {}),
+    number: 0,
+    lifecycle: {
+      isOnline: options.online ?? true,
+      online: { on: () => undefined, off: () => undefined },
+      offline: { on: () => undefined, off: () => undefined },
+    },
+    behaviors: { supported: {} },
+    get parts(): unknown[] {
+      return interviewed ? [lock] : []
+    },
+    stateOf: (id: string): unknown => {
+      if (id === 'basicInformation') {
+        return interviewed ? { vendorName: 'Acme', productName: 'Lock' } : {}
+      }
+      return {}
+    },
+    commandsOf: (): unknown => ({}),
+    interaction: {
+      subscribe: async () => {
+        subscribed += 1
+        return { close: async () => undefined }
+      },
+    },
+    delete: async () => {
+      deleted += 1
+    },
+    decommission: async () => {
+      decommissioned += 1
+    },
+  }
+  return {
+    peer,
+    deleted: () => deleted,
+    decommissioned: () => decommissioned,
+    subscribed: () => subscribed,
+    interview: () => {
+      interviewed = true
+    },
+  }
+}
+
+function controllerFor(
+  peers: unknown[],
+  commission: MatterFabricServer['commission'],
+  extras: {
+    readonly phases?: CommissionProgress[]
+    readonly lines?: LoggedLine[]
+    readonly interviewTimeoutMs?: number
+  } = {},
+): MatterJsController {
+  return new MatterJsController(
+    {
+      brokerId: 'matter_001',
+      dataDir: '/tmp/matter-test',
+      interviewTimeoutMs: extras.interviewTimeoutMs ?? 5_000,
+      interviewPollMs: 100,
+      ...(extras.phases !== undefined
+        ? { onCommissionProgress: (p: CommissionProgress) => extras.phases?.push(p) }
+        : {}),
+      openServer: async () => ({
+        start: async () => undefined,
+        close: async () => undefined,
+        listPeers: () => peers,
+        commission,
+      }),
+    },
+    recordingLogger(extras.lines ?? []),
+  )
+}
+
+describe('ghost peers (a client node created at discovery, never commissioned)', () => {
+  it('listNodes and syncSubscriptions skip a peer without a peer address', async () => {
+    const ghost = fakePeer({ interviewed: false })
+    const real = fakePeer({ nodeId: '7', interviewed: true })
+    const controller = controllerFor([ghost.peer, real.peer], async () => real.peer)
+    await controller.start()
+    const nodes = await controller.listNodes()
+    expect(nodes.map((n) => n.nodeId)).toEqual(['7'])
+    expect(ghost.subscribed()).toBe(0)
+    expect(real.subscribed()).toBe(1)
+    await controller.stop()
+  })
+
+  it('a failed commissioning deletes every ghost and keeps the real peers', async () => {
+    const ghost = fakePeer({ interviewed: false })
+    const ghostTwo = fakePeer({ interviewed: false })
+    const real = fakePeer({ nodeId: '7', interviewed: true })
+    const lines: LoggedLine[] = []
+    const controller = controllerFor(
+      [ghost.peer, real.peer, ghostTwo.peer],
+      async () => {
+        throw new Error('Node ID 1 is already commissioned and can not be reused')
+      },
+      { lines },
+    )
+    await controller.start()
+    await expect(controller.commissionNode('34970112332')).rejects.toThrow()
+    expect([ghost.deleted(), ghostTwo.deleted(), real.deleted()]).toEqual([1, 1, 0])
+    expect(lines.some((l) => l.message.includes('ghost'))).toBe(true)
+    await controller.stop()
+  })
+})
+
+describe('commission failures carry the reason', () => {
+  const cases: ReadonlyArray<readonly [string, string, string]> = [
+    ['Node ID 1 is already commissioned and can not be reused', 'already-commissioned', 'already'],
+    ['Commissioned fabrics (5) exceed supported fabrics (5)', 'fabric-full', 'fabrics'],
+    ['Incorrect key confirmation', 'wrong-code', 'key confirmation'],
+  ]
+  for (const [raw, code, phrase] of cases) {
+    it(`names "${raw}"`, async () => {
+      const phases: CommissionProgress[] = []
+      const lines: LoggedLine[] = []
+      const controller = controllerFor(
+        [],
+        async () => {
+          throw new Error('Operation aborted', { cause: new Error(raw) })
+        },
+        { phases, lines },
+      )
+      await controller.start()
+      await expect(controller.commissionNode('34970112332')).rejects.toThrow(
+        new RegExp(`matter-commission:${code}:.*${phrase}`, 'i'),
+      )
+      expect(phases.at(-1)?.failure).toBe(code)
+      expect(phases.at(-1)?.message).toMatch(new RegExp(phrase, 'i'))
+      const warn = lines.find((l) => l.message === 'MatterJsController: commissioning failed')
+      expect(warn).toBeDefined()
+      await controller.stop()
+    })
+  }
+})
+
+describe('commissioning waits for the interview', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('resolves only after the node exposes its name and endpoints, through the real steps', async () => {
+    vi.useFakeTimers()
+    const node = fakePeer({ nodeId: '7', interviewed: false })
+    const phases: CommissionProgress[] = []
+    const controller = controllerFor(
+      [node.peer],
+      async ({ onPase, onStep }) => {
+        onPase()
+        onStep(CommissionPhase.Attestation)
+        onStep(CommissionPhase.Network)
+        onStep(CommissionPhase.Case)
+        return node.peer
+      },
+      { phases },
+    )
+    await controller.start()
+    let settled = false
+    const result = controller.commissionNode('34970112332').then((r) => {
+      settled = true
+      return r
+    })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(settled).toBe(false)
+    expect(phases.at(-1)?.phase).toBe(CommissionPhase.Interview)
+    node.interview()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(await result).toEqual({ nodeId: '7' })
+    const snapshot = await controller.getNode('7')
+    expect(snapshot?.label).toBe('Acme Lock')
+    expect(snapshot?.endpoints.some((e) => e.endpointId === 1)).toBe(true)
+    expect(phases.map((p) => p.phase)).toEqual([
+      CommissionPhase.Discovering,
+      CommissionPhase.Pase,
+      CommissionPhase.Attestation,
+      CommissionPhase.Network,
+      CommissionPhase.Case,
+      CommissionPhase.Interview,
+    ])
+    await controller.stop()
+  })
+
+  it('an interview that never lands fails, names why and does not leave the node behind', async () => {
+    vi.useFakeTimers()
+    const node = fakePeer({ nodeId: '7', interviewed: false })
+    const phases: CommissionProgress[] = []
+    const controller = controllerFor([node.peer], async () => node.peer, {
+      phases,
+      interviewTimeoutMs: 2_000,
+    })
+    await controller.start()
+    const outcome = controller.commissionNode('34970112332').then(
+      () => 'resolved',
+      (err: unknown) => (err instanceof Error ? err.message : 'other'),
+    )
+    await vi.advanceTimersByTimeAsync(2_500)
+    expect(await outcome).toMatch(/interview/)
+    expect(node.decommissioned()).toBe(1)
+    expect(phases.at(-1)?.phase).toBe(CommissionPhase.Failed)
+    await controller.stop()
+  })
+})
+
+describe('node presence at boot', () => {
+  it('is unknown (null) until the first contact attempt ended', async () => {
+    const hanging = fakePeer({ nodeId: '7', interviewed: true, online: false })
+    const interaction = hanging.peer['interaction']
+    if (typeof interaction !== 'object' || interaction === null) throw new Error('fixture')
+    Reflect.set(interaction, 'subscribe', () => new Promise<never>(() => undefined))
+    const controller = controllerFor([hanging.peer], async () => hanging.peer)
+    void controller.start()
+    await vi.waitFor(async () => {
+      const nodes = await controller.listNodes()
+      expect(nodes.map((n) => n.online)).toEqual([null])
+    })
+  })
+
+  it('is false once the first attempt ended without a session', async () => {
+    const down = fakePeer({ nodeId: '7', interviewed: true, online: false })
+    const controller = controllerFor([down.peer], async () => down.peer)
+    await controller.start()
+    const nodes = await controller.listNodes()
+    expect(nodes.map((n) => n.online)).toEqual([false])
+    await controller.stop()
+  })
+})

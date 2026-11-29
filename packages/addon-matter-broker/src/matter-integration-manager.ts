@@ -12,7 +12,13 @@ import {
 import { MatterJsController } from './matter-controller-impl.js'
 import { matterNodes } from './matter-gateway.js'
 import type { MatterConnection } from './config.js'
-import { IDLE_COMMISSION_PROGRESS, type CommissionProgress } from './matter-commission-progress.js'
+import {
+  CommissionFailureCode,
+  CommissionPhase,
+  IDLE_COMMISSION_PROGRESS,
+  commissionFailureMessage,
+  type CommissionProgress,
+} from './matter-commission-progress.js'
 
 /** Status of a single Matter fabric connection. */
 export type MatterBrokerStatus = 'connected' | 'disconnected' | 'connecting' | 'error'
@@ -44,6 +50,11 @@ export interface MatterIntegrationManagerOptions {
   readonly onNodesChanged: (brokerId: string, nodes: readonly MatterNodeSnapshot[]) => void
   /** Fired on every attribute report so the addon can fan it to children. */
   readonly onAttributeReport: (brokerId: string, report: MatterAttributeReport) => void
+  /**
+   * A node finished its interview: the addon adopts it (name and entities are real by now).
+   * A throw fails the commissioning and the node is taken off the fabric again.
+   */
+  readonly onNodeCommissioned?: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
   /** Factory seam for testing. */
   readonly makeController?: MatterControllerFactory
 }
@@ -68,6 +79,7 @@ export class MatterIntegrationManager {
   readonly #onDisconnected: (brokerId: string) => void
   readonly #onNodesChanged: (brokerId: string, nodes: readonly MatterNodeSnapshot[]) => void
   readonly #onAttributeReport: (brokerId: string, report: MatterAttributeReport) => void
+  readonly #onNodeCommissioned: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
   readonly #makeController: MatterControllerFactory
 
   #controller: MatterController | null = null
@@ -90,6 +102,7 @@ export class MatterIntegrationManager {
     this.#onDisconnected = options.onDisconnected
     this.#onNodesChanged = options.onNodesChanged
     this.#onAttributeReport = options.onAttributeReport
+    this.#onNodeCommissioned = options.onNodeCommissioned ?? (async () => undefined)
     this.#makeController =
       options.makeController ??
       ((opts) =>
@@ -134,18 +147,61 @@ export class MatterIntegrationManager {
     }
   }
 
-  /** Commission a node, then reconcile the inventory. */
+  /**
+   * Commission a node and adopt it: the controller returns once the interview landed, the
+   * reconcile publishes the real endpoints, and the addon adopts the node under its real
+   * name. There is no commissioned-but-not-adopted resting state: an adoption that fails
+   * takes the node off the fabric again and reports why.
+   */
   async commissionNode(pairingCode: string): Promise<CommissionResult> {
+    const controller = this.requireController()
+    let result: CommissionResult
     try {
-      const result = await this.requireController().commissionNode(pairingCode)
-      await this.reconcile()
-      return result
+      result = await controller.commissionNode(pairingCode)
     } catch (err: unknown) {
       this.#logger.warn('MatterIntegrationManager: commissioning failed', {
         tags: { brokerId: this.#id },
         meta: { error: errMsg(err) },
       })
       throw err
+    }
+    try {
+      await this.reconcile()
+      const node = matterNodes.getNode(this.#id, result.nodeId)
+      if (node === null)
+        throw new Error(`node ${result.nodeId} missing from the published inventory`)
+      this.#commission = { phase: CommissionPhase.Adopting, failure: null, message: null }
+      await this.#onNodeCommissioned(this.#id, node)
+      this.#commission = { phase: CommissionPhase.Done, failure: null, message: null }
+      return result
+    } catch (err: unknown) {
+      const reason = errMsg(err)
+      this.#logger.warn('MatterIntegrationManager: adoption after commissioning failed', {
+        tags: { brokerId: this.#id },
+        meta: { nodeId: result.nodeId, error: reason },
+      })
+      try {
+        await controller.removeNode(result.nodeId)
+        await this.reconcile()
+      } catch (removeErr: unknown) {
+        this.#logger.warn(
+          'MatterIntegrationManager: node of a failed adoption stays on the fabric',
+          {
+            tags: { brokerId: this.#id },
+            meta: { nodeId: result.nodeId, error: errMsg(removeErr) },
+          },
+        )
+      }
+      const message = commissionFailureMessage(
+        CommissionFailureCode.AdoptionFailed,
+        `adoption failed: ${reason}`,
+      )
+      this.#commission = {
+        phase: CommissionPhase.Failed,
+        failure: CommissionFailureCode.AdoptionFailed,
+        message,
+      }
+      throw new Error(message, { cause: err })
     }
   }
 

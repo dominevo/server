@@ -53,7 +53,7 @@ vi.mock('@dominevo/ui-library', async () => {
 })
 
 function renderDialog(
-  onCommissioned: () => void = vi.fn(),
+  onClose: () => void = vi.fn(),
   brokerId: string | null = 'matter_001',
 ): ReactElement {
   const client = new QueryClient({
@@ -63,11 +63,7 @@ function renderDialog(
     <QueryClientProvider client={client}>
       <Dialog open>
         <DialogContent>
-          <MatterPairingPanel
-            brokerId={brokerId}
-            onClose={vi.fn()}
-            onCommissioned={onCommissioned}
-          />
+          <MatterPairingPanel brokerId={brokerId} onClose={onClose} />
         </DialogContent>
       </Dialog>
     </QueryClientProvider>
@@ -168,6 +164,10 @@ describe('MatterPairingPanel', () => {
       ['matter-commission:device-not-found: no device', 'No Matter device with that code'],
       ['matter-commission:wrong-code: PASE failed', 'The pairing code was rejected'],
       ['invalid pairing code', 'Enter an 11-digit or 21-digit manual code'],
+      ['matter-commission:already-commissioned: x', 'already commissioned to another fabric'],
+      ['matter-commission:fabric-full: x', 'fabric table is full'],
+      ['matter-commission:interview-timeout: x', 'did not report what it can do'],
+      ['matter-commission:adoption-failed: x', 'could not be added to Dominevo'],
     ]
     for (const [message, expected] of cases) {
       harness.publish.mockImplementation((_input: unknown, options: MutateOptions) => {
@@ -180,24 +180,39 @@ describe('MatterPairingPanel', () => {
     }
   })
 
-  it('shows the phase the broker reports while commissioning', () => {
-    harness.box.state = { phase: 'pase', failure: null, message: null }
+  it('lists the real steps and marks the ones already done', () => {
+    harness.box.state = { phase: 'case', failure: null, message: null }
     harness.publish.mockImplementation(() => undefined)
     render(renderDialog())
     pasteAndSubmit('MT:ABCD')
-    expect(screen.getByText('Opening a secure session')).toBeTruthy()
-    expect(screen.getByText('Looking for the device')).toBeTruthy()
+    for (const step of [
+      'Looking for the device',
+      'Opening a secure session',
+      'Checking the device is genuine',
+      'Joining the device to the network',
+      'Securing the connection',
+      'Reading what the device can do',
+      'Adding it to Dominevo',
+    ]) {
+      expect(screen.getByText(step)).toBeTruthy()
+    }
   })
 
-  it('offers adopt once commissioning finishes', () => {
+  it('ends on Added with no adopt step: the node is already adopted', () => {
     harness.box.state = null
     harness.publish.mockImplementation((_input: unknown, options: MutateOptions) => {
       options.onSuccess?.()
     })
-    const onCommissioned = vi.fn()
-    render(renderDialog(onCommissioned))
+    const onClose = vi.fn()
+    render(renderDialog(onClose))
     pasteAndSubmit('34970112332')
-    fireEvent.click(screen.getByRole('button', { name: 'Adopt devices' }))
-    expect(onCommissioned).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Adopt devices' })).toBeNull()
+    expect(screen.getByText('Added')).toBeTruthy()
+    // The dialog's own corner X is also named Close; the footer button is the last one.
+    const closers = screen.getAllByRole('button', { name: 'Close' })
+    const footerClose = closers[closers.length - 1]
+    if (footerClose === undefined) throw new Error('no Close button')
+    fireEvent.click(footerClose)
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

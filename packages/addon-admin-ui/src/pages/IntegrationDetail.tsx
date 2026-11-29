@@ -700,11 +700,10 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                 pairing: {
                   label: t('integrations.addMatter.tab', 'Pairing code'),
                   networkLabel: t('integrations.addMatter.tabNetwork', 'Paired nodes'),
-                  render: ({ onPaired }) => (
+                  render: () => (
                     <MatterPairingPanel
                       brokerId={ownBrokerId}
                       onClose={() => setShowAddDevice(false)}
-                      onCommissioned={onPaired}
                     />
                   ),
                 },

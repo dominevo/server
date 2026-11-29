@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adding a Matter device is one flow: it shows the real steps, adopts the node automatically with its name and entities after the interview, and failures name the reason; ghost peers are ignored, the controller starts once per boot and nodes boot as unknown instead of offline
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed

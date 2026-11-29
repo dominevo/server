@@ -206,3 +206,26 @@ describe('MatterNodeDevice device-mesh join and remove', () => {
     })
   })
 })
+
+describe('MatterNodeDevice boot presence', () => {
+  afterEach(() => {
+    matterNodes.clear()
+  })
+
+  function statusOf(device: MatterNodeDevice): { online?: boolean; unknown?: true } | undefined {
+    return device.runtimeState.getCapState('device-status')
+  }
+
+  it('keeps the unknown presumption while the node was never contacted (online null)', () => {
+    matterNodes.setNodes('b1', [{ nodeId: '1', label: 'lock', online: null, endpoints: [] }])
+    const device = new MatterNodeDevice(nodeContext(new Map()))
+    expect(statusOf(device)?.unknown).toBe(true)
+  })
+
+  it('writes a real offline once the first attempt ended without a session', () => {
+    matterNodes.setNodes('b1', [{ nodeId: '1', label: 'lock', online: false, endpoints: [] }])
+    const device = new MatterNodeDevice(nodeContext(new Map()))
+    expect(statusOf(device)?.unknown).toBeUndefined()
+    expect(statusOf(device)?.online).toBe(false)
+  })
+})
