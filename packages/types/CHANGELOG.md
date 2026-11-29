@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A single locale registry (en, it) now backs the page and catalog language schemas; user accounts can carry a profile language
+- device-mesh: nodes carry identity and an image reference, availability can be unknown (null), and getNodeDiagnostics can address any node of the mesh by nodeKey
 
 ## [0.1.5] - 2026-11-29
 

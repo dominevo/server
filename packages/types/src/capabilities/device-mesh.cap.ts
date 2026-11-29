@@ -47,7 +47,8 @@ export const MeshNodeSchema = z.object({
   transport: MeshTransportSchema,
   role: MeshRoleSchema,
   power: MeshPowerSchema,
-  online: z.boolean(),
+  /** Whether the node answers; `null` = the provider does not know (never defaulted to online, D393). */
+  online: z.boolean().nullable(),
   /** Signal strength in dBm; `null` = unknown. */
   rssi: z.number().nullable(),
   /** Link quality 0..255 (Thread) or provider scale; `null` = unknown. */
@@ -60,6 +61,24 @@ export const MeshNodeSchema = z.object({
    * topology's own `network`.
    */
   networkId: z.string().nullable().optional(),
+  /** Manufacturer / vendor name as the server's device table knows it; absent / `null` = not reported. */
+  vendor: z.string().nullable().optional(),
+  /** Product model (e.g. `TS011F`); absent / `null` = not reported. */
+  model: z.string().nullable().optional(),
+  /** The device's own model id as it reports it (Zigbee `modelID`); absent / `null` = not reported. */
+  modelId: z.string().nullable().optional(),
+  /** Short product description; absent / `null` = not reported. */
+  description: z.string().nullable().optional(),
+  /** The manufacturer string the device reports about itself; absent / `null` = not reported. */
+  manufacturer: z.string().nullable().optional(),
+  /** Firmware / software build the node reports; absent / `null` = not reported. */
+  firmware: z.string().nullable().optional(),
+  /**
+   * A hub-relative URL of the node's product picture (e.g. `/addon/<id>/<prefix>/<key>.png`),
+   * served by the provider from its own cache with the browser's session cookie; never base64 and
+   * never an external site. `null` / absent = no picture (yet): a download is retried later.
+   */
+  imageRef: z.string().nullable().optional(),
 })
 export type MeshNode = z.infer<typeof MeshNodeSchema>
 
@@ -160,8 +179,19 @@ export const MeshEthernetDiagnosticsSchema = z.object({
   carrierDetect: z.boolean().nullable(),
 })
 
+/** One endpoint of a node and the clusters it serves (`input`) and uses (`output`). */
+export const MeshNodeEndpointSchema = z.object({
+  id: z.string(),
+  inputClusters: z.array(z.string()),
+  outputClusters: z.array(z.string()),
+})
+export type MeshNodeEndpoint = z.infer<typeof MeshNodeEndpointSchema>
+
 export const MeshNodeDiagnosticsSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
+  /** The Dominevo device of the node; `null` for a mesh-only node nobody adopted. */
+  deviceId: z.number().int().nonnegative().nullable(),
+  /** `MeshNode.nodeKey` the answer is about; absent from a provider that does not address nodes. */
+  nodeKey: z.string().min(1).optional(),
   /** Ms epoch of the newest read behind this answer; `null` = never read. */
   readAt: z.number().nullable(),
   vendor: z.string().nullable(),
@@ -178,12 +208,53 @@ export const MeshNodeDiagnosticsSchema = z.object({
   thread: MeshThreadDiagnosticsSchema.nullable(),
   wifi: MeshWifiDiagnosticsSchema.nullable(),
   ethernet: MeshEthernetDiagnosticsSchema.nullable(),
+  /**
+   * The fields below are optional on the wire: a provider that cannot report one leaves it out,
+   * and a reporting provider that does not know a value says `null` (never a default, D393).
+   */
+  /** The node's hardware address (Zigbee `ieee_address`). */
+  address: z.string().nullable().optional(),
+  /** The node's short network address; not stable across rejoins. */
+  networkAddress: z.number().int().nullable().optional(),
+  model: z.string().nullable().optional(),
+  modelId: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  manufacturer: z.string().nullable().optional(),
+  /** Firmware build date code, as the node reports it. */
+  dateCode: z.string().nullable().optional(),
+  power: MeshPowerSchema.nullable().optional(),
+  /** The server's raw power source string (e.g. `Mains (single phase)`). */
+  powerSource: z.string().nullable().optional(),
+  /** Raw interview state (`SUCCESSFUL`, `FAILED`, …) or `completed` / `incomplete` / `interviewing`; `null` = not reported. */
+  interviewState: z.string().nullable().optional(),
+  /** Whether the server has a definition for this model; `null` = not reported. */
+  supported: z.boolean().nullable().optional(),
+  /** Endpoints and their clusters; `null` = the server did not list them, `[]` = none. */
+  endpoints: z.array(MeshNodeEndpointSchema).nullable().optional(),
+  /** Ms epoch of the node's last message; `null` = never seen / not reported. */
+  lastSeenAt: z.number().nullable().optional(),
+  lqi: z.number().nullable().optional(),
+  /** `null` = availability unknown. */
+  online: z.boolean().nullable().optional(),
+  /** Hub-relative picture URL (see `MeshNode.imageRef`). */
+  imageRef: z.string().nullable().optional(),
 })
 export type MeshNodeDiagnostics = z.infer<typeof MeshNodeDiagnosticsSchema>
 
 const DeviceInputSchema = z.object({
   deviceId: z.number().int().nonnegative(),
 })
+
+export const MeshNodeDiagnosticsInputSchema = z.object({
+  /** Any device of the mesh (its gateway / host answers for the whole mesh). */
+  deviceId: z.number().int().nonnegative(),
+  /**
+   * `MeshNode.nodeKey` of the node to describe, adopted or not. Absent = the node of `deviceId`
+   * itself. A key the mesh does not list is refused, never answered with an empty report.
+   */
+  nodeKey: z.string().min(1).optional(),
+})
+export type MeshNodeDiagnosticsInput = z.infer<typeof MeshNodeDiagnosticsInputSchema>
 
 export const MeshReadNowResultSchema = z.object({
   /** False when the read failed; the diagnostics then carry what was known before. */
@@ -308,8 +379,8 @@ export const deviceMeshCapability = {
       auth: 'admin',
       notOperatorFacing: NOT_EXPORTED,
     }),
-    /** One node's own report: identity, uptime, faults, fabrics and its radio's figures. */
-    getNodeDiagnostics: method(DeviceInputSchema, MeshNodeDiagnosticsSchema, {
+    /** One node's own report: identity, uptime, faults, fabrics and its radio's figures; `nodeKey` addresses any node of the mesh. */
+    getNodeDiagnostics: method(MeshNodeDiagnosticsInputSchema, MeshNodeDiagnosticsSchema, {
       auth: 'admin',
       notOperatorFacing: NOT_EXPORTED,
     }),

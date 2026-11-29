@@ -434,7 +434,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.updateRoom": "ONE write to ONE record: rename, restyle, describe, move to a zone. A field left out is kept, null clears it. A rename onto the name another room has is refused (room-name-taken); merge by moving devices instead. No device is rewritten. Unknown id is refused (room-not-found).",
   "deviceMesh.getFeatures": "What this provider supports: join, router join, credential kinds, remove.",
   "deviceMesh.getJoinState": "Whether the mesh accepts new nodes right now, and until when.",
-  "deviceMesh.getNodeDiagnostics": "One node's own report: identity, uptime, faults, fabrics and its radio's figures.",
+  "deviceMesh.getNodeDiagnostics": "One node's own report: identity, uptime, faults, fabrics and its radio's figures; nodeKey addresses any node of the mesh.",
   "deviceMesh.getTopology": "The mesh the device sits in: nodes and the links between them, from what is already held.",
   "deviceMesh.openJoin": "Open (or, with durationS 0, close) the mesh for new nodes. Refused where the provider cannot join.",
   "deviceMesh.readNow": "Read that one node now, battery nodes included (an explicit ask).",

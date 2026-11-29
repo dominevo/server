@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1173 shared schemas.**
+**1175 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4279,9 +4279,15 @@ Enum: `"install-code" \| "pairing-code" \| "aes-key" \| "pskd"`
 - `channel`: `number \| null`
 - `panId`: `number \| null`
 
-### `MeshNodeDiagnosticsSchema`
+### `MeshNodeDiagnosticsInputSchema`
 
 - `deviceId`: `number`
+- `nodeKey?`: `string`
+
+### `MeshNodeDiagnosticsSchema`
+
+- `deviceId`: `number \| null`
+- `nodeKey?`: `string`
 - `readAt`: `number \| null`
 - `vendor`: `string \| null`
 - `product`: `string \| null`
@@ -4295,6 +4301,28 @@ Enum: `"install-code" \| "pairing-code" \| "aes-key" \| "pskd"`
 - `thread`: `{ role: string \| null; rloc16: number \| null; channel: number \| null; panId: number \| null; extPanId: string \| null; partitionId: number \| null; neighbors: ({ extAddress: string; rloc16: number \| null; lqi: number \| null; averageRssi: number \| null; lastRssi: number \| null; ageS: number \| null; isChild: boolean \| null; fullThreadDevice: boolean \| null })[] \| null; routes: ({ extAddress: string; rloc16: number \| null; routerId: number \| null; nextHop: number \| null; pathCost: number \| null; lqiIn: number \| null; lqiOut: number \| null; linkEstablished: boolean \| null })[] \| null } \| null`
 - `wifi`: `{ bssid: string \| null; rssi: number \| null; channel: number \| null; security: string \| null } \| null`
 - `ethernet`: `{ phyRateMbps: number \| null; fullDuplex: boolean \| null; carrierDetect: boolean \| null } \| null`
+- `address?`: `string \| null`
+- `networkAddress?`: `number \| null`
+- `model?`: `string \| null`
+- `modelId?`: `string \| null`
+- `description?`: `string \| null`
+- `manufacturer?`: `string \| null`
+- `dateCode?`: `string \| null`
+- `power?`: `"mains" \| "battery" \| "unknown" \| null`
+- `powerSource?`: `string \| null`
+- `interviewState?`: `string \| null`
+- `supported?`: `boolean \| null`
+- `endpoints?`: `MeshNodeEndpointSchema[] \| null`
+- `lastSeenAt?`: `number \| null`
+- `lqi?`: `number \| null`
+- `online?`: `boolean \| null`
+- `imageRef?`: `string \| null`
+
+### `MeshNodeEndpointSchema`
+
+- `id`: `string`
+- `inputClusters`: `string[]`
+- `outputClusters`: `string[]`
 
 ### `MeshNodeSchema`
 
@@ -4304,11 +4332,18 @@ Enum: `"install-code" \| "pairing-code" \| "aes-key" \| "pskd"`
 - `transport`: `"thread" \| "wifi" \| "ethernet" \| "zigbee" \| "unknown"`
 - `role`: `"border-router" \| "router" \| "end-device" \| "sleepy-end-device" \| "coordinator" \| "unknown"`
 - `power`: `"mains" \| "battery" \| "unknown"`
-- `online`: `boolean`
+- `online`: `boolean \| null`
 - `rssi`: `number \| null`
 - `lqi`: `number \| null`
 - `lastReadAt`: `number \| null`
 - `networkId?`: `string \| null`
+- `vendor?`: `string \| null`
+- `model?`: `string \| null`
+- `modelId?`: `string \| null`
+- `description?`: `string \| null`
+- `manufacturer?`: `string \| null`
+- `firmware?`: `string \| null`
+- `imageRef?`: `string \| null`
 
 ### `MeshPeerSchema`
 

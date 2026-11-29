@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Zigbee mesh nodes now report their vendor, model, firmware, last seen, link quality and a cached product picture, and any node (adopted or not) can be inspected in detail
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed

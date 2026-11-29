@@ -8,6 +8,7 @@ import type {
   IDeviceMeshProvider,
   MeshFeatures,
   MeshJoinState,
+  MeshNodeEndpoint,
   MeshLink,
   MeshNetworkInfo,
   MeshNode,
@@ -21,8 +22,9 @@ import type {
   MeshTopology,
 } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
-import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap } from './z2m-protocol.js'
+import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap, Z2mState } from './z2m-protocol.js'
 import type { Z2mHub } from './z2m-hub.js'
+import { z2mImages, type Z2mImageCache } from './z2m-images.js'
 import { Z2mNetworkMapSchema } from './z2m-protocol.js'
 import {
   joinStateOf,
@@ -31,6 +33,9 @@ import {
   Z2M_CREDENTIAL_KINDS,
   Z2M_PERMIT_JOIN_MAX_S,
 } from './z2m-join.js'
+
+/** The addon whose data plane serves the pictures (`/addon/<id>/…` on the hub). */
+export const Z2M_ADDON_ID = 'provider-zigbee-z2m'
 
 /** A full scan walks every router: it can take minutes on a large network. */
 export const Z2M_MAP_SCAN_TIMEOUT_MS = 180_000
@@ -47,6 +52,23 @@ export interface MeshInputs {
   readonly deviceIdOf: (ieee: string) => number | null
   /** The bridge's own description (`bridge/info`); null until the server has sent it. */
   readonly bridge: Z2mBridgeInfo | null
+  /** The merged last state of a device (every listed device, adopted or not); null = none seen. */
+  readonly stateOf: (ieee: string) => Z2mState | null
+  /** The hub-relative picture URL of a model once cached; null = none yet (a download may start). */
+  readonly imageRef: (model: string | null, icon: string | null) => string | null
+}
+
+/** Ms epoch from a `last_seen` the server published (epoch ms, or an ISO-8601 string); null = unusable. */
+export function lastSeenOf(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null
+  if (typeof value !== 'string') return null
+  const at = Date.parse(value)
+  return Number.isNaN(at) ? null : at
+}
+
+function linkQualityOf(state: Z2mState | null): number | null {
+  const value = state?.['linkquality']
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 function powerOf(device: Z2mDevice | undefined, type: string): MeshPower {
@@ -120,6 +142,8 @@ export function buildTopology(input: MeshInputs): MeshTopology {
     const fromMap = mapNodes.get(ieee)
     const type = device?.type ?? fromMap?.type ?? 'unknown'
     const power = powerOf(device, type)
+    const state = input.stateOf(ieee)
+    const model = device?.definition?.model ?? null
     nodes.push({
       deviceId: input.deviceIdOf(ieee),
       nodeKey: ieee,
@@ -127,10 +151,18 @@ export function buildTopology(input: MeshInputs): MeshTopology {
       transport: 'zigbee',
       role: roleOf(type, power),
       power,
-      online: input.availability(ieee) !== false,
+      online: input.availability(ieee),
       rssi: null,
-      lqi: quality.get(ieee) ?? null,
-      lastReadAt: fromMap !== undefined ? (input.held?.readAt ?? null) : null,
+      // A scanned link wins; without one the device's own last `linkquality` report stands.
+      lqi: quality.get(ieee) ?? linkQualityOf(state),
+      lastReadAt: lastSeenOf(state?.['last_seen']) ?? fromMap?.lastSeen ?? null,
+      vendor: device?.definition?.vendor ?? null,
+      model,
+      modelId: device?.model_id ?? null,
+      description: device?.definition?.description ?? null,
+      manufacturer: device?.manufacturer ?? null,
+      firmware: device?.software_build_id ?? null,
+      imageRef: input.imageRef(model, device?.definition?.icon ?? null),
     })
   }
   for (const [ieee, device] of input.table) push(ieee, device)
@@ -138,29 +170,81 @@ export function buildTopology(input: MeshInputs): MeshTopology {
   return { network: networkOf(input.bridge), readAt: input.held?.readAt ?? null, nodes, links }
 }
 
-/** One node's own report; the radio figures a Zigbee node has no standard way to give stay `null`. */
+/** The mesh does not list this node: a typed refusal, so a UI can tell it from a read failure. */
+export class MeshNodeNotFoundError extends Error {
+  readonly code = 'node-not-found'
+  constructor(readonly nodeKey: string) {
+    super(`${nodeKey} is not a node of this Zigbee2MQTT network`)
+    this.name = 'MeshNodeNotFoundError'
+  }
+}
+
+function interviewOf(device: Z2mDevice | undefined): string | null {
+  if (device === undefined) return null
+  if (device.interview_state != null) return device.interview_state
+  if (device.interviewing === true) return 'interviewing'
+  if (device.interview_completed === undefined) return null
+  return device.interview_completed ? 'completed' : 'incomplete'
+}
+
+function deviceEndpointsOf(device: Z2mDevice | undefined): MeshNodeEndpoint[] | null {
+  if (device?.endpoints == null) return null
+  return Object.entries(device.endpoints).map(([id, ep]) => ({
+    id,
+    inputClusters: ep.clusters?.input ?? [],
+    outputClusters: ep.clusters?.output ?? [],
+  }))
+}
+
+/**
+ * One node's own report, adopted or not: everything comes from `bridge/devices`, the last state
+ * and the held map. The radio figures a Zigbee node has no standard way to give stay `null`.
+ * A node the mesh does not list is refused.
+ */
 export function buildDiagnostics(
   ieee: string,
-  deviceId: number,
+  deviceId: number | null,
   input: MeshInputs,
 ): MeshNodeDiagnostics {
   const device = input.table.get(ieee)
-  const failed = input.held?.map.value.nodes.find((n) => n.ieeeAddr === ieee)?.failed
+  const mapNode = input.held?.map.value.nodes.find((n) => n.ieeeAddr === ieee)
+  if (device === undefined && mapNode === undefined) throw new MeshNodeNotFoundError(ieee)
+  const state = input.stateOf(ieee)
+  const type = device?.type ?? mapNode?.type ?? 'unknown'
+  const power = powerOf(device, type)
+  const model = device?.definition?.model ?? null
   return {
     deviceId,
+    nodeKey: ieee,
     readAt: input.held?.readAt ?? null,
     vendor: device?.definition?.vendor ?? device?.manufacturer ?? null,
-    product: device?.definition?.model ?? device?.model_id ?? null,
+    product: model ?? device?.model_id ?? null,
     hardwareVersion: null,
     softwareVersion: device?.software_build_id ?? null,
     uptimeS: null,
     rebootCount: null,
     bootReason: null,
-    networkFaults: failed ?? null,
+    networkFaults: mapNode?.failed ?? null,
     fabrics: null,
     thread: null,
     wifi: null,
     ethernet: null,
+    address: ieee,
+    networkAddress: device?.network_address ?? mapNode?.networkAddress ?? null,
+    model,
+    modelId: device?.model_id ?? null,
+    description: device?.definition?.description ?? null,
+    manufacturer: device?.manufacturer ?? null,
+    dateCode: device?.date_code ?? null,
+    power,
+    powerSource: device?.power_source ?? null,
+    interviewState: interviewOf(device),
+    supported: device?.supported ?? null,
+    endpoints: deviceEndpointsOf(device),
+    lastSeenAt: lastSeenOf(state?.['last_seen']) ?? mapNode?.lastSeen ?? null,
+    lqi: linkQualityOf(state),
+    online: input.availability(ieee),
+    imageRef: input.imageRef(model, device?.definition?.icon ?? null),
   }
 }
 
@@ -206,7 +290,11 @@ export const Z2M_MESH_FEATURES: MeshFeatures = {
 }
 
 export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
-  const diagnosticsOf = (deviceId: number): MeshNodeDiagnostics => {
+  const diagnosticsOf = (deviceId: number, nodeKey?: string): MeshNodeDiagnostics => {
+    if (nodeKey !== undefined) {
+      const inputs = source.inputs()
+      return buildDiagnostics(nodeKey, inputs.deviceIdOf(nodeKey), inputs)
+    }
     const ieee = source.ieeeOf(deviceId)
     if (ieee === null)
       throw new Error(`device ${deviceId} is not a Zigbee2MQTT node of this network`)
@@ -214,7 +302,7 @@ export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
   }
   return {
     getTopology: async () => buildTopology(source.inputs()),
-    getNodeDiagnostics: async ({ deviceId }) => diagnosticsOf(deviceId),
+    getNodeDiagnostics: async ({ deviceId, nodeKey }) => diagnosticsOf(deviceId, nodeKey),
     readNow: async ({ deviceId }): Promise<MeshReadNowResult> => {
       const before = diagnosticsOf(deviceId)
       try {
@@ -244,6 +332,7 @@ export function meshProviderFor(
   hub: Z2mHub,
   integrationId: string,
   now: () => number = Date.now,
+  images: Z2mImageCache = z2mImages,
 ): IDeviceMeshProvider {
   const source: MeshSource = {
     inputs: () => {
@@ -254,6 +343,8 @@ export function meshProviderFor(
         availability: (ieee) => session?.availabilityOf(ieee) ?? null,
         deviceIdOf: (ieee) => hub.deviceIdOf(integrationId, ieee),
         bridge: session?.bridgeInfo ?? null,
+        stateOf: (ieee) => session?.stateOf(ieee) ?? null,
+        imageRef: (model, icon) => images.refFor(Z2M_ADDON_ID, model, icon),
       }
     },
     ieeeOf: (deviceId) => hub.ieeeOf(integrationId, deviceId),

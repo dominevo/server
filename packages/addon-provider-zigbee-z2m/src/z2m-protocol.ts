@@ -52,6 +52,8 @@ export const Z2mDeviceDefinitionSchema = z.object({
   model: z.string().optional(),
   vendor: z.string().optional(),
   description: z.string().optional(),
+  /** Newer servers publish the picture's URL (or a path under their images folder). */
+  icon: z.string().optional(),
   exposes: z.array(Z2mExposeSchema).default([]),
   supports_ota: z.boolean().optional(),
 })
@@ -63,6 +65,16 @@ export const Z2mDeviceTypeSchema = z.enum([
   'GreenPower',
   'Unknown',
 ])
+
+/** One endpoint of a device: the clusters it serves (`input`) and uses (`output`). */
+export const Z2mEndpointSchema = z.object({
+  clusters: z
+    .object({
+      input: z.array(z.string()).optional(),
+      output: z.array(z.string()).optional(),
+    })
+    .optional(),
+})
 
 /** One entry of `bridge/devices`. The coordinator is listed too. */
 export const Z2mDeviceSchema = z.object({
@@ -78,6 +90,10 @@ export const Z2mDeviceSchema = z.object({
   model_id: z.string().nullish(),
   manufacturer: z.string().nullish(),
   software_build_id: z.string().nullish(),
+  date_code: z.string().nullish(),
+  /** Newer servers: PENDING | IN_PROGRESS | SUCCESSFUL | FAILED. */
+  interview_state: z.string().nullish(),
+  endpoints: z.record(z.string(), Z2mEndpointSchema).nullish(),
   definition: Z2mDeviceDefinitionSchema.nullish(),
 })
 export type Z2mDevice = z.infer<typeof Z2mDeviceSchema>

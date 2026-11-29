@@ -2670,7 +2670,7 @@
 
 ### `device-mesh` → `deviceMesh.*`
 
-- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:288`
+- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:359`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** deviceConfig(widget)
 - **Provider interface:** `IDeviceMeshProvider`
@@ -2679,7 +2679,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getTopology | `deviceMesh.getTopology` | query | admin | `{ deviceId: number }` | `MeshTopologySchema` |
-| getNodeDiagnostics | `deviceMesh.getNodeDiagnostics` | query | admin | `{ deviceId: number }` | `MeshNodeDiagnosticsSchema` |
+| getNodeDiagnostics | `deviceMesh.getNodeDiagnostics` | query | admin | `MeshNodeDiagnosticsInputSchema` | `MeshNodeDiagnosticsSchema` |
 | readNow | `deviceMesh.readNow` | mutation | admin | `{ deviceId: number }` | `{ readOk: boolean; error: string \| null; diagnostics: MeshNodeDiagnosticsSchema }` |
 | refresh | `deviceMesh.refresh` | mutation | admin | `{ deviceId: number }` | `{ readNodes: number; failedNodes: number; skippedNodes: number }` |
 | getFeatures | `deviceMesh.getFeatures` | query | admin | `{ deviceId: number }` | `MeshFeaturesSchema` |

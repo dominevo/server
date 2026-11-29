@@ -37,6 +37,8 @@ import {
   type ProviderZigbeeZ2mConnectionBody,
 } from './provider-zigbee-z2m-instances.js'
 import { type Z2mConnection, type Z2mEndpoint } from './z2m-client.js'
+import { join } from 'node:path'
+import { Z2M_IMAGE_PREFIX, z2mImages } from './z2m-images.js'
 import { Z2M_SYSTEM } from './z2m-device-config.js'
 import { ZigbeeDevice } from './z2m-device.js'
 import { planZ2mDevice, roleForPrimaryCap, type Z2mPlan } from './z2m-exposes.js'
@@ -90,6 +92,25 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     super({})
   }
 
+  /** Device pictures: cached under the data dir, served to the admin UI on this addon's data plane. */
+  private async serveDeviceImages(): Promise<void> {
+    try {
+      z2mImages.configure({
+        dir: join(this.ctx.dataDir, 'device-images'),
+        logger: this.ctx.logger,
+      })
+      await this.ctx.dataPlane?.serve({
+        prefix: Z2M_IMAGE_PREFIX,
+        access: 'authenticated',
+        handler: z2mImages.handler,
+      })
+    } catch (err: unknown) {
+      this.ctx.logger.warn('zigbee2mqtt: device pictures are not available', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
   protected override async onInitialize(): Promise<AddonInitResult<ZigbeeZ2mActions>> {
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
@@ -130,6 +151,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
       },
     )
     void this.reconcile()
+    await this.serveDeviceImages()
     const management = new Z2mManagement(
       z2mHub,
       this.ctx.logger,
