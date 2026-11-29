@@ -271,12 +271,11 @@ export function AppLayout() {
 
   const navButtonCls = (
     active: boolean,
-    size: 'lg' | 'md' = 'md',
     unavailable = false,
     accent: SidebarAccent = 'devices',
   ): string => {
     const padding = compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'
-    const text = size === 'lg' ? 'text-[13px] font-medium' : 'text-[12px]'
+    const text = 'text-[12px]'
     // Active: neutral fill, a thin left bar in the section accent (the icon carries the tint).
     const activeCls = active
       ? `relative bg-surface-hover text-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full ${SIDEBAR_ACCENT_CLASSES[accent].bar}`
@@ -334,7 +333,7 @@ export function AppLayout() {
           navigate(page.path)
           setDrawerOpen(false)
         }}
-        className={navButtonCls(active, 'md', false, accent)}
+        className={navButtonCls(active, false, accent)}
         title={compact ? page.label : undefined}
       >
         <Icon
@@ -370,7 +369,7 @@ export function AppLayout() {
           navigate(item.path)
           setDrawerOpen(false)
         }}
-        className={navButtonCls(active, 'md', unavailable, accent)}
+        className={navButtonCls(active, unavailable, accent)}
         aria-disabled={unavailable || undefined}
         title={
           unavailable

@@ -34,6 +34,7 @@ export function SidebarSectionGroup({
         variant="unstyled"
         aria-expanded={open}
         aria-controls={bodyId}
+        aria-disabled={forcedOpen || undefined}
         onClick={() => {
           if (!forcedOpen) onToggle()
         }}
@@ -54,6 +55,7 @@ export function SidebarSectionGroup({
           className={cn(
             'h-3 w-3 shrink-0 text-foreground-subtle transition-transform',
             !open && '-rotate-90',
+            forcedOpen && 'opacity-30',
           )}
         />
       </Button>
