@@ -154,6 +154,12 @@ provider").
 Track and media complaints (no photo, wrong thumbnail, a track that ended too
 soon) have their own procedure: the `audit-debug-tracks` skill.
 
+## 7b. API traps (silent when missed)
+
+- `integrationInstances.setInstanceEnabled` needs `addonId` in its input as well as `id` and `enabled`, e.g. `{"addonId":"matter-broker","id":"inst-…","enabled":false}`. Without `addonId` the call is routed to the wrong provider and fails with the misleading `storage location '<id>' not found`.
+- `addons.listInstalled` no longer exists; use `addons.listPackages`.
+- After `applyServerUpdate`, `getServerPackageStatus` can still show the old `runningVersion` with `updateState:'staging'` for a while. A retry then answers `already-running`, which means done.
+
 ## 8. Done-gate — paste it before proposing the fix
 
 ```

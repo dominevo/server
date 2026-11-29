@@ -1195,6 +1195,31 @@ In Customize, the off-switch for a stamped feature is `enabled: false` only: the
 
 A pass runs on an identity-link change, when the reconciler is armed, and after any other writer's create or update through the composition API — no timer. A stale `expectedUpdatedAt` re-reads and retries, three attempts per host, then a warn tagged `deviceId`. Because `identity-link.*` events may be dropped, `power-source` also checks the link when it acts: a feature stamped by a link that is not `linked`, is flagged `evidenceGone`, or names another port, is refused as `link-lost` (and a pass of that host is requested); a links read that fails or is `not-loaded` is refused as `link-unknown`.
 
+## Matter and the device mesh: adding and removing nodes
+
+Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/addon-provider-zigbee-z2m`.
+
+**Matter**
+
+- Adding a node is ONE flow: code, then real steps (discovering, pase, attestation, network, case, interview, adopting, done), then automatic adoption after the interview. There is no commissioned-but-unadopted state, and a manual adopt is refused. Progress is the broker's `getState('commission')`, polled by `MatterPairingPanel`.
+- Commissioning uses `autoSubscribe:false` and waits for the priming read. Before that, adoption could take an empty snapshot (`accessories=0`).
+- matter.js creates a ClientNode at commissionable discovery, before PASE, and culls it only after a 15-minute TTL. A peer without `state.commissioning.peerAddress` is NOT a node. Count only peers that have it.
+- A withdrawal is a real decommission. When the device cannot be reached, the broker reports `fabricLeftOnDevice:true`, because the device keeps its fabric slot.
+- A device holds at most 5 fabrics. A full table fails commissioning with `fabric-full`. Each ecosystem takes one (Apple Home, Apple Keychain, Aqara, Home Assistant 0x134B, ours 0xFFF1 "matter.js").
+- Removing a node needs the device reachable; `deviceMesh.removeNode` returns `Operation aborted` otherwise.
+- The controller starts once per boot.
+- Presence boots as unknown (`null`), never as offline.
+- The boot sweep adopts interviewed, unadopted nodes and withdraws only on `unsupported-device`.
+- A Thread device that answers ping6 but ignores every Sigma1 (no Sigma2, no Busy) has a wedged Matter stack, not a radio or route fault. Diagnose it with debug logs: `nodes.setProcessLogLevel` on `hub/matter-broker` set to debug. Those lines reach only the RAM ring `logs.query`; look for `SC/Sigma1 retrans#`. Restore info afterwards.
+
+**Device mesh and Zigbee2MQTT**
+
+- `MeshNode.online` is `boolean | null`. `null` means unknown, never offline.
+- `getNodeDiagnostics({deviceId, nodeKey?})` answers for non-adopted nodes from the Z2M MQTT state already held: the gateway deviceId plus the nodeKey.
+- No Zigbee traffic is sent except by `readNow`.
+- Device pictures are fetched once, from the zigbee2mqtt.io devices path only (no redirects, PNG, at most 512 KiB, at most 400 files, 3 concurrent, 10-minute retry). They are cached in `<dataDir>/device-images` and served at `/addon/provider-zigbee-z2m/z2m-images/<key>.png` (authenticated).
+- Links between nodes come only from a Scan (networkmap) and are held in memory.
+
 ## Reading further
 
 - Aggregation is binding-driven: [D12](../decisions/adr-0012.md)
