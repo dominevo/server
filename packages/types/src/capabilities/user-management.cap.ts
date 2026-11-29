@@ -55,7 +55,11 @@ const OauthSessionSummarySchema = z.object({
   instanceId: z.string().nullable().optional(),
   scopes: z.array(TokenScopeSchema),
   createdAt: z.number(),
-  lastUsedAt: z.number(),
+  /** The last real use of an access token of this link; `null` = never used. A refresh is not a use. */
+  lastUsedAt: z.number().nullable(),
+  lastUsedFrom: z.string().nullable(),
+  lastUsedClient: z.string().nullable(),
+  useCount: z.number().int().nonnegative(),
   revokedAt: z.number().nullable(),
 })
 

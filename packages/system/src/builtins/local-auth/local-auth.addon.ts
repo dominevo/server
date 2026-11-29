@@ -38,6 +38,7 @@ import { assertPersonScopes } from './person-scopes.js'
 import { JwtSigningKeyKeeper } from './jwt-signing-key-keeper.js'
 import { ExternalIdentityManager } from '../../auth/external-identity-manager.js'
 import { AuthAuditLog } from '../../auth/auth-audit-log.js'
+import { getCredentialUsageRecorder } from '../../auth/credential-usage-recorder.js'
 import { LoginSessionManager } from '../../auth/login-session-manager.js'
 import { TotpManager } from '../../auth/totp-manager.js'
 import { UserManager, type UserRecord } from '../../auth/user-manager.js'
@@ -100,6 +101,7 @@ export class LocalAuthAddon extends BaseAddon {
   private externalIdentities: ExternalIdentityManager | null = null
   private signingKeyKeeper: JwtSigningKeyKeeper | null = null
   private loginSessions: LoginSessionManager | null = null
+  private usageUnbinds: (() => void)[] = []
   private auditLog: AuthAuditLog | null = null
   private deviceCredentials: DeviceCredentialManager | null = null
   private deviceCa: DeviceCaStore | null = null
@@ -180,6 +182,7 @@ export class LocalAuthAddon extends BaseAddon {
         { authAuditKind: authStores.authAudit, legacyStore: store },
         this.ctx.logger,
       )
+      this.bindCredentialUsage()
       const deviceUsers = this.userManager
       this.deviceCa = new DeviceCaStore({
         secrets: forOwner === null ? null : forOwner('system'),
@@ -456,6 +459,9 @@ export class LocalAuthAddon extends BaseAddon {
           scopes: s.scopes,
           createdAt: s.createdAt,
           lastUsedAt: s.lastUsedAt,
+          lastUsedFrom: s.lastUsedFrom,
+          lastUsedClient: s.lastUsedClient,
+          useCount: s.useCount,
           revokedAt: s.revokedAt,
         }))
       },
@@ -869,7 +875,50 @@ export class LocalAuthAddon extends BaseAddon {
     }
   }
 
+  /**
+   * Wire the credential usage recorder to the rows this addon owns: a login
+   * session's and a linked app's stamp, and the audit row of each activity
+   * window. The hub's token store binds its own sink (`main.ts`).
+   */
+  private bindCredentialUsage(): void {
+    const recorder = getCredentialUsageRecorder()
+    recorder.setLogger(this.ctx.logger)
+    const sessions = this.loginSessions
+    const oauth = this.oauthSessionManager
+    const audit = this.auditLog
+    this.usageUnbinds = [
+      ...(sessions === null
+        ? []
+        : [recorder.bindSink('login-session', (id, stamp) => sessions.applyUsage(id, stamp))]),
+      ...(oauth === null
+        ? []
+        : [recorder.bindSink('oauth-session', (id, stamp) => oauth.applyUsage(id, stamp))]),
+      ...(audit === null
+        ? []
+        : [
+            recorder.bindAudit((event) =>
+              audit.record({
+                action: 'credential-used',
+                credentialId: event.credentialId,
+                ...(event.userId !== undefined ? { userId: event.userId } : {}),
+                ...(event.ip !== undefined ? { ip: event.ip } : {}),
+                detail: {
+                  kind: event.kind,
+                  credentialId: event.credentialId,
+                  client: event.client ?? '',
+                  requests: event.requests,
+                },
+              }),
+            ),
+          ]),
+    ]
+  }
+
   protected async onShutdown(): Promise<void> {
+    // The last stamps of the minute reach their rows before the stores go.
+    await getCredentialUsageRecorder().flush()
+    for (const unbind of this.usageUnbinds) unbind()
+    this.usageUnbinds = []
     // The process slot keeps the last key: an addon restart must not log
     // everyone out for the seconds it takes to come back.
     this.signingKeyKeeper?.stop()

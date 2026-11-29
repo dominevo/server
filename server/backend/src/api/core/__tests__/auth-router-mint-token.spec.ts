@@ -20,6 +20,7 @@
  *   - drop `canTalkOn` in `scopesWithin` → alice mints talk-back.
  */
 import { makeInMemoryRecords, type TokenScope } from '@dominevo/types'
+import { getCredentialUsageRecorder, type UsageAuditEvent } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
 import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { CredentialTokenService } from '../../../core/auth/credential-token.service.js'
@@ -230,24 +231,42 @@ describe('auth.mintToken — one format, permissions as scopes', () => {
     await expect(viaToken.createHandoffCode()).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('SECURITY: every use of a * token is audited, with the path and the client address', async () => {
+  it('SECURITY: every use of a token is recorded with the client address and agent, and the row stamped', async () => {
     const h = await setup()
-    const { token } = await h.root.mintToken({
-      scopes: ['*'],
-      expiresIn: DAY,
-      label: 'ops',
-      reauthToken: await h.proof(),
+    const recorder = getCredentialUsageRecorder()
+    const events: UsageAuditEvent[] = []
+    const unbindAudit = recorder.bindAudit(async (event) => {
+      events.push(event)
     })
-    await h.principalFor(token)
-    await new Promise((r) => setTimeout(r, 0))
-    const used = (await h.root.listAuthAudit()).filter((e) => e.action === 'admin-token-used')
-    expect(used).toHaveLength(1)
-    expect(used[0]).toMatchObject({
-      userId: 'u-root',
-      ip: '192.0.2.20',
-      detail: { name: 'ops', path: '/trpc/system.info' },
-    })
-    expect(JSON.stringify(used)).not.toContain(token)
+    const unbindSink = recorder.bindSink('credential-token', (id, stamp) =>
+      h.tokens.applyUsage(id, stamp),
+    )
+    try {
+      const { token, record } = await h.root.mintToken({
+        scopes: ['*'],
+        expiresIn: DAY,
+        label: 'ops',
+        reauthToken: await h.proof(),
+      })
+      expect((await h.tokens.get(record.id))?.lastUsedAt).toBeNull()
+      await h.principalFor(token)
+      await recorder.flush()
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        kind: 'credential-token',
+        credentialId: record.id,
+        userId: 'u-root',
+        ip: '192.0.2.20',
+      })
+      expect(await h.tokens.get(record.id)).toMatchObject({
+        lastUsedFrom: '192.0.2.20',
+        useCount: 1,
+      })
+      expect(JSON.stringify(events)).not.toContain(token)
+    } finally {
+      unbindAudit()
+      unbindSink()
+    }
   })
 
   it('SECURITY: a revoked jti is refused at once', async () => {
@@ -358,7 +377,7 @@ describe('a share link is a token (D895)', () => {
       scopes: [{ type: 'share-view', grant: GRID }],
       createdAt: expect.any(Number),
       expiresAt: expect.any(Number),
-      lastUsedAt: expect.anything(),
+      lastUsedAt: null, // the usage recorder is not bound here: not stamped
     })
     const moved = await h.aliceLink.extendToken({ id: record.id, expiresIn: 7 * DAY })
     expect(moved.expiresAt ?? 0).toBeGreaterThan(record.expiresAt ?? 0)

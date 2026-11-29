@@ -33,11 +33,13 @@ export const AUTH_AUDIT_COLUMNS: readonly CollectionColumn[] = [
   { name: 'userId', type: 'TEXT' as const },
   { name: 'ip', type: 'TEXT' as const },
   { name: 'detail', type: 'TEXT' as const },
+  { name: 'credentialId', type: 'TEXT' as const },
 ]
 
 export const AUTH_AUDIT_ACTIONS = [
   'second-factor-skipped',
   'admin-token-created',
+  // Historic rows only: a token's use is `credential-used` since the usage recorder.
   'admin-token-used',
   'admin-token-revoked',
   'credentials-revoked',
@@ -49,6 +51,7 @@ export const AUTH_AUDIT_ACTIONS = [
   'device-credential-login-refused',
   'token-minted',
   'token-revoked',
+  'credential-used',
 ] as const
 
 export type AuthAuditAction = (typeof AUTH_AUDIT_ACTIONS)[number]
@@ -59,6 +62,8 @@ export interface AuthAuditEvent {
   readonly userId?: string
   /** The real client address, when there was a request. */
   readonly ip?: string
+  /** The credential the event is about (a session, a token, a link): the per-credential history filters on it. */
+  readonly credentialId?: string
   /** Short, non-secret context: the method, the token's name and prefix, the path. */
   readonly detail?: Readonly<Record<string, string | number | boolean>>
 }
@@ -105,6 +110,7 @@ function parseRecord(data: Record<string, unknown>): AuthAuditRecord | null {
     action: known,
     ...(typeof data['userId'] === 'string' ? { userId: data['userId'] } : {}),
     ...(typeof data['ip'] === 'string' ? { ip: data['ip'] } : {}),
+    ...(typeof data['credentialId'] === 'string' ? { credentialId: data['credentialId'] } : {}),
     ...(detail !== undefined ? { detail } : {}),
   }
 }
@@ -141,10 +147,16 @@ export class AuthAuditLog {
       userId: event.userId ?? null,
       ip: event.ip ?? null,
       detail: event.detail === undefined ? null : JSON.stringify(event.detail),
+      credentialId: event.credentialId ?? null,
     }
     // The log line is the audit's second copy — and the only one if the row fails.
     this.logger?.info(`auth audit: ${event.action}`, {
-      meta: { userId: event.userId, ip: event.ip, ...event.detail },
+      meta: {
+        userId: event.userId,
+        ip: event.ip,
+        credentialId: event.credentialId,
+        ...event.detail,
+      },
     })
     try {
       const kind = this.kind
@@ -154,6 +166,7 @@ export class AuthAuditLog {
           userId: event.userId,
           ip: event.ip,
           detail: row.detail ?? undefined,
+          credentialId: event.credentialId,
         }
         const parsed = localAuthRecordKinds['auth-audit'].schema.safeParse(body)
         if (!parsed.success) throw new Error(parsed.error.message)
@@ -174,20 +187,34 @@ export class AuthAuditLog {
     }
   }
 
-  /** Newest first, at most `limit` (≤ 500), optionally one user's. */
+  /** Newest first, at most `limit` (≤ 500), optionally one user's or one credential's. */
   async list(
-    input: { readonly limit?: number; readonly userId?: string } = {},
+    input: {
+      readonly limit?: number
+      readonly userId?: string
+      readonly credentialId?: string
+    } = {},
   ): Promise<readonly AuthAuditRecord[]> {
     const limit = Math.min(MAX_LIST, Math.max(1, input.limit ?? 100))
     const kind = this.kind
+    const where =
+      input.userId === undefined && input.credentialId === undefined
+        ? undefined
+        : {
+            ...(input.userId !== undefined ? { userId: input.userId } : {}),
+            ...(input.credentialId !== undefined ? { credentialId: input.credentialId } : {}),
+          }
     if (kind !== null) {
-      const page = await kind.query({
-        ...(input.userId !== undefined ? { where: { userId: input.userId } } : {}),
-        order: 'at',
-        desc: true,
-        limit,
-      })
-      return page.records
+      // With a `where` the engine refuses an explicit order (the index's
+      // applies): read the widest page and order newest first here.
+      const page = await kind.query(
+        where !== undefined ? { where, limit: MAX_LIST } : { order: 'at', desc: true, limit },
+      )
+      const ordered =
+        where !== undefined
+          ? page.records.toSorted((a, b) => (b.at ?? 0) - (a.at ?? 0))
+          : page.records
+      return ordered
         .map((row) =>
           parseRecord({
             id: row.id,
@@ -196,13 +223,15 @@ export class AuthAuditLog {
             userId: row.data.userId,
             ip: row.data.ip,
             detail: row.data.detail,
+            credentialId: row.data.credentialId,
           }),
         )
         .filter((r): r is AuthAuditRecord => r !== null)
+        .slice(0, limit)
     }
     const rows = await this.store!.query.query({
       collection: AUTH_AUDIT_COLLECTION,
-      ...(input.userId !== undefined ? { filter: { where: { userId: input.userId } } } : {}),
+      ...(where !== undefined ? { filter: { where } } : {}),
     })
     return rows
       .map((row) => parseRecord(row.data))

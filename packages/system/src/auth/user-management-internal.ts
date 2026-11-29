@@ -119,6 +119,7 @@ export interface AuthAuditInternal {
   list(input?: {
     readonly limit?: number
     readonly userId?: string
+    readonly credentialId?: string
   }): Promise<readonly AuthAuditRecord[]>
 }
 

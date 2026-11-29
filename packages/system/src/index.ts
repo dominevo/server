@@ -85,6 +85,16 @@ export {
   type IssuedDeviceCertificate,
 } from './auth/device-credential-manager.js'
 export { AuthAuditLog } from './auth/auth-audit-log.js'
+export {
+  CredentialUsageRecorder,
+  getCredentialUsageRecorder,
+} from './auth/credential-usage-recorder.js'
+export type {
+  CredentialKind,
+  CredentialUse,
+  UsageAuditEvent,
+  UsageStamp,
+} from './auth/credential-usage-recorder.js'
 export type { AuthAuditAction, AuthAuditEvent, AuthAuditRecord } from './auth/auth-audit-log.js'
 export type { CidrMatcher, ParsedCidr, ParsedCidrList } from './auth/cidr.js'
 export { createCidrMatcher, normalizeIp, parseCidrList, readCidrSetting } from './auth/cidr.js'

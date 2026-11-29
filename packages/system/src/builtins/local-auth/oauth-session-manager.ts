@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto'
 import type { RecordKindHandle, TokenScope } from '@dominevo/types'
+import type { UsageStamp } from '../../auth/credential-usage-recorder.js'
 import { readAllRows } from '../../records/read-all-rows.js'
 import type { OauthSessionBody } from './record-kinds.js'
 import { localAuthRecordKinds } from './record-kinds.js'
@@ -17,7 +18,11 @@ export interface OauthSession {
   readonly instanceId: string | null
   readonly scopes: TokenScope[]
   readonly createdAt: number
-  readonly lastUsedAt: number
+  /** The last REAL use of an access token of this link; `null` = never used. A refresh is not a use. */
+  readonly lastUsedAt: number | null
+  readonly lastUsedFrom: string | null
+  readonly lastUsedClient: string | null
+  readonly useCount: number
   readonly revokedAt: number | null
 }
 
@@ -39,6 +44,9 @@ function sessionToBody(session: OauthSession): OauthSessionBody {
     scopes: session.scopes,
     createdAt: session.createdAt,
     lastUsedAt: session.lastUsedAt,
+    lastUsedFrom: session.lastUsedFrom,
+    lastUsedClient: session.lastUsedClient,
+    useCount: session.useCount,
     revokedAt: session.revokedAt,
   }
 }
@@ -52,7 +60,10 @@ function rowToSession(id: string, body: OauthSessionBody): OauthSession {
     instanceId: body.instanceId ?? null,
     scopes: body.scopes,
     createdAt: body.createdAt,
-    lastUsedAt: body.lastUsedAt,
+    lastUsedAt: body.lastUsedAt ?? null,
+    lastUsedFrom: body.lastUsedFrom ?? null,
+    lastUsedClient: body.lastUsedClient ?? null,
+    useCount: body.useCount ?? 0,
     revokedAt: typeof body.revokedAt === 'number' ? body.revokedAt : null,
   }
 }
@@ -89,7 +100,10 @@ export class OauthSessionManager {
       instanceId: input.instanceId ?? null,
       scopes: input.scopes.map((s) => ({ ...s })),
       createdAt: now,
-      lastUsedAt: now,
+      lastUsedAt: null,
+      lastUsedFrom: null,
+      lastUsedClient: null,
+      useCount: 0,
       revokedAt: null,
     }
     await this.write(session)
@@ -131,13 +145,19 @@ export class OauthSessionManager {
     })
   }
 
-  async touch(id: string): Promise<void> {
-    const existing = await this.getById(id)
+  /**
+   * Write one use stamp (the usage recorder's sink): merged into the row as it
+   * is when the write lands, so a revoke that lands in between stays revoked.
+   * Throws when the write fails, so the recorder retries.
+   */
+  async applyUsage(id: string, stamp: UsageStamp): Promise<void> {
+    const existing = await this.kind.get(id)
     if (existing === null) return
-    const parsed = localAuthRecordKinds['oauth-sessions'].schema.safeParse(
-      sessionToBody({ ...existing, lastUsedAt: Date.now() }),
-    )
-    if (!parsed.success) return
-    await this.kind.put({ id, data: parsed.data })
+    await this.kind.patch(id, {
+      lastUsedAt: Math.max(existing.data.lastUsedAt ?? 0, stamp.lastUsedAt),
+      lastUsedFrom: stamp.lastUsedFrom ?? existing.data.lastUsedFrom ?? null,
+      lastUsedClient: stamp.lastUsedClient ?? existing.data.lastUsedClient ?? null,
+      useCount: (existing.data.useCount ?? 0) + stamp.useCount,
+    })
   }
 }

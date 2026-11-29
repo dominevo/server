@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
+- Credential sessions list last use: address, client and use count (never used reads as never)
 
 ## [0.1.1] - 2026-11-28
 

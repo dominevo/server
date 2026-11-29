@@ -5251,7 +5251,7 @@
 
 ### `user-management` → `userManagement.*`
 
-- **Source:** `packages/types/src/capabilities/user-management.cap.ts:116`
+- **Source:** `packages/types/src/capabilities/user-management.cap.ts:120`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IUserManagementProvider`
@@ -5279,7 +5279,7 @@
 | listExternalIdentities | `userManagement.listExternalIdentities` | query | admin | `{ userId: string }` | `ExternalIdentitySchema[]` |
 | findUserByExternalIdentity | `userManagement.findUserByExternalIdentity` | query | admin | `ExternalIdentityKeySchema` | `{ userId: string; issuer: string } \| null` |
 | unlinkExternalIdentity | `userManagement.unlinkExternalIdentity` | mutation | admin | `{ provider: string; subject: string; userId: string }` | `{ success: boolean }` |
-| listOauthSessions | `userManagement.listOauthSessions` | query | admin | `void` | `({ id: string; userId: string; username: string; integrationId: string; instanceId?: string \| null; scopes: pipe[]; createdAt: number; lastUsedAt: number; revokedAt: number \| null })[]` |
+| listOauthSessions | `userManagement.listOauthSessions` | query | admin | `void` | `({ id: string; userId: string; username: string; integrationId: string; instanceId?: string \| null; scopes: pipe[]; createdAt: number; lastUsedAt: number \| null; lastUsedFrom: string \| null; lastUsedClient: string \| null; useCount: number; revokedAt: number \| null })[]` |
 | revokeOauthSession | `userManagement.revokeOauthSession` | mutation | admin | `{ id: string }` | `{ success: boolean }` |
 
 ### `user-passkeys` → `userPasskeys.*`

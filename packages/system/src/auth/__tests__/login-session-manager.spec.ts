@@ -231,3 +231,78 @@ describe('LoginSessionManager', () => {
     expect(sessions.legacyCutoff('u-2')).toBeGreaterThan(0)
   })
 })
+
+describe('LoginSessionManager — last use', () => {
+  const open = (sessions: LoginSessionManager) =>
+    sessions.create({ userId: 'u-1', lifetimeMs: MONTH, refreshable: true, method: 'password' })
+
+  it('a new session was never used: no last-use time, no count', async () => {
+    const { sessions } = manager()
+    const { session } = await open(sessions)
+    expect(session.lastUsedAt).toBeNull()
+    expect(session.lastUsedFrom).toBeNull()
+    expect(session.useCount).toBe(0)
+  })
+
+  it('a refresh and a renewal are NOT a use', async () => {
+    const { sessions, advance } = manager()
+    const { session, refreshToken } = await open(sessions)
+    advance(1_000)
+    const rotated = await sessions.refresh(refreshToken!, MONTH)
+    expect(rotated.ok && rotated.session.lastUsedAt).toBeNull()
+    advance(1_000)
+    expect((await sessions.extend(session.id, MONTH))?.lastUsedAt).toBeNull()
+  })
+
+  it('a stamp records the last use, address and client, and adds to the count', async () => {
+    const { sessions } = manager()
+    const { session } = await open(sessions)
+    await sessions.applyUsage(session.id, {
+      lastUsedAt: 2_000_000,
+      lastUsedFrom: '203.0.113.9',
+      lastUsedClient: 'Firefox',
+      useCount: 4,
+    })
+    await sessions.applyUsage(session.id, {
+      lastUsedAt: 2_100_000,
+      lastUsedFrom: '203.0.113.9',
+      lastUsedClient: 'Firefox',
+      useCount: 6,
+    })
+    expect(sessions.listForUser('u-1')[0]).toMatchObject({
+      lastUsedAt: 2_100_000,
+      lastUsedFrom: '203.0.113.9',
+      lastUsedClient: 'Firefox',
+      useCount: 10,
+    })
+  })
+
+  it('the stamp reaches the stored row (it survives a restart)', async () => {
+    const { sessions, store } = manager()
+    const { session } = await open(sessions)
+    await sessions.applyUsage(session.id, {
+      lastUsedAt: 2_000_000,
+      lastUsedFrom: '203.0.113.9',
+      lastUsedClient: 'Firefox',
+      useCount: 4,
+    })
+    const reloaded = new LoginSessionManager(store, { now: () => 3_000_000 })
+    await reloaded.load()
+    expect(reloaded.listForUser('u-1')[0]).toMatchObject({
+      useCount: 4,
+      lastUsedFrom: '203.0.113.9',
+    })
+  })
+
+  it('a stamp for a session that is gone is skipped', async () => {
+    const { sessions } = manager()
+    await expect(
+      sessions.applyUsage('nope', {
+        lastUsedAt: 1,
+        lastUsedFrom: null,
+        lastUsedClient: null,
+        useCount: 1,
+      }),
+    ).resolves.toBeUndefined()
+  })
+})

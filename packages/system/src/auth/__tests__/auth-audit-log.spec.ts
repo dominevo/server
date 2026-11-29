@@ -1,7 +1,59 @@
-import type { SettingsStoreClient } from '@dominevo/types'
+import { createRecordsAccess, type SettingsStoreClient } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { makeStore } from '../../builtins/local-auth/__tests__/memory-settings-store.js'
+import {
+  localAuthRecordKinds,
+  localAuthRecordStoresOf,
+} from '../../builtins/local-auth/record-kinds.js'
+import { makeRecordsWorld } from '../../builtins/sqlite-storage/__tests__/support/records-world.js'
 import { AuthAuditLog } from '../auth-audit-log.js'
+
+async function seed(log: AuthAuditLog): Promise<void> {
+  await log.record({
+    action: 'credential-used',
+    userId: 'u-1',
+    credentialId: 'tok-1',
+    detail: { kind: 'credential-token', credentialId: 'tok-1', client: 'curl/8', requests: 0 },
+  })
+  await log.record({ action: 'credential-used', userId: 'u-1', credentialId: 'tok-2' })
+  await log.record({
+    action: 'credential-used',
+    userId: 'u-1',
+    credentialId: 'tok-1',
+    ip: '192.0.2.8',
+  })
+}
+
+describe('AuthAuditLog — per-credential history', () => {
+  it('lists only the rows of the credential asked for, newest first (records kind)', async () => {
+    const world = makeRecordsWorld()
+    await world.provider.init()
+    const records = createRecordsAccess({
+      owner: 'local-auth',
+      transport: world.transportFor('local-auth'),
+      secrets: null,
+    })
+    await records.declare(localAuthRecordKinds)
+    let now = 1
+    const log = new AuthAuditLog(
+      { authAuditKind: localAuthRecordStoresOf(records).authAudit },
+      null,
+      () => now++,
+    )
+    await seed(log)
+    const rows = await log.list({ credentialId: 'tok-1' })
+    expect(rows.map((r) => r.credentialId)).toEqual(['tok-1', 'tok-1'])
+    expect(rows[0]?.ip).toBe('192.0.2.8')
+    expect(rows[1]?.detail).toMatchObject({ client: 'curl/8', requests: 0 })
+  })
+
+  it('lists only the rows of the credential asked for (legacy store)', async () => {
+    const log = new AuthAuditLog(makeStore() as unknown as SettingsStoreClient)
+    await seed(log)
+    const rows = await log.list({ credentialId: 'tok-2' })
+    expect(rows.map((r) => r.credentialId)).toEqual(['tok-2'])
+  })
+})
 
 describe('AuthAuditLog', () => {
   it('records events and lists them newest first, per user', async () => {

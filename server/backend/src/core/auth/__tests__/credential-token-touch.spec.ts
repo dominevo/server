@@ -1,19 +1,14 @@
 /**
- * The verify-time `lastUsedAt` touch must never undo a revoke or an expiry
- * move (security review 2026-10-21, MEDIUM).
- *
- * `lookupLive` touches the row un-awaited, on the request path. It used to
- * write back the WHOLE row it had read: when a revoke landed between that
- * read and the touch's write, the touch restored the row as it was — live
- * again. The touch now patches `lastUsedAt` alone, merged into the row as it
- * is when the write lands.
+ * A use stamp (`applyUsage`, the usage recorder's sink) must never undo a
+ * revoke or an expiry move (security review 2026-10-21, MEDIUM), and the
+ * verify read (`lookupLive`) writes nothing.
  *
  * The race is made deterministic: the first write after `hold()` is parked
- * until `release()`, so the revoke provably lands between the touch's read
+ * until `release()`, so the revoke provably lands between the stamp's read
  * and its write.
  *
- * Disarm: make the touch `kind.put({ id, data: { ...row.data, lastUsedAt } })`
- * again → both rows below come back live.
+ * Disarm: make `applyUsage` write `kind.put({ id, data: { ...row.data, … } })`
+ * → both race rows below come back live.
  */
 import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -75,34 +70,59 @@ async function setup() {
   return { tokens, hold, release, mint }
 }
 
-describe('the lastUsedAt touch writes lastUsedAt only', () => {
-  it('SECURITY: a revoke that lands between the touch’s read and its write stays revoked', async () => {
+const STAMP = {
+  lastUsedAt: 5_000,
+  lastUsedFrom: '192.0.2.4',
+  lastUsedClient: 'curl/8',
+  useCount: 3,
+}
+const settle = () => new Promise((r) => setTimeout(r, 0))
+
+describe('a use stamp writes the usage fields only', () => {
+  it('SECURITY: a revoke that lands between the stamp’s read and its write stays revoked', async () => {
     const h = await setup()
     const { id, jti } = await h.mint()
     h.hold()
-    expect(await h.tokens.lookupLive(jti)).not.toBeNull() // reads the live row, parks its touch
+    const stamping = h.tokens.applyUsage(id, STAMP)
+    await settle()
     expect(await h.tokens.revoke(id)).toBe(true)
     await h.release()
+    await stamping
     expect((await h.tokens.get(id))?.revokedAt).not.toBeNull()
     expect(await h.tokens.lookupLive(jti)).toBeNull()
   })
 
   it('SECURITY: an expiry move that lands between them stays moved', async () => {
     const h = await setup()
-    const { id, jti } = await h.mint()
+    const { id } = await h.mint()
     const shortly = Date.now() + 60_000
     h.hold()
-    await h.tokens.lookupLive(jti)
+    const stamping = h.tokens.applyUsage(id, STAMP)
+    await settle()
     await h.tokens.setExpiry(id, shortly)
     await h.release()
+    await stamping
     expect((await h.tokens.get(id))?.expiresAt).toBe(shortly)
   })
 
-  it('the touch still records the use', async () => {
+  it('records the use: time, address, client, and adds to the count', async () => {
+    const h = await setup()
+    const { id } = await h.mint()
+    await h.tokens.applyUsage(id, STAMP)
+    await h.tokens.applyUsage(id, { ...STAMP, lastUsedAt: 9_000, useCount: 2 })
+    expect(await h.tokens.get(id)).toMatchObject({
+      lastUsedAt: 9_000,
+      lastUsedFrom: '192.0.2.4',
+      lastUsedClient: 'curl/8',
+      useCount: 5,
+    })
+  })
+
+  it('a verify read writes nothing: a token never used stays never used', async () => {
     const h = await setup()
     const { id, jti } = await h.mint()
-    await h.tokens.lookupLive(jti)
-    await new Promise((r) => setTimeout(r, 0))
-    expect((await h.tokens.get(id))?.lastUsedAt).toEqual(expect.any(Number))
+    expect(await h.tokens.lookupLive(jti)).not.toBeNull()
+    await settle()
+    expect(await h.tokens.get(id)).toMatchObject({ lastUsedAt: null, useCount: 0 })
   })
 })

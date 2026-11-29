@@ -124,7 +124,10 @@ function fakeSessionManager() {
         instanceId: input.instanceId ?? null,
         scopes: input.scopes,
         createdAt: now,
-        lastUsedAt: now,
+        lastUsedAt: null,
+        lastUsedFrom: null,
+        lastUsedClient: null,
+        useCount: 0,
         revokedAt: null,
       }
       store.set(session.id, session)
@@ -142,11 +145,6 @@ function fakeSessionManager() {
       if (existing.revokedAt !== null) return true
       store.set(id, { ...existing, revokedAt: Date.now() })
       return true
-    },
-    async touch(id: string): Promise<void> {
-      const existing = store.get(id)
-      if (!existing) return
-      store.set(id, { ...existing, lastUsedAt: Date.now() })
     },
   }
 }
@@ -230,6 +228,9 @@ function buildFakeRegistry(
         scopes: s.scopes,
         createdAt: s.createdAt,
         lastUsedAt: s.lastUsedAt,
+        lastUsedFrom: s.lastUsedFrom,
+        lastUsedClient: s.lastUsedClient,
+        useCount: s.useCount,
         revokedAt: s.revokedAt,
       }))
     },

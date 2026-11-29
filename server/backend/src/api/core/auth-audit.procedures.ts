@@ -19,6 +19,7 @@ export const AuthAuditRecordSchema = z.object({
   action: z.string(),
   userId: z.string().optional(),
   ip: z.string().optional(),
+  credentialId: z.string().optional(),
   detail: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
 })
 
@@ -35,6 +36,8 @@ export function createAuthAuditProcedures(deps: AuthAuditProcedureDeps) {
           .object({
             limit: z.number().int().min(1).max(500).optional(),
             userId: z.string().min(1).optional(),
+            /** One credential's history (`credential-used` rows and its mint / revoke). */
+            credentialId: z.string().min(1).optional(),
           })
           .optional(),
       )
@@ -51,6 +54,7 @@ export function createAuthAuditProcedures(deps: AuthAuditProcedureDeps) {
           ...(await internal.audit.list({
             ...(input?.limit !== undefined ? { limit: input.limit } : {}),
             ...(input?.userId !== undefined ? { userId: input.userId } : {}),
+            ...(input?.credentialId !== undefined ? { credentialId: input.credentialId } : {}),
           })),
         ]
       }),

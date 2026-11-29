@@ -59,7 +59,9 @@ describe('OauthSessionManager', () => {
       expect(session.integrationId).toBe('export-alexa')
       expect(session.scopes).toEqual(baseInput.scopes)
       expect(typeof session.createdAt).toBe('number')
-      expect(typeof session.lastUsedAt).toBe('number')
+      // Linking is not a use: never used until an access token is verified.
+      expect(session.lastUsedAt).toBeNull()
+      expect(session.useCount).toBe(0)
       expect(session.revokedAt).toBeNull()
     })
 
@@ -149,23 +151,53 @@ describe('OauthSessionManager', () => {
     })
   })
 
-  // ── touch ─────────────────────────────────────────────────────────────────
+  // ── applyUsage ────────────────────────────────────────────────────────────
 
-  describe('touch', () => {
-    it('updates lastUsedAt to a more recent timestamp', async () => {
+  describe('applyUsage', () => {
+    it('stamps the last use, address and client and adds to the count', async () => {
       const session = await mgr.create(baseInput)
-      const before = session.lastUsedAt
-
-      // Ensure time advances
-      await new Promise((r) => setTimeout(r, 5))
-
-      await mgr.touch(session.id)
+      await mgr.applyUsage(session.id, {
+        lastUsedAt: 5_000,
+        lastUsedFrom: '192.0.2.4',
+        lastUsedClient: 'alexa/1',
+        useCount: 3,
+      })
+      await mgr.applyUsage(session.id, {
+        lastUsedAt: 9_000,
+        lastUsedFrom: '192.0.2.5',
+        lastUsedClient: 'alexa/1',
+        useCount: 2,
+      })
       const found = await mgr.getById(session.id)
-      expect(found!.lastUsedAt).toBeGreaterThan(before)
+      expect(found).toMatchObject({
+        lastUsedAt: 9_000,
+        lastUsedFrom: '192.0.2.5',
+        lastUsedClient: 'alexa/1',
+        useCount: 5,
+      })
+    })
+
+    it('SECURITY: a stamp never undoes a revoke', async () => {
+      const session = await mgr.create(baseInput)
+      await mgr.markRevoked(session.id)
+      await mgr.applyUsage(session.id, {
+        lastUsedAt: 5_000,
+        lastUsedFrom: null,
+        lastUsedClient: null,
+        useCount: 1,
+      })
+      expect((await mgr.getById(session.id))?.revokedAt).not.toBeNull()
     })
 
     it('is a no-op for a missing id (does not throw)', async () => {
-      await expect(mgr.touch('no-such-session')).resolves.toBeUndefined()
+      await expect(
+        mgr.applyUsage('no-such-session', {
+          lastUsedAt: 1,
+          lastUsedFrom: null,
+          lastUsedClient: null,
+          useCount: 1,
+        }),
+      ).resolves.toBeUndefined()
     })
   })
 

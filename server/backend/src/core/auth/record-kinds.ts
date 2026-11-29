@@ -43,6 +43,9 @@ const CredentialTokenBodySchema = z.object({
   createdAt: z.number(),
   expiresAt: z.number().nullable(),
   lastUsedAt: z.number().nullish(),
+  lastUsedFrom: z.string().nullish(),
+  lastUsedClient: z.string().nullish(),
+  useCount: z.number().nullish(),
   revokedAt: z.number().nullish(),
 })
 
@@ -65,7 +68,7 @@ export const coreAuthRecordKinds = defineRecordKinds({
     schema: CredentialTokenBodySchema,
     class: 'config',
     writeTrigger:
-      'a user mints a token (auth.mintToken or a wrapper); validate touches lastUsedAt at most once a minute; revoke stamps revokedAt',
+      'a user mints a token (auth.mintToken or a wrapper); the usage recorder stamps lastUsedAt / lastUsedFrom / lastUsedClient / useCount at most once a minute; revoke stamps revokedAt',
     device: 'none',
     at: 'none',
     indexes: [

@@ -28,6 +28,7 @@ import {
   createSocketPlaneReader,
   createV8Reclaimer,
   DataPlaneRegistry,
+  getCredentialUsageRecorder,
   getLoggingGate,
   getMoleculerEventStats,
   getUserManagementInternal,
@@ -731,6 +732,11 @@ async function bootstrap() {
   addonRegistry.setCredentialTokenService(credentialTokenService)
   // Every surface that verifies a bearer reads the same stores (D892).
   bindHubCredentialStores({ tokenRows: credentialTokenService })
+  // The token rows' last-use stamps (address, client, count) are written by the
+  // shared usage recorder, at most once a minute per token and on shutdown.
+  getCredentialUsageRecorder().bindSink('credential-token', (id, stamp) =>
+    credentialTokenService.applyUsage(id, stamp),
+  )
   // One-time native-app login handoff codes (in-memory, 60s TTL, single-use) —
   // minted by `auth.createHandoffCode`, redeemed by the viewer app via the
   // public `auth.redeemHandoffCode`.

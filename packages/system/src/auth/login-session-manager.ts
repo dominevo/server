@@ -40,6 +40,7 @@ import type {
   LoginSessionCutoffBody,
 } from '../builtins/local-auth/record-kinds.js'
 import { localAuthRecordKinds } from '../builtins/local-auth/record-kinds.js'
+import type { UsageStamp } from './credential-usage-recorder.js'
 import { announceSessionsRevoked } from './session-revocation-bus.js'
 
 /**
@@ -68,7 +69,10 @@ export const LOGIN_SESSIONS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'method', type: 'TEXT' as const, notNull: true },
   { name: 'refreshable', type: 'BOOLEAN' as const, notNull: true },
   { name: 'createdAt', type: 'INTEGER' as const, notNull: true },
-  { name: 'lastUsedAt', type: 'INTEGER' as const, notNull: true },
+  { name: 'lastUsedAt', type: 'INTEGER' as const },
+  { name: 'lastUsedFrom', type: 'TEXT' as const },
+  { name: 'lastUsedClient', type: 'TEXT' as const },
+  { name: 'useCount', type: 'INTEGER' as const },
   { name: 'expiresAt', type: 'INTEGER' as const, notNull: true },
   { name: 'revokedAt', type: 'INTEGER' as const },
   { name: 'revokedReason', type: 'TEXT' as const },
@@ -124,7 +128,14 @@ export interface LoginSessionRecord {
   readonly method: LoginSessionMethod
   readonly refreshable: boolean
   readonly createdAt: number
-  readonly lastUsedAt: number
+  /** The last REAL use (a request carrying the session); `null` = never used. Refresh and renewal do not move it. */
+  readonly lastUsedAt: number | null
+  /** The client address of that use. */
+  readonly lastUsedFrom: string | null
+  /** The bounded client label (user agent) of that use. */
+  readonly lastUsedClient: string | null
+  /** Requests carried so far (persisted at most once a minute). */
+  readonly useCount: number
   readonly expiresAt: number
   readonly revokedAt: number | null
   readonly revokedReason: string | null
@@ -203,7 +214,10 @@ function parseSession(data: Record<string, unknown>): LoginSessionRecord | null 
     method: method ?? 'password',
     refreshable: data['refreshable'] === true || data['refreshable'] === 1,
     createdAt,
-    lastUsedAt: lastUsedAt ?? createdAt,
+    lastUsedAt,
+    lastUsedFrom: str(data, 'lastUsedFrom'),
+    lastUsedClient: str(data, 'lastUsedClient'),
+    useCount: num(data, 'useCount') ?? 0,
     expiresAt,
     revokedAt: num(data, 'revokedAt'),
     revokedReason: str(data, 'revokedReason'),
@@ -304,7 +318,10 @@ export class LoginSessionManager {
       method: input.method,
       refreshable: input.refreshable,
       createdAt: at,
-      lastUsedAt: at,
+      lastUsedAt: null,
+      lastUsedFrom: null,
+      lastUsedClient: null,
+      useCount: 0,
       expiresAt: at + input.lifetimeMs,
       revokedAt: null,
       revokedReason: null,
@@ -386,7 +403,6 @@ export class LoginSessionManager {
     const next = this.newRefreshToken()
     const updated: LoginSessionRecord = {
       ...session,
-      lastUsedAt: at,
       expiresAt: at + lifetimeMs,
       previousRefreshHash: session.refreshHash,
       refreshHash: hashToken(next),
@@ -404,12 +420,30 @@ export class LoginSessionManager {
     const at = this.now()
     const updated: LoginSessionRecord = {
       ...check.session,
-      lastUsedAt: at,
       expiresAt: at + lifetimeMs,
     }
     this.replace(check.session, updated)
     await this.persist(updated)
     return updated
+  }
+
+  /**
+   * Write one use stamp (the usage recorder's sink): the last real use, its
+   * address and client, and `stamp.useCount` more requests. A session that is
+   * gone is skipped.
+   */
+  async applyUsage(sessionId: string, stamp: UsageStamp): Promise<void> {
+    const session = this.sessions.get(sessionId)
+    if (session === undefined) return
+    const updated: LoginSessionRecord = {
+      ...session,
+      lastUsedAt: Math.max(session.lastUsedAt ?? 0, stamp.lastUsedAt),
+      lastUsedFrom: stamp.lastUsedFrom ?? session.lastUsedFrom,
+      lastUsedClient: stamp.lastUsedClient ?? session.lastUsedClient,
+      useCount: session.useCount + stamp.useCount,
+    }
+    this.replace(session, updated)
+    await this.persist(updated, { throwOnFailure: true })
   }
 
   /** End one session. `false` when it was unknown or already ended. */
@@ -552,7 +586,10 @@ export class LoginSessionManager {
     this.remember(next)
   }
 
-  private async persist(session: LoginSessionRecord): Promise<void> {
+  private async persist(
+    session: LoginSessionRecord,
+    options: { readonly throwOnFailure?: boolean } = {},
+  ): Promise<void> {
     try {
       const sessionsKind = this.sessionsKind
       if (sessionsKind !== null) {
@@ -582,6 +619,8 @@ export class LoginSessionManager {
           error: error instanceof Error ? error.message : String(error),
         },
       })
+      // A use stamp must hear about it (the recorder retries); a revocation must not.
+      if (options.throwOnFailure === true) throw error
     }
   }
 

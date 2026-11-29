@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
+- Every credential records its last use (time, address, client, count) and one audit row per 5 minutes of activity; the use of a token no longer writes on every request
 
 ## [0.1.2] - 2026-11-28
 

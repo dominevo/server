@@ -33,7 +33,11 @@ import {
   PREFERENCES_SELF_SCOPE,
   scopesGrantAdmin,
 } from '@dominevo/types'
-import type { UserManagementInternal } from '@dominevo/server/system'
+import {
+  getCredentialUsageRecorder,
+  type CredentialUse,
+  type UserManagementInternal,
+} from '@dominevo/server/system'
 import type { DeviceScopeLookup } from '../api/trpc/scope-access.js'
 import { readCredentialIdentity } from '../api/trpc/trpc-error-principal.js'
 import { personSessionScopes } from './person-session-scopes.js'
@@ -83,6 +87,13 @@ export interface Principal {
 export interface RequestFacts {
   readonly path?: string
   readonly ip?: string
+  /** A bounded client label (the User-Agent). */
+  readonly client?: string
+}
+
+/** The one call the verifier makes of the usage recorder. */
+export interface VerifierUsageRecorder {
+  record(use: CredentialUse): void
 }
 
 export interface VerifierLogger {
@@ -140,6 +151,8 @@ export interface CredentialVerifierDeps {
   readonly usersMemo?: UsersMemo
   /** Ancestor / type / location lookups for device selectors (tRPC passes it). */
   readonly deviceScopeLookup?: DeviceScopeLookup
+  /** Where every verified request is noted (default: the process-wide recorder). */
+  readonly usage?: VerifierUsageRecorder
 }
 
 export interface CredentialVerifier {
@@ -250,21 +263,22 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       : { exists: true, isAdmin: user.isAdmin }
   }
 
-  const auditAdminUse = (principal: Principal, facts: RequestFacts, name: string): void => {
-    const internal = deps.internal()
-    if (internal === null) return
-    void internal.audit
-      .record({
-        action: 'admin-token-used',
-        userId: principal.subjectId,
-        ...(facts.ip !== undefined ? { ip: facts.ip } : {}),
-        detail: {
-          tokenId: principal.credentialId,
-          name,
-          ...(facts.path !== undefined ? { path: facts.path } : {}),
-        },
-      })
-      .catch(() => {})
+  const usage = deps.usage ?? getCredentialUsageRecorder()
+
+  /** Note one verified request of a credential: its last use, address, client. */
+  const noteUse = (
+    kind: CredentialUse['kind'],
+    credentialId: string,
+    userId: string,
+    facts: RequestFacts,
+  ): void => {
+    usage.record({
+      kind,
+      credentialId,
+      userId,
+      ...(facts.ip !== undefined ? { ip: facts.ip } : {}),
+      ...(facts.client !== undefined ? { client: facts.client } : {}),
+    })
   }
 
   // ── The unified token ────────────────────────────────────────────────
@@ -306,7 +320,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       interactive: false,
       userDelegated: false,
     }
-    if (principal.isAdmin) auditAdminUse(principal, facts, row.label)
+    noteUse('credential-token', row.id, row.subjectId, facts)
     return principal
   }
 
@@ -355,6 +369,8 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       const subject = userId === 'unknown' || userId === '' ? null : await subjectFacts(userId)
       if (subject === null || !subject.exists) return null
       const identity = readCredentialIdentity(payload)
+      if (identity.sessionId !== undefined)
+        noteUse('oauth-session', identity.sessionId, userId, facts)
       return {
         subjectId: userId,
         username,
@@ -378,6 +394,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       userDelegated: true,
       ...(sessionId !== undefined ? { sessionId } : {}),
     }
+    if (sessionId !== undefined) noteUse('login-session', sessionId, userId, facts)
     // A person's session always reaches its OWN account preferences (D894);
     // `'*'` does not imply that grant, so the admin session names it too.
     if (payload.isAdmin) {

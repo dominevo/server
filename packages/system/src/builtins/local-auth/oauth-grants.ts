@@ -1,5 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { ISsoBridgeProvider, TokenScope } from '@dominevo/types'
+import { getCredentialUsageRecorder } from '../../auth/credential-usage-recorder.js'
 import type { OauthSessionManager } from './oauth-session-manager.js'
 
 const TTL = { 'oauth-code': 60, 'oauth-access': 3600 } as const
@@ -66,8 +67,8 @@ interface VerifiedAccess {
 /** The two calls of the signer the grants use. */
 export type OauthGrantSigner = Pick<ISsoBridgeProvider, 'signBridgeToken' | 'verifyBridgeToken'>
 
-/** The three calls of the session store the grants use. */
-export type OauthGrantSessions = Pick<OauthSessionManager, 'create' | 'getById' | 'touch'>
+/** The two calls of the session store the grants use. */
+export type OauthGrantSessions = Pick<OauthSessionManager, 'create' | 'getById'>
 
 /** OAuth account-linking grant logic. Pure over an injected sso-bridge
  *  signer so it is unit-testable without the capability registry.
@@ -224,7 +225,6 @@ export function createOauthGrants(ssoBridge: OauthGrantSigner, sessionManager: O
       const session = await sessionManager.getById(sessionId)
       if (!session || session.revokedAt != null) return null
 
-      await sessionManager.touch(sessionId)
       const scopes = (claims.scopes ?? []) as TokenScope[]
       return mintPair(
         claims.userId,
@@ -247,6 +247,12 @@ export function createOauthGrants(ssoBridge: OauthGrantSigner, sessionManager: O
       const session = await sessionManager.getById(sessionId)
       if (!session || session.revokedAt != null) return null
 
+      // A verified access token IS a use of the link (a refresh is not).
+      getCredentialUsageRecorder().record({
+        kind: 'oauth-session',
+        credentialId: sessionId,
+        userId: claims.userId,
+      })
       return {
         userId: claims.userId,
         username: claims.username,

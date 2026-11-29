@@ -45,7 +45,10 @@ function sessions() {
         instanceId: input.instanceId ?? null,
         scopes: input.scopes,
         createdAt: 1,
-        lastUsedAt: 1,
+        lastUsedAt: null,
+        lastUsedFrom: null,
+        lastUsedClient: null,
+        useCount: 0,
         revokedAt: null,
       }
       store.set(session.id, session)

@@ -16,6 +16,7 @@
 import * as crypto from 'node:crypto'
 import type { CredentialScope, IScopedLogger, RecordKindHandle } from '@dominevo/types'
 import { CREDENTIAL_TOKEN_KIND, userError } from '@dominevo/types'
+import type { UsageStamp } from '@dominevo/server/system'
 import type { VerifiedTokenRow, VerifierTokenRows } from '../../auth/credential-verifier.js'
 import { coreAuthRecordKinds, type CredentialTokenBody } from './record-kinds.js'
 
@@ -29,7 +30,11 @@ export interface CredentialTokenRecord {
   readonly createdAt: number
   /** Epoch ms, or `null` for a never-expiring share link. */
   readonly expiresAt: number | null
+  /** The last real use; `null` = never used. */
   readonly lastUsedAt: number | null
+  readonly lastUsedFrom: string | null
+  readonly lastUsedClient: string | null
+  readonly useCount: number
   readonly revokedAt: number | null
 }
 
@@ -50,7 +55,6 @@ export interface CredentialTokenSigner {
   }): string
 }
 
-const TOUCH_EVERY_MS = 60_000
 const DEAD_RETENTION_MS = 30 * 86_400_000
 const LABEL_MAX = 80
 const PAGE = 1000
@@ -77,6 +81,9 @@ function toRecord(id: string, body: CredentialTokenBody): CredentialTokenRecord 
     createdAt: body.createdAt,
     expiresAt: body.expiresAt,
     lastUsedAt: body.lastUsedAt ?? null,
+    lastUsedFrom: body.lastUsedFrom ?? null,
+    lastUsedClient: body.lastUsedClient ?? null,
+    useCount: body.useCount ?? 0,
     revokedAt: body.revokedAt ?? null,
   }
 }
@@ -126,6 +133,9 @@ export class CredentialTokenService implements VerifierTokenRows {
       createdAt: at,
       expiresAt: input.expiresAt,
       lastUsedAt: null,
+      lastUsedFrom: null,
+      lastUsedClient: null,
+      useCount: 0,
       revokedAt: null,
     }
     const parsed = coreAuthRecordKinds['credential-tokens'].schema.safeParse(body)
@@ -159,19 +169,34 @@ export class CredentialTokenService implements VerifierTokenRows {
     const at = this.now()
     if (row.data.revokedAt !== null && row.data.revokedAt !== undefined) return null
     if (row.data.expiresAt !== null && row.data.expiresAt <= at) return null
-    const lastUsedAt = row.data.lastUsedAt ?? null
-    if (lastUsedAt === null || at - lastUsedAt > TOUCH_EVERY_MS) {
-      // ONLY `lastUsedAt`, merged into the row as it is when the write lands.
-      // Writing back the row read above (un-awaited) could land after a
-      // revoke / an expiry move and undo it (security review 2026-10-21).
-      void kind.patch(row.id, { lastUsedAt: at }).catch(() => {})
-    }
+    // The use itself is noted by the verifier (the usage recorder, with the
+    // request's address and client); this read writes nothing.
     return {
       id: row.id,
       subjectId: row.data.subjectId,
       label: row.data.label,
       scopes: row.data.scopes,
     }
+  }
+
+  /**
+   * Write one use stamp (the usage recorder's sink). ONLY the usage fields,
+   * merged into the row as it is when the write lands: a stamp written back
+   * from an earlier read could land after a revoke / an expiry move and undo
+   * it (security review 2026-10-21). Throws when the write fails, so the
+   * recorder retries.
+   */
+  async applyUsage(id: string, stamp: UsageStamp): Promise<void> {
+    const kind = this.resolveKind()
+    if (kind === null) return
+    const row = await kind.get(id)
+    if (row === null) return
+    await kind.patch(id, {
+      lastUsedAt: Math.max(row.data.lastUsedAt ?? 0, stamp.lastUsedAt),
+      lastUsedFrom: stamp.lastUsedFrom ?? row.data.lastUsedFrom ?? null,
+      lastUsedClient: stamp.lastUsedClient ?? row.data.lastUsedClient ?? null,
+      useCount: (row.data.useCount ?? 0) + stamp.useCount,
+    })
   }
 
   async get(id: string): Promise<CredentialTokenRecord | null> {

@@ -217,7 +217,10 @@ export async function declareAuthSchema(
     await store.declareCollection.mutate({
       collection: AUTH_AUDIT_COLLECTION,
       columns: AUTH_AUDIT_COLUMNS,
-      indexes: [{ name: 'idx_auth_audit_user_id', columns: ['userId'] }],
+      indexes: [
+        { name: 'idx_auth_audit_user_id', columns: ['userId'] },
+        { name: 'idx_auth_audit_credential_id', columns: ['credentialId'] },
+      ],
     })
   }
 }

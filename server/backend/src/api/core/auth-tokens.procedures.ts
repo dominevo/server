@@ -87,6 +87,9 @@ export const TokenSummarySchema = z.object({
   createdAt: z.number(),
   expiresAt: z.number().nullable(),
   lastUsedAt: z.number().nullable(),
+  lastUsedFrom: z.string().nullable(),
+  lastUsedClient: z.string().nullable(),
+  useCount: z.number(),
   revokedAt: z.number().nullable(),
 })
 export type TokenSummary = z.infer<typeof TokenSummarySchema>
@@ -107,6 +110,9 @@ export function summarizeToken(record: CredentialTokenRecord): TokenSummary {
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
     lastUsedAt: record.lastUsedAt,
+    lastUsedFrom: record.lastUsedFrom,
+    lastUsedClient: record.lastUsedClient,
+    useCount: record.useCount,
     revokedAt: record.revokedAt,
   }
 }

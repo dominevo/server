@@ -57,7 +57,10 @@ function fakeSessionManager() {
         instanceId: null,
         scopes: input.scopes,
         createdAt: now,
-        lastUsedAt: now,
+        lastUsedAt: null,
+        lastUsedFrom: null,
+        lastUsedClient: null,
+        useCount: 0,
         revokedAt: null,
       }
       store.set(session.id, session)

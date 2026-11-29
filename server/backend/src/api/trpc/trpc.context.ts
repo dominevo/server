@@ -254,7 +254,15 @@ export function requestFacts(req: TrpcRequest | undefined): RequestFacts {
   const ip = DEFAULT_AUTH_NETWORK_POLICY.clientAddress(req).ip
   const url = req.url
   const path = typeof url === 'string' ? url.split('?')[0] : undefined
-  return { ...(path !== undefined ? { path } : {}), ...(ip !== null ? { ip } : {}) }
+  const agent = req.headers['user-agent']
+  const userAgent = Array.isArray(agent) ? agent[0] : agent
+  return {
+    ...(path !== undefined ? { path } : {}),
+    ...(ip !== null ? { ip } : {}),
+    ...(typeof userAgent === 'string' && userAgent.length > 0
+      ? { client: userAgent.slice(0, 120) }
+      : {}),
+  }
 }
 
 async function resolveUser(

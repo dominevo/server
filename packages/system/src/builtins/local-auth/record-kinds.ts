@@ -74,7 +74,10 @@ export type LoginSessionBody = {
   readonly method: string
   readonly refreshable: boolean
   readonly createdAt: number
-  readonly lastUsedAt: number
+  readonly lastUsedAt?: number | null
+  readonly lastUsedFrom?: string | null
+  readonly lastUsedClient?: string | null
+  readonly useCount?: number | null
   readonly expiresAt: number
   readonly revokedAt?: number | null
   readonly revokedReason?: string | null
@@ -90,7 +93,10 @@ const _loginSessionBody: z.ZodType<LoginSessionBody> = z.object({
   method: z.string(),
   refreshable: z.boolean(),
   createdAt: z.number(),
-  lastUsedAt: z.number(),
+  lastUsedAt: z.number().nullish(),
+  lastUsedFrom: z.string().nullish(),
+  lastUsedClient: z.string().nullish(),
+  useCount: z.number().nullish(),
   expiresAt: z.number(),
   revokedAt: z.number().nullish(),
   revokedReason: z.string().nullish(),
@@ -120,7 +126,10 @@ export type OauthSessionBody = {
   readonly instanceId?: string
   readonly scopes: z.infer<typeof TokenScopeSchema>[]
   readonly createdAt: number
-  readonly lastUsedAt: number
+  readonly lastUsedAt?: number | null
+  readonly lastUsedFrom?: string | null
+  readonly lastUsedClient?: string | null
+  readonly useCount?: number | null
   readonly revokedAt?: number | null
 }
 const _oauthSessionBody: z.ZodType<OauthSessionBody> = z.object({
@@ -130,7 +139,10 @@ const _oauthSessionBody: z.ZodType<OauthSessionBody> = z.object({
   instanceId: z.string().optional(),
   scopes: z.array(TokenScopeSchema),
   createdAt: z.number(),
-  lastUsedAt: z.number(),
+  lastUsedAt: z.number().nullish(),
+  lastUsedFrom: z.string().nullish(),
+  lastUsedClient: z.string().nullish(),
+  useCount: z.number().nullish(),
   revokedAt: z.number().nullish(),
 })
 export const OauthSessionBodySchema: z.ZodType<OauthSessionBody> = _oauthSessionBody
@@ -207,12 +219,15 @@ export type AuthAuditBody = {
   readonly userId?: string | null
   readonly ip?: string | null
   readonly detail?: string | null
+  /** The credential the event is about; the per-credential history filters on it. */
+  readonly credentialId?: string | null
 }
 const _authAuditBody: z.ZodType<AuthAuditBody> = z.object({
   action: z.string(),
   userId: z.string().nullish(),
   ip: z.string().nullish(),
   detail: z.string().nullish(),
+  credentialId: z.string().nullish(),
 })
 export const AuthAuditBodySchema: z.ZodType<AuthAuditBody> = _authAuditBody
 
@@ -256,7 +271,8 @@ const _localAuthRecordKinds = defineRecordKinds({
   'login-sessions': {
     schema: LoginSessionBodySchema,
     class: 'ledger',
-    writeTrigger: 'each login, refresh rotation, renewal, or revocation',
+    writeTrigger:
+      'each login, refresh rotation, renewal, or revocation; the usage recorder stamps the last use at most once a minute per session',
     device: 'none',
     at: 'required',
     indexes: [
@@ -279,7 +295,8 @@ const _localAuthRecordKinds = defineRecordKinds({
   'oauth-sessions': {
     schema: OauthSessionBodySchema,
     class: 'ledger',
-    writeTrigger: 'OAuth code exchange; refresh touches lastUsedAt; revoke stamps revokedAt',
+    writeTrigger:
+      'OAuth code exchange; the usage recorder stamps the last use (at most once a minute); revoke stamps revokedAt',
     device: 'none',
     at: 'none',
     indexes: [
@@ -337,7 +354,10 @@ const _localAuthRecordKinds = defineRecordKinds({
     writeTrigger: 'one row per audited auth event (never blocks the action)',
     device: 'none',
     at: 'required',
-    indexes: [{ name: 'user', fields: ['userId'] }],
+    indexes: [
+      { name: 'user', fields: ['userId'] },
+      { name: 'credential', fields: ['credentialId'] },
+    ],
     retention: { ttlMs: 90 * DAY_MS, from: 'at' },
   },
 }) satisfies IsolatedRecordKinds
