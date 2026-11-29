@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AppDeclarationSchema } from '@dominevo/types'
 import { buildAdminApp } from '../../server/admin-app'
 import { buildAdminNavManifest } from '../nav-data'
+import { SYSTEM_PAGE_PATH } from '../system-page-url'
 import { buildNavSections, navIconFor, type NavTranslate } from '../nav-items'
 
 // A `t` that answers the way the real one does with the English bundle loaded.
@@ -23,6 +24,14 @@ describe('Admin app declaration', () => {
     expect(app.id).toBe('admin')
     expect(app.adminOnly).toBe(true)
     expect(app.entry).toEqual({ kind: 'web', path: '/', auth: 'handoff' })
+  })
+
+  it('declares its settings as the System page, so the Shell gear opens it', () => {
+    const app = buildAdminApp()
+    expect(app.settings).toEqual({
+      label: { key: 'apps.admin.settings', fallback: 'System' },
+      path: SYSTEM_PAGE_PATH,
+    })
   })
 })
 

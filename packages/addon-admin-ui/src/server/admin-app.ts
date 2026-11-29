@@ -7,6 +7,7 @@ import type { AddonPageInfo as ServerAddonPageInfo, AppDeclaration } from '@domi
 import { flattenPages } from '../lib/addon-pages-flatten'
 import { appendAddonPageNav } from '../lib/addon-page-sections'
 import { buildAdminNavManifest } from '../lib/nav-data'
+import { SYSTEM_PAGE_PATH } from '../lib/system-page-url'
 
 export const ADMIN_APP_ID = 'admin'
 
@@ -22,6 +23,6 @@ export function buildAdminApp(addonPages: readonly ServerAddonPageInfo[] = []): 
     adminOnly: true,
     nav: appendAddonPageNav(buildAdminNavManifest(), flattenPages(addonPages)),
     takesSharedSearch: true,
-    settings: null,
+    settings: { label: { key: 'apps.admin.settings', fallback: 'System' }, path: SYSTEM_PAGE_PATH },
   }
 }
