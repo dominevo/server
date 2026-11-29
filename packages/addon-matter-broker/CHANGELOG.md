@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-29
+
 ### Changed
 
 - Matter: presence stays unknown until a device's first contact, boot attempts are staggered, shutdown closes sessions, resync re-interviews the node, and removing a fabric leaves it on every node first
