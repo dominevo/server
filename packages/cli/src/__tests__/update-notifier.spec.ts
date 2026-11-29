@@ -46,7 +46,7 @@ describe('update notifier cache', () => {
       lastCheckAt: Date.now(),
       latestVersion: '1.2.236',
       lastNotifiedVersion: null,
-      pkg: 'camstack',
+      pkg: 'some-other-cli',
     })
     const { maybeNotifyUpdate } = await import('../update-notifier.js')
     maybeNotifyUpdate(PKG, '0.1.4')

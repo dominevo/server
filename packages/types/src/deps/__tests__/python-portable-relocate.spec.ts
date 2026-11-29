@@ -30,7 +30,7 @@ function makeLogger(): IScopedLogger {
   return logger
 }
 
-const OLD = '/Users/x/Library/Application Support/@camstack/desktop/deps/python'
+const OLD = '/Users/x/Library/Application Support/@old-vendor/desktop/deps/python'
 const OLD_NOSPACE = '/old/home/deps/python'
 
 describe('healPortablePython', () => {
@@ -87,7 +87,7 @@ describe('healPortablePython', () => {
   it('repairs pip scripts of a Linux install that has no python3.real (moved data dir)', () => {
     rmSync(join(binDir, 'python3.real'))
     writeFileSync(join(binDir, 'python3'), 'BINARY')
-    writeFileSync(join(binDir, 'pip3'), `#!/opt/camstack/deps/python/bin/python3\nimport sys\n`)
+    writeFileSync(join(binDir, 'pip3'), `#!/opt/old-root/deps/python/bin/python3\nimport sys\n`)
     const logger = makeLogger()
     expect(healPortablePython(pythonDir, null, logger)).toBe(1)
     expect(readFileSync(join(binDir, 'pip3'), 'utf8').split('\n')[0]).toBe(`#!${binDir}/python3`)
