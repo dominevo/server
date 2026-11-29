@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- device-mesh gains getFeatures, openJoin (with a secret join credential), getJoinState and removeNode, plus a join-progress event
+- A method argument a capability schema declares secret can be masked for logs and errors (redactZodSecrets)
+
 ### Fixed
 
 - The portable Python on Linux now repairs its pip scripts when the data folder is moved or renamed, as it already did on macOS, so the detection group starts again after a move.
@@ -16,8 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - fan-control: oscillation axes report minSpan, and the horizontal and vertical angle and sweep bounds are scene actions
-- device-mesh gains getFeatures, openJoin (with a secret join credential), getJoinState and removeNode, plus a join-progress event
-- A method argument a capability schema declares secret can be masked for logs and errors (redactZodSecrets)
 
 ## [0.1.3] - 2026-11-29
 
