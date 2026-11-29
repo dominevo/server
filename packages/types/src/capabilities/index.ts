@@ -3337,6 +3337,7 @@ export {
   type MeshFeatures,
   MeshFeaturesSchema,
   type MeshJoinCredential,
+  MESH_SCAN_TIMEOUT_MS,
   type MeshJoinCredentialKind,
   MeshJoinCredentialKindSchema,
   MeshJoinCredentialSchema,

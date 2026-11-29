@@ -2670,7 +2670,7 @@
 
 ### `device-mesh` → `deviceMesh.*`
 
-- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:359`
+- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:362`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** deviceConfig(widget)
 - **Provider interface:** `IDeviceMeshProvider`

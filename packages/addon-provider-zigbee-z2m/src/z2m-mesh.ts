@@ -21,7 +21,7 @@ import type {
   MeshRole,
   MeshTopology,
 } from '@dominevo/types'
-import { errMsg } from '@dominevo/types'
+import { errMsg, MESH_SCAN_TIMEOUT_MS } from '@dominevo/types'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap, Z2mState } from './z2m-protocol.js'
 import type { Z2mHub } from './z2m-hub.js'
 import { z2mImages, type Z2mImageCache } from './z2m-images.js'
@@ -37,8 +37,9 @@ import {
 /** The addon whose data plane serves the pictures (`/addon/<id>/…` on the hub). */
 export const Z2M_ADDON_ID = 'provider-zigbee-z2m'
 
-/** A full scan walks every router: it can take minutes on a large network. */
-export const Z2M_MAP_SCAN_TIMEOUT_MS = 180_000
+/** A full scan walks every router: it can take minutes on a large network.
+ * Kept below `MESH_SCAN_TIMEOUT_MS`, the cap's request timeout, so the provider answers before the transport gives up. */
+export const Z2M_MAP_SCAN_TIMEOUT_MS = MESH_SCAN_TIMEOUT_MS - 60_000
 
 export interface HeldMap {
   readonly readAt: number

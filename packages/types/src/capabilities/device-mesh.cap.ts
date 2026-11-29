@@ -354,6 +354,9 @@ export const MeshJoinProgressSchema = z.object({
 })
 export type MeshJoinProgress = z.infer<typeof MeshJoinProgressSchema>
 
+/** A mesh scan walks every router and can take minutes; providers bound their own scan below this. */
+export const MESH_SCAN_TIMEOUT_MS = 4 * 60_000
+
 const NOT_EXPORTED = 'network diagnostics are an admin tool, not an ecosystem entity'
 
 export const deviceMeshCapability = {
@@ -387,12 +390,14 @@ export const deviceMeshCapability = {
     /** Read that one node now, battery nodes included (an explicit ask). */
     readNow: method(DeviceInputSchema, MeshReadNowResultSchema, {
       kind: 'mutation',
+      timeoutMs: MESH_SCAN_TIMEOUT_MS,
       auth: 'admin',
       notOperatorFacing: NOT_EXPORTED,
     }),
     /** Re-read the mains-powered nodes of the mesh; battery nodes are never touched. */
     refresh: method(DeviceInputSchema, MeshRefreshResultSchema, {
       kind: 'mutation',
+      timeoutMs: MESH_SCAN_TIMEOUT_MS,
       auth: 'admin',
       notOperatorFacing: NOT_EXPORTED,
     }),
