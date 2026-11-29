@@ -152,6 +152,36 @@
       "light": "#ffffff"
     },
     {
+      "name": "section-devices",
+      "viewerKey": "sectionDevices",
+      "dark": "#f59e42",
+      "light": "#b45309"
+    },
+    {
+      "name": "section-detection",
+      "viewerKey": "sectionDetection",
+      "dark": "#a78bfa",
+      "light": "#6d28d9"
+    },
+    {
+      "name": "section-cluster",
+      "viewerKey": "sectionCluster",
+      "dark": "#2dd4bf",
+      "light": "#0f766e"
+    },
+    {
+      "name": "section-admin",
+      "viewerKey": "sectionAdmin",
+      "dark": "#94a3b8",
+      "light": "#475569"
+    },
+    {
+      "name": "section-addons",
+      "viewerKey": "sectionAddons",
+      "dark": "#a3e635",
+      "light": "#4d7c0f"
+    },
+    {
       "name": "primary-fill",
       "viewerKey": "primaryFill",
       "dark": "#f59e42",
@@ -18197,6 +18227,13 @@
       ]
     },
     {
+      "name": "SIDEBAR_ACCENT_CLASSES",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/app-shell/sidebar-accent.ts",
+      "summary": "Sidebar section accents. The colours are theme tokens (`--color-section-*` in `dominevo-theme.css`); the class strings are spelled out in full so Tailwind sees them. Which section uses which accent is decided once, by…"
+    },
+    {
       "name": "SidebarItem",
       "kind": "component",
       "area": "composites",
@@ -18237,6 +18274,57 @@
           "name": "className",
           "type": "string",
           "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "SidebarSectionGroup",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/app-shell/sidebar-section.tsx",
+      "summary": "A foldable sidebar section: tinted icon chip + label header, then its items.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "icon",
+          "type": "LucideIcon",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "accent",
+          "type": "SidebarAccent",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "collapsed",
+          "type": "boolean",
+          "optional": false,
+          "doc": "The operator folded it. Ignored while `forcedOpen`."
+        },
+        {
+          "name": "forcedOpen",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The current route lives here: always open, the header does not fold it."
+        },
+        {
+          "name": "onToggle",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
           "doc": ""
         }
       ]
@@ -21503,6 +21591,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-cluster-nodes.ts",
       "summary": "The whole cluster diagram: bootstrap query, then the pushed snapshot."
+    },
+    {
+      "name": "useCollapsedSections",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-collapsed-sections.ts",
+      "summary": "Which sections the operator folded, remembered per browser. Absent = open."
     },
     {
       "name": "useCommandNotice",

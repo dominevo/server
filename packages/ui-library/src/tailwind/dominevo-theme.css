@@ -27,6 +27,13 @@
   --color-danger-on: #0c0a09;
   --color-info-fill: #60a5fa;
   --color-info-on: #0c0a09;
+
+  /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+  --color-section-devices: #f59e42;
+  --color-section-detection: #a78bfa;
+  --color-section-cluster: #2dd4bf;
+  --color-section-admin: #94a3b8;
+  --color-section-addons: #a3e635;
   --color-primary-fill: #f59e42;
   --color-primary-on: #0c0a09;
   --color-neutral-fill: #44403c;
@@ -138,6 +145,13 @@ option:checked {
   --color-danger-on: #0c0a09;
   --color-info-fill: #60a5fa;
   --color-info-on: #0c0a09;
+
+  /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+  --color-section-devices: #f59e42;
+  --color-section-detection: #a78bfa;
+  --color-section-cluster: #2dd4bf;
+  --color-section-admin: #94a3b8;
+  --color-section-addons: #a3e635;
   --color-primary-fill: #f59e42;
   --color-primary-on: #0c0a09;
   --color-neutral-fill: #44403c;
@@ -187,6 +201,13 @@ option:checked {
   --color-danger-on: #ffffff;
   --color-info-fill: #2563eb;
   --color-info-on: #ffffff;
+
+  /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+  --color-section-devices: #b45309;
+  --color-section-detection: #6d28d9;
+  --color-section-cluster: #0f766e;
+  --color-section-admin: #475569;
+  --color-section-addons: #4d7c0f;
   --color-primary-fill: #c2410c;
   --color-primary-on: #ffffff;
   --color-neutral-fill: #57534e;
@@ -237,6 +258,13 @@ option:checked {
     --color-danger-on: #ffffff;
     --color-info-fill: #2563eb;
     --color-info-on: #ffffff;
+
+    /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+    --color-section-devices: #b45309;
+    --color-section-detection: #6d28d9;
+    --color-section-cluster: #0f766e;
+    --color-section-admin: #475569;
+    --color-section-addons: #4d7c0f;
     --color-primary-fill: #c2410c;
     --color-primary-on: #ffffff;
     --color-neutral-fill: #57534e;

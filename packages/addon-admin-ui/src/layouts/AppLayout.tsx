@@ -8,6 +8,10 @@ import {
   useThemeMode,
   Button,
   IconButton,
+  SIDEBAR_ACCENT_CLASSES,
+  SidebarSectionGroup,
+  useCollapsedSections,
+  type SidebarAccent,
 } from '@dominevo/ui-library'
 import {
   DisplayPaletteGate,
@@ -27,7 +31,7 @@ import {
   Sun,
   WifiOff,
 } from 'lucide-react'
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GlobalSearch } from '../components/search/GlobalSearch'
@@ -46,6 +50,7 @@ import { ReleaseIdentityFooter } from '../components/release-identity-footer'
 import { hubPath } from '../lib/mount'
 import { useAppShell } from '../hooks/useAppShell'
 import { isEmbeddedByViewer } from '../lib/viewer-embed'
+import { ADDON_SECTION_LOOK, SECTION_LOOK, type SectionLook } from '../lib/nav-accent'
 import { buildNavSections, type NavItem, resolveAddonPageIcon } from '../lib/nav-items'
 import type { AddonPageInfo } from './AddonPageLoader'
 import { flattenPages } from './AddonPageLoader'
@@ -107,30 +112,9 @@ export function AppLayout() {
     window.localStorage.setItem('dominevo:sidebar-collapsed', sidebarCollapsed ? '1' : '0')
   }, [sidebarCollapsed])
 
-  // System nav group collapse state — keyed by group.key, persisted in
-  // localStorage. Default: every group expanded (matches the prior flat
-  // sidebar behaviour). Operators who want to fold sections away keep
-  // their preference across reloads.
-  const [collapsedGroups] = useState<Set<string>>(() => {
-    if (typeof window === 'undefined') return new Set()
-    try {
-      const stored = window.localStorage.getItem('dominevo:sidebar-collapsed-groups')
-      if (!stored) return new Set()
-      const arr = JSON.parse(stored) as unknown
-      return Array.isArray(arr)
-        ? new Set(arr.filter((k): k is string => typeof k === 'string'))
-        : new Set()
-    } catch {
-      return new Set()
-    }
-  })
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(
-      'dominevo:sidebar-collapsed-groups',
-      JSON.stringify([...collapsedGroups]),
-    )
-  }, [collapsedGroups])
+  // Sidebar sections the operator folded — remembered per browser. The
+  // section holding the current route is always open (see `renderSection`).
+  const sectionFold = useCollapsedSections('dominevo:sidebar-collapsed-groups')
   // Auto-collapse when entering mid breakpoint, auto-expand on lg+ (only
   // if the user hasn't explicitly toggled — we honour the manual choice
   // by storing it). Soft auto-collapse only kicks the FIRST time a user
@@ -285,13 +269,17 @@ export function AppLayout() {
   //   2. Never on mobile (the mobile drawer always shows full labels)
   const compact = sidebarCollapsed && !isMobile
 
-  const navButtonCls = (active: boolean, size: 'lg' | 'md' = 'md', unavailable = false): string => {
+  const navButtonCls = (
+    active: boolean,
+    size: 'lg' | 'md' = 'md',
+    unavailable = false,
+    accent: SidebarAccent = 'devices',
+  ): string => {
     const padding = compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'
     const text = size === 'lg' ? 'text-[13px] font-medium' : 'text-[12px]'
+    // Active: neutral fill, a thin left bar in the section accent (the icon carries the tint).
     const activeCls = active
-      ? size === 'lg'
-        ? 'bg-primary/12 text-primary shadow-sm shadow-primary/5'
-        : 'bg-primary/12 text-primary'
+      ? `relative bg-surface-hover text-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full ${SIDEBAR_ACCENT_CLASSES[accent].bar}`
       : unavailable
         ? 'text-foreground-disabled hover:bg-surface-hover'
         : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -299,22 +287,43 @@ export function AppLayout() {
     return `flex w-full items-center gap-2.5 rounded-md ${padding} ${text} transition-all ${activeCls}`
   }
 
-  /** Section label (full sidebar) / divider (compact). Hidden when the group is empty. */
-  const renderSectionHeader = (itemCount: number, label: string) => {
-    if (itemCount === 0) return null
+  /**
+   * One sidebar section. Full sidebar: a foldable group (chip + label); the
+   * section holding the current route stays open. Folded sidebar: a divider
+   * and the icons. Hidden when the group is empty.
+   */
+  const renderSection = (
+    id: string,
+    label: string,
+    look: SectionLook,
+    paths: readonly string[],
+    children: ReactNode,
+  ) => {
+    if (paths.length === 0) return null
     if (compact)
-      return <div key={`sep-${label}`} className="pt-3 mb-1 mx-2 border-t border-border/60" />
+      return (
+        <div key={`sec-${id}`}>
+          <div className="pt-3 mb-1 mx-2 border-t border-border/60" />
+          <div className="space-y-0.5">{children}</div>
+        </div>
+      )
     return (
-      <div key={`hdr-${label}`} className="pt-4 pb-1.5 px-2.5">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-foreground-subtle/60">
-          {label}
-        </span>
-      </div>
+      <SidebarSectionGroup
+        key={`sec-${id}`}
+        label={label}
+        icon={look.icon}
+        accent={look.accent}
+        collapsed={sectionFold.isCollapsed(id)}
+        forcedOpen={paths.some((path) => isActive(path))}
+        onToggle={() => sectionFold.toggle(id)}
+      >
+        {children}
+      </SidebarSectionGroup>
     )
   }
 
   /** One addon-contributed page entry (docked into a section or the legacy group). */
-  const renderAddonPage = (page: AddonPageInfo) => {
+  const renderAddonPage = (page: AddonPageInfo, accent: SidebarAccent) => {
     const active = isActive(page.path)
     const Icon = resolveAddonPageIcon(page.icon)
     return (
@@ -325,27 +334,29 @@ export function AppLayout() {
           navigate(page.path)
           setDrawerOpen(false)
         }}
-        className={navButtonCls(active)}
+        className={navButtonCls(active, 'md', false, accent)}
         title={compact ? page.label : undefined}
       >
-        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-primary' : ''}`} />
+        <Icon
+          className={`h-3.5 w-3.5 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`}
+        />
         {!compact && page.label}
       </Button>
     )
   }
 
   /** One sidebar entry. The Addons entry carries the pending-updates badge. */
-  const renderNavItem = (item: NavItem) => {
-    if (item.requiresCapability === undefined) return renderNavButton(item, false)
+  const renderNavItem = (item: NavItem, accent: SidebarAccent) => {
+    if (item.requiresCapability === undefined) return renderNavButton(item, false, accent)
     return (
       <NavItemCapabilityGate key={item.path} capability={item.requiresCapability}>
-        {(absent) => renderNavButton(item, absent)}
+        {(absent) => renderNavButton(item, absent, accent)}
       </NavItemCapabilityGate>
     )
   }
 
   /** `unavailable`: the providing addon is absent (answered) — greyed, still opens the explanation. */
-  const renderNavButton = (item: NavItem, unavailable: boolean) => {
+  const renderNavButton = (item: NavItem, unavailable: boolean, accent: SidebarAccent) => {
     const Icon = item.icon
     const active = isActive(item.path)
     const isAddons = item.path === '/system/addons'
@@ -359,7 +370,7 @@ export function AppLayout() {
           navigate(item.path)
           setDrawerOpen(false)
         }}
-        className={navButtonCls(active, 'md', unavailable)}
+        className={navButtonCls(active, 'md', unavailable, accent)}
         aria-disabled={unavailable || undefined}
         title={
           unavailable
@@ -371,7 +382,9 @@ export function AppLayout() {
               : undefined
         }
       >
-        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-primary' : ''}`} />
+        <Icon
+          className={`h-3.5 w-3.5 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`}
+        />
         {!compact && (
           <>
             <span className="flex-1 text-left">{item.label}</span>
@@ -461,43 +474,63 @@ export function AppLayout() {
       {/* Navigation */}
       <nav className={`flex-1 overflow-y-auto py-3 ${compact ? 'px-1.5' : 'px-2'} space-y-0.5`}>
         {/* Top entries — no section label for everyday entry points. */}
-        {TOP_ITEMS.map((item) => renderNavItem(item))}
+        {TOP_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.top.accent))}
 
         {/* Detection — pipeline + intelligence + docked addon pages. */}
-        {renderSectionHeader(
-          DETECTION_ITEMS.length + detectionPages.length,
+        {renderSection(
+          'detection',
           t('nav.detectionSection', 'Detection'),
+          SECTION_LOOK.detection,
+          [...DETECTION_ITEMS.map((i) => i.path), ...detectionPages.map((p) => p.path)],
+          <>
+            {DETECTION_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.detection.accent))}
+            {detectionPages.map((page) => renderAddonPage(page, SECTION_LOOK.detection.accent))}
+          </>,
         )}
-        {DETECTION_ITEMS.map((item) => renderNavItem(item))}
-        {detectionPages.map((page) => renderAddonPage(page))}
 
         {/* Cluster — nodes, pipeline, addons, AI + docked addon pages. */}
-        {renderSectionHeader(
-          CLUSTER_ITEMS.length + clusterPages.length,
+        {renderSection(
+          'cluster',
           t('nav.clusterSection', 'Cluster'),
+          SECTION_LOOK.cluster,
+          [...CLUSTER_ITEMS.map((i) => i.path), ...clusterPages.map((p) => p.path)],
+          <>
+            {CLUSTER_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.cluster.accent))}
+            {clusterPages.map((page) => renderAddonPage(page, SECTION_LOOK.cluster.accent))}
+          </>,
         )}
-        {CLUSTER_ITEMS.map((item) => renderNavItem(item))}
-        {clusterPages.map((page) => renderAddonPage(page))}
 
         {/* Administration — identity, network, data + flat configuration. */}
-        {renderSectionHeader(
-          ADMIN_ITEMS.length + adminPages.length,
+        {renderSection(
+          'administration',
           t('system.title', 'Administration'),
+          SECTION_LOOK.administration,
+          [...ADMIN_ITEMS.map((i) => i.path), ...adminPages.map((p) => p.path)],
+          <>
+            {ADMIN_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.administration.accent))}
+            {adminPages.map((page) => renderAddonPage(page, SECTION_LOOK.administration.accent))}
+          </>,
         )}
-        {ADMIN_ITEMS.map((item) => renderNavItem(item))}
-        {adminPages.map((page) => renderAddonPage(page))}
 
         {/* Addon-created custom sections. */}
-        {pageSections.custom.map((section) => (
-          <div key={`custom-${section.id}`} className="contents">
-            {renderSectionHeader(section.pages.length, section.label)}
-            {section.pages.map((page) => renderAddonPage(page))}
-          </div>
-        ))}
+        {pageSections.custom.map((section) =>
+          renderSection(
+            `custom-${section.id}`,
+            section.label,
+            ADDON_SECTION_LOOK,
+            section.pages.map((p) => p.path),
+            section.pages.map((page) => renderAddonPage(page, ADDON_SECTION_LOOK.accent)),
+          ),
+        )}
 
         {/* Legacy "Addon Pages" group — pages that declare no section. */}
-        {renderSectionHeader(pageSections.ungrouped.length, t('nav.addonPages', 'Addon Pages'))}
-        {pageSections.ungrouped.map((page) => renderAddonPage(page))}
+        {renderSection(
+          'addon-pages',
+          t('nav.addonPages', 'Addon Pages'),
+          ADDON_SECTION_LOOK,
+          pageSections.ungrouped.map((p) => p.path),
+          pageSections.ungrouped.map((page) => renderAddonPage(page, ADDON_SECTION_LOOK.accent)),
+        )}
       </nav>
 
       {/* Footer: one quick-actions row (theme, activity, alerts, my access),

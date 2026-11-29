@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - My access: sessions, devices, tokens and linked sign-in accounts are sortable tables with row selection and bulk sign-out / revoke / unlink (this browser is never included)
 - The admin app has its own icon: the Dominevo mark with a gear badge.
 - Device networks follows the standard page layout: provider pills, a collapsed topology map, the provider and node logs, and a Scan network action with the last scan time
+- Sidebar sections have an accent colour and fold from their header; the choice is remembered and the section you are in stays open
 
 ## [0.1.8] - 2026-11-29
 
