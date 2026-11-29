@@ -53,7 +53,11 @@ import type { AlexaEndpoint } from './endpoints/types.js'
 import { GENERIC_DEVICE_TYPES } from './endpoints/generic-device.js'
 import { type AlexaSettings, effectiveAlexaSettings } from './alexa-settings.js'
 import { STREAM_PREFERENCE_OPTIONS } from './stream-preference.js'
-import { ENDPOINT_CACHE_TTL_MS, EndpointBuildCache } from './endpoint-cache.js'
+import {
+  changedExportDeviceIds,
+  ENDPOINT_CACHE_TTL_MS,
+  EndpointBuildCache,
+} from './endpoint-cache.js'
 import { buildEndpointsForExposedDevice } from './handlers/discovery.js'
 import {
   type DetectionSensorClass,
@@ -341,9 +345,11 @@ export class SkillRuntime {
       devices: patch.devices ?? this.exportsRow.devices,
       actions: patch.actions ?? this.exportsRow.actions,
     }
+    const before = this.exportsRow.devices
     await this.host.handles.exports.put({ id: this.instanceId, data: next })
     this.exportsRow = next
-    this.endpointCache.invalidate()
+    // Per device: the Discover that follows an expose must keep every other device warm.
+    this.endpointCache.invalidateDevices(changedExportDeviceIds(before, next.devices))
   }
 
   // ── Lifecycle ──────────────────────────────────────────────────
@@ -900,6 +906,7 @@ export class SkillRuntime {
     const now = this.shapeSwitches()
     if (this.appliedShapeSwitches === null || now === this.appliedShapeSwitches) return
     this.appliedShapeSwitches = now
+    // Every shape switch (sensors, snapshots, object detection) reshapes every camera: full clear.
     this.endpointCache.invalidate()
     // Switched off: every URL already handed to Alexa dies now, not in ten
     // minutes (the route also refuses while off).

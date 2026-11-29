@@ -19,6 +19,7 @@
  */
 import type { IScopedLogger } from '@dominevo/types'
 import type { AlexaEndpoint } from './endpoints/types.js'
+import type { ExposedDeviceEntry } from './types.js'
 
 /** How long a built device is served without a background revalidation. */
 export const ENDPOINT_CACHE_TTL_MS = 5 * 60_000
@@ -78,6 +79,14 @@ export class EndpointBuildCache {
     return entry.endpoints
   }
 
+  /** Forget only these devices; every other device stays warm. */
+  invalidateDevices(deviceIds: readonly number[]): void {
+    for (const id of deviceIds) {
+      this.entries.delete(id)
+      this.flights.delete(id)
+    }
+  }
+
   /** Forget everything (exposure, rename or shape switch changed). */
   invalidate(): void {
     this.generation += 1
@@ -89,4 +98,21 @@ export class EndpointBuildCache {
   async settled(): Promise<void> {
     await Promise.allSettled([...this.flights.values()])
   }
+}
+
+/**
+ * The device ids whose export entry was added, removed or changed (a rename or
+ * a settings patch) between two exposure lists. Compared by value: the entry
+ * is plain JSON.
+ */
+export function changedExportDeviceIds(
+  before: readonly ExposedDeviceEntry[],
+  after: readonly ExposedDeviceEntry[],
+): number[] {
+  const was = new Map(before.map((e) => [e.deviceId, JSON.stringify(e)]))
+  const now = new Map(after.map((e) => [e.deviceId, JSON.stringify(e)]))
+  const changed: number[] = []
+  for (const [id, json] of now) if (was.get(id) !== json) changed.push(id)
+  for (const id of was.keys()) if (!now.has(id)) changed.push(id)
+  return changed
 }

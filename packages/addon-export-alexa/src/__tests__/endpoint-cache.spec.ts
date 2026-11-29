@@ -1,6 +1,6 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { EndpointBuildCache } from '../endpoint-cache.js'
+import { changedExportDeviceIds, EndpointBuildCache } from '../endpoint-cache.js'
 import type { AlexaEndpoint } from '../endpoints/types.js'
 
 function logger(): IScopedLogger {
@@ -103,5 +103,28 @@ describe('EndpointBuildCache', () => {
     expect(await cache.forDiscovery(1)).toHaveLength(1)
     await cache.settled()
     expect(await cache.forDiscovery(1)).toHaveLength(1)
+  })
+
+  it('exposing device B keeps A warm; unexposing B drops only B', async () => {
+    const { cache, build } = setup()
+    const entry = (deviceId: number) => ({ deviceId, exposedAt: 1 })
+    await cache.forDiscovery(1)
+    cache.invalidateDevices(changedExportDeviceIds([entry(1)], [entry(1), entry(2)]))
+    await cache.forDiscovery(1)
+    expect(build).toHaveBeenCalledTimes(1)
+    await cache.forDiscovery(2)
+    cache.invalidateDevices(changedExportDeviceIds([entry(1), entry(2)], [entry(1)]))
+    await cache.forDiscovery(1)
+    expect(build).toHaveBeenCalledTimes(2)
+    await cache.forDiscovery(2)
+    expect(build).toHaveBeenCalledTimes(3)
+  })
+
+  it('a renamed or re-set entry is reported as changed', () => {
+    const a = { deviceId: 1, exposedAt: 1 }
+    expect(
+      changedExportDeviceIds([a], [{ ...a, settings: { friendlyName: 'x' } as never }]),
+    ).toEqual([1])
+    expect(changedExportDeviceIds([a], [a])).toEqual([])
   })
 })
