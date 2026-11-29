@@ -238,6 +238,7 @@ export function TokensSection({
         <CredentialTable
           rows={rows}
           label={t('common.tokensLabel')}
+          canViewHistory={user?.isAdmin === true}
           isLoading={tokens.isLoading}
           loadError={tokens.isError ? (tokens.error?.message ?? 'Request failed') : null}
           emptyText={t('access.tokensSection.noTokens', 'No tokens.')}

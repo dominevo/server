@@ -17,7 +17,7 @@ export interface SessionRow {
   readonly method: string
   readonly refreshable: boolean
   readonly createdAt: number
-  readonly lastUsedAt: number
+  readonly lastUsedAt: number | null
   readonly expiresAt: number
   readonly client: string | null
   readonly ip: string | null
@@ -107,7 +107,9 @@ function SessionItem({ session, revoking, onRevoke }: SessionItemProps) {
             {session.ip ?? t('auth.sessionsList.ipUnknown', 'IP unknown')}
           </span>
           <span>
-            {t('auth.sessionsList.lastActive', { when: formatDateTime(session.lastUsedAt) })}
+            {session.lastUsedAt === null
+              ? t('auth.sessionsList.neverActive', 'Never used')
+              : t('auth.sessionsList.lastActive', { when: formatDateTime(session.lastUsedAt) })}
           </span>
           <span>{t('auth.sessionsList.expires', { when: formatDateTime(session.expiresAt) })}</span>
         </div>

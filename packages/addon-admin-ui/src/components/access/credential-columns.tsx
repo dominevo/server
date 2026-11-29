@@ -13,6 +13,7 @@ import { Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { CredentialRow, CredentialStatus } from './credential-row'
+import { describeClient } from '../auth/session-client'
 import i18n from '../../i18n/index'
 
 const STATUS_LABEL_KEY: Readonly<Record<CredentialStatus, string>> = {
@@ -186,6 +187,43 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
     },
     {
       mobile: 'hidden',
+      key: 'lastUsedFrom',
+      header: i18n.t('access.credentialColumns.lastUsedFrom', 'From'),
+      sortValue: (r) => r.lastUsedFrom,
+      render: (r) => (
+        <span className="font-mono text-[11px] text-foreground-subtle">
+          {r.lastUsedFrom ?? '—'}
+        </span>
+      ),
+    },
+    {
+      mobile: 'hidden',
+      key: 'lastUsedClient',
+      header: i18n.t('access.credentialColumns.lastUsedClient', 'Client'),
+      sortValue: (r) => r.lastUsedClient?.toLowerCase() ?? null,
+      render: (r) => (
+        <span
+          className="block max-w-[12rem] truncate text-foreground-subtle"
+          title={r.lastUsedClient ?? undefined}
+        >
+          {r.lastUsedClient === null ? '—' : describeClient(r.lastUsedClient).label}
+        </span>
+      ),
+    },
+    {
+      mobile: 'hidden',
+      key: 'useCount',
+      header: i18n.t('access.credentialColumns.useCount', 'Uses'),
+      align: 'right',
+      sortValue: (r) => r.useCount,
+      render: (r) => (
+        <span className="tabular-nums text-foreground-subtle">
+          {r.useCount === null ? '—' : r.useCount.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      mobile: 'hidden',
       key: 'expires',
       header: i18n.t('access.credentialColumns.expires', 'Expires'),
       sortValue: (r) => r.expiresAt,
@@ -193,7 +231,7 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
         <span className="text-foreground-subtle">{formatWhen(r.expiresAt, opts.expiresNone)}</span>
       ),
     },
-    opts.action === null
+    opts.action === null && (opts.extraActions ?? []).length === 0
       ? null
       : {
           mobile: 'keep',
@@ -203,8 +241,8 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
           notSortableReason: i18n.t('access.credentialColumns.actionsHeader'),
           render: (r) => (
             <div className="flex items-center justify-end gap-1">
-              {[...(opts.extraActions ?? []), opts.action].map((a) =>
-                a === null ? null : <ActionButton key={a.label} row={r} action={a} />,
+              {[...(opts.extraActions ?? []), ...(opts.action === null ? [] : [opts.action])].map(
+                (a) => (a === null ? null : <ActionButton key={a.label} row={r} action={a} />),
               )}
             </div>
           ),

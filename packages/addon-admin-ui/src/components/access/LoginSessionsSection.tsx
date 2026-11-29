@@ -8,6 +8,7 @@ import { trpc, useConfirm } from '@dominevo/ui-library'
 import { LogOut, MonitorSmartphone } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
+import { useAuth } from '../../contexts/auth-context'
 import { describeClient, describeMethod } from '../auth/session-client'
 import { AccessSection, useUserNames, pickNotice } from './AccessSection'
 import { CredentialTable } from './CredentialTable'
@@ -23,6 +24,7 @@ export function LoginSessionsSection(): ReactNode {
   const confirm = useConfirm()
   const utils = trpc.useUtils()
   const names = useUserNames()
+  const { user } = useAuth()
   const query = trpc.auth.listSessions.useQuery()
   const [error, setError] = useState<string | null>(null)
   const refresh = () => void utils.auth.listSessions.invalidate()
@@ -78,6 +80,7 @@ export function LoginSessionsSection(): ReactNode {
       <CredentialTable
         rows={rows}
         label={t('common.sessionsLabel')}
+        canViewHistory={user?.isAdmin === true}
         isLoading={query.isLoading}
         loadError={query.isError ? (query.error?.message ?? 'Request failed') : null}
         emptyText="No active sessions."

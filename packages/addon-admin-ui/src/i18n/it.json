@@ -1633,7 +1633,8 @@
       "ipUnknown": "IP sconosciuto",
       "signOut": "Disconnetti",
       "lastActive": "Ultima attività {{when}}",
-      "expires": "Scade {{when}}"
+      "expires": "Scade {{when}}",
+      "neverActive": "Mai usata"
     },
     "tokenModals": {
       "token": "Token: {{label}}",
@@ -5681,7 +5682,10 @@
       "statusCurrent": "Questa sessione",
       "actionOn": "{{action}} {{name}}",
       "actionsHeader": "Azioni",
-      "never": "Mai"
+      "never": "Mai",
+      "lastUsedFrom": "Da",
+      "lastUsedClient": "Client",
+      "useCount": "Usi"
     },
     "externalIdentitiesSection": {
       "removeSignInLink": "Rimuovi collegamento di accesso",
@@ -5720,6 +5724,14 @@
       "requestFailed": "richiesta non riuscita",
       "eachPartial": "Revocati: {{what}}; {{count}} falliti — {{details}}. L'elenco è stato ricaricato — controlla cosa resta.",
       "eachPartialMore": "Revocati: {{what}}; {{count}} falliti — {{details}}; …. L'elenco è stato ricaricato — controlla cosa resta."
+    },
+    "credentialHistory": {
+      "action": "Cronologia",
+      "title": "Cronologia d'uso: {{name}}",
+      "description": "Ogni uso registrato di questa credenziale, dal più recente. Una voce ogni 5 minuti di attività, più una subito quando cambiano indirizzo o client.",
+      "empty": "Nessun uso registrato.",
+      "loadFailed": "Impossibile caricare la cronologia: {{message}}",
+      "loading": "Caricamento cronologia…"
     }
   },
   "users": {
@@ -12360,7 +12372,11 @@
       "signedInWith": "Accesso eseguito con {{method}}",
       "skippedFactors": "Saltati: {{factors}}",
       "tokenMinted": "Token \"{{name}}\" creato",
-      "anyTokenRevoked": "Token \"{{name}}\" revocato"
+      "anyTokenRevoked": "Token \"{{name}}\" revocato",
+      "credentialUsed": "{{name}} usato",
+      "credentialUsedAnon": "Credenziale usata",
+      "requests": "{{count}} richieste",
+      "client": "client: {{client}}"
     },
     "sessionClient": {
       "unknownDevice": "Dispositivo sconosciuto",

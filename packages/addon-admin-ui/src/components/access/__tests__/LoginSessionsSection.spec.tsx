@@ -13,7 +13,10 @@ interface Session {
   method: string
   refreshable: boolean
   createdAt: number
-  lastUsedAt: number
+  lastUsedAt: number | null
+  lastUsedFrom?: string | null
+  lastUsedClient?: string | null
+  useCount?: number
   expiresAt: number
   client: string | null
   ip: string | null
@@ -34,6 +37,12 @@ let pendingTerminals: {
   expiresAt: number
 }[] = []
 
+let isAdmin = true
+const auditQueries: { credentialId?: string; limit?: number }[] = []
+vi.mock('../../../contexts/auth-context', () => ({
+  useAuth: () => ({ user: { id: 'u-root', username: 'root', isAdmin, scopes: [] } }),
+}))
+
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useConfirm: () => async () => true,
@@ -49,6 +58,25 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
       auth: { listSessions: { invalidate: vi.fn() }, cliLoginPending: { invalidate: vi.fn() } },
     }),
     auth: {
+      listAuthAudit: {
+        useQuery: (input: { credentialId?: string; limit?: number }) => {
+          auditQueries.push(input)
+          return {
+            data: [
+              {
+                id: 'a1',
+                at: NOW - 500,
+                action: 'credential-used',
+                ip: '203.0.113.9',
+                credentialId: input.credentialId,
+                detail: { client: 'Safari', requests: 4 },
+              },
+            ],
+            isLoading: false,
+            isError: false,
+          }
+        },
+      },
       cliLoginPending: { useQuery: () => ({ data: pendingTerminals }) },
       cliLoginDeny: { useMutation: () => ({ mutate: denyMutate, isPending: false }) },
       listSessions: {
@@ -111,9 +139,46 @@ beforeEach(() => {
   bulkMutate.mockReset()
   promptAnswer = null
   sessions = []
+  isAdmin = true
+  auditQueries.length = 0
 })
 
 describe('LoginSessionsSection', () => {
+  it('shows From, Client and Uses, and "never" for a session never used', () => {
+    sessions = [
+      session({
+        id: 'a',
+        lastUsedFrom: '203.0.113.9',
+        lastUsedClient: 'Mozilla/5.0 Firefox/120.0',
+        useCount: 12,
+      }),
+      session({ id: 'b', lastUsedAt: null, createdAt: NOW - 5 }),
+    ]
+    render(<LoginSessionsSection />)
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
+      expect.arrayContaining(['From', 'Client', 'Uses']),
+    )
+    expect(screen.getByText('203.0.113.9')).toBeTruthy()
+    expect(screen.getByText('12')).toBeTruthy()
+    expect(screen.getAllByText('Never').length).toBeGreaterThan(0)
+  })
+
+  it('an admin opens the per-credential history, queried by that credential id', () => {
+    sessions = [session({ id: 'other', useCount: 4 })]
+    render(<LoginSessionsSection />)
+    fireEvent.click(screen.getByRole('button', { name: /history/i }))
+    expect(auditQueries.at(-1)).toMatchObject({ credentialId: 'other' })
+    expect(screen.getByText('203.0.113.9')).toBeTruthy()
+    expect(screen.getByText('client: Safari')).toBeTruthy()
+  })
+
+  it('a non-admin is not offered the history', () => {
+    isAdmin = false
+    sessions = [session({ id: 'other', useCount: 4 })]
+    render(<LoginSessionsSection />)
+    expect(screen.queryByRole('button', { name: /history/i })).toBeNull()
+  })
+
   it('marks the current session; it has no Sign out and no checkbox', () => {
     sessions = [
       session({ id: 'here', current: true, createdAt: NOW - 1 }),

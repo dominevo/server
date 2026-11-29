@@ -33,6 +33,9 @@ export function deviceCredentialRow(d: DeviceCredentialRow): CredentialRow {
     status: d.status,
     createdAt: d.issuedAt,
     lastUsedAt: d.lastUsedAt,
+    lastUsedFrom: null,
+    lastUsedClient: null,
+    useCount: null,
     expiresAt: d.expiresAt,
   }
 }
@@ -52,6 +55,9 @@ export function ownDeviceCredentialRow(
     status: d.status,
     createdAt: d.issuedAt,
     lastUsedAt: d.lastUsedAt,
+    lastUsedFrom: null,
+    lastUsedClient: null,
+    useCount: null,
     expiresAt: d.expiresAt,
   }
 }

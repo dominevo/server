@@ -1633,7 +1633,8 @@
       "ipUnknown": "IP unknown",
       "signOut": "Sign out",
       "lastActive": "Last active {{when}}",
-      "expires": "Expires {{when}}"
+      "expires": "Expires {{when}}",
+      "neverActive": "Never used"
     },
     "tokenModals": {
       "token": "Token: {{label}}",
@@ -5606,7 +5607,10 @@
       "statusCurrent": "This session",
       "actionOn": "{{action}} {{name}}",
       "actionsHeader": "Actions",
-      "never": "Never"
+      "never": "Never",
+      "lastUsedFrom": "From",
+      "lastUsedClient": "Client",
+      "useCount": "Uses"
     },
     "externalIdentitiesSection": {
       "removeSignInLink": "Remove sign-in link",
@@ -5645,6 +5649,14 @@
       "requestFailed": "request failed",
       "eachPartial": "Revoked {{what}}; {{count}} failed — {{details}}. The list is reloaded — check what is left.",
       "eachPartialMore": "Revoked {{what}}; {{count}} failed — {{details}}; …. The list is reloaded — check what is left."
+    },
+    "credentialHistory": {
+      "action": "History",
+      "title": "Use history: {{name}}",
+      "description": "Every recorded use of this credential, newest first. One entry per 5 minutes of activity, plus one at once when the address or client changes.",
+      "empty": "No use recorded yet.",
+      "loadFailed": "Could not load the history: {{message}}",
+      "loading": "Loading history…"
     }
   },
   "users": {
@@ -12338,7 +12350,11 @@
       "signedInWith": "Signed in with {{method}}",
       "skippedFactors": "Skipped: {{factors}}",
       "tokenMinted": "Token \"{{name}}\" created",
-      "anyTokenRevoked": "Token \"{{name}}\" revoked"
+      "anyTokenRevoked": "Token \"{{name}}\" revoked",
+      "credentialUsed": "{{name}} used",
+      "credentialUsedAnon": "Credential used",
+      "requests": "{{count}} requests",
+      "client": "client: {{client}}"
     },
     "sessionClient": {
       "unknownDevice": "Unknown device",

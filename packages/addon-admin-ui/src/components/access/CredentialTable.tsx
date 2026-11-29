@@ -20,9 +20,10 @@ import {
   type DataTableFilterConfig,
   type DataTableFilterState,
 } from '@dominevo/ui-library'
-import { Loader2, Trash2, X } from 'lucide-react'
+import { History, Loader2, Trash2, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
+import { CredentialHistoryDialog } from './CredentialHistoryDialog'
 import { credentialColumns, statusLabel, type CredentialRowAction } from './credential-columns'
 import type { CredentialRow, CredentialStatus } from './credential-row'
 import { countLabel, nounFor, type BulkNoun, type BulkRevoke } from './use-bulk-revoke'
@@ -56,6 +57,8 @@ export interface CredentialTableProps {
   /** Further per-row actions beside `action` (Rename, Delete …). */
   readonly extraActions?: readonly CredentialRowAction[]
   readonly bulk?: CredentialBulk
+  /** Offer the per-credential use history (the audit trail: admin-only). */
+  readonly canViewHistory?: boolean
   /**
    * Status chips selected on mount (default: active + current). Clear filters
    * drops them so the operator can see expired / revoked rows.
@@ -94,6 +97,7 @@ export function CredentialTable({
   action,
   extraActions,
   bulk,
+  canViewHistory = false,
   defaultStatus = DEFAULT_CREDENTIAL_STATUS,
 }: CredentialTableProps): ReactNode {
   const { t } = useTranslation()
@@ -106,17 +110,27 @@ export function CredentialTable({
   const filter = useDataTableFilter(rows, FILTER_CONFIG, initialFilter)
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
 
+  const [historyRow, setHistoryRow] = useState<CredentialRow | null>(null)
   const resolvedExpiresNone = expiresNone ?? t('access.credentialColumns.never')
-  const columns = useMemo(
-    () =>
-      credentialColumns({
-        hideOwner,
-        expiresNone: resolvedExpiresNone,
-        action: action ?? null,
-        ...(extraActions !== undefined ? { extraActions } : {}),
-      }),
-    [hideOwner, resolvedExpiresNone, action, extraActions, t],
-  )
+  const columns = useMemo(() => {
+    // The use history is the authentication audit: admin-only, and only for
+    // the kinds the usage recorder stamps (a row with a use count).
+    const history: CredentialRowAction = {
+      label: t('access.credentialHistory.action'),
+      icon: History,
+      isAvailable: (r) => r.useCount !== null,
+      onRun: setHistoryRow,
+      busyId: null,
+      disabled: false,
+      tone: 'neutral',
+    }
+    return credentialColumns({
+      hideOwner,
+      expiresNone: resolvedExpiresNone,
+      action: action ?? null,
+      extraActions: [...(canViewHistory ? [history] : []), ...(extraActions ?? [])],
+    })
+  }, [hideOwner, resolvedExpiresNone, action, extraActions, canViewHistory, t])
   const selectable = useMemo(
     () =>
       bulk === undefined
@@ -148,6 +162,7 @@ export function CredentialTable({
 
   return (
     <div className="space-y-3">
+      <CredentialHistoryDialog row={historyRow} onClose={() => setHistoryRow(null)} />
       <DataTableFilterBar
         state={filter.state}
         facets={filter.facets}

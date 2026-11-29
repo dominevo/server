@@ -137,6 +137,73 @@ describe('credential rows', () => {
   })
 })
 
+describe('last-use fields', () => {
+  it('a token carries its last address, client and use count; never used stays null / 0', () => {
+    const used = tokenRow(
+      {
+        id: 't1',
+        subjectId: 'u-1',
+        label: 'ops',
+        scopes: ['*'],
+        createdAt: 1,
+        expiresAt: null,
+        lastUsedAt: 9,
+        lastUsedFrom: '192.0.2.4',
+        lastUsedClient: 'curl/8',
+        useCount: 7,
+        revokedAt: null,
+      },
+      NAMES,
+      null,
+      NOW,
+    )
+    expect(used).toMatchObject({ lastUsedFrom: '192.0.2.4', lastUsedClient: 'curl/8', useCount: 7 })
+    const never = tokenRow(
+      {
+        id: 't2',
+        subjectId: 'u-1',
+        label: 'ops',
+        scopes: ['*'],
+        createdAt: 1,
+        expiresAt: null,
+        lastUsedAt: null,
+        revokedAt: null,
+      },
+      NAMES,
+      null,
+      NOW,
+    )
+    expect(never).toMatchObject({ lastUsedAt: null, lastUsedFrom: null, useCount: 0 })
+  })
+
+  it('a login session never used has a null last use', () => {
+    const row = loginSessionRow(
+      {
+        id: 's1',
+        userId: 'u-1',
+        method: 'password',
+        createdAt: 1,
+        lastUsedAt: null,
+        expiresAt: 3,
+        client: null,
+        ip: null,
+        current: false,
+      },
+      NAMES,
+      { client: () => 'Unknown', method: () => 'Password' },
+    )
+    expect(row.lastUsedAt).toBeNull()
+  })
+
+  it('an external identity keeps no count (null, not 0)', () => {
+    const row = externalIdentityRow(
+      { provider: 'g', subject: 's', issuer: 'i', userId: 'u-1', linkedAt: 1 },
+      NAMES,
+    )
+    expect(row.useCount).toBeNull()
+  })
+})
+
 describe('bulk confirmation preview', () => {
   const row = (id: string, status: 'active' | 'expired') =>
     tokenRow(

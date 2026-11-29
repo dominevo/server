@@ -12,6 +12,7 @@ export interface AuthAuditRecord {
   readonly action: string
   readonly userId?: string
   readonly ip?: string
+  readonly credentialId?: string
   readonly detail?: Readonly<Record<string, string | number | boolean>>
 }
 
@@ -78,6 +79,24 @@ export function describeAuditEvent(
         details: present([
           prefixLine(detail),
           path === null ? null : i18n.t('helpers.authAuditWording.call', { path }),
+        ]),
+      }
+    }
+    case 'credential-used': {
+      const requests = detail['requests']
+      const client = str(detail, 'client')
+      const id = record.credentialId ?? str(detail, 'credentialId')
+      const name = id === null || id === undefined ? undefined : tokenNameById.get(id)
+      return {
+        title:
+          name === undefined
+            ? i18n.t('helpers.authAuditWording.credentialUsedAnon')
+            : i18n.t('helpers.authAuditWording.credentialUsed', { name }),
+        details: present([
+          client === null ? null : i18n.t('helpers.authAuditWording.client', { client }),
+          typeof requests === 'number' && requests > 0
+            ? i18n.t('helpers.authAuditWording.requests', { count: requests })
+            : null,
         ]),
       }
     }

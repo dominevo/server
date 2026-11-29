@@ -27,6 +27,12 @@ export interface CredentialRow {
   readonly status: CredentialStatus
   readonly createdAt: number | null
   readonly lastUsedAt: number | null
+  /** Address of the last request, when known; `null` = never used / not seen. */
+  readonly lastUsedFrom: string | null
+  /** Client (User-Agent) of the last request, raw; `null` = unknown. */
+  readonly lastUsedClient: string | null
+  /** Requests seen since the credential was made; `null` = the kind keeps no count. */
+  readonly useCount: number | null
   /** `null` = never expires (or the kind has no expiry). */
   readonly expiresAt: number | null
 }
@@ -47,7 +53,10 @@ export interface LoginSessionSource {
   readonly userId: string
   readonly method: string
   readonly createdAt: number
-  readonly lastUsedAt: number
+  readonly lastUsedAt: number | null
+  readonly lastUsedFrom?: string | null
+  readonly lastUsedClient?: string | null
+  readonly useCount?: number
   readonly expiresAt: number
   readonly client: string | null
   readonly ip: string | null
@@ -73,6 +82,9 @@ export function loginSessionRow(
     status: s.current ? 'current' : 'active',
     createdAt: s.createdAt,
     lastUsedAt: s.lastUsedAt,
+    lastUsedFrom: s.lastUsedFrom ?? null,
+    lastUsedClient: s.lastUsedClient ?? null,
+    useCount: s.useCount ?? 0,
     expiresAt: s.expiresAt,
   }
 }
@@ -85,7 +97,10 @@ export interface LinkedAppSource {
   readonly username: string
   readonly integrationId: string
   readonly createdAt: number
-  readonly lastUsedAt: number
+  readonly lastUsedAt: number | null
+  readonly lastUsedFrom?: string | null
+  readonly lastUsedClient?: string | null
+  readonly useCount?: number
   readonly revokedAt: number | null
 }
 
@@ -101,6 +116,9 @@ export function linkedAppRow(s: LinkedAppSource, scope: string): CredentialRow {
     status: s.revokedAt !== null ? 'revoked' : 'active',
     createdAt: s.createdAt,
     lastUsedAt: s.lastUsedAt,
+    lastUsedFrom: s.lastUsedFrom ?? null,
+    lastUsedClient: s.lastUsedClient ?? null,
+    useCount: s.useCount ?? 0,
     expiresAt: null,
   }
 }
@@ -143,6 +161,9 @@ export interface TokenSource {
   readonly createdAt: number
   readonly expiresAt: number | null
   readonly lastUsedAt: number | null
+  readonly lastUsedFrom?: string | null
+  readonly lastUsedClient?: string | null
+  readonly useCount?: number
   readonly revokedAt: number | null
 }
 
@@ -206,6 +227,9 @@ export function tokenRow(
     status: t.revokedAt !== null ? 'revoked' : lifecycle(t.expiresAt, now),
     createdAt: t.createdAt,
     lastUsedAt: t.lastUsedAt,
+    lastUsedFrom: t.lastUsedFrom ?? null,
+    lastUsedClient: t.lastUsedClient ?? null,
+    useCount: t.useCount ?? 0,
     expiresAt: t.expiresAt,
   }
 }
@@ -238,6 +262,9 @@ export function externalIdentityRow(i: ExternalIdentitySource, names: UserNames)
     status: 'active',
     createdAt: i.linkedAt,
     lastUsedAt: null,
+    lastUsedFrom: null,
+    lastUsedClient: null,
+    useCount: null,
     expiresAt: null,
   }
 }
