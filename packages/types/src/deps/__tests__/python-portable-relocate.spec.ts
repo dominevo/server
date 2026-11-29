@@ -121,20 +121,25 @@ describe('healPortablePython', () => {
   })
 })
 
-describe.skipIf(!existsSync('/usr/bin/arch'))('renderArchStub, executed', () => {
-  it('runs the real interpreter beside it: directly, through a symlink, in a path with a space', () => {
-    const root = mkdtempSync(join(tmpdir(), 'pystub-'))
-    try {
-      const bin = join(root, 'with space', 'bin')
-      mkdirSync(bin, { recursive: true })
-      writeFileSync(join(bin, 'python3.real'), '#!/bin/sh\necho REAL-OK\n', { mode: 0o755 })
-      writeFileSync(join(bin, 'python3'), renderArchStub('-arm64'), { mode: 0o755 })
-      symlinkSync(join(bin, 'python3'), join(root, 'link'))
-      const run = (cmd: string) => execFileSync(cmd, [], { encoding: 'utf8' }).trim()
-      expect(run(join(bin, 'python3'))).toBe('REAL-OK')
-      expect(run(join(root, 'link'))).toBe('REAL-OK')
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-})
+// The stub execs macOS `arch -arm64|-x86_64`; Linux has a `/usr/bin/arch` too
+// (coreutils) that rejects those flags, so the executed check is macOS-only.
+describe.skipIf(process.platform !== 'darwin' || !existsSync('/usr/bin/arch'))(
+  'renderArchStub, executed',
+  () => {
+    it('runs the real interpreter beside it: directly, through a symlink, in a path with a space', () => {
+      const root = mkdtempSync(join(tmpdir(), 'pystub-'))
+      try {
+        const bin = join(root, 'with space', 'bin')
+        mkdirSync(bin, { recursive: true })
+        writeFileSync(join(bin, 'python3.real'), '#!/bin/sh\necho REAL-OK\n', { mode: 0o755 })
+        writeFileSync(join(bin, 'python3'), renderArchStub('-arm64'), { mode: 0o755 })
+        symlinkSync(join(bin, 'python3'), join(root, 'link'))
+        const run = (cmd: string) => execFileSync(cmd, [], { encoding: 'utf8' }).trim()
+        expect(run(join(bin, 'python3'))).toBe('REAL-OK')
+        expect(run(join(root, 'link'))).toBe('REAL-OK')
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    })
+  },
+)
