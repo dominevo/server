@@ -193,13 +193,22 @@ describe('a node that never answers the removal', () => {
           : Promise.resolve({ fabricLeftOnDevice: false }),
       () => null,
     )
-    const registry = new MatterBrokerRegistry(silentLogger(), {
+    const warns: { message: string; tags: unknown }[] = []
+    const logger = silentLogger()
+    logger.warn = (message, ctx) => {
+      warns.push({ message, tags: ctx?.tags })
+    }
+    matterNodes.bindDevice('7', 4242)
+    const registry = new MatterBrokerRegistry(logger, {
       dataDir: '/tmp/matter-test',
       makeController: () => controller,
     })
     await registry.createEntry('Fabric', CONNECTION, { id: 'matter_001' })
     const pending = registry.leaveFabric('matter_001')
     await vi.advanceTimersByTimeAsync(LEAVE_FABRIC_TIMEOUT_MS + 100)
+    expect(warns.find((w) => w.message.includes('the fabric removal'))?.tags).toEqual({
+      deviceId: 4242,
+    })
     expect(await pending).toEqual([
       { nodeId: '7', fabricLeftOnDevice: true },
       { nodeId: '8', fabricLeftOnDevice: false },

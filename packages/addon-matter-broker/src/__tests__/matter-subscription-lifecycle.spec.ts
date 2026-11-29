@@ -119,8 +119,8 @@ describe('stop() in the middle of the boot stagger', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(sup.bootingCount()).toBe(1)
     await sup.stop()
-    await vi.advanceTimersByTimeAsync(5000)
     await done
+    expect(vi.getTimerCount()).toBe(0)
     expect(sup.bootingCount()).toBe(0)
     expect(b.counts.subscribe).toBe(0)
   })
