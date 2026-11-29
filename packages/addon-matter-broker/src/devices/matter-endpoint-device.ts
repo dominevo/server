@@ -210,17 +210,25 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       : persisted.powerSourceEndpointId
     this.lockUnbolting = (derived ? derived.lockUnbolting : persisted.lockUnbolting) === true
     this.caps = (derived ? derived.capabilities : persisted.capabilities).filter(isKnownCap)
-    this.booleanState = isLeakEndpoint({ deviceTypeIds: persisted.deviceTypeIds })
+    this.booleanState = isLeakEndpoint({
+      deviceTypeIds: persisted.deviceTypeIds,
+    })
       ? 'flood'
       : 'contact'
     // A lock keeps the base `device-status` PRESUMPTION (`unknown: true`) until
     // its first LockState reading lands (`endLockPresumption`); a node the
     // gateway already knows is unreachable is offline either way.
     const nodeOnline = matterNodes.getNode(this.brokerId, this.nodeId)?.online
-    if (!this.caps.includes('lock-control') || nodeOnline === false) {
-      this.online = nodeOnline ?? true
+    // Every other device keeps the same presumption while the node's first contact is
+    // still running (`online` null): never a bare true before an attempt resolved.
+    if (nodeOnline === false || (nodeOnline === true && !this.caps.includes('lock-control'))) {
+      this.online = nodeOnline
+      this.presenceResolved = true
     }
-    void this.updateSourceInfo({ id: `${this.nodeId}:${this.endpointId}`, system: 'matter' })
+    void this.updateSourceInfo({
+      id: `${this.nodeId}:${this.endpointId}`,
+      system: 'matter',
+    })
   }
 
   /**
@@ -236,6 +244,9 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
 
   /** The first LockState reading (live or replayed from the gateway cache) arrived. */
   private lockReadSeen = false
+
+  /** The node's first contact answer (online or offline) already reached this device. */
+  private presenceResolved = false
 
   override async onActivate(): Promise<void> {
     await super.onActivate()
@@ -278,7 +289,9 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
         }
         return
       }
-      if (this.online !== online) this.markOnline(online)
+      // The first real answer always lands, even when it equals the presumed value.
+      if (this.online !== online || !this.presenceResolved) this.markOnline(online)
+      this.presenceResolved = true
     })
   }
 
@@ -318,13 +331,21 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       if (next !== this.lockCodeRequired()) {
         this.ctx.logger[replay ? 'debug' : 'info']('Matter lock PIN requirement changed', {
           tags: { deviceId: this.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, pinRequired: next },
+          meta: {
+            nodeId: this.nodeId,
+            endpointId: this.endpointId,
+            pinRequired: next,
+          },
         })
       }
     } else if (decoded.detail !== undefined) {
       this.ctx.logger[replay ? 'debug' : 'info']('Matter lock detail', {
         tags: { deviceId: this.id },
-        meta: { nodeId: this.nodeId, endpointId: this.endpointId, detail: decoded.detail },
+        meta: {
+          nodeId: this.nodeId,
+          endpointId: this.endpointId,
+          detail: decoded.detail,
+        },
       })
     }
     if (!this.registeredCaps.has(decoded.cap)) return
@@ -393,7 +414,11 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     if (brokerId !== this.brokerId) return
     if (event.nodeId !== this.nodeId || event.endpointId !== this.endpointId) return
     const tags = { deviceId: this.id }
-    const meta = { nodeId: this.nodeId, endpointId: this.endpointId, eventId: event.eventId }
+    const meta = {
+      nodeId: this.nodeId,
+      endpointId: this.endpointId,
+      eventId: event.eventId,
+    }
     if (!this.registeredCaps.has('event-emitter')) {
       this.ctx.logger.debug('Matter event dropped: endpoint has no event-emitter', { tags, meta })
       return
@@ -411,7 +436,10 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       value: event.value,
     })
     if (decoded.kind === 'dropped') {
-      this.ctx.logger.info('Matter event dropped: ' + decoded.reason, { tags, meta })
+      this.ctx.logger.info('Matter event dropped: ' + decoded.reason, {
+        tags,
+        meta,
+      })
       return
     }
     const fire: EventFire = {
@@ -522,7 +550,10 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('switch') ?? COLD,
       setState: async ({ on }) => {
         await this.invoke(MatterClusterId.OnOff, on ? 'on' : 'off')
-        this.runtimeState.setCapState('switch', { on, lastChangedAt: Date.now() })
+        this.runtimeState.setCapState('switch', {
+          on,
+          lastChangedAt: Date.now(),
+        })
       },
     }
     this.ctx.registerNativeCap(switchCapability, provider)
@@ -536,7 +567,9 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       setBrightness: async ({ level: percentage }) => {
         // Matter LevelControl level is 0..254; scale the 0..100 percentage.
         const level = Math.round((Math.max(0, Math.min(100, percentage)) / 100) * 254)
-        await this.invoke(MatterClusterId.LevelControl, 'moveToLevel', { level })
+        await this.invoke(MatterClusterId.LevelControl, 'moveToLevel', {
+          level,
+        })
         this.runtimeState.setCapState('brightness', {
           level: percentage,
           lastChangedAt: Date.now(),
@@ -548,14 +581,23 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   }
 
   private registerColor(): void {
-    const COLD: ColorStatus = { mode: 'rgb', rgb: { r: 0, g: 0, b: 0 }, lastChangedAt: 0 }
+    const COLD: ColorStatus = {
+      mode: 'rgb',
+      rgb: { r: 0, g: 0, b: 0 },
+      lastChangedAt: 0,
+    }
     const provider: InferNativeProvider<typeof colorCapability> = {
       getStatus: async () => this.runtimeState.getCapState<ColorStatus>('color') ?? COLD,
       setColor: async ({ color }) => {
         // TODO(color): translate the cap's discriminated color union to the
         // matter.js ColorControl command (moveToColor / moveToColorTemperature).
-        await this.invoke(MatterClusterId.ColorControl, 'moveToColor', { color })
-        this.runtimeState.setCapState('color', { ...COLD, lastChangedAt: Date.now() })
+        await this.invoke(MatterClusterId.ColorControl, 'moveToColor', {
+          color,
+        })
+        this.runtimeState.setCapState('color', {
+          ...COLD,
+          lastChangedAt: Date.now(),
+        })
       },
     }
     this.ctx.registerNativeCap(colorCapability, provider)
@@ -610,16 +652,26 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
     pending: 'locking' | 'unlocking',
     code: string | undefined,
   ): Promise<void> {
-    const plan = planDoorLockCommand({ pinRequired: this.lockCodeRequired(), code })
+    const plan = planDoorLockCommand({
+      pinRequired: this.lockCodeRequired(),
+      code,
+    })
     if (!plan.ok) {
       this.ctx.logger.warn('Matter lock command refused: PIN required and none was provided', {
         tags: { deviceId: this.id },
-        meta: { nodeId: this.nodeId, endpointId: this.endpointId, commandName },
+        meta: {
+          nodeId: this.nodeId,
+          endpointId: this.endpointId,
+          commandName,
+        },
       })
       throw new Error('matter-broker: this lock requires a PIN for remote operation')
     }
     const previous = this.runtimeState.getCapState<LockControlStatus>('lock-control')
-    this.runtimeState.patchCapState('lock-control', { state: pending, lastChangedAt: Date.now() })
+    this.runtimeState.patchCapState('lock-control', {
+      state: pending,
+      lastChangedAt: Date.now(),
+    })
     try {
       const args = 'pinCode' in plan.args ? plan.args : undefined
       await this.invoke(MatterClusterId.DoorLock, commandName, args)
@@ -630,7 +682,12 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   }
 
   private registerCover(): void {
-    const COLD: CoverStatus = { state: 'closed', position: 0, tiltPosition: null, lastChangedAt: 0 }
+    const COLD: CoverStatus = {
+      state: 'closed',
+      position: 0,
+      tiltPosition: null,
+      lastChangedAt: 0,
+    }
     const provider: InferNativeProvider<typeof coverCapability> = {
       getStatus: async () => this.runtimeState.getCapState<CoverStatus>('cover') ?? COLD,
       open: async () => {
@@ -695,10 +752,16 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       setFanMode: async ({ fanMode }) => {
         // Matter exposes fan via the separate FanControl cluster (not modelled in
         // v1); record the requested mode so the UI reflects the intent.
-        this.runtimeState.patchCapState('climate-control', { fanMode, lastFetchedAt: Date.now() })
+        this.runtimeState.patchCapState('climate-control', {
+          fanMode,
+          lastFetchedAt: Date.now(),
+        })
       },
       setPreset: async ({ preset }) => {
-        this.runtimeState.patchCapState('climate-control', { preset, lastFetchedAt: Date.now() })
+        this.runtimeState.patchCapState('climate-control', {
+          preset,
+          lastFetchedAt: Date.now(),
+        })
       },
       setTarget: async ({ target }) => {
         // Matter sets thermostat setpoints by WRITING the OccupiedHeating/Cooling
@@ -808,7 +871,11 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   }
 
   private registerValve(): void {
-    const COLD: ValveStatus = { state: 'closed', position: null, lastChangedAt: 0 }
+    const COLD: ValveStatus = {
+      state: 'closed',
+      position: null,
+      lastChangedAt: 0,
+    }
     const move = async (
       command: 'open' | 'close',
       pending: 'opening' | 'closing',
@@ -849,7 +916,11 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   }
 
   private registerMotion(): void {
-    const COLD = { detected: false, lastDetectedAt: null, autoClearAfterMs: null }
+    const COLD = {
+      detected: false,
+      lastDetectedAt: null,
+      autoClearAfterMs: null,
+    }
     const provider: InferNativeProvider<typeof motionCapability> = {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('motion') ?? COLD,
       isDetected: async () =>

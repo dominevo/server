@@ -67,7 +67,9 @@ function fakeController(
       starts += 1
     },
     stop: async () => undefined,
-    commissionNode: async (): Promise<CommissionResult> => ({ nodeId: commissionedId }),
+    commissionNode: async (): Promise<CommissionResult> => ({
+      nodeId: commissionedId,
+    }),
     listNodes: async () => {
       listCalls += 1
       return nodes()
@@ -83,6 +85,7 @@ function fakeController(
       removed.push(nodeId)
       return options.withdraw !== undefined ? options.withdraw() : { fabricLeftOnDevice: false }
     },
+    reinterviewNode: async () => null,
     readAttributes: async () => {
       options.onRead?.()
       return []
@@ -184,6 +187,7 @@ describe('the Matter adoption provider has no commissioned-but-unadopted candida
         getNodesForBroker: () => nodes,
         list: () => [{ id: 'matter_001', name: 'Fabric' }],
         has: () => true,
+        reinterviewNode: async () => ({ changed: false, rebuiltChildren: 0 }),
       },
       getBrokerIdForIntegration: async () => 'matter_001',
       listAdoptedMatter: async () =>
@@ -256,7 +260,9 @@ describe('a withdrawal that cannot reach the device', () => {
   })
 
   async function failedAdoption(withdraw: FakeOptions['withdraw']) {
-    const controller = fakeController(() => [LOCK], { ...(withdraw ? { withdraw } : {}) })
+    const controller = fakeController(() => [LOCK], {
+      ...(withdraw ? { withdraw } : {}),
+    })
     const registry = new MatterBrokerRegistry(silentLogger(), {
       dataDir: '/tmp/matter-test',
       makeController: () => controller,
@@ -269,11 +275,17 @@ describe('a withdrawal that cannot reach the device', () => {
     await expect(registry.commissionNode('matter_001', '34970112332')).rejects.toThrow(
       /adoption-failed/,
     )
-    return { controller, registry, listCallsDuring: () => controller.listCalls() - before }
+    return {
+      controller,
+      registry,
+      listCallsDuring: () => controller.listCalls() - before,
+    }
   }
 
   it('flags the fabric slot left on the device when the decommission says so', async () => {
-    const { registry } = await failedAdoption(async () => ({ fabricLeftOnDevice: true }))
+    const { registry } = await failedAdoption(async () => ({
+      fabricLeftOnDevice: true,
+    }))
     const progress = registry.getCommissionProgress('matter_001')
     expect(progress?.fabricLeftOnDevice).toBe(true)
     expect(progress?.message).toContain(FABRIC_LEFT_ON_DEVICE_HINT)

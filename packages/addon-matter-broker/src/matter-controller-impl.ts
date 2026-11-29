@@ -47,9 +47,14 @@ import {
 } from './matter-commission-progress.js'
 import { prepareFabricStorage } from './matter-storage-lock.js'
 import { readPeerAttributes } from './matter-peer-read.js'
-import { subscribableFromPeer } from './matter-peer-subscribe.js'
+import { dialPeer, refreshPeer, subscribableFromPeer } from './matter-peer-subscribe.js'
 import { attachMatterJsLogger } from './matter-js-logging.js'
-import { MatterSubscriptionSupervisor, type MatterSubscribablePeer } from './matter-subscription.js'
+import {
+  MatterSubscriptionSupervisor,
+  SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
+  SUBSCRIPTION_BOOT_STAGGER_MS,
+  type MatterSubscribablePeer,
+} from './matter-subscription.js'
 
 /** A commissioning failure (bad code / device unreachable), distinct from runtime. */
 export class MatterCommissioningError extends Error {
@@ -123,6 +128,7 @@ export class MatterJsController implements MatterController {
     this.#subscriptions = new MatterSubscriptionSupervisor({
       brokerId: options.brokerId,
       logger,
+      bootStaggerMs: SUBSCRIPTION_BOOT_STAGGER_MS,
       resolveDeviceId: options.resolveDeviceId ?? (() => null),
       onReport: (report) => this.#emitIfChanged(report),
       onEvent: (event) => this.#emitEvent(event),
@@ -470,6 +476,25 @@ export class MatterJsController implements MatterController {
     const peer = this.#rawPeer(server, nodeId)
     if (peer === null) throw new Error(`matter-broker: node ${nodeId} not commissioned`)
     return readPeerAttributes(peer, nodeId, requests)
+  }
+
+  /** A real re-interview: dial the node, read all of it again, answer the fresh structure. */
+  async reinterviewNode(nodeId: string): Promise<MatterNodeSnapshot | null> {
+    const server = this.#requireServer('reinterviewNode')
+    const peer = this.#rawPeer(server, nodeId)
+    if (!isRecord(peer)) return null
+    const skipped = (reason: string): void => {
+      this.#logger.info('MatterJsController: re-interview could not dial the node', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId, reason },
+      })
+    }
+    await dialPeer(peer, AbortSignal.timeout(SUBSCRIBE_ATTEMPT_TIMEOUT_MS), skipped)
+    await refreshPeer(peer, nodeId, {
+      onReport: (report) => this.#emitIfChanged(report),
+      onEvent: (event) => this.#emitEvent(event),
+    })
+    return this.#snapshot(peer)
   }
 
   /** Decommission a node from this fabric (best-effort device round-trip). */

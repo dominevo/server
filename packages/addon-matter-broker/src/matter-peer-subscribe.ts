@@ -110,7 +110,11 @@ export async function dialPeer(
   // at once ("Operation aborted") without ever dialling.
   await Promise.resolve(
     Reflect.apply(connect, protocolPeer, [
-      { abort: signal, kick: true, connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS },
+      {
+        abort: signal,
+        kick: true,
+        connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
+      },
     ]),
   )
   return true
@@ -122,7 +126,7 @@ function refuse(skipped: (reason: string) => void, reason: string): false {
 }
 
 /** One wildcard read of the node, reported like a subscription update. */
-async function refreshPeer(
+export async function refreshPeer(
   peer: Record<string, unknown>,
   nodeId: string,
   handlers: MatterSubscriptionHandlers,

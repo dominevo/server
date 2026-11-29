@@ -241,6 +241,8 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     const entry = await this.requireBrokerStore().getById(id)
     this.activeBrokers = await this.loadPersistedBrokers()
     if (entry === null) {
+      // The record is gone: leave the fabric on every node first, so no device keeps a dead slot.
+      await this.leaveFabricBeforeRemoval(reg, id)
       await reg.removeEntry(id)
       await this.cascadeRemoveDevicesForBroker(id)
       return
@@ -262,6 +264,33 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       }
     } catch (err) {
       this.ctx.logger.warn('matter instance: could not start the fabric', {
+        meta: { brokerId: id, error: errMsg(err) },
+      })
+    }
+  }
+
+  private async leaveFabricBeforeRemoval(reg: MatterBrokerRegistry, id: string): Promise<void> {
+    try {
+      for (const node of await reg.leaveFabric(id)) {
+        const message = node.fabricLeftOnDevice
+          ? 'Matter: node still holds the fabric slot after removal (remove it in the other controller)'
+          : 'Matter: node left the fabric'
+        const log = node.fabricLeftOnDevice ? this.ctx.logger.warn : this.ctx.logger.info
+        log.call(this.ctx.logger, message, {
+          tags:
+            matterNodes.deviceIdFor(node.nodeId) !== null
+              ? { deviceId: matterNodes.deviceIdFor(node.nodeId) ?? 0 }
+              : { brokerId: id },
+          meta: {
+            brokerId: id,
+            nodeId: node.nodeId,
+            fabricLeftOnDevice: node.fabricLeftOnDevice,
+          },
+        })
+      }
+    } catch (err) {
+      this.ctx.logger.warn('Matter: leaving the fabric before removal failed', {
+        tags: { brokerId: id },
         meta: { brokerId: id, error: errMsg(err) },
       })
     }
@@ -557,6 +586,8 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
             .list()
             .map((b) => ({ id: b.id, name: b.name })),
         has: (id) => this.requireRegistry().get(id) !== null,
+        reinterviewNode: (brokerId, nodeId) =>
+          this.requireRegistry().reinterviewNode(brokerId, nodeId),
       },
       logger: this.ctx.logger,
       getBrokerIdForIntegration: async (id) => {

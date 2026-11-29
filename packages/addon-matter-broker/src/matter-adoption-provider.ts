@@ -14,13 +14,21 @@ export interface MatterAdoptionRegistry {
   getNodesForBroker(id: string): readonly MatterNodeSnapshot[]
   list(): readonly { readonly id: string; readonly name: string }[]
   has(id: string): boolean
+  /** Re-read a node's structure from the device and refresh what is adopted from it. */
+  reinterviewNode(
+    brokerId: string,
+    nodeId: string,
+  ): Promise<{ readonly changed: boolean; readonly rebuiltChildren: number }>
 }
 
 export interface MatterAdoptionProviderDeps {
   readonly registry: MatterAdoptionRegistry
   readonly getBrokerIdForIntegration: (integrationId: string) => Promise<string>
   readonly listAdoptedMatter: () => Promise<
-    ReadonlyArray<{ readonly id: number; readonly config: Record<string, unknown> }>
+    ReadonlyArray<{
+      readonly id: number
+      readonly config: Record<string, unknown>
+    }>
   >
   readonly removeDevice: (camDeviceId: number) => Promise<void>
   readonly findDeviceConfig: (camDeviceId: number) => Promise<Record<string, unknown> | null>
@@ -28,7 +36,11 @@ export interface MatterAdoptionProviderDeps {
 }
 
 /** Single granularity: a whole Matter node adopts as one Container. */
-const DEVICES_FILTER: AdoptionFilter = { id: 'devices', label: 'Devices', isDefault: true } as const
+const DEVICES_FILTER: AdoptionFilter = {
+  id: 'devices',
+  label: 'Devices',
+  isDefault: true,
+} as const
 
 /** Resolve the adopted Dominevo device id for a (broker, node), or null. */
 async function adoptedNodeId(
@@ -110,7 +122,9 @@ export function buildMatterAdoptionProvider(
           lastError: null,
         } satisfies AdoptionStatus
       } catch (err: unknown) {
-        logger.warn('matter adoption: getStatus failed', { meta: { error: errMsg(err) } })
+        logger.warn('matter adoption: getStatus failed', {
+          meta: { error: errMsg(err) },
+        })
         return {
           lastDiscoveryAt: null,
           candidateCount: 0,
@@ -139,7 +153,11 @@ export function buildMatterAdoptionProvider(
       // Commissioning adopts the node by itself once its interview landed; there is no
       // commissioned-but-unadopted resting state to pick from.
       logger.warn('matter adopt refused: nodes are adopted automatically when commissioned', {
-        meta: { integrationId, childNativeIds, reason: 'manual-adopt-unsupported' },
+        meta: {
+          integrationId,
+          childNativeIds,
+          reason: 'manual-adopt-unsupported',
+        },
       })
       throw new Error(
         'matter adopt: Matter nodes are adopted automatically when they are commissioned',
@@ -160,9 +178,12 @@ export function buildMatterAdoptionProvider(
       if (!registry.has(brokerId)) {
         throw new Error(`matter resync: broker ${brokerId} no longer connected`)
       }
-      // The node Container re-derives its endpoint children LIVE; a full
-      // structural drift report is a follow-up.
-      return { changed: false, rebuiltChildren: 0 }
+      const result = await registry.reinterviewNode(brokerId, String(cfg['nodeId']))
+      logger.info('matter resync: node re-interviewed', {
+        tags: { deviceId: camDeviceId },
+        meta: { brokerId, nodeId: cfg['nodeId'], ...result },
+      })
+      return result
     },
   }
 }

@@ -26,6 +26,32 @@ import {
 /** Status of a single Matter fabric connection. */
 export type MatterBrokerStatus = 'connected' | 'disconnected' | 'connecting' | 'error'
 
+/** What a re-interview found: whether the structure moved, and how many endpoints are new or changed. */
+export interface ReinterviewResult {
+  readonly changed: boolean
+  readonly rebuiltChildren: number
+}
+
+/** Per node: did the device keep our fabric slot after the fabric tried to leave it. */
+export interface NodeFabricLeave {
+  readonly nodeId: string
+  readonly fabricLeftOnDevice: boolean
+}
+
+function endpointKey(ep: MatterNodeSnapshot['endpoints'][number]): string {
+  return `${ep.endpointId}|${[...ep.clusterIds].sort().join(',')}|${[...(ep.deviceTypeIds ?? [])].sort().join(',')}`
+}
+
+function diffStructure(
+  before: MatterNodeSnapshot | null,
+  after: MatterNodeSnapshot,
+): ReinterviewResult {
+  const known = new Set((before?.endpoints ?? []).map(endpointKey))
+  const rebuiltChildren = after.endpoints.filter((ep) => !known.has(endpointKey(ep))).length
+  const removed = (before?.endpoints.length ?? 0) - (after.endpoints.length - rebuiltChildren)
+  return { changed: rebuiltChildren > 0 || removed > 0, rebuiltChildren }
+}
+
 /** Immutable snapshot returned by {@link MatterIntegrationManager.getInfo}. */
 export interface MatterBrokerInfo {
   readonly id: string
@@ -457,6 +483,47 @@ export class MatterIntegrationManager {
         meta: { error: errMsg(err) },
       })
     }
+  }
+
+  /**
+   * Re-interview one node (dial, read all of it again), then republish the inventory so the
+   * adopted device is refreshed from the new structure. Answers whether the structure changed.
+   */
+  async reinterviewNode(nodeId: string): Promise<ReinterviewResult> {
+    const controller = this.#controller
+    if (controller === null) throw new Error(`matter fabric ${this.#id} is not running`)
+    const before = matterNodes.getNodes(this.#id).find((n) => n.nodeId === nodeId) ?? null
+    const fresh = await controller.reinterviewNode(nodeId)
+    if (fresh === null) throw new Error(`matter node ${nodeId} is not commissioned on ${this.#id}`)
+    await this.reconcile()
+    return diffStructure(before, fresh)
+  }
+
+  /**
+   * Take every commissioned node off the fabric before the fabric itself goes away, and say,
+   * per node, whether the device kept our fabric slot (an unreachable one does).
+   */
+  async leaveFabric(): Promise<readonly NodeFabricLeave[]> {
+    const controller = this.#controller
+    if (controller === null) return []
+    const nodes = await controller.listNodes()
+    return Promise.all(
+      nodes.map(async (node): Promise<NodeFabricLeave> => {
+        try {
+          const result = await controller.withdrawNode(node.nodeId)
+          return {
+            nodeId: node.nodeId,
+            fabricLeftOnDevice: result.fabricLeftOnDevice,
+          }
+        } catch (err: unknown) {
+          this.#logger.warn('MatterIntegrationManager: node could not leave the fabric', {
+            tags: this.#tagsFor(node.nodeId),
+            meta: { nodeId: node.nodeId, error: errMsg(err) },
+          })
+          return { nodeId: node.nodeId, fabricLeftOnDevice: true }
+        }
+      }),
+    )
   }
 
   /** PULL the controller's commissioned-node list + publish to the resolver. */

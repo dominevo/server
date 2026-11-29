@@ -51,6 +51,7 @@ function failingController(message: string): MatterController {
     invokeCommand: notNeeded,
     removeNode: notNeeded,
     withdrawNode: notNeeded,
+    reinterviewNode: notNeeded,
     readAttributes: notNeeded,
     syncSubscriptions: async () => undefined,
   }

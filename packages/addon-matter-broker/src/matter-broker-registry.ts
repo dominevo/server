@@ -4,6 +4,8 @@ import {
   sameConnection,
   type MatterBrokerInfo,
   type MatterControllerFactory,
+  type NodeFabricLeave,
+  type ReinterviewResult,
 } from './matter-integration-manager.js'
 import type {
   MatterAttributeReport,
@@ -23,6 +25,8 @@ export type ManagerLike = Pick<
   | 'getInfo'
   | 'getConnection'
   | 'commissionNode'
+  | 'reinterviewNode'
+  | 'leaveFabric'
   | 'removeNode'
   | 'reconcile'
   | 'invokeCommand'
@@ -240,6 +244,20 @@ export class MatterBrokerRegistry {
     const mgr = this.#managers.get(brokerId)
     if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${brokerId}"`)
     await mgr.removeNode(nodeId)
+  }
+
+  /** Re-interview one node of a fabric and refresh what is adopted from it. */
+  async reinterviewNode(brokerId: string, nodeId: string): Promise<ReinterviewResult> {
+    const mgr = this.#managers.get(brokerId)
+    if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${brokerId}"`)
+    return mgr.reinterviewNode(nodeId)
+  }
+
+  /** Take every node off the fabric before it is removed; one verdict per node. */
+  async leaveFabric(brokerId: string): Promise<readonly NodeFabricLeave[]> {
+    const mgr = this.#managers.get(brokerId)
+    if (!mgr) return []
+    return mgr.leaveFabric()
   }
 
   /** Route an outbound cluster command to the broker's live controller. */

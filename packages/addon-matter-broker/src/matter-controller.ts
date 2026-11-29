@@ -136,6 +136,12 @@ export interface MatterController {
    */
   withdrawNode(nodeId: string): Promise<WithdrawResult>
   /**
+   * Re-interview a commissioned node: dial it, read its whole structure again (reports flow
+   * to the subscribers) and answer the fresh snapshot, or null when the node is not known.
+   * Throws when the node cannot be reached.
+   */
+  reinterviewNode(nodeId: string): Promise<MatterNodeSnapshot | null>
+  /**
    * Read whole clusters off a node NOW (a radio round trip). Throws when the node
    * cannot be reached; a cluster the endpoint does not serve returns no report.
    */
@@ -240,6 +246,10 @@ export class StubMatterController implements MatterController {
 
   async withdrawNode(_nodeId: string): Promise<WithdrawResult> {
     throw new MatterControllerNotWiredError('withdrawNode')
+  }
+
+  async reinterviewNode(_nodeId: string): Promise<MatterNodeSnapshot | null> {
+    throw new MatterControllerNotWiredError('reinterviewNode')
   }
 
   async readAttributes(

@@ -13,6 +13,10 @@ import type { MatterAttributeReport, MatterEventReport } from './matter-controll
 export const SUBSCRIPTION_BACKOFF_INITIAL_MS = 15_000
 /** Longest one subscribe attempt may take before it counts as failed. */
 export const SUBSCRIBE_ATTEMPT_TIMEOUT_MS = 90_000
+/** Gap between the first attempts of consecutive peers at boot (no CASE burst). */
+export const SUBSCRIPTION_BOOT_STAGGER_MS = 750
+/** A subscription close that gets no answer is abandoned after this long at shutdown. */
+export const SUBSCRIPTION_CLOSE_TIMEOUT_MS = 5_000
 /** Every Nth retry of an unreachable node logs a summary at info. */
 export const SUBSCRIPTION_SUMMARY_EVERY = 10
 /** Cap so a sleepy Thread node cannot be hammered. */
@@ -69,6 +73,10 @@ export interface MatterSubscriptionSupervisorOptions {
   readonly onEvent?: (event: MatterEventReport) => void
   /** A node's peer went offline / came back (drives the per-device online flag). */
   readonly onPresence?: (nodeId: string, online: boolean) => void
+  /** Gap between the boot-time first attempts of consecutive peers (default none). */
+  readonly bootStaggerMs?: number
+  /** Bound on one subscription close at shutdown. */
+  readonly closeTimeoutMs?: number
 }
 
 interface Slot {
@@ -103,6 +111,11 @@ export class MatterSubscriptionSupervisor {
   readonly #onPresence: (nodeId: string, online: boolean) => void
   readonly #slots: Map<string, Slot> = new Map()
   #stopped = false
+  readonly #bootStaggerMs: number
+  readonly #closeTimeoutMs: number
+  /** Peers whose boot attempt is scheduled or running: never two (single flight). */
+  readonly #booting: Set<string> = new Set()
+  readonly #bootTimers: Set<ReturnType<typeof setTimeout>> = new Set()
 
   constructor(options: MatterSubscriptionSupervisorOptions) {
     this.#brokerId = options.brokerId
@@ -111,6 +124,8 @@ export class MatterSubscriptionSupervisor {
     this.#onReport = options.onReport
     this.#onEvent = options.onEvent ?? (() => undefined)
     this.#onPresence = options.onPresence ?? (() => undefined)
+    this.#bootStaggerMs = options.bootStaggerMs ?? 0
+    this.#closeTimeoutMs = options.closeTimeoutMs ?? SUBSCRIPTION_CLOSE_TIMEOUT_MS
   }
 
   /** How many times `subscribe` has been entered for a node (tests). */
@@ -137,11 +152,15 @@ export class MatterSubscriptionSupervisor {
   async sync(peers: readonly MatterSubscribablePeer[]): Promise<void> {
     if (this.#stopped) return
     const live = new Set<string>()
+    const boots: Promise<void>[] = []
+    let bootIndex = 0
     for (const peer of peers) {
       live.add(peer.nodeId)
       const slot = this.#slots.get(peer.nodeId)
       if (slot === undefined) {
-        await this.#open(peer, 'boot')
+        if (this.#booting.has(peer.nodeId)) continue
+        boots.push(this.#boot(peer, bootIndex * this.#bootStaggerMs))
+        bootIndex += 1
         continue
       }
       slot.peer = peer
@@ -163,13 +182,34 @@ export class MatterSubscriptionSupervisor {
       await this.#drop(slot)
       this.#slots.delete(nodeId)
     }
+    await Promise.all(boots)
   }
 
+  /** The peer's first attempt: immediate for the first, delayed for the rest, once per peer. */
+  async #boot(peer: MatterSubscribablePeer, delayMs: number): Promise<void> {
+    this.#booting.add(peer.nodeId)
+    try {
+      if (delayMs > 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            this.#bootTimers.delete(timer)
+            resolve()
+          }, delayMs)
+          this.#bootTimers.add(timer)
+        })
+      }
+      await this.#open(peer, 'boot')
+    } finally {
+      this.#booting.delete(peer.nodeId)
+    }
+  }
+
+  /** Close every subscription at once, each bounded, so a silent device cannot hold the shutdown. */
   async stop(): Promise<void> {
     this.#stopped = true
-    for (const slot of this.#slots.values()) {
-      await this.#drop(slot)
-    }
+    for (const timer of this.#bootTimers) clearTimeout(timer)
+    this.#bootTimers.clear()
+    await Promise.all([...this.#slots.values()].map((slot) => this.#drop(slot, true)))
     this.#slots.clear()
   }
 
@@ -343,7 +383,10 @@ export class MatterSubscriptionSupervisor {
         why = reason
       })
       if (!dialed) return skip(why ?? 'no reason given')
-      this.#logger.info('retry: connect succeeded', { tags, meta: { nodeId: peer.nodeId } })
+      this.#logger.info('retry: connect succeeded', {
+        tags,
+        meta: { nodeId: peer.nodeId },
+      })
       return 'dialed'
     } catch (err: unknown) {
       this.#logger.warn('retry: connect failed', {
@@ -410,7 +453,7 @@ export class MatterSubscriptionSupervisor {
     )
   }
 
-  async #drop(slot: Slot): Promise<void> {
+  async #drop(slot: Slot, bounded = false): Promise<void> {
     slot.dropping = true
     if (slot.timer !== null) clearTimeout(slot.timer)
     slot.timer = null
@@ -420,13 +463,33 @@ export class MatterSubscriptionSupervisor {
     slot.subscription = null
     if (subscription !== null) {
       try {
-        await subscription.close()
+        await (bounded
+          ? this.#withinCloseTimeout(slot, subscription.close())
+          : subscription.close())
       } catch (err: unknown) {
         this.#logger.warn('Matter subscription close failed', {
           tags: this.#tags(slot.peer.nodeId),
           meta: { nodeId: slot.peer.nodeId, error: errMsg(err) },
         })
       }
+    }
+  }
+
+  async #withinCloseTimeout(slot: Slot, closing: Promise<void>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.#logger.warn('Matter subscription close unanswered, abandoned at shutdown', {
+          tags: this.#tags(slot.peer.nodeId),
+          meta: { nodeId: slot.peer.nodeId, timeoutMs: this.#closeTimeoutMs },
+        })
+        resolve()
+      }, this.#closeTimeoutMs)
+    })
+    try {
+      await Promise.race([closing, timeout])
+    } finally {
+      clearTimeout(timer)
     }
   }
 
