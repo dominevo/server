@@ -15,7 +15,11 @@ export type {
 } from './settings-view-types.js'
 
 import { loadBootstrapConfig } from './bootstrap-config.js'
-import { createDoorSettingsView, loadSystemSettingsPrefix } from './settings-door-view.js'
+import {
+  attributeDoorQueries,
+  createDoorSettingsView,
+  loadSystemSettingsPrefix,
+} from './settings-door-view.js'
 import { SettingsReadUnavailableError } from './settings-read-error.js'
 import { createStoreSettingsView } from './store-settings-view.js'
 import { SystemSettingsMirror, type SystemSettingsPreload } from './system-settings-mirror.js'
@@ -462,8 +466,9 @@ export class ConfigManager {
     addonId: string,
     door: ISettingsStoreProvider,
   ): SettingsViewBackend {
-    return createDoorSettingsView(addonId, door, {
-      getSection: (section) => this.readSectionThroughDoor(door, section),
+    const attributed = attributeDoorQueries(door, addonId)
+    return createDoorSettingsView(addonId, attributed, {
+      getSection: (section) => this.readSectionThroughDoor(attributed, section),
       setSection: async (section, patch) => {
         for (const [key, value] of Object.entries(patch)) {
           const fullKey = `${section}.${key}`

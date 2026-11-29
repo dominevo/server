@@ -73,6 +73,25 @@ export type DoorSettingsView = SettingsViewBackend & {
   readonly readResolvedDeviceStore: NonNullable<SettingsViewBackend['readResolvedDeviceStore']>
 }
 
+/**
+ * The door, with every `query` naming `addonId` as its caller.
+ *
+ * A forked runner's call is stamped by the transport; an in-process one has no
+ * transport, so the settings-door census could only say "(in-process)" for the
+ * heaviest readers on the hub. The stamp is attribution only — nothing
+ * authorises on it, and only `query` (what the census counts) carries it.
+ */
+export function attributeDoorQueries(
+  door: ISettingsStoreProvider,
+  addonId: string,
+): ISettingsStoreProvider {
+  // `Object.assign`, not a literal: the stamp is not a field of the query input.
+  return {
+    ...door,
+    query: (input) => door.query(Object.assign({}, input, { callerAddonId: addonId })),
+  }
+}
+
 export function createDoorSettingsView(
   addonId: string,
   door: ISettingsStoreProvider,

@@ -46,6 +46,17 @@ import {
 } from '../transport/index.js'
 import { serializeTypedArrays } from './typed-array-serde.js'
 
+/**
+ * Calls whose in-process input names the caller for ATTRIBUTION only: the
+ * settings-door census keys `settings-store.query` traffic by caller, and a
+ * co-located caller has no transport to stamp it. No provider trusts this
+ * stamp, so the cap stays out of `CALLER_STAMPED_CAPABILITIES` (its HTTP mount
+ * is unchanged), and a link with no known caller leaves the input as it came.
+ */
+function isAttributedOnlyCall(capName: string, method: string): boolean {
+  return capName === 'settings-store' && method === 'query'
+}
+
 // ── Local provider resolution ──────────────────────────────────────
 
 /**
@@ -256,9 +267,11 @@ export function localProviderLink<TRouter extends AnyRouter>(
 
       if (observerOpts) recordCapUsage(observerOpts, parsed.capName, parsed.method)
 
-      const localInput = CALLER_STAMPED_CAPABILITIES.includes(parsed.capName)
-        ? stampCallerAddonId(opWithDefaults.input, observerOpts?.callerAddonId)
-        : opWithDefaults.input
+      const localInput =
+        CALLER_STAMPED_CAPABILITIES.includes(parsed.capName) ||
+        (observerOpts !== undefined && isAttributedOnlyCall(parsed.capName, parsed.method))
+          ? stampCallerAddonId(opWithDefaults.input, observerOpts?.callerAddonId)
+          : opWithDefaults.input
 
       // Call the local provider directly — no serialization.
       return observable((observer) => {

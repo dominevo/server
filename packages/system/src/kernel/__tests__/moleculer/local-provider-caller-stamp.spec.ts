@@ -77,4 +77,33 @@ describe('localProviderLink — caller stamp on co-located provider', () => {
     )
     expect(declareKinds).toHaveBeenCalledWith(expect.objectContaining({ callerAddonId: CALLER }))
   })
+
+  // Attribution only: the settings-door census names who asks. No provider
+  // trusts this stamp, which is why the cap is not caller-stamped by contract.
+  it('names the caller on a settings-store call, so the door census can attribute it', async () => {
+    const query = vi.fn(async () => [])
+    const resolver: LocalProviderResolver = {
+      getByName: (cap) => (cap === 'settings-store' ? { query } : null),
+    }
+    await runLocalOp(
+      resolver,
+      'settingsStore.query',
+      { namespace: 'device-manager', collection: 'devices' },
+      'device-manager',
+    )
+    expect(query).toHaveBeenCalledWith({
+      namespace: 'device-manager',
+      collection: 'devices',
+      callerAddonId: 'device-manager',
+    })
+  })
+
+  it('leaves the input of a cap that reads no caller untouched', async () => {
+    const getSnapshot = vi.fn(async () => null)
+    const resolver: LocalProviderResolver = {
+      getByName: (cap) => (cap === 'snapshot' ? { getSnapshot } : null),
+    }
+    await runLocalOp(resolver, 'snapshot.getSnapshot', { deviceId: 3 }, CALLER)
+    expect(getSnapshot).toHaveBeenCalledWith({ deviceId: 3 })
+  })
 })
