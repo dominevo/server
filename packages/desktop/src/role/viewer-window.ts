@@ -25,8 +25,7 @@
  */
 import type { Session } from 'electron'
 import { BrowserWindow, nativeImage, net, session, shell } from 'electron'
-import type { CertTrustRejection } from './cert-trust'
-import { installCertificateTrust } from './cert-trust'
+import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import type { HubEntry } from './hub-pin-store'
 import { healthUrlForOrigin, partitionForHub, viewerUrlForOrigin } from './hub-pin-store'
 import { classifyWindowOpen } from './window-open-policy'
@@ -89,7 +88,7 @@ export class ViewerWindowController {
   private state: ViewerConnectionState = 'connecting'
   private consecutiveFailures = 0
   private probeTimer: NodeJS.Timeout | null = null
-  private lastRejection: CertTrustRejection | null = null
+  private readonly rejections = new CertRejectionMemory()
   private trustedPartitions = new Set<string>()
 
   constructor(private readonly deps: ViewerWindowDeps) {}
@@ -135,7 +134,7 @@ export class ViewerWindowController {
       this.window = null
     }
     this.consecutiveFailures = 0
-    this.lastRejection = null
+    this.rejections.clear()
     this.show()
   }
 
@@ -153,7 +152,7 @@ export class ViewerWindowController {
    * it worked: either the UI loads, or the same page comes back with a reason.
    */
   private acceptPresentedCertificate(): void {
-    const rejection = this.lastRejection
+    const rejection = this.rejections.current()
     if (rejection === null || rejection.issuerFingerprint === null) {
       this.deps.log('[viewer] trust accepted but nothing to pin — no issuer was presented')
       return
@@ -165,10 +164,24 @@ export class ViewerWindowController {
     this.deps.log(
       `[viewer] operator pinned ${rejection.issuerFingerprint} for ${rejection.hostname}`,
     )
-    this.lastRejection = null
+    this.rejections.clear()
     this.trustedPartitions.clear()
     this.consecutiveFailures = 0
-    this.probeNow()
+    // Chromium keeps the refused certificate (and its sockets) per session;
+    // drop them so the next request is verified afresh against the new pin.
+    const hub = this.deps.hub()
+    const reprobe = (): void => this.probeNow()
+    if (hub === null) {
+      reprobe()
+      return
+    }
+    session
+      .fromPartition(partitionForHub(hub.id))
+      .closeAllConnections()
+      .catch((err: unknown) => {
+        this.deps.log(`[viewer] closeAllConnections failed: ${errorText(err)}`)
+      })
+      .finally(reprobe)
   }
 
   private createWindow(hub: HubEntry): BrowserWindow {
@@ -263,7 +276,7 @@ export class ViewerWindowController {
         )
       },
       onRejected: (rejection) => {
-        this.lastRejection = rejection
+        this.rejections.record(rejection)
       },
     })
   }
@@ -356,7 +369,7 @@ export class ViewerWindowController {
       return renderUnreachablePage(hub.origin, detail)
     }
     if (state === 'cert-not-trusted') {
-      const rejection = this.lastRejection
+      const rejection = this.rejections.current()
       return renderCertTrustPage({
         hubUrl: hub.origin,
         hostname: rejection?.hostname ?? new URL(hub.origin).hostname,
@@ -379,17 +392,15 @@ export class ViewerWindowController {
    */
   private async probeHub(hub: HubEntry): Promise<ProbeOutcome> {
     const partition = partitionForHub(hub.id)
-    this.lastRejection = null
     const health = await httpStatus(healthUrlForOrigin(hub.origin), partition)
     if (health.kind === 'error') {
-      if (this.lastRejection !== null) return { kind: 'cert-rejected' }
-      return { kind: 'unreachable', detail: health.detail }
+      return this.rejections.probeFailure(health.detail)
     }
     const viewer = await httpStatus(viewerUrlForOrigin(hub.origin), partition)
     if (viewer.kind === 'error') {
-      if (this.lastRejection !== null) return { kind: 'cert-rejected' }
-      return { kind: 'unreachable', detail: viewer.detail }
+      return this.rejections.probeFailure(viewer.detail)
     }
+    this.rejections.clear()
     if (viewer.status === 503) return { kind: 'viewer-starting' }
     return { kind: 'reachable' }
   }

@@ -123,3 +123,33 @@ export function installCertificateTrust(session: Session, hooks: CertTrustHooks)
     callback(decision.accept ? VERIFY_ACCEPT : VERIFY_REJECT)
   })
 }
+
+/**
+ * The refusal the verify proc last recorded, kept until the operator accepts
+ * or a probe succeeds. Chromium caches a refused certificate per session and
+ * does not call the verify proc again for it, so the next probe fails with a
+ * bare `ERR_FAILED` and no new refusal; forgetting the old one on every probe
+ * turned that into "unreachable" and repainted the trust page away.
+ */
+export class CertRejectionMemory {
+  private rejection: CertTrustRejection | null = null
+
+  record(rejection: CertTrustRejection): void {
+    this.rejection = rejection
+  }
+
+  current(): CertTrustRejection | null {
+    return this.rejection
+  }
+
+  clear(): void {
+    this.rejection = null
+  }
+
+  /** The outcome of a probe that failed at the transport level. */
+  probeFailure(
+    detail: string,
+  ): { kind: 'cert-rejected' } | { kind: 'unreachable'; detail: string } {
+    return this.rejection !== null ? { kind: 'cert-rejected' } : { kind: 'unreachable', detail }
+  }
+}
