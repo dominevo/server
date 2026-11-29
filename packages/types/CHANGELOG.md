@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A Zigbee mesh Scan no longer fails after 60 seconds on a large network.
-- Source comments and the bundled skill now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
+- Source comments now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
 
 ## [0.1.6] - 2026-11-29
 

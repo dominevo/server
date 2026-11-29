@@ -144,21 +144,9 @@ const TEXT_RULES: readonly TextRule[] = [
   },
 ]
 
-/** Layer 2: what stays `camstack` on purpose — the viewer submodule path and an external domain. */
+/** Layer 2: what stays `camstack` on purpose — an external domain (the viewer submodule now lives at `viewer/`). */
 const PROTECTED_L2: readonly RegExp[] = [
   /camstack\.zentik\.app/g, //                                                      DNS owned outside the repo
-  // The viewer submodule path: `camstack/src/…`, a bare `camstack/` glob or prefix. Not the hub mount
-  // (`/viewer/camstack/`, `/api/camstack/`), not an MQTT topic (`camstack/${key}`), not a repo slug.
-  /(?<![A-Za-z0-9_@.-])(?<!viewer\/)(?<!api\/)camstack\/(?![A-Za-z0-9_${-])(?!(?:server|addon-x|addon-examples|docs|viewer|unraid-templates|proxmox|camstack-server)\b)/g,
-  /(?<![A-Za-z0-9_@.-])(?<!viewer\/)(?<!api\/)camstack\/(?=(?:src|srcV2|embed|node_modules|README\.md|scripts|package\.json|locales|app)(?![A-Za-z0-9_-]))/g,
-  /\bcd camstack(?![A-Za-z0-9_/-])/g,
-  /--init camstack(?![A-Za-z0-9_/-])/g,
-  /`camstack` submodule/g,
-  /\bjoin\((?:ROOT|root), 'camstack'\)/g, //                                         the submodule dir, joined onto the root
-  /\['ls-tree', ref, 'camstack'\]/g,
-  /\['add', 'camstack', /g,
-  /'\^camstack\$|\^camstack\$/g, //                                                the gitlink path in a hook's grep
-  /(?<='coverage',\n  )'camstack',/g, //                                              run-heavy-specs SKIP_DIRS
 ]
 
 /** Layer 2, ordered: the specific identities first, then the product word in every casing. */
