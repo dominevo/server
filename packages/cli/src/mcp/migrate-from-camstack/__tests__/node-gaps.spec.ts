@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -127,6 +128,15 @@ function recordBody(file: string, kindId: number, id: string): Record<string, un
   return JSON.parse(String(row?.['d']))
 }
 
+function rawData(file: string, kindId: number, id: string): string {
+  const db = new DatabaseSync(file, { readOnly: true })
+  const row = db
+    .prepare('SELECT hex(data) AS h FROM records WHERE kind_id = ? AND id = ?')
+    .get(kindId, id)
+  db.close()
+  return String(row?.['h'])
+}
+
 function filesUnder(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -175,12 +185,12 @@ describe('core-block sources', () => {
     const inv = JSON.stringify(
       await migrateFromCamstack({ stage: 'inventory', path: fx.root, nodeStopped: true }, deps),
     )
-    expect(inv).toContain('blk-1')
-    expect(inv).not.toContain('blk-2')
+    expect(inv).toContain('"coreBlocks":[{"id":"blk-1","sources":3}]')
   })
 
   it('rewrites module specifiers in code and files, never prose, and leaves no stale package on disk', async () => {
-    const { fx, pkg } = withBlocks()
+    const { fx } = withBlocks()
+    const before = rawData(fx.db, 1, 'blk-2')
     const out = await migrateFromCamstack(applyArgs(fx), deps)
     expect(out).toMatchObject({ status: 'applied' })
     const body = recordBody(
@@ -208,10 +218,48 @@ describe('core-block sources', () => {
       'blk-2',
     )
     expect(untouched).toMatchObject({ name: 'Clean', updatedAt: 6 })
+    expect(rawData(path.join(fx.root, 'addons-data/sqlite-settings/dominevo.db'), 1, 'blk-2')).toBe(
+      before,
+    )
     for (const file of filesUnder(path.join(fx.root, 'core-blocks'))) {
       expect(readFileSync(file, 'utf8'), file).not.toContain('@camstack/')
     }
-    expect(pkg.length).toBeGreaterThan(0)
+  })
+
+  it('names a block row it cannot read, and leaves it as it is', async () => {
+    const { fx } = withBlocks()
+    const db = new DatabaseSync(fx.db)
+    insertRecord(db, 1, 'blk-bad', { name: 'Broken', block: 'not-an-object' })
+    db.close()
+    const before = rawData(fx.db, 1, 'blk-bad')
+    const inv = JSON.stringify(
+      await migrateFromCamstack({ stage: 'inventory', path: fx.root, nodeStopped: true }, deps),
+    )
+    expect(inv).toContain('blk-bad')
+    await migrateFromCamstack(applyArgs(fx), deps)
+    const report = JSON.parse(readFileSync(path.join(path.dirname(fx.root), 'report.json'), 'utf8'))
+    expect(report.notices.coreBlocks.unreadable[0].id).toBe('blk-bad')
+    expect(
+      rawData(path.join(fx.root, 'addons-data/sqlite-settings/dominevo.db'), 1, 'blk-bad'),
+    ).toBe(before)
+  })
+
+  it('leaves a package with no row alone and reports it; a migrated node with a regenerated package is a no-op', async () => {
+    const { fx } = withBlocks()
+    const orphan = path.join(fx.root, 'core-blocks', 'no-row')
+    put(path.join(orphan, 'dist/block.js'), "import { x } from '@camstack/types'")
+    await migrateFromCamstack(applyArgs(fx), deps)
+    expect(existsSync(path.join(orphan, 'dist/block.js'))).toBe(true)
+    const report = JSON.parse(readFileSync(path.join(path.dirname(fx.root), 'report.json'), 'utf8'))
+    expect(report.notices.coreBlocks.packagesWithoutRow).toEqual([orphan])
+    // The node regenerated blk-1 on the new scope; a comment still says the old product name.
+    const regenerated = path.join(fx.root, 'core-blocks', 'blk-1', 'dist/block.js')
+    put(regenerated, "// formerly the camstack block\nimport { x } from '@dominevo/types'")
+    rmSync(orphan, { recursive: true })
+    expect(await migrateFromCamstack(applyArgs(fx), deps)).toMatchObject({
+      status: 'nothing-to-do',
+    })
+    expect(existsSync(regenerated)).toBe(true)
   })
 
   it('a second run has nothing to do', async () => {
@@ -276,6 +324,31 @@ describe('storage-location markers outside the data dir', () => {
     const report = readFileSync(path.join(path.dirname(fx.root), 'report.json'), 'utf8')
     expect(report).toContain(gone)
     expect(JSON.parse(report).notices.storageRoots.unreachable[0].path).toBe(gone)
+  })
+
+  it('a root nested inside the data dir gets its marker copied, and a second run is a no-op', async () => {
+    const fx = makeFixture()
+    const nested = path.join(fx.root, 'storage', 'x')
+    put(path.join(nested, '.camstack-location'), '{"locationId":"n","volumeId":"vn"}')
+    const db = addRecordTables(fx.db)
+    insertRecord(db, 2, 'loc-n', {
+      type: 'recordings',
+      displayName: 'n',
+      providerId: 'filesystem',
+      config: { basePath: nested },
+      isSystem: false,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    db.close()
+    await migrateFromCamstack(applyArgs(fx), deps)
+    expect(readFileSync(path.join(nested, '.dominevo-location'), 'utf8')).toBe(
+      '{"locationId":"n","volumeId":"vn"}',
+    )
+    expect(existsSync(path.join(nested, '.camstack-location'))).toBe(true)
+    expect(await migrateFromCamstack(applyArgs(fx), deps)).toMatchObject({
+      status: 'nothing-to-do',
+    })
   })
 
   it('inventory names the roots and the unreachable one', async () => {

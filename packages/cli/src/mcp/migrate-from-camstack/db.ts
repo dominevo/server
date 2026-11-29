@@ -20,7 +20,12 @@ import {
   wrapDek,
   type MqttKeys,
 } from './crypto.js'
-import { planCoreBlocks, rewriteCoreBlocks, type CoreBlockPlan } from './core-blocks.js'
+import {
+  planCoreBlocks,
+  rewriteCoreBlocks,
+  type CoreBlockPlan,
+  type UnreadableBlock,
+} from './core-blocks.js'
 import { storageRootsIn } from './markers.js'
 import {
   hasOldName,
@@ -86,6 +91,10 @@ export interface DbPlan {
   readonly placeCells: readonly CellCount[]
   /** Core blocks whose stored source imports the old scope; apply rewrites the specifiers. */
   readonly coreBlocks: readonly CoreBlockPlan[]
+  /** `blocks` rows that could not be read (left untouched). */
+  readonly coreBlocksUnreadable: readonly UnreadableBlock[]
+  /** Every `blocks` row id. */
+  readonly coreBlockIds: readonly string[]
   /** Absolute `basePath` of every storage location in the database. */
   readonly storageRoots: readonly string[]
   readonly keychain: KeychainCounts
@@ -392,7 +401,8 @@ export function planDb(file: string, keys: KeyInputs, dataRoot: string): DbPlan 
       TOKEN_REWRITES.map((t) => t.from),
     )
     const placeCells = countCells(db, tables, [...REPORT_ONLY_TOKENS])
-    const coreBlocks = planCoreBlocks(db)
+    const found = planCoreBlocks(db)
+    const coreBlocks = found.toRewrite
     const storageRoots = storageRootsIn(db, dataRoot)
     const tableRenames = planTableRenames(db)
     const indexRenames = planIndexRenames(db)
@@ -425,6 +435,8 @@ export function planDb(file: string, keys: KeyInputs, dataRoot: string): DbPlan 
       cells,
       placeCells,
       coreBlocks,
+      coreBlocksUnreadable: found.unreadable,
+      coreBlockIds: found.ids,
       storageRoots,
       keychain,
       mqtt,

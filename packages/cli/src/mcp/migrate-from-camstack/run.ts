@@ -328,7 +328,7 @@ async function gather(
     backup,
     keySource,
     markers,
-    materialised: planMaterialised(root),
+    materialised: planMaterialised(root, dbPlan === null ? null : dbPlan.coreBlockIds),
   }
 }
 
@@ -351,6 +351,8 @@ export interface InventoryResult {
   readonly storageRoots?: MarkerPlan
   /** Materialised core-block packages apply deletes (the node rebuilds them from the rewritten rows). */
   readonly staleCoreBlockPackages?: readonly string[]
+  /** Core-block packages with an old import but no row: left alone. */
+  readonly coreBlockPackagesWithoutRow?: readonly string[]
   /** What apply would refuse on with these same arguments (it also wants backupPath and confirm). */
   readonly applyWouldRefuse?: readonly Refusal[]
   readonly error?: Refusal
@@ -371,6 +373,7 @@ export async function inventory(args: MigrateArgs, deps: MigrateDeps): Promise<I
     keySource: facts.keySource,
     ...(facts.markers === null ? {} : { storageRoots: facts.markers }),
     staleCoreBlockPackages: facts.materialised.stale,
+    coreBlockPackagesWithoutRow: facts.materialised.noRow,
     applyWouldRefuse: facts.refusals,
   }
 }
@@ -396,6 +399,11 @@ export interface ApplyReport {
     readonly mqtt: DbPlan['mqtt'] | null
     /** Roots to fix by hand: mount them, then copy .camstack-location to .dominevo-location. */
     readonly storageRoots: { readonly unreachable: MarkerPlan['unreachable'] }
+    /** Block rows that could not be read, and packages with no row: left as they are. */
+    readonly coreBlocks: {
+      readonly unreadable: DbPlan['coreBlocksUnreadable']
+      readonly packagesWithoutRow: readonly string[]
+    }
   }
 }
 
@@ -476,6 +484,10 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
         .map((r) => r.path),
       placesNamedInTheDatabase: facts.dbPlan?.placeCells ?? [],
       mqtt: facts.dbPlan?.mqtt ?? null,
+      coreBlocks: {
+        unreadable: facts.dbPlan?.coreBlocksUnreadable ?? [],
+        packagesWithoutRow: facts.materialised.noRow,
+      },
       storageRoots: { unreachable: storageRoots?.unreachable ?? facts.markers?.unreachable ?? [] },
     },
   }

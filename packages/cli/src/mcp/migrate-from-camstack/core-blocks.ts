@@ -86,8 +86,19 @@ function hasRecordTables(db: DatabaseSync): boolean {
   return names.includes('records') && names.includes('_record_kinds')
 }
 
-function storedBlocks(db: DatabaseSync): StoredBlock[] {
-  if (!hasRecordTables(db)) return []
+export interface UnreadableBlock {
+  readonly id: string
+  readonly reason: string
+}
+
+interface StoredBlocks {
+  readonly blocks: readonly StoredBlock[]
+  /** Rows that exist but could not be read: never skipped silently, named in the inventory and the report. */
+  readonly unreadable: readonly UnreadableBlock[]
+}
+
+function storedBlocks(db: DatabaseSync): StoredBlocks {
+  if (!hasRecordTables(db)) return { blocks: [], unreadable: [] }
   const marks = BLOCKS_OWNERS.map(() => '?').join(', ')
   const rows = db
     .prepare(
@@ -95,33 +106,52 @@ function storedBlocks(db: DatabaseSync): StoredBlock[] {
     )
     .all(...BLOCKS_OWNERS)
   const out: StoredBlock[] = []
+  const unreadable: UnreadableBlock[] = []
   for (const r of rows) {
     const kindId = r['kindId']
     const id = r['id']
     const data = r['data']
-    if (typeof kindId !== 'number' || typeof id !== 'string' || typeof data !== 'string') continue
+    if (typeof kindId !== 'number' || typeof id !== 'string') continue
+    if (typeof data !== 'string') {
+      unreadable.push({ id, reason: 'the body is not JSON' })
+      continue
+    }
     let parsed: unknown
     try {
       parsed = JSON.parse(data)
     } catch {
+      unreadable.push({ id, reason: 'the body is not valid JSON' })
       continue
     }
     const row = BlockRowSchema.safeParse(parsed)
     if (row.success) out.push({ kindId, id, row: row.data })
+    else unreadable.push({ id, reason: 'the body has no block object with string code / files' })
   }
-  return out
+  return { blocks: out, unreadable }
 }
 
-export function planCoreBlocks(db: DatabaseSync): CoreBlockPlan[] {
-  return storedBlocks(db)
-    .map((b) => ({ id: b.id, sources: rewriteRow(b.row).sources }))
-    .filter((b) => b.sources > 0)
+export interface CoreBlocksFound {
+  readonly toRewrite: readonly CoreBlockPlan[]
+  readonly unreadable: readonly UnreadableBlock[]
+  /** Every `blocks` row id, readable or not: a materialised package is touched only when its id is here. */
+  readonly ids: readonly string[]
+}
+
+export function planCoreBlocks(db: DatabaseSync): CoreBlocksFound {
+  const { blocks, unreadable } = storedBlocks(db)
+  return {
+    toRewrite: blocks
+      .map((b) => ({ id: b.id, sources: rewriteRow(b.row).sources }))
+      .filter((b) => b.sources > 0),
+    unreadable,
+    ids: [...blocks.map((b) => b.id), ...unreadable.map((u) => u.id)],
+  }
 }
 
 /** Inside the caller's transaction. Returns the number of stored sources rewritten. */
 export function rewriteCoreBlocks(db: DatabaseSync): number {
   let sources = 0
-  for (const stored of storedBlocks(db)) {
+  for (const stored of storedBlocks(db).blocks) {
     const next = rewriteRow(stored.row)
     if (next.sources === 0) continue
     db.prepare('UPDATE records SET data = jsonb(?) WHERE kind_id = ? AND id = ?').run(
@@ -137,11 +167,14 @@ export function rewriteCoreBlocks(db: DatabaseSync): number {
 // ── materialised packages ──────────────────────────────────────────────────
 
 export interface MaterialisedPlan {
-  /** `<data>/core-blocks/<id>` directories whose files still name the old scope. */
+  /** `<data>/core-blocks/<id>` directories of an existing block whose files still import the old scope. */
   readonly stale: readonly string[]
+  /** Same content but no `blocks` row: not ours to delete, reported. */
+  readonly noRow: readonly string[]
 }
 
-function carriesOldName(dir: string): boolean {
+/** True when a file in the package still has an old-scope MODULE SPECIFIER (the rule the source rewrite uses). */
+function importsOldScope(dir: string): boolean {
   const stack = [dir]
   let seen = 0
   while (stack.length > 0 && seen < MAX_PACKAGE_FILES) {
@@ -151,30 +184,35 @@ function carriesOldName(dir: string): boolean {
       seen += 1
       const full = path.join(current, entry.name)
       if (entry.isDirectory()) stack.push(full)
-      else if (
-        entry.isFile() &&
-        /\.(?:ts|js|mjs|cjs|json)$/.test(entry.name) &&
-        /camstack/i.test(readFileSync(full, 'utf8'))
-      )
-        return true
+      else if (entry.isFile() && /\.(?:ts|js|mjs|cjs)$/.test(entry.name)) {
+        const text = readFileSync(full, 'utf8')
+        if (rewriteSpecifiers(text) !== text) return true
+      }
     }
   }
   return false
 }
 
-export function planMaterialised(root: string): MaterialisedPlan {
+/** `blockIds` null: the database was not read, so nothing is judged. */
+export function planMaterialised(
+  root: string,
+  blockIds: readonly string[] | null,
+): MaterialisedPlan {
   const base = path.join(root, 'core-blocks')
-  if (!existsSync(base)) return { stale: [] }
+  if (blockIds === null || !existsSync(base)) return { stale: [], noRow: [] }
   const stale: string[] = []
+  const noRow: string[] = []
   for (const name of readdirSync(base)) {
     const dir = path.join(base, name)
     try {
-      if (statSync(dir).isDirectory() && carriesOldName(dir)) stale.push(dir)
+      if (!statSync(dir).isDirectory() || !importsOldScope(dir)) continue
     } catch {
       continue
     }
+    if (blockIds.includes(name)) stale.push(dir)
+    else noRow.push(dir)
   }
-  return { stale }
+  return { stale, noRow }
 }
 
 /** Removes the stale copies; the supervisor rebuilds each from its (rewritten) row. */
