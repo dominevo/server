@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dropdown content can open above its trigger (side="top")
 - Sidebar section accent tokens, a foldable SidebarSectionGroup and useCollapsedSections
 
 ## [0.1.2] - 2026-11-29
@@ -18,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A setting row can keep its whole value visible (wrapValue); the HomeKit bridge setup code in the export dialog is no longer cut off
 - Device cards can carry several swappable scenes with a switcher and a swipe; the heat-pump card shows Overview, Circuits, Hot water and System.
 - The fan card's oscillation axes open an arc with two draggable handles, a span readout, symmetric / asymmetric editing and quick spans, snapped to the device's step and never below its minimum span
-- Dropdown content can open above its trigger (side="top")
 
 ## [0.1.1] - 2026-11-28
 
