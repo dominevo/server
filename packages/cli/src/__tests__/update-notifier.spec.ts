@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -7,7 +7,7 @@ const PKG = '@dominevo/cli'
 
 describe('update notifier cache', () => {
   let home: string
-  let stderr: ReturnType<typeof vi.spyOn>
+  let stderr: MockInstance<typeof process.stderr.write>
   const originalHome = process.env.HOME
   const originalTty = process.stdout.isTTY
 
