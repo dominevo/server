@@ -41,15 +41,22 @@ html, body, #root {
   height: 100%;
 }
 
-/* The canvas is the theme's, not the browser's: before React mounts (and
-   behind any boot state) the page shows the background token, never white. */
+/* The canvas behind the app is the theme's primary (amber), not the browser's:
+   iOS 26+ standalone paints the status-bar band from the html background and
+   ignores `theme-color`. `#root` keeps the app on the background token, so the
+   amber shows only in the bands the app does not cover. */
 html {
+  background-color: var(--color-primary);
+}
+
+#root {
   background-color: var(--color-background);
 }
 
 /* The device card hosted in the viewer's sheet (`EmbedDevicePage`, `?host=viewer`):
    the sheet is the background, so the page paints none of its own. */
-html.embed-transparent {
+html.embed-transparent,
+html.embed-transparent #root {
   background-color: transparent;
 }
 

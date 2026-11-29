@@ -10,11 +10,14 @@ const themeCss = fs.readFileSync(
   'utf-8',
 )
 const indexHtml = fs.readFileSync(path.join(pkgRoot, 'index.html'), 'utf-8')
+const indexCss = fs.readFileSync(path.join(pkgRoot, 'src/index.css'), 'utf-8')
+const appLayout = fs.readFileSync(path.join(pkgRoot, 'src/layouts/AppLayout.tsx'), 'utf-8')
+const manifest = fs.readFileSync(path.join(pkgRoot, 'public/manifest.webmanifest'), 'utf-8')
 
 function tokenOf(selector: '.dark' | '.light'): string {
   const block = themeCss.slice(themeCss.indexOf(`\n${selector} {`))
-  const match = /--color-surface:\s*(#[0-9a-fA-F]{6})/.exec(block)
-  if (!match?.[1]) throw new Error(`no --color-surface in ${selector}`)
+  const match = /--color-primary:\s*(#[0-9a-fA-F]{6})/.exec(block)
+  if (!match?.[1]) throw new Error(`no --color-primary in ${selector}`)
   return match[1].toLowerCase()
 }
 
@@ -23,7 +26,7 @@ function metaContent(): string | null {
 }
 
 function setSurface(value: string, themeClass: 'dark' | 'light'): void {
-  document.documentElement.style.setProperty('--color-surface', value)
+  document.documentElement.style.setProperty('--color-primary', value)
   document.documentElement.classList.remove('dark', 'light')
   document.documentElement.classList.add(themeClass)
 }
@@ -38,7 +41,7 @@ describe('theme-color sync', () => {
     document.documentElement.removeAttribute('style')
   })
 
-  it('copies the surface token onto the meta tag', () => {
+  it('copies the primary token onto the meta tag', () => {
     setSurface('#f5f5f4', 'light')
     syncThemeColor()
     expect(metaContent()).toBe('#f5f5f4')
@@ -73,10 +76,21 @@ describe('theme-color sync', () => {
 })
 
 describe('index.html pre-paint literals', () => {
-  it('mirror the --color-surface token of each theme', () => {
+  it('mirror the --color-primary token of each theme', () => {
     expect(indexHtml).toContain(`'${tokenOf('.light')}'`)
     expect(indexHtml).toContain(`'${tokenOf('.dark')}'`)
     expect(indexHtml).toContain(`name="theme-color" content="${tokenOf('.dark')}"`)
+    expect(indexHtml).toContain("getPropertyValue('--color-primary')")
+  })
+
+  it('declares the amber manifest theme colour (light default)', () => {
+    expect(manifest).toContain(`"theme_color": "${tokenOf('.light')}"`)
+  })
+
+  it('paints html amber, keeps the app on the background, strip under the inset bg-primary', () => {
+    expect(indexCss).toMatch(/\nhtml \{\s*background-color: var\(--color-primary\);/)
+    expect(indexCss).toMatch(/\n#root \{\s*background-color: var\(--color-background\);/)
+    expect(appLayout).toContain('h-[env(safe-area-inset-top)] shrink-0 bg-primary')
   })
 
   it('lets iOS draw the status bar', () => {

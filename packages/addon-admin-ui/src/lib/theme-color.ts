@@ -1,15 +1,17 @@
 /**
- * Keeps `<meta name="theme-color">` equal to the header's surface colour.
+ * Keeps `<meta name="theme-color">` equal to the primary (amber) of the active theme.
  *
  * The installed iOS app uses `apple-mobile-web-app-status-bar-style=default`,
- * so iOS paints the status bar itself, in the `theme-color` colour. The mobile
- * header is `bg-surface`, so the bar and the header must be the same colour in
- * the ACTIVE theme. The colour is read from the `--color-surface` token, never
+ * so iOS paints the status bar itself, in the `theme-color` colour (iOS 26+
+ * samples the html background instead, which `index.css` paints `--color-primary`
+ * too). The mobile header strip under the inset is `bg-primary`, so the bar and
+ * the strip are the same colour in the ACTIVE theme. The colour is read from the
+ * `--color-primary` token, never
  * spelled here. The theme is chosen in-app (`dominevo-theme-mode`), so the OS
  * `prefers-color-scheme` media variants of the meta tag cannot be used.
  */
 
-const SURFACE_TOKEN = '--color-surface'
+const SURFACE_TOKEN = '--color-primary'
 
 function themeColorMeta(doc: Document): HTMLMetaElement {
   const existing = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -20,15 +22,15 @@ function themeColorMeta(doc: Document): HTMLMetaElement {
   return created
 }
 
-/** Copies the current `--color-surface` onto the meta tag. No-op while the token is unresolved. */
+/** Copies the current `--color-primary` onto the meta tag. No-op while the token is unresolved. */
 export function syncThemeColor(doc: Document = document): void {
-  const surface = doc.defaultView
+  const color = doc.defaultView
     ?.getComputedStyle(doc.documentElement)
     .getPropertyValue(SURFACE_TOKEN)
     .trim()
-  if (!surface) return
+  if (!color) return
   const meta = themeColorMeta(doc)
-  if (meta.content !== surface) meta.content = surface
+  if (meta.content !== color) meta.content = color
 }
 
 /**

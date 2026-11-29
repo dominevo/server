@@ -572,15 +572,15 @@ export function AppLayout() {
   return (
     // Safe-area insets. The installed iOS app uses the `default` status bar
     // style, so iOS draws the bar ABOVE the viewport (painted in `theme-color`,
-    // kept equal to the `bg-surface` header by lib/theme-color.ts) and the top
-    // inset is 0 there. `viewport-fit=cover` stays for the bottom inset (home
+    // kept equal to the `bg-primary` strip by lib/theme-color.ts; iOS 26+ samples
+    // the amber html background instead) and the top inset is 0 there. `viewport-fit=cover` stays for the bottom inset (home
     // indicator) and the landscape side insets. The top spacer is a SOLID
-    // `bg-surface` strip that only has height where a platform still extends the
+    // `bg-primary` strip that only has height where a platform still extends the
     // viewport behind its own bar or notch, so that bar never sits over a
     // translucent / blurred surface. The bottom inset is the shell's padding
     // (`bg-background` fills it).
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground pb-[env(safe-area-inset-bottom)]">
-      <div aria-hidden="true" className="h-[env(safe-area-inset-top)] shrink-0 bg-surface" />
+      <div aria-hidden="true" className="h-[env(safe-area-inset-top)] shrink-0 bg-primary" />
       <div className="flex min-h-0 flex-1">
         {/* Desktop sidebar — collapses to icons-only when `compact` */}
         {!chromeless && !isMobile && (

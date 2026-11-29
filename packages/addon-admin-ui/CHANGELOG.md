@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The app icons and favicon are light by default; the favicon follows a dark browser theme.
+- The installed app's iOS status bar and header strip are amber in light and dark.
 
 ## [0.1.5] - 2026-11-29
 

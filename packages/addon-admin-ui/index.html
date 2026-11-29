@@ -6,7 +6,7 @@
     <title>Dominevo Admin</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#1c1917" />
+    <meta name="theme-color" content="#f59e42" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -19,9 +19,9 @@
 
       It also sets `theme-color`, which iOS paints as the standalone status bar
       (`apple-mobile-web-app-status-bar-style=default`) and which must equal the
-      header surface of the active theme. The stylesheet is usually not parsed
-      yet here, so the `--color-surface` token is read when it is, and otherwise
-      the literals below are used: they MIRROR `--color-surface` of `.dark` /
+      header strip (`bg-primary`) of the active theme. The stylesheet is usually
+      not parsed yet here, so the `--color-primary` token is read when it is, and
+      otherwise the literals below are used: they MIRROR `--color-primary` of `.dark` /
       `.light` in dominevo-theme.css (pinned by src/lib/__tests__/theme-color.spec.ts).
       Once React mounts, `watchThemeColor` (src/lib/theme-color.ts) takes over
       from the token and follows every theme change.
@@ -35,10 +35,10 @@
           }
           var resolved = mode === 'light' ? 'light' : 'dark'
           document.documentElement.classList.add(resolved)
-          var surface = getComputedStyle(document.documentElement).getPropertyValue('--color-surface').trim()
+          var primary = getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim()
           document
             .querySelector('meta[name="theme-color"]')
-            .setAttribute('content', surface || (resolved === 'light' ? '#f5f5f4' : '#1c1917'))
+            .setAttribute('content', primary || (resolved === 'light' ? '#e67e22' : '#f59e42'))
         } catch (e) {
           document.documentElement.classList.add('dark')
         }
