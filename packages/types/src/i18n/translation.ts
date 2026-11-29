@@ -7,13 +7,13 @@
  * the English text, never a blank or a raw key.
  */
 import { z } from 'zod'
-import { AppPageLangSchema } from '../auth/app-flow.js'
+import { DEFAULT_LOCALE, LocaleSchema } from './locales.js'
 
 /** The languages a catalog may be written in. English is the mandatory base. */
-export const CatalogLangSchema = AppPageLangSchema
+export const CatalogLangSchema = LocaleSchema
 export type CatalogLang = z.infer<typeof CatalogLangSchema>
 export const CATALOG_LANGS: readonly CatalogLang[] = CatalogLangSchema.options
-export const DEFAULT_CATALOG_LANG: CatalogLang = 'en'
+export const DEFAULT_CATALOG_LANG: CatalogLang = DEFAULT_LOCALE
 
 /** One catalog file: flat key to text. A file of any other shape is rejected whole. */
 export const CatalogFileSchema = z.record(z.string().min(1), z.string())

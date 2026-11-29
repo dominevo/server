@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - device-mesh gains getFeatures, openJoin (with a secret join credential), getJoinState and removeNode, plus a join-progress event
 - A method argument a capability schema declares secret can be masked for logs and errors (redactZodSecrets)
+- A single locale registry (en, it) now backs the page and catalog language schemas; user accounts can carry a profile language
 
 ### Fixed
 

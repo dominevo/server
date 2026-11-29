@@ -2586,6 +2586,15 @@ export {
   localizeConfigTree,
   splitTranslationRef,
 } from './i18n/translation.js'
+export type { Locale, LocaleDescriptor, TextDirection } from './i18n/locales.js'
+export {
+  DEFAULT_LOCALE,
+  LOCALE_DESCRIPTORS,
+  LocaleSchema,
+  SUPPORTED_LOCALES,
+  isLocale,
+  localeDirection,
+} from './i18n/locales.js'
 export type { ErrorI18nPayload } from './i18n/dominevo-error.js'
 export {
   DominevoError,

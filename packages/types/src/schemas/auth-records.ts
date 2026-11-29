@@ -11,6 +11,7 @@
  */
 import { ViewerTokenScopeSchema } from '../auth/viewer-access.js'
 import { z } from 'zod'
+import { LocaleSchema } from '../i18n/locales.js'
 import { DeviceType } from '../device/device-type.js'
 import { canonicalStoredDeviceType } from '../device/device-kind.js'
 
@@ -201,6 +202,8 @@ export const UserRecordSchema = z.object({
    * protected call.
    */
   scopes: z.array(UserScopeSchema).default([]),
+  /** The profile language (i18n 2.5). Absent = the person has not chosen one. */
+  language: LocaleSchema.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })

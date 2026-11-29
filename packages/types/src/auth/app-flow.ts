@@ -16,6 +16,7 @@
  * the same code.
  */
 import { z } from 'zod'
+import { LocaleSchema } from '../i18n/locales.js'
 import { parseAppAuthCallback } from './app-callback.js'
 
 /** What the app redeems the code for. `step-up` yields a proof, never a session. */
@@ -23,7 +24,7 @@ export const AppFlowPurposeSchema = z.enum(['new-session', 'step-up'])
 export type AppFlowPurpose = z.infer<typeof AppFlowPurposeSchema>
 
 /** The languages the hub's app landing pages are written in (D858). */
-export const AppPageLangSchema = z.enum(['en', 'it'])
+export const AppPageLangSchema = LocaleSchema
 export type AppPageLang = z.infer<typeof AppPageLangSchema>
 
 /** Narrows an untrusted `lang` value to the allow-list; anything else is `undefined`, never echoed. */
