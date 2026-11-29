@@ -4,6 +4,10 @@ import {
   regenerateAutomationsConfirmedView,
 } from './automation-confirmed-view.js'
 import {
+  AUTOMATION_STABLE_ID_DIRECTORY_ID,
+  regenerateAutomationsStableIdDirectory,
+} from './automation-stable-id-directory.js'
+import {
   CUSTOMIZE_KIND_DISCRIMINANT_ID,
   stampCustomizeKinds,
 } from './customize-kind-discriminant.js'
@@ -26,6 +30,7 @@ import {
 } from './remote-config-migrations.js'
 
 export { AUTOMATION_CONFIRMED_VIEW_ID } from './automation-confirmed-view.js'
+export { AUTOMATION_STABLE_ID_DIRECTORY_ID } from './automation-stable-id-directory.js'
 export { CUSTOMIZE_KIND_DISCRIMINANT_ID } from './customize-kind-discriminant.js'
 export { FOUNTAIN_DRINK_DROP_ID } from './fountain-drink-drop.js'
 export {
@@ -215,5 +220,22 @@ export const ADDON_MIGRATIONS: readonly AddonMigration<CoreBlocksCatalogPorts>[]
       fixtureMark: 'the block createdBy and name, which the migration does not know',
     },
     procedure: stampCustomizeKinds,
+  },
+  {
+    meta: {
+      id: AUTOMATION_STABLE_ID_DIRECTORY_ID,
+      owner: 'core-blocks',
+      level: 'addon-state',
+      seq: 10,
+      dependsOn: [AUTOMATION_CONFIRMED_VIEW_ID],
+      store: 'settings',
+      scope: 'cluster',
+      onFailure: 'tolerate',
+      bodyKind: 'procedure',
+      description:
+        'Regenerate each stored generated automation from its embedded recipe so it holds its stable-id map in memory instead of reading the whole device listing every 15 seconds; code edited by hand is left as it is and logged',
+      fixtureMark: 'the block createdBy and name, which the migration does not know',
+    },
+    procedure: regenerateAutomationsStableIdDirectory,
   },
 ]

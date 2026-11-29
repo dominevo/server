@@ -129,6 +129,8 @@ interface Options {
   readonly slices?: Record<string, object>
   /** What `deviceManager.listAll({})` answers: the array, as production returns it. */
   readonly listing?: ReadonlyArray<{ id: number; stableId: string; addonId: string }>
+  /** Every `deviceManager.listAll` input the block sent, in order. */
+  readonly listAllCalls?: Array<{ deviceIds?: number[]; projection?: string }>
   readonly failSliceReads?: boolean
   readonly ledger?: Ledger
   /** The hub cannot answer the stamp read. */
@@ -258,10 +260,12 @@ function start(block: BlockFn, options: Options = {}): Harness {
           }),
         },
         listAll: {
-          query: async (q: { deviceIds?: number[] }) =>
-            q.deviceIds === undefined
+          query: async (q: { deviceIds?: number[]; projection?: string }) => {
+            options.listAllCalls?.push(q)
+            return q.deviceIds === undefined
               ? (options.listing ?? [])
-              : (options.registry?.directory.listDevices(q.deviceIds) ?? []),
+              : (options.registry?.directory.listDevices(q.deviceIds) ?? [])
+          },
         },
         listDeviceIdsByCaps: {
           query: async (q: { capNames: string[] }) =>
@@ -1318,6 +1322,49 @@ describe('a conditional step (#472)', () => {
     expect(cold.mutate.mock.calls.map(([a]) => (a as { label: string }).label)).toEqual(['then'])
     const warm = await run(20)
     expect(warm.mutate.mock.calls.map(([a]) => (a as { label: string }).label)).toEqual(['else'])
+  })
+})
+
+describe('the stable-id map is held in memory (#799)', () => {
+  const OUTDOOR_COLD = {
+    kind: 'expression',
+    expr: 'outdoor < 5',
+    bindings: {
+      outdoor: {
+        kind: 'global',
+        sourceStableId: 'ha:out',
+        cap: 'sensor',
+        fieldPath: 'value',
+        addonId: 'ha',
+      },
+    },
+  } as const
+
+  it('reads the device listing once, slim, and again only after a registry event — not on every reconcile', async () => {
+    const block = await load({
+      when: { kind: 'all', children: [MOTION, OUTDOOR_COLD] },
+      actions: [SIREN],
+    })
+    const listAllCalls: Array<{ deviceIds?: number[]; projection?: string }> = []
+    const listing = [{ id: 9, stableId: 'ha:out', addonId: 'ha' }]
+    const h = start(block, { listing, slices: { '9|sensor': { value: 2 } }, listAllCalls })
+    const fleetReads = () => listAllCalls.filter((q) => q.deviceIds === undefined)
+    await settle()
+    // Eight reconciles: the listing was read at boot and never again.
+    await settle(8 * 15_000)
+    expect(fleetReads()).toHaveLength(1)
+    // …without the per-device config nobody reads here.
+    expect(fleetReads()[0]?.projection).toBe('slim')
+    // The map still resolves the leaf.
+    h.emit('motion.on-motion-changed', {}, 1)
+    await settle()
+    expect(h.mutate).toHaveBeenCalledTimes(1)
+
+    // A device was registered: ONE more read, at the next reconcile.
+    h.emit('device.registered', {}, 12)
+    await settle(4 * 15_000)
+    expect(fleetReads()).toHaveLength(2)
+    h.stop()
   })
 })
 

@@ -734,7 +734,8 @@ import {
   nextOccurrence,
   nextTimeBoundaryInMs,
   observeHoldLeaves,
-  stableIdMapOf,
+  STABLE_ID_INVALIDATION_EVENTS,
+  StableIdDirectory,
   resolveStepArgs,
   resolveStepArgsWithTemplates,
   runForDevices,
@@ -1023,14 +1024,11 @@ ${
 `
     : ''
 }  // ── the condition mirror (D49): memory only at fire time ──
+  // stable id → device id: read once and held; a registry event marks it stale and the
+  // next reconcile reads it again (never the whole listing every 15 s, never its config)
+  const stableIds = new StableIdDirectory(() => ctx.api.deviceManager.listAll.query({ projection: 'slim' }))
   async function refreshMirror(): Promise<void> {
-    const report = await mirror.refresh({
-      fetchSlice: (deviceId, cap) => ctx.api.deviceState.getCapSlice.query({ deviceId, capName: cap, confirmed: true }),
-      fetchStableIds: async () => {
-        const all = await ctx.api.deviceManager.listAll.query({})
-        return stableIdMapOf(all)
-      },
-    })
+    const report = await mirror.refresh(mirrorFetchers())
     if (report.kept > 0) {
       ctx.logger.debug('condition mirror kept stale values for sources it could not read', report)
     }
@@ -1040,10 +1038,7 @@ ${
   function mirrorFetchers() {
     return {
       fetchSlice: (deviceId: number, cap: string) => ctx.api.deviceState.getCapSlice.query({ deviceId, capName: cap, confirmed: true }),
-      fetchStableIds: async () => {
-        const all = await ctx.api.deviceManager.listAll.query({})
-        return stableIdMapOf(all)
-      },
+      fetchStableIds: () => stableIds.read(),
     }
   }
 
@@ -1651,6 +1646,9 @@ ${hasTime ? '    await refreshSite()\n' : ''}    await refreshMirror()
         }
       }),
     )
+    for (const category of STABLE_ID_INVALIDATION_EVENTS) {
+      disposers.push(ctx.eventBus.subscribe({ category }, () => stableIds.invalidate()))
+    }
     const mirrorReconcile = setInterval(() => {
       void ${hasTime ? 'Promise.all([refreshSite(), refreshMirror()])' : 'refreshMirror()'}.then(() => {
         feedHolds()

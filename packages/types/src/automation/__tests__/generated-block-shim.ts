@@ -10,7 +10,8 @@ export {
   evaluateWhenTree,
   nextTimeBoundaryInMs,
   observeHoldLeaves,
-  stableIdMapOf,
+  STABLE_ID_INVALIDATION_EVENTS,
+  StableIdDirectory,
 } from '../condition-eval.js'
 export {
   ACTION_TARGET_INVALIDATION_EVENTS,

@@ -13,6 +13,7 @@
  * the editor can paint each block.
  */
 
+import { EventCategory } from '../enums/event-category.js'
 import { judgeTimeWindow } from '../time/time-window.js'
 import type { TimeSite } from '../time/time-spec.js'
 import { isQuantityValue } from '../units/quantity-input.js'
@@ -85,6 +86,76 @@ export function stableIdMapOf(devices: readonly StableIdDevice[]): Map<string, n
   }
   return out
 }
+
+/** How long a held stable-id map answers with no registry event at all. */
+export const STABLE_ID_SAFETY_NET_MS = 10 * 60_000
+
+/** A read of the device listing; rejects when the hub could not answer. */
+export type LoadStableIdDevices = () => Promise<readonly StableIdDevice[]>
+
+interface HeldStableIds {
+  readonly map: ReadonlyMap<string, number>
+  readonly atMs: number
+}
+
+/**
+ * The stable-id map one automation holds in memory.
+ *
+ * Each automation used to read the WHOLE device listing, with every device's
+ * config, on every reconcile (15 s) to rebuild a map that changes when a
+ * device is added, removed or renamed. The map is now read once and held; a
+ * registry event only marks it stale ({@link invalidate}), and the next
+ * reconcile reads it again off the event path (D49). With no event at all it
+ * is read again after {@link STABLE_ID_SAFETY_NET_MS}, because events may be
+ * dropped. A failed read rejects and is not remembered: the caller keeps the
+ * map it had.
+ */
+export class StableIdDirectory {
+  private held: HeldStableIds | null = null
+  private inFlight: Promise<ReadonlyMap<string, number>> | null = null
+  private generation = 0
+
+  constructor(
+    private readonly load: LoadStableIdDevices,
+    private readonly now: () => number = () => Date.now(),
+    private readonly safetyNetMs: number = STABLE_ID_SAFETY_NET_MS,
+  ) {}
+
+  /** The registry changed: the next read asks the hub. */
+  invalidate(): void {
+    this.generation += 1
+    this.held = null
+    // A read started before the change must not be joined by a later caller.
+    this.inFlight = null
+  }
+
+  read(): Promise<ReadonlyMap<string, number>> {
+    if (this.held !== null && this.now() - this.held.atMs < this.safetyNetMs) {
+      return Promise.resolve(this.held.map)
+    }
+    if (this.inFlight !== null) return this.inFlight
+    const startedIn = this.generation
+    const read = (async (): Promise<ReadonlyMap<string, number>> => {
+      const map = stableIdMapOf(await this.load())
+      if (this.generation === startedIn) this.held = { map, atMs: this.now() }
+      return map
+    })()
+    const settled = (): void => {
+      if (this.inFlight === read) this.inFlight = null
+    }
+    read.then(settled, settled)
+    this.inFlight = read
+    return read
+  }
+}
+
+/** The registry events after which a stable id may name another device, or none. */
+export const STABLE_ID_INVALIDATION_EVENTS: readonly EventCategory[] = [
+  EventCategory.DeviceRegistered,
+  EventCategory.DeviceUnregistered,
+  EventCategory.DeviceUpdated,
+  EventCategory.DeviceMetaChanged,
+]
 
 /** The cap whose runtime-state slice IS the occupancy snapshot, parked objects included. */
 const ZONE_ANALYTICS_CAP = 'zone-analytics'

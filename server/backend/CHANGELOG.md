@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The hub answers which sources a device uses from memory instead of re-reading the settings store on every lookup, removing the heaviest settings query on a busy hub; the settings query census log line now names the hub's own modules instead of "(in-process)".
+- Automations no longer read the whole device listing every 15 seconds: each keeps its stable-id map in memory and re-reads it only when a device is added, removed or changed; stored automations are regenerated on update
 
 ## [0.1.13] - 2026-11-29
 

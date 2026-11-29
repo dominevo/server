@@ -82,7 +82,8 @@ export function conditionDoorOver(
       {
         fetchSlice: (deviceId, cap) =>
           current.deviceState.getCapSlice.query({ deviceId, capName: cap, confirmed: true }),
-        fetchStableIds: async () => stableIdMapOf(await current.deviceManager.listAll.query({})),
+        fetchStableIds: async () =>
+          stableIdMapOf(await current.deviceManager.listAll.query({ projection: 'slim' })),
       },
       () => Date.now(),
       undefined,
