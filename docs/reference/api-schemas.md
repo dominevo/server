@@ -2786,6 +2786,7 @@ Enum: `"nothing-to-set" \| "axis-not-linked" \| "out-of-range" \| "source-gone" 
 - `min?`: `number \| null = null`
 - `max?`: `number \| null = null`
 - `step?`: `number \| null = null`
+- `minSpan?`: `number \| null = null`
 
 ### `FanPresetApplyResultSchema`
 

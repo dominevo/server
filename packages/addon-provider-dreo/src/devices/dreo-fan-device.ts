@@ -8,12 +8,17 @@ import {
   type FanControlStatus,
   type FanOscillationAxes,
   type FanOscillationAxis,
+  type FanOscillationAxisField,
+  type FanOscillationAxisName,
+  type FanOscillationAxisResult,
   type HumiditySensorStatus,
   type TemperatureSensorStatus,
   type InferNativeProvider,
   type SwitchStatus,
 } from '@dominevo/types'
 import { DreoChildDevice } from './dreo-child-device.js'
+import { DREO_ANGLE_STEP, planAxisWrites } from '../dreo-axis-plan.js'
+import type { DreoAxisGeometry } from '../dreo-bridge.js'
 import {
   DREO_MAX_FAN_LEVEL,
   levelToPercentage,
@@ -35,27 +40,42 @@ const HUMIDITY_COLD_START: HumiditySensorStatus = {
   lastFetchedAt: 0,
 }
 
+/** The writable fields of one axis, as the cap method receives them. */
+interface AxisSetRequest {
+  readonly oscillating?: boolean
+  readonly angle?: number
+  readonly sweepFrom?: number
+  readonly sweepTo?: number
+}
+
 /** An axis the library reports; the leaves it does not expose stay null (D393). */
-function axisOf(oscillating: boolean | null): FanOscillationAxis | null {
-  if (oscillating === null) return null
+function axisOf(
+  oscillating: boolean | null,
+  geometry: DreoAxisGeometry | null,
+): FanOscillationAxis | null {
+  if (oscillating === null && geometry === null) return null
+  const steps = geometry !== null && (geometry.angle !== null || geometry.sweepFrom !== null)
   return {
     oscillating,
-    angle: null,
-    sweepFrom: null,
-    sweepTo: null,
-    min: null,
-    max: null,
-    step: null,
+    angle: geometry?.angle ?? null,
+    sweepFrom: geometry?.sweepFrom ?? null,
+    sweepTo: geometry?.sweepTo ?? null,
+    min: geometry?.min ?? null,
+    max: geometry?.max ?? null,
+    step: steps ? DREO_ANGLE_STEP : null,
+    minSpan: geometry?.minSpan ?? null,
   }
 }
 
 function axesOf(
   horizontal: boolean | null,
   vertical: boolean | null,
+  horizontalGeometry: DreoAxisGeometry | null,
+  verticalGeometry: DreoAxisGeometry | null,
 ): FanOscillationAxes | undefined {
   const axes: FanOscillationAxes = {
-    horizontal: axisOf(horizontal),
-    vertical: axisOf(vertical),
+    horizontal: axisOf(horizontal, horizontalGeometry),
+    vertical: axisOf(vertical, verticalGeometry),
   }
   return axes.horizontal === null && axes.vertical === null ? undefined : axes
 }
@@ -81,9 +101,9 @@ const FAN_COLD_START: FanControlStatus = {
  * fan-control.setOscillating→oscillation.
  *
  * Presets are the library's own mode names (`preset` / `availablePresets`); an air circulator's
- * horizontal and vertical oscillation are the `oscillationAxes` (on/off per axis). The axis
- * angles are not mapped: the library exposes them as sweep widths per model, not as the cap's
- * fixed position and sweep bounds. The ambient temperature (and humidity, when the model
+ * horizontal and vertical oscillation are the `oscillationAxes`: on/off, fixed angle, sweep bounds
+ * and the model's limits per axis. A written angle is snapped to `DREO_ANGLE_STEP` and clamped to
+ * the model's range, a sweep kept at least its minimum span wide (`planAxisWrites`). The ambient temperature (and humidity, when the model
  * reports it) are `temperature-sensor` / `humidity-sensor` bindings of this same device.
  */
 export class DreoFanDevice extends DreoChildDevice {
@@ -130,53 +150,8 @@ export class DreoFanDevice extends DreoChildDevice {
       setPreset: async ({ preset }) => {
         await this.requireHandle().setPreset(preset)
       },
-      setOscillationAxis: async ({ axis, oscillating, angle, sweepFrom, sweepTo }) => {
-        const unmapped = [
-          ...(angle === undefined ? [] : (['angle'] as const)),
-          ...(sweepFrom === undefined ? [] : (['sweepFrom'] as const)),
-          ...(sweepTo === undefined ? [] : (['sweepTo'] as const)),
-        ]
-        if (oscillating === undefined && unmapped.length === 0) {
-          return {
-            status: 'refused',
-            reason: 'nothing-to-set',
-            detail: 'no field to set',
-            applied: [],
-          }
-        }
-        if (oscillating !== undefined) {
-          const handle = this.requireHandle()
-          const reported =
-            axis === 'horizontal'
-              ? handle.state.horizontalOscillating
-              : handle.state.verticalOscillating
-          if (reported === null) {
-            this.ctx.logger.warn('dreo fan: axis oscillation refused, the model has no such axis', {
-              tags: { deviceId: this.id },
-              meta: { axis, dreoDeviceId: this.dreoDeviceId },
-            })
-            return {
-              status: 'refused',
-              reason: 'axis-not-linked',
-              field: 'oscillating',
-              detail: `this fan has no ${axis} oscillation axis`,
-              applied: [],
-            }
-          }
-          await handle.setAxisOscillating(axis, oscillating)
-        }
-        const [field] = unmapped
-        if (field !== undefined) {
-          return {
-            status: 'refused',
-            reason: 'axis-not-linked',
-            field,
-            detail: `the ${axis} ${field} of this fan is not exposed by the Dreo cloud library`,
-            applied: oscillating === undefined ? [] : ['oscillating'],
-          }
-        }
-        return { status: 'applied' }
-      },
+      setOscillationAxis: async ({ axis, oscillating, angle, sweepFrom, sweepTo }) =>
+        this.applyAxis(axis, { oscillating, angle, sweepFrom, sweepTo }),
       setDirection: async ({ direction }) => {
         throw new Error(`dreo fan: direction control not supported (got "${direction}")`)
       },
@@ -193,6 +168,75 @@ export class DreoFanDevice extends DreoChildDevice {
     }
     this.ctx.registerNativeCap(temperatureSensorCapability, tempProvider)
     this.runtimeState.setCapState(TEMP_CAP, TEMP_COLD_START)
+  }
+
+  /**
+   * Set the fields of one axis, in order, stopping at the first refusal. An angle or sweep bound
+   * is snapped to the model's step and clamped to its limits first (`planAxisWrites`).
+   */
+  private async applyAxis(
+    axis: FanOscillationAxisName,
+    request: AxisSetRequest,
+  ): Promise<FanOscillationAxisResult> {
+    const { oscillating, ...geometryRequest } = request
+    const asksGeometry =
+      request.angle !== undefined ||
+      request.sweepFrom !== undefined ||
+      request.sweepTo !== undefined
+    if (oscillating === undefined && !asksGeometry) {
+      return { status: 'refused', reason: 'nothing-to-set', detail: 'no field to set', applied: [] }
+    }
+    const handle = this.requireHandle()
+    const applied: FanOscillationAxisField[] = []
+    if (oscillating !== undefined) {
+      const reported =
+        axis === 'horizontal'
+          ? handle.state.horizontalOscillating
+          : handle.state.verticalOscillating
+      if (reported === null) {
+        this.ctx.logger.warn('dreo fan: axis oscillation refused, the model has no such axis', {
+          tags: { deviceId: this.id },
+          meta: { axis, dreoDeviceId: this.dreoDeviceId },
+        })
+        return {
+          status: 'refused',
+          reason: 'axis-not-linked',
+          field: 'oscillating',
+          detail: `this fan has no ${axis} oscillation axis`,
+          applied: [],
+        }
+      }
+      await handle.setAxisOscillating(axis, oscillating)
+      applied.push('oscillating')
+    }
+    if (!asksGeometry) return { status: 'applied' }
+
+    const geometry = axis === 'horizontal' ? handle.state.horizontalAxis : handle.state.verticalAxis
+    const plan = planAxisWrites(geometry, geometryRequest)
+    if (!plan.ok) {
+      this.ctx.logger.warn('dreo fan: axis geometry refused, the model does not report it', {
+        tags: { deviceId: this.id },
+        meta: { axis, field: plan.field, dreoDeviceId: this.dreoDeviceId },
+      })
+      return {
+        status: 'refused',
+        reason: 'axis-not-linked',
+        field: plan.field,
+        detail: `the ${axis} ${plan.field}: ${plan.detail}`,
+        applied,
+      }
+    }
+    for (const adjustment of plan.adjustments) {
+      this.ctx.logger.debug('dreo fan: axis value adjusted to the model step and limits', {
+        tags: { deviceId: this.id },
+        meta: { axis, ...adjustment, step: DREO_ANGLE_STEP },
+      })
+    }
+    for (const write of plan.writes) {
+      if (write.kind === 'angle') await handle.setAxisAngle(axis, write.degrees)
+      else await handle.setAxisSweep(axis, write.end, write.degrees)
+    }
+    return { status: 'applied' }
   }
 
   /** Humidity is registered on the first reading: a model that never reports it gets no empty binding. */
@@ -219,6 +263,8 @@ export class DreoFanDevice extends DreoChildDevice {
       oscillating,
       horizontalOscillating,
       verticalOscillating,
+      horizontalAxis,
+      verticalAxis,
       preset,
       presets,
       temperature,
@@ -230,7 +276,7 @@ export class DreoFanDevice extends DreoChildDevice {
     const switchSlice: SwitchStatus = { on, lastChangedAt: now }
     this.runtimeState.setCapState(SWITCH_CAP, switchSlice)
 
-    const axes = axesOf(horizontalOscillating, verticalOscillating)
+    const axes = axesOf(horizontalOscillating, verticalOscillating, horizontalAxis, verticalAxis)
     const axesSlice = axes === undefined ? {} : { oscillationAxes: axes }
     const fanSlice: FanControlStatus = {
       speed: speed === null ? null : levelToPercentage(speed, max),

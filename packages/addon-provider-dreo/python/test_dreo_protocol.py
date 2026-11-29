@@ -30,6 +30,14 @@ class FakeFan:
             "preset_modes": ["Normal", "Auto", "Sleep"],
             "horizontally_oscillating": True,
             "vertically_oscillating": False,
+            "horizontal_angle": 10,
+            "vertical_angle": 20,
+            "horizontal_angle_range": (-60, 60),
+            "vertical_angle_range": (-30, 90),
+            "horizontal_osc_angle_left": -40,
+            "horizontal_osc_angle_right": 40,
+            "vertical_osc_angle_bottom": 0,
+            "vertical_osc_angle_top": 60,
             **values,
         }
         self.callbacks: List[Callable[[], None]] = []
@@ -51,6 +59,9 @@ for _name in (
     "device_id", "model", "name", "type", "is_on", "fan_speed", "speed_range",
     "oscillating", "temperature", "temperature_units", "connected",
     "preset_mode", "preset_modes", "horizontally_oscillating", "vertically_oscillating",
+    "horizontal_angle", "vertical_angle", "horizontal_angle_range", "vertical_angle_range",
+    "horizontal_osc_angle_left", "horizontal_osc_angle_right",
+    "vertical_osc_angle_bottom", "vertical_osc_angle_top",
 ):
     setattr(FakeFan, _name, _prop(_name))
 
@@ -112,6 +123,31 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(state["presets"], ["Normal", "Auto", "Sleep"])
         self.assertEqual((state["horizontalOscillating"], state["verticalOscillating"]), (True, False))
 
+    def test_snapshot_reports_the_angle_geometry_of_both_axes(self) -> None:
+        state = snapshot_of(self.fan)
+        self.assertEqual(
+            state["horizontalAxis"],
+            {"angle": 10, "sweepFrom": -40, "sweepTo": 40, "min": -60, "max": 60, "minSpan": 30},
+        )
+        self.assertEqual(
+            state["verticalAxis"],
+            {"angle": 20, "sweepFrom": 0, "sweepTo": 60, "min": -30, "max": 90, "minSpan": 30},
+        )
+
+    def test_angle_and_sweep_commands_are_accepted_as_integers(self) -> None:
+        self.session.handle(login_message())
+        commands = (
+            ("horizontalAngle", 15), ("verticalAngle", 30),
+            ("horizontalSweepFrom", -30), ("horizontalSweepTo", 30),
+            ("verticalSweepFrom", 0), ("verticalSweepTo", 60),
+        )
+        for command, value in commands:
+            self.session.handle({"op": "command", "deviceId": "dev-1", "command": command, "value": value})
+        self.assertEqual(self.library.applied, list(commands))
+        for command, value in (("horizontalAngle", True), ("verticalSweepTo", "9"), ("horizontalSweepFrom", 1.5)):
+            with self.assertRaises(WorkerError):
+                self.session.handle({"op": "command", "deviceId": "dev-1", "command": command, "value": value})
+
     def test_snapshot_of_a_model_without_them_reports_none(self) -> None:
         class Bare:
             pass
@@ -120,6 +156,8 @@ class SessionTest(unittest.TestCase):
         self.assertIsNone(state["preset"])
         self.assertIsNone(state["presets"])
         self.assertIsNone(state["horizontalOscillating"])
+        self.assertIsNone(state["horizontalAxis"])
+        self.assertIsNone(state["verticalAxis"])
 
     def test_preset_and_axis_commands_are_accepted_and_typed(self) -> None:
         self.session.handle(login_message())

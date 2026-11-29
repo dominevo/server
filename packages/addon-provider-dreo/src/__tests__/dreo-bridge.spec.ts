@@ -19,7 +19,7 @@ const PASSWORD = 'pw-secret-1234'
 const FAKE_WORKER = `
 const readline = require('node:readline')
 const state = (on) => ({ on, speed: 2, speedMin: 1, speedMax: 4, oscillating: false,
-  horizontalOscillating: null, verticalOscillating: null, preset: null, presets: null,
+  horizontalOscillating: null, verticalOscillating: null, horizontalAxis: null, verticalAxis: null, preset: null, presets: null,
   temperature: null, humidity: null, pm25: null, connected: true })
 const out = (line) => process.stdout.write(JSON.stringify(line) + '\\n')
 readline.createInterface({ input: process.stdin }).on('line', (text) => {

@@ -19,7 +19,15 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable, Dict, List, Optional
 
-COMMANDS = ("power", "speed", "oscillating", "preset", "horizontalOscillating", "verticalOscillating")
+ANGLE_COMMANDS = (
+    "horizontalAngle", "verticalAngle",
+    "horizontalSweepFrom", "horizontalSweepTo", "verticalSweepFrom", "verticalSweepTo",
+)
+COMMANDS = (
+    "power", "speed", "oscillating", "preset", "horizontalOscillating", "verticalOscillating",
+) + ANGLE_COMMANDS
+# The library refuses a sweep narrower than this (`MIN_OSC_ANGLE_DIFFERENCE`, tested on a DR-HAF003S).
+MIN_SWEEP_SPAN = 30
 BOOLEAN_COMMANDS = ("power", "oscillating", "horizontalOscillating", "verticalOscillating")
 REGIONS = ("us", "eu")
 UNKNOWN_TYPE = "Unknown"
@@ -76,6 +84,31 @@ def _names(value: Any) -> Optional[List[str]]:
     return names or None
 
 
+def _angle_axis(device: Any, axis: str, from_name: str, to_name: str) -> Optional[Dict[str, Any]]:
+    """Fixed angle, sweep bounds and limits of one axis; None when the model reports none of them."""
+    angle = _number(_read(device, f"{axis}_angle"))
+    sweep_from = _number(_read(device, from_name))
+    sweep_to = _number(_read(device, to_name))
+    limits = _read(device, f"{axis}_angle_range")
+    low = high = None
+    if isinstance(limits, (tuple, list)) and len(limits) == 2:
+        low, high = _number(limits[0]), _number(limits[1])
+    if angle is None and sweep_from is None and sweep_to is None:
+        return None
+
+    def whole(value: Optional[float]) -> Optional[int]:
+        return None if value is None else int(value)
+
+    return {
+        "angle": whole(angle),
+        "sweepFrom": whole(sweep_from),
+        "sweepTo": whole(sweep_to),
+        "min": whole(low),
+        "max": whole(high),
+        "minSpan": MIN_SWEEP_SPAN if sweep_from is not None and sweep_to is not None else None,
+    }
+
+
 def snapshot_of(device: Any) -> Dict[str, Any]:
     """What the device reports, as plain JSON values; None where the model has no such value."""
     speed = _number(_read(device, "fan_speed"))
@@ -91,6 +124,12 @@ def snapshot_of(device: Any) -> Dict[str, Any]:
         "oscillating": _boolean(_read(device, "oscillating")),
         "horizontalOscillating": _boolean(_read(device, "horizontally_oscillating")),
         "verticalOscillating": _boolean(_read(device, "vertically_oscillating")),
+        "horizontalAxis": _angle_axis(
+            device, "horizontal", "horizontal_osc_angle_left", "horizontal_osc_angle_right"
+        ),
+        "verticalAxis": _angle_axis(
+            device, "vertical", "vertical_osc_angle_bottom", "vertical_osc_angle_top"
+        ),
         "preset": _text(_read(device, "preset_mode")),
         "presets": _names(_read(device, "preset_modes")),
         "temperature": _celsius(device),
@@ -218,9 +257,9 @@ class Session:
         if command not in COMMANDS:
             raise WorkerError("bad-request", f"command must be one of {', '.join(COMMANDS)}")
         value = message.get("value")
-        if command == "speed":
+        if command == "speed" or command in ANGLE_COMMANDS:
             if isinstance(value, bool) or not isinstance(value, int):
-                raise WorkerError("bad-request", "speed must be an integer")
+                raise WorkerError("bad-request", f"{command} must be an integer")
         elif command == "preset":
             if not isinstance(value, str) or value == "":
                 raise WorkerError("bad-request", "preset must be a non-empty string")

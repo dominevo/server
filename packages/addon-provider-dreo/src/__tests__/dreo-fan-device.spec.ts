@@ -162,6 +162,118 @@ describe('Dreo air circulator', () => {
     ])
   })
 
+  describe('axis angle and sweep', () => {
+    const GEOMETRY: Partial<DreoDeviceState> = {
+      ...CIRCULATOR,
+      horizontalAxis: {
+        angle: 0,
+        sweepFrom: -40,
+        sweepTo: 40,
+        min: -60,
+        max: 60,
+        minSpan: 30,
+      },
+      verticalAxis: {
+        angle: 20,
+        sweepFrom: 0,
+        sweepTo: 60,
+        min: -30,
+        max: 90,
+        minSpan: 30,
+      },
+    }
+    type AxisInput = {
+      deviceId: number
+      axis: 'horizontal' | 'vertical'
+      angle?: number
+      sweepFrom?: number
+      sweepTo?: number
+    }
+    type AxisProvider = {
+      setOscillationAxis: (i: AxisInput) => Promise<{
+        status: string
+        field?: string
+        applied?: readonly string[]
+      }>
+    }
+    async function axisFan(state: Partial<DreoDeviceState> = GEOMETRY) {
+      const made = await circulator(state)
+      const fan = made.registrations.find((r) => r.cap.name === 'fan-control')
+        ?.provider as AxisProvider
+      return { ...made, fan }
+    }
+
+    it('reports angle, sweep, limits, step and the minimum span of each axis', async () => {
+      const { device } = await axisFan()
+      const axes = device.runtimeState.getCapState<FanControlStatus>('fan-control')?.oscillationAxes
+      expect(axes?.horizontal).toMatchObject({
+        angle: 0,
+        sweepFrom: -40,
+        sweepTo: 40,
+        min: -60,
+        max: 60,
+        step: 5,
+        minSpan: 30,
+      })
+      expect(axes?.vertical).toMatchObject({ angle: 20, min: -30, max: 90, step: 5 })
+    })
+
+    it('snaps an angle to the step and clamps it to the model limits', async () => {
+      const { bridge, fan } = await axisFan()
+      expect(
+        (await fan.setOscillationAxis({ deviceId: 9, axis: 'horizontal', angle: 17 })).status,
+      ).toBe('applied')
+      await fan.setOscillationAxis({ deviceId: 9, axis: 'vertical', angle: 200 })
+      await fan.setOscillationAxis({ deviceId: 9, axis: 'vertical', angle: -80 })
+      expect(bridge.commands.map((c) => c.command)).toEqual([
+        { command: 'horizontalAngle', value: 15 },
+        { command: 'verticalAngle', value: 90 },
+        { command: 'verticalAngle', value: -30 },
+      ])
+    })
+
+    it('keeps the sweep at least the minimum span wide and writes the far end first when moving up', async () => {
+      const { bridge, fan } = await axisFan()
+      // -40..40 -> 45..55 is too narrow: the span grows to 30 and the upper bound moves first.
+      const result = await fan.setOscillationAxis({
+        deviceId: 9,
+        axis: 'horizontal',
+        sweepFrom: 45,
+        sweepTo: 55,
+      })
+      expect(result.status).toBe('applied')
+      expect(bridge.commands.map((c) => c.command)).toEqual([
+        { command: 'horizontalSweepTo', value: 60 },
+        { command: 'horizontalSweepFrom', value: 30 },
+      ])
+    })
+
+    it('moves a single sweep bound no closer than the minimum span to the other', async () => {
+      const { bridge, fan } = await axisFan()
+      await fan.setOscillationAxis({ deviceId: 9, axis: 'vertical', sweepTo: 10 })
+      expect(bridge.commands.map((c) => c.command)).toEqual([
+        { command: 'verticalSweepTo', value: 30 },
+      ])
+    })
+
+    it('refuses a field the model does not report, naming it', async () => {
+      const { bridge, fan } = await axisFan({
+        ...GEOMETRY,
+        horizontalAxis: {
+          angle: null,
+          sweepFrom: null,
+          sweepTo: null,
+          min: null,
+          max: null,
+          minSpan: null,
+        },
+      })
+      const result = await fan.setOscillationAxis({ deviceId: 9, axis: 'horizontal', angle: 10 })
+      expect(result).toMatchObject({ status: 'refused', field: 'angle' })
+      expect(bridge.commands).toEqual([])
+    })
+  })
+
   it('exposes the temperature as a sensor binding; humidity only when the model reports it', async () => {
     const without = await circulator()
     expect(without.registrations.map((r) => r.cap.name)).toContain('temperature-sensor')

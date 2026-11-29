@@ -16,6 +16,8 @@ export const IDLE_STATE: DreoDeviceState = {
   oscillating: false,
   horizontalOscillating: null,
   verticalOscillating: null,
+  horizontalAxis: null,
+  verticalAxis: null,
   preset: null,
   presets: null,
   temperature: null,

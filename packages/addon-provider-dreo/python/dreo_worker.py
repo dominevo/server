@@ -28,6 +28,12 @@ COMMAND_ATTRS = {
     "preset": "preset_mode",
     "horizontalOscillating": "horizontally_oscillating",
     "verticalOscillating": "vertically_oscillating",
+    "horizontalAngle": "horizontal_angle",
+    "verticalAngle": "vertical_angle",
+    "horizontalSweepFrom": "horizontal_osc_angle_left",
+    "horizontalSweepTo": "horizontal_osc_angle_right",
+    "verticalSweepFrom": "vertical_osc_angle_bottom",
+    "verticalSweepTo": "vertical_osc_angle_top",
 }
 PINNED_VERSION = "1.11.11"
 

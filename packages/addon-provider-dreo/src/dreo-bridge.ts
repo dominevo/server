@@ -14,6 +14,22 @@ import type { DreoConfig } from './config.js'
  * path: a state line is a handful of numbers.
  */
 
+/**
+ * One axis of an air circulator as the library reports it (degrees). Every leaf is null when the
+ * model does not state it: `0°` is a real position (D393). `sweepFrom`/`sweepTo` are left→right and
+ * bottom→top; `min`/`max` are the library's own angle range of the model and `minSpan` the narrowest
+ * sweep it accepts.
+ */
+export const DreoAxisGeometrySchema = z.object({
+  angle: z.number().nullable(),
+  sweepFrom: z.number().nullable(),
+  sweepTo: z.number().nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  minSpan: z.number().nullable(),
+})
+export type DreoAxisGeometry = z.infer<typeof DreoAxisGeometrySchema>
+
 export const DreoDeviceStateSchema = z.object({
   on: z.boolean().nullable(),
   speed: z.number().nullable(),
@@ -23,6 +39,9 @@ export const DreoDeviceStateSchema = z.object({
   /** Per-axis oscillation of an air circulator; null when the model has no such axis. */
   horizontalOscillating: z.boolean().nullable(),
   verticalOscillating: z.boolean().nullable(),
+  /** Fixed angle, sweep bounds and limits per axis; null when the model reports none of them. */
+  horizontalAxis: DreoAxisGeometrySchema.nullable(),
+  verticalAxis: DreoAxisGeometrySchema.nullable(),
   /** The active preset / wind mode by the library's own name, and the names the model accepts. */
   preset: z.string().nullable(),
   presets: z.array(z.string()).nullable(),
@@ -83,8 +102,18 @@ export class DreoBridgeError extends Error {
   }
 }
 
+/** The integer-degree commands: the fixed angle and the two sweep bounds of each axis. */
+export type DreoAngleCommandName =
+  | 'horizontalAngle'
+  | 'verticalAngle'
+  | 'horizontalSweepFrom'
+  | 'horizontalSweepTo'
+  | 'verticalSweepFrom'
+  | 'verticalSweepTo'
+
 /** One command the worker maps onto the library setter of the model. */
 export type DreoCommand =
+  | { readonly command: DreoAngleCommandName; readonly value: number }
   | { readonly command: 'power'; readonly value: boolean }
   | { readonly command: 'speed'; readonly value: number }
   | { readonly command: 'oscillating'; readonly value: boolean }

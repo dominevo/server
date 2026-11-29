@@ -1209,6 +1209,114 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         icon: 'move-vertical',
         args: { axis: 'vertical', oscillating: false },
       },
+      {
+        id: 'fan.horizontalAngle',
+        method: 'setOscillationAxis',
+        label: { en: 'Horizontal fixed angle', it: 'Angolo fisso orizzontale' },
+        phrase: {
+          en: 'Point the horizontal angle of {device} at {angle} degrees',
+          it: 'Porta l’angolo orizzontale di {device} a {angle} gradi',
+        },
+        icon: 'move-horizontal',
+        args: { axis: 'horizontal' },
+        openArgs: [
+          {
+            key: 'angle',
+            label: { en: 'Fixed angle (degrees)', it: 'Angolo fisso (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
+      {
+        id: 'fan.horizontalSweepFrom',
+        method: 'setOscillationAxis',
+        label: { en: 'Horizontal sweep start', it: 'Inizio oscillazione orizzontale' },
+        phrase: {
+          en: 'Start the horizontal sweep of {device} at {sweepFrom} degrees',
+          it: 'Inizia l’oscillazione orizzontale di {device} a {sweepFrom} gradi',
+        },
+        icon: 'move-horizontal',
+        args: { axis: 'horizontal' },
+        openArgs: [
+          {
+            key: 'sweepFrom',
+            label: { en: 'Sweep start (degrees)', it: 'Inizio oscillazione (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
+      {
+        id: 'fan.horizontalSweepTo',
+        method: 'setOscillationAxis',
+        label: { en: 'Horizontal sweep end', it: 'Fine oscillazione orizzontale' },
+        phrase: {
+          en: 'End the horizontal sweep of {device} at {sweepTo} degrees',
+          it: 'Termina l’oscillazione orizzontale di {device} a {sweepTo} gradi',
+        },
+        icon: 'move-horizontal',
+        args: { axis: 'horizontal' },
+        openArgs: [
+          {
+            key: 'sweepTo',
+            label: { en: 'Sweep end (degrees)', it: 'Fine oscillazione (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
+      {
+        id: 'fan.verticalAngle',
+        method: 'setOscillationAxis',
+        label: { en: 'Vertical fixed angle', it: 'Angolo fisso verticale' },
+        phrase: {
+          en: 'Point the vertical angle of {device} at {angle} degrees',
+          it: 'Porta l’angolo verticale di {device} a {angle} gradi',
+        },
+        icon: 'move-vertical',
+        args: { axis: 'vertical' },
+        openArgs: [
+          {
+            key: 'angle',
+            label: { en: 'Fixed angle (degrees)', it: 'Angolo fisso (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
+      {
+        id: 'fan.verticalSweepFrom',
+        method: 'setOscillationAxis',
+        label: { en: 'Vertical sweep start', it: 'Inizio oscillazione verticale' },
+        phrase: {
+          en: 'Start the vertical sweep of {device} at {sweepFrom} degrees',
+          it: 'Inizia l’oscillazione verticale di {device} a {sweepFrom} gradi',
+        },
+        icon: 'move-vertical',
+        args: { axis: 'vertical' },
+        openArgs: [
+          {
+            key: 'sweepFrom',
+            label: { en: 'Sweep start (degrees)', it: 'Inizio oscillazione (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
+      {
+        id: 'fan.verticalSweepTo',
+        method: 'setOscillationAxis',
+        label: { en: 'Vertical sweep end', it: 'Fine oscillazione verticale' },
+        phrase: {
+          en: 'End the vertical sweep of {device} at {sweepTo} degrees',
+          it: 'Termina l’oscillazione verticale di {device} a {sweepTo} gradi',
+        },
+        icon: 'move-vertical',
+        args: { axis: 'vertical' },
+        openArgs: [
+          {
+            key: 'sweepTo',
+            label: { en: 'Sweep end (degrees)', it: 'Fine oscillazione (gradi)' },
+            offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+          },
+        ],
+      },
     ],
     state: [
       {

@@ -68,6 +68,29 @@ export class DreoDeviceHandle {
     )
   }
 
+  setAxisAngle(axis: 'horizontal' | 'vertical', degrees: number): Promise<void> {
+    return this.#send(this.deviceId, {
+      command: axis === 'horizontal' ? 'horizontalAngle' : 'verticalAngle',
+      value: degrees,
+    })
+  }
+
+  setAxisSweep(
+    axis: 'horizontal' | 'vertical',
+    end: 'from' | 'to',
+    degrees: number,
+  ): Promise<void> {
+    const command =
+      axis === 'horizontal'
+        ? end === 'from'
+          ? 'horizontalSweepFrom'
+          : 'horizontalSweepTo'
+        : end === 'from'
+          ? 'verticalSweepFrom'
+          : 'verticalSweepTo'
+    return this.#send(this.deviceId, { command, value: degrees })
+  }
+
   setPreset(preset: string): Promise<void> {
     return this.#send(this.deviceId, { command: 'preset', value: preset })
   }

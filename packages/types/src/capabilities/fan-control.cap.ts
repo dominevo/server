@@ -76,6 +76,11 @@ export const FanOscillationAxisSchema = z.object({
   min: z.number().nullable().default(null),
   max: z.number().nullable().default(null),
   step: z.number().nullable().default(null),
+  /**
+   * The narrowest sweep (degrees, `sweepTo - sweepFrom`) the device accepts.
+   * Null when the device states none.
+   */
+  minSpan: z.number().nullable().default(null),
 })
 export type FanOscillationAxis = z.infer<typeof FanOscillationAxisSchema>
 
@@ -478,6 +483,108 @@ export const fanControlCapability = {
             ),
             icon: 'move-vertical',
             args: { axis: 'vertical', oscillating: false },
+          },
+          {
+            id: 'fan.horizontalAngle',
+            label: t('Horizontal fixed angle', 'Angolo fisso orizzontale'),
+            phrase: t(
+              'Point the horizontal angle of {device} at {angle} degrees',
+              'Porta l’angolo orizzontale di {device} a {angle} gradi',
+            ),
+            icon: 'move-horizontal',
+            args: { axis: 'horizontal' },
+            openArgs: [
+              {
+                key: 'angle',
+                label: t('Fixed angle (degrees)', 'Angolo fisso (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
+          },
+          {
+            id: 'fan.horizontalSweepFrom',
+            label: t('Horizontal sweep start', 'Inizio oscillazione orizzontale'),
+            phrase: t(
+              'Start the horizontal sweep of {device} at {sweepFrom} degrees',
+              'Inizia l’oscillazione orizzontale di {device} a {sweepFrom} gradi',
+            ),
+            icon: 'move-horizontal',
+            args: { axis: 'horizontal' },
+            openArgs: [
+              {
+                key: 'sweepFrom',
+                label: t('Sweep start (degrees)', 'Inizio oscillazione (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
+          },
+          {
+            id: 'fan.horizontalSweepTo',
+            label: t('Horizontal sweep end', 'Fine oscillazione orizzontale'),
+            phrase: t(
+              'End the horizontal sweep of {device} at {sweepTo} degrees',
+              'Termina l’oscillazione orizzontale di {device} a {sweepTo} gradi',
+            ),
+            icon: 'move-horizontal',
+            args: { axis: 'horizontal' },
+            openArgs: [
+              {
+                key: 'sweepTo',
+                label: t('Sweep end (degrees)', 'Fine oscillazione (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
+          },
+          {
+            id: 'fan.verticalAngle',
+            label: t('Vertical fixed angle', 'Angolo fisso verticale'),
+            phrase: t(
+              'Point the vertical angle of {device} at {angle} degrees',
+              'Porta l’angolo verticale di {device} a {angle} gradi',
+            ),
+            icon: 'move-vertical',
+            args: { axis: 'vertical' },
+            openArgs: [
+              {
+                key: 'angle',
+                label: t('Fixed angle (degrees)', 'Angolo fisso (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
+          },
+          {
+            id: 'fan.verticalSweepFrom',
+            label: t('Vertical sweep start', 'Inizio oscillazione verticale'),
+            phrase: t(
+              'Start the vertical sweep of {device} at {sweepFrom} degrees',
+              'Inizia l’oscillazione verticale di {device} a {sweepFrom} gradi',
+            ),
+            icon: 'move-vertical',
+            args: { axis: 'vertical' },
+            openArgs: [
+              {
+                key: 'sweepFrom',
+                label: t('Sweep start (degrees)', 'Inizio oscillazione (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
+          },
+          {
+            id: 'fan.verticalSweepTo',
+            label: t('Vertical sweep end', 'Fine oscillazione verticale'),
+            phrase: t(
+              'End the vertical sweep of {device} at {sweepTo} degrees',
+              'Termina l’oscillazione verticale di {device} a {sweepTo} gradi',
+            ),
+            icon: 'move-vertical',
+            args: { axis: 'vertical' },
+            openArgs: [
+              {
+                key: 'sweepTo',
+                label: t('Sweep end (degrees)', 'Fine oscillazione (gradi)'),
+                offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
+              },
+            ],
           },
         ],
       },

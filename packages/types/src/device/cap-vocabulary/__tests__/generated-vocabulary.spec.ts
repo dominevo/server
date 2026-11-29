@@ -61,6 +61,15 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
     'heatPump.circuitTargetTemp': 'setCircuitTargetTemp',
     'heatPump.dhwLevelTemp': 'setDhwLevelTemp',
   },
+  // #784: per-axis fixed angle and sweep ends.
+  'fan-control': {
+    'fan.horizontalAngle': 'setOscillationAxis',
+    'fan.horizontalSweepFrom': 'setOscillationAxis',
+    'fan.horizontalSweepTo': 'setOscillationAxis',
+    'fan.verticalAngle': 'setOscillationAxis',
+    'fan.verticalSweepFrom': 'setOscillationAxis',
+    'fan.verticalSweepTo': 'setOscillationAxis',
+  },
 }
 
 /**

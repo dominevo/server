@@ -60,6 +60,7 @@ const STATUS: FanControlStatus = {
       min: 0,
       max: 120,
       step: 1,
+      minSpan: null,
     },
     vertical: null,
   },
