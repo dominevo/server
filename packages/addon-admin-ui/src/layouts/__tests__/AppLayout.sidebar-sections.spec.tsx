@@ -36,6 +36,8 @@ vi.mock('../../components/system/PasskeyEnrollmentPrompt', () => ({
   PasskeyEnrollmentPrompt: () => null,
 }))
 vi.mock('../../components/system/ServerNamePrompt', () => ({ ServerNamePrompt: () => null }))
+vi.mock('../../components/users/LanguageMenu', () => ({ LanguageMenu: () => null }))
+vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
 vi.mock('../../components/ui/AlertBell', () => ({ AlertBell: () => null }))
 vi.mock('../../components/activity/ActivityButton', () => ({ ActivityButton: () => null }))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
