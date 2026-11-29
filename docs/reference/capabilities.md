@@ -50,7 +50,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `detection-pipeline` | 3 | — | — | — | — | `detection-pipeline` |
 | `device-admin-link` | 1 | — | — | — | — | — |
 | `device-extension` | 4 | — | — | — | — | `device-manager` |
-| `device-mesh` | 4 | — | — | — | — | — |
+| `device-mesh` | 8 | — | — | — | — | — |
 | `device-ops` | 7 | — | — | — | — | — |
 | `device-runs` | 3 | — | — | — | — | `device-history` |
 | `device-state-refresh` | 2 | — | — | — | — | — |

@@ -78,9 +78,10 @@ export function buildZ2mUrl(endpoint: Z2mEndpoint): string {
 export class Z2mRequestError extends Error {
   constructor(
     readonly topic: string,
-    message: string,
+    /** What the server (or the socket) said, without the topic. */
+    readonly reason: string,
   ) {
-    super(`${topic}: ${message}`)
+    super(`${topic}: ${reason}`)
     this.name = 'Z2mRequestError'
   }
 }

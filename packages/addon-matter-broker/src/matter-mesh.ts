@@ -51,6 +51,9 @@ export type MeshReader = (
   requests: readonly MeshReadRequest[],
 ) => Promise<readonly MatterAttributeReport[]>
 
+/** Decommissions one node through the live controller of its broker. */
+export type MeshRemover = (brokerId: string, nodeId: string) => Promise<void>
+
 export type MeshNodeSource = Pick<
   MatterNodeResolver,
   'getNodes' | 'getNode' | 'deviceIdFor' | 'cachedAttributesOf' | 'recordAttribute' | 'brokerIds'
@@ -60,6 +63,7 @@ export class MatterMeshService {
   readonly #nodes: MeshNodeSource
   #logger: IScopedLogger | null = null
   #reader: MeshReader | null = null
+  #remover: MeshRemover | null = null
   #timer: ReturnType<typeof setInterval> | null = null
   /** When the pass now running started (ms), or `null` when none is in flight. */
   #passStartedAt: number | null = null
@@ -69,15 +73,36 @@ export class MatterMeshService {
   }
 
   /** Wire the addon's logger and the live controller's read path (set once by the addon). */
-  attach(logger: IScopedLogger, reader: MeshReader): void {
+  attach(logger: IScopedLogger, reader: MeshReader, remover: MeshRemover | null = null): void {
     this.#logger = logger
     this.#reader = reader
+    this.#remover = remover
+  }
+
+  /** Decommission a node. A refusal is the outcome, never a fake success. */
+  async removeNode(
+    brokerId: string,
+    nodeId: string,
+    options: { readonly force: boolean; readonly block: boolean },
+  ): Promise<{ readonly removed: true } | { readonly removed: false; readonly error: string }> {
+    if (options.force || options.block) {
+      return { removed: false, error: 'Matter has no force or block option for removing a node' }
+    }
+    const remover = this.#remover
+    if (remover === null) return { removed: false, error: 'the Matter controller is not available' }
+    try {
+      await remover(brokerId, nodeId)
+      return { removed: true }
+    } catch (err: unknown) {
+      return { removed: false, error: err instanceof Error ? err.message : String(err) }
+    }
   }
 
   /** Drop both (addon shutdown): a later read answers "controller not available". */
   detach(): void {
     this.stopPeriodic()
     this.#reader = null
+    this.#remover = null
     this.#logger = null
   }
 

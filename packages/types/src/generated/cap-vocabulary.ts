@@ -4460,6 +4460,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       getNodeDiagnostics: 'network diagnostics are an admin tool, not an ecosystem entity',
       readNow: 'network diagnostics are an admin tool, not an ecosystem entity',
       refresh: 'network diagnostics are an admin tool, not an ecosystem entity',
+      getFeatures: 'network diagnostics are an admin tool, not an ecosystem entity',
+      openJoin: 'network diagnostics are an admin tool, not an ecosystem entity',
+      getJoinState: 'network diagnostics are an admin tool, not an ecosystem entity',
+      removeNode: 'network diagnostics are an admin tool, not an ecosystem entity',
+    },
+    events: {
+      onJoinProgress: {
+        notOperatorFacing: 'a progress feed for the mesh page; nothing an automation reacts to',
+      },
     },
   },
   'recording': { scope: 'device', noun: { en: 'Recording', it: 'Registrazione' } },

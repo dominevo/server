@@ -11,6 +11,7 @@ import {
   type FeatureProbeStatus,
   deviceMeshCapability,
   type IDeviceMeshProvider,
+  type MeshFeatures,
   type IDevice,
   resyncCapability,
   resyncThroughAdoption,
@@ -63,6 +64,16 @@ export type MatterNodeConfig = z.infer<typeof matterNodeSchema>
  * config and reconciles additions/removals when the addon re-persists the list
  * via `applyDerivedSpec`. Mirrors `EcowittContainerDevice`.
  */
+const MATTER_MESH_FEATURES: MeshFeatures = {
+  supportsJoin: false,
+  supportsRouterJoin: false,
+  credentialKinds: [],
+  supportsRemove: true,
+  supportsForceRemove: false,
+  supportsBlock: false,
+  maxJoinDurationS: null,
+}
+
 export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
 
@@ -88,6 +99,23 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
       getNodeDiagnostics: async ({ deviceId }) => matterMesh.diagnostics(cfg.brokerId, deviceId),
       readNow: async ({ deviceId }) => matterMesh.readNow(cfg.brokerId, deviceId),
       refresh: async () => matterMesh.refresh(cfg.brokerId),
+      getFeatures: async () => MATTER_MESH_FEATURES,
+      openJoin: async () => {
+        throw new Error(
+          'Matter does not open a join window here: commission a node from its own flow',
+        )
+      },
+      getJoinState: async () => ({
+        open: false,
+        closesAt: null,
+        via: null,
+        supportsRouterJoin: false,
+      }),
+      removeNode: async ({ nodeKey, force, block }) =>
+        matterMesh.removeNode(cfg.brokerId, nodeKey, {
+          force: force === true,
+          block: block === true,
+        }),
     }
     this.ctx.registerNativeCap(deviceMeshCapability, mesh)
     this.online = matterNodes.getNode(this.brokerId, this.nodeId)?.online ?? false

@@ -1,7 +1,8 @@
 /** A Matter node device registers the device-mesh capability, bound to its broker's fabric view. */
-import type { DeviceContext, IDeviceRuntimeState } from '@dominevo/types'
+import type { DeviceContext, IDeviceMeshProvider, IDeviceRuntimeState } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { MatterNodeDevice } from '../devices/matter-node-device.js'
+import { matterMesh } from '../matter-mesh.js'
 
 function nodeContext(registered: Map<string, object>): DeviceContext {
   let runtime: IDeviceRuntimeState | null = null
@@ -56,10 +57,98 @@ describe('MatterNodeDevice device-mesh registration', () => {
     const mesh = registered.get('device-mesh')
     expect(mesh).toBeDefined()
     expect(Object.keys(mesh ?? {}).sort()).toEqual([
+      'getFeatures',
+      'getJoinState',
       'getNodeDiagnostics',
       'getTopology',
+      'openJoin',
       'readNow',
       'refresh',
+      'removeNode',
     ])
+  })
+})
+
+describe('MatterNodeDevice device-mesh join and remove', () => {
+  function meshOf(): IDeviceMeshProvider {
+    const registered = new Map<string, object>()
+    new MatterNodeDevice(nodeContext(registered))
+    const mesh = registered.get('device-mesh')
+    if (mesh === undefined) throw new Error('device-mesh was not registered')
+    // The registered provider is the cap's own type; the map holds it as an object.
+    return mesh as IDeviceMeshProvider
+  }
+
+  it('says honestly that Matter has no join window here but can remove a node', async () => {
+    expect(await meshOf().getFeatures({ deviceId: 7 })).toEqual({
+      supportsJoin: false,
+      supportsRouterJoin: false,
+      credentialKinds: [],
+      supportsRemove: true,
+      supportsForceRemove: false,
+      supportsBlock: false,
+      maxJoinDurationS: null,
+    })
+  })
+
+  it('openJoin is refused by name, never a fake success; the join state is closed', async () => {
+    const mesh = meshOf()
+    await expect(mesh.openJoin({ deviceId: 7, durationS: 60 })).rejects.toThrow(
+      /does not open a join window/,
+    )
+    expect(await mesh.getJoinState({ deviceId: 7 })).toEqual({
+      open: false,
+      closesAt: null,
+      via: null,
+      supportsRouterJoin: false,
+    })
+  })
+
+  it('removeNode decommissions through the live controller of its broker', async () => {
+    const removed: string[] = []
+    matterMesh.attach(
+      nodeContext(new Map()).logger,
+      async () => [],
+      async (brokerId, nodeId) => {
+        removed.push(`${brokerId}/${nodeId}`)
+      },
+    )
+    try {
+      const mesh = meshOf()
+      expect(await mesh.removeNode({ deviceId: 7, nodeKey: '5' })).toEqual({ removed: true })
+      expect(removed).toEqual(['b1/5'])
+      expect(await mesh.removeNode({ deviceId: 7, nodeKey: '5', force: true })).toMatchObject({
+        removed: false,
+        error: expect.stringMatching(/force/),
+      })
+      expect(removed).toHaveLength(1)
+    } finally {
+      matterMesh.detach()
+    }
+  })
+
+  it('a decommission that fails is removed:false with the reason', async () => {
+    matterMesh.attach(
+      nodeContext(new Map()).logger,
+      async () => [],
+      async () => {
+        throw new Error('node did not answer')
+      },
+    )
+    try {
+      expect(await meshOf().removeNode({ deviceId: 7, nodeKey: '5' })).toEqual({
+        removed: false,
+        error: 'node did not answer',
+      })
+    } finally {
+      matterMesh.detach()
+    }
+  })
+
+  it('without a live controller removeNode says so', async () => {
+    expect(await meshOf().removeNode({ deviceId: 7, nodeKey: '5' })).toMatchObject({
+      removed: false,
+      error: expect.stringMatching(/controller/),
+    })
   })
 })

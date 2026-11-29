@@ -1,4 +1,9 @@
-import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@dominevo/types'
+import {
+  type DeviceContext,
+  DeviceType,
+  EventCategory,
+  type IDeviceRuntimeState,
+} from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ZigbeeDevice } from '../z2m-device.js'
 import { planZ2mDevice } from '../z2m-exposes.js'
@@ -128,6 +133,45 @@ describe('device-mesh registration', () => {
     await gateway.onActivate()
     expect(b.providers.has('device-mesh')).toBe(true)
     expect(z2mHub.deviceIdOf(INTEGRATION, COORD)).toBe(5)
+  })
+
+  it('the Gateway turns bridge/event joins into MeshJoinProgress events with the device id once bound', async () => {
+    const JOINER = '0x00158d00ffee0001'
+    const net = openServer()
+    const b = build(5, DeviceType.Gateway, { equipment: 'gateway', integrationId: INTEGRATION })
+    const gateway = new ZigbeeGatewayDevice(b.ctx)
+    await gateway.onActivate()
+    const emit = vi.mocked(b.ctx.eventBus.emit)
+    net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: 'new_bulb', ieee_address: JOINER, status: 'started' },
+    })
+    z2mHub.bindDevice(INTEGRATION, JOINER, 11)
+    net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: 'new_bulb', ieee_address: JOINER, status: 'successful' },
+    })
+    const progress = emit.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event.category === EventCategory.MeshJoinProgress)
+    expect(progress.map((e) => e.data)).toEqual([
+      {
+        meshId: INTEGRATION,
+        nodeKey: JOINER,
+        deviceId: null,
+        stage: 'interviewing',
+        label: 'new_bulb',
+      },
+      { meshId: INTEGRATION, nodeKey: JOINER, deviceId: 11, stage: 'ready', label: 'new_bulb' },
+    ])
+    await gateway.removeDevice()
+    net.last.push('bridge/event', {
+      type: 'device_leave',
+      data: { friendly_name: 'new_bulb', ieee_address: JOINER },
+    })
+    expect(
+      emit.mock.calls.filter(([event]) => event.category === EventCategory.MeshJoinProgress),
+    ).toHaveLength(2)
   })
 })
 

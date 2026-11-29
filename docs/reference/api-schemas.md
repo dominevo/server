@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1168 shared schemas.**
+**1173 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4219,6 +4219,41 @@ Enum: `"reported" \| "assumed"`
 - `repeat`: `MediaPlayerRepeatSchema \| null`
 - `positionUpdatedAt?`: `number \| null = null`
 - `lastChangedAt`: `number`
+
+### `MeshFeaturesSchema`
+
+- `supportsJoin`: `boolean`
+- `supportsRouterJoin`: `boolean`
+- `credentialKinds`: `MeshJoinCredentialKindSchema[]`
+- `supportsRemove`: `boolean`
+- `supportsForceRemove`: `boolean`
+- `supportsBlock`: `boolean`
+- `maxJoinDurationS`: `number \| null`
+
+### `MeshJoinCredentialKindSchema`
+
+Enum: `"install-code" \| "pairing-code" \| "aes-key" \| "pskd"`
+
+### `MeshJoinCredentialSchema`
+
+- `kind`: `MeshJoinCredentialKindSchema`
+- `value`: `string`
+
+### `MeshJoinProgressSchema`
+
+- `meshId`: `string`
+- `nodeKey`: `string`
+- `deviceId`: `number \| null`
+- `stage`: `"announced" \| "interviewing" \| "ready" \| "failed" \| "left"`
+- `label`: `string`
+- `error?`: `string`
+
+### `MeshJoinStateSchema`
+
+- `open`: `boolean`
+- `closesAt`: `number \| null`
+- `via`: `number \| null`
+- `supportsRouterJoin`: `boolean`
 
 ### `MeshLeafInfoSchema`
 

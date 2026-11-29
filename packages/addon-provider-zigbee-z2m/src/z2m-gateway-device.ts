@@ -4,7 +4,10 @@
  */
 import {
   BaseDevice,
+  createEvent,
   deviceMeshCapability,
+  EventCategory,
+  type MeshJoinProgress,
   type DeviceContext,
   type DeviceFeature,
 } from '@dominevo/types'
@@ -19,6 +22,7 @@ export class ZigbeeGatewayDevice extends BaseDevice<typeof zigbeeGatewaySchema> 
   private linkOnline = false
   private bridgeOnline: boolean | null = null
   private unsub: (() => void) | null = null
+  private unsubJoin: (() => void) | null = null
   private coordinator: string | null = null
 
   constructor(ctx: DeviceContext) {
@@ -31,6 +35,28 @@ export class ZigbeeGatewayDevice extends BaseDevice<typeof zigbeeGatewaySchema> 
     this.markOnline(false)
     const integrationId = this.config.get('integrationId')
     this.ctx.registerNativeCap(deviceMeshCapability, meshProviderFor(z2mHub, integrationId))
+    this.unsubJoin = z2mHub.subscribeJoin(integrationId, (event) => {
+      const progress: MeshJoinProgress = {
+        meshId: integrationId,
+        nodeKey: event.ieee,
+        deviceId: z2mHub.deviceIdOf(integrationId, event.ieee),
+        stage: event.stage,
+        label: event.name,
+        ...(event.error === undefined ? {} : { error: event.error }),
+      }
+      this.ctx.eventBus.emit(
+        createEvent(
+          EventCategory.MeshJoinProgress,
+          {
+            type: 'device',
+            id: this.stableId,
+            deviceId: this.id,
+            addonId: this.ctx.deviceMeta.addonId,
+          },
+          progress,
+        ),
+      )
+    })
     this.unsub = z2mHub.subscribeLink(integrationId, {
       connection: (state: Z2mConnection) => {
         this.linkOnline = state === 'online'
@@ -52,6 +78,8 @@ export class ZigbeeGatewayDevice extends BaseDevice<typeof zigbeeGatewaySchema> 
   override async removeDevice(): Promise<void> {
     this.unsub?.()
     this.unsub = null
+    this.unsubJoin?.()
+    this.unsubJoin = null
     if (this.coordinator !== null) {
       z2mHub.unbindDevice(this.config.get('integrationId'), this.coordinator, this.id)
     }

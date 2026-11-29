@@ -4,17 +4,33 @@
  * answers with `status: ok | error`; a refusal reaches the button as the server's own reason.
  * Every action is `auth: 'admin'`: they change the network.
  */
-import { customAction, defineCustomActions } from '@dominevo/types'
+import {
+  type AddonPeerBytes,
+  customAction,
+  defineCustomActions,
+  PeerBytesTicketSchema,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { IScopedLogger } from '@dominevo/types'
+import {
+  requestPermitJoin,
+  requestReason,
+  requestRemove,
+  Z2M_PERMIT_JOIN_DEFAULT_S,
+  Z2M_PERMIT_JOIN_MAX_S,
+} from './z2m-join.js'
 import { type Delay, realDelay, startFirmwareUpdate } from './z2m-firmware.js'
 import type { Z2mHub } from './z2m-hub.js'
-import { type Z2mDevice, Z2mOtaCheckSchema, Z2mUpdateStateSchema } from './z2m-protocol.js'
+import {
+  type Z2mDevice,
+  Z2mBackupSchema,
+  Z2mHealthSchema,
+  Z2mOtaCheckSchema,
+  Z2mUpdateStateSchema,
+} from './z2m-protocol.js'
 import type { Z2mSession } from './z2m-session.js'
 
-/** The longest window the server accepts for permit join, in seconds. */
-export const Z2M_PERMIT_JOIN_MAX_S = 254
-export const Z2M_PERMIT_JOIN_DEFAULT_S = 60
+export { Z2M_PERMIT_JOIN_DEFAULT_S, Z2M_PERMIT_JOIN_MAX_S }
 
 /** Which integration an action is for; a caller that sends none acts on the only open one. */
 const Target = z.object({ instanceId: z.string().optional() })
@@ -32,6 +48,25 @@ const DeviceUpdate = z.object({
 })
 export type DeviceUpdate = z.infer<typeof DeviceUpdate>
 
+const BindInput = Target.extend({
+  /** A friendly name or IEEE address, with an optional `/endpoint`. */
+  from: z.string(),
+  to: z.string(),
+  /** Cluster names to bind; absent = every cluster the two ends share. */
+  clusters: z.array(z.string()).optional(),
+})
+
+/** A refused or failed management action: which one, and the server's own reason. */
+export class Z2mActionError extends Error {
+  constructor(
+    readonly action: string,
+    readonly reason: string,
+  ) {
+    super(reason)
+    this.name = 'Z2mActionError'
+  }
+}
+
 export const zigbeeZ2mActions = defineCustomActions({
   /** Open the network for new devices for `seconds` (1 to 254); `0` closes it again. */
   permitJoin: customAction(
@@ -46,8 +81,36 @@ export const zigbeeZ2mActions = defineCustomActions({
   }),
   /** `device` is a friendly name or an IEEE address; `force` removes it although it does not answer. */
   removeDevice: customAction(
-    Target.extend({ device: z.string(), force: z.boolean().optional() }),
+    Target.extend({
+      device: z.string(),
+      force: z.boolean().optional(),
+      /** Keep the device from joining again. */
+      block: z.boolean().optional(),
+    }),
     Done,
+    { kind: 'mutation', auth: 'admin' },
+  ),
+  /** Interview the device again (the server asks it what it is); a battery device must be awake. */
+  interviewDevice: customAction(Target.extend({ device: z.string() }), Done, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
+  /** Re-run the server's configuration of one device (reporting, bindings). */
+  configureDevice: customAction(Target.extend({ device: z.string() }), Done, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
+  bindDevice: customAction(BindInput, Done, { kind: 'mutation', auth: 'admin' }),
+  unbindDevice: customAction(BindInput, Done, { kind: 'mutation', auth: 'admin' }),
+  /** The network backup, offered once through peer bytes: `ticket` is a one-shot handle on the zip. */
+  backupNetwork: customAction(
+    Target.optional(),
+    z.object({ message: z.string(), bytes: z.number(), ticket: PeerBytesTicketSchema }),
+    { kind: 'mutation', auth: 'admin' },
+  ),
+  healthCheck: customAction(
+    Target.optional(),
+    z.object({ message: z.string(), healthy: z.boolean() }),
     { kind: 'mutation', auth: 'admin' },
   ),
   restartBridge: customAction(Target.optional(), Done, { kind: 'mutation', auth: 'admin' }),
@@ -108,6 +171,8 @@ export class Z2mManagement {
     private readonly hub: Z2mHub,
     private readonly logger: IScopedLogger,
     private readonly delay: Delay = realDelay,
+    private readonly now: () => number = Date.now,
+    private readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined = undefined,
   ) {}
 
   private sessionOf(input: Z2mActionInput): Z2mSession {
@@ -132,7 +197,7 @@ export class Z2mManagement {
 
   async permitJoin(input: z.input<typeof Target> & { seconds?: number | string }) {
     const seconds = parsePermitJoinSeconds(input.seconds)
-    await this.sessionOf(input).request('bridge/request/permit_join', { time: seconds })
+    await requestPermitJoin(this.hub, this.sessionOf(input), { seconds }, this.now)
     return {
       seconds,
       message: seconds === 0 ? 'Joining is closed.' : `Joining is open for ${seconds} s.`,
@@ -149,15 +214,23 @@ export class Z2mManagement {
     return { message: `Renamed ${from} to ${to}.` }
   }
 
-  async removeDevice(input: z.input<typeof Target> & { device: string; force?: boolean }) {
+  async removeDevice(
+    input: z.input<typeof Target> & { device: string; force?: boolean; block?: boolean },
+  ) {
     const device = input.device.trim()
     if (device === '') throw new Error('name the device to remove')
     const force = input.force === true
-    await this.sessionOf(input).request('bridge/request/device/remove', {
-      id: device,
-      force,
-      block: false,
-    })
+    const session = this.sessionOf(input)
+    const outcome = await requestRemove(session, { id: device, force, block: input.block === true })
+    const tags = this.tagsOf(session, this.findDevice(session, device)?.ieee_address ?? device)
+    if (!outcome.removed) {
+      this.logger.warn('zigbee2mqtt: remove refused', {
+        tags,
+        meta: { device, error: outcome.error },
+      })
+      throw new Error(outcome.error)
+    }
+    this.logger.info('zigbee2mqtt: device removed', { tags, meta: { device, force } })
     return { message: force ? `Removed ${device} (forced).` : `Removed ${device}.` }
   }
 
@@ -166,14 +239,144 @@ export class Z2mManagement {
     return { message: 'Zigbee2MQTT is restarting; devices reconnect on their own.' }
   }
 
+  private findDevice(session: Z2mSession, name: string): Z2mDevice | null {
+    const wanted = name.trim()
+    for (const device of session.deviceTable().values()) {
+      if (device.friendly_name === wanted || device.ieee_address === wanted) return device
+    }
+    return null
+  }
+
   /** The table entry named by a friendly name or an IEEE address. */
   private deviceNamed(session: Z2mSession, name: string): Z2mDevice {
     const wanted = name.trim()
     if (wanted === '') throw new Error('name the device')
-    for (const device of session.deviceTable().values()) {
-      if (device.friendly_name === wanted || device.ieee_address === wanted) return device
+    const device = this.findDevice(session, wanted)
+    if (device === null) throw new Error(`Zigbee2MQTT does not list a device named ${wanted}`)
+    return device
+  }
+
+  private tagsOf(session: Z2mSession, ieee: string): { readonly deviceId: number } | undefined {
+    const deviceId = this.hub.deviceIdOf(session.integrationId, ieee)
+    return deviceId === null ? undefined : { deviceId }
+  }
+
+  /** One management request: logged with the device tag, a refusal is a typed error with the server's reason. */
+  private async call(
+    action: string,
+    session: Z2mSession,
+    topic: string,
+    payload: Readonly<Record<string, unknown>>,
+    ieee: string | null,
+  ): Promise<unknown> {
+    const tags = ieee === null ? undefined : this.tagsOf(session, ieee)
+    try {
+      const data = await session.request(`bridge/request/${topic}`, payload)
+      this.logger.info(`zigbee2mqtt: ${action} done`, { tags })
+      return data
+    } catch (err: unknown) {
+      const reason = requestReason(err)
+      this.logger.warn(`zigbee2mqtt: ${action} refused`, { tags, meta: { reason } })
+      throw new Z2mActionError(action, reason)
     }
-    throw new Error(`Zigbee2MQTT does not list a device named ${wanted}`)
+  }
+
+  async interviewDevice(input: z.input<typeof Target> & { device: string }) {
+    const session = this.sessionOf(input)
+    const device = this.deviceNamed(session, input.device)
+    await this.call(
+      'interviewDevice',
+      session,
+      'device/interview',
+      { id: device.ieee_address },
+      device.ieee_address,
+    )
+    return { message: `${device.friendly_name} is being interviewed again.` }
+  }
+
+  async configureDevice(input: z.input<typeof Target> & { device: string }) {
+    const session = this.sessionOf(input)
+    const device = this.deviceNamed(session, input.device)
+    await this.call(
+      'configureDevice',
+      session,
+      'device/configure',
+      { id: device.ieee_address },
+      device.ieee_address,
+    )
+    return { message: `${device.friendly_name} was configured again.` }
+  }
+
+  private async bindOrUnbind(
+    action: 'bindDevice' | 'unbindDevice',
+    input: z.input<typeof BindInput>,
+  ) {
+    const from = input.from.trim()
+    const to = input.to.trim()
+    if (from === '' || to === '') throw new Error('name both ends of the binding')
+    const session = this.sessionOf(input)
+    const topic = action === 'bindDevice' ? 'device/bind' : 'device/unbind'
+    const clusters = input.clusters ?? []
+    const source = this.findDevice(session, from.split('/')[0] ?? from)
+    await this.call(
+      action,
+      session,
+      topic,
+      { from, to, ...(clusters.length === 0 ? {} : { clusters }) },
+      source?.ieee_address ?? null,
+    )
+    const verb = action === 'bindDevice' ? 'Bound' : 'Unbound'
+    return { message: `${verb} ${from} and ${to}.` }
+  }
+
+  bindDevice(input: z.input<typeof BindInput>) {
+    return this.bindOrUnbind('bindDevice', input)
+  }
+
+  unbindDevice(input: z.input<typeof BindInput>) {
+    return this.bindOrUnbind('unbindDevice', input)
+  }
+
+  async backupNetwork(input: Z2mActionInput) {
+    const peerBytes = this.peerBytes
+    if (peerBytes === undefined) {
+      throw new Z2mActionError('backupNetwork', 'this node has no peer-bytes transport wired')
+    }
+    const session = this.sessionOf(input)
+    const data = await this.call('backupNetwork', session, 'backup', {}, null)
+    const zip = Z2mBackupSchema.safeParse(data)
+    if (!zip.success) throw new Z2mActionError('backupNetwork', 'Zigbee2MQTT returned no backup')
+    const bytes = Buffer.from(zip.data.zip, 'base64')
+    const offered = await peerBytes.offerBuffer({
+      bytes,
+      contentType: 'application/zip',
+      label: 'zigbee2mqtt-backup',
+    })
+    if (offered.kind === 'refused') {
+      throw new Z2mActionError('backupNetwork', `${offered.code}: ${offered.detail}`)
+    }
+    return {
+      message: `The backup (${bytes.byteLength} bytes) is ready to take once.`,
+      bytes: bytes.byteLength,
+      ticket: offered.ticket,
+    }
+  }
+
+  async healthCheck(input: Z2mActionInput) {
+    const session = this.sessionOf(input)
+    const data = await this.call('healthCheck', session, 'health_check', {}, null)
+    const parsed = Z2mHealthSchema.safeParse(data)
+    if (!parsed.success)
+      throw new Z2mActionError(
+        'healthCheck',
+        'Zigbee2MQTT answered the health check in an unknown shape',
+      )
+    return {
+      healthy: parsed.data.healthy,
+      message: parsed.data.healthy
+        ? 'Zigbee2MQTT reports it is healthy.'
+        : 'Zigbee2MQTT reports it is NOT healthy.',
+    }
   }
 
   async checkDeviceUpdate(input: z.input<typeof Target> & { device: string }) {

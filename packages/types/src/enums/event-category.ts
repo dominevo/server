@@ -924,6 +924,12 @@ export enum EventCategory {
    * Emitted by `addon-model-studio` on the converting node.
    */
   ModelConvertProgress = 'model-convert.progress',
+  /**
+   * A node joining or leaving a device mesh (announced, interviewing, ready,
+   * failed, left). Mirrors `deviceMeshCapability.events.onJoinProgress`;
+   * telemetry, never the source of truth for the node list.
+   */
+  MeshJoinProgress = 'device-mesh.join-progress',
 }
 
 /**

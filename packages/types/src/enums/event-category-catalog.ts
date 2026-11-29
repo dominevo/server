@@ -727,6 +727,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'Model conversion progress',
     'Avanzamento conversione modello',
   ),
+  [EventCategory.MeshJoinProgress]: e(
+    'devices',
+    'Mesh join progress',
+    'Avanzamento ingresso nella rete',
+  ),
 }
 
 /** Every distinct category value of the enum. */

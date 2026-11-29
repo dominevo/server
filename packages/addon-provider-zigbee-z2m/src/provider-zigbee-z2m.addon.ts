@@ -44,6 +44,7 @@ import { ZigbeeGatewayDevice } from './z2m-gateway-device.js'
 import { Z2mManagement, type ZigbeeZ2mActions, zigbeeZ2mActions } from './z2m-actions.js'
 import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import { z2mHub } from './z2m-hub.js'
+import { Z2mMapStore, z2mMapRecordKinds } from './z2m-map-store.js'
 import { probeZ2m } from './z2m-probe.js'
 import { Z2mSessionFault, z2mSessionHealth } from './z2m-session-health.js'
 
@@ -95,7 +96,15 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     if (records === undefined) {
       throw new Error('provider-zigbee-z2m: ctx.records is required (hub-only addon)')
     }
-    await records.declare(ProviderZigbeeZ2mRecordKinds)
+    await records.declare({ ...ProviderZigbeeZ2mRecordKinds, ...z2mMapRecordKinds })
+    z2mHub.useMapStore(
+      new Z2mMapStore(records.kind(z2mMapRecordKinds['network-maps'])),
+      (integrationId, error) => {
+        this.ctx.logger.warn('zigbee2mqtt: the network map could not be kept or read', {
+          meta: { integrationId, error: errMsg(error) },
+        })
+      },
+    )
     const instances = buildProviderZigbeeZ2mInstances(records, {
       onChanged: () => this.reconcile(),
       probe: (values) => this.probe(values),
@@ -115,7 +124,13 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
       },
     )
     void this.reconcile()
-    const management = new Z2mManagement(z2mHub, this.ctx.logger)
+    const management = new Z2mManagement(
+      z2mHub,
+      this.ctx.logger,
+      undefined,
+      Date.now,
+      this.ctx.peerBytes,
+    )
     return {
       providers: [
         ...regs,
@@ -143,6 +158,12 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         permitJoin: async (input) => management.permitJoin(input),
         renameDevice: async (input) => management.renameDevice(input),
         removeDevice: async (input) => management.removeDevice(input),
+        interviewDevice: async (input) => management.interviewDevice(input),
+        configureDevice: async (input) => management.configureDevice(input),
+        bindDevice: async (input) => management.bindDevice(input),
+        unbindDevice: async (input) => management.unbindDevice(input),
+        backupNetwork: async (input) => management.backupNetwork(input),
+        healthCheck: async (input) => management.healthCheck(input),
         restartBridge: async (input) => management.restartBridge(input),
         checkDeviceUpdate: async (input) => management.checkDeviceUpdate(input),
         updateDevice: async (input) => management.updateDevice(input),
@@ -156,6 +177,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     this.healthSubs.clear()
     this.endpoints.clear()
     z2mHub.disconnectAll()
+    z2mHub.useMapStore(null)
     z2mSessionHealth.unbind()
     this.instances = null
     await super.onShutdown()
@@ -199,6 +221,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   private open(integrationId: string, endpoint: Z2mEndpoint): void {
     this.healthSubs.get(integrationId)?.()
     const session = z2mHub.connect(integrationId, endpoint, this.ctx.logger)
+    void z2mHub.restoreMap(integrationId)
     this.healthSubs.set(
       integrationId,
       z2mHub.subscribeLink(integrationId, {

@@ -146,8 +146,11 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
 
     // The device-mesh reads go through the same live controllers; a 15-minute pass
     // re-reads MAINS-powered nodes only (battery nodes are read on request, never here).
-    matterMesh.attach(this.ctx.logger, (brokerId, nodeId, requests) =>
-      this.requireRegistry().readAttributes(brokerId, nodeId, requests),
+    matterMesh.attach(
+      this.ctx.logger,
+      (brokerId, nodeId, requests) =>
+        this.requireRegistry().readAttributes(brokerId, nodeId, requests),
+      (brokerId, nodeId) => this.requireRegistry().removeNode(brokerId, nodeId),
     )
     matterMesh.startPeriodic(MESH_REFRESH_INTERVAL_MS)
 

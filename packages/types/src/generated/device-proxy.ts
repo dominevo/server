@@ -637,6 +637,10 @@ export function createDeviceProxy(
     getNodeDiagnostics: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'getNodeDiagnostics', 'query', input, undefined, options),
     readNow: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'readNow', 'mutation', input, undefined, options),
     refresh: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'refresh', 'mutation', input, undefined, options),
+    getFeatures: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'getFeatures', 'query', input, undefined, options),
+    openJoin: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'openJoin', 'mutation', input, undefined, options),
+    getJoinState: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'getJoinState', 'query', input, undefined, options),
+    removeNode: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('device-mesh', 'deviceMesh', 'removeNode', 'mutation', input, undefined, options),
   }
 
   const deviceOpsInterface = {

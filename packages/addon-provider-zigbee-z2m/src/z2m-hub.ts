@@ -7,7 +7,7 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { Z2mConnection, Z2mEndpoint, Z2mSocketFactory, Z2mTimers } from './z2m-client.js'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mState } from './z2m-protocol.js'
-import { Z2mSession } from './z2m-session.js'
+import { type Z2mJoinEvent, Z2mSession } from './z2m-session.js'
 import type { HeldMap } from './z2m-mesh.js'
 
 export interface Z2mDeviceListener {
@@ -31,6 +31,14 @@ export interface Z2mConnectOptions {
   readonly backoffMaxMs?: number
 }
 
+/** Where the last network map survives a restart; failures are the caller's to log (the map is a cache). */
+export interface HeldMapStore {
+  load(integrationId: string): Promise<HeldMap | null>
+  save(integrationId: string, held: HeldMap): Promise<void>
+}
+
+export type Z2mJoinListener = (event: Z2mJoinEvent) => void
+
 function key(integrationId: string, ieee: string): string {
   return `${integrationId}\0${ieee}`
 }
@@ -42,6 +50,51 @@ export class Z2mHub {
 
   private readonly bound = new Map<string, number>()
   private readonly held = new Map<string, HeldMap>()
+  private readonly joinListeners = new Map<string, Set<Z2mJoinListener>>()
+  /** The router a join window is bound to (Dominevo device id), by integration; absent = any router. */
+  private readonly joinVia = new Map<string, number>()
+  private mapStore: HeldMapStore | null = null
+  private mapStoreFailed: ((integrationId: string, error: unknown) => void) | null = null
+
+  /** Persist every held map through `store`; `onFailure` is told when a save fails. */
+  useMapStore(
+    store: HeldMapStore | null,
+    onFailure: ((integrationId: string, error: unknown) => void) | null = null,
+  ): void {
+    this.mapStore = store
+    this.mapStoreFailed = onFailure
+  }
+
+  /** Load the persisted map of an integration unless a fresher one is already held. */
+  async restoreMap(integrationId: string): Promise<void> {
+    const store = this.mapStore
+    if (store === null || this.held.has(integrationId)) return
+    try {
+      const stored = await store.load(integrationId)
+      if (stored !== null && !this.held.has(integrationId)) this.held.set(integrationId, stored)
+    } catch (err: unknown) {
+      this.mapStoreFailed?.(integrationId, err)
+    }
+  }
+
+  joinViaOf(integrationId: string): number | null {
+    return this.joinVia.get(integrationId) ?? null
+  }
+
+  setJoinVia(integrationId: string, deviceId: number | null): void {
+    if (deviceId === null) this.joinVia.delete(integrationId)
+    else this.joinVia.set(integrationId, deviceId)
+  }
+
+  subscribeJoin(integrationId: string, listener: Z2mJoinListener): () => void {
+    const set = this.joinListeners.get(integrationId) ?? new Set<Z2mJoinListener>()
+    set.add(listener)
+    this.joinListeners.set(integrationId, set)
+    return () => {
+      set.delete(listener)
+      if (set.size === 0) this.joinListeners.delete(integrationId)
+    }
+  }
 
   /** Remember which Dominevo device is the node `ieee` of an integration (for `device-mesh`). */
   bindDevice(integrationId: string, ieee: string, deviceId: number): void {
@@ -72,6 +125,9 @@ export class Z2mHub {
 
   holdMap(integrationId: string, map: HeldMap): void {
     this.held.set(integrationId, map)
+    void this.mapStore?.save(integrationId, map).catch((err: unknown) => {
+      this.mapStoreFailed?.(integrationId, err)
+    })
   }
 
   /** The integrations whose session is open. */
@@ -97,6 +153,9 @@ export class Z2mHub {
       logger,
       ...options,
       sink: {
+        join: (event) => {
+          for (const l of this.joinListeners.get(integrationId) ?? []) l(event)
+        },
         connection: (state) => {
           for (const l of this.linkListeners.get(integrationId) ?? []) l.connection(state)
         },

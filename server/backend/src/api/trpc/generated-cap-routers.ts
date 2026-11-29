@@ -5070,6 +5070,42 @@ export function createCapRouter_deviceMesh(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.refresh(methodInput as any)
       }),
+    getFeatures: adminProcedure
+      .input(deviceMeshCapability.methods.getFeatures.input.loose())
+      .output(deviceMeshCapability.methods.getFeatures.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-mesh', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getFeatures(methodInput as any)
+      }),
+    openJoin: adminProcedure
+      .input(deviceMeshCapability.methods.openJoin.input.loose())
+      .output(deviceMeshCapability.methods.openJoin.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-mesh', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.openJoin(methodInput as any)
+      }),
+    getJoinState: adminProcedure
+      .input(deviceMeshCapability.methods.getJoinState.input.loose())
+      .output(deviceMeshCapability.methods.getJoinState.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-mesh', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getJoinState(methodInput as any)
+      }),
+    removeNode: adminProcedure
+      .input(deviceMeshCapability.methods.removeNode.input.loose())
+      .output(deviceMeshCapability.methods.removeNode.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-mesh', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeNode(methodInput as any)
+      }),
   })
 }
 

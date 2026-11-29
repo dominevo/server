@@ -6,13 +6,17 @@
  */
 import type {
   IDeviceMeshProvider,
+  MeshFeatures,
+  MeshJoinState,
   MeshLink,
   MeshNetworkInfo,
   MeshNode,
   MeshNodeDiagnostics,
   MeshPower,
+  MeshOpenJoinInput,
   MeshReadNowResult,
   MeshRefreshResult,
+  MeshRemoveNodeResult,
   MeshRole,
   MeshTopology,
 } from '@dominevo/types'
@@ -20,6 +24,13 @@ import { errMsg } from '@dominevo/types'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap } from './z2m-protocol.js'
 import type { Z2mHub } from './z2m-hub.js'
 import { Z2mNetworkMapSchema } from './z2m-protocol.js'
+import {
+  joinStateOf,
+  requestPermitJoin,
+  requestRemove,
+  Z2M_CREDENTIAL_KINDS,
+  Z2M_PERMIT_JOIN_MAX_S,
+} from './z2m-join.js'
 
 /** A full scan walks every router: it can take minutes on a large network. */
 export const Z2M_MAP_SCAN_TIMEOUT_MS = 180_000
@@ -177,6 +188,21 @@ export interface MeshSource {
   /** Run a scan now; resolves the parsed map, or throws with the reason. */
   scan(): Promise<HeldMap>
   ieeeOf(deviceId: number): string | null
+  openJoin(input: MeshOpenJoinInput): Promise<MeshJoinState>
+  joinState(): MeshJoinState
+  /** Remove the node `ieee` (an address); `null` = this network does not list it. */
+  remove(ieee: string, force: boolean, block: boolean): Promise<MeshRemoveNodeResult | null>
+}
+
+/** What Zigbee2MQTT supports; every flag is a thing the provider really does. */
+export const Z2M_MESH_FEATURES: MeshFeatures = {
+  supportsJoin: true,
+  supportsRouterJoin: true,
+  credentialKinds: [...Z2M_CREDENTIAL_KINDS],
+  supportsRemove: true,
+  supportsForceRemove: true,
+  supportsBlock: true,
+  maxJoinDurationS: Z2M_PERMIT_JOIN_MAX_S,
 }
 
 export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
@@ -199,6 +225,14 @@ export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
       }
     },
     refresh: async (): Promise<MeshRefreshResult> => scanCounts((await source.scan()).map),
+    getFeatures: async () => Z2M_MESH_FEATURES,
+    openJoin: async (input) => source.openJoin(input),
+    getJoinState: async () => source.joinState(),
+    removeNode: async ({ nodeKey, force, block }): Promise<MeshRemoveNodeResult> =>
+      (await source.remove(nodeKey, force === true, block === true)) ?? {
+        removed: false,
+        error: `${nodeKey} is not a node of this Zigbee2MQTT network`,
+      },
   }
 }
 
@@ -223,6 +257,27 @@ export function meshProviderFor(
       }
     },
     ieeeOf: (deviceId) => hub.ieeeOf(integrationId, deviceId),
+    openJoin: async (input) => {
+      const session = hub.session(integrationId)
+      if (session === null) throw new Error('the Zigbee2MQTT session is not open')
+      return requestPermitJoin(
+        hub,
+        session,
+        {
+          seconds: input.durationS,
+          ...(input.viaDeviceId === undefined ? {} : { viaDeviceId: input.viaDeviceId }),
+          ...(input.credential === undefined ? {} : { credential: input.credential }),
+        },
+        now,
+      )
+    },
+    joinState: () => joinStateOf(hub, hub.session(integrationId), now),
+    remove: async (ieee, force, block) => {
+      const session = hub.session(integrationId)
+      if (session === null) return { removed: false, error: 'the Zigbee2MQTT session is not open' }
+      if (session.deviceOf(ieee) === null) return null
+      return requestRemove(session, { id: ieee, force, block })
+    },
     scan: () => {
       const running = inFlight.get(integrationId)
       if (running !== undefined) return running

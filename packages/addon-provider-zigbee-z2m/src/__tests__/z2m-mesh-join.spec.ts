@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest'
+import { Z2mHub } from '../z2m-hub.js'
+import type { Z2mJoinEvent } from '../z2m-session.js'
+import { meshProviderFor } from '../z2m-mesh.js'
+import { bridgeDevicesPayload, bridgeInfoPayload } from './fixtures/z2m-fixtures.js'
+import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
+
+const COORD = '0x00124b0000000000'
+const DOOR = '0x00158d0001a2b3c4'
+const WEATHER = '0x00158d0002d4e5f6'
+const PLUG = '0x00158d0003aaaaaa'
+const NOW = 1_000_000
+const SECRET = 'CAFE-0123-4567-89AB-INSTALL'
+
+function harness() {
+  const net = new FakeNet()
+  const hub = new Z2mHub()
+  const lines: LogLine[] = []
+  hub.connect(
+    'z2m-1',
+    { host: 'z2m.lan', port: 8080, tls: false, token: null },
+    recordingLogger(lines),
+    { factory: net.factory, timers: new ManualTimers() },
+  )
+  net.last.open()
+  net.last.push('bridge/info', bridgeInfoPayload)
+  net.last.push('bridge/devices', [
+    ...bridgeDevicesPayload,
+    {
+      ieee_address: PLUG,
+      type: 'Router',
+      friendly_name: 'plug_hall',
+      supported: true,
+      power_source: 'Mains (single phase)',
+      definition: { model: 'TS011F', vendor: 'Tuya', description: 'Plug', exposes: [] },
+    },
+  ])
+  hub.bindDevice('z2m-1', COORD, 1)
+  hub.bindDevice('z2m-1', DOOR, 2)
+  hub.bindDevice('z2m-1', WEATHER, 3)
+  hub.bindDevice('z2m-1', PLUG, 4)
+  const mesh = meshProviderFor(hub, 'z2m-1', () => NOW)
+  const sent = (topic: string) =>
+    net.last.sentEnvelopes().filter((e) => e.topic === `bridge/request/${topic}`)
+  const answer = (topic: string, status: 'ok' | 'error', error?: string): void => {
+    const all = sent(topic)
+    const last = all[all.length - 1]
+    net.last.push(`bridge/response/${topic}`, {
+      data: {},
+      status,
+      ...(error === undefined ? {} : { error }),
+      transaction: last?.payload['transaction'],
+    })
+  }
+  return { net, hub, mesh, sent, answer, lines }
+}
+
+describe('device-mesh features over Zigbee2MQTT', () => {
+  it('says honestly what Zigbee2MQTT supports', async () => {
+    const h = harness()
+    expect(await h.mesh.getFeatures({ deviceId: 1 })).toEqual({
+      supportsJoin: true,
+      supportsRouterJoin: true,
+      credentialKinds: ['install-code'],
+      supportsRemove: true,
+      supportsForceRemove: true,
+      supportsBlock: true,
+      maxJoinDurationS: 254,
+    })
+  })
+})
+
+describe('device-mesh openJoin / getJoinState over Zigbee2MQTT', () => {
+  it('opens the window, caps it at the server maximum and reports when it closes', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({ deviceId: 1, durationS: 900 })
+    expect(h.sent('permit_join')[0]?.payload).toMatchObject({ time: 254 })
+    expect(h.sent('permit_join')[0]?.payload).not.toHaveProperty('device')
+    h.answer('permit_join', 'ok')
+    expect(await opened).toEqual({
+      open: true,
+      closesAt: NOW + 254_000,
+      via: null,
+      supportsRouterJoin: true,
+    })
+  })
+
+  it('joins through a chosen router: the server is told the router by its friendly name', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({ deviceId: 1, durationS: 60, viaDeviceId: 4 })
+    expect(h.sent('permit_join')[0]?.payload).toMatchObject({ time: 60, device: 'plug_hall' })
+    h.answer('permit_join', 'ok')
+    expect(await opened).toMatchObject({ open: true, via: 4 })
+    h.net.last.push('bridge/info', {
+      ...bridgeInfoPayload,
+      permit_join: true,
+      permit_join_end: NOW + 60_000,
+    })
+    expect(await h.mesh.getJoinState({ deviceId: 1 })).toMatchObject({ via: 4 })
+  })
+
+  it('refuses a router that is not a node of this network', async () => {
+    const h = harness()
+    await expect(h.mesh.openJoin({ deviceId: 1, durationS: 60, viaDeviceId: 99 })).rejects.toThrow(
+      /not a Zigbee2MQTT node/,
+    )
+    expect(h.sent('permit_join')).toHaveLength(0)
+  })
+
+  it('durationS 0 closes the window and forgets the router', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({ deviceId: 1, durationS: 60, viaDeviceId: 4 })
+    h.answer('permit_join', 'ok')
+    await opened
+    const closed = h.mesh.openJoin({ deviceId: 1, durationS: 0 })
+    expect(h.sent('permit_join')[1]?.payload).toMatchObject({ time: 0 })
+    h.answer('permit_join', 'ok')
+    expect(await closed).toEqual({
+      open: false,
+      closesAt: null,
+      via: null,
+      supportsRouterJoin: true,
+    })
+  })
+
+  it('getJoinState reads the server own answer: bridge/info permit_join and permit_join_end', async () => {
+    const h = harness()
+    expect(await h.mesh.getJoinState({ deviceId: 1 })).toEqual({
+      open: false,
+      closesAt: null,
+      via: null,
+      supportsRouterJoin: true,
+    })
+    h.net.last.push('bridge/info', {
+      ...bridgeInfoPayload,
+      permit_join: true,
+      permit_join_end: NOW + 30_000,
+    })
+    expect(await h.mesh.getJoinState({ deviceId: 1 })).toMatchObject({
+      open: true,
+      closesAt: NOW + 30_000,
+    })
+    // A window the server left behind is not open: it reported an end that has passed.
+    h.net.last.push('bridge/info', {
+      ...bridgeInfoPayload,
+      permit_join: true,
+      permit_join_end: NOW - 1,
+    })
+    expect(await h.mesh.getJoinState({ deviceId: 1 })).toMatchObject({ open: false })
+  })
+
+  it('a refusal from the server reaches the caller as the server own reason', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({ deviceId: 1, durationS: 60 })
+    h.answer('permit_join', 'error', 'coordinator is busy')
+    await expect(opened).rejects.toThrow(/coordinator is busy/)
+  })
+})
+
+describe('the join credential is a secret', () => {
+  it('an install code is added to the server first, and its value is never logged, echoed or stored', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({
+      deviceId: 1,
+      durationS: 60,
+      credential: { kind: 'install-code', value: SECRET },
+    })
+    expect(h.sent('install_code/add')[0]?.payload).toMatchObject({ value: SECRET })
+    expect(h.sent('permit_join')).toHaveLength(0)
+    h.answer('install_code/add', 'ok')
+    await new Promise((r) => setTimeout(r, 0))
+    h.answer('permit_join', 'ok')
+    const state = await opened
+    expect(JSON.stringify(state)).not.toContain(SECRET)
+    expect(JSON.stringify(h.lines)).not.toContain(SECRET)
+    expect(JSON.stringify(h.sent('permit_join'))).not.toContain(SECRET)
+  })
+
+  it('a failed install code never opens the window, and the error does not carry the code', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({
+      deviceId: 1,
+      durationS: 60,
+      credential: { kind: 'install-code', value: SECRET },
+    })
+    h.answer('install_code/add', 'error', 'invalid install code')
+    const failure = await opened.then(
+      () => null,
+      (err: unknown) => err,
+    )
+    expect(String(failure)).toMatch(/invalid install code/)
+    expect(String(failure)).not.toContain(SECRET)
+    expect(h.sent('permit_join')).toHaveLength(0)
+    expect(JSON.stringify(h.lines)).not.toContain(SECRET)
+  })
+
+  it('a credential kind Zigbee2MQTT cannot take is refused, never ignored', async () => {
+    const h = harness()
+    await expect(
+      h.mesh.openJoin({
+        deviceId: 1,
+        durationS: 60,
+        credential: { kind: 'pskd', value: SECRET },
+      }),
+    ).rejects.toThrow(/does not take a pskd/)
+    expect(h.sent('permit_join')).toHaveLength(0)
+    expect(h.sent('install_code/add')).toHaveLength(0)
+  })
+})
+
+describe('device-mesh removeNode over Zigbee2MQTT', () => {
+  it('sends the remove with force and block as asked and reports removed', async () => {
+    const h = harness()
+    const done = h.mesh.removeNode({ deviceId: 1, nodeKey: DOOR, force: true, block: true })
+    expect(h.sent('device/remove')[0]?.payload).toMatchObject({
+      id: DOOR,
+      force: true,
+      block: true,
+    })
+    h.answer('device/remove', 'ok')
+    expect(await done).toEqual({ removed: true })
+  })
+
+  it('a refusal is removed:false with the reason, never a fake success', async () => {
+    const h = harness()
+    const done = h.mesh.removeNode({ deviceId: 1, nodeKey: DOOR })
+    expect(h.sent('device/remove')[0]?.payload).toMatchObject({ force: false, block: false })
+    h.answer('device/remove', 'error', 'device did not answer')
+    expect(await done).toEqual({ removed: false, error: 'device did not answer' })
+  })
+
+  it('refuses a node that is not in this network without asking the server', async () => {
+    const h = harness()
+    expect(await h.mesh.removeNode({ deviceId: 1, nodeKey: '0xdeadbeef' })).toMatchObject({
+      removed: false,
+    })
+    expect(h.sent('device/remove')).toHaveLength(0)
+  })
+})
+
+describe('join progress from bridge/event', () => {
+  function listen() {
+    const h = harness()
+    const events: Z2mJoinEvent[] = []
+    h.hub.subscribeJoin('z2m-1', (e) => events.push(e))
+    return { ...h, events }
+  }
+  const NEW = '0x00158d00ffee0001'
+
+  it('walks a node from announced through interviewing to ready', () => {
+    const h = listen()
+    h.net.last.push('bridge/event', {
+      type: 'device_joined',
+      data: { friendly_name: NEW, ieee_address: NEW },
+    })
+    h.net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: NEW, ieee_address: NEW, status: 'started' },
+    })
+    h.net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: NEW, ieee_address: NEW, status: 'successful', supported: true },
+    })
+    expect(h.events.map((e) => e.stage)).toEqual(['announced', 'interviewing', 'ready'])
+    expect(h.events[0]).toMatchObject({ ieee: NEW, name: NEW })
+  })
+
+  it('a failed interview is failed, a leave is left, an announce is announced', () => {
+    const h = listen()
+    h.net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: 'x', ieee_address: NEW, status: 'failed' },
+    })
+    h.net.last.push('bridge/event', {
+      type: 'device_leave',
+      data: { friendly_name: 'x', ieee_address: NEW },
+    })
+    h.net.last.push('bridge/event', {
+      type: 'device_announce',
+      data: { friendly_name: 'x', ieee_address: NEW },
+    })
+    expect(h.events.map((e) => e.stage)).toEqual(['failed', 'left', 'announced'])
+    expect(h.events[0]?.error).toMatch(/interview/)
+  })
+
+  it('an event of another kind, or without an address, produces no progress', () => {
+    const h = listen()
+    h.net.last.push('bridge/event', { type: 'device_options_changed', data: { id: 'x' } })
+    h.net.last.push('bridge/event', { type: 'device_joined', data: { friendly_name: 'x' } })
+    expect(h.events).toEqual([])
+  })
+})

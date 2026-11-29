@@ -203,6 +203,86 @@ export const MeshRefreshResultSchema = z.object({
 })
 export type MeshRefreshResult = z.infer<typeof MeshRefreshResultSchema>
 
+/** A secret the joining device is paired with; what each provider takes is in `credentialKinds`. */
+export const MeshJoinCredentialKindSchema = z.enum([
+  'install-code',
+  'pairing-code',
+  'aes-key',
+  'pskd',
+])
+export type MeshJoinCredentialKind = z.infer<typeof MeshJoinCredentialKindSchema>
+
+export const MeshJoinCredentialSchema = z.object({
+  kind: MeshJoinCredentialKindSchema,
+  /** A secret by type: used once to open the join window, never logged, never echoed back. */
+  value: z.string().min(1).meta({ secret: true }),
+})
+export type MeshJoinCredential = z.infer<typeof MeshJoinCredentialSchema>
+
+export const MeshOpenJoinInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+  /** Seconds the mesh accepts new nodes; `0` closes it. The provider caps it at `maxJoinDurationS`. */
+  durationS: z.number().int().nonnegative(),
+  /** Let the node join through this router instead of any (only when `supportsRouterJoin`). */
+  viaDeviceId: z.number().int().nonnegative().optional(),
+  credential: MeshJoinCredentialSchema.optional(),
+})
+export type MeshOpenJoinInput = z.infer<typeof MeshOpenJoinInputSchema>
+
+export const MeshJoinStateSchema = z.object({
+  open: z.boolean(),
+  /** Ms epoch the window closes by itself; `null` = closed, or the server did not say. */
+  closesAt: z.number().nullable(),
+  /** Dominevo device of the router the window is bound to; `null` = any router (or unknown). */
+  via: z.number().int().nonnegative().nullable(),
+  supportsRouterJoin: z.boolean(),
+})
+export type MeshJoinState = z.infer<typeof MeshJoinStateSchema>
+
+export const MeshRemoveNodeInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+  /** `MeshNode.nodeKey` of the node to remove from the mesh. */
+  nodeKey: z.string().min(1),
+  /** Remove it although it does not answer. */
+  force: z.boolean().optional(),
+  /** Keep it from joining again (only when the provider can). */
+  block: z.boolean().optional(),
+})
+export const MeshRemoveNodeResultSchema = z.object({
+  removed: z.boolean(),
+  error: z.string().optional(),
+})
+export type MeshRemoveNodeResult = z.infer<typeof MeshRemoveNodeResultSchema>
+
+/** What this provider can do, so a UI offers only that. Honest per provider. */
+export const MeshFeaturesSchema = z.object({
+  supportsJoin: z.boolean(),
+  supportsRouterJoin: z.boolean(),
+  credentialKinds: z.array(MeshJoinCredentialKindSchema),
+  supportsRemove: z.boolean(),
+  supportsForceRemove: z.boolean(),
+  supportsBlock: z.boolean(),
+  /** Longest join window the provider accepts; `null` when it has no join. */
+  maxJoinDurationS: z.number().int().positive().nullable(),
+})
+export type MeshFeatures = z.infer<typeof MeshFeaturesSchema>
+
+export const MeshJoinStageSchema = z.enum(['announced', 'interviewing', 'ready', 'failed', 'left'])
+export type MeshJoinStage = z.infer<typeof MeshJoinStageSchema>
+
+/** One step of a node joining or leaving; fed by the provider's own join / interview events. */
+export const MeshJoinProgressSchema = z.object({
+  /** The mesh the node sits in: the provider's id of the network (an integration id). */
+  meshId: z.string().min(1),
+  nodeKey: z.string().min(1),
+  /** The Dominevo device of the node once it has one. */
+  deviceId: z.number().int().nonnegative().nullable(),
+  stage: MeshJoinStageSchema,
+  label: z.string(),
+  error: z.string().optional(),
+})
+export type MeshJoinProgress = z.infer<typeof MeshJoinProgressSchema>
+
 const NOT_EXPORTED = 'network diagnostics are an admin tool, not an ecosystem entity'
 
 export const deviceMeshCapability = {
@@ -245,6 +325,34 @@ export const deviceMeshCapability = {
       auth: 'admin',
       notOperatorFacing: NOT_EXPORTED,
     }),
+    /** What this provider supports: join, router join, credential kinds, remove. */
+    getFeatures: method(DeviceInputSchema, MeshFeaturesSchema, {
+      auth: 'admin',
+      notOperatorFacing: NOT_EXPORTED,
+    }),
+    /** Open (or, with `durationS` 0, close) the mesh for new nodes. Refused where the provider cannot join. */
+    openJoin: method(MeshOpenJoinInputSchema, MeshJoinStateSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      notOperatorFacing: NOT_EXPORTED,
+    }),
+    /** Whether the mesh accepts new nodes right now, and until when. */
+    getJoinState: method(DeviceInputSchema, MeshJoinStateSchema, {
+      auth: 'admin',
+      notOperatorFacing: NOT_EXPORTED,
+    }),
+    /** Remove one node from the mesh; `removed: false` carries the reason, never a fake success. */
+    removeNode: method(MeshRemoveNodeInputSchema, MeshRemoveNodeResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      notOperatorFacing: NOT_EXPORTED,
+    }),
+  },
+  events: {
+    onJoinProgress: {
+      data: MeshJoinProgressSchema,
+      notOperatorFacing: 'a progress feed for the mesh page; nothing an automation reacts to',
+    },
   },
   vocabulary: { noun: t('Device mesh', 'Mesh dei dispositivi'), order: 3248 },
 } as const satisfies CapabilityDefinition

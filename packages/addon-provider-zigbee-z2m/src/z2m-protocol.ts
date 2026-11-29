@@ -159,6 +159,23 @@ export const Z2mUpdateStateSchema = z.object({
 })
 export type Z2mUpdateState = z.infer<typeof Z2mUpdateStateSchema>
 
+/** `bridge/event`: what a device did on the network (joined, interviewed, left). */
+export const Z2mBridgeEventSchema = z.object({
+  type: z.string(),
+  data: z
+    .object({
+      friendly_name: z.string().optional(),
+      ieee_address: z.string().optional(),
+      status: z.string().optional(),
+    })
+    .optional(),
+})
+
+/** `bridge/response/backup`: the zip, base64 on the wire. */
+export const Z2mBackupSchema = z.object({ zip: z.string().min(1) })
+
+export const Z2mHealthSchema = z.object({ healthy: z.boolean() })
+
 export const Z2mOtaCheckSchema = z.object({
   id: z.string().optional(),
   update_available: z.boolean(),

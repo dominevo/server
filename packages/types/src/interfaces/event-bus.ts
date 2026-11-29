@@ -1,5 +1,6 @@
 import type { BulkUpdateState } from '../capabilities/addons.cap.js'
 import type { AlertEpisodePayload } from '../notification/alert-episode.js'
+import type { MeshJoinProgress } from '../capabilities/device-mesh.cap.js'
 import type { JobState } from '../capabilities/job-source.cap.js'
 import type { MotionRegion } from '../capabilities/motion-detection.cap.js'
 import type { DetectionSource } from '../capabilities/pipeline-analytics.cap.js'
@@ -1085,6 +1086,7 @@ export interface EventCatalog {
   }
 
   // ── Device ──────────────────────────────────────────────────────────────
+  'device-mesh.join-progress': MeshJoinProgress
   'device.registered': { deviceId: number; providerId: string; name?: string }
   'device.unregistered': { deviceId: number; providerId: string }
   'device.streams-registered': { deviceId: number; providerId: string }

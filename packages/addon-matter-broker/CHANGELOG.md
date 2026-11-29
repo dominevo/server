@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Matter nodes report what the mesh supports and can be removed from the mesh view; joining stays in the commission flow
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

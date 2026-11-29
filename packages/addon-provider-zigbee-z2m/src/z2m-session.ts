@@ -11,6 +11,7 @@
 import type { IScopedLogger } from '@dominevo/types'
 import {
   Z2mAvailabilitySchema,
+  Z2mBridgeEventSchema,
   Z2mBridgeInfoSchema,
   Z2mBridgeStateSchema,
   Z2mDevicesSchema,
@@ -28,7 +29,18 @@ import {
   type Z2mTimers,
 } from './z2m-client.js'
 
+export type Z2mJoinStage = 'announced' | 'interviewing' | 'ready' | 'failed' | 'left'
+
+/** One step of a node joining or leaving, read from `bridge/event`. */
+export interface Z2mJoinEvent {
+  readonly ieee: string
+  readonly name: string
+  readonly stage: Z2mJoinStage
+  readonly error?: string
+}
+
 export interface Z2mSessionSink {
+  readonly join: (event: Z2mJoinEvent) => void
   readonly connection: (state: Z2mConnection) => void
   readonly bridge: (info: Z2mBridgeInfo | null, online: boolean | null) => void
   readonly devices: (devices: ReadonlyMap<string, Z2mDevice>) => void
@@ -179,11 +191,12 @@ export class Z2mSession {
   }
 
   private onBridgeEvent(payload: unknown): void {
-    const type =
-      typeof payload === 'object' && payload !== null && 'type' in payload ? payload.type : null
-    if (typeof type === 'string') {
-      this.opts.logger.info('zigbee2mqtt: bridge event', { meta: { type } })
-    }
+    const parsed = Z2mBridgeEventSchema.safeParse(payload)
+    if (!parsed.success) return
+    const { type, data } = parsed.data
+    this.opts.logger.info('zigbee2mqtt: bridge event', { meta: { type } })
+    const join = joinEventOf(type, data)
+    if (join !== null) this.opts.sink.join(join)
   }
 
   private onDevices(payload: unknown): void {
@@ -253,4 +266,28 @@ export class Z2mSession {
     this.available.set(ieee, online)
     this.opts.sink.availability(ieee, online)
   }
+}
+
+function joinEventOf(
+  type: string,
+  data:
+    | {
+        friendly_name?: string | undefined
+        ieee_address?: string | undefined
+        status?: string | undefined
+      }
+    | undefined,
+): Z2mJoinEvent | null {
+  const ieee = data?.ieee_address
+  if (ieee === undefined) return null
+  const name = data?.friendly_name ?? ieee
+  if (type === 'device_joined' || type === 'device_announce')
+    return { ieee, name, stage: 'announced' }
+  if (type === 'device_leave') return { ieee, name, stage: 'left' }
+  if (type !== 'device_interview') return null
+  if (data?.status === 'started') return { ieee, name, stage: 'interviewing' }
+  if (data?.status === 'successful') return { ieee, name, stage: 'ready' }
+  if (data?.status === 'failed')
+    return { ieee, name, stage: 'failed', error: 'the interview failed' }
+  return null
 }
