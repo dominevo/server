@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adding a Matter device shows each commissioning step and ends on Added; there is no separate adopt step
+
 ## [0.1.10] - 2026-11-29
 
 ### Changed
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sidebar sections have an accent colour and fold from their header; the choice is remembered and the section you are in stays open
 - The sidebar theme button is now a menu (Automatic, Light, Dark, current one marked), and My access > Profile has an Appearance setting next to Language.
 - Device networks: a Status column (online, offline or unknown), product pictures, and a details dialog for every node, adopted or not.
-- Adding a Matter device shows each commissioning step and ends on Added; there is no separate adopt step
 
 ## [0.1.9] - 2026-11-29
 
