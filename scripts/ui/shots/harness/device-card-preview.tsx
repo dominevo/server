@@ -316,6 +316,7 @@ function WaveCScene({ type }: { readonly type: string }): ReactElement | null {
                 model={f.model}
                 actions={HEAT_PUMP_ACTIONS}
                 orientation={f.orientation}
+                {...(f.initialScene === undefined ? {} : { initialScene: f.initialScene })}
               />
             </Cell>
           ))}

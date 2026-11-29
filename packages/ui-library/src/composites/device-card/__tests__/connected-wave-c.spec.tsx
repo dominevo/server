@@ -183,6 +183,7 @@ describe('a heat pump', () => {
   it('offers all four system modes the gateway declares, and writes each through its method', async () => {
     hub.hpSlice = HEAT_PUMP
     render(<ConnectedHeatPumpCard deviceId={1} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'System' }))
     fireEvent.click(screen.getByTestId('dc-hp-system-silent'))
     await vi.waitFor(() => expect(hub.hp.setSilentMode).toHaveBeenCalledWith({ mode: 'on' }))
     fireEvent.click(screen.getByTestId('dc-hp-system-away'))
@@ -201,6 +202,7 @@ describe('a heat pump', () => {
       'heat-pump-control': ['setAwayMode', 'setHolidayMode', 'setAdditionalHeaterMode'],
     }
     render(<ConnectedHeatPumpCard deviceId={1} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'System' }))
     expect(screen.queryByTestId('dc-hp-system-silent')).toBeNull()
     expect(screen.queryByTestId('dc-hp-system-away')).toBeNull()
     expect(screen.queryByTestId('dc-hp-system-holiday')).toBeNull()

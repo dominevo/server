@@ -6129,6 +6129,18 @@
           "doc": ""
         },
         {
+          "name": "sceneViews",
+          "type": "readonly DeviceCardSceneView[]",
+          "optional": true,
+          "doc": "Several scenes on one card (heat pump: overview, circuits, hot water). With two or more, the card draws a switcher above the scene and a hor"
+        },
+        {
+          "name": "initialSceneView",
+          "type": "string",
+          "optional": true,
+          "doc": "The id of the scene shown first (default: the first of `sceneViews`)."
+        },
+        {
           "name": "className",
           "type": "string",
           "optional": true,
@@ -10082,6 +10094,12 @@
           "type": "boolean",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "initialScene",
+          "type": "string",
+          "optional": true,
+          "doc": "The scene shown first: `overview` (default), `circuits`, `hotWater` or `system`."
         }
       ]
     },

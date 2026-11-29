@@ -10,6 +10,7 @@ import {
 import { cn } from '../../../lib/cn'
 import { useUiText } from '../../../contexts/ui-text'
 import { DEVICE_CARD_CSS } from '../card-css'
+import { ButtonGroup } from '../parts/ButtonGroup'
 import { ValueChip } from '../parts/ValueChip'
 import { ConsumablesButton, ReasonLine, SupplyChip } from './BottomLine'
 import {
@@ -26,6 +27,16 @@ import { HistoryView, RemoteView } from './Overlays'
 import { OverlayBoxProvider } from './overlay-box'
 import { SceneGrid, type SceneZones } from './SceneGrid'
 
+/** One swappable scene of a multi-view card: the switcher chip and the zones it draws. */
+export interface DeviceCardSceneView {
+  readonly id: string
+  readonly label: string
+  readonly scene: SceneZones
+}
+
+/** Horizontal travel, in px, that a swipe needs to change the scene. */
+const SWIPE_MIN_PX = 48
+
 export interface DeviceCardProps {
   /** The device type the scene draws (`plug`, `climate`): a hook for specs and shots. */
   readonly kind: string
@@ -36,6 +47,16 @@ export interface DeviceCardProps {
   /** What the device is doing, for the scene's colour and animation. */
   readonly activity?: string
   readonly scene: SceneZones
+  /**
+   * Several scenes on one card (heat pump: overview, circuits, hot water).
+   * With two or more, the card draws a switcher above the scene and a
+   * horizontal swipe on the scene moves to the next / previous one; `scene`
+   * is the fallback while fewer than two are given. One view is not a choice,
+   * so no switcher is drawn.
+   */
+  readonly sceneViews?: readonly DeviceCardSceneView[]
+  /** The id of the scene shown first (default: the first of `sceneViews`). */
+  readonly initialSceneView?: string
   readonly className?: string
   /** Draw the device name (default true); false when the host already names the device. */
   readonly showName?: boolean
@@ -203,6 +224,8 @@ export function DeviceCard({
   state,
   activity,
   scene,
+  sceneViews,
+  initialSceneView,
   className,
   showName = true,
   remoteExtra = null,
@@ -214,6 +237,7 @@ export function DeviceCard({
   const hostHistoryView = useDeviceCardHistoryView()
   const historyOffered = historyView ?? hostHistoryView
   const bare = (frame ?? hostFrame) === 'bare'
+  const t = useUiText()
   const gating = useGating(common)
   const fill = useContext(DeviceCardFillContext)
   const [view, setView] = useState<DeviceCardView>(initialView)
@@ -225,6 +249,22 @@ export function DeviceCard({
     const measured = sceneRef.current?.getBoundingClientRect().height ?? 0
     if (measured > 0) setSceneHeight(measured)
     setView(next)
+  }
+  const views = sceneViews !== undefined && sceneViews.length > 1 ? sceneViews : null
+  const [sceneId, setSceneId] = useState<string | null>(initialSceneView ?? null)
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null)
+  const activeIndex =
+    views === null
+      ? 0
+      : Math.max(
+          0,
+          views.findIndex((v) => v.id === sceneId),
+        )
+  const activeScene = views === null ? scene : (views[activeIndex]?.scene ?? scene)
+  const stepScene = (delta: number): void => {
+    if (views === null) return
+    const next = views[activeIndex + delta]
+    if (next !== undefined) setSceneId(next.id)
   }
   const history = common.history
   const motion = common.motionTrigger ?? null
@@ -243,7 +283,7 @@ export function DeviceCard({
     common.supply !== null ||
     common.consumables !== null ||
     common.consumablesLoading === true
-  const wide = scene.wide === true
+  const wide = activeScene.wide === true
   const corners = (
     <>
       <StateCorner
@@ -319,6 +359,18 @@ export function DeviceCard({
               data-testid="dc-scene-box"
               className={wide ? 'flex flex-col gap-2' : undefined}
             >
+              {views === null ? null : (
+                <div className="mb-2 overflow-x-auto" data-testid="dc-scene-switcher">
+                  <ButtonGroup
+                    ariaLabel={t('uiLibrary.deviceCard.sceneSwitcher', 'View')}
+                    options={views.map((v) => ({ id: v.id, label: v.label }))}
+                    value={views[activeIndex]?.id ?? null}
+                    onChange={setSceneId}
+                    actuates={false}
+                    testId="dc-scene-switcher-group"
+                  />
+                </div>
+              )}
               {wide ? (
                 <div
                   data-testid="dc-frame-row"
@@ -327,12 +379,32 @@ export function DeviceCard({
                   <CornerLayoutProvider value="frame">{corners}</CornerLayoutProvider>
                 </div>
               ) : null}
-              <SceneGrid
-                {...scene}
-                activity={activity}
-                bottomCorners={!wide && (common.battery !== null || hasRemote || motion !== null)}
-                corners={wide ? null : corners}
-              />
+              <div
+                data-testid="dc-scene-swipe"
+                data-scene-view={views?.[activeIndex]?.id}
+                onTouchStart={(e) => {
+                  const touch = e.touches[0]
+                  swipeFrom.current =
+                    touch === undefined ? null : { x: touch.clientX, y: touch.clientY }
+                }}
+                onTouchEnd={(e) => {
+                  const from = swipeFrom.current
+                  const touch = e.changedTouches[0]
+                  swipeFrom.current = null
+                  if (from === null || touch === undefined) return
+                  const dx = touch.clientX - from.x
+                  const dy = touch.clientY - from.y
+                  if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return
+                  stepScene(dx < 0 ? 1 : -1)
+                }}
+              >
+                <SceneGrid
+                  {...activeScene}
+                  activity={activity}
+                  bottomCorners={!wide && (common.battery !== null || hasRemote || motion !== null)}
+                  corners={wide ? null : corners}
+                />
+              </div>
             </div>
           )}
         </OverlayBoxProvider>

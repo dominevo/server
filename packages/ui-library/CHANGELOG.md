@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A setting row can keep its whole value visible (wrapValue); the HomeKit bridge setup code in the export dialog is no longer cut off
+- Device cards can carry several swappable scenes with a switcher and a swipe; the heat-pump card shows Overview, Circuits, Hot water and System.
 
 ## [0.1.1] - 2026-11-28
 

@@ -18,7 +18,13 @@ export interface HeatPumpCircuitPicker {
 
 export interface HeatPumpCircuitView {
   readonly id: string
+  /** Hot water has its own scene; every other circuit is a heating / cooling one. */
+  readonly group: 'heating' | 'hotWater'
   readonly label: string
+  /** Measured temperature, already formatted; null when the gateway reports none. */
+  readonly current: string | null
+  /** The setpoint in force, already formatted; null when the gateway reports none. */
+  readonly target: string | null
   /** What the circuit is doing, in words ("Heating", "53°"). */
   readonly status: string
   /** The secondary detail ("21° · flow 30°", "Eco"); null when there is none. */

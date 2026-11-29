@@ -10,7 +10,7 @@ import {
   type HeatPumpStatus,
   type WaterHeaterStatus,
 } from '@dominevo/types'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultUiText } from '../../../contexts/ui-text'
 import { energyFixtures } from '../__fixtures__/energy'
@@ -199,11 +199,65 @@ describe('fixtures', () => {
     const f = heatPumpFixtures().find((x) => x.id === 'heatpump-system')
     if (f === undefined) throw new Error('no system fixture')
     const actions = hpActions()
-    render(<HeatPumpCard model={f.model} actions={actions} />)
+    render(<HeatPumpCard model={f.model} actions={actions} initialScene="system" />)
     fireEvent.click(screen.getByTestId('dc-hp-system-away'))
     expect(actions.onSystemMode).toHaveBeenCalledWith('away', 'off')
     fireEvent.click(screen.getByTestId('dc-hp-system-holiday'))
     expect(actions.onSystemMode).toHaveBeenCalledWith('holiday', 'hm1')
+  })
+
+  it('summarises every circuit under the overview and offers a switcher between scenes', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-heat')
+    if (f === undefined) throw new Error('no heat fixture')
+    render(<HeatPumpCard model={f.model} actions={hpActions()} />)
+    expect(screen.getByTestId('dc-hp-circuit-row-hc1').textContent).toContain('20.5° → 21°')
+    expect(screen.getByTestId('dc-hp-circuit-row-hc2')).toBeTruthy()
+    expect(screen.getByTestId('dc-hp-circuit-row-dhw1')).toBeTruthy()
+    expect(screen.getByTestId('dc-scene-switcher')).toBeTruthy()
+  })
+
+  it('draws no switcher when the pump has only the overview to show', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-idle')
+    if (f === undefined) throw new Error('no idle fixture')
+    render(<HeatPumpCard model={{ ...f.model, circuits: [], system: [] }} actions={hpActions()} />)
+    expect(screen.queryByTestId('dc-scene-switcher')).toBeNull()
+  })
+
+  it('edits circuits as rows up to three and as sub-chips beyond, applying at once', () => {
+    const rows = heatPumpFixtures().find((x) => x.id === 'heatpump-scene-circuits')
+    const many = heatPumpFixtures().find((x) => x.id === 'heatpump-scene-circuits-4')
+    if (rows === undefined || many === undefined) throw new Error('no circuit fixtures')
+    const actions = hpActions()
+    const first = render(<HeatPumpCard model={rows.model} actions={actions} initialScene="circuits" />)
+    expect(screen.getByTestId('dc-hp-edit-hc1')).toBeTruthy()
+    expect(screen.getByTestId('dc-hp-edit-hc2')).toBeTruthy()
+    expect(screen.queryByTestId('dc-hp-circuit-chips')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('dc-hp-circuit-hc2-mode')).getByText('Auto'))
+    expect(actions.onCircuit).toHaveBeenCalledWith('hc2', 'mode', 'auto')
+    first.unmount()
+    render(<HeatPumpCard model={many.model} actions={actions} initialScene="circuits" />)
+    expect(screen.getByTestId('dc-hp-circuit-chips')).toBeTruthy()
+    expect(screen.queryByTestId('dc-hp-edit-hc3')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('dc-hp-circuit-chips')).getByText('Zona 3'))
+    expect(screen.getByTestId('dc-hp-edit-hc3')).toBeTruthy()
+    expect(screen.queryByTestId('dc-hp-edit-hc1')).toBeNull()
+  })
+
+  it('a horizontal swipe on the scene moves to the next view, a vertical one does not', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-heat')
+    if (f === undefined) throw new Error('no heat fixture')
+    render(<HeatPumpCard model={f.model} actions={hpActions()} />)
+    const swipe = screen.getByTestId('dc-scene-swipe')
+    const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }], changedTouches: [{ clientX: x, clientY: y }] })
+    fireEvent.touchStart(swipe, touch(200, 100))
+    fireEvent.touchEnd(swipe, touch(200, 220))
+    expect(swipe.getAttribute('data-scene-view')).toBe('overview')
+    fireEvent.touchStart(swipe, touch(200, 100))
+    fireEvent.touchEnd(swipe, touch(100, 110))
+    expect(swipe.getAttribute('data-scene-view')).toBe('circuits')
+    fireEvent.touchStart(swipe, touch(100, 100))
+    fireEvent.touchEnd(swipe, touch(220, 100))
+    expect(swipe.getAttribute('data-scene-view')).toBe('overview')
   })
 
   it.each(waterHeaterFixtures().map((f) => [f.id, f] as const))('water %s renders', (_, f) => {

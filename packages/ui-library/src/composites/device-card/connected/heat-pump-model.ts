@@ -84,12 +84,15 @@ export function heatPumpCircuitView(
   const picker = heatPumpCircuitPicker(circuit, t)
   const chosen =
     picker === null || picker.value === null ? null : heatPumpValueLabel(picker.value, t)
+  const target = degrees(circuit.targetTemp, precision)
+  const current = degrees(circuit.currentTemp, precision)
   if (circuit.kind === 'dhw') {
-    const target = degrees(circuit.targetTemp, precision)
-    const current = degrees(circuit.currentTemp, precision)
     return {
       id: circuit.id,
+      group: 'hotWater',
       label: circuit.label,
+      current,
+      target,
       status:
         circuit.active === true
           ? t('uiLibrary.deviceCard.heatPump.charging', 'Charging')
@@ -107,7 +110,10 @@ export function heatPumpCircuitView(
       : t('uiLibrary.deviceCard.heatPump.heating', 'Heating')
   return {
     id: circuit.id,
+    group: 'heating',
     label: circuit.label,
+    current,
+    target,
     status: circuit.active === true ? working : (chosen ?? '—'),
     detail: degrees(circuit.targetTemp, precision),
     picker,
