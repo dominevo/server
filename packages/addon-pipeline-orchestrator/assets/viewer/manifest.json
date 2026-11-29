@@ -6,8 +6,8 @@
   "scope": "/viewer/dominevo/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0c0a09",
-  "background_color": "#0c0a09",
+  "theme_color": "#e67e22",
+  "background_color": "#f5f5f4",
   "icons": [
     { "src": "/viewer/dominevo/icon-72.png", "type": "image/png", "sizes": "72x72", "purpose": "any" },
     { "src": "/viewer/dominevo/icon-96.png", "type": "image/png", "sizes": "96x96", "purpose": "any" },

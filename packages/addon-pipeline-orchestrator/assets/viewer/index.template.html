@@ -21,9 +21,13 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <!-- Translucent: the page extends under the status bar and paints it itself. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <!-- `colors.background` light/dark from src/theme/tokens.ts — not the Expo-default blue. -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09" />
+    <!--
+      `colors.primary` light/dark from src/theme/tokens.ts (amber). iOS 26+ standalone
+      ignores `theme-color` and samples the html/body background instead, so the pair
+      below is mirrored on `html, body` in #dominevo-shell and by PwaStatusStrip.
+    -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e67e22" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#f59e42" />
     <!--
       Literal, not the Expo title token: an installed Chrome app titles its window
       "<manifest name> - <document title>" when the two differ. Keep this equal to
@@ -38,6 +42,7 @@
       /viewer/dominevo/camera/101 to a 404 and "Add to Home Screen" from any
       deep route produced a bookmark instead of an app.
     -->
+    <link rel="icon" type="image/svg+xml" href="__WEB_MOUNT_PREFIX__favicon.svg" />
     <link rel="icon" type="image/png" href="__WEB_MOUNT_PREFIX__favicon.png" />
     <link rel="apple-touch-icon" href="__WEB_MOUNT_PREFIX__icon-192.png" />
     <link rel="manifest" href="__WEB_MOUNT_PREFIX__manifest.json" />
@@ -62,11 +67,16 @@
       }
     </style>
     <style id="dominevo-shell">
-      /* The OS bands (status bar, home indicator) show the body behind the
-         translucent status bar: paint them with the app background, per
-         scheme, instead of the default white. */
-      body { background: #fafaf9 }
-      @media (prefers-color-scheme: dark) { body { background: #0c0a09 } }
+      /* The OS bands (status bar, home indicator) show the html/body behind the
+         translucent status bar: paint them amber (colors.primary), per scheme.
+         #root keeps painting the app background (colors.background) so the
+         amber shows only in the bands. */
+      html, body { background: #e67e22 }
+      #root { background: #fafaf9 }
+      @media (prefers-color-scheme: dark) {
+        html, body { background: #f59e42 }
+        #root { background: #0c0a09 }
+      }
     </style>
   </head>
 

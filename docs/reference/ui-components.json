@@ -23759,7 +23759,7 @@
         },
         {
           "name": "anchorRef",
-          "type": "RefObject<View | null>",
+          "type": "RefObject<ViewInstance | null>",
           "optional": true,
           "doc": "The wrapper an `AnchoredMenu` measures. Omit for a chip with no menu."
         },
@@ -24116,7 +24116,7 @@
       "props": [
         {
           "name": "ref",
-          "type": "React.Ref<ScrollView>",
+          "type": "React.Ref<ScrollViewInstance>",
           "optional": true,
           "doc": ""
         }
