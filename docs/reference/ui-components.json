@@ -17896,7 +17896,21 @@
       "kind": "constant",
       "area": "lib",
       "file": "packages/ui-library/src/lib/responsive.ts",
-      "summary": "The value text of a row whose value must always be read in full: wraps at every width."
+      "summary": "The value text of a row whose value must be read in full (a pairing code): one line, never cut mid-character. When it does not fit beside the label the row stacks (`SETTING_ROW_WRAP`), and a value longer than the whol…"
+    },
+    {
+      "name": "SETTING_ROW_VALUE_WRAP",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/responsive.ts",
+      "summary": "Value-lane additions for a non-truncating value: sized by its content, so it can wrap down."
+    },
+    {
+      "name": "SETTING_ROW_WRAP",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/responsive.ts",
+      "summary": "Outer-row additions for a non-truncating value: the value lane drops under the label."
     },
     {
       "name": "SettingRow",
@@ -17945,7 +17959,7 @@
           "name": "wrapValue",
           "type": "boolean",
           "optional": true,
-          "doc": "Keep the whole value visible at every width: it wraps instead of truncating from the stack breakpoint up. For a value the operator must read"
+          "doc": "Keep the whole value visible at every width: it stays on one line instead of truncating, and the row stacks the value under the label when t"
         }
       ]
     },

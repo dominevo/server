@@ -118,8 +118,19 @@ export const SETTING_ROW_VALUE = 'flex w-full min-w-0 items-center gap-1 sm:flex
 export const SETTING_ROW_VALUE_TEXT =
   'min-w-0 break-all text-xs text-foreground sm:truncate' as const
 
-/** The value text of a row whose value must always be read in full: wraps at every width. */
-export const SETTING_ROW_VALUE_TEXT_WRAP = 'min-w-0 break-all text-xs text-foreground' as const
+/**
+ * The value text of a row whose value must be read in full (a pairing code): one line, never cut
+ * mid-character. When it does not fit beside the label the row stacks (`SETTING_ROW_WRAP`), and
+ * a value longer than the whole row scrolls sideways instead of losing characters.
+ */
+export const SETTING_ROW_VALUE_TEXT_WRAP =
+  'min-w-0 max-w-full overflow-x-auto whitespace-nowrap text-xs text-foreground' as const
+
+/** Outer-row additions for a non-truncating value: the value lane drops under the label. */
+export const SETTING_ROW_WRAP = 'sm:flex-wrap' as const
+
+/** Value-lane additions for a non-truncating value: sized by its content, so it can wrap down. */
+export const SETTING_ROW_VALUE_WRAP = 'sm:w-auto sm:flex-auto' as const
 
 // ---------------------------------------------------------------------------
 // Typography — labels, values, sub-text

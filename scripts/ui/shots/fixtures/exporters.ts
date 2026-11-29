@@ -74,6 +74,7 @@ export default defineFixtures({
       ...(i.addonId === 'export-hap'
         ? {
             setup: {
+              qr: 'X-HM://0023ISYWYGRH4',
               note: 'Scan with the Home app',
               fields: [{ label: 'Setup code', value: '574-27-361' }],
             },

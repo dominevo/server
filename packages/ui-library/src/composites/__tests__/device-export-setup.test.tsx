@@ -94,7 +94,11 @@ describe('<DeviceExportSetup>', () => {
     const { container } = render(withClient(<DeviceExportSetup addonId="export-hap" />))
     const values = container.querySelectorAll('[data-setting-row-value-text]')
     expect(values.length).toBeGreaterThan(0)
-    for (const el of values) expect(el.className).not.toContain('truncate')
+    for (const el of values) {
+      expect(el.className).not.toContain('truncate')
+      expect(el.className).not.toContain('break-all')
+      expect(el.className).toContain('whitespace-nowrap')
+    }
   })
 
   it('narrowed to one instance shows that instance only', () => {

@@ -21,9 +21,11 @@ import { cn } from '../lib/cn'
 import {
   SETTING_ROW,
   SETTING_ROW_LABEL,
+  SETTING_ROW_WRAP,
   SETTING_ROW_VALUE,
   SETTING_ROW_VALUE_TEXT,
   SETTING_ROW_VALUE_TEXT_WRAP,
+  SETTING_ROW_VALUE_WRAP,
 } from '../lib/responsive'
 
 /**
@@ -49,8 +51,8 @@ export interface SettingRowProps {
   /** Extra classes on the value text (e.g. `font-mono`). */
   readonly valueClassName?: string
   /**
-   * Keep the whole value visible at every width: it wraps instead of truncating from the stack
-   * breakpoint up. For a value the operator must read or type in full (a pairing code, a key).
+   * Keep the whole value visible at every width: it stays on one line instead of truncating, and the row
+   * stacks the value under the label when they do not fit side by side. For a value the operator must read or type in full (a pairing code, a key).
    */
   readonly wrapValue?: boolean
 }
@@ -68,11 +70,14 @@ export function SettingRow({
   const ValueTag = elements === 'description' ? 'dd' : 'div'
 
   return (
-    <div data-setting-row="" className={cn(SETTING_ROW, className)}>
+    <div data-setting-row="" className={cn(SETTING_ROW, wrapValue && SETTING_ROW_WRAP, className)}>
       <LabelTag data-setting-row-label="" className={SETTING_ROW_LABEL}>
         {label}
       </LabelTag>
-      <ValueTag data-setting-row-value="" className={SETTING_ROW_VALUE}>
+      <ValueTag
+        data-setting-row-value=""
+        className={cn(SETTING_ROW_VALUE, wrapValue && SETTING_ROW_VALUE_WRAP)}
+      >
         <span
           data-setting-row-value-text=""
           className={cn(
