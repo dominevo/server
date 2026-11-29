@@ -3,6 +3,9 @@
 # commits about to be pushed, so a push can never turn CI red on a gate the
 # local run never saw.
 #
+# `--stage` (npm run verify:stage, D1108) runs only the fail-fast stages and
+# prints `verify:stage GREEN|RED`; the test lanes are the staging CI's.
+#
 # Why: agents used to run `nx affected -t typecheck` (tsc 6), but CI grades
 # `scripts/typecheck-tsgo.ts` (tsgo / TypeScript 7) against the pins in
 # scripts/ci-baseline.json and fails on "pinned-or-new error(s)" tsc never
@@ -52,24 +55,38 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 BASE=""
+STAGE_ONLY=0
+if [[ "${VERIFY_STAGE:-}" == "1" ]]; then STAGE_ONLY=1; fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --stage)
+      STAGE_ONLY=1
+      shift
+      ;;
     --base)
       BASE="${2:-}"
       shift 2
       ;;
     *)
-      echo "usage: $0 [--base <sha>]" >&2
+      echo "usage: $0 [--base <sha>] [--stage]" >&2
       exit 2
       ;;
   esac
 done
 
+# `--stage` (npm run verify:stage, D1108): the cheap fail-fast stages only -
+# changelog, guards, build, tsgo, footprint, scripts, the canary - NOT the test
+# lanes, which the sharded CI of a staging branch runs. Its verdict line is
+# `verify:stage GREEN|RED`; the whole run is still `verify:push` when CI is
+# unavailable.
+TAG="verify:push"
+if [[ $STAGE_ONLY -eq 1 ]]; then TAG="verify:stage"; fi
+
 if [[ -z "$BASE" ]]; then
   git fetch origin main --quiet
   BASE=$(git merge-base origin/main HEAD)
 fi
-echo "verify:push: base $BASE"
+echo "${TAG}: base $BASE"
 # The test stage reads the previous run of this base from the timings log.
 export VERIFY_BASE="$BASE"
 # CI's tsgo pool size (ci.yml): the projects overlap, one native checker each.
@@ -134,7 +151,7 @@ RC=0
 run_stage() {
   local name="$1" var="$2" label="$3"
   shift 3
-  echo "verify:push: ${label}"
+  echo "${TAG}: ${label}"
   stage_begin
   if "$@"; then
     stage_end "$name" pass
@@ -147,7 +164,7 @@ run_stage() {
   # A broken build or changelog leaves nothing meaningful to grade after it,
   # so those two stop the run even under VERIFY_FULL (as they always did).
   if [[ $FULL -eq 0 || "$name" == build || "$name" == changelog ]]; then
-    echo "verify:push RED — stage '${name}' (${label}) failed; later stages did not run (VERIFY_FULL=1 runs the rest after a red stage)"
+    echo "${TAG} RED — stage '${name}' (${label}) failed; later stages did not run (VERIFY_FULL=1 runs the rest after a red stage)"
     exit 1
   fi
   return 0
@@ -161,7 +178,7 @@ CHANGED=$(
 )
 
 if [[ -z "$CHANGED" ]]; then
-  echo "verify:push GREEN — nothing changed since $BASE"
+  echo "${TAG} GREEN — nothing changed since $BASE"
   exit 0
 fi
 
@@ -312,7 +329,9 @@ if [[ -n "$TC_DIRS" ]]; then
   # agents). Locally the lanes share the cores (lane-budget.mjs). With CI set,
   # this is the old serial schedule and its worker env.
   export VERIFY_PROJECT_TIMING="$PROJECTS_FILE"
-  if [[ "$LOCAL_LANES" == 1 ]]; then
+  if [[ $STAGE_ONLY -eq 1 ]]; then
+    echo "${TAG}: test lanes skipped (the staging CI runs them)"
+  elif [[ "$LOCAL_LANES" == 1 ]]; then
     run_stage tests TEST_RESULT "tests (affected) — local lanes" \
       env NODE_OPTIONS="--max-old-space-size=3072" \
       scripts/ci/test-slot.sh --priority -- scripts/ci/test-affected.sh --files "$CHANGED"
@@ -325,5 +344,5 @@ if [[ -n "$TC_DIRS" ]]; then
 fi
 
 if [[ $RC -eq 0 ]]; then VERDICT=GREEN; else VERDICT=RED; fi
-echo "verify:push $VERDICT — typecheck: $TC_RESULT, tests: $TEST_RESULT, scripts: $SCRIPTS_RESULT, footprint: $FOOTPRINT_RESULT, guards: $GUARDS_RESULT, test-load guards: $LOAD_GUARDS_RESULT, canary: $CANARY_RESULT, codegen: $CODEGEN_RESULT"
+echo "${TAG} $VERDICT — typecheck: $TC_RESULT, tests: $TEST_RESULT, scripts: $SCRIPTS_RESULT, footprint: $FOOTPRINT_RESULT, guards: $GUARDS_RESULT, test-load guards: $LOAD_GUARDS_RESULT, canary: $CANARY_RESULT, codegen: $CODEGEN_RESULT"
 exit $RC

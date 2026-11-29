@@ -290,7 +290,12 @@ The index is `../planning/sessions/sessions.md`; do not append to it.
   --branch main --limit 3`: if the newest finished run is red, fixing it comes
   first (`dominevo-test-fixer`), or you tell the operator — never stack a
   push on a red main, the next diff then inherits every failure.
-- **Before every push — `npm run verify:push`, GREEN**, run by the coordinator
+- **Default ship — `npm run ship`** (D1108): rebase, `npm run verify:stage`
+  (the fail-fast stages below, no test lanes, final line `verify:stage GREEN`),
+  push `staging/<branch>`, watch the sharded CI; its `promote` job fast-forwards
+  main with the tested sha, or says "main moved: rebase and push again".
+  `--no-watch` skips the watch. Workflow-file changes are pushed by hand.
+- **When CI is unavailable, before every push — `npm run verify:push`, GREEN**, run by the coordinator
   once per batch (a worker runs the scoped gate under Token budget, not this).
   It runs exactly the
   CI gates for what you are about to push (merge-base with `origin/main`,

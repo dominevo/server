@@ -31,7 +31,9 @@ on:
     # early in the night to leave room for the queue.
     - cron: "17 1 * * *"
   push:
-    branches: [main]
+    # `staging/<name>` is the pre-main gate (D1108): the same affected build and
+    # shards as main, then `promote` fast-forwards main with the tested sha.
+    branches: [main, 'staging/**']
   pull_request:
     branches: [main]
 
@@ -128,6 +130,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
 
       # Nx 23 keeps task bytes in `.nx/cache` and the index in
       # `.nx/workspace-data/<machine-id>-v3.db`. A tarball of `.nx/cache`
@@ -538,3 +541,28 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" \
               --body "The scheduled full CI run ended $RESULT: $RUN_URL"
           fi
+
+  # PROMOTE (D1108). A staging branch that passed every shard becomes main.
+  # The sha that was TESTED is the sha that lands: `git push <sha>:main` is a
+  # fast-forward or it fails, never a force and never a rebase. When main moved
+  # meanwhile the run says so and the author rebases and pushes again.
+  #
+  # A push made with GITHUB_TOKEN does not start another workflow run, so main's
+  # own CI does not re-run on the promoted sha - intended, it was just tested
+  # (the nightly full run is still the safety net). The token also cannot push a
+  # commit that changes `.github/workflows/**` (no `workflows` permission), so
+  # promote.sh refuses that case by name instead of failing in git.
+  promote:
+    needs: tests
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/staging/') && needs.tests.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward main to the tested sha
+        run: scripts/ci/promote-staging.sh "$GITHUB_SHA" "$GITHUB_REF_NAME"

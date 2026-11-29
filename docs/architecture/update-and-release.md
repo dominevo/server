@@ -7,6 +7,7 @@ applies-to:
   - .github/workflows/publish-packages.yml
   - .github/workflows/release.yml
   - scripts/ci/align-nx-db.sh
+  - scripts/ci/promote-staging.sh
   - packages/node-root/**
   - packages/desktop/src/node-exit-handler.ts
   - packages/desktop/src/shell-log.ts
@@ -1367,6 +1368,15 @@ cannot name a tag pattern — and the workflow's first job refuses any other
 ref. Each job sets the smallest `permissions` it needs (`contents: read` for
 CI; `packages: write` on the image push; `contents: write` only where a
 release or the version bump is pushed).
+
+`ci.yml` also runs on `staging/**` pushes (D1108): the same affected build and
+shards, with the base at the merge-base with `origin/main`. A final `promote`
+job (`scripts/ci/promote-staging.sh`, `contents: write`) fast-forwards main to
+the tested sha when every shard is green and main is still its ancestor, then
+deletes the branch; otherwise it fails with "main moved". A push by
+`GITHUB_TOKEN` starts no run on main (the sha was tested), and the token cannot
+push `.github/workflows/**`. The local side is `npm run ship`
+(`scripts/ship-staging.mjs`) over `npm run verify:stage`.
 
 Nx cache is `actions/cache` over `.nx/cache` and `.nx/workspace-data`, keyed
 on the lockfile and `nx.json`. The database file is named after the machine,

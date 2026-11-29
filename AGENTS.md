@@ -224,12 +224,17 @@ hand-rolled `dominevo.evt.*` topic.
 
 **Git and parallel agents**
 
-- Work on `main`, no PRs: rebase on `origin/main` right before pushing (other
-  agents push concurrently). Conventional commits (`feat:`, `fix:`, `docs:`…).
-- **`npm run verify:push` is GREEN before every push** — it runs the CI
-  gates themselves (TS7 typecheck against the pins, affected tests); a local
-  `tsc` is not them. Main red when you start → fix it first. Then watch your
-  CI run; red on your sha is yours (`dominevo-workflow` §7).
+- No PRs. The default flow is **`npm run ship`**: it rebases on `origin/main`,
+  runs `npm run verify:stage` (fail-fast gates, no test lanes), pushes
+  `staging/<branch>` and watches the sharded CI, whose `promote` job
+  fast-forwards main with the tested sha (D1108). Main moved → rebase and ship
+  again. A change to `.github/workflows/**` cannot be promoted: push it by
+  hand. Conventional commits (`feat:`, `fix:`, `docs:`…).
+- **When CI is unavailable, `npm run verify:push` is GREEN before every push to
+  main** (rebase on `origin/main` right before) — it runs the CI gates
+  themselves (TS7 typecheck against the pins, affected tests); a local `tsc` is
+  not them. Main red when you start → fix it first. Then watch your CI run; red
+  on your sha is yours (`dominevo-workflow` §7).
 - **Viewer (`camstack/`):** before every commit and push in that submodule,
   `npm run verify:push` GREEN there (TypeScript Check gates + `ui:check` on
   changed UI files) — `dominevo-ui-viewer`.

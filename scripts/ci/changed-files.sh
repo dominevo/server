@@ -24,6 +24,17 @@ set -euo pipefail
 
 OUT="${1:?usage: changed-files.sh <out-file>}"
 
+# A staging branch (D1108) is graded against what main already has: the
+# merge-base with origin/main is the affected base, the same files the local
+# `verify:stage` and `ship` compare against.
+if [[ "${GITHUB_REF_NAME:-}" == staging/* ]]; then
+  BASE=$(git merge-base origin/main HEAD)
+  echo "affected base: $BASE (staging branch, merge-base with origin/main)"
+  git diff --name-only "$BASE" HEAD -- . ':(exclude)package-lock.json' > "$OUT"
+  echo "changed files (excl. lockfile): $(grep -c . "$OUT" || true)"
+  exit 0
+fi
+
 LAST_GREEN=""
 if [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_API_URL:-}" ]; then
   LAST_GREEN=$(curl -sf -H "Authorization: Bearer $GITHUB_TOKEN" \

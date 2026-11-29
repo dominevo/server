@@ -59,6 +59,8 @@
     "dev:admin": "npm run dev -w packages/addon-admin-ui",
     "start": "npm start -w server/backend",
     "verify:push": "bash scripts/ci/verify-push.sh",
+    "verify:stage": "bash scripts/ci/verify-push.sh --stage",
+    "ship": "node scripts/ship-staging.mjs",
     "typecheck": "tsx scripts/check-ci-baselines.ts typecheck typecheck-specs",
     "typecheck:tsgo": "tsx scripts/typecheck-tsgo.ts",
     "typecheck:pkg": "tsx scripts/typecheck-tsgo.ts",
