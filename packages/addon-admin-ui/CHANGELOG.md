@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-11-29
+
 ### Changed
 
 - Adding a Matter device shows each commissioning step and ends on Added; there is no separate adopt step
