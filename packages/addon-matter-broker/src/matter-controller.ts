@@ -97,6 +97,12 @@ export interface CommissionResult {
   readonly nodeId: string
 }
 
+/** What taking a node off the fabric left behind. */
+export interface WithdrawResult {
+  /** True when the device round trip failed: the device still holds our fabric slot. */
+  readonly fabricLeftOnDevice: boolean
+}
+
 /** Disposer returned by a subscription. */
 export type Unsubscribe = () => void
 
@@ -124,6 +130,11 @@ export interface MatterController {
   invokeCommand(invocation: MatterCommandInvocation): Promise<void>
   /** Remove (decommission) a node from this fabric. */
   removeNode(nodeId: string): Promise<void>
+  /**
+   * Take a node off the fabric: a real decommission over the device's session. When that fails
+   * the local peer is dropped anyway and the result says the device kept its fabric slot.
+   */
+  withdrawNode(nodeId: string): Promise<WithdrawResult>
   /**
    * Read whole clusters off a node NOW (a radio round trip). Throws when the node
    * cannot be reached; a cluster the endpoint does not serve returns no report.
@@ -225,6 +236,10 @@ export class StubMatterController implements MatterController {
 
   async removeNode(_nodeId: string): Promise<void> {
     throw new MatterControllerNotWiredError('removeNode')
+  }
+
+  async withdrawNode(_nodeId: string): Promise<WithdrawResult> {
+    throw new MatterControllerNotWiredError('withdrawNode')
   }
 
   async readAttributes(

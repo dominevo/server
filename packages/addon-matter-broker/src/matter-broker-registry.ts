@@ -42,6 +42,7 @@ export type ManagerFactory = (opts: {
   readonly onNodesChanged: (id: string, nodes: readonly MatterNodeSnapshot[]) => void
   readonly onAttributeReport: (id: string, report: MatterAttributeReport) => void
   readonly onNodeCommissioned: (id: string, node: MatterNodeSnapshot) => Promise<void>
+  readonly isNodeAdopted: (id: string, nodeId: string) => Promise<boolean>
 }) => ManagerLike
 
 export interface MatterBrokerRegistryDeps {
@@ -52,6 +53,11 @@ export interface MatterBrokerRegistryDeps {
   readonly onAttributeReport?: (brokerId: string, report: MatterAttributeReport) => void
   /** A node finished its interview and must be adopted; a throw fails the commissioning. */
   readonly onNodeCommissioned?: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
+  /**
+   * Whether a node already has its device. Without it the boot sweep of unadopted nodes is off;
+   * it must throw when the answer is unknown, never say false.
+   */
+  readonly isNodeAdopted?: (brokerId: string, nodeId: string) => Promise<boolean>
   readonly makeManager?: ManagerFactory
   /** Controller factory passed through to each manager (tests inject a fake). */
   readonly makeController?: MatterControllerFactory
@@ -74,6 +80,7 @@ export class MatterBrokerRegistry {
   #onNodesChanged: (id: string, nodes: readonly MatterNodeSnapshot[]) => void
   #onAttributeReport: (id: string, report: MatterAttributeReport) => void
   readonly #onNodeCommissioned: (id: string, node: MatterNodeSnapshot) => Promise<void>
+  readonly #isNodeAdopted: (id: string, nodeId: string) => Promise<boolean>
   readonly #makeManager: ManagerFactory
 
   readonly #managers: Map<string, ManagerLike> = new Map()
@@ -87,6 +94,7 @@ export class MatterBrokerRegistry {
     this.#onNodesChanged = deps.onNodesChanged ?? (() => undefined)
     this.#onAttributeReport = deps.onAttributeReport ?? (() => undefined)
     this.#onNodeCommissioned = deps.onNodeCommissioned ?? (async () => undefined)
+    this.#isNodeAdopted = deps.isNodeAdopted ?? (async () => true)
     this.#makeManager =
       deps.makeManager ??
       ((opts) =>
@@ -101,6 +109,7 @@ export class MatterBrokerRegistry {
           onNodesChanged: opts.onNodesChanged,
           onAttributeReport: opts.onAttributeReport,
           onNodeCommissioned: opts.onNodeCommissioned,
+          isNodeAdopted: opts.isNodeAdopted,
           ...(deps.makeController !== undefined ? { makeController: deps.makeController } : {}),
         }))
   }
@@ -295,6 +304,7 @@ export class MatterBrokerRegistry {
         this.#onAttributeReport(id, report),
       onNodeCommissioned: (id: string, node: MatterNodeSnapshot) =>
         this.#onNodeCommissioned(id, node),
+      isNodeAdopted: (id: string, nodeId: string) => this.#isNodeAdopted(id, nodeId),
     })
     this.#managers.set(entry.id, mgr)
     await mgr.start()

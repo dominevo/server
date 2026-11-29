@@ -168,6 +168,7 @@ describe('MatterPairingPanel', () => {
       ['matter-commission:fabric-full: x', 'fabric table is full'],
       ['matter-commission:interview-timeout: x', 'did not report what it can do'],
       ['matter-commission:adoption-failed: x', 'could not be added to Dominevo'],
+      ['matter-commission:unsupported-device: x', 'exposes nothing Dominevo can control'],
     ]
     for (const [message, expected] of cases) {
       harness.publish.mockImplementation((_input: unknown, options: MutateOptions) => {
@@ -178,6 +179,22 @@ describe('MatterPairingPanel', () => {
       expect(screen.getByRole('alert').textContent).toContain(expected)
       view.unmount()
     }
+  })
+
+  it('says the device still holds a fabric slot when the broker could not remove it', () => {
+    harness.publish.mockImplementation((_input: unknown, options: MutateOptions) => {
+      options.onError?.(
+        new Error(
+          'matter-commission:adoption-failed: adoption failed: x. The device still holds a Dominevo fabric slot: factory-reset it.',
+        ),
+      )
+    })
+    render(renderDialog())
+    pasteAndSubmit('34970112332')
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent ?? '')
+    expect(
+      alerts.some((a) => a.includes('Factory-reset it or remove it from another controller')),
+    ).toBe(true)
   })
 
   it('lists the real steps and marks the ones already done', () => {

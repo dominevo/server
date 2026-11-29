@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
-import { MatterJsController, type MatterFabricServer } from '../matter-controller-impl.js'
-import { CommissionPhase, type CommissionProgress } from '../matter-commission-progress.js'
+import {
+  MatterCommissioningError,
+  MatterJsController,
+  type MatterFabricServer,
+} from '../matter-controller-impl.js'
+import {
+  CommissionPhase,
+  FABRIC_LEFT_ON_DEVICE_HINT,
+  type CommissionProgress,
+} from '../matter-commission-progress.js'
 
 interface LoggedLine {
   readonly level: string
@@ -46,6 +54,8 @@ function fakePeer(options: {
   readonly nodeId?: string
   readonly interviewed: boolean
   readonly online?: boolean
+  /** The decommission round trip fails with this error; `none` has no method at all. */
+  readonly decommission?: Error | 'none'
 }): FakePeerHandle {
   let interviewed = options.interviewed
   let deleted = 0
@@ -88,9 +98,15 @@ function fakePeer(options: {
     delete: async () => {
       deleted += 1
     },
-    decommission: async () => {
+  }
+  if (options.decommission === 'none') {
+    // No decommission method on the peer at all.
+  } else {
+    const failure = options.decommission
+    peer['decommission'] = async () => {
       decommissioned += 1
-    },
+      if (failure !== undefined) throw failure
+    }
   }
   return {
     peer,
@@ -282,6 +298,67 @@ describe('node presence at boot', () => {
     await controller.start()
     const nodes = await controller.listNodes()
     expect(nodes.map((n) => n.online)).toEqual([false])
+    await controller.stop()
+  })
+})
+
+describe('a node that cannot be taken off the fabric is reported, never silently dropped', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function failInterview(node: FakePeerHandle) {
+    vi.useFakeTimers()
+    const phases: CommissionProgress[] = []
+    const lines: LoggedLine[] = []
+    const controller = controllerFor([node.peer], async () => node.peer, {
+      phases,
+      lines,
+      interviewTimeoutMs: 1_000,
+    })
+    await controller.start()
+    const outcome = controller.commissionNode('34970112332').then(
+      () => null,
+      (err: unknown) => err,
+    )
+    await vi.advanceTimersByTimeAsync(1_500)
+    return { controller, phases, lines, error: await outcome }
+  }
+
+  it('a decommission that works leaves the peer to the device round trip: no local delete', async () => {
+    const node = fakePeer({ nodeId: '7', interviewed: false })
+    const { controller, phases, error } = await failInterview(node)
+    expect(node.decommissioned()).toBe(1)
+    expect(node.deleted()).toBe(0)
+    expect(phases.at(-1)?.fabricLeftOnDevice).toBeUndefined()
+    expect(error instanceof MatterCommissioningError && error.fabricLeftOnDevice).toBe(false)
+    await controller.stop()
+  })
+
+  it('a failed decommission says the device keeps its fabric slot, then drops the local peer', async () => {
+    const node = fakePeer({
+      nodeId: '7',
+      interviewed: false,
+      decommission: new Error('device unreachable'),
+    })
+    const { controller, phases, lines, error } = await failInterview(node)
+    expect(node.decommissioned()).toBe(1)
+    expect(node.deleted()).toBe(1)
+    const last = phases.at(-1)
+    expect(last?.fabricLeftOnDevice).toBe(true)
+    expect(last?.message).toContain(FABRIC_LEFT_ON_DEVICE_HINT)
+    expect(error instanceof MatterCommissioningError && error.fabricLeftOnDevice).toBe(true)
+    expect(error instanceof Error && error.message).toContain(FABRIC_LEFT_ON_DEVICE_HINT)
+    expect(lines.some((l) => l.level === 'warn' && l.message.includes('fabric slot'))).toBe(true)
+    await controller.stop()
+  })
+
+  it('removeNode on a peer with no decommission method fails and never deletes locally', async () => {
+    const node = fakePeer({ nodeId: '7', interviewed: true, decommission: 'none' })
+    const controller = controllerFor([node.peer], async () => node.peer)
+    await controller.start()
+    await expect(controller.removeNode('7')).rejects.toThrow(/decommission/)
+    expect(node.deleted()).toBe(0)
     await controller.stop()
   })
 })

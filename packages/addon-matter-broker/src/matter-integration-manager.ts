@@ -11,11 +11,14 @@ import {
 } from './matter-controller.js'
 import { MatterJsController } from './matter-controller-impl.js'
 import { matterNodes } from './matter-gateway.js'
+import { mappableEndpoints } from './matter-node-reconcile.js'
 import type { MatterConnection } from './config.js'
 import {
   CommissionFailureCode,
   CommissionPhase,
+  FABRIC_LEFT_ON_DEVICE_HINT,
   IDLE_COMMISSION_PROGRESS,
+  MatterAdoptionRefusal,
   commissionFailureMessage,
   type CommissionProgress,
 } from './matter-commission-progress.js'
@@ -55,6 +58,8 @@ export interface MatterIntegrationManagerOptions {
    * A throw fails the commissioning and the node is taken off the fabric again.
    */
   readonly onNodeCommissioned?: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
+  /** Whether a node already has its device (the boot sweep); it throws when that is unknown. */
+  readonly isNodeAdopted?: (brokerId: string, nodeId: string) => Promise<boolean>
   /** Factory seam for testing. */
   readonly makeController?: MatterControllerFactory
 }
@@ -80,6 +85,7 @@ export class MatterIntegrationManager {
   readonly #onNodesChanged: (brokerId: string, nodes: readonly MatterNodeSnapshot[]) => void
   readonly #onAttributeReport: (brokerId: string, report: MatterAttributeReport) => void
   readonly #onNodeCommissioned: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
+  readonly #isNodeAdopted: (brokerId: string, nodeId: string) => Promise<boolean>
   readonly #makeController: MatterControllerFactory
 
   #controller: MatterController | null = null
@@ -91,6 +97,7 @@ export class MatterIntegrationManager {
   #lastCheckedAt: number | null = null
   #error: string | null = null
   #commission: CommissionProgress = IDLE_COMMISSION_PROGRESS
+  #commissioning = false
 
   constructor(options: MatterIntegrationManagerOptions) {
     this.#id = options.id
@@ -103,6 +110,7 @@ export class MatterIntegrationManager {
     this.#onNodesChanged = options.onNodesChanged
     this.#onAttributeReport = options.onAttributeReport
     this.#onNodeCommissioned = options.onNodeCommissioned ?? (async () => undefined)
+    this.#isNodeAdopted = options.isNodeAdopted ?? (async () => true)
     this.#makeController =
       options.makeController ??
       ((opts) =>
@@ -155,54 +163,198 @@ export class MatterIntegrationManager {
    */
   async commissionNode(pairingCode: string): Promise<CommissionResult> {
     const controller = this.requireController()
-    let result: CommissionResult
+    this.#commissioning = true
     try {
-      result = await controller.commissionNode(pairingCode)
-    } catch (err: unknown) {
-      this.#logger.warn('MatterIntegrationManager: commissioning failed', {
-        tags: { brokerId: this.#id },
-        meta: { error: errMsg(err) },
-      })
-      throw err
-    }
-    try {
-      await this.reconcile()
-      const node = matterNodes.getNode(this.#id, result.nodeId)
-      if (node === null)
-        throw new Error(`node ${result.nodeId} missing from the published inventory`)
-      this.#commission = { phase: CommissionPhase.Adopting, failure: null, message: null }
-      await this.#onNodeCommissioned(this.#id, node)
-      this.#commission = { phase: CommissionPhase.Done, failure: null, message: null }
-      return result
-    } catch (err: unknown) {
-      const reason = errMsg(err)
-      this.#logger.warn('MatterIntegrationManager: adoption after commissioning failed', {
-        tags: { brokerId: this.#id },
-        meta: { nodeId: result.nodeId, error: reason },
-      })
+      let result: CommissionResult
       try {
-        await controller.removeNode(result.nodeId)
+        result = await controller.commissionNode(pairingCode)
+      } catch (err: unknown) {
+        this.#logger.warn('MatterIntegrationManager: commissioning failed', {
+          tags: { brokerId: this.#id },
+          meta: { error: errMsg(err) },
+        })
         await this.reconcile()
-      } catch (removeErr: unknown) {
+        throw err
+      }
+      try {
+        await this.#adoptCommissioned(result.nodeId)
+        this.#commission = {
+          phase: CommissionPhase.Done,
+          failure: null,
+          message: null,
+        }
+        return result
+      } catch (err: unknown) {
+        throw await this.#failAdoption(controller, result.nodeId, err)
+      }
+    } finally {
+      this.#commissioning = false
+    }
+  }
+
+  /** Publish the node's real endpoints and hand it to the addon, refusing an empty container. */
+  async #adoptCommissioned(nodeId: string): Promise<void> {
+    await this.reconcile()
+    const node = matterNodes.getNode(this.#id, nodeId)
+    if (node === null) throw new Error(`node ${nodeId} missing from the published inventory`)
+    if (mappableEndpoints(node).length === 0) {
+      throw new MatterAdoptionRefusal(
+        CommissionFailureCode.UnsupportedDevice,
+        `node ${nodeId} exposes no endpoint Dominevo can map to a device (a bridge or an unsupported device type)`,
+      )
+    }
+    this.#commission = {
+      phase: CommissionPhase.Adopting,
+      failure: null,
+      message: null,
+    }
+    await this.#onNodeCommissioned(this.#id, node)
+  }
+
+  /**
+   * An adoption that cannot complete: take the node off the fabric with a real decommission,
+   * say so when the device keeps our fabric slot, and always republish the inventory.
+   */
+  async #failAdoption(controller: MatterController, nodeId: string, err: unknown): Promise<Error> {
+    const reason = errMsg(err)
+    const code =
+      err instanceof MatterAdoptionRefusal ? err.code : CommissionFailureCode.AdoptionFailed
+    this.#logger.warn('MatterIntegrationManager: adoption after commissioning failed', {
+      tags: { brokerId: this.#id },
+      meta: { nodeId, error: reason, code },
+    })
+    const fabricLeftOnDevice = await this.#withdraw(controller, nodeId)
+    const detail = `${code === CommissionFailureCode.AdoptionFailed ? 'adoption failed: ' : ''}${reason}`
+    const message = commissionFailureMessage(
+      code,
+      fabricLeftOnDevice ? `${detail}. ${FABRIC_LEFT_ON_DEVICE_HINT}` : detail,
+    )
+    this.#commission = {
+      phase: CommissionPhase.Failed,
+      failure: code,
+      message,
+      ...(fabricLeftOnDevice ? { fabricLeftOnDevice: true } : {}),
+    }
+    return new Error(message, { cause: err })
+  }
+
+  /** Decommission a node; true when the device kept our fabric slot. Reconcile always runs. */
+  async #withdraw(controller: MatterController, nodeId: string): Promise<boolean> {
+    let fabricLeftOnDevice = false
+    try {
+      fabricLeftOnDevice = (await controller.withdrawNode(nodeId)).fabricLeftOnDevice
+    } catch (withdrawErr: unknown) {
+      fabricLeftOnDevice = true
+      this.#logger.warn('MatterIntegrationManager: node could not be withdrawn from the fabric', {
+        tags: { brokerId: this.#id },
+        meta: { nodeId, error: errMsg(withdrawErr) },
+      })
+    } finally {
+      await this.reconcile()
+    }
+    return fabricLeftOnDevice
+  }
+
+  /**
+   * One sweep after the controller started: a node commissioned before automatic adoption
+   * (or whose adoption was cut short) has a peer address and no device. Each such node goes
+   * through the same adoption path as a fresh commissioning, and is withdrawn when that fails.
+   */
+  async #sweepUnadopted(controller: MatterController): Promise<void> {
+    if (this.#commissioning) {
+      this.#logger.info(
+        'MatterIntegrationManager: unadopted-node sweep skipped, a commissioning runs',
+        {
+          tags: { brokerId: this.#id },
+        },
+      )
+      return
+    }
+    for (const listed of matterNodes.getNodes(this.#id)) {
+      const nodeId = listed.nodeId
+      let adopted: boolean
+      try {
+        adopted = await this.#isNodeAdopted(this.#id, nodeId)
+      } catch (err: unknown) {
+        // Not knowing is not "unadopted": a live node must never be adopted twice or withdrawn.
         this.#logger.warn(
-          'MatterIntegrationManager: node of a failed adoption stays on the fabric',
+          'MatterIntegrationManager: sweep: cannot tell if a node is adopted, stopping',
           {
             tags: { brokerId: this.#id },
-            meta: { nodeId: result.nodeId, error: errMsg(removeErr) },
+            meta: { nodeId, error: errMsg(err) },
           },
         )
+        return
       }
-      const message = commissionFailureMessage(
-        CommissionFailureCode.AdoptionFailed,
-        `adoption failed: ${reason}`,
-      )
-      this.#commission = {
-        phase: CommissionPhase.Failed,
-        failure: CommissionFailureCode.AdoptionFailed,
-        message,
+      if (adopted) {
+        this.#logger.debug('MatterIntegrationManager: sweep: node already adopted', {
+          tags: { brokerId: this.#id },
+          meta: { nodeId },
+        })
+        continue
       }
-      throw new Error(message, { cause: err })
+      this.#logger.info('MatterIntegrationManager: sweep: node has no device, adopting it', {
+        tags: { brokerId: this.#id },
+        meta: { nodeId },
+      })
+      if (!(await this.#interviewPresent(controller, nodeId))) continue
+      try {
+        await this.#adoptCommissioned(nodeId)
+        this.#logger.info('MatterIntegrationManager: sweep: node adopted', {
+          tags: { brokerId: this.#id },
+          meta: { nodeId },
+        })
+      } catch (err: unknown) {
+        const refusal = err instanceof MatterAdoptionRefusal
+        this.#logger.warn(
+          'MatterIntegrationManager: sweep: adoption failed, withdrawing the node',
+          {
+            tags: { brokerId: this.#id },
+            meta: { nodeId, error: errMsg(err), code: refusal ? err.code : 'adoption-failed' },
+          },
+        )
+        const left = await this.#withdraw(controller, nodeId)
+        if (left) {
+          this.#logger.warn('MatterIntegrationManager: sweep: the device keeps its fabric slot', {
+            tags: { brokerId: this.#id },
+            meta: { nodeId, fabricLeftOnDevice: true },
+          })
+        }
+      }
     }
+  }
+
+  /**
+   * The node's interview data is present, reading it once when it is not. A node that stays
+   * silent (offline) is skipped, never withdrawn: a missing read says nothing about the device.
+   */
+  async #interviewPresent(controller: MatterController, nodeId: string): Promise<boolean> {
+    const present = (): boolean => {
+      const node = matterNodes.getNode(this.#id, nodeId)
+      return node !== null && isReadable(node)
+    }
+    if (present()) return true
+    try {
+      await controller.readAttributes(nodeId, [
+        { endpointId: 0, clusterId: BASIC_INFORMATION_CLUSTER },
+      ])
+      await this.reconcile()
+    } catch (err: unknown) {
+      this.#logger.warn('MatterIntegrationManager: sweep: node did not answer a read, left as is', {
+        tags: { brokerId: this.#id },
+        meta: { nodeId, error: errMsg(err) },
+      })
+      return false
+    }
+    if (present()) return true
+    this.#logger.warn(
+      'MatterIntegrationManager: sweep: node has no interview data yet, left as is',
+      {
+        tags: { brokerId: this.#id },
+        meta: { nodeId },
+      },
+    )
+    return false
   }
 
   /** Remove (decommission) a node, then reconcile. */
@@ -235,7 +387,10 @@ export class MatterIntegrationManager {
     this.#status = 'connecting'
     this.#error = null
 
-    const controller = this.#makeController({ dataDir: this.#dataDir, brokerId: this.#id })
+    const controller = this.#makeController({
+      dataDir: this.#dataDir,
+      brokerId: this.#id,
+    })
     this.#controller = controller
 
     this.#reportUnsub = controller.subscribe((report) => {
@@ -249,7 +404,11 @@ export class MatterIntegrationManager {
       if (!matterNodes.recordEvent(this.#id, event)) {
         this.#logger.debug('Matter event dropped: already delivered (replay after resubscribe)', {
           tags: this.#tagsFor(event.nodeId),
-          meta: { nodeId: event.nodeId, clusterId: event.clusterId, eventId: event.eventId },
+          meta: {
+            nodeId: event.nodeId,
+            clusterId: event.clusterId,
+            eventId: event.eventId,
+          },
         })
       }
     })
@@ -261,7 +420,10 @@ export class MatterIntegrationManager {
       this.#onConnected(this.#id)
       await this.reconcile()
       this.#scheduleReconcile()
-      this.#logger.info('MatterIntegrationManager: started', { tags: { brokerId: this.#id } })
+      this.#logger.info('MatterIntegrationManager: started', {
+        tags: { brokerId: this.#id },
+      })
+      await this.#sweepUnadopted(controller)
     } catch (err: unknown) {
       this.#status = 'error'
       this.#error = errMsg(err)
@@ -389,4 +551,12 @@ export function sameConnection(a: MatterConnection | null, b: MatterConnection |
     a.wifiPassword === b.wifiPassword &&
     a.reconcileIntervalMs === b.reconcileIntervalMs
   )
+}
+
+/** BasicInformation: the cluster whose read proves the node answered its interview. */
+const BASIC_INFORMATION_CLUSTER = 0x28
+
+/** The node snapshot carries what an adoption needs: a device endpoint with its device types. */
+function isReadable(node: MatterNodeSnapshot): boolean {
+  return node.endpoints.some((ep) => ep.endpointId !== 0 && (ep.deviceTypeIds ?? []).length > 0)
 }

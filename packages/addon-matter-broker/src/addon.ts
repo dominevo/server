@@ -26,6 +26,7 @@ import {
   isInstanceOn,
 } from '@dominevo/types'
 import type { MatterAddonConfig } from './config.js'
+import { CommissionFailureCode, MatterAdoptionRefusal } from './matter-commission-progress.js'
 import { MatterBrokerRegistry } from './matter-broker-registry.js'
 import { sameConnection } from './matter-integration-manager.js'
 import { buildMatterBrokerProvider } from './matter-broker-provider.js'
@@ -128,7 +129,9 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       onBrokerConnected: (brokerId) => {
         // No broker-wide "online": the controller being up says nothing about any node.
         // Each node reports its own presence once its first contact attempt ended.
-        this.ctx.logger.info('Matter: broker connected', { meta: { brokerId } })
+        this.ctx.logger.info('Matter: broker connected', {
+          meta: { brokerId },
+        })
       },
       onBrokerDisconnected: (brokerId) => {
         this.setBrokerDevicesOnline(brokerId, false)
@@ -140,6 +143,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         this.emitAttributeReport(brokerId, report)
       },
       onNodeCommissioned: (brokerId, node) => this.autoAdoptNode(brokerId, node),
+      isNodeAdopted: (brokerId, nodeId) => this.isNodeAdopted(brokerId, nodeId),
     })
 
     // Wire the outbound command sink to the live controllers (via the registry).
@@ -170,7 +174,10 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         capability: integrationInstancesCapability,
         provider: this.buildInstancesProvider(),
       },
-      { capability: deviceAdoptionCapability, provider: this.buildAdoptionProvider() },
+      {
+        capability: deviceAdoptionCapability,
+        provider: this.buildAdoptionProvider(),
+      },
     ]
   }
 
@@ -318,7 +325,9 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     try {
       await this.registry?.shutdown()
     } catch (err) {
-      this.ctx.logger.warn('Matter: addon shutdown error', { meta: { error: errMsg(err) } })
+      this.ctx.logger.warn('Matter: addon shutdown error', {
+        meta: { error: errMsg(err) },
+      })
     }
     matterNodes.clear()
     this.registry = null
@@ -416,13 +425,30 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     readonly nodeId: string
     readonly integrationId: string
     readonly name: string
-  }): Promise<{ readonly deviceId: number; readonly accessoryDeviceIds: readonly number[] }> {
+  }): Promise<{
+    readonly deviceId: number
+    readonly accessoryDeviceIds: readonly number[]
+  }> {
     const { brokerId, nodeId, integrationId, name } = input
     const devices = this.ctx.kernel.devices
     if (!devices) throw new Error('matter adopt: kernel.devices unavailable')
     const node = matterNodes.getNode(brokerId, nodeId)
     const endpoints: MatterEndpointEntry[] = node !== null ? mappableEndpoints(node) : []
-    const config = { brokerId, nodeId, endpoints, system: 'matter', integrationId, name }
+    if (endpoints.length === 0) {
+      // Never an empty container: a node with nothing mappable has no entities to show.
+      throw new MatterAdoptionRefusal(
+        CommissionFailureCode.UnsupportedDevice,
+        `node ${nodeId} exposes no endpoint Dominevo can map to a device`,
+      )
+    }
+    const config = {
+      brokerId,
+      nodeId,
+      endpoints,
+      system: 'matter',
+      integrationId,
+      name,
+    }
     const stableId = this.generateStableId(DeviceType.Container, config)
     const device = await devices.create(stableId, MatterNodeDevice, config, null, {
       type: DeviceType.Container,
@@ -430,7 +456,10 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       integrationId,
     })
     const children = await devices.getChildren(device.id)
-    return { deviceId: device.id, accessoryDeviceIds: children.map((c) => c.id) }
+    return {
+      deviceId: device.id,
+      accessoryDeviceIds: children.map((c) => c.id),
+    }
   }
 
   /**
@@ -453,7 +482,11 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     if (linked.length > 1) {
       this.ctx.logger.info('matter adopt: several integrations share the fabric, using the first', {
         tags: { brokerId },
-        meta: { nodeId: node.nodeId, integrationId: target.id, count: linked.length },
+        meta: {
+          nodeId: node.nodeId,
+          integrationId: target.id,
+          count: linked.length,
+        },
       })
     }
     for (const adopted of await this.listAdoptedMatter()) {
@@ -474,12 +507,32 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     })
     this.ctx.logger.info('matter adopt: node adopted after its interview', {
       tags: { deviceId },
-      meta: { brokerId, nodeId: node.nodeId, name, children: accessoryDeviceIds.length },
+      meta: {
+        brokerId,
+        nodeId: node.nodeId,
+        name,
+        children: accessoryDeviceIds.length,
+      },
     })
   }
 
+  /**
+   * The boot sweep asks this for every node of the fabric. It throws while the device registry is
+   * not up: a false "not adopted" would send a live node through adoption (and withdrawal).
+   */
+  private async isNodeAdopted(brokerId: string, nodeId: string): Promise<boolean> {
+    if (!this.ctx.kernel.deviceRegistry || !this.ctx.kernel.devices) {
+      throw new Error('device registry unavailable: cannot tell whether the node is adopted')
+    }
+    const adopted = await this.listAdoptedMatter()
+    return adopted.some((d) => d.config['brokerId'] === brokerId && d.config['nodeId'] === nodeId)
+  }
+
   private async listAdoptedMatter(): Promise<
-    ReadonlyArray<{ readonly id: number; readonly config: Record<string, unknown> }>
+    ReadonlyArray<{
+      readonly id: number
+      readonly config: Record<string, unknown>
+    }>
   > {
     const reg = this.ctx.kernel.deviceRegistry
     const devices = this.ctx.kernel.devices

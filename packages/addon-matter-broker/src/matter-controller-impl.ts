@@ -34,11 +34,13 @@ import {
   type MatterReadRequest,
   type MatterNodeSnapshot,
   type Unsubscribe,
+  type WithdrawResult,
 } from './matter-controller.js'
 import { readNodeEndpoints, invokeNodeCommand } from './matter-endpoint-introspect.js'
 import {
   classifyCommissionError,
   commissionFailureMessage,
+  FABRIC_LEFT_ON_DEVICE_HINT,
   type CommissionProgress,
   CommissionFailureCode,
   CommissionPhase,
@@ -51,9 +53,11 @@ import { MatterSubscriptionSupervisor, type MatterSubscribablePeer } from './mat
 
 /** A commissioning failure (bad code / device unreachable), distinct from runtime. */
 export class MatterCommissioningError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  readonly fabricLeftOnDevice: boolean
+  constructor(message: string, options?: { cause?: unknown; fabricLeftOnDevice?: boolean }) {
     super(`matter-broker: commissioning failed — ${message}`, options)
     this.name = 'MatterCommissioningError'
+    this.fabricLeftOnDevice = options?.fabricLeftOnDevice ?? false
   }
 }
 
@@ -191,12 +195,22 @@ export class MatterJsController implements MatterController {
     }
     this.#commissioning = true
     this.#lastStepPhase = null
-    this.#progress({ phase: CommissionPhase.Discovering, failure: null, message: null })
+    this.#progress({
+      phase: CommissionPhase.Discovering,
+      failure: null,
+      message: null,
+    })
     let joinedNodeId: string | null = null
+    let fabricLeftOnDevice = false
     try {
       const node = await server.commission({
         pairingCode,
-        onPase: () => this.#progress({ phase: CommissionPhase.Pase, failure: null, message: null }),
+        onPase: () =>
+          this.#progress({
+            phase: CommissionPhase.Pase,
+            failure: null,
+            message: null,
+          }),
         onStep: (phase) => this.#stepProgress(phase),
       })
       const view = this.#viewPeer(node)
@@ -208,7 +222,11 @@ export class MatterJsController implements MatterController {
         tags: { brokerId: this.#options.brokerId },
         meta: { nodeId: view.id },
       })
-      this.#progress({ phase: CommissionPhase.Interview, failure: null, message: null })
+      this.#progress({
+        phase: CommissionPhase.Interview,
+        failure: null,
+        message: null,
+      })
       // The node is on the fabric: a failed first subscription must not turn a committed
       // commissioning into a failure by itself. What decides is the interview below.
       try {
@@ -231,12 +249,15 @@ export class MatterJsController implements MatterController {
         tags: { brokerId: this.#options.brokerId },
         meta: { error: reason, nodeJoined: joinedNodeId !== null },
       })
-      if (joinedNodeId !== null) await this.#withdrawNode(joinedNodeId)
+      if (joinedNodeId !== null) {
+        fabricLeftOnDevice = (await this.withdrawNode(joinedNodeId)).fabricLeftOnDevice
+      }
       await this.#purgeGhostPeers()
-      this.#failCommission(reason)
+      this.#failCommission(reason, fabricLeftOnDevice)
+      const detail = fabricLeftOnDevice ? `${reason}. ${FABRIC_LEFT_ON_DEVICE_HINT}` : reason
       throw new MatterCommissioningError(
-        commissionFailureMessage(classifyCommissionError(reason), reason),
-        { cause: err },
+        commissionFailureMessage(classifyCommissionError(reason), detail),
+        { cause: err, fabricLeftOnDevice },
       )
     } finally {
       this.#commissioning = false
@@ -244,28 +265,58 @@ export class MatterJsController implements MatterController {
   }
 
   /**
-   * A node that joined the fabric but never delivered its first read must not linger half
-   * known: take it off the fabric again (best effort) so the operator retries from scratch.
+   * Take a node off the fabric with a real decommission (RemoveFabric over the device's
+   * session). When that fails the error is NOT swallowed: the result says the device still
+   * holds our fabric slot, and only then is the local peer dropped so nothing lingers half known.
    */
-  async #withdrawNode(nodeId: string): Promise<void> {
-    const server = this.#server
-    if (server === null) return
+  async withdrawNode(nodeId: string): Promise<WithdrawResult> {
+    const server = this.#requireServer('withdrawNode')
     const peer = this.#rawPeer(server, nodeId)
-    if (peer === null) return
+    if (peer === null) return { fabricLeftOnDevice: false }
     try {
       await this.#decommission(peer)
-      this.#logger.info('MatterJsController: node withdrawn after a failed commissioning', {
+      this.#logger.info('MatterJsController: node withdrawn from the fabric', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId },
+      })
+      return { fabricLeftOnDevice: false }
+    } catch (err: unknown) {
+      this.#logger.warn(
+        'MatterJsController: decommission failed, the device keeps its Dominevo fabric slot',
+        {
+          tags: { brokerId: this.#options.brokerId },
+          meta: {
+            nodeId,
+            error: describeErrorChain(err),
+            fabricLeftOnDevice: true,
+          },
+        },
+      )
+      await this.#dropPeerLocally(peer, nodeId)
+      return { fabricLeftOnDevice: true }
+    }
+  }
+
+  async #dropPeerLocally(peer: unknown, nodeId: string): Promise<void> {
+    const del = isRecord(peer) ? peer['delete'] : undefined
+    if (typeof del !== 'function') {
+      this.#logger.warn('MatterJsController: peer cannot be dropped locally (no delete method)', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId },
+      })
+      return
+    }
+    try {
+      await Promise.resolve(Reflect.apply(del, peer, []))
+      this.#logger.info('MatterJsController: peer dropped locally after a failed decommission', {
         tags: { brokerId: this.#options.brokerId },
         meta: { nodeId },
       })
     } catch (err: unknown) {
-      this.#logger.warn(
-        'MatterJsController: could not withdraw the node of a failed commissioning',
-        {
-          tags: { brokerId: this.#options.brokerId },
-          meta: { nodeId, error: describeErrorChain(err) },
-        },
-      )
+      this.#logger.warn('MatterJsController: local peer drop failed', {
+        tags: { brokerId: this.#options.brokerId },
+        meta: { nodeId, error: describeErrorChain(err) },
+      })
     }
   }
 
@@ -384,7 +435,11 @@ export class MatterJsController implements MatterController {
         handler(event)
       } catch (err: unknown) {
         this.#logger.warn('MatterJsController: event handler threw', {
-          meta: { error: errMsg(err), nodeId: event.nodeId, endpointId: event.endpointId },
+          meta: {
+            error: errMsg(err),
+            nodeId: event.nodeId,
+            endpointId: event.endpointId,
+          },
         })
       }
     }
@@ -519,12 +574,14 @@ export class MatterJsController implements MatterController {
     this.#options.onCommissionProgress?.(progress)
   }
 
-  #failCommission(message: string): void {
+  #failCommission(message: string, fabricLeftOnDevice: boolean): void {
     const failure = classifyCommissionError(message)
+    const detail = fabricLeftOnDevice ? `${message}. ${FABRIC_LEFT_ON_DEVICE_HINT}` : message
     this.#progress({
       phase: CommissionPhase.Failed,
       failure,
-      message: commissionFailureMessage(failure, message),
+      message: commissionFailureMessage(failure, detail),
+      ...(fabricLeftOnDevice ? { fabricLeftOnDevice: true } : {}),
     })
   }
 
@@ -552,20 +609,21 @@ export class MatterJsController implements MatterController {
       attributes: ep.attributeKeys,
       ...(ep.lockUnbolting !== undefined ? { lockUnbolting: ep.lockUnbolting } : {}),
     }))
-    return { nodeId: view.id, label: view.label, online: view.online, endpoints }
+    return {
+      nodeId: view.id,
+      label: view.label,
+      online: view.online,
+      endpoints,
+    }
   }
 
   /** Decommission via the peer's own method (name stable across 0.17.x). */
   async #decommission(peer: unknown): Promise<void> {
     if (!isRecord(peer)) return
     const fn = peer['decommission']
-    if (typeof fn !== 'function') {
-      // Fallback: force-remove locally if the device round-trip isn't available.
-      const del = peer['delete']
-      if (typeof del !== 'function') return
-      await Promise.resolve(Reflect.apply(del, peer, []))
-      return
-    }
+    // No local `delete` fallback: a node that was not decommissioned over its session still
+    // holds our fabric, and the caller has to say so.
+    if (typeof fn !== 'function') throw new Error('the peer has no decommission method')
     await Promise.resolve(Reflect.apply(fn, peer, []))
   }
 

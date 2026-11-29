@@ -34,6 +34,8 @@ export const CommissionFailureCode = {
   FabricFull: 'fabric-full',
   InterviewTimeout: 'interview-timeout',
   AdoptionFailed: 'adoption-failed',
+  /** The node answered but exposes nothing Dominevo can map to a device (a bare bridge). */
+  UnsupportedDevice: 'unsupported-device',
   Unknown: 'unknown',
 } as const
 
@@ -44,6 +46,11 @@ export interface CommissionProgress {
   readonly phase: CommissionPhase
   readonly failure: CommissionFailureCode | null
   readonly message: string | null
+  /**
+   * True when taking the node off the fabric failed: the device still holds a Dominevo fabric
+   * slot and needs a factory reset or removal from another controller.
+   */
+  readonly fabricLeftOnDevice?: boolean
 }
 
 export const IDLE_COMMISSION_PROGRESS: CommissionProgress = {
@@ -64,6 +71,20 @@ export function phaseForCommissioningStep(stepName: string): CommissionPhase | n
   if (stepName.startsWith('OperationalCredentials.Certificates')) return CommissionPhase.Network
   if (stepName === 'Reconnect') return CommissionPhase.Case
   return null
+}
+
+/** Operator text appended to a failure whose device kept its Dominevo fabric slot. */
+export const FABRIC_LEFT_ON_DEVICE_HINT =
+  'The device still holds a Dominevo fabric slot: factory-reset it or remove it from another controller.'
+
+/** A node that cannot be adopted for a reason the operator can act on, with its failure code. */
+export class MatterAdoptionRefusal extends Error {
+  readonly code: CommissionFailureCode
+  constructor(code: CommissionFailureCode, message: string) {
+    super(message)
+    this.name = 'MatterAdoptionRefusal'
+    this.code = code
+  }
 }
 
 /** Stable prefix the UI matches. The human text follows the colon. */

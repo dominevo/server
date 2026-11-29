@@ -30,6 +30,9 @@ const MATTER_BROKER_KIND = 'matter'
 const MATTER_BROKER_ADDON_ID = 'matter-broker'
 
 /** The real steps of one add flow, in order; the node is adopted by the last working step. */
+/** Part of the broker's message when the device kept its Dominevo fabric slot. */
+const FABRIC_SLOT_MARKER = 'holds a Dominevo fabric slot'
+
 const PHASES = [
   'discovering',
   'pase',
@@ -123,6 +126,13 @@ function failureCopy(failure: string | null, message: string | null): FailureCop
       defaultValue: 'The device joined but did not report what it can do in time. Try again.',
     }
   }
+  if (failure === 'unsupported-device') {
+    return {
+      key: 'integrations.addMatter.failure.unsupportedDevice',
+      defaultValue:
+        'This device exposes nothing Dominevo can control (a bridge or an unsupported device type), so it was not added.',
+    }
+  }
   if (failure === 'adoption-failed') {
     return {
       key: 'integrations.addMatter.failure.adoptionFailed',
@@ -197,6 +207,9 @@ export function MatterPairingPanel({ brokerId, onClose }: MatterPairingPanelProp
   const failedCopy = view.phase === 'failed' ? failureCopy(view.failure, view.message) : null
   const failure =
     failedCopy === null ? null : t(failedCopy.key, { defaultValue: failedCopy.defaultValue })
+  // The broker words this in its failure message; the typed flag lives on the progress record.
+  const fabricLeft =
+    view.phase === 'failed' && (view.message?.includes(FABRIC_SLOT_MARKER) ?? false)
   const noBroker = brokerId === null
 
   return (
@@ -273,6 +286,14 @@ export function MatterPairingPanel({ brokerId, onClose }: MatterPairingPanelProp
           </ol>
         )}
         {failure !== null && <ErrorBox message={failure} />}
+        {fabricLeft && (
+          <ErrorBox
+            message={t('integrations.addMatter.failure.fabricLeft', {
+              defaultValue:
+                'The device still holds a Dominevo fabric slot. Factory-reset it or remove it from another controller before adding it again.',
+            })}
+          />
+        )}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" size="sm" onClick={onClose}>

@@ -1914,7 +1914,9 @@
         "alreadyCommissioned": "This device is already commissioned to another fabric. Reset it or share it again from that controller.",
         "fabricFull": "The device cannot join another fabric: its fabric table is full.",
         "interviewTimeout": "The device joined but did not report what it can do in time. Try again.",
-        "adoptionFailed": "The device was commissioned but could not be added to Dominevo."
+        "adoptionFailed": "The device was commissioned but could not be added to Dominevo.",
+        "unsupportedDevice": "This device exposes nothing Dominevo can control (a bridge or an unsupported device type), so it was not added.",
+        "fabricLeft": "The device still holds a Dominevo fabric slot. Factory-reset it or remove it from another controller before adding it again."
       },
       "phase": {
         "discovering": "Looking for the device",
