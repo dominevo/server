@@ -7,16 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Portable Python on macOS keeps working after the data folder is moved (the interpreter stub and pip scripts no longer embed an absolute path).
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed
 
 - The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
 - Credential sessions list last use: address, client and use count (never used reads as never)
-
-### Fixed
-
-- Portable Python on macOS keeps working after the data folder is moved (the interpreter stub and pip scripts no longer embed an absolute path).
 
 ## [0.1.1] - 2026-11-28
 
