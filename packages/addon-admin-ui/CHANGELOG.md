@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Adding a Matter device shows each commissioning step and ends on Added; there is no separate adopt step
+- Source comments and the bundled skill now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
 
 ## [0.1.10] - 2026-11-29
 

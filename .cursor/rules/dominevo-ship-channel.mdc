@@ -37,7 +37,7 @@ node packages/cli/dist/cli.js deploy --closure -s <hub-url> --cluster # hub + ag
   `updateState: idle` — `/health` 200 is not proof.
 - Addons still need `dominevo deploy packages/addon-<name>` after the closure
   (closure does not refresh `<dataDir>/addons/`).
-- Prefer MCP `user-camstack-ops` (`ops_status`, `hub_query`, `topology`,
+- Prefer MCP `user-dominevo-ops` (`ops_status`, `hub_query`, `topology`,
   `cap_providers`) for verify; mutations stay CLI / `hub.mjs`.
 
 ## Use Publish Packages → `applyServerUpdate` (Path A — release)

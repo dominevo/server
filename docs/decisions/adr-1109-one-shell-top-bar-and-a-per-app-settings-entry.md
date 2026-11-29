@@ -8,8 +8,8 @@ applies-to:
   - packages/types/src/capabilities/app-source.cap.ts
   - packages/addon-admin-ui/src/server/admin-app.ts
   - packages/addon-pipeline-orchestrator/src/viewer-app-source.ts
-  - camstack/src/apps/AppTopStrip.tsx
-  - camstack/src/apps/AppDrawer.tsx
+  - viewer/src/apps/AppTopStrip.tsx
+  - viewer/src/apps/AppDrawer.tsx
 ---
 
 ## Context

@@ -39,7 +39,7 @@
  * list lacks is the caller's to resolve (`device-selection.ts`), which is also
  * where D315 and D49 live.
  *
- * TWO BYTE-IDENTICAL COPIES: `camstack/src/components/notifications/
+ * TWO BYTE-IDENTICAL COPIES: `viewer/src/components/notifications/
  * device-picker-model.ts` (viewer) and `packages/addon-admin-ui/src/pages/
  * system/device-picker-model.ts` (admin), for the reason `device-selection.ts`
  * has two. `scripts/check-device-selection-in-sync.ts` fails the commit when

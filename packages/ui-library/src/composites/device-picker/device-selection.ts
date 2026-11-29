@@ -17,7 +17,7 @@
  * own id type rather than importing the picker model's, so the byte-identical
  * copies share no import specifier that would differ between them.
  *
- * TWO BYTE-IDENTICAL COPIES: `camstack/src/components/notifications/
+ * TWO BYTE-IDENTICAL COPIES: `viewer/src/components/notifications/
  * device-selection.ts` (viewer) and `packages/addon-admin-ui/src/pages/system/
  * device-selection.ts` (admin). The viewer resolves `@dominevo/types` from a
  * published release, so a helper added to the workspace would not exist

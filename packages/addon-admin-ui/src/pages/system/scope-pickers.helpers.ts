@@ -10,7 +10,7 @@
  *    picker guarantees that; nothing here drops an id.
  *
  * TWO BYTE-IDENTICAL COPIES: `packages/addon-admin-ui/src/pages/system/
- * scope-pickers.helpers.ts` (admin) and `camstack/src/components/
+ * scope-pickers.helpers.ts` (admin) and `viewer/src/components/
  * notifications/scope-pickers.helpers.ts` (viewer), so the two UIs judge the
  * same stored node the same way. The projection itself (`nodePickerItems`,
  * `packagePickerItems`) is shared from `@dominevo/types`; what each side keeps

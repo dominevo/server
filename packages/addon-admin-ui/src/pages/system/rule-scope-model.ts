@@ -25,7 +25,7 @@
  * It reads nothing and imports nothing: the id is generic (a device id, a
  * class name).
  *
- * TWO BYTE-IDENTICAL COPIES: `camstack/src/components/notifications/
+ * TWO BYTE-IDENTICAL COPIES: `viewer/src/components/notifications/
  * rule-scope-model.ts` (viewer) and `packages/addon-admin-ui/src/pages/system/
  * rule-scope-model.ts` (admin), for the reason `device-selection.ts` has two.
  * `scripts/check-device-selection-in-sync.ts` fails the commit when they
