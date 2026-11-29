@@ -155,10 +155,9 @@ describe('the instance form', () => {
   const fieldsOf = (id: string | null, addon = withBridges()) =>
     addon.form(id).sections.flatMap((s) => s.fields)
 
-  it('shows the setup code read-only and offers Regenerate with a confirmation naming the effect', () => {
+  it('offers Regenerate with a confirmation naming the effect (the code itself is in the setup block)', () => {
     const fields = fieldsOf('hap-b2')
-    const code = fields.find((f) => 'key' in f && f.key === 'setupCode')
-    expect(code).toMatchObject({ type: 'info', content: '031-45-154' })
+    expect(fields.some((f) => 'key' in f && f.key === 'setupCode')).toBe(false)
     expect(fields.some((f) => f.type === 'password')).toBe(false)
     const button = fields.find((f) => f.type === 'addon-action-button')
     expect(button).toMatchObject({

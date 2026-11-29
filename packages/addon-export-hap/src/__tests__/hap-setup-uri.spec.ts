@@ -1,26 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Accessory } from '@homebridge/hap-nodejs'
 import type { IScopedLogger } from '@dominevo/types'
-import { firstExposedAccessorySetupUri } from '../hap-setup-uri.js'
-import type { Mapper } from '../mappers/types.js'
+import type { BridgeHost } from '../bridge-host.js'
+import { bridgeSetupUri } from '../hap-setup-uri.js'
 
-/**
- * `firstExposedAccessorySetupUri` reads the X-HM://… pairing URI off the
- * first standalone accessory the addon has currently published, so the
- * shared `DeviceExportPanel` can render it as a scannable QR. Each
- * accessory carries its OWN URI (per-accessory category + setupID bits)
- * even though the pincode is shared across the addon — scanning the
- * panel QR pairs the first camera; subsequent cameras are added via
- * iOS Home → + → Add Accessory with the same pincode.
- */
-
-function makeMapper(accessories: ReadonlyArray<Pick<Accessory, 'setupURI'>>): Mapper {
-  return {
-    accessory: accessories[0] as Accessory,
-    accessories: accessories as readonly Accessory[],
-    dispose: vi.fn().mockResolvedValue(undefined),
-  }
-}
+/** `bridgeSetupUri` reads the X-HM://… URI of the BRIDGE accessory, never of a camera. */
 
 function makeLogger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -34,53 +18,29 @@ function makeLogger(): IScopedLogger {
   return l
 }
 
-describe('firstExposedAccessorySetupUri', () => {
-  it('returns undefined when no accessory has been exposed yet', () => {
-    const empty: ReadonlyMap<string, Mapper> = new Map()
-    expect(firstExposedAccessorySetupUri(empty, makeLogger())).toBeUndefined()
+function hostWith(accessory: Pick<Accessory, 'setupURI'> | null): BridgeHost {
+  return { accessory } as unknown as BridgeHost
+}
+
+describe('bridgeSetupUri', () => {
+  it('is undefined while the bridge is not published', () => {
+    expect(bridgeSetupUri(hostWith(null), makeLogger())).toBeUndefined()
   })
 
-  it('returns the first exposed accessory setupURI', () => {
-    const exposed = new Map<string, Mapper>([
-      ['97', makeMapper([{ setupURI: () => 'X-HM://0042ABCDE' }])],
-    ])
-    expect(firstExposedAccessorySetupUri(exposed, makeLogger())).toBe('X-HM://0042ABCDE')
+  it('returns the bridge accessory URI', () => {
+    expect(bridgeSetupUri(hostWith({ setupURI: () => 'X-HM://BRIDGE' }), makeLogger())).toBe(
+      'X-HM://BRIDGE',
+    )
   })
 
-  it('ignores subsequent exposed accessories — only the first is surfaced', () => {
-    // Map iteration order matches insertion order. The panel QR encodes
-    // exactly one accessory; operators add the rest manually with the
-    // shared pincode.
-    const exposed = new Map<string, Mapper>([
-      ['97', makeMapper([{ setupURI: () => 'X-HM://FIRST' }])],
-      ['98', makeMapper([{ setupURI: () => 'X-HM://SECOND' }])],
-    ])
-    expect(firstExposedAccessorySetupUri(exposed, makeLogger())).toBe('X-HM://FIRST')
-  })
-
-  it('skips mappers that have no accessories[0]', () => {
-    const exposed = new Map<string, Mapper>([
-      ['97', makeMapper([])],
-      ['98', makeMapper([{ setupURI: () => 'X-HM://SECOND' }])],
-    ])
-    expect(firstExposedAccessorySetupUri(exposed, makeLogger())).toBe('X-HM://SECOND')
-  })
-
-  it('returns undefined and logs at debug when setupURI throws', () => {
+  it('swallows a throwing setupURI and logs at debug', () => {
     const logger = makeLogger()
-    const exposed = new Map<string, Mapper>([
-      [
-        '97',
-        makeMapper([
-          {
-            setupURI: () => {
-              throw new Error('accessory not published yet')
-            },
-          },
-        ]),
-      ],
-    ])
-    expect(firstExposedAccessorySetupUri(exposed, logger)).toBeUndefined()
-    expect(logger.debug).toHaveBeenCalledOnce()
+    const host = hostWith({
+      setupURI: () => {
+        throw new Error('not published')
+      },
+    })
+    expect(bridgeSetupUri(host, logger)).toBeUndefined()
+    expect(logger.debug).toHaveBeenCalled()
   })
 })

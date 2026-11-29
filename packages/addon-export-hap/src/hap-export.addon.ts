@@ -100,7 +100,7 @@ import {
   hapPersistDirOf,
   identityOfBody,
 } from './hap-instance-kinds.js'
-import { firstExposedAccessorySetupUri } from './hap-setup-uri.js'
+import { bridgeSetupUri } from './hap-setup-uri.js'
 import type { HksvBuildOutcome } from './hksv/build-outcome.js'
 import { HksvBuildOutcomes } from './hksv/build-outcome.js'
 import { createBoundedFfmpegRunner } from './hksv/clip-ffmpeg-run.js'
@@ -889,47 +889,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     )
   }
 
-  /** The instance form: the setup code is READ-ONLY (it changes only through Regenerate). */
+  /**
+   * The instance form. The setup code and the pairing QR are NOT here: the setup block above it
+   * (`buildSetupBlock`) shows them once. The code changes only through Regenerate.
+   */
   protected bridgeForm(id: string | null): ConfigUISchema {
-    const inst = id === null ? undefined : this.bridges.get(id)
-    let qr = ''
-    try {
-      qr = inst?.bridgeHost.accessory?.setupURI() ?? ''
-    } catch (err) {
-      this.ctx.logger.debug('export-hap: bridge setupURI failed', {
-        meta: { instanceId: id, error: errMsg(err) },
-      })
-    }
     return this.schema({
       sections: [
         {
           id: 'bridge',
           title: 'HomeKit bridge',
           description:
-            'One HomeKit bridge carries every exported device that is not a camera (switches, sensors, locks, alarm panels); each camera is published as its own accessory with the same setup code. In iOS Home tap + → Add Accessory and enter the setup code.',
+            'One HomeKit bridge carries every exported device that is not a camera (switches, sensors, locks, alarm panels); each camera is published as its own accessory with the same setup code.',
           fields: [
-            ...(inst === undefined
-              ? []
-              : [
-                  {
-                    type: 'info' as const,
-                    key: 'setupCode',
-                    label: 'Setup code',
-                    content: inst.pincode,
-                  },
-                  ...(qr === ''
-                    ? []
-                    : [
-                        {
-                          type: 'qr-code' as const,
-                          key: 'setupQr',
-                          label: 'Pairing QR',
-                          caption: 'Scan with the iOS Camera app.',
-                          value: qr,
-                          size: 192,
-                        },
-                      ]),
-                ]),
             ...(id === null
               ? []
               : [
@@ -1153,23 +1125,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   // ── Export setup block ──────────────────────────────────────────
 
   /**
-   * Build the generic `device-export` `setup` block surfaced via
-   * `getStatus` and rendered by the shared `DeviceExportPanel`: the
-   * `X-HM://…` setup URI as a scannable QR, the 8-digit setup code as
-   * a copyable field, and a short pairing instruction. Returns `null`
-   * until the bridge has booted and produced both values.
+   * Build the generic `device-export` `setup` block surfaced via `getStatus` and rendered by the
+   * shared `DeviceExportPanel`: the BRIDGE's own `X-HM://…` pairing QR (it carries every non-camera
+   * device) and the setup code as a copyable field, with a note on cameras. This is the only place
+   * the edit dialog shows either. Returns `null` until the bridge has a setup code.
    */
   private buildSetupBlock(inst: BridgeInstance): ExportSetup | null {
     const setupCode = inst.pincode
     if (!setupCode) return null
-    const qr = firstExposedAccessorySetupUri(inst.exposed, this.ctx.logger)
+    const qr = bridgeSetupUri(inst.bridgeHost, this.ctx.logger)
     return {
       ...(qr !== undefined ? { qr } : {}),
-      fields: [{ label: 'Setup code (all cameras)', value: setupCode }],
-      note:
-        qr !== undefined
-          ? 'Scan the QR with the iOS Camera app to pair the first exposed camera. Add additional cameras from iOS Home → + → Add Accessory; the setup code above applies to all of them.'
-          : 'Each exposed camera is published as its OWN HomeKit accessory (cameras cannot be bridged). In the iOS Home app, tap + → Add Accessory: each exposed camera appears separately by name; add each one and enter this same setup code.',
+      fields: [{ label: 'Setup code', value: setupCode }],
+      note: 'The QR pairs the bridge, which carries every exported device that is not a camera. HomeKit does not allow a camera on a bridge: each exported camera is published as its own accessory. Add each one in iOS Home → + → Add Accessory, by name, and enter the same setup code.',
     }
   }
 

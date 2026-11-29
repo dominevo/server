@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HomeKit bridge dialog: one pairing QR (the bridge's, not the first camera's) and a clearly visible setup code, with a note that each camera is added separately in Home.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

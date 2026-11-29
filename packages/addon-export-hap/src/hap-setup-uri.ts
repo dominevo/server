@@ -1,42 +1,24 @@
 import type { IScopedLogger } from '@dominevo/types'
-import type { Mapper } from './mappers/types.js'
+import type { BridgeHost } from './bridge-host.js'
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
 /**
- * Surface the `X-HM://…` pairing URI of the first standalone accessory
- * the addon currently has published.
+ * The `X-HM://…` pairing URI of the BRIDGE accessory, the one that carries every non-camera device.
  *
- * Each HomeKit accessory carries its own URI even though the pincode is
- * shared across every accessory the addon publishes — the URI bakes in
- * per-accessory category + setupID bits. The `device-export` cap status
- * panel renders ONE QR; that QR pairs the first exposed camera and the
- * operator adds the rest from iOS Home → + → Add Accessory with the
- * same pincode.
- *
- * Returns `undefined` when no accessory has been exposed yet (the panel
- * then renders the pincode + a note alone) or when `setupURI()` throws
- * (rare — only meaningful after `publishStandalone` has loaded the
- * accessory's identity). Failures log at debug; the panel never crashes
- * on a missing QR.
+ * `undefined` while the bridge is not published (it is lazy: nothing routed onto it yet) or when
+ * `setupURI()` throws. Failures log at debug; the setup block then shows the code and the note
+ * without a QR.
  */
-export function firstExposedAccessorySetupUri(
-  exposed: ReadonlyMap<string, Mapper>,
-  logger: IScopedLogger,
-): string | undefined {
-  for (const mapper of exposed.values()) {
-    const first = mapper.accessories[0]
-    if (!first) continue
-    try {
-      return first.setupURI()
-    } catch (err) {
-      logger.debug('export-hap: setupURI failed on first exposed accessory', {
-        meta: { error: errMsg(err) },
-      })
-      return undefined
-    }
+export function bridgeSetupUri(host: BridgeHost, logger: IScopedLogger): string | undefined {
+  const accessory = host.accessory
+  if (accessory === null) return undefined
+  try {
+    return accessory.setupURI()
+  } catch (err) {
+    logger.debug('export-hap: bridge setupURI failed', { meta: { error: errMsg(err) } })
+    return undefined
   }
-  return undefined
 }
