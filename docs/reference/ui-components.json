@@ -1399,7 +1399,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
-      "summary": "A range of `span` degrees on the current centre, shifted to fit the bounds."
+      "summary": "A range of `span` degrees on the current centre, shifted to fit the bounds; the range itself when none fits."
     },
     {
       "name": "applySuggestion",
@@ -11908,6 +11908,13 @@
       "summary": "True when both ends sit equally around zero."
     },
     {
+      "name": "isValidRange",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "A range the device would accept: inside the bounds and at least minSpan wide."
+    },
+    {
       "name": "isValueField",
       "kind": "function",
       "area": "composites",
@@ -13416,7 +13423,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
-      "summary": "Moves one handle to `target`. Asymmetric: the other end stays. Symmetric: the centre stays and both ends follow. A span below minSpan is refused by stopping the handle where the span would reach it."
+      "summary": "Moves one handle toward `target`. Asymmetric: the other end stays. Symmetric: both ends follow around the centre, snapped to the grid (an off-grid centre moves to the nearest half step, the nearest centre on which bot…"
     },
     {
       "name": "moveRangeHandle",

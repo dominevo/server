@@ -265,6 +265,28 @@ describe('fan card', () => {
     expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
   })
 
+  it('hands the cap minSpan to the arc and sends one command per gesture', () => {
+    const base = fan('fan-axes')
+    const horizontal = base.axes?.horizontal
+    if (horizontal === null || horizontal === undefined) throw new Error('fixture has no axis')
+    const model = {
+      ...base,
+      axes: {
+        horizontal: { ...horizontal, minSpan: 40 },
+        vertical: base.axes?.vertical ?? null,
+      },
+    }
+    const actions = fanActions()
+    render(<FanCard model={model} actions={actions} />)
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal'))
+    expect(screen.getByText('The narrowest span you can set is 40°.')).toBeTruthy()
+    // 30° is below the cap's minSpan, so the arc does not offer it.
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-arc-preset-30')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-arc-preset-60'))
+    expect(actions.onAxis).toHaveBeenCalledTimes(1)
+    expect(actions.onAxis).toHaveBeenCalledWith('horizontal', { sweepFrom: -30, sweepTo: 30 })
+  })
+
   it('toggles plain oscillation on a fan without axes', () => {
     const actions = fanActions()
     render(<FanCard model={fan('fan-tower')} actions={actions} />)
@@ -297,6 +319,7 @@ describe('fan model', () => {
         oscillating: true,
         sweepFrom: -45,
         sweepTo: 45,
+        minSpan: 30,
       }),
       vertical: null,
     },
@@ -312,6 +335,7 @@ describe('fan model', () => {
     })
     expect(model.oscillating).toBeNull()
     expect(model.axes?.horizontal?.sweepFrom).toBe(-45)
+    expect(model.axes?.horizontal?.minSpan).toBe(30)
     expect(model.axes?.vertical).toBeNull()
     expect(model.presets.map((p) => p.id)).toEqual(['device:normal', 'device:natural', 'saved:p1'])
     expect(model.preset).toBe('device:natural')

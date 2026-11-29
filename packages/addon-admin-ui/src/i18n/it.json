@@ -10767,8 +10767,6 @@
         "horizontal": "Orizzontale",
         "vertical": "Verticale",
         "fixedAt": "fisso {{angle}}",
-        "from": "Da",
-        "to": "A",
         "fixed": "Fisso",
         "oscillates": "oscilla",
         "oscillates3d": "oscilla 3D",

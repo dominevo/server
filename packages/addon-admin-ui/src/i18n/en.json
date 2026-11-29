@@ -10745,8 +10745,6 @@
         "horizontal": "Horizontal",
         "vertical": "Vertical",
         "fixedAt": "fixed {{angle}}",
-        "from": "From",
-        "to": "To",
         "fixed": "Fixed",
         "oscillates": "oscillates",
         "oscillates3d": "oscillates 3D",

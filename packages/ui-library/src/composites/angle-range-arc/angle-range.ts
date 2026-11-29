@@ -26,21 +26,38 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 const stepOf = (bounds: AngleBounds): number => (bounds.step > 0 ? bounds.step : 1)
 const spanFloor = (bounds: AngleBounds): number => bounds.minSpan ?? 0
 
+/** How many whole steps fit between min and max. */
+const stepCount = (bounds: AngleBounds): number =>
+  Math.max(0, Math.floor((bounds.max - bounds.min) / stepOf(bounds) + EPSILON))
+
+/** The last grid point inside the bounds: below max when the step does not divide the range. */
+const gridMax = (bounds: AngleBounds): number => bounds.min + stepCount(bounds) * stepOf(bounds)
+
 /** A value on the step grid anchored at `min`, inside the bounds. */
 export function snapAngle(value: number, bounds: AngleBounds): number {
   const step = stepOf(bounds)
-  const snapped = bounds.min + Math.round((value - bounds.min) / step) * step
-  return clamp(snapped, bounds.min, bounds.max)
+  const index = clamp(Math.round((value - bounds.min) / step), 0, stepCount(bounds))
+  return bounds.min + index * step
 }
 
-/** The smallest multiple of the step that is at least `v`. */
-const ceilStep = (v: number, step: number): number => Math.ceil(v / step - EPSILON) * step
-const floorStep = (v: number, step: number): number => Math.floor(v / step + EPSILON) * step
+/** A range the device would accept: inside the bounds and at least minSpan wide. */
+export function isValidRange(range: AngleRange, bounds: AngleBounds): boolean {
+  return (
+    range.from >= bounds.min - EPSILON &&
+    range.to <= bounds.max + EPSILON &&
+    range.to - range.from >= spanFloor(bounds) - EPSILON
+  )
+}
+
+const parityOf = (n: number): number => ((n % 2) + 2) % 2
 
 /**
- * Moves one handle to `target`. Asymmetric: the other end stays. Symmetric:
- * the centre stays and both ends follow. A span below minSpan is refused by
- * stopping the handle where the span would reach it.
+ * Moves one handle toward `target`. Asymmetric: the other end stays.
+ * Symmetric: both ends follow around the centre, snapped to the grid (an
+ * off-grid centre moves to the nearest half step, the nearest centre on which
+ * both ends can sit on the grid). Every exit returns a valid range or the
+ * range it was given, unchanged: a move that cannot be valid is refused, never
+ * clamped into an invalid one.
  */
 export function moveHandle(
   range: AngleRange,
@@ -51,22 +68,34 @@ export function moveHandle(
 ): AngleRange {
   const step = stepOf(bounds)
   const floor = spanFloor(bounds)
+  const keep = (next: AngleRange): AngleRange => (isValidRange(next, bounds) ? next : range)
   if (symmetric) {
-    const centre = (range.from + range.to) / 2
-    const room = floorStep(Math.min(centre - bounds.min, bounds.max - centre), step)
-    const half = clamp(
-      Math.round(Math.abs(target - centre) / step) * step,
-      ceilStep(floor / 2, step),
-      room,
+    const steps = stepCount(bounds)
+    const halfSteps = clamp(
+      Math.round(((range.from + range.to) / 2 - bounds.min) / (step / 2)),
+      0,
+      2 * steps,
     )
-    return { from: centre - half, to: centre + half }
+    const centre = bounds.min + (halfSteps * step) / 2
+    const parity = parityOf(halfSteps)
+    const smallest = Math.ceil(floor / step - EPSILON)
+    const lowest = smallest + parityOf(smallest - halfSteps)
+    const largest = Math.min(halfSteps, 2 * steps - halfSteps)
+    const highest = largest - parityOf(largest - halfSteps)
+    if (lowest > highest) return range
+    const wanted = (2 * Math.abs(target - centre)) / step
+    const n = clamp(Math.round((wanted - parity) / 2) * 2 + parity, lowest, highest)
+    return keep({
+      from: bounds.min + ((halfSteps - n) / 2) * step,
+      to: bounds.min + ((halfSteps + n) / 2) * step,
+    })
   }
   if (handle === 'from') {
-    const limit = range.to - ceilStep(floor, step)
-    return { from: Math.min(snapAngle(target, bounds), limit), to: range.to }
+    const limit = bounds.min + Math.floor((range.to - floor - bounds.min) / step + EPSILON) * step
+    return keep({ from: Math.min(snapAngle(target, bounds), limit), to: range.to })
   }
-  const limit = range.from + ceilStep(floor, step)
-  return { from: range.from, to: Math.max(snapAngle(target, bounds), limit) }
+  const limit = bounds.min + Math.ceil((range.from + floor - bounds.min) / step - EPSILON) * step
+  return keep({ from: range.from, to: Math.max(snapAngle(target, bounds), limit) })
 }
 
 /** True when both ends sit equally around zero. */
@@ -76,16 +105,21 @@ export function isSymmetric(range: AngleRange): boolean {
 
 /** The quick-set spans the bounds and step allow. */
 export function presetSpans(bounds: AngleBounds): readonly number[] {
-  const width = bounds.max - bounds.min
+  const width = gridMax(bounds) - bounds.min
   const step = stepOf(bounds)
-  return PRESET_CANDIDATES.filter((s) => s >= spanFloor(bounds) && s <= width && s % step === 0)
+  return PRESET_CANDIDATES.filter(
+    (s) => s >= spanFloor(bounds) && s <= width + EPSILON && s % step === 0,
+  )
 }
 
-/** A range of `span` degrees on the current centre, shifted to fit the bounds. */
+/** A range of `span` degrees on the current centre, shifted to fit the bounds; the range itself when none fits. */
 export function applyPreset(range: AngleRange, span: number, bounds: AngleBounds): AngleRange {
+  const highest = gridMax(bounds) - span
+  if (highest < bounds.min - EPSILON) return range
   const centre = (range.from + range.to) / 2
-  const from = clamp(snapAngle(centre - span / 2, bounds), bounds.min, bounds.max - span)
-  return { from, to: from + span }
+  const from = clamp(snapAngle(centre - span / 2, bounds), bounds.min, highest)
+  const next = { from, to: from + span }
+  return isValidRange(next, bounds) ? next : range
 }
 
 /** The drawn scale: one degree of value is this many degrees of arc. */
