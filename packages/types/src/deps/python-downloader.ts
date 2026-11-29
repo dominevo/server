@@ -63,7 +63,10 @@ const PYTHON_SHA256: Readonly<Record<string, string>> = {
 function pythonTarget(platform: string, arch: string): string {
   switch (platform) {
     case 'linux': {
-      const archMap: Record<string, string> = { x64: 'x86_64', arm64: 'aarch64' }
+      const archMap: Record<string, string> = {
+        x64: 'x86_64',
+        arm64: 'aarch64',
+      }
       const a = archMap[arch]
       if (!a) throw new Error(`Unsupported Linux architecture for Python: ${arch}`)
       return `linux-${a}`
@@ -113,15 +116,22 @@ export async function ensurePython(dataDir: string, logger: IScopedLogger): Prom
 
   // 1. Already downloaded
   if (existsSync(pythonBin)) {
-    if (process.platform === 'darwin') {
-      healPortablePython(pythonDir, archFlagFor(process.arch), logger)
+    // Windows has no script shebangs to repair; every unix rewrites them.
+    if (process.platform !== 'win32') {
+      healPortablePython(
+        pythonDir,
+        process.platform === 'darwin' ? archFlagFor(process.arch) : null,
+        logger,
+      )
     }
     logger.debug('Portable Python found', { meta: { pythonBin } })
     return pythonBin
   }
 
   // 2. Download portable python (no system PATH fallback — by design)
-  logger.info('Downloading portable Python (headless)', { meta: { version: PYTHON_VERSION } })
+  logger.info('Downloading portable Python (headless)', {
+    meta: { version: PYTHON_VERSION },
+  })
 
   const depsDir = join(dataDir, 'deps')
   mkdirSync(depsDir, { recursive: true })
@@ -222,7 +232,9 @@ export async function ensurePython(dataDir: string, logger: IScopedLogger): Prom
     healPortablePython(pythonDir, archFlag, logger)
   }
 
-  logger.info('Portable Python installed', { meta: { version: PYTHON_VERSION, pythonBin } })
+  logger.info('Portable Python installed', {
+    meta: { version: PYTHON_VERSION, pythonBin },
+  })
   return pythonBin
 }
 
@@ -244,7 +256,9 @@ export async function installPythonPackages(
     })
     logger.info('Python packages installed successfully')
   } catch (err) {
-    logger.error('Failed to install Python packages', { meta: { error: errMsg(err) } })
+    logger.error('Failed to install Python packages', {
+      meta: { error: errMsg(err) },
+    })
     throw err
   }
 }
@@ -313,7 +327,9 @@ export async function installPythonRequirements(
   )
 
   if (conflicting.length === 0 && existsSync(markerPath)) {
-    logger.debug('Python requirements already installed', { meta: { requirementsFile, hash } })
+    logger.debug('Python requirements already installed', {
+      meta: { requirementsFile, hash },
+    })
     return
   }
 
@@ -335,7 +351,9 @@ export async function installPythonRequirements(
     }
   }
 
-  logger.info('Installing Python requirements', { meta: { requirementsFile, hash } })
+  logger.info('Installing Python requirements', {
+    meta: { requirementsFile, hash },
+  })
   try {
     execFileSync(
       pythonPath,
@@ -363,5 +381,7 @@ export async function installPythonRequirements(
 
   mkdirSync(markerDir, { recursive: true })
   writeFileSync(markerPath, `${requirementsFile}\n${new Date().toISOString()}\n`)
-  logger.info('Python requirements installed', { meta: { requirementsFile, hash } })
+  logger.info('Python requirements installed', {
+    meta: { requirementsFile, hash },
+  })
 }

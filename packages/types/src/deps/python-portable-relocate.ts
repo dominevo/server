@@ -116,26 +116,29 @@ function readProbe(path: string): Buffer {
 }
 
 /**
- * Brings the install in `pythonDir` up to date: the arch stubs are the
- * relative form, and no regular script in `bin/` names an interpreter under
+ * Brings the install in `pythonDir` up to date: the arch stubs (macOS, `archFlag`
+ * non-null) are the relative form, and no regular script in `bin/` names an interpreter under
  * another directory. Bounded to `bin/`, to the first two lines, to text files.
  * Never throws; returns how many files it rewrote.
  */
 export function healPortablePython(
   pythonDir: string,
-  archFlag: ArchFlag,
+  archFlag: ArchFlag | null,
   logger: IScopedLogger,
 ): number {
   const binDir = join(pythonDir, 'bin')
   let healed = 0
   try {
-    if (!existsSync(join(binDir, REAL_PYTHON_NAME))) return 0
-    const stub = renderArchStub(archFlag)
-    for (const name of ['python3', 'python']) {
+    // The arch stubs exist on macOS only (`archFlag` null elsewhere); the
+    // script headers are absolute on every unix, so they are always checked.
+    const stub = archFlag === null ? null : renderArchStub(archFlag)
+    const stubNames =
+      stub !== null && existsSync(join(binDir, REAL_PYTHON_NAME)) ? ['python3', 'python'] : []
+    for (const name of stubNames) {
       const path = join(binDir, name)
       if (!isRegularFile(path)) continue
       const text = readFileSync(path, 'utf8')
-      if (text === stub || !text.startsWith('#!/bin/sh\n')) continue
+      if (stub === null || text === stub || !text.startsWith('#!/bin/sh\n')) continue
       if (!text.includes('/usr/bin/arch')) continue
       writeFileAtomic(path, stub, 0o755)
       healed += 1

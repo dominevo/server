@@ -84,6 +84,17 @@ describe('healPortablePython', () => {
     expect(readFileSync(join(binDir, 'f2py'), 'utf8').split('\n')[0]).toBe(`#!${binDir}/python3`)
   })
 
+  it('repairs pip scripts of a Linux install that has no python3.real (moved data dir)', () => {
+    rmSync(join(binDir, 'python3.real'))
+    writeFileSync(join(binDir, 'python3'), 'BINARY')
+    writeFileSync(join(binDir, 'pip3'), `#!/opt/camstack/deps/python/bin/python3\nimport sys\n`)
+    const logger = makeLogger()
+    expect(healPortablePython(pythonDir, null, logger)).toBe(1)
+    expect(readFileSync(join(binDir, 'pip3'), 'utf8').split('\n')[0]).toBe(`#!${binDir}/python3`)
+    expect(readFileSync(join(binDir, 'python3'), 'utf8')).toBe('BINARY')
+    expect(logger.info).toHaveBeenCalled()
+  })
+
   it('leaves a correct install untouched (no write)', () => {
     writeFileSync(join(binDir, 'python3'), renderArchStub('-arm64'))
     writeFileSync(
@@ -131,8 +142,12 @@ describe.skipIf(process.platform !== 'darwin' || !existsSync('/usr/bin/arch'))(
       try {
         const bin = join(root, 'with space', 'bin')
         mkdirSync(bin, { recursive: true })
-        writeFileSync(join(bin, 'python3.real'), '#!/bin/sh\necho REAL-OK\n', { mode: 0o755 })
-        writeFileSync(join(bin, 'python3'), renderArchStub('-arm64'), { mode: 0o755 })
+        writeFileSync(join(bin, 'python3.real'), '#!/bin/sh\necho REAL-OK\n', {
+          mode: 0o755,
+        })
+        writeFileSync(join(bin, 'python3'), renderArchStub('-arm64'), {
+          mode: 0o755,
+        })
         symlinkSync(join(bin, 'python3'), join(root, 'link'))
         const run = (cmd: string) => execFileSync(cmd, [], { encoding: 'utf8' }).trim()
         expect(run(join(bin, 'python3'))).toBe('REAL-OK')
