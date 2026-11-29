@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-11-29
+
 ### Changed
 
 - hub-main's memory reclaim now backs off to its steady-state interval when it keeps running at the floor, instead of freezing the loop every two minutes

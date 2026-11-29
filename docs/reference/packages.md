@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.12 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.13 | the update itself | — |
 
 ## Framework (4)
 
@@ -22,10 +22,10 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/develop` | `packages/develop` | 0.1.1 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
+| `@dominevo/develop` | `packages/develop` | 0.1.2 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
 | `@dominevo/sdk` | `packages/sdk` | 0.1.1 | `@dominevo/server` closure | — |
-| `@dominevo/types` | `packages/types` | 0.1.8 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
-| `@dominevo/ui-library` | `packages/ui-library` | 0.1.3 | `@dominevo/server` closure | — |
+| `@dominevo/types` | `packages/types` | 0.1.9 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
+| `@dominevo/ui-library` | `packages/ui-library` | 0.1.4 | `@dominevo/server` closure | — |
 
 ## Addons (53)
 
@@ -33,8 +33,8 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.12 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
-| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.3 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.13 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.4 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.1 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.2 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.1 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
@@ -51,7 +51,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-notifiers` | `packages/addon-notifiers` | 0.1.1 | addons dir (image-seeded) | System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik). |
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.1 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.1 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
-| `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.3 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
+| `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.4 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
 | `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.2 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
 | `@dominevo/addon-provider-amcrest` | `packages/addon-provider-amcrest` | 0.1.1 | addons dir | Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config) |
 | `@dominevo/addon-provider-bosch` | `packages/addon-provider-bosch` | 0.1.1 | addons dir | Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold) |
