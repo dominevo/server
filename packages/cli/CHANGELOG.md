@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The update check is now keyed by package name, so a cache left by another product no longer prints a bogus 'Update available' banner.
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed

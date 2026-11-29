@@ -21,6 +21,8 @@ const REGISTRY_BASE = 'https://registry.npmjs.org'
 const FETCH_TIMEOUT_MS = 2_500
 
 interface CacheShape {
+  /** The package this entry was recorded for; an entry for another one is ignored. */
+  readonly pkg: string
   /** Last time we hit the registry (ms epoch). */
   readonly lastCheckAt: number
   /** The version we observed on last successful check. */
@@ -29,14 +31,18 @@ interface CacheShape {
   readonly lastNotifiedVersion: string | null
 }
 
-function readCache(): CacheShape | null {
+function readCache(pkgName: string): CacheShape | null {
   try {
     if (!fs.existsSync(CACHE_FILE)) return null
     const parsed: unknown = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'))
     if (!parsed || typeof parsed !== 'object') return null
     const c = parsed as Partial<CacheShape>
     if (typeof c.lastCheckAt !== 'number') return null
+    // A cache migrated from another product (or written before entries were
+    // keyed) carries that package's version: never show it, refetch instead.
+    if (c.pkg !== pkgName) return null
     return {
+      pkg: pkgName,
       lastCheckAt: c.lastCheckAt,
       latestVersion: typeof c.latestVersion === 'string' ? c.latestVersion : null,
       lastNotifiedVersion: typeof c.lastNotifiedVersion === 'string' ? c.lastNotifiedVersion : null,
@@ -116,7 +122,7 @@ export function maybeNotifyUpdate(pkgName: string, currentVersion: string): void
   // Skip in non-TTY contexts (CI/scripted runs) — keeps logs clean.
   if (!process.stdout.isTTY) return
 
-  const cache = readCache()
+  const cache = readCache(pkgName)
   const now = Date.now()
 
   // Show banner immediately if we already know about a newer version
@@ -137,6 +143,7 @@ export function maybeNotifyUpdate(pkgName: string, currentVersion: string): void
       .then((latest) => {
         if (!latest) return
         writeCache({
+          pkg: pkgName,
           lastCheckAt: Date.now(),
           latestVersion: latest,
           lastNotifiedVersion: cache?.lastNotifiedVersion ?? null,
