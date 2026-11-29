@@ -146,10 +146,21 @@ export class CertRejectionMemory {
     this.rejection = null
   }
 
-  /** The outcome of a probe that failed at the transport level. */
+  /**
+   * The outcome of a probe that failed at the transport level. While a refusal
+   * is held, ONLY the signature of a cached refusal (`ERR_FAILED`, the
+   * `ERR_CERT_*` family) counts as `cert-rejected`; a network error (refused,
+   * unresolved, timed out, no route) is the hub being unreachable and keeps
+   * the held refusal for when it is back.
+   */
   probeFailure(
     detail: string,
   ): { kind: 'cert-rejected' } | { kind: 'unreachable'; detail: string } {
-    return this.rejection !== null ? { kind: 'cert-rejected' } : { kind: 'unreachable', detail }
+    if (this.rejection !== null && CACHED_REFUSAL_SIGNATURE.test(detail)) {
+      return { kind: 'cert-rejected' }
+    }
+    return { kind: 'unreachable', detail }
   }
 }
+
+const CACHED_REFUSAL_SIGNATURE = /\bERR_FAILED\b|\bERR_CERT_/

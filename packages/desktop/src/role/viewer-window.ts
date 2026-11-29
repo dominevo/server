@@ -146,10 +146,13 @@ export class ViewerWindowController {
   /**
    * Pin the root this hub just presented, then try again.
    *
-   * `trustedPartitions` is cleared so the verify proc runs FRESH — without that
-   * the session would keep answering from the decision it had already made and
-   * the operator's click would appear to do nothing. The reload is what proves
-   * it worked: either the UI loads, or the same page comes back with a reason.
+   * The pin is read fresh by the verify proc on every verification, so storing
+   * it is enough for the policy. Chromium, however, keeps the refused
+   * certificate and its sockets per session; `closeAllConnections()` drops them
+   * and the verify proc is installed again, so the next request is verified
+   * against the new pin instead of answered from the old refusal. The re-probe
+   * runs after that and is what proves it worked: either the UI loads, or the
+   * same page comes back with a reason.
    */
   private acceptPresentedCertificate(): void {
     const rejection = this.rejections.current()
@@ -165,7 +168,6 @@ export class ViewerWindowController {
       `[viewer] operator pinned ${rejection.issuerFingerprint} for ${rejection.hostname}`,
     )
     this.rejections.clear()
-    this.trustedPartitions.clear()
     this.consecutiveFailures = 0
     // Chromium keeps the refused certificate (and its sockets) per session;
     // drop them so the next request is verified afresh against the new pin.
@@ -175,8 +177,9 @@ export class ViewerWindowController {
       reprobe()
       return
     }
-    session
-      .fromPartition(partitionForHub(hub.id))
+    const partitionSession = session.fromPartition(partitionForHub(hub.id))
+    this.installVerifyProc(partitionSession)
+    partitionSession
       .closeAllConnections()
       .catch((err: unknown) => {
         this.deps.log(`[viewer] closeAllConnections failed: ${errorText(err)}`)
@@ -268,6 +271,10 @@ export class ViewerWindowController {
     this.trustedPartitions.add(partition)
     const partitionSession = session.fromPartition(partition)
     this.deps.onSession(partitionSession)
+    this.installVerifyProc(partitionSession)
+  }
+
+  private installVerifyProc(partitionSession: Session): void {
     installCertificateTrust(partitionSession, {
       pinnedFingerprint: () => this.deps.hub()?.pinnedIssuerFingerprint ?? null,
       onDecision: (decision, hostname, verificationResult) => {
