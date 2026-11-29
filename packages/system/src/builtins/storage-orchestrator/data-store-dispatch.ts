@@ -14,7 +14,7 @@
  * booting a `BaseAddon` — the same reason `provider-discovery.ts` exists.
  */
 import type { IDataStoreProvider, ISettingsStoreProvider } from '@dominevo/types'
-import { callerOf, measureAnswer, type SettingsQueryCensus } from './settings-query-census.js'
+import { callerOf, type SettingsQueryCensus } from './settings-query-census.js'
 
 /** How the dispatcher reaches the registered engines, read per call. */
 export type GetDataStoreEngines = () => readonly IDataStoreProvider[]
@@ -98,7 +98,7 @@ export function createDataStoreDispatch(
         caller: callerOf(input),
         namespace: input.namespace,
         collection: input.collection,
-        answerBytes: measureAnswer(answer),
+        answer,
       })
       return answer
     },

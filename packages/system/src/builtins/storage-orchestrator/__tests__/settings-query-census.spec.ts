@@ -15,54 +15,47 @@ import {
   SETTINGS_QUERY_UNKNOWN_CALLER,
 } from '../settings-query-census.js'
 
+const rowsOf = (n: number): readonly object[] => Array.from({ length: n }, () => ({ k: 'v' }))
+
 describe('settings query census aggregation', () => {
-  it('keys by caller, namespace and collection and ranks by answer bytes', () => {
+  it('keys by caller, namespace and collection, counts rows, ranks by estimated bytes', () => {
     const census = createSettingsQueryCensus()
     census.record({
       caller: 'a',
       namespace: 'ns',
       collection: 'c1',
-      answerBytes: 100,
+      answer: rowsOf(2),
     })
     census.record({
       caller: 'a',
       namespace: 'ns',
       collection: 'c1',
-      answerBytes: 50,
+      answer: rowsOf(3),
     })
     census.record({
       caller: 'b',
       namespace: 'ns',
       collection: 'c1',
-      answerBytes: 400,
+      answer: rowsOf(40),
     })
     census.record({
       caller: undefined,
       namespace: undefined,
       collection: 'c2',
-      answerBytes: 10,
+      answer: [],
     })
     const window = census.drain(2)
     expect(window.totalCalls).toBe(4)
-    expect(window.totalBytes).toBe(560)
     expect(window.keys).toBe(3)
     expect(window.top).toHaveLength(2)
-    expect(window.top[0]).toMatchObject({
-      caller: 'b',
-      calls: 1,
-      answerBytes: 400,
-    })
-    expect(window.top[1]).toMatchObject({
-      caller: 'a',
-      calls: 2,
-      answerBytes: 150,
-    })
+    expect(window.top[0]).toMatchObject({ caller: 'b', calls: 1, rows: 40 })
+    expect(window.top[1]).toMatchObject({ caller: 'a', calls: 2, rows: 5 })
     const all = createSettingsQueryCensus()
     all.record({
       caller: undefined,
       namespace: undefined,
       collection: 'c2',
-      answerBytes: 1,
+      answer: [],
     })
     expect(all.drain(5).top[0]).toMatchObject({
       caller: SETTINGS_QUERY_UNKNOWN_CALLER,
@@ -70,14 +63,47 @@ describe('settings query census aggregation', () => {
     })
   })
 
-  it('a window starts empty after a drain', () => {
+  it('serialises only 1 call in 16 per key, the first always, and estimates the rest', () => {
     const census = createSettingsQueryCensus()
+    const answer = rowsOf(1)
+    const one = JSON.stringify(answer).length
+    // Anything that serialises more than the sample would show in `sampled`.
+    for (let i = 0; i < 33; i += 1) {
+      census.record({ caller: 'a', namespace: 'n', collection: 'c', answer })
+    }
+    const row = census.drain(1).top[0]
+    expect(row?.calls).toBe(33)
+    expect(row?.sampled).toBe(3) // calls 1, 17 and 33
+    expect(row?.answerBytes).toBe(one * 33)
+    expect(row?.rows).toBe(33)
+  })
+
+  it('a non-array answer has no row count and a failed measurement is null, never 0', () => {
+    const census = createSettingsQueryCensus()
+    const cyclic: Record<string, unknown> = {}
+    cyclic['self'] = cyclic
     census.record({
       caller: 'a',
       namespace: 'n',
       collection: 'c',
-      answerBytes: 5,
+      answer: cyclic,
     })
+    const window = census.drain(5)
+    expect(window.top[0]).toMatchObject({
+      calls: 1,
+      rows: 0,
+      rowsUnmeasured: 1,
+      sampled: 0,
+      answerBytes: null,
+    })
+    expect(formatSettingsQueryWindow(window)).toContain('sampled estimate')
+    expect(formatSettingsQueryWindow(window)).toContain('~n/a')
+    expect(measureAnswer(cyclic)).toBeNull()
+  })
+
+  it('a window starts empty after a drain', () => {
+    const census = createSettingsQueryCensus()
+    census.record({ caller: 'a', namespace: 'n', collection: 'c', answer: [] })
     census.drain(5)
     const next = census.drain(5)
     expect(next.totalCalls).toBe(0)
@@ -91,7 +117,7 @@ describe('settings query census aggregation', () => {
         caller: `c${i}`,
         namespace: 'n',
         collection: 'x',
-        answerBytes: 10,
+        answer: [],
       })
     }
     // A key already kept keeps its own slot after the cap is reached.
@@ -99,36 +125,15 @@ describe('settings query census aggregation', () => {
       caller: 'c0',
       namespace: 'n',
       collection: 'x',
-      answerBytes: 10,
+      answer: [],
     })
     const window = census.drain(10)
     expect(window.keys).toBe(3)
     expect(window.top).toHaveLength(3)
     expect(window.overflowCalls).toBe(7)
     expect(window.totalCalls).toBe(11)
-    expect(window.totalBytes).toBe(110)
     expect(window.top.some((r) => r.caller === SETTINGS_QUERY_OVERFLOW)).toBe(false)
     expect(window.top.find((r) => r.caller === 'c0')?.calls).toBe(2)
-  })
-
-  it('an unmeasurable answer is counted as unmeasured, never as zero bytes', () => {
-    const census = createSettingsQueryCensus()
-    census.record({
-      caller: 'a',
-      namespace: 'n',
-      collection: 'c',
-      answerBytes: null,
-    })
-    const window = census.drain(5)
-    expect(window.top[0]).toMatchObject({
-      calls: 1,
-      answerBytes: 0,
-      unmeasured: 1,
-    })
-    expect(formatSettingsQueryWindow(window)).toContain('1 unmeasured')
-    const cyclic: Record<string, unknown> = {}
-    cyclic['self'] = cyclic
-    expect(measureAnswer(cyclic)).toBeNull()
   })
 })
 
@@ -185,5 +190,6 @@ describe('the dispatcher feeds the census and leaves the answer alone', () => {
       calls: 1,
     })
     expect(row?.answerBytes).toBe(JSON.stringify(answer).length)
+    expect(row?.rows).toBe(0)
   })
 })
