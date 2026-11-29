@@ -1,0 +1,137 @@
+name: Viewer Pin
+
+# The single entry for a viewer release reaching the hub. The viewer repo
+# (dominevo/viewer, the `camstack/` submodule) sends `repository_dispatch`
+# `viewer-released` with client_payload { tag, version, sha } once its own CI
+# has shipped (OTA or native beta). This workflow moves the submodule pin to
+# that tag, rebuilds the web bundle the orchestrator serves, records a changelog
+# line, pushes to main and dispatches Publish Packages with scope=forced for the
+# orchestrator only. Idempotent: a pin already at the tag exits green.
+
+on:
+  repository_dispatch:
+    types: [viewer-released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Viewer tag to pin (ota-1.2.3 or beta-1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: viewer-pin
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24"
+  ORCHESTRATOR: packages/addon-pipeline-orchestrator
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main with the viewer submodule
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve the tag and move the pin
+        id: pin
+        env:
+          TAG: ${{ github.event.client_payload.tag || github.event.inputs.tag }}
+          PAYLOAD_SHA: ${{ github.event.client_payload.sha }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            ota-[0-9]*|beta-[0-9]*) ;;
+            *) echo "::error::tag '$TAG' is not ota-<version> or beta-<version>"; exit 1 ;;
+          esac
+          VERSION="${TAG#*-}"
+          git -C camstack fetch --tags --force origin
+          if ! SHA=$(git -C camstack rev-parse --verify "refs/tags/${TAG}^{commit}" 2>/dev/null); then
+            echo "::error::tag $TAG does not exist in the viewer repository"; exit 1
+          fi
+          if [ -n "$PAYLOAD_SHA" ] && [ "$PAYLOAD_SHA" != "$SHA" ]; then
+            echo "::error::tag $TAG is $SHA but the dispatch announced $PAYLOAD_SHA"; exit 1
+          fi
+          CURRENT=$(git -C camstack rev-parse HEAD)
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "sha=$SHA"
+            echo "short=${SHA:0:7}"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$CURRENT" = "$SHA" ]; then
+            echo "::notice::the pin already equals $TAG ($SHA) - nothing to do"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -C camstack checkout --detach "$SHA"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: steps.pin.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # The web export needs no Expo or EAS token: `expo export --platform web`
+      # is a local bundle. `npm ci` runs the viewer's postinstall (patch-package).
+      - name: Build the web bundle for the orchestrator
+        if: steps.pin.outputs.changed == 'true'
+        working-directory: camstack
+        run: |
+          npm ci
+          npm run build:orchestrator
+
+      # changelog-add.ts imports only node built-ins, so tsx alone runs it; a
+      # root `npm ci` of the whole workspace is not needed for one line.
+      - name: Record the changelog line
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.pin.outputs.version }}
+        run: npx --yes tsx@4.22.4 scripts/changelog-add.ts @dominevo/addon-pipeline-orchestrator "The web viewer ships ${VERSION}." --type changed
+
+      - name: Commit and push the pin
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.pin.outputs.version }}
+          SHORT: ${{ steps.pin.outputs.short }}
+        run: |
+          set -euo pipefail
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add camstack "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/CHANGELOG.md"
+          git commit -m "chore: viewer v${VERSION} (${SHORT})"
+          for i in 1 2 3; do
+            git pull --rebase origin main || { git rebase --abort || true; }
+            if git push origin HEAD:main; then exit 0; fi
+            echo "push failed on attempt $i, retrying..."
+            sleep 3
+          done
+          echo "::error::could not push the pin after 3 attempts"
+          exit 1
+
+      - name: Publish the orchestrator only
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.pin.outputs.version }}
+          TAG: ${{ steps.pin.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh workflow run "Publish Packages" --ref main \
+            -f bump=patch -f scope=forced \
+            -f force_packages=@dominevo/addon-pipeline-orchestrator \
+            -f include_dependents=false
+          {
+            echo "### Viewer ${VERSION} pinned (${TAG})"
+            echo "Publish Packages (forced: orchestrator) dispatched: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/publish-packages.yml"
+          } >> "$GITHUB_STEP_SUMMARY"

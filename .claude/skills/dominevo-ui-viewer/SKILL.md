@@ -82,5 +82,5 @@ Search before building: `npm run ui:find -- "<need>"` in the viewer repo.
   Playwright measurement could drive the viewer's web build (`npm run web`
   in the viewer repo) with a fixture-backed hub client; not built yet — until
   then measure the web build by hand at ≈390 px and desktop.
-- Do NOT ship as part of a UI change: no `update:patch` (OTA), no store
+- Do NOT ship as part of a UI change: no `release:ota:*` (OTA), no store
   build, no `build:orchestrator` — shipping is the operator's call.

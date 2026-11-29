@@ -1393,6 +1393,19 @@ reachable as `npm run publish`) is a local escape hatch, not the route.
   entries under `## [<version>] - <date>` (an empty block becomes "Rebuilt against
   updated dependencies.") before `npm publish`, and the bump commit carries the
   files. The same guard runs in the on-demand Checks workflow.
+- **`forced`** publishes ONLY the packages named in `force_packages` — no
+  affected detection, no bundle cascade, no `@dominevo/server` closure cascade
+  (the server ships only when named). An empty `force_packages` fails the run.
+  The changelog gate sees just that set.
+- **Viewer releases.** One entry: the viewer's `release:ota:*` /
+  `release:native:*` tags it, the viewer CI ships it and sends
+  `repository_dispatch` `viewer-released` (`tag`, `version`, `sha`) →
+  `.github/workflows/viewer-pin.yml` moves the `camstack/` pin to the tag,
+  builds the web bundle into the orchestrator's `assets/viewer`, adds the
+  changelog line, pushes to `main` and dispatches Publish Packages with
+  `scope=forced` for `@dominevo/addon-pipeline-orchestrator` → the hub's
+  auto-updater or `addons.updatePackage` picks it up. Re-running with the same
+  tag is a no-op.
 - **`affected` (default)** publishes only packages whose own files changed — a
   change to `types` / `ui-library` republishes just that library, not its
   ~40 dependents.
@@ -1524,8 +1537,8 @@ once and is gone: it cost wall clock and moved no bytes.
 The Electron viewer shell is built in this same release, at the **product**
 version (D429), not at `@dominevo/server`'s version. It is a shell that loads
 `/viewer/dominevo/` from the hub at runtime, so a viewer app change never needs
-a new shell build — `ship-viewer.mjs` owns that path (OTA, the orchestrator's
-web bundle, the submodule pin). The viewer **app** stays on its own 1.0.x line
+a new shell build — the viewer release chain owns that path (OTA, the orchestrator's
+web bundle, the submodule pin; see Publishing, "Viewer releases"). The viewer **app** stays on its own 1.0.x line
 and is not tagged here. Splitting the shell onto a `viewer-v*` tag was tried
 and reverted: it moves ~232 MB, about 10%, and costs a second tag to remember.
 A shell still on 1.2.x will not auto-update onto 0.1.0; reinstall it once.

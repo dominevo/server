@@ -10,10 +10,10 @@ on:
         options: [patch, minor, major]
         default: patch
       scope:
-        description: "Which packages to publish"
+        description: "Which packages to publish. affected = changed since the last publish tag; all = every package; forced = ONLY the packages in force_packages (no detection, no bundle or server-closure cascade) — the viewer release uses it for the orchestrator."
         required: true
         type: choice
-        options: [affected, all]
+        options: [affected, all, forced]
         default: affected
       include_dependents:
         description: "Rarely needed. OFF (default) publishes only packages whose OWN files changed, plus @dominevo/server whenever one of them is in the server's dependency closure — which is how a framework change actually reaches a node. ON adds every package that DEPENDS on a changed lib: a dozen addons that pin nothing, declare @dominevo/* as '*', and gain nothing from the bump. Turn it ON only when a dependent's PUBLISHED tarball must change without its own files changing."
@@ -122,7 +122,14 @@ jobs:
           # Daemon-less. Do not `nx reset` here: that deletes the restored
           # `.nx` cache. Don't swallow stderr, so a real error shows.
           export NX_DAEMON=false
-          if [ "$SCOPE" = "all" ] || [ "${{ steps.base.outputs.found }}" = "false" ]; then
+          if [ "$SCOPE" = "forced" ]; then
+            if [ -z "$(echo "$FORCE" | tr -d ' ,')" ]; then
+              echo "::error::scope=forced publishes only force_packages, and force_packages is empty"
+              exit 1
+            fi
+            echo "mode=forced" >> $GITHUB_OUTPUT
+            PROJECTS='[]'
+          elif [ "$SCOPE" = "all" ] || [ "${{ steps.base.outputs.found }}" = "false" ]; then
             echo "mode=all" >> $GITHUB_OUTPUT
             PROJECTS=$(npx nx show projects --json)
           else
@@ -180,7 +187,7 @@ jobs:
           # de-duplicates. Private packages stay in the INPUT so a change to
           # one can still cascade; partitionPublishSet drops them from the
           # set that is bumped and published.
-          SCOPE_JSON=$(NX_PROJECTS="$PROJECTS" FORCE_LIST="$FORCE" node --input-type=module -e "
+          SCOPE_JSON=$(SCOPE_FORCED="$([ "$SCOPE" = forced ] && echo true || echo false)" NX_PROJECTS="$PROJECTS" FORCE_LIST="$FORCE" node --input-type=module -e "
             const fs = (await import('node:fs')).default, path = (await import('node:path')).default;
             const require = (await import('node:module')).createRequire(import.meta.url);
             const nxProjects = JSON.parse(process.env.NX_PROJECTS || '[]');
@@ -233,8 +240,11 @@ jobs:
             // scope=all (nx show projects) put server before types/sdk and
             // the closure gate waited on pins this loop had not reached
             // (2026-10-04 run 37223477606).
-            const { partitionPublishSet } = await import('./scripts/ci/publish-scope.mjs');
-            const part = partitionPublishSet([...resolved]);
+            const { partitionPublishSet, forcedPublishSet } = await import('./scripts/ci/publish-scope.mjs');
+            // scope=forced: exactly the named packages, no cascade.
+            const part = process.env.SCOPE_FORCED === 'true'
+              ? forcedPublishSet([...resolved])
+              : partitionPublishSet([...resolved]);
             console.log(JSON.stringify({
               packages: part.all.join(','),
               keep: part.keep.join(','),

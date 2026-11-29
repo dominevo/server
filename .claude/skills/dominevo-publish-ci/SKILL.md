@@ -49,7 +49,7 @@ Two ways a line goes missing unseen: a changelog hunk cherry-picked across a
 publish lands under the released version instead of `[Unreleased]` (read the
 head of the file; the gate now names a line that landed under a released
 heading), and a bundle that changes without code (the viewer bundle
-in the orchestrator — `ship-viewer.mjs` now writes that line itself).
+in the orchestrator — `viewer-pin.yml` writes that line itself).
 
 **Sync the lockfile.** The job runs `npm ci`, which fails with `EUSAGE` /
 `Missing: … from lock file` whenever a new workspace package or a dependency
@@ -77,7 +77,7 @@ it is operator-only (D704).
 | input | default | meaning |
 | --- | --- | --- |
 | `bump` | `patch` | `patch` / `minor` / `major` |
-| `scope` | `affected` | `affected` (changed since the last `publish-*` tag) or `all` |
+| `scope` | `affected` | `affected` (changed since the last `publish-*` tag), `all`, or `forced` (ONLY `force_packages`: no detection, no bundle or server-closure cascade; refused when empty. The viewer release uses it for the orchestrator) |
 | `include_dependents` | `false` | OFF = only packages whose OWN files changed. ON = the full nx-affected cascade — only for a deliberate change that must propagate to every dependent |
 | `force_packages` | `""` | comma-separated extras, always published (not demoted to a bundle candidate) |
 | `exact_version` | `""` | pin every selected package to one version (restart a line) |

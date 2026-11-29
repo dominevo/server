@@ -392,6 +392,19 @@ export function partitionPublishSet(dirs, root = process.cwd()) {
 }
 
 /**
+ * `scope=forced`: publish exactly the named packages. No bundle cascade, no
+ * server-closure cascade — the server is in the set only when it was named.
+ * Private packages are dropped, unknown dirs ignored.
+ */
+export function forcedPublishSet(dirs, root = process.cwd()) {
+  const packages = readWorkspace(root)
+  const all = orderForPublish(
+    [...new Set(dirs)].filter((dir) => packages.has(dir) && packages.get(dir).private !== true),
+  )
+  return { keep: all, candidates: [], all, serverFromClosure: false }
+}
+
+/**
  * Drop candidates that are not in `changedCandidates`. When the server was
  * pulled in only by the closure and nothing left in the set is a closure
  * member, drop the server too — its pins would not change.

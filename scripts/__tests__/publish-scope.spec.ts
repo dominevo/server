@@ -8,6 +8,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   bundledSources,
+  forcedPublishSet,
+  partitionPublishSet,
   inlinedSources,
   orderForPublish,
   resolvePublishSet,
@@ -125,5 +127,28 @@ describe('staleRegistryPins', () => {
 
   it('ignores a publish set that touches no inlined package', () => {
     expect(staleRegistryPins(['packages/addon-provider-rtsp'], ROOT)).toEqual([])
+  })
+})
+
+describe('forcedPublishSet (scope=forced)', () => {
+  it('publishes exactly the named package: no bundle cascade, no server closure', () => {
+    // ui-library is bundled by admin-ui and is in the server closure: the
+    // affected path drags both in; forced must not.
+    const cascaded = partitionPublishSet(['packages/ui-library'], ROOT).all
+    expect(cascaded).toContain('server/backend')
+    const forced = forcedPublishSet(['packages/ui-library'], ROOT)
+    expect(forced.all).toEqual(['packages/ui-library'])
+    expect(forced.keep).toEqual(['packages/ui-library'])
+    expect(forced.candidates).toEqual([])
+    expect(forced.serverFromClosure).toBe(false)
+  })
+
+  it('keeps the server only when it was named, and last', () => {
+    const forced = forcedPublishSet(['server/backend', 'packages/types'], ROOT)
+    expect(forced.all).toEqual(['packages/types', 'server/backend'])
+  })
+
+  it('drops unknown directories', () => {
+    expect(forcedPublishSet(['packages/does-not-exist'], ROOT).all).toEqual([])
   })
 })
