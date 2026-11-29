@@ -3,12 +3,27 @@
  * list of refusals, so an inventory already tells an assistant what apply would
  * say no to with the same arguments.
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { decodeKeyMaterial, mqttKeysFor, type MqttKeys } from './crypto.js'
+import { applyMaterialised, planMaterialised, type MaterialisedPlan } from './core-blocks.js'
 import { applyDb, planDb, type DbApplyResult, type DbPlan, type KeyInputs } from './db.js'
-import { applyFiles, planFiles, type FileApplyResult, type FilePlan, type RenameEntry } from './files.js'
+import {
+  applyFiles,
+  planFiles,
+  type FileApplyResult,
+  type FilePlan,
+  type RenameEntry,
+} from './files.js'
+import { applyMarkers, planMarkers, type MarkerApplyResult, type MarkerPlan } from './markers.js'
 import { verifyBackup, type BackupVerdict, type ProcessProbe } from './probe.js'
 
 export const MigrateArgsShape = {
@@ -17,19 +32,36 @@ export const MigrateArgsShape = {
     .string()
     .min(1)
     .optional()
-    .describe('inventory / apply: a hub data dir, an agent dir, ~/.camstack, or a desktop userData dir'),
+    .describe(
+      'inventory / apply: a hub data dir, an agent dir, ~/.camstack, or a desktop userData dir',
+    ),
   nodeStopped: z
     .boolean()
     .optional()
-    .describe('You attest the node (container, service, app) is stopped. Required by apply; lets inventory preview the database.'),
-  backupPath: z.string().min(1).optional().describe('apply: a backup of the data dir (directory copy or archive), outside it'),
+    .describe(
+      'You attest the node (container, service, app) is stopped. Required by apply; lets inventory preview the database.',
+    ),
+  backupPath: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('apply: a backup of the data dir (directory copy or archive), outside it'),
   confirm: z.boolean().optional().describe('apply: must be true'),
   masterKeyFiles: z
     .array(z.string().min(1))
     .optional()
-    .describe('The keychain master key file(s), e.g. the mounted secret. <path>/.keychain/master.key is tried by default. Their contents are never returned.'),
-  extraRoots: z.array(z.string().min(1)).optional().describe('Storage roots outside the data dir that carry a location marker'),
-  reportPath: z.string().min(1).optional().describe('apply: where the JSON report goes (default: next to the backup)'),
+    .describe(
+      'The keychain master key file(s), e.g. the mounted secret. <path>/.keychain/master.key is tried by default. Their contents are never returned.',
+    ),
+  extraRoots: z
+    .array(z.string().min(1))
+    .optional()
+    .describe('Storage roots outside the data dir that carry a location marker'),
+  reportPath: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('apply: where the JSON report goes (default: next to the backup)'),
 }
 export const MigrateArgsSchema = z.object(MigrateArgsShape)
 export type MigrateArgs = z.infer<typeof MigrateArgsSchema>
@@ -79,6 +111,9 @@ interface Facts {
   readonly refusals: readonly Refusal[]
   readonly backup: BackupVerdict | null
   readonly keySource: KeySource
+  /** Storage roots outside the data dir whose old marker apply copies; null until the database was read. */
+  readonly markers: MarkerPlan | null
+  readonly materialised: MaterialisedPlan
 }
 
 const SETTINGS_DB_NAMES: readonly string[] = ['camstack.db', 'dominevo.db']
@@ -107,7 +142,10 @@ function loadKeys(root: string, args: MigrateArgs, refusals: Refusal[]): KeyInpu
   for (const file of wanted) {
     const key = readKey(file)
     if (key === null) {
-      refusals.push({ code: 'key-unreadable', message: `${file}: not a readable 32-byte key file (base64 or hex)` })
+      refusals.push({
+        code: 'key-unreadable',
+        message: `${file}: not a readable 32-byte key file (base64 or hex)`,
+      })
       continue
     }
     keks.push(key)
@@ -128,9 +166,11 @@ function keySourceOf(root: string, args: MigrateArgs): KeySource {
   }
   const realRoot = real(root)
   const supplied = (args.masterKeyFiles ?? []).filter((f) => existsSync(f))
-  const inside = (f: string): boolean => `${real(f)}${path.sep}`.startsWith(`${realRoot}${path.sep}`)
+  const inside = (f: string): boolean =>
+    `${real(f)}${path.sep}`.startsWith(`${realRoot}${path.sep}`)
   // Any key in use inside the data dir (the default file counts) means the backup must carry it.
-  if (supplied.some(inside) || existsSync(path.join(root, '.keychain', 'master.key'))) return 'data-dir'
+  if (supplied.some(inside) || existsSync(path.join(root, '.keychain', 'master.key')))
+    return 'data-dir'
   return supplied.length > 0 ? 'external' : 'none'
 }
 
@@ -160,21 +200,35 @@ function readdirNames(dir: string): string[] {
 function dbFiles(files: FilePlan): { settings: string | null; others: string[]; both: boolean } {
   const settings = files.databases.filter((f) => SETTINGS_DB_NAMES.includes(path.basename(f)))
   const others = files.databases.filter((f) => !SETTINGS_DB_NAMES.includes(path.basename(f)))
-  return { settings: settings.find((f) => f.endsWith('camstack.db')) ?? settings[0] ?? null, others, both: settings.length > 1 }
+  return {
+    settings: settings.find((f) => f.endsWith('camstack.db')) ?? settings[0] ?? null,
+    others,
+    both: settings.length > 1,
+  }
 }
 
 function holderFiles(root: string, files: FilePlan): string[] {
-  return files.databases.flatMap((f) => [f, `${f}-wal`, `${f}-shm`]).concat(path.join(root, '.keychain', 'master.key'))
+  return files.databases
+    .flatMap((f) => [f, `${f}-wal`, `${f}-shm`])
+    .concat(path.join(root, '.keychain', 'master.key'))
 }
 
-async function gather(args: MigrateArgs, deps: MigrateDeps, wantApply: boolean): Promise<Facts | Refusal> {
-  if (args.path === undefined) return { code: 'path-required', message: 'pass the data directory as `path`' }
+async function gather(
+  args: MigrateArgs,
+  deps: MigrateDeps,
+  wantApply: boolean,
+): Promise<Facts | Refusal> {
+  if (args.path === undefined)
+    return { code: 'path-required', message: 'pass the data directory as `path`' }
   const root = path.resolve(args.path)
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     return { code: 'path-missing', message: `${root} is not a directory` }
   }
   const refusals: Refusal[] = []
-  const files = planFiles(root, (args.extraRoots ?? []).map((p) => path.resolve(p)))
+  const files = planFiles(
+    root,
+    (args.extraRoots ?? []).map((p) => path.resolve(p)),
+  )
   for (const c of files.changes) {
     if (c.kind === 'rename' && c.conflict) {
       refusals.push({ code: 'rename-conflict', message: `${c.from}: ${c.to} already exists` })
@@ -184,19 +238,26 @@ async function gather(args: MigrateArgs, deps: MigrateDeps, wantApply: boolean):
   if (both) {
     refusals.push({
       code: 'database-conflict',
-      message: 'both camstack.db and dominevo.db exist; a node already booted on the new build. Keep the one with data and move the other aside by hand',
+      message:
+        'both camstack.db and dominevo.db exist; a node already booted on the new build. Keep the one with data and move the other aside by hand',
     })
   }
   if (wantApply && args.confirm !== true) {
     refusals.push({ code: 'confirm-required', message: 'set confirm: true' })
   }
   if (args.nodeStopped !== true) {
-    refusals.push({ code: 'node-not-attested', message: 'set nodeStopped: true once the node is stopped (container, service or app)' })
+    refusals.push({
+      code: 'node-not-attested',
+      message: 'set nodeStopped: true once the node is stopped (container, service or app)',
+    })
   }
   let stopped = false
   const probe = await deps.probe.holders(root, holderFiles(root, files))
   if (probe.status === 'held') {
-    refusals.push({ code: 'node-running', message: `process(es) ${probe.pids.join(', ')} hold files of this data dir open; stop the node` })
+    refusals.push({
+      code: 'node-running',
+      message: `process(es) ${probe.pids.join(', ')} hold files of this data dir open; stop the node`,
+    })
   } else if (probe.status === 'unknown') {
     refusals.push({ code: 'liveness-unknown', message: probe.reason })
   } else {
@@ -206,36 +267,69 @@ async function gather(args: MigrateArgs, deps: MigrateDeps, wantApply: boolean):
   let backup: BackupVerdict | null = null
   if (wantApply) {
     if (args.backupPath === undefined) {
-      refusals.push({ code: 'backup-required', message: 'pass backupPath: a copy or archive of the data dir, outside it' })
+      refusals.push({
+        code: 'backup-required',
+        message: 'pass backupPath: a copy or archive of the data dir, outside it',
+      })
     } else {
-      backup = await verifyBackup(args.backupPath, root, keySource === 'data-dir')
+      backup = await verifyBackup(args.backupPath, root, {
+        settingsDb: settings !== null,
+        masterKey: keySource === 'data-dir',
+      })
       if (!backup.ok) refusals.push({ code: 'backup-invalid', message: backup.reason })
     }
   }
   const keys = loadKeys(root, args, refusals)
   let dbPlan: DbPlan | null = null
+  let markers: MarkerPlan | null = null
   const entries: DatabaseEntry[] = []
   for (const file of [...(settings === null ? [] : [settings]), ...others]) {
     const role = file === settings ? 'settings' : 'other'
     const base: Omit<DatabaseEntry, 'opened' | 'note'> = { path: file, bytes: sizeOf(file), role }
     if (role !== 'settings') {
-      entries.push({ ...base, opened: false, note: 'reported only: not rewritten (it holds telemetry or an addon\'s own data)' })
+      entries.push({
+        ...base,
+        opened: false,
+        note: "reported only: not rewritten (it holds telemetry or an addon's own data)",
+      })
       continue
     }
     if (!stopped) {
-      entries.push({ ...base, opened: false, note: 'not opened: the node is not confirmed stopped' })
+      entries.push({
+        ...base,
+        opened: false,
+        note: 'not opened: the node is not confirmed stopped',
+      })
       continue
     }
     try {
-      dbPlan = planDb(file, keys)
+      dbPlan = planDb(file, keys, root)
       entries.push({ ...base, opened: true, note: 'planned read-only', plan: dbPlan })
+      markers = planMarkers(dbPlan.storageRoots, [
+        root,
+        ...(args.extraRoots ?? []).map((p) => path.resolve(p)),
+      ])
       for (const message of dbPlan.blockers) refusals.push({ code: 'keychain-blocked', message })
     } catch (error) {
-      refusals.push({ code: 'database-unreadable', message: `${file}: ${error instanceof Error ? error.message : String(error)}` })
+      refusals.push({
+        code: 'database-unreadable',
+        message: `${file}: ${error instanceof Error ? error.message : String(error)}`,
+      })
       entries.push({ ...base, opened: false, note: 'could not be opened read-only' })
     }
   }
-  return { root, files, settingsDb: settings, dbEntries: entries, dbPlan, refusals, backup, keySource }
+  return {
+    root,
+    files,
+    settingsDb: settings,
+    dbEntries: entries,
+    dbPlan,
+    refusals,
+    backup,
+    keySource,
+    markers,
+    materialised: planMaterialised(root),
+  }
 }
 
 function isFacts(value: Facts | Refusal): value is Facts {
@@ -253,6 +347,10 @@ export interface InventoryResult {
   readonly nodeStoppedConfirmed?: boolean
   /** Where the master key comes from (never its bytes). */
   readonly keySource?: KeySource
+  /** Storage roots on other mounts: which get the new marker, which are unreachable. */
+  readonly storageRoots?: MarkerPlan
+  /** Materialised core-block packages apply deletes (the node rebuilds them from the rewritten rows). */
+  readonly staleCoreBlockPackages?: readonly string[]
   /** What apply would refuse on with these same arguments (it also wants backupPath and confirm). */
   readonly applyWouldRefuse?: readonly Refusal[]
   readonly error?: Refusal
@@ -271,6 +369,8 @@ export async function inventory(args: MigrateArgs, deps: MigrateDeps): Promise<I
     ...(facts.dbPlan === null ? {} : { reenroll: facts.dbPlan.reenroll }),
     nodeStoppedConfirmed: facts.dbPlan !== null,
     keySource: facts.keySource,
+    ...(facts.markers === null ? {} : { storageRoots: facts.markers }),
+    staleCoreBlockPackages: facts.materialised.stale,
     applyWouldRefuse: facts.refusals,
   }
 }
@@ -285,6 +385,8 @@ export interface ApplyReport {
   readonly keySource: KeySource
   readonly database: DbApplyResult | null
   readonly files: FileApplyResult
+  readonly storageRoots: MarkerApplyResult | null
+  readonly coreBlockPackagesRemoved: readonly string[]
   readonly notices: {
     readonly mustReenroll: DbPlan['reenroll']
     readonly databasesNotRewritten: readonly string[]
@@ -292,6 +394,8 @@ export interface ApplyReport {
     readonly oldNamedLeftAsIs: readonly string[]
     readonly placesNamedInTheDatabase: DbPlan['placeCells']
     readonly mqtt: DbPlan['mqtt'] | null
+    /** Roots to fix by hand: mount them, then copy .camstack-location to .dominevo-location. */
+    readonly storageRoots: { readonly unreachable: MarkerPlan['unreachable'] }
   }
 }
 
@@ -309,7 +413,8 @@ export interface ApplyResult {
 function reportTarget(args: MigrateArgs, now: Date): string {
   if (args.reportPath !== undefined) return path.resolve(args.reportPath)
   const stamp = now.toISOString().replace(/[:.]/g, '-')
-  const beside = args.backupPath === undefined ? process.cwd() : path.dirname(path.resolve(args.backupPath))
+  const beside =
+    args.backupPath === undefined ? process.cwd() : path.dirname(path.resolve(args.backupPath))
   return path.join(beside, `migrate-from-camstack-report-${stamp}.json`)
 }
 
@@ -317,19 +422,37 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
   const startedAt = deps.now()
   const facts = await gather(args, deps, true)
   if (!isFacts(facts)) return { status: 'refused', stage: 'apply', refusals: [facts] }
-  if (facts.refusals.length > 0) return { status: 'refused', stage: 'apply', refusals: facts.refusals }
+  if (facts.refusals.length > 0)
+    return { status: 'refused', stage: 'apply', refusals: facts.refusals }
   const backup = facts.backup
-  if (backup === null || !backup.ok) return { status: 'refused', stage: 'apply', refusals: [{ code: 'backup-required', message: 'no verified backup' }] }
-  const hasWork = facts.files.changes.length > 0 || (facts.dbPlan?.hasWork ?? false)
+  if (backup === null || !backup.ok)
+    return {
+      status: 'refused',
+      stage: 'apply',
+      refusals: [{ code: 'backup-required', message: 'no verified backup' }],
+    }
+  const hasWork =
+    facts.files.changes.length > 0 ||
+    (facts.dbPlan?.hasWork ?? false) ||
+    (facts.markers?.toCopy.length ?? 0) > 0 ||
+    facts.materialised.stale.length > 0
   if (!hasWork) return { status: 'nothing-to-do', stage: 'apply' }
   const keys = loadKeys(facts.root, args, [])
   let database: DbApplyResult | null = null
   try {
-    if (facts.settingsDb !== null && facts.dbPlan?.hasWork === true) database = applyDb(facts.settingsDb, keys)
+    if (facts.settingsDb !== null && facts.dbPlan?.hasWork === true)
+      database = applyDb(facts.settingsDb, keys)
   } catch (error) {
-    return { status: 'failed', stage: 'apply', error: `database step rolled back, nothing was renamed: ${error instanceof Error ? error.message : String(error)}` }
+    return {
+      status: 'failed',
+      stage: 'apply',
+      error: `database step rolled back, nothing was renamed: ${error instanceof Error ? error.message : String(error)}`,
+    }
   }
   const files = applyFiles(facts.files, deps.renameEntry)
+  const coreBlockPackagesRemoved = applyMaterialised(facts.materialised)
+  const storageRoots =
+    facts.markers === null || files.failed !== undefined ? null : applyMarkers(facts.markers)
   const report: ApplyReport = {
     tool: 'migrate_from_camstack',
     stage: 'apply',
@@ -340,13 +463,20 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
     keySource: facts.keySource,
     database,
     files,
+    storageRoots,
+    coreBlockPackagesRemoved,
     notices: {
       mustReenroll: facts.dbPlan?.reenroll ?? [],
       databasesNotRewritten: facts.dbEntries.filter((d) => d.role === 'other').map((d) => d.path),
-      archivesNotRewritten: facts.files.reportOnly.filter((r) => r.category === 'archive').map((r) => r.path),
-      oldNamedLeftAsIs: facts.files.reportOnly.filter((r) => r.category === 'old-named').map((r) => r.path),
+      archivesNotRewritten: facts.files.reportOnly
+        .filter((r) => r.category === 'archive')
+        .map((r) => r.path),
+      oldNamedLeftAsIs: facts.files.reportOnly
+        .filter((r) => r.category === 'old-named')
+        .map((r) => r.path),
       placesNamedInTheDatabase: facts.dbPlan?.placeCells ?? [],
       mqtt: facts.dbPlan?.mqtt ?? null,
+      storageRoots: { unreachable: storageRoots?.unreachable ?? facts.markers?.unreachable ?? [] },
     },
   }
   const reportPath = reportTarget(args, deps.now())

@@ -83,7 +83,8 @@ export const realProcessProbe: ProcessProbe = {
   async holders(root, files) {
     if (existsSync('/proc/self/fd')) return procHolders(root, new Set(files))
     const existing = files.filter((file) => existsSync(file))
-    const byFile = existing.length > 0 ? await lsof(['--', ...existing]) : { status: 'free' as const }
+    const byFile =
+      existing.length > 0 ? await lsof(['--', ...existing]) : { status: 'free' as const }
     if (byFile.status !== 'free') return byFile
     return lsof(['+d', root])
   },
@@ -131,9 +132,14 @@ function walkBackup(dir: string): Walk {
 
 function tarEntries(file: string): Promise<string[] | null> {
   return new Promise((resolve) => {
-    execFile('tar', ['-tf', file], { timeout: 120_000, maxBuffer: 256 * 1024 * 1024 }, (error, out) => {
-      resolve(error === null && out.length > 0 ? out.split('\n').filter((l) => l !== '') : null)
-    })
+    execFile(
+      'tar',
+      ['-tf', file],
+      { timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
+      (error, out) => {
+        resolve(error === null && out.length > 0 ? out.split('\n').filter((l) => l !== '') : null)
+      },
+    )
   })
 }
 
@@ -145,17 +151,35 @@ function realOrResolved(p: string): string {
   }
 }
 
-function missingParts(hasDb: boolean, hasKey: boolean, requireKey: boolean): string | null {
-  if (hasDb && (hasKey || !requireKey)) return null
-  const missing = [hasDb ? null : 'the settings database (camstack.db or dominevo.db)', hasKey || !requireKey ? null : 'the keychain master.key']
+/** What the backup must carry: each part only when the data dir being migrated has it. */
+export interface BackupRequirements {
+  readonly settingsDb: boolean
+  readonly masterKey: boolean
+}
+
+function missingParts(hasDb: boolean, hasKey: boolean, need: BackupRequirements): string | null {
+  const dbMissing = need.settingsDb && !hasDb
+  const keyMissing = need.masterKey && !hasKey
+  if (!dbMissing && !keyMissing) return null
+  const missing = [
+    dbMissing ? 'the settings database (camstack.db or dominevo.db)' : null,
+    keyMissing ? 'the keychain master.key' : null,
+  ]
   return `the backup does not contain ${missing.filter((m) => m !== null).join(' and ')}; a copy of the whole data dir is required`
 }
 
-/** Exists, outside `root` after symlinks, and holds the settings database, and the master key when it lives in the data dir (a directory copy, or a tar whose listing has them). */
-export async function verifyBackup(backupPath: string, root: string, requireKey: boolean): Promise<BackupVerdict> {
+/** Exists, non-empty, outside `root` after symlinks, and holds the settings database and the master key only when the data dir has them (a directory copy, or a tar whose listing has them). */
+export async function verifyBackup(
+  backupPath: string,
+  root: string,
+  need: BackupRequirements,
+): Promise<BackupVerdict> {
   const resolved = realOrResolved(backupPath)
   if (underRoot(resolved, realOrResolved(root))) {
-    return { ok: false, reason: 'the backup is inside the directory being migrated; copy it elsewhere' }
+    return {
+      ok: false,
+      reason: 'the backup is inside the directory being migrated; copy it elsewhere',
+    }
   }
   let stat
   try {
@@ -166,16 +190,26 @@ export async function verifyBackup(backupPath: string, root: string, requireKey:
   try {
     if (stat.isDirectory()) {
       const walk = walkBackup(resolved)
-      if (walk.files === 0 || walk.bytes === 0) return { ok: false, reason: 'the backup directory is empty' }
-      const missing = missingParts(walk.hasSettingsDb, walk.hasMasterKey, requireKey)
+      if (walk.files === 0 || walk.bytes === 0)
+        return { ok: false, reason: 'the backup directory is empty' }
+      const missing = missingParts(walk.hasSettingsDb, walk.hasMasterKey, need)
       if (missing !== null) return { ok: false, reason: missing }
       return { ok: true, kind: 'directory', bytes: walk.bytes }
     }
     if (!stat.isFile() || stat.size === 0) return { ok: false, reason: 'the backup file is empty' }
     const entries = await tarEntries(resolved)
-    if (entries === null) return { ok: false, reason: 'the backup file is not a readable archive (tar -tf failed); a lone .db is not a backup' }
+    if (entries === null)
+      return {
+        ok: false,
+        reason:
+          'the backup file is not a readable archive (tar -tf failed); a lone .db is not a backup',
+      }
     const names = entries.map((e) => path.basename(e.replace(/\/$/, '')))
-    const missing = missingParts(names.some((n) => SETTINGS_DB.test(n)), names.includes(MASTER_KEY), requireKey)
+    const missing = missingParts(
+      names.some((n) => SETTINGS_DB.test(n)),
+      names.includes(MASTER_KEY),
+      need,
+    )
     if (missing !== null) return { ok: false, reason: missing }
     return { ok: true, kind: 'archive', bytes: stat.size }
   } catch (error) {

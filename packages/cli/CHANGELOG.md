@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- migrate_from_camstack: agents without a settings database, core-block sources and storage markers on other mounts are now migrated
+
 ## [0.1.3] - 2026-11-28
 
 ### Fixed

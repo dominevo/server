@@ -20,6 +20,8 @@ import {
   wrapDek,
   type MqttKeys,
 } from './crypto.js'
+import { planCoreBlocks, rewriteCoreBlocks, type CoreBlockPlan } from './core-blocks.js'
+import { storageRootsIn } from './markers.js'
 import {
   hasOldName,
   NEW_REF_TOKEN,
@@ -82,6 +84,10 @@ export interface DbPlan {
   readonly indexRenames: readonly { readonly from: string; readonly to: string }[]
   readonly cells: readonly CellCount[]
   readonly placeCells: readonly CellCount[]
+  /** Core blocks whose stored source imports the old scope; apply rewrites the specifiers. */
+  readonly coreBlocks: readonly CoreBlockPlan[]
+  /** Absolute `basePath` of every storage location in the database. */
+  readonly storageRoots: readonly string[]
   readonly keychain: KeychainCounts
   readonly mqtt: MqttCounts
   readonly reenroll: readonly DeviceCredentialNotice[]
@@ -129,7 +135,10 @@ function tableNames(db: DatabaseSync): string[] {
 
 /** Ordinary tables: no virtual table and none of its shadow tables. */
 function ordinaryTables(db: DatabaseSync): string[] {
-  const rows = all(db, "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+  const rows = all(
+    db,
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+  )
   const virtual = rows
     .filter((r) => (str(r['sql']) ?? '').toUpperCase().startsWith('CREATE VIRTUAL'))
     .map((r) => str(r['name']))
@@ -179,7 +188,10 @@ function keychainActions(db: DatabaseSync, keks: readonly Buffer[]): KeychainAct
   const deks = new Map<string, Buffer>()
   let alreadyMigrated = 0
   if (hasTable(db, KEYS_TABLE)) {
-    for (const row of all(db, `SELECT wrapId, keyId, wrappedDek, kekFingerprint FROM ${q(KEYS_TABLE)}`)) {
+    for (const row of all(
+      db,
+      `SELECT wrapId, keyId, wrappedDek, kekFingerprint FROM ${q(KEYS_TABLE)}`,
+    )) {
       const wrapId = str(row['wrapId'])
       const keyId = str(row['keyId'])
       const wrapped = str(row['wrappedDek'])
@@ -188,7 +200,8 @@ function keychainActions(db: DatabaseSync, keks: readonly Buffer[]): KeychainAct
       const migrated = keks.find((k) => fingerprint(k, 'new') === fp)
       if (migrated !== undefined) {
         const dek = unwrapDek(migrated, wrapped, keyId, 'new')
-        if (dek === null) blockers.push(`wrap ${wrapId}: already on the new fingerprint but does not unwrap`)
+        if (dek === null)
+          blockers.push(`wrap ${wrapId}: already on the new fingerprint but does not unwrap`)
         else if (!deks.has(keyId)) deks.set(keyId, dek)
         alreadyMigrated += 1
         continue
@@ -238,7 +251,9 @@ function keychainActions(db: DatabaseSync, keks: readonly Buffer[]): KeychainAct
       secretUpdates.push({
         oldRef: ref,
         newRef,
-        owner: owner.startsWith(OLD_SCOPE_PREFIX) ? NEW_SCOPE_PREFIX + owner.slice(OLD_SCOPE_PREFIX.length) : owner,
+        owner: owner.startsWith(OLD_SCOPE_PREFIX)
+          ? NEW_SCOPE_PREFIX + owner.slice(OLD_SCOPE_PREFIX.length)
+          : owner,
         ciphertext: next,
       })
     }
@@ -298,7 +313,10 @@ function virtualOldNamed(db: DatabaseSync): string[] {
 }
 
 function virtualBlockers(db: DatabaseSync): string[] {
-  return virtualOldNamed(db).map((n) => `table ${n}: a virtual or shadow table with the old name cannot be renamed here; drop or rebuild it by hand`)
+  return virtualOldNamed(db).map(
+    (n) =>
+      `table ${n}: a virtual or shadow table with the old name cannot be renamed here; drop or rebuild it by hand`,
+  )
 }
 
 function planTableRenames(db: DatabaseSync): TableRename[] {
@@ -320,7 +338,11 @@ function planIndexRenames(db: DatabaseSync): { from: string; to: string }[] {
     .map((from) => ({ from, to: renamedName(from) }))
 }
 
-function countCells(db: DatabaseSync, tables: readonly string[], tokens: readonly string[]): CellCount[] {
+function countCells(
+  db: DatabaseSync,
+  tables: readonly string[],
+  tokens: readonly string[],
+): CellCount[] {
   const out: CellCount[] = []
   for (const table of tables) {
     for (const column of textColumns(db, table)) {
@@ -359,13 +381,19 @@ function readReenroll(db: DatabaseSync): DeviceCredentialNotice[] {
 }
 
 /** Read-only: what apply would do to this file. */
-export function planDb(file: string, keys: KeyInputs): DbPlan {
+export function planDb(file: string, keys: KeyInputs, dataRoot: string): DbPlan {
   const db = new DatabaseSync(file, { readOnly: true })
   try {
     const tables = ordinaryTables(db)
     const generic = tables.filter((t) => !KEYCHAIN_OWNED.has(t))
-    const cells = countCells(db, generic, TOKEN_REWRITES.map((t) => t.from))
+    const cells = countCells(
+      db,
+      generic,
+      TOKEN_REWRITES.map((t) => t.from),
+    )
     const placeCells = countCells(db, tables, [...REPORT_ONLY_TOKENS])
+    const coreBlocks = planCoreBlocks(db)
+    const storageRoots = storageRootsIn(db, dataRoot)
     const tableRenames = planTableRenames(db)
     const indexRenames = planIndexRenames(db)
     const actions = keychainActions(db, keys.keks)
@@ -384,6 +412,7 @@ export function planDb(file: string, keys: KeyInputs): DbPlan {
     }
     const hasWork =
       cells.length > 0 ||
+      coreBlocks.length > 0 ||
       tableRenames.length > 0 ||
       indexRenames.length > 0 ||
       keychain.wrapsToMigrate > 0 ||
@@ -395,6 +424,8 @@ export function planDb(file: string, keys: KeyInputs): DbPlan {
       indexRenames,
       cells,
       placeCells,
+      coreBlocks,
+      storageRoots,
       keychain,
       mqtt,
       reenroll: readReenroll(db),
@@ -412,6 +443,8 @@ export interface DbApplyResult {
   readonly tablesRenamed: number
   readonly indexesRenamed: number
   readonly cellsRewritten: number
+  /** Stored core-block sources whose module specifiers moved to the new scope. */
+  readonly coreBlockSourcesRewritten: number
   readonly wrapsRewrapped: number
   readonly secretsReencrypted: number
   readonly mqttReencrypted: number
@@ -447,7 +480,10 @@ function reencryptMqttCells(db: DatabaseSync, tables: readonly string[], keys: M
       done += 1
     }
     if (next === cell.value) continue
-    db.prepare(`UPDATE ${q(cell.table)} SET ${q(cell.column)} = ? WHERE ${q(cell.column)} = ?`).run(next, cell.value)
+    db.prepare(`UPDATE ${q(cell.table)} SET ${q(cell.column)} = ? WHERE ${q(cell.column)} = ?`).run(
+      next,
+      cell.value,
+    )
   }
   return done
 }
@@ -455,12 +491,20 @@ function reencryptMqttCells(db: DatabaseSync, tables: readonly string[], keys: M
 function renameIndexes(db: DatabaseSync): number {
   let moved = 0
   for (const { from, to } of planIndexRenames(db)) {
-    const sql = str(db.prepare('SELECT sql FROM sqlite_master WHERE type = ? AND name = ?').get('index', from)?.['sql'])
+    const sql = str(
+      db.prepare('SELECT sql FROM sqlite_master WHERE type = ? AND name = ?').get('index', from)?.[
+        'sql'
+      ],
+    )
     if (sql === null) continue
     db.exec(`DROP INDEX ${q(from)}`)
     // The stored statement spells the name bare, quoted with " or in brackets; only the first mention is the index name.
-    const named = sql.replace(/^(\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?)(?:"([^"]+)"|\[([^\]]+)\]|`([^`]+)`|(\S+))/i, (_m, head: string) => `${head}${q(to)}`)
-    if (named === sql) throw new Error(`index ${from}: could not find its name in the stored statement`)
+    const named = sql.replace(
+      /^(\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?)(?:"([^"]+)"|\[([^\]]+)\]|`([^`]+)`|(\S+))/i,
+      (_m, head: string) => `${head}${q(to)}`,
+    )
+    if (named === sql)
+      throw new Error(`index ${from}: could not find its name in the stored statement`)
     db.exec(named)
     moved += 1
   }
@@ -478,22 +522,21 @@ export function applyDb(file: string, keys: KeyInputs): DbApplyResult {
       if (blockers.length > 0) throw new Error(blockers.join('; '))
       const tables = ordinaryTables(db)
       for (const w of actions.wrapUpdates) {
-        db.prepare(`UPDATE ${q(KEYS_TABLE)} SET wrappedDek = ?, kekFingerprint = ? WHERE wrapId = ?`).run(
-          w.wrappedDek,
-          w.kekFingerprint,
-          w.wrapId,
-        )
+        db.prepare(
+          `UPDATE ${q(KEYS_TABLE)} SET wrappedDek = ?, kekFingerprint = ? WHERE wrapId = ?`,
+        ).run(w.wrappedDek, w.kekFingerprint, w.wrapId)
       }
       for (const s of actions.secretUpdates) {
-        db.prepare(`UPDATE ${q(SECRETS_TABLE)} SET ref = ?, owner = ?, ciphertext = ? WHERE ref = ?`).run(
-          s.newRef,
-          s.owner,
-          s.ciphertext,
-          s.oldRef,
-        )
+        db.prepare(
+          `UPDATE ${q(SECRETS_TABLE)} SET ref = ?, owner = ?, ciphertext = ? WHERE ref = ?`,
+        ).run(s.newRef, s.owner, s.ciphertext, s.oldRef)
       }
       const mqttReencrypted = keys.mqtt === null ? 0 : reencryptMqttCells(db, tables, keys.mqtt)
-      const cellsRewritten = rewriteCells(db, tables.filter((t) => !KEYCHAIN_OWNED.has(t)))
+      const cellsRewritten = rewriteCells(
+        db,
+        tables.filter((t) => !KEYCHAIN_OWNED.has(t)),
+      )
+      const coreBlockSourcesRewritten = rewriteCoreBlocks(db)
       let tablesRenamed = 0
       for (const t of planTableRenames(db)) {
         if (t.target === 'blocked') throw new Error(`table ${t.from}: ${t.to} already holds rows`)
@@ -511,6 +554,7 @@ export function applyDb(file: string, keys: KeyInputs): DbApplyResult {
         tablesRenamed,
         indexesRenamed,
         cellsRewritten,
+        coreBlockSourcesRewritten,
         wrapsRewrapped: actions.wrapUpdates.length,
         secretsReencrypted: actions.secretUpdates.length,
         mqttReencrypted,
