@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-11-29
+
 ### Changed
 
 - The hub answers which sources a device uses from memory instead of re-reading the settings store on every lookup, removing the heaviest settings query on a busy hub; the settings query census log line now names the hub's own modules instead of "(in-process)".

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-11-29
+
 ### Changed
 
 - Automations keep their stable-id map in memory and re-read it only when a device is added, removed or changed, instead of reading the whole device listing every 15 seconds
