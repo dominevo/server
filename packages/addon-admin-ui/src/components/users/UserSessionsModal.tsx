@@ -22,8 +22,10 @@ import {
 import { Loader2, LogOut, MonitorSmartphone } from 'lucide-react'
 
 import { useAuth } from '../../contexts/auth-context'
-import { describeClient } from '../auth/session-client'
-import { SessionsList, type SessionRow } from '../auth/SessionsList'
+import { pickNotice } from '../access/AccessSection'
+import type { CredentialRow, LoginSessionSource } from '../access/credential-row'
+import { useEachBulkRevoke } from '../access/use-bulk-revoke'
+import { SESSION_NOUN, SessionsTable } from '../auth/SessionsTable'
 import { useTranslation } from 'react-i18next'
 
 interface UserSessionsModalProps {
@@ -51,13 +53,22 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
     onError: (err: { message: string }) => setError(`Sign out failed: ${err.message}`),
   })
 
-  const handleRevoke = async (session: SessionRow): Promise<void> => {
+  // The bulk loop reports its own outcome, so it has no per-call error notice.
+  const revokeEach = trpc.auth.revokeSessions.useMutation()
+  const bulk = useEachBulkRevoke(
+    SESSION_NOUN,
+    (id) => revokeEach.mutateAsync({ id }),
+    () => void utils.auth.listSessions.invalidate(),
+  )
+  const notice = pickNotice(error, bulk.outcome)
+
+  const handleRevoke = async (session: CredentialRow): Promise<void> => {
     const ok = await confirm({
       title: t('users.userSessionsModal.signOutThisSession', 'Sign out this session'),
       message: t(
         'users.userSessionsModal.onWillHaveToSign',
         '"{{username}}" on {{label}} will have to sign in again.',
-        { username, label: describeClient(session.client).label },
+        { username, label: session.name },
       ),
       confirmLabel: t('users.userSessionsModal.signOut', 'Sign out'),
       variant: 'danger',
@@ -96,7 +107,7 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        width="lg"
+        width="xl"
         placement="sheet-on-mobile"
         scroll="body"
         data-testid="user-sessions-modal"
@@ -114,14 +125,24 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-3">
-          {error !== null && <div className="text-[11px] text-danger">{error}</div>}
-          <SessionsList
-            sessions={(query.data ?? []) as readonly SessionRow[]}
+          {notice !== null && (
+            <div
+              role={notice.tone === 'danger' ? 'alert' : 'status'}
+              className={
+                notice.tone === 'danger' ? 'text-[11px] text-danger' : 'text-[11px] text-success'
+              }
+            >
+              {notice.message}
+            </div>
+          )}
+          <SessionsTable
+            sessions={(query.data ?? []) as readonly LoginSessionSource[]}
             isLoading={query.isLoading}
             loadError={query.isError ? (query.error?.message ?? 'Request failed') : null}
-            emptyText="No active sessions."
-            onRevoke={(s) => void handleRevoke(s)}
-            revokingId={revokingId}
+            onSignOut={(s) => void handleRevoke(s)}
+            signingOutId={revokingId}
+            disabled={revoke.isPending}
+            bulk={bulk}
           />
         </DialogBody>
         <DialogFooter className="justify-between">

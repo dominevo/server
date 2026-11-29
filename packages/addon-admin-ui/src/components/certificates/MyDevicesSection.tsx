@@ -6,8 +6,11 @@
  * Certificates.
  *
  * Drawn with the SAME `CredentialTable` as Tokens & sessions (owner column
- * hidden, active devices by default, a Revoke button per row). No bulk bar: it
- * is the caller's own short list, and the server has no bulk call for it.
+ * hidden, active devices by default, a Revoke button per row, row selection with
+ * the bulk bar).
+ * Several devices are revoked together: select rows, confirm the typed count,
+ * and the same per-device revoke runs once per row (the server has no bulk call
+ * for a device).
  */
 import { trpc, useConfirm } from '@dominevo/ui-library'
 import { Ban, Smartphone } from 'lucide-react'
@@ -17,11 +20,13 @@ import { AccessSection, pickNotice } from '../access/AccessSection'
 import type { CredentialRowAction } from '../access/credential-columns'
 import type { CredentialRow } from '../access/credential-row'
 import { CredentialTable } from '../access/CredentialTable'
+import { useEachBulkRevoke } from '../access/use-bulk-revoke'
 import { canRevokeDevice } from './certificate-model'
 import { ownDeviceCredentialRow } from './device-credential-row'
 import { useTranslation } from 'react-i18next'
 
 const OWNER = 'You'
+const NOUN = { key: 'access.nouns.device' } as const
 
 export function MyDevicesSection(): ReactNode {
   const { t } = useTranslation()
@@ -36,6 +41,14 @@ export function MyDevicesSection(): ReactNode {
     },
     onError: (err: { message: string }) => setError(`Revoke failed: ${err.message}`),
   })
+
+  // The bulk loop reports its own outcome, so it has no per-call error notice.
+  const revokeEach = trpc.auth.revokeOwnDeviceCredential.useMutation()
+  const bulk = useEachBulkRevoke(
+    NOUN,
+    (id) => revokeEach.mutateAsync({ id }),
+    () => void utils.auth.listOwnDeviceCredentials.invalidate(),
+  )
 
   const rows = useMemo(
     () => (query.data ?? []).map((d) => ownDeviceCredentialRow(d, OWNER)),
@@ -63,7 +76,7 @@ export function MyDevicesSection(): ReactNode {
     isAvailable: canRevokeDevice,
     onRun: (r) => void onRevoke(r),
     busyId: revoke.isPending ? (revoke.variables?.id ?? null) : null,
-    disabled: revoke.isPending,
+    disabled: revoke.isPending || bulk.busy,
   }
 
   return (
@@ -75,8 +88,11 @@ export function MyDevicesSection(): ReactNode {
         'certificates.myDevicesSection.phonesThatStaySignedIn',
         'Phones that stay signed in to your account with a certificate. If one is lost, revoke it here and it is signed out at once.',
       )}
-      notice={pickNotice(error)}
-      onDismissNotice={() => setError(null)}
+      notice={pickNotice(error, bulk.outcome)}
+      onDismissNotice={() => {
+        setError(null)
+        bulk.dismiss()
+      }}
     >
       <CredentialTable
         rows={rows}
@@ -87,6 +103,7 @@ export function MyDevicesSection(): ReactNode {
         hideOwner
         expiresNone="—"
         action={action}
+        bulk={{ revoke: bulk, noun: NOUN, isSelectable: canRevokeDevice }}
       />
     </AccessSection>
   )

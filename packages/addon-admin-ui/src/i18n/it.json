@@ -1618,7 +1618,7 @@
       "signOutEverywhere": "Disconnetti ovunque",
       "everySessionOfYourAccount": "Tutte le sessioni del tuo account terminano, questo browser incluso: verrai disconnesso anche qui e ogni dispositivo dovrà accedere di nuovo.",
       "activeSessions": "Sessioni attive",
-      "theBrowsersAndAppsSigned": "I browser e le app connessi al tuo account. Disconnetterne uno lo termina subito."
+      "theBrowsersAndAppsSigned": "I browser e le app collegati al tuo account. Disconnettere una sessione la termina subito; selezionane più di una per disconnetterle insieme. Questo browser non è mai incluso."
     },
     "reauthDialog": {
       "confirmItSYou": "Conferma la tua identità",
@@ -1634,7 +1634,8 @@
       "signOut": "Disconnetti",
       "lastActive": "Ultima attività {{when}}",
       "expires": "Scade {{when}}",
-      "neverActive": "Mai usata"
+      "neverActive": "Mai usata",
+      "empty": "Nessuna sessione attiva."
     },
     "tokenModals": {
       "token": "Token: {{label}}",
@@ -5797,7 +5798,23 @@
     "linkedSignIns": {
       "linkedNotice": "Account {{provider}} collegato.",
       "linkedOn": "{{label}} · collegato il {{date}}",
-      "link": "Collega {{provider}}"
+      "link": "Collega {{provider}}",
+      "unlinkManyTitle_one": "Scollega {{count}} account di accesso",
+      "unlinkManyTitle_other": "Scollega {{count}} account di accesso",
+      "unlinkManyMessage_one": "Smettere di accedere con questo account? Potrai collegarlo di nuovo.",
+      "unlinkManyMessage_other": "Smettere di accedere con questi {{count}} account? Potrai collegarli di nuovo.",
+      "selected_one": "{{count}} selezionato",
+      "selected_other": "{{count}} selezionati",
+      "unlinkSelected_one": "Scollega {{count}} selezionato",
+      "unlinkSelected_other": "Scollega {{count}} selezionati",
+      "empty": "Nessun account di accesso collegato.",
+      "pageLabel": "account di accesso",
+      "colProvider": "Provider",
+      "colAccount": "Account",
+      "colStatus": "Stato",
+      "colLinkedOn": "Collegato il",
+      "available": "Disponibile",
+      "actionsNoSort": "Azioni"
     },
     "rolePreview": {
       "resolving": "Conteggio dei dispositivi…",

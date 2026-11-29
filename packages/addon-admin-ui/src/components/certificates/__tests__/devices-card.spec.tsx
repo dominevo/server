@@ -117,6 +117,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
       revokeOwnDeviceCredential: {
         useMutation: () => ({
           mutate: h.ownRevokeMutate,
+          mutateAsync: async (input: unknown) => {
+            h.ownRevokeMutate(input)
+            return { revoked: true }
+          },
           isPending: false,
           variables: undefined,
         }),
@@ -252,7 +256,7 @@ describe('DevicesCard', () => {
 })
 
 describe('MyDevicesSection', () => {
-  it('shows the caller devices in the shared table without an owner column or bulk bar', async () => {
+  it('shows the caller devices in the shared table without an owner column', async () => {
     h.flags.own = [
       {
         id: 'm1',
@@ -266,10 +270,29 @@ describe('MyDevicesSection', () => {
     ]
     render(<MyDevicesSection />)
     expect(screen.queryByText('Owner')).toBeNull()
-    expect(screen.queryByTestId('bulk-bar')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Revoke My phone' }))
     await waitFor(() => expect(h.ownRevokeMutate).toHaveBeenCalledWith({ id: 'm1' }))
     const asked = h.confirmSpy.mock.calls[0]?.[0] as { title: string } | undefined
     expect(asked?.title).toBe('Revoke "My phone"?')
+  })
+
+  it('selected devices are revoked one by one through the per-device call', async () => {
+    const mine = (id: string, name: string) => ({
+      id,
+      deviceName: name,
+      platform: 'android' as const,
+      issuedAt: NOW - 1000,
+      expiresAt: NOW + 86_400_000,
+      lastUsedAt: null,
+      status: 'active' as const,
+    })
+    h.flags.own = [mine('m1', 'Phone one'), mine('m2', 'Phone two')]
+    render(<MyDevicesSection />)
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 2 shown' }))
+    h.flags.promptAnswer = '2'
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Revoke 2 devices/ }))
+    })
+    expect(h.ownRevokeMutate.mock.calls.map((c) => c[0])).toEqual([{ id: 'm1' }, { id: 'm2' }])
   })
 })

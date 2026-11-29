@@ -105,10 +105,14 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
         }),
       },
       revokeToken: {
-        useMutation: (opts: { onSuccess?: () => void }) => ({
+        useMutation: (opts?: { onSuccess?: () => void }) => ({
           mutate: (input: unknown) => {
             revokeMutate(input)
-            opts.onSuccess?.()
+            opts?.onSuccess?.()
+          },
+          mutateAsync: async (input: unknown) => {
+            revokeMutate(input)
+            return { revoked: true }
           },
           isPending: false,
         }),
@@ -302,15 +306,22 @@ describe('TokensSection — one list of tokens, shown by their scopes', () => {
     })
   })
 
-  it('My access lists only the caller’s own tokens, with no bulk revoke', () => {
+  it('My access lists only the caller’s own tokens and bulk-revokes them one by one (no admin call)', async () => {
     isAdmin = false
     tokens = [
       token({ id: 'mine', label: 'mine' }),
+      token({ id: 'mine-2', label: 'mine too' }),
       token({ id: 'theirs', label: 'theirs', subjectId: 'u-bob' }),
     ]
     render(<TokensSection ownOnly />)
     expect(screen.getByText('mine')).toBeTruthy()
     expect(screen.queryByText('theirs')).toBeNull()
-    expect(screen.queryByRole('button', { name: /select all/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 2 shown' }))
+    promptAnswer = '2'
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Revoke 2 tokens/ }))
+    })
+    expect(bulkMutate).not.toHaveBeenCalled()
+    expect(revokeMutate.mock.calls.map((c) => c[0])).toEqual([{ id: 'mine' }, { id: 'mine-2' }])
   })
 })

@@ -37,7 +37,7 @@ import {
   type GrantScopeSource,
   type TokenSource,
 } from './credential-row'
-import { useBulkRevoke } from './use-bulk-revoke'
+import { useBulkRevoke, useEachBulkRevoke } from './use-bulk-revoke'
 import { useTranslation } from 'react-i18next'
 
 const NOUN = { key: 'access.nouns.token' } as const
@@ -142,7 +142,12 @@ export function TokensSection({
       setError(`Revoke failed: ${err.message}`)
     },
   })
-  const bulk = useBulkRevoke(NOUN, invalidate)
+  const adminBulk = useBulkRevoke(NOUN, invalidate)
+  // A non-admin has no `auth.revokeCredentials`: their own tokens go through
+  // the same per-token revoke, once per selected row.
+  const revokeEach = trpc.auth.revokeToken.useMutation()
+  const eachBulk = useEachBulkRevoke(NOUN, (id) => revokeEach.mutateAsync({ id }), invalidate)
+  const bulk = user?.isAdmin === true ? adminBulk : eachBulk
 
   const now = Date.now()
   const listed = (tokens.data ?? []) as readonly TokenSource[]
@@ -250,16 +255,12 @@ export function TokensSection({
             busyId: singleBusyId,
             disabled: bulk.busy || singleBusyId !== null,
           }}
-          /* The bulk revoke is an admin's (`auth.revokeCredentials`). */
-          {...(user?.isAdmin === true
-            ? {
-                bulk: {
-                  revoke: bulk,
-                  noun: NOUN,
-                  isSelectable: (r: CredentialRow) => r.status === 'active',
-                },
-              }
-            : {})}
+          /* Admin: `auth.revokeCredentials`; own tokens only: per-token revoke. */
+          bulk={{
+            revoke: bulk,
+            noun: NOUN,
+            isSelectable: (r: CredentialRow) => r.status === 'active',
+          }}
         />
       </AccessSection>
 

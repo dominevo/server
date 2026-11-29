@@ -13,22 +13,18 @@
  * A link whose provider instance was removed, renamed or disabled stays
  * listed as unavailable and can still be removed.
  */
-import { trpc, useConfirm, Button } from '@dominevo/ui-library'
-import { AlertCircle, CheckCircle, Link2, Loader2, Unlink } from 'lucide-react'
+import { trpc, Button } from '@dominevo/ui-library'
+import { AlertCircle, CheckCircle, Link2, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { openSsoPopup, watchSsoPopup, withPopupFlag } from '../../lib/sso-popup'
 import { type ExternalLinkNotice, externalLinkNotice } from '../../lib/sso-return'
 import { hubPath } from '../../lib/mount'
+import { LinkedSignInsTable } from './LinkedSignInsTable'
 import { useReauthPrompt } from '../auth/ReauthDialog'
 import { useTranslation } from 'react-i18next'
 
-function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString()
-}
-
 export function LinkedSignInsSection() {
   const { t } = useTranslation()
-  const confirm = useConfirm()
   const utils = trpc.useUtils()
   const providersQuery = trpc.auth.listLinkableProviders.useQuery()
   const linksQuery = trpc.auth.listOwnExternalIdentities.useQuery()
@@ -91,9 +87,9 @@ export function LinkedSignInsSection() {
       setError(err.message)
     },
   })
+  // Errors are reported by the table, which also runs the multi-row unlink.
   const unlink = trpc.auth.unlinkOwnExternalIdentity.useMutation({
     onSuccess: () => void utils.auth.listOwnExternalIdentities.invalidate(),
-    onError: (err) => setError(err.message),
   })
 
   const providers = providersQuery.data ?? []
@@ -111,22 +107,6 @@ export function LinkedSignInsSection() {
   const linkedProviders = new Set(links.map((l) => l.provider))
   const labelOf = (provider: string): string =>
     providers.find((p) => p.provider === provider)?.label ?? provider
-
-  const handleUnlink = async (link: { provider: string; subject: string }, label: string) => {
-    const ok = await confirm({
-      title: t('users.linkedSignInsSection.unlinkSignInAccount', 'Unlink sign-in account'),
-      message: t(
-        'users.linkedSignInsSection.stopSigningInWithThis',
-        'Stop signing in with this {{label}} account?',
-        { label },
-      ),
-      confirmLabel: t('users.linkedSignInsSection.unlink', 'Unlink'),
-      variant: 'danger',
-    })
-    if (!ok) return
-    setError(null)
-    unlink.mutate({ provider: link.provider, subject: link.subject })
-  }
 
   return (
     <div
@@ -149,8 +129,8 @@ export function LinkedSignInsSection() {
         </p>
 
         {notice?.kind === 'linked' && (
-          <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-foreground">
-            <CheckCircle className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/5 px-3 py-2 text-xs text-foreground">
+            <CheckCircle className="h-3.5 w-3.5 text-success shrink-0" />
             {t('users.linkedSignIns.linkedNotice', { provider: labelOf(notice.provider) })}
           </div>
         )}
@@ -162,46 +142,12 @@ export function LinkedSignInsSection() {
         )}
 
         {links.length > 0 && (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {links.map((link) => {
-              const label = link.providerLabel ?? link.provider
-              return (
-                <li
-                  key={`${link.provider}|${link.subject}`}
-                  className="flex items-center gap-3 px-3 py-2 text-xs"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-foreground truncate">
-                      {label}
-                      {!link.available && (
-                        <span className="ml-2 rounded bg-foreground-subtle/15 px-1.5 py-0.5 text-[10px] font-normal text-foreground-subtle">
-                          {t(
-                            'users.linkedSignInsSection.providerUnavailable',
-                            'provider unavailable',
-                          )}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-foreground-subtle truncate">
-                      {t('users.linkedSignIns.linkedOn', {
-                        label: link.label ?? link.subject,
-                        date: formatDate(link.linkedAt),
-                      })}
-                    </div>
-                  </div>
-                  <Button
-                    variant="unstyled"
-                    onClick={() => void handleUnlink(link, label)}
-                    disabled={unlink.isPending}
-                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] text-danger hover:bg-danger/10 disabled:opacity-50"
-                  >
-                    <Unlink className="h-3 w-3" />
-                    {t('users.linkedSignInsSection.unlink', 'Unlink')}
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
+          <LinkedSignInsTable
+            links={links}
+            unlinkOne={(l) => unlink.mutateAsync({ provider: l.provider, subject: l.subject })}
+            onError={setError}
+            busy={unlink.isPending}
+          />
         )}
 
         <div className="flex flex-wrap gap-2">

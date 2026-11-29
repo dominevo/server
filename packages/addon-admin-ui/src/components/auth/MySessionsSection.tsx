@@ -1,19 +1,24 @@
 /**
  * Active sessions — My access. The caller's own login sessions
- * (`auth.listOwnSessions`), each signed out on its own
- * (`auth.revokeOwnSession`), or all at once.
+ * (`auth.listOwnSessions`) in the common sessions table, each signed out on
+ * its own (`auth.revokeOwnSession`), several at once (select rows → the same
+ * per-session call, once per row, after a typed-count confirmation), or all at
+ * once.
  *
- * "Sign out everywhere" is `auth.logout({ everywhere: true })`: it ends EVERY
- * session of the user, this browser's included, so it confirms saying so and
- * then forgets the session here through the auth context's `logout()`.
+ * The current session is never selectable. "Sign out everywhere" is
+ * `auth.logout({ everywhere: true })`: it ends EVERY session of the user, this
+ * browser's included, so it confirms saying so and then forgets the session
+ * here through the auth context's `logout()`.
  */
 import { useState } from 'react'
 import { Loader2, LogOut, MonitorSmartphone } from 'lucide-react'
 import { trpc, useConfirm, Button } from '@dominevo/ui-library'
 
 import { useAuth } from '../../contexts/auth-context'
-import { describeClient } from './session-client'
-import { SessionsList, type SessionRow } from './SessionsList'
+import { AccessSection, pickNotice } from '../access/AccessSection'
+import type { CredentialRow, LoginSessionSource } from '../access/credential-row'
+import { useEachBulkRevoke } from '../access/use-bulk-revoke'
+import { SESSION_NOUN, SessionsTable } from './SessionsTable'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
 
@@ -28,30 +33,34 @@ export function MySessionsSection() {
   const utils = trpc.useUtils()
   const query = trpc.auth.listOwnSessions.useQuery()
   const [error, setError] = useState<string | null>(null)
+  const refresh = (): void => void utils.auth.listOwnSessions.invalidate()
 
   const revoke = trpc.auth.revokeOwnSession.useMutation({
-    onSuccess: () => void utils.auth.listOwnSessions.invalidate(),
+    onSuccess: refresh,
     onError: (err: { message: string }) => setError(`Sign out failed: ${errorMessage(err)}`),
   })
+  // The bulk loop reports its own outcome, so it has no per-call error notice.
+  const revokeEach = trpc.auth.revokeOwnSession.useMutation()
+  const bulk = useEachBulkRevoke(SESSION_NOUN, (id) => revokeEach.mutateAsync({ id }), refresh)
   const everywhere = trpc.auth.logout.useMutation({
     onSuccess: () => logout(),
     onError: (err: { message: string }) => setError(`Sign out failed: ${errorMessage(err)}`),
   })
 
-  const handleRevoke = async (session: SessionRow): Promise<void> => {
+  const handleRevoke = async (row: CredentialRow): Promise<void> => {
     const ok = await confirm({
       title: t('auth.mySessionsSection.signOutThisSession', 'Sign out this session'),
       message: t(
         'auth.mySessionsSection.willHaveToSignIn',
         '{{label}} will have to sign in again.',
-        { label: describeClient(session.client).label },
+        { label: row.name },
       ),
       confirmLabel: t('auth.mySessionsSection.signOut', 'Sign out'),
       variant: 'danger',
     })
     if (!ok) return
     setError(null)
-    revoke.mutate({ id: session.id })
+    revoke.mutate({ id: row.id })
   }
 
   const handleEverywhere = async (): Promise<void> => {
@@ -70,52 +79,46 @@ export function MySessionsSection() {
   }
 
   return (
-    <div
-      data-testid="my-sessions"
-      className="rounded-lg border border-border bg-surface overflow-hidden"
-    >
-      <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
-        <MonitorSmartphone className="h-3.5 w-3.5 text-foreground-subtle" />
-        <div className="text-xs font-semibold text-foreground">
-          {t('auth.mySessionsSection.activeSessions', 'Active sessions')}
-        </div>
-      </div>
-      <div className="p-4 space-y-3">
-        <p className="text-[11px] text-foreground-subtle">
-          {t(
-            'auth.mySessionsSection.theBrowsersAndAppsSigned',
-            'The browsers and apps signed in to your account. Signing one out ends it at once.',
+    <AccessSection
+      id="my-sessions"
+      title={t('auth.mySessionsSection.activeSessions', 'Active sessions')}
+      icon={MonitorSmartphone}
+      description={t(
+        'auth.mySessionsSection.theBrowsersAndAppsSigned',
+        'The browsers and apps signed in to your account. Signing one out ends it at once; select several to sign them out together. This browser is never included.',
+      )}
+      notice={pickNotice(error, bulk.outcome)}
+      onDismissNotice={() => {
+        setError(null)
+        bulk.dismiss()
+      }}
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void handleEverywhere()}
+          disabled={everywhere.isPending}
+        >
+          {everywhere.isPending ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <LogOut className="h-3 w-3" />
           )}
-        </p>
-        {error !== null && <div className="text-[11px] text-danger">{error}</div>}
-        <SessionsList
-          sessions={(query.data ?? []) as readonly SessionRow[]}
-          isLoading={query.isLoading}
-          loadError={
-            query.isError
-              ? (query.error?.message ?? t('auth.authAuditSection.requestFailed'))
-              : null
-          }
-          emptyText="No active sessions."
-          onRevoke={(s) => void handleRevoke(s)}
-          revokingId={revoke.isPending ? (revoke.variables?.id ?? null) : null}
-        />
-        <div className="flex justify-end">
-          <Button
-            variant="unstyled"
-            onClick={() => void handleEverywhere()}
-            disabled={everywhere.isPending}
-            className="inline-flex items-center gap-1.5 rounded border border-danger/40 px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
-          >
-            {everywhere.isPending ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <LogOut className="h-3 w-3" />
-            )}
-            {t('auth.mySessionsSection.signOutEverywhere', 'Sign out everywhere')}
-          </Button>
-        </div>
-      </div>
-    </div>
+          {t('auth.mySessionsSection.signOutEverywhere', 'Sign out everywhere')}
+        </Button>
+      }
+    >
+      <SessionsTable
+        sessions={(query.data ?? []) as readonly LoginSessionSource[]}
+        isLoading={query.isLoading}
+        loadError={
+          query.isError ? (query.error?.message ?? t('auth.authAuditSection.requestFailed')) : null
+        }
+        onSignOut={(r) => void handleRevoke(r)}
+        signingOutId={revoke.isPending ? (revoke.variables?.id ?? null) : null}
+        disabled={revoke.isPending}
+        bulk={bulk}
+      />
+    </AccessSection>
   )
 }

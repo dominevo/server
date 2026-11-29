@@ -1618,7 +1618,7 @@
       "signOutEverywhere": "Sign out everywhere",
       "everySessionOfYourAccount": "Every session of your account ends, this browser included: you will be signed out here too and every device has to sign in again.",
       "activeSessions": "Active sessions",
-      "theBrowsersAndAppsSigned": "The browsers and apps signed in to your account. Signing one out ends it at once."
+      "theBrowsersAndAppsSigned": "The browsers and apps signed in to your account. Signing one out ends it at once; select several to sign them out together. This browser is never included."
     },
     "reauthDialog": {
       "confirmItSYou": "Confirm it’s you",
@@ -1634,7 +1634,8 @@
       "signOut": "Sign out",
       "lastActive": "Last active {{when}}",
       "expires": "Expires {{when}}",
-      "neverActive": "Never used"
+      "neverActive": "Never used",
+      "empty": "No active sessions."
     },
     "tokenModals": {
       "token": "Token: {{label}}",
@@ -5722,7 +5723,23 @@
     "linkedSignIns": {
       "linkedNotice": "Linked your {{provider}} account.",
       "linkedOn": "{{label}} · linked {{date}}",
-      "link": "Link {{provider}}"
+      "link": "Link {{provider}}",
+      "unlinkManyTitle_one": "Unlink {{count}} sign-in account",
+      "unlinkManyTitle_other": "Unlink {{count}} sign-in accounts",
+      "unlinkManyMessage_one": "Stop signing in with this account? You can link it again later.",
+      "unlinkManyMessage_other": "Stop signing in with these {{count}} accounts? You can link them again later.",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "unlinkSelected_one": "Unlink {{count}} selected",
+      "unlinkSelected_other": "Unlink {{count}} selected",
+      "empty": "No linked sign-in accounts.",
+      "pageLabel": "sign-in accounts",
+      "colProvider": "Provider",
+      "colAccount": "Account",
+      "colStatus": "Status",
+      "colLinkedOn": "Linked on",
+      "available": "Available",
+      "actionsNoSort": "Actions"
     },
     "rolePreview": {
       "resolving": "Counting devices…",

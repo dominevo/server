@@ -401,7 +401,19 @@ export default defineFixtures({
       },
     ],
     'auth.listOwnSessions': OWN_SESSIONS,
-    'auth.listOwnDeviceCredentials': [],
+    'auth.listOwnDeviceCredentials': [
+      ['d-1', 'iPhone 15', 'ios', 30 * D, 2 * H, 'active'],
+      ['d-2', 'Pixel 8', 'android', 90 * D, 4 * D, 'active'],
+      ['d-3', 'Old iPad', 'ios', 200 * D, 60 * D, 'active'],
+    ].map(([id, deviceName, platform, age, idle, status]) => ({
+      id,
+      deviceName,
+      platform,
+      issuedAt: NOW - (age as number),
+      expiresAt: NOW + 300 * D - (age as number),
+      lastUsedAt: NOW - (idle as number),
+      status,
+    })),
     'localNetwork.getConnectionEndpoints': {
       endpoints: [{ baseUrl: 'https://192.0.2.10:4443', kind: 'lan-ipv4', label: 'LAN' }],
     },

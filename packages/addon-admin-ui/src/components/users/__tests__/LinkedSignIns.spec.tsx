@@ -17,7 +17,8 @@ let providers: Array<{ provider: string; label: string }> = []
 let ownLinks: Array<Record<string, unknown>> = []
 let userLinks: Array<Record<string, unknown>> = []
 
-vi.mock('@dominevo/ui-library', () => ({
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   Button: ({ children, onClick }: { children: unknown; onClick: () => void }) => (
     <button onClick={onClick}>{children as string}</button>
   ),
@@ -63,7 +64,14 @@ vi.mock('@dominevo/ui-library', () => ({
         }),
       },
       unlinkOwnExternalIdentity: {
-        useMutation: () => ({ mutate: unlinkOwnMutate, isPending: false }),
+        useMutation: () => ({
+          mutate: unlinkOwnMutate,
+          mutateAsync: async (input: unknown) => {
+            unlinkOwnMutate(input)
+            return { unlinked: true }
+          },
+          isPending: false,
+        }),
       },
     },
   },
@@ -242,6 +250,20 @@ describe('LinkedSignInsSection', () => {
     await waitFor(() =>
       expect(unlinkOwnMutate).toHaveBeenCalledWith({ provider: 'auth-oidc/old', subject: 's-2' }),
     )
+  })
+
+  it('selecting several links unlinks each one through the per-link call', async () => {
+    ownLinks = [
+      { provider: 'auth-oidc/a', subject: 's-1', linkedAt: 0, providerLabel: 'A', available: true },
+      { provider: 'auth-oidc/b', subject: 's-2', linkedAt: 0, providerLabel: 'B', available: true },
+    ]
+    render(<LinkedSignInsSection />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /A s-1/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /B s-2/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Unlink 2 selected/ }))
+    await waitFor(() => expect(unlinkOwnMutate).toHaveBeenCalledTimes(2))
+    expect(unlinkOwnMutate).toHaveBeenCalledWith({ provider: 'auth-oidc/a', subject: 's-1' })
+    expect(unlinkOwnMutate).toHaveBeenCalledWith({ provider: 'auth-oidc/b', subject: 's-2' })
   })
 
   it('shows the outcome the SSO finish sent back', () => {
