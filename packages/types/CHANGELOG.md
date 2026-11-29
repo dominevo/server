@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The portable Python on Linux now repairs its pip scripts when the data folder is moved or renamed, as it already did on macOS, so the detection group starts again after a move.
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed
 
 - fan-control: oscillation axes report minSpan, and the horizontal and vertical angle and sweep bounds are scene actions
-- The portable Python on Linux now repairs its pip scripts when the data folder is moved or renamed, as it already did on macOS, so the detection group starts again after a move.
 
 ## [0.1.3] - 2026-11-29
 
