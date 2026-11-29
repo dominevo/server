@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-29
+
 ### Fixed
 
 - Portable Python on macOS keeps working after the data folder is moved (the interpreter stub and pip scripts no longer embed an absolute path).
