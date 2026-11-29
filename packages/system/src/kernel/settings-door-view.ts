@@ -85,10 +85,27 @@ export function attributeDoorQueries(
   door: ISettingsStoreProvider,
   addonId: string,
 ): ISettingsStoreProvider {
-  // `Object.assign`, not a literal: the stamp is not a field of the query input.
+  // Every method is forwarded by name: a door is usually a class instance, and
+  // a spread copies none of the methods that live on its prototype.
   return {
-    ...door,
+    get: (input) => door.get(input),
+    set: (input) => door.set(input),
+    // `Object.assign`, not a literal: the stamp is not a field of the query input.
     query: (input) => door.query(Object.assign({}, input, { callerAddonId: addonId })),
+    upsert: (input) => door.upsert(input),
+    upsertMany: (input) => door.upsertMany(input),
+    insert: (input) => door.insert(input),
+    insertMany: (input) => door.insertMany(input),
+    transact: (input) => door.transact(input),
+    update: (input) => door.update(input),
+    delete: (input) => door.delete(input),
+    deleteWhere: (input) => door.deleteWhere(input),
+    updateWhere: (input) => door.updateWhere(input),
+    count: (input) => door.count(input),
+    aggregate: (input) => door.aggregate(input),
+    histogram: (input) => door.histogram(input),
+    isEmpty: (input) => door.isEmpty(input),
+    declareCollection: (input) => door.declareCollection(input),
   }
 }
 

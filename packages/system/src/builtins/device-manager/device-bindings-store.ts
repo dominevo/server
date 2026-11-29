@@ -48,6 +48,8 @@ export type RemoteNativeCaps = Map<number, Map<string, RemoteNativeCapInfo>>
  */
 export interface BindingsDeps {
   readonly ctx: AddonContext
+  /** The owner's in-memory copy of the `deviceBindings` record — see {@link BindingsStoreDeps}. */
+  readonly bindingsMemo: BindingsStoreMemo
   readonly capabilityRegistry: ICapabilityRegistry | undefined
   readonly remoteNativeCaps: RemoteNativeCaps
   /** Row access for `device-manager:devices` — the device ledger the type and

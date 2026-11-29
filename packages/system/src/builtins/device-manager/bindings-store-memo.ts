@@ -59,14 +59,16 @@ export function createBindingsStoreMemo(
       if (inFlight !== null) return inFlight
       const startedIn = generation
       const read: Promise<DeviceBindingsStore> = (async () => {
-        try {
-          const value = await load()
-          if (generation === startedIn) held = { value, atMs: now() }
-          return value
-        } finally {
-          if (inFlight === read) inFlight = null
-        }
+        const value = await load()
+        if (generation === startedIn) held = { value, atMs: now() }
+        return value
       })()
+      // Settled either way, it stops being the read to join — unless a write
+      // or a later read already replaced it.
+      const settled = (): void => {
+        if (inFlight === read) inFlight = null
+      }
+      read.then(settled, settled)
       inFlight = read
       return read
     },
