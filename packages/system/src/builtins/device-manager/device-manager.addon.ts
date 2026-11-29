@@ -85,7 +85,7 @@ import {
   getBindingsBatch,
   type ListDeviceIdsByCapsInput,
   listDeviceIdsByCaps,
-  readBindingsStore,
+  readBindingsStoreFresh,
   wireRemoteNativeCapSync,
 } from './device-bindings-store.js'
 import { StaleWrapperActivations } from './stale-wrapper-activations.js'
@@ -830,7 +830,7 @@ export class DeviceManagerAddon extends BaseAddon {
     // wrapper, even on a device nobody asks about (task 17 review M1). Not
     // awaited — a slow settings door must not hold the boot; a failed read is
     // said and the first answered bindings pass checks instead.
-    void this.staleWrapperActivations.checkOnce(() => readBindingsStore(this.bindingsDeps))
+    void this.staleWrapperActivations.checkOnce(() => readBindingsStoreFresh(this.bindingsDeps))
 
     // No per-device SOURCE deactivations to replay any more: a collection
     // capability's providers are a DERIVED set (`device-bindings-store.ts`

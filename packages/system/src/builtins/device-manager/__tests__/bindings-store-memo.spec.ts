@@ -27,6 +27,18 @@ function deferred(): Deferred {
 }
 
 describe('bindings store memo', () => {
+  it('keeps its own copy of a written record: the writer editing its object afterwards changes nothing', async () => {
+    const memo = createBindingsStoreMemo(() => 0)
+    const mine = storeWith('a')
+    memo.written(mine)
+    // A read-modify-write path goes on editing the object it just handed over.
+    mine.deviceBindings['1'] = { snapshot: { wrapperAddonId: 'edited-after' } }
+    const held = await memo.read(async () => {
+      throw new Error('the held record must answer')
+    })
+    expect(held).toEqual(storeWith('a'))
+  })
+
   it('asks the store once for any number of reads inside the window', async () => {
     let loads = 0
     const memo = createBindingsStoreMemo(() => 0)

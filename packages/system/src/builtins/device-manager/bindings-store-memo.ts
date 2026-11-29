@@ -74,7 +74,8 @@ export function createBindingsStoreMemo(
     },
     written(next) {
       generation += 1
-      held = { value: next, atMs: now() }
+      // Its own copy: the writer goes on editing the object it handed over.
+      held = { value: structuredClone(next), atMs: now() }
       // A read started before this write must not be joined by a later caller.
       inFlight = null
     },
