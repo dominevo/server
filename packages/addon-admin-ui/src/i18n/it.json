@@ -10907,7 +10907,11 @@
           "off": "Spento",
           "on": "Acceso",
           "programme": "Programma"
-        }
+        },
+        "sceneOverview": "Panoramica",
+        "sceneCircuits": "Circuiti",
+        "sceneSystem": "Sistema",
+        "circuit": "Circuito"
       },
       "waterHeater": {
         "away": "Fuori casa",
@@ -11341,7 +11345,8 @@
         "offline": "Offline",
         "lowBattery": "Batteria scarica",
         "failed": "Impossibile leggere i dispositivi"
-      }
+      },
+      "sceneSwitcher": "Vista"
     },
     "language": "it",
     "measurement": {

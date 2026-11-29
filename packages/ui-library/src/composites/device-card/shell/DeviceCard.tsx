@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useId,
   useRef,
   useState,
 } from 'react'
@@ -36,6 +37,18 @@ export interface DeviceCardSceneView {
 
 /** Horizontal travel, in px, that a swipe needs to change the scene. */
 const SWIPE_MIN_PX = 48
+
+/** A touch that starts in a horizontally scrolling element scrolls it; it is not a scene swipe. */
+function startsInHorizontalScroller(target: EventTarget, boundary: HTMLElement): boolean {
+  for (let el = target instanceof Element ? target : null; el !== null; el = el.parentElement) {
+    if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth) {
+      const overflow = getComputedStyle(el).overflowX
+      if (overflow === 'auto' || overflow === 'scroll') return true
+    }
+    if (el === boundary) return false
+  }
+  return false
+}
 
 export interface DeviceCardProps {
   /** The device type the scene draws (`plug`, `climate`): a hook for specs and shots. */
@@ -252,6 +265,8 @@ export function DeviceCard({
   }
   const views = sceneViews !== undefined && sceneViews.length > 1 ? sceneViews : null
   const [sceneId, setSceneId] = useState<string | null>(initialSceneView ?? null)
+  const panelBase = useId()
+  const panelIdOf = (id: string): string => `${panelBase}-${id}`
   const swipeFrom = useRef<{ x: number; y: number } | null>(null)
   const activeIndex =
     views === null
@@ -367,6 +382,8 @@ export function DeviceCard({
                     value={views[activeIndex]?.id ?? null}
                     onChange={setSceneId}
                     actuates={false}
+                    roving
+                    panelId={panelIdOf}
                     testId="dc-scene-switcher-group"
                   />
                 </div>
@@ -381,11 +398,19 @@ export function DeviceCard({
               ) : null}
               <div
                 data-testid="dc-scene-swipe"
+                {...(views === null || views[activeIndex] === undefined
+                  ? {}
+                  : { id: panelIdOf(views[activeIndex].id) })}
                 data-scene-view={views?.[activeIndex]?.id}
                 onTouchStart={(e) => {
                   const touch = e.touches[0]
                   swipeFrom.current =
-                    touch === undefined ? null : { x: touch.clientX, y: touch.clientY }
+                    touch === undefined || startsInHorizontalScroller(e.target, e.currentTarget)
+                      ? null
+                      : { x: touch.clientX, y: touch.clientY }
+                }}
+                onTouchCancel={() => {
+                  swipeFrom.current = null
                 }}
                 onTouchEnd={(e) => {
                   const from = swipeFrom.current

@@ -228,7 +228,9 @@ describe('fixtures', () => {
     const many = heatPumpFixtures().find((x) => x.id === 'heatpump-scene-circuits-4')
     if (rows === undefined || many === undefined) throw new Error('no circuit fixtures')
     const actions = hpActions()
-    const first = render(<HeatPumpCard model={rows.model} actions={actions} initialScene="circuits" />)
+    const first = render(
+      <HeatPumpCard model={rows.model} actions={actions} initialScene="circuits" />,
+    )
     expect(screen.getByTestId('dc-hp-edit-hc1')).toBeTruthy()
     expect(screen.getByTestId('dc-hp-edit-hc2')).toBeTruthy()
     expect(screen.queryByTestId('dc-hp-circuit-chips')).toBeNull()
@@ -248,7 +250,10 @@ describe('fixtures', () => {
     if (f === undefined) throw new Error('no heat fixture')
     render(<HeatPumpCard model={f.model} actions={hpActions()} />)
     const swipe = screen.getByTestId('dc-scene-swipe')
-    const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }], changedTouches: [{ clientX: x, clientY: y }] })
+    const touch = (x: number, y: number) => ({
+      touches: [{ clientX: x, clientY: y }],
+      changedTouches: [{ clientX: x, clientY: y }],
+    })
     fireEvent.touchStart(swipe, touch(200, 100))
     fireEvent.touchEnd(swipe, touch(200, 220))
     expect(swipe.getAttribute('data-scene-view')).toBe('overview')
@@ -258,6 +263,74 @@ describe('fixtures', () => {
     fireEvent.touchStart(swipe, touch(100, 100))
     fireEvent.touchEnd(swipe, touch(220, 100))
     expect(swipe.getAttribute('data-scene-view')).toBe('overview')
+  })
+
+  it('the switcher is one tab stop; arrows, Home and End step through the scenes', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-heat')
+    if (f === undefined) throw new Error('no heat fixture')
+    render(<HeatPumpCard model={f.model} actions={hpActions()} />)
+    const radios = within(screen.getByTestId('dc-scene-switcher')).getAllByRole('radio')
+    expect(radios.map((r) => r.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1'])
+    const group = screen.getByTestId('dc-scene-switcher-group')
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(screen.getByTestId('dc-scene-swipe').getAttribute('data-scene-view')).toBe('circuits')
+    expect(radios.map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '0', '-1', '-1'])
+    fireEvent.keyDown(group, { key: 'End' })
+    expect(screen.getByTestId('dc-scene-swipe').getAttribute('data-scene-view')).toBe('system')
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(screen.getByTestId('dc-scene-swipe').getAttribute('data-scene-view')).toBe('overview')
+    fireEvent.keyDown(group, { key: 'ArrowLeft' })
+    expect(screen.getByTestId('dc-scene-swipe').getAttribute('data-scene-view')).toBe('system')
+    fireEvent.keyDown(group, { key: 'Home' })
+    expect(screen.getByTestId('dc-scene-swipe').getAttribute('data-scene-view')).toBe('overview')
+  })
+
+  it('links each switcher chip to the scene panel it controls', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-heat')
+    if (f === undefined) throw new Error('no heat fixture')
+    render(<HeatPumpCard model={f.model} actions={hpActions()} />)
+    const overview = within(screen.getByTestId('dc-scene-switcher')).getAllByRole('radio')[0]
+    const panel = screen.getByTestId('dc-scene-swipe')
+    expect(panel.id).not.toBe('')
+    expect(overview?.getAttribute('aria-controls')).toBe(panel.id)
+  })
+
+  it('ignores a swipe that starts in a horizontally scrolling element, and a cancelled touch', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-scene-circuits-4')
+    if (f === undefined) throw new Error('no circuits fixture')
+    render(<HeatPumpCard model={f.model} actions={hpActions()} initialScene="circuits" />)
+    const swipe = screen.getByTestId('dc-scene-swipe')
+    const chips = screen.getByTestId('dc-hp-circuit-chips').parentElement
+    if (chips === null) throw new Error('no chips row')
+    Object.defineProperty(chips, 'scrollWidth', { value: 400, configurable: true })
+    Object.defineProperty(chips, 'clientWidth', { value: 200, configurable: true })
+    chips.style.overflowX = 'auto'
+    const touch = (x: number) => ({
+      touches: [{ clientX: x, clientY: 100 }],
+      changedTouches: [{ clientX: x, clientY: 100 }],
+    })
+    fireEvent.touchStart(chips, touch(100))
+    fireEvent.touchEnd(swipe, touch(300))
+    expect(swipe.getAttribute('data-scene-view')).toBe('circuits')
+    fireEvent.touchStart(swipe, touch(100))
+    fireEvent.touchCancel(swipe)
+    fireEvent.touchEnd(swipe, touch(300))
+    expect(swipe.getAttribute('data-scene-view')).toBe('circuits')
+  })
+
+  it('swipes from the overview to the next scene when there is no Circuits scene', () => {
+    const f = heatPumpFixtures().find((x) => x.id === 'heatpump-heat')
+    if (f === undefined) throw new Error('no heat fixture')
+    const model = { ...f.model, circuits: f.model.circuits.filter((c) => c.group === 'hotWater') }
+    render(<HeatPumpCard model={model} actions={hpActions()} />)
+    const swipe = screen.getByTestId('dc-scene-swipe')
+    const touch = (x: number) => ({
+      touches: [{ clientX: x, clientY: 100 }],
+      changedTouches: [{ clientX: x, clientY: 100 }],
+    })
+    fireEvent.touchStart(swipe, touch(300))
+    fireEvent.touchEnd(swipe, touch(100))
+    expect(swipe.getAttribute('data-scene-view')).toBe('hotWater')
   })
 
   it.each(waterHeaterFixtures().map((f) => [f.id, f] as const))('water %s renders', (_, f) => {
