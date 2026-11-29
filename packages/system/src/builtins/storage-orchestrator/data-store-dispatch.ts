@@ -14,6 +14,7 @@
  * booting a `BaseAddon` — the same reason `provider-discovery.ts` exists.
  */
 import type { IDataStoreProvider, ISettingsStoreProvider } from '@dominevo/types'
+import { callerOf, measureAnswer, type SettingsQueryCensus } from './settings-query-census.js'
 
 /** How the dispatcher reaches the registered engines, read per call. */
 export type GetDataStoreEngines = () => readonly IDataStoreProvider[]
@@ -80,6 +81,7 @@ function resolveEngine(
 export function createDataStoreDispatch(
   getEngines: GetDataStoreEngines,
   getRemote?: GetRemoteDataStore,
+  census?: SettingsQueryCensus,
 ): ISettingsStoreProvider {
   // `async` on every method is load-bearing, not stylistic: `resolveEngine`
   // throws, and a synchronous throw out of a promise-shaped API skips every
@@ -89,7 +91,17 @@ export function createDataStoreDispatch(
   return {
     get: async (input) => (await engine()).get(input),
     set: async (input) => (await engine()).set(input),
-    query: async (input) => (await engine()).query(input),
+    query: async (input) => {
+      const answer = await (await engine()).query(input)
+      // Observation only: the answer returns untouched (no raw passthrough yet).
+      census?.record({
+        caller: callerOf(input),
+        namespace: input.namespace,
+        collection: input.collection,
+        answerBytes: measureAnswer(answer),
+      })
+      return answer
+    },
     insert: async (input) => (await engine()).insert(input),
     upsert: async (input) => (await engine()).upsert(input),
     insertMany: async (input) => (await engine()).insertMany(input),

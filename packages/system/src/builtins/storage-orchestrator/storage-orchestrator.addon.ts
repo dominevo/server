@@ -71,6 +71,12 @@ import { locationSecretPortsOver } from './migrations/location-secret-ports.js'
 import { LocationRepointer, type RepointTarget } from './location-repointer.js'
 import { canProbeOccupancyLocally, resolveRefusalFor } from './access-guards.js'
 import { createDataStoreDispatch } from './data-store-dispatch.js'
+import {
+  createSettingsQueryCensus,
+  formatSettingsQueryWindow,
+  SETTINGS_QUERY_CENSUS_WINDOW_MS,
+  SETTINGS_QUERY_TOP_N,
+} from './settings-query-census.js'
 import type { DrainProgress } from './drain-ratchet.js'
 import { SqliteDrainStateStore } from './drain-state-store.js'
 import { nodeOwnsItsDataStore, resolveHubSettingsForward } from './hub-settings-forward.js'
@@ -180,6 +186,9 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     return this.occupancySlice
   }
   private pressureTimer: ReturnType<typeof setInterval> | null = null
+  /** Who queries the settings door, per census window. */
+  private readonly settingsQueryCensus = createSettingsQueryCensus()
+  private settingsQueryTimer: ReturnType<typeof setInterval> | null = null
   /** Occupancy over time (device-history). Created with the timer that feeds it. */
   private locationHistory: LocationHistoryRecorder | null = null
   private locationHistoryInFlight = false
@@ -680,6 +689,12 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       void this.recordLocationHistory()
     }, PRESSURE_SWEEP_INTERVAL_MS)
 
+    this.settingsQueryTimer = setInterval(() => {
+      const line = formatSettingsQueryWindow(this.settingsQueryCensus.drain(SETTINGS_QUERY_TOP_N))
+      if (line !== null) this.ctx.logger.info(line)
+    }, SETTINGS_QUERY_CENSUS_WINDOW_MS)
+    this.settingsQueryTimer.unref()
+
     this.ctx.logger.info('Storage orchestrator initialized')
     // The hub owns the locations (its records kind); a node without one serves no instances.
     const instances =
@@ -737,7 +752,11 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       // so the delegation is a function call, not a hop.
       {
         capability: settingsStoreCapability,
-        provider: createDataStoreDispatch(getEngines, () => this.hubSettingsForward()),
+        provider: createDataStoreDispatch(
+          getEngines,
+          () => this.hubSettingsForward(),
+          this.settingsQueryCensus,
+        ),
       },
       ...(instances === null
         ? []
@@ -806,6 +825,10 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     if (this.pressureTimer) {
       clearInterval(this.pressureTimer)
       this.pressureTimer = null
+    }
+    if (this.settingsQueryTimer) {
+      clearInterval(this.settingsQueryTimer)
+      this.settingsQueryTimer = null
     }
     this.pressureManager = null
     this.service?.clearSessions()

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- hub-main's memory reclaim now backs off to its steady-state interval when it keeps running at the floor, instead of freezing the loop every two minutes
+- The settings door logs a per-minute census of which caller queries which namespace and collection, with call counts and answer sizes
+
 ## [0.1.12] - 2026-11-29
 
 ### Changed
