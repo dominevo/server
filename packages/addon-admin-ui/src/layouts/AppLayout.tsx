@@ -7,6 +7,7 @@ import {
   useLiveEvent,
   useThemeMode,
   Button,
+  IconButton,
 } from '@dominevo/ui-library'
 import {
   DisplayPaletteGate,
@@ -15,7 +16,6 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
-  Bug,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -38,7 +38,6 @@ import { ActivityButton } from '../components/activity/ActivityButton'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
 import { useAuth } from '../contexts/auth-context'
 import { useServerName } from '../hooks/use-server-name'
-import { useDebugLayers } from '../lib/debug-layers-store'
 import { useConnectionHealth } from '../hooks/useConnectionHealth'
 import { partitionAddonPages } from '../lib/addon-page-sections'
 import { describeConnectionHealth } from '../lib/connection-health'
@@ -73,7 +72,6 @@ export function AppLayout() {
   const theme = useThemeMode()
   const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const debugLayers = useDebugLayers()
   const isMidWidth = useIsMidWidth()
   // The hub's own name (D861) titles the tab and the sidebar. Until the hub has
   // answered there is no name, so the title stays what it was.
@@ -274,6 +272,8 @@ export function AppLayout() {
   const ADMIN_ITEMS = navSections[3]?.items ?? []
 
   const themeMode = theme?.mode ?? 'system'
+  const ThemeIcon = THEME_ICONS[themeMode]
+  const myAccessLabel = t('system.myAccess', 'My access')
   const THEME_LABELS: Record<string, string> = {
     dark: t('theme.dark'),
     light: t('theme.light'),
@@ -500,60 +500,55 @@ export function AppLayout() {
         {pageSections.ungrouped.map((page) => renderAddonPage(page))}
       </nav>
 
-      {/* Bottom controls */}
-      <div className={`border-t border-border ${compact ? 'p-1.5' : 'p-2'} space-y-0.5`}>
-        <Button
-          variant="unstyled"
-          onClick={() => theme?.toggleMode()}
-          className={navButtonCls(false)}
-          title={compact ? THEME_LABELS[themeMode] : undefined}
-        >
-          {(() => {
-            const ThemeIcon = THEME_ICONS[themeMode]
-            return <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
-          })()}
-          {!compact && <span>{THEME_LABELS[themeMode]}</span>}
-        </Button>
-
-        {/* Alerts */}
-        <ActivityButton variant="sidebar" compact={compact} />
-        <AlertBell variant="sidebar" compact={compact} />
-
-        {/* My access — every user (admin or not) can view their own scope
-            grants. Useful for non-admins to troubleshoot 403s without
-            asking an admin. Sits right above logout so the profile-y
-            section reads top-to-bottom: theme → alerts → my-access →
-            sign out. */}
-        <Button
-          variant="unstyled"
-          type="button"
-          onClick={() => navigate('/system/my-access')}
-          className={navButtonCls(isActive('/system/my-access'))}
-          title={compact ? t('system.myAccess', 'My access') : undefined}
-        >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          {!compact && <span className="truncate">{t('system.myAccess', 'My access')}</span>}
-        </Button>
-
-        {/* Debug layers (planning#362): the installed app has no URL bar for
-            `?debugLayers=1`, so the same flag flips here. */}
-        <Button
-          variant="unstyled"
-          type="button"
-          onClick={() => debugLayers.setOn(!debugLayers.on)}
-          className={navButtonCls(debugLayers.on)}
-          aria-pressed={debugLayers.on}
-          title={compact ? t('layouts.appLayout.debugLayers', 'Debug layers') : undefined}
-        >
-          <Bug className="h-3.5 w-3.5 shrink-0" />
-          {!compact && (
-            <span className="truncate">
-              {debugLayers.on
-                ? t('layouts.appLayout.debugLayersOn', 'Debug layers: on')
-                : t('layouts.appLayout.debugLayers', 'Debug layers')}
-            </span>
-          )}
-        </Button>
+      {/* Footer: one quick-actions row (theme, activity, alerts, my access),
+          then the signed-in user with sign out, then the release id. Folded,
+          the same four actions stack as icons so each stays reachable. */}
+      <div className={`border-t border-border ${compact ? 'p-1.5 space-y-0.5' : 'p-2 space-y-1'}`}>
+        {compact ? (
+          <>
+            <Button
+              variant="unstyled"
+              onClick={() => theme?.toggleMode()}
+              className={navButtonCls(false)}
+              title={THEME_LABELS[themeMode]}
+              aria-label={THEME_LABELS[themeMode]}
+            >
+              <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
+            </Button>
+            <ActivityButton variant="sidebar" compact />
+            <AlertBell variant="sidebar" compact />
+            <Button
+              variant="unstyled"
+              type="button"
+              onClick={() => navigate('/system/my-access')}
+              className={navButtonCls(isActive('/system/my-access'))}
+              title={myAccessLabel}
+              aria-label={myAccessLabel}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            </Button>
+          </>
+        ) : (
+          <div className="flex items-center justify-between px-1">
+            <IconButton
+              variant="ghost"
+              icon={ThemeIcon}
+              onClick={() => theme?.toggleMode()}
+              title={THEME_LABELS[themeMode]}
+              aria-label={THEME_LABELS[themeMode]}
+            />
+            <ActivityButton variant="icon" panelAlign="start" />
+            <AlertBell variant="icon" />
+            <IconButton
+              variant="ghost"
+              icon={ShieldCheck}
+              onClick={() => navigate('/system/my-access')}
+              title={myAccessLabel}
+              aria-label={myAccessLabel}
+              className={isActive('/system/my-access') ? 'text-primary' : undefined}
+            />
+          </div>
+        )}
 
         <Button
           variant="unstyled"

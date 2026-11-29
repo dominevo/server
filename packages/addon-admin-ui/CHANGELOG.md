@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar is tidier: the Debug layers tool is gone and the remaining buttons are regrouped
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed

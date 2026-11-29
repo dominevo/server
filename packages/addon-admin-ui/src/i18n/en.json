@@ -6310,9 +6310,7 @@
       "user": "User",
       "adminUiV": "admin-ui v{{__APP_VERSION__}}",
       "openMenu": "Open menu",
-      "dominevo": "Dominevo",
-      "debugLayers": "Debug layers",
-      "debugLayersOn": "Debug layers: on"
+      "dominevo": "Dominevo"
     }
   },
   "build": {

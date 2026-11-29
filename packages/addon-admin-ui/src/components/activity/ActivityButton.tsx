@@ -42,6 +42,8 @@ const PANEL_LIMIT = 30
 export interface ActivityButtonProps {
   readonly variant?: 'icon' | 'sidebar'
   readonly compact?: boolean
+  /** Side the panel opens toward; the sidebar footer needs `start`, the top bar `end`. */
+  readonly panelAlign?: 'start' | 'end'
 }
 
 function ActivityRow({
@@ -137,6 +139,7 @@ function ActivityPanel({ isAdmin }: { readonly isAdmin: boolean }): ReactNode {
 export function ActivityButton({
   variant = 'icon',
   compact = false,
+  panelAlign,
 }: ActivityButtonProps = {}): ReactNode {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -181,7 +184,10 @@ export function ActivityButton({
           )}
         </PopoverTrigger>
       )}
-      <PopoverContent align={variant === 'sidebar' ? 'start' : 'end'} className="p-0">
+      <PopoverContent
+        align={panelAlign ?? (variant === 'sidebar' ? 'start' : 'end')}
+        className="p-0"
+      >
         {open && <ActivityPanel isAdmin={isAdmin} />}
       </PopoverContent>
     </Popover>
