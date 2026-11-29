@@ -412,7 +412,11 @@ export interface LoopDelaySample {
 }
 
 /** What a loop with nothing recorded yet reports. */
-export const ZERO_LOOP_DELAY: LoopDelaySample = { p50Ms: 0, p99Ms: 0, maxMs: 0 }
+export const ZERO_LOOP_DELAY: LoopDelaySample = {
+  p50Ms: 0,
+  p99Ms: 0,
+  maxMs: 0,
+}
 
 export interface LoopDelayMeter {
   /** Percentiles over the window since the previous read. Reading RESETS it. */
@@ -1174,10 +1178,16 @@ export function startHeapWatch(
   const maybeReclaim = (sample: HeapSample): void => {
     if (reclaimOptions === undefined) return
     if (!shouldReclaim(sample, triggerMb)) {
-      // The strand fell back under the trigger between passes: the pass is
-      // behaving as the safety net it was designed to be, so the run resets.
-      passesAtFloor = 0
-      steadyStateAnnounced = false
+      // The strand fell back under the trigger. A reading taken right AFTER a
+      // pass is the pass working (it just freed the pages, which refill within
+      // the minute), so it says nothing about whether the trigger discriminates:
+      // only a reading still below the trigger a full floor after the last pass
+      // means the process genuinely recovered, and only then does the run reset.
+      const floorInForceMs = reclaimIntervalMs(passesAtFloor, minIntervalMs, steadyStateIntervalMs)
+      if (now() - lastReclaimAt >= floorInForceMs) {
+        passesAtFloor = 0
+        steadyStateAnnounced = false
+      }
       return
     }
     // The floor in force right now. Once the pass has proven it is steady state
@@ -1621,7 +1631,10 @@ export function hubMainRssBudget(
   if (override !== undefined) {
     return { budgetMb: parseRssBudgetMb(override), source: HUB_RSS_BUDGET_ENV }
   }
-  return { budgetMb: HUB_MAIN_RSS_BUDGET_MB, source: 'HUB_MAIN_RSS_BUDGET_MB (kernel/heap-watch)' }
+  return {
+    budgetMb: HUB_MAIN_RSS_BUDGET_MB,
+    source: 'HUB_MAIN_RSS_BUDGET_MB (kernel/heap-watch)',
+  }
 }
 
 /**

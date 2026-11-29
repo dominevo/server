@@ -42,7 +42,10 @@ import {
 
 const MB = 1048576
 const HUB_HEAP_LIMIT = 4288 * MB
-const QUIET_LOOP: LoopDelayMeter = { read: () => ZERO_LOOP_DELAY, stop: () => {} }
+const QUIET_LOOP: LoopDelayMeter = {
+  read: () => ZERO_LOOP_DELAY,
+  stop: () => {},
+}
 
 function mem(over: Partial<NodeJS.MemoryUsage> = {}): NodeJS.MemoryUsage {
   return {
@@ -56,7 +59,11 @@ function mem(over: Partial<NodeJS.MemoryUsage> = {}): NodeJS.MemoryUsage {
 }
 
 /** hub-main, every sample of the 2026-08-29 boot: stranded 1031–2313MB. */
-const HUB_MAIN_STRANDED = mem({ rss: 3081 * MB, heapUsed: 1400 * MB, external: 650 * MB })
+const HUB_MAIN_STRANDED = mem({
+  rss: 3081 * MB,
+  heapUsed: 1400 * MB,
+  external: 650 * MB,
+})
 
 describe('why a threshold in `stranded` cannot discriminate on hub-main', () => {
   it('the trigger is satisfied by every sample of the boot — it is not a gate', () => {
@@ -173,6 +180,59 @@ describe('hub-main, driven for an hour of virtual time', () => {
     // The pass is NOT removed — it is the only measurement of the live
     // ArrayBuffer set anyone has.
     expect(line).toContain('the pass keeps running')
+  })
+})
+
+describe('a below-trigger probe right after a pass does not reset the run', () => {
+  /** What hub-main did on 2026-11-29: the pass frees ~1.2GB, the next probe
+   *  reads below the trigger, and the pages refill within the minute. */
+  const AFTER_PASS = mem({
+    rss: 2100 * MB,
+    heapUsed: 1400 * MB,
+    external: 650 * MB,
+  })
+
+  function runChurn(durationMs: number): ReclaimRun {
+    vi.useFakeTimers()
+    const warns: string[] = []
+    let clock = 0
+    let passes = 0
+    let lastPassAt = Number.NEGATIVE_INFINITY
+    const stop = startHeapWatch(
+      'hub-main',
+      { info: () => {}, warn: (l) => warns.push(l) },
+      60_000,
+      {
+        reclaim: () => {
+          passes += 1
+          lastPassAt = clock
+        },
+        // Below the trigger for the first probe after a pass, refilled after.
+        readMemory: () =>
+          clock - lastPassAt <= HEAP_WATCH_FAST_INTERVAL_MS ? AFTER_PASS : HUB_MAIN_STRANDED,
+        heapLimitBytes: HUB_HEAP_LIMIT,
+        now: () => clock,
+      },
+      QUIET_LOOP,
+      ['--max-old-space-size=3072'],
+      false,
+    )
+    try {
+      for (let elapsed = 0; elapsed < durationMs; elapsed += HEAP_WATCH_FAST_INTERVAL_MS) {
+        clock += HEAP_WATCH_FAST_INTERVAL_MS
+        vi.advanceTimersByTime(HEAP_WATCH_FAST_INTERVAL_MS)
+      }
+    } finally {
+      stop()
+      vi.useRealTimers()
+    }
+    return { passes, warns }
+  }
+
+  it('counts the passes at the floor and backs off once, as for a permanent strand', () => {
+    const run = runChurn(3_600_000)
+    expect(run.warns.filter((l) => l.includes('STEADY STATE'))).toHaveLength(1)
+    expect(run.passes).toBeLessThanOrEqual(12)
   })
 })
 
