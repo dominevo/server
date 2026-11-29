@@ -1,7 +1,7 @@
 /**
  * Where a notification tap opens, end to end through the dispatcher (D709,
  * D734): the **Notification taps** role decides whether a camera tap opens
- * `https://camstack.zentik.app/camera/…&hub=` or a hub address's own
+ * `https://viewer.dominevo.app/camera/…&hub=` or a hub address's own
  * `/viewer/dominevo/camera/…`; an admin destination always uses the **Public
  * endpoint**, never the taps address and never the app form.
  */
@@ -92,7 +92,7 @@ describe('the notification tap follows the notification-taps role (D709, D734)',
     const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }))
     await h.dispatcher.deliver(entry())
     expect(h.sends[0]!.notification.clickUrl).toBe(
-      `https://camstack.zentik.app/camera/101?at=${String(AT)}&hub=https%3A%2F%2Fcam.example.top`,
+      `https://viewer.dominevo.app/camera/101?at=${String(AT)}&hub=https%3A%2F%2Fcam.example.top`,
     )
   })
 
@@ -100,7 +100,7 @@ describe('the notification tap follows the notification-taps role (D709, D734)',
     const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: null }))
     await h.dispatcher.deliver(entry())
     expect(h.sends[0]!.notification.clickUrl).toBe(
-      `https://camstack.zentik.app/camera/101?at=${String(AT)}`,
+      `https://viewer.dominevo.app/camera/101?at=${String(AT)}`,
     )
   })
 

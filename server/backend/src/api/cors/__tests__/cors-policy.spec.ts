@@ -75,7 +75,7 @@ function preflight(origin: string, extra: Record<string, string> = {}) {
 
 describe('normalizeOrigin / parseConfiguredOrigins', () => {
   it('canonicalises an origin and refuses anything that names a path', () => {
-    expect(normalizeOrigin('HTTPS://CamStack.Zentik.App/')).toBe(VIEWER_PWA_ORIGIN)
+    expect(normalizeOrigin('HTTPS://Viewer.Dominevo.App/')).toBe(VIEWER_PWA_ORIGIN)
     expect(normalizeOrigin('https://a.example:443')).toBe('https://a.example')
     expect(normalizeOrigin('null')).toBe(OPAQUE_ORIGIN)
     expect(normalizeOrigin('https://a.example/app')).toBeNull()
@@ -113,7 +113,7 @@ describe('judgeCorsOrigin', () => {
     expect(judge(VIEWER_PWA_ORIGIN)).toMatchObject({ kind: 'allowed', reason: 'listed' })
     expect(judge('null')).toMatchObject({ kind: 'allowed', reason: 'listed' })
     expect(judge(FOREIGN)).toEqual({ kind: 'denied', origin: FOREIGN })
-    expect(judge('https://camstack.zentik.app.evil.example')).toMatchObject({ kind: 'denied' })
+    expect(judge('https://viewer.dominevo.app.evil.example')).toMatchObject({ kind: 'denied' })
   })
 })
 

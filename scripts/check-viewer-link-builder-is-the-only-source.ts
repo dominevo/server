@@ -8,7 +8,7 @@
  *
  * The address a notification tap opens is an operator choice (the address
  * flagged for notifications on the admin Network page). By default it is the
- * Dominevo app link, `https://camstack.zentik.app/<viewer path>?…&hub=`; the
+ * Dominevo app link, `https://viewer.dominevo.app/<viewer path>?…&hub=`; the
  * operator can flag one of the hub's own addresses instead, and then the tap
  * is `<base>/viewer/dominevo/<viewer path>`. Both forms, the AASA-claimed
  * route families and the `hub=` encoding live in one builder, and the Network
@@ -20,7 +20,7 @@
  *
  * ## What it checks
  *
- *   1. No string or template literal containing `camstack.zentik.app` in
+ *   1. No string or template literal containing `viewer.dominevo.app` in
  *      `packages/` source outside the builder (comments are fine).
  *   2. No string or template literal containing `/viewer/dominevo` in the
  *      notification centre (`packages/addon-post-analysis/src`) — every
@@ -46,7 +46,7 @@ const SKIP_DIRS = new Set([
   'generated',
 ])
 
-const APP_LINK_LITERAL = /(['"`])[^'"`\n]*camstack\.zentik\.app/
+const APP_LINK_LITERAL = /(['"`])[^'"`\n]*viewer\.dominevo\.app/
 const VIEWER_MOUNT_LITERAL = /(['"`])[^'"`\n]*\/viewer\/dominevo/
 
 interface Rule {

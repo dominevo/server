@@ -7,11 +7,11 @@
  * notifications on the admin Network page (`local-network`'s notification
  * endpoint — one flag, one store). Among the addresses that page lists,
  * `local-network` adds one generic entry: the app link,
- * `https://camstack.zentik.app`, and that entry carries the flag BY DEFAULT.
+ * `https://viewer.dominevo.app`, and that entry carries the flag BY DEFAULT.
  * Two forms follow from which address is flagged:
  *
  * - `app` — the app link is flagged:
- *   `https://camstack.zentik.app/<path>?<query>&hub=<hub origin>`. The central
+ *   `https://viewer.dominevo.app/<path>?<query>&hub=<hub origin>`. The central
  *   domain the native app claims as a Universal Link / App Link
  *   (docs/design/2026-08-19-central-link-redirect.md): on a phone with the app
  *   it opens the app on that page; anywhere else the hosted viewer opens and
@@ -34,7 +34,7 @@
 import type { ConnectionEndpoint } from './local-network.cap.js'
 
 /** The central link domain the viewer app claims (Universal Links / App Links). */
-export const DOMINEVO_APP_LINK_ORIGIN = 'https://camstack.zentik.app'
+export const DOMINEVO_APP_LINK_ORIGIN = 'https://viewer.dominevo.app'
 
 /** Where the hub serves the viewer SPA. */
 export const HUB_VIEWER_MOUNT = '/viewer/dominevo'

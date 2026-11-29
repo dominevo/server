@@ -53,7 +53,7 @@ const mesh = ep({
   priority: 150,
 })
 const appLink = ep({
-  baseUrl: 'https://camstack.zentik.app',
+  baseUrl: 'https://viewer.dominevo.app',
   kind: 'app-link',
   interfaceKind: 'public',
   priority: -1,
@@ -172,7 +172,7 @@ describe('a flagged address', () => {
     expect(internal([lan], flags({ internal: 'https://127.0.0.1:4443' }))).toBe(
       'https://192.0.2.10:4443',
     )
-    expect(internal([lan], flags({ internal: 'https://camstack.zentik.app' }))).toBe(
+    expect(internal([lan], flags({ internal: 'https://viewer.dominevo.app' }))).toBe(
       'https://192.0.2.10:4443',
     )
   })
@@ -182,7 +182,7 @@ describe('notificationTaps', () => {
   it('automatic is the Dominevo app link (D709)', () => {
     expect(resolveNotificationTapAddress(flags())).toEqual({
       flagged: null,
-      resolved: 'https://camstack.zentik.app',
+      resolved: 'https://viewer.dominevo.app',
       source: 'auto',
     })
   })
@@ -192,7 +192,7 @@ describe('notificationTaps', () => {
       resolveNotificationTapAddress(flags({ notificationTaps: custom.baseUrl })).resolved,
     ).toBe(custom.baseUrl)
     expect(
-      resolveNotificationTapAddress(flags({ notificationTaps: 'https://camstack.zentik.app' }))
+      resolveNotificationTapAddress(flags({ notificationTaps: 'https://viewer.dominevo.app' }))
         .source,
     ).toBe('auto')
   })
@@ -262,17 +262,17 @@ describe('checkRoleAddress', () => {
   })
 
   it('the app link carries notificationTaps only — never the public endpoint', () => {
-    expect(checkRoleAddress('notificationTaps', 'https://camstack.zentik.app').ok).toBe(true)
-    expect(checkRoleAddress('internal', 'https://camstack.zentik.app').ok).toBe(false)
-    expect(checkRoleAddress('appConnections', 'https://camstack.zentik.app').ok).toBe(false)
+    expect(checkRoleAddress('notificationTaps', 'https://viewer.dominevo.app').ok).toBe(true)
+    expect(checkRoleAddress('internal', 'https://viewer.dominevo.app').ok).toBe(false)
+    expect(checkRoleAddress('appConnections', 'https://viewer.dominevo.app').ok).toBe(false)
     // Even with http accepted: the app link is no hub address, and a signed
     // link or a sign-in callback minted on it would 404 at the central domain.
     expect(
-      checkRoleAddress('publicEndpoint', 'https://camstack.zentik.app', {
+      checkRoleAddress('publicEndpoint', 'https://viewer.dominevo.app', {
         acceptInsecureHttp: true,
       }).ok,
     ).toBe(false)
-    expect(publicEndpoint([lan], flags({ publicEndpoint: 'https://camstack.zentik.app' }))).toBe(
+    expect(publicEndpoint([lan], flags({ publicEndpoint: 'https://viewer.dominevo.app' }))).toBe(
       lan.baseUrl,
     )
   })

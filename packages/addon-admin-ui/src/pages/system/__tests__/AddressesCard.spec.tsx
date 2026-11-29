@@ -47,7 +47,7 @@ const book: HubAddressBook = {
   ],
   roles: {
     appConnections: { flagged: [], resolved: [LAN, LAN_HTTPS], source: 'auto' },
-    notificationTaps: { flagged: null, resolved: 'https://camstack.zentik.app', source: 'auto' },
+    notificationTaps: { flagged: null, resolved: 'https://viewer.dominevo.app', source: 'auto' },
     internal: { flagged: null, resolved: LAN, source: 'auto' },
     publicEndpoint: { flagged: CUSTOM, resolved: CUSTOM, source: 'flagged' },
   },

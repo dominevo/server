@@ -884,7 +884,7 @@ describe('selectAppConnectionEndpoints', () => {
 describe('appLinkEndpoint', () => {
   it('is the central domain, kind app-link, ranked ahead of the hub addresses', () => {
     const entry = appLinkEndpoint()
-    expect(entry.baseUrl).toBe('https://camstack.zentik.app')
+    expect(entry.baseUrl).toBe('https://viewer.dominevo.app')
     expect(entry.kind).toBe('app-link')
     expect(entry.priority).toBeLessThan(0)
   })

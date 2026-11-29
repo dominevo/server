@@ -10,7 +10,7 @@ applies-to:
 last-verified: 2026-08-18
 ---
 
-> **Implemented differently (2026-10-06).** `camstack.zentik.app` is not a
+> **Implemented differently (2026-10-06).** `viewer.dominevo.app` is not a
 > separate static redirector: it serves the **viewer PWA itself**
 > (`camstack/web-server/`, deployed to Railway), which also serves the
 > `.well-known` app-link files and `/connect`. With the app installed a link
@@ -114,7 +114,7 @@ trade-off is the visible one: **first contact requires a form.**
 | instance URL in `localStorage`, never in the link | hub URL in `localStorage`, **optionally seeded by `?hub=`** (§3.3, §6) | our links come from the user's *own hub*, not from public docs — the hub already knows its URL and can save the user the form |
 | closed intent registry | closed **path-family allowlist** (§2.3) | same property (no free-form destination), different shape — our intents are the viewer's routes |
 | "Open link" **button**, never auto-navigate | **automatic** `location.replace` | HA is linked from third-party documentation read by strangers; our links are minted by the user's own hub into their own notification channel. A notification tap that lands on a page demanding a second tap is a regression against today's direct hub URL, which needs zero |
-| companion app registers the domain | **already shipped**: the viewer declares `applinks:camstack.zentik.app` (`camstack/app.config.ts:36`) and the Android `autoVerify` filter (`:66`) | this is the decisive constraint — reusing this exact domain needs **no store release** (§2.1) |
+| companion app registers the domain | **already shipped**: the viewer declares `applinks:viewer.dominevo.app` (`camstack/app.config.ts:36`) and the Android `autoVerify` filter (`:66`) | this is the decisive constraint — reusing this exact domain needs **no store release** (§2.1) |
 
 ### 1.4 The operator's question, answered precisely
 
@@ -139,11 +139,11 @@ prossimo tap?"* [once the user gets there once, will the redirect be automatic o
 
 ## 2. The architecture
 
-### 2.1 The domain: `camstack.zentik.app`, because the app already vouches for it
+### 2.1 The domain: `viewer.dominevo.app`, because the app already vouches for it
 
 The viewer's native config already declares exactly one Universal Link
-origin: `applinks:camstack.zentik.app` (iOS, `camstack/app.config.ts:36`) and
-`https://camstack.zentik.app/*` with `autoVerify: true` (Android, `:66`).
+origin: `applinks:viewer.dominevo.app` (iOS, `camstack/app.config.ts:36`) and
+`https://viewer.dominevo.app/*` with `autoVerify: true` (Android, `:66`).
 Today that domain has a DNS record and **serves nothing** — the AASA fetch
 fails, so the entitlement is dead weight and every https link opens a
 browser.
@@ -188,9 +188,9 @@ var on the Pages project.
 
 Two candidates were on the table:
 
-- `https://camstack.zentik.app/l/camera/101?at=…` — a namespaced redirect
+- `https://viewer.dominevo.app/l/camera/101?at=…` — a namespaced redirect
   prefix, HA-style (`/redirect/…`);
-- `https://camstack.zentik.app/camera/101?at=…` — the viewer's own route,
+- `https://viewer.dominevo.app/camera/101?at=…` — the viewer's own route,
   verbatim.
 
 **Decision: the viewer's own paths, verbatim.** Three constraints all point
@@ -316,7 +316,7 @@ The two candidates, honestly compared:
 | cost | free tier, comfortably | already paid, but see blast radius |
 
 **Decision: Cloudflare Pages.** The operator controls the `zentik.app` zone
-and the `camstack.zentik.app` DNS record already exists — pointing it at a
+and the `viewer.dominevo.app` DNS record already exists — pointing it at a
 Pages project is a CNAME flip. The deciding argument is coupling, not cost:
 this page is in the critical path of *every* notification tap for *every*
 Dominevo install, and the Zentik notifier backend is one self-hosted service
@@ -348,7 +348,7 @@ click-actions design already assigned per kind (§4.3 there):
 
 | kinds | default tap URL | why |
 | --- | --- | --- |
-| zentik, ntfy, homeassistant, pushover (phone-push kinds) | `https://camstack.zentik.app/camera/<id>?at=<ts>&hub=<base>` | the tap may land on a phone with the app — only the central domain can open it. One https URL now serves *both* the app and the appless case, which quietly retires the `camstack://`-vs-https question (D2 of the click-actions design) for the default tap: the custom scheme is no longer needed on this path |
+| zentik, ntfy, homeassistant, pushover (phone-push kinds) | `https://viewer.dominevo.app/camera/<id>?at=<ts>&hub=<base>` | the tap may land on a phone with the app — only the central domain can open it. One https URL now serves *both* the app and the appless case, which quietly retires the `camstack://`-vs-https question (D2 of the click-actions design) for the default tap: the custom scheme is no longer needed on this path |
 | telegram, discord, whatsapp, gotify (chat/desktop kinds) | `<base>/viewer/camstack/camera/<id>?at=<ts>` — unchanged | the reader is a browser; the central hop buys nothing and adds a moving part. Also the privacy floor: these channels already receive the hub URL today, so keeping the direct form changes nothing |
 | webhook | direct, unchanged | the consumer is a machine; give it the truth |
 
@@ -393,7 +393,7 @@ the static-site property and builds the exact database HA refuses to have.
 
 | phase | contents | size | proof it worked |
 | --- | --- | --- | --- |
-| **1 — the domain goes live** | `sites/central-link/`: redirect page (localStorage read, allowlist, `?hub=` seed + poisoning guard, form, `location.replace`), `_redirects`/`_headers`, build step generating AASA + assetlinks via `buildAppLinkFiles(components, certs)`, Cloudflare Pages project + CNAME | ~1 day; the page is ~100 lines of vanilla JS + one HTML file | AASA validates (Apple CDN fetch + `swcutil`/validator); a hand-typed `https://camstack.zentik.app/camera/101?at=…&hub=…` opens the app on an installed phone and redirects a clean browser after one visit |
+| **1 — the domain goes live** | `sites/central-link/`: redirect page (localStorage read, allowlist, `?hub=` seed + poisoning guard, form, `location.replace`), `_redirects`/`_headers`, build step generating AASA + assetlinks via `buildAppLinkFiles(components, certs)`, Cloudflare Pages project + CNAME | ~1 day; the page is ~100 lines of vanilla JS + one HTML file | AASA validates (Apple CDN fetch + `swcutil`/validator); a hand-typed `https://viewer.dominevo.app/camera/101?at=…&hub=…` opens the app on an installed phone and redirects a clean browser after one visit |
 | **2 — the hub mints central links** | `defaultTapUrl` grows `form`; dispatcher picks per kind (§5); mint even on `baseUrl === null` (central, no `hub=`); unit tests beside `default-tap-url.spec.ts` | ~half day, pure TS + tests | tap a real Zentik notification on a phone with the app → app opens on the camera; same tap on an appless phone → browser lands on the hub viewer |
 | **3 — polish, each independently skippable** | root landing page (+ optional store badges), per-target "omit `hub=`" privacy param, Android intent-filter tightening at next native release, "switch hub" UX beyond the §3.3 notice | small, on demand | — |
 
@@ -407,7 +407,7 @@ plan** — that constraint shaped §2.1 and it held.
 ### Left to the operator
 
 - **O1 — confirm the domain.** Everything above assumes
-  `camstack.zentik.app` because the shipped entitlement names it. If Dominevo
+  `viewer.dominevo.app` because the shipped entitlement names it. If Dominevo
   is ever to live on its own zone (`camstack.app`?), that is a store release
   and a different plan — decide before phase 1, not after.
 - **O2 — the `hub=` default.** §6 argues include-by-default is

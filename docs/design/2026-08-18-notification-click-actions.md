@@ -211,8 +211,8 @@ desktop as often as on a phone**. That is not a detail — it decides §4.3.
 | --- | --- | --- |
 | custom scheme (prod) | `camstack` | `camstack/app.config.ts:7` |
 | custom scheme (dev client) | `camstack.dev` | `camstack/app.config.ts:7` |
-| iOS associated domains | `applinks:camstack.zentik.app` — **one domain, not the hub** | `camstack/app.config.ts:36` |
-| Android App Links | `https://camstack.zentik.app/*`, `autoVerify: true` | `camstack/app.config.ts:69` |
+| iOS associated domains | `applinks:viewer.dominevo.app` — **one domain, not the hub** | `camstack/app.config.ts:36` |
+| Android App Links | `https://viewer.dominevo.app/*`, `autoVerify: true` | `camstack/app.config.ts:69` |
 | `assetlinks.json` | **does not exist in either repo** | (absence) |
 | AASA | ships inside the web export | `camstack/public/.well-known/apple-app-site-association:7` |
 
@@ -289,7 +289,7 @@ Files: `camstack/app/(app)/camera/[id].tsx:12`,
    recipient. Any design that assumes "the app receives the push" is a much
    larger project than this one.
 5. `assetlinks.json` is missing, so the Android `autoVerify: true` filter cannot
-   verify — links to `camstack.zentik.app` show a disambiguation dialog at best.
+   verify — links to `viewer.dominevo.app` show a disambiguation dialog at best.
 6. Built-but-never-parsed leftovers worth deleting or wiring while nearby:
    `ts=` on the share link (`camstack/src/data/track-share.ts:41`) and `devices=`
    on the embed URL (`camstack/src/grid-embed/embed-url.ts:103`).

@@ -9,7 +9,7 @@ import { defineFixtures } from './_define'
 const LAN = 'http://192.0.2.10:4480'
 const LAN_HTTPS = 'https://192.0.2.10:4443'
 const TUNNEL = 'https://cams.example.com'
-const APP_LINK = 'https://camstack.zentik.app'
+const APP_LINK = 'https://viewer.dominevo.app'
 
 const ALL_ROLES = ['appConnections', 'notificationTaps', 'internal', 'publicEndpoint']
 

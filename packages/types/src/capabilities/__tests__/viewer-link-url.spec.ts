@@ -55,21 +55,21 @@ describe('buildViewerLink — app form', () => {
         destination: camera,
       }),
     ).toBe(
-      'https://camstack.zentik.app/camera/101?at=1787067304462&hub=https%3A%2F%2Fcam.example.top',
+      'https://viewer.dominevo.app/camera/101?at=1787067304462&hub=https%3A%2F%2Fcam.example.top',
     )
   })
   it('is minted without hub= when no hub address is known (central page asks once)', () => {
     expect(buildViewerLink({ base: { form: 'app', hubBaseUrl: null }, destination: camera })).toBe(
-      'https://camstack.zentik.app/camera/101?at=1787067304462',
+      'https://viewer.dominevo.app/camera/101?at=1787067304462',
     )
   })
   it('events and notifications use the AASA-claimed paths', () => {
     const base = { form: 'app', hubBaseUrl: 'https://h.example:4443' } as const
     expect(buildViewerLink({ base, destination: { kind: 'events' } })).toBe(
-      'https://camstack.zentik.app/events?hub=https%3A%2F%2Fh.example%3A4443',
+      'https://viewer.dominevo.app/events?hub=https%3A%2F%2Fh.example%3A4443',
     )
     expect(buildViewerLink({ base, destination: { kind: 'notifications' } })).toBe(
-      'https://camstack.zentik.app/notifications?hub=https%3A%2F%2Fh.example%3A4443',
+      'https://viewer.dominevo.app/notifications?hub=https%3A%2F%2Fh.example%3A4443',
     )
   })
   it('an unknown camera gets no link in either form', () => {
@@ -112,8 +112,8 @@ describe('pickAppLinkHub', () => {
 
 describe('isAppLinkBase / toAppLinkHubOrigin', () => {
   it('recognises the central origin with or without a trailing path', () => {
-    expect(isAppLinkBase('https://camstack.zentik.app')).toBe(true)
-    expect(isAppLinkBase('https://camstack.zentik.app/')).toBe(true)
+    expect(isAppLinkBase('https://viewer.dominevo.app')).toBe(true)
+    expect(isAppLinkBase('https://viewer.dominevo.app/')).toBe(true)
     expect(isAppLinkBase('https://cam.example.top')).toBe(false)
     expect(isAppLinkBase(null)).toBe(false)
     expect(isAppLinkBase('not a url')).toBe(false)

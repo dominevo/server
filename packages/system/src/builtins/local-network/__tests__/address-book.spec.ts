@@ -142,7 +142,7 @@ describe('role resolution', () => {
     expect(roles.publicEndpoint.resolved).toBe(TUNNEL)
     expect(roles.notificationTaps).toEqual({
       flagged: null,
-      resolved: 'https://camstack.zentik.app',
+      resolved: 'https://viewer.dominevo.app',
       source: 'auto',
     })
   })
@@ -313,14 +313,14 @@ describe('validation', () => {
     await expect(
       provider.setAddressRole({
         role: 'appConnections',
-        baseUrl: 'https://camstack.zentik.app',
+        baseUrl: 'https://viewer.dominevo.app',
         enabled: true,
       }),
     ).rejects.toThrow(/app link/)
     await expect(
       provider.setAddressRole({
         role: 'publicEndpoint',
-        baseUrl: 'https://camstack.zentik.app',
+        baseUrl: 'https://viewer.dominevo.app',
         enabled: true,
         acceptInsecureHttp: true,
       }),
@@ -328,10 +328,10 @@ describe('validation', () => {
     expect(store['publicEndpointUrl']).toBeUndefined()
     const taps = await provider.setAddressRole({
       role: 'notificationTaps',
-      baseUrl: 'https://camstack.zentik.app',
+      baseUrl: 'https://viewer.dominevo.app',
       enabled: true,
     })
-    expect(taps.roles.notificationTaps.resolved).toBe('https://camstack.zentik.app')
+    expect(taps.roles.notificationTaps.resolved).toBe('https://viewer.dominevo.app')
   })
 })
 
@@ -385,7 +385,7 @@ describe('a flag naming an address in no row (read path)', () => {
     expect(book.rows.some((r) => r.custom)).toBe(false)
     expect(book.rows.every((r) => r.flags.length === 0)).toBe(true)
     expect(book.roles.appConnections.source).not.toBe('flagged')
-    expect(book.roles.notificationTaps.resolved).toBe('https://camstack.zentik.app')
+    expect(book.roles.notificationTaps.resolved).toBe('https://viewer.dominevo.app')
     expect(book.roles.internal.source).not.toBe('flagged')
     expect(book.roles.publicEndpoint.resolved).toBe(TUNNEL)
   })
@@ -397,7 +397,7 @@ describe('a flag naming an address in no row (read path)', () => {
         appConnectionUrls: [],
         notificationTapUrl: 'https://a.example',
         internalUrl: '',
-        publicEndpointUrl: 'https://camstack.zentik.app',
+        publicEndpointUrl: 'https://viewer.dominevo.app',
       },
       new Set(),
     )
@@ -532,7 +532,7 @@ describe('LAN https counterparts', () => {
     expect(roles.internal.resolved).not.toBeNull()
     expect(roles.internal.resolved?.startsWith('http://')).toBe(true)
     expect(roles.publicEndpoint.resolved).toBe(TUNNEL)
-    expect(roles.notificationTaps.resolved).toBe('https://camstack.zentik.app')
+    expect(roles.notificationTaps.resolved).toBe('https://viewer.dominevo.app')
   })
 
   it('twins only plain-http LAN rows: not the tunnel, the mesh, loopback or custom', () => {

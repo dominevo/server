@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => {
     rows: [],
     roles: {
       appConnections: { flagged: [], resolved: [LAN], source: 'auto' },
-      notificationTaps: { flagged: null, resolved: 'https://camstack.zentik.app', source: 'auto' },
+      notificationTaps: { flagged: null, resolved: 'https://viewer.dominevo.app', source: 'auto' },
       internal: { flagged: null, resolved: LAN, source: 'auto' },
       publicEndpoint: { flagged: null, resolved: LAN, source: 'auto' },
     },

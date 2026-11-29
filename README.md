@@ -71,7 +71,7 @@ There is no Dominevo account.
 
 Two small hosted pieces exist because the other side requires them: the
 **Alexa** skill talks to a small cloud function — ours by default, or your own
-if you prefer to deploy it — and the page at [camstack.zentik.app](https://camstack.zentik.app) that lets the
+if you prefer to deploy it — and the page at [viewer.dominevo.app](https://viewer.dominevo.app) that lets the
 mobile app find your server from a link. It never sees your video.
 
 Updates, plugins and detection models are downloaded from public sources (npm,

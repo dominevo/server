@@ -2,7 +2,7 @@
  * "Connect a phone" — which hub origin a phone should be handed, and the
  * central link that hands it over.
  *
- * The link is `https://camstack.zentik.app/connect?hub=<origin>`: the domain
+ * The link is `https://viewer.dominevo.app/connect?hub=<origin>`: the domain
  * the viewer app already claims as a Universal Link / App Link
  * (docs/design/2026-08-19-central-link-redirect.md §2.1), carrying ONLY the
  * hub origin. No token, no credentials — the app signs in afterwards with the
@@ -148,7 +148,7 @@ export function selectPhoneCandidate(
   return candidates[0] ?? null
 }
 
-/** `https://camstack.zentik.app/connect?hub=<origin>` — the origin only. */
+/** `https://viewer.dominevo.app/connect?hub=<origin>` — the origin only. */
 export function buildConnectLink(origin: string): string {
   const url = new URL(CENTRAL_CONNECT_URL)
   url.searchParams.set('hub', origin)

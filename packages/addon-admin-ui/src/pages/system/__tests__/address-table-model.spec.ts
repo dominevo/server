@@ -65,7 +65,7 @@ describe('roleToggle — detected and custom rows behave the same', () => {
 
   it('the app link returns notification taps to automatic, and nothing else', () => {
     const app = row({
-      baseUrl: 'https://camstack.zentik.app',
+      baseUrl: 'https://viewer.dominevo.app',
       kind: 'app-link',
       detected: false,
       eligible: ['notificationTaps'],
@@ -94,7 +94,7 @@ describe('summarizeRoles', () => {
         appConnections: { flagged: [], resolved: ['http://192.0.2.10:4480'], source: 'auto' },
         notificationTaps: {
           flagged: null,
-          resolved: 'https://camstack.zentik.app',
+          resolved: 'https://viewer.dominevo.app',
           source: 'auto',
         },
         internal: {

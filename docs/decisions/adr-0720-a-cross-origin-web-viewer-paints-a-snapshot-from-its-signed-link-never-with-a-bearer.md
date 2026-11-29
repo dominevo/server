@@ -12,7 +12,7 @@ applies-to:
 
 ## Context
 
-The hosted viewer PWA (`https://camstack.zentik.app`, [D707](adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md))
+The hosted viewer PWA (`https://viewer.dominevo.app`, [D707](adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md))
 talks to each operator's hub on ANOTHER origin. A camera tile there was the
 authenticated media URL (`/addon/snapshot/media/<id>.jpg`) with an
 `Authorization: Bearer` header, because the hub's session cookie is never sent

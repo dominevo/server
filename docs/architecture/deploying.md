@@ -227,7 +227,7 @@ socket, only when its origin is on an allowlist
 ([D707](../decisions/adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md)).
 Some origins are allowed already: the hub's own (whatever address the browser
 used — the request's `Host`), the hosted viewer at
-`https://camstack.zentik.app` and the native app's embed (`null`). To add another, for example a self-hosted viewer or
+`https://viewer.dominevo.app` and the native app's embed (`null`). To add another, for example a self-hosted viewer or
 Expo web on `http://localhost:8081`, add it under Identity → Authentication →
 Sign-in policy → Allowed browser origins. It applies to the next request, with
 no restart. There is no environment variable for it:

@@ -166,7 +166,7 @@ describe('buildConnectLink', () => {
   it('carries only the encoded origin on the central domain', () => {
     const link = buildConnectLink('https://hub.tail1234.ts.net:4443')
     expect(link).toBe(
-      'https://camstack.zentik.app/connect?hub=https%3A%2F%2Fhub.tail1234.ts.net%3A4443',
+      'https://viewer.dominevo.app/connect?hub=https%3A%2F%2Fhub.tail1234.ts.net%3A4443',
     )
     const parsed = new URL(link)
     expect([...parsed.searchParams.keys()]).toEqual(['hub'])

@@ -337,7 +337,7 @@ describe('collectArtifactEndpoints — the hub PUBLIC ENDPOINT (D734)', () => {
 
   it('the Dominevo app link is never a hub base — media keeps the hub ladder', async () => {
     const out = await collectArtifactEndpoints({
-      publicEndpoint: 'https://camstack.zentik.app',
+      publicEndpoint: 'https://viewer.dominevo.app',
       getConnected: async () => ({ url: 'https://tunnel.example', protocol: 'https' }),
       listExternal: async () => [],
       listLan: async () => [LAN],

@@ -18,7 +18,7 @@ applies-to:
 A notification tap on a camera opened `<hub base>/viewer/camstack/camera/<id>?at=<ts>`,
 with the base taken from the notification endpoint ladder. On a phone with the
 Dominevo app installed, that opened a browser, not the app. Only the central
-link domain `https://camstack.zentik.app` can open the app, because the app
+link domain `https://viewer.dominevo.app` can open the app, because the app
 claims it as a Universal Link / App Link
 (`docs/design/2026-08-19-central-link-redirect.md`).
 
@@ -48,14 +48,14 @@ the Network page. There is one store (`local-network`'s
 
 - `local-network.getConnectionEndpoints({ includeAppLink: true })` adds one
   generic entry to the palette. It is the **Dominevo app link**,
-  `https://camstack.zentik.app`, with `kind: 'app-link'`. It is never raced
+  `https://viewer.dominevo.app`, with `kind: 'app-link'`. It is never raced
   and never ranked: only the Network page asks for it.
 - **AUTO (no explicit flag) resolves to the app link.** This is the operator's
   decision of 2026-10-06 and a change of default: before D709, AUTO resolved
   to the public tunnel, then the mesh. The operator can still flag any of the
   hub's own addresses (LAN, tunnel, Tailscale) or type a custom one.
 - With the app link flagged, a viewer tap is
-  `https://camstack.zentik.app/<viewer path>?<params>&hub=<hub origin>`. The
+  `https://viewer.dominevo.app/<viewer path>?<params>&hub=<hub origin>`. The
   `hub=` value is `getNotificationEndpoint().appLinkHub`. It is computed by
   `pickAppLinkHub` from the same cap's own palette: the public tunnel first,
   then Tailscale MagicDNS, HTTPS only. It can never disagree with the
@@ -96,7 +96,7 @@ the Network page. There is one store (`local-network`'s
 ## Enforcement
 
 - `scripts/check-viewer-link-builder-is-the-only-source.ts` (CI `checks.yml`):
-  no literal `camstack.zentik.app` outside `viewer-link-url.ts`, and no literal
+  no literal `viewer.dominevo.app` outside `viewer-link-url.ts`, and no literal
   `/viewer/camstack` in the notification centre.
 - Tests: `viewer-link-url.spec.ts` (forms, `hub=`, AASA paths,
   `pickAppLinkHub`), `local-network.spec.ts` (the app-link entry and its

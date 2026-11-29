@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

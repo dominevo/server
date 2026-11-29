@@ -37,7 +37,7 @@ In scope:
 
 - This server repository (the hub, agents, and the addons it ships)
 - Addons installed on a hub, including an addon published on its own
-- The public viewer site at <https://camstack.zentik.app>
+- The public viewer site at <https://viewer.dominevo.app>
 - The Alexa skill Lambda template in `packages/addon-export-alexa/lambda-template`
 
 A camera, notifier, or other integration you configured is in scope only where

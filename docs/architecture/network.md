@@ -44,7 +44,7 @@ Each row is a `ConnectionEndpoint` (`kind`, `interfaceKind`, `priority`, optiona
 | Public tunnel | `public` / `public` | The tunnel hostname (section 4) | 100 | `https://dominevo.example.com` |
 | Mesh | `public` / `vpn` | The mesh endpoint (section 4); always https | 150 | `https://hub.tailnet.example.ts.net:4443` |
 | Loopback | `loopback` | Only when the caller asks for it | 1000 | `https://127.0.0.1:4443` |
-| App link | `app-link` | Only with `includeAppLink: true` (the Network page); priority -1; never raced, never ranked | -1 | `https://camstack.zentik.app` |
+| App link | `app-link` | Only with `includeAppLink: true` (the Network page); priority -1; never raced, never ranked | -1 | `https://viewer.dominevo.app` |
 | Custom | `custom` | An operator-entered address (`addCustomAddress`); serves only the roles it is flagged with | n/a | `https://192.0.2.20:4443` |
 
 Every LAN address advertised over `http://<ip>:4480` also has an

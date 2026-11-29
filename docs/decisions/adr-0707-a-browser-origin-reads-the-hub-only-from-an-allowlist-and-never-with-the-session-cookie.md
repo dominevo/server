@@ -17,7 +17,7 @@ applies-to:
 ## Context
 
 The operator decided (2026-10-06) that the viewer PWA is hosted at
-`https://camstack.zentik.app` and talks directly to each user's own hub from
+`https://viewer.dominevo.app` and talks directly to each user's own hub from
 the browser: no proxy and no cloud relay. The hub must therefore answer
 cross-origin calls from that origin. These calls are tRPC over HTTP and the
 `/trpc` WebSocket, the login legs (`auth.login`, `auth.loginVerifyTotp`,
@@ -52,7 +52,7 @@ allowlist contains:
 
 - the hub's own origin, meaning an `Origin` whose host equals `Host` or
   `X-Forwarded-Host`;
-- `VIEWER_PWA_ORIGIN` (`https://camstack.zentik.app`);
+- `VIEWER_PWA_ORIGIN` (`https://viewer.dominevo.app`);
 - `OPAQUE_ORIGIN` (`null`), for the native embed;
 - the hub's public URL, when it is set (`CAMSTACK_PUBLIC_ORIGIN` at the time of this record; folded into `CAMSTACK_HUB_PUBLIC_URL` on 2026-10-06, see `docs/architecture/deploying.md`);
 - the operator's extras: the `auth.corsOrigins` setting, edited in System →

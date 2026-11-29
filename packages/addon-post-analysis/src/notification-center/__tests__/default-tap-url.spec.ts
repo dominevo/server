@@ -90,7 +90,7 @@ describe('defaultTapUrl', () => {
     it('a camera tap opens the viewer route on the central domain with hub=', () => {
       expect(
         defaultTapUrl({ deviceId: 101, timestampMs: 1000, tap, publicBaseUrl: 'https://h' }),
-      ).toBe('https://camstack.zentik.app/camera/101?at=1000&hub=https%3A%2F%2Fcam.example.top')
+      ).toBe('https://viewer.dominevo.app/camera/101?at=1000&hub=https%3A%2F%2Fcam.example.top')
     })
 
     it('is minted even when no public endpoint is known (central page asks once)', () => {
@@ -101,7 +101,7 @@ describe('defaultTapUrl', () => {
           tap: { form: 'app', hubBaseUrl: null },
           publicBaseUrl: null,
         }),
-      ).toBe('https://camstack.zentik.app/camera/101?at=1000')
+      ).toBe('https://viewer.dominevo.app/camera/101?at=1000')
     })
 
     it('a system event taps into the admin UI on the public endpoint', () => {

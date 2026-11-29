@@ -14,7 +14,7 @@
  * **Which address** (D709, D734): the one flagged as **Notification taps**
  * on the admin Network page — the `notificationTaps` role, read through
  * `local-network.getNotificationEndpoint`. By default that is the Dominevo
- * app link, and a tap is `https://camstack.zentik.app/camera/<id>?at=…&hub=
+ * app link, and a tap is `https://viewer.dominevo.app/camera/<id>?at=…&hub=
  * <hub origin>` — the native app opens when installed, the hosted viewer
  * otherwise. When the operator flags one of the hub's own addresses instead,
  * the tap is `<that base>/viewer/dominevo/camera/<id>?at=…`. The URL itself is

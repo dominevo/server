@@ -122,13 +122,13 @@ describe('ConnectPhoneCard', () => {
     query = answered([LAN, MESH])
     render(<ConnectPhoneCard />)
     const meshLink =
-      'https://camstack.zentik.app/connect?hub=https%3A%2F%2Fhub.tail1234.ts.net%3A4443'
+      'https://viewer.dominevo.app/connect?hub=https%3A%2F%2Fhub.tail1234.ts.net%3A4443'
     expect(screen.getByText(meshLink)).toBeTruthy()
     expect(screen.queryByText(/Plain HTTP address/)).toBeNull()
 
     selectOption(screen.getByRole('combobox'), 'http://192.168.10.9:4080')
     expect(
-      screen.getByText('https://camstack.zentik.app/connect?hub=http%3A%2F%2F192.168.10.9%3A4080'),
+      screen.getByText('https://viewer.dominevo.app/connect?hub=http%3A%2F%2F192.168.10.9%3A4080'),
     ).toBeTruthy()
     expect(screen.getByText(/Plain HTTP address/)).toBeTruthy()
   })
@@ -138,7 +138,7 @@ describe('ConnectPhoneCard', () => {
     publicEndpoint = 'http://192.168.10.9:4080'
     render(<ConnectPhoneCard />)
     expect(
-      screen.getByText('https://camstack.zentik.app/connect?hub=http%3A%2F%2F192.168.10.9%3A4080'),
+      screen.getByText('https://viewer.dominevo.app/connect?hub=http%3A%2F%2F192.168.10.9%3A4080'),
     ).toBeTruthy()
   })
 

@@ -3404,7 +3404,7 @@ target's params always wins over it.
 
 | subject | lands on |
 | --- | --- |
-| a detection | the VIEWER camera at that instant (2026-08-18, D1 of the click-actions design): by default the Dominevo app link `https://camstack.zentik.app/camera/<id>?at=<ts>&hub=<hub origin>`, or `<base>/viewer/dominevo/camera/<id>?at=<ts>` when a hub address is flagged (see below, [D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md)) |
+| a detection | the VIEWER camera at that instant (2026-08-18, D1 of the click-actions design): by default the Dominevo app link `https://viewer.dominevo.app/camera/<id>?at=<ts>&hub=<hub origin>`, or `<base>/viewer/dominevo/camera/<id>?at=<ts>` when a hub address is flagged (see below, [D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md)) |
 | `addon-update-available` | `<base>/system/addons?node=<nodeId>` |
 | `server-update-available` | `<base>/system/cluster?node=<nodeId>` |
 | `stream-offline`, `device-offline` on a camera (and legacy `camera-offline`) | `<base>/devices/<deviceId>?tab=stream-broker` |
@@ -3450,13 +3450,13 @@ WARN line says so).
 The **Notification taps** flag is `local-network`'s notification endpoint
 (`getNotificationEndpoint`), and there is no second setting. The endpoint table lists the hub's own addresses (LAN,
 tunnel, Tailscale) plus one generic entry, the **Dominevo app link**
-(`https://camstack.zentik.app`, `kind: 'app-link'`). **The app link is the
+(`https://viewer.dominevo.app`, `kind: 'app-link'`). **The app link is the
 default.** AUTO resolves to it. Before D709, AUTO resolved to the tunnel, then
 the mesh.
 
 | flagged for taps | a camera tap is |
 | --- | --- |
-| the app link (default) | `https://camstack.zentik.app/<viewer path>?<params>&hub=<appLinkHub>`. On a phone with the app installed, the app opens; anywhere else, the hosted viewer opens |
+| the app link (default) | `https://viewer.dominevo.app/<viewer path>?<params>&hub=<appLinkHub>`. On a phone with the app installed, the app opens; anywhere else, the hosted viewer opens |
 | a hub address, or a custom one | `<that base>/viewer/dominevo/<viewer path>?<params>` |
 
 - `appLinkHub` comes from `getNotificationEndpoint`. It is the hub's best

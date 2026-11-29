@@ -42,7 +42,7 @@ import {
 export { normalizeOrigin, OPAQUE_ORIGIN, type ParsedOriginList }
 
 /** The hosted viewer PWA (operator decision 2026-10-06). */
-export const VIEWER_PWA_ORIGIN = 'https://camstack.zentik.app'
+export const VIEWER_PWA_ORIGIN = 'https://viewer.dominevo.app'
 
 /** Every method a hub route answers. */
 export const CORS_ALLOWED_METHODS = 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS'

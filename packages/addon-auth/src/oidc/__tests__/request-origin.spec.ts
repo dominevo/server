@@ -128,7 +128,7 @@ describe('advertisedHubOrigins', () => {
       book({
         rows: [
           row('https://192.0.2.10:4443', 'lan-ipv4'),
-          row('https://camstack.zentik.app', 'app-link'),
+          row('https://viewer.dominevo.app', 'app-link'),
           row('https://127.0.0.1:4443', 'loopback'),
           row('https://proxy.example:8443/', 'custom'),
         ],
