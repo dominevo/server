@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-11-29
+
 ### Changed
 
 - My access: sessions, devices, tokens and linked sign-in accounts are sortable tables with row selection and bulk sign-out / revoke / unlink (this browser is never included)

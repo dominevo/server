@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-11-29
+
 ### Changed
 
 - A device network refusal never echoes a secret join credential in its log line or error

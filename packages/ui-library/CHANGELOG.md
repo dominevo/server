@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Changed
 
 - A setting row can keep its whole value visible (wrapValue); the HomeKit bridge setup code in the export dialog is no longer cut off

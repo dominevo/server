@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-29
+
 ### Changed
 
 - Alexa Discover now answers from a per-device memory of the built endpoints (refreshed in the background) and logs its duration and slowest device, so it fits Alexa's time budget
