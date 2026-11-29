@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - My access: sessions, devices, tokens and linked sign-in accounts are sortable tables with row selection and bulk sign-out / revoke / unlink (this browser is never included)
+- The admin app has its own icon: the Dominevo mark with a gear badge.
 
 ## [0.1.8] - 2026-11-29
 

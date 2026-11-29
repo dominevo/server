@@ -7,6 +7,9 @@
  * maskable safe zone. Light is the default; dark exists only where a surface
  * has a dark variant (Home Assistant dark_icon, the favicon media query).
  *
+ * The admin app is the same mark plus a gear badge (adminSvg); `--admin-only`
+ * rewrites just its files.
+ *
  * Run: node scripts/brand/generate-icons.mjs   (writes into this repo, the
  * viewer submodule and the sibling docs / homeassistant-component /
  * camstack-unraid-templates checkouts; a missing sibling is skipped).
@@ -19,7 +22,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const require = createRequire(path.join(ROOT, 'camstack', 'package.json'));
+// The viewer checkout holds the source SVGs and the sharp install. A worktree
+// without the submodule points BRAND_VIEWER_DIR at a checkout that has it.
+const VIEWER_DIR = process.env.BRAND_VIEWER_DIR ?? path.join(ROOT, 'camstack');
+const ADMIN_ONLY = process.argv.includes('--admin-only');
+const require = createRequire(path.join(VIEWER_DIR, 'package.json'));
 const sharp = require('sharp');
 
 const SQUARE = 0.925;
@@ -28,7 +35,7 @@ const BARE = 1;
 const LIGHT_BG = { r: 0xe7, g: 0xe5, b: 0xe4, alpha: 1 };
 const sibling = (name) => path.resolve(ROOT, '..', name);
 
-const sourceOf = (file) => fs.readFileSync(path.join(ROOT, 'camstack/assets/brand', file), 'utf8');
+const sourceOf = (file) => fs.readFileSync(path.join(VIEWER_DIR, 'assets/brand', file), 'utf8');
 const RECT = /<rect width="64" height="64" fill="(#[0-9a-f]{6})"\/>/;
 
 /** kind: tile (square, full bleed) | rounded (tile with rx) | bare (no background) */
@@ -49,6 +56,38 @@ function adaptiveSvg(scale, kind) {
     RECT,
     `<style>.b{fill:#e7e5e4}.o{stroke:#57534e}@media (prefers-color-scheme:dark){.b{fill:#292524}.o{stroke:#a8a29e}}</style><rect class="b" width="64" height="64"${rx}/>`,
   );
+}
+
+
+/**
+ * Admin variant: the same mark plus a gear badge in the bottom-right corner,
+ * so the admin PWA is told apart from the viewer on a Home screen. The badge is
+ * a solid circle ringed in the tile colour, with the lucide `settings` gear.
+ * `inset` shrinks the whole composition (mark and badge) about the tile centre
+ * so the badge stays inside a maskable icon's 80 % safe circle.
+ */
+const GEAR = 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915';
+const BADGE_FILL = { amber: '#e67e22', stone: '#44403c' };
+const BADGE = { cx: 48.5, cy: 48.5, r: 11.5, ring: 2.2 };
+
+function badgeGroup(fill, ringAttr, inset) {
+  const { cx, cy, r, ring } = BADGE;
+  const k = (r * 2 * 0.62) / 24;
+  return (
+    `<g transform="translate(32 32) scale(${inset}) translate(-32 -32)">` +
+    `<circle ${ringAttr} cx="${cx}" cy="${cy}" r="${r + ring}"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>` +
+    `<g transform="translate(${cx} ${cy}) scale(${k}) translate(-12 -12)" fill="none" stroke="#fafaf9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">` +
+    `<path d="${GEAR}"/><circle cx="12" cy="12" r="3"/></g></g>`
+  );
+}
+
+/** adaptive: light by default, dark through prefers-color-scheme (favicon). */
+function adminSvg({ kind = 'tile', inset = 1, badge = 'amber', adaptive = false, variant = 'light' }) {
+  const fill = BADGE_FILL[badge];
+  const base = adaptive ? adaptiveSvg(SQUARE * inset, kind) : svgOf(variant, SQUARE * inset, kind);
+  const ringAttr = adaptive ? 'class="b"' : `fill="${variant === 'dark' ? '#292524' : '#e7e5e4'}"`;
+  return base.replace('</svg>', `${badgeGroup(fill, ringAttr, inset)}</svg>`);
 }
 
 const png = (svg, size) => sharp(Buffer.from(svg), { density: Math.max(72, size * 6) }).resize(size, size).png();
@@ -111,8 +150,9 @@ const squareTile = light(SQUARE);
 const circleTile = light(CIRCLE);
 const roundedTile = svgOf('light', SQUARE, 'rounded');
 
-async function main() {
-  const viewer = path.join(ROOT, 'camstack');
+const MASKABLE_INSET = 0.69;
+
+async function writeViewer(viewer) {
   // Viewer: launcher / web / PWA
   await emit(path.join(viewer, 'assets/images/icon.png'), squareTile, 1024);
   await emit(path.join(viewer, 'assets/images/favicon.png'), squareTile, 192);
@@ -127,15 +167,28 @@ async function main() {
   await write(path.join(viewer, 'assets/images/android-icon-monochrome.png'), await monochromePng(1024));
   for (const s of [72, 96, 128, 144, 152, 192, 384, 512]) await emit(path.join(viewer, `public/icon-${s}.png`), squareTile, s);
   await emit(path.join(viewer, 'public/icon-512-maskable.png'), circleTile, 512);
+}
 
-  // Admin UI (PWA, favicon)
+async function writeAdmin() {
+  // Admin UI (PWA, favicon): the mark with a gear badge
   const admin = path.join(ROOT, 'packages/addon-admin-ui/public');
-  await emit(path.join(admin, 'icons/apple-touch-icon.png'), squareTile, 180);
-  await emit(path.join(admin, 'icons/icon-192.png'), squareTile, 192);
-  await emit(path.join(admin, 'icons/icon-512.png'), squareTile, 512);
-  await emit(path.join(admin, 'icons/icon-512-maskable.png'), circleTile, 512);
-  await write(path.join(admin, 'favicon.svg'), adaptiveSvg(SQUARE, 'tile'));
+  const adminTile = adminSvg({});
+  await emit(path.join(admin, 'icons/apple-touch-icon.png'), adminTile, 180);
+  await emit(path.join(admin, 'icons/icon-192.png'), adminTile, 192);
+  await emit(path.join(admin, 'icons/icon-512.png'), adminTile, 512);
+  await emit(path.join(admin, 'icons/icon-512-maskable.png'), adminSvg({ inset: MASKABLE_INSET }), 512);
+  await write(path.join(admin, 'favicon.svg'), adminSvg({ adaptive: true }));
+}
 
+async function main() {
+  if (!ADMIN_ONLY) await writeViewer(VIEWER_DIR);
+  await writeAdmin();
+  if (ADMIN_ONLY) return;
+  await writeRest();
+}
+
+async function writeRest() {
+  const viewer = VIEWER_DIR;
   // Desktop (rounded tile: the platform shows it as is)
   const desktop = path.join(ROOT, 'packages/desktop/assets');
   await emit(path.join(desktop, 'icon.png'), roundedTile, 1024);
