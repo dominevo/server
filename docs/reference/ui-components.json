@@ -8228,6 +8228,12 @@
           "type": "number",
           "optional": true,
           "doc": "Pixel offset between trigger and content. Default: 4."
+        },
+        {
+          "name": "side",
+          "type": "'bottom' | 'top'",
+          "optional": true,
+          "doc": "Open below the trigger (default) or above it, for a trigger at the bottom of the viewport."
         }
       ]
     },

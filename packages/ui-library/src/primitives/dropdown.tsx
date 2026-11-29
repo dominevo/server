@@ -103,6 +103,8 @@ interface DropdownContentProps extends HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'end'
   /** Pixel offset between trigger and content. Default: 4. */
   offset?: number
+  /** Open below the trigger (default) or above it, for a trigger at the bottom of the viewport. */
+  side?: 'bottom' | 'top'
 }
 
 export function DropdownContent({
@@ -110,12 +112,14 @@ export function DropdownContent({
   children,
   align = 'start',
   offset = 4,
+  side = 'bottom',
   ...props
 }: DropdownContentProps): JSX.Element | null {
   const { open, setOpen, contentId, triggerId, triggerRef } = useDropdownContext()
   const ref = useRef<HTMLDivElement>(null)
   const [coords, setCoords] = useState<{
     top: number
+    bottom: number
     left: number
     minWidth: number
   } | null>(null)
@@ -134,6 +138,7 @@ export function DropdownContent({
       const left = align === 'end' ? rect.right : rect.left
       setCoords({
         top: rect.bottom + offset,
+        bottom: window.innerHeight - rect.top + offset,
         left,
         minWidth: rect.width,
       })
@@ -177,7 +182,7 @@ export function DropdownContent({
 
   const style: React.CSSProperties = {
     position: 'fixed',
-    top: coords.top,
+    ...(side === 'top' ? { bottom: coords.bottom } : { top: coords.top }),
     ...(align === 'end' ? { right: window.innerWidth - coords.left } : { left: coords.left }),
     minWidth: coords.minWidth,
   }
