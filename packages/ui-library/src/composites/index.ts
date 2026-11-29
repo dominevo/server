@@ -380,6 +380,7 @@ export type {
 export { DeviceActivityPanel } from './device-activity-panel'
 export * from './device-summary-card'
 export * from './device-card'
+export * from './angle-range-arc'
 export * from './remote'
 export * from './device-controls'
 export * from './hero-scene'

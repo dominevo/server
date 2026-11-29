@@ -11793,6 +11793,15 @@
       "logs": "Logs",
       "map": "Topology map",
       "title": "Device networks"
+    },
+    "angleArc": {
+      "from": "From",
+      "to": "To",
+      "mode": "Editing mode",
+      "symmetric": "Symmetric",
+      "asymmetric": "Asymmetric",
+      "quick": "Quick setup",
+      "minSpan": "The narrowest span you can set is {{span}}°."
     }
   },
   "helpers": {

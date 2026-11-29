@@ -46,6 +46,7 @@ export function fanAxisOf(axis: FanOscillationAxis | null | undefined): FanAxisM
     min,
     max,
     step: axis.step ?? AXIS_DEFAULT_STEP,
+    minSpan: axis.minSpan,
   }
 }
 

@@ -1187,6 +1187,65 @@
       "summary": "How fast the cups turn. Zero when the wind is unknown, calm, or negative — a higher speed is always a faster spin."
     },
     {
+      "name": "AngleRangeArc",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range-arc.tsx",
+      "summary": "An angle range on an arc: two draggable handles, the span in the middle, symmetric / asymmetric editing and quick spans. Generic: the bounds, the step and the narrowest span come from the caller (a device's reported l…",
+      "propsExtends": ["AngleBounds"],
+      "props": [
+        {
+          "name": "from",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "orientation",
+          "type": "AngleArcOrientation",
+          "optional": true,
+          "doc": "`horizontal`: the arc opens downward from a pivot at the top. `vertical`: it opens to the right from a pivot at the left, positive angles up"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onCommit",
+          "type": "(range: AngleRange) => void",
+          "optional": false,
+          "doc": "The range to send, once per gesture: on release, after a keyboard pause, on a preset."
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string",
+          "optional": false,
+          "doc": "Name of the arc for assistive technology (\"Horizontal oscillation\")."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "angleToValue",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "The bounds an angle range lives in, as the device reports them (degrees)."
+    },
+    {
       "name": "APP_BRANDS",
       "kind": "constant",
       "area": "composites",
@@ -1334,6 +1393,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Search, then Type, Zone (only from an answered read), Location. No filter: the list itself."
+    },
+    {
+      "name": "applyPreset",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "A range of `span` degrees on the current centre, shifted to fit the bounds."
     },
     {
       "name": "applySuggestion",
@@ -9013,13 +9079,6 @@
       "summary": "Asked last, after the page: a global handler that yields to whatever the page registers."
     },
     {
-      "name": "FAN_MIN_SWEEP",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/scenes/fan/model.ts",
-      "summary": "The narrowest sweep the card lets an operator set, in degrees."
-    },
-    {
       "name": "fanAxisOf",
       "kind": "function",
       "area": "composites",
@@ -11842,6 +11901,13 @@
       "summary": "How a divider is drawn: a slim rule unless the group asks for a full row."
     },
     {
+      "name": "isSymmetric",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "True when both ends sit equally around zero."
+    },
+    {
       "name": "isValueField",
       "kind": "function",
       "area": "composites",
@@ -13344,6 +13410,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/layout-model.ts",
       "summary": "Move a group and all its buttons as one."
+    },
+    {
+      "name": "moveHandle",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "Moves one handle to `target`. Asymmetric: the other end stays. Symmetric: the centre stays and both ends follow. A span below minSpan is refused by stopping the handle where the span would reach it."
     },
     {
       "name": "moveRangeHandle",
@@ -15270,6 +15343,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/use-command-notice.ts",
       "summary": "The method when the device implements it; a rejection naming the cap and the method when it does not. Never a resolved `undefined`."
+    },
+    {
+      "name": "presetSpans",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "The quick-set spans the bounds and step allow."
     },
     {
       "name": "previousWindow",
@@ -18315,6 +18395,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/layout-model.ts",
       "summary": "The grid rows that hold nothing but slim dividers; they are drawn as a thin strip instead of a full-height row."
+    },
+    {
+      "name": "snapAngle",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "A value on the step grid anchored at `min`, inside the bounds."
     },
     {
       "name": "snapMinute",
@@ -22319,6 +22406,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "valueToAngle",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
+      "summary": "A value as degrees of arc from the middle of the bounds (0 = straight ahead)."
     },
     {
       "name": "ValveCard",

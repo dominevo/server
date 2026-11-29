@@ -22,6 +22,7 @@ const axis = (from: number, to: number, angle: number, min: number, max: number)
   min,
   max,
   step: 5,
+  minSpan: 30,
 })
 
 const common = (name: string, integration: string, watts: number): FanCardModel['common'] => ({

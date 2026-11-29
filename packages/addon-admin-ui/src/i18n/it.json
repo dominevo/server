@@ -11815,6 +11815,15 @@
       "logs": "Log",
       "map": "Mappa della topologia",
       "title": "Reti dei dispositivi"
+    },
+    "angleArc": {
+      "from": "Da",
+      "to": "A",
+      "mode": "Modalità di modifica",
+      "symmetric": "Simmetrico",
+      "asymmetric": "Asimmetrico",
+      "quick": "Configurazione rapida",
+      "minSpan": "L'intervallo minimo impostabile è di {{span}}°."
     }
   },
   "helpers": {

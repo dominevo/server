@@ -69,6 +69,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/device-card-preview')) {
   const { DeviceCardPreview } = await import('./device-card-preview')
   createRoot(root).render(<DeviceCardPreview />)
+} else if (window.location.pathname.startsWith('/angle-range-arc-preview')) {
+  const { AngleRangeArcPreview } = await import('./angle-range-arc-preview')
+  createRoot(root).render(<AngleRangeArcPreview />)
 } else if (window.location.pathname.startsWith('/device-module-preview')) {
   const { DeviceModulePreview } = await import('./device-module-preview')
   createRoot(root).render(<DeviceModulePreview />)

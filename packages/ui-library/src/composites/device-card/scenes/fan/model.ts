@@ -17,6 +17,8 @@ export interface FanAxisModel {
   readonly min: number
   readonly max: number
   readonly step: number
+  /** The narrowest sweep the device accepts; null when it states none. */
+  readonly minSpan: number | null
 }
 
 export interface FanAxisPatch {
@@ -77,9 +79,6 @@ export interface FanCardActions extends CardCommonActions, SwitchTimerActions {
   readonly onOscillating: (oscillating: boolean) => void
   readonly onAxis: (axis: FanAxisName, patch: FanAxisPatch) => void
 }
-
-/** The narrowest sweep the card lets an operator set, in degrees. */
-export const FAN_MIN_SWEEP = 10
 
 /** "+45°", "-30°", "0°". */
 export const signedDegrees = (v: number): string => `${v > 0 ? '+' : ''}${v}°`

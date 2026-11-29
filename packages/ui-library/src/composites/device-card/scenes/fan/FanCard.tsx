@@ -1,6 +1,7 @@
 import { NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { Checkbox } from '../../../../primitives/checkbox'
+import { AngleRangeArc } from '../../../angle-range-arc'
 import { useUiText } from '../../../../contexts/ui-text'
 import { AmbientFx } from '../../illustrations/AmbientFx'
 import { type FanAxisDrawing, FanIllustration } from '../../illustrations/FanIllustration'
@@ -21,7 +22,6 @@ import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import {
-  FAN_MIN_SWEEP,
   type FanAxisModel,
   type FanAxisName,
   type FanCardActions,
@@ -102,7 +102,7 @@ function AxisButton({
       ? t('uiLibrary.deviceCard.fan.horizontal', 'Horizontal')
       : t('uiLibrary.deviceCard.fan.vertical', 'Vertical')
   const summary = axis.oscillating
-    ? `${signedDegrees(axis.sweepFrom)} … ${signedDegrees(axis.sweepTo)}`
+    ? `${String(axis.sweepTo - axis.sweepFrom)}°`
     : t('uiLibrary.deviceCard.fan.fixedAt', 'fixed {{angle}}', {
         angle: signedDegrees(axis.angle),
       })
@@ -136,30 +136,23 @@ function AxisButton({
           : t('uiLibrary.deviceCard.fan.oscillateVertical', 'Oscillate vertically')}
       </label>
       {axis.oscillating ? (
-        <>
-          <HorizontalSlider
-            {...range}
-            label={t('uiLibrary.deviceCard.fan.from', 'From')}
-            ariaLabel={t('uiLibrary.deviceCard.fan.from', 'From')}
-            value={axis.sweepFrom}
-            onCommit={(v) =>
-              onAxis(name, {
-                sweepFrom: Math.min(v, axis.sweepTo - FAN_MIN_SWEEP),
-              })
-            }
-          />
-          <HorizontalSlider
-            {...range}
-            label={t('uiLibrary.deviceCard.fan.to', 'To')}
-            ariaLabel={t('uiLibrary.deviceCard.fan.to', 'To')}
-            value={axis.sweepTo}
-            onCommit={(v) =>
-              onAxis(name, {
-                sweepTo: Math.max(v, axis.sweepFrom + FAN_MIN_SWEEP),
-              })
-            }
-          />
-        </>
+        <AngleRangeArc
+          from={axis.sweepFrom}
+          to={axis.sweepTo}
+          min={axis.min}
+          max={axis.max}
+          step={axis.step}
+          minSpan={axis.minSpan}
+          orientation={name}
+          disabled={disabled}
+          ariaLabel={
+            name === 'horizontal'
+              ? t('uiLibrary.deviceCard.fan.oscillateHorizontal', 'Oscillate horizontally')
+              : t('uiLibrary.deviceCard.fan.oscillateVertical', 'Oscillate vertically')
+          }
+          testId={`dc-fan-axis-${name}-arc`}
+          onCommit={(r) => onAxis(name, { sweepFrom: r.from, sweepTo: r.to })}
+        />
       ) : (
         <HorizontalSlider
           {...range}
