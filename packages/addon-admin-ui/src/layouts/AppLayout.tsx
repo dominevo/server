@@ -12,6 +12,7 @@ import {
   SidebarSectionGroup,
   useCollapsedSections,
   type SidebarAccent,
+  iconButtonClass,
 } from '@dominevo/ui-library'
 import {
   DisplayPaletteGate,
@@ -38,6 +39,8 @@ import { GlobalSearch } from '../components/search/GlobalSearch'
 import { PasskeyEnrollmentPrompt } from '../components/system/PasskeyEnrollmentPrompt'
 import { ServerNamePrompt } from '../components/system/ServerNamePrompt'
 import { AlertBell } from '../components/ui/AlertBell'
+import { LanguageMenu } from '../components/users/LanguageMenu'
+import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { ActivityButton } from '../components/activity/ActivityButton'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
 import { useAuth } from '../contexts/auth-context'
@@ -75,6 +78,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
   const theme = useThemeMode()
+  useApplyUiLanguage()
   const { t } = useTranslation()
   const isMobile = useIsMobile()
   const isMidWidth = useIsMidWidth()
@@ -549,6 +553,7 @@ export function AppLayout() {
             </Button>
             <ActivityButton variant="sidebar" compact />
             <AlertBell variant="sidebar" compact />
+            <LanguageMenu triggerClassName={navButtonCls(false)} />
             <Button
               variant="unstyled"
               type="button"
@@ -571,6 +576,7 @@ export function AppLayout() {
             />
             <ActivityButton variant="icon" panelAlign="start" />
             <AlertBell variant="icon" />
+            <LanguageMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
             <IconButton
               variant="ghost"
               icon={ShieldCheck}

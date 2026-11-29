@@ -2,12 +2,17 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import en from './en.json'
 import it from './it.json'
+import { browserLanguage, resolveUiLanguage, supportedLocaleOf } from '../lib/ui-language'
 
 const STORAGE_KEY = 'dominevo_language'
 
 // Plain node scripts (guards, codegen) import helpers that reach this module: no storage there.
 const storage = typeof localStorage === 'undefined' ? null : localStorage
-const savedLanguage = storage?.getItem(STORAGE_KEY) ?? 'en'
+// The last resolved language is only a first-paint cache; once `auth.me` answers,
+// `useApplyUiLanguage` applies profile -> browser -> default.
+const savedLanguage =
+  supportedLocaleOf(storage?.getItem(STORAGE_KEY)) ??
+  resolveUiLanguage({ browser: browserLanguage() })
 
 i18n.use(initReactI18next).init({
   resources: {

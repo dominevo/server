@@ -12,15 +12,22 @@
  * tab; that return opens Sign-in & security, where the outcome is shown.
  */
 import type { ReactElement } from 'react'
-import { Eye, Info, LogOut, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
+import { Eye, Info, Languages, LogOut, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import type { TokenScope } from '@dominevo/types'
-import { Button, describeDeviceSelector, useUiText } from '@dominevo/ui-library'
+import {
+  Button,
+  describeDeviceSelector,
+  SectionCard,
+  SettingRow,
+  useUiText,
+} from '@dominevo/ui-library'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { useAuth, type AuthUser } from '../../contexts/auth-context'
 import { AdminPage } from '../../components/AdminPage'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
+import { LanguageSelect } from '../../components/users/LanguageSelect'
 import { ConnectPhoneCard } from '../../components/users/ConnectPhoneCard'
 import { LinkedSignInsSection } from '../../components/users/LinkedSignInsSection'
 import {
@@ -181,6 +188,25 @@ function ProfileSection({ user }: ProfileSectionProps): ReactElement {
           </div>
         </div>
       )}
+
+      <SectionCard
+        headingId="my-access-language"
+        title={t('language.title', 'Language')}
+        icon={Languages}
+        testId="my-access-language"
+      >
+        <div className="space-y-2 p-3">
+          <p className="text-xs text-foreground-subtle">
+            {t(
+              'language.description',
+              'The language of this interface, on every device you sign in on. Automatic follows your browser.',
+            )}
+          </p>
+          <SettingRow label={t('language.label', 'Language')}>
+            <LanguageSelect />
+          </SettingRow>
+        </div>
+      </SectionCard>
 
       {scopes.length > 0 && <GrantedScopes scopes={scopes} />}
     </div>

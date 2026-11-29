@@ -1648,7 +1648,11 @@
   "language": {
     "select": "Lingua",
     "en": "Inglese",
-    "it": "Italiano"
+    "it": "Italiano",
+    "automatic": "Automatico (browser)",
+    "label": "Lingua",
+    "title": "Lingua",
+    "description": "La lingua di questa interfaccia, su ogni dispositivo in cui accedi. Automatico segue il browser."
   },
   "pages": {
     "viewer": {
