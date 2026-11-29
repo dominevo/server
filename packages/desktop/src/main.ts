@@ -91,6 +91,8 @@ import type { SupervisedRole } from './role/node-url'
 import { AGENT_LOCAL_PORT, HUB_PROD_PORT, isSupervisedRole, nodeUrl } from './role/node-url'
 import type { ViewerConnectionState } from './role/viewer-connection'
 import { connectionLabel } from './role/viewer-connection'
+import { browseHubsMdns } from '@dominevo/hub-discovery'
+import { registerHubSuggestionsHandler } from './role/hub-suggestions'
 import { ViewerWindowController } from './role/viewer-window'
 import {
   answerAccountSelection,
@@ -696,6 +698,11 @@ ipcMain.handle('dominevo:setup:save', async (_evt, raw: SetupPayload) => {
     }
   }
   showMainWindow()
+})
+
+registerHubSuggestionsHandler(ipcMain, {
+  browse: browseHubsMdns,
+  log: (line) => appendShellLog(shellLogPath(), line),
 })
 
 ipcMain.handle('dominevo:setup:cancel', async () => {

@@ -23,6 +23,9 @@
       "@dominevo/types": [
         "../types/src/index.ts"
       ],
+      "@dominevo/hub-discovery": [
+        "../develop/src/hub-discovery/mdns-browse.ts"
+      ],
       "@dominevo/owner-only-file": [
         "../types/src/util/owner-only-file.ts"
       ]

@@ -45,7 +45,17 @@ export default defineConfig({
   target: 'node22',
   bundle: true,
   external: ['electron', 'electron-updater', 'electron-store'],
-  noExternal: [/^@dominevo\/node-root/, /^@dominevo\/owner-only-file/],
+  noExternal: [
+    /^@dominevo\/node-root/,
+    /^@dominevo\/owner-only-file/,
+    // The CLI's mDNS browse, bundled with its `multicast-dns` (pure JS) so the
+    // packaged asar needs no extra node_modules entry.
+    /^@dominevo\/hub-discovery/,
+    /^multicast-dns/,
+    /^dns-packet/,
+    /^thunky/,
+    /^@leichtgewicht/,
+  ],
   // ONE file of `@dominevo/types` is shared with the shell (the owner-only
   // file helper; zero imports beyond node builtins). Importing it through the
   // `@dominevo/types/node` entry would drag ~560 KB of unrelated code into
@@ -54,6 +64,7 @@ export default defineConfig({
     options.alias = {
       ...options.alias,
       '@dominevo/owner-only-file': resolve(__dirname, '../types/src/util/owner-only-file.ts'),
+      '@dominevo/hub-discovery': resolve(__dirname, '../develop/src/hub-discovery/mdns-browse.ts'),
     }
   },
   dts: false,

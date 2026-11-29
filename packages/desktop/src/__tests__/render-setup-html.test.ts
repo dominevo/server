@@ -141,11 +141,41 @@ describe('renderSetupHtml — the viewer product', () => {
     expect(body).not.toMatch(/password/i)
   })
 
-  it('never promises the viewer a discovery that does not exist', () => {
+  it('never calls the search "auto discovery" (that is the agent transporter)', () => {
     const body = documentBody(renderSetupHtml(viewerInitial()))
     expect(body).not.toMatch(/discover/i)
     expect(body).not.toMatch(/\bauto\b/i)
-    expect(body).toMatch(/does not search the network/i)
+    expect(body).not.toMatch(/does not search the network/i)
+  })
+
+  it('searches the network when the page opens and offers "Search again"', () => {
+    const html = renderSetupHtml(viewerInitial())
+    expect(html).toContain('id="hubSuggestions"')
+    expect(html).toContain('id="searchAgain"')
+    expect(html).toContain('Search again')
+    expect(html).toContain('window.dominevoSetup.browseHubs()')
+    expect(html).toMatch(
+      /searchAgainBtn\.addEventListener\('click', searchHubs\);\s*searchHubs\(\);/,
+    )
+  })
+
+  it('says so when nothing is found or the search fails — never silence', () => {
+    const html = renderSetupHtml(viewerInitial())
+    expect(html).toContain('No hub found on this network')
+    expect(html).toContain('The network search failed')
+  })
+
+  it('a suggestion fills the field and submits the same form a typed address does', () => {
+    const html = renderSetupHtml(viewerInitial())
+    expect(html).toContain('viewerHubInput.value = hub.url')
+    expect(html).toContain('form.requestSubmit()')
+    // The suggestion never saves by itself: only the form's submit handler does.
+    expect(html.match(/dominevoSetup\.save\(/g)).toHaveLength(1)
+  })
+
+  it('renders found hubs as text, never as markup', () => {
+    const html = renderSetupHtml(viewerInitial())
+    expect(html).not.toContain('innerHTML')
   })
 
   it('escapes the persisted address instead of injecting it', () => {

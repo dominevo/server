@@ -13,6 +13,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '@dominevo/hub-discovery': resolve(__dirname, '../develop/src/hub-discovery/mdns-browse.ts'),
       '@dominevo/owner-only-file': resolve(__dirname, '../types/src/util/owner-only-file.ts'),
     },
   },
