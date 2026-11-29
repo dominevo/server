@@ -17,7 +17,7 @@ import * as path from 'node:path'
 import { CloudflareTunnelService, type CloudflareTunnelConfig } from './cloudflare-tunnel'
 import { ensureCloudflared } from './ensure-cloudflared'
 import { removeTokenFile, tokenFileIn } from './cloudflared-invocation'
-import { CloudflareApi } from './cloudflare-api'
+import { CloudflareApi, type CloudflareDnsRecord } from './cloudflare-api'
 import { cloudflareTunnelActions, type CloudflareTunnelActions } from './cloudflare-actions'
 import { shouldAutoStartTunnel } from './auto-start'
 import {
@@ -83,7 +83,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
    * What the tunnel runs on: the record's body plus this node's origin. Until the record exists
    * (a tolerated migration, a fresh install) it is the old settings, or the defaults.
    */
-  private settings: CloudflareTunnelConfig = settingsOf(
+  protected settings: CloudflareTunnelConfig = settingsOf(
     { name: '', ...CLOUDFLARE_TUNNEL_DEFAULT_BODY },
     DEFAULT_NODE_ORIGIN,
   )
@@ -445,13 +445,88 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     return out
   }
 
+  /** The full hostname the settings name: a bare label is completed with the zone name. */
+  private customFqdn(): string {
+    const hostname = this.settings.customHostname
+    if (hostname.includes('.') || this.settings.customZoneName === '') return hostname
+    return `${hostname}.${this.settings.customZoneName}`
+  }
+
+  /**
+   * Make `fqdn` a proxied CNAME to `<tunnelId>.cfargotunnel.com`: create it, or — when the zone
+   * already has a record by that name — repair it if it points anywhere else (a stale tunnel id
+   * is the root of CF error 1033; a wildcard A record answers for a name with no CNAME). Throws
+   * on an API failure; the caller decides whether that stops its work.
+   */
+  private async ensureDnsRecord(
+    api: CloudflareApi,
+    zoneId: string,
+    fqdn: string,
+    tunnelId: string,
+    source: string,
+  ): Promise<CloudflareDnsRecord> {
+    const expectedCname = `${tunnelId}.cfargotunnel.com`
+    try {
+      const dns = await api.createDnsRecord(zoneId, {
+        type: 'CNAME',
+        name: fqdn,
+        content: expectedCname,
+        proxied: true,
+      })
+      this.ctx.logger.info(`${source}: DNS record created`, {
+        meta: { recordId: dns.id, hostname: fqdn },
+        tags: { topic: 'tunnel', phase: 'enable-dns-created' },
+      })
+      return dns
+    } catch (err) {
+      if (!(err instanceof Error && /already exists/i.test(err.message))) throw err
+      // Conflict — a record for `fqdn` is already in the zone, but it may point at a STALE
+      // tunnel id. Look it up and repair it when mismatched, never assume it is correct.
+      const existing = await api.findDnsRecord(zoneId, fqdn).catch(() => null)
+      if (!existing) {
+        this.ctx.logger.warn(
+          `${source}: DNS conflict but record not findable — token may lack DNS:Read`,
+          {
+            meta: { hostname: fqdn },
+            tags: { topic: 'tunnel', phase: 'enable-dns-existing' },
+          },
+        )
+        return { id: '', name: fqdn, content: '', type: 'CNAME' }
+      }
+      if (existing.type === 'CNAME' && existing.content === expectedCname) {
+        this.ctx.logger.info(`${source}: DNS record already points at this tunnel — keeping it`, {
+          meta: { recordId: existing.id, hostname: fqdn },
+          tags: { topic: 'tunnel', phase: 'enable-dns-current' },
+        })
+        return existing
+      }
+      this.ctx.logger.warn(
+        `${source}: stale DNS record detected — rewriting to current tunnel id`,
+        {
+          meta: {
+            recordId: existing.id,
+            hostname: fqdn,
+            was: existing.content,
+            now: expectedCname,
+          },
+          tags: { topic: 'tunnel', phase: 'enable-dns-repair' },
+        },
+      )
+      return api.updateDnsRecord(zoneId, existing.id, {
+        type: 'CNAME',
+        content: expectedCname,
+        proxied: true,
+      })
+    }
+  }
+
   /**
    * Re-PUT the tunnel ingress config from the current addon settings
    * + resolved local host/port. Called on every start so changes to
    * `localPort` / `localHost` / protocol policy (HTTPS + noTLSVerify
    * for self-signed) propagate without operator action.
    */
-  private async syncCustomIngress(): Promise<void> {
+  protected async syncCustomIngress(): Promise<void> {
     const token = this.settings.customApiToken
     const accountId = this.settings.customAccountId
     const tunnelId = this.settings.customTunnelId
@@ -462,7 +537,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       this.settings.localPort && this.settings.localPort > 0
         ? this.settings.localPort
         : this.resolveLocalPort()
-    const fqdn = this.settings.customHostname
+    const fqdn = this.customFqdn()
     await api.putTunnelConfiguration(accountId, tunnelId, [
       {
         hostname: fqdn,
@@ -475,6 +550,28 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
       meta: { hostname: fqdn, localHost, localPort: targetPort, mode: 'sync' },
       tags: { topic: 'tunnel', phase: 'sync-ingress-ok' },
     })
+    // The ingress now answers for `fqdn`; the name must also resolve to this tunnel, or a
+    // hostname change leaves the new address pointing elsewhere. A DNS failure never stops the
+    // tunnel from starting.
+    const zoneId = this.settings.customZoneId
+    if (!zoneId) {
+      this.ctx.logger.warn('start: DNS record not ensured — no zone id in the settings', {
+        meta: { hostname: fqdn },
+        tags: { topic: 'tunnel', phase: 'sync-dns-skipped' },
+      })
+      return
+    }
+    try {
+      await this.ensureDnsRecord(api, zoneId, fqdn, tunnelId, 'start')
+    } catch (err) {
+      this.ctx.logger.error('start: DNS record not ensured — the new hostname may not resolve', {
+        meta: {
+          hostname: fqdn,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        tags: { topic: 'tunnel', phase: 'sync-dns-failed' },
+      })
+    }
   }
 
   private requireService(): CloudflareTunnelService {
@@ -734,70 +831,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         tags: { topic: 'tunnel', phase: 'enable-ingress' },
       })
 
-      let dns
-      const expectedCname = `${tunnel.id}.cfargotunnel.com`
-      try {
-        dns = await api.createDnsRecord(input.zoneId, {
-          type: 'CNAME',
-          name: fqdn,
-          content: expectedCname,
-          proxied: true,
-        })
-        this.ctx.logger.info('enableCustom: DNS record created', {
-          meta: { recordId: dns.id, hostname: fqdn },
-          tags: { topic: 'tunnel', phase: 'enable-dns-created' },
-        })
-      } catch (err) {
-        if (err instanceof Error && /already exists/i.test(err.message)) {
-          // Conflict — a CNAME for `fqdn` is already in the zone, but
-          // it may point at a STALE tunnel id (root cause of CF error
-          // 1033 after a tunnel-recreate). Look it up + repair when
-          // mismatched, rather than blindly assuming it's correct.
-          const existing = await api.findDnsRecord(input.zoneId, fqdn).catch(() => null)
-          if (existing) {
-            const stale = existing.type !== 'CNAME' || existing.content !== expectedCname
-            if (stale) {
-              this.ctx.logger.warn(
-                'enableCustom: stale DNS record detected — rewriting to current tunnel id',
-                {
-                  meta: {
-                    recordId: existing.id,
-                    hostname: fqdn,
-                    was: existing.content,
-                    now: expectedCname,
-                  },
-                  tags: { topic: 'tunnel', phase: 'enable-dns-repair' },
-                },
-              )
-              dns = await api.updateDnsRecord(input.zoneId, existing.id, {
-                type: 'CNAME',
-                content: expectedCname,
-                proxied: true,
-              })
-            } else {
-              dns = existing
-              this.ctx.logger.info(
-                'enableCustom: DNS record already points at this tunnel — keeping it',
-                {
-                  meta: { recordId: existing.id, hostname: fqdn },
-                  tags: { topic: 'tunnel', phase: 'enable-dns-current' },
-                },
-              )
-            }
-          } else {
-            this.ctx.logger.warn(
-              'enableCustom: DNS conflict but record not findable — token may lack DNS:Read',
-              {
-                meta: { hostname: fqdn },
-                tags: { topic: 'tunnel', phase: 'enable-dns-existing' },
-              },
-            )
-            dns = { id: '', name: fqdn, content: '', type: 'CNAME' as const }
-          }
-        } else {
-          throw err
-        }
-      }
+      const dns = await this.ensureDnsRecord(api, input.zoneId, fqdn, tunnel.id, 'enableCustom')
 
       await this.applyConnection(
         {
@@ -892,9 +926,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
     // + the persisted zone id is set.
     let dnsRepaired = false
     if (activeId && this.settings.customZoneId && this.settings.customHostname) {
-      const fqdn = this.settings.customHostname.includes('.')
-        ? this.settings.customHostname
-        : `${this.settings.customHostname}.${this.settings.customZoneName}`
+      const fqdn = this.customFqdn()
       const existing = await api.findDnsRecord(this.settings.customZoneId, fqdn).catch(() => null)
       const expected = `${activeId}.cfargotunnel.com`
       if (existing && (existing.type !== 'CNAME' || existing.content !== expected)) {
