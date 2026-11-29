@@ -305,12 +305,27 @@ export class MatterIntegrationManager {
           meta: { nodeId },
         })
       } catch (err: unknown) {
-        const refusal = err instanceof MatterAdoptionRefusal
+        // Only a verdict about THIS node withdraws it. Anything else (integration or adoption
+        // provider not loaded yet, a registry or RPC error, a timeout) may pass: the node is
+        // kept and the next sweep or controller start retries.
+        const definitive =
+          err instanceof MatterAdoptionRefusal &&
+          err.code === CommissionFailureCode.UnsupportedDevice
+        if (!definitive) {
+          this.#logger.warn(
+            'MatterIntegrationManager: sweep: adoption failed, node kept for a retry',
+            {
+              tags: { brokerId: this.#id },
+              meta: { nodeId, error: errMsg(err) },
+            },
+          )
+          continue
+        }
         this.#logger.warn(
-          'MatterIntegrationManager: sweep: adoption failed, withdrawing the node',
+          'MatterIntegrationManager: sweep: unsupported device, withdrawing the node',
           {
             tags: { brokerId: this.#id },
-            meta: { nodeId, error: errMsg(err), code: refusal ? err.code : 'adoption-failed' },
+            meta: { nodeId, error: errMsg(err), code: err.code },
           },
         )
         const left = await this.#withdraw(controller, nodeId)

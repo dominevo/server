@@ -360,7 +360,7 @@ describe('the boot sweep adopts nodes commissioned before automatic adoption', (
     await registry.shutdown()
   })
 
-  it('a node whose adoption fails is withdrawn, like a failed commissioning', async () => {
+  it('integration not ready: the node is kept, nothing is decommissioned, the next sweep retries', async () => {
     const { controller, lines, registry } = await sweep({
       nodes: [LOCK],
       isAdopted: async () => false,
@@ -368,7 +368,7 @@ describe('the boot sweep adopts nodes commissioned before automatic adoption', (
         throw new Error('no Matter integration is linked to fabric matter_001')
       },
     })
-    expect(controller.removed()).toEqual(['7'])
+    expect(controller.removed()).toEqual([])
     expect(
       lines.some((l) => l.includes('sweep: adoption failed') && l.includes('"nodeId":"7"')),
     ).toBe(true)
