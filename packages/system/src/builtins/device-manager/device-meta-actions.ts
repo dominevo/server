@@ -47,7 +47,7 @@ import {
   readReservedAliases,
   reserveAliasOfRemovedDevice,
 } from './device-alias-actions.js'
-import { readBindingsStore, writeBindingsStore } from './device-bindings-store.js'
+import { readBindingsStoreFresh, writeBindingsStore } from './device-bindings-store.js'
 import {
   loadDeviceConfigWithSecrets,
   persistDeviceConfigWithSecrets,
@@ -925,7 +925,7 @@ function removalSteps(
       run: () =>
         pctx.bindingsDeps.withAddonStoreWriteLock(async () => {
           const key = String(deviceId)
-          const bindingsStore = await readBindingsStore(pctx.bindingsDeps)
+          const bindingsStore = await readBindingsStoreFresh(pctx.bindingsDeps)
           const slice = bindingsStore.deviceBindings[key]
           if (!slice) return 0
           const { [key]: _removed, ...rest } = bindingsStore.deviceBindings

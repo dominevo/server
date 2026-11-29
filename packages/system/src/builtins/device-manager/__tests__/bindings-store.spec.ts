@@ -19,8 +19,9 @@ import {
   type IScopedLogger,
   type SystemEvent,
 } from '@dominevo/types'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { BINDINGS_STORE_REVALIDATE_MS } from '../bindings-store-memo.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
 import type { FakeSettingsStore } from './settings-store-api.js'
 import { clearDeviceRows, makeSettingsStoreApi, seedDeviceRow } from './settings-store-api.js'
@@ -164,6 +165,22 @@ describe('device-manager bindings store', () => {
   const CAM_01 = 1
   const CAM_02 = 2
   const CAM_XX = 99
+
+  let clock: ReturnType<typeof vi.spyOn> | null = null
+  afterEach(() => {
+    clock?.mockRestore()
+    clock = null
+  })
+
+  /**
+   * Age the owner's in-memory copy of the activations past its window, so the
+   * next read is a COLD one — what the per-sweep assertions below measure. The
+   * addon reads the record once at boot, so without this they would count 0.
+   */
+  function expireActivationsCopy(): void {
+    const later = Date.now() + BINDINGS_STORE_REVALIDATE_MS
+    clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+  }
 
   it('returns empty binding for an unknown device', async () => {
     expect(await addon.getBindings({ deviceId: CAM_XX })).toEqual({
@@ -337,6 +354,103 @@ describe('device-manager bindings store', () => {
     expect(skipLines()).toBe(2)
   })
 
+  it('getBindings answers the wrapper activations from memory — not one store read per call', async () => {
+    // The storm this pins (settings door census, live hub 2026-11-29):
+    // `getBindings({ deviceId })` is where every (cap, device) resolution in
+    // the cluster starts, and each one read device-manager's whole
+    // `addon-settings` key range to pick `deviceBindings` out of it — ~6 900
+    // range queries a minute for a record only an operator toggle changes.
+    await seedDeviceRow(store, { deviceId: CAM_01, type: 'camera' })
+    await seedDeviceRow(store, { deviceId: CAM_02, type: 'camera' })
+    settings.readAddonStore.mockClear()
+
+    for (let i = 0; i < 25; i += 1) {
+      await addon.getBindings({ deviceId: CAM_01 })
+      await addon.getBindings({ deviceId: CAM_02 })
+    }
+
+    expect(settings.readAddonStore.mock.calls.length).toBeLessThanOrEqual(1)
+  })
+
+  it('a toggle is visible to the very next getBindings, with no store read in between', async () => {
+    const capRegistry = new CapabilityRegistry(logger)
+    ctx.kernel['capabilityRegistry'] = capRegistry
+    capRegistry.declareCapability(snapshotCapability)
+    capRegistry.registerWrapper('snapshot', 'core/snapshot', { defaultActive: false })
+    await seedDeviceRow(store, { deviceId: CAM_01, type: 'camera' })
+    const wrapped = async (): Promise<boolean> =>
+      (await addon.getBindings({ deviceId: CAM_01 })).entries.some(
+        (e) => e.capName === 'snapshot' && e.kind === 'wrapped',
+      )
+    expect(await wrapped()).toBe(false)
+
+    await addon.setWrapperActive({
+      deviceId: CAM_01,
+      capName: 'snapshot',
+      wrapperAddonId: 'core/snapshot',
+      active: true,
+    })
+    settings.readAddonStore.mockClear()
+    expect(await wrapped()).toBe(true)
+
+    await addon.setWrapperActive({
+      deviceId: CAM_01,
+      capName: 'snapshot',
+      wrapperAddonId: 'core/snapshot',
+      active: false,
+    })
+    expect(await wrapped()).toBe(false)
+    // Only the second toggle's read-modify-write reached the store.
+    expect(settings.readAddonStore).toHaveBeenCalledTimes(1)
+  })
+
+  it('a toggle edits the STORED record, not the copy in memory', async () => {
+    // A write that did not go through this process (a restore) must not be
+    // undone by the next toggle rewriting the fleet-wide record from memory.
+    await addon.getBindings({ deviceId: CAM_01 })
+    await settings.writeAddonStore({
+      deviceBindings: { [String(CAM_02)]: { snapshot: { wrapperAddonId: null } } },
+    })
+
+    await addon.setWrapperActive({
+      deviceId: CAM_01,
+      capName: 'snapshot',
+      wrapperAddonId: 'core/snapshot',
+      active: true,
+    })
+
+    const stored = await settings.readAddonStore()
+    expect(stored['deviceBindings']).toEqual({
+      [String(CAM_01)]: { snapshot: { wrapperAddonId: 'core/snapshot' } },
+      [String(CAM_02)]: { snapshot: { wrapperAddonId: null } },
+    })
+  })
+
+  it('a failed write drops the copy, and a failed read after it rejects — never an empty answer', async () => {
+    // D49: an empty record reads as "nothing is bound". A write that failed
+    // may or may not have landed, so the copy is dropped; and a store that
+    // then cannot answer must reject, every time, rather than latch `{}`.
+    settings.writeAddonStore.mockRejectedValueOnce(new Error('settings door write failed'))
+    await expect(
+      addon.setWrapperActive({
+        deviceId: CAM_01,
+        capName: 'snapshot',
+        wrapperAddonId: 'core/snapshot',
+        active: true,
+      }),
+    ).rejects.toThrow('write failed')
+
+    const rawRead = settings.readAddonStore.getMockImplementation()
+    if (rawRead === undefined) throw new Error('readAddonStore fake lost its implementation')
+    settings.readAddonStore.mockRejectedValue(new Error('settings door timed out'))
+    await expect(addon.getBindings({ deviceId: CAM_01 })).rejects.toThrow('timed out')
+    await expect(addon.getBindings({ deviceId: CAM_01 })).rejects.toThrow('timed out')
+
+    // The store answers again: the next call reaches it.
+    settings.readAddonStore.mockImplementation(rawRead)
+    expect(await addon.getBindings({ deviceId: CAM_01 })).toEqual({ deviceId: CAM_01, entries: [] })
+  })
+
   it('getAllBindings reads the persisted wrapper activations ONCE — not once per device', async () => {
     // The defect this pins. `resolveBindingsForDevice` read the wrapper-
     // activation blob (`ctx.settings.readAddonStore`) itself, so every caller
@@ -354,6 +468,7 @@ describe('device-manager bindings store', () => {
     for (const deviceId of [CAM_01, CAM_02, 3, 4, 5]) {
       await seedDeviceRow(store, { deviceId, type: 'camera' })
     }
+    expireActivationsCopy()
     settings.readAddonStore.mockClear()
     const doorBefore = reads.getCalls() + reads.queryCalls() + reads.countCalls()
 
@@ -373,6 +488,7 @@ describe('device-manager bindings store', () => {
     for (const deviceId of [CAM_01, CAM_02, 3, 4, 5]) {
       await seedDeviceRow(store, { deviceId, type: 'camera' })
     }
+    expireActivationsCopy()
     settings.readAddonStore.mockClear()
 
     await addon.getBindingsBatch({ deviceIds: [CAM_01, CAM_02, 3, 4, 5] })
@@ -404,6 +520,7 @@ describe('device-manager bindings store', () => {
     // Pinned as PEAK CONCURRENCY rather than wall-clock: a timing assertion
     // would flake in CI, and the shape is what the fix is.
     await seedDeviceRow(store, { deviceId: CAM_01, type: 'camera' })
+    expireActivationsCopy()
     let inFlight = 0
     let peak = 0
     const track = async <T>(run: () => Promise<T>): Promise<T> => {

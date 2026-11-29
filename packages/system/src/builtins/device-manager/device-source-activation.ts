@@ -45,10 +45,11 @@ import type { AddonContext, ICapabilityRegistry, WrapperActivationRead } from '@
 import { EventCategory } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import {
-  readBindingsStore,
+  readBindingsStoreFresh,
   resolveWrapperNodeId,
   writeBindingsStore,
 } from './device-bindings-store.js'
+import type { BindingsStoreMemo } from './bindings-store-memo.js'
 import type { DeviceCapBinding } from './device-meta-types.js'
 import type { WriteLock } from './write-lock.js'
 
@@ -65,6 +66,8 @@ export interface WrapperActivationDeps {
   readonly capabilityRegistry: ICapabilityRegistry | undefined
   /** Ordering for every read-modify-write of the fleet-wide `deviceBindings` blob (D62). */
   readonly withAddonStoreWriteLock: WriteLock
+  /** The owner's in-memory copy of that blob; the write keeps it current. */
+  readonly bindingsMemo: BindingsStoreMemo
 }
 
 /** The operator-facing activation, as it arrives from the cap router. */
@@ -113,7 +116,7 @@ export async function setWrapperActive(
   // it dropped was the `{ wrapperAddonId: null }` marker below, so a camera
   // the operator had switched OFF came back ON (D62).
   await deps.withAddonStoreWriteLock(async () => {
-    const store = await readBindingsStore(deps)
+    const store = await readBindingsStoreFresh(deps)
     const perDevice: Record<string, DeviceCapBinding> = { ...store.deviceBindings[storeKey] }
     const existing = perDevice[input.capName]
     if (input.active) {

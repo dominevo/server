@@ -25,6 +25,7 @@ import {
   capAppliesToDeviceKind,
   implementedMethodsOf,
 } from '@dominevo/types'
+import type { BindingsStoreMemo } from './bindings-store-memo.js'
 import type { DeviceBindingsStore } from './device-meta-types.js'
 import type { DeviceRow, DeviceRowStore } from './device-row-store.js'
 import type { StaleWrapperActivations } from './stale-wrapper-activations.js'
@@ -176,18 +177,61 @@ export function wireRemoteNativeCapSync(
  */
 export interface BindingsStoreDeps {
   readonly ctx: AddonContext
+  /**
+   * The owner's in-memory copy of the record (`bindings-store-memo.ts`):
+   * {@link readBindingsStore} answers from it and every write keeps it current.
+   *
+   * REQUIRED on purpose. A writer handed a bag without it would persist a
+   * change the read path keeps answering the old value for — so a bag that
+   * cannot reach the copy does not compile.
+   */
+  readonly bindingsMemo: BindingsStoreMemo
 }
 
-export async function readBindingsStore(deps: BindingsStoreDeps): Promise<DeviceBindingsStore> {
+/**
+ * The persisted record, read from the STORE — never from the in-memory copy.
+ *
+ * What a read-modify-write uses under the addon-store write lock: the value it
+ * edits must be the one stored, and the copy is refreshed with it either way.
+ * Rejects when the store could not answer (D49: an empty record would read as
+ * "nothing is bound").
+ */
+export async function readBindingsStoreFresh(
+  deps: BindingsStoreDeps,
+): Promise<DeviceBindingsStore> {
+  const store = await loadBindingsStore(deps)
+  deps.bindingsMemo.written(store)
+  return store
+}
+
+async function loadBindingsStore(deps: BindingsStoreDeps): Promise<DeviceBindingsStore> {
   const raw = (await deps.ctx.settings!.readAddonStore()) as Partial<DeviceBindingsStore>
   return { deviceBindings: raw.deviceBindings ?? {} }
+}
+
+/**
+ * The record for a READ path (`getBindings`, the batch and fleet sweeps).
+ *
+ * Answered from the owner's in-memory copy when it holds one: this used to be
+ * a range query over device-manager's whole `addon-settings` key range on
+ * every `getBindings` — the single heaviest reader on the settings door.
+ */
+export async function readBindingsStore(deps: BindingsStoreDeps): Promise<DeviceBindingsStore> {
+  return deps.bindingsMemo.read(() => loadBindingsStore(deps))
 }
 
 export async function writeBindingsStore(
   deps: BindingsStoreDeps,
   next: DeviceBindingsStore,
 ): Promise<void> {
-  await deps.ctx.settings!.writeAddonStore({ deviceBindings: next.deviceBindings })
+  try {
+    await deps.ctx.settings!.writeAddonStore({ deviceBindings: next.deviceBindings })
+  } catch (err: unknown) {
+    // A write that failed may or may not have landed: stop trusting the copy.
+    deps.bindingsMemo.invalidate()
+    throw err
+  }
+  deps.bindingsMemo.written({ deviceBindings: next.deviceBindings })
 }
 
 export function resolveWrapperNodeId(_wrapperAddonId: string): string {

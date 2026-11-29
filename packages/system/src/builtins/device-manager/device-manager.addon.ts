@@ -53,6 +53,7 @@ import { purgeRetiredSettingsRows } from '../sqlite-storage/retired-settings-key
 import { AdoptionAutopilot } from './adoption-autopilot.js'
 import { RecordsAdoptionLedger } from './adoption-ledger.js'
 import { AdoptionJobEngine } from './adoption-job-engine.js'
+import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
 import {
   type AggregationDeps,
@@ -454,6 +455,8 @@ export class DeviceManagerAddon extends BaseAddon {
    * one key range is the same defect one level up. Handed to both.
    */
   private readonly addonStoreWriteLock: WriteLock = createWriteLock()
+  /** The owner's in-memory copy of the `deviceBindings` record (`bindings-store-memo.ts`). */
+  private readonly bindingsMemo: BindingsStoreMemo = createBindingsStoreMemo()
 
   /** Stored activations of RETIRED wrappers, said once per process (task 17 review M1). */
   private staleWrapperActivationsImpl: StaleWrapperActivations | null = null
@@ -480,6 +483,7 @@ export class DeviceManagerAddon extends BaseAddon {
       rows,
       withAddonStoreWriteLock: this.addonStoreWriteLock,
       staleWrapperActivations: this.staleWrapperActivations,
+      bindingsMemo: this.bindingsMemo,
       composedCaps: (deviceId) => this.fieldClaimsImpl?.addClaimedCaps(deviceId) ?? [],
     }
   }
@@ -667,6 +671,7 @@ export class DeviceManagerAddon extends BaseAddon {
       ctx: this.ctx,
       capabilityRegistry: this.capabilityRegistry,
       withAddonStoreWriteLock: this.addonStoreWriteLock,
+      bindingsMemo: this.bindingsMemo,
     }
   }
 

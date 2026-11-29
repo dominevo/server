@@ -19,6 +19,7 @@ import { ConfigManager } from '../../../kernel/config-manager.js'
 import { SqliteSettingsBackend } from '../../sqlite-storage/sqlite-settings-backend.js'
 import { createDataStoreDispatch } from '../../storage-orchestrator/data-store-dispatch.js'
 import { readWrapperActivation, setWrapperActive } from '../device-source-activation.js'
+import { createBindingsStoreMemo } from '../bindings-store-memo.js'
 import { createWriteLock } from '../write-lock.js'
 import { makeAddonContext } from './typed-addon-context.js'
 
@@ -66,7 +67,12 @@ async function deviceManagerOver(door: ISettingsStoreProvider) {
   // settle so its door reads never land inside a spied window.
   await cm.whenSystemSettingsPreloaded()
   const ctx = ctxOver(cm.createSettingsView('device-manager'))
-  const deps = { ctx, capabilityRegistry: undefined, withAddonStoreWriteLock: createWriteLock() }
+  const deps = {
+    ctx,
+    capabilityRegistry: undefined,
+    withAddonStoreWriteLock: createWriteLock(),
+    bindingsMemo: createBindingsStoreMemo(),
+  }
   return { cm, ctx, deps }
 }
 
