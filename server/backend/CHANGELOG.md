@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-11-29
+
 ### Changed
 
 - A signed-in user can choose their own language (auth.setOwnLanguage, read on auth.me); it now wins over Accept-Language for every request they make

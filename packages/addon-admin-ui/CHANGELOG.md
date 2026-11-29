@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-11-29
+
 ### Changed
 
 - Pick the interface language (Automatic, English or Italiano) in My access, or from the language button in the sidebar; it follows your account on every device
