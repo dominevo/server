@@ -30,13 +30,16 @@ export function stagingBranchName(currentBranch, sha) {
   return safe === '' ? `staging/${sha.slice(0, 10)}` : `staging/${safe}`
 }
 
-/** True only when the LAST non-empty line is the GREEN verdict. */
+/**
+ * True only when the LAST verdict line is GREEN. Build warnings and the test
+ * slot write to stderr after the verdict, so the verdict is not the last line.
+ */
 export function isStageGreen(output) {
-  const lines = output
+  const verdicts = output
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => l !== '')
-  const last = lines[lines.length - 1] ?? ''
+    .filter((l) => /^verify:stage (GREEN|RED)\b/.test(l))
+  const last = verdicts[verdicts.length - 1] ?? ''
   return /^verify:stage GREEN\b/.test(last)
 }
 
@@ -79,7 +82,7 @@ function runVerifyStage() {
   })
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
   process.stdout.write(out)
-  return isStageGreen(out)
+  return r.status === 0 && isStageGreen(out)
 }
 
 function findRun(sha, branch) {

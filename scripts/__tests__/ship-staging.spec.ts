@@ -23,6 +23,16 @@ describe('ship-staging pure logic', () => {
     expect(isStageGreen('')).toBe(false)
   })
 
+  it('reads the last verdict line, whatever noise follows it (build warnings on stderr)', () => {
+    const tail =
+      'verify:push timing - 143s (GREEN)\ntest-slot: holding slot-0\n(!) Some chunks are larger than 500 kB\n'
+    expect(isStageGreen(`verify:stage GREEN - typecheck: ok\n${tail}`)).toBe(true)
+    expect(isStageGreen(`verify:stage GREEN\nverify:stage RED - stage build failed\n${tail}`)).toBe(
+      false,
+    )
+    expect(isStageGreen(tail)).toBe(false)
+  })
+
   it('classifies a finished run', () => {
     expect(
       classifyRun([
