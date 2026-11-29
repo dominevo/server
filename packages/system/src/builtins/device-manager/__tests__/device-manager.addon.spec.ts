@@ -25,6 +25,7 @@ import {
   consumablesCapability,
   DeviceType,
   errorCapability,
+  EventCategory,
   eventEmitterCapability,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -734,6 +735,56 @@ describe('DeviceManagerAddon', () => {
       settings.writeDeviceStore.mockClear()
       await provider.persistConfig({ deviceId: id, data: { fps: 15 } })
       expect(settings.writeDeviceStore).toHaveBeenCalledWith(id, { fps: 15 })
+    })
+
+    it('says so on the bus once the write landed: the device, its owner and the KEYS written — never a value', async () => {
+      const { provider, emitted } = await setup()
+      const { id } = await provider.allocateDeviceId({ addonId: 'rtsp', stableId: 'cam-1' })
+      await provider.registerDevice({
+        addonId: 'rtsp',
+        stableId: 'cam-1',
+        id,
+        type: 'camera',
+        name: 'X',
+        parentDeviceId: null,
+        config: {},
+      })
+      emitted.length = 0
+      await provider.persistConfig({ deviceId: id, data: { fps: 15, password: 'hunter2' } })
+      const updates = emitted.filter(
+        (e) => Reflect.get(Object(e), 'category') === EventCategory.DeviceSettingsUpdated,
+      )
+      expect(updates).toHaveLength(1)
+      expect(Reflect.get(Object(updates[0]), 'data')).toEqual({
+        deviceId: id,
+        integrationId: 'rtsp',
+        keys: ['fps', 'password'],
+      })
+      expect(JSON.stringify(updates[0])).not.toContain('hunter2')
+    })
+
+    it('says nothing when the write failed', async () => {
+      const { provider, settings, emitted } = await setup()
+      const { id } = await provider.allocateDeviceId({ addonId: 'rtsp', stableId: 'cam-1' })
+      await provider.registerDevice({
+        addonId: 'rtsp',
+        stableId: 'cam-1',
+        id,
+        type: 'camera',
+        name: 'X',
+        parentDeviceId: null,
+        config: {},
+      })
+      emitted.length = 0
+      settings.writeDeviceStore.mockRejectedValueOnce(new Error('settings door write failed'))
+      await expect(provider.persistConfig({ deviceId: id, data: { fps: 15 } })).rejects.toThrow(
+        'write failed',
+      )
+      expect(
+        emitted.filter(
+          (e) => Reflect.get(Object(e), 'category') === EventCategory.DeviceSettingsUpdated,
+        ),
+      ).toHaveLength(0)
     })
   })
 

@@ -1083,6 +1083,16 @@ export async function persistConfig(
       operatorWrite: typeof Reflect.get(input, 'callerAddonId') !== 'string',
     },
   )
+  // Telemetry, after the write landed (D8): which device, whose, and WHICH keys
+  // — never a value, a config carries credentials. A reader that kept a copy of
+  // the config refreshes on it; one that missed it still has its own window.
+  pctx.host.ctx.eventBus.emit({
+    id: randomUUID(),
+    timestamp: new Date(),
+    source: { type: 'device', id: deviceId },
+    category: EventCategory.DeviceSettingsUpdated,
+    data: { deviceId, integrationId: persisted.addonId, keys: Object.keys(data) },
+  })
 }
 
 export async function loadConfig(

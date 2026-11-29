@@ -176,6 +176,12 @@ export enum EventCategory {
   DeviceUnregistered = 'device.unregistered',
   DeviceEnabled = 'device.enabled',
   DeviceDisabled = 'device.disabled',
+  /**
+   * A device's persisted config was written (`deviceManager.persistConfig`, by
+   * its driver or by the operator). Payload: `{deviceId, integrationId, keys}`
+   * — the owning addon and the top-level keys written, never a value. It does
+   * NOT cover an addon's own per-device settings, which have no event.
+   */
   DeviceSettingsUpdated = 'device.settings-updated',
   /**
    * Emitted when the set of native capability providers bound to a device
