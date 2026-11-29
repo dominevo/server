@@ -4,7 +4,7 @@
 
 # Decisions
 
-1074 architecture decision records. One file per decision, never
+1075 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1088,6 +1088,7 @@ that rots.
 | D1106 | [A list row is one line with the kind's main control; the timed run is not drawn in it](adr-1106-a-list-row-is-one-line-with-the-main-control-and-the-timed-run-is-not-drawn-in-it.md) | ✅ accepted | 2026-11-26 |
 | D1107 | [A device is migrated to the ambient-monitor role once, by a verdict that never overwrites a role the operator chose, and the marker is written only after the change lands](adr-1107-ambient-monitor-role-migration.md) | ✅ accepted | 2026-11-27 |
 | D1108 | [A change reaches main through a staging branch graded by the sharded CI, which fast-forwards main with the tested sha](adr-1108-a-change-reaches-main-through-a-staging-branch-and-the-sharded-ci.md) | ✅ accepted | 2026-11-29 |
+| D1109 | [One Shell top bar with fixed slots in every app, a per-app settings entry, and a This device page](adr-1109-one-shell-top-bar-and-a-per-app-settings-entry.md) | ✅ accepted | 2026-11-29 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
