@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pick the interface language (Automatic, English or Italiano) in My access, or from the language button in the sidebar; it follows your account on every device
 - Sidebar sections have an accent colour and fold from their header; the choice is remembered and the section you are in stays open
 - The sidebar theme button is now a menu (Automatic, Light, Dark, current one marked), and My access > Profile has an Appearance setting next to Language.
+- Device networks: a Status column (online, offline or unknown), product pictures, and a details dialog for every node, adopted or not.
 
 ## [0.1.9] - 2026-11-29
 

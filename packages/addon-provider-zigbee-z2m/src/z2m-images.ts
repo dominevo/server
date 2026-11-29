@@ -8,11 +8,11 @@
  * `ctx.peerBytes` does not fit: it is addon-to-addon, loopback, one take per ticket. A browser
  * reaches an addon's bytes through `ctx.dataPlane`, behind the hub's session auth.
  */
-import { mkdirSync, readdirSync, statSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
-import type { IScopedLogger } from '@dominevo/types'
+import type { AddonDataPlane, AddonDataPlaneHandle, IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 
 export const Z2M_IMAGE_HOST = 'www.zigbee2mqtt.io'
@@ -64,6 +64,9 @@ export function imageUrlOf(key: string, icon: string | null | undefined): string
 export interface ImageFetchResponse {
   readonly ok: boolean
   readonly status: number
+  readonly headers?: { get(name: string): string | null }
+  /** When present the body is read incrementally and abandoned once it passes the size cap. */
+  readonly body?: ReadableStream<Uint8Array> | null
   arrayBuffer(): Promise<ArrayBuffer>
 }
 
@@ -82,6 +85,40 @@ export interface Z2mImageCacheOptions {
 
 function isPng(bytes: Uint8Array): boolean {
   return PNG_MAGIC.every((b, i) => bytes[i] === b)
+}
+
+function tooLarge(size: number): Error {
+  return new Error(`unexpected size ${size} bytes`)
+}
+
+/** The body, refused on a declared length over the cap and abandoned the moment a read passes it. */
+async function readCapped(res: ImageFetchResponse, max: number): Promise<Uint8Array> {
+  const declared = Number(res.headers?.get('content-length') ?? Number.NaN)
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel().catch(() => undefined)
+    throw tooLarge(declared)
+  }
+  if (res.body === undefined || res.body === null) return new Uint8Array(await res.arrayBuffer())
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > max) {
+      await reader.cancel().catch(() => undefined)
+      throw tooLarge(total)
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return out
 }
 
 function decodeSafe(value: string): string {
@@ -105,6 +142,10 @@ export class Z2mImageCache {
     this.retryAt.clear()
     mkdirSync(opts.dir, { recursive: true })
     for (const name of readdirSync(opts.dir)) {
+      if (name.endsWith('.tmp')) {
+        rmSync(join(opts.dir, name), { force: true })
+        continue
+      }
       const stem = name.endsWith('.png') ? name.slice(0, -4) : null
       if (stem !== null && imageKeyOf(stem) === stem) this.cached.add(stem)
     }
@@ -144,9 +185,9 @@ export class Z2mImageCache {
         redirect: 'error',
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const bytes = new Uint8Array(await res.arrayBuffer())
+      const bytes = await readCapped(res, Z2M_IMAGE_MAX_BYTES)
       if (bytes.byteLength === 0 || bytes.byteLength > Z2M_IMAGE_MAX_BYTES)
-        throw new Error(`unexpected size ${bytes.byteLength} bytes`)
+        throw tooLarge(bytes.byteLength)
       if (!isPng(bytes)) throw new Error('not a PNG')
       const target = join(opts.dir, `${key}.png`)
       const tmp = `${target}.tmp`
@@ -179,6 +220,15 @@ export class Z2mImageCache {
       this.cached.delete(key)
       await rm(join(opts.dir, `${key}.png`), { force: true })
     }
+  }
+
+  /** Host the pictures behind the hub's session auth. */
+  serve(dataPlane: AddonDataPlane): Promise<AddonDataPlaneHandle> {
+    return dataPlane.serve({
+      prefix: Z2M_IMAGE_PREFIX,
+      access: 'authenticated',
+      handler: this.handler,
+    })
   }
 
   /** The data-plane handler: `GET /<key>.png`, from the cache only (a request never fetches). */

@@ -24,15 +24,21 @@ export interface MeshMapProps {
   readonly onSelect: (nodeKey: string) => void
 }
 
-type MeshNodeData = { label: string; online: boolean; selected: boolean } & Record<string, unknown>
+type MeshNodeData = {
+  label: string
+  online: boolean | null
+  selected: boolean
+} & Record<string, unknown>
 
 /** The library's own look for a node; the stock node styles carry fixed colours. */
 function MeshNodeBox({ data }: NodeProps<Node<MeshNodeData>>) {
   const tone = data.selected
     ? 'border-primary text-foreground'
-    : data.online
-      ? 'border-border text-foreground'
-      : 'border-border-subtle text-foreground-disabled'
+    : data.online === false
+      ? 'border-border-subtle text-foreground-disabled'
+      : data.online === null
+        ? 'border-border text-foreground-muted'
+        : 'border-border text-foreground'
   return (
     <div className={`rounded-md border bg-surface px-2 py-1 text-xs ${tone}`}>
       <Handle type="target" position={Position.Top} className="opacity-0" isConnectable={false} />
@@ -65,7 +71,11 @@ export function MeshMap({ topology, selectedKey, onSelect }: MeshMapProps) {
         id: n.nodeKey,
         position: { x: p?.x ?? 0, y: p?.y ?? 0 },
         type: 'mesh',
-        data: { label: n.label, online: n.online, selected: n.nodeKey === selectedKey },
+        data: {
+          label: n.label,
+          online: n.online,
+          selected: n.nodeKey === selectedKey,
+        },
         draggable: false,
         connectable: false,
       }

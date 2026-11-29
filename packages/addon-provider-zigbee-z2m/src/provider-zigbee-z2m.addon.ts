@@ -38,7 +38,7 @@ import {
 } from './provider-zigbee-z2m-instances.js'
 import { type Z2mConnection, type Z2mEndpoint } from './z2m-client.js'
 import { join } from 'node:path'
-import { Z2M_IMAGE_PREFIX, z2mImages } from './z2m-images.js'
+import { z2mImages } from './z2m-images.js'
 import { Z2M_SYSTEM } from './z2m-device-config.js'
 import { ZigbeeDevice } from './z2m-device.js'
 import { planZ2mDevice, roleForPrimaryCap, type Z2mPlan } from './z2m-exposes.js'
@@ -99,11 +99,8 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         dir: join(this.ctx.dataDir, 'device-images'),
         logger: this.ctx.logger,
       })
-      await this.ctx.dataPlane?.serve({
-        prefix: Z2M_IMAGE_PREFIX,
-        access: 'authenticated',
-        handler: z2mImages.handler,
-      })
+      const plane = this.ctx.dataPlane
+      if (plane !== undefined) await z2mImages.serve(plane)
     } catch (err: unknown) {
       this.ctx.logger.warn('zigbee2mqtt: device pictures are not available', {
         meta: { error: errMsg(err) },
@@ -117,7 +114,10 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     if (records === undefined) {
       throw new Error('provider-zigbee-z2m: ctx.records is required (hub-only addon)')
     }
-    await records.declare({ ...ProviderZigbeeZ2mRecordKinds, ...z2mMapRecordKinds })
+    await records.declare({
+      ...ProviderZigbeeZ2mRecordKinds,
+      ...z2mMapRecordKinds,
+    })
     z2mHub.useMapStore(
       new Z2mMapStore(records.kind(z2mMapRecordKinds['network-maps'])),
       (integrationId, error) => {

@@ -1,14 +1,13 @@
 /**
- * One mesh network: KPI row, topology map, node table and the detail of the
- * selected node. On a phone the map sits behind a full-screen button.
+ * One mesh network: KPI row, topology map, node table; a click on a node opens its details. On a phone the map sits behind a full-screen button.
  */
 import {
-  Badge,
   DataTable,
   Dialog,
   DialogBody,
   DialogContent,
   DialogHeader,
+  DialogTitle,
   ErrorBox,
   formatLastSeen,
   Button,
@@ -22,6 +21,7 @@ import {
   useIsPhone,
   useMeshRoleLabel,
   useMeshTransportLabel,
+  StatusBadge,
   useUiText,
   type DataColumn,
   type MeshNetwork,
@@ -30,6 +30,8 @@ import type { MeshNode, MeshTopology } from '@dominevo/types'
 import { Map as MapIcon } from 'lucide-react'
 import { useState } from 'react'
 import { MeshMap } from './MeshMap'
+import { MeshNodeImage } from './MeshNodeImage'
+import { statusOf } from './mesh-node-status'
 import { MeshNodeDetail } from './MeshNodeDetail'
 import { MeshScanBar } from './MeshScanBar'
 
@@ -120,21 +122,27 @@ function NetworkBody({
       key: 'node',
       mobile: 'primary',
       header: t('uiLibrary.deviceMesh.node', 'Node'),
-      render: (n) => n.label,
+      render: (n) => (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <MeshNodeImage imageRef={n.imageRef} alt="" size="sm" />
+          <span className="truncate">{n.label}</span>
+        </span>
+      ),
       sortValue: (n) => n.label,
+    },
+    {
+      key: 'status',
+      mobile: 'keep',
+      header: t('uiLibrary.deviceMesh.status', 'Status'),
+      render: (n) => <StatusBadge status={statusOf(n.online)} size="sm" />,
+      // offline first, then unknown, then online
+      sortValue: (n) => (n.online === null ? 1 : n.online ? 2 : 0),
     },
     {
       key: 'role',
       mobile: 'keep',
       header: t('uiLibrary.deviceMesh.role', 'Role'),
-      render: (n) => (
-        <span className="inline-flex items-center gap-1.5">
-          {roleLabel(n.role)}
-          {!n.online && (
-            <Badge variant="neutral">{t('uiLibrary.deviceMesh.offline', 'Offline')}</Badge>
-          )}
-        </span>
-      ),
+      render: (n) => roleLabel(n.role),
       sortValue: (n) => n.role,
     },
     {
@@ -197,7 +205,9 @@ function NetworkBody({
           </Button>
           <Dialog open={mapOpen} onOpenChange={setMapOpen}>
             <DialogContent width="full" placement="sheet-on-mobile">
-              <DialogHeader title={t('uiLibrary.deviceMesh.mapLabel', 'Mesh topology map')} />
+              <DialogHeader>
+                <DialogTitle>{t('uiLibrary.deviceMesh.mapLabel', 'Mesh topology map')}</DialogTitle>
+              </DialogHeader>
               <DialogBody>
                 <div className="h-[70vh]">{map}</div>
               </DialogBody>
@@ -228,7 +238,17 @@ function NetworkBody({
         defaultSort={{ columnKey: 'node', dir: 'asc' }}
         emptyMessage={t('uiLibrary.deviceMesh.noNodes', 'No nodes in this mesh yet.')}
       />
-      {selected !== null && <MeshNodeDetail node={selected} />}
+      {selected !== null && (
+        <MeshNodeDetail
+          node={selected}
+          topology={topology}
+          rootDeviceId={rootDeviceId}
+          onClose={() => {
+            setSelectedPeerKey(null)
+            onSelectDevice(null)
+          }}
+        />
+      )}
       <CollapsibleCard
         expanded={logsExpanded}
         onExpandedChange={setLogsExpanded}
