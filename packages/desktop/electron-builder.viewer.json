@@ -80,7 +80,9 @@
     "entitlementsInherit": "assets/entitlements.mac.plist",
     "notarize": false,
     "extendInfo": {
-      "DominevoTeamId": "${env.APPLE_TEAM_ID}"
+      "DominevoTeamId": "${env.APPLE_TEAM_ID}",
+        "NSLocalNetworkUsageDescription": "Dominevo looks for hubs on your local network.",
+        "NSBonjourServices": ["_dominevo._tcp"]
     }
   },
   "linux": {

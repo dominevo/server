@@ -70,6 +70,16 @@ export function setupDocument(content: SetupDocument): string {
     transition: background 0.15s;
   }
   button:hover { background: #fbcd8a; }
+  button.secondary, button.hub-suggestion {
+    background: #1c1917; color: #fafaf9; border: 1px solid #292524;
+  }
+  button.secondary:hover, button.hub-suggestion:hover { background: #292524; border-color: #f59e42; }
+  button.secondary { margin-top: 8px; width: auto; font-weight: 500; }
+  button.secondary:disabled { color: #57534e; cursor: default; }
+  button.hub-suggestion {
+    display: block; margin-top: 6px; text-align: left; font-weight: 500;
+    font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .err { color: #f87171; font-size: 12px; margin-top: 8px; min-height: 14px; }
   small { color: #78716c; }
 </style></head>

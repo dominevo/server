@@ -36,7 +36,7 @@ export function renderViewerSetup(hubUrl: string): string {
 
 <label class="field" style="margin-top:18px">Hubs found on this network</label>
 <div id="hubSuggestions" aria-live="polite"></div>
-<button type="button" id="searchAgain">Search again</button>`,
+<button type="button" class="secondary" id="searchAgain">Search again</button>`,
     script: `  const viewerHubInput = document.getElementById('viewerHub');
   viewerHubInput.focus();
 
@@ -94,53 +94,6 @@ export function renderViewerSetup(hubUrl: string): string {
     if (!viewerHubUrl) {
       errEl.textContent = "Enter the hub's address, e.g. https://192.168.10.9:4443";
       viewerHubInput.focus();
-
-  const suggestionsEl = document.getElementById('hubSuggestions');
-  const searchAgainBtn = document.getElementById('searchAgain');
-
-  function showMessage(text) {
-    suggestionsEl.replaceChildren();
-    const p = document.createElement('div');
-    p.className = 'mode-info';
-    p.textContent = text;
-    suggestionsEl.appendChild(p);
-  }
-
-  function showHubs(hubs) {
-    suggestionsEl.replaceChildren();
-    for (const hub of hubs) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'hub-suggestion';
-      const detail = hub.version ? hub.url + ' - v' + hub.version : hub.url;
-      row.textContent = hub.label + '  ' + detail;
-      // The click fills the field and submits the SAME form a typed address
-      // does: the trust page still decides about the certificate.
-      row.addEventListener('click', () => {
-        viewerHubInput.value = hub.url;
-        form.requestSubmit();
-      });
-      suggestionsEl.appendChild(row);
-    }
-  }
-
-  async function searchHubs() {
-    searchAgainBtn.disabled = true;
-    showMessage('Searching this network for hubs...');
-    try {
-      const result = await window.dominevoSetup.browseHubs();
-      if (result.status === 'found') showHubs(result.hubs);
-      else if (result.status === 'none') showMessage('No hub found on this network');
-      else showMessage('The network search failed: ' + result.message);
-    } catch (err) {
-      showMessage('The network search failed: ' + (err && err.message ? err.message : String(err)));
-    } finally {
-      searchAgainBtn.disabled = false;
-    }
-  }
-
-  searchAgainBtn.addEventListener('click', searchHubs);
-  searchHubs();
       return;
     }
     try {
