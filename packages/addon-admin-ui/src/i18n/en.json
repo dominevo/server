@@ -11775,7 +11775,19 @@
       "threadNetwork": "Thread network {{id}}",
       "network": "Network",
       "channel": "Channel {{n}}",
-      "zigbeeNetwork": "Zigbee network {{id}}"
+      "zigbeeNetwork": "Zigbee network {{id}}",
+      "scanNetwork": "Scan network",
+      "scanning": "Scanning…",
+      "lastScan": "Last scan: {{when}}",
+      "neverScanned": "Never scanned",
+      "scanRunning": "Scanning: this can take up to 3 minutes, every router is asked for its neighbours.",
+      "scanHint": "A scan can take up to 3 minutes and asks every router for its neighbours; links and LQI appear once it finishes.",
+      "scanResult": "{{read}} read, {{failed}} failed, {{skipped}} skipped.",
+      "scanFailed": "The scan failed: {{reason}}",
+      "subtitle": "Mesh networks read from the devices of each integration that reports one.",
+      "logs": "Logs",
+      "map": "Topology map",
+      "title": "Device networks"
     }
   },
   "helpers": {

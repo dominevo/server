@@ -257,6 +257,7 @@ function SetupFieldRow({ field }: { readonly field: ExportSetupField }): ReactEl
     <SettingRow
       label={field.label}
       valueClassName="font-mono"
+      wrapValue
       actions={
         <>
           {isSecret && (

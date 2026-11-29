@@ -75,7 +75,7 @@ export default defineFixtures({
         ? {
             setup: {
               note: 'Scan with the Home app',
-              fields: [{ label: 'Setup code', value: '123-45-678' }],
+              fields: [{ label: 'Setup code', value: '574-27-361' }],
             },
           }
         : {}),

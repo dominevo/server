@@ -90,6 +90,13 @@ describe('<DeviceExportSetup>', () => {
     expect(screen.getByText('Setup code')).toBeTruthy()
   })
 
+  it('never truncates a setup value, so the whole code stays readable', () => {
+    const { container } = render(withClient(<DeviceExportSetup addonId="export-hap" />))
+    const values = container.querySelectorAll('[data-setting-row-value-text]')
+    expect(values.length).toBeGreaterThan(0)
+    for (const el of values) expect(el.className).not.toContain('truncate')
+  })
+
   it('narrowed to one instance shows that instance only', () => {
     render(withClient(<DeviceExportSetup addonId="export-hap" instanceId="export-x" />))
     expect(screen.getByText('Scan with the Home app')).toBeTruthy()

@@ -71,7 +71,7 @@ export function NetworkPage() {
           id: 'device-mesh',
           label: t('systemPage.network.deviceNetworks', 'Device networks'),
           content: <DeviceNetworksPage />,
-          ownedParams: ['node'],
+          ownedParams: ['node', 'provider'],
         },
         {
           id: INTEGRATION_HUB_PAGES.turn.tab,

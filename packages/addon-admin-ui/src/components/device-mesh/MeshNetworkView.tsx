@@ -12,6 +12,8 @@ import {
   ErrorBox,
   formatLastSeen,
   Button,
+  CollapsibleCard,
+  LogStream,
   LQI_TONE_TEXT,
   lqiTone,
   meshStats,
@@ -29,11 +31,14 @@ import { Map as MapIcon } from 'lucide-react'
 import { useState } from 'react'
 import { MeshMap } from './MeshMap'
 import { MeshNodeDetail } from './MeshNodeDetail'
+import { MeshScanBar } from './MeshScanBar'
 
 const UNKNOWN = '—'
 
 export interface MeshNetworkViewProps {
   readonly network: MeshNetwork
+  /** The addon that owns the network's devices: scopes the logs. */
+  readonly providerAddonId: string
   readonly selectedDeviceId: number | null
   readonly onSelectDevice: (deviceId: number | null) => void
   readonly onRetry: () => void
@@ -41,6 +46,7 @@ export interface MeshNetworkViewProps {
 
 export function MeshNetworkView({
   network,
+  providerAddonId,
   selectedDeviceId,
   onSelectDevice,
   onRetry,
@@ -61,26 +67,38 @@ export function MeshNetworkView({
   return (
     <NetworkBody
       topology={topology}
+      rootDeviceId={network.rootDeviceId}
+      providerAddonId={providerAddonId}
       selectedDeviceId={selectedDeviceId}
       onSelectDevice={onSelectDevice}
+      onRescanned={onRetry}
     />
   )
 }
 
 function NetworkBody({
   topology,
+  rootDeviceId,
+  providerAddonId,
   selectedDeviceId,
   onSelectDevice,
+  onRescanned,
 }: {
   readonly topology: MeshTopology
+  readonly rootDeviceId: number
+  readonly providerAddonId: string
   readonly selectedDeviceId: number | null
   readonly onSelectDevice: (deviceId: number | null) => void
+  readonly onRescanned: () => void
 }) {
   const t = useUiText()
   const roleLabel = useMeshRoleLabel()
   const transportLabel = useMeshTransportLabel()
   const isPhone = useIsPhone()
   const [mapOpen, setMapOpen] = useState(false)
+  // The map is big: collapsed until the operator asks for it.
+  const [mapExpanded, setMapExpanded] = useState(false)
+  const [logsExpanded, setLogsExpanded] = useState(true)
   const [selectedPeerKey, setSelectedPeerKey] = useState<string | null>(null)
   const stats = meshStats(topology)
   const transports = [...new Set(topology.nodes.map((n) => n.transport))]
@@ -151,6 +169,7 @@ function NetworkBody({
   )
   return (
     <div className="flex flex-col gap-3">
+      <MeshScanBar deviceId={rootDeviceId} readAt={topology.readAt} onScanned={onRescanned} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatCard
           label={t('uiLibrary.deviceMesh.kpiNodes', 'Nodes')}
@@ -186,7 +205,17 @@ function NetworkBody({
           </Dialog>
         </>
       ) : (
-        <div className="h-96 overflow-hidden rounded-lg border border-border bg-surface">{map}</div>
+        <CollapsibleCard
+          expanded={mapExpanded}
+          onExpandedChange={setMapExpanded}
+          header={
+            <span className="text-xs font-medium text-foreground">
+              {t('uiLibrary.deviceMesh.map', 'Topology map')}
+            </span>
+          }
+        >
+          <div className="h-96 overflow-hidden">{map}</div>
+        </CollapsibleCard>
       )}
 
       <DataTable
@@ -200,6 +229,25 @@ function NetworkBody({
         emptyMessage={t('uiLibrary.deviceMesh.noNodes', 'No nodes in this mesh yet.')}
       />
       {selected !== null && <MeshNodeDetail node={selected} />}
+      <CollapsibleCard
+        expanded={logsExpanded}
+        onExpandedChange={setLogsExpanded}
+        header={
+          <span className="text-xs font-medium text-foreground">
+            {t('uiLibrary.deviceMesh.logs', 'Logs')}
+            {selected?.deviceId != null && ` · ${selected.label}`}
+          </span>
+        }
+      >
+        <LogStream
+          addonId={providerAddonId}
+          {...(selected?.deviceId != null ? { deviceId: selected.deviceId } : {})}
+          limit={50}
+          maxHeight="max-h-80"
+          showScope={false}
+          showFilters={false}
+        />
+      </CollapsibleCard>
     </div>
   )
 }

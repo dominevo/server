@@ -110,6 +110,16 @@ export default defineFixtures({
       suggested: [],
       missingIds: [],
     },
+    'deviceManager.getDevice': (i: { deviceId: number }) => ({
+      id: i.deviceId,
+      stableId: `matter:${i.deviceId}`,
+      addonId: 'matter-broker',
+      type: 'switch',
+      name: 'Node',
+      location: null,
+    }),
+    'addons.list': [{ manifest: { id: 'matter-broker', name: 'Matter' } }],
+    'deviceMesh.refresh': { readNodes: 5, failedNodes: 0, skippedNodes: 2 },
     'deviceMesh.getTopology': {
       network: {
         id: '1122334455667788',

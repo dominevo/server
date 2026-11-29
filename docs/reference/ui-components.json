@@ -17892,6 +17892,13 @@
       "summary": "The value text itself. `break-all` lets an opaque token (a key, a URL) wrap at L1 instead of being cut mid-word; `sm:truncate` restores the single-line desktop form, where the row is wide enough for truncation to be a…"
     },
     {
+      "name": "SETTING_ROW_VALUE_TEXT_WRAP",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/responsive.ts",
+      "summary": "The value text of a row whose value must always be read in full: wraps at every width."
+    },
+    {
       "name": "SettingRow",
       "kind": "component",
       "area": "composites",
@@ -17933,6 +17940,12 @@
           "type": "string",
           "optional": true,
           "doc": "Extra classes on the value text (e.g. `font-mono`)."
+        },
+        {
+          "name": "wrapValue",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Keep the whole value visible at every width: it wraps instead of truncating from the stack breakpoint up. For a value the operator must read"
         }
       ]
     },

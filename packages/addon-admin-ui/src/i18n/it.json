@@ -11797,7 +11797,19 @@
       "threadNetwork": "Rete Thread {{id}}",
       "network": "Rete",
       "channel": "Canale {{n}}",
-      "zigbeeNetwork": "Rete Zigbee {{id}}"
+      "zigbeeNetwork": "Rete Zigbee {{id}}",
+      "scanNetwork": "Scansiona la rete",
+      "scanning": "Scansione in corso…",
+      "lastScan": "Ultima scansione: {{when}}",
+      "neverScanned": "Mai scansionata",
+      "scanRunning": "Scansione in corso: può richiedere fino a 3 minuti, ogni router viene interrogato sui suoi vicini.",
+      "scanHint": "Una scansione può richiedere fino a 3 minuti e interroga ogni router sui suoi vicini; collegamenti e LQI compaiono al termine.",
+      "scanResult": "{{read}} letti, {{failed}} falliti, {{skipped}} saltati.",
+      "scanFailed": "Scansione non riuscita: {{reason}}",
+      "subtitle": "Reti mesh lette dai dispositivi di ogni integrazione che le riporta.",
+      "logs": "Log",
+      "map": "Mappa della topologia",
+      "title": "Reti dei dispositivi"
     }
   },
   "helpers": {

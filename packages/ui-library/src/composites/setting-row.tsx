@@ -23,6 +23,7 @@ import {
   SETTING_ROW_LABEL,
   SETTING_ROW_VALUE,
   SETTING_ROW_VALUE_TEXT,
+  SETTING_ROW_VALUE_TEXT_WRAP,
 } from '../lib/responsive'
 
 /**
@@ -47,6 +48,11 @@ export interface SettingRowProps {
   readonly className?: string
   /** Extra classes on the value text (e.g. `font-mono`). */
   readonly valueClassName?: string
+  /**
+   * Keep the whole value visible at every width: it wraps instead of truncating from the stack
+   * breakpoint up. For a value the operator must read or type in full (a pairing code, a key).
+   */
+  readonly wrapValue?: boolean
 }
 
 export function SettingRow({
@@ -56,6 +62,7 @@ export function SettingRow({
   elements = 'plain',
   className,
   valueClassName,
+  wrapValue = false,
 }: SettingRowProps): ReactNode {
   const LabelTag = elements === 'description' ? 'dt' : 'span'
   const ValueTag = elements === 'description' ? 'dd' : 'div'
@@ -66,7 +73,13 @@ export function SettingRow({
         {label}
       </LabelTag>
       <ValueTag data-setting-row-value="" className={SETTING_ROW_VALUE}>
-        <span data-setting-row-value-text="" className={cn(SETTING_ROW_VALUE_TEXT, valueClassName)}>
+        <span
+          data-setting-row-value-text=""
+          className={cn(
+            wrapValue ? SETTING_ROW_VALUE_TEXT_WRAP : SETTING_ROW_VALUE_TEXT,
+            valueClassName,
+          )}
+        >
           {children}
         </span>
         {actions !== undefined && (

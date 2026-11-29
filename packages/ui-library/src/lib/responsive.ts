@@ -118,6 +118,9 @@ export const SETTING_ROW_VALUE = 'flex w-full min-w-0 items-center gap-1 sm:flex
 export const SETTING_ROW_VALUE_TEXT =
   'min-w-0 break-all text-xs text-foreground sm:truncate' as const
 
+/** The value text of a row whose value must always be read in full: wraps at every width. */
+export const SETTING_ROW_VALUE_TEXT_WRAP = 'min-w-0 break-all text-xs text-foreground' as const
+
 // ---------------------------------------------------------------------------
 // Typography — labels, values, sub-text
 // ---------------------------------------------------------------------------
