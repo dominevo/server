@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - fan-control: oscillation axes report minSpan, and the horizontal and vertical angle and sweep bounds are scene actions
 - device-mesh gains getFeatures, openJoin (with a secret join credential), getJoinState and removeNode, plus a join-progress event
+- A method argument a capability schema declares secret can be masked for logs and errors (redactZodSecrets)
 
 ## [0.1.3] - 2026-11-29
 

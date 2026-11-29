@@ -299,7 +299,7 @@ export type { WireableField, WireableScalarKind } from './schema-fields.js'
 export { enumerateItemArrayFields, enumerateSchemaFields, unwrapSchema } from './schema-fields.js'
 export type { DeviceConfigEntry } from './zod-to-config-ui.js'
 export { zodEntriesToConfigUI } from './zod-to-config-ui.js'
-export { collectZodSecretPaths, isZodSecret, SECRET_META } from './zod-secret.js'
+export { collectZodSecretPaths, isZodSecret, redactZodSecrets, SECRET_META } from './zod-secret.js'
 
 export type { SiteZone } from './site-zone.js'
 export { SiteZoneSchema, siteZoneKey } from './site-zone.js'

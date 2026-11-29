@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { zodEntriesToConfigUI } from '../zod-to-config-ui.js'
-import { collectZodSecretPaths, isZodSecret, SECRET_META } from '../zod-secret.js'
+import { collectZodSecretPaths, isZodSecret, redactZodSecrets, SECRET_META } from '../zod-secret.js'
 
 describe('isZodSecret', () => {
   it('reads the declaration through every wrapper, whichever side it was put on', () => {
@@ -93,5 +93,32 @@ describe('zodEntriesToConfigUI honours the declaration', () => {
     const [connection, plain] = ui.sections.flatMap((s) => s.fields)
     expect(connection).toMatchObject({ type: 'textarea', secret: true })
     expect(plain && 'secret' in plain ? plain.secret : undefined).toBeUndefined()
+  })
+})
+
+describe('redactZodSecrets', () => {
+  const input = z.object({
+    deviceId: z.number(),
+    credential: z.object({ kind: z.string(), value: z.string().meta(SECRET_META) }).optional(),
+    rows: z.array(z.object({ name: z.string(), token: z.string().meta(SECRET_META) })),
+  })
+
+  it('masks what the schema declares secret, at any depth, whatever the key is called', () => {
+    const out = redactZodSecrets(input, {
+      deviceId: 1,
+      credential: { kind: 'install-code', value: 'CAFE-0123' },
+      rows: [{ name: 'a', token: 'zzz' }],
+    })
+    expect(out).toEqual({
+      deviceId: 1,
+      credential: { kind: 'install-code', value: '***' },
+      rows: [{ name: 'a', token: '***' }],
+    })
+    expect(JSON.stringify(out)).not.toContain('CAFE-0123')
+  })
+
+  it('leaves an argument bag with nothing secret in it as it was', () => {
+    const value = { deviceId: 1, rows: [] }
+    expect(redactZodSecrets(input, value)).toEqual(value)
   })
 })

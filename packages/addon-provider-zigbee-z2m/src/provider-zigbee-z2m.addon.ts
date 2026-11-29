@@ -100,8 +100,14 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     z2mHub.useMapStore(
       new Z2mMapStore(records.kind(z2mMapRecordKinds['network-maps'])),
       (integrationId, error) => {
+        const tags = z2mHub.tagsFor(integrationId, null)
         this.ctx.logger.warn('zigbee2mqtt: the network map could not be kept or read', {
-          meta: { integrationId, error: errMsg(error) },
+          tags: tags ?? undefined,
+          meta: {
+            integrationId,
+            error: errMsg(error),
+            ...(tags === null ? { noDeviceId: 'the Gateway is not bound yet' } : {}),
+          },
         })
       },
     )

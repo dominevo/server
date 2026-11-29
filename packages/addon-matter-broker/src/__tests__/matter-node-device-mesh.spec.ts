@@ -1,7 +1,8 @@
 /** A Matter node device registers the device-mesh capability, bound to its broker's fabric view. */
 import type { DeviceContext, IDeviceMeshProvider, IDeviceRuntimeState } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MatterNodeDevice } from '../devices/matter-node-device.js'
+import { matterNodes } from '../matter-gateway.js'
 import { matterMesh } from '../matter-mesh.js'
 
 function nodeContext(registered: Map<string, object>): DeviceContext {
@@ -69,7 +70,35 @@ describe('MatterNodeDevice device-mesh registration', () => {
   })
 })
 
+interface Line {
+  readonly level: 'info' | 'warn'
+  readonly message: string
+  readonly tags: unknown
+}
+
+function recordingLogger(lines: Line[]): DeviceContext['logger'] {
+  const log = (level: 'info' | 'warn') => (message: string, extras?: { tags?: unknown }) => {
+    lines.push({ level, message, tags: extras?.tags })
+  }
+  const logger = {
+    debug: () => {},
+    info: log('info'),
+    warn: log('warn'),
+    error: () => {},
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger as unknown as DeviceContext['logger']
+}
+
 describe('MatterNodeDevice device-mesh join and remove', () => {
+  beforeEach(() => {
+    matterNodes.setNodes('b1', [{ nodeId: '5', label: 'plug', online: true, endpoints: [] }])
+  })
+  afterEach(() => {
+    matterNodes.clear()
+  })
+
   function meshOf(): IDeviceMeshProvider {
     const registered = new Map<string, object>()
     new MatterNodeDevice(nodeContext(registered))
@@ -122,6 +151,31 @@ describe('MatterNodeDevice device-mesh join and remove', () => {
         error: expect.stringMatching(/force/),
       })
       expect(removed).toHaveLength(1)
+    } finally {
+      matterMesh.detach()
+    }
+  })
+
+  it('logs every outcome with the device tag, and refuses a key that is not a node of the fabric', async () => {
+    const lines: Line[] = []
+    matterMesh.attach(
+      recordingLogger(lines),
+      async () => [],
+      async () => {},
+    )
+    try {
+      const mesh = meshOf()
+      await mesh.removeNode({ deviceId: 7, nodeKey: '5' })
+      const refused = await mesh.removeNode({ deviceId: 7, nodeKey: 'thread:ab12' })
+      expect(refused).toMatchObject({
+        removed: false,
+        error: expect.stringMatching(/not a Matter node/),
+      })
+      expect(lines.map((l) => `${l.level}:${l.message}`)).toEqual([
+        'info:matter mesh: node removed',
+        'warn:matter mesh: node removal refused',
+      ])
+      expect(lines.every((l) => JSON.stringify(l.tags) === '{"deviceId":7}')).toBe(true)
     } finally {
       matterMesh.detach()
     }

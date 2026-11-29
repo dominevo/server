@@ -111,8 +111,8 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
         via: null,
         supportsRouterJoin: false,
       }),
-      removeNode: async ({ nodeKey, force, block }) =>
-        matterMesh.removeNode(cfg.brokerId, nodeKey, {
+      removeNode: async ({ deviceId, nodeKey, force, block }) =>
+        matterMesh.removeNode(cfg.brokerId, deviceId, nodeKey, {
           force: force === true,
           block: block === true,
         }),

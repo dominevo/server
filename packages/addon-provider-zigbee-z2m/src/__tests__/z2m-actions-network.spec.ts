@@ -2,7 +2,7 @@ import type { PeerBytesBufferOffer, PeerBytesOfferResult } from '@dominevo/types
 import { describe, expect, it } from 'vitest'
 import { Z2mActionError, Z2mManagement } from '../z2m-actions.js'
 import { Z2mHub } from '../z2m-hub.js'
-import { bridgeDevicesPayload } from './fixtures/z2m-fixtures.js'
+import { bridgeDevicesPayload, bridgeInfoPayload } from './fixtures/z2m-fixtures.js'
 import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
 
 const DOOR = '0x00158d0001a2b3c4'
@@ -52,7 +52,11 @@ function harness(peerBytes = true) {
       transaction: all[all.length - 1]?.payload['transaction'],
     })
   }
-  return { management, sent, answer, lines, offers }
+  const bindGateway = () => {
+    net.last.push('bridge/info', bridgeInfoPayload)
+    hub.bindDevice('z2m-1', bridgeInfoPayload.coordinator.ieee_address, 1)
+  }
+  return { management, sent, answer, lines, offers, bindGateway }
 }
 
 describe('re-interview and configure', () => {
@@ -88,6 +92,27 @@ describe('re-interview and configure', () => {
     const h = harness()
     await expect(h.management.configureDevice({ device: 'ghost' })).rejects.toThrow(/does not list/)
     expect(h.sent('device/configure')).toHaveLength(0)
+  })
+})
+
+describe('a line about a device the table does not list', () => {
+  it('carries the Gateway deviceId', async () => {
+    const h = harness()
+    h.bindGateway()
+    const pending = h.management.bindDevice({ from: 'ghost', to: 'door_front' })
+    h.answer('device/bind', {}, 'error', 'unknown device')
+    await expect(pending).rejects.toBeInstanceOf(Z2mActionError)
+    expect(h.lines.find((l) => l.level === 'warn')?.extras).toMatchObject({ tags: { deviceId: 1 } })
+  })
+
+  it('before the Gateway is bound, the line names why it has no deviceId', async () => {
+    const h = harness()
+    const pending = h.management.bindDevice({ from: 'ghost', to: 'door_front' })
+    h.answer('device/bind', {}, 'error', 'unknown device')
+    await expect(pending).rejects.toBeInstanceOf(Z2mActionError)
+    expect(h.lines.find((l) => l.level === 'warn')?.extras).toMatchObject({
+      meta: { noDeviceId: expect.stringMatching(/Gateway/) },
+    })
   })
 })
 

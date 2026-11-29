@@ -57,6 +57,12 @@ const BindInput = Target.extend({
 })
 
 /** A refused or failed management action: which one, and the server's own reason. */
+interface LineTags {
+  readonly tags: { readonly deviceId: number } | undefined
+  /** Meta that names why a line carries no deviceId; empty when it does. */
+  readonly why: { readonly noDeviceId?: string }
+}
+
 export class Z2mActionError extends Error {
   constructor(
     readonly action: string,
@@ -222,15 +228,18 @@ export class Z2mManagement {
     const force = input.force === true
     const session = this.sessionOf(input)
     const outcome = await requestRemove(session, { id: device, force, block: input.block === true })
-    const tags = this.tagsOf(session, this.findDevice(session, device)?.ieee_address ?? device)
+    const { tags, why } = this.tagsOf(
+      session,
+      this.findDevice(session, device)?.ieee_address ?? null,
+    )
     if (!outcome.removed) {
       this.logger.warn('zigbee2mqtt: remove refused', {
         tags,
-        meta: { device, error: outcome.error },
+        meta: { device, error: outcome.error, ...why },
       })
       throw new Error(outcome.error)
     }
-    this.logger.info('zigbee2mqtt: device removed', { tags, meta: { device, force } })
+    this.logger.info('zigbee2mqtt: device removed', { tags, meta: { device, force, ...why } })
     return { message: force ? `Removed ${device} (forced).` : `Removed ${device}.` }
   }
 
@@ -256,9 +265,15 @@ export class Z2mManagement {
     return device
   }
 
-  private tagsOf(session: Z2mSession, ieee: string): { readonly deviceId: number } | undefined {
-    const deviceId = this.hub.deviceIdOf(session.integrationId, ieee)
-    return deviceId === null ? undefined : { deviceId }
+  /**
+   * The device tag of a line: the device itself, else the integration's Gateway. Only before the
+   * first bridge/info has bound the Gateway is there none; the line then says so by name.
+   */
+  private tagsOf(session: Z2mSession, ieee: string | null): LineTags {
+    const tags = this.hub.tagsFor(session.integrationId, ieee)
+    return tags === null
+      ? { tags: undefined, why: { noDeviceId: 'the Gateway is not bound yet' } }
+      : { tags, why: {} }
   }
 
   /** One management request: logged with the device tag, a refusal is a typed error with the server's reason. */
@@ -269,14 +284,14 @@ export class Z2mManagement {
     payload: Readonly<Record<string, unknown>>,
     ieee: string | null,
   ): Promise<unknown> {
-    const tags = ieee === null ? undefined : this.tagsOf(session, ieee)
+    const { tags, why } = this.tagsOf(session, ieee)
     try {
       const data = await session.request(`bridge/request/${topic}`, payload)
-      this.logger.info(`zigbee2mqtt: ${action} done`, { tags })
+      this.logger.info(`zigbee2mqtt: ${action} done`, { tags, meta: why })
       return data
     } catch (err: unknown) {
       const reason = requestReason(err)
-      this.logger.warn(`zigbee2mqtt: ${action} refused`, { tags, meta: { reason } })
+      this.logger.warn(`zigbee2mqtt: ${action} refused`, { tags, meta: { reason, ...why } })
       throw new Z2mActionError(action, reason)
     }
   }

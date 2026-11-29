@@ -122,3 +122,49 @@ export function collectZodSecretPaths(schema: z.ZodType, prefix = ''): readonly 
   }
   return [...new Set(paths)]
 }
+
+const SECRET_MASK = '***'
+
+type SecretPathToken =
+  | { readonly kind: 'key'; readonly name: string }
+  | { readonly kind: 'each' }
+  | { readonly kind: 'values' }
+
+function secretPathTokens(path: string): readonly SecretPathToken[] {
+  const tokens: SecretPathToken[] = []
+  for (const m of path.matchAll(/\[\]|\{\}|[^.[\]{}]+/g)) {
+    const t = m[0]
+    tokens.push(
+      t === '[]' ? { kind: 'each' } : t === '{}' ? { kind: 'values' } : { kind: 'key', name: t },
+    )
+  }
+  return tokens
+}
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function maskAt(value: unknown, tokens: readonly SecretPathToken[]): unknown {
+  const [head, ...rest] = tokens
+  if (head === undefined) return SECRET_MASK
+  if (head.kind === 'each') {
+    return Array.isArray(value) ? value.map((item: unknown) => maskAt(item, rest)) : value
+  }
+  if (!isRecordValue(value)) return value
+  if (head.kind === 'values') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskAt(v, rest)]))
+  }
+  if (!Object.hasOwn(value, head.name)) return value
+  return { ...value, [head.name]: maskAt(value[head.name], rest) }
+}
+
+/**
+ * A copy of `value` with every field the schema declares secret replaced by `***` (an object or
+ * array declared secret goes whole). The one way a method argument is made safe to log or echo.
+ */
+export function redactZodSecrets(schema: z.ZodType, value: unknown): unknown {
+  let out = value
+  for (const path of collectZodSecretPaths(schema)) out = maskAt(out, secretPathTokens(path))
+  return out
+}

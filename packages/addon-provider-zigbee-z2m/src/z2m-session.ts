@@ -122,6 +122,11 @@ export class Z2mSession {
     return this.devices.get(ieee) ?? null
   }
 
+  /** The session's own logger, for the helpers that act on its behalf. */
+  get log(): IScopedLogger {
+    return this.opts.logger
+  }
+
   get integrationId(): string {
     return this.opts.integrationId
   }
@@ -192,9 +197,26 @@ export class Z2mSession {
 
   private onBridgeEvent(payload: unknown): void {
     const parsed = Z2mBridgeEventSchema.safeParse(payload)
-    if (!parsed.success) return
+    if (!parsed.success) {
+      const type =
+        payload !== null && typeof payload === 'object' ? Reflect.get(payload, 'type') : undefined
+      this.opts.logger.debug('zigbee2mqtt: a bridge event did not parse and was ignored', {
+        meta: { type: typeof type === 'string' ? type : null, issues: parsed.error.issues.length },
+      })
+      return
+    }
     const { type, data } = parsed.data
     this.opts.logger.info('zigbee2mqtt: bridge event', { meta: { type } })
+    // A known device announcing itself is a power cycle, not a join: only an address the table
+    // does not hold yet is new to the network.
+    if (type === 'device_announce' && data?.ieee_address !== undefined) {
+      if (this.devices.has(data.ieee_address)) {
+        this.opts.logger.debug('zigbee2mqtt: a known device announced itself; not a join', {
+          meta: { ieee: data.ieee_address },
+        })
+        return
+      }
+    }
     const join = joinEventOf(type, data)
     if (join !== null) this.opts.sink.join(join)
   }

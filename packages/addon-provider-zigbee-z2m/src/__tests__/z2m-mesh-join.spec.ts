@@ -208,6 +208,25 @@ describe('the join credential is a secret', () => {
   })
 })
 
+describe('a window that never opened', () => {
+  it('says the install code stays registered, on a line tagged with the Gateway', async () => {
+    const h = harness()
+    const opened = h.mesh.openJoin({
+      deviceId: 1,
+      durationS: 60,
+      credential: { kind: 'install-code', value: SECRET },
+    })
+    h.answer('install_code/add', 'ok')
+    await new Promise((r) => setTimeout(r, 0))
+    h.answer('permit_join', 'error', 'coordinator is busy')
+    await expect(opened).rejects.toThrow(/coordinator is busy/)
+    const line = h.lines.find((l) => l.message.includes('install code stays registered'))
+    expect(line?.level).toBe('warn')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 1 } })
+    expect(JSON.stringify(h.lines)).not.toContain(SECRET)
+  })
+})
+
 describe('device-mesh removeNode over Zigbee2MQTT', () => {
   it('sends the remove with force and block as asked and reports removed', async () => {
     const h = harness()
@@ -281,6 +300,28 @@ describe('join progress from bridge/event', () => {
     })
     expect(h.events.map((e) => e.stage)).toEqual(['failed', 'left', 'announced'])
     expect(h.events[0]?.error).toMatch(/interview/)
+  })
+
+  it('a known device announcing itself (a power cycle) is not a join; an unknown one is', () => {
+    const h = listen()
+    h.net.last.push('bridge/event', {
+      type: 'device_announce',
+      data: { friendly_name: 'door_front', ieee_address: DOOR },
+    })
+    expect(h.events).toEqual([])
+    h.net.last.push('bridge/event', {
+      type: 'device_announce',
+      data: { friendly_name: 'x', ieee_address: NEW },
+    })
+    expect(h.events.map((e) => e.stage)).toEqual(['announced'])
+  })
+
+  it('a bridge event that does not parse is logged at debug with its type, not dropped silently', () => {
+    const h = listen()
+    h.net.last.push('bridge/event', { type: 'device_joined', data: { ieee_address: 42 } })
+    const line = h.lines.find((l) => l.message.includes('did not parse'))
+    expect(line?.level).toBe('debug')
+    expect(line?.extras).toMatchObject({ meta: { type: 'device_joined' } })
   })
 
   it('an event of another kind, or without an address, produces no progress', () => {

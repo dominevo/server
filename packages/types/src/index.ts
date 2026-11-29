@@ -1797,7 +1797,12 @@ export { SystemMirror } from './device/system-mirror.js'
 export type { DeviceConfigEntry } from './device/zod-to-config-ui.js'
 // Zod → ConfigUISchema converter
 export { zodEntriesToConfigUI } from './device/zod-to-config-ui.js'
-export { collectZodSecretPaths, isZodSecret, SECRET_META } from './device/zod-secret.js'
+export {
+  collectZodSecretPaths,
+  isZodSecret,
+  redactZodSecrets,
+  SECRET_META,
+} from './device/zod-secret.js'
 // Enums
 export {
   EventCategory,

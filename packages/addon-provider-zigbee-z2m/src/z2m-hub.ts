@@ -111,6 +111,22 @@ export class Z2mHub {
     return this.bound.get(key(integrationId, ieee)) ?? null
   }
 
+  /** The Dominevo id of the integration's Gateway (the device the coordinator is bound to), once known. */
+  gatewayDeviceIdOf(integrationId: string): number | null {
+    const coordinator = this.sessions.get(integrationId)?.bridgeInfo?.coordinator?.ieee_address
+    return coordinator === undefined ? null : this.deviceIdOf(integrationId, coordinator)
+  }
+
+  /**
+   * The log tags for a line about `ieee`: its own device, else the integration's Gateway. `null`
+   * only before the first bridge/info bound the Gateway.
+   */
+  tagsFor(integrationId: string, ieee: string | null): { readonly deviceId: number } | null {
+    const own = ieee === null ? null : this.deviceIdOf(integrationId, ieee)
+    const deviceId = own ?? this.gatewayDeviceIdOf(integrationId)
+    return deviceId === null ? null : { deviceId }
+  }
+
   ieeeOf(integrationId: string, deviceId: number): string | null {
     const prefix = integrationId + '\0'
     for (const [k, id] of this.bound) {

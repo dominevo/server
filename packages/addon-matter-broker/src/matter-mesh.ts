@@ -79,23 +79,44 @@ export class MatterMeshService {
     this.#remover = remover
   }
 
-  /** Decommission a node. A refusal is the outcome, never a fake success. */
+  /**
+   * Decommission a node. A refusal is the outcome, never a fake success; every outcome is logged
+   * with the device tag. `nodeId` must be a node of this broker: a Thread peer key from the
+   * topology is not one and is refused by name.
+   */
   async removeNode(
     brokerId: string,
+    deviceId: number,
     nodeId: string,
     options: { readonly force: boolean; readonly block: boolean },
   ): Promise<{ readonly removed: true } | { readonly removed: false; readonly error: string }> {
+    const refuse = (error: string): { readonly removed: false; readonly error: string } => {
+      this.#logger?.warn('matter mesh: node removal refused', {
+        tags: { deviceId },
+        meta: { brokerId, nodeId, error },
+      })
+      return { removed: false, error }
+    }
     if (options.force || options.block) {
-      return { removed: false, error: 'Matter has no force or block option for removing a node' }
+      return refuse('Matter has no force or block option for removing a node')
+    }
+    if (this.#nodes.getNode(brokerId, nodeId) === null) {
+      return refuse(
+        `${nodeId} is not a Matter node of this fabric (a mesh peer cannot be removed here)`,
+      )
     }
     const remover = this.#remover
-    if (remover === null) return { removed: false, error: 'the Matter controller is not available' }
+    if (remover === null) return refuse('the Matter controller is not available')
     try {
       await remover(brokerId, nodeId)
-      return { removed: true }
     } catch (err: unknown) {
-      return { removed: false, error: err instanceof Error ? err.message : String(err) }
+      return refuse(err instanceof Error ? err.message : String(err))
     }
+    this.#logger?.info('matter mesh: node removed', {
+      tags: { deviceId },
+      meta: { brokerId, nodeId },
+    })
+    return { removed: true }
   }
 
   /** Drop both (addon shutdown): a later read answers "controller not available". */

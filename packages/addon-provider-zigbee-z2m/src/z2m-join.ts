@@ -51,10 +51,12 @@ export async function requestPermitJoin(
     }
     via = { deviceId: input.viaDeviceId, name: device.friendly_name }
   }
+  let codeAdded = false
   if (input.credential !== undefined && seconds > 0) {
     const secret = input.credential.value
     try {
       await session.request('bridge/request/install_code/add', { value: secret })
+      codeAdded = true
     } catch (err: unknown) {
       throw new Error(requestReason(err, secret))
     }
@@ -65,6 +67,17 @@ export async function requestPermitJoin(
       ...(via === null ? {} : { device: via.name }),
     })
   } catch (err: unknown) {
+    if (codeAdded) {
+      // The server has no request that takes an install code back: say so, so a code that stays
+      // registered after a window that never opened is not a silent surprise.
+      session.log.warn(
+        'zigbee2mqtt: the join window did not open; the install code stays registered on the server (it has no request to remove one)',
+        {
+          tags: hub.tagsFor(integrationId, null) ?? undefined,
+          meta: { reason: requestReason(err) },
+        },
+      )
+    }
     throw new Error(requestReason(err))
   }
   hub.setJoinVia(integrationId, via === null ? null : via.deviceId)

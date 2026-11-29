@@ -69,6 +69,7 @@ import {
   expandCapMethods,
   type IScopedLogger,
   isArrayOutputSchema,
+  redactZodSecrets,
   reservedSourceOwner,
   unreachableExtensionSlotRow,
 } from '@dominevo/types'
@@ -277,6 +278,23 @@ function isFanOutMethod(registry: CapabilityRegistry, capName: string, method: s
   const schema: CapabilityMethodSchema | undefined = expandCapMethods(def)[method]
   if (schema === undefined || schema.kind === 'subscription') return false
   return isArrayOutputSchema(schema.output)
+}
+
+/**
+ * The argument bag made safe to log or echo: every field the method's own schema declares secret
+ * is masked (D783). A method the registry has no schema for is not echoed at all.
+ */
+function loggableInput(
+  registry: CapabilityRegistry,
+  capName: string,
+  method: string,
+  input: unknown,
+): unknown {
+  const def = registry.getDefinition(capName)
+  const schema: CapabilityMethodSchema | undefined =
+    def === undefined ? undefined : expandCapMethods(def)[method]
+  if (schema === undefined || schema.kind === 'subscription') return '(arguments not shown)'
+  return redactZodSecrets(schema.input, input)
 }
 
 function errMessage(err: unknown): string {
@@ -595,6 +613,7 @@ async function dispatchScalar(
   capName: string,
   deviceId: number,
   logger: IScopedLogger | undefined,
+  shown: unknown,
 ): Promise<unknown> {
   const claims = await claimsOf(sources, capName, deviceId, logger)
   const owner = ownerOf(claims, input)
@@ -615,13 +634,13 @@ async function dispatchScalar(
   const known = [...claims.claimed.keys()]
   logger?.warn(`${capName}.${method}: refused — no source of this device claims the id`, {
     tags: { deviceId },
-    meta: { capability: capName, method, knownSources: known, input },
+    meta: { capability: capName, method, knownSources: known, input: shown },
   })
   throw new TRPCError({
     code: 'BAD_REQUEST',
     message:
       `Capability "${capName}.${method}": no source of device ${deviceId} claims ` +
-      `${JSON.stringify(input)}. Sources: ${known.length > 0 ? known.join(', ') : '(none named)'}. ` +
+      `${JSON.stringify(shown)}. Sources: ${known.length > 0 ? known.join(', ') : '(none named)'}. ` +
       `An unclaimed id is refused rather than answered by another source.`,
   })
 }
@@ -720,7 +739,15 @@ export function requireDeviceCollection(
           if (sources.length === 1 && first !== undefined) {
             return await callSource(first, prop, input, capName, deviceId)
           }
-          return await dispatchScalar(sources, prop, input, capName, deviceId, logger)
+          return await dispatchScalar(
+            sources,
+            prop,
+            input,
+            capName,
+            deviceId,
+            logger,
+            loggableInput(registry, capName, prop, input),
+          )
         }
       },
     },
