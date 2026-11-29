@@ -8,6 +8,7 @@ import {
   type MatterNodeSnapshot,
   type MatterReadRequest,
   type Unsubscribe,
+  type WithdrawResult,
 } from './matter-controller.js'
 import { MatterJsController } from './matter-controller-impl.js'
 import { matterNodes } from './matter-gateway.js'
@@ -25,6 +26,9 @@ import {
 
 /** Status of a single Matter fabric connection. */
 export type MatterBrokerStatus = 'connected' | 'disconnected' | 'connecting' | 'error'
+
+/** Bound on one node's withdrawal when a whole fabric is removed. */
+export const LEAVE_FABRIC_TIMEOUT_MS = 15_000
 
 /** What a re-interview found: whether the structure moved, and how many endpoints are new or changed. */
 export interface ReinterviewResult {
@@ -505,16 +509,23 @@ export class MatterIntegrationManager {
    */
   async leaveFabric(): Promise<readonly NodeFabricLeave[]> {
     const controller = this.#controller
-    if (controller === null) return []
+    if (controller === null) {
+      // A disabled fabric has no controller to reach the devices with: they keep our slot.
+      this.#logger.warn(
+        'MatterIntegrationManager: fabric not running, its nodes could not leave it and keep our fabric slot',
+        { tags: { brokerId: this.#id } },
+      )
+      return []
+    }
     const nodes = await controller.listNodes()
     return Promise.all(
       nodes.map(async (node): Promise<NodeFabricLeave> => {
         try {
-          const result = await controller.withdrawNode(node.nodeId)
-          return {
-            nodeId: node.nodeId,
-            fabricLeftOnDevice: result.fabricLeftOnDevice,
-          }
+          const result = await this.#withinLeaveTimeout(
+            node.nodeId,
+            controller.withdrawNode(node.nodeId),
+          )
+          return { nodeId: node.nodeId, fabricLeftOnDevice: result.fabricLeftOnDevice }
         } catch (err: unknown) {
           this.#logger.warn('MatterIntegrationManager: node could not leave the fabric', {
             tags: this.#tagsFor(node.nodeId),
@@ -524,6 +535,28 @@ export class MatterIntegrationManager {
         }
       }),
     )
+  }
+
+  /** An unreachable node must not stall the removal: past the bound it keeps our slot. */
+  async #withinLeaveTimeout(
+    nodeId: string,
+    withdrawing: Promise<WithdrawResult>,
+  ): Promise<WithdrawResult> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<WithdrawResult>((resolve) => {
+      timer = setTimeout(() => {
+        this.#logger.warn('MatterIntegrationManager: node did not answer the fabric removal', {
+          tags: this.#tagsFor(nodeId),
+          meta: { nodeId, timeoutMs: LEAVE_FABRIC_TIMEOUT_MS },
+        })
+        resolve({ fabricLeftOnDevice: true })
+      }, LEAVE_FABRIC_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([withdrawing, timeout])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /** PULL the controller's commissioned-node list + publish to the resolver. */

@@ -362,3 +362,25 @@ describe('a node that cannot be taken off the fabric is reported, never silently
     await controller.stop()
   })
 })
+
+describe('a node is re-interviewed on request', () => {
+  it('reads the whole node again and answers the structure it now exposes', async () => {
+    const node = fakePeer({ nodeId: '7', interviewed: false })
+    let reads = 0
+    const interaction = node.peer['interaction']
+    if (typeof interaction !== 'object' || interaction === null) throw new Error('fixture')
+    Reflect.set(interaction, 'read', async () => {
+      reads += 1
+      node.interview()
+      return []
+    })
+    const controller = controllerFor([node.peer], async () => node.peer)
+    await controller.start()
+    expect((await controller.listNodes())[0]?.endpoints.map((e) => e.endpointId)).toEqual([0])
+    const fresh = await controller.reinterviewNode('7')
+    expect(reads).toBe(1)
+    expect(fresh?.endpoints.map((e) => e.endpointId)).toEqual([0, 1])
+    expect(await controller.reinterviewNode('99')).toBeNull()
+    await controller.stop()
+  })
+})

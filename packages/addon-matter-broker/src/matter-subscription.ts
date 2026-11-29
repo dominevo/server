@@ -115,7 +115,9 @@ export class MatterSubscriptionSupervisor {
   readonly #closeTimeoutMs: number
   /** Peers whose boot attempt is scheduled or running: never two (single flight). */
   readonly #booting: Set<string> = new Set()
-  readonly #bootTimers: Set<ReturnType<typeof setTimeout>> = new Set()
+  /** A boot waiting out its stagger: the timer and the resolver that releases the wait. */
+  readonly #bootWaits: Set<{ timer: ReturnType<typeof setTimeout>; release: () => void }> =
+    new Set()
 
   constructor(options: MatterSubscriptionSupervisorOptions) {
     this.#brokerId = options.brokerId
@@ -152,14 +154,18 @@ export class MatterSubscriptionSupervisor {
   async sync(peers: readonly MatterSubscribablePeer[]): Promise<void> {
     if (this.#stopped) return
     const live = new Set<string>()
-    const boots: Promise<void>[] = []
+    let firstBoot: Promise<void> | null = null
     let bootIndex = 0
     for (const peer of peers) {
       live.add(peer.nodeId)
       const slot = this.#slots.get(peer.nodeId)
       if (slot === undefined) {
         if (this.#booting.has(peer.nodeId)) continue
-        boots.push(this.#boot(peer, bootIndex * this.#bootStaggerMs))
+        const boot = this.#boot(peer, bootIndex * this.#bootStaggerMs)
+        // Only the first attempt is awaited; the staggered rest runs in the background
+        // so a large fabric never holds the reconcile that called us.
+        if (bootIndex === 0) firstBoot = boot
+        else void boot
         bootIndex += 1
         continue
       }
@@ -182,35 +188,54 @@ export class MatterSubscriptionSupervisor {
       await this.#drop(slot)
       this.#slots.delete(nodeId)
     }
-    await Promise.all(boots)
+    if (firstBoot !== null) await firstBoot
   }
 
   /** The peer's first attempt: immediate for the first, delayed for the rest, once per peer. */
   async #boot(peer: MatterSubscribablePeer, delayMs: number): Promise<void> {
     this.#booting.add(peer.nodeId)
     try {
-      if (delayMs > 0) {
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(() => {
-            this.#bootTimers.delete(timer)
-            resolve()
-          }, delayMs)
-          this.#bootTimers.add(timer)
-        })
-      }
+      if (delayMs > 0) await this.#waitStagger(delayMs)
       await this.#open(peer, 'boot')
+    } catch (err: unknown) {
+      this.#logger.warn('Matter subscription: boot attempt failed', {
+        tags: this.#tags(peer.nodeId),
+        meta: { nodeId: peer.nodeId, error: errMsg(err) },
+      })
     } finally {
       this.#booting.delete(peer.nodeId)
     }
   }
 
+  /** Wait out the stagger; `stop()` releases the wait at once (the resolver sits beside its timer). */
+  #waitStagger(delayMs: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const wait = {
+        timer: setTimeout(() => {
+          this.#bootWaits.delete(wait)
+          resolve()
+        }, delayMs),
+        release: () => resolve(),
+      }
+      this.#bootWaits.add(wait)
+    })
+  }
+
   /** Close every subscription at once, each bounded, so a silent device cannot hold the shutdown. */
   async stop(): Promise<void> {
     this.#stopped = true
-    for (const timer of this.#bootTimers) clearTimeout(timer)
-    this.#bootTimers.clear()
+    for (const wait of this.#bootWaits) {
+      clearTimeout(wait.timer)
+      wait.release()
+    }
+    this.#bootWaits.clear()
     await Promise.all([...this.#slots.values()].map((slot) => this.#drop(slot, true)))
     this.#slots.clear()
+  }
+
+  /** Peers with a boot attempt still scheduled or running (tests). */
+  bootingCount(): number {
+    return this.#booting.size
   }
 
   async #open(peer: MatterSubscribablePeer, reason: OpenReason): Promise<void> {
@@ -383,10 +408,7 @@ export class MatterSubscriptionSupervisor {
         why = reason
       })
       if (!dialed) return skip(why ?? 'no reason given')
-      this.#logger.info('retry: connect succeeded', {
-        tags,
-        meta: { nodeId: peer.nodeId },
-      })
+      this.#logger.info('retry: connect succeeded', { tags, meta: { nodeId: peer.nodeId } })
       return 'dialed'
     } catch (err: unknown) {
       this.#logger.warn('retry: connect failed', {

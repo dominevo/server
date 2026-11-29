@@ -104,3 +104,36 @@ describe('shutdown closes every subscription', () => {
     vi.useRealTimers()
   })
 })
+
+describe('stop() in the middle of the boot stagger', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('releases every waiting boot: sync resolves, nothing is left booting, no late dial', async () => {
+    vi.useFakeTimers()
+    const a = fakePeer('1')
+    const b = fakePeer('2')
+    const sup = supervisor({ bootStaggerMs: 1000 })
+    const done = sup.sync([a.peer, b.peer])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sup.bootingCount()).toBe(1)
+    await sup.stop()
+    await vi.advanceTimersByTimeAsync(5000)
+    await done
+    expect(sup.bootingCount()).toBe(0)
+    expect(b.counts.subscribe).toBe(0)
+  })
+
+  it('sync does not wait for the staggered later peers', async () => {
+    vi.useFakeTimers()
+    const a = fakePeer('1')
+    const b = fakePeer('2')
+    const sup = supervisor({ bootStaggerMs: 1000 })
+    await sup.sync([a.peer, b.peer])
+    expect([a.counts.subscribe, b.counts.subscribe]).toEqual([1, 0])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(b.counts.subscribe).toBe(1)
+    await sup.stop()
+  })
+})

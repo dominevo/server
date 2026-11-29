@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
 import { buildMatterAdoptionProvider } from '../matter-adoption-provider.js'
 import { MatterBrokerRegistry } from '../matter-broker-registry.js'
 import { matterNodes } from '../matter-gateway.js'
 import type { MatterController, MatterNodeSnapshot } from '../matter-controller.js'
 import type { MatterConnection } from '../config.js'
+import { LEAVE_FABRIC_TIMEOUT_MS, MatterIntegrationManager } from '../matter-integration-manager.js'
 
 function silentLogger(): IScopedLogger {
   const logger: IScopedLogger = {
@@ -173,5 +174,62 @@ describe('removing a fabric leaves it on every node first', () => {
       { nodeId: '7', fabricLeftOnDevice: true },
       { nodeId: '8', fabricLeftOnDevice: false },
     ])
+  })
+})
+
+describe('a node that never answers the removal', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('does not stall the removal: past the bound the node is reported as keeping the fabric', async () => {
+    vi.useFakeTimers()
+    const other: MatterNodeSnapshot = { ...BEFORE, nodeId: '8' }
+    const controller = fake(
+      () => [BEFORE, other],
+      (nodeId) =>
+        nodeId === '7'
+          ? new Promise<{ readonly fabricLeftOnDevice: boolean }>(() => undefined)
+          : Promise.resolve({ fabricLeftOnDevice: false }),
+      () => null,
+    )
+    const registry = new MatterBrokerRegistry(silentLogger(), {
+      dataDir: '/tmp/matter-test',
+      makeController: () => controller,
+    })
+    await registry.createEntry('Fabric', CONNECTION, { id: 'matter_001' })
+    const pending = registry.leaveFabric('matter_001')
+    await vi.advanceTimersByTimeAsync(LEAVE_FABRIC_TIMEOUT_MS + 100)
+    expect(await pending).toEqual([
+      { nodeId: '7', fabricLeftOnDevice: true },
+      { nodeId: '8', fabricLeftOnDevice: false },
+    ])
+  })
+})
+
+describe('removing a fabric that is not running', () => {
+  it('says the nodes could not leave it, instead of returning silently', async () => {
+    const warns: string[] = []
+    const logger: IScopedLogger = {
+      ...silentLogger(),
+      warn: (message: string) => {
+        warns.push(message)
+      },
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const manager = new MatterIntegrationManager({
+      id: 'matter_001',
+      name: 'Fabric',
+      connection: CONNECTION,
+      dataDir: '/tmp/matter-test',
+      logger,
+      onConnected: () => undefined,
+      onDisconnected: () => undefined,
+      onNodesChanged: () => undefined,
+      onAttributeReport: () => undefined,
+    })
+    expect(await manager.leaveFabric()).toEqual([])
+    expect(warns.some((m) => m.includes('fabric not running'))).toBe(true)
   })
 })

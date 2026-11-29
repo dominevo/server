@@ -110,11 +110,7 @@ export async function dialPeer(
   // at once ("Operation aborted") without ever dialling.
   await Promise.resolve(
     Reflect.apply(connect, protocolPeer, [
-      {
-        abort: signal,
-        kick: true,
-        connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
-      },
+      { abort: signal, kick: true, connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS },
     ]),
   )
   return true
