@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import {
+  chmodSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -94,5 +99,42 @@ describe('healPortablePython', () => {
 
   it('never throws when bin/ is missing', () => {
     expect(healPortablePython(join(root, 'nope'), '-arm64', makeLogger())).toBe(0)
+  })
+
+  it('leaves a system shebang and a path in a comment untouched', () => {
+    const system = '#!/usr/bin/python3\nprint(1)\n'
+    const comment = `#!/bin/sh\n# see ${OLD_NOSPACE}/bin/python3\nexit 0\n`
+    writeFileSync(join(binDir, 'sys-script'), system)
+    writeFileSync(join(binDir, 'commented'), comment)
+    expect(healPortablePython(pythonDir, '-arm64', makeLogger())).toBe(0)
+    expect(readFileSync(join(binDir, 'sys-script'), 'utf8')).toBe(system)
+    expect(readFileSync(join(binDir, 'commented'), 'utf8')).toBe(comment)
+  })
+
+  it('keeps the mode of a rewritten script and leaves no temp file behind', () => {
+    const path = join(binDir, 'f2py')
+    writeFileSync(path, `#!${OLD_NOSPACE}/bin/python3\nx\n`, { mode: 0o750 })
+    chmodSync(path, 0o750)
+    expect(healPortablePython(pythonDir, '-arm64', makeLogger())).toBe(1)
+    expect(statSync(path).mode & 0o777).toBe(0o750)
+    expect(readdirSync(binDir).toSorted()).toEqual(['f2py', 'python3.real'])
+  })
+})
+
+describe.skipIf(!existsSync('/usr/bin/arch'))('renderArchStub, executed', () => {
+  it('runs the real interpreter beside it: directly, through a symlink, in a path with a space', () => {
+    const root = mkdtempSync(join(tmpdir(), 'pystub-'))
+    try {
+      const bin = join(root, 'with space', 'bin')
+      mkdirSync(bin, { recursive: true })
+      writeFileSync(join(bin, 'python3.real'), '#!/bin/sh\necho REAL-OK\n', { mode: 0o755 })
+      writeFileSync(join(bin, 'python3'), renderArchStub('-arm64'), { mode: 0o755 })
+      symlinkSync(join(bin, 'python3'), join(root, 'link'))
+      const run = (cmd: string) => execFileSync(cmd, [], { encoding: 'utf8' }).trim()
+      expect(run(join(bin, 'python3'))).toBe('REAL-OK')
+      expect(run(join(root, 'link'))).toBe('REAL-OK')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

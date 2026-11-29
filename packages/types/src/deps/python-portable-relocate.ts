@@ -9,7 +9,18 @@
  * leftovers of an install made before that.
  */
 import { join } from 'node:path'
-import { chmodSync, existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import type { IScopedLogger } from '../interfaces/logging.js'
 import { errMsg } from '../utils/err-msg.js'
 
@@ -26,8 +37,8 @@ export const REAL_PYTHON_NAME = 'python3.real'
 
 /** Scripts bigger than this are never rewritten (a binary or a data file). */
 const MAX_SCRIPT_BYTES = 1_048_576
-/** Only this many leading lines of a script are inspected for an interpreter path. */
-const HEADER_LINES = 2
+/** How much of a file is read to tell a script from a binary. */
+const PROBE_BYTES = 512
 
 /**
  * The text of the arch stub. It resolves `python3.real` relative to its own
@@ -46,22 +57,31 @@ export function renderArchStub(archFlag: ArchFlag): string {
   ].join('\n')
 }
 
-/** Matches an absolute interpreter path inside a script header. */
-const INTERPRETER_PATH = /(\/[^"'\n]+?)\/bin\/(python3\.real|python3|python)(?![\w.])/g
+/** A shebang naming an absolute portable interpreter: `#!<dir>/bin/python3`. */
+const SHEBANG_PATH = /^(#!)(\/[^"'\n]+?)\/bin\/(python3\.real|python3|python)(?![\w.])/
+/** The pip console-script re-exec line: `'''exec' "<dir>/bin/python3.real" "$0" "$@"`. */
+const EXEC_LINE_PATH = /^('''exec' ")(\/[^"\n]+?)\/bin\/(python3\.real)(?![\w.])/
+
+function relocateLine(line: string, pattern: RegExp, binDir: string): string {
+  return line.replace(pattern, (whole, lead: string, dir: string, name: string) =>
+    `${dir}/bin` === binDir || existsSync(`${dir}/bin/${name}`)
+      ? whole
+      : `${lead}${binDir}/${name}`,
+  )
+}
 
 /**
- * Rewrites an absolute interpreter path in the first lines of `text` that lies
- * under a directory other than `binDir`. Null when nothing needs to change.
+ * Rewrites the absolute interpreter path of the shebang (line 1) and of pip's
+ * `'''exec'` line (line 2) when it lies under a directory other than `binDir`.
+ * Any other path in those lines (a comment) and any interpreter that still exists (a system shebang) is left alone.
+ * Null when nothing needs to change.
  */
 export function relocateInterpreterHeader(text: string, binDir: string): string | null {
   const lines = text.split('\n')
-  const head = lines.slice(0, HEADER_LINES).join('\n')
-  const rest = lines.slice(HEADER_LINES).join('\n')
-  const rewritten = head.replace(INTERPRETER_PATH, (whole, dir: string, name: string) =>
-    `${dir}/bin` === binDir ? whole : `${binDir}/${name}`,
-  )
-  if (rewritten === head) return null
-  return lines.length > HEADER_LINES ? `${rewritten}\n${rest}` : rewritten
+  const first = relocateLine(lines[0] ?? '', SHEBANG_PATH, binDir)
+  const second = relocateLine(lines[1] ?? '', EXEC_LINE_PATH, binDir)
+  if (first === lines[0] && second === (lines[1] ?? '')) return null
+  return [first, ...(lines.length > 1 ? [second] : []), ...lines.slice(2)].join('\n')
 }
 
 function isRegularFile(path: string): boolean {
@@ -72,10 +92,27 @@ function isRegularFile(path: string): boolean {
   }
 }
 
-/** Writes `content` to `path` and keeps it executable. */
-function writeExecutable(path: string, content: string): void {
-  writeFileSync(path, content)
-  chmodSync(path, 0o755)
+/**
+ * Replaces `path` atomically (temp file beside it, same mode, rename): several
+ * runners call `ensurePython` at once and none may exec a half-written file.
+ */
+function writeFileAtomic(path: string, content: string, mode: number): void {
+  const tmp = `${path}.heal-${process.pid}-${Date.now()}`
+  writeFileSync(tmp, content)
+  chmodSync(tmp, mode)
+  renameSync(tmp, path)
+}
+
+/** The first `PROBE_BYTES` bytes of a file, without reading the rest. */
+function readProbe(path: string): Buffer {
+  const fd = openSync(path, 'r')
+  try {
+    const buf = Buffer.alloc(PROBE_BYTES)
+    const n = readSync(fd, buf, 0, PROBE_BYTES, 0)
+    return buf.subarray(0, n)
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /**
@@ -100,19 +137,20 @@ export function healPortablePython(
       const text = readFileSync(path, 'utf8')
       if (text === stub || !text.startsWith('#!/bin/sh\n')) continue
       if (!text.includes('/usr/bin/arch')) continue
-      writeExecutable(path, stub)
+      writeFileAtomic(path, stub, 0o755)
       healed += 1
     }
     for (const name of readdirSync(binDir)) {
       const path = join(binDir, name)
       try {
-        if (!isRegularFile(path) || lstatSync(path).size > MAX_SCRIPT_BYTES) continue
-        const buf = readFileSync(path)
-        if (buf.subarray(0, 2).toString('latin1') !== '#!') continue
-        if (buf.subarray(0, 512).includes(0)) continue
-        const next = relocateInterpreterHeader(buf.toString('utf8'), binDir)
+        if (!isRegularFile(path)) continue
+        const stat = lstatSync(path)
+        if (stat.size > MAX_SCRIPT_BYTES) continue
+        const probe = readProbe(path)
+        if (probe.subarray(0, 2).toString('latin1') !== '#!' || probe.includes(0)) continue
+        const next = relocateInterpreterHeader(readFileSync(path, 'utf8'), binDir)
         if (next === null) continue
-        writeFileSync(path, next)
+        writeFileAtomic(path, next, stat.mode & 0o777)
         healed += 1
       } catch (err) {
         logger.warn('Could not repair a portable Python script', {
