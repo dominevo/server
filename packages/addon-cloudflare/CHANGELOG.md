@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
 ### Changed
 
 - Changing the tunnel hostname in the settings now creates or repairs its DNS record, so the new address works without re-running the setup.

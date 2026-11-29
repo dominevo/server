@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
+## [0.1.3] - 2026-11-29
 
 ### Added
 
 - Tokens and sessions show Last used, From, Client and Uses, and an admin can open each credential's use history
+
+### Changed
+
+- The Dominevo app link and the hosted viewer are now viewer.dominevo.app.
 
 ## [0.1.2] - 2026-11-28
 
