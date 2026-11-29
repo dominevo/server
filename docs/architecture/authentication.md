@@ -293,10 +293,17 @@ share-link route: clients use `auth.mintToken`, find their token with
 `auth.listTokens({ label })`, renew it in place with
 `auth.extendToken({ id, expiresIn })` (owner or admin, the mint's lifetime
 rules), and revoke it with `auth.revokeToken`. `auth.listTokens` lists label,
-scopes, `createdAt`, `expiresAt`, `lastUsedAt`, `revokedAt`; an account link
+scopes, `createdAt`, `expiresAt`, `lastUsedAt`, `lastUsedFrom`,
+`lastUsedClient`, `useCount` (the last request's address and client, and how
+many requests the token has carried), `revokedAt`; an account link
 sees, extends and revokes only share links. `auth.revokeCredentials` (no
-`kind`) revokes by credential id in bulk. Every use of a `'*'` token is an
-`admin-token-used` audit row (`listAuthAudit`).
+`kind`) revokes by credential id in bulk. Every credential kind (login
+session, token, linked app) records its last use through one in-memory usage
+recorder, persisted at most once a minute and on shutdown, and leaves one
+`credential-used` audit row per credential per 5-minute window of activity,
+plus one at once when its address or client changes
+(`listAuthAudit({ credentialId })`). A WebSocket counts once per connection.
+Historic `admin-token-used` rows stay until the 90-day retention drops them.
 
 The admin UI has one Tokens list (Identity → Tokens & sessions → Tokens, and
 "My tokens" on My access) showing each token's scopes, and one Create token

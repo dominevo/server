@@ -236,12 +236,56 @@ describe('LoginSessionManager — last use', () => {
   const open = (sessions: LoginSessionManager) =>
     sessions.create({ userId: 'u-1', lifetimeMs: MONTH, refreshable: true, method: 'password' })
 
-  it('a new session was never used: no last-use time, no count', async () => {
-    const { sessions } = manager()
-    const { session } = await open(sessions)
-    expect(session.lastUsedAt).toBeNull()
-    expect(session.lastUsedFrom).toBeNull()
-    expect(session.useCount).toBe(0)
+  it('the login is the first use: time, address, client and a count of one', async () => {
+    const { sessions, at } = manager()
+    const { session } = await sessions.create({
+      userId: 'u-1',
+      lifetimeMs: MONTH,
+      refreshable: true,
+      method: 'password',
+      ip: '203.0.113.4',
+      client: 'Firefox',
+    })
+    expect(session).toMatchObject({
+      lastUsedAt: at(),
+      lastUsedFrom: '203.0.113.4',
+      lastUsedClient: 'Firefox',
+      useCount: 1,
+    })
+  })
+
+  it('create works against a table made with the OLD declaration (lastUsedAt NOT NULL)', async () => {
+    // `ensureTable` never relaxes a NOT NULL: a hub that already has the table
+    // refuses a null `lastUsedAt` on INSERT. Model that constraint on the store.
+    const inner = makeStore() as unknown as SettingsStoreClient
+    const refuseNullLastUsed = new Proxy(inner, {
+      get(target, prop, receiver) {
+        const value: unknown = Reflect.get(target, prop, receiver)
+        if (prop !== 'insert') return value
+        return {
+          mutate: async (input: {
+            collection: string
+            record: { data: Record<string, unknown> }
+          }) => {
+            if (
+              input.record.data['lastUsedAt'] === null ||
+              input.record.data['lastUsedAt'] === undefined
+            ) {
+              throw new Error('NOT NULL constraint failed: login_sessions.lastUsedAt')
+            }
+            return Reflect.apply(Reflect.get(target.insert, 'mutate'), target.insert, [input])
+          },
+        }
+      },
+    })
+    const sessions = new LoginSessionManager(refuseNullLastUsed, { now: () => 1_000_000 })
+    const { session } = await sessions.create({
+      userId: 'u-1',
+      lifetimeMs: MONTH,
+      refreshable: true,
+      method: 'password',
+    })
+    expect(sessions.check(session.id)).toMatchObject({ state: 'active' })
   })
 
   it('a refresh and a renewal are NOT a use', async () => {
@@ -249,9 +293,9 @@ describe('LoginSessionManager — last use', () => {
     const { session, refreshToken } = await open(sessions)
     advance(1_000)
     const rotated = await sessions.refresh(refreshToken!, MONTH)
-    expect(rotated.ok && rotated.session.lastUsedAt).toBeNull()
+    expect(rotated.ok && rotated.session.lastUsedAt).toBe(session.createdAt)
     advance(1_000)
-    expect((await sessions.extend(session.id, MONTH))?.lastUsedAt).toBeNull()
+    expect((await sessions.extend(session.id, MONTH))?.lastUsedAt).toBe(session.createdAt)
   })
 
   it('a stamp records the last use, address and client, and adds to the count', async () => {
@@ -273,7 +317,7 @@ describe('LoginSessionManager — last use', () => {
       lastUsedAt: 2_100_000,
       lastUsedFrom: '203.0.113.9',
       lastUsedClient: 'Firefox',
-      useCount: 10,
+      useCount: 11, // the login itself, then 4 + 6
     })
   })
 
@@ -289,7 +333,7 @@ describe('LoginSessionManager — last use', () => {
     const reloaded = new LoginSessionManager(store, { now: () => 3_000_000 })
     await reloaded.load()
     expect(reloaded.listForUser('u-1')[0]).toMatchObject({
-      useCount: 4,
+      useCount: 5,
       lastUsedFrom: '203.0.113.9',
     })
   })

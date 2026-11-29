@@ -19,6 +19,9 @@
  *    the client changes. The row carries the request count of the window it
  *    closes (`0` on a credential's first row).
  *
+ * A WebSocket or subscription is verified once, when its connection opens, so
+ * it counts as ONE use however long it stays up.
+ *
  * The recorder is process-global ({@link getCredentialUsageRecorder}) like the
  * session-revocation bus: the verifiers live in the hub, the rows in
  * `local-auth` and in the hub's token store, and none may import another.

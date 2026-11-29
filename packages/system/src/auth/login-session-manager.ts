@@ -69,7 +69,9 @@ export const LOGIN_SESSIONS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'method', type: 'TEXT' as const, notNull: true },
   { name: 'refreshable', type: 'BOOLEAN' as const, notNull: true },
   { name: 'createdAt', type: 'INTEGER' as const, notNull: true },
-  { name: 'lastUsedAt', type: 'INTEGER' as const },
+  // NOT NULL on every hub that already has the table: `ensureTable` only adds
+  // columns, it never relaxes one. A login is the first use, so it is never null.
+  { name: 'lastUsedAt', type: 'INTEGER' as const, notNull: true },
   { name: 'lastUsedFrom', type: 'TEXT' as const },
   { name: 'lastUsedClient', type: 'TEXT' as const },
   { name: 'useCount', type: 'INTEGER' as const },
@@ -128,7 +130,7 @@ export interface LoginSessionRecord {
   readonly method: LoginSessionMethod
   readonly refreshable: boolean
   readonly createdAt: number
-  /** The last REAL use (a request carrying the session); `null` = never used. Refresh and renewal do not move it. */
+  /** The last REAL use (a request carrying the session); the login itself is the first. Refresh and renewal do not move it. */
   readonly lastUsedAt: number | null
   /** The client address of that use. */
   readonly lastUsedFrom: string | null
@@ -318,10 +320,11 @@ export class LoginSessionManager {
       method: input.method,
       refreshable: input.refreshable,
       createdAt: at,
-      lastUsedAt: null,
-      lastUsedFrom: null,
-      lastUsedClient: null,
-      useCount: 0,
+      // The login that creates a session is its first real use.
+      lastUsedAt: at,
+      lastUsedFrom: input.ip ?? null,
+      lastUsedClient: input.client === undefined ? null : input.client.slice(0, MAX_CLIENT_LABEL),
+      useCount: 1,
       expiresAt: at + input.lifetimeMs,
       revokedAt: null,
       revokedReason: null,

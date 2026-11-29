@@ -6,7 +6,7 @@ import type {
   CredentialTokenClaims,
   DeviceMetaLike,
 } from '@dominevo/types'
-import { getUserManagementInternal } from '@dominevo/server/system'
+import { getUserManagementInternal, MAX_USAGE_CLIENT } from '@dominevo/server/system'
 import { DEFAULT_AUTH_NETWORK_POLICY } from '../../auth/auth-network-policy.js'
 import {
   createCredentialVerifier,
@@ -260,7 +260,7 @@ export function requestFacts(req: TrpcRequest | undefined): RequestFacts {
     ...(path !== undefined ? { path } : {}),
     ...(ip !== null ? { ip } : {}),
     ...(typeof userAgent === 'string' && userAgent.length > 0
-      ? { client: userAgent.slice(0, 120) }
+      ? { client: userAgent.slice(0, MAX_USAGE_CLIENT) }
       : {}),
   }
 }

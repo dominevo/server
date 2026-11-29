@@ -88,6 +88,7 @@ export { AuthAuditLog } from './auth/auth-audit-log.js'
 export {
   CredentialUsageRecorder,
   getCredentialUsageRecorder,
+  MAX_USAGE_CLIENT,
 } from './auth/credential-usage-recorder.js'
 export type {
   CredentialKind,
