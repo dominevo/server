@@ -1,0 +1,98 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { IScopedLogger } from '../../interfaces/logging.js'
+import { healPortablePython, renderArchStub } from '../python-portable-relocate.js'
+
+function makeLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+const OLD = '/Users/x/Library/Application Support/@camstack/desktop/deps/python'
+const OLD_NOSPACE = '/old/home/deps/python'
+
+describe('healPortablePython', () => {
+  let root: string
+  let pythonDir: string
+  let binDir: string
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'pyheal-'))
+    pythonDir = join(root, 'deps', 'python')
+    binDir = join(pythonDir, 'bin')
+    mkdirSync(binDir, { recursive: true })
+    writeFileSync(join(binDir, 'python3.real'), 'BINARY')
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('a fresh stub finds the real interpreter relative to itself', () => {
+    const stub = renderArchStub('-arm64')
+    expect(stub).toContain('/usr/bin/arch -arm64')
+    expect(stub).toContain('python3.real')
+    expect(stub).not.toContain(root)
+    expect(stub.startsWith('#!/bin/sh\n')).toBe(true)
+  })
+
+  it('rewrites a legacy absolute stub that points to a missing directory', () => {
+    const legacy = `#!/bin/sh\nexec /usr/bin/arch -arm64 "${OLD}/bin/python3.real" "$@"\n`
+    writeFileSync(join(binDir, 'python3'), legacy)
+    writeFileSync(join(binDir, 'python'), legacy)
+    const n = healPortablePython(pythonDir, '-arm64', makeLogger())
+    expect(n).toBe(2)
+    expect(readFileSync(join(binDir, 'python3'), 'utf8')).toBe(renderArchStub('-arm64'))
+    expect(readFileSync(join(binDir, 'python'), 'utf8')).toBe(renderArchStub('-arm64'))
+    expect(statSync(join(binDir, 'python3')).mode & 0o111).not.toBe(0)
+  })
+
+  it('rewrites a pip console script that carries a foreign absolute path', () => {
+    const body = '\nimport sys\nprint(1)\n'
+    writeFileSync(
+      join(binDir, 'tqdm'),
+      `#!/bin/sh\n'''exec' "${OLD}/bin/python3.real" "$0" "$@"\n' '''${body}`,
+    )
+    writeFileSync(
+      join(binDir, 'f2py'),
+      `#!${OLD_NOSPACE}/bin/python3\n# -*- coding: utf-8 -*-\nx\n`,
+    )
+    const n = healPortablePython(pythonDir, '-arm64', makeLogger())
+    expect(n).toBe(2)
+    const tqdm = readFileSync(join(binDir, 'tqdm'), 'utf8')
+    expect(tqdm).toContain(`"${binDir}/python3.real" "$0"`)
+    expect(tqdm).not.toContain(OLD)
+    expect(tqdm.endsWith(body)).toBe(true)
+    expect(readFileSync(join(binDir, 'f2py'), 'utf8').split('\n')[0]).toBe(`#!${binDir}/python3`)
+  })
+
+  it('leaves a correct install untouched (no write)', () => {
+    writeFileSync(join(binDir, 'python3'), renderArchStub('-arm64'))
+    writeFileSync(
+      join(binDir, 'tqdm'),
+      `#!/bin/sh\n'''exec' "${binDir}/python3.real" "$0" "$@"\n' '''\n`,
+    )
+    const past = new Date('2020-01-01T00:00:00Z')
+    for (const f of ['python3', 'tqdm']) utimesSync(join(binDir, f), past, past)
+    expect(healPortablePython(pythonDir, '-arm64', makeLogger())).toBe(0)
+    expect(statSync(join(binDir, 'python3')).mtime).toEqual(past)
+    expect(statSync(join(binDir, 'tqdm')).mtime).toEqual(past)
+  })
+
+  it('never throws when bin/ is missing', () => {
+    expect(healPortablePython(join(root, 'nope'), '-arm64', makeLogger())).toBe(0)
+  })
+})

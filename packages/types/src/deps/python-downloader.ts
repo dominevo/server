@@ -36,6 +36,12 @@ import { Readable } from 'node:stream'
 import { createWriteStream } from 'node:fs'
 import type { IScopedLogger } from '../interfaces/logging.js'
 import { errMsg } from '../utils/err-msg.js'
+import {
+  REAL_PYTHON_NAME,
+  archFlagFor,
+  healPortablePython,
+  renderArchStub,
+} from './python-portable-relocate.js'
 
 export const PYTHON_VERSION = '3.12.12'
 const PP_BASE = `https://github.com/bjia56/portable-python/releases/download/cpython-v${PYTHON_VERSION}-build.0`
@@ -57,7 +63,10 @@ const PYTHON_SHA256: Readonly<Record<string, string>> = {
 function pythonTarget(platform: string, arch: string): string {
   switch (platform) {
     case 'linux': {
-      const archMap: Record<string, string> = { x64: 'x86_64', arm64: 'aarch64' }
+      const archMap: Record<string, string> = {
+        x64: 'x86_64',
+        arm64: 'aarch64',
+      }
       const a = archMap[arch]
       if (!a) throw new Error(`Unsupported Linux architecture for Python: ${arch}`)
       return `linux-${a}`
@@ -107,12 +116,17 @@ export async function ensurePython(dataDir: string, logger: IScopedLogger): Prom
 
   // 1. Already downloaded
   if (existsSync(pythonBin)) {
+    if (process.platform === 'darwin') {
+      healPortablePython(pythonDir, archFlagFor(process.arch), logger)
+    }
     logger.debug('Portable Python found', { meta: { pythonBin } })
     return pythonBin
   }
 
   // 2. Download portable python (no system PATH fallback — by design)
-  logger.info('Downloading portable Python (headless)', { meta: { version: PYTHON_VERSION } })
+  logger.info('Downloading portable Python (headless)', {
+    meta: { version: PYTHON_VERSION },
+  })
 
   const depsDir = join(dataDir, 'deps')
   mkdirSync(depsDir, { recursive: true })
@@ -188,11 +202,11 @@ export async function ensurePython(dataDir: string, logger: IScopedLogger): Prom
   // host arch via `/usr/bin/arch`. Idempotent: detected via the renamed
   // `.real` binary.
   if (process.platform === 'darwin') {
-    const realBin = join(pythonDir, 'bin', 'python3.real')
+    const realBin = join(pythonDir, 'bin', REAL_PYTHON_NAME)
+    const archFlag = archFlagFor(process.arch)
     if (!existsSync(realBin)) {
       renameSync(pythonBin, realBin)
-      const archFlag = process.arch === 'arm64' ? '-arm64' : '-x86_64'
-      writeFileSync(pythonBin, `#!/bin/sh\nexec /usr/bin/arch ${archFlag} "${realBin}" "$@"\n`)
+      writeFileSync(pythonBin, renderArchStub(archFlag))
       chmodSync(pythonBin, 0o755)
       // Mirror the same wrapping for the `python` symlink so consumers
       // that use the un-versioned name also lock the arch.
@@ -203,16 +217,19 @@ export async function ensurePython(dataDir: string, logger: IScopedLogger): Prom
         } catch {
           // ignore
         }
-        writeFileSync(pyAlt, `#!/bin/sh\nexec /usr/bin/arch ${archFlag} "${realBin}" "$@"\n`)
+        writeFileSync(pyAlt, renderArchStub(archFlag))
         chmodSync(pyAlt, 0o755)
       }
       logger.info('Locked python3 to host arch via shell stub', {
         meta: { archFlag, realBin },
       })
     }
+    healPortablePython(pythonDir, archFlag, logger)
   }
 
-  logger.info('Portable Python installed', { meta: { version: PYTHON_VERSION, pythonBin } })
+  logger.info('Portable Python installed', {
+    meta: { version: PYTHON_VERSION, pythonBin },
+  })
   return pythonBin
 }
 
@@ -234,7 +251,9 @@ export async function installPythonPackages(
     })
     logger.info('Python packages installed successfully')
   } catch (err) {
-    logger.error('Failed to install Python packages', { meta: { error: errMsg(err) } })
+    logger.error('Failed to install Python packages', {
+      meta: { error: errMsg(err) },
+    })
     throw err
   }
 }
@@ -303,7 +322,9 @@ export async function installPythonRequirements(
   )
 
   if (conflicting.length === 0 && existsSync(markerPath)) {
-    logger.debug('Python requirements already installed', { meta: { requirementsFile, hash } })
+    logger.debug('Python requirements already installed', {
+      meta: { requirementsFile, hash },
+    })
     return
   }
 
@@ -325,7 +346,9 @@ export async function installPythonRequirements(
     }
   }
 
-  logger.info('Installing Python requirements', { meta: { requirementsFile, hash } })
+  logger.info('Installing Python requirements', {
+    meta: { requirementsFile, hash },
+  })
   try {
     execFileSync(
       pythonPath,
@@ -353,5 +376,7 @@ export async function installPythonRequirements(
 
   mkdirSync(markerDir, { recursive: true })
   writeFileSync(markerPath, `${requirementsFile}\n${new Date().toISOString()}\n`)
-  logger.info('Python requirements installed', { meta: { requirementsFile, hash } })
+  logger.info('Python requirements installed', {
+    meta: { requirementsFile, hash },
+  })
 }
