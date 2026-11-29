@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Admin app now declares its System page as its settings, so the Shell's top-bar gear opens it.
+
 ## [0.1.11] - 2026-11-29
 
 ### Changed
 
 - Adding a Matter device shows each commissioning step and ends on Added; there is no separate adopt step
-- The Admin app now declares its System page as its settings, so the Shell's top-bar gear opens it.
 
 ## [0.1.10] - 2026-11-29
 
