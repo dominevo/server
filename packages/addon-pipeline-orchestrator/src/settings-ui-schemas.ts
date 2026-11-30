@@ -91,16 +91,21 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: 'cluster',
       title: 'Cluster Roles',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster.title',
       tab: 'pipeline',
       description:
         'Cluster-wide singleton roles: the single node that serves each role for every camera. Per-node detection/decode/audio CAPABILITIES + weights + camera caps are edited in the per-node capability table (agent settings), not here.',
+      descriptionKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster.description',
       fields: [
         {
           key: 'ingestNode',
           type: 'node-select' as const,
           label: 'Ingest Node',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster.ingestNode.label',
           description:
             'The node that connects every camera and serves the compressed restream. Defaults to the hub. (Arbitrary ingest ≠ hub is a later phase; kept here so the role is modeled.)',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_cluster.ingestNode.description',
           default: 'hub',
           showOffline: true,
         },
@@ -108,8 +113,11 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'audioNode',
           type: 'node-select' as const,
           label: 'Audio Node',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster.audioNode.label',
           description:
             'The node that runs all audio analysis. Defaults to the hub. Must be an audio-capable node.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_cluster.audioNode.description',
           default: 'hub',
           showOffline: true,
         },
@@ -117,10 +125,13 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'motionNode',
           type: 'node-select' as const,
           label: 'Motion Node',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster.motionNode.label',
           default: 'hub',
           showOffline: true,
           description:
             'Node that hosts software (analyzer) motion-watch. Analyzer cameras run their grey-decode motion analysis here; onboard (hardware-motion) cameras are unaffected.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_cluster.motionNode.description',
         },
       ],
     },
@@ -128,6 +139,7 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: 'load',
       title: 'Load Balancer',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_load.title',
       tab: 'pipeline',
       fields: [
         {
@@ -137,8 +149,16 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           description:
             'How a new detection session picks its node and device. Honour shares (default) = the share of PARALLEL sessions is held to the node and device shares, and a node at its cap yields to a free one. Least-loaded = the node with the fewest sessions per unit of weight; an idle node always wins the tie, so weights only matter once nodes are busy.',
           options: [
-            { value: 'share', label: 'Honour shares' },
-            { value: 'least-loaded', label: 'Least-loaded' },
+            {
+              value: 'share',
+              label: 'Honour shares',
+              labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.o_share.label',
+            },
+            {
+              value: 'least-loaded',
+              label: 'Least-loaded',
+              labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.o_least-loaded.label',
+            },
           ],
           default: DEFAULT_SESSION_PLACEMENT_POLICY,
         },
@@ -146,8 +166,11 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'fpsMinThreshold',
           type: 'slider',
           label: 'Min FPS Threshold',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.fpsMinThreshold.label',
           description:
             "Per-camera low-FPS load shedding. If a camera sustains FPS below this value for the duration set by 'Low FPS Window' below, it is paused (load-shed) and new dispatches are blocked. Auto-resumes with exponential backoff. 0 = disabled (default) — a single slow camera is never detached; only capacity-based placement applies.",
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_load.fpsMinThreshold.description',
           min: 0,
           max: 10,
           step: 1,
@@ -159,12 +182,30 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'nodeStressMode',
           type: 'select',
           label: 'Node stress handling',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.nodeStressMode.label',
           description:
             'When a node is saturated (queue pressure, dropped frames and delivered-vs-configured fps of active cameras), Failover moves one of its cameras to an idle node. One camera at a time, a cooldown per camera, never back to the node it just left, at most 4 moves an hour across the cluster. A camera is never paused. Observe only logs the verdict; Off does nothing.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_load.nodeStressMode.description',
           options: [
-            { value: 'off', label: 'Off' },
-            { value: 'observe', label: 'Observe (log only)' },
-            { value: 'failover', label: 'Failover (relocate a camera)' },
+            {
+              value: 'off',
+              label: 'Off',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_load.nodeStressMode.o_off.label',
+            },
+            {
+              value: 'observe',
+              label: 'Observe (log only)',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_load.nodeStressMode.o_observe.label',
+            },
+            {
+              value: 'failover',
+              label: 'Failover (relocate a camera)',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_load.nodeStressMode.o_failover.label',
+            },
           ],
           default: 'failover',
         },
@@ -172,8 +213,11 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'fpsLowWindowMs',
           type: 'slider',
           label: 'Low FPS Window',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.fpsLowWindowMs.label',
           description:
             'How long a camera must stay below the Min FPS Threshold before it is paused. Resets the moment FPS recovers above threshold. Larger values tolerate longer cold-start / GC stalls without false-killing the camera.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_load.fpsLowWindowMs.description',
           min: 5_000,
           max: 600_000,
           step: 5_000,
@@ -212,7 +256,9 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: clusterStepSettingKey(field.stepId, field.key),
           type: 'slider' as const,
           label: field.label,
+          labelKey: field.labelKey,
           description: field.description,
+          descriptionKey: field.descriptionKey,
           min: field.min,
           max: field.max,
           step: field.step,
@@ -374,18 +420,29 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: 'failover',
       title: 'Failover Policy',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_failover.title',
       fields: [
         {
           key: 'onDisconnect',
           type: 'select',
           label: 'When a node disconnects',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_failover.onDisconnect.label',
           description: 'Move its unpinned cameras to other nodes, or leave them stopped.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_failover.onDisconnect.description',
           default: DEFAULT_FAILOVER_POLICY.onDisconnect,
           options: [
-            { value: 'migrate', label: 'Migrate non-pinned cameras' },
+            {
+              value: 'migrate',
+              label: 'Migrate non-pinned cameras',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.onDisconnect.o_migrate.label',
+            },
             {
               value: 'leave-unassigned',
               label: 'Leave all cameras unassigned',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.onDisconnect.o_leave-unassigned.label',
             },
           ],
         },
@@ -393,22 +450,49 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: 'pinnedOnDisconnect',
           type: 'select',
           label: 'Its pinned cameras',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_failover.pinnedOnDisconnect.label',
           description: 'Keep the pin and wait for the node, or drop the pin and move them.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_failover.pinnedOnDisconnect.description',
           default: DEFAULT_FAILOVER_POLICY.pinnedOnDisconnect,
           options: [
-            { value: 'leave-pinned', label: 'Leave pinned, unassigned' },
-            { value: 'unpin-and-migrate', label: 'Auto-unpin and migrate' },
+            {
+              value: 'leave-pinned',
+              label: 'Leave pinned, unassigned',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.pinnedOnDisconnect.o_leave-pinned.label',
+            },
+            {
+              value: 'unpin-and-migrate',
+              label: 'Auto-unpin and migrate',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.pinnedOnDisconnect.o_unpin-and-migrate.label',
+            },
           ],
         },
         {
           key: 'onReconnect',
           type: 'select',
           label: 'When it comes back',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_failover.onReconnect.label',
           description: 'Put its cameras back where they were, or rebalance the whole cluster.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_failover.onReconnect.description',
           default: DEFAULT_FAILOVER_POLICY.onReconnect,
           options: [
-            { value: 'restore', label: 'Restore previous assignments' },
-            { value: 'rebalance', label: 'Trigger full rebalance' },
+            {
+              value: 'restore',
+              label: 'Restore previous assignments',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.onReconnect.o_restore.label',
+            },
+            {
+              value: 'rebalance',
+              label: 'Trigger full rebalance',
+              labelKey:
+                'pipeline-orchestrator:globalSettingsSections.s_failover.onReconnect.o_rebalance.label',
+            },
           ],
         },
       ],
@@ -456,6 +540,7 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'motion-tuning',
       title: 'Motion',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_motion-tuning.title',
       // Hoisted into the consolidated `Detection pipeline → Settings` sub-tab
       // (top-tab) so per-camera motion tuning sits beside Object Detection /
       // Tracking / Stationary, instead of being buried under Config → Motion.
@@ -475,11 +560,28 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           key: 'motionStreamProfile',
           type: 'select',
           label: 'Motion Stream (analyzer)',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_motion-tuning.motionStreamProfile.label',
           default: 'low',
           options: [
-            { value: 'high', label: 'High' },
-            { value: 'mid', label: 'Medium' },
-            { value: 'low', label: 'Low' },
+            {
+              value: 'high',
+              label: 'High',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_motion-tuning.motionStreamProfile.o_high.label',
+            },
+            {
+              value: 'mid',
+              label: 'Medium',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_motion-tuning.motionStreamProfile.o_mid.label',
+            },
+            {
+              value: 'low',
+              label: 'Low',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_motion-tuning.motionStreamProfile.o_low.label',
+            },
           ],
           // Analyzer-only — same gate as motionFps / motionCooldownMs.
           showWhen: { field: 'motionSources', includes: 'analyzer' },
@@ -490,32 +592,69 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'pipeline-object-detection',
       title: 'Object Detection',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.title',
       tab: 'detection-pipeline',
       location: 'top-tab' as const,
       order: 5,
       description:
         'When the SW object detection pipeline (yolov9s, scrfd, …) runs for this camera. Wrappers stay bound regardless — the runner reads this mode at attach time to decide whether to pull the substream.',
+      descriptionKey:
+        'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.description',
       fields: [
         {
           key: 'detectionMode',
           type: 'select',
           label: 'Object detection',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionMode.label',
           default: 'on-motion',
           options: [
-            { value: 'disabled', label: 'Disabled' },
-            { value: 'always-on', label: 'Always on' },
-            { value: 'on-motion', label: 'On motion (firmware/PIR/SW)' },
+            {
+              value: 'disabled',
+              label: 'Disabled',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionMode.o_disabled.label',
+            },
+            {
+              value: 'always-on',
+              label: 'Always on',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionMode.o_always-on.label',
+            },
+            {
+              value: 'on-motion',
+              label: 'On motion (firmware/PIR/SW)',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionMode.o_on-motion.label',
+            },
           ],
         },
         {
           key: 'detectionStreamProfile',
           type: 'select',
           label: 'Detection Stream',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionStreamProfile.label',
           default: 'high',
           options: [
-            { value: 'high', label: 'High' },
-            { value: 'mid', label: 'Medium' },
-            { value: 'low', label: 'Low' },
+            {
+              value: 'high',
+              label: 'High',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionStreamProfile.o_high.label',
+            },
+            {
+              value: 'mid',
+              label: 'Medium',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionStreamProfile.o_mid.label',
+            },
+            {
+              value: 'low',
+              label: 'Low',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionStreamProfile.o_low.label',
+            },
           ],
           showWhen: { field: 'detectionMode', notEquals: 'disabled' },
         },
@@ -523,6 +662,8 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           key: 'detectionFps',
           type: 'slider',
           label: 'Detection FPS',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionFps.label',
           min: 1,
           max: 30,
           step: 1,
@@ -530,12 +671,16 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           showValue: true,
           unit: 'fps',
           description: 'Maximum frames decoded and sent to object detection each second',
+          descriptionKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.detectionFps.description',
           showWhen: { field: 'detectionMode', notEquals: 'disabled' },
         },
         {
           key: 'activityDetectionFps',
           type: 'slider',
           label: 'Detection FPS while the device is working',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.activityDetectionFps.label',
           min: 1,
           max: 10,
           step: 1,
@@ -544,6 +689,8 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           unit: 'fps',
           description:
             'A device-activity session lasts as long as the job does — a cleaning run is tens of minutes. This caps the rate for that session only; a session opened by motion keeps the rate above.',
+          descriptionKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-object-detection.activityDetectionFps.description',
           showWhen: { field: 'motionSources', includes: 'device-activity' },
         },
       ],
@@ -552,21 +699,39 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'pipeline-audio',
       title: 'Audio classification',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.title',
       tab: 'detection-pipeline',
       location: 'top-tab' as const,
       order: 6,
       description:
         'When the audio classifier (apple-soundanalysis, etc.) runs for this camera. Default for battery cams: disabled (continuous audio holds the substream open).',
+      descriptionKey: 'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.description',
       fields: [
         {
           key: 'audioMode',
           type: 'select',
           label: 'Audio classification',
+          labelKey: 'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioMode.label',
           default: 'always-on',
           options: [
-            { value: 'disabled', label: 'Disabled' },
-            { value: 'always-on', label: 'Always on' },
-            { value: 'on-motion', label: 'On motion (firmware/PIR/SW)' },
+            {
+              value: 'disabled',
+              label: 'Disabled',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioMode.o_disabled.label',
+            },
+            {
+              value: 'always-on',
+              label: 'Always on',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioMode.o_always-on.label',
+            },
+            {
+              value: 'on-motion',
+              label: 'On motion (firmware/PIR/SW)',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioMode.o_on-motion.label',
+            },
           ],
         },
         // WHICH rung the classifier listens on. A rung, never a cam-stream id:
@@ -579,14 +744,38 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           key: 'audioStreamPick',
           type: 'select',
           label: 'Audio stream',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.label',
           default: 'auto',
           description:
             'Which camera stream the audio classifier listens on. Auto picks the lowest stream the camera serves natively — a transcoded stream is never started just to hear a camera.',
+          descriptionKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.description',
           options: [
-            { value: 'auto', label: 'Auto (lowest native)' },
-            { value: 'high', label: 'High' },
-            { value: 'mid', label: 'Medium' },
-            { value: 'low', label: 'Low' },
+            {
+              value: 'auto',
+              label: 'Auto (lowest native)',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.o_auto.label',
+            },
+            {
+              value: 'high',
+              label: 'High',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.o_high.label',
+            },
+            {
+              value: 'mid',
+              label: 'Medium',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.o_mid.label',
+            },
+            {
+              value: 'low',
+              label: 'Low',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_pipeline-audio.audioStreamPick.o_low.label',
+            },
           ],
           showWhen: { field: 'audioMode', notEquals: 'disabled' },
         },
@@ -596,11 +785,13 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'occupancy',
       title: 'Occupancy',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_occupancy.title',
       tab: 'detection-pipeline',
       location: 'top-tab' as const,
       order: 7,
       description:
         'Periodic re-sampling to keep stationary objects / occupancy fresh while the camera is idle (watching).',
+      descriptionKey: 'pipeline-orchestrator:deviceSettingsSections.s_occupancy.description',
       fields: RunnerCameraDeviceUIFields.filter(
         (f) => f.key === 'occupancyRecheckSec' || f.key === 'occupancyRecheckFrames',
       ),
@@ -612,11 +803,14 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'pre-roll-detection',
       title: 'Pre-roll detection',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_pre-roll-detection.title',
       tab: 'detection-pipeline',
       location: 'top-tab' as const,
       order: 8,
       description:
         'When motion opens a session the camera has already buffered a few seconds of footage. Detecting over it finds a subject at the moment it appeared instead of after the decoder has warmed up.',
+      descriptionKey:
+        'pipeline-orchestrator:deviceSettingsSections.s_pre-roll-detection.description',
       fields: RunnerCameraDeviceUIFields.filter(
         (f) => f.key === 'preRollInferenceEnabled' || f.key === 'preRollInferenceFrames',
       ),
@@ -625,6 +819,7 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
     {
       id: 'cluster-assignment',
       title: 'Cluster Assignment',
+      titleKey: 'pipeline-orchestrator:deviceSettingsSections.s_cluster-assignment.title',
       tab: 'detection-pipeline',
       location: 'top-tab' as const,
       order: 10,
@@ -633,14 +828,23 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
           key: 'pipelineNodeId',
           type: 'select',
           label: 'Pipeline Node',
+          labelKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_cluster-assignment.pipelineNodeId.label',
           // Deferred-apply: saving this form persists the canonical
           // `pipelineNodeId` pin, but the OrchestrationSettingsUpdated
           // handler only restarts detection — the new pin migrates the
           // camera on the next dispatch/rebalance, not instantly. Use the
           // pipeline page's assign action for an immediate migration.
           description: 'Which node runs the detection pipeline for this camera.',
+          descriptionKey:
+            'pipeline-orchestrator:deviceSettingsSections.s_cluster-assignment.pipelineNodeId.description',
           options: [
-            { value: 'auto', label: 'Auto (load balanced)' },
+            {
+              value: 'auto',
+              label: 'Auto (load balanced)',
+              labelKey:
+                'pipeline-orchestrator:deviceSettingsSections.s_cluster-assignment.pipelineNodeId.o_auto.label',
+            },
             ...nodeOptions.runnerNodeIds.map((id) => ({
               value: id,
               label: id,

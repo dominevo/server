@@ -259,6 +259,7 @@ export class DeviceConfigContributions {
     const zonesSection: ConfigSectionWithValues = {
       id: 'zones',
       title: 'Detection Zones',
+      titleKey: 'pipeline-orchestrator:zonesSection.s_zones.title',
       tab: 'zones',
       location: 'top-tab',
       // Single full-width column — the zone-editor widget paints the
@@ -272,6 +273,7 @@ export class DeviceConfigContributions {
           type: 'widget',
           key: 'zones',
           label: 'Detection Zones',
+          labelKey: 'pipeline-orchestrator:zonesSection.s_zones.zones.label',
           widgetId: 'pipeline-orchestrator/zone-editor',
           // Span across the (single) column so even if a layout engine
           // were to compute multiple columns, the field still pulls full
@@ -304,6 +306,8 @@ export class DeviceConfigContributions {
         {
           id: 'orchestrator-live',
           title: 'Pipeline Status',
+          titleKey:
+            'pipeline-orchestrator:deviceConfigContributions.deviceLiveContribution.s_orchestrator-live.title',
           tab: 'detection-pipeline',
           location: 'top-tab' as const,
           order: 100,
@@ -312,6 +316,8 @@ export class DeviceConfigContributions {
               type: 'text',
               key: 'assignedRunner',
               label: 'Assigned Runner',
+              labelKey:
+                'pipeline-orchestrator:deviceConfigContributions.deviceLiveContribution.s_orchestrator-live.assignedRunner.label',
               readonlyField: true,
               value: assignment.agentNodeId,
             },
@@ -319,6 +325,8 @@ export class DeviceConfigContributions {
               type: 'text',
               key: 'assignmentReason',
               label: 'Assignment Reason',
+              labelKey:
+                'pipeline-orchestrator:deviceConfigContributions.deviceLiveContribution.s_orchestrator-live.assignmentReason.label',
               readonlyField: true,
               value: assignment.pinned ? 'pinned' : assignment.reason,
             },
