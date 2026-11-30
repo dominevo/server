@@ -19,6 +19,7 @@ import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { CapabilityDefinition } from '../packages/types/src/capabilities/capability-definition.ts'
 import { writeIfChanged } from './codegen-write.ts'
+import { heroEnglishOfDir } from './lib/hero-phrase-english.ts'
 import { phraseVocabulary } from './lib/cap-vocabulary-catalog.ts'
 import { projectCapVocabularies } from './lib/cap-vocabulary-project.ts'
 import { vocabEnglish } from './lib/vocab-catalog-english.ts'
@@ -78,6 +79,30 @@ function catalogJson(texts: Readonly<Record<string, string>>): string {
   return `${JSON.stringify(sorted, null, 2)}\n`
 }
 
+/** The hero texts' English, read from the `heroPhrase(...)` calls that author them. */
+function heroEnglish(): Readonly<Record<string, string>> {
+  const { english, refused } = heroEnglishOfDir(path.join(ROOT, 'packages/types/src/device/hero'))
+  if (refused.length > 0)
+    throw new Error(`hero phrase without a literal key or English: ${refused.join(', ')}`)
+  return english
+}
+
+/** The union of the vocab tables and the hero texts; one key with two English texts is an error. */
+function unionEnglish(
+  ...parts: readonly Readonly<Record<string, string>>[]
+): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const part of parts) {
+    for (const [key, en] of Object.entries(part)) {
+      const known = out[key]
+      if (known !== undefined && known !== en)
+        throw new Error(`vocab key defined twice with different English: ${key}`)
+      out[key] = en
+    }
+  }
+  return out
+}
+
 async function main(): Promise<void> {
   const projected = projectCapVocabularies(await loadDefinitions())
   const phrased = phraseVocabulary(projected)
@@ -107,7 +132,7 @@ ${body}
 `
   writeIfChanged(OUTPUT, out)
   writeIfChanged(path.join(CATALOG_DIR, 'caps', 'en.json'), catalogJson(phrased.english))
-  const vocabEn = vocabEnglish()
+  const vocabEn = unionEnglish(vocabEnglish(), heroEnglish())
   writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(vocabEn))
   writeIfChanged(STOCK_WORDS_OUTPUT, stockWordsSource(nounStockWords(readVocabCatalogs(vocabEn))))
   // eslint-disable-next-line no-console

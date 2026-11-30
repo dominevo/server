@@ -8,15 +8,18 @@
  * a device (`power-source`) is a different element and is never offered here.
  */
 import type { HeroOwnPowerSlot } from './hero-model.js'
+import { type Draft } from './hero-draft.js'
 
 /** The media player's offer outranks a bound switch: the player's own state is the device's. */
-const OWN_POWER_SOURCE_ORDER: readonly HeroOwnPowerSlot['source'][] = [
+const OWN_POWER_SOURCE_ORDER: readonly Draft<HeroOwnPowerSlot>['source'][] = [
   'media-player',
   'climate-control',
   'switch',
 ]
 
-export function resolveOwnPower(offers: readonly HeroOwnPowerSlot[]): HeroOwnPowerSlot | null {
+export function resolveOwnPower(
+  offers: readonly Draft<HeroOwnPowerSlot>[],
+): Draft<HeroOwnPowerSlot> | null {
   for (const source of OWN_POWER_SOURCE_ORDER) {
     const offer = offers.find((o) => o.source === source)
     if (offer !== undefined) return offer

@@ -34,7 +34,6 @@
  */
 import { z } from 'zod'
 import { DeviceType } from '../device-type.js'
-import { englishVocabText } from '../cap-vocabulary/vocab-text.js'
 import {
   REMOTE_OPEN_ACTION_ID,
   HeroControlSchema,
@@ -46,7 +45,8 @@ import {
 import { HeroMeasurementSchema } from './hero-measurement.js'
 import { HeroSceneSchema } from './hero-scene.js'
 import { StateLookSchema, HeroStateSchema } from './hero-state.js'
-import { HeroTextSchema, type HeroText } from './hero-text.js'
+import { HeroTextSchema } from './hero-text.js'
+import { heroEnglish, heroValue, type Draft, type HeroPhrase } from './hero-draft.js'
 
 /**
  * The row's timed-run control. `id` is `timed-run.run` while idle and
@@ -121,16 +121,14 @@ const TRAILING_ORDER: readonly HeroFact['id'][] = ['power', 'battery', 'consumab
 
 const READING_FACT_IDS = new Set<HeroFact['id']>(ROW_READING_FACT_IDS)
 
-function trailingOf(model: HeroModel): HeroFact | null {
+function trailingOf(model: Draft<HeroModel>): Draft<HeroFact> | null {
   for (const id of TRAILING_ORDER) {
     const found = model.facts.find((f) => f.id === id)
     if (found !== undefined) return found
   }
   return (
     model.facts.find(
-      (f) =>
-        READING_FACT_IDS.has(f.id) &&
-        englishVocabText.text(f.text) === englishVocabText.text(model.title),
+      (f) => READING_FACT_IDS.has(f.id) && heroEnglish(f.text) === heroEnglish(model.title),
     ) ?? null
   )
 }
@@ -144,11 +142,11 @@ export const ROW_PRIMARY_BY_TYPE: Readonly<Record<string, string>> = {
 }
 
 interface RowPrimary {
-  readonly control: HeroControl | null
+  readonly control: Draft<HeroControl> | null
   readonly gated: boolean
 }
 
-function primaryOf(model: HeroModel): RowPrimary {
+function primaryOf(model: Draft<HeroModel>): RowPrimary {
   const named = ROW_PRIMARY_BY_TYPE[model.type]
   if (named !== undefined) {
     const found = extraOf(model, named)
@@ -193,9 +191,9 @@ export const ROW_EXTRAS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   [DeviceType.Automation]: ['automation.enabled'],
 }
 
-const controlId = (c: HeroControl): string => (c.kind === 'action' ? c.action.id : c.id)
+const controlId = (c: Draft<HeroControl>): string => (c.kind === 'action' ? c.action.id : c.id)
 
-function extraOf(model: HeroModel, id: string): HeroControl | null {
+function extraOf(model: Draft<HeroModel>, id: string): Draft<HeroControl> | null {
   if (id === REMOTE_OPEN_ACTION_ID) {
     const open = model.remote?.open
     if (open === undefined || model.gated.includes('remote')) return null
@@ -209,7 +207,10 @@ function extraOf(model: HeroModel, id: string): HeroControl | null {
   return null
 }
 
-function extrasOf(model: HeroModel, primary: HeroControl | null): HeroControl[] {
+function extrasOf(
+  model: Draft<HeroModel>,
+  primary: Draft<HeroControl> | null,
+): Draft<HeroControl>[] {
   const ids = ROW_EXTRAS_BY_TYPE[model.type] ?? []
   const taken = primary === null ? null : controlId(primary)
   return ids
@@ -221,7 +222,7 @@ function extrasOf(model: HeroModel, primary: HeroControl | null): HeroControl[] 
     .slice(0, ROW_EXTRAS_MAX)
 }
 
-function statusLineOf(model: HeroModel, trailing: HeroFact | null): HeroText[] {
+function statusLineOf(model: Draft<HeroModel>, trailing: Draft<HeroFact> | null): HeroPhrase[] {
   const playing = model.rows.find((r) => r.id === 'now-playing')?.status ?? null
   const head = playing ?? model.title
   const rest = model.facts
@@ -231,15 +232,12 @@ function statusLineOf(model: HeroModel, trailing: HeroFact | null): HeroText[] {
   const slot = model.timedRun
   if (slot === null || slot.remaining === null) return [head, ...rest]
   const word = slot.quickRun.unit === 'min' ? 'min' : 's'
-  const left: HeroText = {
-    en: `${slot.remaining} ${word}`,
-    it: `${slot.remaining} ${word}`,
-  }
+  const left = heroValue(`${slot.remaining} ${word}`)
   return [head, ...rest, left]
 }
 
 /** Run while the slot is idle, Stop while it is armed. Hidden when the caller may not act. */
-function timedRunOf(model: HeroModel): HeroRowTimedRun | null {
+function timedRunOf(model: Draft<HeroModel>): HeroRowTimedRun | null {
   const slot = model.timedRun
   if (slot === null || model.gated.includes('timed-run')) return null
   return {
@@ -249,7 +247,7 @@ function timedRunOf(model: HeroModel): HeroRowTimedRun | null {
   }
 }
 
-export function projectDeviceRow(model: HeroModel): HeroRowModel {
+export function projectDeviceRow(model: Draft<HeroModel>): Draft<HeroRowModel> {
   const trailing = trailingOf(model)
   const { control: primary, gated: primaryGated } = primaryOf(model)
   return {

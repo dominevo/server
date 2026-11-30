@@ -3,7 +3,12 @@
  * 2026-11-12): a hot and a cold temperature, a power reading, an open contact,
  * a text state, a humidity, and a wide one.
  */
-import type { HeroMeasurement } from '@dominevo/types'
+import {
+  englishLookup,
+  resolveHeroMeasurement,
+  type Draft,
+  type HeroMeasurement,
+} from '@dominevo/types'
 import {
   contactMeasurement,
   humidityMeasurement,
@@ -18,6 +23,9 @@ import type { WaveEFixture } from './wave-e'
 import { deviceCommon } from './wave-d-common'
 
 const MINUTE_MS = 60_000
+
+const wire = (draft: Draft<HeroMeasurement>): HeroMeasurement =>
+  resolveHeroMeasurement(draft, () => englishLookup)
 
 interface SensorInput {
   readonly name: string
@@ -65,7 +73,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
   const hot = sensor({
     name: 'Sauna',
     integration: 'Shelly',
-    measurement: temperatureMeasurement(48, ago(2)),
+    measurement: wire(temperatureMeasurement(48, ago(2))),
     value: '48',
     unit: '°C',
     label: 'Caldo',
@@ -79,7 +87,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
       sensor({
         name: 'Frigorifero',
         integration: 'Zigbee',
-        measurement: temperatureMeasurement(6.9, ago(1)),
+        measurement: wire(temperatureMeasurement(6.9, ago(1))),
         value: '6,9',
         unit: '°C',
         label: 'Freddo',
@@ -93,7 +101,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
       sensor({
         name: 'Lavatrice',
         integration: 'Shelly',
-        measurement: powerMeasurement(1221, ago(0)),
+        measurement: wire(powerMeasurement(1221, ago(0))),
         value: '1221',
         unit: 'W',
         label: 'Assorbe',
@@ -106,7 +114,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
       sensor({
         name: 'Finestra cucina',
         integration: 'Homematic',
-        measurement: contactMeasurement(true, ago(12)),
+        measurement: wire(contactMeasurement(true, ago(12))),
         value: 'Aperto',
         unit: null,
         label: 'Aperto',
@@ -120,7 +128,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
       sensor({
         name: 'Modalità caldaia',
         integration: 'Home Assistant',
-        measurement: textMeasurement('Eco', ago(90)),
+        measurement: wire(textMeasurement('Eco', ago(90))),
         value: 'Eco',
         unit: null,
         label: 'Eco',
@@ -133,7 +141,7 @@ export function sensorFixtures(now: number = Date.now()): readonly WaveEFixture<
       sensor({
         name: 'Bagno',
         integration: 'Zigbee',
-        measurement: humidityMeasurement(58, ago(3)),
+        measurement: wire(humidityMeasurement(58, ago(3))),
         value: '58',
         unit: '%',
         label: 'Normale',

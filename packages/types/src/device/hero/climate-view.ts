@@ -5,7 +5,7 @@
  */
 import type { ClimateControlStatus, HvacMode } from '../../capabilities/climate-control.cap.js'
 import type { HeroSceneMode } from './hero-scene.js'
-import { heroText, type HeroText } from './hero-text.js'
+import { type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
 
 export interface ClimateSetpointRange {
   readonly min: number
@@ -16,7 +16,7 @@ export interface ClimateSetpointRange {
 export interface ClimateView {
   readonly mode: HvacMode
   readonly isOff: boolean
-  readonly modeLabel: HeroText
+  readonly modeLabel: HeroPhrase
   readonly target: number | null
   readonly measured: number | null
   /** The dual setpoint of a range mode (`heat_cool`); both ends or neither. */
@@ -33,14 +33,14 @@ export interface ClimateView {
   readonly onMode: HvacMode | null
 }
 
-const MODE_LABEL: Readonly<Record<HvacMode, HeroText>> = {
-  off: heroText('Off', 'Spento'),
-  heat: heroText('Heating', 'Riscalda'),
-  cool: heroText('Cooling', 'Freddo'),
-  auto: heroText('Auto', 'Auto'),
-  heat_cool: heroText('Heat/Cool', 'Caldo/Freddo'),
-  fan_only: heroText('Fan only', 'Solo ventola'),
-  dry: heroText('Drying', 'Deumidifica'),
+const MODE_LABEL: Readonly<Record<HvacMode, HeroPhrase>> = {
+  off: heroPhrase('climateView.modeLabel.off', 'Off'),
+  heat: heroPhrase('climateView.modeLabel.heat', 'Heating'),
+  cool: heroPhrase('climateView.modeLabel.cool', 'Cooling'),
+  auto: heroPhrase('climateView.modeLabel.auto', 'Auto'),
+  heat_cool: heroPhrase('climateView.modeLabel.heatCool', 'Heat/Cool'),
+  fan_only: heroPhrase('climateView.modeLabel.fanOnly', 'Fan only'),
+  dry: heroPhrase('climateView.modeLabel.dry', 'Drying'),
 }
 
 const SCENE_MODE: Readonly<Record<HvacMode, HeroSceneMode | null>> = {
@@ -56,38 +56,38 @@ const SCENE_MODE: Readonly<Record<HvacMode, HeroSceneMode | null>> = {
 /** Without a remembered mode, "turn on" picks the first of these the device accepts. */
 const ON_MODE_PREFERENCE: readonly HvacMode[] = ['auto', 'heat_cool', 'heat', 'cool']
 
-const FAN_LABEL: Readonly<Record<string, HeroText>> = {
-  auto: heroText('Auto', 'Auto'),
-  quiet: heroText('Quiet', 'Silenziosa'),
-  low: heroText('Low', 'Bassa'),
-  medium: heroText('Medium', 'Media'),
-  high: heroText('High', 'Alta'),
-  turbo: heroText('Turbo', 'Turbo'),
-  off: heroText('Off', 'Spenta'),
+const FAN_LABEL: Readonly<Record<string, HeroPhrase>> = {
+  auto: heroPhrase('climateView.fanLabel.auto', 'Auto'),
+  quiet: heroPhrase('climateView.fanLabel.quiet', 'Quiet'),
+  low: heroPhrase('climateView.fanLabel.low', 'Low'),
+  medium: heroPhrase('climateView.fanLabel.medium', 'Medium'),
+  high: heroPhrase('climateView.fanLabel.high', 'High'),
+  turbo: heroPhrase('climateView.fanLabel.turbo', 'Turbo'),
+  off: heroPhrase('climateView.fanLabel.off', 'Off'),
 }
 
 /** A readable label for a fan speed name; an unknown one is shown as the device reported it. */
-export function fanLabelOf(fan: string): HeroText {
-  return FAN_LABEL[fan] ?? heroText(fan, fan)
+export function fanLabelOf(fan: string): HeroPhrase {
+  return FAN_LABEL[fan] ?? heroValue(fan)
 }
 
 /** Short labels for a segmented control: one word each, so the segments stay on a line. */
-const MODE_SEGMENT_LABEL: Readonly<Record<HvacMode, HeroText>> = {
-  off: heroText('Off', 'Spento'),
-  heat: heroText('Heat', 'Caldo'),
-  cool: heroText('Cool', 'Freddo'),
-  auto: heroText('Auto', 'Auto'),
-  heat_cool: heroText('Heat/Cool', 'Caldo/Freddo'),
-  fan_only: heroText('Fan', 'Vent.'),
-  dry: heroText('Dry', 'Deum.'),
+const MODE_SEGMENT_LABEL: Readonly<Record<HvacMode, HeroPhrase>> = {
+  off: heroPhrase('climateView.modeSegmentLabel.off', 'Off'),
+  heat: heroPhrase('climateView.modeSegmentLabel.heat', 'Heat'),
+  cool: heroPhrase('climateView.modeSegmentLabel.cool', 'Cool'),
+  auto: heroPhrase('climateView.modeSegmentLabel.auto', 'Auto'),
+  heat_cool: heroPhrase('climateView.modeSegmentLabel.heatCool', 'Heat/Cool'),
+  fan_only: heroPhrase('climateView.modeSegmentLabel.fanOnly', 'Fan'),
+  dry: heroPhrase('climateView.modeSegmentLabel.dry', 'Dry'),
 }
 
 /** The segment label of every available HVAC mode, keyed by the mode value. */
-export function modeLabelsOf(modes: readonly HvacMode[]): Record<string, HeroText> {
+export function modeLabelsOf(modes: readonly HvacMode[]): Record<string, HeroPhrase> {
   return Object.fromEntries(modes.map((m) => [m, MODE_SEGMENT_LABEL[m]]))
 }
 
-export function modeLabelOf(mode: HvacMode): HeroText {
+export function modeLabelOf(mode: HvacMode): HeroPhrase {
   return MODE_LABEL[mode]
 }
 
@@ -133,14 +133,14 @@ export function deriveClimateView(slice: ClimateControlStatus): ClimateView {
 export function thermalStatusText(
   target: number | string | null,
   measured: number | null,
-): HeroText | null {
+): HeroPhrase | null {
   const goal = target === null ? '' : typeof target === 'string' ? target : formatDegrees(target)
   const now = measured === null ? '' : formatDegrees(measured)
   const temps = goal !== '' && now !== '' ? `${goal} (${now})` : goal !== '' ? goal : now
-  return temps === '' ? null : heroText(temps, temps)
+  return temps === '' ? null : heroValue(temps)
 }
 
-export function climateStatusText(view: ClimateView): HeroText | null {
+export function climateStatusText(view: ClimateView): HeroPhrase | null {
   const range = view.targetRange
   const goal =
     view.target !== null

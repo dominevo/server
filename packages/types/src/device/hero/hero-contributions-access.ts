@@ -29,29 +29,58 @@ import {
 } from './hero-contribution-kit.js'
 import type { HeroAction, HeroControl } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
-import { NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
-
+import {
+  type Draft,
+  type HeroPhrase,
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+} from './hero-draft.js'
 // ── lock-control ───────────────────────────────────────────────────────────
 
 interface LockWords {
   readonly state: HeroState
-  readonly title: HeroText
+  readonly title: HeroPhrase
   readonly door: 'open' | 'closed' | null
 }
 
 const LOCK_WORDS: Readonly<Record<LockState, LockWords>> = {
-  locked: { state: 'on', title: heroText('Locked', 'Chiusa'), door: 'closed' },
-  unlocked: { state: 'standby', title: heroText('Unlocked', 'Aperta'), door: 'open' },
-  locking: { state: 'running', title: heroText('Locking', 'In chiusura'), door: 'closed' },
-  unlocking: { state: 'running', title: heroText('Unlocking', 'In apertura'), door: 'open' },
-  jammed: { state: 'alert', title: heroText('Jammed', 'Bloccata'), door: null },
-  'door-open': { state: 'standby', title: heroText('Door open', 'Porta aperta'), door: 'open' },
+  locked: {
+    state: 'on',
+    title: heroPhrase('access.lockWords.locked.title', 'Locked'),
+    door: 'closed',
+  },
+  unlocked: {
+    state: 'standby',
+    title: heroPhrase('access.lockWords.unlocked.title', 'Unlocked'),
+    door: 'open',
+  },
+  locking: {
+    state: 'running',
+    title: heroPhrase('access.lockWords.locking.title', 'Locking'),
+    door: 'closed',
+  },
+  unlocking: {
+    state: 'running',
+    title: heroPhrase('access.lockWords.unlocking.title', 'Unlocking'),
+    door: 'open',
+  },
+  jammed: {
+    state: 'alert',
+    title: heroPhrase('access.lockWords.jammed.title', 'Jammed'),
+    door: null,
+  },
+  'door-open': {
+    state: 'standby',
+    title: heroPhrase('access.lockWords.doorOpen.title', 'Door open'),
+    door: 'open',
+  },
 }
 
-const lockAction = (primary: boolean): HeroAction =>
+const lockAction = (primary: boolean): Draft<HeroAction> =>
   action(
     'lock.lock',
-    heroText('Lock', 'Chiudi'),
+    heroPhrase('access.lockAction', 'Lock'),
     'lock',
     'lock-control',
     'lock',
@@ -59,10 +88,10 @@ const lockAction = (primary: boolean): HeroAction =>
     primary ? 'primary' : 'normal',
   )
 
-const unlockAction = (primary: boolean): HeroAction =>
+const unlockAction = (primary: boolean): Draft<HeroAction> =>
   action(
     'lock.unlock',
-    heroText('Unlock', 'Apri'),
+    heroPhrase('access.unlockAction', 'Unlock'),
     'lock-open',
     'lock-control',
     'unlock',
@@ -71,11 +100,11 @@ const unlockAction = (primary: boolean): HeroAction =>
     'unlock',
   )
 
-function lockControls(state: LockState | null, latch: boolean): HeroControl[] {
+function lockControls(state: LockState | null, latch: boolean): Draft<HeroControl>[] {
   const open = asAction(
     action(
       'lock.open',
-      heroText('Open latch', 'Apri il chiavistello'),
+      heroPhrase('access.lockControls.open', 'Open latch'),
       'door-open',
       'lock-control',
       'open',
@@ -103,7 +132,7 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
   const state = slice?.state ?? null
   const words = state === null ? null : LOCK_WORDS[state]
   const since = slice === undefined ? null : elapsedText(slice.lastChangedAt, ctx.now)
-  const title = words?.title ?? NOT_REPORTED
+  const title = words?.title ?? NOT_REPORTED_PHRASE
   return {
     reading: reading('lock-control', words?.state ?? 'unknown', false, words?.title),
     rows: [
@@ -122,8 +151,10 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
       : {
           tiles: {
             left: [
-              { label: heroText('Door', 'Porta'), value: title },
-              ...(since === null ? [] : [{ label: heroText('Since', 'Da'), value: since }]),
+              { label: heroPhrase('access.lock.tiles.left.door', 'Door'), value: title },
+              ...(since === null
+                ? []
+                : [{ label: heroPhrase('access.lock.tiles.left.since', 'Since'), value: since }]),
             ],
           },
         }),
@@ -135,31 +166,46 @@ const lockContribution = contribution('lock-control', LockControlStatusSchema, (
 
 interface AlarmWords {
   readonly state: HeroState
-  readonly title: HeroText
+  readonly title: HeroPhrase
 }
 
 const ALARM_WORDS: Readonly<Record<AlarmState, AlarmWords>> = {
-  disarmed: { state: 'off', title: heroText('Disarmed', 'Disinserito') },
-  armed_home: { state: 'on', title: heroText('Armed home', 'Inserito in casa') },
-  armed_away: { state: 'on', title: heroText('Armed away', 'Inserito fuori casa') },
-  armed_night: { state: 'on', title: heroText('Armed night', 'Inserito notte') },
-  armed_vacation: { state: 'on', title: heroText('Armed vacation', 'Inserito vacanza') },
+  disarmed: { state: 'off', title: heroPhrase('access.alarmWords.disarmed.title', 'Disarmed') },
+  armed_home: { state: 'on', title: heroPhrase('access.alarmWords.armedHome.title', 'Armed home') },
+  armed_away: { state: 'on', title: heroPhrase('access.alarmWords.armedAway.title', 'Armed away') },
+  armed_night: {
+    state: 'on',
+    title: heroPhrase('access.alarmWords.armedNight.title', 'Armed night'),
+  },
+  armed_vacation: {
+    state: 'on',
+    title: heroPhrase('access.alarmWords.armedVacation.title', 'Armed vacation'),
+  },
   armed_custom_bypass: {
     state: 'on',
-    title: heroText('Armed with bypass', 'Inserito con esclusioni'),
+    title: heroPhrase('access.alarmWords.armedCustomBypass.title', 'Armed with bypass'),
   },
-  arming: { state: 'standby', title: heroText('Arming', 'Inserimento') },
-  disarming: { state: 'standby', title: heroText('Disarming', 'Disinserimento') },
-  pending: { state: 'standby', title: heroText('Entry delay', 'Ritardo di ingresso') },
-  triggered: { state: 'alert', title: heroText('Triggered', 'Allarme in corso') },
+  arming: { state: 'standby', title: heroPhrase('access.alarmWords.arming.title', 'Arming') },
+  disarming: {
+    state: 'standby',
+    title: heroPhrase('access.alarmWords.disarming.title', 'Disarming'),
+  },
+  pending: {
+    state: 'standby',
+    title: heroPhrase('access.alarmWords.pending.title', 'Entry delay'),
+  },
+  triggered: {
+    state: 'alert',
+    title: heroPhrase('access.alarmWords.triggered.title', 'Triggered'),
+  },
 }
 
-const ARM_LABELS: Readonly<Record<AlarmArmMode, HeroText>> = {
-  home: heroText('Arm home', 'Inserisci in casa'),
-  away: heroText('Arm away', 'Inserisci fuori casa'),
-  night: heroText('Arm night', 'Inserisci notte'),
-  vacation: heroText('Arm vacation', 'Inserisci vacanza'),
-  custom_bypass: heroText('Arm with bypass', 'Inserisci con esclusioni'),
+const ARM_LABELS: Readonly<Record<AlarmArmMode, HeroPhrase>> = {
+  home: heroPhrase('access.armLabels.home', 'Arm home'),
+  away: heroPhrase('access.armLabels.away', 'Arm away'),
+  night: heroPhrase('access.armLabels.night', 'Arm night'),
+  vacation: heroPhrase('access.armLabels.vacation', 'Arm vacation'),
+  custom_bypass: heroPhrase('access.armLabels.customBypass', 'Arm with bypass'),
 }
 
 const ALARM_MODES: readonly AlarmArmMode[] = ['home', 'away', 'night', 'vacation', 'custom_bypass']
@@ -168,13 +214,13 @@ function alarmControls(
   state: AlarmState | null,
   modes: readonly AlarmArmMode[],
   codeRequired: boolean,
-): HeroControl[] {
+): Draft<HeroControl>[] {
   // A hero button carries no secret: a panel that asks for a code is driven from its own page.
   if (codeRequired) return []
   const disarm = asAction(
     action(
       'alarm.disarm',
-      heroText('Disarm', 'Disinserisci'),
+      heroPhrase('access.alarmControls.disarm', 'Disarm'),
       'shield-off',
       'alarm-panel',
       'disarm',
@@ -182,7 +228,7 @@ function alarmControls(
       'primary',
     ),
   )
-  const arm = (primaryFirst: boolean): HeroControl[] =>
+  const arm = (primaryFirst: boolean): Draft<HeroControl>[] =>
     modes.map((mode, i) =>
       asAction(
         action(
@@ -226,7 +272,7 @@ const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (s
           : state === 'disarmed'
             ? 'shield-off'
             : 'shield-check',
-        joinText([words?.title ?? NOT_REPORTED, since]),
+        joinText([words?.title ?? NOT_REPORTED_PHRASE, since]),
         // Unknown (`null`) is treated as "a code is needed": a hero action carries no secret.
         alarmControls(state, modes, slice?.codeRequired !== false),
       ),
@@ -238,10 +284,22 @@ const alarmContribution = contribution('alarm-panel', AlarmPanelStatusSchema, (s
       ? {}
       : {
           tiles: {
-            left: [{ label: heroText('Mode', 'Modalità'), value: words.title }],
+            left: [
+              {
+                label: heroPhrase('access.alarm.tiles.left.label.else', 'Mode'),
+                value: words.title,
+              },
+            ],
             ...(since === null
               ? {}
-              : { right: [{ label: heroText('Since', 'Da'), value: since }] }),
+              : {
+                  right: [
+                    {
+                      label: heroPhrase('access.alarm.tiles.right.label.else', 'Since'),
+                      value: since,
+                    },
+                  ],
+                }),
           },
         }),
   }
@@ -268,37 +326,37 @@ const automationContribution = contribution(
       slice === undefined
         ? undefined
         : failed
-          ? heroText('Failed', 'In errore')
+          ? heroPhrase('access.automation.title.failed', 'Failed')
           : slice.isRunning
-            ? heroText('Running', 'In esecuzione')
+            ? heroPhrase('access.automation.title.isRunning', 'Running')
             : slice.enabled
-              ? heroText('Enabled', 'Attiva')
-              : heroText('Disabled', 'Disattivata')
+              ? heroPhrase('access.automation.title.enabled', 'Enabled')
+              : heroPhrase('access.automation.title.else', 'Disabled')
     const last = slice === undefined ? null : elapsedText(slice.lastTriggeredAt, ctx.now)
     const run = action(
       'automation.run',
-      heroText('Run now', 'Esegui ora'),
+      heroPhrase('access.automation.run', 'Run now'),
       'play',
       'automation-control',
       'trigger',
       {},
       'primary',
     )
-    const toggle: HeroControl = {
+    const toggle: Draft<HeroControl> = {
       kind: 'toggle',
       id: 'automation.enabled',
-      label: heroText('Enabled', 'Attiva'),
+      label: heroPhrase('access.automation.toggle.label', 'Enabled'),
       on: slice?.enabled ?? null,
       turnOn: action(
         'automation.enable',
-        heroText('Enable', 'Attiva'),
+        heroPhrase('access.automation.toggle.turnOn', 'Enable'),
         'play',
         'automation-control',
         'enable',
       ),
       turnOff: action(
         'automation.disable',
-        heroText('Disable', 'Disattiva'),
+        heroPhrase('access.automation.toggle.turnOff', 'Disable'),
         'square',
         'automation-control',
         'disable',
@@ -311,9 +369,11 @@ const automationContribution = contribution(
           'automation',
           'workflow',
           joinText([
-            title ?? NOT_REPORTED,
-            last === null ? null : heroText(`Ran ${last.en}`, `Eseguita ${last.it}`),
-            slice?.lastError == null ? null : heroText(slice.lastError, slice.lastError),
+            title ?? NOT_REPORTED_PHRASE,
+            last === null
+              ? null
+              : heroPhrase('access.automation.rows.else', 'Ran {last}', { last: last }),
+            slice?.lastError == null ? null : heroValue(slice.lastError),
           ]),
           [asAction(run), toggle],
         ),
@@ -335,16 +395,16 @@ const scriptContribution = contribution('script-runner', ScriptRunnerStatusSchem
     slice === undefined
       ? undefined
       : slice.isRunning
-        ? heroText('Running', 'In esecuzione')
+        ? heroPhrase('access.script.title.isRunning', 'Running')
         : failed
-          ? heroText('Failed', 'In errore')
-          : heroText('Ready', 'Pronto')
+          ? heroPhrase('access.script.title.failed', 'Failed')
+          : heroPhrase('access.script.title.else', 'Ready')
   const last = slice === undefined ? null : elapsedText(slice.lastRunAt, ctx.now)
   const control =
     slice?.isRunning === true
       ? action(
           'script.stop',
-          heroText('Stop', 'Ferma'),
+          heroPhrase('access.script.control.isRunning', 'Stop'),
           'square',
           'script-runner',
           'stop',
@@ -353,7 +413,7 @@ const scriptContribution = contribution('script-runner', ScriptRunnerStatusSchem
         )
       : action(
           'script.run',
-          heroText('Run', 'Esegui'),
+          heroPhrase('access.script.control.else', 'Run'),
           'play',
           'script-runner',
           'run',
@@ -367,9 +427,11 @@ const scriptContribution = contribution('script-runner', ScriptRunnerStatusSchem
         'script',
         'scroll-text',
         joinText([
-          title ?? NOT_REPORTED,
-          last === null ? null : heroText(`Ran ${last.en}`, `Eseguito ${last.it}`),
-          slice?.lastError == null ? null : heroText(slice.lastError, slice.lastError),
+          title ?? NOT_REPORTED_PHRASE,
+          last === null
+            ? null
+            : heroPhrase('access.script.rows.else', 'Ran {last}', { last: last }),
+          slice?.lastError == null ? null : heroValue(slice.lastError),
         ]),
         [asAction(control)],
       ),
@@ -393,19 +455,19 @@ const doNotDisturbContribution = contribution(
           'do-not-disturb',
           'bell-off',
           on === null
-            ? NOT_REPORTED
+            ? NOT_REPORTED_PHRASE
             : on
-              ? heroText('Do not disturb on', 'Non disturbare attivo')
-              : heroText('Do not disturb off', 'Non disturbare spento'),
+              ? heroPhrase('access.doNotDisturb.rows.on', 'Do not disturb on')
+              : heroPhrase('access.doNotDisturb.rows.else', 'Do not disturb off'),
           [
             {
               kind: 'toggle',
               id: 'do-not-disturb.toggle',
-              label: heroText('Do not disturb', 'Non disturbare'),
+              label: heroPhrase('access.doNotDisturb.rows.label', 'Do not disturb'),
               on,
               turnOn: action(
                 'do-not-disturb.on',
-                heroText('Turn on', 'Attiva'),
+                heroPhrase('access.doNotDisturb.rows.turnOn', 'Turn on'),
                 'bell-off',
                 'do-not-disturb',
                 'setEnabled',
@@ -413,7 +475,7 @@ const doNotDisturbContribution = contribution(
               ),
               turnOff: action(
                 'do-not-disturb.off',
-                heroText('Turn off', 'Disattiva'),
+                heroPhrase('access.doNotDisturb.rows.turnOff', 'Turn off'),
                 'bell',
                 'do-not-disturb',
                 'setEnabled',

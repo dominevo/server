@@ -159,6 +159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Error texts of the API have catalog entries with Italian; unused translation entries removed
 - The hub registers the capability and vocabulary catalogs and drops translations whose English source changed.
 - The built-in remote component palette names each component in both languages from the framework catalog
+- The hero layout service resolves each hero text for every shipped language from the framework catalogs
 
 ### Removed
 

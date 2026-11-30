@@ -37,23 +37,30 @@ import {
 import type { HeroContext } from './hero-fragment.js'
 import type { HeroArgs, HeroControl, HeroFact, HeroRow } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
-import { NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
-
+import {
+  type Draft,
+  type HeroPhrase,
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+} from './hero-draft.js'
 const has = (ctx: HeroContext, f: DeviceFeature): boolean => ctx.features.includes(f)
-const unknownText = NOT_REPORTED
-const pct = (n: number): HeroText => heroText(`${Math.round(n)}%`, `${Math.round(n)}%`)
+const unknownText = NOT_REPORTED_PHRASE
+const pct = (n: number): HeroPhrase => heroValue(`${Math.round(n)}%`)
 const unit = (n: number): number => Math.min(1, Math.max(0, n / 100))
 
 interface StateWords {
   readonly state: HeroState
-  readonly title: HeroText
+  readonly title: HeroPhrase
 }
 
 /** Battery as a fact, unless the device is also bound to the `battery` cap (it already says so). */
-function ownBattery(level: number | null, ctx: HeroContext): HeroFact[] {
+function ownBattery(level: number | null, ctx: HeroContext): Draft<HeroFact>[] {
   if (level === null || ctx.caps.includes('battery')) return []
   const tone = level <= 20 ? 'danger' : level <= 40 ? 'warning' : 'success'
-  const text = heroText(`Battery ${Math.round(level)}%`, `Batteria ${Math.round(level)}%`)
+  const text = heroPhrase('devices.ownBattery.text', 'Battery {level}%', {
+    level: String(Math.round(level)),
+  })
   return [fact('battery', 'battery', text, tone)]
 }
 
@@ -62,12 +69,12 @@ function ownBattery(level: number | null, ctx: HeroContext): HeroFact[] {
 const fanContribution = contribution('fan-control', FanControlStatusSchema, (slice, ctx) => {
   const speed = slice?.speed ?? null
   const state: HeroState = speed === null ? 'unknown' : speed > 0 ? 'running' : 'off'
-  const controls: HeroControl[] = []
+  const controls: Draft<HeroControl>[] = []
   if (speed !== null || has(ctx, DeviceFeature.FanSpeed)) {
     controls.push({
       kind: 'slider',
       id: 'fan.speed',
-      label: heroText('Speed', 'Velocità'),
+      label: heroPhrase('devices.fan.speedControl.label', 'Speed'),
       value: speed,
       min: 0,
       max: 100,
@@ -81,7 +88,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
     controls.push({
       kind: 'picker',
       id: 'fan.preset',
-      label: heroText('Mode', 'Modalità'),
+      label: heroPhrase('devices.fan.modeControl.label', 'Mode'),
       current: slice.preset === '' ? null : slice.preset,
       options: [...slice.availablePresets],
       call: { cap: 'fan-control', method: 'setPreset', args: {} },
@@ -92,11 +99,11 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
     controls.push({
       kind: 'toggle',
       id: 'fan.oscillating',
-      label: heroText('Oscillate', 'Oscilla'),
+      label: heroPhrase('devices.fan.oscillationControl.label', 'Oscillate'),
       on: slice?.oscillating ?? null,
       turnOn: action(
         'fan.oscillate.on',
-        heroText('Oscillate', 'Oscilla'),
+        heroPhrase('devices.fan.turnOn.else', 'Oscillate'),
         'refresh-cw',
         'fan-control',
         'setOscillating',
@@ -104,7 +111,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
       ),
       turnOff: action(
         'fan.oscillate.off',
-        heroText('Hold still', 'Fermo'),
+        heroPhrase('devices.fan.turnOff.else', 'Hold still'),
         'square',
         'fan-control',
         'setOscillating',
@@ -116,7 +123,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
     controls.push({
       kind: 'picker',
       id: 'fan.direction',
-      label: heroText('Direction', 'Direzione'),
+      label: heroPhrase('devices.fan.directionControl.label', 'Direction'),
       current: slice?.direction ?? null,
       options: ['forward', 'reverse'],
       call: { cap: 'fan-control', method: 'setDirection', args: {} },
@@ -130,9 +137,9 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
       ? unknownText
       : joinText([
           speed === 0
-            ? heroText('Off', 'Spento')
-            : heroText(`Speed ${speed}%`, `Velocità ${speed}%`),
-          preset === '' ? null : heroText(preset, preset),
+            ? heroPhrase('devices.fan.status.speed', 'Off')
+            : heroPhrase('devices.fan.status.else', 'Speed {speed}%', { speed: String(speed) }),
+          preset === '' ? null : heroValue(preset),
         ])
   return {
     reading: reading('fan-control', state),
@@ -147,15 +154,22 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
               : {
                   left: [
                     {
-                      label: heroText('Oscillation', 'Oscilla'),
-                      value: slice.oscillating ? heroText('Yes', 'Sì') : heroText('No', 'No'),
+                      label: heroPhrase('devices.fan.tiles.left.label.else', 'Oscillation'),
+                      value: slice.oscillating
+                        ? heroPhrase('devices.fan.tiles.left.value.oscillating', 'Yes')
+                        : heroPhrase('devices.fan.tiles.left.value.else', 'No'),
                     },
                   ],
                 }),
             ...(preset === ''
               ? {}
               : {
-                  right: [{ label: heroText('Mode', 'Modalità'), value: heroText(preset, preset) }],
+                  right: [
+                    {
+                      label: heroPhrase('devices.fan.tiles.right.label.else', 'Mode'),
+                      value: heroValue(preset),
+                    },
+                  ],
                 }),
           },
           scene: { level: unit(speed ?? 0) },
@@ -166,52 +180,55 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
 // ── vacuum-control ─────────────────────────────────────────────────────────
 
 const VACUUM_WORDS: Readonly<Record<VacuumState, StateWords>> = {
-  idle: { state: 'idle', title: heroText('Idle', 'Inattivo') },
-  cleaning: { state: 'running', title: heroText('Cleaning', 'Pulisce') },
-  paused: { state: 'standby', title: heroText('Paused', 'In pausa') },
-  returning: { state: 'running', title: heroText('Returning to base', 'Torna alla base') },
-  docked: { state: 'idle', title: heroText('Docked', 'In base') },
-  drying: { state: 'running', title: heroText('Drying', 'Asciuga') },
-  error: { state: 'alert', title: heroText('Error', 'Errore') },
+  idle: { state: 'idle', title: heroPhrase('devices.vacuumWords.idle.title', 'Idle') },
+  cleaning: {
+    state: 'running',
+    title: heroPhrase('devices.vacuumWords.cleaning.title', 'Cleaning'),
+  },
+  paused: { state: 'standby', title: heroPhrase('devices.vacuumWords.paused.title', 'Paused') },
+  returning: {
+    state: 'running',
+    title: heroPhrase('devices.vacuumWords.returning.title', 'Returning to base'),
+  },
+  docked: { state: 'idle', title: heroPhrase('devices.vacuumWords.docked.title', 'Docked') },
+  drying: { state: 'running', title: heroPhrase('devices.vacuumWords.drying.title', 'Drying') },
+  error: { state: 'alert', title: heroPhrase('devices.vacuumWords.error.title', 'Error') },
 }
 
 function robotAction(
   cap: string,
   prefix: string,
   id: string,
-  en: string,
-  it: string,
+  label: HeroPhrase,
   icon: VocabIcon,
   method: string,
   primary = false,
-): HeroControl {
+): Draft<HeroControl> {
   return asAction(
-    action(
-      `${prefix}.${id}`,
-      heroText(en, it),
-      icon,
-      cap,
-      method,
-      {},
-      primary ? 'primary' : 'normal',
-    ),
+    action(`${prefix}.${id}`, label, icon, cap, method, {}, primary ? 'primary' : 'normal'),
   )
 }
 
 const vac = (
   id: string,
-  en: string,
-  it: string,
+  label: HeroPhrase,
   icon: VocabIcon,
   method: string,
   primary = false,
-): HeroControl => robotAction('vacuum-control', 'vacuum', id, en, it, icon, method, primary)
+): Draft<HeroControl> => robotAction('vacuum-control', 'vacuum', id, label, icon, method, primary)
 
-function vacuumControls(state: VacuumState | null): HeroControl[] {
-  const start = (primary: boolean) => vac('start', 'Start', 'Avvia', 'play', 'start', primary)
-  const resume = vac('resume', 'Resume', 'Riprendi', 'play', 'start', true)
-  const pause = (primary: boolean) => vac('pause', 'Pause', 'Pausa', 'pause', 'pause', primary)
-  const base = vac('base', 'Return to base', 'Torna alla base', 'house', 'returnToBase')
+function vacuumControls(state: VacuumState | null): Draft<HeroControl>[] {
+  const start = (primary: boolean) =>
+    vac('start', heroPhrase('devices.vacuum.start', 'Start'), 'play', 'start', primary)
+  const resume = vac('resume', heroPhrase('devices.vacuum.resume', 'Resume'), 'play', 'start', true)
+  const pause = (primary: boolean) =>
+    vac('pause', heroPhrase('devices.vacuum.pause', 'Pause'), 'pause', 'pause', primary)
+  const base = vac(
+    'base',
+    heroPhrase('devices.vacuum.returnToBase', 'Return to base'),
+    'house',
+    'returnToBase',
+  )
   switch (state) {
     case 'cleaning':
       return [pause(true), base]
@@ -219,7 +236,7 @@ function vacuumControls(state: VacuumState | null): HeroControl[] {
       return [resume, base]
     case 'returning':
     case 'drying':
-      return [vac('stop', 'Stop', 'Ferma', 'square', 'stop')]
+      return [vac('stop', heroPhrase('devices.vacuum.stop', 'Stop'), 'square', 'stop')]
     case 'idle':
       return [start(true), base]
     case 'docked':
@@ -239,38 +256,39 @@ const vacuumContribution = contribution(
     const state = slice?.state ?? null
     const words = state === null ? null : VACUUM_WORDS[state]
     const title =
-      state === 'error' && slice?.errorLabel
-        ? heroText(slice.errorLabel, slice.errorLabel)
-        : words?.title
+      state === 'error' && slice?.errorLabel ? heroValue(slice.errorLabel) : words?.title
     const controls = vacuumControls(state)
-    const suctionControls: HeroControl[] = []
+    const suctionControls: Draft<HeroControl>[] = []
     if (slice !== undefined && slice.availableFanSpeeds.length > 0) {
       suctionControls.push({
         kind: 'picker',
         id: 'vacuum.suction',
-        label: heroText('Suction', 'Aspirazione'),
+        label: heroPhrase('devices.vacuum.label.else', 'Suction'),
         current: slice.fanSpeed,
         options: [...slice.availableFanSpeeds],
         call: { cap: 'vacuum-control', method: 'setFanSpeed', args: {} },
         valueArg: 'speed',
       })
     }
-    if (state !== null) controls.push(vac('locate', 'Locate', 'Trova', 'map-pin', 'locate'))
+    if (state !== null)
+      controls.push(
+        vac('locate', heroPhrase('devices.vacuum.locate', 'Locate'), 'map-pin', 'locate'),
+      )
     const progress = state === 'cleaning' ? (slice?.progress ?? null) : null
     const suction =
       slice?.fanSpeed == null || slice.fanSpeed === ''
         ? []
         : [
             {
-              label: heroText('Suction', 'Aspirazione'),
-              value: heroText(slice.fanSpeed, slice.fanSpeed),
+              label: heroPhrase('devices.vacuum.suction.label.else', 'Suction'),
+              value: heroValue(slice.fanSpeed),
             },
           ]
-    const suctionRows: readonly HeroRow[] =
+    const suctionRows: readonly Draft<HeroRow>[] =
       suctionControls.length === 0
         ? []
         : [{ id: 'vacuum-suction', icon: 'bot', status: null, controls: suctionControls }]
-    const vacuumRows: readonly HeroRow[] = [
+    const vacuumRows: readonly Draft<HeroRow>[] = [
       { id: 'vacuum', icon: 'bot', status: title ?? unknownText, controls },
       ...suctionRows,
     ]
@@ -289,7 +307,12 @@ const vacuumContribution = contribution(
                 ...suction,
                 ...(progress === null
                   ? []
-                  : [{ label: heroText('Progress', 'Avanzamento'), value: pct(progress) }]),
+                  : [
+                      {
+                        label: heroPhrase('devices.vacuum.tiles.right.label.else', 'Progress'),
+                        value: pct(progress),
+                      },
+                    ]),
               ],
             },
           }),
@@ -301,32 +324,41 @@ const vacuumContribution = contribution(
 // ── lawn-mower-control ─────────────────────────────────────────────────────
 
 const MOWER_WORDS: Readonly<Record<LawnMowerActivity, StateWords>> = {
-  idle: { state: 'idle', title: heroText('Idle', 'Inattivo') },
-  mowing: { state: 'running', title: heroText('Mowing', 'Taglia') },
-  paused: { state: 'standby', title: heroText('Paused', 'In pausa') },
-  docked: { state: 'idle', title: heroText('Docked', 'In base') },
-  error: { state: 'alert', title: heroText('Error', 'Errore') },
+  idle: { state: 'idle', title: heroPhrase('devices.mowerWords.idle.title', 'Idle') },
+  mowing: { state: 'running', title: heroPhrase('devices.mowerWords.mowing.title', 'Mowing') },
+  paused: { state: 'standby', title: heroPhrase('devices.mowerWords.paused.title', 'Paused') },
+  docked: { state: 'idle', title: heroPhrase('devices.mowerWords.docked.title', 'Docked') },
+  error: { state: 'alert', title: heroPhrase('devices.mowerWords.error.title', 'Error') },
 }
 
 const mow = (
   id: string,
-  en: string,
-  it: string,
+  label: HeroPhrase,
   icon: VocabIcon,
   method: string,
   primary = false,
-): HeroControl => robotAction('lawn-mower-control', 'mower', id, en, it, icon, method, primary)
+): Draft<HeroControl> =>
+  robotAction('lawn-mower-control', 'mower', id, label, icon, method, primary)
 
-function mowerControls(activity: LawnMowerActivity | null): HeroControl[] {
+function mowerControls(activity: LawnMowerActivity | null): Draft<HeroControl>[] {
   const start = (primary: boolean) =>
-    mow('start', 'Start mowing', 'Avvia il taglio', 'play', 'startMowing', primary)
-  const pause = (primary: boolean) => mow('pause', 'Pause', 'Pausa', 'pause', 'pause', primary)
-  const dock = mow('dock', 'Return to base', 'Torna alla base', 'house', 'dock')
+    mow('start', heroPhrase('devices.mower.start', 'Start mowing'), 'play', 'startMowing', primary)
+  const pause = (primary: boolean) =>
+    mow('pause', heroPhrase('devices.mower.pause', 'Pause'), 'pause', 'pause', primary)
+  const dock = mow(
+    'dock',
+    heroPhrase('devices.mower.returnToBase', 'Return to base'),
+    'house',
+    'dock',
+  )
   switch (activity) {
     case 'mowing':
       return [pause(true), dock]
     case 'paused':
-      return [mow('resume', 'Resume', 'Riprendi', 'play', 'startMowing', true), dock]
+      return [
+        mow('resume', heroPhrase('devices.mower.resume', 'Resume'), 'play', 'startMowing', true),
+        dock,
+      ]
     case 'idle':
       return [start(true), dock]
     case 'docked':
@@ -346,7 +378,7 @@ const mowerContribution = contribution(
     const words = activity === null ? null : MOWER_WORDS[activity]
     const title =
       activity === 'error' && slice?.currentCodeLabel
-        ? heroText(slice.currentCodeLabel, slice.currentCodeLabel)
+        ? heroValue(slice.currentCodeLabel)
         : words?.title
     const progress = activity === 'mowing' ? (slice?.progress ?? null) : null
     return {
@@ -367,7 +399,12 @@ const mowerContribution = contribution(
         ? {}
         : {
             tiles: {
-              right: [{ label: heroText('Progress', 'Avanzamento'), value: pct(progress) }],
+              right: [
+                {
+                  label: heroPhrase('devices.mower.tiles.right.label.else', 'Progress'),
+                  value: pct(progress),
+                },
+              ],
             },
             scene: { level: unit(progress) },
           }),
@@ -380,15 +417,26 @@ const mowerContribution = contribution(
 function feederWords(slice: PetFeederStatus | undefined): StateWords | null {
   if (slice === undefined) return null
   if (slice.status === 'offline') {
-    return { state: 'offline', title: heroText('Offline', 'Non raggiungibile') }
+    return { state: 'offline', title: heroPhrase('devices.feederWords.title.offline', 'Offline') }
   }
-  if (slice.error !== null) return { state: 'alert', title: heroText(slice.error, slice.error) }
-  if (slice.feeding) return { state: 'running', title: heroText('Dispensing', 'Eroga') }
-  if (slice.eating) return { state: 'running', title: heroText('Pet is eating', 'Sta mangiando') }
+  if (slice.error !== null) return { state: 'alert', title: heroValue(slice.error) }
+  if (slice.feeding)
+    return {
+      state: 'running',
+      title: heroPhrase('devices.feederWords.title.feeding', 'Dispensing'),
+    }
+  if (slice.eating)
+    return {
+      state: 'running',
+      title: heroPhrase('devices.feederWords.title.eating', 'Pet is eating'),
+    }
   if (slice.lowFood) {
-    return { state: 'standby', title: heroText('Food is low', 'Cibo in esaurimento') }
+    return {
+      state: 'standby',
+      title: heroPhrase('devices.feederWords.title.lowFood', 'Food is low'),
+    }
   }
-  return { state: 'idle', title: heroText('Ready', 'Pronto') }
+  return { state: 'idle', title: heroPhrase('devices.feederWords.title', 'Ready') }
 }
 
 /** The manual portion the card offers: the last one given, else the hardware minimum. */
@@ -402,11 +450,11 @@ function feedArgs(slice: PetFeederStatus): HeroArgs {
   return { grams: slice.lastFeedGrams ?? PET_FEEDER_MANUAL_FEED_MIN }
 }
 
-function feederControls(slice: PetFeederStatus): HeroControl[] {
+function feederControls(slice: PetFeederStatus): Draft<HeroControl>[] {
   const primary = slice.feeding
     ? action(
         'feeder.cancel',
-        heroText('Cancel', 'Annulla'),
+        heroPhrase('devices.feederControls.primary.feeding', 'Cancel'),
         'square',
         'pet-feeder',
         'cancelFeed',
@@ -416,11 +464,10 @@ function feederControls(slice: PetFeederStatus): HeroControl[] {
     : action(
         'feeder.feed',
         slice.isDualHopper
-          ? heroText('Feed', 'Eroga')
-          : heroText(
-              `Feed ${slice.lastFeedGrams ?? PET_FEEDER_MANUAL_FEED_MIN} g`,
-              `Eroga ${slice.lastFeedGrams ?? PET_FEEDER_MANUAL_FEED_MIN} g`,
-            ),
+          ? heroPhrase('devices.feederControls.primary.isDualHopper', 'Feed')
+          : heroPhrase('devices.feederControls.primary.else', 'Feed {petFeederManualFeedMin} g', {
+              petFeederManualFeedMin: String(slice.lastFeedGrams ?? PET_FEEDER_MANUAL_FEED_MIN),
+            }),
         'bone',
         'pet-feeder',
         'feed',
@@ -430,16 +477,22 @@ function feederControls(slice: PetFeederStatus): HeroControl[] {
   return [
     asAction(primary),
     asAction(
-      action('feeder.call', heroText('Call pet', 'Chiama'), 'volume-2', 'pet-feeder', 'callPet'),
+      action(
+        'feeder.call',
+        heroPhrase('devices.feederControls', 'Call pet'),
+        'volume-2',
+        'pet-feeder',
+        'callPet',
+      ),
     ),
     {
       kind: 'toggle',
       id: 'feeder.child-lock',
-      label: heroText('Child lock', 'Blocco bambini'),
+      label: heroPhrase('devices.feederControls.label', 'Child lock'),
       on: slice.childLock,
       turnOn: action(
         'feeder.child-lock.on',
-        heroText('Lock', 'Blocca'),
+        heroPhrase('devices.feederControls.turnOn', 'Lock'),
         'lock',
         'pet-feeder',
         'setChildLock',
@@ -447,7 +500,7 @@ function feederControls(slice: PetFeederStatus): HeroControl[] {
       ),
       turnOff: action(
         'feeder.child-lock.off',
-        heroText('Unlock', 'Sblocca'),
+        heroPhrase('devices.feederControls.turnOff', 'Unlock'),
         'lock-open',
         'pet-feeder',
         'setChildLock',
@@ -472,24 +525,35 @@ const feederContribution = contribution('pet-feeder', PetFeederStatusSchema, (sl
     ],
     facts: [
       ...(slice?.lowFood === true
-        ? [fact('level', 'bone', heroText('Food low', 'Cibo in esaurimento'), 'warning')]
+        ? [fact('level', 'bone', heroPhrase('devices.feeder.facts.lowFood', 'Food low'), 'warning')]
         : []),
       ...(last === null
         ? []
-        : [fact('last-run', 'clock', heroText(`Last ${last} g`, `Ultimo ${last} g`))]),
+        : [
+            fact(
+              'last-run',
+              'clock',
+              heroPhrase('devices.feeder.facts.else', 'Last {last} g', { last: String(last) }),
+            ),
+          ]),
       ...ownBattery(slice?.powerSource === 'battery' ? slice.batteryPower : null, ctx),
     ],
     tiles: {
       left: [
         ...(slice?.foodLevel == null
           ? []
-          : [{ label: heroText('Tank', 'Serbatoio'), value: pct(slice.foodLevel) }]),
+          : [
+              {
+                label: heroPhrase('devices.feeder.tiles.left.tank', 'Tank'),
+                value: pct(slice.foodLevel),
+              },
+            ]),
         ...(last === null
           ? []
           : [
               {
-                label: heroText('Last portion', 'Ultima porzione'),
-                value: heroText(`${last} g`, `${last} g`),
+                label: heroPhrase('devices.feeder.tiles.left.lastPortion', 'Last portion'),
+                value: heroValue(`${last} g`),
               },
             ]),
       ],
@@ -517,23 +581,23 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
     slice === undefined
       ? undefined
       : fault !== null
-        ? heroText(fault, fault)
+        ? heroValue(fault)
         : empty
-          ? heroText('Tank empty', 'Serbatoio vuoto')
+          ? heroPhrase('devices.fountain.title.fault.empty', 'Tank empty')
           : pump === null
             ? undefined
             : pump
-              ? heroText('Pump running', 'Pompa attiva')
-              : heroText('Pump off', 'Pompa spenta')
+              ? heroPhrase('devices.fountain.title.fault.pump', 'Pump running')
+              : heroPhrase('devices.fountain.title.fault', 'Pump off')
   const level = slice?.waterLevel ?? null
-  const control: HeroControl = {
+  const control: Draft<HeroControl> = {
     kind: 'toggle',
     id: 'fountain.pump',
-    label: heroText('Pump', 'Pompa'),
+    label: heroPhrase('devices.fountain.control.label', 'Pump'),
     on: pump,
     turnOn: action(
       'fountain.pump.on',
-      heroText('Pump on', 'Accendi la pompa'),
+      heroPhrase('devices.fountain.control.turnOn', 'Pump on'),
       'droplets',
       'pet-fountain',
       'setPump',
@@ -542,7 +606,7 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
     ),
     turnOff: action(
       'fountain.pump.off',
-      heroText('Pump off', 'Spegni la pompa'),
+      heroPhrase('devices.fountain.control.turnOff', 'Pump off'),
       'square',
       'pet-fountain',
       'setPump',
@@ -566,22 +630,24 @@ const fountainContribution = contribution('pet-fountain', PetFountainStatusSchem
             fact(
               'level',
               'droplets',
-              heroText(`Water ${Math.round(level)}%`, `Acqua ${Math.round(level)}%`),
+              heroPhrase('devices.fountain.facts.else', 'Water {level}%', {
+                level: String(Math.round(level)),
+              }),
               level <= 20 ? 'warning' : 'primary',
             ),
           ],
           tiles: {
             left: [
-              { label: heroText('Water', 'Acqua'), value: pct(level) },
+              {
+                label: heroPhrase('devices.fountain.tiles.left.water', 'Water'),
+                value: pct(level),
+              },
               ...(slice?.waterVolume == null
                 ? []
                 : [
                     {
-                      label: heroText('Volume', 'Volume'),
-                      value: heroText(
-                        `${Math.round(slice.waterVolume)} ml`,
-                        `${Math.round(slice.waterVolume)} ml`,
-                      ),
+                      label: heroPhrase('devices.fountain.tiles.left.volume', 'Volume'),
+                      value: heroValue(`${Math.round(slice.waterVolume)} ml`),
                     },
                   ]),
             ],
@@ -599,28 +665,28 @@ const pumpCycleContribution = contribution('pump-cycle', PumpCycleStatusSchema, 
   const enabled = slice?.enabled ?? null
   const cycle =
     slice?.onTime != null && slice.offTime != null
-      ? heroText(
-          `${minutesOf(slice.onTime)} min on · ${minutesOf(slice.offTime)} min off`,
-          `${minutesOf(slice.onTime)} min acceso · ${minutesOf(slice.offTime)} min spento`,
-        )
+      ? heroPhrase('devices.pumpCycle.cycle.else', '{onTime} min on · {offTime} min off', {
+          onTime: String(minutesOf(slice.onTime)),
+          offTime: String(minutesOf(slice.offTime)),
+        })
       : null
   const status =
     enabled === null
       ? unknownText
       : enabled
-        ? joinText([heroText('Cycling', 'A cicli'), cycle])
-        : heroText('Runs continuously', 'Sempre attiva')
+        ? joinText([heroPhrase('devices.pumpCycle.status.enabled', 'Cycling'), cycle])
+        : heroPhrase('devices.pumpCycle.status.else', 'Runs continuously')
   return {
     rows: [
       row('pump-cycle', 'timer', status, [
         {
           kind: 'toggle',
           id: 'pump-cycle.enabled',
-          label: heroText('Pump cycle', 'Ciclo pompa'),
+          label: heroPhrase('devices.pumpCycle.rows.label', 'Pump cycle'),
           on: enabled,
           turnOn: action(
             'pump-cycle.on',
-            heroText('Cycle the pump', 'Attiva il ciclo'),
+            heroPhrase('devices.pumpCycle.rows.turnOn', 'Cycle the pump'),
             'timer',
             'pump-cycle',
             'setEnabled',
@@ -628,7 +694,7 @@ const pumpCycleContribution = contribution('pump-cycle', PumpCycleStatusSchema, 
           ),
           turnOff: action(
             'pump-cycle.off',
-            heroText('Run continuously', 'Sempre attiva'),
+            heroPhrase('devices.pumpCycle.rows.turnOff', 'Run continuously'),
             'timer-off',
             'pump-cycle',
             'setEnabled',
@@ -643,12 +709,18 @@ const pumpCycleContribution = contribution('pump-cycle', PumpCycleStatusSchema, 
 // ── workload ───────────────────────────────────────────────────────────────
 
 const WORKLOAD_WORDS: Readonly<Record<WorkloadState, StateWords>> = {
-  running: { state: 'on', title: heroText('Running', 'In esecuzione') },
-  paused: { state: 'standby', title: heroText('Paused', 'In pausa') },
-  stopped: { state: 'off', title: heroText('Stopped', 'Fermo') },
-  starting: { state: 'running', title: heroText('Starting', 'In avvio') },
-  stopping: { state: 'running', title: heroText('Stopping', 'In arresto') },
-  crashed: { state: 'alert', title: heroText('Crashed', 'Andato in errore') },
+  running: { state: 'on', title: heroPhrase('devices.workloadWords.running.title', 'Running') },
+  paused: { state: 'standby', title: heroPhrase('devices.workloadWords.paused.title', 'Paused') },
+  stopped: { state: 'off', title: heroPhrase('devices.workloadWords.stopped.title', 'Stopped') },
+  starting: {
+    state: 'running',
+    title: heroPhrase('devices.workloadWords.starting.title', 'Starting'),
+  },
+  stopping: {
+    state: 'running',
+    title: heroPhrase('devices.workloadWords.stopping.title', 'Stopping'),
+  },
+  crashed: { state: 'alert', title: heroPhrase('devices.workloadWords.crashed.title', 'Crashed') },
 }
 
 /** The state of a VM, container or host; its controls stay on the workload card. */

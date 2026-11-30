@@ -39,11 +39,15 @@ import type { StateSource } from './hero-fragment.js'
 import { emptyMeasurement, motionMeasurement } from './hero-measurement.js'
 import type { HeroFact, HeroRow, HeroSideTile } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
-import { heroText, type HeroText } from './hero-text.js'
 import type { z } from 'zod'
+import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
 
 /** The recency of a transition as the top line's "since" fact; absent when never observed. */
-function sinceFact(at: number | null, now: number, tone: HeroFact['tone'] = 'muted'): HeroFact[] {
+function sinceFact(
+  at: number | null,
+  now: number,
+  tone: Draft<HeroFact>['tone'] = 'muted',
+): Draft<HeroFact>[] {
   if (at === null) return []
   const ago = elapsedText(at, now)
   return ago === null ? [] : [fact('since', 'clock', ago, tone)]
@@ -52,8 +56,8 @@ function sinceFact(at: number | null, now: number, tone: HeroFact['tone'] = 'mut
 // ── the on/off-shaped sensors ──────────────────────────────────────────────
 
 interface DetectionWords {
-  readonly yes: HeroText
-  readonly no: HeroText
+  readonly yes: HeroPhrase
+  readonly no: HeroPhrase
 }
 
 interface DetectionSpec<S> {
@@ -86,8 +90,8 @@ function detection<S>(spec: DetectionSpec<S>): HeroContribution {
 }
 
 const detected = {
-  yes: heroText('Detected', 'Rilevato'),
-  no: heroText('Clear', 'Libero'),
+  yes: heroPhrase('sensors.detected.yes', 'Detected'),
+  no: heroPhrase('sensors.detected.no', 'Clear'),
 }
 
 const smokeContribution = detection({
@@ -95,8 +99,8 @@ const smokeContribution = detection({
   source: 'smoke',
   schema: SmokeStatusSchema,
   words: {
-    yes: heroText('Smoke detected', 'Fumo rilevato'),
-    no: heroText('Clear', 'Nessun fumo'),
+    yes: heroPhrase('sensors.smoke.words.yes', 'Smoke detected'),
+    no: heroPhrase('sensors.smoke.words.no', 'Clear'),
   },
   yesState: 'alert',
   flag: (s) => s.detected,
@@ -108,8 +112,8 @@ const floodContribution = detection({
   source: 'flood',
   schema: FloodStatusSchema,
   words: {
-    yes: heroText('Leak detected', 'Perdita rilevata'),
-    no: heroText('Dry', 'Asciutto'),
+    yes: heroPhrase('sensors.flood.words.yes', 'Leak detected'),
+    no: heroPhrase('sensors.flood.words.no', 'Dry'),
   },
   yesState: 'alert',
   flag: (s) => s.flooded,
@@ -121,8 +125,8 @@ const gasContribution = detection({
   source: 'gas',
   schema: GasStatusSchema,
   words: {
-    yes: heroText('Gas detected', 'Gas rilevato'),
-    no: heroText('Clear', 'Nessun gas'),
+    yes: heroPhrase('sensors.gas.words.yes', 'Gas detected'),
+    no: heroPhrase('sensors.gas.words.no', 'Clear'),
   },
   yesState: 'alert',
   flag: (s) => s.detected,
@@ -134,8 +138,8 @@ const tamperContribution = detection({
   source: 'tamper',
   schema: TamperStatusSchema,
   words: {
-    yes: heroText('Tampered', 'Manomesso'),
-    no: heroText('Secure', 'Integro'),
+    yes: heroPhrase('sensors.tamper.words.yes', 'Tampered'),
+    no: heroPhrase('sensors.tamper.words.no', 'Secure'),
   },
   yesState: 'alert',
   flag: (s) => s.tampered,
@@ -147,8 +151,8 @@ const vibrationContribution = detection({
   source: 'vibration',
   schema: VibrationStatusSchema,
   words: {
-    yes: heroText('Vibration', 'Vibrazione'),
-    no: heroText('Still', 'Fermo'),
+    yes: heroPhrase('sensors.vibration.words.yes', 'Vibration'),
+    no: heroPhrase('sensors.vibration.words.no', 'Still'),
   },
   yesState: 'on',
   flag: (s) => s.detected,
@@ -160,8 +164,8 @@ const binaryContribution = detection({
   source: 'binary',
   schema: BinaryStatusSchema,
   words: {
-    yes: heroText('Active', 'Attivo'),
-    no: heroText('Inactive', 'Inattivo'),
+    yes: heroPhrase('sensors.binary.words.yes', 'Active'),
+    no: heroPhrase('sensors.binary.words.no', 'Inactive'),
   },
   yesState: 'on',
   flag: (s) => s.on,
@@ -180,7 +184,7 @@ const motionContribution = contribution('motion', MotionStatusSchema, (slice, ct
         'motion',
         slice.detected ? 'on' : 'idle',
         false,
-        slice.detected ? detected.yes : heroText('Clear', 'Nessun movimento'),
+        slice.detected ? detected.yes : heroPhrase('sensors.motion.reading.else', 'Clear'),
       ),
       ...(ago === null
         ? {}
@@ -189,7 +193,7 @@ const motionContribution = contribution('motion', MotionStatusSchema, (slice, ct
               fact(
                 'since',
                 'clock',
-                heroText(`Last motion ${ago.en}`, `Ultimo movimento ${ago.it}`),
+                heroPhrase('sensors.motion.facts.else', 'Last motion {ago}', { ago: ago }),
                 slice.detected ? 'primary' : 'muted',
               ),
             ],
@@ -207,13 +211,13 @@ const presenceContribution = contribution('presence', PresenceStatusSchema, (sli
   const home = zone === 'home'
   const away = zone === 'not_home'
   const title = home
-    ? heroText('Home', 'A casa')
+    ? heroPhrase('sensors.presence.title.home', 'Home')
     : away
-      ? heroText('Away', 'Fuori casa')
-      : heroText(zone, zone)
-  const facts: HeroFact[] = []
+      ? heroPhrase('sensors.presence.title.away', 'Away')
+      : heroValue(zone)
+  const facts: Draft<HeroFact>[] = []
   if (slice.location !== null && slice.location !== '')
-    facts.push(fact('reading', 'map-pin', heroText(slice.location, slice.location)))
+    facts.push(fact('reading', 'map-pin', heroValue(slice.location)))
   facts.push(...sinceFact(slice.lastChangedAt === 0 ? null : slice.lastChangedAt, ctx.now))
   return {
     reading: reading('presence', away ? 'off' : 'on', false, title),
@@ -231,11 +235,11 @@ const doorbellContribution = contribution('doorbell', DoorbellStatusSchema, (sli
   const last = slice.lastPressedAt
   const ago = last === null ? null : elapsedText(last, ctx.now)
   const ringing = last !== null && ctx.now >= last && ctx.now - last < RINGING_MS
-  const title: HeroText = ringing
-    ? heroText('Ringing', 'Suona')
+  const title: HeroPhrase = ringing
+    ? heroPhrase('sensors.doorbell.title.ringing', 'Ringing')
     : ago === null
-      ? heroText('No ring yet', 'Nessun squillo')
-      : heroText(`Last ring ${ago.en}`, `Ultimo squillo ${ago.it}`)
+      ? heroPhrase('sensors.doorbell.title.ago', 'No ring yet')
+      : heroPhrase('sensors.doorbell.title.else', 'Last ring {ago}', { ago: ago })
   const count = slice.pressCountSinceStart
   return {
     // A camera that also reports motion keeps motion's words; the ring is then a fact.
@@ -251,7 +255,11 @@ const doorbellContribution = contribution('doorbell', DoorbellStatusSchema, (sli
             fact(
               'event',
               'bell-ring',
-              heroText(`${count} ring${count === 1 ? '' : 's'}`, `${count} squilli`),
+              count === 1
+                ? heroPhrase('sensors.doorbell.rings.one', '{count} ring', { count: String(count) })
+                : heroPhrase('sensors.doorbell.rings.other', '{count} rings', {
+                    count: String(count),
+                  }),
             ),
           ]
         : []),
@@ -268,77 +276,65 @@ const meterContribution = contribution('meter', MeterStatusSchema, (slice, ctx) 
   if (slice === undefined || slice.value === null) return { reading: reading('meter', 'unknown') }
   const value = number(slice.value)
   return {
-    reading: reading('meter', 'idle', false, heroText(value, value)),
+    reading: reading('meter', 'idle', false, heroValue(value)),
     facts: sinceFact(slice.lastFetchedAt === 0 ? null : slice.lastFetchedAt, ctx.now),
   }
 })
 
 // ── weather ────────────────────────────────────────────────────────────────
 
-const CONDITION_WORDS: Readonly<Record<string, HeroText>> = {
-  sunny: heroText('Sunny', 'Soleggiato'),
-  'clear-night': heroText('Clear night', 'Notte serena'),
-  cloudy: heroText('Cloudy', 'Nuvoloso'),
-  partlycloudy: heroText('Partly cloudy', 'Parzialmente nuvoloso'),
-  rainy: heroText('Rain', 'Pioggia'),
-  pouring: heroText('Heavy rain', 'Pioggia forte'),
-  snowy: heroText('Snow', 'Neve'),
-  'snowy-rainy': heroText('Sleet', 'Nevischio'),
-  fog: heroText('Fog', 'Nebbia'),
-  windy: heroText('Windy', 'Ventoso'),
-  'windy-variant': heroText('Windy', 'Ventoso'),
-  lightning: heroText('Thunderstorm', 'Temporale'),
-  'lightning-rainy': heroText('Thunderstorm', 'Temporale'),
-  hail: heroText('Hail', 'Grandine'),
-  exceptional: heroText('Exceptional', 'Eccezionale'),
+const CONDITION_WORDS: Readonly<Record<string, HeroPhrase>> = {
+  sunny: heroPhrase('sensors.conditionWords.sunny', 'Sunny'),
+  'clear-night': heroPhrase('sensors.conditionWords.clearNight', 'Clear night'),
+  cloudy: heroPhrase('sensors.conditionWords.cloudy', 'Cloudy'),
+  partlycloudy: heroPhrase('sensors.conditionWords.partlycloudy', 'Partly cloudy'),
+  rainy: heroPhrase('sensors.conditionWords.rainy', 'Rain'),
+  pouring: heroPhrase('sensors.conditionWords.pouring', 'Heavy rain'),
+  snowy: heroPhrase('sensors.conditionWords.snowy', 'Snow'),
+  'snowy-rainy': heroPhrase('sensors.conditionWords.snowyRainy', 'Sleet'),
+  fog: heroPhrase('sensors.conditionWords.fog', 'Fog'),
+  windy: heroPhrase('sensors.conditionWords.windy', 'Windy'),
+  'windy-variant': heroPhrase('sensors.conditionWords.windyVariant', 'Windy'),
+  lightning: heroPhrase('sensors.conditionWords.lightning', 'Thunderstorm'),
+  'lightning-rainy': heroPhrase('sensors.conditionWords.lightningRainy', 'Thunderstorm'),
+  hail: heroPhrase('sensors.conditionWords.hail', 'Hail'),
+  exceptional: heroPhrase('sensors.conditionWords.exceptional', 'Exceptional'),
 }
 
 const weatherContribution = contribution('weather', WeatherStatusSchema, (slice, ctx) => {
   if (slice === undefined) return { reading: reading('weather', 'unknown') }
   const { condition, temperature, humidity, pressure, windSpeed } = slice
   const celsius = temperature === null ? null : `${number(temperature)}°C`
-  const word =
-    condition === null ? null : (CONDITION_WORDS[condition] ?? heroText(condition, condition))
-  const title: HeroText | null = word ?? (celsius === null ? null : heroText(celsius, celsius))
+  const word = condition === null ? null : (CONDITION_WORDS[condition] ?? heroValue(condition))
+  const title: HeroPhrase | null = word ?? (celsius === null ? null : heroValue(celsius))
   if (title === null) return { reading: reading('weather', 'unknown') }
-  const facts: HeroFact[] = []
+  const facts: Draft<HeroFact>[] = []
   if (celsius !== null && word !== null)
-    facts.push(fact('reading', 'thermometer', heroText(celsius, celsius), 'primary'))
+    facts.push(fact('reading', 'thermometer', heroValue(celsius), 'primary'))
   if (humidity !== null)
-    facts.push(
-      fact('reading', 'droplets', heroText(`${Math.round(humidity)}%`, `${Math.round(humidity)}%`)),
-    )
-  if (windSpeed !== null)
-    facts.push(
-      fact('reading', 'wind', heroText(`${number(windSpeed)} m/s`, `${number(windSpeed)} m/s`)),
-    )
+    facts.push(fact('reading', 'droplets', heroValue(`${Math.round(humidity)}%`)))
+  if (windSpeed !== null) facts.push(fact('reading', 'wind', heroValue(`${number(windSpeed)} m/s`)))
   if (pressure !== null)
-    facts.push(
-      fact(
-        'reading',
-        'gauge',
-        heroText(`${Math.round(pressure)} hPa`, `${Math.round(pressure)} hPa`),
-      ),
-    )
+    facts.push(fact('reading', 'gauge', heroValue(`${Math.round(pressure)} hPa`)))
   facts.push(...sinceFact(slice.lastFetchedAt === 0 ? null : slice.lastFetchedAt, ctx.now))
-  const left: HeroSideTile[] = []
+  const left: Draft<HeroSideTile>[] = []
   if (humidity !== null)
     left.push({
-      label: heroText('Humidity', 'Umidità'),
-      value: heroText(`${Math.round(humidity)}%`, `${Math.round(humidity)}%`),
+      label: heroPhrase('sensors.weather.left.humidity', 'Humidity'),
+      value: heroValue(`${Math.round(humidity)}%`),
     })
   if (pressure !== null)
     left.push({
-      label: heroText('Pressure', 'Pressione'),
-      value: heroText(`${Math.round(pressure)} hPa`, `${Math.round(pressure)} hPa`),
+      label: heroPhrase('sensors.weather.left.pressure', 'Pressure'),
+      value: heroValue(`${Math.round(pressure)} hPa`),
     })
-  const right: HeroSideTile[] =
+  const right: Draft<HeroSideTile>[] =
     windSpeed === null
       ? []
       : [
           {
-            label: heroText('Wind', 'Vento'),
-            value: heroText(`${number(windSpeed)} m/s`, `${number(windSpeed)} m/s`),
+            label: heroPhrase('sensors.weather.right.label.else', 'Wind'),
+            value: heroValue(`${number(windSpeed)} m/s`),
           },
         ]
   return {
@@ -361,22 +357,21 @@ const updateContribution = contribution('update', UpdateStatusSchema, (slice) =>
   if (!pending && currentVersion === null && !inProgress)
     return { reading: reading('update', 'unknown') }
   const state: HeroState = inProgress ? 'running' : pending ? 'standby' : 'idle'
-  const title: HeroText = inProgress
-    ? heroText('Updating', 'Aggiornamento in corso')
+  const title: HeroPhrase = inProgress
+    ? heroPhrase('sensors.update.title.inProgress', 'Updating')
     : pending
-      ? heroText('Update available', 'Aggiornamento disponibile')
-      : heroText('Up to date', 'Aggiornato')
+      ? heroPhrase('sensors.update.title.pending', 'Update available')
+      : heroPhrase('sensors.update.title.else', 'Up to date')
   const versions =
     currentVersion === null
       ? pending
-        ? heroText(`${availableVersion}`, `${availableVersion}`)
+        ? heroValue(`${availableVersion}`)
         : null
       : pending
-        ? heroText(
-            `${currentVersion} → ${availableVersion}`,
-            `${currentVersion} → ${availableVersion}`,
-          )
-        : heroText(`Version ${currentVersion}`, `Versione ${currentVersion}`)
+        ? heroValue(`${currentVersion} → ${availableVersion}`)
+        : heroPhrase('sensors.update.versions.else', 'Version {currentVersion}', {
+            currentVersion: String(currentVersion),
+          })
   return {
     reading: reading('update', state, false, title),
     facts:
@@ -393,13 +388,18 @@ const imageContribution = contribution('image', ImageStatusSchema, (slice, ctx) 
   if (slice === undefined) return { reading: reading('image', 'unknown') }
   if (slice.url === null)
     return {
-      reading: reading('image', 'idle', false, heroText('No image yet', 'Nessuna immagine')),
+      reading: reading(
+        'image',
+        'idle',
+        false,
+        heroPhrase('sensors.image.reading.url', 'No image yet'),
+      ),
     }
   const ago = slice.lastUpdated === null ? null : elapsedText(slice.lastUpdated, ctx.now)
   const title =
     ago === null
-      ? heroText('Image', 'Immagine')
-      : heroText(`Updated ${ago.en}`, `Aggiornata ${ago.it}`)
+      ? heroPhrase('sensors.image.title.ago', 'Image')
+      : heroPhrase('sensors.image.title.else', 'Updated {ago}', { ago: ago })
   return {
     reading: reading('image', 'on', false, title),
     artworkUrl: slice.url,
@@ -412,13 +412,18 @@ const imageContribution = contribution('image', ImageStatusSchema, (slice, ctx) 
 const buttonContribution: HeroContribution = {
   cap: 'button',
   contribute: () => ({
-    reading: reading('button', 'idle', false, heroText('Ready', 'Pronto')),
+    reading: reading(
+      'button',
+      'idle',
+      false,
+      heroPhrase('sensors.button.contribute.reading', 'Ready'),
+    ),
     rows: [
       row('button', 'pointer', null, [
         asAction(
           action(
             'button.press',
-            heroText('Press', 'Premi'),
+            heroPhrase('sensors.button.contribute.rows', 'Press'),
             'pointer',
             'button',
             'press',
@@ -438,19 +443,19 @@ const controlContribution = contribution('control', ControlStatusSchema, (slice,
   if (slice === undefined) return { reading: reading('control', 'unknown') }
   const text = typeof slice.value === 'number' ? number(slice.value) : slice.value
   return {
-    reading: reading('control', 'on', false, heroText(text, text)),
+    reading: reading('control', 'on', false, heroValue(text)),
     facts: sinceFact(slice.lastChangedAt === 0 ? null : slice.lastChangedAt, ctx.now),
     rows: controlRows(slice),
   }
 })
 
-const CONTROL_LABEL = heroText('Value', 'Valore')
+const CONTROL_LABEL = heroPhrase('sensors.controlLabel', 'Value')
 
 /**
  * A number with known bounds is a slider, one without a number field, a choice a picker,
  * free text a text field; a date stays read-only.
  */
-function controlRows(slice: ControlStatus): HeroRow[] {
+function controlRows(slice: ControlStatus): Draft<HeroRow>[] {
   if (slice.kind === 'numeric' && typeof slice.value === 'number') {
     if (slice.min === undefined || slice.max === undefined) {
       return [
@@ -525,29 +530,15 @@ const weatherStationContribution = contribution(
       return { reading: reading('weather', 'unknown') }
     }
     const celsius = `${number(slice.temperature)}°C`
-    const facts: HeroFact[] = [
-      fact('reading', 'thermometer', heroText(celsius, celsius), 'primary'),
-    ]
+    const facts: Draft<HeroFact>[] = [fact('reading', 'thermometer', heroValue(celsius), 'primary')]
     if (slice.humidity !== null) {
-      facts.push(
-        fact(
-          'reading',
-          'droplets',
-          heroText(`${Math.round(slice.humidity)}%`, `${Math.round(slice.humidity)}%`),
-        ),
-      )
+      facts.push(fact('reading', 'droplets', heroValue(`${Math.round(slice.humidity)}%`)))
     }
     if (slice.windSpeed !== null) {
-      facts.push(
-        fact(
-          'reading',
-          'wind',
-          heroText(`${number(slice.windSpeed)} m/s`, `${number(slice.windSpeed)} m/s`),
-        ),
-      )
+      facts.push(fact('reading', 'wind', heroValue(`${number(slice.windSpeed)} m/s`)))
     }
     return {
-      reading: reading('weather', 'on', false, heroText(celsius, celsius)),
+      reading: reading('weather', 'on', false, heroValue(celsius)),
       facts,
     }
   },

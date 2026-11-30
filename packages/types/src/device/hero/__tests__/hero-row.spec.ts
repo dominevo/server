@@ -3,9 +3,10 @@ import type { MediaPlayerStatus } from '../../../capabilities/media-player.cap.j
 import { DeviceFeature, DeviceRole, DeviceType } from '../../device-type.js'
 import { HERO_ROW_MODELS_MAX, heroLayoutCapability } from '../../../capabilities/hero-layout.cap.js'
 import { buildHeroModel, type HeroModelInput } from '../build-hero-model.js'
-import { kindOf, PLUG_HEATER } from './hero-test-kit.js'
+import { kindOf, PLUG_HEATER, rowWire, wire } from './hero-test-kit.js'
+import { heroValue, type Draft } from '../hero-draft.js'
 import type { HeroModel } from '../hero-model.js'
-import { HeroRowModelSchema, projectDeviceRow, ROW_STATUS_FACTS_MAX } from '../hero-row.js'
+import { HeroRowModelSchema, ROW_STATUS_FACTS_MAX } from '../hero-row.js'
 import {
   HERO_SCENE_BY_ROLE,
   HERO_SCENE_BY_TYPE,
@@ -19,7 +20,7 @@ function build(
   caps: readonly string[],
   slices: Record<string, unknown> = {},
   extra: { features?: readonly string[]; canActuate?: boolean; role?: string | null } = {},
-): HeroModel {
+): Draft<HeroModel> {
   const input: HeroModelInput = {
     device: { id: 7, ...kindOf(type, extra.role ?? null), name: 'Dev', online: true },
     caps,
@@ -81,7 +82,7 @@ describe('scene exhaustiveness', () => {
 
 describe('the hero model names its scene, facts and tiles', () => {
   it('a media player says what it is doing and at which volume', () => {
-    const m = build(DeviceType.MediaPlayer, ['media-player'], { 'media-player': MEDIA })
+    const m = wire(build(DeviceType.MediaPlayer, ['media-player'], { 'media-player': MEDIA }))
     expect(HeroSceneSchema.parse(m.scene)).toEqual({ id: 'tv', mode: 'playing', level: 0.4 })
     expect(m.sideTiles.right[0]?.value.en).toBe('40%')
   })
@@ -92,10 +93,12 @@ describe('the hero model names its scene, facts and tiles', () => {
   })
 
   it('never more than two tiles on a side', () => {
-    const m = build(DeviceType.Sensor, ['power-meter', 'battery'], {
-      'power-meter': METER,
-      battery: BATTERY_LOW,
-    })
+    const m = wire(
+      build(DeviceType.Sensor, ['power-meter', 'battery'], {
+        'power-meter': METER,
+        battery: BATTERY_LOW,
+      }),
+    )
     expect(m.sideTiles.left.length).toBeLessThanOrEqual(2)
     expect(m.sideTiles.right.length).toBeLessThanOrEqual(2)
     expect(m.sideTiles.left.map((t) => t.label.en)).toEqual(['Energy', 'Battery'])
@@ -104,7 +107,7 @@ describe('the hero model names its scene, facts and tiles', () => {
 
 describe('projectDeviceRow', () => {
   it('climate: the scene is the airflow, no control without a bound cap', () => {
-    const row = projectDeviceRow(build(DeviceType.Climate, [], {}, { role: DeviceRole.ClimateAc }))
+    const row = rowWire(build(DeviceType.Climate, [], {}, { role: DeviceRole.ClimateAc }))
     expect(row.scene.id).toBe('ac')
     expect(row.primary).toBeNull()
     expect(row.trailing).toBeNull()
@@ -112,7 +115,7 @@ describe('projectDeviceRow', () => {
   })
 
   it('heater: the switch is the inline control, the watts trail', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(PLUG_HEATER, ['switch', 'power-meter'], {
         switch: SWITCH_ON,
         'power-meter': METER,
@@ -127,7 +130,7 @@ describe('projectDeviceRow', () => {
 
   it('a numeric-sensor reading trails the row for a fraction and for whole numbers', () => {
     for (const value of [6.9, 48, 1221]) {
-      const row = projectDeviceRow(
+      const row = rowWire(
         build(
           DeviceType.Sensor,
           ['numeric-sensor'],
@@ -141,7 +144,7 @@ describe('projectDeviceRow', () => {
   })
 
   it('washer: the phase is in the status line, the drum is the scene', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(DeviceType.Washer, ['running-state'], {
         'running-state': {
           running: true,
@@ -158,7 +161,7 @@ describe('projectDeviceRow', () => {
   })
 
   it('media player: what plays is the status line and play/pause is the control', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(
         DeviceType.MediaPlayer,
         ['media-player'],
@@ -172,20 +175,20 @@ describe('projectDeviceRow', () => {
   })
 
   it('lock: its own scene, unknown stays unknown', () => {
-    const row = projectDeviceRow(build(DeviceType.Lock, []))
+    const row = rowWire(build(DeviceType.Lock, []))
     expect(row.scene.id).toBe('lock')
     expect(row.state).toBe('unknown')
   })
 
   it('sensor: a flat battery trails in the danger tone', () => {
-    const row = projectDeviceRow(build(DeviceType.Sensor, ['battery'], { battery: BATTERY_LOW }))
+    const row = rowWire(build(DeviceType.Sensor, ['battery'], { battery: BATTERY_LOW }))
     expect(row.scene.id).toBe('sensor-sparkline')
     expect(row.trailing).toMatchObject({ id: 'battery', tone: 'danger' })
   })
 
   it('cover: the slats scene, an open door reads open on a contact sensor', () => {
-    expect(projectDeviceRow(build(DeviceType.Cover, [])).scene.id).toBe('cover')
-    const door = projectDeviceRow(
+    expect(rowWire(build(DeviceType.Cover, [])).scene.id).toBe('cover')
+    const door = rowWire(
       build(
         DeviceType.Sensor,
         ['contact'],
@@ -199,7 +202,7 @@ describe('projectDeviceRow', () => {
   })
 
   it('pet feeder: the auger, and a low consumable trails', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(DeviceType.PetFeeder, ['consumables'], {
         consumables: {
           items: [
@@ -221,7 +224,7 @@ describe('projectDeviceRow', () => {
   })
 
   it('a caller that may not act gets no inline control', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(PLUG_HEATER, ['switch'], { switch: SWITCH_ON }, { canActuate: false }),
     )
     expect(row.primary).toBeNull()
@@ -232,11 +235,11 @@ describe('projectDeviceRow', () => {
       switch: SWITCH_ON,
       'power-meter': METER,
     })
-    const row = projectDeviceRow(model)
+    const row = rowWire(model)
     expect(HeroRowModelSchema.parse(row)).toEqual(row)
-    expect(row.scene).toBe(model.scene)
-    expect(row.look).toBe(model.look)
-    expect(model.facts).toContain(row.trailing)
+    expect(row.scene).toEqual(model.scene)
+    expect(row.look).toEqual(model.look)
+    expect(wire(model).facts).toContainEqual(row.trailing)
   })
 })
 
@@ -253,7 +256,7 @@ const FOUNTAIN_SLICE = {
 
 describe('timed run on the row', () => {
   it('an armed heater keeps the power toggle and adds Stop plus the minutes left', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(PLUG_HEATER, ['switch', 'timed-run'], {
         switch: SWITCH_ON,
         'timed-run': {
@@ -270,7 +273,7 @@ describe('timed run on the row', () => {
   })
 
   it('an idle heater offers Run and does not invent a remaining time', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(PLUG_HEATER, ['switch', 'timed-run'], {
         switch: SWITCH_ON,
         'timed-run': {
@@ -287,7 +290,7 @@ describe('timed run on the row', () => {
   })
 
   it('an armed fountain uses seconds and offers Stop beside its pump', () => {
-    const row = projectDeviceRow(
+    const row = rowWire(
       build(DeviceType.PetFountain, ['pet-fountain', 'timed-run'], {
         'pet-fountain': FOUNTAIN_SLICE,
         'timed-run': {
@@ -304,7 +307,7 @@ describe('timed run on the row', () => {
   })
 
   it('a switch without the cap is unchanged', () => {
-    const row = projectDeviceRow(build(DeviceType.Switch, ['switch'], { switch: SWITCH_ON }))
+    const row = rowWire(build(DeviceType.Switch, ['switch'], { switch: SWITCH_ON }))
     expect(row.timedRun).toBeNull()
     expect(row.primary).toMatchObject({ kind: 'toggle', id: 'own-power' })
     expect(row.statusLine.map((t) => t.en)).toEqual(['On'])
@@ -326,13 +329,13 @@ describe('row selection rules', () => {
     const fact = model.facts[0] ?? {
       id: 'phase' as const,
       icon: null,
-      text: { en: 'x', it: 'x' },
+      text: heroValue('x'),
       tone: 'muted' as const,
     }
     const many = { ...model, facts: Array.from({ length: 8 }, () => fact) }
-    const row = projectDeviceRow(many)
+    const row = rowWire(many)
     expect(row.statusLine).toHaveLength(1 + ROW_STATUS_FACTS_MAX)
-    expect(row.statusLine[0]).toBe(model.title)
+    expect(row.statusLine[0]).toEqual(wire(model).title)
   })
 
   it('a gated first-row control means no inline control, never the next row', () => {
@@ -340,18 +343,18 @@ describe('row selection rules', () => {
     const first = model.rows.find((r) => r.controls.length > 0)
     expect(first).toBeDefined()
     const gated = { ...model, gated: [first?.id ?? ''] }
-    expect(projectDeviceRow(gated).primary).toBeNull()
-    expect(projectDeviceRow(gated).primaryGated).toBe(true)
+    expect(rowWire(gated).primary).toBeNull()
+    expect(rowWire(gated).primaryGated).toBe(true)
   })
 
   it('a gated own-power primary is flagged; an uncovered type is not', () => {
     const heater = build(PLUG_HEATER, ['switch'], { switch: SWITCH_ON })
-    const gated = projectDeviceRow({ ...heater, gated: ['own-power'] })
+    const gated = rowWire({ ...heater, gated: ['own-power'] })
     expect(gated.primary).toBeNull()
     expect(gated.primaryGated).toBe(true)
-    const open = projectDeviceRow(heater)
+    const open = rowWire(heater)
     expect(open.primaryGated).toBe(false)
-    const bare = projectDeviceRow(build(DeviceType.Climate, [], {}, { role: DeviceRole.ClimateAc }))
+    const bare = rowWire(build(DeviceType.Climate, [], {}, { role: DeviceRole.ClimateAc }))
     expect(bare.primary).toBeNull()
     expect(bare.primaryGated).toBe(false)
   })

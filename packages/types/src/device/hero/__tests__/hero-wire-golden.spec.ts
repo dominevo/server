@@ -1,0 +1,87 @@
+/**
+ * The hero wire is unchanged by the move of its texts to the vocab catalog (D1112).
+ *
+ * What this spec is: a golden record. `hero-wire-golden.json` holds 74 devices
+ * (every contribution file, one case per capability, the hand-moved texts
+ * and a few multi-cap devices) together with the wire model and the row model
+ * the hero pipeline produced BEFORE the move, when each text was an inline
+ * `{ en, it }` pair. They were picked from a seeded 30800-case sweep of the old
+ * pipeline; the same sweep over the new pipeline matched it byte for byte.
+ *
+ * Here the draft pipeline runs again on the same input, every Phrase is
+ * resolved through the REAL catalog loader (`frameworkCatalogLookup`, the
+ * shipped `vocab/{en,it}.json`, nothing pre-seeded), and the result must equal
+ * the record: same texts, same Italian, same keys, same shape. A catalog entry
+ * that is missing, renamed or stale reads as English and fails here.
+ */
+import * as fs from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+import { buildHeroModel, type HeroModelInput } from '../build-hero-model.js'
+import { resolveHeroModel, resolveHeroRow, type HeroLookups } from '../hero-resolve.js'
+import { projectDeviceRow } from '../hero-row.js'
+
+interface GoldenCase {
+  readonly label: string
+  readonly file: string
+  readonly input: HeroModelInput
+  readonly expected: { readonly model: unknown; readonly row: unknown }
+}
+
+const lookups: HeroLookups = (locale) => frameworkCatalogLookup(locale)
+const cases: readonly GoldenCase[] = JSON.parse(
+  fs.readFileSync(new URL('./hero-wire-golden.json', import.meta.url), 'utf8'),
+)
+
+/** Drops `undefined` members the way the JSON record does. */
+function plain(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value))
+}
+
+function texts(value: unknown, into: Set<string>): void {
+  if (Array.isArray(value)) value.forEach((v) => texts(v, into))
+  else if (typeof value === 'object' && value !== null) {
+    const o = Object.entries(value)
+    if (
+      o.length === 2 &&
+      o.every(([k, v]) => (k === 'en' || k === 'it') && typeof v === 'string')
+    ) {
+      into.add(JSON.stringify(value))
+    } else o.forEach(([, v]) => texts(v, into))
+  }
+}
+
+describe('hero wire golden record', () => {
+  it('holds at least 40 cases and covers every contribution file', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(40)
+    const files = new Set(cases.map((c) => c.file))
+    for (const f of [
+      'hero-contributions.ts',
+      'hero-contributions-access.ts',
+      'hero-contributions-actuators.ts',
+      'hero-contributions-climate.ts',
+      'hero-contributions-devices.ts',
+      'hero-contributions-groups.ts',
+      'hero-contributions-heat-pump.ts',
+      'hero-contributions-sensors.ts',
+    ]) {
+      expect(files.has(f)).toBe(true)
+    }
+  })
+
+  it('the record carries Italian that differs from English (it would fail on an English fallback)', () => {
+    const pairs = new Set<string>()
+    cases.forEach((c) => texts(c.expected, pairs))
+    const translated = [...pairs].filter((p) => {
+      const o: { en: string; it: string } = JSON.parse(p)
+      return o.en !== o.it
+    })
+    expect(translated.length).toBeGreaterThan(100)
+  })
+
+  it.each(cases.map((c) => [c.label, c] as const))('%s', (_label, c) => {
+    const draft = buildHeroModel(c.input)
+    expect(plain(resolveHeroModel(draft, lookups))).toEqual(c.expected.model)
+    expect(plain(resolveHeroRow(projectDeviceRow(draft), lookups))).toEqual(c.expected.row)
+  })
+})

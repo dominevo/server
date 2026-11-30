@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import type { ClimateControlStatus, HvacMode } from '../../../capabilities/climate-control.cap.js'
 import { DeviceFeature, DeviceRole, DeviceType } from '../../device-type.js'
 import { buildHeroModel } from '../build-hero-model.js'
+import type { Draft } from '../hero-draft.js'
 import type { HeroModel } from '../hero-model.js'
-import { projectDeviceRow } from '../hero-row.js'
+import { buildWire, rowWire, wire } from './hero-test-kit.js'
 
 /** An air conditioner: a `climate` device with role `climate-ac` (D1033). */
 const AC = 'climate+climate-ac'
+
+/** The draft each wire model came from: a row is projected from the draft. */
+const DRAFTS = new WeakMap<HeroModel, Draft<HeroModel>>()
 
 function build(
   type: string,
@@ -14,7 +18,7 @@ function build(
   slices: Record<string, unknown>,
   features: readonly string[] = [],
 ): HeroModel {
-  return buildHeroModel({
+  const draft = buildHeroModel({
     device: {
       id: 3,
       ...(type === AC
@@ -30,6 +34,9 @@ function build(
     remoteCommands: null,
     access: { canActuate: true },
   })
+  const model = wire(draft)
+  DRAFTS.set(model, draft)
+  return model
 }
 
 const AC_STATUS: ClimateControlStatus = {
@@ -53,7 +60,11 @@ const AC_STATUS: ClimateControlStatus = {
   lastFetchedAt: 1,
 }
 
-const text = (m: HeroModel): string[] => projectDeviceRow(m).statusLine.map((t) => t.en)
+const text = (m: HeroModel): string[] => {
+  const draft = DRAFTS.get(m)
+  if (draft === undefined) throw new Error('model not built by build()')
+  return rowWire(draft).statusLine.map((t) => t.en)
+}
 
 describe('climate hero', () => {
   it('heat at 22 with 22.3 measured', () => {
@@ -99,7 +110,7 @@ describe('climate hero', () => {
   })
 
   it('the integration is a chip, first among the badges', () => {
-    const m = buildHeroModel({
+    const m = buildWire({
       device: {
         id: 3,
         type: DeviceType.Climate,
@@ -291,7 +302,7 @@ describe('sensor heroes', () => {
       'pressure-sensor': 'pressure-sensor',
     }
     for (const [cap, , icon, slice, title, tone] of cases) {
-      const m = buildHeroModel({
+      const m = buildWire({
         device: {
           id: 1,
           type: DeviceType.Sensor,

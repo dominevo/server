@@ -31,7 +31,8 @@ import {
 } from './hero-state.js'
 import { HeroMeasurementSchema, HeroMeasurementsSchema } from './hero-measurement.js'
 import { HeroSceneSchema } from './hero-scene.js'
-import { HeroTextSchema, heroText, type HeroText } from './hero-text.js'
+import { HeroTextSchema, type HeroText } from './hero-text.js'
+import { heroPhrase, type HeroPhrase } from './hero-draft.js'
 
 /** The rows a layout may carry. Each is built from the caps the device is bound to. */
 export const HERO_ROW_IDS = [
@@ -81,45 +82,45 @@ export type HeroRowId = z.infer<typeof HeroRowIdSchema>
  * The label a row carries at its left ("Phase | value | action"), per row id: the
  * vocabulary of layout A, so no client names a row itself.
  */
-export const HERO_ROW_LABELS: Readonly<Record<HeroRowId, HeroText>> = {
-  progress: heroText('Progress', 'Avanzamento'),
-  'run-for': heroText('Run for', 'Avvia per'),
-  cycle: heroText('Cycle', 'Ciclo'),
-  program: heroText('Program', 'Programma'),
-  'appliance-power': heroText('Appliance', 'Elettrodomestico'),
-  'now-playing': heroText('Now playing', 'In riproduzione'),
-  playback: heroText('Playback', 'Riproduzione'),
-  volume: heroText('Volume', 'Volume'),
-  source: heroText('Source', 'Sorgente'),
-  contact: heroText('Door', 'Porta'),
-  'motion-trigger': heroText('Motion', 'Movimento'),
-  lock: heroText('Lock', 'Serratura'),
-  alarm: heroText('Alarm', 'Allarme'),
-  fan: heroText('Fan', 'Ventola'),
-  vacuum: heroText('Cleaning', 'Pulizia'),
-  'vacuum-suction': heroText('Suction', 'Aspirazione'),
-  mower: heroText('Mowing', 'Taglio'),
-  feeder: heroText('Feed now', 'Eroga ora'),
-  fountain: heroText('Pump', 'Pompa'),
-  'pump-cycle': heroText('Pump cycle', 'Ciclo pompa'),
-  automation: heroText('Automation', 'Automazione'),
-  script: heroText('Script', 'Script'),
-  'do-not-disturb': heroText('Do not disturb', 'Non disturbare'),
-  brightness: heroText('Brightness', 'Luminosità'),
-  color: heroText('Colour', 'Colore'),
-  cover: heroText('Position', 'Posizione'),
-  valve: heroText('Valve', 'Valvola'),
-  humidifier: heroText('Humidifier', 'Umidificatore'),
-  update: heroText('Firmware', 'Firmware'),
-  button: heroText('Action', 'Azione'),
-  'climate-mode': heroText('Mode', 'Modalità'),
-  'climate-fan': heroText('Fan', 'Ventola'),
-  setpoint: heroText('Setpoint', 'Temperatura'),
-  channel: heroText('Channel', 'Canale'),
-  control: heroText('Control', 'Controllo'),
-  circuit: heroText('Circuit', 'Circuito'),
-  'heat-pump-power': heroText('Power', 'Potenza'),
-  'system-mode': heroText('Mode', 'Modalità'),
+export const HERO_ROW_LABELS: Readonly<Record<HeroRowId, HeroPhrase>> = {
+  progress: heroPhrase('model.heroRowLabels.progress', 'Progress'),
+  'run-for': heroPhrase('model.heroRowLabels.runFor', 'Run for'),
+  cycle: heroPhrase('model.heroRowLabels.cycle', 'Cycle'),
+  program: heroPhrase('model.heroRowLabels.program', 'Program'),
+  'appliance-power': heroPhrase('model.heroRowLabels.appliancePower', 'Appliance'),
+  'now-playing': heroPhrase('model.heroRowLabels.nowPlaying', 'Now playing'),
+  playback: heroPhrase('model.heroRowLabels.playback', 'Playback'),
+  volume: heroPhrase('model.heroRowLabels.volume', 'Volume'),
+  source: heroPhrase('model.heroRowLabels.source', 'Source'),
+  contact: heroPhrase('model.heroRowLabels.contact', 'Door'),
+  'motion-trigger': heroPhrase('model.heroRowLabels.motionTrigger', 'Motion'),
+  lock: heroPhrase('model.heroRowLabels.lock', 'Lock'),
+  alarm: heroPhrase('model.heroRowLabels.alarm', 'Alarm'),
+  fan: heroPhrase('model.heroRowLabels.fan', 'Fan'),
+  vacuum: heroPhrase('model.heroRowLabels.vacuum', 'Cleaning'),
+  'vacuum-suction': heroPhrase('model.heroRowLabels.vacuumSuction', 'Suction'),
+  mower: heroPhrase('model.heroRowLabels.mower', 'Mowing'),
+  feeder: heroPhrase('model.heroRowLabels.feeder', 'Feed now'),
+  fountain: heroPhrase('model.heroRowLabels.fountain', 'Pump'),
+  'pump-cycle': heroPhrase('model.heroRowLabels.pumpCycle', 'Pump cycle'),
+  automation: heroPhrase('model.heroRowLabels.automation', 'Automation'),
+  script: heroPhrase('model.heroRowLabels.script', 'Script'),
+  'do-not-disturb': heroPhrase('model.heroRowLabels.doNotDisturb', 'Do not disturb'),
+  brightness: heroPhrase('model.heroRowLabels.brightness', 'Brightness'),
+  color: heroPhrase('model.heroRowLabels.color', 'Colour'),
+  cover: heroPhrase('model.heroRowLabels.cover', 'Position'),
+  valve: heroPhrase('model.heroRowLabels.valve', 'Valve'),
+  humidifier: heroPhrase('model.heroRowLabels.humidifier', 'Humidifier'),
+  update: heroPhrase('model.heroRowLabels.update', 'Firmware'),
+  button: heroPhrase('model.heroRowLabels.button', 'Action'),
+  'climate-mode': heroPhrase('model.heroRowLabels.climateMode', 'Mode'),
+  'climate-fan': heroPhrase('model.heroRowLabels.climateFan', 'Fan'),
+  setpoint: heroPhrase('model.heroRowLabels.setpoint', 'Setpoint'),
+  channel: heroPhrase('model.heroRowLabels.channel', 'Channel'),
+  control: heroPhrase('model.heroRowLabels.control', 'Control'),
+  circuit: heroPhrase('model.heroRowLabels.circuit', 'Circuit'),
+  'heat-pump-power': heroPhrase('model.heroRowLabels.heatPumpPower', 'Power'),
+  'system-mode': heroPhrase('model.heroRowLabels.systemMode', 'Mode'),
 }
 
 /** Argument values an action carries; the device id is added by the renderer. */

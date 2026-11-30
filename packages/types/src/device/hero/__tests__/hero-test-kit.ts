@@ -1,6 +1,16 @@
 import { DeviceRole, DeviceType } from '../../device-type.js'
-import { buildHeroModel } from '../build-hero-model.js'
+import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+import { buildHeroModel, type HeroModelInput } from '../build-hero-model.js'
+import type { Draft } from '../hero-draft.js'
 import type { HeroAction, HeroControl, HeroModel, HeroRow } from '../hero-model.js'
+import type { HeroMeasurement } from '../hero-measurement.js'
+import {
+  resolveHeroMeasurement,
+  resolveHeroModel,
+  resolveHeroRow,
+  type HeroLookups,
+} from '../hero-resolve.js'
+import { projectDeviceRow, type HeroRowModel } from '../hero-row.js'
 
 export const NOW = 1_700_000_000_000
 
@@ -22,13 +32,30 @@ export function kindOf(type: string, role: string | null): FixtureKind {
     : { type, role }
 }
 
-export function build(
+/** The catalogs the way the hub reads them: the package's own files, every language. */
+export const LOOKUPS: HeroLookups = (locale) => frameworkCatalogLookup(locale)
+
+/** The wire model of a draft (what the viewer receives). */
+export const wire = (draft: Draft<HeroModel>): HeroModel => resolveHeroModel(draft, LOOKUPS)
+
+/** The wire reading of a draft measurement. */
+export const measurementWire = (draft: Draft<HeroMeasurement>): HeroMeasurement =>
+  resolveHeroMeasurement(draft, LOOKUPS)
+
+/** The wire row projected from a draft model. */
+export const rowWire = (draft: Draft<HeroModel>): HeroRowModel =>
+  resolveHeroRow(projectDeviceRow(draft), LOOKUPS)
+
+/** `buildHeroModel`, resolved to the wire model. */
+export const buildWire = (input: HeroModelInput): HeroModel => wire(buildHeroModel(input))
+
+export function buildDraft(
   type: string,
   caps: readonly string[],
   slices: Record<string, unknown> = {},
   features: readonly string[] = [],
   online = true,
-): HeroModel {
+): Draft<HeroModel> {
   return buildHeroModel({
     device: { id: 7, ...kindOf(type, null), name: 'Dev', online },
     caps,
@@ -38,6 +65,16 @@ export function build(
     remoteCommands: null,
     access: { canActuate: true },
   })
+}
+
+export function build(
+  type: string,
+  caps: readonly string[],
+  slices: Record<string, unknown> = {},
+  features: readonly string[] = [],
+  online = true,
+): HeroModel {
+  return wire(buildDraft(type, caps, slices, features, online))
 }
 
 export function rowOf(m: HeroModel, id: HeroRow['id']): HeroRow {

@@ -1,4 +1,13 @@
-import { buildHeroModel, DeviceFeature, type HeroModel } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
+import {
+  buildHeroModel,
+  DeviceFeature,
+  resolveHeroModel,
+  resolveHeroMeasurement,
+  type Draft,
+  type HeroMeasurement,
+  type HeroModel,
+} from '@dominevo/types'
 
 import type { HeroLabels } from '../hero-labels'
 
@@ -24,8 +33,16 @@ export const TEST_LABELS: HeroLabels = {
       'Whether the power source feeding this device is on. Your session cannot change it.',
   },
   confirm: {
-    'off-while-running': { title: 'Turn off while running?', message: 'm', confirm: 'Turn off' },
-    unlock: { title: 'Unlock?', message: 'The lock will open.', confirm: 'Unlock' },
+    'off-while-running': {
+      title: 'Turn off while running?',
+      message: 'm',
+      confirm: 'Turn off',
+    },
+    unlock: {
+      title: 'Unlock?',
+      message: 'The lock will open.',
+      confirm: 'Unlock',
+    },
     install: { title: 'Install the update?', message: 'm', confirm: 'Install' },
     press: { title: 'Run it now?', message: 'm', confirm: 'Run' },
   },
@@ -39,15 +56,23 @@ export function buildModel(
   features: readonly string[] = [],
   role: string | null = null,
 ): HeroModel {
-  return buildHeroModel({
-    device: { id: 7, type, role, name: 'Device', online: true },
-    caps,
-    features,
-    slices,
-    now: NOW,
-    remoteCommands: null,
-    access: { canActuate },
-  })
+  return resolveHeroModel(
+    buildHeroModel({
+      device: { id: 7, type, role, name: 'Device', online: true },
+      caps,
+      features,
+      slices,
+      now: NOW,
+      remoteCommands: null,
+      access: { canActuate },
+    }),
+    (locale) => frameworkCatalogLookup(locale),
+  )
+}
+
+/** The wire reading of a measurement draft, texts read from the shipped catalogs. */
+export function wireMeasurement(draft: Draft<HeroMeasurement>): HeroMeasurement {
+  return resolveHeroMeasurement(draft, (locale) => frameworkCatalogLookup(locale))
 }
 
 export const WASHER_SLICES: Record<string, unknown> = {

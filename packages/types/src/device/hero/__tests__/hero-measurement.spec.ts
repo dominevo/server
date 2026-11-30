@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../../device-type.js'
-import { buildHeroModel } from '../build-hero-model.js'
+import { buildWire as buildHeroModel } from './hero-test-kit.js'
 import { emptyMeasurement } from '../hero-measurement.js'
-import { projectDeviceRow } from '../hero-row.js'
-import { build, NOW, rowOf } from './hero-test-kit.js'
+import { build, buildDraft, measurementWire, NOW, rowOf, rowWire, wire } from './hero-test-kit.js'
 
 const MIN = 60_000
 
@@ -140,12 +139,15 @@ describe('a simple sensor is drawn as its ONE measurement', () => {
         lastFetchedAt: NOW - 3_600_000,
       },
     }
-    const offline = build(DeviceType.Sensor, ['temperature-sensor'], slices, [], false)
-    expect(offline.measurement).toEqual(emptyMeasurement('temperature'))
+    const offlineDraft = buildDraft(DeviceType.Sensor, ['temperature-sensor'], slices, [], false)
+    const offline = wire(offlineDraft)
+    expect(offline.measurement).toEqual(measurementWire(emptyMeasurement('temperature')))
     expect(offline.measurement?.reading).toBeNull()
     expect(offline.measurement?.value.en).toBe('—')
     // The row carries the same empty reading.
-    expect(projectDeviceRow(offline).measurement).toEqual(emptyMeasurement('temperature'))
+    expect(rowWire(offlineDraft).measurement).toEqual(
+      measurementWire(emptyMeasurement('temperature')),
+    )
     // Online, the same slice is the live reading.
     expect(build(DeviceType.Sensor, ['temperature-sensor'], slices).measurement?.value.en).toBe(
       '17.4',
@@ -211,10 +213,10 @@ describe('a simple sensor is drawn as its ONE measurement', () => {
   })
 
   it('the row carries the same measurement', () => {
-    const m = build(DeviceType.Sensor, ['temperature-sensor'], {
+    const draft = buildDraft(DeviceType.Sensor, ['temperature-sensor'], {
       'temperature-sensor': { temperature: 6.9, lastFetchedAt: NOW },
     })
-    expect(projectDeviceRow(m).measurement).toEqual(m.measurement)
+    expect(rowWire(draft).measurement).toEqual(wire(draft).measurement)
   })
 })
 
@@ -259,7 +261,11 @@ describe('a control device edits what the row edits today', () => {
   })
 
   it('the row promotes the number field and the text field as its primary', () => {
-    expect(projectDeviceRow(control({ kind: 'numeric', value: 2.5 })).primary?.kind).toBe('number')
-    expect(projectDeviceRow(control({ kind: 'text', value: 'x' })).primary?.kind).toBe('text')
+    const draftOf = (slice: Record<string, unknown>) =>
+      buildDraft(DeviceType.Control, ['control'], {
+        control: { options: [], lastChangedAt: 0, ...slice },
+      })
+    expect(rowWire(draftOf({ kind: 'numeric', value: 2.5 })).primary?.kind).toBe('number')
+    expect(rowWire(draftOf({ kind: 'text', value: 'x' })).primary?.kind).toBe('text')
   })
 })

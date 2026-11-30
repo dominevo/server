@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../../device-type.js'
-import { buildHeroModel } from '../build-hero-model.js'
+import { buildWire as buildHeroModel } from './hero-test-kit.js'
 import type { ReadingQuantity } from '../../../units/quantity.js'
 
 function numeric(value: number, quantity?: ReadingQuantity | null) {

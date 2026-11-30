@@ -6,7 +6,7 @@ import {
   type HeatPumpStatus,
 } from '../../../capabilities/heat-pump-status.cap.js'
 import { DeviceType } from '../../device-type.js'
-import { buildHeroModel } from '../build-hero-model.js'
+import { buildWire as buildHeroModel } from './hero-test-kit.js'
 import type { HeroControl, HeroModel, HeroRow } from '../hero-model.js'
 
 function build(slice: HeatPumpStatus | undefined): HeroModel {

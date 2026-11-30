@@ -52,7 +52,6 @@ import type {
   HeroSideTile,
 } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
-import { NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
 import { ACCESS_FAMILY_CONTRIBUTIONS } from './hero-contributions-access.js'
 import { DEVICES_FAMILY_CONTRIBUTIONS } from './hero-contributions-devices.js'
 import { ACTUATORS_FAMILY_CONTRIBUTIONS } from './hero-contributions-actuators.js'
@@ -65,18 +64,25 @@ import {
   projectedPositionMs,
   type MediaPlayerView,
 } from './media-player-view.js'
+import {
+  type Draft,
+  type HeroPhrase,
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+} from './hero-draft.js'
 
-function minutesLeft(seconds: number): HeroText {
+function minutesLeft(seconds: number): HeroPhrase {
   const m = Math.ceil(seconds / 60)
-  return heroText(`${m} min left`, `${m} min rimanenti`)
+  return heroPhrase('core.minutesLeft', '{m} min left', { m: String(m) })
 }
 
 /** A time left as a tile reads it: "38 min", "1 h 12". */
-function durationText(seconds: number): HeroText {
+function durationText(seconds: number): HeroPhrase {
   const m = Math.ceil(seconds / 60)
-  if (m < 60) return heroText(`${m} min`, `${m} min`)
+  if (m < 60) return heroValue(`${m} min`)
   const text = `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
-  return heroText(text, text)
+  return heroValue(text)
 }
 
 // ── switch ─────────────────────────────────────────────────────────────────
@@ -94,7 +100,7 @@ const switchContribution = contribution('switch', SwitchStatusSchema, (slice, ct
       assumed: false,
       turnOn: action(
         'own-power.on',
-        heroText('Turn on', 'Accendi'),
+        heroPhrase('core.switch.ownPower.turnOn', 'Turn on'),
         'power',
         'switch',
         'setState',
@@ -104,7 +110,7 @@ const switchContribution = contribution('switch', SwitchStatusSchema, (slice, ct
       ),
       turnOff: action(
         'own-power.off',
-        heroText('Turn off', 'Spegni'),
+        heroPhrase('core.switch.ownPower.turnOff', 'Turn off'),
         'power-off',
         'switch',
         'setState',
@@ -122,17 +128,17 @@ const runningStateContribution = contribution(
   (slice, ctx) => {
     const running = slice?.running ?? null
     const phase = slice?.phase ?? null
-    const detail: HeroDetail[] = []
+    const detail: Draft<HeroDetail>[] = []
     if (slice?.since != null) {
       detail.push({
-        label: heroText('Since', 'Da'),
+        label: heroPhrase('core.runningState.tiles.left.since', 'Since'),
         value: slice.since,
         unit: 'ms-epoch',
       })
     }
     if (phase !== null)
       detail.push({
-        label: heroText('Phase', 'Fase'),
+        label: heroPhrase('core.runningState.tiles.left.phase', 'Phase'),
         value: phase,
         unit: null,
       })
@@ -153,7 +159,7 @@ const runningStateContribution = contribution(
       },
       ...(phase !== null && running === true
         ? {
-            facts: [fact('phase', 'activity', heroText(phase, phase), 'primary')],
+            facts: [fact('phase', 'activity', heroValue(phase), 'primary')],
           }
         : {}),
       ...(running === true && (phase !== null || slice?.since != null)
@@ -164,8 +170,8 @@ const runningStateContribution = contribution(
                 : {
                     left: [
                       {
-                        label: heroText('Phase', 'Fase'),
-                        value: heroText(phase, phase),
+                        label: heroPhrase('core.runningState.tiles.left.label.running', 'Phase'),
+                        value: heroValue(phase),
                       },
                     ],
                   }),
@@ -174,8 +180,8 @@ const runningStateContribution = contribution(
                 : {
                     right: [
                       {
-                        label: heroText('Started', 'Avviata'),
-                        value: elapsedText(slice.since, ctx.now) ?? heroText('', ''),
+                        label: heroPhrase('core.runningState.tiles.right.label.running', 'Started'),
+                        value: elapsedText(slice.since, ctx.now) ?? heroValue(''),
                       },
                     ],
                   }),
@@ -194,49 +200,56 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
     // as delivered, and it is not the device's own draw so it feeds no consumption slot.
     if (slice?.deliveredPower === undefined) return { measurement: emptyMeasurement('power') }
     const delivered = Math.round(slice.deliveredPower)
-    const deliveredText = heroText(`${delivered} W`, `${delivered} W`)
+    const deliveredText = heroValue(`${delivered} W`)
     return measured(
       {
         facts: [
           fact(
             'power',
             'zap',
-            heroText(`Delivered ${delivered} W`, `Erogata ${delivered} W`),
+            heroPhrase('core.powerMeter.facts.delivered', 'Delivered {delivered} W', {
+              delivered: String(delivered),
+            }),
             delivered > 0 ? 'primary' : 'muted',
           ),
         ],
         tilesFallback: true,
         tiles: {
-          right: [{ label: heroText('Delivered', 'Erogata'), value: deliveredText }],
+          right: [
+            {
+              label: heroPhrase('core.powerMeter.tiles.right.delivered', 'Delivered'),
+              value: deliveredText,
+            },
+          ],
         },
       },
       powerMeasurement(slice.deliveredPower, slice.lastFetchedAt),
     )
   }
-  const detail: HeroDetail[] = []
+  const detail: Draft<HeroDetail>[] = []
   if (slice.energy !== undefined) {
     detail.push({
-      label: heroText('Energy', 'Energia'),
+      label: heroPhrase('core.powerMeter.tiles.left.energy', 'Energy'),
       value: slice.energy,
       unit: 'kWh',
     })
   }
   if (slice.voltage !== undefined) {
     detail.push({
-      label: heroText('Voltage', 'Tensione'),
+      label: heroPhrase('core.powerMeter.tiles.left.voltage', 'Voltage'),
       value: slice.voltage,
       unit: 'V',
     })
   }
   if (slice.current !== undefined) {
     detail.push({
-      label: heroText('Current', 'Corrente'),
+      label: heroPhrase('core.powerMeter.tiles.left.current', 'Current'),
       value: slice.current,
       unit: 'A',
     })
   }
   const watts = Math.round(slice.power)
-  const text = heroText(`${watts} W`, `${watts} W`)
+  const text = heroValue(`${watts} W`)
   return measured(
     {
       consumption: {
@@ -246,14 +259,14 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
       facts: [fact('power', 'zap', text, watts > 0 ? 'primary' : 'muted')],
       tilesFallback: true,
       tiles: {
-        right: [{ label: heroText('Power', 'Potenza'), value: text }],
+        right: [{ label: heroPhrase('core.powerMeter.tiles.right.label', 'Power'), value: text }],
         ...(slice.energy === undefined
           ? {}
           : {
               left: [
                 {
-                  label: heroText('Energy', 'Energia'),
-                  value: heroText(`${slice.energy} kWh`, `${slice.energy} kWh`),
+                  label: heroPhrase('core.powerMeter.tiles.left.label.else', 'Energy'),
+                  value: heroValue(`${slice.energy} kWh`),
                 },
               ],
             }),
@@ -265,7 +278,7 @@ const powerMeterContribution = contribution('power-meter', PowerMeterStatusSchem
 
 // ── battery / network-link ─────────────────────────────────────────────────
 
-function batteryTone(level: number | null): HeroBadge['tone'] {
+function batteryTone(level: number | null): Draft<HeroBadge>['tone'] {
   if (level === null) return 'muted'
   if (level <= 20) return 'danger'
   return level <= 40 ? 'warning' : 'success'
@@ -273,15 +286,15 @@ function batteryTone(level: number | null): HeroBadge['tone'] {
 
 const batteryContribution = contribution('battery', BatteryStatusSchema, (slice) => {
   const level = slice?.level ?? null
-  const badge: HeroBadge = {
+  const badge: Draft<HeroBadge> = {
     id: 'battery',
     icon: 'battery',
     tone: batteryTone(level),
     value: level,
     label:
       level === null
-        ? heroText('Battery', 'Batteria')
-        : heroText(`Battery ${level}%`, `Batteria ${level}%`),
+        ? heroPhrase('core.battery.badge.label.level', 'Battery')
+        : heroPhrase('core.battery.badge.label.else', 'Battery {level}%', { level: String(level) }),
   }
   return {
     badges: [badge],
@@ -293,8 +306,8 @@ const batteryContribution = contribution('battery', BatteryStatusSchema, (slice)
           tiles: {
             left: [
               {
-                label: heroText('Battery', 'Batteria'),
-                value: heroText(`${level}%`, `${level}%`),
+                label: heroPhrase('core.battery.tiles.left.label.else', 'Battery'),
+                value: heroValue(`${level}%`),
                 tone: badge.tone,
               },
             ],
@@ -306,14 +319,14 @@ const batteryContribution = contribution('battery', BatteryStatusSchema, (slice)
 const networkLinkContribution = contribution('network-link', NetworkLinkStatusSchema, (slice) => {
   const signal = slice?.signal ?? null
   const known = slice !== undefined && slice.type !== 'unknown'
-  const badge: HeroBadge = {
+  const badge: Draft<HeroBadge> = {
     id: 'network-link',
     icon: 'wifi',
     tone: !known ? 'muted' : signal !== null && signal < 30 ? 'warning' : 'success',
     value: signal,
     label: known
-      ? heroText(slice.type, slice.type)
-      : heroText('Link unknown', 'Collegamento sconosciuto'),
+      ? heroValue(slice.type)
+      : heroPhrase('core.networkLink.badge.label.else', 'Link unknown'),
   }
   return {
     badges: [badge],
@@ -324,15 +337,15 @@ const networkLinkContribution = contribution('network-link', NetworkLinkStatusSc
 // ── contact / motion-trigger ───────────────────────────────────────────────
 
 const contactContribution = contribution('contact', ContactStatusSchema, (slice) => {
-  const row: HeroRow = {
+  const row: Draft<HeroRow> = {
     id: 'contact',
     icon: slice?.entryOpen === true ? 'door-open' : 'door-closed',
     status:
       slice === undefined
-        ? NOT_REPORTED
+        ? NOT_REPORTED_PHRASE
         : slice.entryOpen
-          ? heroText('Open', 'Aperto')
-          : heroText('Closed', 'Chiuso'),
+          ? heroPhrase('core.contact.row.status.entryOpen', 'Open')
+          : heroPhrase('core.contact.row.status.else', 'Closed'),
     controls: [],
   }
   return measured(
@@ -353,14 +366,14 @@ const motionTriggerContribution = contribution(
   MotionTriggerStatusSchema,
   (slice) => {
     const on = slice?.enabled ?? null
-    const toggle: HeroControl = {
+    const toggle: Draft<HeroControl> = {
       kind: 'toggle',
       id: 'motion-trigger.toggle',
-      label: heroText('Follow motion', 'Segui il movimento'),
+      label: heroPhrase('core.motionTrigger.toggle.label', 'Follow motion'),
       on,
       turnOn: action(
         'motion-trigger.on',
-        heroText('Enable', 'Attiva'),
+        heroPhrase('core.motionTrigger.toggle.turnOn', 'Enable'),
         'activity',
         'motion-trigger',
         'setMotionTrigger',
@@ -368,7 +381,7 @@ const motionTriggerContribution = contribution(
       ),
       turnOff: action(
         'motion-trigger.off',
-        heroText('Disable', 'Disattiva'),
+        heroPhrase('core.motionTrigger.toggle.turnOff', 'Disable'),
         'activity',
         'motion-trigger',
         'setMotionTrigger',
@@ -382,10 +395,10 @@ const motionTriggerContribution = contribution(
           icon: 'activity',
           status:
             on === null
-              ? NOT_REPORTED
+              ? NOT_REPORTED_PHRASE
               : on
-                ? heroText('Follows motion', 'Segue il movimento')
-                : heroText('Ignores motion', 'Ignora il movimento'),
+                ? heroPhrase('core.motionTrigger.rows.status.on', 'Follows motion')
+                : heroPhrase('core.motionTrigger.rows.status.else', 'Ignores motion'),
           controls: [toggle],
         },
       ],
@@ -396,14 +409,17 @@ const motionTriggerContribution = contribution(
 // ── timed-run ──────────────────────────────────────────────────────────────
 
 /** The armed run's length: "Timer 25 min". */
-function timerTile(quickRun: { readonly duration: number; readonly unit: string }): HeroSideTile {
+function timerTile(quickRun: {
+  readonly duration: number
+  readonly unit: string
+}): Draft<HeroSideTile> {
   const text = `${quickRun.duration} ${quickRun.unit}`
-  return { label: heroText('Timer', 'Timer'), value: heroText(text, text) }
+  return { label: heroPhrase('core.timerTile.label', 'Timer'), value: heroValue(text) }
 }
 
-function remainingWords(amount: number, unit: TimedRunUnit): HeroText {
+function remainingWords(amount: number, unit: TimedRunUnit): HeroPhrase {
   const word = unit === 'min' ? 'min' : 's'
-  return heroText(`${amount} ${word}`, `${amount} ${word}`)
+  return heroValue(`${amount} ${word}`)
 }
 
 const timedRunContribution = contribution('timed-run', TimedRunStatusSchema, (slice, ctx) => {
@@ -416,21 +432,21 @@ const timedRunContribution = contribution('timed-run', TimedRunStatusSchema, (sl
     duration: quickRun.duration,
     unit: quickRun.unit,
   }
-  const label = heroText(
-    `Run ${quickRun.duration} ${quickRun.unit}`,
-    `Avvia ${quickRun.duration} ${quickRun.unit}`,
-  )
+  const label = heroPhrase('core.timedRun.label', 'Run {duration} {unit}', {
+    duration: String(quickRun.duration),
+    unit: String(quickRun.unit),
+  })
   const run = action('timed-run.run', label, 'timer', 'timed-run', 'runFor', runArgs, 'primary')
   const cancel = action(
     'timed-run.cancel',
-    heroText('Stop', 'Ferma'),
+    heroPhrase('core.timedRun.cancel', 'Stop'),
     'timer-off',
     'timed-run',
     'cancel',
   )
   const restart = action(
     'timed-run.restart',
-    heroText('Restart', 'Riavvia'),
+    heroPhrase('core.timedRun.restart', 'Restart'),
     'rotate-cw',
     'timed-run',
     'runFor',
@@ -439,16 +455,16 @@ const timedRunContribution = contribution('timed-run', TimedRunStatusSchema, (sl
   const remaining =
     activeUntil === null ? null : timedRunRemaining(activeUntil, ctx.now, quickRun.unit)
   const words = remaining === null ? null : remainingWords(remaining, quickRun.unit)
-  const row: HeroRow = {
+  const row: Draft<HeroRow> = {
     id: 'run-for',
     icon: 'timer',
     status:
       words === null
-        ? heroText(
-            `Run for ${quickRun.duration} ${quickRun.unit}`,
-            `Avvia per ${quickRun.duration} ${quickRun.unit}`,
-          )
-        : heroText(`Stops in ${words.en}`, `Si ferma tra ${words.it}`),
+        ? heroPhrase('core.timedRun.row.status.words', 'Run for {duration} {unit}', {
+            duration: String(quickRun.duration),
+            unit: String(quickRun.unit),
+          })
+        : heroPhrase('core.timedRun.row.status.else', 'Stops in {words}', { words: words }),
     controls: activeUntil === null ? [asAction(run)] : [asAction(cancel), asAction(restart)],
   }
   const armed = activeUntil === null ? {} : { right: [timerTile(quickRun)] }
@@ -476,7 +492,7 @@ const powerSourceContribution = contribution(
         powerOn: settable
           ? action(
               'power-supply.on',
-              heroText('Power on', 'Alimenta'),
+              heroPhrase('core.powerSource.powerSupply.powerOn.settable', 'Power on'),
               'plug',
               'power-source',
               'powerOn',
@@ -485,7 +501,7 @@ const powerSourceContribution = contribution(
         powerOff: settable
           ? action(
               'power-supply.off',
-              heroText('Power off', 'Togli alimentazione'),
+              heroPhrase('core.powerSource.powerSupply.powerOff.settable', 'Power off'),
               'plug-zap',
               'power-source',
               'powerOff',
@@ -496,7 +512,7 @@ const powerSourceContribution = contribution(
           : null,
         restart: action(
           'power-supply.restart',
-          heroText('Restart', 'Riavvia'),
+          heroPhrase('core.powerSource.powerSupply.restart', 'Restart'),
           'rotate-cw',
           'power-source',
           'forceRestart',
@@ -519,7 +535,7 @@ const remoteContribution: HeroContribution = {
             commands: ctx.remoteCommands,
             open: action(
               REMOTE_OPEN_ACTION_ID,
-              heroText('Remote', 'Telecomando'),
+              heroPhrase('core.remote.contribute.remote.open.else', 'Remote'),
               'gamepad-2',
               'remote',
               'open',
@@ -548,7 +564,9 @@ const consumablesContribution = contribution('consumables', ConsumablesStatusSch
             fact(
               'consumables',
               null,
-              heroText(`${attention} to check`, `${attention} da controllare`),
+              heroPhrase('core.consumables.facts.else', '{attention} to check', {
+                attention: String(attention),
+              }),
               'warning',
             ),
           ],
@@ -558,45 +576,52 @@ const consumablesContribution = contribution('consumables', ConsumablesStatusSch
 
 // ── dishwasher ─────────────────────────────────────────────────────────────
 
-const pct = (n: number): HeroText => heroText(`${Math.round(n)}%`, `${Math.round(n)}%`)
+const pct = (n: number): HeroPhrase => heroValue(`${Math.round(n)}%`)
 
 const dishCycle = (
   id: string,
-  en: string,
-  it: string,
+  label: HeroPhrase,
   icon: VocabIcon,
   method: string,
   emphasis: 'primary' | 'normal' = 'normal',
-): HeroControl =>
-  asAction(action(`cycle.${id}`, heroText(en, it), icon, 'dishwasher', method, {}, emphasis))
+): Draft<HeroControl> =>
+  asAction(action(`cycle.${id}`, label, icon, 'dishwasher', method, {}, emphasis))
 
 /** Pause / resume / stop, per what the appliance is doing; nothing while it is not running. */
-function dishwasherCycleControls(state: DishwasherStatus['state'] | undefined): HeroControl[] {
+function dishwasherCycleControls(
+  state: DishwasherStatus['state'] | undefined,
+): Draft<HeroControl>[] {
   if (state === 'running') {
     return [
-      dishCycle('pause', 'Pause', 'Pausa', 'pause', 'pause'),
-      dishCycle('stop', 'Stop', 'Stop', 'square', 'stop'),
+      dishCycle('pause', heroPhrase('core.dishwasher.cycle.pause', 'Pause'), 'pause', 'pause'),
+      dishCycle('stop', heroPhrase('core.dishwasher.cycle.stop', 'Stop'), 'square', 'stop'),
     ]
   }
   if (state === 'paused') {
     return [
-      dishCycle('resume', 'Resume', 'Riprendi', 'play', 'resume', 'primary'),
-      dishCycle('stop', 'Stop', 'Stop', 'square', 'stop'),
+      dishCycle(
+        'resume',
+        heroPhrase('core.dishwasher.cycle.resume', 'Resume'),
+        'play',
+        'resume',
+        'primary',
+      ),
+      dishCycle('stop', heroPhrase('core.dishwasher.cycle.stop', 'Stop'), 'square', 'stop'),
     ]
   }
   return []
 }
 
-const OPERATION_WORDS: Readonly<Record<string, HeroText>> = {
-  Run: heroText('Running', 'In corso'),
-  Pause: heroText('Paused', 'In pausa'),
-  Finished: heroText('Finished', 'Finito'),
-  Ready: heroText('Ready', 'Pronta'),
-  Inactive: heroText('Idle', 'Inattiva'),
-  DelayedStart: heroText('Delayed start', 'Avvio ritardato'),
-  ActionRequired: heroText('Action needed', 'Serve un intervento'),
-  Error: heroText('Error', 'Errore'),
-  Aborting: heroText('Stopping', 'Arresto'),
+const OPERATION_WORDS: Readonly<Record<string, HeroPhrase>> = {
+  Run: heroPhrase('core.operationWords.run', 'Running'),
+  Pause: heroPhrase('core.operationWords.pause', 'Paused'),
+  Finished: heroPhrase('core.operationWords.finished', 'Finished'),
+  Ready: heroPhrase('core.operationWords.ready', 'Ready'),
+  Inactive: heroPhrase('core.operationWords.inactive', 'Idle'),
+  DelayedStart: heroPhrase('core.operationWords.delayedStart', 'Delayed start'),
+  ActionRequired: heroPhrase('core.operationWords.actionRequired', 'Action needed'),
+  Error: heroPhrase('core.operationWords.error', 'Error'),
+  Aborting: heroPhrase('core.operationWords.aborting', 'Stopping'),
 }
 
 const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema, (slice, ctx) => {
@@ -608,7 +633,7 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
         : slice.state === 'error'
           ? 'alert'
           : 'idle'
-  const rows: HeroRow[] = []
+  const rows: Draft<HeroRow>[] = []
   const progress = slice?.progress ?? null
   if (progress !== null) {
     rows.push({
@@ -632,16 +657,18 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
     rows.push({
       id: 'appliance-power',
       icon: 'power',
-      status: slice.powerOn ? heroText('Powered on', 'Acceso') : heroText('Standby', 'In standby'),
+      status: slice.powerOn
+        ? heroPhrase('core.dishwasher.status.powerOn', 'Powered on')
+        : heroPhrase('core.dishwasher.status.else', 'Standby'),
       controls: [
         {
           kind: 'toggle',
           id: 'appliance-power.toggle',
-          label: heroText('Appliance power', 'Alimentazione elettrodomestico'),
+          label: heroPhrase('core.dishwasher.controls.label.else', 'Appliance power'),
           on: slice.powerOn,
           turnOn: action(
             'appliance-power.on',
-            heroText('Power on', 'Accendi'),
+            heroPhrase('core.dishwasher.controls.turnOn.else', 'Power on'),
             'power',
             'dishwasher',
             'setPower',
@@ -649,7 +676,7 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
           ),
           turnOff: action(
             'appliance-power.off',
-            heroText('Standby', 'Standby'),
+            heroPhrase('core.dishwasher.controls.turnOff.else', 'Standby'),
             'power-off',
             'dishwasher',
             'setPower',
@@ -663,14 +690,16 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
   const phase =
     slice?.operationState == null ? null : (OPERATION_WORDS[slice.operationState] ?? null)
   const program = slice?.program ?? slice?.selectedProgram ?? null
-  const left: HeroSideTile[] = [
-    ...(phase === null ? [] : [{ label: heroText('Phase', 'Fase'), value: phase }]),
+  const left: Draft<HeroSideTile>[] = [
+    ...(phase === null
+      ? []
+      : [{ label: heroPhrase('core.dishwasher.tiles.left.phase', 'Phase'), value: phase }]),
     ...(program === null
       ? []
       : [
           {
-            label: heroText('Program', 'Programma'),
-            value: heroText(program, program),
+            label: heroPhrase('core.dishwasher.tiles.left.program', 'Program'),
+            value: heroValue(program),
           },
         ]),
   ]
@@ -689,13 +718,13 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
         : {
             right: [
               {
-                label: heroText('Ends', 'Fine'),
+                label: heroPhrase('core.dishwasher.tiles.right.endsAt', 'Ends'),
                 value: minutesLeft(remaining),
                 tone: 'warning' as const,
                 at: ctx.now + remaining * 1000,
               },
               {
-                label: heroText('Left', 'Restano'),
+                label: heroPhrase('core.dishwasher.tiles.right.remaining', 'Left'),
                 value: durationText(remaining),
               },
             ],
@@ -721,43 +750,48 @@ function mediaReading(view: MediaPlayerView): StateReading {
 
 const mp = (
   id: string,
-  en: string,
-  it: string,
+  label: HeroPhrase,
   icon: VocabIcon,
   method: string,
   emphasis: 'primary' | 'normal' = 'normal',
-): HeroControl =>
-  asAction(action(`playback.${id}`, heroText(en, it), icon, 'media-player', method, {}, emphasis))
+): Draft<HeroControl> =>
+  asAction(action(`playback.${id}`, label, icon, 'media-player', method, {}, emphasis))
 
-function playbackControls(view: MediaPlayerView, ctx: HeroContext): HeroControl[] {
-  const controls: HeroControl[] = []
+function playbackControls(view: MediaPlayerView, ctx: HeroContext): Draft<HeroControl>[] {
+  const controls: Draft<HeroControl>[] = []
   const stop = has(ctx, DeviceFeature.MediaPlayerStop)
   if (view.power === 'unknown') {
     // Nothing is known: every declared action is offered separately, none is guessed.
     controls.push(
-      mp('play', 'Play', 'Riproduci', 'play', 'play'),
-      mp('pause', 'Pause', 'Pausa', 'pause', 'pause'),
+      mp('play', heroPhrase('core.playback.play', 'Play'), 'play', 'play'),
+      mp('pause', heroPhrase('core.playback.pause', 'Pause'), 'pause', 'pause'),
     )
-    if (stop) controls.push(mp('stop', 'Stop', 'Stop', 'square', 'stop'))
+    if (stop) controls.push(mp('stop', heroPhrase('core.playback.stop', 'Stop'), 'square', 'stop'))
     return controls
   }
   if (view.power !== 'on') return controls
   if (view.transport.previous)
-    controls.push(mp('previous', 'Previous', 'Precedente', 'skip-back', 'previous'))
+    controls.push(
+      mp('previous', heroPhrase('core.playback.previous', 'Previous'), 'skip-back', 'previous'),
+    )
   if (view.transport.playPause) {
     if (view.running === 'playing' || view.running === 'buffering') {
-      controls.push(mp('pause', 'Pause', 'Pausa', 'pause', 'pause', 'primary'))
+      controls.push(
+        mp('pause', heroPhrase('core.playback.pause', 'Pause'), 'pause', 'pause', 'primary'),
+      )
     } else if (view.running === 'none') {
       controls.push(
-        mp('play', 'Play', 'Riproduci', 'play', 'play'),
-        mp('pause', 'Pause', 'Pausa', 'pause', 'pause'),
+        mp('play', heroPhrase('core.playback.play', 'Play'), 'play', 'play'),
+        mp('pause', heroPhrase('core.playback.pause', 'Pause'), 'pause', 'pause'),
       )
     } else {
-      controls.push(mp('play', 'Play', 'Riproduci', 'play', 'play', 'primary'))
+      controls.push(mp('play', heroPhrase('core.playback.play', 'Play'), 'play', 'play', 'primary'))
     }
   }
-  if (view.transport.stop) controls.push(mp('stop', 'Stop', 'Stop', 'square', 'stop'))
-  if (view.transport.next) controls.push(mp('next', 'Next', 'Successivo', 'skip-forward', 'next'))
+  if (view.transport.stop)
+    controls.push(mp('stop', heroPhrase('core.playback.stop', 'Stop'), 'square', 'stop'))
+  if (view.transport.next)
+    controls.push(mp('next', heroPhrase('core.playback.next', 'Next'), 'skip-forward', 'next'))
   return controls
 }
 
@@ -765,13 +799,13 @@ function volumeControls(
   view: MediaPlayerView,
   volumeLevel: number | null,
   muted: boolean | null,
-): HeroControl[] {
-  const controls: HeroControl[] = []
+): Draft<HeroControl>[] {
+  const controls: Draft<HeroControl>[] = []
   if (view.volume === 'slider') {
     controls.push({
       kind: 'slider',
       id: 'volume.level',
-      label: heroText('Volume', 'Volume'),
+      label: heroPhrase('core.volumeControls.label.slider', 'Volume'),
       value: view.volumeKnown ? volumeLevel : null,
       min: 0,
       max: 100,
@@ -786,7 +820,7 @@ function volumeControls(
       asAction(
         action(
           'volume.down',
-          heroText('Volume down', 'Volume giù'),
+          heroPhrase('core.volumeControls.volumeDown', 'Volume down'),
           'volume-1',
           'media-player',
           'volumeDown',
@@ -795,7 +829,7 @@ function volumeControls(
       asAction(
         action(
           'volume.up',
-          heroText('Volume up', 'Volume su'),
+          heroPhrase('core.volumeControls.volumeUp', 'Volume up'),
           'volume-2',
           'media-player',
           'volumeUp',
@@ -809,7 +843,7 @@ function volumeControls(
       kind: 'action',
       action: action(
         'volume.mute',
-        heroText('Mute', 'Muto'),
+        heroPhrase('core.volumeControls.action.mute', 'Mute'),
         'volume-x',
         'media-player',
         'setMute',
@@ -820,11 +854,11 @@ function volumeControls(
     controls.push({
       kind: 'toggle',
       id: 'volume.mute',
-      label: heroText('Mute', 'Muto'),
+      label: heroPhrase('core.volumeControls.label.mute', 'Mute'),
       on: muted,
       turnOn: action(
         'volume.mute',
-        heroText('Mute', 'Muto'),
+        heroPhrase('core.volumeControls.turnOn.mute', 'Mute'),
         'volume-x',
         'media-player',
         'setMute',
@@ -832,7 +866,7 @@ function volumeControls(
       ),
       turnOff: action(
         'volume.unmute',
-        heroText('Unmute', 'Riattiva'),
+        heroPhrase('core.volumeControls.turnOff.mute', 'Unmute'),
         'volume-2',
         'media-player',
         'setMute',
@@ -858,17 +892,17 @@ function modeControls(
   view: MediaPlayerView,
   shuffle: boolean | null,
   repeat: string | null,
-): HeroControl[] {
-  const controls: HeroControl[] = []
+): Draft<HeroControl>[] {
+  const controls: Draft<HeroControl>[] = []
   if (view.shuffle) {
     controls.push({
       kind: 'toggle',
       id: 'playback.shuffle',
-      label: heroText('Shuffle', 'Casuale'),
+      label: heroPhrase('core.modeControls.label.shuffle', 'Shuffle'),
       on: shuffle,
       turnOn: action(
         'playback.shuffle.on',
-        heroText('Shuffle on', 'Casuale attivo'),
+        heroPhrase('core.modeControls.turnOn.shuffle', 'Shuffle on'),
         'shuffle',
         'media-player',
         'setShuffle',
@@ -876,7 +910,7 @@ function modeControls(
       ),
       turnOff: action(
         'playback.shuffle.off',
-        heroText('Shuffle off', 'Casuale disattivo'),
+        heroPhrase('core.modeControls.turnOff.shuffle', 'Shuffle off'),
         'shuffle',
         'media-player',
         'setShuffle',
@@ -888,7 +922,7 @@ function modeControls(
     controls.push({
       kind: 'picker',
       id: 'playback.repeat',
-      label: heroText('Repeat', 'Ripeti'),
+      label: heroPhrase('core.modeControls.label.repeat', 'Repeat'),
       current: repeat,
       options: [...REPEAT_MODES],
       call: { cap: 'media-player', method: 'setRepeat', args: {} },
@@ -905,7 +939,7 @@ const mediaPlayerContribution = contribution(
     const view = deriveMediaPlayerView(slice, ctx.features, {
       running: ctx.running,
     })
-    const rows: HeroRow[] = []
+    const rows: Draft<HeroRow>[] = []
     const playing = view.nowPlaying
     if (playing !== null && (playing.title !== null || playing.subtitle !== null)) {
       const line = [playing.title, playing.subtitle]
@@ -914,7 +948,7 @@ const mediaPlayerContribution = contribution(
       rows.push({
         id: 'now-playing',
         icon: 'music',
-        status: heroText(line, line),
+        status: heroValue(line),
         controls: [],
       })
     }
@@ -942,12 +976,12 @@ const mediaPlayerContribution = contribution(
       rows.push({
         id: 'channel',
         icon: 'tv',
-        status: channel === null ? null : heroText(channel, channel),
+        status: channel === null ? null : heroValue(channel),
         controls: [
           asAction(
             action(
               'channel.down',
-              heroText('Channel down', 'Canale giù'),
+              heroPhrase('core.mediaPlayer.channelDown', 'Channel down'),
               'chevron-down',
               'media-player',
               'channelDown',
@@ -956,7 +990,7 @@ const mediaPlayerContribution = contribution(
           asAction(
             action(
               'channel.up',
-              heroText('Channel up', 'Canale su'),
+              heroPhrase('core.mediaPlayer.channelUp', 'Channel up'),
               'chevron-up',
               'media-player',
               'channelUp',
@@ -970,13 +1004,13 @@ const mediaPlayerContribution = contribution(
       rows.push({
         id: 'source',
         icon: 'radio',
-        status: current === null ? null : heroText(current, current),
+        status: current === null ? null : heroValue(current),
         controls: view.source.selectable
           ? [
               {
                 kind: 'picker',
                 id: 'source.pick',
-                label: heroText('Source', 'Sorgente'),
+                label: heroPhrase('core.mediaPlayer.controls.label.selectable', 'Source'),
                 current,
                 options: [...view.source.options],
                 call: { cap: 'media-player', method: 'selectSource', args: {} },
@@ -991,16 +1025,16 @@ const mediaPlayerContribution = contribution(
       view.source === null || view.source.current === '' ? null : view.source.current
     const mode =
       view.running === 'playing' ? 'playing' : view.running === 'paused' ? 'paused' : null
-    const facts: HeroFact[] = []
-    if (sourceNow !== null) facts.push(fact('source', 'radio', heroText(sourceNow, sourceNow)))
+    const facts: Draft<HeroFact>[] = []
+    if (sourceNow !== null) facts.push(fact('source', 'radio', heroValue(sourceNow)))
     if (volumeNow !== null) {
-      facts.push(fact('volume', 'volume-2', heroText(`${volumeNow}%`, `${volumeNow}%`)))
+      facts.push(fact('volume', 'volume-2', heroValue(`${volumeNow}%`)))
     }
     const duration = slice?.duration ?? null
     const position = slice === undefined ? null : projectedPositionMs(slice, ctx.now)
     if (position !== null && duration !== null && duration > 0) {
       const line = `${clock(position)} / ${clock(duration)}`
-      facts.push(fact('progress', 'activity', heroText(line, line)))
+      facts.push(fact('progress', 'activity', heroValue(line)))
     }
     const trackNow = slice?.currentMedia?.title ?? null
     const mediaTiles = {
@@ -1009,16 +1043,16 @@ const mediaPlayerContribution = contribution(
           ? []
           : [
               {
-                label: heroText('Track', 'Brano'),
-                value: heroText(trackNow, trackNow),
+                label: heroPhrase('core.mediaPlayer.mediaTiles.left.track', 'Track'),
+                value: heroValue(trackNow),
               },
             ]),
         ...(sourceNow === null
           ? []
           : [
               {
-                label: heroText('Source', 'Sorgente'),
-                value: heroText(sourceNow, sourceNow),
+                label: heroPhrase('core.mediaPlayer.mediaTiles.left.source', 'Source'),
+                value: heroValue(sourceNow),
               },
             ]),
       ],
@@ -1027,8 +1061,8 @@ const mediaPlayerContribution = contribution(
           ? []
           : [
               {
-                label: heroText('Volume', 'Volume'),
-                value: heroText(`${volumeNow}%`, `${volumeNow}%`),
+                label: heroPhrase('core.mediaPlayer.mediaTiles.right.label.else', 'Volume'),
+                value: heroValue(`${volumeNow}%`),
               },
             ],
     }
@@ -1050,14 +1084,14 @@ const mediaPlayerContribution = contribution(
               assumed: view.stateAssumed,
               turnOn: action(
                 'own-power.on',
-                heroText('Turn on', 'Accendi'),
+                heroPhrase('core.mediaPlayer.ownPower.turnOn.canSwitchPower', 'Turn on'),
                 'power',
                 'media-player',
                 'turnOn',
               ),
               turnOff: action(
                 'own-power.off',
-                heroText('Turn off', 'Spegni'),
+                heroPhrase('core.mediaPlayer.ownPower.turnOff.canSwitchPower', 'Turn off'),
                 'power-off',
                 'media-player',
                 'turnOff',

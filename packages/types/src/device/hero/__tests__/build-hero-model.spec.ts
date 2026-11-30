@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaPlayerStatus } from '../../../capabilities/media-player.cap.js'
 import { DeviceFeature, DeviceType } from '../../device-type.js'
-import { buildHeroModel, type HeroModelInput } from '../build-hero-model.js'
-import { kindOf, PLUG_HEATER } from './hero-test-kit.js'
+import type { HeroModelInput } from '../build-hero-model.js'
+import { buildWire as buildHeroModel, kindOf, PLUG_HEATER } from './hero-test-kit.js'
 import type { HeroControl, HeroModel } from '../hero-model.js'
 import { ICON_KEYS } from '../../icon-catalog.generated.js'
 

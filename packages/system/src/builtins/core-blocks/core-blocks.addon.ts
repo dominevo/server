@@ -87,6 +87,7 @@ import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
 import { RemoteComponentsService } from './remote-components-service.js'
 import { CapLinksService } from './cap-links.js'
 import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-removal.js'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { HeroLayoutService } from './hero-layout-service.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
@@ -412,6 +413,8 @@ export class CoreBlocksAddon extends BaseAddon {
     return new HeroLayoutService({
       logger: this.ctx.logger.child('hero-layout'),
       now: () => Date.now(),
+      // The package's own catalog files, read in whichever process hosts core-blocks: no store to install.
+      lookups: frameworkCatalogLookup,
       reader: {
         device: async (deviceId) => {
           const found = await requireApi().deviceManager.getDevice.query({

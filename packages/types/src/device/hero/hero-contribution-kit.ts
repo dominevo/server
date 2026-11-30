@@ -17,7 +17,7 @@ import type {
   HeroRow,
 } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
-import { heroText, type HeroText } from './hero-text.js'
+import { type Draft, type HeroPhrase, heroPhrase } from './hero-draft.js'
 
 export interface HeroContribution {
   readonly cap: string
@@ -42,25 +42,25 @@ export function contribution<S>(
 /** The fragment, carrying the cap's single measurement when it has one. */
 export function measured(
   fragment: HeroFragment,
-  measurement: HeroMeasurement | undefined,
+  measurement: Draft<HeroMeasurement> | undefined,
 ): HeroFragment {
   return measurement === undefined ? fragment : { ...fragment, measurement }
 }
 
 export function action(
   id: string,
-  label: HeroText,
+  label: HeroPhrase,
   icon: VocabIcon,
   cap: string,
   method: string,
   args: HeroArgs = {},
   emphasis: 'primary' | 'normal' = 'normal',
   confirm: HeroConfirm | null = null,
-): HeroAction {
+): Draft<HeroAction> {
   return { id, label, icon, call: { cap, method, args }, emphasis, confirm }
 }
 
-export const asAction = (a: HeroAction): HeroControl => ({
+export const asAction = (a: Draft<HeroAction>): Draft<HeroControl> => ({
   kind: 'action',
   action: a,
 })
@@ -69,44 +69,46 @@ export function reading(
   source: StateReading['source'],
   state: HeroState,
   assumed = false,
-  title?: HeroText,
+  title?: HeroPhrase,
 ): StateReading {
   return title === undefined ? { source, state, assumed } : { source, state, assumed, title }
 }
 
 export function fact(
-  id: HeroFact['id'],
-  icon: HeroFact['icon'],
-  text: HeroText,
-  tone: HeroFact['tone'] = 'muted',
-): HeroFact {
+  id: Draft<HeroFact>['id'],
+  icon: Draft<HeroFact>['icon'],
+  text: HeroPhrase,
+  tone: Draft<HeroFact>['tone'] = 'muted',
+): Draft<HeroFact> {
   return { id, icon, text, tone }
 }
 
 export function row(
-  id: HeroRow['id'],
-  icon: HeroRow['icon'],
-  status: HeroText | null,
-  controls: readonly HeroControl[] = [],
-): HeroRow {
+  id: Draft<HeroRow>['id'],
+  icon: Draft<HeroRow>['icon'],
+  status: HeroPhrase | null,
+  controls: readonly Draft<HeroControl>[] = [],
+): Draft<HeroRow> {
   return { id, icon, status, controls: [...controls] }
 }
 
 /** "5 min" / "3 h" / "2 d" since `at`; `null` when the moment is unknown (0) or in the future. */
-export function elapsedText(at: number, now: number): HeroText | null {
+export function elapsedText(at: number, now: number): HeroPhrase | null {
   if (at <= 0 || at > now) return null
   const min = Math.floor((now - at) / 60_000)
-  if (min < 1) return heroText('just now', 'adesso')
-  if (min < 60) return heroText(`${min} min ago`, `${min} min fa`)
+  if (min < 1) return heroPhrase('kit.elapsedText.justNow', 'just now')
+  if (min < 60) return heroPhrase('kit.elapsedText.minutes', '{min} min ago', { min: String(min) })
   const h = Math.floor(min / 60)
-  if (h < 48) return heroText(`${h} h ago`, `${h} h fa`)
+  if (h < 48) return heroPhrase('kit.elapsedText.hours', '{h} h ago', { h: String(h) })
   const d = Math.floor(h / 24)
-  return heroText(`${d} d ago`, `${d} g fa`)
+  return heroPhrase('kit.elapsedText.days', '{d} d ago', { d: String(d) })
 }
 
 /** Joins words with " · ", skipping what is not there. */
-export function joinText(parts: readonly (HeroText | null)[]): HeroText | null {
-  const present = parts.filter((p): p is HeroText => p !== null)
+export function joinText(parts: readonly (HeroPhrase | null)[]): HeroPhrase | null {
+  const present = parts.filter((p): p is HeroPhrase => p !== null)
   if (present.length === 0) return null
-  return heroText(present.map((p) => p.en).join(' · '), present.map((p) => p.it).join(' · '))
+  return present.reduce((first, second) =>
+    heroPhrase('kit.joinText', '{first} · {second}', { first, second }),
+  )
 }

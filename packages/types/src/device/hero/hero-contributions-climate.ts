@@ -43,7 +43,6 @@ import {
 import type { HeroMeasurement } from './hero-measurement.js'
 import type { HeroControl, HeroFact, HeroRow, HeroSideTile } from './hero-model.js'
 import type { HeroSceneMode } from './hero-scene.js'
-import { heroText, type HeroText } from './hero-text.js'
 import {
   climateStatusText,
   deriveClimateView,
@@ -55,11 +54,12 @@ import {
   thermalStatusText,
   type ClimateSetpointRange,
 } from './climate-view.js'
+import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
 
-const same = (text: string): HeroText => heroText(text, text)
+const same = (text: string): HeroPhrase => heroValue(text)
 
-function tile(en: string, it: string, value: string): HeroSideTile {
-  return { label: heroText(en, it), value: same(value) }
+function tile(label: HeroPhrase, value: string): Draft<HeroSideTile> {
+  return { label: label, value: same(value) }
 }
 
 function setpointSlider(
@@ -69,11 +69,11 @@ function setpointSlider(
   valueArg: string,
   value: number | null,
   range: ClimateSetpointRange,
-): HeroControl {
+): Draft<HeroControl> {
   return {
     kind: 'slider',
     id,
-    label: heroText('Target', 'Obiettivo'),
+    label: heroPhrase('climate.setpointSlider.label', 'Target'),
     value,
     min: range.min,
     max: range.max,
@@ -84,7 +84,10 @@ function setpointSlider(
   }
 }
 
-function setpointRow(status: HeroText | null, slider: HeroControl | null): readonly HeroRow[] {
+function setpointRow(
+  status: HeroPhrase | null,
+  slider: Draft<HeroControl> | null,
+): readonly Draft<HeroRow>[] {
   return slider === null
     ? []
     : [{ id: 'setpoint', icon: 'thermometer', status, controls: [slider] }]
@@ -99,7 +102,7 @@ const climateContribution = contribution(
     if (slice === undefined) return { reading: reading('climate-control', 'unknown') }
     const view = deriveClimateView(slice)
     const status = climateStatusText(view)
-    const facts: HeroFact[] = []
+    const facts: Draft<HeroFact>[] = []
     if (status !== null) facts.push(fact('climate', 'thermometer', status))
     if (view.humidity !== null) {
       facts.push(fact('humidity', 'droplets', same(`${Math.round(view.humidity)}%`)))
@@ -107,18 +110,29 @@ const climateContribution = contribution(
     if (view.targetHumidity !== null) {
       facts.push(fact('humidity', 'droplets', same(`→ ${Math.round(view.targetHumidity)}%`)))
     }
-    const left: HeroSideTile[] = []
-    const right: HeroSideTile[] = []
-    if (view.measured !== null) left.push(tile('Indoor', 'In casa', formatDegrees(view.measured)))
+    const left: Draft<HeroSideTile>[] = []
+    const right: Draft<HeroSideTile>[] = []
+    if (view.measured !== null)
+      left.push(
+        tile(
+          heroPhrase('climate.climate.tiles.left.indoor', 'Indoor'),
+          formatDegrees(view.measured),
+        ),
+      )
     if (view.humidity !== null) {
-      left.push(tile('Humidity', 'Umidità', `${Math.round(view.humidity)}%`))
+      left.push(
+        tile(
+          heroPhrase('climate.climate.tiles.left.humidity', 'Humidity'),
+          `${Math.round(view.humidity)}%`,
+        ),
+      )
     }
 
-    const modeControls: HeroControl[] = [
+    const modeControls: Draft<HeroControl>[] = [
       {
         kind: 'picker',
         id: 'climate.mode',
-        label: heroText('Mode', 'Modalità'),
+        label: heroPhrase('climate.climate.modeControls.label', 'Mode'),
         current: view.mode,
         // "Off" is a mode here: the card draws no separate power row, the last segment switches the device off.
         options: [
@@ -134,19 +148,19 @@ const climateContribution = contribution(
       modeControls.push({
         kind: 'picker',
         id: 'climate.preset',
-        label: heroText('Preset', 'Preset'),
+        label: heroPhrase('climate.climate.presetControl.label', 'Preset'),
         current: slice.preset === '' ? null : slice.preset,
         options: [...slice.availablePresets],
         call: { cap: 'climate-control', method: 'setPreset', args: {} },
         valueArg: 'preset',
       })
     }
-    const fanControls: HeroControl[] = []
+    const fanControls: Draft<HeroControl>[] = []
     if (slice.availableFanModes.length > 0) {
       fanControls.push({
         kind: 'picker',
         id: 'climate.fan',
-        label: heroText('Fan', 'Ventola'),
+        label: heroPhrase('climate.climate.fanControl.label', 'Fan'),
         current: slice.fanMode === '' ? null : slice.fanMode,
         options: [...slice.availableFanModes],
         optionLabels: Object.fromEntries(slice.availableFanModes.map((m) => [m, fanLabelOf(m)])),
@@ -156,23 +170,22 @@ const climateContribution = contribution(
     }
     const swing = (
       id: string,
-      en: string,
-      it: string,
+      label: HeroPhrase,
       method: string,
       on: boolean | null,
       feature: DeviceFeature,
-    ): HeroControl[] =>
+    ): Draft<HeroControl>[] =>
       ctx.features.includes(feature)
         ? [
             {
               kind: 'toggle',
               id,
-              label: heroText(en, it),
+              label: label,
               on,
-              turnOn: action(`${id}.on`, heroText(en, it), 'wind', 'climate-control', method, {
+              turnOn: action(`${id}.on`, label, 'wind', 'climate-control', method, {
                 on: true,
               }),
-              turnOff: action(`${id}.off`, heroText(en, it), 'wind', 'climate-control', method, {
+              turnOff: action(`${id}.off`, label, 'wind', 'climate-control', method, {
                 on: false,
               }),
             },
@@ -181,23 +194,21 @@ const climateContribution = contribution(
     fanControls.push(
       ...swing(
         'climate.swing-vertical',
-        'Swing vertical',
-        'Oscillazione verticale',
+        heroPhrase('climate.climate.swingVertical', 'Swing vertical'),
         'setSwingVertical',
         slice.swingVertical,
         DeviceFeature.ClimateSwingVertical,
       ),
       ...swing(
         'climate.swing-horizontal',
-        'Swing horizontal',
-        'Oscillazione orizzontale',
+        heroPhrase('climate.climate.swingHorizontal', 'Swing horizontal'),
         'setSwingHorizontal',
         slice.swingHorizontal,
         DeviceFeature.ClimateSwingHorizontal,
       ),
     )
 
-    const rows: HeroRow[] = [
+    const rows: Draft<HeroRow>[] = [
       {
         id: 'climate-mode',
         icon: 'thermometer',
@@ -236,10 +247,10 @@ const climateContribution = contribution(
       ...(view.isOff || slice.fanMode === ''
         ? {}
         : {
-            caption: heroText(
-              `${view.modeLabel.en} · fan ${fanLabelOf(slice.fanMode).en}`,
-              `${view.modeLabel.it} · ventola ${fanLabelOf(slice.fanMode).it}`,
-            ),
+            caption: heroPhrase('climate.climate.caption.else', '{modeLabel} · fan {fan}', {
+              modeLabel: view.modeLabel,
+              fan: fanLabelOf(slice.fanMode),
+            }),
           }),
       facts,
       ...(left.length === 0 && right.length === 0 ? {} : { tiles: { left, right } }),
@@ -257,7 +268,7 @@ const climateContribution = contribution(
               assumed: false,
               turnOn: action(
                 'own-power.on',
-                heroText('Turn on', 'Accendi'),
+                heroPhrase('climate.climate.ownPower.turnOn.else', 'Turn on'),
                 'power',
                 'climate-control',
                 'setMode',
@@ -265,7 +276,7 @@ const climateContribution = contribution(
               ),
               turnOff: action(
                 'own-power.off',
-                heroText('Turn off', 'Spegni'),
+                heroPhrase('climate.climate.ownPower.turnOff.else', 'Turn off'),
                 'power-off',
                 'climate-control',
                 'setMode',
@@ -282,7 +293,7 @@ const climateContribution = contribution(
 
 const WATER_ON_PREFERENCE: readonly string[] = ['eco', 'electric', 'heat_pump', 'performance']
 
-function capitalised(word: string): HeroText {
+function capitalised(word: string): HeroPhrase {
   const label = word.charAt(0).toUpperCase() + word.slice(1).replace(/_/g, ' ')
   return same(label)
 }
@@ -305,11 +316,11 @@ const waterHeaterContribution = contribution(
         ? last
         : (WATER_ON_PREFERENCE.find((m) => candidates.includes(m)) ?? candidates[0] ?? null)
 
-    const modeControls: HeroControl[] = [
+    const modeControls: Draft<HeroControl>[] = [
       {
         kind: 'picker',
         id: 'water-heater.mode',
-        label: heroText('Mode', 'Modalità'),
+        label: heroPhrase('climate.waterHeater.modeControls.label', 'Mode'),
         current: slice.operationMode,
         options: [...slice.availableModes],
         call: { cap: 'water-heater', method: 'setOperationMode', args: {} },
@@ -320,11 +331,11 @@ const waterHeaterContribution = contribution(
       modeControls.push({
         kind: 'toggle',
         id: 'water-heater.away',
-        label: heroText('Away', 'Assente'),
+        label: heroPhrase('climate.waterHeater.label.else', 'Away'),
         on: slice.away,
         turnOn: action(
           'water-heater.away.on',
-          heroText('Away', 'Assente'),
+          heroPhrase('climate.waterHeater.turnOn.else', 'Away'),
           'house',
           'water-heater',
           'setAway',
@@ -332,7 +343,7 @@ const waterHeaterContribution = contribution(
         ),
         turnOff: action(
           'water-heater.away.off',
-          heroText('Away', 'Assente'),
+          heroPhrase('climate.waterHeater.turnOff.else', 'Away'),
           'house',
           'water-heater',
           'setAway',
@@ -340,7 +351,7 @@ const waterHeaterContribution = contribution(
         ),
       })
     }
-    const rows: HeroRow[] = [
+    const rows: Draft<HeroRow>[] = [
       {
         id: 'climate-mode',
         icon: 'flame',
@@ -370,7 +381,12 @@ const waterHeaterContribution = contribution(
         ? {}
         : {
             tiles: {
-              left: [tile('Water', 'Acqua', formatDegrees(slice.currentTemp))],
+              left: [
+                tile(
+                  heroPhrase('climate.waterHeater.tiles.left.water', 'Water'),
+                  formatDegrees(slice.currentTemp),
+                ),
+              ],
             },
           }),
       scene: {
@@ -386,7 +402,7 @@ const waterHeaterContribution = contribution(
               assumed: false,
               turnOn: action(
                 'own-power.on',
-                heroText('Turn on', 'Accendi'),
+                heroPhrase('climate.waterHeater.ownPower.turnOn.else', 'Turn on'),
                 'power',
                 'water-heater',
                 'setOperationMode',
@@ -394,7 +410,7 @@ const waterHeaterContribution = contribution(
               ),
               turnOff: action(
                 'own-power.off',
-                heroText('Turn off', 'Spegni'),
+                heroPhrase('climate.waterHeater.ownPower.turnOff.else', 'Turn off'),
                 'power-off',
                 'water-heater',
                 'setOperationMode',
@@ -415,14 +431,23 @@ const heatingValveContribution = contribution(
   (slice): HeroFragment => {
     const position = slice?.position ?? null
     if (position === null) return { reading: reading('sensor', 'unknown') }
-    const text = same(`${Math.round(position)}%`)
+    const shown = `${Math.round(position)}%`
+    const text = same(shown)
     return {
       reading: reading('sensor', position > 0 ? 'running' : 'idle'),
-      facts: [fact('valve', 'gauge', heroText(`Valve ${text.en}`, `Valvola ${text.it}`))],
-      tiles: { right: [tile('Valve', 'Valvola', text.en)] },
+      facts: [
+        fact(
+          'valve',
+          'gauge',
+          heroPhrase('climate.heatingValve.facts', 'Valve {text}', { text: text }),
+        ),
+      ],
+      tiles: { right: [tile(heroPhrase('climate.heatingValve.tiles.right', 'Valve'), shown)] },
       ...(position > 0
         ? {
-            caption: heroText(`Heating · valve ${text.en}`, `Riscalda · valvola ${text.it}`),
+            caption: heroPhrase('climate.heatingValve.caption', 'Heating · valve {text}', {
+              text: text,
+            }),
           }
         : {}),
       // Heat rises slower when the valve is nearly shut: the intensity follows the opening.
@@ -436,10 +461,9 @@ const heatingValveContribution = contribution(
 /** One reading fact plus its tile; a value that did not answer says nothing and the state stays unknown. */
 function sensorFragment(
   value: number | string | null,
-  id: HeroFact['id'],
-  icon: HeroFact['icon'],
-  en: string,
-  it: string,
+  id: Draft<HeroFact>['id'],
+  icon: Draft<HeroFact>['icon'],
+  label: HeroPhrase,
   text: string,
 ): HeroFragment {
   if (value === null) return { reading: reading('sensor', 'unknown') }
@@ -447,7 +471,7 @@ function sensorFragment(
     reading: reading('sensor', 'on'),
     title: same(text),
     facts: [fact(id, icon, same(text))],
-    tiles: { right: [tile(en, it, text)] },
+    tiles: { right: [tile(label, text)] },
   }
 }
 
@@ -460,8 +484,7 @@ const temperatureContribution = contribution(
         slice?.temperature ?? null,
         'temperature',
         'thermometer',
-        'Temperature',
-        'Temperatura',
+        heroPhrase('climate.temperature', 'Temperature'),
         formatDegrees(slice?.temperature ?? 0),
       ),
       slice?.temperature == null
@@ -476,8 +499,7 @@ const humidityContribution = contribution('humidity-sensor', HumiditySensorStatu
       slice?.humidity ?? null,
       'humidity',
       'droplets',
-      'Humidity',
-      'Umidità',
+      heroPhrase('climate.humidity', 'Humidity'),
       `${Math.round(slice?.humidity ?? 0)}%`,
     ),
     slice?.humidity == null
@@ -491,8 +513,7 @@ const pressureContribution = contribution('pressure-sensor', PressureSensorStatu
     slice?.pressure ?? null,
     'pressure',
     'gauge',
-    'Pressure',
-    'Pressione',
+    heroPhrase('climate.pressure', 'Pressure'),
     `${Math.round(slice?.pressure ?? 0)} hPa`,
   ),
 )
@@ -506,8 +527,7 @@ const illuminanceContribution = contribution(
         slice?.illuminance ?? null,
         'illuminance',
         'sun',
-        'Light',
-        'Luce',
+        heroPhrase('climate.illuminance', 'Light'),
         `${Math.round(slice?.illuminance ?? 0)} lx`,
       ),
       slice?.illuminance == null
@@ -526,8 +546,7 @@ const numericContribution = contribution(
       slice?.value ?? null,
       'reading',
       'gauge',
-      'Value',
-      'Valore',
+      heroPhrase('climate.numeric', 'Value'),
       unit === undefined ? text : `${text} ${unit}`,
     )
   },
@@ -540,7 +559,13 @@ const enumContribution = contribution('enum-sensor', EnumSensorStatusSchema, (sl
   }
   if (slice.timestamp === true) return { reading: reading('sensor', 'on') }
   return measured(
-    sensorFragment(slice.value, 'reading', 'gauge', 'State', 'Stato', slice.value),
+    sensorFragment(
+      slice.value,
+      'reading',
+      'gauge',
+      heroPhrase('climate.enum', 'State'),
+      slice.value,
+    ),
     textMeasurement(slice.value, slice.lastFetchedAt),
   )
 })
@@ -551,15 +576,15 @@ interface AirPart {
 }
 
 /** Index bands: the headline of an air-quality sensor is a word, not a number. */
-function airQualityWord(aqi: number): HeroText {
-  if (aqi <= 50) return heroText('Good', 'Buona')
-  if (aqi <= 100) return heroText('Moderate', 'Discreta')
-  if (aqi <= 150) return heroText('Poor', 'Scadente')
-  return heroText('Unhealthy', 'Malsana')
+function airQualityWord(aqi: number): HeroPhrase {
+  if (aqi <= 50) return heroPhrase('climate.airQuality.good', 'Good')
+  if (aqi <= 100) return heroPhrase('climate.airQuality.moderate', 'Moderate')
+  if (aqi <= 150) return heroPhrase('climate.airQuality.poor', 'Poor')
+  return heroPhrase('climate.airQualityWord', 'Unhealthy')
 }
 
 /** One measurement per PRESENT field; an absent field is no measurement, never a 0 (D393). */
-function airQualityMeasurements(slice: AirQualitySensorStatus): HeroMeasurement[] {
+function airQualityMeasurements(slice: AirQualitySensorStatus): Draft<HeroMeasurement>[] {
   const since = slice.lastFetchedAt
   return [
     ...(slice.aqi == null ? [] : [airQualityMeasurement('aqi', slice.aqi, since)]),
@@ -591,7 +616,7 @@ const airQualityContribution = contribution(
       ...(slice.aqi === undefined ? {} : { title: airQualityWord(slice.aqi) }),
       facts: parts.map((p) => fact('air-quality', 'wind', same(`${p.label} ${p.value}`))),
       tiles: {
-        right: parts.slice(0, 2).map((p) => tile(p.label, p.label, p.value)),
+        right: parts.slice(0, 2).map((p) => tile(heroValue(p.label), p.value)),
       },
       measurements: airQualityMeasurements(slice),
     }
@@ -606,15 +631,15 @@ const carbonMonoxideContribution = contribution(
     return {
       reading: reading('sensor', slice.detected ? 'alert' : 'idle'),
       title: slice.detected
-        ? heroText('CO detected', 'CO rilevato')
-        : heroText('Air clear', 'Aria libera'),
+        ? heroPhrase('climate.carbonMonoxide.title.detected', 'CO detected')
+        : heroPhrase('climate.carbonMonoxide.title.else', 'Air clear'),
       facts: [
         fact(
           'reading',
           slice.detected ? 'triangle-alert' : 'shield-check',
           slice.detected
-            ? heroText('CO detected', 'CO rilevato')
-            : heroText('Air clear', 'Aria libera'),
+            ? heroPhrase('climate.carbonMonoxide.facts.detected', 'CO detected')
+            : heroPhrase('climate.carbonMonoxide.facts.else', 'Air clear'),
           slice.detected ? 'danger' : 'muted',
         ),
       ],

@@ -1,5 +1,7 @@
 import { DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS } from '@dominevo/types'
 import type { IScopedLogger } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
+import type { HeroLookups } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { HeroLayoutService, type HeroLayoutReader } from '../hero-layout-service.js'
 
@@ -23,10 +25,15 @@ function logger(into: Logged[]): IScopedLogger {
   return self
 }
 
-function service(reader: Partial<HeroLayoutReader>, logs: Logged[] = []): HeroLayoutService {
+function service(
+  reader: Partial<HeroLayoutReader>,
+  logs: Logged[] = [],
+  lookups: HeroLookups = frameworkCatalogLookup,
+): HeroLayoutService {
   return new HeroLayoutService({
     logger: logger(logs),
     now: () => 1_700_000_000_000,
+    lookups,
     reader: {
       device: async () => ({
         type: DeviceType.Switch,
@@ -249,5 +256,26 @@ describe('hero-layout getRowModels', () => {
 
   it('an empty list is an empty answer', async () => {
     expect(await service({}).getRowModels({ deviceIds: [] })).toEqual([])
+  })
+})
+
+describe('hero texts reach the wire through the injected catalog lookup', () => {
+  const metered: Partial<HeroLayoutReader> = {
+    caps: async () => ['switch', 'power-meter'],
+    slice: async (_d, c) =>
+      c === 'switch'
+        ? { on: true, lastChangedAt: 1 }
+        : { power: 1500, energy: 2, lastFetchedAt: 1_700_000_000_000 },
+  }
+
+  it('carries {en, it}, Italian read from the catalog', async () => {
+    const m = await service(metered).getHeroModel({ deviceId: 1 })
+    expect(m?.sideTiles?.right[0]?.label).toEqual({ en: 'Power', it: 'Potenza' })
+  })
+
+  it('answers English in every language when the catalog has nothing', async () => {
+    const empty: HeroLookups = () => () => undefined
+    const m = await service(metered, [], empty).getHeroModel({ deviceId: 1 })
+    expect(m?.sideTiles?.right[0]?.label).toEqual({ en: 'Power', it: 'Power' })
   })
 })

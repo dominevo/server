@@ -8,6 +8,7 @@ import {
   type HeroModel,
   type HeroSideTile,
   type HeroState,
+  type HeroPhrase,
   type HeroText,
   type HeroTone,
   LATER_PHASE,
@@ -23,7 +24,7 @@ export function heroLang(language: string): HeroLang {
   return language.toLowerCase().startsWith('it') ? 'it' : 'en'
 }
 
-export function pickText(text: HeroText, lang: HeroLang): string {
+export function pickText(text: HeroText | HeroPhrase, lang: HeroLang): string {
   return vocabTextFor(lang).text(text)
 }
 

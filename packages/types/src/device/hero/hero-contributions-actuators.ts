@@ -24,10 +24,9 @@ import type { HeroContext, HeroFragment } from './hero-fragment.js'
 import type { HeroAction, HeroControl } from './hero-model.js'
 import type { HeroSceneMode } from './hero-scene.js'
 import type { HeroState } from './hero-state.js'
-import { heroText, type HeroText } from './hero-text.js'
-
+import { type Draft, type HeroPhrase, heroPhrase, heroValue } from './hero-draft.js'
 const has = (ctx: HeroContext, f: DeviceFeature): boolean => ctx.features.includes(f)
-const pct = (n: number): HeroText => heroText(`${Math.round(n)}%`, `${Math.round(n)}%`)
+const pct = (n: number): HeroPhrase => heroValue(`${Math.round(n)}%`)
 
 // ── brightness ─────────────────────────────────────────────────────────────
 
@@ -41,7 +40,14 @@ const brightnessContribution = contribution('brightness', BrightnessStatusSchema
       : {
           facts: [fact('level', 'sun-dim', pct(level), level > 0 ? 'primary' : 'muted')],
           scene: { level: level / 100 },
-          tiles: { left: [{ label: heroText('Brightness', 'Luminosità'), value: pct(level) }] },
+          tiles: {
+            left: [
+              {
+                label: heroPhrase('actuators.brightness.tiles.left.label.else', 'Brightness'),
+                value: pct(level),
+              },
+            ],
+          },
         }),
     rows: [
       row(
@@ -49,12 +55,14 @@ const brightnessContribution = contribution('brightness', BrightnessStatusSchema
         'sun-dim',
         level === null
           ? null
-          : heroText(`Brightness ${Math.round(level)}%`, `Luminosità ${Math.round(level)}%`),
+          : heroPhrase('actuators.brightness.rows.else', 'Brightness {level}%', {
+              level: String(Math.round(level)),
+            }),
         [
           {
             kind: 'slider',
             id: 'brightness.level',
-            label: heroText('Brightness', 'Luminosità'),
+            label: heroPhrase('actuators.brightness.rows.label', 'Brightness'),
             value: level,
             min: 0,
             max: 100,
@@ -77,30 +85,45 @@ const brightnessContribution = contribution('brightness', BrightnessStatusSchema
  * valid `setColor` input; a bulb that declares none is shown, not set.
  */
 const WHITE_PRESETS = [
-  { id: 'color.warm', en: 'Warm white', it: 'Bianco caldo', icon: 'sun', mired: 370 },
-  { id: 'color.neutral', en: 'Neutral white', it: 'Bianco neutro', icon: 'lightbulb', mired: 250 },
-  { id: 'color.cool', en: 'Cool white', it: 'Bianco freddo', icon: 'snowflake', mired: 154 },
+  {
+    id: 'color.warm',
+    label: heroPhrase('actuators.color.warm', 'Warm white'),
+    icon: 'sun',
+    mired: 370,
+  },
+  {
+    id: 'color.neutral',
+    label: heroPhrase('actuators.color.neutral', 'Neutral white'),
+    icon: 'lightbulb',
+    mired: 250,
+  },
+  {
+    id: 'color.cool',
+    label: heroPhrase('actuators.color.cool', 'Cool white'),
+    icon: 'snowflake',
+    mired: 154,
+  },
 ] as const
 
 const HUE_PRESETS = [
-  { id: 'color.red', en: 'Red', it: 'Rosso', hue: 0 },
-  { id: 'color.amber', en: 'Amber', it: 'Ambra', hue: 40 },
-  { id: 'color.green', en: 'Green', it: 'Verde', hue: 120 },
-  { id: 'color.cyan', en: 'Cyan', it: 'Ciano', hue: 180 },
-  { id: 'color.blue', en: 'Blue', it: 'Blu', hue: 240 },
-  { id: 'color.purple', en: 'Purple', it: 'Viola', hue: 280 },
+  { id: 'color.red', label: heroPhrase('actuators.color.red', 'Red'), hue: 0 },
+  { id: 'color.amber', label: heroPhrase('actuators.color.amber', 'Amber'), hue: 40 },
+  { id: 'color.green', label: heroPhrase('actuators.color.green', 'Green'), hue: 120 },
+  { id: 'color.cyan', label: heroPhrase('actuators.color.cyan', 'Cyan'), hue: 180 },
+  { id: 'color.blue', label: heroPhrase('actuators.color.blue', 'Blue'), hue: 240 },
+  { id: 'color.purple', label: heroPhrase('actuators.color.purple', 'Purple'), hue: 280 },
 ] as const
 
 function colorControls(
   ctx: HeroContext,
   current: { readonly s: number; readonly v: number } | null,
-): HeroControl[] {
-  const controls: HeroControl[] = []
+): Draft<HeroControl>[] {
+  const controls: Draft<HeroControl>[] = []
   if (has(ctx, DeviceFeature.LightColorMired)) {
     for (const p of WHITE_PRESETS) {
       controls.push(
         asAction(
-          action(p.id, heroText(p.en, p.it), p.icon, 'color', 'setColor', {
+          action(p.id, p.label, p.icon, 'color', 'setColor', {
             color: { mode: 'mired', colorTemperature: p.mired },
           }),
         ),
@@ -113,7 +136,7 @@ function colorControls(
     for (const p of HUE_PRESETS) {
       controls.push(
         asAction(
-          action(p.id, heroText(p.en, p.it), 'palette', 'color', 'setColor', {
+          action(p.id, p.label, 'palette', 'color', 'setColor', {
             color: { mode: 'hsv', hsv: { h: p.hue, s, v } },
           }),
         ),
@@ -124,7 +147,7 @@ function colorControls(
 }
 
 const colorContribution = contribution('color', ColorStatusSchema, (slice, ctx) => {
-  let words: HeroText | null = null
+  let words: HeroPhrase | null = null
   if (slice !== undefined) {
     if (
       slice.mode === 'mired' &&
@@ -132,12 +155,12 @@ const colorContribution = contribution('color', ColorStatusSchema, (slice, ctx) 
       slice.colorTemperature > 0
     ) {
       const kelvin = Math.round(1_000_000 / slice.colorTemperature)
-      words = heroText(`${kelvin} K`, `${kelvin} K`)
+      words = heroValue(`${kelvin} K`)
     } else if (slice.mode === 'rgb' && slice.rgb !== undefined) {
       const c = `RGB ${slice.rgb.r}, ${slice.rgb.g}, ${slice.rgb.b}`
-      words = heroText(c, c)
+      words = heroValue(c)
     } else if (slice.mode === 'hsv' && slice.hsv !== undefined) {
-      words = heroText(`Hue ${Math.round(slice.hsv.h)}°`, `Tonalità ${Math.round(slice.hsv.h)}°`)
+      words = heroPhrase('actuators.color.hsv', 'Hue {h}°', { h: String(Math.round(slice.hsv.h)) })
     }
   }
   return {
@@ -159,7 +182,7 @@ type TravelState = 'open' | 'opening' | 'closing' | 'closed' | 'stopped'
 
 interface TravelWords {
   readonly state: HeroState
-  readonly title: HeroText
+  readonly title: HeroPhrase
   readonly mode: HeroSceneMode | null
 }
 
@@ -170,25 +193,27 @@ function travelWords(state: TravelState, position: number | null): TravelWords {
     case 'open':
       return {
         state: 'on',
-        title: partial ? heroText(`${at}% open`, `Aperto al ${at}%`) : heroText('Open', 'Aperto'),
+        title: partial
+          ? heroPhrase('actuators.travelWords.title.open.partial', '{at}% open', { at: String(at) })
+          : heroPhrase('actuators.travelWords.title.open', 'Open'),
         mode: 'open',
       }
     case 'closed':
       return {
         state: 'off',
-        title: heroText('Closed', 'Chiuso'),
+        title: heroPhrase('actuators.travelWords.title.closed', 'Closed'),
         mode: 'closed',
       }
     case 'opening':
       return {
         state: 'running',
-        title: heroText('Opening', 'In apertura'),
+        title: heroPhrase('actuators.travelWords.title.opening', 'Opening'),
         mode: 'open',
       }
     case 'closing':
       return {
         state: 'running',
-        title: heroText('Closing', 'In chiusura'),
+        title: heroPhrase('actuators.travelWords.title.closing', 'Closing'),
         mode: 'closed',
       }
     case 'stopped':
@@ -196,8 +221,10 @@ function travelWords(state: TravelState, position: number | null): TravelWords {
         state: 'idle',
         title:
           at === null
-            ? heroText('Stopped', 'Fermo')
-            : heroText(`Stopped at ${at}%`, `Fermo al ${at}%`),
+            ? heroPhrase('actuators.travelWords.title.stopped.at', 'Stopped')
+            : heroPhrase('actuators.travelWords.title.stopped', 'Stopped at {at}%', {
+                at: String(at),
+              }),
         mode: position === null ? null : position > 0 ? 'open' : 'closed',
       }
   }
@@ -216,11 +243,11 @@ function travelActions(
   s: TravelSurface,
   state: TravelState | undefined,
   moving: boolean,
-): HeroAction[] {
+): Draft<HeroAction>[] {
   const emphasis = (wanted: boolean): 'primary' | 'normal' => (wanted ? 'primary' : 'normal')
   const open = action(
     `${s.cap}.open`,
-    heroText('Open', 'Apri'),
+    heroPhrase('actuators.travelActions.open', 'Open'),
     'arrow-up',
     s.cap,
     'open',
@@ -229,7 +256,7 @@ function travelActions(
   )
   const stop = action(
     `${s.cap}.stop`,
-    heroText('Stop', 'Ferma'),
+    heroPhrase('actuators.travelActions.stop', 'Stop'),
     'square',
     s.cap,
     'stop',
@@ -238,7 +265,7 @@ function travelActions(
   )
   const close = action(
     `${s.cap}.close`,
-    heroText('Close', 'Chiudi'),
+    heroPhrase('actuators.travelActions.close', 'Close'),
     'arrow-down',
     s.cap,
     'close',
@@ -248,11 +275,11 @@ function travelActions(
   return s.stoppable || moving ? [open, stop, close] : [open, close]
 }
 
-function positionSlider(s: TravelSurface, position: number | null): HeroControl {
+function positionSlider(s: TravelSurface, position: number | null): Draft<HeroControl> {
   return {
     kind: 'slider',
     id: `${s.cap}.position`,
-    label: heroText('Position', 'Posizione'),
+    label: heroPhrase('actuators.positionSlider.label', 'Position'),
     value: position,
     min: 0,
     max: 100,
@@ -278,13 +305,13 @@ function travelFragment(
   }
   const words = travelWords(state, position)
   const moving = state === 'opening' || state === 'closing'
-  const controls: HeroControl[] = travelActions(s, state, moving).map(asAction)
+  const controls: Draft<HeroControl>[] = travelActions(s, state, moving).map(asAction)
   if (position !== null || s.positionable) controls.push(positionSlider(s, position))
   if (s.cap === 'cover' && (tilt !== null || has(ctx, DeviceFeature.CoverTilt))) {
     controls.push({
       kind: 'slider',
       id: 'cover.tilt',
-      label: heroText('Tilt', 'Inclinazione'),
+      label: heroPhrase('actuators.travelFragment.label.cover', 'Tilt'),
       value: tilt,
       min: 0,
       max: 100,
@@ -299,7 +326,16 @@ function travelFragment(
     ...(position === null ? {} : { facts: [fact('level', 'arrow-up-down', pct(position))] }),
     ...(position === null
       ? {}
-      : { tiles: { left: [{ label: heroText('Opening', 'Apertura'), value: pct(position) }] } }),
+      : {
+          tiles: {
+            left: [
+              {
+                label: heroPhrase('actuators.travelFragment.tiles.left.label.else', 'Opening'),
+                value: pct(position),
+              },
+            ],
+          },
+        }),
     scene: {
       ...(words.mode === null ? {} : { mode: words.mode }),
       ...(position === null ? {} : { level: position / 100 }),
@@ -353,31 +389,31 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
   if (slice === undefined) return { reading: reading('humidifier', 'unknown') }
   const action_ = slice.action
   let state: HeroState = 'off'
-  let title = heroText('Off', 'Spento')
+  let title = heroPhrase('actuators.humidifier.title', 'Off')
   if (slice.on) {
     if (action_ === 'humidifying') {
       state = 'running'
-      title = heroText('Humidifying', 'Umidifica')
+      title = heroPhrase('actuators.humidifier.on.humidifying', 'Humidifying')
     } else if (action_ === 'drying') {
       state = 'running'
-      title = heroText('Drying', 'Deumidifica')
+      title = heroPhrase('actuators.humidifier.on.drying', 'Drying')
     } else if (action_ === 'idle') {
       state = 'idle'
-      title = heroText('Idle', 'In attesa')
+      title = heroPhrase('actuators.humidifier.on.idle', 'Idle')
     } else {
       state = 'on'
-      title = heroText('On', 'Acceso')
+      title = heroPhrase('actuators.humidifier.on', 'On')
     }
   }
-  const controls: HeroControl[] = [
+  const controls: Draft<HeroControl>[] = [
     {
       kind: 'toggle',
       id: 'humidifier.power',
-      label: heroText('Power', 'Accensione'),
+      label: heroPhrase('actuators.humidifier.controls.label', 'Power'),
       on: slice.on,
       turnOn: action(
         'humidifier.on',
-        heroText('Turn on', 'Accendi'),
+        heroPhrase('actuators.humidifier.controls.turnOn', 'Turn on'),
         'power',
         'humidifier',
         'setOn',
@@ -387,7 +423,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
       ),
       turnOff: action(
         'humidifier.off',
-        heroText('Turn off', 'Spegni'),
+        heroPhrase('actuators.humidifier.controls.turnOff', 'Turn off'),
         'power-off',
         'humidifier',
         'setOn',
@@ -399,7 +435,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
     controls.push({
       kind: 'slider',
       id: 'humidifier.target',
-      label: heroText('Target', 'Obiettivo'),
+      label: heroPhrase('actuators.humidifier.label.else', 'Target'),
       value: slice.targetHumidity,
       min: slice.minHumidity ?? 0,
       max: slice.maxHumidity ?? 100,
@@ -413,7 +449,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
     controls.push({
       kind: 'picker',
       id: 'humidifier.mode',
-      label: heroText('Mode', 'Modalità'),
+      label: heroPhrase('actuators.humidifier.modeControl.label', 'Mode'),
       current: slice.mode,
       options: [...slice.availableModes],
       call: { cap: 'humidifier', method: 'setMode', args: {} },
@@ -430,7 +466,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
           tiles: {
             right: [
               {
-                label: heroText('Target', 'Obiettivo'),
+                label: heroPhrase('actuators.humidifier.tiles.right.label.else', 'Target'),
                 value: pct(slice.targetHumidity),
               },
             ],
@@ -441,7 +477,7 @@ const humidifierContribution = contribution('humidifier', HumidifierStatusSchema
       row(
         'humidifier',
         'droplets',
-        joinText([title, slice.mode === null ? null : heroText(slice.mode, slice.mode)]),
+        joinText([title, slice.mode === null ? null : heroValue(slice.mode)]),
         controls,
       ),
     ],

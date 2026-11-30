@@ -31,7 +31,6 @@ import type {
 import { HERO_SCENE_ROW_IDS, HERO_SIDE_TILES_MAX } from './hero-model.js'
 import { ROW_READING_FACT_IDS } from './hero-row.js'
 import type { HeroState } from './hero-state.js'
-import { NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
 import {
   emptyMeasurement,
   measurementFitsRole,
@@ -39,6 +38,14 @@ import {
   type HeroMeasurement,
 } from './hero-measurement.js'
 import { resolveOwnPower } from './own-power.js'
+import {
+  heroEnglish,
+  type Draft,
+  type HeroPhrase,
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+} from './hero-draft.js'
 
 export interface HeroModelInput {
   readonly device: {
@@ -110,15 +117,15 @@ const STATE_SOURCE_ORDER: readonly StateSource[] = [
   'sensor',
 ]
 
-const STATE_TEXT: Readonly<Record<HeroState, HeroText>> = {
-  on: heroText('On', 'Acceso'),
-  off: heroText('Off', 'Spento'),
-  running: heroText('Running', 'In funzione'),
-  idle: heroText('Idle', 'Inattivo'),
-  standby: heroText('Standby', 'In standby'),
-  alert: heroText('Alert', 'Allarme'),
-  offline: heroText('Offline', 'Non raggiungibile'),
-  unknown: NOT_REPORTED,
+const STATE_TEXT: Readonly<Record<HeroState, HeroPhrase>> = {
+  on: heroPhrase('build.stateText.on', 'On'),
+  off: heroPhrase('build.stateText.off', 'Off'),
+  running: heroPhrase('build.stateText.running', 'Running'),
+  idle: heroPhrase('build.stateText.idle', 'Idle'),
+  standby: heroPhrase('build.stateText.standby', 'Standby'),
+  alert: heroPhrase('build.stateText.alert', 'Alert'),
+  offline: heroPhrase('build.stateText.offline', 'Offline'),
+  unknown: NOT_REPORTED_PHRASE,
 }
 
 function pickReading(readings: readonly StateReading[]): StateReading | null {
@@ -146,7 +153,7 @@ function stateOf(
 ): {
   readonly state: HeroState
   readonly assumed: boolean
-  readonly title: HeroText
+  readonly title: HeroPhrase
 } {
   if (!input.device.online) return { state: 'offline', assumed: false, title: STATE_TEXT.offline }
   const picked = pickReading(readings)
@@ -180,10 +187,10 @@ function provenanceOf(cap: string, fragment: HeroFragment): readonly HeroProvena
   return ids.map((partId) => ({ partId, cap }))
 }
 
-function consumptionOf(fragments: readonly HeroFragment[]): HeroConsumptionSlot | null {
+function consumptionOf(fragments: readonly HeroFragment[]): Draft<HeroConsumptionSlot> | null {
   let best: {
     readonly priority: number
-    readonly slot: HeroConsumptionSlot
+    readonly slot: Draft<HeroConsumptionSlot>
   } | null = null
   for (const fragment of fragments) {
     const c = fragment.consumption
@@ -192,7 +199,10 @@ function consumptionOf(fragments: readonly HeroFragment[]): HeroConsumptionSlot 
   return best === null ? null : best.slot
 }
 
-function tilesOf(fragments: readonly HeroFragment[], side: 'left' | 'right'): HeroSideTile[] {
+function tilesOf(
+  fragments: readonly HeroFragment[],
+  side: 'left' | 'right',
+): Draft<HeroSideTile>[] {
   const own = fragments
     .filter((f) => f.tilesFallback !== true)
     .flatMap((f) => f.tiles?.[side] ?? [])
@@ -204,18 +214,18 @@ function tilesOf(fragments: readonly HeroFragment[], side: 'left' | 'right'): He
 }
 
 /** The foot button that opens the history, named for what the device keeps. */
-function historyLabelOf(type: string): HeroText {
+function historyLabelOf(type: string): HeroPhrase {
   switch (type) {
     case DeviceType.Washer:
     case DeviceType.Dryer:
     case DeviceType.Dishwasher:
-      return heroText('Cycles', 'Cicli')
+      return heroPhrase('build.historyLabelOf.deviceTypeDishwasher', 'Cycles')
     case DeviceType.PetFeeder:
-      return heroText('Meals', 'Pasti')
+      return heroPhrase('build.historyLabelOf.deviceTypePetFeeder', 'Meals')
     case DeviceType.Lock:
-      return heroText('Access', 'Accessi')
+      return heroPhrase('build.historyLabelOf.deviceTypeLock', 'Access')
     default:
-      return heroText('History', 'Storico')
+      return heroPhrase('build.historyLabelOf.else', 'History')
   }
 }
 
@@ -229,7 +239,7 @@ function historyLabelOf(type: string): HeroText {
 function measurementOf(
   input: HeroModelInput,
   fragments: readonly HeroFragment[],
-): HeroMeasurement | undefined {
+): Draft<HeroMeasurement> | undefined {
   if (input.device.type !== DeviceType.Sensor) return undefined
   const measured = fragments.flatMap((f) => (f.measurement === undefined ? [] : [f.measurement]))
   const only = measured.length === 1 ? measured[0] : undefined
@@ -246,7 +256,7 @@ function measurementOf(
 function measurementsOf(
   input: HeroModelInput,
   fragments: readonly HeroFragment[],
-): HeroMeasurement[] | undefined {
+): Draft<HeroMeasurement>[] | undefined {
   const measured = fragments.flatMap((f) => [
     ...(f.measurement === undefined ? [] : [f.measurement]),
     ...(f.measurements ?? []),
@@ -265,7 +275,7 @@ function sceneOf(role: string | null, type: string, fragments: readonly HeroFrag
   }
 }
 
-export function buildHeroModel(input: HeroModelInput): HeroModel {
+export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { device } = input
   const ctx: HeroContext = {
     deviceId: device.id,
@@ -306,11 +316,11 @@ export function buildHeroModel(input: HeroModelInput): HeroModel {
         }
 
   const allRows = fragments.flatMap((f) => f.rows ?? [])
-  const rows: HeroRow[] = resolveHeroLayout(device.type, device.role).rows.flatMap((id) => {
+  const rows: Draft<HeroRow>[] = resolveHeroLayout(device.type, device.role).rows.flatMap((id) => {
     // A kind may repeat (one row per circuit of a heat pump), in the order the cap listed them.
     return allRows
       .filter((r) => r.id === id)
-      .map((r): HeroRow => (HERO_SCENE_ROW_IDS.has(r.id) ? { ...r, placement: 'scene' } : r))
+      .map((r): Draft<HeroRow> => (HERO_SCENE_ROW_IDS.has(r.id) ? { ...r, placement: 'scene' } : r))
   })
 
   const ownPower = resolveOwnPower(
@@ -320,7 +330,7 @@ export function buildHeroModel(input: HeroModelInput): HeroModel {
   const powerSupply = fragments.find((f) => f.powerSupply !== undefined)?.powerSupply ?? null
   const remote = fragments.find((f) => f.remote !== undefined)?.remote ?? null
   const integration = device.integration?.trim() ?? ''
-  const badges: HeroBadge[] = [
+  const badges: Draft<HeroBadge>[] = [
     ...(integration === ''
       ? []
       : [
@@ -329,7 +339,7 @@ export function buildHeroModel(input: HeroModelInput): HeroModel {
             icon: 'plug' as const,
             tone: 'muted' as const,
             value: null,
-            label: heroText(integration, integration),
+            label: heroValue(integration),
           },
         ]),
     ...fragments.flatMap((f) => f.badges ?? []),
@@ -342,10 +352,15 @@ export function buildHeroModel(input: HeroModelInput): HeroModel {
   // A fact that repeats the headline would read twice in the status line, unless it
   // IS the measurement: the row trails that fact (a client that paints only trailing).
   const readingIds = new Set<HeroFact['id']>(ROW_READING_FACT_IDS)
-  const facts: HeroFact[] = fragments
+  const facts: Draft<HeroFact>[] = fragments
     .flatMap((f) => f.facts ?? [])
-    .filter((f) => headline === undefined || f.text.en !== headline.en || readingIds.has(f.id))
-  const sideTiles: HeroSideTiles = {
+    .filter(
+      (f) =>
+        headline === undefined ||
+        heroEnglish(f.text) !== heroEnglish(headline) ||
+        readingIds.has(f.id),
+    )
+  const sideTiles: Draft<HeroSideTiles> = {
     left: tilesOf(fragments, 'left'),
     right: tilesOf(fragments, 'right'),
   }

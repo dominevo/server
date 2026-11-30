@@ -9,7 +9,7 @@ import { DeviceType, type HeroModel, type HeroRow, temperatureMeasurement } from
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultUiText } from '../../../contexts/ui-text'
-import { buildModel } from '../../hero-model/__tests__/fixtures'
+import { buildModel, wireMeasurement } from '../../hero-model/__tests__/fixtures'
 import { plugFixtures } from '../__fixtures__/plug'
 import { readingOf } from '../__fixtures__/pie-readings'
 import { sensorFixtures } from '../__fixtures__/sensor'
@@ -36,7 +36,10 @@ vi.mock('../../../generated/system-hooks', () => ({
     data: hub.model,
     refetch: () => {},
   }),
-  useDeviceManagerGetDevice: () => ({ data: { type: hub.type, role: null }, isPending: false }),
+  useDeviceManagerGetDevice: () => ({
+    data: { type: hub.type, role: null },
+    isPending: false,
+  }),
 }))
 vi.mock('../../hero-model/use-hero-live-refresh', () => ({
   useHeroLiveRefresh: () => {},
@@ -60,7 +63,15 @@ vi.mock('../../device-history/use-device-history', () => ({
     presence: 'present',
     list: {
       status: 'ok',
-      data: [{ key: 'cap:motion.detected', scope: '', kind: 'boolean', source: 'cap', unit: null }],
+      data: [
+        {
+          key: 'cap:motion.detected',
+          scope: '',
+          kind: 'boolean',
+          source: 'cap',
+          unit: null,
+        },
+      ],
     },
   }),
   useHistoryReads: () => ({
@@ -139,7 +150,10 @@ const eightReadings = (): HeroModel => ({
   ],
 })
 /** A sensor with a setting the operator can change keeps the full hero card. */
-const settableSensor = (): HeroModel => ({ ...powerSensor(), rows: [SETTABLE] })
+const settableSensor = (): HeroModel => ({
+  ...powerSensor(),
+  rows: [SETTABLE],
+})
 const SETTABLE: HeroRow = {
   id: 'contact',
   icon: 'plug',
@@ -193,7 +207,7 @@ describe('every sensor fixture renders through the shell', () => {
 })
 
 describe('which device the sensor card draws', () => {
-  const temp = temperatureMeasurement(48, null)
+  const temp = wireMeasurement(temperatureMeasurement(48, null))
   it('one measurement and nothing to set', () => {
     expect(sensorMeasurementOf({ measurement: temp, rows: [], gated: [] })).toBe(temp)
   })

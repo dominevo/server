@@ -16,8 +16,7 @@ import {
   reading,
   type HeroContribution,
 } from './hero-contribution-kit.js'
-import { heroText } from './hero-text.js'
-
+import { heroPhrase, heroValue } from './hero-draft.js'
 const groupActiveContribution = contribution('group-active', GroupActiveSchema, (slice) => {
   if (slice === undefined) return { reading: reading('group-active', 'unknown') }
   return {
@@ -25,7 +24,9 @@ const groupActiveContribution = contribution('group-active', GroupActiveSchema, 
       'group-active',
       slice.active ? 'on' : 'off',
       false,
-      slice.active ? heroText('Active', 'Attivo') : heroText('Inactive', 'Non attivo'),
+      slice.active
+        ? heroPhrase('groups.groupActive.reading.active', 'Active')
+        : heroPhrase('groups.groupActive.reading.else', 'Inactive'),
     ),
   }
 })
@@ -34,14 +35,18 @@ const groupStatusContribution = contribution('group-status', GroupStatusSchema, 
   if (slice === undefined) return {}
   const text =
     slice.excluded === 0
-      ? heroText(`${slice.total} members`, `${slice.total} membri`)
-      : heroText(
-          `${slice.included} of ${slice.total} reporting`,
-          `${slice.included} di ${slice.total} rispondono`,
-        )
+      ? heroPhrase('groups.groupStatus.text.excluded', '{total} members', {
+          total: String(slice.total),
+        })
+      : heroPhrase('groups.groupStatus.text.else', '{included} of {total} reporting', {
+          included: String(slice.included),
+          total: String(slice.total),
+        })
   return {
     facts: [fact('members', 'users', text, slice.excluded === 0 ? 'muted' : 'warning')],
-    tiles: { left: [{ label: heroText('Members', 'Membri'), value: text }] },
+    tiles: {
+      left: [{ label: heroPhrase('groups.groupStatus.tiles.left.label', 'Members'), value: text }],
+    },
   }
 })
 
@@ -55,7 +60,10 @@ const groupCommandsContribution = contribution('group-commands', GroupCommandsSc
       fact(
         'failures',
         'triangle-alert',
-        heroText(`${failed} of ${total} failed`, `${failed} di ${total} falliti`),
+        heroPhrase('groups.groupCommands.facts', '{failed} of {total} failed', {
+          failed: String(failed),
+          total: String(total),
+        }),
         'danger',
       ),
     ],
@@ -70,7 +78,12 @@ const eventEmitterContribution = contribution(
     const last = slice.lastEvent
     const ago = last === null ? null : elapsedText(last.timestamp, ctx.now)
     return {
-      reading: reading('event-emitter', 'idle', false, heroText('Listening', 'In ascolto')),
+      reading: reading(
+        'event-emitter',
+        'idle',
+        false,
+        heroPhrase('groups.eventEmitter.reading', 'Listening'),
+      ),
       ...(last === null
         ? {}
         : {
@@ -79,8 +92,11 @@ const eventEmitterContribution = contribution(
                 'event',
                 'radio-tower',
                 ago === null
-                  ? heroText(last.eventType, last.eventType)
-                  : heroText(`${last.eventType} · ${ago.en}`, `${last.eventType} · ${ago.it}`),
+                  ? heroValue(last.eventType)
+                  : heroPhrase('groups.eventEmitter.facts.else', '{eventType} · {ago}', {
+                      eventType: String(last.eventType),
+                      ago: ago,
+                    }),
                 'primary',
               ),
             ],
@@ -88,8 +104,8 @@ const eventEmitterContribution = contribution(
       tiles: {
         right: [
           {
-            label: heroText('Events', 'Eventi'),
-            value: heroText(`${slice.eventCountSinceStart}`, `${slice.eventCountSinceStart}`),
+            label: heroPhrase('groups.eventEmitter.tiles.right.label', 'Events'),
+            value: heroValue(`${slice.eventCountSinceStart}`),
           },
         ],
       },

@@ -1,8 +1,4 @@
 {
   "packages/types/src/device/cap-vocabulary/l10n.ts": 1,
-  "packages/types/src/device/cap-vocabulary/types.ts": 1,
-  "packages/types/src/device/hero/hero-contributions-climate.ts": 3,
-  "packages/types/src/device/hero/hero-contributions-devices.ts": 3,
-  "packages/types/src/device/hero/hero-contributions-heat-pump.ts": 1,
-  "packages/types/src/device/hero/hero-contributions.ts": 2
+  "packages/types/src/device/cap-vocabulary/types.ts": 1
 }

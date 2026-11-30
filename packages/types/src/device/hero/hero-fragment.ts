@@ -19,8 +19,7 @@ import type {
 import type { HeroMeasurement } from './hero-measurement.js'
 import type { HeroSceneMode } from './hero-scene.js'
 import type { HeroState } from './hero-state.js'
-import type { HeroText } from './hero-text.js'
-
+import { type Draft, type HeroPhrase } from './hero-draft.js'
 /** Which cap a state reading comes from; `STATE_SOURCE_ORDER` ranks them. */
 export type StateSource =
   | 'media-player'
@@ -71,7 +70,7 @@ export interface StateReading {
    * The words for the state when the generic ones ("On", "Off") would mislead:
    * a lock is "Locked", an alarm "Armed away". Absent = the state's own words.
    */
-  readonly title?: HeroText
+  readonly title?: HeroPhrase
 }
 
 export interface HeroContext {
@@ -104,40 +103,40 @@ export interface HeroContext {
 export interface HeroFragment {
   readonly reading?: StateReading
   /** A way to switch the device's OWN power. The resolver picks one. */
-  readonly ownPower?: HeroOwnPowerSlot
-  readonly timedRun?: HeroTimedRunSlot
-  readonly powerSupply?: HeroPowerSupplySlot
+  readonly ownPower?: Draft<HeroOwnPowerSlot>
+  readonly timedRun?: Draft<HeroTimedRunSlot>
+  readonly powerSupply?: Draft<HeroPowerSupplySlot>
   /** A consumption value; the highest `priority` wins (power over a running state). */
   readonly consumption?: {
     readonly priority: number
-    readonly slot: HeroConsumptionSlot
+    readonly slot: Draft<HeroConsumptionSlot>
   }
-  readonly consumables?: HeroConsumablesSlot
-  readonly remote?: HeroRemoteSlot
-  readonly badges?: readonly HeroBadge[]
-  readonly rows?: readonly HeroRow[]
+  readonly consumables?: Draft<HeroConsumablesSlot>
+  readonly remote?: Draft<HeroRemoteSlot>
+  readonly badges?: readonly Draft<HeroBadge>[]
+  readonly rows?: readonly Draft<HeroRow>[]
   readonly artworkUrl?: string
   /** Facts for the top line, in the order the cap wants them read. */
-  readonly facts?: readonly HeroFact[]
+  readonly facts?: readonly Draft<HeroFact>[]
   /** Tiles beside the scene; the builder keeps the first two of each side. */
   readonly tiles?: {
-    readonly left?: readonly HeroSideTile[]
-    readonly right?: readonly HeroSideTile[]
+    readonly left?: readonly Draft<HeroSideTile>[]
+    readonly right?: readonly Draft<HeroSideTile>[]
   }
   /** The tiles are a fallback: a side keeps them only when no other cap put a tile there. */
   readonly tilesFallback?: boolean
   /** What the scene is doing, when this cap knows. The first fragment that names a field wins. */
   /** What the hero's headline says instead of the state word (a mode, a reading). The first fragment that names one wins; offline and unknown are never overridden. */
-  readonly title?: HeroText
+  readonly title?: HeroPhrase
   /** The scene's top line when it says more than the title ("Cooling · fan Auto"); the first fragment that names one wins. */
-  readonly caption?: HeroText
+  readonly caption?: HeroPhrase
   readonly scene?: { readonly mode?: HeroSceneMode; readonly level?: number }
   /** This cap's single reading, when a sensor that measures only it is drawn as that reading. */
-  readonly measurement?: HeroMeasurement
+  readonly measurement?: Draft<HeroMeasurement>
   /**
    * A cap with several readings in one slice (air quality) contributes one measurement
    * PER present field. They join the sensor's `measurements` list; they never make the
    * single `measurement` (that stays one-cap, one-quantity).
    */
-  readonly measurements?: readonly HeroMeasurement[]
+  readonly measurements?: readonly Draft<HeroMeasurement>[]
 }

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Event category labels are read from the vocab catalog instead of inline pairs
 - Device template catalogue descriptions, examples and time-pattern labels are read from the vocab catalog
 - Source clock-field labels are vocab catalog entries
+- Hero texts (device card and row labels, actions, states) are now read from the vocabulary catalog per language; the wire the apps receive is unchanged
 
 ## [0.1.16] - 2026-11-30
 

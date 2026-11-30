@@ -13,7 +13,14 @@ import { primarySeriesKey } from '../../history/primary-series.js'
 import { IconKeySchema, type IconKey } from '../icon-catalog.js'
 import { ReadingQuantitySchema, type ReadingQuantity } from '../../units/quantity.js'
 import { HERO_TONES, type HeroTone } from './hero-state.js'
-import { HeroTextSchema, NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
+import { HeroTextSchema, type HeroText } from './hero-text.js'
+import {
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+  type Draft,
+  type HeroPhrase,
+} from './hero-draft.js'
 
 export const HERO_MEASUREMENT_QUANTITIES = [
   'temperature',
@@ -108,7 +115,7 @@ export const POWER_FULL_SCALE_W = 3000
 export const DRY_BELOW_PCT = 30
 export const HUMID_ABOVE_PCT = 70
 
-const same = (text: string): HeroText => heroText(text, text)
+const same = (text: string): HeroPhrase => heroValue(text)
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
 const trimmed = (n: number, digits: number): string => String(Number(n.toFixed(digits)))
 
@@ -118,10 +125,10 @@ export function temperatureBand(celsius: number): HeroMeasurementBand {
   return 'mild'
 }
 
-const BAND_WORD: Readonly<Record<HeroMeasurementBand, HeroText>> = {
-  hot: heroText('Hot', 'Caldo'),
-  mild: heroText('Normal', 'Normale'),
-  cold: heroText('Cold', 'Freddo'),
+const BAND_WORD: Readonly<Record<HeroMeasurementBand, HeroPhrase>> = {
+  hot: heroPhrase('measurement.bandWord.hot', 'Hot'),
+  mild: heroPhrase('measurement.bandWord.mild', 'Normal'),
+  cold: heroPhrase('measurement.bandWord.cold', 'Cold'),
 }
 const BAND_TONE: Readonly<Record<HeroMeasurementBand, HeroTone>> = {
   hot: 'warning',
@@ -129,7 +136,10 @@ const BAND_TONE: Readonly<Record<HeroMeasurementBand, HeroTone>> = {
   cold: 'info',
 }
 
-export function temperatureMeasurement(celsius: number, since: number | null): HeroMeasurement {
+export function temperatureMeasurement(
+  celsius: number,
+  since: number | null,
+): Draft<HeroMeasurement> {
   const band = temperatureBand(celsius)
   return {
     quantity: 'temperature',
@@ -147,7 +157,7 @@ export function temperatureMeasurement(celsius: number, since: number | null): H
   }
 }
 
-export function humidityMeasurement(percent: number, since: number | null): HeroMeasurement {
+export function humidityMeasurement(percent: number, since: number | null): Draft<HeroMeasurement> {
   const dry = percent < DRY_BELOW_PCT
   const humid = percent > HUMID_ABOVE_PCT
   return {
@@ -159,10 +169,10 @@ export function humidityMeasurement(percent: number, since: number | null): Hero
     band: null,
     level: clamp01(percent / 100),
     word: dry
-      ? heroText('Dry', 'Secco')
+      ? heroPhrase('measurement.humidityMeasurement.word.dry', 'Dry')
       : humid
-        ? heroText('Humid', 'Umido')
-        : heroText('Normal', 'Normale'),
+        ? heroPhrase('measurement.humidityMeasurement.word.humid', 'Humid')
+        : heroPhrase('measurement.humidityMeasurement.word.else', 'Normal'),
     tone: dry || humid ? 'warning' : 'info',
     since,
     sinceKind: 'updated',
@@ -170,7 +180,7 @@ export function humidityMeasurement(percent: number, since: number | null): Hero
   }
 }
 
-export function powerMeasurement(watts: number, since: number | null): HeroMeasurement {
+export function powerMeasurement(watts: number, since: number | null): Draft<HeroMeasurement> {
   const active = watts > 0
   return {
     quantity: 'power',
@@ -180,7 +190,9 @@ export function powerMeasurement(watts: number, since: number | null): HeroMeasu
     unit: 'W',
     band: null,
     level: clamp01(watts / POWER_FULL_SCALE_W),
-    word: active ? heroText('Active', 'Attivo') : heroText('Idle', 'Inattivo'),
+    word: active
+      ? heroPhrase('measurement.powerMeasurement.word.active', 'Active')
+      : heroPhrase('measurement.powerMeasurement.word.else', 'Idle'),
     tone: active ? 'primary' : 'muted',
     since,
     sinceKind: 'updated',
@@ -188,16 +200,20 @@ export function powerMeasurement(watts: number, since: number | null): HeroMeasu
   }
 }
 
-export function contactMeasurement(open: boolean, since: number | null): HeroMeasurement {
+export function contactMeasurement(open: boolean, since: number | null): Draft<HeroMeasurement> {
   return {
     quantity: 'contact',
     reading: null,
     icon: open ? 'door-open' : 'door-closed',
-    value: open ? heroText('Open', 'Aperto') : heroText('Closed', 'Chiuso'),
+    value: open
+      ? heroPhrase('measurement.contactMeasurement.value.open', 'Open')
+      : heroPhrase('measurement.contactMeasurement.value.else', 'Closed'),
     unit: null,
     band: null,
     level: open ? 1 : 0,
-    word: open ? heroText('Open', 'Aperto') : heroText('Closed', 'Chiuso'),
+    word: open
+      ? heroPhrase('measurement.contactMeasurement.word.open', 'Open')
+      : heroPhrase('measurement.contactMeasurement.word.else', 'Closed'),
     tone: open ? 'warning' : 'success',
     since,
     sinceKind: 'changed',
@@ -208,16 +224,20 @@ export function contactMeasurement(open: boolean, since: number | null): HeroMea
 export function motionMeasurement(
   detected: boolean,
   lastDetectedAt: number | null,
-): HeroMeasurement {
+): Draft<HeroMeasurement> {
   return {
     quantity: 'motion',
     reading: null,
     icon: 'footprints',
-    value: detected ? heroText('Active', 'Attivo') : heroText('Clear', 'Nessuno'),
+    value: detected
+      ? heroPhrase('measurement.motionMeasurement.value.detected', 'Active')
+      : heroPhrase('measurement.motionMeasurement.value.else', 'Clear'),
     unit: null,
     band: null,
     level: detected ? 1 : 0,
-    word: detected ? heroText('Motion', 'Movimento') : heroText('Clear', 'Nessun movimento'),
+    word: detected
+      ? heroPhrase('measurement.motionMeasurement.word.detected', 'Motion')
+      : heroPhrase('measurement.motionMeasurement.word.else', 'Clear'),
     tone: detected ? 'primary' : 'muted',
     since: lastDetectedAt,
     sinceKind: 'changed',
@@ -230,7 +250,7 @@ export const ILLUMINANCE_FULL_SCALE_LX = 1000
 /** Below this the room reads dark (lx). */
 export const DARK_BELOW_LX = 10
 
-export function illuminanceMeasurement(lux: number, since: number | null): HeroMeasurement {
+export function illuminanceMeasurement(lux: number, since: number | null): Draft<HeroMeasurement> {
   const dark = lux < DARK_BELOW_LX
   return {
     quantity: 'illuminance',
@@ -240,7 +260,9 @@ export function illuminanceMeasurement(lux: number, since: number | null): HeroM
     unit: 'lx',
     band: null,
     level: clamp01(lux / ILLUMINANCE_FULL_SCALE_LX),
-    word: dark ? heroText('Dark', 'Buio') : heroText('Light', 'Luce'),
+    word: dark
+      ? heroPhrase('measurement.illuminanceMeasurement.word.dark', 'Dark')
+      : heroPhrase('measurement.illuminanceMeasurement.word.else', 'Light'),
     tone: 'muted',
     since,
     sinceKind: 'updated',
@@ -306,7 +328,7 @@ export function airQualityMeasurement(
   quantity: AirQualityMeasurementQuantity,
   amount: number,
   since: number | null,
-): HeroMeasurement {
+): Draft<HeroMeasurement> {
   const face = AIR_QUALITY_FACE[quantity]
   const high = amount >= face.highFrom
   return {
@@ -317,7 +339,9 @@ export function airQualityMeasurement(
     unit: face.unit,
     band: null,
     level: clamp01(amount / face.fullScale),
-    word: high ? heroText('High', 'Alto') : heroText('Good', 'Buono'),
+    word: high
+      ? heroPhrase('measurement.airQualityMeasurement.word.high', 'High')
+      : heroPhrase('measurement.airQualityMeasurement.word.else', 'Good'),
     tone: high ? 'warning' : 'success',
     since,
     sinceKind: 'updated',
@@ -333,7 +357,7 @@ const AIR_QUALITY_HISTORY_KEY: Readonly<Record<AirQualityMeasurementQuantity, st
   aqi: 'cap:air-quality-sensor.aqi',
 }
 
-export function textMeasurement(text: string, since: number | null): HeroMeasurement {
+export function textMeasurement(text: string, since: number | null): Draft<HeroMeasurement> {
   return {
     quantity: 'text',
     reading: null,
@@ -342,7 +366,7 @@ export function textMeasurement(text: string, since: number | null): HeroMeasure
     unit: null,
     band: null,
     level: null,
-    word: heroText('Changed', 'Cambiato'),
+    word: heroPhrase('measurement.textMeasurement.word', 'Changed'),
     tone: 'muted',
     since,
     sinceKind: 'updated',
@@ -421,17 +445,17 @@ const QUANTITY_FACE: Readonly<
  * reading is `null` (nothing to format), the scene does not move, and nothing
  * claims a moment.
  */
-export function emptyMeasurement(quantity: HeroMeasurementQuantity): HeroMeasurement {
+export function emptyMeasurement(quantity: HeroMeasurementQuantity): Draft<HeroMeasurement> {
   const face = QUANTITY_FACE[quantity]
   return {
     quantity,
     reading: null,
     icon: face.icon,
-    value: NOT_REPORTED,
+    value: NOT_REPORTED_PHRASE,
     unit: face.unit,
     band: null,
     level: null,
-    word: NOT_REPORTED,
+    word: NOT_REPORTED_PHRASE,
     tone: 'muted',
     since: null,
     sinceKind: face.sinceKind,
@@ -451,7 +475,7 @@ const ROLES_READING_ANOTHER_FIELD: Readonly<
 }
 
 /** Whether `m` is the reading a device of `role` shows. */
-export function measurementFitsRole(m: HeroMeasurement, role: string | null): boolean {
+export function measurementFitsRole(m: Draft<HeroMeasurement>, role: string | null): boolean {
   if (role === null) return true
   return !(ROLES_READING_ANOTHER_FIELD[m.quantity]?.has(role) ?? false)
 }
@@ -489,11 +513,11 @@ function leadQuantityOf(role: string | null): HeroMeasurementQuantity | undefine
  * A reading that is not the role's own field (see {@link measurementFitsRole}) is left out.
  */
 export function orderedMeasurements(
-  measured: readonly HeroMeasurement[],
+  measured: readonly Draft<HeroMeasurement>[],
   role: string | null,
-): HeroMeasurement[] {
+): Draft<HeroMeasurement>[] {
   const lead = leadQuantityOf(role)
-  const rank = (m: HeroMeasurement): number =>
+  const rank = (m: Draft<HeroMeasurement>): number =>
     m.quantity === lead ? -1 : HERO_MEASUREMENT_QUANTITIES.indexOf(m.quantity)
   return measured
     .filter((m) => measurementFitsRole(m, role))

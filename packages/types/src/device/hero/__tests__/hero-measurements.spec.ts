@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceRole, DeviceType } from '../../device-type.js'
-import { buildHeroModel } from '../build-hero-model.js'
+import { buildWire as buildHeroModel, NOW } from './hero-test-kit.js'
 import { HERO_LEAD_QUANTITY_BY_ROLE } from '../hero-measurement.js'
 import type { HeroModel } from '../hero-model.js'
-import { NOW } from './hero-test-kit.js'
 
 const MIN = 60_000
 

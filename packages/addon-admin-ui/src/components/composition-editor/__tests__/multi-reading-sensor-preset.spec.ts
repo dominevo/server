@@ -8,6 +8,8 @@ import {
   type CompositionSourceRef,
   DeviceRole,
   DeviceType,
+  englishLookup,
+  resolveHeroModel,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { sensorLayoutOf } from '@dominevo/ui-library'
@@ -37,7 +39,7 @@ function cardLayoutOf(composition: Composition | null) {
   if (composition === null) throw new Error('nothing built')
   const caps = composition.features.map((f) => f.cap)
   const role = composition.target.kind === 'new' ? (composition.target.role ?? null) : null
-  const model = buildHeroModel({
+  const draft = buildHeroModel({
     device: {
       id: 1,
       type: DeviceType.Sensor,
@@ -52,7 +54,7 @@ function cardLayoutOf(composition: Composition | null) {
     remoteCommands: null,
     access: { canActuate: true },
   })
-  return sensorLayoutOf(model)
+  return sensorLayoutOf(resolveHeroModel(draft, () => englishLookup))
 }
 
 describe('multi-reading sensor preset', () => {

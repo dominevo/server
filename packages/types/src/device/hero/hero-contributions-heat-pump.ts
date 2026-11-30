@@ -16,49 +16,57 @@ import {
 import { contribution, fact, reading, type HeroContribution } from './hero-contribution-kit.js'
 import type { HeroFragment } from './hero-fragment.js'
 import type { HeroControl, HeroFact, HeroPill, HeroRow, HeroSideTile } from './hero-model.js'
-import { NOT_REPORTED, heroText, type HeroText } from './hero-text.js'
 import { formatDegrees, thermalStatusText } from './climate-view.js'
+import {
+  type Draft,
+  type HeroPhrase,
+  NOT_REPORTED_PHRASE,
+  heroPhrase,
+  heroValue,
+} from './hero-draft.js'
 
 const CAP = 'heat-pump-control'
 
-const same = (text: string): HeroText => heroText(text, text)
+const same = (text: string): HeroPhrase => heroValue(text)
 
 /** The words of the values the gateway names; a value not listed is drawn as the gateway wrote it. */
-const VALUE_LABELS: Readonly<Record<string, HeroText>> = {
-  off: heroText('Off', 'Off'),
-  on: heroText('On', 'On'),
-  auto: heroText('Auto', 'Auto'),
-  manual: heroText('Manual', 'Manuale'),
-  low: heroText('Low', 'Bassa'),
-  high: heroText('High', 'Alta'),
-  eco: heroText('Eco', 'Eco'),
-  heat: heroText('Heat', 'Caldo'),
-  cool: heroText('Cool', 'Freddo'),
-  heatCool: heroText('Heat/cool', 'Caldo/freddo'),
-  ownprogram: heroText('Programme', 'Programma'),
+const VALUE_LABELS: Readonly<Record<string, HeroPhrase>> = {
+  off: heroPhrase('heatPump.valueLabels.off', 'Off'),
+  on: heroPhrase('heatPump.valueLabels.on', 'On'),
+  auto: heroPhrase('heatPump.valueLabels.auto', 'Auto'),
+  manual: heroPhrase('heatPump.valueLabels.manual', 'Manual'),
+  low: heroPhrase('heatPump.valueLabels.low', 'Low'),
+  high: heroPhrase('heatPump.valueLabels.high', 'High'),
+  eco: heroPhrase('heatPump.valueLabels.eco', 'Eco'),
+  heat: heroPhrase('heatPump.valueLabels.heat', 'Heat'),
+  cool: heroPhrase('heatPump.valueLabels.cool', 'Cool'),
+  heatCool: heroPhrase('heatPump.valueLabels.heatCool', 'Heat/cool'),
+  ownprogram: heroPhrase('heatPump.valueLabels.ownprogram', 'Programme'),
 }
 
-function valueLabel(value: string): HeroText {
+function valueLabel(value: string): HeroPhrase {
   const known = VALUE_LABELS[value]
   if (known !== undefined) return known
   const holiday = /^hm(\d+)$/.exec(value)
   if (holiday?.[1] !== undefined)
-    return heroText(`Programme ${holiday[1]}`, `Programma ${holiday[1]}`)
+    return heroPhrase('heatPump.valueLabel.else', 'Programme {holiday}', {
+      holiday: String(holiday[1]),
+    })
   return same(value)
 }
 
-function optionLabels(allowed: readonly string[]): Readonly<Record<string, HeroText>> {
+function optionLabels(allowed: readonly string[]): Readonly<Record<string, HeroPhrase>> {
   return Object.fromEntries(allowed.map((value) => [value, valueLabel(value)]))
 }
 
 function picker(
   id: string,
-  label: HeroText,
+  label: HeroPhrase,
   setting: HeroOptionSettingView,
   method: string,
   args: Readonly<Record<string, string>>,
   valueArg = 'mode',
-): HeroControl {
+): Draft<HeroControl> {
   return {
     kind: 'picker',
     id,
@@ -78,12 +86,12 @@ function choosable(setting: HeatPumpOptionSetting | null): setting is HeatPumpOp
   return setting !== null && setting.allowed.length > 0
 }
 
-function circuitControl(circuit: HeatPumpCircuit): HeroControl | null {
+function circuitControl(circuit: HeatPumpCircuit): Draft<HeroControl> | null {
   const args = { circuitId: circuit.id }
   if (circuit.kind === 'dhw' && choosable(circuit.temperatureLevel)) {
     return picker(
       `heat-pump.${circuit.id}.level`,
-      heroText('Level', 'Livello'),
+      heroPhrase('heatPump.circuitControl.dhw', 'Level'),
       circuit.temperatureLevel,
       'setDhwTemperatureLevel',
       args,
@@ -94,7 +102,7 @@ function circuitControl(circuit: HeatPumpCircuit): HeroControl | null {
   const method = circuit.kind === 'dhw' ? 'setDhwOperationMode' : 'setCircuitOperationMode'
   return picker(
     `heat-pump.${circuit.id}.mode`,
-    heroText('Mode', 'Modalità'),
+    heroPhrase('heatPump.circuitControl', 'Mode'),
     circuit.operationMode,
     method,
     args,
@@ -102,9 +110,9 @@ function circuitControl(circuit: HeatPumpCircuit): HeroControl | null {
 }
 
 /** A circuit with no reading is still a row: it shows that nothing is known, not nothing. */
-const UNKNOWN_STATUS = NOT_REPORTED
+const UNKNOWN_STATUS = NOT_REPORTED_PHRASE
 
-function circuitRow(circuit: HeatPumpCircuit): HeroRow {
+function circuitRow(circuit: HeatPumpCircuit): Draft<HeroRow> {
   const control = circuitControl(circuit)
   const status = thermalStatusText(circuit.targetTemp, circuit.currentTemp) ?? UNKNOWN_STATUS
   return {
@@ -119,36 +127,40 @@ function circuitRow(circuit: HeatPumpCircuit): HeroRow {
 const kilowatts = (watts: number): string => `${Number((watts / 1000).toFixed(2))} kW`
 
 /** A COP that cannot be computed is still the pill: "—", never an absent reading (D393). */
-function copPill(cop: number | null): HeroPill {
+function copPill(cop: number | null): Draft<HeroPill> {
   if (cop === null) {
     return {
       icon: 'gauge',
-      text: heroText('Instantaneous COP —', 'COP istantaneo —'),
+      text: heroPhrase('heatPump.copPill.text.cop', 'Instantaneous COP —'),
       tone: 'muted',
     }
   }
   const text = String(Number(cop.toFixed(1)))
   return {
     icon: 'gauge',
-    text: heroText(`Instantaneous COP ${text}`, `COP istantaneo ${text}`),
+    text: heroPhrase('heatPump.copPill.text', 'Instantaneous COP {text}', { text: String(text) }),
     tone: 'success',
   }
 }
 
-function powerPills(status: HeatPumpStatus): readonly HeroPill[] {
+function powerPills(status: HeatPumpStatus): readonly Draft<HeroPill>[] {
   const { thermalW, electricalW } = status.power
-  const pills: HeroPill[] = []
+  const pills: Draft<HeroPill>[] = []
   if (thermalW !== null) {
     pills.push({
       icon: 'flame',
-      text: heroText(`Thermal ${kilowatts(thermalW)}`, `Termica ${kilowatts(thermalW)}`),
+      text: heroPhrase('heatPump.powerPills.thermal', 'Thermal {kilowatts}', {
+        kilowatts: String(kilowatts(thermalW)),
+      }),
       tone: 'muted',
     })
   }
   if (electricalW !== null) {
     pills.push({
       icon: 'zap',
-      text: heroText(`Electrical ${kilowatts(electricalW)}`, `Elettrica ${kilowatts(electricalW)}`),
+      text: heroPhrase('heatPump.powerPills.electrical', 'Electrical {kilowatts}', {
+        kilowatts: String(kilowatts(electricalW)),
+      }),
       tone: 'muted',
     })
   }
@@ -158,8 +170,8 @@ function powerPills(status: HeatPumpStatus): readonly HeroPill[] {
 
 interface SystemModeDef {
   readonly key: keyof HeatPumpStatus['system']
-  readonly label: HeroText
-  readonly icon: HeroRow['icon']
+  readonly label: HeroPhrase
+  readonly icon: Draft<HeroRow>['icon']
   readonly method: string
 }
 
@@ -167,31 +179,31 @@ interface SystemModeDef {
 const SYSTEM_MODES: readonly SystemModeDef[] = [
   {
     key: 'silent',
-    label: heroText('Silent', 'Silenzioso'),
+    label: heroPhrase('heatPump.systemModes.silent', 'Silent'),
     icon: 'volume-x',
     method: 'setSilentMode',
   },
   {
     key: 'away',
-    label: heroText('Away', 'Assente'),
+    label: heroPhrase('heatPump.systemModes.away', 'Away'),
     icon: 'plane',
     method: 'setAwayMode',
   },
   {
     key: 'additionalHeater',
-    label: heroText('Additional heater', 'Riscaldatore aggiuntivo'),
+    label: heroPhrase('heatPump.systemModes.additionalHeater', 'Additional heater'),
     icon: 'flame',
     method: 'setAdditionalHeaterMode',
   },
   {
     key: 'holiday',
-    label: heroText('Holiday', 'Vacanza'),
+    label: heroPhrase('heatPump.systemModes.holiday', 'Holiday'),
     icon: 'tree-palm',
     method: 'setHolidayMode',
   },
 ]
 
-const SYSTEM_GROUP = heroText('System', 'Sistema')
+const SYSTEM_GROUP = heroPhrase('heatPump.systemGroup', 'System')
 
 const PROGRAMME = /^hm\d+$/
 
@@ -201,7 +213,7 @@ const PROGRAMME = /^hm\d+$/
  * `allowed`. The full hm1..hm8 pick is not in the hero (D1026). A holiday whose values
  * are not programmes keeps the plain selector.
  */
-function holidayRow(def: SystemModeDef, setting: HeatPumpOptionSetting): HeroRow | null {
+function holidayRow(def: SystemModeDef, setting: HeatPumpOptionSetting): Draft<HeroRow> | null {
   if (!setting.allowed.includes('off')) return null
   const current = setting.value !== null && PROGRAMME.test(setting.value) ? setting.value : null
   const programme = current ?? setting.allowed.find((v) => PROGRAMME.test(v))
@@ -219,14 +231,22 @@ function holidayRow(def: SystemModeDef, setting: HeatPumpOptionSetting): HeroRow
     label: def.label,
     group: SYSTEM_GROUP,
     icon: def.icon,
-    status: current === null ? null : heroText(`Programme ${number}`, `Programma ${number}`),
+    status:
+      current === null
+        ? null
+        : heroPhrase('heatPump.holidayRow.status.else', 'Programme {value}', {
+            value: String(number),
+          }),
     controls: [
       control.kind === 'picker'
         ? {
             ...control,
             optionLabels: {
-              off: heroText('Off', 'Off'),
-              [programme]: heroText('Programme', 'Programma'),
+              off: heroPhrase('heatPump.holidayRow.controls.optionLabels.off.picker', 'Off'),
+              [programme]: heroPhrase(
+                'heatPump.holidayRow.controls.optionLabels.programme.picker',
+                'Programme',
+              ),
             },
           }
         : control,
@@ -234,8 +254,8 @@ function holidayRow(def: SystemModeDef, setting: HeatPumpOptionSetting): HeroRow
   }
 }
 
-function systemRows(status: HeatPumpStatus): readonly HeroRow[] {
-  const rows: HeroRow[] = []
+function systemRows(status: HeatPumpStatus): readonly Draft<HeroRow>[] {
+  const rows: Draft<HeroRow>[] = []
   for (const def of SYSTEM_MODES) {
     const setting = status.system[def.key]
     if (!choosable(setting)) continue
@@ -258,22 +278,30 @@ function systemRows(status: HeatPumpStatus): readonly HeroRow[] {
   return rows
 }
 
-function tile(en: string, it: string, value: string): HeroSideTile {
-  return { label: heroText(en, it), value: same(value) }
+function tile(label: HeroPhrase, value: string): Draft<HeroSideTile> {
+  return { label: label, value: same(value) }
 }
 
 function tilesOf(status: HeatPumpStatus): {
-  left: HeroSideTile[]
-  right: HeroSideTile[]
+  left: Draft<HeroSideTile>[]
+  right: Draft<HeroSideTile>[]
 } {
   const { supply, return: back, outdoor } = status.temperatures
-  const left: HeroSideTile[] = []
-  const right: HeroSideTile[] = []
-  if (supply !== null) left.push(tile('Supply', 'Mandata', formatDegrees(supply)))
-  if (back !== null) left.push(tile('Return', 'Ritorno', formatDegrees(back)))
-  if (outdoor !== null) right.push(tile('Outdoor', 'Esterna', formatDegrees(outdoor)))
+  const left: Draft<HeroSideTile>[] = []
+  const right: Draft<HeroSideTile>[] = []
+  if (supply !== null)
+    left.push(tile(heroPhrase('heatPump.tiles.supply', 'Supply'), formatDegrees(supply)))
+  if (back !== null)
+    left.push(tile(heroPhrase('heatPump.tiles.return', 'Return'), formatDegrees(back)))
+  if (outdoor !== null)
+    right.push(tile(heroPhrase('heatPump.tiles.outdoor', 'Outdoor'), formatDegrees(outdoor)))
   if (status.waterPressureBar !== null) {
-    right.push(tile('Pressure', 'Pressione', `${Number(status.waterPressureBar.toFixed(1))} bar`))
+    right.push(
+      tile(
+        heroPhrase('heatPump.tiles.pressure', 'Pressure'),
+        `${Number(status.waterPressureBar.toFixed(1))} bar`,
+      ),
+    )
   }
   return { left, right }
 }
@@ -291,7 +319,7 @@ const heatPumpContribution = contribution(
   (slice): HeroFragment => {
     if (slice === undefined) return { reading: reading('climate-control', 'unknown') }
     const running = isRunning(slice)
-    const facts: HeroFact[] = []
+    const facts: Draft<HeroFact>[] = []
     if (slice.power.electricalW !== null) {
       facts.push(fact('power', 'zap', same(`${Math.round(slice.power.electricalW)} W`)))
     }
@@ -300,17 +328,16 @@ const heatPumpContribution = contribution(
         fact(
           'level',
           'gauge',
-          heroText(
-            `Compressor ${Math.round(slice.power.compressorPct)} %`,
-            `Compressore ${Math.round(slice.power.compressorPct)} %`,
-          ),
+          heroPhrase('heatPump.heatPump.else', 'Compressor {compressorPct} %', {
+            compressorPct: String(Math.round(slice.power.compressorPct)),
+          }),
         ),
       )
     }
     const charging = slice.circuits.find((c) => c.active === true)
     const tiles = tilesOf(slice)
     const pills = powerPills(slice)
-    const rows: HeroRow[] = [
+    const rows: Draft<HeroRow>[] = [
       ...slice.circuits.map(circuitRow),
       ...(pills.length === 0
         ? []
@@ -330,14 +357,13 @@ const heatPumpContribution = contribution(
         'climate-control',
         running === true ? 'running' : running === false ? 'idle' : 'on',
       ),
-      title: heroText('Heat pump', 'Pompa di calore'),
+      title: heroPhrase('heatPump.heatPump.title', 'Heat pump'),
       ...(charging === undefined
         ? {}
         : {
-            caption: heroText(
-              `${charging.label} · heating`.toUpperCase(),
-              `${charging.label} · in riscaldamento`.toUpperCase(),
-            ),
+            caption: heroPhrase('heatPump.heatPump.caption.charging', '{label} · HEATING', {
+              label: charging.label.toUpperCase(),
+            }),
           }),
       facts,
       ...(tiles.left.length === 0 && tiles.right.length === 0 ? {} : { tiles }),
@@ -354,7 +380,10 @@ const heatPumpContribution = contribution(
                     ? []
                     : [
                         {
-                          label: heroText('Thermal', 'Termica'),
+                          label: heroPhrase(
+                            'heatPump.heatPump.consumption.slot.detail.label.else',
+                            'Thermal',
+                          ),
                           value: Math.round(slice.power.thermalW),
                           unit: 'W',
                         },

@@ -10,12 +10,17 @@
  */
 import {
   buildHeroModel,
+  type Draft,
+  type HeroModel,
   type HeroRowModel,
   projectDeviceRow,
+  type HeroLookups,
   type IHeroLayoutProvider,
   type IScopedLogger,
   type ReadingQuantity,
   resolveHeroLayout,
+  resolveHeroModel,
+  resolveHeroRow,
   type SwitchOptions,
 } from '@dominevo/types'
 
@@ -58,6 +63,12 @@ export interface HeroLayoutServiceDeps {
   readonly reader: HeroLayoutReader
   readonly logger: IScopedLogger
   readonly now: () => number
+  /**
+   * Where each language's catalog comes from (D1112). Hero texts are catalog phrases; this
+   * resolves each for every shipped language before the model leaves the hub, so the wire
+   * keeps its `{ en, it }` shape. The addon passes `frameworkCatalogLookup`.
+   */
+  readonly lookups: HeroLookups
 }
 
 const REMOTE_CAP = 'remote'
@@ -76,6 +87,15 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   })
 
   readonly getHeroModel: IHeroLayoutProvider['getHeroModel'] = async ({ deviceId, canActuate }) => {
+    const draft = await this.draftOf(deviceId, canActuate)
+    return draft === null ? null : resolveHeroModel(draft, this.deps.lookups)
+  }
+
+  /** The model as the builder writes it: texts are phrases until they leave through {@link resolveHeroModel}. */
+  private async draftOf(
+    deviceId: number,
+    canActuate: boolean | undefined,
+  ): Promise<Draft<HeroModel> | null> {
     const { reader, logger } = this.deps
     const device = await reader.device(deviceId)
     if (device === null) {
@@ -152,8 +172,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     canActuate: boolean | undefined,
   ): Promise<HeroRowModel | null> {
     try {
-      const model = await this.getHeroModel({ deviceId, canActuate })
-      return model === null ? null : projectDeviceRow(model)
+      const draft = await this.draftOf(deviceId, canActuate)
+      return draft === null ? null : resolveHeroRow(projectDeviceRow(draft), this.deps.lookups)
     } catch (error) {
       this.deps.logger.warn('hero row: the device could not be read; its row is absent', {
         tags: { deviceId },

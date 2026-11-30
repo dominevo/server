@@ -112,9 +112,27 @@ export {
 } from './hero-measurement.js'
 export {
   NOT_REPORTED,
-  heroText,
   isNotReported,
+  sameInEveryLocale,
+  HeroTextSchema,
   type HeroText,
 } from './hero-text.js'
+export {
+  HERO_PHRASE_PREFIX,
+  NOT_REPORTED_PHRASE,
+  heroEnglish,
+  heroPhrase,
+  heroValue,
+  isNotReportedPhrase,
+  type Draft,
+  type HeroPhrase,
+} from './hero-draft.js'
+export {
+  resolveHeroMeasurement,
+  resolveHeroModel,
+  resolveHeroRow,
+  resolveHeroText,
+  type HeroLookups,
+} from './hero-resolve.js'
 export * from './media-player-view.js'
 export { resolveOwnPower } from './own-power.js'
