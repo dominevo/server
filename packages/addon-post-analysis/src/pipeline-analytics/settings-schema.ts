@@ -250,24 +250,34 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'cluster-post-processing',
       title: 'Cluster post-processing',
+      titleKey: 'post-analysis:generalSections.s_cluster-post-processing.title',
       description:
         'Which node runs detection post-processing (events, media, audio/motion events). A SINGLE node — no multi-node balancing; every other node stays fully inert. Default: hub.',
+      descriptionKey: 'post-analysis:generalSections.s_cluster-post-processing.description',
       columns: 1,
       fields: [
         {
           type: 'text',
           key: 'postProcessingNodeId',
           label: 'Post-processing node',
+          labelKey:
+            'post-analysis:generalSections.s_cluster-post-processing.postProcessingNodeId.label',
           description:
             'Node id that persists events + media (e.g. "hub"). Leave "hub" unless you intentionally move post-processing to an agent. Takes effect on addon restart.',
+          descriptionKey:
+            'post-analysis:generalSections.s_cluster-post-processing.postProcessingNodeId.description',
           default: POST_PROCESSING_NODE_DEFAULT,
         },
         {
           type: 'boolean',
           key: 'embeddingEnabled',
           label: 'Object/face embedding dispatcher',
+          labelKey:
+            'post-analysis:generalSections.s_cluster-post-processing.embeddingEnabled.label',
           description:
             'ON by default, and running on an untouched cluster. The dispatcher pulls the native key frame for a closed track, crops each qualifying detection and encodes it through the embedding-encoder capability, on the post-processing node only. Turning it OFF stops that CPU cost and changes nothing already indexed. Takes effect on addon restart.',
+          descriptionKey:
+            'post-analysis:generalSections.s_cluster-post-processing.embeddingEnabled.description',
           default: EMBEDDING_ENABLED_DEFAULT,
         },
       ],
@@ -279,8 +289,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
       // the status button is the only way to watch it.
       id: 'embedding-index',
       title: 'Semantic search index',
+      titleKey: 'post-analysis:generalSections.s_embedding-index.title',
       description:
         'The CLIP vector index behind text search. Rebuild re-embeds stored tracks from their native key frames — the only way to change what a vector means, since a new crop convention or encoder model leaves two incomparable feature spaces in one index. Vectors live in the vector-store capability, alongside the events they are shown with.',
+      descriptionKey: 'post-analysis:generalSections.s_embedding-index.description',
       columns: 1,
       fields: [
         // The rebuild crop margin used to be a field HERE, applied only to
@@ -292,8 +304,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'addon-action-button',
           key: 'rebuildEmbeddingsButton',
           label: 'Rebuild index',
+          labelKey: 'post-analysis:generalSections.s_embedding-index.rebuildEmbeddingsButton.label',
           description:
             "Re-embed every stored track from its key frame, through the detection pipeline, into the index of the cluster's Semantic search model, using the cluster Enrichment crop setting — so a rebuilt vector is comparable with a live one. Tracks already in that model's index are skipped, so a pass can be re-run to resume. Runs in the background; press Progress to watch it. Tracks whose key frame has aged out, or whose camera is detached, are reported as skipped rather than dropped.",
+          descriptionKey:
+            'post-analysis:generalSections.s_embedding-index.rebuildEmbeddingsButton.description',
           addonId: 'pipeline-analytics',
           action: 'embedding.rebuild',
           buttonLabel: 'Rebuild',
@@ -304,8 +319,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'addon-action-button',
           key: 'rebuildStatusButton',
           label: 'Progress',
+          labelKey: 'post-analysis:generalSections.s_embedding-index.rebuildStatusButton.label',
           description:
             "The running (or last) pass: the CLIP model it pinned, the rows in that model's index, and what it scanned, rebuilt and had to skip.",
+          descriptionKey:
+            'post-analysis:generalSections.s_embedding-index.rebuildStatusButton.description',
           addonId: 'pipeline-analytics',
           action: 'embedding.rebuildStatus',
           buttonLabel: 'Check progress',
@@ -316,8 +334,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'addon-action-button',
           key: 'wipeEmbeddingsButton',
           label: 'Empty the index',
+          labelKey: 'post-analysis:generalSections.s_embedding-index.wipeEmbeddingsButton.label',
           description:
             "Deletes every vector in EVERY semantic-search index (each CLIP model's own). Search returns nothing until a rebuild repopulates it, and only tracks still inside the retention window can be rebuilt — anything older is gone for good.",
+          descriptionKey:
+            'post-analysis:generalSections.s_embedding-index.wipeEmbeddingsButton.description',
           addonId: 'pipeline-analytics',
           action: 'embedding.wipe',
           buttonLabel: 'Empty index',
@@ -353,22 +374,29 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'media-policy',
       title: 'Snapshots & media',
+      titleKey: 'post-analysis:generalSections.s_media-policy.title',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'debugMediaEnabled',
           label: 'Debug media',
+          labelKey: 'post-analysis:generalSections.s_media-policy.debugMediaEnabled.label',
           description:
             'Off (the default) keeps first/last frame, key frames, thumbnails and face/plate crops, and reduces motion-only stills to one marker per detection drought. On also stores the per-track filmstrip and a still on EVERY motion transition — diagnostic volume, roughly 95 KiB per transition.',
+          descriptionKey:
+            'post-analysis:generalSections.s_media-policy.debugMediaEnabled.description',
           default: false,
         },
         {
           type: 'slider',
           key: 'motionMarkerQuietMs',
           label: 'Motion marker after',
+          labelKey: 'post-analysis:generalSections.s_media-policy.motionMarkerQuietMs.label',
           description:
             'With debug media off: a motion still is kept only when no detection has run on this camera for this long, and at most one per window. Fleet p90 of detection-free stretches is ~13 min.',
+          descriptionKey:
+            'post-analysis:generalSections.s_media-policy.motionMarkerQuietMs.description',
           min: 60_000,
           max: 21_600_000,
           step: 60_000,
@@ -381,7 +409,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'snapshotIntervalMs',
           label: 'Snapshot interval',
+          labelKey: 'post-analysis:generalSections.s_media-policy.snapshotIntervalMs.label',
           description: 'How often a snapshot is persisted per active track.',
+          descriptionKey:
+            'post-analysis:generalSections.s_media-policy.snapshotIntervalMs.description',
           min: 500,
           max: 60_000,
           step: 500,
@@ -394,8 +425,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'snapshotMovementThreshold',
           label: 'Snapshot movement gate',
+          labelKey: 'post-analysis:generalSections.s_media-policy.snapshotMovementThreshold.label',
           description:
             'After the interval elapses, only capture a snapshot if the object moved this fraction of the frame since the last one. Higher = fewer near-identical frames. 0 disables the gate.',
+          descriptionKey:
+            'post-analysis:generalSections.s_media-policy.snapshotMovementThreshold.description',
           min: 0,
           max: 0.15,
           step: 0.005,
@@ -408,8 +442,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'snapshotMaxIdleMs',
           label: 'Snapshot max idle',
+          labelKey: 'post-analysis:generalSections.s_media-policy.snapshotMaxIdleMs.label',
           description:
             'Force a snapshot for a stationary but still-present track after this long without one, so its filmstrip is never empty.',
+          descriptionKey:
+            'post-analysis:generalSections.s_media-policy.snapshotMaxIdleMs.description',
           min: 5_000,
           max: 120_000,
           step: 5_000,
@@ -423,24 +460,34 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'audio-metrics-report',
       title: 'Audio metrics reporting',
+      titleKey: 'post-analysis:generalSections.s_audio-metrics-report.title',
       description:
         "Coalesce audio-metrics state updates so the events tab + bus aren't flooded by per-second dBFS jitter on idle scenes. Per-camera override.",
+      descriptionKey: 'post-analysis:generalSections.s_audio-metrics-report.description',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'audioMetricsReportEnabled',
           label: 'Mirror to device-state',
+          labelKey:
+            'post-analysis:generalSections.s_audio-metrics-report.audioMetricsReportEnabled.label',
           description:
             'When off, the audio classifier still runs (the live AUDIO METRICS panel reads through the cap method), but the periodic state-changed events are suppressed. Use for cameras where audio is informational only.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-metrics-report.audioMetricsReportEnabled.description',
           default: true,
         },
         {
           type: 'slider',
           key: 'audioMetricsReportThresholdDb',
           label: 'Report threshold',
+          labelKey:
+            'post-analysis:generalSections.s_audio-metrics-report.audioMetricsReportThresholdDb.label',
           description:
             'Minimum dBFS delta between consecutive snapshots to trigger an emit. 2dB means quiet noise jitter (±1dB) is suppressed; class changes always emit regardless. Lower = more updates.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-metrics-report.audioMetricsReportThresholdDb.description',
           min: 0,
           max: 10,
           step: 1,
@@ -453,6 +500,7 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'device-alerts',
       title: 'Battery & offline alerts',
+      titleKey: 'post-analysis:generalSections.s_device-alerts.title',
       // THREE knobs, cluster-wide, and no per-rule copy of any of them. A rule
       // selects the KINDS and the devices; how low is low, how often it is
       // repeated and whether the all-clear is announced are properties of the
@@ -460,14 +508,18 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
       // the D62 shape.
       description:
         'What counts as a low battery, how often a still-true alert is repeated, and whether the return to normal is announced. These govern the device-event rules; the rules themselves still choose which devices and which kinds — and each rule sets its own consumable threshold. A device with a binary low-battery indicator (no real percentage) is judged by the indicator, and the threshold below does not apply to it.',
+      descriptionKey: 'post-analysis:generalSections.s_device-alerts.description',
       columns: 2,
       fields: [
         {
           type: 'number',
           key: 'batteryLowPercent',
           label: 'Low battery at',
+          labelKey: 'post-analysis:generalSections.s_device-alerts.batteryLowPercent.label',
           description:
             'At or below this, a measured battery is low. The alert fires once when the band is entered and clears only once the reading is well clear of it, so a battery sitting on the threshold does not send pairs of notifications.',
+          descriptionKey:
+            'post-analysis:generalSections.s_device-alerts.batteryLowPercent.description',
           min: 1,
           max: 99,
           step: 1,
@@ -478,8 +530,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'alertRenotifyMinutes',
           label: 'Repeat while still true',
+          labelKey: 'post-analysis:generalSections.s_device-alerts.alertRenotifyMinutes.label',
           description:
             'How long before a still-flat battery or a still-offline device is announced again. 0 says it once and never repeats. The repeat goes through the same rules, mutes and schedules as the first one, so a quiet-hours rule still silences it.',
+          descriptionKey:
+            'post-analysis:generalSections.s_device-alerts.alertRenotifyMinutes.description',
           min: 0,
           step: 15,
           default: DEVICE_ALERT_DEFAULTS.alertRenotifyMinutes,
@@ -489,8 +544,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'boolean',
           key: 'alertNotifyRecovery',
           label: 'Announce the all-clear',
+          labelKey: 'post-analysis:generalSections.s_device-alerts.alertNotifyRecovery.label',
           description:
             'Send a notification when a battery comes back above the threshold, or a device comes back online. Off suppresses the message only — the hub still records the recovery, so the next fall is announced normally.',
+          descriptionKey:
+            'post-analysis:generalSections.s_device-alerts.alertNotifyRecovery.description',
           default: DEVICE_ALERT_DEFAULTS.alertNotifyRecovery,
         },
       ],
@@ -498,31 +556,44 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'retention',
       title: 'Retention',
+      titleKey: 'post-analysis:generalSections.s_retention.title',
       description:
         "ONE window per camera. Everything this camera produces — tracks, their events, media, faces, plates and search vectors, plus motion, audio and sensor events — is deleted on it. Default: as long as the camera's recordings, so footage and analytics stay one policy. Enrolled faces and plates are never pruned.",
+      descriptionKey: 'post-analysis:generalSections.s_retention.description',
       columns: 2,
       fields: [
         {
           type: 'select',
           key: 'retentionMode',
           label: 'Mode',
+          labelKey: 'post-analysis:generalSections.s_retention.retentionMode.label',
           description:
             'Follow recordings: history lives exactly as long as retained footage (age retention AND disk eviction; never prunes the last 7 days). Custom: the window below.',
+          descriptionKey: 'post-analysis:generalSections.s_retention.retentionMode.description',
           default: 'follow-recordings',
           options: [
             {
               value: 'follow-recordings',
               label: 'Follow recordings (default)',
+              labelKey:
+                'post-analysis:generalSections.s_retention.retentionMode.o_follow-recordings.label',
             },
-            { value: 'custom', label: 'Custom window' },
+            {
+              value: 'custom',
+              label: 'Custom window',
+              labelKey: 'post-analysis:generalSections.s_retention.retentionMode.o_custom.label',
+            },
           ],
         },
         {
           type: 'number',
           key: 'trackRetentionDays',
           label: 'Window',
+          labelKey: 'post-analysis:generalSections.s_retention.trackRetentionDays.label',
           description:
             "How long this camera's analytics history is kept in Custom mode — and the bound in Follow mode when the camera has no footage at all. 0 = keep forever, which switches retention OFF for this camera entirely (motion and audio events included, and those grow by thousands of rows a day).",
+          descriptionKey:
+            'post-analysis:generalSections.s_retention.trackRetentionDays.description',
           min: 0,
           max: 365,
           step: 1,
@@ -534,16 +605,20 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'prune-windows',
       title: 'What else is kept, and for how long',
+      titleKey: 'post-analysis:generalSections.s_prune-windows.title',
       description:
         "These are CLUSTER-wide and independent of the per-camera window above: notification history, rendered timelapses, the browsable artefact shelf and a rule's digest mosaics. 0 = keep forever, except the timelapse window, which has a minimum of 1 day because the export engine cannot hold a file indefinitely. The artefact shelf is bounded by this window ALONE — there is no row or byte cap behind it, and nothing else sweeps that disk.",
+      descriptionKey: 'post-analysis:generalSections.s_prune-windows.description',
       columns: 2,
       fields: [
         {
           type: 'number',
           key: 'outboxDays',
           label: 'Notification history',
+          labelKey: 'post-analysis:generalSections.s_prune-windows.outboxDays.label',
           description:
             'How long a delivered or failed notification stays in the outbox. Pruned once, at boot. Shrinking this does not undeliver anything — it only forgets what was already sent.',
+          descriptionKey: 'post-analysis:generalSections.s_prune-windows.outboxDays.description',
           min: 0,
           max: 365,
           step: 1,
@@ -554,8 +629,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'timelapseExportDays',
           label: 'Rendered timelapses',
+          labelKey: 'post-analysis:generalSections.s_prune-windows.timelapseExportDays.label',
           description:
             'How long a scheduled timelapse\'s video file is kept by the export engine. Minimum 1 day: this is the one window with no "forever", because the export capability requires a positive lifetime.',
+          descriptionKey:
+            'post-analysis:generalSections.s_prune-windows.timelapseExportDays.description',
           min: 1,
           max: 365,
           step: 1,
@@ -566,8 +644,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'artifactShelfDays',
           label: 'Artefact shelf',
+          labelKey: 'post-analysis:generalSections.s_prune-windows.artifactShelfDays.label',
           description:
             'How far back the browsable gallery goes (timelapses, GIFs, clips, mosaics). This window is now the ONLY bound on that shelf — the old 2 000-row and 2 GiB caps are gone, so the number means what it says, and nothing else protects the disk. Measured 2026-09-13: 901 files, ~710 MB at 14 days, the busiest camera at 580 MB. A change takes effect on addon restart.',
+          descriptionKey:
+            'post-analysis:generalSections.s_prune-windows.artifactShelfDays.description',
           min: 0,
           max: 365,
           step: 1,
@@ -578,8 +659,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'summaryMosaicDays',
           label: 'Digest mosaics',
+          labelKey: 'post-analysis:generalSections.s_prune-windows.summaryMosaicDays.label',
           description:
             'How long a rule keeps the mosaic image attached to its digests. Held by the writer at each digest, not by a sweep. The busiest rule on this hub makes ~27 MiB a day, so 14 days is ~370 MiB for that one rule; a rule that fires once a night costs almost nothing.',
+          descriptionKey:
+            'post-analysis:generalSections.s_prune-windows.summaryMosaicDays.description',
           min: 0,
           max: 365,
           step: 1,
@@ -598,39 +682,54 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'package-drop',
       title: 'Package detection',
+      titleKey: 'post-analysis:generalSections.s_package-drop.title',
       description:
         'Detect a delivered package (a package-class object left parked inside a package zone) and, symmetrically, its pick-up. Draw the package zone in the zone editor; enable the package class in the object-detection step. Per-device override.',
+      descriptionKey: 'post-analysis:generalSections.s_package-drop.description',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'packageDropEnabled',
           label: 'Enable package detection',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropEnabled.label',
           description:
             'Turn package delivered / picked-up detection on for this camera (off elsewhere).',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropEnabled.description',
           default: PACKAGE_DROP_DEFAULTS.packageDropEnabled,
         },
         {
           type: 'boolean',
           key: 'packageDropPickupEnabled',
           label: 'Emit pick-up',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropPickupEnabled.label',
           description: 'Also emit a package-picked-up event when the delivered package leaves.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropPickupEnabled.description',
           default: PACKAGE_DROP_DEFAULTS.packageDropPickupEnabled,
         },
         {
           type: 'boolean',
           key: 'packageDropEarlyPickupEnabled',
           label: 'Early pick-up',
+          labelKey:
+            'post-analysis:generalSections.s_package-drop.packageDropEarlyPickupEnabled.label',
           description:
             'Report a pick-up as soon as the package detector has looked three times over at least 10 s, found the spot empty and unblocked, and somebody was in the drop-off zone — instead of after 5 minutes without a sighting. Off by default until it is measured on more pick-ups.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropEarlyPickupEnabled.description',
           default: PACKAGE_DROP_DEFAULTS.packageDropEarlyPickupEnabled,
         },
         {
           type: 'slider',
           key: 'packageDropMinFrames',
           label: 'Confirmation frames',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropMinFrames.label',
           description:
             'How many frames the box must be seen on before it counts as a delivery. One is a flicker; two can still be a passer-by; three is the default bar against false positives. Independent of dwell.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropMinFrames.description',
           min: 1,
           max: 10,
           step: 1,
@@ -641,8 +740,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'packageDropDwellSec',
           label: 'Minimum dwell',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropDwellSec.label',
           description:
             'Extra time the package must stay parked after the confirmation frames. 0 (default) means N frames is enough — a courier who drops and leaves in a couple of seconds still delivers. Raise to reject a bag briefly set down.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropDwellSec.description',
           min: 0,
           max: 300,
           step: 5,
@@ -654,8 +756,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'packageDropMinBboxAreaFrac',
           label: 'Minimum package size',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropMinBboxAreaFrac.label',
           description:
             'Reject tiny far-field blobs: the package box must cover at least this fraction of the frame.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropMinBboxAreaFrac.description',
           min: 0,
           max: 0.1,
           step: 0.001,
@@ -666,8 +771,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'packageDropMaxBboxAreaFrac',
           label: 'Maximum package size',
+          labelKey: 'post-analysis:generalSections.s_package-drop.packageDropMaxBboxAreaFrac.label',
           description:
             'Reject scene-sized blobs: a "package" covering more of the frame than this is scenery (a light patch, a doormat), not a parcel. Real parcels measure 1–2% of the frame; the recurring false positive measured 8–9.5%. This — not confidence — is the lever against a static false positive.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropMaxBboxAreaFrac.description',
           min: 0.01,
           max: 0.5,
           step: 0.005,
@@ -678,8 +786,12 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'slider',
           key: 'packageDropActivityWindowSec',
           label: 'Deliverer window',
+          labelKey:
+            'post-analysis:generalSections.s_package-drop.packageDropActivityWindowSec.label',
           description:
             'A delivery only counts if a person or vehicle was in the configured package drop-off zone within this many seconds before the package appeared — and a pick-up only with somebody in that zone when it vanished. Person-sized motion beside the drop-off zone also counts when nobody was tracked. Motion elsewhere on the camera does not count. 0 disables the requirement.',
+          descriptionKey:
+            'post-analysis:generalSections.s_package-drop.packageDropActivityWindowSec.description',
           min: 0,
           max: 1800,
           step: 30,
@@ -692,14 +804,19 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'audio-detection',
       title: 'Audio detection',
+      titleKey: 'post-analysis:generalSections.s_audio-detection.title',
       description: 'Thresholds for audio-level and classification events. Per-device override.',
+      descriptionKey: 'post-analysis:generalSections.s_audio-detection.description',
       columns: 2,
       fields: [
         {
           type: 'number',
           key: 'classificationMinScore',
           label: 'Classification min score',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.classificationMinScore.label',
           description: 'Minimum confidence (0–1) for a classification result to be accepted.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.classificationMinScore.description',
           min: 0,
           max: 1,
           step: 0.05,
@@ -709,10 +826,13 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'multiselect',
           key: 'audioAllowedClasses',
           label: 'Event classes',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.audioAllowedClasses.label',
           description:
             'Which sounds may become an event on this camera. Leave empty to allow every class. ' +
             'The classifier is untouched — it keeps hearing and labelling everything; this only ' +
             'narrows what is worth an event and a notification here.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.audioAllowedClasses.description',
           options: AUDIO_MACRO_LABELS.filter((l) => l.id !== 'silence').map((l) => ({
             value: l.id,
             label: l.name,
@@ -723,9 +843,12 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioConfirmHits',
           label: 'Occurrences to confirm',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.audioConfirmHits.label',
           description:
             'How many times the same sound must be heard inside the window below before it ' +
             'becomes an event. 1 disables the window — every occurrence is an event.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.audioConfirmHits.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioConfirmHits,
@@ -734,9 +857,12 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioConfirmWindowSec',
           label: 'Confirmation window',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.audioConfirmWindowSec.label',
           description:
             'Width of the corroboration window. Occurrences are counted per class, so two ' +
             'different sounds never confirm each other. Ignored when occurrences is 1.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.audioConfirmWindowSec.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioConfirmWindowSec,
@@ -746,7 +872,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'levelDeviationDb',
           label: 'Level deviation',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.levelDeviationDb.label',
           description: 'dB above the rolling mean required to trigger a peak event.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.levelDeviationDb.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.levelDeviationDb,
@@ -756,7 +885,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'levelWindowSec',
           label: 'Level window',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.levelWindowSec.label',
           description: 'Rolling baseline window length for peak detection.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.levelWindowSec.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.levelWindowSec,
@@ -766,7 +898,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'levelMaxWaitSec',
           label: 'Level max wait',
+          labelKey: 'post-analysis:generalSections.s_audio-detection.levelMaxWaitSec.label',
           description: 'Maximum silence between events before a heartbeat sample is emitted.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-detection.levelMaxWaitSec.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.levelMaxWaitSec,
@@ -777,24 +912,32 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'audio-markers',
       title: 'Audio markers',
+      titleKey: 'post-analysis:generalSections.s_audio-markers.title',
       description:
         'A synthetic timeline marker (with a snapshot) for audio that is out of the ordinary FOR THIS CAMERA, loud, and heard while nothing visual is happening. Off by default: leave it off for a day and read the “audio anomaly gate (window)” log line — its `wouldFire` count is how many markers this camera would have produced, per camera, before you pay for any of them.',
+      descriptionKey: 'post-analysis:generalSections.s_audio-markers.description',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'audioMarkerEnabled',
           label: 'Create audio markers',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerEnabled.label',
           description:
             'When off the criteria are still evaluated and counted (wouldFire) — only the marker is not created.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerEnabled.description',
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerEnabled,
         },
         {
           type: 'number',
           key: 'audioMarkerBaselineSec',
           label: 'Baseline window',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerBaselineSec.label',
           description:
             'How much of its own history defines this camera’s “normal” loudness. Also the warm-up: no marker until this much audio has been heard.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerBaselineSec.description',
           min: 30,
           step: 30,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerBaselineSec,
@@ -804,8 +947,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMinDbfs',
           label: 'Minimum volume',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMinDbfs.label',
           description:
             'Absolute loudness floor. A sound quieter than this is never a marker, however unusual it is for the camera. 0 dBFS is digital full scale, so this is negative.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMinDbfs.description',
           min: -60,
           max: 0,
           step: 1,
@@ -816,8 +962,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMinDeviations',
           label: 'Out-of-the-ordinary factor',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMinDeviations.label',
           description:
             'How many multiples of this camera’s OWN loudness jitter the sound must exceed. A camera on a busy road needs a bigger jump than one in a garden — that is the point of measuring it per camera.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMinDeviations.description',
           min: 1,
           step: 0.5,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerMinDeviations,
@@ -826,8 +975,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMinDeviationDb',
           label: 'Minimum jump',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMinDeviationDb.label',
           description:
             'Floor, in dB, on how far above its own normal the sound must sit. Holds when a camera is so steady that the factor above would pass on any nudge.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMinDeviationDb.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerMinDeviationDb,
@@ -837,8 +989,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMotionQuietSec',
           label: 'Motion-quiet window',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMotionQuietSec.label',
           description:
             'Suppress the marker if a track was alive or motion was reported within this long. An audio marker laid over an active track is noise.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMotionQuietSec.description',
           min: 0,
           step: 5,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerMotionQuietSec,
@@ -848,7 +1003,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerCooldownSec',
           label: 'Minimum gap',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerCooldownSec.label',
           description: 'Shortest interval between two markers on this camera.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerCooldownSec.description',
           min: 5,
           step: 5,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerCooldownSec,
@@ -858,7 +1016,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMaxPerHour',
           label: 'Ceiling per hour',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMaxPerHour.label',
           description: 'Hard burst ceiling per camera. Drops past it are counted, not silent.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMaxPerHour.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerMaxPerHour,
@@ -867,8 +1028,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioMarkerMaxPerDay',
           label: 'Ceiling per day',
+          labelKey: 'post-analysis:generalSections.s_audio-markers.audioMarkerMaxPerDay.label',
           description:
             'Hard daily ceiling per camera — this, not the thresholds, is what bounds the worst case. A mis-tuned threshold can only ever cost you this many markers a day.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-markers.audioMarkerMaxPerDay.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioMarkerMaxPerDay,
@@ -878,24 +1042,32 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'audio-episodes',
       title: 'Audio episodes',
+      titleKey: 'post-analysis:generalSections.s_audio-episodes.title',
       description:
         'One timeline track and one event per classified sound, held open with hysteresis so a long cry is not four tracks. No class filter: speech, crying, a bark — the knobs below are what stop repeats. Leave on for a day or two and judge the spam, then tighten per camera.',
+      descriptionKey: 'post-analysis:generalSections.s_audio-episodes.description',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'audioEpisodeEnabled',
           label: 'Create audio episodes',
+          labelKey: 'post-analysis:generalSections.s_audio-episodes.audioEpisodeEnabled.label',
           description:
             'Off switches off the GROUPING only: classified audio still persists an event and still notifies, but no timeline track is opened and a long sound is no longer collapsed into one episode (one event per class change, then one every 5 s while it lasts).',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-episodes.audioEpisodeEnabled.description',
           default: AUDIO_DETECTION_DEFAULTS.audioEpisodeEnabled,
         },
         {
           type: 'number',
           key: 'audioEpisodeOpenHoldSec',
           label: 'Open hold',
+          labelKey: 'post-analysis:generalSections.s_audio-episodes.audioEpisodeOpenHoldSec.label',
           description:
             'The class must be heard continuously this long before an episode opens. Filters 200 ms blips.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-episodes.audioEpisodeOpenHoldSec.description',
           min: 0,
           step: 0.5,
           default: AUDIO_DETECTION_DEFAULTS.audioEpisodeOpenHoldSec,
@@ -905,8 +1077,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioEpisodeCloseGapSec',
           label: 'Close gap',
+          labelKey: 'post-analysis:generalSections.s_audio-episodes.audioEpisodeCloseGapSec.label',
           description:
             'The class must be absent this long before the episode closes. A pause inside a cry does not start a second track.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-episodes.audioEpisodeCloseGapSec.description',
           min: 1,
           step: 1,
           default: AUDIO_DETECTION_DEFAULTS.audioEpisodeCloseGapSec,
@@ -916,7 +1091,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'audioEpisodeCooldownSec',
           label: 'Cooldown',
+          labelKey: 'post-analysis:generalSections.s_audio-episodes.audioEpisodeCooldownSec.label',
           description: 'After an episode closes, the same class cannot reopen until this elapses.',
+          descriptionKey:
+            'post-analysis:generalSections.s_audio-episodes.audioEpisodeCooldownSec.description',
           min: 0,
           step: 5,
           default: AUDIO_DETECTION_DEFAULTS.audioEpisodeCooldownSec,
@@ -927,23 +1105,31 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
     {
       id: 'face-recognition',
       title: 'Face recognition',
+      titleKey: 'post-analysis:generalSections.s_face-recognition.title',
       description:
         'How a face is matched to a person. Which cameras look for faces is set per camera, in its detection steps. The switch turns matching off everywhere; the other values can also be set per camera.',
+      descriptionKey: 'post-analysis:generalSections.s_face-recognition.description',
       columns: 2,
       fields: [
         {
           type: 'boolean',
           key: 'faceRecognitionEnabled',
           label: 'Face recognition on',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.faceRecognitionEnabled.label',
           description: 'Off stops face matching for every camera. On by default.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.faceRecognitionEnabled.description',
           default: FACE_DEFAULTS.faceRecognitionEnabled,
         },
         {
           type: 'number',
           key: 'similarityThreshold',
           label: 'Similarity threshold',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.similarityThreshold.label',
           description:
             'How alike (0–1) a face must be to a known person to be matched. Higher = stricter. Near misses (from 80% of this value) are offered as suggestions.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.similarityThreshold.description',
           min: 0,
           max: 1,
           step: 0.05,
@@ -953,8 +1139,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'margin',
           label: 'Ambiguity margin',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.margin.label',
           description:
             'The best match must beat the second best by at least this much, or the face stays unassigned.',
+          descriptionKey: 'post-analysis:generalSections.s_face-recognition.margin.description',
           min: 0,
           max: 1,
           step: 0.01,
@@ -964,8 +1152,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'minFacePx',
           label: 'Min face size to keep (px)',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.minFacePx.label',
           description:
             'Faces smaller than this (short side, full-resolution pixels) are dropped and not stored. Applied after the embedding floor in Faces & recognition.',
+          descriptionKey: 'post-analysis:generalSections.s_face-recognition.minFacePx.description',
           min: 0,
           step: 1,
           default: FACE_DEFAULTS.minFacePx,
@@ -975,8 +1165,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'recognitionMinFacePx',
           label: 'Min face size to auto-assign (px)',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.recognitionMinFacePx.label',
           description:
             'Stored faces smaller than this (short side, full-resolution pixels) can be assigned by hand but are never matched automatically — small faces give wrong matches. Raise it if distant faces get the wrong name.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.recognitionMinFacePx.description',
           min: 0,
           step: 1,
           default: FACE_DEFAULTS.recognitionMinFacePx,
@@ -1002,8 +1195,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'minIdentitySamples',
           label: 'Min identity samples',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.minIdentitySamples.label',
           description:
             'A person needs at least this many saved faces before new faces are matched to them automatically.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.minIdentitySamples.description',
           min: 1,
           step: 1,
           default: FACE_DEFAULTS.minIdentitySamples,
@@ -1012,7 +1208,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'confirmFrames',
           label: 'Confirm frames',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.confirmFrames.label',
           description: 'Frames an identity must be seen before a track is assigned. Minimum 1.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.confirmFrames.description',
           min: 1,
           step: 1,
           default: FACE_DEFAULTS.confirmFrames,
@@ -1025,8 +1224,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'maxEmbeddingMagnitude',
           label: 'Max embedding magnitude (0 = off)',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.maxEmbeddingMagnitude.label',
           description:
             'Reject a face whose embedding is abnormally strong — a blank or garbled crop that would match everyone. Leave at 0 until the "face: embedding magnitude" log lines show where your cameras sit.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.maxEmbeddingMagnitude.description',
           min: 0,
           step: 0.5,
           default: FACE_DEFAULTS.maxEmbeddingMagnitude,
@@ -1035,7 +1237,10 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'number',
           key: 'bufferMaxPerDevice',
           label: 'Buffer max per device',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.bufferMaxPerDevice.label',
           description: 'Maximum buffered face entries kept per device.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.bufferMaxPerDevice.description',
           min: 0,
           step: 10,
           default: FACE_DEFAULTS.bufferMaxPerDevice,
@@ -1044,8 +1249,11 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'boolean',
           key: 'keepSourceFrames',
           label: 'Keep the source frame of every buffered face',
+          labelKey: 'post-analysis:generalSections.s_face-recognition.keepSourceFrames.label',
           description:
             'Also store the whole frame each face came from (about 1.6 MB at 4K), so faces can be re-extracted later with a better model. Off by default.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.keepSourceFrames.description',
           default: FACE_DEFAULTS.keepSourceFrames,
         },
       ],

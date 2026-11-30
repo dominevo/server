@@ -496,14 +496,18 @@ export default class EmbeddingEncoderAddon
         {
           id: 'embedding-encoder-settings',
           title: 'Embedding Encoder',
+          titleKey: 'post-analysis:clusterSettings.s_embedding-encoder-settings.title',
           columns: 2,
           fields: [
             {
               type: 'text',
               key: 'modelId',
               label: 'Fallback model ID',
+              labelKey: 'post-analysis:clusterSettings.s_embedding-encoder-settings.modelId.label',
               description:
                 'Used only until the cluster "Semantic search model" row has been read once. The encoder follows that row.',
+              descriptionKey:
+                'post-analysis:clusterSettings.s_embedding-encoder-settings.modelId.description',
               default: DEFAULT_CLIP_MODEL,
             },
           ],

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The list of languages is read from one registry instead of being repeated; no behaviour change.
+- The detection, tracking, retention, audio, package and face-recognition settings are shown in Italian when the hub language is Italian (242 texts).
 
 ## [0.1.2] - 2026-11-29
 

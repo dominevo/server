@@ -15910,6 +15910,7 @@ export default class PipelineAnalyticsAddon
     const liveStatsSection: ConfigSectionWithValues = {
       id: 'live-stats',
       title: 'Live Stats',
+      titleKey: 'post-analysis:liveStatsSection.s_live-stats.title',
       tab: 'live-stats',
       location: 'top-tab',
       columns: 1,
@@ -15919,6 +15920,7 @@ export default class PipelineAnalyticsAddon
           type: 'widget',
           key: 'liveStats',
           label: 'Live Stats',
+          labelKey: 'post-analysis:liveStatsSection.s_live-stats.liveStats.label',
           widgetId: 'pipeline-analytics/live-stats',
           span: 1,
         },
