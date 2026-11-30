@@ -93,7 +93,7 @@ Build, dev and CLI packages. Not loaded at runtime.
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `dominevo` | `packages/cli` | 0.1.6 | npm, standalone tool | CLI tool for managing and running Dominevo server |
+| `dominevo` | `packages/cli` | 0.1.7 | npm, standalone tool | CLI tool for managing and running Dominevo server |
 | `@dominevo/desktop` | `packages/desktop` | _private_ | not published (private) | Dominevo — single desktop app (hub or agent, chosen at first run) |
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.1 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |
