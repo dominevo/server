@@ -15,6 +15,7 @@ export function buildRecordingDeviceSchema(): ConfigUISchema {
         tab: 'recording',
         location: 'top-tab',
         title: 'Recording',
+        titleKey: 'pipeline:recordingDevice.s_recording-playback.title',
         order: 10,
         fields: [
           {

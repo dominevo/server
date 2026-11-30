@@ -15,7 +15,8 @@
  *   - section   `{ id, title, description? }`          -> titleKey, descriptionKey
  *   - field     `{ key, label, description? }`         -> labelKey, descriptionKey
  *   - option    `{ value, label }` inside a field      -> labelKey
- * Objects carrying an `icon` (tab declarations) are skipped. Re-running is
+ * Objects carrying an `icon` (tab declarations) are skipped, and so are the rows
+ * of a local table whose row type is written inline. Re-running is
  * idempotent: an object that already has the key is left alone. A dynamic label
  * (template with `${}`, a variable) is reported and left English; an empty text
  * gets no key.
@@ -153,7 +154,22 @@ export function addLabelKeys(
       node.parent !== undefined &&
       ts.isPropertyAssignment(node.parent) &&
       propName(node.parent) === 'mapOption'
-    if (ts.isObjectLiteralExpression(node) && getProp(node, 'icon') === null && !isMapOption) {
+    // `const ROWS: ReadonlyArray<{ key: K; label: string }> = [...]` is a local
+    // table with a hand-written row type, not a schema node: a key added to its
+    // rows would not typecheck, and its texts reach a schema as a computed label.
+    const isLocalTableRow =
+      ts.isObjectLiteralExpression(node) &&
+      node.parent !== undefined &&
+      ts.isArrayLiteralExpression(node.parent) &&
+      ts.isVariableDeclaration(node.parent.parent) &&
+      node.parent.parent.type !== undefined &&
+      /\{[^}]*\blabel\b/.test(node.parent.parent.type.getText(sf))
+    if (
+      ts.isObjectLiteralExpression(node) &&
+      getProp(node, 'icon') === null &&
+      !isMapOption &&
+      !isLocalTableRow
+    ) {
       const tag = trail.length === 0 ? (keyPrefix ?? enclosingTag(node, fallback)) : null
       const base = trail.length === 0 && tag !== null ? [tag] : trail
       const id = stringProp(node, 'id')

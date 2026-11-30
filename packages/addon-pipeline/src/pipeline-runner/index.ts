@@ -7240,9 +7240,11 @@ export default class PipelineRunnerAddon
         {
           id: 'pipeline-runner-tuning',
           title: 'Pipeline Runner',
+          titleKey: 'pipeline:node.s_pipeline-runner-tuning.title',
           tab: 'scheduler',
           // One value PER NODE: each node's runner reads its own row.
           description: "Tuning of this node's detection runner.",
+          descriptionKey: 'pipeline:node.s_pipeline-runner-tuning.description',
           columns: 2,
           fields: [
             {
@@ -7250,8 +7252,11 @@ export default class PipelineRunnerAddon
               key: 'maxConcurrentInferences',
               perNode: true,
               label: 'Scheduler concurrency',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.maxConcurrentInferences.label',
               description:
                 'Most inferences a node runs at once, across all its cameras. Not the same as the pool threads on the node Scheduler tab.',
+              descriptionKey:
+                'pipeline:node.s_pipeline-runner-tuning.maxConcurrentInferences.description',
               min: 1,
               max: 16,
               step: 1,
@@ -7263,7 +7268,9 @@ export default class PipelineRunnerAddon
               key: 'maxQueueDepth',
               perNode: true,
               label: 'Max queue depth',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.maxQueueDepth.label',
               description: 'Maximum frames held per camera before dropping.',
+              descriptionKey: 'pipeline:node.s_pipeline-runner-tuning.maxQueueDepth.description',
               min: 5,
               max: 100,
               step: 5,
@@ -7275,7 +7282,10 @@ export default class PipelineRunnerAddon
               key: 'targetLoadPercent',
               perNode: true,
               label: 'Target load',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.targetLoadPercent.label',
               description: 'Percentage of inference capacity to target before throttling FPS.',
+              descriptionKey:
+                'pipeline:node.s_pipeline-runner-tuning.targetLoadPercent.description',
               min: 50,
               max: 100,
               step: 5,
@@ -7288,7 +7298,9 @@ export default class PipelineRunnerAddon
               key: 'minThrottledFps',
               perNode: true,
               label: 'Min throttled FPS',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.minThrottledFps.label',
               description: 'Lowest FPS the runner will allow when load-shedding.',
+              descriptionKey: 'pipeline:node.s_pipeline-runner-tuning.minThrottledFps.description',
               min: 1,
               max: 10,
               step: 1,
@@ -7300,8 +7312,11 @@ export default class PipelineRunnerAddon
               key: 'maxConcurrentDecodeSpawns',
               perNode: true,
               label: 'Max concurrent decode-worker spawns',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.maxConcurrentDecodeSpawns.label',
               description:
                 'How many camera decoders a node may START at the same moment; the rest wait their turn. Stops a burst of motion on many cameras from overloading the GPU.',
+              descriptionKey:
+                'pipeline:node.s_pipeline-runner-tuning.maxConcurrentDecodeSpawns.description',
               min: 1,
               max: 16,
               step: 1,
@@ -7313,8 +7328,11 @@ export default class PipelineRunnerAddon
               key: 'maxLiveDecodeWorkers',
               perNode: true,
               label: 'Max live decode workers',
+              labelKey: 'pipeline:node.s_pipeline-runner-tuning.maxLiveDecodeWorkers.label',
               description:
                 'Most camera decoders running at once on this node (the RAM budget below usually decides first). A camera that does not fit is retried as soon as one frees up.',
+              descriptionKey:
+                'pipeline:node.s_pipeline-runner-tuning.maxLiveDecodeWorkers.description',
               min: 1,
               max: 32,
               step: 1,
@@ -7326,17 +7344,21 @@ export default class PipelineRunnerAddon
         {
           id: 'node-decode-limits',
           title: 'Decode limits',
+          titleKey: 'pipeline:node.s_node-decode-limits.title',
           tab: 'engine',
           description:
             "How much RAM this node lets live decode use. Auto is half this node's RAM. The runner picks up changes on its next lease refresh.",
+          descriptionKey: 'pipeline:node.s_node-decode-limits.description',
           columns: 2,
           fields: [
             {
               type: 'slider',
               key: 'decodeBudgetMb',
               label: 'Decode RAM budget (MB)',
+              labelKey: 'pipeline:node.s_node-decode-limits.decodeBudgetMb.label',
               description:
                 "RAM for live camera decoders on this node. Auto = half this node's RAM.",
+              descriptionKey: 'pipeline:node.s_node-decode-limits.decodeBudgetMb.description',
               min: 1024,
               max: 65_536,
               step: 512,

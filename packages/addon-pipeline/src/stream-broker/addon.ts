@@ -1320,7 +1320,9 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         type: 'number',
         key: 'rtspPort',
         label: 'RTSP Restream Port',
+        labelKey: 'pipeline:nodeFields.rtspPort.label',
         description: "Port of this node's RTSP restream server. Requires restart.",
+        descriptionKey: 'pipeline:nodeFields.rtspPort.description',
         min: 1024,
         max: 65535,
         step: 1,
@@ -1331,8 +1333,10 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         type: 'select',
         key: 'hwaccel',
         label: 'Transcode hardware acceleration',
+        labelKey: 'pipeline:nodeFields.hwaccel.label',
         description:
           'Per-node decode/encode hwaccel for the WebRTC/restream transcode path. "Software (copy)" is the safe default (decodes every HEVC source); a concrete backend is resolved from this node’s own hardware. Per-node because hardware differs per node.',
+        descriptionKey: 'pipeline:nodeFields.hwaccel.description',
         options: [...FFMPEG_HW_ACCEL_SETTINGS].map((s) => ({
           value: s,
           label: hwAccelOptionLabel(s),
@@ -1344,8 +1348,10 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         type: 'text',
         key: 'binaryPath',
         label: 'ffmpeg binary path (override)',
+        labelKey: 'pipeline:nodeFields.binaryPath.label',
         description:
           'Optional per-node override for the ffmpeg binary. Leave empty to auto-provision a portable static ffmpeg on this node (recommended).',
+        descriptionKey: 'pipeline:nodeFields.binaryPath.description',
         placeholder: 'ffmpeg',
         default: '',
         perNode: true,
@@ -1357,7 +1363,12 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     return cap === 'stream-broker'
       ? this.schema({
           sections: [
-            { id: 'stream-broker-node', title: 'Stream Broker', fields: this.nodeFields() },
+            {
+              id: 'stream-broker-node',
+              title: 'Stream Broker',
+              titleKey: 'pipeline:nodeSettings.s_stream-broker-node.title',
+              fields: this.nodeFields(),
+            },
           ],
         })
       : null
@@ -1375,14 +1386,19 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         {
           id: 'stream-broker-settings',
           title: 'Stream Broker',
+          titleKey: 'pipeline:clusterSettings.s_stream-broker-settings.title',
           columns: 3,
           fields: [
             {
               type: 'number',
               key: 'defaultPreBufferSec',
               label: 'Pre-buffer Duration',
+              labelKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.defaultPreBufferSec.label',
               description:
                 'Seconds of history a warm stream keeps. This is the ONLY history setting in the system: an event recording and a detection decode are both served from it and neither configures a window of its own — each is handed this much or whatever the stream has actually been warm for, whichever is less. It costs memory on whichever node ingests the camera, roughly this many seconds of that stream’s bitrate. Turn the pre-buffer on or off per camera stream in the camera’s Streams settings.',
+              descriptionKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.defaultPreBufferSec.description',
               min: PREBUFFER_MIN_SEC,
               max: PREBUFFER_MAX_SEC,
               step: 1,
@@ -1393,8 +1409,12 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
               type: 'number',
               key: 'joinBurstMaxSpanMs',
               label: 'Join-burst bound',
+              labelKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.joinBurstMaxSpanMs.label',
               description:
                 'Cluster-wide default for how much recent video a client joining an RTSP restream may be handed at once. Over this the burst is withheld whole — a window cut from the ring no longer starts at a keyframe, so it cannot be decoded — and the client joins at the next keyframe instead. 2000 ms was measured: it keeps a normal short-GOP camera’s instant start and cuts the tail that a real-time re-emitter forwards to its peer as jitter. Override per camera stream on a camera whose keyframe interval is longer. WebRTC viewers are exempt.',
+              descriptionKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.joinBurstMaxSpanMs.description',
               min: JOIN_BURST_MIN_SPAN_MS,
               max: JOIN_BURST_MAX_SPAN_LIMIT_MS,
               step: 250,
@@ -1405,8 +1425,12 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
               type: 'number',
               key: 'catalogReconcileIntervalSec',
               label: 'Catalog Reconcile Interval',
+              labelKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.catalogReconcileIntervalSec.label',
               description:
                 'How often the broker re-pulls every camera’s stream catalog (reconcile backstop)',
+              descriptionKey:
+                'pipeline:clusterSettings.s_stream-broker-settings.catalogReconcileIntervalSec.description',
               min: 5,
               max: 300,
               step: 5,

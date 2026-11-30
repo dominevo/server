@@ -466,8 +466,11 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'slider',
               key: 'threshold',
               label: 'Threshold',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.threshold.label',
               description:
                 'Pixel intensity difference to count as changed (higher = less sensitive)',
+              descriptionKey:
+                'pipeline:deviceSettings.s_motion-wasm-settings.threshold.description',
               min: 1,
               max: 255,
               step: 1,
@@ -479,11 +482,14 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'slider',
               key: 'minAreaFraction',
               label: 'Min Subject Size',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.minAreaFraction.label',
               description:
                 'Smallest subject that triggers motion, as a share of the analysed view. ' +
                 'Fragments of one subject are merged before this is applied, so a partly ' +
                 'hidden animal counts once at its full size. Only in effect when Min Area ' +
                 'is 0.',
+              descriptionKey:
+                'pipeline:deviceSettings.s_motion-wasm-settings.minAreaFraction.description',
               min: 0.001,
               max: 0.05,
               step: 0.0005,
@@ -495,12 +501,14 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'number',
               key: 'minArea',
               label: 'Min Area',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.minArea.label',
               description:
                 'Absolute pixel bar, applied to each motion region on its own (the ' +
                 'older per-region rule). The default is 0, which uses Min Subject Size: it merges ' +
                 'the fragments of one subject before measuring it and keeps its meaning ' +
                 'at any resolution. Set a positive value only to pin THIS camera to the ' +
                 'per-region bar.',
+              descriptionKey: 'pipeline:deviceSettings.s_motion-wasm-settings.minArea.description',
               min: 0,
               max: 50000,
               step: 100,
@@ -512,11 +520,14 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'slider',
               key: 'maxCoverageFraction',
               label: 'Storm Cutoff',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.maxCoverageFraction.label',
               description:
                 'A merged region whose changed pixels cover more of the view than this is ' +
                 'weather, an IR cut or an exposure step, not a subject, and does not fire ' +
                 'motion. A real mover inside the storm still fires on its own region. ' +
                 'Only in effect when Min Area is 0; 1 disables the cutoff.',
+              descriptionKey:
+                'pipeline:deviceSettings.s_motion-wasm-settings.maxCoverageFraction.description',
               min: 0.2,
               max: 1,
               step: 0.05,
@@ -528,7 +539,10 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'slider',
               key: 'blurRadius',
               label: 'Blur Radius',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.blurRadius.label',
               description: 'Gaussian blur before diff (reduces noise)',
+              descriptionKey:
+                'pipeline:deviceSettings.s_motion-wasm-settings.blurRadius.description',
               min: 0,
               max: 10,
               step: 1,
@@ -540,7 +554,10 @@ export default class MotionWasmAddon extends BaseAddon implements IMotionDetecti
               type: 'slider',
               key: 'dilateRadius',
               label: 'Dilation Radius',
+              labelKey: 'pipeline:deviceSettings.s_motion-wasm-settings.dilateRadius.label',
               description: 'Expand motion regions to merge nearby changes',
+              descriptionKey:
+                'pipeline:deviceSettings.s_motion-wasm-settings.dilateRadius.description',
               min: 0,
               max: 10,
               step: 1,

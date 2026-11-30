@@ -926,6 +926,7 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
         {
           id: 'audio-engine',
           title: 'Audio',
+          titleKey: 'pipeline:node.s_audio-engine.title',
           // Co-located with detection-pipeline's `engine` section under
           // a single "Engine" tab. Both sections handle inference-engine
           // selection but for different modalities — distinct purposes
@@ -938,6 +939,7 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
           order: 10,
           description:
             'The audio classifier. "Auto" uses Apple SoundAnalysis on macOS and YAMNet elsewhere. The backend choice and the probed best are each node\'s own.',
+          descriptionKey: 'pipeline:node.s_audio-engine.description',
           // Field order — `probedBest*` lives at the top so the operator
           // sees the auto-detected hint first and can compare it against
           // their override below at a glance. Same convention as the
@@ -947,8 +949,10 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
               type: 'text' as const,
               key: 'probedBestAudioBackend',
               label: 'Probed best',
+              labelKey: 'pipeline:node.s_audio-engine.probedBestAudioBackend.label',
               description:
                 'Auto-detected best audio backend on this host. Click the refresh icon to re-run the probe.',
+              descriptionKey: 'pipeline:node.s_audio-engine.probedBestAudioBackend.description',
               readonlyField: true,
               default: '',
               // The probe result is a NODE fact — persisted node-scoped
@@ -967,8 +971,10 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
               type: 'select' as const,
               key: 'audioBackend',
               label: 'Audio backend',
+              labelKey: 'pipeline:node.s_audio-engine.audioBackend.label',
               description:
                 'Auto picks the best backend on this node; a choice this node cannot run falls back to Auto.',
+              descriptionKey: 'pipeline:node.s_audio-engine.audioBackend.description',
               options: AUDIO_BACKEND_CHOICES.map((o) => ({ value: o.value, label: o.label })),
               default: DEFAULT_AUDIO_ANALYZER_CONFIG.audioBackend,
               perNode: true,

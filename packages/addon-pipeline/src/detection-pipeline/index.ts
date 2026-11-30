@@ -325,6 +325,7 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
         {
           id: 'engine',
           title: 'Object detection',
+          titleKey: 'pipeline:schema.s_engine.title',
           tab: 'engine',
           // Render order within the "Inference Engine" tab. Lower goes
           // first; detection sits at 0 (operator-priority section —
@@ -344,6 +345,7 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
             'Inference always runs via the embedded Python runtime. Provider and hardware ' +
             'options are gated by what the platform probe reports as available on this host. ' +
             'Changes restart the addon.',
+          descriptionKey: 'pipeline:schema.s_engine.description',
           // Engine SELECTION is no longer operator-facing: each node runs a
           // device-array of inference pools balanced per-session, and the
           // node-default pool is derived live from the node's own hardware.
@@ -355,10 +357,12 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
               type: 'text',
               key: 'activeModelSubstitutions',
               label: 'Model substitutions',
+              labelKey: 'pipeline:schema.s_engine.activeModelSubstitutions.label',
               description:
                 "Node-local model substitutions currently in effect: a step's chosen model has " +
                 "no build for this node's engine format, so a compatible default is running " +
                 'instead (format: "step: chosen→running"). Hidden when every step matches.',
+              descriptionKey: 'pipeline:schema.s_engine.activeModelSubstitutions.description',
               readonlyField: true,
               default: '',
               showWhen: { field: 'activeModelSubstitutions', notEquals: '' },
@@ -392,12 +396,14 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
         {
           id: 'inference-executor',
           title: 'Inference executor',
+          titleKey: 'pipeline:schema.s_inference-executor.title',
           tab: 'scheduler',
           fields: [
             this.field({
               type: 'select',
               key: 'batchMode',
               label: 'Batch dispatch mode',
+              labelKey: 'pipeline:schema.s_inference-executor.batchMode.label',
               description:
                 'How the Python pool GROUPS predict requests — it never changes a ' +
                 "model's compiled batch SHAPE, which is derived from (engine, device) " +
@@ -406,14 +412,28 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
                 '`window` = per-model accumulator coalesces concurrent calls within Window (ms). ' +
                 'Auto uses the matrix-sweep default for the current backend. ' +
                 'Applies to THIS node only.',
+              descriptionKey: 'pipeline:schema.s_inference-executor.batchMode.description',
               options: [
-                { value: '', label: 'Auto (backend default)' },
-                { value: 'none', label: 'None (one call per frame)' },
+                {
+                  value: '',
+                  label: 'Auto (backend default)',
+                  labelKey: 'pipeline:schema.s_inference-executor.batchMode.o_.label',
+                },
+                {
+                  value: 'none',
+                  label: 'None (one call per frame)',
+                  labelKey: 'pipeline:schema.s_inference-executor.batchMode.o_none.label',
+                },
                 {
                   value: 'list',
                   label: 'List (per-batch model.predict([list]))',
+                  labelKey: 'pipeline:schema.s_inference-executor.batchMode.o_list.label',
                 },
-                { value: 'window', label: 'Window (cross-camera accumulator)' },
+                {
+                  value: 'window',
+                  label: 'Window (cross-camera accumulator)',
+                  labelKey: 'pipeline:schema.s_inference-executor.batchMode.o_window.label',
+                },
               ],
               default: '',
               perNode: true,
@@ -425,10 +445,12 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
               type: 'slider',
               key: 'windowMs',
               label: 'Window flush (ms)',
+              labelKey: 'pipeline:schema.s_inference-executor.windowMs.label',
               description:
                 'Window-mode accumulator: max time to wait for additional concurrent predicts before flushing. ' +
                 'Lower = lower latency, higher = better throughput. Auto = backend default. ' +
                 'Applies to THIS node only.',
+              descriptionKey: 'pipeline:schema.s_inference-executor.windowMs.description',
               min: 0,
               max: 50,
               step: 1,
@@ -443,12 +465,14 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
               type: 'slider',
               key: 'maxBatchSize',
               label: 'Max batch size',
+              labelKey: 'pipeline:schema.s_inference-executor.maxBatchSize.label',
               description:
                 'Cap on how many requests are GROUPED into one batched predict call. ' +
                 "Not the model's compiled batch shape — that is derived from " +
                 '(engine, device) at load and is not configurable; a stacked ' +
                 'tensor is only ever built for an export that declares a flexible ' +
                 'batch axis itself. Auto = backend default. Applies to THIS node only.',
+              descriptionKey: 'pipeline:schema.s_inference-executor.maxBatchSize.description',
               min: 1,
               max: 16,
               step: 1,
@@ -463,12 +487,14 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
               type: 'slider',
               key: 'concurrency',
               label: 'Pool threads',
+              labelKey: 'pipeline:schema.s_inference-executor.concurrency.label',
               description:
                 'Python inference-pool prepare + predict THREADS inside one pool ' +
                 'subprocess — they share one model context. ' +
                 'Auto = backend default (CoreML: 1, OpenVINO: 1, ONNX: 4). ' +
                 'Raising this does not help CoreML (it serialises per model ' +
                 'context) — use Pool subprocesses instead. Applies to THIS node only.',
+              descriptionKey: 'pipeline:schema.s_inference-executor.concurrency.description',
               min: 1,
               max: CONCURRENCY_MAX,
               step: 1,
@@ -482,6 +508,7 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
               type: 'slider',
               key: 'numWorkers',
               label: 'Pool subprocesses',
+              labelKey: 'pipeline:schema.s_inference-executor.numWorkers.label',
               description:
                 'Number of independent Python pool subprocesses. Each ' +
                 'holds its own MLModel copy + ANE/GPU/CPU dispatch context, and ' +
@@ -489,6 +516,7 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
                 'this is the knob that lifts a saturated single-context pool. ' +
                 'RAM cost scales linearly with subprocesses × model size. ' +
                 'Auto = 1 on every runtime. Applies to THIS node only.',
+              descriptionKey: 'pipeline:schema.s_inference-executor.numWorkers.description',
               min: 1,
               max: 8,
               step: 1,

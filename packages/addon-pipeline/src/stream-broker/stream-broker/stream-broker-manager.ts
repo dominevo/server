@@ -6511,8 +6511,10 @@ export class StreamBrokerManager {
           type: 'text' as const,
           key: 'derivedStreamNames',
           label: 'Derived stream names',
+          labelKey: 'pipeline:generalTab.derivedStreamNames.label',
           description:
             'Add a name to create a new derived stream; configure its source and encode params in its tab below.',
+          descriptionKey: 'pipeline:generalTab.derivedStreamNames.description',
           placeholder: 'e.g. web-720p',
           span: 2 as const,
           value: Object.keys(override?.derivedStreams ?? {}),
@@ -6990,11 +6992,13 @@ export class StreamBrokerManager {
           {
             id: 'stream-broker-sentry',
             title: 'Wake signals',
+            titleKey: 'pipeline:sentrySections.s_stream-broker-sentry.title',
             tab: 'stream-broker',
             location: 'top-tab',
             order: 50,
             description:
               'A consumer can dial this camera’s sentry URL (the profile URL with /sentry) and be shown the last picture while the camera sleeps. It is fed without keeping the camera awake: only the signals below wake it, and it goes back to sleep once they stop.',
+            descriptionKey: 'pipeline:sentrySections.s_stream-broker-sentry.description',
             fields: [
               ...declaredSignals.map((signal) => ({
                 type: 'boolean' as const,
@@ -7017,8 +7021,11 @@ export class StreamBrokerManager {
                 type: 'number' as const,
                 key: 'sentryHoldMs',
                 label: 'Stay awake after the last signal',
+                labelKey: 'pipeline:sentrySections.s_stream-broker-sentry.sentryHoldMs.label',
                 description:
                   'How long the camera keeps streaming once its signals stop. Extended by each new signal, never stacked — continuous motion keeps it up and it sleeps this long after the last one. One run is capped at five minutes whatever this says, and a camera whose sensor never stops is left alone for ten minutes after that.',
+                descriptionKey:
+                  'pipeline:sentrySections.s_stream-broker-sentry.sentryHoldMs.description',
                 min: 1_000,
                 max: 300_000,
                 step: 1_000,
@@ -7034,6 +7041,7 @@ export class StreamBrokerManager {
     const diagnosticsSection: ConfigSectionWithValues = {
       id: 'stream-broker-diagnostics',
       title: 'Diagnostics',
+      titleKey: 'pipeline:diagnosticsSection.s_stream-broker-diagnostics.title',
       tab: 'stream-broker',
       // Same top-tab as the streams section (sections sharing a tab id
       // stack in `order` sequence inside that one tab body).
@@ -7045,8 +7053,11 @@ export class StreamBrokerManager {
           style: 'switch' as const,
           key: 'streamingDebug',
           label: 'Streaming debug logs',
+          labelKey: 'pipeline:diagnosticsSection.s_stream-broker-diagnostics.streamingDebug.label',
           description:
             'Enable verbose info-level logs for the broker, WebRTC server, and H.265 repacketizer for this device. Off by default; turn on while diagnosing playback issues.',
+          descriptionKey:
+            'pipeline:diagnosticsSection.s_stream-broker-diagnostics.streamingDebug.description',
           default: false,
           value: override?.streamingDebug === true,
         },
@@ -7055,8 +7066,11 @@ export class StreamBrokerManager {
           style: 'switch' as const,
           key: 'webrtcDebug',
           label: 'Advanced WebRTC debug logging',
+          labelKey: 'pipeline:diagnosticsSection.s_stream-broker-diagnostics.webrtcDebug.label',
           description:
             'Log EVERY step of the WebRTC pipeline for this device: the local ICE candidates we put in the answer (with type host/srflx/relay + address), the remote offer candidates, DTLS state transitions, ICE nomination, codec negotiation (offered vs negotiated), and first video/audio RTP. Use to diagnose hard cases (Alexa streaming, A/V sync). Off by default — turn on only while debugging.',
+          descriptionKey:
+            'pipeline:diagnosticsSection.s_stream-broker-diagnostics.webrtcDebug.description',
           default: false,
           value: override?.webrtcDebug === true,
         },

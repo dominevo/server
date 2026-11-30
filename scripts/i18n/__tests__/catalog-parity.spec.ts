@@ -25,6 +25,18 @@ describe('label codemod', () => {
     expect(addLabelKeys('demo.ts', first.source, 'demo').source).toBe(first.source)
   })
 
+  it('leaves the rows of a hand-typed local table alone', () => {
+    const src = `export function buildDemoSchema() {
+  const PROFILES: ReadonlyArray<{ key: Profile; label: string }> = [
+    { key: 'high', label: 'High' },
+  ]
+  return { sections: [{ id: 'main', title: 'Main', fields: PROFILES.map(toField) }] }
+}
+`
+    const result = addLabelKeys('demo.ts', src, 'demo')
+    expect(result.added).toEqual({ 'demo.s_main.title': 'Main' })
+  })
+
   it('gives an empty label no key', () => {
     const src = `export function buildDemoSchema() {
   return { sections: [{ id: 'main', title: 'Main', fields: [

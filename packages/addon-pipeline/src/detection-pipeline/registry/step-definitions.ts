@@ -189,9 +189,11 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'multiselect' as const,
         key: 'enabledMacroClasses',
         label: 'Enabled Classes',
+        labelKey: 'pipeline:config.enabledMacroClasses.label',
         // No count in the copy. It said "all three" while four chips were
         // rendered, and a number here goes stale the next time the offer moves.
         description: 'Which macro classes to detect (empty = every class listed here).',
+        descriptionKey: 'pipeline:config.enabledMacroClasses.description',
         // `package` is NOT offered here. It is owned by the dedicated
         // `package-detection` step, whose model emits a real parcel class and
         // whose enablement is zone-driven (`applyPackageZoneActivation`). This
@@ -202,9 +204,21 @@ class ObjectDetectionStep implements IPipelineStep {
         // removal is on the OFFER only; a camera that already stored
         // `'package'` here keeps behaving exactly as before.
         options: [
-          { value: 'person', label: 'Person' },
-          { value: 'vehicle', label: 'Vehicle' },
-          { value: 'animal', label: 'Animal' },
+          {
+            value: 'person',
+            label: 'Person',
+            labelKey: 'pipeline:config.enabledMacroClasses.o_person.label',
+          },
+          {
+            value: 'vehicle',
+            label: 'Vehicle',
+            labelKey: 'pipeline:config.enabledMacroClasses.o_vehicle.label',
+          },
+          {
+            value: 'animal',
+            label: 'Animal',
+            labelKey: 'pipeline:config.enabledMacroClasses.o_animal.label',
+          },
         ],
         default: ['person', 'vehicle', 'animal'],
       },
@@ -212,7 +226,9 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'minConfidencePerson',
         label: 'Min Confidence — Person',
+        labelKey: 'pipeline:config.minConfidencePerson.label',
         description: 'Drop person predictions below this score.',
+        descriptionKey: 'pipeline:config.minConfidencePerson.description',
         min: 0,
         max: 1,
         step: 0.05,
@@ -243,8 +259,10 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'fullFrameGuardHardAreaRatio',
         label: 'Drop full-frame boxes above',
+        labelKey: 'pipeline:config.fullFrameGuardHardAreaRatio.label',
         description:
           'Fraction of the frame at or above which a detection is dropped WHATEVER its score. 1 = off. Use on cameras where a subject can never fill the frame; leave off for doorbells and close-up lenses.',
+        descriptionKey: 'pipeline:config.fullFrameGuardHardAreaRatio.description',
         min: 0.5,
         max: 1,
         step: 0.01,
@@ -262,7 +280,9 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'minConfidenceVehicle',
         label: 'Min Confidence — Vehicle',
+        labelKey: 'pipeline:config.minConfidenceVehicle.label',
         description: 'Drop vehicle predictions below this score.',
+        descriptionKey: 'pipeline:config.minConfidenceVehicle.description',
         min: 0,
         max: 1,
         step: 0.05,
@@ -274,7 +294,9 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'minConfidenceAnimal',
         label: 'Min Confidence — Animal',
+        labelKey: 'pipeline:config.minConfidenceAnimal.label',
         description: 'Drop animal predictions below this score.',
+        descriptionKey: 'pipeline:config.minConfidenceAnimal.description',
         min: 0,
         max: 1,
         step: 0.05,
@@ -291,8 +313,10 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'boolean' as const,
         key: 'motionCropDispatch',
         label: 'Detect on motion-derived crops',
+        labelKey: 'pipeline:config.motionCropDispatch.label',
         description:
           'Run the second detector pass on EVERY moving region instead of only on regions no full-frame box accounts for. Additive: the full-frame pass still runs, and it stays the only arm that can see a stationary subject. Costs about one extra detector invocation every four frames while something is moving.',
+        descriptionKey: 'pipeline:config.motionCropDispatch.description',
         // OFF by default, per camera — a per-camera opt-in, so a deploy changes
         // nothing until an operator moves a camera.
         //
@@ -312,9 +336,11 @@ class ObjectDetectionStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'nmsIouThreshold',
         label: 'NMS IoU threshold',
+        labelKey: 'pipeline:config.nmsIouThreshold.label',
         description:
           'Overlap above which two boxes of the same object are merged (deduplicated). ' +
           'Lower merges more aggressively; higher keeps more near-duplicate boxes.',
+        descriptionKey: 'pipeline:config.nmsIouThreshold.description',
         min: 0.1,
         max: 0.9,
         step: 0.05,
@@ -380,7 +406,9 @@ class AudioClassifierStep implements IPipelineStep {
         type: 'multiselect' as const,
         key: 'enabledAudioClasses',
         label: 'Audio Classes',
+        labelKey: 'pipeline:config.enabledAudioClasses.label',
         description: 'Which audio macro classes to surface (empty = all).',
+        descriptionKey: 'pipeline:config.enabledAudioClasses.description',
         // `iconId`, not an emoji in the label. The glyph is the renderer's
         // business: the web admin resolves it through `resolveEventKindIcon`
         // and the viewer through its own lucide-react-native map, so both draw
@@ -396,7 +424,9 @@ class AudioClassifierStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'minConfidence',
         label: 'Min Confidence',
+        labelKey: 'pipeline:config.minConfidence.label',
         description: 'Drop predictions whose score is below this threshold.',
+        descriptionKey: 'pipeline:config.minConfidence.description',
         default: 0.3,
         min: 0,
         max: 1,
@@ -443,8 +473,10 @@ class AnimalClassifierStep implements IPipelineStep {
         type: 'multiselect' as const,
         key: 'enabledClasses',
         label: 'Species',
+        labelKey: 'pipeline:config.enabledClasses.label',
         description:
           'Which animal species to keep (empty = all). The classifier still scores every label but only the selected classes are returned on the detection. When the root model is the source, the same list decides which of its labels become the species; a switched-off species stays "animal".',
+        descriptionKey: 'pipeline:config.enabledClasses.description',
         options: ANIMAL_CLASSIFIER_LABELS.map((l) => ({ value: l, label: l })),
         default: [],
       },
@@ -452,7 +484,9 @@ class AnimalClassifierStep implements IPipelineStep {
         type: 'slider' as const,
         key: 'minConfidence',
         label: 'Min Confidence',
+        labelKey: 'pipeline:config.minConfidence.label',
         description: 'Drop classifications whose score is below this threshold.',
+        descriptionKey: 'pipeline:config.minConfidence.description',
         default: resolveModelDefaultConfidence(this.definition, model),
         // A score threshold is on ONE model's scale: an operator value applies
         // only while the model it was set for runs (D738).
@@ -503,8 +537,10 @@ class PackageDetectionStep extends PipelineStepBase {
         type: 'slider' as const,
         key: 'minConfidencePackage',
         label: 'Min Confidence — Package',
+        labelKey: 'pipeline:config.minConfidencePackage.label',
         description:
           'Drop package predictions below this score. NOTE: raising it does NOT fix a recurring static false positive — measured on device 101, the false object (a streetlight light patch) scored up to 0.877 while the one real parcel scored 0.885, so no threshold separates them. The lever that does is the package SIZE ceiling in the camera’s Package detection settings (the false object covers 8–9.5% of the frame, real parcels 1–2%).',
+        descriptionKey: 'pipeline:config.minConfidencePackage.description',
         min: 0,
         max: 1,
         step: 0.05,
@@ -526,7 +562,9 @@ class ClassifierWithMinConfidence extends PipelineStepBase {
         type: 'slider' as const,
         key: 'minConfidence',
         label: 'Min Confidence',
+        labelKey: 'pipeline:config.minConfidence.label',
         description: 'Drop classifications whose score is below this threshold.',
+        descriptionKey: 'pipeline:config.minConfidence.description',
         default: resolveModelDefaultConfidence(this.definition, model),
         // A score threshold is on ONE model's scale: an operator value applies
         // only while the model it was set for runs (D738).
@@ -586,8 +624,10 @@ class PlateOcrStep extends PipelineStepBase {
         type: 'boolean' as const,
         key: 'rectify',
         label: 'Deskew Plate Crop',
+        labelKey: 'pipeline:config.rectify.label',
         description:
           'Rotate the plate crop to level the text baseline before OCR. Recommended for oblique/angled cameras; a frontal camera is unaffected (no rotation applied at ~0°).',
+        descriptionKey: 'pipeline:config.rectify.description',
         default: true,
         style: 'switch',
       },
@@ -660,8 +700,10 @@ class FaceEmbeddingStep extends PipelineStepBase {
         type: 'slider' as const,
         key: 'minLandmarkFaceSize',
         label: 'Min face size to embed (detection-frame px)',
+        labelKey: 'pipeline:config.minLandmarkFaceSize.label',
         description:
           'Refuse to embed a face smaller than this IN THE DETECTION FRAME — not at native resolution. The 5 landmarks that align the crop are regressed at detection scale, so below this floor the aligned crop is not reliably a face, and a native-resolution cutout cannot fix it. Measured on 60 live crops: at 24px, 61% come out correctly aligned versus 20% with no floor, at the cost of about 70% of the volume. Lower it if you are losing too many faces; 0 disables the gate. A degenerate crop is worse than no crop — it scores high similarity against everyone and poisons the gallery.',
+        descriptionKey: 'pipeline:config.minLandmarkFaceSize.description',
         min: 0,
         max: 64,
         step: 2,
@@ -903,8 +945,10 @@ class VehicleClassifierStep extends ClassifierWithMinConfidence {
         type: 'multiselect' as const,
         key: 'enabledClasses',
         label: 'Vehicle types',
+        labelKey: 'pipeline:config.enabledClasses.label',
         description:
           'Which vehicle types to keep (empty = all). The classifier still scores every type but only the selected ones are returned on the detection. When the root model is the source, the same list decides which of its labels become the type; a switched-off type stays "vehicle".',
+        descriptionKey: 'pipeline:config.enabledClasses.description',
         options: VEHICLE_CLASSIFIER_LABELS.map((l) => ({ value: l, label: l })),
         default: [],
       },

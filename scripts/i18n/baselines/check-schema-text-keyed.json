@@ -11,7 +11,6 @@
   "packages/addon-mqtt-broker": 15,
   "packages/addon-notifiers": 3,
   "packages/addon-osd-manager": 4,
-  "packages/addon-pipeline": 113,
   "packages/addon-pipeline-orchestrator": 77,
   "packages/addon-provider-bosch": 4,
   "packages/addon-provider-esphome": 3,
