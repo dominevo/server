@@ -9,15 +9,60 @@
 import type { ConfigUISchema } from '@dominevo/types'
 
 const GLANCES_PLUGINS = [
-  { key: 'showCpu', plugin: 'cpu', label: 'CPU' },
-  { key: 'showMem', plugin: 'mem', label: 'Memory' },
-  { key: 'showLoad', plugin: 'load', label: 'Load' },
-  { key: 'showNetwork', plugin: 'network', label: 'Network' },
-  { key: 'showDiskIo', plugin: 'diskio', label: 'Disk I/O' },
-  { key: 'showFs', plugin: 'fs', label: 'Filesystems' },
-  { key: 'showProcessList', plugin: 'processlist', label: 'Process list' },
-  { key: 'showContainers', plugin: 'containers', label: 'Containers' },
-  { key: 'showSensors', plugin: 'sensors', label: 'Sensors' },
+  {
+    key: 'showCpu',
+    plugin: 'cpu',
+    label: 'CPU',
+    labelKey: 'terminal:glances_plugins.showCpu.label',
+  },
+  {
+    key: 'showMem',
+    plugin: 'mem',
+    label: 'Memory',
+    labelKey: 'terminal:glances_plugins.showMem.label',
+  },
+  {
+    key: 'showLoad',
+    plugin: 'load',
+    label: 'Load',
+    labelKey: 'terminal:glances_plugins.showLoad.label',
+  },
+  {
+    key: 'showNetwork',
+    plugin: 'network',
+    label: 'Network',
+    labelKey: 'terminal:glances_plugins.showNetwork.label',
+  },
+  {
+    key: 'showDiskIo',
+    plugin: 'diskio',
+    label: 'Disk I/O',
+    labelKey: 'terminal:glances_plugins.showDiskIo.label',
+  },
+  {
+    key: 'showFs',
+    plugin: 'fs',
+    label: 'Filesystems',
+    labelKey: 'terminal:glances_plugins.showFs.label',
+  },
+  {
+    key: 'showProcessList',
+    plugin: 'processlist',
+    label: 'Process list',
+    labelKey: 'terminal:glances_plugins.showProcessList.label',
+  },
+  {
+    key: 'showContainers',
+    plugin: 'containers',
+    label: 'Containers',
+    labelKey: 'terminal:glances_plugins.showContainers.label',
+  },
+  {
+    key: 'showSensors',
+    plugin: 'sensors',
+    label: 'Sensors',
+    labelKey: 'terminal:glances_plugins.showSensors.label',
+  },
 ] as const
 
 type GlancesSettingKey = (typeof GLANCES_PLUGINS)[number]['key']
@@ -43,8 +88,10 @@ export function glancesSettingsSchema(): ConfigUISchema {
       {
         id: 'glances-panels',
         title: 'Glances panels',
+        titleKey: 'terminal:glancesSettings.s_glances-panels.title',
         description:
           'Turn off a panel to pass --disable-plugin to this Terminal only. All on is the measured default (~1% of one core at the camera grid).',
+        descriptionKey: 'terminal:glancesSettings.s_glances-panels.description',
         columns: 2,
         fields: GLANCES_PLUGINS.map((plugin) => glancesBooleanField(plugin.key, plugin.label)),
       },

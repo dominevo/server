@@ -732,14 +732,17 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal',
           title: 'Terminal',
+          titleKey: 'terminal:terminalAddon.instanceForm.s_terminal.title',
           description:
             'A Terminal runs one allowlisted profile on one node; a Terminal camera block shows it as a camera. Empty executable, arguments, directory and environment take the profile defaults.',
+          descriptionKey: 'terminal:terminalAddon.instanceForm.s_terminal.description',
           columns: 2,
           fields: [
             {
               type: 'node-select',
               key: 'nodeId',
               label: 'Node',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.nodeId.label',
               required: true,
               requiresCapability: 'terminal-session',
             },
@@ -747,22 +750,38 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'select',
               key: 'profileId',
               label: 'Profile',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.profileId.label',
               required: true,
               options: [...labels].map(([value, label]) => ({ value, label })),
             },
-            { type: 'text', key: 'executable', label: 'Executable' },
-            { type: 'text', key: 'cwd', label: 'Working directory' },
+            {
+              type: 'text',
+              key: 'executable',
+              label: 'Executable',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.executable.label',
+            },
+            {
+              type: 'text',
+              key: 'cwd',
+              label: 'Working directory',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.cwd.label',
+            },
             {
               type: 'tags',
               key: 'args',
               label: 'Arguments',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.args.label',
               description: 'One tag per argv entry.',
+              descriptionKey: 'terminal:terminalAddon.instanceForm.s_terminal.args.description',
             },
             {
               type: 'tags',
               key: 'environment',
               label: 'Environment',
+              labelKey: 'terminal:terminalAddon.instanceForm.s_terminal.environment.label',
               description: 'NAME=value entries.',
+              descriptionKey:
+                'terminal:terminalAddon.instanceForm.s_terminal.environment.description',
             },
           ],
         },
@@ -845,14 +864,17 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal',
           title: 'Terminal',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal.title',
           description:
             'Interactive terminal sessions in the Admin UI. Only pre-declared profiles can be opened; a free-form command is never accepted. Every setting below is per node — the values you see belong to the node selected above.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal.description',
           columns: 2,
           fields: [
             this.field({
               type: 'number',
               key: 'maxSessions',
               label: 'Max concurrent sessions',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal.maxSessions.label',
               min: 1,
               max: 32,
               step: 1,
@@ -869,14 +891,19 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-btm',
           title: 'BTM camera',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-btm.title',
           description: 'bottom (btm) — CPU, memory, network and process monitor.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-btm.description',
           columns: 2,
           fields: [
             this.field({
               type: 'boolean',
               key: 'btmEnabled',
               label: 'Enabled',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmEnabled.label',
               description: 'Offer the BTM profile on this node.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmEnabled.description',
               default: true,
               perNode: true,
             }),
@@ -884,8 +911,11 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'text',
               key: 'btmPath',
               label: 'Binary',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmPath.label',
               description:
                 'Path to the `btm` (bottom) executable. Leave empty to resolve from PATH.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmPath.description',
               placeholder: 'btm',
               default: '',
               perNode: true,
@@ -894,7 +924,10 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'tags',
               key: 'btmArgs',
               label: 'Arguments',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmArgs.label',
               description: 'Exact arguments passed to btm. One tag per argv entry.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-btm.btmArgs.description',
               default: [],
               perNode: true,
               span: 2,
@@ -904,14 +937,19 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-top',
           title: 'Top camera',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-top.title',
           description: 'The operating system process and resource monitor.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-top.description',
           columns: 2,
           fields: [
             this.field({
               type: 'boolean',
               key: 'topEnabled',
               label: 'Enabled',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-top.topEnabled.label',
               description: 'Offer the Top profile on this node.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-top.topEnabled.description',
               default: true,
               perNode: true,
             }),
@@ -919,6 +957,7 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'text',
               key: 'topPath',
               label: 'Binary',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-top.topPath.label',
               placeholder: 'top',
               default: '',
               perNode: true,
@@ -927,7 +966,10 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'tags',
               key: 'topArgs',
               label: 'Arguments',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-top.topArgs.label',
               description: 'Exact arguments passed to top. One tag per argv entry.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-top.topArgs.description',
               default: [],
               perNode: true,
               span: 2,
@@ -937,15 +979,21 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-glances',
           title: 'Glances camera',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-glances.title',
           description:
             'Cross-platform curses monitor, installed automatically into Dominevo embedded Python. Glances is the most expensive built-in profile — it only runs while somebody is watching, but while it runs it costs real CPU. See the Arguments help below before widening it.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-glances.description',
           columns: 2,
           fields: [
             this.field({
               type: 'boolean',
               key: 'glancesEnabled',
               label: 'Enabled',
+              labelKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesEnabled.label',
               description: 'Offer the Glances profile on this node.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesEnabled.description',
               default: true,
               perNode: true,
             }),
@@ -953,8 +1001,11 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'text',
               key: 'glancesPath',
               label: 'Binary override',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesPath.label',
               description:
                 'Optional executable override. Empty uses the automatically managed Python package.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesPath.description',
               placeholder: 'glances',
               default: '',
               perNode: true,
@@ -963,6 +1014,7 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'tags',
               key: 'glancesArgs',
               label: 'Arguments',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.label',
               description: GLANCES_ARGS_DESCRIPTION,
               default: [...DEFAULT_GLANCES_ARGS],
               perNode: true,
@@ -973,16 +1025,22 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-server-shell',
           title: 'Server shell',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.title',
           description:
             'A login shell in this node’s data directory, for admins. Off until this node opts in. Sessions close after they sit idle.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.description',
           columns: 2,
           fields: [
             this.field({
               type: 'boolean',
               key: 'serverShellEnabled',
               label: 'Allow server shell',
+              labelKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.serverShellEnabled.label',
               description:
                 'Lets an admin open a login shell on this node from the Terminal page. Off by default.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.serverShellEnabled.description',
               default: false,
               perNode: true,
             }),
@@ -990,8 +1048,12 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'number',
               key: 'serverShellIdleMinutes',
               label: 'Idle timeout',
+              labelKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.serverShellIdleMinutes.label',
               description:
                 'Close a server shell after this many minutes with no input and no output.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-server-shell.serverShellIdleMinutes.description',
               default: SERVER_SHELL_IDLE_DEFAULT_MINUTES,
               min: 1,
               max: 24 * 60,
@@ -1003,15 +1065,20 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-shell',
           title: 'Interactive shell',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-shell.title',
           description:
             'The one profile that is genuinely a command surface. Off by default; turning it on grants command execution as the server user to every admin.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-shell.description',
           columns: 2,
           fields: [
             this.field({
               type: 'boolean',
               key: 'allowShell',
               label: 'Allow interactive shell',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-shell.allowShell.label',
               description: 'Adds a "Shell" profile on this node.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-shell.allowShell.description',
               default: false,
               perNode: true,
             }),
@@ -1019,8 +1086,11 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               type: 'text',
               key: 'shellPath',
               label: 'Shell binary',
+              labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-shell.shellPath.label',
               description:
                 'Used only when the shell profile is enabled. Empty resolves to /bin/bash.',
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-shell.shellPath.description',
               placeholder: '/bin/bash',
               default: '',
               perNode: true,
@@ -1030,14 +1100,18 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
         {
           id: 'terminal-profiles',
           title: 'Custom profiles',
+          titleKey: 'terminal:terminalAddon.nodeSettings.s_terminal-profiles.title',
           description:
             'Enabled profiles are available templates on this node. Create a Terminal instance on the Terminal page to declare a camera; session requests only carry the profile ID and commands cannot be overridden by clients.',
+          descriptionKey: 'terminal:terminalAddon.nodeSettings.s_terminal-profiles.description',
           columns: 1,
           fields: [
             this.field({
               type: 'editable-array',
               key: 'customProfiles',
               label: 'Profiles',
+              labelKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.label',
               perNode: true,
               default: [],
               maxRows: 32,
@@ -1059,42 +1133,78 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
                   type: 'boolean',
                   key: 'enabled',
                   label: 'Enabled',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.enabled.label',
                   default: true,
                 },
                 {
                   type: 'text',
                   key: 'profileId',
                   label: 'Profile ID',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.profileId.label',
                   description: 'Stable lowercase slug, for example gpu-monitor.',
+                  descriptionKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.profileId.description',
                   required: true,
                 },
-                { type: 'text', key: 'label', label: 'Display name', required: true },
-                { type: 'textarea', key: 'description', label: 'Description', rows: 2 },
+                {
+                  type: 'text',
+                  key: 'label',
+                  label: 'Display name',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.label.label',
+                  required: true,
+                },
+                {
+                  type: 'textarea',
+                  key: 'description',
+                  label: 'Description',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.description.label',
+                  rows: 2,
+                },
                 {
                   type: 'text',
                   key: 'executable',
                   label: 'Executable',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.executable.label',
                   description: 'Absolute path or a binary resolved from PATH.',
+                  descriptionKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.executable.description',
                   required: true,
                 },
                 {
                   type: 'tags',
                   key: 'args',
                   label: 'Arguments',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.args.label',
                   description: 'One exact process argument per tag.',
+                  descriptionKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.args.description',
                   maxTags: 64,
                 },
                 {
                   type: 'text',
                   key: 'cwd',
                   label: 'Working directory',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.cwd.label',
                   description: 'Optional working directory for this profile.',
+                  descriptionKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.cwd.description',
                 },
                 {
                   type: 'tags',
                   key: 'environment',
                   label: 'Environment',
+                  labelKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.environment.label',
                   description: 'Optional NAME=value entries merged into the process environment.',
+                  descriptionKey:
+                    'terminal:terminalAddon.nodeSettings.s_terminal-profiles.customProfiles.environment.description',
                   maxTags: 64,
                 },
               ],

@@ -65,6 +65,7 @@
   },
   "files": [
     "dist",
+    "i18n",
     "assets",
     "python",
     "README.md",
