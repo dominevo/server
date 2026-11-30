@@ -7,16 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.18] - 2026-11-30
-
 ### Changed
 
-- Creating, deleting or updating an integration instance now announces integration.instances-changed so the admin UI refreshes at once
 - The allowed browser origins setting says every address on the Network page needs no entry
 
 ### Fixed
 
 - A viewer opened on one of the hub's addresses can now sign in to its other addresses (LAN to public)
+
+## [0.1.18] - 2026-11-30
+
+### Changed
+
+- Creating, deleting or updating an integration instance now announces integration.instances-changed so the admin UI refreshes at once
 
 ## [0.1.17] - 2026-11-30
 
