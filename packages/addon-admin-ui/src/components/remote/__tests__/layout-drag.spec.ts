@@ -1,9 +1,11 @@
 import {
   builtinRemoteComponent,
   insertComponent,
+  localizedBuiltinRemoteComponents,
   type RemoteLayoutComponent,
   type RemoteLayoutPayload,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
 import {
   arrowStep,
@@ -102,7 +104,12 @@ describe('component palette helpers', () => {
   })
 
   it('names a component in the UI language, falling back to its name', () => {
-    const dpad = builtinRemoteComponent('core:dpad')
+    // The wire form: names in both languages, read from the real catalogs.
+    const served = localizedBuiltinRemoteComponents({
+      en: frameworkCatalogLookup('en'),
+      it: frameworkCatalogLookup('it'),
+    })
+    const dpad = served.find((c) => c.id === 'core:dpad') ?? builtinRemoteComponent('core:dpad')
     expect(componentName(dpad, 'it-IT')).toBe('Croce direzionale con OK')
     expect(componentName(dpad, 'en')).toBe('D-pad with OK')
     expect(componentName(custom, 'it')).toBe('Vendor power')

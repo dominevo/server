@@ -10,7 +10,6 @@ import {
   insertComponent,
   type RemoteLayoutComponent,
   type RemoteLayoutPayload,
-  vocabTextFor,
 } from '@dominevo/types'
 
 export interface PlaceOptions {
@@ -38,7 +37,7 @@ export function mergeComponents(
 export function componentName(component: RemoteLayoutComponent, language: string): string {
   const localized = component.nameI18n
   if (localized === undefined) return component.name
-  return vocabTextFor(language.startsWith('it') ? 'it' : 'en').text(localized)
+  return localized[language.startsWith('it') ? 'it' : 'en']
 }
 
 /** The component alone on a grid of its own size — the palette's thumbnail; null when it is malformed. */

@@ -9,6 +9,8 @@
 import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
+import { BUILTIN_REMOTE_COMPONENT_NAMES } from '../../packages/types/src/remote/remote-builtin-components.ts'
+import { REMOTE_ROLE_VOCABULARY } from '../../packages/types/src/remote/remote-role-vocabulary.ts'
 import { STATE_LABELS } from '../../packages/types/src/i18n/state-labels.ts'
 
 const VOCAB_PREFIX = 'vocab:'
@@ -20,6 +22,10 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
   VOCAB_TEMPLATES,
   STATE_LABELS,
   EVENT_KIND_LABELS,
+  Object.fromEntries(
+    Object.entries(REMOTE_ROLE_VOCABULARY).map(([role, entry]) => [role, entry.label]),
+  ),
+  BUILTIN_REMOTE_COMPONENT_NAMES,
 ]
 
 /** key (without the namespace) to English; a key written twice with two Englishes is refused. */

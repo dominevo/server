@@ -2,6 +2,6 @@
   "packages/addon-admin-ui": 8,
   "packages/addon-post-analysis": 1,
   "packages/addon-provider-enpal": 2,
-  "packages/types": 67,
+  "packages/types": 29,
   "packages/ui-library": 91
 }

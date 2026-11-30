@@ -5,13 +5,18 @@
  * the door the cap opens on them.
  */
 import {
-  BUILTIN_REMOTE_COMPONENTS,
   type IRemoteLayoutComponentsProvider,
+  localizedBuiltinRemoteComponents,
   type RemoteLayoutComponent,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 
 export class RemoteComponentsService implements IRemoteLayoutComponentsProvider {
   async listComponents(): Promise<RemoteLayoutComponent[]> {
-    return [...BUILTIN_REMOTE_COMPONENTS]
+    // Served over the wire in both languages, so each is read from its own catalog.
+    return localizedBuiltinRemoteComponents({
+      en: frameworkCatalogLookup('en'),
+      it: frameworkCatalogLookup('it'),
+    })
   }
 }

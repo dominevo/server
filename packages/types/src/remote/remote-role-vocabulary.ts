@@ -9,51 +9,120 @@
  * pictogram): a client that can draw text shows it, one that cannot falls back
  * to `icon`.
  */
-import { t } from '../device/cap-vocabulary/l10n.js'
+import type { Phrase } from '../i18n/phrase.js'
+import type { CatalogLookup } from '../i18n/translation.js'
 import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
-import type { L10n, VocabIcon, VocabLocale } from '../device/cap-vocabulary/types.js'
+import type { VocabIcon, VocabLocale } from '../device/cap-vocabulary/types.js'
 import { customKeyOfRole, REMOTE_KNOWN_ROLES, type RemoteKnownRole } from './remote-roles.js'
 
 export interface RemoteRoleVocabEntry {
-  readonly label: L10n
+  /** The role's name: `vocab:remoteRole.<role>` and its English (D1112). */
+  readonly label: Phrase
   readonly icon: VocabIcon
   readonly legend?: string
 }
 
 function digit(n: string): RemoteRoleVocabEntry {
-  return { label: t(n, n), icon: 'hash', legend: n }
+  return {
+    label: { key: `vocab:remoteRole.digit_${n}`, en: n },
+    icon: 'hash',
+    legend: n,
+  }
 }
 
 /** One entry per known role: the compiler refuses a role without one. */
 export const REMOTE_ROLE_VOCABULARY: Readonly<Record<RemoteKnownRole, RemoteRoleVocabEntry>> = {
-  power: { label: t('Power', 'Accensione'), icon: 'power' },
-  power_on: { label: t('Power on', 'Accendi'), icon: 'power' },
-  power_off: { label: t('Power off', 'Spegni'), icon: 'power-off' },
-  volume_up: { label: t('Volume up', 'Volume su'), icon: 'volume-2' },
-  volume_down: { label: t('Volume down', 'Volume giù'), icon: 'volume-1' },
-  mute: { label: t('Mute', 'Muto'), icon: 'volume-x' },
-  channel_up: { label: t('Channel up', 'Canale su'), icon: 'chevrons-up' },
-  channel_down: { label: t('Channel down', 'Canale giù'), icon: 'chevrons-down' },
-  up: { label: t('Up', 'Su'), icon: 'chevron-up' },
-  down: { label: t('Down', 'Giù'), icon: 'chevron-down' },
-  left: { label: t('Left', 'Sinistra'), icon: 'chevron-left' },
-  right: { label: t('Right', 'Destra'), icon: 'chevron-right' },
-  ok: { label: t('OK', 'OK'), icon: 'circle-dot' },
-  back: { label: t('Back', 'Indietro'), icon: 'corner-up-left' },
-  home: { label: t('Home', 'Home'), icon: 'house' },
-  menu: { label: t('Menu', 'Menu'), icon: 'menu' },
-  info: { label: t('Info', 'Info'), icon: 'info' },
-  guide: { label: t('Guide', 'Guida'), icon: 'book-open' },
-  exit: { label: t('Exit', 'Esci'), icon: 'log-out' },
-  input: { label: t('Input', 'Ingresso'), icon: 'log-in' },
-  play: { label: t('Play', 'Riproduci'), icon: 'play' },
-  pause: { label: t('Pause', 'Pausa'), icon: 'pause' },
-  play_pause: { label: t('Play / pause', 'Riproduci / pausa'), icon: 'circle-play' },
-  stop: { label: t('Stop', 'Stop'), icon: 'square' },
-  next: { label: t('Next', 'Successivo'), icon: 'skip-forward' },
-  previous: { label: t('Previous', 'Precedente'), icon: 'skip-back' },
-  fast_forward: { label: t('Fast forward', 'Avanti veloce'), icon: 'fast-forward' },
-  rewind: { label: t('Rewind', 'Indietro veloce'), icon: 'rewind' },
+  power: {
+    label: { key: 'vocab:remoteRole.power', en: 'Power' },
+    icon: 'power',
+  },
+  power_on: {
+    label: { key: 'vocab:remoteRole.power_on', en: 'Power on' },
+    icon: 'power',
+  },
+  power_off: {
+    label: { key: 'vocab:remoteRole.power_off', en: 'Power off' },
+    icon: 'power-off',
+  },
+  volume_up: {
+    label: { key: 'vocab:remoteRole.volume_up', en: 'Volume up' },
+    icon: 'volume-2',
+  },
+  volume_down: {
+    label: { key: 'vocab:remoteRole.volume_down', en: 'Volume down' },
+    icon: 'volume-1',
+  },
+  mute: {
+    label: { key: 'vocab:remoteRole.mute', en: 'Mute' },
+    icon: 'volume-x',
+  },
+  channel_up: {
+    label: { key: 'vocab:remoteRole.channel_up', en: 'Channel up' },
+    icon: 'chevrons-up',
+  },
+  channel_down: {
+    label: { key: 'vocab:remoteRole.channel_down', en: 'Channel down' },
+    icon: 'chevrons-down',
+  },
+  up: { label: { key: 'vocab:remoteRole.up', en: 'Up' }, icon: 'chevron-up' },
+  down: {
+    label: { key: 'vocab:remoteRole.down', en: 'Down' },
+    icon: 'chevron-down',
+  },
+  left: {
+    label: { key: 'vocab:remoteRole.left', en: 'Left' },
+    icon: 'chevron-left',
+  },
+  right: {
+    label: { key: 'vocab:remoteRole.right', en: 'Right' },
+    icon: 'chevron-right',
+  },
+  ok: { label: { key: 'vocab:remoteRole.ok', en: 'OK' }, icon: 'circle-dot' },
+  back: {
+    label: { key: 'vocab:remoteRole.back', en: 'Back' },
+    icon: 'corner-up-left',
+  },
+  home: { label: { key: 'vocab:remoteRole.home', en: 'Home' }, icon: 'house' },
+  menu: { label: { key: 'vocab:remoteRole.menu', en: 'Menu' }, icon: 'menu' },
+  info: { label: { key: 'vocab:remoteRole.info', en: 'Info' }, icon: 'info' },
+  guide: {
+    label: { key: 'vocab:remoteRole.guide', en: 'Guide' },
+    icon: 'book-open',
+  },
+  exit: {
+    label: { key: 'vocab:remoteRole.exit', en: 'Exit' },
+    icon: 'log-out',
+  },
+  input: {
+    label: { key: 'vocab:remoteRole.input', en: 'Input' },
+    icon: 'log-in',
+  },
+  play: { label: { key: 'vocab:remoteRole.play', en: 'Play' }, icon: 'play' },
+  pause: {
+    label: { key: 'vocab:remoteRole.pause', en: 'Pause' },
+    icon: 'pause',
+  },
+  play_pause: {
+    label: { key: 'vocab:remoteRole.play_pause', en: 'Play / pause' },
+    icon: 'circle-play',
+  },
+  stop: { label: { key: 'vocab:remoteRole.stop', en: 'Stop' }, icon: 'square' },
+  next: {
+    label: { key: 'vocab:remoteRole.next', en: 'Next' },
+    icon: 'skip-forward',
+  },
+  previous: {
+    label: { key: 'vocab:remoteRole.previous', en: 'Previous' },
+    icon: 'skip-back',
+  },
+  fast_forward: {
+    label: { key: 'vocab:remoteRole.fast_forward', en: 'Fast forward' },
+    icon: 'fast-forward',
+  },
+  rewind: {
+    label: { key: 'vocab:remoteRole.rewind', en: 'Rewind' },
+    icon: 'rewind',
+  },
   digit_0: digit('0'),
   digit_1: digit('1'),
   digit_2: digit('2'),
@@ -64,7 +133,10 @@ export const REMOTE_ROLE_VOCABULARY: Readonly<Record<RemoteKnownRole, RemoteRole
   digit_7: digit('7'),
   digit_8: digit('8'),
   digit_9: digit('9'),
-  source_select: { label: t('Sources', 'Sorgenti'), icon: 'tv' },
+  source_select: {
+    label: { key: 'vocab:remoteRole.source_select', en: 'Sources' },
+    icon: 'tv',
+  },
 }
 
 /** The glyph of a `custom:<key>` role (an operator's own key) and of an unknown role. */
@@ -89,9 +161,12 @@ export function remoteRoleLegend(role: string): string | undefined {
   return isKnown(role) ? REMOTE_ROLE_VOCABULARY[role].legend : undefined
 }
 
-/** The name of any role in `locale`; a custom role is named by its key. */
-export function remoteRoleLabel(role: string, locale: VocabLocale): string {
+/**
+ * The name of any role in `locale`; a custom role is named by its key. `lookup`
+ * is where the `vocab` catalog comes from (default: the process-wide framework store).
+ */
+export function remoteRoleLabel(role: string, locale: VocabLocale, lookup?: CatalogLookup): string {
   return isKnown(role)
-    ? vocabTextFor(locale).text(REMOTE_ROLE_VOCABULARY[role].label)
+    ? vocabTextFor(locale, lookup).text(REMOTE_ROLE_VOCABULARY[role].label)
     : humanKey(role)
 }

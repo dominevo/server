@@ -8,7 +8,13 @@
  * Roles are the existing remote roles; where the vocabulary has no word
  * (a generic minus / plus, a colour key, an app slot) the key is `custom:<key>`.
  * Printed legends are data, not interface strings, so they are not translated.
+ *
+ * The palette's names are English here; the other languages are the `vocab`
+ * catalog (`remoteComponent.<id>`, D1112). The wire carries `nameI18n`, filled
+ * by {@link localizedBuiltinRemoteComponents} in the language of each catalog.
  */
+import { phraseText, type Phrase } from '../i18n/phrase.js'
+import type { CatalogLookup } from '../i18n/translation.js'
 import type { RemoteComponentButton, RemoteLayoutComponent } from './remote-components.js'
 
 type ButtonInit = Pick<RemoteComponentButton, 'role'> &
@@ -31,7 +37,6 @@ const btn = (
 function rocker(
   id: string,
   name: string,
-  it: string,
   frame: 'rocker-v' | 'rocker-h',
   title: string | null,
   buttons: RemoteComponentButton[],
@@ -40,7 +45,6 @@ function rocker(
   return {
     id,
     name,
-    nameI18n: { en: name, it },
     icon: frame === 'rocker-v' ? 'chevrons-up-down' : 'chevrons-left-right',
     category: id.includes('channel') || id.includes('volume') ? 'volume' : 'navigation',
     size,
@@ -53,7 +57,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:power',
     name: 'Power',
-    nameI18n: { en: 'Power', it: 'Accensione' },
     icon: 'power',
     category: 'power',
     size: { rows: 1, cols: 1 },
@@ -63,7 +66,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:dpad',
     name: 'D-pad with OK',
-    nameI18n: { en: 'D-pad with OK', it: 'Croce direzionale con OK' },
     icon: 'gamepad-2',
     category: 'navigation',
     size: { rows: 3, cols: 3 },
@@ -79,7 +81,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   rocker(
     'core:rocker-volume-v',
     'Volume rocker',
-    'Bilanciere volume',
     'rocker-v',
     'VOL',
     [
@@ -91,31 +92,46 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   rocker(
     'core:rocker-channel-v',
     'Channel rocker',
-    'Bilanciere canali',
     'rocker-v',
     'CH',
     [
-      btn('up', 0, 0, { role: 'channel_up', icon: 'chevron-up', shape: 'pill' }),
-      btn('down', 1, 0, { role: 'channel_down', icon: 'chevron-down', shape: 'pill' }),
+      btn('up', 0, 0, {
+        role: 'channel_up',
+        icon: 'chevron-up',
+        shape: 'pill',
+      }),
+      btn('down', 1, 0, {
+        role: 'channel_down',
+        icon: 'chevron-down',
+        shape: 'pill',
+      }),
     ],
     { rows: 2, cols: 1 },
   ),
   rocker(
     'core:rocker-h',
     'Minus / plus rocker',
-    'Bilanciere meno / più',
     'rocker-h',
     null,
     [
-      btn('minus', 0, 0, { role: 'custom:minus', label: 'Minus', icon: 'minus', shape: 'pill' }),
-      btn('plus', 0, 1, { role: 'custom:plus', label: 'Plus', icon: 'plus', shape: 'pill' }),
+      btn('minus', 0, 0, {
+        role: 'custom:minus',
+        label: 'Minus',
+        icon: 'minus',
+        shape: 'pill',
+      }),
+      btn('plus', 0, 1, {
+        role: 'custom:plus',
+        label: 'Plus',
+        icon: 'plus',
+        shape: 'pill',
+      }),
     ],
     { rows: 1, cols: 2 },
   ),
   {
     id: 'core:keypad',
     name: 'Numeric keypad',
-    nameI18n: { en: 'Numeric keypad', it: 'Tastierino numerico' },
     icon: 'grid-3x3',
     category: 'numbers',
     size: { rows: 4, cols: 3 },
@@ -130,22 +146,32 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:colour-keys',
     name: 'Colour keys',
-    nameI18n: { en: 'Colour keys', it: 'Tasti colorati' },
     icon: 'palette',
     category: 'colour',
     size: { rows: 1, cols: 4 },
     group: null,
     buttons: [
       btn('red', 0, 0, { role: 'custom:color_red', label: 'Red', tone: 'red' }),
-      btn('green', 0, 1, { role: 'custom:color_green', label: 'Green', tone: 'green' }),
-      btn('yellow', 0, 2, { role: 'custom:color_yellow', label: 'Yellow', tone: 'yellow' }),
-      btn('blue', 0, 3, { role: 'custom:color_blue', label: 'Blue', tone: 'blue' }),
+      btn('green', 0, 1, {
+        role: 'custom:color_green',
+        label: 'Green',
+        tone: 'green',
+      }),
+      btn('yellow', 0, 2, {
+        role: 'custom:color_yellow',
+        label: 'Yellow',
+        tone: 'yellow',
+      }),
+      btn('blue', 0, 3, {
+        role: 'custom:color_blue',
+        label: 'Blue',
+        tone: 'blue',
+      }),
     ],
   },
   {
     id: 'core:media-transport',
     name: 'Media transport',
-    nameI18n: { en: 'Media transport', it: 'Controlli multimediali' },
     icon: 'play',
     category: 'media',
     size: { rows: 1, cols: 5 },
@@ -161,7 +187,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:apps-row',
     name: 'App row',
-    nameI18n: { en: 'App row', it: 'Riga di app' },
     icon: 'app-window',
     category: 'apps',
     size: { rows: 1, cols: 4 },
@@ -171,7 +196,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:back-home-menu',
     name: 'Back, Home, Menu',
-    nameI18n: { en: 'Back, Home, Menu', it: 'Indietro, Home, Menu' },
     icon: 'house',
     category: 'navigation',
     size: { rows: 1, cols: 3 },
@@ -185,7 +209,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:section-divider',
     name: 'Section divider',
-    nameI18n: { en: 'Section divider', it: 'Divisore di sezione' },
     icon: 'separator-horizontal',
     category: 'layout',
     size: { rows: 1, cols: 1 },
@@ -195,7 +218,6 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
   {
     id: 'core:panel',
     name: 'Titled panel',
-    nameI18n: { en: 'Titled panel', it: 'Pannello con titolo' },
     icon: 'panel-top',
     category: 'layout',
     size: { rows: 2, cols: 3 },
@@ -209,4 +231,45 @@ export function builtinRemoteComponent(id: string): RemoteLayoutComponent {
   const found = BUILTIN_REMOTE_COMPONENTS.find((component) => component.id === id)
   if (found === undefined) throw new Error(`no built-in remote component "${id}"`)
   return found
+}
+
+/** The catalog phrase of a built-in component's name, keyed by component id. */
+export const BUILTIN_REMOTE_COMPONENT_NAMES: Readonly<Record<string, Phrase>> = Object.fromEntries(
+  BUILTIN_REMOTE_COMPONENTS.map((component) => [
+    component.id,
+    {
+      key: `vocab:remoteComponent.${component.id.slice('core:'.length)}`,
+      en: component.name,
+    },
+  ]),
+)
+
+/** Where each wire language of `nameI18n` is read from. */
+export interface RemoteComponentNameLookups {
+  readonly en: CatalogLookup
+  readonly it: CatalogLookup
+}
+
+/**
+ * The palette as the `remote-layout-components` cap serves it: every built-in
+ * with its name in both wire languages, read from the catalogs `lookups` name.
+ * The hub passes `frameworkCatalogLookup(lang)`, never a default store.
+ */
+export function localizedBuiltinRemoteComponents(
+  lookups: RemoteComponentNameLookups,
+): RemoteLayoutComponent[] {
+  return BUILTIN_REMOTE_COMPONENTS.map((component) => {
+    const phrase = BUILTIN_REMOTE_COMPONENT_NAMES[component.id]
+    if (phrase === undefined) return component
+    const { id, name, ...rest } = component
+    return {
+      id,
+      name,
+      nameI18n: {
+        en: phraseText(phrase, lookups.en),
+        it: phraseText(phrase, lookups.it),
+      },
+      ...rest,
+    }
+  })
 }

@@ -17,6 +17,21 @@ describe('RemoteComponentsService', () => {
     }
   })
 
+  it('names every built-in in both wire languages, the Italian from the catalog', async () => {
+    const listed = await new RemoteComponentsService().listComponents()
+    const dpad = listed.find((c) => c.id === 'core:dpad')
+    expect(dpad?.nameI18n).toEqual({
+      en: 'D-pad with OK',
+      it: 'Croce direzionale con OK',
+    })
+    const rocker = listed.find((c) => c.id === 'core:rocker-h')
+    expect(rocker?.nameI18n).toEqual({
+      en: 'Minus / plus rocker',
+      it: 'Bilanciere meno / più',
+    })
+    for (const component of listed) expect(component.nameI18n?.en).toBe(component.name)
+  })
+
   it('returns a copy, so a caller cannot reorder the palette', async () => {
     const service = new RemoteComponentsService()
     const first = await service.listComponents()
