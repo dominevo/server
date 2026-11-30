@@ -17,7 +17,7 @@ import { type AddonRowModel, SECTION_ORDER, groupBySection } from '../../lib/add
 import type { RosterSection } from '../../lib/addon-roster'
 import type { AddonsView } from '../../hooks/useAddonsViewPreference'
 import { AddonBadges, AddonCard, AddonVersionText } from './AddonCard'
-import { AddonIconTile, AddonStatusChip } from './AddonCardParts'
+import { AddonIconTile, AddonRetryButton, AddonStatusChip, addonFailure } from './AddonCardParts'
 
 export interface AddonsSectionsProps {
   readonly rows: readonly AddonRowModel[]
@@ -59,7 +59,20 @@ function useColumns(props: AddonsSectionsProps): readonly DataColumn<AddonRowMod
       mobile: 'keep',
       header: t('addons.table.status', 'Status'),
       sortValue: (row) => row.status,
-      render: (row) => <AddonStatusChip status={row.status} />,
+      render: (row) => {
+        const failure = addonFailure(row.item)
+        return (
+          <div className="flex items-center gap-2">
+            <AddonStatusChip status={row.status} />
+            {failure !== null && (
+              <AddonRetryButton
+                packageName={row.packageName}
+                retrying={failure.addon.health?.retrying === true}
+              />
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'version',

@@ -6048,7 +6048,8 @@
       "offline": "Offline"
     },
     "detail": {
-      "back": "Torna al pacchetto"
+      "back": "Torna al pacchetto",
+      "blockedNote": "La versione {{version}} richiede il server {{required}} o successivo."
     },
     "tabs": {
       "overview": "Panoramica",
@@ -6109,6 +6110,9 @@
     },
     "empty": {
       "noMatch": "Nessun addon corrisponde a questi filtri su {{name}}."
+    },
+    "docs": {
+      "devCopyHint": "Questa è una copia di sviluppo o caricata. Il testo qui sotto è il pacchetto pubblicato nel registro e può differire."
     }
   },
   "brokers": {

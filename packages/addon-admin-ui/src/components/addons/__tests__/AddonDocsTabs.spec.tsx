@@ -103,3 +103,36 @@ describe('AddonChangelogTab', () => {
     expect(screen.getByText('Loading…')).toBeTruthy()
   })
 })
+
+describe('dev or uploaded copy', () => {
+  it('says the registry text may differ, then shows the registry result', () => {
+    query = {
+      data: { readme: { status: 'ok', markdown: 'Hello' }, changelog: { status: 'missing' } },
+      isPending: false,
+      isError: false,
+    }
+    render(
+      <AddonReadmeTab
+        packageName="@x/y"
+        version="1.0.0"
+        update={undefined}
+        installSource="local"
+      />,
+    )
+    expect(screen.getByTestId('addon-dev-copy-hint')).toBeInTheDocument()
+    expect(screen.getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('a registry install shows no hint', () => {
+    query = { data: undefined, isPending: true, isError: false }
+    render(
+      <AddonChangelogTab
+        packageName="@x/y"
+        version="1.0.0"
+        update={undefined}
+        installSource="npm"
+      />,
+    )
+    expect(screen.queryByTestId('addon-dev-copy-hint')).toBeNull()
+  })
+})

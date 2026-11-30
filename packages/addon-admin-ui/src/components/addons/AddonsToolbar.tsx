@@ -8,7 +8,7 @@ import { Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, CHIP_OFF, CHIP_ON, Input, NodePicker, Select } from '@dominevo/ui-library'
 import type { AddonsFilters } from '../../hooks/useAddonsFilters'
-import type { RosterSort } from '../../lib/addon-roster'
+import { isRosterSort, type RosterSort } from '../../lib/addon-roster'
 
 export interface AddonsToolbarProps {
   readonly filters: AddonsFilters
@@ -79,7 +79,10 @@ export function AddonsToolbar(props: AddonsToolbarProps): ReactElement {
           wrapperClassName="inline-block w-auto"
           aria-label={t('admin.system.addons.sort', 'Sort:')}
           value={props.sortBy}
-          onChange={(event) => props.onSort(event.target.value as RosterSort)}
+          onChange={(event) => {
+            const next = event.target.value
+            if (isRosterSort(next)) props.onSort(next)
+          }}
         >
           <option value="type">{t('admin.system.addons.bundlesFirst', 'Bundles first')}</option>
           <option value="name">{t('admin.system.addons.name', 'Name')}</option>

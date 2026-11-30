@@ -18,6 +18,8 @@ import {
   rosterSection,
   rosterStatus,
   rosterVersion,
+  isOfflineEverywhere,
+  rosterMembers,
   syncedNodeCount,
 } from './addon-roster'
 
@@ -55,7 +57,13 @@ export function buildRowModel(item: RosterItem, ctx: RowModelContext): AddonRowM
   const packageName = rosterPackageName(item)
   const update = ctx.updateMap.get(packageName)
   const blocked = ctx.blockedMap.get(packageName)
-  const clusterStatus = ctx.clusterStatus?.[item.addon.manifest.id]
+  const members = rosterMembers(item)
+  // A bundle has no single cluster status: it is offline only when every member is, and the
+  // per-node sync count is a single-addon notion.
+  const clusterStatus = item.bundle ? undefined : ctx.clusterStatus?.[item.addon.manifest.id]
+  const offline = members.every((member) =>
+    isOfflineEverywhere(ctx.clusterStatus?.[member.manifest.id]),
+  )
   return {
     item,
     key: item.key,
@@ -69,7 +77,7 @@ export function buildRowModel(item: RosterItem, ctx: RowModelContext): AddonRowM
       item,
       update,
       updating: ctx.isPackageBusy(packageName),
-      clusterStatus,
+      offline,
     }),
     progress: ctx.progressByPackage.get(packageName) ?? null,
     nodes: syncedNodeCount(clusterStatus),

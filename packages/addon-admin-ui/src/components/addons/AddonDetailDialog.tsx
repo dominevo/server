@@ -35,7 +35,12 @@ import { AddonUninstallControls, type UninstallTargetNode } from './AddonUninsta
 import { AddonsJobProgress } from './AddonsJobProgress'
 import { VersionPicker } from './VersionPicker'
 
-export type AddonDetailTab = 'overview' | 'settings' | 'readme' | 'changelog' | 'logs' | 'events'
+const DETAIL_TABS = ['overview', 'settings', 'readme', 'changelog', 'logs', 'events'] as const
+export type AddonDetailTab = (typeof DETAIL_TABS)[number]
+
+function isAddonDetailTab(value: string): value is AddonDetailTab {
+  return DETAIL_TABS.some((tab) => tab === value)
+}
 
 export interface AddonDetailDialogProps {
   readonly row: AddonRowModel
@@ -45,6 +50,8 @@ export interface AddonDetailDialogProps {
   readonly onClose: () => void
   readonly onUpdate: (version: string) => void
   readonly onOpenMember: (addon: AddonListItem) => void
+  /** Opens the server update, for an addon held back by a too-old server. */
+  readonly onUpdateServer?: () => void
   /** Set when the window shows one component of a bundle. */
   readonly onBack?: () => void
 }
@@ -65,19 +72,22 @@ export function AddonDetailDialog({
   onClose,
   onUpdate,
   onOpenMember,
+  onUpdateServer,
   onBack,
 }: AddonDetailDialogProps): ReactElement {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<AddonDetailTab>(initialTab)
   const [pickerOpen, setPickerOpen] = useState(false)
-  // The version Update installs; null = the latest offered.
-  const [chosen, setChosen] = useState<string | null>(null)
+  // The version Update installs, picked for one offered update; a new offer drops the pick.
+  const [chosen, setChosen] = useState<{ readonly offer: string; readonly version: string } | null>(
+    null,
+  )
   const addon = row.item.addon
   const isBundle = row.item.bundle !== undefined
   const manifest = addon.manifest
   const removable = !isBundle && manifest.protected !== true && manifest.removable !== false
-  const target = chosen ?? row.update
+  const target = chosen !== null && chosen.offer === row.update ? chosen.version : row.update
   const installSource = rosterInstallSource(row.item)
   const proc = isBundle ? null : processLine(addon)
   const busy = bulkPending || row.status === 'updating'
@@ -176,9 +186,33 @@ export function AddonDetailDialog({
               />
             )}
           </div>
+          {row.blocked !== undefined && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-warning">
+              <span>
+                {t(
+                  'addons.detail.blockedNote',
+                  'Version {{version}} requires server {{required}} or newer.',
+                  {
+                    version: row.blocked.latestVersion,
+                    required: row.blocked.requiredServer,
+                  },
+                )}
+              </span>
+              {onUpdateServer !== undefined && (
+                <Button type="button" size="sm" variant="outline" onClick={onUpdateServer}>
+                  {t('clusterUpdate.updateServer', 'Update server')}
+                </Button>
+              )}
+            </div>
+          )}
         </DialogHeader>
         <DialogBody>
-          <Tabs value={tab} onValueChange={(next) => setTab(next as AddonDetailTab)}>
+          <Tabs
+            value={tab}
+            onValueChange={(next) => {
+              if (isAddonDetailTab(next)) setTab(next)
+            }}
+          >
             <TabsList>
               <TabsTrigger value="overview">{t('addons.tabs.overview', 'Overview')}</TabsTrigger>
               {!isBundle && (
@@ -211,6 +245,7 @@ export function AddonDetailDialog({
                   packageName={row.packageName}
                   version={row.version}
                   update={row.update}
+                  installSource={installSource}
                 />
               )}
             </TabsContent>
@@ -220,6 +255,7 @@ export function AddonDetailDialog({
                   packageName={row.packageName}
                   version={row.version}
                   update={row.update}
+                  installSource={installSource}
                 />
               )}
             </TabsContent>
@@ -254,7 +290,7 @@ export function AddonDetailDialog({
                       // Update flow: a row SELECTS the target, the Update button installs.
                       selectedVersion: target,
                       onSelect: (version: string) => {
-                        setChosen(version)
+                        if (row.update !== undefined) setChosen({ offer: row.update, version })
                         setPickerOpen(false)
                       },
                     }

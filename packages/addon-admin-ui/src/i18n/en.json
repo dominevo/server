@@ -5973,7 +5973,8 @@
       "offline": "Offline"
     },
     "detail": {
-      "back": "Back to the bundle"
+      "back": "Back to the bundle",
+      "blockedNote": "Version {{version}} requires server {{required}} or newer."
     },
     "tabs": {
       "overview": "Overview",
@@ -6034,6 +6035,9 @@
     },
     "empty": {
       "noMatch": "No addons match these filters on {{name}}."
+    },
+    "docs": {
+      "devCopyHint": "This is a dev or uploaded copy. The text below is the published package from the registry and may differ from it."
     }
   },
   "brokers": {

@@ -16,6 +16,7 @@ import type { AddonListItem, AddonManifest } from './addon-types'
 import { AddonAutoUpdateSelector } from './AddonAutoUpdateSelector'
 import { AddonClusterSettings } from './AddonClusterSettings'
 import { useNewInUpdate } from './AddonDocsTabs'
+import { AddonRetryButton } from './AddonCardParts'
 
 const SUBHEAD = 'text-[10px] font-medium uppercase tracking-wide text-foreground-subtle'
 
@@ -52,6 +53,12 @@ function HealthBanner({ addon }: { readonly addon: AddonListItem }): ReactElemen
             </div>
             <div className="break-words font-mono text-foreground">
               {health.lastError?.message ?? t('addons.addonCard.unknownError', 'Unknown error')}
+            </div>
+            <div className="pt-1">
+              <AddonRetryButton
+                packageName={addon.manifest.packageName}
+                retrying={health.retrying}
+              />
             </div>
             {health.nextRetryAt !== null && !health.retrying && (
               <div className="text-[10px] text-foreground-subtle">

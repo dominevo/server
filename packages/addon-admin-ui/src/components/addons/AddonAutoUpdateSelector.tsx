@@ -12,7 +12,12 @@ import {
   useAddonsSetAddonAutoUpdate,
 } from '@dominevo/ui-library'
 
-type OverrideChannel = 'inherit' | 'off' | 'latest' | 'beta'
+const OVERRIDE_CHANNELS = ['inherit', 'off', 'latest', 'beta'] as const
+type OverrideChannel = (typeof OVERRIDE_CHANNELS)[number]
+
+function isOverrideChannel(value: string): value is OverrideChannel {
+  return OVERRIDE_CHANNELS.some((channel) => channel === value)
+}
 
 export function AddonAutoUpdateSelector({ addonId }: { readonly addonId: string }): ReactElement {
   const { t } = useTranslation()
@@ -34,7 +39,10 @@ export function AddonAutoUpdateSelector({ addonId }: { readonly addonId: string 
         aria-label={t('addons.addonCard.autoUpdate', 'Auto-Update')}
         value={shown}
         disabled={mutation.isPending}
-        onChange={(event) => setDraft(event.target.value as OverrideChannel)}
+        onChange={(event) => {
+          const next = event.target.value
+          if (isOverrideChannel(next)) setDraft(next)
+        }}
       >
         <option value="inherit">{t('addons.autoUpdate.inherit', 'Use the hub setting')}</option>
         <option value="off">{t('addons.autoUpdate.off', 'Off')}</option>

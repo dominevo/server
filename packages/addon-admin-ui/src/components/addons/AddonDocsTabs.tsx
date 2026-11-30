@@ -10,21 +10,39 @@ import { Badge, useAddonsGetPackageDocs } from '@dominevo/ui-library'
 import { type ChangelogEntry, entriesNewerThan, parseChangelog } from '../../lib/addon-changelog'
 import { AddonMarkdown } from './render-addon-markdown'
 import { PackageDocBody } from './PackageDocBody'
+import type { AddonListItem } from './addon-types'
 
 interface DocsProps {
   readonly packageName: string
   readonly version: string
   /** The version an Update installs, when there is one. */
   readonly update: string | undefined
+  /** Where the installed copy came from; a local or uploaded one may differ from the registry. */
+  readonly installSource?: AddonListItem['installSource']
+}
+
+/** A dev or uploaded copy: the registry docs below describe the published package, not this copy. */
+function DevCopyHint({ installSource }: Pick<DocsProps, 'installSource'>): ReactElement | null {
+  const { t } = useTranslation()
+  if (installSource !== 'local' && installSource !== 'upload') return null
+  return (
+    <p className="mb-2 text-xs text-foreground-subtle" data-testid="addon-dev-copy-hint">
+      {t(
+        'addons.docs.devCopyHint',
+        'This is a dev or uploaded copy. The text below is the published package from the registry and may differ from it.',
+      )}
+    </p>
+  )
 }
 
 const DOC_BOX = 'max-h-[60vh] overflow-auto rounded-md border border-border bg-background p-3'
 
-export function AddonReadmeTab({ packageName, version }: DocsProps): ReactElement {
+export function AddonReadmeTab({ packageName, version, installSource }: DocsProps): ReactElement {
   const { t } = useTranslation()
   const docs = useAddonsGetPackageDocs({ name: packageName, version })
   return (
     <div className={DOC_BOX} data-testid="addon-readme">
+      <DevCopyHint installSource={installSource} />
       <PackageDocBody
         pending={docs.isPending}
         failed={docs.isError}
@@ -54,7 +72,12 @@ export function useNewInUpdate(
   }
 }
 
-export function AddonChangelogTab({ packageName, version, update }: DocsProps): ReactElement {
+export function AddonChangelogTab({
+  packageName,
+  version,
+  update,
+  installSource,
+}: DocsProps): ReactElement {
   const { t } = useTranslation()
   const shownVersion = update ?? version
   const docs = useAddonsGetPackageDocs({ name: packageName, version: shownVersion })
@@ -68,6 +91,7 @@ export function AddonChangelogTab({ packageName, version, update }: DocsProps): 
   )
   return (
     <div className={DOC_BOX} data-testid="addon-changelog">
+      <DevCopyHint installSource={installSource} />
       <PackageDocBody
         pending={docs.isPending}
         failed={docs.isError}

@@ -9,6 +9,7 @@ import { Loader2, Puzzle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
+  Badge,
   useAddonsForceRefresh,
   useAddonsInstallPackage,
   useAddonsList,
@@ -190,7 +191,20 @@ export function AddonsPage() {
   // ── The detail window: one roster entry, or one component of a bundle ──
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [memberId, setMemberId] = useState<string | null>(null)
-  const openRow = openKey === null ? undefined : rows.find((r) => r.key === openKey)
+  // Resolved against the roster the node owns, not the filtered one: an update that moves the row
+  // out of `?updatable=1` must not close the window.
+  const openRow = useMemo<AddonRowModel | undefined>(() => {
+    if (openKey === null) return undefined
+    const shown = rows.find((r) => r.key === openKey)
+    if (shown !== undefined) return shown
+    const nodeAddons = addonList.filter(
+      (a) =>
+        !isFrameworkPackage(a.manifest.packageName) &&
+        (selectedNode.isHub || isAddonForNode(a.placement, selectedNode.isHub)),
+    )
+    const item = buildRoster(nodeAddons, preference.grouped).find((i) => i.key === openKey)
+    return item === undefined ? undefined : buildRowModel(item, rowContext)
+  }, [openKey, rows, addonList, selectedNode.isHub, preference.grouped, rowContext])
   const member =
     openRow === undefined || memberId === null
       ? undefined
@@ -266,6 +280,15 @@ export function AddonsPage() {
           nodeOffline={selectedNode.isOnline ? null : selectedNode.name}
           bulkRestarted={updates.showBulkRestartToast}
         />
+        {phase === 'ready' && (
+          <div>
+            <Badge variant="neutral" size="sm">
+              {t('systemPage.addons.installedCount', '{{count}} installed', {
+                count: addonList.length,
+              })}
+            </Badge>
+          </div>
+        )}
         <AddonsToolbar
           filters={filters}
           search={search}
@@ -318,6 +341,11 @@ export function AddonsPage() {
                   })}
           </div>
         )}
+        {phase === 'ready' && filters.capability !== null && rows.length > 0 && (
+          <h2 className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+            {t('admin.system.addons.installed', 'Installed')}
+          </h2>
+        )}
         {phase === 'ready' && rows.length > 0 && (
           <AddonsSections
             rows={rows}
@@ -342,6 +370,7 @@ export function AddonsPage() {
           onClose={closeDetail}
           onUpdate={(version) => updates.update(shownRow.packageName, version)}
           onOpenMember={(addon) => setMemberId(addon.manifest.id)}
+          onUpdateServer={() => setServerUpdateOpen(true)}
           {...(member !== undefined ? { onBack: () => setMemberId(null) } : {})}
         />
       )}

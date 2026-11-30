@@ -20,7 +20,12 @@ import {
   useAddonsSetAutoUpdateSettings,
 } from '@dominevo/ui-library'
 
-type Channel = 'off' | 'latest' | 'beta'
+const CHANNELS = ['off', 'latest', 'beta'] as const
+type Channel = (typeof CHANNELS)[number]
+
+function isChannel(value: string): value is Channel {
+  return CHANNELS.some((channel) => channel === value)
+}
 
 const DEFAULT_CHECK_SECONDS = 21600
 
@@ -45,10 +50,10 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
     queryClient.invalidateQueries({ queryKey: [['addons', 'getAutoUpdateSettings']] })
   }
   const applyChannel = useAddonsApplyAutoUpdateToAll({ onSuccess: refresh })
-  const setInterval = useAddonsSetAutoUpdateSettings({ onSuccess: refresh })
+  const setCheckInterval = useAddonsSetAutoUpdateSettings({ onSuccess: refresh })
 
   const [channelDraft, setChannelDraft] = useState<Channel | null>(null)
-  const [intervalDraft, setIntervalDraft] = useState<number | null>(null)
+  const [intervalDraft, setCheckIntervalDraft] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const channel = channelDraft ?? settings?.channel
@@ -56,11 +61,11 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
   const channelChanged = channelDraft !== null && channelDraft !== settings?.channel
   const intervalChanged =
     intervalDraft !== null && intervalDraft !== settings?.updateCheckIntervalSeconds
-  const saving = applyChannel.isPending || setInterval.isPending
+  const saving = applyChannel.isPending || setCheckInterval.isPending
 
   const close = (): void => {
     setChannelDraft(null)
-    setIntervalDraft(null)
+    setCheckIntervalDraft(null)
     setError(null)
     onOpenChange(false)
   }
@@ -72,7 +77,7 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
     void (async () => {
       if (channelChanged) await applyChannel.mutateAsync({ channel: next })
       if (intervalChanged) {
-        await setInterval.mutateAsync({ channel: next, updateCheckIntervalSeconds: interval })
+        await setCheckInterval.mutateAsync({ channel: next, updateCheckIntervalSeconds: interval })
       }
       close()
     })().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
@@ -92,7 +97,10 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
             <Select
               value={channel ?? ''}
               disabled={settings === undefined || saving}
-              onChange={(event) => setChannelDraft(event.target.value as Channel)}
+              onChange={(event) => {
+                const next = event.target.value
+                if (isChannel(next)) setChannelDraft(next)
+              }}
             >
               <option value="off">{t('addons.autoUpdate.off', 'Off')}</option>
               <option value="latest">{t('addons.autoUpdate.latest', 'Latest releases')}</option>
@@ -106,7 +114,7 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
             <Select
               value={interval}
               disabled={settings === undefined || saving}
-              onChange={(event) => setIntervalDraft(Number(event.target.value))}
+              onChange={(event) => setCheckIntervalDraft(Number(event.target.value))}
             >
               {INTERVAL_CHOICES.map((choice) => (
                 <option key={choice.seconds} value={choice.seconds}>

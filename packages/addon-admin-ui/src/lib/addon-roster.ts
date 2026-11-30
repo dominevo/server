@@ -23,7 +23,12 @@ export interface RosterItem {
 
 export type AddonStatus = 'ok' | 'error' | 'update' | 'updating' | 'offline'
 export type RosterSection = 'updates' | 'integrations' | 'services' | 'system'
-export type RosterSort = 'type' | 'name' | 'source'
+export const ROSTER_SORTS = ['type', 'name', 'source'] as const
+export type RosterSort = (typeof ROSTER_SORTS)[number]
+
+export function isRosterSort(value: string): value is RosterSort {
+  return ROSTER_SORTS.some((sort) => sort === value)
+}
 
 /** Source filter in `?source=`: exclusive npm vs local/dev. */
 export type AddonSourceFilter = 'npm' | 'dev'
@@ -200,13 +205,14 @@ export interface StatusInput {
   readonly item: RosterItem
   readonly update: string | undefined
   readonly updating: boolean
-  readonly clusterStatus: ClusterAddonStatus | undefined
+  /** Every component reports the addon offline on every node. */
+  readonly offline: boolean
 }
 
-export function rosterStatus({ item, update, updating, clusterStatus }: StatusInput): AddonStatus {
+export function rosterStatus({ item, update, updating, offline }: StatusInput): AddonStatus {
   if (updating) return 'updating'
   if (rosterHasError(item)) return 'error'
-  if (isOfflineEverywhere(clusterStatus)) return 'offline'
+  if (offline) return 'offline'
   if (update !== undefined) return 'update'
   return 'ok'
 }

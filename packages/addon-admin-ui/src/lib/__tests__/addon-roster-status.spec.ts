@@ -13,7 +13,7 @@ function item(extra: Record<string, unknown> = {}): RosterItem {
 }
 
 describe('rosterStatus', () => {
-  const base = { updating: false, clusterStatus: undefined }
+  const base = { updating: false, offline: false }
 
   it('is ok without an update, update with one, updating while a job runs', () => {
     expect(rosterStatus({ ...base, item: item(), update: undefined })).toBe('ok')
@@ -55,5 +55,40 @@ describe('rosterSection', () => {
     expect(rosterSection({ item: core, hasUpdateOffer: false, integrationAddonIds: null })).toBe(
       'system',
     )
+  })
+})
+
+describe('bundle offline status', () => {
+  it('a bundle is offline only when every member is offline everywhere', async () => {
+    const { buildRowModel } = await import('../addon-row-model')
+    const { buildRoster, normaliseAddon } = await import('../addon-roster')
+    const make = (id: string) => {
+      const a = normaliseAddon({
+        manifest: { id, name: id, packageName: '@d/pack', version: '1.0.0' },
+        source: 'installed',
+      })
+      if (a === null) throw new Error('fixture')
+      return a
+    }
+    const node = (status: string) => ({
+      nodes: [{ nodeId: 'n', name: 'n', version: '1', synced: true, status }],
+    })
+    const item = buildRoster([make('a'), make('b')], true)[0]
+    if (item === undefined) throw new Error('no bundle')
+    const ctx = (cluster: Record<string, unknown>) => ({
+      updateMap: new Map<string, string>(),
+      blockedMap: new Map(),
+      clusterStatus: cluster as never,
+      progressByPackage: new Map(),
+      isPackageBusy: () => false,
+      integrationAddonIds: null,
+    })
+    expect(buildRowModel(item, ctx({ a: node('offline'), b: node('offline') })).status).toBe(
+      'offline',
+    )
+    expect(buildRowModel(item, ctx({ a: node('offline'), b: node('online') })).status).toBe('ok')
+    expect(
+      buildRowModel(item, ctx({ a: node('offline'), b: node('offline') })).clusterStatus,
+    ).toBeUndefined()
   })
 })

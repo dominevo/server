@@ -72,16 +72,14 @@ export function addonFailure(item: RosterItem): { addon: AddonListItem; message:
 }
 
 /**
- * One line naming the load failure and a Retry that resets the kernel monitor's
- * retry counter and reloads the package at once (idempotent on a healthy addon).
+ * Retry for a package that failed to load: resets the kernel monitor's retry
+ * counter and reloads the package at once (idempotent on a healthy addon).
  */
-export function AddonLoadError({
+export function AddonRetryButton({
   packageName,
-  message,
   retrying,
 }: {
   readonly packageName: string
-  readonly message: string
   readonly retrying: boolean
 }) {
   const { t } = useTranslation()
@@ -94,25 +92,44 @@ export function AddonLoadError({
   })
   const busy = retry.isPending || retrying
   return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={busy}
+      title={t(
+        'addons.addonCard.resetRetryCounterAndForce',
+        'Reset retry counter and force immediate reload',
+      )}
+      onClick={(event) => {
+        event.stopPropagation()
+        retry.mutate({ packageName })
+      }}
+    >
+      <RefreshCw className={busy ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} aria-hidden />
+      {t('addons.addonCard.retry', 'Retry')}
+    </Button>
+  )
+}
+
+/** One line naming the load failure with a Retry. */
+export function AddonLoadError({
+  packageName,
+  message,
+  retrying,
+}: {
+  readonly packageName: string
+  readonly message: string
+  readonly retrying: boolean
+}) {
+  const { t } = useTranslation()
+  return (
     <div className="pointer-events-auto relative z-10 flex items-center gap-1.5 text-[11px] text-danger">
       <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate font-mono">
         {message.length > 0 ? message : t('addons.addonCard.unknownError', 'Unknown error')}
       </span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        title={t(
-          'addons.addonCard.resetRetryCounterAndForce',
-          'Reset retry counter and force immediate reload',
-        )}
-        onClick={() => retry.mutate({ packageName })}
-      >
-        <RefreshCw className={busy ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} aria-hidden />
-        {t('addons.addonCard.retry', 'Retry')}
-      </Button>
+      <AddonRetryButton packageName={packageName} retrying={retrying} />
     </div>
   )
 }
