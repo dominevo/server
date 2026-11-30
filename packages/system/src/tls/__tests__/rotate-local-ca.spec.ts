@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ensureTlsCert, type HostFacts } from '../cert-manager.js'
 import {
   applyCertificateToListener,
@@ -29,7 +29,10 @@ describe('rotating the local root (operator action)', () => {
 
   beforeEach(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rotate-ca-'))
-    await ensureTlsCert(dataDir, { hostFacts: FIXED_HOST, hubName: 'Old Name' })
+    await ensureTlsCert(dataDir, {
+      hostFacts: FIXED_HOST,
+      hubName: 'Old Name',
+    })
   })
 
   afterEach(() => {
@@ -39,7 +42,10 @@ describe('rotating the local root (operator action)', () => {
   it('mints a root named for the hub and serves a leaf that chains to it', async () => {
     const tls = path.join(dataDir, 'tls')
     const oldCa = fs.readFileSync(path.join(tls, 'dominevo-ca.crt'), 'utf-8')
-    const rotation = await rotateLocalCa(dataDir, { hostFacts: FIXED_HOST, hubName: 'Casa' })
+    const rotation = await rotateLocalCa(dataDir, {
+      hostFacts: FIXED_HOST,
+      hubName: 'Casa',
+    })
 
     const newCa = fs.readFileSync(path.join(tls, 'dominevo-ca.crt'), 'utf-8')
     expect(newCa).not.toBe(oldCa)
@@ -73,6 +79,29 @@ describe('rotating the local root (operator action)', () => {
     expect(fs.statSync(path.join(tls, keptKey)).mode & 0o077).toBe(0)
     // The "replaced - re-trust it" notice the Certificates card shows.
     expect(readTlsAccessStatus(dataDir, null).caReplacedAt).not.toBeNull()
+  })
+
+  it('two rotations in the same second keep BOTH previous roots', async () => {
+    const tls = path.join(dataDir, 'tls')
+    const original = fs.readFileSync(path.join(tls, 'dominevo-ca.crt'), 'utf-8')
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-11-30T10:00:00Z'),
+    })
+    try {
+      await rotateLocalCa(dataDir, { hostFacts: FIXED_HOST })
+      const second = fs.readFileSync(path.join(tls, 'dominevo-ca.crt'), 'utf-8')
+      await rotateLocalCa(dataDir, { hostFacts: FIXED_HOST })
+      const kept = fs
+        .readdirSync(tls)
+        .filter((n) => n.startsWith('dominevo-ca.crt.pre-rotate-'))
+        .map((n) => fs.readFileSync(path.join(tls, n), 'utf-8'))
+      expect(kept).toHaveLength(2)
+      expect(kept).toContain(original)
+      expect(kept).toContain(second)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is refused while an uploaded certificate is served, and nothing changes', async () => {

@@ -250,7 +250,16 @@ export async function rotateTlsRoot(
   mkdirSync(tlsDir, { recursive: true })
   const previousCaFingerprint = readFingerprint(paths.caCertPath)
   const keptAside: string[] = []
-  const suffix = `.pre-rotate-${compactTimestamp(new Date())}`
+  const stamp = `.pre-rotate-${compactTimestamp(new Date())}`
+  // Never overwrite a kept-aside root: two rotations within one second get `-2`, `-3`, ...
+  let suffix = stamp
+  for (
+    let n = 2;
+    existsSync(`${paths.caCertPath}${suffix}`) || existsSync(`${paths.caKeyPath}${suffix}`);
+    n++
+  ) {
+    suffix = `${stamp}-${n}`
+  }
   if (existsSync(paths.caCertPath)) {
     copyFileSync(paths.caCertPath, `${paths.caCertPath}${suffix}`)
     keptAside.push(`dominevo-ca.crt${suffix}`)
