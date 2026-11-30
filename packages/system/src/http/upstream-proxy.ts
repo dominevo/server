@@ -38,10 +38,10 @@ const HOP_BY_HOP = new Set([
   'upgrade',
 ])
 
-/** Credentials the client or the hub attached for the HUB — never for the upstream. */
 /** Response headers that act on the hub's ORIGIN, not on the upstream's page. */
 const ORIGIN_ACTING_RESPONSE_HEADERS = new Set(['set-cookie', 'set-cookie2', 'clear-site-data'])
 const FORWARDED_PREFIX = 'x-forwarded-'
+/** Credentials the client or the hub attached for the HUB — never for the upstream. */
 const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'host', 'content-length'])
 /** Every header the hub itself writes (`x-dominevo-dataplane-secret`, `-user`, `-share-*`). */
 const HUB_HEADER_PREFIX = 'x-dominevo-'
