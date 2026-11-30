@@ -65,6 +65,10 @@ import {
   registerCorsPolicy,
 } from './api/cors/register-cors-policy'
 import {
+  createOwnOriginSnapshot,
+  OWN_ORIGIN_REFRESH_CATEGORIES,
+} from './api/cors/own-origin-snapshot'
+import {
   ADAPTIVE_PROBE_PER_IP_PER_MINUTE,
   registerAdaptiveProbeRoute,
 } from './api/health/adaptive-probe.routes'
@@ -462,9 +466,24 @@ async function bootstrap() {
     app.get(LoggingService).createLogger('public-url').warn(publicUrlWarning)
   }
   const corsConfig = app.get(ConfigService)
+  const corsLogger = app.get(LoggingService).createLogger('cors')
+  // The hub's own addresses (the `local-network` palette), kept as a snapshot
+  // off the request path. The capability registers during `app.init()`, so the
+  // source is wired, and the first read made, after `capabilityRegistry.ready()`.
+  let corsPaletteSource: (() => ILocalNetworkProvider | null) | null = null
+  const ownOriginSnapshot = createOwnOriginSnapshot({
+    readBook: async () => {
+      const provider = corsPaletteSource?.() ?? null
+      return provider === null ? null : provider.getAddresses({})
+    },
+    now: Date.now,
+    logger: corsLogger,
+  })
   const corsPolicy = createCorsPolicy({
     configuredOrigins: () => corsConfig.get('auth.corsOrigins'),
-    logger: app.get(LoggingService).createLogger('cors'),
+    ownOrigins: ownOriginSnapshot.origins,
+    onOwnOriginMiss: ownOriginSnapshot.noteMiss,
+    logger: corsLogger,
   })
   registerCorsPolicy(fastify, corsPolicy)
   await fastify.register(fastifyCookie)
@@ -847,6 +866,11 @@ async function bootstrap() {
 
   // Mark registry as ready — providers from app.init() are now registered
   capabilityRegistry.ready()
+  corsPaletteSource = () => capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network')
+  void ownOriginSnapshot.refresh()
+  for (const category of OWN_ORIGIN_REFRESH_CATEGORIES) {
+    app.get(EventBusService).subscribe({ category }, () => void ownOriginSnapshot.refresh())
+  }
 
   // Register log-receiver service for agent log forwarding (after app.init
   // so Moleculer re-advertises the service list to the network)

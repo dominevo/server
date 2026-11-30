@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
 import {
+  hostsOfOrigins,
   judgeCorsOrigin,
   normalizeOrigin,
   OPAQUE_ORIGIN,
@@ -114,6 +115,48 @@ describe('judgeCorsOrigin', () => {
     expect(judge('null')).toMatchObject({ kind: 'allowed', reason: 'listed' })
     expect(judge(FOREIGN)).toEqual({ kind: 'denied', origin: FOREIGN })
     expect(judge('https://viewer.dominevo.app.evil.example')).toMatchObject({ kind: 'denied' })
+  })
+})
+
+describe('judgeCorsOrigin — the hub’s own addresses (palette)', () => {
+  const listed = new Set([VIEWER_PWA_ORIGIN, OPAQUE_ORIGIN])
+  const tunnelHost = 'hub.example.top'
+  const own = hostsOfOrigins(['https://192.168.1.9:4443', 'https://hub.example.top'])
+  const judge = (origin: string) =>
+    judgeCorsOrigin({ origin, host: tunnelHost, forwardedHost: undefined }, listed, own)
+
+  it('allows a palette address that is not the request Host, reflecting the origin', () => {
+    expect(judge('https://192.168.1.9:4443')).toEqual({
+      kind: 'allowed',
+      origin: 'https://192.168.1.9:4443',
+      reason: 'own-host',
+    })
+  })
+
+  it('still denies a foreign origin and a palette host on another port', () => {
+    expect(judge(FOREIGN)).toMatchObject({ kind: 'denied' })
+    expect(judge('https://192.168.1.9:9999')).toMatchObject({ kind: 'denied' })
+  })
+})
+
+describe('createCorsPolicy — ownOrigins snapshot', () => {
+  it('follows the snapshot and reports a refusal', () => {
+    let snapshot: readonly string[] = []
+    let misses = 0
+    const policy = createCorsPolicy({
+      configuredOrigins: () => [],
+      ownOrigins: () => snapshot,
+      onOwnOriginMiss: () => {
+        misses += 1
+      },
+      logger: { warn: () => undefined },
+    })
+    const headers = { origin: 'https://192.168.1.9:4443', host: 'hub.example.top' }
+    expect(policy.judge(headers)).toMatchObject({ kind: 'denied' })
+    expect(misses).toBe(1)
+    snapshot = ['https://192.168.1.9:4443']
+    expect(policy.judge(headers)).toMatchObject({ kind: 'allowed', reason: 'own-host' })
+    expect(misses).toBe(1)
   })
 })
 

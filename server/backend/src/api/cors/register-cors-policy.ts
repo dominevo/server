@@ -23,6 +23,7 @@ import {
   builtInOrigins,
   type CorsVerdict,
   corsResponseHeaders,
+  hostsOfOrigins,
   judgeCorsOrigin,
   parseConfiguredOrigins,
 } from './cors-policy.js'
@@ -41,6 +42,14 @@ export interface CorsPolicyDeps {
    * (it opens after the listener) is an EMPTY list: the built-ins still hold.
    */
   readonly configuredOrigins: () => unknown
+  /**
+   * The origins of the hub's own addresses (the `local-network` palette),
+   * from an in-memory snapshot kept fresh off the request path. Optional:
+   * absent means only the request's own Host counts.
+   */
+  readonly ownOrigins?: () => readonly string[]
+  /** Called once per judged request that the allowlist and own addresses refused. */
+  readonly onOwnOriginMiss?: () => void
   readonly logger: CorsPolicyLogger
 }
 
@@ -67,6 +76,23 @@ export function createCorsPolicy(deps: CorsPolicyDeps): CorsPolicy {
   let lastConfigured: unknown = Symbol('unset')
   let listed: ReadonlySet<string> = new Set(builtIns)
   const loggedDenials = new Set<string>()
+  let lastOwn: readonly string[] | null = null
+  let ownHosts: ReadonlySet<string> = new Set()
+
+  const currentOwnHosts = (): ReadonlySet<string> => {
+    if (deps.ownOrigins === undefined) return ownHosts
+    let own: readonly string[]
+    try {
+      own = deps.ownOrigins()
+    } catch {
+      return ownHosts
+    }
+    if (own !== lastOwn) {
+      lastOwn = own
+      ownHosts = hostsOfOrigins(own)
+    }
+    return ownHosts
+  }
 
   const currentList = (): ReadonlySet<string> => {
     let configured: unknown
@@ -96,7 +122,9 @@ export function createCorsPolicy(deps: CorsPolicyDeps): CorsPolicy {
           forwardedHost: headerValue(headers['x-forwarded-host']),
         },
         currentList(),
+        currentOwnHosts(),
       )
+      if (verdict.kind === 'denied') deps.onOwnOriginMiss?.()
       if (verdict.kind === 'denied' && !loggedDenials.has(verdict.origin)) {
         if (loggedDenials.size < MAX_LOGGED_DENIALS) loggedDenials.add(verdict.origin)
         deps.logger.warn('cors: refused a cross-origin caller not on the allowlist', {

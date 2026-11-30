@@ -13,6 +13,13 @@
  *    proxy sets to ITS origin). Same-origin calls never needed CORS; this
  *    entry exists for the WebSocket check, where a browser always sends
  *    `Origin` and the native clients send their target's;
+ *  - any of the hub's OWN ADDRESSES — an `Origin` whose `host[:port]` is one
+ *    the `local-network` palette names (every row, role and listener origin:
+ *    the LAN address, the public tunnel, the mesh, custom addresses). The
+ *    desktop viewer loads its bundle from one address and signs in to another;
+ *    that is cross-origin, yet both are this hub. The palette is read off the
+ *    request path into a snapshot (`own-origin-snapshot.ts`); the verdict only
+ *    reads the snapshot's hosts, so it stays synchronous. Reason `own-host`;
  *  - {@link VIEWER_PWA_ORIGIN}, the hosted viewer;
  *  - {@link OPAQUE_ORIGIN} (`null`): the native app's OTA-bundled embed is a
  *    `file://` page inside a WKWebView, whose origin is opaque. Removing it
@@ -124,11 +131,29 @@ function hostOfOrigin(origin: string): string | null {
   }
 }
 
+const NO_HOSTS: ReadonlySet<string> = new Set()
+
+/** The `host[:port]` of each http(s) origin, lower case; anything else is skipped. */
+export function hostsOfOrigins(origins: readonly string[]): ReadonlySet<string> {
+  const hosts = new Set<string>()
+  for (const origin of origins) {
+    const host = hostOfOrigin(origin)
+    if (host !== null) hosts.add(host)
+  }
+  return hosts
+}
+
 /**
  * Judge one request's `Origin`. `listed` is the full allowlist (built-ins and
- * the operator's extras), already normalised.
+ * the operator's extras), already normalised. `ownHubHosts` is the
+ * `host[:port]` of every address the hub's palette names (see
+ * {@link hostsOfOrigins}); the request's own Host needs no entry there.
  */
-export function judgeCorsOrigin(facts: CorsRequestFacts, listed: ReadonlySet<string>): CorsVerdict {
+export function judgeCorsOrigin(
+  facts: CorsRequestFacts,
+  listed: ReadonlySet<string>,
+  ownHubHosts: ReadonlySet<string> = NO_HOSTS,
+): CorsVerdict {
   const raw = facts.origin
   if (raw === undefined || raw.length === 0) return { kind: 'no-origin' }
   const normalized = normalizeOrigin(raw)
@@ -137,7 +162,9 @@ export function judgeCorsOrigin(facts: CorsRequestFacts, listed: ReadonlySet<str
   const originHost = hostOfOrigin(normalized)
   if (originHost !== null) {
     const ownHosts = [firstHost(facts.host), firstHost(facts.forwardedHost)]
-    if (ownHosts.includes(originHost)) return { kind: 'allowed', origin: raw, reason: 'own-host' }
+    if (ownHosts.includes(originHost) || ownHubHosts.has(originHost)) {
+      return { kind: 'allowed', origin: raw, reason: 'own-host' }
+    }
   }
   return { kind: 'denied', origin: raw }
 }
