@@ -71,7 +71,7 @@ import type {
   PrivacyMaskSwitchState,
   RecordingConfig,
 } from '@dominevo/types'
-import { errMsg, nodePin, PRIVACY_MASK_CAP_NAME } from '@dominevo/types'
+import { errMsg, nodePin, PRIVACY_MASK_CAP_NAME, isWrapperBinding } from '@dominevo/types'
 import { FleetReadPass } from './camera-status/fleet-read-pass.js'
 import type { RepeatWarnSampler } from './repeat-warn-sampler.js'
 
@@ -504,7 +504,7 @@ export async function readSwitchAuthorities(
         const providers = new Map<string, string>()
         for (const e of row.entries) {
           all.push(e.capName)
-          if (e.providerAddonId === e.nativeAddonId) continue
+          if (!isWrapperBinding(e)) continue
           active.push(e.capName)
           if (e.providerAddonId !== '') providers.set(e.capName, e.providerAddonId)
         }

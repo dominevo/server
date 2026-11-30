@@ -513,6 +513,7 @@ function collectionBindings(
         providerAddonId: identity,
         providerNodeId: resolveWrapperNodeId(identity),
         nativeAddonId: nativeAddonId === null ? '' : addonIdentityOf(nativeAddonId),
+        collectionSource: true,
       })
     }
   }

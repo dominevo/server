@@ -29,6 +29,7 @@ import { useEffect, useState } from 'react'
 import type { DeviceBinding, DeviceBindingEntry } from '@dominevo/types'
 import { FEATURE_TO_CAP_NAME } from '../composites/device-item/helpers'
 import type { UseDeviceProxyTrpc } from './use-device-proxy'
+import { isWrapperBinding } from '@dominevo/types'
 
 export type ResolvedFeatureKind = 'native' | 'enhanced' | 'marker'
 
@@ -51,7 +52,7 @@ export interface UseDeviceFeaturesResult {
 const EMPTY: readonly ResolvedFeature[] = Object.freeze([])
 
 function bindingFeatureKind(entry: DeviceBindingEntry): 'native' | 'enhanced' {
-  return entry.providerAddonId === entry.nativeAddonId ? 'native' : 'enhanced'
+  return isWrapperBinding(entry) ? 'enhanced' : 'native'
 }
 
 function asMarkers(features: readonly string[]): readonly ResolvedFeature[] {

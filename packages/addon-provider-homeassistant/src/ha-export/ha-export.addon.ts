@@ -62,6 +62,7 @@ import {
   type ProviderRegistration,
   isInstanceOn,
   type CommandOriginRequestOptions,
+  isWrapperBinding,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { HA_PROVIDER_ADDON_ID, listHomeAssistantBrokers } from '../ha-broker-source.js'
@@ -2339,7 +2340,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
         const active: string[] = []
         for (const entry of bindings.entries) {
           // A wrapper is the active provider when it is not the native one.
-          if (entry.providerAddonId === entry.nativeAddonId) continue
+          if (!isWrapperBinding(entry)) continue
           active.push(entry.capName)
           if (entry.providerAddonId !== '')
             wrapperAddonIdByCap.set(entry.capName, entry.providerAddonId)

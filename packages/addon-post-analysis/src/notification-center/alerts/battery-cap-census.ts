@@ -7,7 +7,7 @@
  * restarting holds no native binding at all, and that is no answer about the
  * battery: the census says so with `nativeBindings: 0`.
  */
-import { batteryCapability } from '@dominevo/types'
+import { batteryCapability, isWrapperBinding, type BindingProviderFacts } from '@dominevo/types'
 
 export interface NcBatteryCapCensus {
   /** The device still has a `battery` binding. */
@@ -17,10 +17,8 @@ export interface NcBatteryCapCensus {
 }
 
 /** The part of a `deviceManager.getBindings` entry the census reads. */
-export interface NcBindingEntryFacts {
+export interface NcBindingEntryFacts extends BindingProviderFacts {
   readonly capName: string
-  readonly providerAddonId: string
-  readonly nativeAddonId: string
 }
 
 /** The part of a `deviceManager.getBindings` answer the census reads. */
@@ -39,8 +37,7 @@ export function batteryCapCensusOver(read: NcReadDeviceBindings): NcBatteryCapCe
       const { entries } = await read(deviceId)
       return {
         battery: entries.some((entry) => entry.capName === batteryCapability.name),
-        nativeBindings: entries.filter((entry) => entry.providerAddonId === entry.nativeAddonId)
-          .length,
+        nativeBindings: entries.filter((entry) => !isWrapperBinding(entry)).length,
       }
     } catch {
       return null

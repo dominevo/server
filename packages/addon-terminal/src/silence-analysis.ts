@@ -37,7 +37,7 @@
  * fact the caller must act on, not a line in a log.
  */
 import type { AddonApi, IScopedLogger } from '@dominevo/types'
-import { DERIVED_CAMERA_SILENCED_CAP_NAMES, errMsg } from '@dominevo/types'
+import { DERIVED_CAMERA_SILENCED_CAP_NAMES, errMsg, isWrapperBinding } from '@dominevo/types'
 
 /**
  * Every analyser a Terminal camera is created with switched OFF.
@@ -73,7 +73,7 @@ async function resolveBoundWrapper(
   const bindings = await api.deviceManager.getBindings.query({ deviceId })
   for (const entry of bindings.entries) {
     if (entry.capName !== capName) continue
-    if (entry.providerAddonId === entry.nativeAddonId) continue
+    if (!isWrapperBinding(entry)) continue
     // A bound wrapper with an empty provider id is a broken binding, not an
     // absent one — writing it would be a no-op nobody would ever notice.
     if (entry.providerAddonId === '') return null

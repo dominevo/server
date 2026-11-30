@@ -46,6 +46,7 @@ import {
   ClusterDetectionDefaultsSchema,
   errMsg,
   sleep,
+  isWrapperBinding,
 } from '@dominevo/types'
 import type { ZodType } from 'zod'
 import type { CameraStepLayer } from './apply-device-provisioning.js'
@@ -801,9 +802,7 @@ export class PipelineSettingsStore {
     if (!api) return true
     try {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
-      return bindings.entries.some(
-        (e) => e.capName === 'detection-pipeline' && e.providerAddonId !== e.nativeAddonId,
-      )
+      return bindings.entries.some((e) => e.capName === 'detection-pipeline' && isWrapperBinding(e))
     } catch (err: unknown) {
       this.deps.logger.warn('binding lookup failed — defaulting cap:active', {
         tags: { deviceId },

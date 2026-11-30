@@ -25,7 +25,7 @@
  * works in subtrees that haven't seeded the context.
  */
 import { useState } from 'react'
-import { DeviceIdentifiersSchema, type DeviceIdentifiers } from '@dominevo/types'
+import { DeviceIdentifiersSchema, type DeviceIdentifiers, isWrapperBinding } from '@dominevo/types'
 import {
   useDeviceId,
   useDeviceManagerGetBindings,
@@ -142,20 +142,8 @@ export function DeviceInfoAdapter() {
   // Generic per-device infra caps every device carries — excluded from the
   // "Capabilities" fallback so it surfaces only what the device actually does.
   const INFRA_CAPS = new Set(['device-status', 'feature-probe', 'device-ops'])
-  const nativeCaps = (
-    (
-      bindings as
-        | {
-            entries?: readonly {
-              capName: string
-              providerAddonId: string
-              nativeAddonId: string
-            }[]
-          }
-        | undefined
-    )?.entries ?? []
-  )
-    .filter((e) => e.providerAddonId === e.nativeAddonId && !INFRA_CAPS.has(e.capName))
+  const nativeCaps = (bindings?.entries ?? [])
+    .filter((e) => !isWrapperBinding(e) && !INFRA_CAPS.has(e.capName))
     .map((e) => e.capName)
   // Show DeviceFeature flags when present (curated, camera-rich); otherwise
   // fall back to the device's native caps so sensors aren't shown as "None".

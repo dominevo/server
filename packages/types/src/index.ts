@@ -1331,7 +1331,12 @@ export type {
 export { exposeBlockDevices, reconcileBlockDevices } from './device/block-declared-devices.js'
 // Device interface (canonical — new architecture)
 export type { IDevice } from './device/device.js'
-export type { DeviceBinding, DeviceBindingEntry } from './device/device-binding.js'
+export type {
+  BindingProviderFacts,
+  DeviceBinding,
+  DeviceBindingEntry,
+} from './device/device-binding.js'
+export { isWrapperBinding } from './device/device-binding.js'
 // Device config + base class
 export { DeviceConfig } from './device/device-config.js'
 // Device context

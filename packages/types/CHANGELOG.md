@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - DeviceBindingEntry no longer has a kind field; the generated API drops the three unused device-capability override methods
+- Added isWrapperBinding and the collectionSource field on device binding entries
 
 ## [0.1.14] - 2026-11-30
 

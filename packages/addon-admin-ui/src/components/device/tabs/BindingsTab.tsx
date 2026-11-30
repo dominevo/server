@@ -12,6 +12,7 @@ import {
 import type { DataColumn } from '@dominevo/ui-library'
 import { useEventInvalidation } from '../../../hooks/useEventInvalidation'
 import { Trans, useTranslation } from 'react-i18next'
+import { isWrapperBinding } from '@dominevo/types'
 
 interface BindingRow {
   readonly capName: string
@@ -103,7 +104,7 @@ export function BindingsTab({ deviceId }: BindingsTabProps) {
   for (const entry of bindings?.entries ?? []) {
     entriesByCap.set(entry.capName, {
       ...entry,
-      kind: entry.providerAddonId === entry.nativeAddonId ? 'native' : 'wrapped',
+      kind: isWrapperBinding(entry) ? 'wrapped' : 'native',
       wrappers: wrappersByCap[entry.capName] ?? [],
     })
   }

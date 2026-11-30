@@ -17,6 +17,7 @@ import {
   type IEventBus,
   type IScopedLogger,
   type SystemEvent,
+  isWrapperBinding,
 } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
@@ -492,12 +493,12 @@ describe('device-manager remote native-cap mirroring', () => {
     const cam2 = await addonWithCluster.getBindings({ deviceId: RTSP_CAM_02 })
 
     const cam1Caps = cam1.entries
-      .filter((e) => e.providerAddonId === e.nativeAddonId)
+      .filter((e) => !isWrapperBinding(e))
       .map((e) => e.capName)
       .toSorted()
     expect(cam1Caps).toEqual(['intercom', 'snapshot'])
     const cam2Caps = cam2.entries
-      .filter((e) => e.providerAddonId === e.nativeAddonId)
+      .filter((e) => !isWrapperBinding(e))
       .map((e) => e.capName)
       .toSorted()
     expect(cam2Caps).toEqual(['snapshot'])

@@ -154,8 +154,9 @@ change the record — do not quietly work around it.
   from a list or `DeviceUnregistered`. (D865, `check-device-settings-standard`)
 - Per-device aggregation walks `getBindings(deviceId)` only — never the global cap
   list. Cap names are shared across vendors. (D12)
-- Resolve a `(cap, device)` pair via `getProviderForDevice`. Never branch on
-  `DeviceBindingEntry.kind`. (D13)
+- Resolve a `(cap, device)` pair via `getProviderForDevice`. A consumer that
+  only holds a `DeviceBindingEntry` asks `isWrapperBinding(entry)`
+  (`@dominevo/types`) and never compares the ids itself. (D13)
 - A `deviceConfig` cap's UI is **derived**. No hand-written
   `getDeviceSettingsContribution` / `getDeviceLiveContribution` /
   `applyDeviceSettingsPatch`. (D14)

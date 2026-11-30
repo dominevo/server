@@ -31,7 +31,13 @@
  * for every id — and unknown never reports a camera as excluded from coverage.
  */
 
-import { DETECTION_PIPELINE_CAP_NAME, type AddonApi, type IScopedLogger } from '@dominevo/types'
+import {
+  DETECTION_PIPELINE_CAP_NAME,
+  isWrapperBinding,
+  type AddonApi,
+  type BindingProviderFacts,
+  type IScopedLogger,
+} from '@dominevo/types'
 
 export interface DetectionCoverageCacheDeps {
   readonly api: AddonApi
@@ -170,13 +176,7 @@ export class DetectionCoverageCache {
  *  native binding of the same cap is NOT coverage (D62: absence of the WRAPPED
  *  binding is how a deactivated wrapper is represented). */
 function hasWrappedDetection(
-  entries: ReadonlyArray<{
-    readonly capName: string
-    readonly providerAddonId: string
-    readonly nativeAddonId: string
-  }>,
+  entries: ReadonlyArray<BindingProviderFacts & { readonly capName: string }>,
 ): boolean {
-  return entries.some(
-    (e) => e.capName === DETECTION_PIPELINE_CAP_NAME && e.providerAddonId !== e.nativeAddonId,
-  )
+  return entries.some((e) => e.capName === DETECTION_PIPELINE_CAP_NAME && isWrapperBinding(e))
 }

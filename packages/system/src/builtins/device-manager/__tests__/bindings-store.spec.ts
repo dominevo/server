@@ -18,6 +18,7 @@ import {
   snapshotCapability,
   type IScopedLogger,
   type SystemEvent,
+  isWrapperBinding,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
@@ -590,7 +591,7 @@ describe('device-manager bindings store', () => {
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'snapshot')
     // Either the entry is absent (no wrapper, no known native → no entry) OR the native is the active provider (if a native is inferable)
-    expect(entry == null || entry.providerAddonId === entry.nativeAddonId).toBe(true)
+    expect(entry == null || !isWrapperBinding(entry)).toBe(true)
   })
 
   it('folds in native registrations even without wrapper configuration', async () => {
@@ -1013,6 +1014,19 @@ describe('a collection capability binds to a SET of addons, derived', () => {
       native: 'pipeline-analytics',
     })
     expect(entries.map((e) => e.providerAddonId)).toEqual(['pipeline-analytics'])
+  })
+
+  it('a collection source that IS the native addon still reads as a wrapper binding (D13)', async () => {
+    // provider === native here, yet the entry is a collection source: every
+    // consumer that asks `isWrapperBinding` must keep seeing a wrapper.
+    const { entries } = await bindingsFor(['pipeline-analytics', 'provider-reolink'], {
+      native: 'provider-reolink',
+    })
+    expect(entries.map((e) => e.providerAddonId)).toEqual([
+      'pipeline-analytics',
+      'provider-reolink',
+    ])
+    expect(entries.every((e) => isWrapperBinding(e))).toBe(true)
   })
 
   it('binds a provider the operator never touched — Reolink appears with no sweep', async () => {

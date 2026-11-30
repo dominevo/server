@@ -320,6 +320,8 @@ export const DeviceBindingsForDeviceSchema = z.object({
       providerAddonId: z.string(),
       providerNodeId: z.string(),
       nativeAddonId: z.string(),
+      /** True for a collection-cap source: wrapped even when it is the native addon. */
+      collectionSource: z.boolean().optional(),
       /** The cap's methods the native provider implements; absent = all. */
       implementedMethods: z.array(z.string()).optional(),
     }),
