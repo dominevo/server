@@ -114,6 +114,12 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
    * failed). The next write carries it, and a reload keeps the memory copy until then.
    */
   private readonly unsavedSessions = new Set<string>()
+  /**
+   * Accounts whose reconnect alert was accepted by the alert centre in the current needs-reauth
+   * episode. It only throttles re-emits (the alert centre keeps one episode per open alert); a
+   * failed emit never lands here, so the next trigger retries it.
+   */
+  private readonly raisedReconnectAlerts = new Set<string>()
   private instances: RecordIntegrationInstances<GoogleBrokerBody> | null = null
   private calendarInstances: RecordIntegrationInstances<GoogleCalendarBody> | null = null
   /** The stamped calendar ids each account imports, from the `calendars` records. */
@@ -256,6 +262,18 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
       )
     }
     this.registry.seedFrom(read.entries, sessions)
+    this.raiseOutstandingReconnectAlerts()
+  }
+
+  /** Level-triggered: every account still in needs-reauth has its alert raised. */
+  private raiseOutstandingReconnectAlerts(): void {
+    for (const entry of this.registry.listEntries()) {
+      if (this.registry.needsReauth(entry.id)) {
+        void this.emitGoogleBrokerReconnectAlert(entry.id, entry.name)
+      } else {
+        this.raisedReconnectAlerts.delete(entry.id)
+      }
+    }
   }
 
   private requireBrokerStore(): GoogleBrokerStore {
@@ -762,6 +780,7 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
     brokerId: string,
     brokerName: string,
   ): Promise<void> {
+    if (this.raisedReconnectAlerts.has(brokerId)) return
     const emit = this.ctx.api.alerts?.emit
     if (emit === undefined) {
       this.ctx.logger.warn('google broker reconnect alert skipped — alerts capability missing', {
@@ -771,14 +790,19 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
     }
     try {
       await emit.mutate(buildGoogleBrokerReconnectAlert(brokerId, brokerName))
+      this.raisedReconnectAlerts.add(brokerId)
     } catch (err) {
-      this.ctx.logger.warn('google broker reconnect alert emit failed', {
-        meta: { brokerId, error: err instanceof Error ? err.message : String(err) },
-      })
+      this.ctx.logger.warn(
+        'google broker reconnect alert emit failed; retried on the next trigger',
+        {
+          meta: { brokerId, error: err instanceof Error ? err.message : String(err) },
+        },
+      )
     }
   }
 
   private async resolveGoogleBrokerReconnectAlert(brokerId: string): Promise<void> {
+    this.raisedReconnectAlerts.delete(brokerId)
     const update = this.ctx.api.alerts?.update
     if (update === undefined) return
     try {
@@ -805,6 +829,8 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
       )
     }
     if (oauth.needsReauth) {
+      // Level-triggered: the alert is raised again if it was never accepted (gated per episode).
+      void this.emitGoogleBrokerReconnectAlert(brokerId, entry.name)
       // Google already refused this refresh token: asking again only adds noise.
       throw new Error(
         `Google broker ${brokerId} needs a new sign-in — use Sign in under Connectivity → Brokers`,

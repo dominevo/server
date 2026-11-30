@@ -187,3 +187,61 @@ describe('GoogleServicesAddon ensureAccessToken', () => {
     })
   })
 })
+
+describe('reconnect alert is level-triggered while needsReauth', () => {
+  beforeEach(() => {
+    vi.mocked(refreshAccessToken).mockReset()
+  })
+
+  function markReauth(addon: GoogleServicesAddon): void {
+    const registry = Reflect.get(addon, 'registry') as GoogleBrokerRegistry
+    registry.markNeedsReauth('google_001')
+  }
+  const call = (addon: GoogleServicesAddon, name: string, args: unknown[]): unknown =>
+    Reflect.apply(Reflect.get(addon, name), addon, args)
+
+  it('raises the alert at start for a broker already in needsReauth', async () => {
+    const emitMutate = vi.fn<(alert: unknown) => Promise<void>>(async () => undefined)
+    const addon = await seedAddon(emitMutate)
+    markReauth(addon)
+    call(addon, 'raiseOutstandingReconnectAlerts', [])
+    await vi.waitFor(() => expect(emitMutate).toHaveBeenCalledTimes(1))
+    expect(emitMutate.mock.calls[0]?.[0]).toMatchObject({ id: 'google-broker:google_001' })
+  })
+
+  it('emits from the early needsReauth path once per episode', async () => {
+    const emitMutate = vi.fn<(alert: unknown) => Promise<void>>(async () => undefined)
+    const addon = await seedAddon(emitMutate)
+    markReauth(addon)
+    for (let i = 0; i < 3; i++) {
+      await expect(call(addon, 'ensureAccessToken', ['google_001'])).rejects.toThrow(/new sign-in/)
+    }
+    await vi.waitFor(() => expect(emitMutate).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(emitMutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a failed emit on the next trigger and warns', async () => {
+    const emitMutate = vi
+      .fn<(alert: unknown) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue(undefined)
+    const addon = await seedAddon(emitMutate)
+    markReauth(addon)
+    await call(addon, 'emitGoogleBrokerReconnectAlert', ['google_001', 'Work Google'])
+    const ctx = Reflect.get(addon, '_ctx') as AddonContext
+    expect(ctx.logger.warn).toHaveBeenCalled()
+    await expect(call(addon, 'ensureAccessToken', ['google_001'])).rejects.toThrow(/new sign-in/)
+    await vi.waitFor(() => expect(emitMutate).toHaveBeenCalledTimes(2))
+  })
+
+  it('a re-auth clears the gate so a later expiry raises again', async () => {
+    const emitMutate = vi.fn<(alert: unknown) => Promise<void>>(async () => undefined)
+    const addon = await seedAddon(emitMutate)
+    markReauth(addon)
+    await call(addon, 'emitGoogleBrokerReconnectAlert', ['google_001', 'Work Google'])
+    await call(addon, 'resolveGoogleBrokerReconnectAlert', ['google_001'])
+    await call(addon, 'emitGoogleBrokerReconnectAlert', ['google_001', 'Work Google'])
+    expect(emitMutate).toHaveBeenCalledTimes(2)
+  })
+})
