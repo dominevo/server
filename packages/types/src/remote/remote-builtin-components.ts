@@ -96,16 +96,8 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
     'rocker-v',
     'CH',
     [
-      btn('up', 0, 0, {
-        role: 'channel_up',
-        icon: 'chevron-up',
-        shape: 'pill',
-      }),
-      btn('down', 1, 0, {
-        role: 'channel_down',
-        icon: 'chevron-down',
-        shape: 'pill',
-      }),
+      btn('up', 0, 0, { role: 'channel_up', icon: 'chevron-up', shape: 'pill' }),
+      btn('down', 1, 0, { role: 'channel_down', icon: 'chevron-down', shape: 'pill' }),
     ],
     { rows: 2, cols: 1 },
   ),
@@ -115,18 +107,8 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
     'rocker-h',
     null,
     [
-      btn('minus', 0, 0, {
-        role: 'custom:minus',
-        label: 'Minus',
-        icon: 'minus',
-        shape: 'pill',
-      }),
-      btn('plus', 0, 1, {
-        role: 'custom:plus',
-        label: 'Plus',
-        icon: 'plus',
-        shape: 'pill',
-      }),
+      btn('minus', 0, 0, { role: 'custom:minus', label: 'Minus', icon: 'minus', shape: 'pill' }),
+      btn('plus', 0, 1, { role: 'custom:plus', label: 'Plus', icon: 'plus', shape: 'pill' }),
     ],
     { rows: 1, cols: 2 },
   ),
@@ -153,21 +135,9 @@ export const BUILTIN_REMOTE_COMPONENTS: readonly RemoteLayoutComponent[] = [
     group: null,
     buttons: [
       btn('red', 0, 0, { role: 'custom:color_red', label: 'Red', tone: 'red' }),
-      btn('green', 0, 1, {
-        role: 'custom:color_green',
-        label: 'Green',
-        tone: 'green',
-      }),
-      btn('yellow', 0, 2, {
-        role: 'custom:color_yellow',
-        label: 'Yellow',
-        tone: 'yellow',
-      }),
-      btn('blue', 0, 3, {
-        role: 'custom:color_blue',
-        label: 'Blue',
-        tone: 'blue',
-      }),
+      btn('green', 0, 1, { role: 'custom:color_green', label: 'Green', tone: 'green' }),
+      btn('yellow', 0, 2, { role: 'custom:color_yellow', label: 'Yellow', tone: 'yellow' }),
+      btn('blue', 0, 3, { role: 'custom:color_blue', label: 'Blue', tone: 'blue' }),
     ],
   },
   {
