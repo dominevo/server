@@ -273,7 +273,7 @@ describe('classifyCommissionError', () => {
       await supervisor.stop()
     })
 
-    it('keeps backing off past a minute by default, up to an hour, instead of redialling every minute', async () => {
+    it('by default keeps backing off past a minute and stops growing at the 15-minute cap', async () => {
       vi.useFakeTimers()
       const supervisor = new MatterSubscriptionSupervisor({
         brokerId: 'matter_001',
@@ -284,14 +284,61 @@ describe('classifyCommissionError', () => {
       const node = peer({ nodeId: 'n1' })
       await supervisor.sync([node.peer])
       node.goOffline()
-      // Delays: 15 s, 30 s, 60 s, 120 s ... Five attempts need 15+30+60+120 = 225 s.
+      // Delays: 15, 30, 60, 120, 240, 480 s, then 900 s (the cap) every time.
       await vi.advanceTimersByTimeAsync(15_000 + 30_000 + 60_000)
       expect(node.subscribeCount()).toBe(4)
-      // Under the old 60 s ceiling the fifth attempt came 60 s later.
       await vi.advanceTimersByTimeAsync(61_000)
       expect(node.subscribeCount()).toBe(4)
       await vi.advanceTimersByTimeAsync(60_000)
       expect(node.subscribeCount()).toBe(5)
+      // Long past the growth phase: one cap interval apart, so 30 minutes hold exactly two.
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      const warm = node.subscribeCount()
+      await vi.advanceTimersByTimeAsync(1_800_000)
+      expect(node.subscribeCount()).toBe(warm + 2)
+      await supervisor.stop()
+    })
+
+    it('resets the backoff when the node subscribes again', async () => {
+      vi.useFakeTimers()
+      const supervisor = new MatterSubscriptionSupervisor({
+        brokerId: 'matter_001',
+        logger: silentLogger([]),
+        resolveDeviceId: () => 7,
+        onReport: () => undefined,
+      })
+      const node = peer({ nodeId: 'n1' })
+      await supervisor.sync([node.peer])
+      node.goOffline()
+      await vi.advanceTimersByTimeAsync(15_000 + 30_000 + 60_000)
+      node.goOnline()
+      await vi.waitFor(() => expect(supervisor.phase('n1')).toBe('subscribed'))
+      const settled = node.subscribeCount()
+      node.goOffline()
+      // Back at the first delay, not the grown one.
+      await vi.advanceTimersByTimeAsync(14_999)
+      expect(node.subscribeCount()).toBe(settled)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(node.subscribeCount()).toBe(settled + 1)
+      await supervisor.stop()
+    })
+
+    it('resetBackoff re-arms a grown retry from the first delay', async () => {
+      vi.useFakeTimers()
+      const supervisor = new MatterSubscriptionSupervisor({
+        brokerId: 'matter_001',
+        logger: silentLogger([]),
+        resolveDeviceId: () => 7,
+        onReport: () => undefined,
+      })
+      const node = peer({ nodeId: 'n1' })
+      await supervisor.sync([node.peer])
+      node.goOffline()
+      await vi.advanceTimersByTimeAsync(15_000 + 30_000 + 60_000 + 120_000 - 1)
+      const before = node.subscribeCount()
+      supervisor.resetBackoff('n1')
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(node.subscribeCount()).toBe(before + 1)
       await supervisor.stop()
     })
 

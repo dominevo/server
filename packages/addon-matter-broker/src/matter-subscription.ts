@@ -21,11 +21,11 @@ export const SUBSCRIPTION_CLOSE_TIMEOUT_MS = 5_000
 /** Every Nth retry of an unreachable node logs a summary at info. */
 export const SUBSCRIPTION_SUMMARY_EVERY = 10
 /**
- * Cap of the exponential backoff (15 s, 30 s, 60 s, ... one hour). A battery lock that
+ * Cap of the exponential backoff (15 s, 30 s, 60 s, ... fifteen minutes). A battery lock that
  * ignores us is not helped by a dial every minute: every attempt costs it a CASE session,
  * and a lock that served too many of them goes deaf for an hour (planning#793).
  */
-export const SUBSCRIPTION_BACKOFF_MAX_MS = 3_600_000
+export const SUBSCRIPTION_BACKOFF_MAX_MS = 900_000
 
 export type SubscriptionPhase =
   | 'subscribed'
@@ -162,6 +162,17 @@ export class MatterSubscriptionSupervisor {
     if (slot.resolved) return
     slot.resolved = true
     this.#onPresence(slot.peer.nodeId, online)
+  }
+
+  /**
+   * An operator action (resync) dials the node itself: forget the failures so far and, when a
+   * retry is pending, re-arm it from the first delay instead of the grown one.
+   */
+  resetBackoff(nodeId: string): void {
+    const slot = this.#slots.get(nodeId)
+    if (slot === undefined) return
+    slot.attempt = 0
+    if (slot.timer !== null) this.#schedule(nodeId)
   }
 
   phase(nodeId: string): SubscriptionPhase | null {

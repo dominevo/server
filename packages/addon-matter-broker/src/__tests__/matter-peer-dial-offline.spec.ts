@@ -22,20 +22,21 @@ class AbortedError extends Error {
 
 interface ConnectOptions {
   readonly abort?: AbortSignal
-  readonly kick?: boolean
   readonly connectionTimeout?: number
 }
 
 /** Mirrors matter.js Peer.connect: without `kick` the timeout is reduced by timeOffline. */
 async function fakeConnect(options?: ConnectOptions): Promise<void> {
   let timeout = options?.connectionTimeout ?? 90_000
-  if (options?.kick !== true) timeout -= TIME_OFFLINE_MS
+  timeout -= TIME_OFFLINE_MS
   if (timeout <= 0) throw new AbortedError(new PeerUnreachableError())
   await new Promise((resolve) => setTimeout(resolve, REAL_DIAL_MS))
 }
 
+const calls: string[] = []
+
 function nodeWith(connect: (options?: ConnectOptions) => Promise<void>): Record<string, unknown> {
-  const protocolPeer = { kick: () => undefined, connect }
+  const protocolPeer = { timeOffline: TIME_OFFLINE_MS, kick: () => calls.push('kick'), connect }
   return {
     env: { get: () => ({ get: () => protocolPeer }) },
     state: { commissioning: { peerAddress: { fabricIndex: 1, nodeId: 1n } } },
@@ -43,7 +44,7 @@ function nodeWith(connect: (options?: ConnectOptions) => Promise<void>): Record<
 }
 
 describe('dialPeer on a peer that stayed offline', () => {
-  it('really dials: kick + the per-attempt timeout, not the offline-reduced default', async () => {
+  it('really dials: the per-attempt timeout plus the time offline, so the offline reduction leaves the full budget', async () => {
     const dialed = await dialPeer(
       nodeWith(fakeConnect),
       new AbortController().signal,
@@ -52,7 +53,7 @@ describe('dialPeer on a peer that stayed offline', () => {
     expect(dialed).toBe(true)
   })
 
-  it('passes the per-attempt timeout together with kick', async () => {
+  it('passes the budget with the offline time added back, and never kicks', async () => {
     let seen: ConnectOptions | undefined
     await dialPeer(
       nodeWith(async (options) => {
@@ -61,8 +62,9 @@ describe('dialPeer on a peer that stayed offline', () => {
       new AbortController().signal,
       () => undefined,
     )
-    expect(seen?.kick).toBe(true)
-    expect(seen?.connectionTimeout).toBe(SUBSCRIBE_ATTEMPT_TIMEOUT_MS)
+    expect(seen).not.toHaveProperty('kick')
+    expect(calls).not.toContain('kick')
+    expect(seen?.connectionTimeout).toBe(SUBSCRIBE_ATTEMPT_TIMEOUT_MS + TIME_OFFLINE_MS)
   })
 
   it('the old options fail at once with the real reason hidden in the cause', async () => {

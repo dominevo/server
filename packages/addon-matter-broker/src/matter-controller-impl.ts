@@ -409,6 +409,7 @@ export class MatterJsController implements MatterController {
         view.id,
         this.#logger,
         isRecord(peer) && isInterviewed(peer),
+        () => this.#options.resolveDeviceId?.(view.id) ?? null,
       )
       if (subscribable === null) {
         this.#logger.warn('MatterJsController: peer has no attribute subscription', {
@@ -489,9 +490,14 @@ export class MatterJsController implements MatterController {
     const server = this.#requireServer('reinterviewNode')
     const peer = this.#rawPeer(server, nodeId)
     if (!isRecord(peer)) return null
+    this.#subscriptions.resetBackoff(nodeId)
+    const deviceId = this.#options.resolveDeviceId?.(nodeId) ?? null
     const skipped = (reason: string): void => {
       this.#logger.info('MatterJsController: re-interview could not dial the node', {
-        tags: { brokerId: this.#options.brokerId },
+        tags: {
+          brokerId: this.#options.brokerId,
+          ...(deviceId === null ? {} : { deviceId }),
+        },
         meta: { nodeId, reason },
       })
     }

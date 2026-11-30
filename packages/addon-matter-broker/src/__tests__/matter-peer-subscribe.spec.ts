@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
-import { SUBSCRIPTION_MAX_INTERVAL_S, subscribableFromPeer } from '../matter-peer-subscribe.js'
+import { subscribableFromPeer } from '../matter-peer-subscribe.js'
 
 interface WarnLine {
   readonly message: string
@@ -112,17 +112,14 @@ describe('subscribableFromPeer', () => {
     })
   })
 
-  it('asks for a ten-minute report ceiling so a battery lock keeps liveness', async () => {
-    expect(SUBSCRIPTION_MAX_INTERVAL_S).toBe(600)
+  it('passes a ten-minute report ceiling to matter.js', async () => {
     const requests: unknown[] = []
     const peer = subscribableFromPeer(
       peerWithReadOnlyNetwork({ setStateOfThrows: false }, [], requests),
       '1',
     )
     await peer?.subscribe(HANDLERS)
-    expect(
-      JSON.stringify(requests[0], (_k, v: unknown) => (typeof v === 'bigint' ? Number(v) : v)),
-    ).toContain('600000')
+    expect(requests[0]).toMatchObject({ maxIntervalCeiling: 600_000 })
   })
 
   it('skips the full bootstrap read when the node structure is already known', async () => {

@@ -32,6 +32,11 @@ import {
 export const SUBSCRIPTION_MIN_INTERVAL_S = 0
 export const SUBSCRIPTION_MAX_INTERVAL_S = 600
 
+/** The device tag of a log line, present once the node is adopted. */
+function deviceTags(deviceId: number | null): { deviceId?: number } {
+  return deviceId === null ? {} : { deviceId }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -70,6 +75,7 @@ async function disableAutoSubscribe(
   peer: Record<string, unknown>,
   nodeId: string,
   logger: IScopedLogger | undefined,
+  deviceId: number | null,
 ): Promise<void> {
   const setStateOf = peer['setStateOf']
   if (typeof setStateOf !== 'function') return
@@ -77,7 +83,7 @@ async function disableAutoSubscribe(
     await Promise.resolve(Reflect.apply(setStateOf, peer, ['network', { autoSubscribe: false }]))
   } catch (err: unknown) {
     logger?.warn('Matter: could not turn off the library auto-subscribe', {
-      tags: { addonId: 'matter-broker' },
+      tags: { addonId: 'matter-broker', ...deviceTags(deviceId) },
       meta: { nodeId, error: errMsg(err) },
     })
   }
@@ -85,14 +91,18 @@ async function disableAutoSubscribe(
 
 /**
  * Actively dial a peer: the library `Peer.connect` runs operational discovery
- * and a CASE handshake to the last known address, and `kick` restarts a
- * stalled handshake first. Resolves true only when `connect` actually ran;
- * false names, through `skipped`, the lookup that failed.
+ * and a CASE handshake to the last known address. Resolves true only when a dial
+ * ran or was joined; false names, through `skipped`, the lookup that failed.
+ *
+ * Never `kick`: it restarts matter.js's own handshake, and a new CASE session per
+ * attempt is what keeps a battery lock deaf (planning#793). One dial per peer is in
+ * flight; a second caller joins it (`joined` is called) and waits under its own signal.
  */
 export async function dialPeer(
   peer: Record<string, unknown>,
   signal: AbortSignal,
   skipped: (reason: string) => void,
+  joined: () => void = () => undefined,
 ): Promise<boolean> {
   const env = peer['env']
   const getEnv = isRecord(env) ? env['get'] : undefined
@@ -108,25 +118,20 @@ export async function dialPeer(
   if (!isRecord(protocolPeer)) return refuse(skipped, 'PeerSet has no such peer')
   const connect = protocolPeer['connect']
   if (typeof connect !== 'function') return refuse(skipped, 'peer has no connect')
-  // One dial in flight per peer: a second attempt joins it and never kicks (tears down) the
-  // handshake that is in progress; a new CASE session per attempt is what keeps a lock deaf.
   const running = dialsInFlight.get(protocolPeer)
   if (running !== undefined) {
-    await running
+    joined()
+    await raceAbort(running, signal)
     return true
   }
-  const kick = protocolPeer['kick']
-  if (typeof kick === 'function') Reflect.apply(kick, protocolPeer, [])
-  // `kick` + an explicit timeout: without `kick` matter.js subtracts the time the
-  // peer has been offline from the timeout, so a peer offline for over 90 s aborts
-  // at once ("Operation aborted") without ever dialling.
+  // Without `kick`, matter.js subtracts the time the peer has been offline from the
+  // timeout, so a peer offline for over 90 s would abort at once without dialling.
+  // Adding that time back leaves the full per-attempt budget, with no kick.
+  const timeOffline = protocolPeer['timeOffline']
+  const offlineMs = typeof timeOffline === 'number' && timeOffline > 0 ? timeOffline : 0
   const dial = Promise.resolve(
     Reflect.apply(connect, protocolPeer, [
-      {
-        abort: signal,
-        kick: true,
-        connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
-      },
+      { abort: signal, connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS + offlineMs },
     ]),
   )
   dialsInFlight.set(protocolPeer, dial)
@@ -140,6 +145,16 @@ export async function dialPeer(
 
 /** The dial running against a protocol peer, if any. */
 const dialsInFlight = new WeakMap<object, Promise<unknown>>()
+
+/** Wait for `work`, but give up with the signal's reason when `signal` aborts first. */
+function raceAbort(work: Promise<unknown>, signal: AbortSignal): Promise<unknown> {
+  if (signal.aborted) return Promise.reject(signal.reason)
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
 
 function refuse(skipped: (reason: string) => void, reason: string): false {
   skipped(reason)
@@ -176,6 +191,7 @@ export function subscribableFromPeer(
   nodeId: string,
   logger?: IScopedLogger,
   structureKnown = false,
+  resolveDeviceId: () => number | null = () => null,
 ): MatterSubscribablePeer | null {
   if (!isRecord(peer)) return null
   const interaction = peer['interaction']
@@ -186,10 +202,16 @@ export function subscribableFromPeer(
     online: () => peerOnline(peer),
     onOnline: (handler) => listenLifecycle(peer, 'online', handler),
     onOffline: (handler) => listenLifecycle(peer, 'offline', handler),
-    connect: (signal, skipped) => dialPeer(peer, signal, skipped),
+    connect: (signal, skipped) =>
+      dialPeer(peer, signal, skipped, () => {
+        logger?.debug('Matter: dial already in flight, joining it', {
+          tags: deviceTags(resolveDeviceId()),
+          meta: { nodeId },
+        })
+      }),
     refresh: (handlers) => refreshPeer(peer, nodeId, handlers),
     subscribe: async (handlers) => {
-      await disableAutoSubscribe(peer, nodeId, logger)
+      await disableAutoSubscribe(peer, nodeId, logger, resolveDeviceId())
       // `Subscribe()` builds the `attributeRequests` / `eventRequests` lists the
       // library counts; the raw `attributes` / `events` options are not read.
       const request = {
