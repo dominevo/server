@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the desktop viewer bridge types (window.dominevoDesktop)
+
 ### Changed
 
 - DeviceBindingEntry no longer has a kind field; the generated API drops the three unused device-capability override methods
@@ -20,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - App icons are now a glyph or an image the providing addon ships (breaking: the plain string form is gone)
 - user-passkeys: listPasskeys reports rpId and status per passkey; new previewRpIdChange read.
-- Add the desktop viewer bridge types (window.dominevoDesktop).
 
 ## [0.1.13] - 2026-11-30
 
