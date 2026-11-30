@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-11-30
+
 ### Changed
 
 - Device listings are answered from device-manager's own copy of the fleet instead of re-reading every device row from the settings store on each call, and a 60 s log line names who calls device-manager, by method and caller.

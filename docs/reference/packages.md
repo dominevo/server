@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.14 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.15 | the update itself | — |
 
 ## Framework (4)
 
