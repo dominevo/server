@@ -1,4 +1,5 @@
 import { type RefObject } from 'react'
+import { useUiText } from '../contexts/ui-text'
 import { useHotkey } from './hotkey-provider'
 
 export interface UseSearchFieldHotkeyOptions {
@@ -21,6 +22,8 @@ export function useSearchFieldHotkey(
   ref: RefObject<HTMLInputElement | null>,
   options: UseSearchFieldHotkeyOptions = {},
 ): void {
+  const t = useUiText()
+  const label = t('uiLibrary.hotkeys.focusSearch', 'Focus the search field')
   const enabled = options.enabled ?? true
   const scope = options.scope
   const focusField = (): boolean => {
@@ -30,6 +33,6 @@ export function useSearchFieldHotkey(
     el.select()
     return true
   }
-  useHotkey('mod+f', focusField, { enabled, scope, label: 'Focus the search field' })
-  useHotkey('mod+k', focusField, { enabled, scope, label: 'Focus the search field' })
+  useHotkey('mod+f', focusField, { enabled, scope, label })
+  useHotkey('mod+k', focusField, { enabled, scope, label })
 }

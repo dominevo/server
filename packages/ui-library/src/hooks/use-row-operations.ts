@@ -14,6 +14,7 @@
  * must resolve only after the completion signal (never after a timer).
  */
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { useUiText } from '../contexts/ui-text'
 
 export type RowOperationState =
   | { readonly kind: 'pending' }
@@ -44,12 +45,14 @@ export interface UseRowOperationsResult<K> {
   readonly retain: (keys: ReadonlySet<K>) => void
 }
 
-export function errorMessageOf(error: unknown): string {
+export function errorMessageOf(error: unknown, fallback = 'Unknown error'): string {
   if (error instanceof Error && error.message.trim() !== '') return error.message
-  return typeof error === 'string' && error.trim() !== '' ? error : 'Unknown error'
+  return typeof error === 'string' && error.trim() !== '' ? error : fallback
 }
 
 export function useRowOperations<K>(): UseRowOperationsResult<K> {
+  const t = useUiText()
+  const unknownError = t('uiLibrary.rowOperations.unknownError', 'Unknown error')
   const [states, setStates] = useState<ReadonlyMap<K, RowOperationState>>(() => new Map())
   // The in-flight guard is a ref: two clicks in one tick must not both start,
   // and state would only reflect the first after the next render.
@@ -79,7 +82,7 @@ export function useRowOperations<K>(): UseRowOperationsResult<K> {
         setState(key, null)
         return true
       } catch (error) {
-        const message = errorMessageOf(error)
+        const message = errorMessageOf(error, unknownError)
         const gone = liveKeys.current !== null && !liveKeys.current.has(key)
         setState(key, gone ? null : { kind: 'failed', message })
         onError?.(message)
@@ -88,7 +91,7 @@ export function useRowOperations<K>(): UseRowOperationsResult<K> {
         inFlight.current.delete(key)
       }
     },
-    [setState],
+    [setState, unknownError],
   )
 
   const stateOf = useCallback((key: K) => states.get(key), [states])

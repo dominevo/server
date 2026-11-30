@@ -52,6 +52,7 @@ function Placeholder({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent width="md" placement="sheet-on-mobile" scroll="body">
         <DialogHeader>
+          {/* i18n-ignore: a blank title keeps the header height, no text */}
           <DialogTitle>&nbsp;</DialogTitle>
         </DialogHeader>
         <DialogBody>{children}</DialogBody>

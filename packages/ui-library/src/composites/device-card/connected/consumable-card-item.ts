@@ -32,10 +32,10 @@ function formatDistance(metres: number, system: DisplayPreference, precision?: n
   if (system === 'imperial') {
     const miles = convertUnit(metres, 'm', 'mi')
     return miles >= MILES_MIN
-      ? `${digits(miles)} mi`
-      : `${digits(convertUnit(metres, 'm', 'ft'))} ft`
+      ? `${digits(miles)} mi` // i18n-ignore: unit symbol
+      : `${digits(convertUnit(metres, 'm', 'ft'))} ft` // i18n-ignore: unit symbol
   }
-  return metres >= METRES_PER_KM ? `${digits(metres / METRES_PER_KM)} km` : `${digits(metres)} m`
+  return metres >= METRES_PER_KM ? `${digits(metres / METRES_PER_KM)} km` : `${digits(metres)} m` // i18n-ignore: unit symbol
 }
 
 /** `value` null = unknown (D393) — an em-dash, never a fake `0`. */

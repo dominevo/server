@@ -3,6 +3,7 @@ import type { HeroConfirmLabels, HeroLabels } from '@dominevo/ui-library'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+// i18n-ignore-start: English fallbacks of the deviceHero.model.confirm* catalog keys
 const CONFIRM_COPY: Readonly<Record<HeroConfirm, HeroConfirmLabels>> = {
   'off-while-running': {
     title: 'Turn off while running?',
@@ -25,6 +26,7 @@ const CONFIRM_COPY: Readonly<Record<HeroConfirm, HeroConfirmLabels>> = {
     confirm: 'Run',
   },
 }
+// i18n-ignore-end
 
 /** The i18n namespace of a confirmation; the first one predates the others. */
 const confirmKey = (kind: HeroConfirm): string =>

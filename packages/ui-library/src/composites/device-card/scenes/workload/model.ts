@@ -262,8 +262,8 @@ export function workloadUptime(since: number | null, now: number, t: UiTextFn): 
 }
 
 export function formatKbps(kbps: number): string {
-  if (kbps >= 1000) return `${formatNumeric(kbps / 1000, undefined)} Mbit/s`
-  return `${Math.round(kbps)} kbit/s`
+  if (kbps >= 1000) return `${formatNumeric(kbps / 1000, undefined)} Mbit/s` // i18n-ignore: unit symbol
+  return `${Math.round(kbps)} kbit/s` // i18n-ignore: unit symbol
 }
 
 const percent = (value: number): string => `${Math.round(value)}%`

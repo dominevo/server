@@ -22,7 +22,7 @@ const TONE_TOKEN: Readonly<Record<ChartBandTone, ChartChromeToken>> = {
   neutral: 'foreground-subtle',
   info: 'info',
   success: 'success',
-  warning: 'warning',
+  warning: 'warning', // i18n-ignore: status tone token, not text
   danger: 'danger',
 }
 

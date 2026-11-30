@@ -73,8 +73,8 @@ export function embedMainClass(theme: EmbedTheme, inViewer: boolean): string {
   // In the viewer the page IS the sheet's height: the card fills it and its own
   // overlay is the only thing that scrolls (no outer + inner scroll).
   return inViewer
-    ? `${theme} h-dvh overflow-hidden bg-transparent text-foreground`
-    : `${theme} min-h-screen bg-background text-foreground`
+    ? `${theme} h-dvh overflow-hidden bg-transparent text-foreground` // i18n-ignore: CSS classes, not text
+    : `${theme} min-h-screen bg-background text-foreground` // i18n-ignore: CSS classes, not text
 }
 
 /** `auth.deviceAccess`'s answer: what the caller may do on one device. */

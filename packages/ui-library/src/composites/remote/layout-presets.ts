@@ -18,6 +18,8 @@ import {
   insertComponent,
   type RemoteLayoutPayload,
 } from '@dominevo/types'
+
+// i18n-ignore-start: key legends printed on the physical remote, data and not interface strings
 import { appIconKey } from './app-brand-icons'
 import { type ButtonSpec, buildLayout } from './layout-model'
 
@@ -456,3 +458,4 @@ export function copyOfPreset(id: string): RemoteLayoutPayload | null {
     buttons: preset.layout.buttons.map((b) => ({ ...b })),
   }
 }
+// i18n-ignore-end

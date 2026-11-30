@@ -23,7 +23,7 @@ export type ReleaseDescription =
   | { readonly kind: 'none' }
 
 export function formatProductLabel(version: string): string {
-  return version.split('.')[0] === '0' ? `${version} beta` : version
+  return version.split('.')[0] === '0' ? `${version} beta` : version // i18n-ignore: the beta label is the same word in every language
 }
 
 function present(value: string | null): string | null {

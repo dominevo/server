@@ -17,7 +17,7 @@ import type { ArchiveData } from './use-archive-data'
 export const FUNCTION_STATE_VARIANT: Readonly<Record<FunctionState, BadgeVariant>> = {
   ok: 'success',
   off: 'default',
-  warning: 'warning',
+  warning: 'warning', // i18n-ignore: status tone token, not text
   critical: 'danger',
   unknown: 'default',
 }

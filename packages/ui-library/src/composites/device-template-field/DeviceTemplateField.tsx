@@ -100,6 +100,7 @@ function isSuggestKey(event: {
  */
 export function DeviceTemplateField(props: DeviceTemplateFieldProps): ReactNode {
   const { value, onChange, accepts = 'any', multiline = false, disabled = false } = props
+  const t = useUiText()
   const preview = props.preview !== false
   const testId = props.testId ?? 'device-template-field'
   const [editing, setEditing] = useState(false)
@@ -136,6 +137,7 @@ export function DeviceTemplateField(props: DeviceTemplateFieldProps): ReactNode 
   )
   const suggestions = templateSuggestions(context, {
     fieldUnit,
+    variableLabel: t('uiLibrary.deviceTemplate.variable', 'variable'),
     aliases: [...nameOf.entries()].map(([alias, label]) => ({ alias, label })),
     fields: (wireable.data?.caps ?? []).flatMap((cap) =>
       cap.fields

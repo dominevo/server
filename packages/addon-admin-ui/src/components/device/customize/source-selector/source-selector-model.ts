@@ -135,7 +135,7 @@ export function judgeNumberUnit(
   if (field.kind !== 'number') return null
   if (field.unit === null) return { kind: 'incompatible', reason: 'unit-unknown' }
   if (field.unit === targetUnit) return null
-  if (!unitConvertible(field.unit, targetUnit)) return { kind: 'incompatible', reason: 'unit' }
+  if (!unitConvertible(field.unit, targetUnit)) return { kind: 'incompatible', reason: 'unit' } // i18n-ignore: machine reason code, rendered through the catalog
   return { kind: 'conversion', name: 'scale' }
 }
 
@@ -151,18 +151,18 @@ function compatibilityFromSource(
     return { kind: 'incompatible', reason: 'unit-unknown' }
   }
   if (source.requiredUnit !== undefined && field.unit !== source.requiredUnit) {
-    return { kind: 'incompatible', reason: 'unit' }
+    return { kind: 'incompatible', reason: 'unit' } // i18n-ignore: machine reason code, rendered through the catalog
   }
   if (source.transformKinds.includes('enum-map')) {
     return { kind: 'conversion', name: 'enum-map' }
   }
   const transforms = source.transformKinds.filter(isScalarTransform)
-  if (transforms.length === 0) return { kind: 'incompatible', reason: 'kind' }
+  if (transforms.length === 0) return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
   if (transforms.includes('identity')) return { kind: 'direct' }
   if (transforms.includes('threshold')) return { kind: 'conversion', name: 'threshold' }
   if (transforms.includes('linear')) return { kind: 'conversion', name: 'scale' }
   if (transforms.includes('invert')) return { kind: 'conversion', name: 'invert' }
-  return { kind: 'incompatible', reason: 'kind' }
+  return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
 }
 
 export function judgeSourceCompatibility(
@@ -181,11 +181,11 @@ export function judgeSourceCompatibility(
             fieldPath: field.path,
             kind: field.kind,
           })
-    if (source === null) return { kind: 'incompatible', reason: 'kind' }
+    if (source === null) return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
     return { kind: 'direct' }
   }
   if (destination.acceptAnyField === true) {
-    if (field.kind === 'enum') return { kind: 'incompatible', reason: 'kind' }
+    if (field.kind === 'enum') return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
     return { kind: 'direct' }
   }
   const target = catalogTarget(destination.cap, destination.targetId)
@@ -196,18 +196,18 @@ export function judgeSourceCompatibility(
     }
   }
   const sources = destinationSources(destination)
-  if (sources.length === 0) return { kind: 'incompatible', reason: 'kind' }
+  if (sources.length === 0) return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
 
   const keyed = target?.cardinality === 'keyedArray' && destination.fieldPath !== undefined
 
   if (field.kind === 'enum' && !keyed) {
-    return { kind: 'incompatible', reason: 'kind' }
+    return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
   }
 
   const source = keyed
     ? catalogSourceForKeyed(sources, field)
     : declarationSourceForField(sources, offerFromField(field))
-  if (source === null) return { kind: 'incompatible', reason: 'kind' }
+  if (source === null) return { kind: 'incompatible', reason: 'kind' } // i18n-ignore: machine reason code, rendered through the catalog
   const targetUnit =
     keyed && destination.fieldPath !== undefined
       ? keyedTargetUnit(destination.cap, destination.fieldPath)

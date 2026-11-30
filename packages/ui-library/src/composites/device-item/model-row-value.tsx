@@ -247,6 +247,7 @@ function RowControl({
  * The words of the confirmation an action asks first (`HeroAction.confirm`): the keys the
  * device card's host uses (`deviceHero.model.confirm.*`), so row and card ask the same thing.
  */
+// i18n-ignore-start: English fallbacks of the deviceHero.model.confirm* catalog keys
 const CONFIRM_COPY: Readonly<
   Record<
     HeroConfirm,
@@ -283,6 +284,7 @@ const CONFIRM_COPY: Readonly<
     confirm: 'Run',
   },
 }
+// i18n-ignore-end
 
 function confirmCopy(
   kind: HeroConfirm,

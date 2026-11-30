@@ -81,7 +81,7 @@ function durationPhrase(ms: number): string | null {
   }
   if (ms % MINUTE_MS === 0) {
     const minutes = ms / MINUTE_MS
-    return minutes === 1 ? '1 min' : `${minutes} min`
+    return minutes === 1 ? '1 min' : `${minutes} min` // i18n-ignore: unit symbols
   }
   if (ms % SECOND_MS === 0) {
     const seconds = ms / SECOND_MS
@@ -159,7 +159,7 @@ function rewriteDurationCall(call: DurationCall): string {
   if (call.name === 'within') {
     const window = args[1]
     const phrase = window === undefined ? null : literalDuration(window)
-    if (phrase !== null) return `within ${phrase}`
+    if (phrase !== null) return `within ${phrase}` // i18n-ignore: expression syntax shown verbatim
   }
   const rendered = args.map((text, index) => {
     if (!indexes.includes(index)) return text.trim()

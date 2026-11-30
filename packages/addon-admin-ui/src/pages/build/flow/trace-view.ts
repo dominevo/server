@@ -10,6 +10,7 @@
  */
 
 import { formatNumeric } from '@dominevo/ui-library'
+import i18n from '../../../i18n/index'
 import {
   type AutomationRunTrace,
   type TraceNodeOutcome,
@@ -364,7 +365,12 @@ function causesOf(row: FailureRow): readonly string[] {
   if (fromKids.length > 0) return fromKids
   const fromDevices = (row.devices ?? [])
     .filter((d) => d.outcome === 'error')
-    .map((d) => `device ${String(d.deviceId)}: ${d.message ?? 'failed'}`)
+    .map((d) =>
+      i18n.t('flow.trace.deviceFailure', {
+        id: String(d.deviceId),
+        message: d.message ?? i18n.t('flow.trace.failed'),
+      }),
+    )
   if (fromDevices.length > 0) return fromDevices
   const own = nonEmpty(row.message)
   return own === null ? [] : [own]

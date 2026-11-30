@@ -67,7 +67,7 @@ export function formGridClass(columns: FormColumns): string {
 
 /** Grid + gap, the full className of a section's field grid. */
 export function formGridClassWithGap(columns: FormColumns): string {
-  return `grid ${formGridClass(columns)} ${FORM_GRID_GAP}`
+  return `grid ${formGridClass(columns)} ${FORM_GRID_GAP}` // i18n-ignore: CSS value, not text
 }
 
 /**

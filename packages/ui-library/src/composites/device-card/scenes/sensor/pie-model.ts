@@ -113,5 +113,5 @@ export function wedgeClipPolygon(wedge: PieWedge): string {
   const arc = Array.from({ length: steps + 1 }, (_, i) =>
     pct(wedge.startDeg + ((wedge.endDeg - wedge.startDeg) * i) / steps),
   )
-  return `polygon(50% 50%, ${arc.join(', ')})`
+  return `polygon(50% 50%, ${arc.join(', ')})` // i18n-ignore: CSS value, not text
 }

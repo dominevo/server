@@ -43,7 +43,7 @@ export function paletteViewOf(query: PaletteQueryState): DisplayPaletteView {
       : { status: 'ready', palette: query.data }
   }
   if (query.isPending) return { status: 'pending' }
-  return { status: 'unknown', reason: query.isError ? String(query.error) : 'no palette' }
+  return { status: 'unknown', reason: query.isError ? String(query.error) : 'no palette' } // i18n-ignore: diagnostic reason shown inside the unreadable-palette notice
 }
 
 /** One line when the store cannot be read. Pending renders nothing. */

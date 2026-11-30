@@ -150,7 +150,7 @@ function NetworkBody({
       mobile: 'hidden',
       header: 'RSSI',
       align: 'right',
-      render: (n) => (n.rssi === null ? UNKNOWN : `${n.rssi} dBm`),
+      render: (n) => (n.rssi === null ? UNKNOWN : `${n.rssi} dBm`), // i18n-ignore: unit symbol
       sortValue: (n) => n.rssi,
     },
     {

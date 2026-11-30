@@ -276,7 +276,7 @@ export function swapPathKeys(
  */
 export function summarizeWhen(node: AutomationWhen, label: (kind: LeafKind) => string): string {
   if (isLeaf(node)) return label(node.kind)
-  if (node.kind === 'not') return `NOT ${summarizeWhen(node.child, label)}`
+  if (node.kind === 'not') return `NOT ${summarizeWhen(node.child, label)}` // i18n-ignore: boolean keyword of the expression syntax, shown as the expression editor writes it
   return node.children.map((child) => summarizeChild(child, label)).join(' · ')
 }
 

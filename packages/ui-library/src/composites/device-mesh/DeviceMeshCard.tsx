@@ -96,7 +96,7 @@ export function DeviceMeshCard({ deviceId }: DeviceMeshCardProps): JSX.Element {
         )}
         <Row label={t('uiLibrary.deviceMesh.role', 'Role')}>{roleLabel(node.role)}</Row>
         <Row label={t('uiLibrary.deviceMesh.rssi', 'Signal (RSSI)')}>
-          {node.rssi === null ? unknown : `${node.rssi} dBm`}
+          {node.rssi === null ? unknown : `${node.rssi} dBm`} // i18n-ignore: unit symbol
         </Row>
         <Row label={t('uiLibrary.deviceMesh.lqi', 'Link quality (LQI)')}>
           <span className={LQI_TONE_TEXT[lqiTone(node.lqi)]}>

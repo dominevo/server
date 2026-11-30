@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useUiText } from '../contexts/ui-text'
 import { cn } from '../lib/cn'
 import { IconButton } from './icon-button'
 
@@ -128,6 +129,7 @@ export function TabsListScrollShell({
     remeasure()
   }, [activeTabKey, remeasure])
 
+  const t = useUiText()
   const scrollBy = (direction: 'left' | 'right'): void => {
     const el = scrollRef.current
     if (el === null) return
@@ -158,7 +160,7 @@ export function TabsListScrollShell({
           variant="ghost"
           size="sm"
           icon={ChevronLeft}
-          aria-label="Scroll tabs left"
+          aria-label={t('uiLibrary.tabsListScroll.left', 'Scroll tabs left')}
           className="absolute left-0 top-1/2 z-[2] -translate-y-1/2 bg-background/80 shadow-sm"
           onClick={() => scrollBy('left')}
         />
@@ -169,7 +171,7 @@ export function TabsListScrollShell({
           variant="ghost"
           size="sm"
           icon={ChevronRight}
-          aria-label="Scroll tabs right"
+          aria-label={t('uiLibrary.tabsListScroll.right', 'Scroll tabs right')}
           className="absolute right-0 top-1/2 z-[2] -translate-y-1/2 bg-background/80 shadow-sm"
           onClick={() => scrollBy('right')}
         />

@@ -146,7 +146,7 @@ export function CliLoginApproval({ onApproved, onDenied }: CliLoginApprovalProps
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="ABCD-EFGH"
+            placeholder="ABCD-EFGH" // i18n-ignore: format example of the pairing code
             aria-label={t('cliLogin.codeLabel', 'Sign-in code')}
             autoComplete="off"
             autoCapitalize="characters"

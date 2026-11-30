@@ -13,6 +13,7 @@
  */
 import { type QuantityValue, type ReadingQuantity, unitDimension } from '@dominevo/types'
 import { type ReactNode, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
 import { Input } from '../../primitives/input.js'
 import { UnitPicker } from '../unit-picker/UnitPicker.js'
 import {
@@ -65,6 +66,7 @@ export function QuantityValueInput({
   'aria-label': ariaLabel,
   className,
 }: QuantityValueInputProps): ReactNode {
+  const t = useUiText()
   const stored = storedUnit ?? quantityStoredUnit(quantity)
   const choices = quantityUnitChoices(quantity)
   const [draft, setDraft] = useState<string | null>(null)
@@ -116,7 +118,11 @@ export function QuantityValueInput({
           onChange={pickUnit}
           disabled={disabled}
           className={PICKER_CLASS}
-          aria-label={ariaLabel === undefined ? undefined : `${ariaLabel} unit`}
+          aria-label={
+            ariaLabel === undefined
+              ? undefined
+              : t('uiLibrary.quantityValueInput.unitLabel', '{{label}} unit', { label: ariaLabel })
+          }
         />
       ) : (
         <span className="text-xs text-foreground-subtle">{picked}</span>

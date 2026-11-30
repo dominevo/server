@@ -477,6 +477,8 @@ export interface TemplateSuggestionInput {
   readonly rootVariables: readonly string[]
   /** The unit of the piped field, when the editor knows it; narrows `units-of-field`. */
   readonly fieldUnit?: string
+  /** The word shown beside a variable suggestion (translated by the caller). */
+  readonly variableLabel?: string
 }
 
 function matchesPrefix(label: string, prefix: string): boolean {
@@ -551,7 +553,7 @@ function expressionSuggestions(
     .map((name) => ({
       id: `var:${name}`,
       label: name,
-      detail: 'variable',
+      detail: input.variableLabel ?? 'variable', // i18n-ignore: English default; the field passes the translated word
       replacement: name,
     }))
   return [...aliasRows, ...variableRows]

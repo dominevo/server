@@ -33,7 +33,7 @@ const TONE: Readonly<Record<AppliancePhase, CardTone>> = {
   pause: 'warning',
   done: 'success',
   off: 'muted',
-  error: 'danger',
+  error: 'danger', // i18n-ignore: status tone token, not text
   unknown: 'muted',
 }
 

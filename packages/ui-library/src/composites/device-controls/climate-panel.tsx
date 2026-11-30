@@ -66,7 +66,7 @@ export function climateTargetWidthClass(
   display: Pick<ClimateControlStatus, 'tempStep' | 'minTemp' | 'maxTemp'>,
 ): string {
   const chars = Math.min(Math.max(climateTargetWidthChars(display), 1), 8)
-  return `${TARGET_MIN_WIDTH_CLASS[chars]} text-center`
+  return `${TARGET_MIN_WIDTH_CLASS[chars]} text-center` // i18n-ignore: CSS classes, not text
 }
 
 export function nextClimateTarget(

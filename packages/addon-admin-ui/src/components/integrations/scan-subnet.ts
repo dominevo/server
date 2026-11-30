@@ -14,11 +14,11 @@ export const MIN_SCAN_PREFIX = 22
 
 export function checkSubnet(raw: string): SubnetCheck {
   const match = IPV4_CIDR.exec(raw.trim())
-  if (match === null) return { ok: false, reason: 'format' }
+  if (match === null) return { ok: false, reason: 'format' } // i18n-ignore: machine reason code, rendered through the catalog
   const octets = [match[1], match[2], match[3], match[4]].map((o) => Number(o))
-  if (octets.some((o) => o > 255)) return { ok: false, reason: 'format' }
+  if (octets.some((o) => o > 255)) return { ok: false, reason: 'format' } // i18n-ignore: machine reason code, rendered through the catalog
   const prefix = Number(match[5])
-  if (prefix > 32) return { ok: false, reason: 'format' }
-  if (prefix < MIN_SCAN_PREFIX) return { ok: false, reason: 'prefix' }
+  if (prefix > 32) return { ok: false, reason: 'format' } // i18n-ignore: machine reason code, rendered through the catalog
+  if (prefix < MIN_SCAN_PREFIX) return { ok: false, reason: 'prefix' } // i18n-ignore: machine reason code, rendered through the catalog
   return { ok: true, cidr: `${octets.join('.')}/${prefix}` }
 }

@@ -622,7 +622,7 @@ function groupSpec(draft: HelperFormDraft): GroupHelperSpec | null {
 const MISSING_HISTORY: CompositionProblem = {
   code: 'member-constraint',
   path: 'helper.source',
-  message: 'pick one reading that declares history',
+  message: 'pick one reading that declares history', // i18n-ignore: refusal line in the engine's own vocabulary
 }
 
 const MISSING_READING: CompositionProblem = {

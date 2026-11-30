@@ -21,7 +21,7 @@ const BULB = 'M60 12a38 38 0 0 0-22 69c5 4 8 9 8 15v6h28v-6c0-6 3-11 8-15a38 38 
 /** How strong the halo is at a brightness, as in the approved drawing. */
 const glowOpacity = (brightness: number | null): number => 0.12 + ((brightness ?? 60) / 100) * 0.45
 
-export const rgbCss = ({ r, g, b }: LightRgb): string => `rgb(${r} ${g} ${b})` // ui-check-ok: a device-reported colour (data), not a theme colour
+export const rgbCss = ({ r, g, b }: LightRgb): string => `rgb(${r} ${g} ${b})` // ui-check-ok: a device-reported colour (data), not a theme colour // i18n-ignore: CSS value, not text
 
 /** A bulb lit in the light's colour, its halo as strong as the brightness. Grey when off. */
 export function LightIllustration({

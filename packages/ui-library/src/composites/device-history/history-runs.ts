@@ -38,7 +38,7 @@ export function runDurationMs(run: DeviceRun, now: number): number | null {
 }
 
 export function formatKwh(kwh: number | null): string {
-  return kwh === null ? NO_VALUE : `${formatNumeric(kwh, undefined)} kWh`
+  return kwh === null ? NO_VALUE : `${formatNumeric(kwh, undefined)} kWh` // i18n-ignore: unit symbol
 }
 
 export function formatWatts(w: number | null): string {
@@ -53,7 +53,7 @@ const STATUS_TONE: Readonly<Record<RunStatus, ChartBandTone>> = {
   running: 'info',
   completed: 'success',
   aborted: 'warning',
-  error: 'danger',
+  error: 'danger', // i18n-ignore: status tone token, not text
   unknown: 'neutral',
 }
 

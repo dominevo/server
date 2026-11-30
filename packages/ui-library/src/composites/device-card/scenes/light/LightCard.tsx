@@ -32,7 +32,7 @@ function Palette({ onColor }: { readonly onColor: LightCardActions['onColor'] })
       {LIGHT_PALETTE.map((c) => (
         <CardButton
           key={`${c.r}-${c.g}-${c.b}`}
-          aria-label={`RGB ${c.r} ${c.g} ${c.b}`}
+          aria-label={`RGB ${c.r} ${c.g} ${c.b}`} // i18n-ignore: colour notation (RGB channels), not prose
           className="h-8 min-h-8 w-8 min-w-8 rounded-full p-0"
           style={{ backgroundColor: rgbCss(c) }} // ui-check-ok: a colour sent to the device (data), not a theme colour
           onClick={() => onColor(c)}

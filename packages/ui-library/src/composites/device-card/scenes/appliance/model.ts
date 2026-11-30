@@ -67,5 +67,5 @@ export interface ApplianceCardActions extends CardCommonActions, SwitchTimerActi
 /** "2 h 35" / "38 min". */
 export function formatCycleMinutes(minutes: number): string {
   const m = Math.max(0, Math.round(minutes))
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min` // i18n-ignore: unit symbol
 }

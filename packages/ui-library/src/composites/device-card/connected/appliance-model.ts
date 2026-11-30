@@ -35,7 +35,7 @@ const DISH_PHASE: Readonly<Record<DishwasherStatus['state'], AppliancePhase>> = 
   running: 'run',
   paused: 'pause',
   finished: 'done',
-  error: 'error',
+  error: 'error', // i18n-ignore: status tone token, not text
   unavailable: 'unknown',
 }
 

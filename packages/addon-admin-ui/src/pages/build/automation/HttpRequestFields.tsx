@@ -100,7 +100,7 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
               aria-label={t('automation.reach.headerName', 'Header name')}
               value={row.name}
               spellCheck={false}
-              placeholder="Authorization"
+              placeholder="Authorization" // i18n-ignore: HTTP header name example
               onChange={(e) =>
                 onChange(httpHeaders(step, renameHeader(step.headers, row_at, e.target.value)))
               }
@@ -197,7 +197,7 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
                   data-testid={`http-expect-field-${at}`}
                   value={expect.fieldPath ?? ''}
                   spellCheck={false}
-                  placeholder="sysInfo.rawUartRemoteAddress"
+                  placeholder="sysInfo.rawUartRemoteAddress" // i18n-ignore: variable path example
                   onChange={(e) =>
                     onChange(httpExpect(step, { ...expect, fieldPath: e.target.value }))
                   }
@@ -258,7 +258,7 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
             data-testid={`http-save-as-${at}`}
             value={step.saveAs ?? ''}
             spellCheck={false}
-            placeholder="sys"
+            placeholder="sys" // i18n-ignore: variable path example
             onChange={(e) => onChange(httpSaveAs(step, e.target.value))}
           />
         </label>

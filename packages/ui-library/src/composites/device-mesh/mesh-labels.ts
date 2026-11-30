@@ -27,13 +27,13 @@ export function useMeshTransportLabel(): (transport: MeshTransport) => string {
   return (transport) => {
     switch (transport) {
       case 'thread':
-        return 'Thread'
+        return 'Thread' // i18n-ignore: protocol name, the same in every language
       case 'wifi':
-        return 'Wi-Fi'
+        return 'Wi-Fi' // i18n-ignore: protocol name, the same in every language
       case 'ethernet':
-        return 'Ethernet'
+        return 'Ethernet' // i18n-ignore: protocol name, the same in every language
       case 'zigbee':
-        return 'Zigbee'
+        return 'Zigbee' // i18n-ignore: protocol name, the same in every language
       case 'unknown':
         return t('uiLibrary.deviceMesh.roleUnknown', 'Unknown')
     }

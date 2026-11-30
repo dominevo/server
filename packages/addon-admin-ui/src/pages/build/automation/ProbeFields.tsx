@@ -94,7 +94,7 @@ export function ProbeFields({ index, step, onChange }: ProbeFieldsProps) {
             data-testid={`probe-save-as-${at}`}
             value={step.saveAs ?? ''}
             spellCheck={false}
-            placeholder="ccu"
+            placeholder="ccu" // i18n-ignore: integration id example
             onChange={(e) => onChange(probeSaveAs(step, e.target.value))}
           />
         </label>

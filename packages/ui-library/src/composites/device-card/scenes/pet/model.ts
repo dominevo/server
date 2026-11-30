@@ -101,7 +101,7 @@ const LITRES_TO_ML = 1000
 
 /** Tank volume as millilitres. Null stays unknown — never zero. */
 export function fountainMillilitres(litres: number | null): string | null {
-  return litres === null ? null : `${Math.round(litres * LITRES_TO_ML)} mL`
+  return litres === null ? null : `${Math.round(litres * LITRES_TO_ML)} mL` // i18n-ignore: unit symbol
 }
 
 /** Under this much water the pump stops: the level is drawn as a warning. */

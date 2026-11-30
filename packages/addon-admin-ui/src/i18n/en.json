@@ -3204,6 +3204,9 @@
       "removeFrom": "{{owner}} reading {{device}}",
       "someFailed": "Some changes were not saved: {{failures}}",
       "gone": "{{owner}}: no longer stored, nothing to remove"
+    },
+    "refusals": {
+      "featureGone": "That feature is no longer there."
     }
   },
   "compositionEditor": {
@@ -3290,7 +3293,8 @@
       "confirmApply": "Apply template"
     },
     "openComposedDevice": "Open composed device #{{id}}",
-    "toFill": "To fill"
+    "toFill": "To fill",
+    "cannotDeleteHere": "This cannot be deleted here."
   },
   "notificationRules": {
     "groups": {
@@ -11949,6 +11953,25 @@
       "asymmetric": "Asymmetric",
       "quick": "Quick setup",
       "minSpan": "The narrowest span you can set is {{span}}°."
+    },
+    "hotkeys": {
+      "focusSearch": "Focus the search field"
+    },
+    "templateSuggest": {
+      "nothingMatches": "Nothing matches"
+    },
+    "tabsListScroll": {
+      "left": "Scroll tabs left",
+      "right": "Scroll tabs right"
+    },
+    "quantityValueInput": {
+      "unitLabel": "{{label}} unit"
+    },
+    "rowOperations": {
+      "unknownError": "Unknown error"
+    },
+    "deviceTemplate": {
+      "variable": "variable"
     }
   },
   "helpers": {
@@ -13624,6 +13647,10 @@
       "detection": "An object is detected",
       "stationary": "An object stops or leaves",
       "interval": "Every few minutes"
+    },
+    "trace": {
+      "deviceFailure": "device {{id}}: {{message}}",
+      "failed": "failed"
     }
   },
   "remote": {
@@ -13979,6 +14006,10 @@
         "no-transmitter": "Pick a transmitter first.",
         "not-flipper": "This is not a Flipper IR file."
       }
+    },
+    "template": {
+      "undo": "Undo",
+      "redo": "Redo"
     }
   },
   "commands": {
@@ -14719,6 +14750,10 @@
       "timelapse": "Timelapse",
       "summary": "Summary",
       "calendar": "Calendar"
+    },
+    "previewSample": {
+      "title": "Person at the front door",
+      "body": "A person was seen on Front door"
     }
   },
   "retention": {

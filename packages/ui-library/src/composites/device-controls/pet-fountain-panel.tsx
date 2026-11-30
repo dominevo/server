@@ -46,7 +46,7 @@ const SECONDS_PER_MINUTE = 60
 const MAX_PUMP_MINUTES = 240
 
 function millilitres(litres: number | null): string {
-  return litres === null ? '—' : `${Math.round(litres * LITRES_TO_ML)} mL`
+  return litres === null ? '—' : `${Math.round(litres * LITRES_TO_ML)} mL` // i18n-ignore: unit symbol
 }
 
 function minutesOf(seconds: number | null): number | null {

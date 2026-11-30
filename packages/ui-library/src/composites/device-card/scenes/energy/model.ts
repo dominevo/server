@@ -93,10 +93,10 @@ export function energyActivityOf(flows: EnergyFlows): EnergyActivity {
 
 /** "4.2 kW" — the magnitude only; the arrow says the direction. */
 export function formatKw(watts: number, precision?: number): string {
-  return `${formatNumeric(Math.abs(watts) / 1000, precision)} kW`
+  return `${formatNumeric(Math.abs(watts) / 1000, precision)} kW` // i18n-ignore: unit symbol
 }
 
 /** "4.2 kWh" — the magnitude only. */
 export function formatKwh(kwh: number, precision?: number): string {
-  return `${formatNumeric(Math.abs(kwh), precision)} kWh`
+  return `${formatNumeric(Math.abs(kwh), precision)} kWh` // i18n-ignore: unit symbol
 }

@@ -292,7 +292,7 @@ export function GroupMemberCard({
               <Label>{t('notifierGroup.titleTemplate', 'Title template')}</Label>
               <Input
                 value={member.templates?.title ?? ''}
-                placeholder="{{title}}"
+                placeholder="{{title}}" // i18n-ignore: template placeholder syntax
                 onChange={(e) => setTemplate('title', e.target.value)}
               />
             </div>
@@ -300,7 +300,7 @@ export function GroupMemberCard({
               <Label>{t('notifierGroup.bodyTemplate', 'Body template')}</Label>
               <Input
                 value={member.templates?.body ?? ''}
-                placeholder="{{body}}"
+                placeholder="{{body}}" // i18n-ignore: template placeholder syntax
                 onChange={(e) => setTemplate('body', e.target.value)}
               />
             </div>

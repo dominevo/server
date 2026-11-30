@@ -146,7 +146,8 @@ export function CompositionBlockEditor({
     state: { kind: 'present' as const, view, composition },
     saving: update.isPending,
     save: async (next: typeof composition | null) => {
-      if (next === null) return { kind: 'refused' as const, reason: 'cannot delete here' }
+      if (next === null)
+        return { kind: 'refused' as const, reason: t('compositionEditor.cannotDeleteHere') }
       try {
         await update.mutateAsync({
           blockId: view.block.id,

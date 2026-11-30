@@ -78,7 +78,7 @@ function systemModeLabel(id: HeatPumpSystemModeId, t: UiTextFn): string {
 const degrees = (value: number | null, precision: number | undefined): string | null =>
   value === null ? null : `${formatNumeric(value, precision)}°`
 const kilowatts = (watts: number | null, precision: number | undefined): string | null =>
-  watts === null ? null : `${formatNumeric(watts / 1000, precision)} kW`
+  watts === null ? null : `${formatNumeric(watts / 1000, precision)} kW` // i18n-ignore: unit symbol
 
 /** A reading the gateway may not report: a dash, never a zero. */
 function reading(id: string, label: string, value: string | null): ColumnItem {

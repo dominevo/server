@@ -483,7 +483,7 @@ export function draftIssues(
       {
         field: 'transmitterId',
         code: 'no_emitter',
-        message: 'Pick an emitter: the remote has no default one',
+        message: 'Pick an emitter: the remote has no default one', // i18n-ignore: English fallback; the screen renders the `no_emitter` issue code through the catalog
       },
     ]
   }

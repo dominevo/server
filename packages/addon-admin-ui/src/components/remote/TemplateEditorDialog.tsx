@@ -119,6 +119,7 @@ export interface TemplateEditorState {
  * ones through `draft.tags`.
  */
 export function useTemplateEditorState(draft: TemplateDraft, saving: boolean): TemplateEditorState {
+  const { t } = useTranslation()
   const [name, setName] = useState(draft.name)
   // A rename made elsewhere (Quick edit) is followed, so a save never reverts it.
   useEffect(() => setName(draft.name), [draft.name])
@@ -135,8 +136,8 @@ export function useTemplateEditorState(draft: TemplateDraft, saving: boolean): T
   const undo = (): void => dispatch({ type: 'undo' })
   const redo = (): void => dispatch({ type: 'redo' })
   // Left to the field while one has focus (`allowInInput` off), so typing keeps its own undo.
-  useHotkey('mod+z', undo, { allowInInput: false, label: 'Undo' })
-  useHotkey('mod+shift+z', redo, { allowInInput: false, label: 'Redo' })
+  useHotkey('mod+z', undo, { allowInInput: false, label: t('remote.template.undo') })
+  useHotkey('mod+shift+z', redo, { allowInInput: false, label: t('remote.template.redo') })
   const view = templateKindView(kind)
   const clean = savablePayload(kind, payload)
   const canSave = name.trim() !== '' && clean !== null && view.isSavable(payload) && !saving

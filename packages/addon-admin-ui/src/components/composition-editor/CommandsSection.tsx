@@ -88,7 +88,7 @@ export function CommandsSection({
   ): Promise<CustomizationSaveOutcome> => {
     const feature = composition.features[featureIndex]
     if (feature === undefined || feature.kind !== 'fields') {
-      return { kind: 'refused', reason: 'the feature is gone' }
+      return { kind: 'refused', reason: t('customize.refusals.featureGone') }
     }
     const features = composition.features.map((f, i) =>
       i === featureIndex ? withRowCommand(feature, row, command) : f,

@@ -360,10 +360,10 @@ export function formatFootageDuration(durationMs: number): string {
   const totalSec = Math.max(0, Math.round(durationMs / 1000))
   if (totalSec < 60) return `${String(totalSec)} s`
   const totalMin = Math.round(totalSec / 60)
-  if (totalMin < 60) return `${String(totalMin)} min`
+  if (totalMin < 60) return `${String(totalMin)} min` // i18n-ignore: unit symbol
   const h = Math.floor(totalMin / 60)
   const m = totalMin % 60
-  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m).padStart(2, '0')} min`
+  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m).padStart(2, '0')} min` // i18n-ignore: unit symbol
 }
 
 /**

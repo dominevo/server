@@ -18,6 +18,8 @@ import {
   type TargetKind,
 } from '@dominevo/types'
 
+import i18n from '../../i18n/index'
+
 export const MEMBERS_KEY = 'members'
 
 /** Every field a member can be limited to, in the order the editor lists them. */
@@ -26,11 +28,19 @@ export const MEMBER_FIELDS: readonly NotificationField[] = NotificationFieldSche
 export const PRIORITY_LEVELS: readonly number[] = [1, 2, 3, 4, 5]
 
 /** The sample the preview line renders: what a real notification would carry. */
-export const PREVIEW_SAMPLE = {
-  title: 'Person at the front door',
-  body: 'A person was seen on Front door',
-  priority: 4,
-} as const
+export interface PreviewSample {
+  readonly title: string
+  readonly body: string
+  readonly priority: number
+}
+
+export function previewSample(): PreviewSample {
+  return {
+    title: i18n.t('notifierGroup.previewSample.title'),
+    body: i18n.t('notifierGroup.previewSample.body'),
+    priority: 4,
+  }
+}
 
 /** The members of a form's values; rows the schema cannot read are counted, never shown. */
 export function readMembers(values: Readonly<Record<string, unknown>>): {
@@ -93,7 +103,7 @@ export function previewOf(member: GroupMember): {
   readonly title: string
   readonly body: string
 } {
-  const shaped = shapeForMember(member, { ...PREVIEW_SAMPLE, format: 'text' })
+  const shaped = shapeForMember(member, { ...previewSample(), format: 'text' })
   return { title: shaped.title ?? '', body: shaped.body }
 }
 
