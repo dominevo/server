@@ -34,11 +34,21 @@
  *  - **Concurrent cold batches share ONE sweep**, under the same condition as
  *    the fleet copy: only this process writes the rows, so a reader that joins
  *    has seen no write of ours since the sweep began.
- *  - **It expires, and that window is the bound for a write made elsewhere** —
- *    a restore, or a migration plan editing rows inside the settings store's
- *    process. The addon drops the copy on `migration.applied`; that event may
- *    be lost (D8), and then a stale config is answered for at most
- *    {@link DEVICE_CONFIG_REVALIDATE_MS}.
+ *  - **It expires, and that window is the ONLY cover for a write made
+ *    elsewhere that announces nothing**: a restore of the settings database,
+ *    and a raw edit of the rows through the storage admin surface. Neither
+ *    names a device to this copy, so either is answered stale for up to
+ *    {@link DEVICE_CONFIG_REVALIDATE_MS}. A migration plan editing rows inside
+ *    the settings store's process does announce itself: the addon drops the
+ *    copy on `migration.applied`. That event may be lost (D8), and then the
+ *    window is the cover there too.
+ *  - **A delete that bypasses the wrapped view names its device.** Removing a
+ *    device, and the admin clean-up of deleted devices' data, delete every
+ *    addon's rows of that device centrally; both touch the copy.
+ *  - **What is held is the STORED blob, keychain markers included.** A secret
+ *    is resolved by `loadConfig` on each call (`device-config-secrets.ts`),
+ *    which does not read through this copy, so no plaintext is held here and
+ *    a keychain rotation needs no row write to be seen.
  *  - **What is handed out is a copy** (`structuredClone`), never the held object.
  *
  * It serves the READ projections only (`deviceConfigs` on the provider
