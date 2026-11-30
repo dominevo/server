@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An integration instance call without addonId (enable, disable, edit, delete, read) now reaches the addon that owns the instance, and says why when it cannot
+
 ## [0.1.19] - 2026-11-30
 
 ### Changed

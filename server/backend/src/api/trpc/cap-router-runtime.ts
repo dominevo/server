@@ -519,6 +519,54 @@ async function inferDeviceAdoptionCollectionAddonPin(
 const INSTANCES_CAP = 'integration-instances'
 
 /**
+ * `integration-instances` is a collection cap: without `{ addonId }` the router used to hand a
+ * scalar call to the FIRST registered provider, which refused (or worse, answered) for an
+ * instance another addon owns (planning#794). A call that names an instance resolves its owner
+ * from the id: the one holder whose `getInstance` knows it. No owner, several owners, a holder
+ * that cannot answer, and a call naming no instance (create, the create form) all REFUSE, naming
+ * why — never another provider.
+ */
+async function inferInstancesAddonPin(
+  reg: CapabilityRegistry | null,
+  methodName: string,
+  input: Record<string, unknown>,
+): Promise<string> {
+  const id = typeof input.id === 'string' && input.id.length > 0 ? input.id : undefined
+  if (id === undefined || methodName === 'createInstance') {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `integrationInstances.${methodName}: addonId required: the call names no existing instance, so no provider can be resolved.`,
+    })
+  }
+  const holders = reg?.getCollectionEntries<ResolvedProvider>(INSTANCES_CAP) ?? []
+  const owners: string[] = []
+  const unreadable: string[] = []
+  await Promise.all(
+    holders.map(async ([addonId, provider]) => {
+      const getInstance = provider['getInstance']
+      if (typeof getInstance !== 'function') return
+      try {
+        const row: unknown = await getInstance.call(provider, { id })
+        if (row !== null && row !== undefined) owners.push(addonId)
+      } catch {
+        unreadable.push(addonId)
+      }
+    }),
+  )
+  if (owners.length === 1) return owners[0]!
+  const why =
+    owners.length > 1
+      ? `instance ${id} is held by several providers (${owners.sort().join(', ')})`
+      : unreadable.length > 0
+        ? `no provider answered for instance ${id} (could not be read: ${unreadable.sort().join(', ')})`
+        : `no provider owns instance ${id}`
+  throw new TRPCError({
+    code: 'BAD_REQUEST',
+    message: `integrationInstances.${methodName}: addonId required: ${why}.`,
+  })
+}
+
+/**
  * May a NON-admin session call a `caller: 'scoped'` method on this provider? Only an
  * `integration-instances` provider that declares `describe().userScoped`: the provider is asked,
  * through the same call the Integrations page uses, so a forked addon answers like a resident one.
@@ -642,6 +690,9 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
     methodName,
     methodInput,
   ) => {
+    if (capName === INSTANCES_CAP) {
+      return inferInstancesAddonPin(reg, methodName, methodInput)
+    }
     if (capName !== 'device-adoption') return undefined
     return inferDeviceAdoptionCollectionAddonPin(methodName, methodInput, deps)
   }
