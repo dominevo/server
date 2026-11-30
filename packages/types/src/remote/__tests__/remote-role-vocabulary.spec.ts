@@ -22,6 +22,11 @@ describe('remote role vocabulary', () => {
     expect(ICONS.has(entry.icon)).toBe(true)
   })
 
+  it('reads the Italian name from the catalog, not the English', () => {
+    expect(remoteRoleLabel('power_on', 'it', lookupIt)).toBe('Accendi')
+    expect(remoteRoleLabel('power_on', 'en')).toBe('Power on')
+  })
+
   it('carries no entry for a role outside the enum', () => {
     expect(Object.keys(REMOTE_ROLE_VOCABULARY).sort()).toEqual([...REMOTE_KNOWN_ROLES].sort())
   })

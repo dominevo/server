@@ -19,6 +19,12 @@ describe('STATE_LABELS — the shared dictionary of state words (R7)', () => {
     }
   })
 
+  it('reads the Italian words from the catalog, not the English', () => {
+    expect(stateLabel('on', 'it', lookupIt)).toBe('Acceso')
+    expect(stateLabel('open', 'it', lookupIt)).toBe('Aperto')
+    expect(stateLabel('on', 'en')).toBe('On')
+  })
+
   it('the key tuple and the record list the same keys', () => {
     expect([...STATE_LABEL_KEYS].sort()).toEqual(Object.keys(STATE_LABELS).sort())
   })
