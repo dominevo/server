@@ -37,6 +37,7 @@ import {
 } from '@dominevo/develop'
 import { describeHub, findHubs } from '../discovery/hub-finder.js'
 import { pickHub } from '../discovery/hub-picker.js'
+import { loginWithApproval } from './login-approval.js'
 import { hubRequest } from '../http/hub-http.js'
 
 /**
@@ -236,13 +237,20 @@ async function revokePriorSession(
  * Complete the TOTP leg (`auth.loginVerifyTotp`) with a prompted code; a
  * passkey-only account cannot finish here and is told so.
  */
+export class PasskeyOnlyError extends Error {
+  constructor() {
+    super(
+      'This account signs in with a passkey as its second factor, which the CLI cannot present.',
+    )
+    this.name = 'PasskeyOnlyError'
+  }
+}
+
 async function completeSecondFactor(server: string, login: LoginPayload): Promise<LoginPayload> {
   const factors = login.secondFactors ?? []
   if (factors.length === 0) return login
   if (!factors.includes('totp')) {
-    throw new Error(
-      'This account signs in with a passkey as its second factor, which the CLI cannot present. Enable TOTP on the account or use the admin UI.',
-    )
+    throw new PasskeyOnlyError()
   }
   const MAX_CODE_ATTEMPTS = 3
   for (let attempt = 1; ; attempt++) {
@@ -371,7 +379,7 @@ export async function loginCommand(opts: {
       const result =
         opts.username && !username
           ? opts.username
-          : await askWithBack('Username', username || 'admin')
+          : await askWithBack('Username', username || loadSession(server)?.username || 'admin')
       if (result === BACK_SENTINEL) {
         // Back from username → server picker. Skipping if `--server`
         // was supplied (no picker to go back to).
@@ -436,13 +444,31 @@ export async function loginCommand(opts: {
       break
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
+      if (err instanceof PasskeyOnlyError) {
+        authSpinner.stop('Password accepted')
+        clack.log.info(
+          'This account uses a passkey, which the terminal cannot present: approve this login in your browser.',
+        )
+        const done = await loginWithApproval({ server })
+        clack.outro(
+          `✓ Logged in as ${done.username} → ${done.server}\n  Cached at ${done.sessionFile}`,
+        )
+        return
+      }
       authSpinner.stop(`Auth failed: ${msg}`)
       // Non-interactive mode (--password flag) or last attempt: surface error.
       if (opts.password !== undefined || attempt >= MAX_ATTEMPTS) {
         throw err
       }
       attempt++
-      password = await askPassword('Password (retry)')
+      const reason = msg.replace(/^\d+ [^:]*: /, '')
+      password = await askPassword(
+        `${reason} for ${username} — attempt ${attempt}/${MAX_ATTEMPTS}. Password (or :user to change the username)`,
+      )
+      if (password.trim() === ':user') {
+        username = await askText('Username', username)
+        password = await askPassword(`Password for ${username}`)
+      }
     }
   }
 
