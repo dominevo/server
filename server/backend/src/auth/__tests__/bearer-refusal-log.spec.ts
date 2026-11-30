@@ -58,6 +58,24 @@ describe('a refused bearer says why', () => {
     expect(JSON.stringify(warns)).not.toContain(token)
   })
 
+  it("a minted token's own verdict wins over the session verifier's audience refusal", async () => {
+    const warns: Warn[] = []
+    const verifier = createCredentialVerifier({
+      verifyJwt: () => {
+        throw new Error('A minted token is not a session credential')
+      },
+      verifyCredentialJwt: () => {
+        throw named('TokenExpiredError', 'jwt expired')
+      },
+      users: () => null,
+      internal: () => null,
+      tokenRows: () => null,
+      logger: { warn: (message, options) => warns.push({ message, meta: options?.meta ?? {} }) },
+    })
+    await verifier.verify('minted-expired-token')
+    expect(warns[0]?.meta['reason']).toBe('expired')
+  })
+
   it('logs once per token, so a client retrying cannot flood', async () => {
     const warns: Warn[] = []
     const verifier = verifierThrowing(named('TokenExpiredError', 'jwt expired'), warns)

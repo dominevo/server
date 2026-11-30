@@ -21,10 +21,12 @@ const textAnswers: string[] = []
 const passwordAnswers: string[] = []
 const approvals: { server: string }[] = []
 const loginBodies: string[] = []
+const procedures: string[] = []
 
 vi.mock('../http/hub-http.js', () => ({
   hubRequest: async (url: string, init: { body?: string }): Promise<unknown> => {
     const procedure = url.split('/trpc/')[1]?.split('?')[0]
+    procedures.push(String(procedure))
     if (procedure === 'auth.login') loginBodies.push(String(init.body ?? ''))
     const reply =
       procedure === 'auth.login'
@@ -46,6 +48,14 @@ vi.mock('../http/hub-http.js', () => ({
 vi.mock('../commands/login-approval.js', () => ({
   loginWithApproval: async (opts: { server: string }): Promise<unknown> => {
     approvals.push({ server: opts.server })
+    saveSession({
+      server: opts.server,
+      username: 'admin',
+      tokenId: '',
+      token: 'new',
+      scopes: [],
+      createdAt: 2,
+    })
     return {
       server: opts.server,
       username: 'admin',
@@ -97,6 +107,7 @@ describe('dominevo login prompts', () => {
     passwordAnswers.length = 0
     approvals.length = 0
     loginBodies.length = 0
+    procedures.length = 0
   })
   afterEach(() => {
     if (realHome === undefined) delete process.env['HOME']
@@ -142,11 +153,39 @@ describe('dominevo login prompts', () => {
     expect(retry).toContain(':user')
   })
 
-  it('`:user` at the retry prompt re-asks the username', async () => {
+  it('`:user` at the retry prompt re-asks the username and logs in as that user', async () => {
     loginReplies.push({ ok: false }, OK)
     passwordAnswers.push('wrong', ':user', 'right')
-    textAnswers.push('other')
-    await loginCommand({ server: SERVER, username: 'admin' })
-    expect(JSON.parse(loginBodies[1] ?? '{}')['0'].json.username).toBe('other')
+    textAnswers.push('admin', 'other')
+    await loginCommand({ server: SERVER })
+    const bodies: { username: string; password: string }[] = loginBodies.map(
+      (b) => JSON.parse(b)['0'].json,
+    )
+    expect(bodies).toHaveLength(2)
+    expect(bodies[0]?.username).toBe('admin')
+    expect(bodies[1]?.username).toBe('other')
+    expect(bodies[1]?.password).toBe('right')
+    expect(loginBodies.join('')).not.toContain(':user')
+  })
+
+  it('the passkey branch ends the prior session like the password path', async () => {
+    saveSession({
+      server: SERVER,
+      username: 'admin',
+      tokenId: 'rec-1',
+      token: 't',
+      scopes: [],
+      createdAt: 1,
+    })
+    loginReplies.push({
+      ok: true,
+      json: {
+        token: 'challenge',
+        user: { id: '1', username: 'admin' },
+        secondFactors: ['passkey'],
+      },
+    })
+    await loginCommand({ server: SERVER, username: 'admin', password: 'pw' })
+    expect(procedures).toContain('auth.revokeToken')
   })
 })

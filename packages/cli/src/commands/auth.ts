@@ -232,11 +232,6 @@ async function revokePriorSession(
   await performRevocation(server, prior, authJwt)
 }
 
-/**
- * A login that owes a second factor answered a challenge token, not a session.
- * Complete the TOTP leg (`auth.loginVerifyTotp`) with a prompted code; a
- * passkey-only account cannot finish here and is told so.
- */
 export class PasskeyOnlyError extends Error {
   constructor() {
     super(
@@ -246,6 +241,11 @@ export class PasskeyOnlyError extends Error {
   }
 }
 
+/**
+ * A login that owes a second factor answered a challenge token, not a session.
+ * Complete the TOTP leg (`auth.loginVerifyTotp`) with a prompted code; a
+ * passkey-only account cannot finish here and is told so.
+ */
 async function completeSecondFactor(server: string, login: LoginPayload): Promise<LoginPayload> {
   const factors = login.secondFactors ?? []
   if (factors.length === 0) return login
@@ -449,7 +449,19 @@ export async function loginCommand(opts: {
         clack.log.info(
           'This account uses a passkey, which the terminal cannot present: approve this login in your browser.',
         )
+        // The approval overwrites the cached session file, so read the prior one first.
+        const priorSession = loadSession(server)
         const done = await loginWithApproval({ server })
+        const fresh = loadSession(server)
+        if (priorSession && fresh) {
+          try {
+            await revokePriorSession(server, priorSession, fresh.token)
+          } catch (revokeErr) {
+            clack.log.warn(
+              `Failed to revoke prior session: ${revokeErr instanceof Error ? revokeErr.message : String(revokeErr)}`,
+            )
+          }
+        }
         clack.outro(
           `✓ Logged in as ${done.username} → ${done.server}\n  Cached at ${done.sessionFile}`,
         )
