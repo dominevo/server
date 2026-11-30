@@ -62,6 +62,9 @@ vi.mock('@dominevo/ui-library', async () => {
   })
   return {
     ...actual,
+    // The live-event channel is out of scope here (no SystemProvider); its own
+    // spec is use-instances-data-live.spec.tsx.
+    useEventInvalidation: () => ({ pending: false, refreshNow: vi.fn() }),
     useAddonsListCapabilityProviders: (input: { capName: string }) =>
       query(input.capName === 'integration-instances' ? h.holders : h.fn),
     // The notification targets, as the instances of `notification-output` the delete hint reads.
