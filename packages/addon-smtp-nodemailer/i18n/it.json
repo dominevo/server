@@ -15,7 +15,7 @@
   "smtpNodemailerAddon.relayForm.s_smtp-relay.fromName.label": "Nome visualizzato Da predefinito",
   "smtpNodemailerAddon.relayForm.s_smtp-relay.fromName.description": "Facoltativo. Mostrato come `\"Nome\" <indirizzo>` nell'intestazione From.",
   "mailboxSettings.s_mailbox.title": "Casella email in ingresso",
-  "mailboxSettings.s_mailbox.description": "Una casella email a cui i dispositivi (telecamere) inviano la posta di allarme. I consumer vi reclamano i destinatari; l'indirizzo che usano le telecamere è l'indirizzo interno dell'hub (Sistema → Rete).",
+  "mailboxSettings.s_mailbox.description": "Una casella di posta a cui i dispositivi (telecamere) inviano le email di allarme. Chi consuma queste email vi registra i propri destinatari; le telecamere inviano all'indirizzo interno dell'hub (Sistema → Rete).",
   "mailboxSettings.s_mailbox.port.label": "Porta SMTP",
   "mailboxSettings.s_mailbox.domain.label": "Dominio virtuale",
   "mailboxSettings.s_mailbox.domain.description": "Usato solo per costruire gli indirizzi dei destinatari; non viene mai risolto tramite DNS.",
