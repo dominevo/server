@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Generated hook for the new localNetwork.rotateLocalCa action.
 - The list of languages is read from one registry instead of being repeated; no behaviour change.
 
 ## [0.1.7] - 2026-11-30

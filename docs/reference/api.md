@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**223 capabilities · 1589 methods.**
+**223 capabilities · 1590 methods.**
 
 ## Method index
 
@@ -697,6 +697,7 @@
 | `localNetwork.resetAllowlistToBestMatch` | mutation | protected | local-network |
 | `localNetwork.getTlsStatus` | query | protected | local-network |
 | `localNetwork.regenerateCertificate` | mutation | admin | local-network |
+| `localNetwork.rotateLocalCa` | mutation | admin | local-network |
 | `localNetwork.uploadCertificate` | mutation | admin | local-network |
 | `localNetwork.downloadCa` | query | protected | local-network |
 | `localNetwork.useStoredUploadedCertificate` | mutation | admin | local-network |
@@ -3456,6 +3457,7 @@
 | resetAllowlistToBestMatch | `localNetwork.resetAllowlistToBestMatch` | mutation | protected | `void` | `{ addresses: string[] }` |
 | getTlsStatus | `localNetwork.getTlsStatus` | query | protected | `void` | `{ mode: "generated" \| "uploaded" \| "disabled"; leafFingerprintSha256: string \| null; caFingerprintSha256: string \| null; validTo: string \| null; sans: string[]; caCertPem: string \| null; reissueError: string \| null; restartRequired: boolean; caMissing: boolean; localCaConstrained: boolean \| null; caReplacedAt: string \| null; storedUpload: { leafFingerprintSha256: string; validTo: string; hasCa: boolean } \| null }` |
 | regenerateCertificate | `localNetwork.regenerateCertificate` | mutation | admin | `{ reason?: string }` | `{ mode: "generated" \| "uploaded" \| "disabled"; leafFingerprintSha256: string \| null; caFingerprintSha256: string \| null; validTo: string \| null; sans: string[]; caCertPem: string \| null; reissueError: string \| null; restartRequired: boolean; caMissing: boolean; localCaConstrained: boolean \| null; caReplacedAt: string \| null; storedUpload: { leafFingerprintSha256: string; validTo: string; hasCa: boolean } \| null }` |
+| rotateLocalCa | `localNetwork.rotateLocalCa` | mutation | admin | `{}` | `{ mode: "generated" \| "uploaded" \| "disabled"; leafFingerprintSha256: string \| null; caFingerprintSha256: string \| null; validTo: string \| null; sans: string[]; caCertPem: string \| null; reissueError: string \| null; restartRequired: boolean; caMissing: boolean; localCaConstrained: boolean \| null; caReplacedAt: string \| null; storedUpload: { leafFingerprintSha256: string; validTo: string; hasCa: boolean } \| null }` |
 | uploadCertificate | `localNetwork.uploadCertificate` | mutation | admin | `{ certPem: string; keyPem: string; caPem?: string }` | `{ mode: "generated" \| "uploaded" \| "disabled"; leafFingerprintSha256: string \| null; caFingerprintSha256: string \| null; validTo: string \| null; sans: string[]; caCertPem: string \| null; reissueError: string \| null; restartRequired: boolean; caMissing: boolean; localCaConstrained: boolean \| null; caReplacedAt: string \| null; storedUpload: { leafFingerprintSha256: string; validTo: string; hasCa: boolean } \| null }` |
 | downloadCa | `localNetwork.downloadCa` | query | protected | `void` | `{ pem: string }` |
 | useStoredUploadedCertificate | `localNetwork.useStoredUploadedCertificate` | mutation | admin | `void` | `{ mode: "generated" \| "uploaded" \| "disabled"; leafFingerprintSha256: string \| null; caFingerprintSha256: string \| null; validTo: string \| null; sans: string[]; caCertPem: string \| null; reissueError: string \| null; restartRequired: boolean; caMissing: boolean; localCaConstrained: boolean \| null; caReplacedAt: string \| null; storedUpload: { leafFingerprintSha256: string; validTo: string; hasCa: boolean } \| null }` |

@@ -110,7 +110,7 @@ const DEFAULT_COMMON_NAME = 'dominevo.local'
  * invalidate every trust an operator granted by hand — worse than the
  * bugs this rule fixes.
  *
- * **The root is rotated only for root-level reasons.** SAN drift rotates
+ * **The root is rotated only for root-level reasons, or on an explicit operator action (D1110, `rotateTlsRoot`).** SAN drift rotates
  * the leaf alone, so trust granted to `dominevo-ca.crt` survives every
  * address change the hub will ever see.
  */
@@ -200,6 +200,80 @@ export async function reissueTlsLeaf(
     reason: null,
   })
   return describe(paths, true, 'san-coverage-gap', false, previousFingerprint, null, dropped)
+}
+
+/** What an operator-triggered root rotation did. Fingerprints only - never key material. */
+export interface LocalCaRotation {
+  readonly caFingerprintSha256: string
+  /** `null` when there was no readable root to replace. */
+  readonly previousCaFingerprintSha256: string | null
+  /** Basenames, under `<dataDir>/tls`, of the kept copies of the previous root and its key. */
+  readonly keptAside: readonly string[]
+  readonly leafFingerprintSha256: string
+}
+
+/** `20261130T101500Z` - safe in a file name and sortable. */
+function compactTimestamp(at: Date): string {
+  return at
+    .toISOString()
+    .replace(/[-:]/gu, '')
+    .replace(/\.\d+Z$/u, 'Z')
+}
+
+/**
+ * Operator "Rotate local CA" (D1110): mint a NEW root named `localCaCommonName(hubName)`
+ * and issue the leaf under it. The previous root and its key are copied to
+ * `dominevo-ca.{crt,key}.pre-rotate-<ts>` first and never deleted: leaves it signed
+ * (an agent's HTTPS leaf) stay verifiable until they are renewed. The "CA replaced"
+ * marker is written so the admin UI tells the operator every device must trust the new root.
+ *
+ * The caller refuses this while an upload is served and puts the pair on the listener.
+ */
+export async function rotateTlsRoot(
+  dataDir: string,
+  options?: CertOptions,
+): Promise<LocalCaRotation> {
+  const tlsDir = join(dataDir, 'tls')
+  const paths = {
+    certPath: join(tlsDir, 'dominevo.crt'),
+    keyPath: join(tlsDir, 'dominevo.key'),
+    caCertPath: join(tlsDir, 'dominevo-ca.crt'),
+    caKeyPath: join(tlsDir, 'dominevo-ca.key'),
+  }
+  const commonName = options?.commonName ?? DEFAULT_COMMON_NAME
+  const validDays = Math.min(options?.validDays ?? MAX_LEAF_VALIDITY_DAYS, MAX_LEAF_VALIDITY_DAYS)
+  const identity = collectCertIdentity({
+    commonName,
+    extraSans: options?.extraSans ?? [],
+    ...(options?.hostFacts === undefined ? {} : { hostFacts: options.hostFacts }),
+  })
+  mkdirSync(tlsDir, { recursive: true })
+  const previousCaFingerprint = readFingerprint(paths.caCertPath)
+  const keptAside: string[] = []
+  const suffix = `.pre-rotate-${compactTimestamp(new Date())}`
+  if (existsSync(paths.caCertPath)) {
+    copyFileSync(paths.caCertPath, `${paths.caCertPath}${suffix}`)
+    keptAside.push(`dominevo-ca.crt${suffix}`)
+  }
+  if (existsSync(paths.caKeyPath)) {
+    writeOwnerOnlyFileSync(`${paths.caKeyPath}${suffix}`, readFileSync(paths.caKeyPath, 'utf-8'))
+    keptAside.push(`dominevo-ca.key${suffix}`)
+  }
+  await regenerate(paths, identity, {
+    commonName,
+    caCommonName: localCaCommonName(options?.hubName),
+    validDays,
+    newCa: true,
+    reason: null,
+  })
+  const caFingerprintSha256 = new X509Certificate(readFileSync(paths.caCertPath)).fingerprint256
+  writeCaReplacedMarker(paths, previousCaFingerprint, caFingerprintSha256)
+  return {
+    caFingerprintSha256,
+    previousCaFingerprintSha256: previousCaFingerprint,
+    keptAside,
+    leafFingerprintSha256: new X509Certificate(readFileSync(paths.certPath)).fingerprint256,
+  }
 }
 
 /**
@@ -361,13 +435,24 @@ function archivePreviousCa(paths: CertPaths, replacement: CaSigner): void {
   if (existsSync(paths.caKeyPath)) {
     copyFileSync(paths.caKeyPath, previousKey)
   }
-  const previousFingerprint = readFingerprint(paths.caCertPath)
+  writeCaReplacedMarker(
+    paths,
+    readFingerprint(paths.caCertPath),
+    new X509Certificate(replacement.certPem).fingerprint256,
+  )
+}
+
+function writeCaReplacedMarker(
+  paths: CertPaths,
+  previousFingerprintSha256: string | null,
+  fingerprintSha256: string,
+): void {
   writeOwnerOnlyFileSync(
     join(dirname(paths.caCertPath), 'ca-replaced.json'),
     `${JSON.stringify({
       replacedAt: new Date().toISOString(),
-      previousFingerprintSha256: previousFingerprint,
-      fingerprintSha256: new X509Certificate(replacement.certPem).fingerprint256,
+      previousFingerprintSha256,
+      fingerprintSha256,
     })}\n`,
   )
 }

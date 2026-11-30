@@ -64,6 +64,7 @@ import {
   readTlsMode,
   regenerateCertificate,
   revertToGeneratedCertificate,
+  rotateLocalCa,
   servedHttpsLeafFingerprint,
   storeUploadedCertificate,
   useStoredUploadedCertificate,
@@ -750,6 +751,23 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         this.putCertificateOnListener('regenerate')
         return this.snapshotTls()
       },
+      rotateLocalCa: async (_input) => {
+        const extraSans = [...readExtraSans(this.tlsDataDir())]
+        const rotation = await rotateLocalCa(this.tlsDataDir(), {
+          extraSans,
+          ...(await this.caHubName()),
+        })
+        this.ctx.logger.warn('local-network: local CA rotated on operator request', {
+          meta: {
+            previousCaFingerprintSha256: rotation.previousCaFingerprintSha256,
+            caFingerprintSha256: rotation.caFingerprintSha256,
+            leafFingerprintSha256: rotation.leafFingerprintSha256,
+            keptAside: rotation.keptAside,
+          },
+        })
+        this.putCertificateOnListener('rotate-ca')
+        return this.snapshotTls()
+      },
       uploadCertificate: async ({ certPem, keyPem, caPem }) => {
         await storeUploadedCertificate(this.tlsDataDir(), { certPem, keyPem, caPem })
         this.putCertificateOnListener('upload')
@@ -1184,7 +1202,9 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
    * `restartRequired` from the served-vs-disk fingerprints — but it is logged:
    * a certificate change that did not reach the listener must say so.
    */
-  private putCertificateOnListener(action: 'regenerate' | 'upload' | 'revert' | 'hostname'): void {
+  private putCertificateOnListener(
+    action: 'regenerate' | 'rotate-ca' | 'upload' | 'revert' | 'hostname',
+  ): void {
     const outcome = applyCertificateToListener(this.tlsDataDir())
     if (outcome.kind === 'reloaded') {
       this.ctx.logger.info('local-network: HTTPS listener now serves the new certificate', {

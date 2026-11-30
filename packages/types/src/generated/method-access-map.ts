@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1589 method paths across 223 capabilities.
+ * Coverage: 1590 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -705,6 +705,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'localNetwork.removeCustomAddress': { capName: "local-network", capScope: "system", addonId: null, access: "delete", role: "admin" } as const,
   'localNetwork.resetAllowlistToBestMatch': { capName: "local-network", capScope: "system", addonId: null, access: "delete", role: "admin" } as const,
   'localNetwork.revertToGeneratedCertificate': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'localNetwork.rotateLocalCa': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.scanNetwork': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setAddressRole': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setAllowedAddresses': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,

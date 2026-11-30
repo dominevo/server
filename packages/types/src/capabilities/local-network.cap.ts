@@ -618,6 +618,16 @@ export const localNetworkCapability = {
     }),
 
     /**
+     * Replace the local ROOT on the operator's request (D1110): a new root named after the
+     * hub, the leaf reissued under it and served at once, the old root kept aside. Every
+     * device that trusted the old root must trust the new one. Refused in uploaded mode.
+     */
+    rotateLocalCa: method(z.object({}), TlsStatusSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+
+    /**
      * Replace the served material with operator-supplied PEMs. A certificate that does not lead
      * to a public CA must come with its CA certificate, validated and kept for Download CA (D873).
      */

@@ -198,7 +198,7 @@ Singleton or collection providers, addressed without a device.
 | `llm` | 16 | — | — | — | — | `ai` |
 | `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
-| `local-network` | 24 | — | — | — | — | `local-network` |
+| `local-network` | 25 | — | — | — | — | `local-network` |
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |

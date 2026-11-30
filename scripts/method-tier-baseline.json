@@ -625,6 +625,7 @@
   "localNetwork.removeCustomAddress": "admin",
   "localNetwork.resetAllowlistToBestMatch": "protected",
   "localNetwork.revertToGeneratedCertificate": "admin",
+  "localNetwork.rotateLocalCa": "admin",
   "localNetwork.scanNetwork": "admin",
   "localNetwork.setAddressRole": "admin",
   "localNetwork.setAllowedAddresses": "protected",

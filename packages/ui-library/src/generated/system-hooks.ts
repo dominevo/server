@@ -1868,6 +1868,9 @@ export const useLocalNetworkGetTlsStatus: typeof trpc.localNetwork.getTlsStatus.
 /** Generated alias around `trpc.localNetwork.regenerateCertificate.useMutation`. */
 export const useLocalNetworkRegenerateCertificate: typeof trpc.localNetwork.regenerateCertificate.useMutation = /*#__PURE__*/ alias(() => trpc.localNetwork.regenerateCertificate.useMutation)
 
+/** Generated alias around `trpc.localNetwork.rotateLocalCa.useMutation`. */
+export const useLocalNetworkRotateLocalCa: typeof trpc.localNetwork.rotateLocalCa.useMutation = /*#__PURE__*/ alias(() => trpc.localNetwork.rotateLocalCa.useMutation)
+
 /** Generated alias around `trpc.localNetwork.uploadCertificate.useMutation`. */
 export const useLocalNetworkUploadCertificate: typeof trpc.localNetwork.uploadCertificate.useMutation = /*#__PURE__*/ alias(() => trpc.localNetwork.uploadCertificate.useMutation)
 

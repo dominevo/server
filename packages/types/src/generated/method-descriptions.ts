@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1578 of 1589 methods.
+ * Coverage: 1579 of 1590 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -681,6 +681,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "localNetwork.removeCustomAddress": "Remove a custom address. Its role flags go with it (those roles turn automatic).",
   "localNetwork.resetAllowlistToBestMatch": "Re-run the boot heuristic over the current interface snapshot and atomically replace the allowlist with the result. Useful after a major network change (new dock, new VPN, IP rebound) when the operator wants to wipe their manual edits and start over from the auto-detected best matches.",
   "localNetwork.revertToGeneratedCertificate": "Return to the generated local CA. The uploaded certificate stays stored (D873).",
+  "localNetwork.rotateLocalCa": "Replace the local ROOT on the operator's request (D1110): a new root named after the hub, the leaf reissued under it and served at once, the old root kept aside. Every device that trusted the old root must trust the new one. Refused in uploaded mode.",
   "localNetwork.scanNetwork": "The LAN discovery engine. Every provider that declared discovery modes (device-provider.getDiscoveryModes) is scanned in ONE pass: a single mDNS browse for the union of service types, one WS-Discovery probe, one SSDP search per target and one sweep that visits each host once and runs every http-probe of every provider. Subnets scanned = the hub's own non-internal IPv4 /24s ∪ the saved list (getScanSubnets) ∪ subnets. A bad CIDR, or more than 4096 hosts in total, refuses the scan.",
   "localNetwork.setAddressRole": "Flag (enabled: true) or unflag an address for a role. For a single-valued role, flagging moves the flag off every other address. baseUrl: null returns the role to automatic. The address must be a row of the table (detected, custom, or the app link for notificationTaps); publicEndpoint on a plain-http address is refused unless acceptInsecureHttp, and never takes the app link.",
   "localNetwork.setAllowedAddresses": "Replace the allowlist atomically. Persisted via the addon store (kernel-managed) so it survives restarts. Pass [] to revert to auto mode.",

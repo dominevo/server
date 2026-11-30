@@ -7942,6 +7942,15 @@ export function createCapRouter_localNetwork(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.regenerateCertificate(methodInput as any)
       }),
+    rotateLocalCa: adminProcedure
+      .input(localNetworkCapability.methods.rotateLocalCa.input.loose())
+      .output(localNetworkCapability.methods.rotateLocalCa.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('local-network', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.rotateLocalCa(methodInput as any)
+      }),
     uploadCertificate: adminProcedure
       .input(localNetworkCapability.methods.uploadCertificate.input.loose())
       .output(localNetworkCapability.methods.uploadCertificate.output)

@@ -4,7 +4,14 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { userError } from '@dominevo/types'
 import { writeOwnerOnlyFileSync } from '@dominevo/types/node'
-import { type CertOptions, ensureTlsCert, loadTlsCert, reissueTlsLeaf } from './cert-manager.js'
+import {
+  type CertOptions,
+  ensureTlsCert,
+  type LocalCaRotation,
+  loadTlsCert,
+  reissueTlsLeaf,
+  rotateTlsRoot,
+} from './cert-manager.js'
 import { type HttpsReloadOutcome, reloadHttpsListener } from './https-listener.js'
 import {
   readTlsMode,
@@ -97,6 +104,23 @@ export async function regenerateCertificate(dataDir: string, options: CertOption
     throw new Error('Cannot regenerate an uploaded certificate — revert to generated first.')
   }
   await reissueTlsLeaf(dataDir, options)
+}
+
+/**
+ * Replace the local ROOT on the operator's explicit request (D1110): a new root, a leaf
+ * under it, the old root kept aside. Refused while an upload is served - the upload is not
+ * ours to re-sign, and its CA is not this one.
+ */
+export async function rotateLocalCa(
+  dataDir: string,
+  options: CertOptions,
+): Promise<LocalCaRotation> {
+  if (readTlsMode(dataDir) === 'uploaded') {
+    throw new Error(
+      'Cannot rotate the local CA while an uploaded certificate is served — revert to generated first.',
+    )
+  }
+  return rotateTlsRoot(dataDir, options)
 }
 
 /**
