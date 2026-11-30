@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-11-30
+
 ### Changed
 
 - Identity -> Certificates has a Rotate local CA button: it mints a new root named after the hub and serves a leaf under it at once; devices must trust the new CA (the old one is kept aside on the hub).

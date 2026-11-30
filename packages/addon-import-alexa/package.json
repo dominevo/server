@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-import-alexa",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Alexa device-import provider for Dominevo — imports the smart-home devices in a user's Alexa account via the unofficial alexa-remote2 cookie/token client (the inverse of the Alexa exporter)",
   "keywords": [
     "dominevo",
@@ -72,7 +72,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.1"
+      "server": ">=0.1.21"
     }
   },
   "files": [

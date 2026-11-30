@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-30
+
 ### Changed
 
 - The list of languages is read from one registry instead of being repeated; no behaviour change.
