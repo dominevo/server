@@ -83,6 +83,7 @@
       "import": "./dist/catalogs/index.mjs",
       "require": "./dist/catalogs/index.js"
     },
+    "./i18n/*": "./i18n/*",
     "./package.json": "./package.json"
   },
   "dominevo": {
@@ -92,6 +93,7 @@
   },
   "files": [
     "dist",
+    "i18n",
     "README.md",
     "CHANGELOG.md"
   ],

@@ -5,6 +5,7 @@
  */
 import ts from 'typescript'
 import { z } from 'zod'
+import { sourceHash } from '../../../packages/types/src/i18n/source-hash.ts'
 
 const FlatCatalogSchema = z.record(z.string().min(1), z.string())
 
@@ -27,6 +28,12 @@ export interface CatalogPackage {
    * manifest (the key is derived, never written in source), so they are used.
    */
   readonly addonIds?: readonly string[]
+  /**
+   * A framework namespace (`caps`, `vocab`; D1112) also records, per translated
+   * language, the hash of the English each key was translated from
+   * (`<dir>/sources/<lang>.json`). Absent for every other namespace.
+   */
+  readonly sources?: ReadonlyMap<string, unknown>
 }
 
 export interface CatalogSource {
@@ -47,6 +54,9 @@ export type CatalogProblemKind =
   | 'not-published'
   | 'namespace-collision'
   | 'reserved-namespace'
+  | 'missing-source'
+  | 'stale-source'
+  | 'orphan-source'
 
 export interface CatalogProblem {
   readonly kind: CatalogProblemKind
@@ -151,6 +161,53 @@ function checkParity(
     }
     for (const key of Object.keys(other)) {
       if (en[key] === undefined) problems.push({ kind: 'extra-key', where, detail: key })
+    }
+  }
+}
+
+/**
+ * A framework namespace's translations are fresh (D1112): every translated key
+ * records the hash of the English it was made from, that hash is the hash of the
+ * English now, and no sources entry outlives its key. A key the English file
+ * lost is already `extra-key`; a missing key is already `missing-key`.
+ */
+function checkSources(
+  { pkg, catalogs }: ParsedPackage,
+  locales: readonly string[],
+  problems: CatalogProblem[],
+): void {
+  if (pkg.sources === undefined) return
+  const [base, ...others] = locales
+  const en = base === undefined ? undefined : catalogs.get(base)
+  if (en === undefined) return
+  for (const lang of others) {
+    const where = `${pkg.dir}/sources/${lang}.json`
+    const raw = pkg.sources.get(lang)
+    const parsed = raw === undefined ? undefined : FlatCatalogSchema.safeParse(raw)
+    if (parsed !== undefined && !parsed.success) {
+      problems.push({
+        kind: 'not-flat',
+        where,
+        detail: 'a sources file is a flat map of key to hash',
+      })
+      continue
+    }
+    const recorded: FlatCatalog = parsed?.data ?? {}
+    const translated = catalogs.get(lang) ?? {}
+    for (const key of Object.keys(translated)) {
+      const english = en[key]
+      if (english === undefined) continue // `extra-key` already names it
+      const hash = recorded[key]
+      if (hash === undefined) {
+        problems.push({ kind: 'missing-source', where, detail: key })
+      } else if (hash !== sourceHash(english)) {
+        problems.push({ kind: 'stale-source', where, detail: key })
+      }
+    }
+    for (const key of Object.keys(recorded)) {
+      if (translated[key] === undefined && en[key] === undefined) {
+        problems.push({ kind: 'orphan-source', where, detail: key })
+      }
     }
   }
 }
@@ -301,6 +358,7 @@ export function checkCatalogs(input: CatalogCheckInput): readonly CatalogProblem
   const parsed = parsePackages(input.packages, problems)
   checkNamespaces(input, problems)
   for (const p of parsed) checkParity(p, input.locales, problems)
+  for (const p of parsed) checkSources(p, input.locales, problems)
   checkReferences(input, parsed, problems)
   checkTexts(input, parsed, problems)
   return problems
@@ -322,6 +380,8 @@ export function findUnusedKeys(input: CatalogCheckInput): readonly UnusedKey[] {
   const corpus = input.sources.map((s) => s.source).join('\n')
   const unused: UnusedKey[] = []
   for (const pkg of input.packages) {
+    // A framework key is named by the generated vocabulary, not by a source scan.
+    if (pkg.sources !== undefined) continue
     const parsed = FlatCatalogSchema.safeParse(pkg.files.get(base))
     if (!parsed.success) continue
     const manifestKeys = new Set(

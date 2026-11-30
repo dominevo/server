@@ -237,6 +237,8 @@ export default defineConfig(({ command }) => ({
       // shared module from CJS. Pure-ESM source resolves cleanly.
       // `/client` first: the alias table matches by prefix, so the bare key
       // below would turn `@dominevo/types/client` into `index.ts/client`.
+      // The framework catalogs (D1112) are files of the types package, not source modules.
+      '@dominevo/types/i18n': path.resolve(__dirname, '../types/i18n'),
       '@dominevo/types/client': path.resolve(__dirname, '../types/src/client.ts'),
       '@dominevo/types/device-template-catalogue': path.resolve(
         __dirname,

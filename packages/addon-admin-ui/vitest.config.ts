@@ -21,6 +21,10 @@ export default defineConfig({
         replacement: path.join(repoRoot, 'packages/types/src/device-template-catalogue.ts'),
       },
       {
+        find: /^@dominevo\/types\/i18n\//,
+        replacement: path.join(repoRoot, 'packages/types/i18n/'),
+      },
+      {
         find: '@dominevo/types/client',
         replacement: path.join(repoRoot, 'packages/types/dist/client.mjs'),
       },

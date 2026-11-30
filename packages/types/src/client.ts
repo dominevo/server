@@ -159,6 +159,10 @@ export type { ContainerPrimaryChildPreference } from './index.js'
 export type { PaletteReady, PaletteResult, PaletteEntryId, PalettePresetId } from './index.js'
 export type { RemoteRoleVocabEntry, VocabLocale } from './index.js'
 export type { DeviceIconKey } from './index.js'
+// Vocabulary phrases (D1112) — pure, no node:fs.
+export type { Phrase } from './i18n/phrase.js'
+export { englishLookup, phraseText } from './i18n/phrase.js'
+export { sourceHash } from './i18n/source-hash.js'
 export { parseAppBridgeMessage, AppBridgeMessageSchema } from './app-bridge.js'
 export type { AppBridgeMessage, AppToShellMessage, ShellToAppMessage } from './app-bridge.js'
 export {

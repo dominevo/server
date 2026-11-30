@@ -17,3 +17,9 @@ export {
   renderMarkup,
   useAddonT,
 } from './use-addon-t'
+export {
+  frameworkCatalogSnapshot,
+  frameworkLookupFor,
+  registerFrameworkCatalog,
+  useCatalogLookup,
+} from './framework-catalogs'

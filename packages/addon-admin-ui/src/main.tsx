@@ -35,6 +35,7 @@ import { routerBasename } from './lib/mount'
 import { mountSsoComplete } from './pages/SsoComplete'
 import './index.css'
 import './i18n'
+import { bootFrameworkCatalogs } from './i18n/framework-catalogs'
 
 const root = createRoot(document.getElementById('root')!)
 // A popup SSO return (D791) never boots the app: the completion page reads its
@@ -42,9 +43,13 @@ const root = createRoot(document.getElementById('root')!)
 if (isSsoCompletePath(window.location.pathname, routerBasename())) {
   mountSsoComplete(root)
 } else {
-  root.render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
+  // The framework catalogs of the active language arrive before the first paint
+  // (D1112), so a phrase never flashes in English.
+  void bootFrameworkCatalogs().then(() => {
+    root.render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+  })
 }

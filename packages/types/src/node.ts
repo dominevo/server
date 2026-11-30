@@ -12,6 +12,17 @@ export {
   getPlatformInfo,
 } from './deps/binary-downloader.js'
 export { ensureFfmpeg } from './deps/ffmpeg-downloader.js'
+// The framework catalogs (`caps`, `vocab`; D1112) as files of this package, hash-filtered.
+// Node-only (`node:fs`). Phrases themselves are on the root and client entries.
+export type { LoadedFrameworkCatalog } from './i18n/framework-catalogs-node.js'
+export {
+  frameworkCatalogDir,
+  frameworkCatalogLookup,
+  loadFrameworkCatalog,
+} from './i18n/framework-catalogs-node.js'
+export type { Phrase } from './i18n/phrase.js'
+export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
+export { sourceHash } from './i18n/source-hash.js'
 // The one place a secret-bearing file is restricted to its owner on every OS:
 // chmod 0600 on POSIX, an owner+SYSTEM icacls ACL on Windows.
 export type { OwnerOnlyDeps } from './util/owner-only-file.js'

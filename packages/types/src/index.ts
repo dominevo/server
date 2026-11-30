@@ -2598,6 +2598,16 @@ export {
   localizeConfigTree,
   splitTranslationRef,
 } from './i18n/translation.js'
+// Vocabulary phrases (D1112): a catalog key beside its English text.
+export type { Phrase, FrameworkCatalogNamespace } from './i18n/phrase.js'
+export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
+export { sourceHash } from './i18n/source-hash.js'
+export type {
+  DroppedReason,
+  DroppedTranslation,
+  FreshTranslations,
+} from './i18n/catalog-freshness.js'
+export { freshTranslations } from './i18n/catalog-freshness.js'
 export type { Locale, LocaleDescriptor, TextDirection } from './i18n/locales.js'
 export {
   DEFAULT_LOCALE,

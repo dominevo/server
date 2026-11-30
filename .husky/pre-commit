@@ -193,10 +193,11 @@ if git diff --cached -G"['\"](en|it)['\"]|\b(en|it)\??: *string" --name-only |
   grep -qE '^(packages|server|scripts)/.*\.(tsx?|mts)$'; then
   npx tsx scripts/check-locale-registry.ts || exit 1
 fi
+# (Framework namespaces keep `i18n/<ns>/<lang>.json` and `i18n/<ns>/sources/<lang>.json`, D1112.)
 # The catalogs are whole: every language has every key with the same
 # placeholders, and every key or error code a source names exists. Runs when a
 # catalog is staged, or a staged line names a catalog key or a coded error.
-if git diff --cached --name-only | grep -qE '(^|/)i18n/[A-Za-z-]+\.json$' ||
+if git diff --cached --name-only | grep -qE '(^|/)i18n/([A-Za-z-]+/)?(sources/)?[A-Za-z-]+\.json$' ||
   git diff --cached -G'(label|description|title|content)Key:|[uU]serError\(' --name-only |
   grep -qE '^(packages|server)/.*\.tsx?$'; then
   npx tsx scripts/check-catalogs.ts || exit 1
@@ -212,7 +213,7 @@ fi
 # `docs/reference/i18n.md` is derived from the catalogs, the locale registry
 # and the baselines above; regenerate it when one of them is staged.
 if git diff --cached --name-only |
-  grep -qE '(^|/)i18n/[A-Za-z-]+\.json$|^scripts/i18n/baselines/.*\.json$|^packages/types/src/i18n/locales\.ts$'; then
+  grep -qE '(^|/)i18n/([A-Za-z-]+/)?(sources/)?[A-Za-z-]+\.json$|^scripts/i18n/baselines/.*\.json$|^packages/types/src/i18n/locales\.ts$'; then
   npx tsx scripts/docs-generate.ts --only i18n.md || exit 1
   git add docs/reference/i18n.md
 fi

@@ -22,7 +22,12 @@
  *  - a `userError` / `trpcUserError` code the `server` catalog does not have;
  *  - two packages deriving the same namespace, or a package taking a
  *    namespace reserved for the framework;
- *  - a catalog directory the package's `files` does not publish.
+ *  - a catalog directory the package's `files` does not publish;
+ *  - in `caps` and `vocab` (owner `packages/types`, one directory each, D1112): a
+ *    translation with no entry in `sources/<lang>.json`, an entry whose hash is not
+ *    the hash of the English now (stale), and an entry with neither a translation
+ *    nor an English text (orphan). Key parity is strict for Italian like any other.
+ *    These keys are named by the generated vocabulary, so they are not "unused".
  *
  * Pinned, shrink-only (`scripts/i18n/baselines/check-catalogs.json`, per
  * namespace): a key no source file names. A key assembled at runtime looks
@@ -53,12 +58,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const SERVER_NAMESPACE = 'server'
 const SERVER_PACKAGE = 'packages/system'
+/** Holds the two framework namespaces, one subdirectory each (D1112). */
+const FRAMEWORK_PACKAGE = 'packages/types'
+const FRAMEWORK_NAMESPACES: readonly string[] = ['caps', 'vocab']
 
 /** Namespaces only the framework may hold (D1111), with the package that holds one today. */
 const RESERVED: ReadonlyMap<string, string | null> = new Map([
   [SERVER_NAMESPACE, SERVER_PACKAGE],
-  ['caps', null],
-  ['vocab', null],
+  ['caps', FRAMEWORK_PACKAGE],
+  ['vocab', FRAMEWORK_PACKAGE],
   ['ui', null],
   ['notifications', null],
   ['viewer', null],
@@ -97,6 +105,12 @@ function readLanguageFiles(dir: string): ReadonlyMap<string, unknown> {
   return files
 }
 
+/** `<dir>/sources/<lang>.json`: the hash of the English a translation was made from. */
+function readSourceFiles(dir: string): ReadonlyMap<string, unknown> {
+  const sourcesDir = path.join(dir, 'sources')
+  return fs.existsSync(sourcesDir) ? readLanguageFiles(sourcesDir) : new Map<string, unknown>()
+}
+
 function isPublished(files: readonly string[] | undefined, catalogDir: string): boolean {
   if (files === undefined) return true
   return files.some((entry) => {
@@ -126,6 +140,21 @@ export function loadCatalogPackages(root: string): readonly CatalogPackage[] {
     const manifest = ManifestSchema.parse(
       JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')),
     )
+    if (`packages/${name}` === FRAMEWORK_PACKAGE) {
+      for (const namespace of FRAMEWORK_NAMESPACES) {
+        const nsDir = path.join(dir, namespace)
+        if (!fs.existsSync(nsDir)) continue
+        out.push({
+          pkg: FRAMEWORK_PACKAGE,
+          namespace,
+          dir: `${FRAMEWORK_PACKAGE}/i18n/${namespace}`,
+          published: isPublished(manifest.files, 'i18n'),
+          files: readLanguageFiles(nsDir),
+          sources: readSourceFiles(nsDir),
+        })
+      }
+      continue
+    }
     out.push({
       pkg: `packages/${name}`,
       namespace: namespaceOf(manifest.name),

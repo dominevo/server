@@ -20,6 +20,11 @@ import {
   type CatalogLookup,
   type TranslationParams,
 } from '@dominevo/types'
+import {
+  FRAMEWORK_CATALOG_NAMESPACES,
+  frameworkCatalogDir,
+  loadFrameworkCatalog,
+} from '@dominevo/types/node'
 import serverEn from './en.json'
 import serverIt from './it.json'
 
@@ -118,11 +123,45 @@ export class CatalogRegistry {
 
 let shared: CatalogRegistry | null = null
 
-/** A fresh registry holding the core `server` namespace (specs build their own). */
-export function createCoreCatalogRegistry(warn?: CatalogWarn): CatalogRegistry {
+/**
+ * Registers `caps` and `vocab` from the types package directory (D1112). A
+ * translation whose recorded source hash is not the hash of the English text
+ * is dropped, with a warning: English is served instead of a stale text.
+ */
+function registerFrameworkCatalogs(
+  registry: CatalogRegistry,
+  warn: CatalogWarn,
+  dir: string | null,
+): void {
+  if (dir === null) {
+    warn('i18n framework catalogs not found: @dominevo/types/i18n is missing on disk')
+    return
+  }
+  for (const ns of FRAMEWORK_CATALOG_NAMESPACES) {
+    for (const lang of CATALOG_LANGS) {
+      const { texts, dropped } = loadFrameworkCatalog(ns, lang, dir)
+      registry.set(ns, lang, texts, `${ns}/${lang}`)
+      if (dropped.length > 0) {
+        const keys = dropped.map((d) => `${d.key} (${d.reason})`).join(', ')
+        warn(`i18n ${ns}/${lang}: ${dropped.length} translation(s) dropped, not fresh: ${keys}`)
+      }
+    }
+  }
+}
+
+/**
+ * A fresh registry holding the core `server` namespace and the framework
+ * `caps` / `vocab` namespaces (specs build their own; `frameworkDir` is the
+ * spec seam for the types package's `i18n/` directory).
+ */
+export function createCoreCatalogRegistry(
+  warn: CatalogWarn = () => undefined,
+  frameworkDir: string | null = frameworkCatalogDir(),
+): CatalogRegistry {
   const registry = new CatalogRegistry(warn)
   registry.set(SERVER_NAMESPACE, 'en', serverEn, 'server/en.json')
   registry.set(SERVER_NAMESPACE, 'it', serverIt, 'server/it.json')
+  registerFrameworkCatalogs(registry, warn, frameworkDir)
   return registry
 }
 

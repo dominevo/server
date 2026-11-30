@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { sourceHash } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   catalogNamespaceOf,
@@ -69,6 +70,55 @@ describe('catalogNamespaceOf', () => {
   it('names a package by its short name', () => {
     expect(catalogNamespaceOf('@dominevo/addon-provider-reolink')).toBe('provider-reolink')
     expect(catalogNamespaceOf('@dominevo/server')).toBe('server')
+  })
+})
+
+describe('core framework catalogs (caps, vocab)', () => {
+  const EN = { 'switch.on': 'Turn on', 'switch.off': 'Turn off', 'dim.label': 'Dim' }
+
+  function frameworkDir(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'framework-i18n-'))
+    dirs.push(dir)
+    const write = (rel: string, body: unknown): void => {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+      fs.writeFileSync(path.join(dir, rel), JSON.stringify(body))
+    }
+    write('caps/en.json', EN)
+    write('caps/it.json', {
+      'switch.on': 'Accendi',
+      'switch.off': 'Spegni',
+      'dim.label': 'Attenua',
+    })
+    write('caps/sources/it.json', {
+      'switch.on': sourceHash('Turn on'),
+      'switch.off': sourceHash('Switch off'),
+    })
+    write('vocab/en.json', { 'state.on': 'On' })
+    write('vocab/it.json', { 'state.on': 'Acceso' })
+    write('vocab/sources/it.json', { 'state.on': sourceHash('On') })
+    return dir
+  }
+
+  it('registers both namespaces from the types package directory', () => {
+    const reg = createCoreCatalogRegistry(undefined, frameworkDir())
+    expect(reg.lookup('it', 'caps', 'switch.on')).toBe('Accendi')
+    expect(reg.lookup('it', 'vocab', 'state.on')).toBe('Acceso')
+  })
+
+  it('does not serve a stale translation, nor one with no source entry: English is served', () => {
+    const warnings: string[] = []
+    const reg = createCoreCatalogRegistry((m) => warnings.push(m), frameworkDir())
+    expect(reg.lookup('it', 'caps', 'switch.off')).toBeUndefined()
+    expect(reg.lookup('it', 'caps', 'dim.label')).toBeUndefined()
+    expect(reg.t('it', 'caps', 'switch.off', undefined, 'Turn off')).toBe('Turn off')
+    expect(warnings.join('\n')).toContain('caps/it')
+    expect(warnings.join('\n')).toContain('2 translation(s) dropped')
+  })
+
+  it('the shipped (empty) catalogs register without a warning', () => {
+    const warnings: string[] = []
+    createCoreCatalogRegistry((m) => warnings.push(m))
+    expect(warnings).toEqual([])
   })
 })
 

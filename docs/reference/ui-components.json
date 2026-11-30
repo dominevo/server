@@ -9944,6 +9944,20 @@
       "summary": "Classes for the box drawn behind a group; `none`, `divider` and unknown frames draw no box."
     },
     {
+      "name": "frameworkCatalogSnapshot",
+      "kind": "function",
+      "area": "i18n",
+      "file": "packages/ui-library/src/i18n/framework-catalogs.ts",
+      "summary": "Changes whenever a rendered phrase could differ (new catalog, new language)."
+    },
+    {
+      "name": "frameworkLookupFor",
+      "kind": "function",
+      "area": "i18n",
+      "file": "packages/ui-library/src/i18n/framework-catalogs.ts",
+      "summary": "A lookup over what is registered for `lang`, read at call time."
+    },
+    {
       "name": "freezeVerdict",
       "kind": "function",
       "area": "composites",
@@ -16261,6 +16275,13 @@
       "summary": "Install (or replace) one language of one namespace. Subscribers re-render."
     },
     {
+      "name": "registerFrameworkCatalog",
+      "kind": "function",
+      "area": "i18n",
+      "file": "packages/ui-library/src/i18n/framework-catalogs.ts",
+      "summary": "Install (or replace) one namespace of one language. Subscribers re-render."
+    },
+    {
       "name": "REMOTE_LAYOUT_PRESETS",
       "kind": "constant",
       "area": "composites",
@@ -21758,6 +21779,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/shell/gating.tsx",
       "summary": "Why a card cannot be commanded, decided ONCE by the shell (offline, or the viewer has no permission) and read by every part that actuates. A scene never re-implements the rule: it draws parts, and the parts ask here."
+    },
+    {
+      "name": "useCatalogLookup",
+      "kind": "hook",
+      "area": "i18n",
+      "file": "packages/ui-library/src/i18n/framework-catalogs.ts",
+      "summary": "The lookup for the language the page shows. A new function whenever the language or a catalog changes, so a memo that depends on it recomputes."
     },
     {
       "name": "useClassPainter",

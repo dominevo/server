@@ -4,6 +4,7 @@
  */
 import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { sourceHash } from '../../packages/types/src/i18n/source-hash.ts'
 import { loadCatalogCheckInput } from '../check-catalogs.ts'
 import {
   checkCatalogs,
@@ -202,6 +203,105 @@ describe('check-catalogs', () => {
     expect(findUnusedKeys({ ...input(), packages: [withManifest, SERVER] })).toEqual([
       { namespace: 'demo', key: 'manifest.other.name' },
     ])
+  })
+
+  describe('framework namespaces carry the hash of the English each translation was made from (D1112)', () => {
+    const FRAMEWORK_EN = { 'switch.on': 'Turn on', 'switch.off': 'Turn off' }
+    const FRAMEWORK_IT = { 'switch.on': 'Accendi', 'switch.off': 'Spegni' }
+    const FRESH = { 'switch.on': sourceHash('Turn on'), 'switch.off': sourceHash('Turn off') }
+
+    function caps(
+      en: unknown,
+      it_: unknown,
+      sources: unknown,
+      over: Partial<CatalogPackage> = {},
+    ): Partial<CatalogCheckInput> {
+      return {
+        sources: [],
+        packages: [
+          SERVER,
+          {
+            pkg: 'packages/types',
+            namespace: 'caps',
+            dir: 'packages/types/i18n/caps',
+            published: true,
+            files: new Map<string, unknown>([
+              ['en', en],
+              ['it', it_],
+            ]),
+            sources: new Map<string, unknown>([['it', sources]]),
+            ...over,
+          },
+        ],
+        reservedNamespaces: new Map<string, string | null>([
+          ['server', 'packages/system'],
+          ['caps', 'packages/types'],
+        ]),
+      }
+    }
+
+    it('passes a whole, fresh catalog held by packages/types', () => {
+      expect(kinds(caps(FRAMEWORK_EN, FRAMEWORK_IT, FRESH))).toEqual([])
+    })
+
+    it('refuses a translation with no sources entry', () => {
+      expect(
+        kinds(caps(FRAMEWORK_EN, FRAMEWORK_IT, { 'switch.on': sourceHash('Turn on') })),
+      ).toEqual(['missing-source:switch.off'])
+    })
+
+    it('refuses a stale hash: the English changed after the translation', () => {
+      expect(
+        kinds(caps({ ...FRAMEWORK_EN, 'switch.on': 'Switch on' }, FRAMEWORK_IT, FRESH)),
+      ).toEqual(['stale-source:switch.on'])
+    })
+
+    it('refuses an orphan translation key the English file no longer has', () => {
+      expect(
+        kinds(
+          caps(
+            FRAMEWORK_EN,
+            { ...FRAMEWORK_IT, 'gone.label': 'Via' },
+            {
+              ...FRESH,
+              'gone.label': sourceHash('Gone'),
+            },
+          ),
+        ),
+      ).toContain('extra-key:gone.label')
+    })
+
+    it('refuses a sources entry with no translation and no English', () => {
+      expect(
+        kinds(caps(FRAMEWORK_EN, FRAMEWORK_IT, { ...FRESH, 'ghost.key': 'deadbeef' })),
+      ).toEqual(['orphan-source:ghost.key'])
+    })
+
+    it('holds Italian to strict key parity', () => {
+      expect(kinds(caps(FRAMEWORK_EN, { 'switch.on': 'Accendi' }, FRESH))).toContain(
+        'missing-key:switch.off',
+      )
+    })
+
+    it('refuses a sources file that is not a flat map of hashes', () => {
+      expect(kinds(caps(FRAMEWORK_EN, FRAMEWORK_IT, { 'switch.on': { nested: 1 } }))).toContain(
+        'not-flat:a sources file is a flat map of key to hash',
+      )
+    })
+
+    it('does not list a framework key as unused: the generator, not a source scan, names it', () => {
+      expect(
+        findUnusedKeys(input(caps(FRAMEWORK_EN, FRAMEWORK_IT, FRESH))).filter(
+          (u) => u.namespace === 'caps',
+        ),
+      ).toEqual([])
+    })
+
+    it('refuses any package but packages/types to hold `caps`', () => {
+      expect(kinds(caps(FRAMEWORK_EN, FRAMEWORK_IT, FRESH, { pkg: 'packages/other' }))).toContain(
+        'reserved-namespace:namespace "caps" is reserved for the framework',
+      )
+    })
   })
 
   itRealTree('the repository catalogs are whole', () => {
