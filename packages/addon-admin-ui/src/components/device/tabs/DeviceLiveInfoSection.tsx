@@ -26,20 +26,23 @@ import { useTranslation } from 'react-i18next'
  *
  * Both this component and `DeviceAggregateSection` read the same
  * `deviceManager.getDeviceAggregate({ deviceId })` query, so react-query
- * de-dupes the tRPC call even when both are mounted, and both keep it fresh
- * through `useDeviceAggregateLiveRefresh`.
+ * de-dupes the tRPC call even when both are mounted.
  */
 export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
   const { t } = useTranslation()
-  // No poll. The aggregate is refetched on the events that change it — and,
-  // at most once per tick window, on this camera's own pipeline and broker
-  // telemetry (detection phase / fps, broker stats). The rest of the fleet
-  // ticking costs nothing here.
+  // Within a second of an event about THIS device (its state, its own pipeline
+  // and broker telemetry). The subscription used to be unscoped: every camera
+  // of the fleet ticking refetched this device's aggregate once a second.
   useDeviceAggregateLiveRefresh(deviceId, { enabled: Number.isFinite(deviceId) })
 
   const { data: aggregateData, isLoading } = useDeviceManagerGetDeviceAggregate(
     { deviceId },
-    { enabled: Number.isFinite(deviceId) },
+    {
+      enabled: Number.isFinite(deviceId),
+      // Kept: a provider's contribution (a device's streams among them) can
+      // change with no event to follow.
+      refetchInterval: 5_000,
+    },
   )
 
   const liveSchema = aggregateData?.live ?? null

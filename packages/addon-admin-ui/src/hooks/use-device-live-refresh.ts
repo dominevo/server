@@ -1,35 +1,43 @@
 /**
- * Live refresh of the per-device queries the device pages used to poll
- * (`getDevice` 5 s, `getDeviceAggregate` 2.5 s / 5 s, the camera's pipeline
- * assignment 10 s and metrics 3 s).
+ * Live refresh of the per-device queries of the device pages, over the shared
+ * `useEventInvalidation`, scoped to the device shown.
  *
- * Each binding names the events that can change its query, scoped to the
- * device, over the shared `useEventInvalidation`. An event may be dropped, so
- * every binding keeps the slow safety net; none of them fetches for a hidden
- * document.
+ * A query drops its poll only when EVERY change of its answer has an emitter.
+ * That is true of the device record; the others keep the poll they had and
+ * use the events to be faster than it:
  *
- * What has NO event stays out of here on purpose: an addon's own per-device
- * settings (`device.settings-updated` covers only the device's persisted
- * config) are caught by the safety net and by the page's own save.
+ * - `getDeviceAggregate` composes what every provider contributes, and a
+ *   device's streams change with no event (`device.streams-registered` is
+ *   declared and never emitted);
+ * - `getPipelineAssignment` can be dropped silently (failover cleanup, session
+ *   teardown emit nothing).
  */
 import { LIVE_REFRESH_SAFETY_NET_MS, useEventInvalidation } from '@dominevo/ui-library'
 import { EventCategory } from '@dominevo/types'
 
-/** The device record: identity, meta, enabled / online, bindings, features. */
+/**
+ * Everything that changes `getDevice`, each with its emitter in the device
+ * manager: name / location / meta, the persisted config (the addon-owned keys
+ * included), enabled, bindings and the features derived from them, removal —
+ * and `device.state-changed`, which carries the `device-status` slice the
+ * record's `online` is read from. `device.online` / `device.offline` are added
+ * by the providers that emit them.
+ */
 export const DEVICE_RECORD_EVENTS: readonly EventCategory[] = [
-  EventCategory.DeviceUpdated,
+  EventCategory.DeviceRegistered,
+  EventCategory.DeviceUnregistered,
   EventCategory.DeviceMetaChanged,
   EventCategory.DeviceSettingsUpdated,
   EventCategory.DeviceEnabled,
   EventCategory.DeviceDisabled,
+  EventCategory.DeviceBindingsChanged,
+  EventCategory.DeviceStateChanged,
+  EventCategory.DeviceReady,
   EventCategory.DeviceOnline,
   EventCategory.DeviceOffline,
-  EventCategory.DeviceBindingsChanged,
-  EventCategory.DeviceReady,
-  EventCategory.DeviceUnregistered,
 ]
 
-/** A camera's place in the detection pipeline. */
+/** A camera's place in the detection pipeline, when the change is announced. */
 export const CAMERA_ASSIGNMENT_EVENTS: readonly EventCategory[] = [
   EventCategory.PipelineCameraAssigned,
   EventCategory.PipelineCameraUnassigned,
@@ -37,49 +45,31 @@ export const CAMERA_ASSIGNMENT_EVENTS: readonly EventCategory[] = [
 ]
 
 /**
- * What changes the settings + live aggregate of a device: its record, its
- * runtime state, who provides its capabilities, its streams, its pipeline
- * assignment.
+ * What refreshes the live aggregate of a device ahead of its poll: its record
+ * and state, its pipeline assignment, a capability rebound to another
+ * provider, and this device's own ~1 Hz pipeline and broker telemetry.
  */
-export const DEVICE_AGGREGATE_CHANGE_EVENTS: readonly EventCategory[] = [
+export const DEVICE_AGGREGATE_EVENTS: readonly EventCategory[] = [
   ...DEVICE_RECORD_EVENTS,
   ...CAMERA_ASSIGNMENT_EVENTS,
-  EventCategory.DeviceStateChanged,
-  EventCategory.DeviceStreamsRegistered,
   EventCategory.CapabilityBindingChanged,
-]
-
-/**
- * The ~1 Hz telemetry ticks behind the aggregate's live numbers (detection
- * phase and fps, broker stats). They never stop while a camera streams, so
- * they get the long window below instead of the change events' short one.
- */
-export const DEVICE_AGGREGATE_TICK_EVENTS: readonly EventCategory[] = [
   EventCategory.PipelineCameraMetricsSnapshot,
   EventCategory.StreamBrokerMetricsSnapshot,
 ]
 
-/** One refetch per window while telemetry ticks — the cadence the poll had. */
-export const DEVICE_TICK_WINDOW_MS = 5_000
-/** The header's detection numbers kept a 3 s poll; the tick window matches it. */
-export const CAMERA_METRICS_WINDOW_MS = 3_000
-
 const GET_DEVICE = ['deviceManager', 'getDevice']
 const GET_DEVICE_AGGREGATE = ['deviceManager', 'getDeviceAggregate']
 const GET_PIPELINE_ASSIGNMENT = ['pipelineOrchestrator', 'getPipelineAssignment']
-const GET_CAMERA_METRICS = ['pipelineRunner', 'getCameraMetrics']
 
 export interface DeviceLiveRefreshOptions {
   /** False for a device id that is not one yet, or a query that is off. */
   readonly enabled?: boolean
 }
 
-export interface DeviceAggregateLiveRefreshOptions extends DeviceLiveRefreshOptions {
-  /** Hold refreshes back while the operator has an unsaved draft. */
-  readonly paused?: boolean
-}
-
-/** Keeps `deviceManager.getDevice({ deviceId })` fresh. */
+/**
+ * Keeps `deviceManager.getDevice({ deviceId })` fresh with no poll: its events
+ * within a second, and the safety net for one that was dropped.
+ */
 export function useDeviceRecordLiveRefresh(
   deviceId: number,
   options?: DeviceLiveRefreshOptions,
@@ -94,34 +84,25 @@ export function useDeviceRecordLiveRefresh(
 }
 
 /**
- * Keeps `deviceManager.getDeviceAggregate({ deviceId })` fresh: at once on a
- * change, at most once per {@link DEVICE_TICK_WINDOW_MS} on telemetry.
+ * Refetches `deviceManager.getDeviceAggregate({ deviceId })` within a second
+ * of an event about THIS device. The caller keeps its poll: no safety net.
  */
 export function useDeviceAggregateLiveRefresh(
   deviceId: number,
-  options?: DeviceAggregateLiveRefreshOptions,
+  options?: DeviceLiveRefreshOptions,
 ): void {
-  const enabled = options?.enabled
-  const paused = options?.paused
-  useEventInvalidation(GET_DEVICE_AGGREGATE, DEVICE_AGGREGATE_CHANGE_EVENTS, {
+  useEventInvalidation(GET_DEVICE_AGGREGATE, DEVICE_AGGREGATE_EVENTS, {
     deviceId,
     input: { deviceId },
     initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
-    enabled,
-    paused,
-  })
-  useEventInvalidation(GET_DEVICE_AGGREGATE, DEVICE_AGGREGATE_TICK_EVENTS, {
-    deviceId,
-    input: { deviceId },
-    initial: false,
-    debounceMs: DEVICE_TICK_WINDOW_MS,
-    enabled,
-    paused,
+    enabled: options?.enabled,
   })
 }
 
-/** Keeps `pipelineOrchestrator.getPipelineAssignment({ deviceId })` fresh. */
+/**
+ * Refetches `pipelineOrchestrator.getPipelineAssignment({ deviceId })` at once
+ * on an announced change. The caller keeps its poll: no safety net.
+ */
 export function useCameraAssignmentLiveRefresh(
   deviceId: number,
   options?: DeviceLiveRefreshOptions,
@@ -130,25 +111,6 @@ export function useCameraAssignmentLiveRefresh(
     deviceId,
     input: { deviceId },
     initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
-    enabled: options?.enabled,
-  })
-}
-
-/**
- * Keeps `pipelineRunner.getCameraMetrics({ deviceId })` fresh off the runner's
- * own snapshot tick: a camera nobody analyses costs no request at all.
- */
-export function useCameraMetricsLiveRefresh(
-  deviceId: number,
-  options?: DeviceLiveRefreshOptions,
-): void {
-  useEventInvalidation(GET_CAMERA_METRICS, [EventCategory.PipelineCameraMetricsSnapshot], {
-    deviceId,
-    input: { deviceId },
-    initial: false,
-    debounceMs: CAMERA_METRICS_WINDOW_MS,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
     enabled: options?.enabled,
   })
 }

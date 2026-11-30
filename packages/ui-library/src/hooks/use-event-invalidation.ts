@@ -247,12 +247,15 @@ export function useEventInvalidation(
     const onVisibility = (): void => {
       if (!isDocumentHidden() && owedRef.current) apply()
     }
-    document.addEventListener('visibilitychange', onVisibility)
+    // A consumer without a DOM (a worker, a server render) has no visibility
+    // to follow: it is never hidden, so nothing is ever owed for that reason.
+    const visibilityTarget = typeof document === 'undefined' ? null : document
+    visibilityTarget?.addEventListener('visibilitychange', onVisibility)
 
     return () => {
       if (openWindow !== null) clearTimeout(openWindow)
       if (safetyNet !== null) clearInterval(safetyNet)
-      document.removeEventListener('visibilitychange', onVisibility)
+      visibilityTarget?.removeEventListener('visibilitychange', onVisibility)
       for (const unsub of subs) unsub()
     }
     // `tick` in deps: a System internal reconnect bumps the version,

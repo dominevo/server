@@ -4,15 +4,7 @@
  * for each provider that is both, its description and its records. One query per provider, by
  * `addonId` — a record carries no addon id, so a fan-out without one could not route an action.
  */
-import {
-  CAPABILITY_PROVIDER_EVENTS,
-  LIST_CAPABILITY_PROVIDERS_PATH,
-  LIVE_REFRESH_SAFETY_NET_MS,
-  useAddonsList,
-  useAddonsListCapabilityProviders,
-  useEventInvalidation,
-  useSystem,
-} from '@dominevo/ui-library'
+import { useAddonsList, useAddonsListCapabilityProviders, useSystem } from '@dominevo/ui-library'
 import { useQueries } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import {
@@ -30,7 +22,6 @@ import {
 
 const POLL_INTERVAL_MS = 5_000
 const HOLDER_CAP = 'integration-instances'
-const ADDONS_LIST_PATH = ['addons', 'list']
 
 export const HOLDER_QUERY_KEY = 'provider-instances-holder'
 
@@ -47,20 +38,16 @@ export interface InstancesData {
 
 export function useInstancesData(functionCap: string): InstancesData {
   const system = useSystem()
-  const functionQuery = useAddonsListCapabilityProviders({ capName: functionCap })
-  const holdersQuery = useAddonsListCapabilityProviders({ capName: HOLDER_CAP })
-  const addonsQuery = useAddonsList()
-  // Who provides the capability, and the addon list behind the names, change
-  // when an addon comes, goes or is rebound — followed by event, not polled.
-  // The per-holder instance lists below still poll: an instance connecting or
-  // dropping emits nothing.
-  useEventInvalidation(LIST_CAPABILITY_PROVIDERS_PATH, CAPABILITY_PROVIDER_EVENTS, {
-    initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
-  })
-  useEventInvalidation(ADDONS_LIST_PATH, CAPABILITY_PROVIDER_EVENTS, {
-    initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
+  const functionQuery = useAddonsListCapabilityProviders(
+    { capName: functionCap },
+    { refetchInterval: POLL_INTERVAL_MS },
+  )
+  const holdersQuery = useAddonsListCapabilityProviders(
+    { capName: HOLDER_CAP },
+    { refetchInterval: POLL_INTERVAL_MS },
+  )
+  const addonsQuery = useAddonsList(undefined, {
+    refetchInterval: POLL_INTERVAL_MS,
   })
 
   const functionProviders = useMemo<readonly FunctionProvider[]>(

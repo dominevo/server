@@ -11,9 +11,8 @@ import {
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '../../../contexts/auth-context'
-import { useDeviceAggregateLiveRefresh } from '../../../hooks/use-device-live-refresh'
 import { useFormSaveController } from '../../../hooks/useFormSaveController'
 import type {
   ConfigFieldBase,
@@ -291,11 +290,9 @@ export function DeviceAggregateSection({
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
-  // Mirrors `formController.editingPaused` (assigned below, once the
-  // controller exists): the controller needs the query, and the live refresh
-  // of that query needs to know a draft is open. State, so the refresh that
-  // was held back is paid on the render the draft goes away.
-  const [editingPaused, setEditingPaused] = useState(false)
+  // Ref for editingPaused — set by useFormSaveController, read by the query's refetchInterval.
+  // Using a ref avoids circular dependency (query → hook → query).
+  const editingPausedRef = useRef(false)
 
   // Single round-trip for the entire device-details panel. The backend
   // fans out to every `exposesDeviceSettings` provider + the device-
@@ -305,17 +302,13 @@ export function DeviceAggregateSection({
   // every tick, and the UI had to stitch them client-side anyway. One
   // query + `keepPreviousData` gives the same polling UX without the
   // split.
-  //
-  // No poll: the aggregate is refetched on the events that change it, for
-  // this device, and never under an unsaved draft.
   const { data: aggregateData, isLoading: isSettingsLoading } = useDeviceManagerGetDeviceAggregate(
     { deviceId },
-    { enabled: Number.isFinite(deviceId) },
+    {
+      refetchInterval: () => (editingPausedRef.current ? false : 2500),
+      enabled: Number.isFinite(deviceId),
+    },
   )
-  useDeviceAggregateLiveRefresh(deviceId, {
-    enabled: Number.isFinite(deviceId),
-    paused: editingPaused,
-  })
 
   // Lightweight lookup used solely to resolve the probe addonId + type on
   // demand; keeps the aggregate query untouched.
@@ -482,10 +475,7 @@ export function DeviceAggregateSection({
     handleSave,
     handleDiscard,
   } = formController
-  const controllerEditingPaused = formController.editingPaused
-  useEffect(() => {
-    setEditingPaused(controllerEditingPaused)
-  }, [controllerEditingPaused])
+  editingPausedRef.current = formController.editingPaused
 
   const externalSave = useQuickDetailSave()
   const exportSaveRef = useRef(handleSave)

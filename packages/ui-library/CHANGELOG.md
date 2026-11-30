@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Lists of integration instances and brokers follow addon and binding events instead of asking for the provider list every 5 seconds; a hidden tab fetches nothing
+- A query kept fresh by events can be scoped to one device, given a slow fallback refresh and paused, and fetches nothing while the tab is hidden
 
 ## [0.1.4] - 2026-11-29
 

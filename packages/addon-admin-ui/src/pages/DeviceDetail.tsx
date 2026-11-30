@@ -114,7 +114,6 @@ import { useAuth } from '../contexts/auth-context'
 import { useDeviceChildren } from '../hooks/useDevice'
 import {
   useCameraAssignmentLiveRefresh,
-  useCameraMetricsLiveRefresh,
   useDeviceRecordLiveRefresh,
 } from '../hooks/use-device-live-refresh'
 import { authedDownload } from '../lib/authed-media.js'
@@ -739,8 +738,13 @@ export function DeviceDetailPage() {
 
   const { data: cameraAssignment } = usePipelineOrchestratorGetPipelineAssignment(
     { deviceId },
-    { enabled: isValidDeviceId && isCamera },
+    {
+      enabled: isValidDeviceId && isCamera,
+      // Kept: an assignment can be dropped with no event (failover cleanup).
+      refetchInterval: 10_000,
+    },
   )
+  // An announced change is shown at once instead of at the next poll.
   useCameraAssignmentLiveRefresh(deviceId, { enabled: isValidDeviceId && isCamera })
 
   // Same sanity check the OverviewTab applies: the orchestrator
@@ -763,11 +767,12 @@ export function DeviceDetailPage() {
     },
     {
       enabled: isValidDeviceId && isCamera,
+      // Kept: the runner's snapshot event is only emitted when the numbers
+      // change, so a dead runner or an unassigned camera goes silent, not empty.
+      refetchInterval: 3_000,
       retry: false,
     },
   )
-  // Follows the runner's own snapshot tick: no request for a camera nobody analyses.
-  useCameraMetricsLiveRefresh(deviceId, { enabled: isValidDeviceId && isCamera })
 
   // Live audio level for the header strip. Polled: the audio analyser emits
   // no snapshot event to follow. null until a snapshot exists (no audio analysis for this device yet).

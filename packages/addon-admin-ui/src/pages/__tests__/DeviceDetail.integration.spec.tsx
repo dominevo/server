@@ -40,15 +40,18 @@ const DEVICE = {
 const integrationState = vi.hoisted(() => ({ answered: true }))
 const historyState = vi.hoisted(() => ({ series: [] as readonly { readonly key: string }[] }))
 // What the page asks of the live-refresh hook, and the options of its `getDevice` reads.
-const live = vi.hoisted(() => ({
-  invalidation: vi.fn(
-    (_path: readonly unknown[], _categories: readonly string[], _options?: unknown) => ({
-      pending: false,
-      refreshNow: () => {},
-    }),
-  ),
-  getDeviceOptions: [] as unknown[],
-}))
+const live = vi.hoisted(() => {
+  const getDeviceOptions: unknown[] = []
+  return {
+    getDeviceOptions,
+    invalidation: vi.fn(
+      (_path: readonly unknown[], _categories: readonly string[], _options?: unknown) => ({
+        pending: false,
+        refreshNow: () => {},
+      }),
+    ),
+  }
+})
 
 vi.mock('@dominevo/ui-library', async () => {
   const actual =

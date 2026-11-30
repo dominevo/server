@@ -252,31 +252,35 @@ endless skeleton either: the addon-page loader turns a pages list or a remote
 that does not settle within `ADDON_PAGE_LOAD_TIMEOUT_MS` into an in-frame
 message, and `ShellContentBoundary` keeps a throwing route inside `<main>`.
 
-## A query that has an event follows it, it does not poll
+## A query drops its poll only when every change has an emitter
 
-A page keeps a query fresh with `useEventInvalidation` (`@dominevo/ui-library`),
-not with `refetchInterval`: name the procedure path, the `EventCategory`
-values that change its answer, and in the options
+A page keeps a query fresh with `useEventInvalidation` (`@dominevo/ui-library`):
+name the procedure path, the `EventCategory` values that change its answer,
+and in the options
 
 - `deviceId` + `input: { deviceId }` on a per-device query — an event about
   another device costs nothing, and only that device's query is refetched;
 - `safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS` (60 s) when the query has no poll
   left: an event is telemetry and may be dropped;
-- `debounceMs` for a ~1 Hz telemetry tick (one refetch per window, not per
-  event), `paused` while the operator has an unsaved draft, `initial: false`
-  when the query fetches on mount anyway.
+- `debounceMs`, `paused` (an unsaved draft), `initial: false` when the query
+  fetches on mount anyway.
 
 The hook fetches nothing for a hidden document and pays ONE refetch when it is
-visible again. The per-device bindings are in
-`packages/addon-admin-ui/src/hooks/use-device-live-refresh.ts`; the provider
-lists behind `useInstancesOfCap` / `useBrokerInstances` follow
-`CAPABILITY_PROVIDER_EVENTS`.
+visible again.
 
-A poll stays only where no event describes the change (a job's progress, the
-mesh status, an audio level, an addon's own per-device settings), and then it
-says so in a comment. Do not subscribe unscoped to a fleet-wide tick to
-refresh one device's query: that refetches once a second for every camera in
-the system.
+**Before removing a `refetchInterval`, find the emitter of every category you
+name** (`grep "EventCategory.<Name>"` outside specs and subscribers): several
+are declared and never emitted (`device.updated`, `device.streams-registered`).
+A field the operator sees must not get staler than its old poll, so:
+
+- every change announced → events + the safety net, no poll
+  (`getDevice`: `useDeviceRecordLiveRefresh`);
+- some change silent → keep the poll, and add the scoped events only to be
+  faster than it (`getDeviceAggregate`, `getPipelineAssignment`; bindings in
+  `packages/addon-admin-ui/src/hooks/use-device-live-refresh.ts`).
+
+Never subscribe unscoped to a fleet-wide tick to refresh one device's query:
+that refetches once a second for every camera in the system.
 
 ## Field-learned UI facts
 

@@ -1,10 +1,9 @@
 /**
  * use-cameras-overview — data layer for the Pipeline → Cameras roster.
  *
- * One batched query drives the whole page:
+ * One batched, polled query drives the whole page:
  *   - `pipelineOrchestrator.getCameraStatuses` (server-composed aggregate,
- *     one call for every camera), refetched on the events in
- *     `CAMERA_STATUS_EVENTS` and, as a fallback, every STATUS_SAFETY_NET_MS.
+ *     one call for every camera) refetched every POLL_INTERVAL_MS.
  *   - `deviceManager.listAll` for camera names.
  *   - `pipeline.camera-metrics-snapshot` live events (1 Hz from the runner)
  *     overlay fresher detection runtime numbers between polls; stale
@@ -14,7 +13,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useClusterNodes,
-  useEventInvalidation,
   useLiveEvent,
   usePipelineOrchestratorGetCameraStatuses,
 } from '@dominevo/ui-library'
@@ -23,28 +21,7 @@ import type { CameraStatus } from '@dominevo/types'
 import type { SystemLiveEvent } from '@dominevo/sdk'
 import { useDeviceList } from '../../../hooks/useDevice'
 
-/** Fallback poll of the batched status: an event may be dropped, and some numbers have none. */
-export const STATUS_SAFETY_NET_MS = 30_000
-/** A placement pass moves many cameras at once: one refetch pays the burst. */
-export const STATUS_EVENT_WINDOW_MS = 2_000
-const CAMERA_STATUSES_PATH = ['pipelineOrchestrator', 'getCameraStatuses']
-export const CAMERA_STATUS_EVENTS: readonly EventCategory[] = [
-  EventCategory.PipelineCameraAssigned,
-  EventCategory.PipelineCameraUnassigned,
-  EventCategory.PipelineCameraUpdated,
-  EventCategory.DeviceRegistered,
-  EventCategory.DeviceUnregistered,
-  EventCategory.DeviceEnabled,
-  EventCategory.DeviceDisabled,
-  EventCategory.DeviceOnline,
-  EventCategory.DeviceOffline,
-  EventCategory.DeviceStreamsRegistered,
-  EventCategory.DeviceBindingsChanged,
-  EventCategory.CapabilityBindingChanged,
-  EventCategory.RecordingStarted,
-  EventCategory.RecordingStopped,
-  EventCategory.RecordingError,
-]
+const POLL_INTERVAL_MS = 5_000
 const SNAPSHOT_STALE_MS = 10_000
 const SNAPSHOT_SWEEP_MS = 5_000
 
@@ -109,16 +86,8 @@ export function useCamerasOverview(refreshToken: number): CamerasOverviewData {
   const { data: devices, isLoading: devicesLoading } = useDeviceList()
   const { data: statuses, isLoading: statusesLoading } = usePipelineOrchestratorGetCameraStatuses(
     {},
-    { refetchInterval: STATUS_SAFETY_NET_MS },
+    { refetchInterval: POLL_INTERVAL_MS },
   )
-  // The fleet status follows the events that change a camera's place or
-  // health instead of a 5 s poll of the whole batch. Its broker / decoder /
-  // motion numbers have no event of their own, which is why the fallback
-  // poll above is shorter than the usual safety net.
-  useEventInvalidation(CAMERA_STATUSES_PATH, CAMERA_STATUS_EVENTS, {
-    initial: false,
-    debounceMs: STATUS_EVENT_WINDOW_MS,
-  })
   const { nodes: clusterNodes } = useClusterNodes()
 
   // Page-level Refresh button → force a refetch of the batched aggregate.
