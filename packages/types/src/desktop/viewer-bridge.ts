@@ -25,6 +25,7 @@ export const VIEWER_BRIDGE_KEYS = [
   'prepareHub',
   'openAuthSession',
   'migratedHubUrls',
+  'ackMigratedHubUrls',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -35,6 +36,7 @@ export const VIEWER_IPC = {
   prepareHub: 'dominevo:viewer:prepare-hub',
   openAuthSession: 'dominevo:viewer:open-auth-session',
   migratedHubUrls: 'dominevo:viewer:migrated-hub-urls',
+  ackMigratedHubUrls: 'dominevo:viewer:ack-migrated-hub-urls',
   shellVersion: 'dominevo:viewer:shell-version-sync',
 } as const
 
@@ -90,6 +92,8 @@ export interface DesktopViewerBridge {
   prepareHub(url: string): Promise<DesktopPrepareHubResult>
   /** Run a hub sign-in page in a shell window until it returns to the app callback. */
   openAuthSession(startUrl: string): Promise<DesktopAuthSessionResult>
-  /** Hub addresses carried over from the pre-bundle viewer, to prefill the picker (read once). */
+  /** Hub addresses carried over from the pre-bundle viewer, to prefill the picker. Kept until acknowledged. */
   migratedHubUrls(): Promise<readonly string[]>
+  /** The picker holds the migrated addresses: the shell may forget them. */
+  ackMigratedHubUrls(): Promise<void>
 }

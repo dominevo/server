@@ -30,6 +30,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     expect(VIEWER_BRIDGE_GLOBAL).toBe('dominevoDesktop')
     // Adding a key to the bridge means editing this list on purpose.
     expect(Object.keys(exposed[0]?.api ?? {}).sort()).toEqual([
+      'ackMigratedHubUrls',
       'bridgeApi',
       'browseHubs',
       'migratedHubUrls',
@@ -57,11 +58,13 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     await (api['prepareHub'] as (u: string) => Promise<unknown>)('https://hub.lan')
     await (api['openAuthSession'] as (u: string) => Promise<unknown>)('https://hub.lan/login')
     await (api['migratedHubUrls'] as () => Promise<unknown>)()
+    await (api['ackMigratedHubUrls'] as () => Promise<unknown>)()
     expect(invoke.mock.calls.map((c) => c[0])).toEqual([
       VIEWER_IPC.browseHubs,
       VIEWER_IPC.prepareHub,
       VIEWER_IPC.openAuthSession,
       VIEWER_IPC.migratedHubUrls,
+      VIEWER_IPC.ackMigratedHubUrls,
     ])
     expect(invoke.mock.calls[1]?.[1]).toBe('https://hub.lan')
   })

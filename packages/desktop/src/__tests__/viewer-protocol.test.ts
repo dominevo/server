@@ -4,6 +4,7 @@ import {
   isViewerPageUrl,
   resolveViewerAsset,
   VIEWER_ENTRY_URL,
+  type ViewerAssetFs,
   VIEWER_SCHEME,
 } from '../role/viewer-protocol'
 
@@ -13,8 +14,20 @@ const FILES = new Set([
   join(ROOT, '_expo', 'static', 'app.js'),
   join(ROOT, 'settings', 'index.html'),
 ])
-const exists = (p: string): boolean => FILES.has(p)
-const resolve = (url: string) => resolveViewerAsset(ROOT, url, exists)
+const DIRS = new Set([join(ROOT, 'settings'), join(ROOT, '_expo')])
+/** Symlinks in the fake disk: path -> where it really lands. */
+const LINKS = new Map<string, string>([
+  [join(ROOT, 'leak.js'), join(sep, 'etc', 'passwd')],
+  [join(ROOT, 'ok-link.js'), join(ROOT, '_expo', 'static', 'app.js')],
+])
+const fakeFs: ViewerAssetFs = {
+  stat: (p) => {
+    if (FILES.has(p) || LINKS.has(p)) return 'file'
+    return DIRS.has(p) ? 'directory' : 'missing'
+  },
+  realpath: (p) => (p === ROOT ? ROOT : (LINKS.get(p) ?? (FILES.has(p) ? p : null))),
+}
+const resolve = (url: string) => resolveViewerAsset(ROOT, url, fakeFs)
 
 describe('resolveViewerAsset', () => {
   it('serves the entry document for the origin root', () => {
@@ -45,6 +58,22 @@ describe('resolveViewerAsset', () => {
 
   it('answers not-found for a missing file that has an extension', () => {
     expect(resolve('dominevo-viewer://app/_expo/static/gone.js')).toEqual({ kind: 'not-found' })
+  })
+
+  it('refuses a symlink whose real path leaves the bundle, and serves one that stays inside', () => {
+    expect(resolve('dominevo-viewer://app/leak.js')).toEqual({
+      kind: 'refused',
+      reason: 'outside the bundle',
+    })
+    expect(resolve('dominevo-viewer://app/ok-link.js')).toEqual({
+      kind: 'file',
+      path: join(ROOT, '_expo', 'static', 'app.js'),
+    })
+  })
+
+  it('answers not-found for a directory, never a file read of it', () => {
+    expect(resolve('dominevo-viewer://app/settings')).toEqual({ kind: 'not-found' })
+    expect(resolve('dominevo-viewer://app/_expo')).toEqual({ kind: 'not-found' })
   })
 
   it('refuses every traversal spelling, plain and encoded', () => {

@@ -43,6 +43,17 @@ describe('stageViewerWeb', () => {
     expect(written).toHaveLength(1)
   })
 
+  it('stages a symlinked file as a real file, so nothing in the bundle points outside it', () => {
+    const from = makeExport()
+    const outside = path.join(tmp, 'outside.txt')
+    fs.writeFileSync(outside, 'secret')
+    fs.symlinkSync(outside, path.join(from, 'link.txt'))
+    const to = path.join(tmp, 'viewer-web')
+    stageViewerWeb({ from, to, manifestWriter: null })
+    expect(fs.lstatSync(path.join(to, 'link.txt')).isSymbolicLink()).toBe(false)
+    expect(fs.readFileSync(path.join(to, 'link.txt'), 'utf8')).toBe('secret')
+  })
+
   it('refuses a directory that is not a viewer export', () => {
     const from = path.join(tmp, 'empty')
     fs.mkdirSync(from)

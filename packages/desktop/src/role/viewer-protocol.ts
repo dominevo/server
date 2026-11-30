@@ -20,6 +20,13 @@ export const VIEWER_HOST = 'app'
 export const VIEWER_ENTRY_URL = `${VIEWER_SCHEME}://${VIEWER_HOST}/`
 const ENTRY_FILE = 'index.html'
 
+/** What the resolver asks of the disk; injected so the policy is specced without one. */
+export interface ViewerAssetFs {
+  stat(absolutePath: string): 'file' | 'directory' | 'missing'
+  /** The path with every symlink resolved, or null when it cannot be. */
+  realpath(absolutePath: string): string | null
+}
+
 export type ViewerAssetResolution =
   | { readonly kind: 'file'; readonly path: string }
   | { readonly kind: 'not-found' }
@@ -38,7 +45,7 @@ export function isViewerPageUrl(url: string): boolean {
 export function resolveViewerAsset(
   root: string,
   requestUrl: string,
-  fileExists: (absolutePath: string) => boolean,
+  fs: ViewerAssetFs,
 ): ViewerAssetResolution {
   // WHATWG parsing folds `%2e%2e` and `/../` away before the path is seen, so the
   // RAW text is checked too: a request that spells a traversal is refused, not
@@ -70,13 +77,28 @@ export function resolveViewerAsset(
   }
 
   const rootAbs = resolve(root)
+  const rootReal = fs.realpath(rootAbs) ?? rootAbs
+  // A file is served from its REAL path, and only when that is still inside the
+  // bundle: a symlink planted in the bundle cannot lead out of it.
+  const serve = (candidate: string): ViewerAssetResolution => {
+    const real = fs.realpath(candidate)
+    if (real === null || !real.startsWith(rootReal + sep)) {
+      return { kind: 'refused', reason: 'outside the bundle' }
+    }
+    return { kind: 'file', path: real }
+  }
   const entry = join(rootAbs, ENTRY_FILE)
-  if (segments.length === 0) return { kind: 'file', path: entry }
+  if (segments.length === 0) {
+    return fs.stat(entry) === 'file' ? serve(entry) : { kind: 'not-found' }
+  }
   const candidate = resolve(rootAbs, ...segments)
   if (!candidate.startsWith(rootAbs + sep)) return { kind: 'refused', reason: 'outside the bundle' }
-  if (fileExists(candidate)) return { kind: 'file', path: candidate }
+  const kind = fs.stat(candidate)
+  if (kind === 'file') return serve(candidate)
+  // A directory is not a document, whatever its name looks like.
+  if (kind === 'directory') return { kind: 'not-found' }
   // An app route (`/camera/12`) has no file and no extension: the SPA owns it.
   const last = segments[segments.length - 1] ?? ''
-  if (extname(last) === '') return { kind: 'file', path: entry }
+  if (extname(last) === '' && fs.stat(entry) === 'file') return serve(entry)
   return { kind: 'not-found' }
 }

@@ -925,11 +925,8 @@ function ensureViewerApp(): ViewerAppWindow {
         'viewerTrustedHosts',
         withHostPin(store.get('viewerTrustedHosts'), hostname, fingerprint),
       ),
-    takeMigratedHubUrls: () => {
-      const urls = store.get('viewerMigratedHubUrls')
-      store.set('viewerMigratedHubUrls', [])
-      return urls
-    },
+    migratedHubUrls: () => store.get('viewerMigratedHubUrls'),
+    clearMigratedHubUrls: () => store.set('viewerMigratedHubUrls', []),
     browseHubs: () =>
       findHubSuggestions({
         browse: browseHubsMdns,

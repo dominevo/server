@@ -47,13 +47,21 @@ type ProbeVerdict =
   | { readonly kind: 'cert-rejected' }
   | { readonly kind: 'unreachable'; readonly detail: string }
 
-async function probeVerdict(origin: string, deps: PrepareHubDeps): Promise<ProbeVerdict> {
+async function probeVerdict(
+  origin: string,
+  hostname: string,
+  deps: PrepareHubDeps,
+): Promise<ProbeVerdict> {
+  // The memory is one slot for the session: a refusal left by ANOTHER host must
+  // not be read as this host's. A refusal for this host is kept (Chromium
+  // caches it and will not report it again).
+  if (deps.rejections.current()?.hostname.toLowerCase() !== hostname) deps.rejections.clear()
   const result = await deps.probe(healthUrlForOrigin(origin))
   if (result.kind === 'status') {
     deps.rejections.clear()
     return { kind: 'ok' }
   }
-  return deps.rejections.probeFailure(result.detail)
+  return deps.rejections.probeFailure(result.detail, hostname)
 }
 
 export async function prepareHub(
@@ -65,7 +73,7 @@ export async function prepareHub(
   const hostname = hostnameOf(origin)
   if (hostname === null) return { status: 'invalid' }
 
-  const first = await probeVerdict(origin, deps)
+  const first = await probeVerdict(origin, hostname, deps)
   if (first.kind === 'ok') return { status: 'ready', origin }
   if (first.kind === 'unreachable') {
     deps.log(`[viewer] prepareHub ${origin}: unreachable (${first.detail})`)
@@ -73,7 +81,11 @@ export async function prepareHub(
   }
 
   const rejection = deps.rejections.current()
-  if (rejection === null || rejection.issuerFingerprint === null) {
+  if (
+    rejection === null ||
+    rejection.issuerFingerprint === null ||
+    rejection.hostname.toLowerCase() !== hostname
+  ) {
     deps.log(`[viewer] prepareHub ${origin}: certificate refused and no issuer to pin`)
     return {
       status: 'unreachable',
@@ -93,7 +105,7 @@ export async function prepareHub(
   deps.log(`[viewer] operator pinned ${rejection.issuerFingerprint} for host ${hostname}`)
   deps.rejections.clear()
   await deps.dropConnections()
-  const second = await probeVerdict(origin, deps)
+  const second = await probeVerdict(origin, hostname, deps)
   if (second.kind === 'ok') return { status: 'ready', origin }
   const detail =
     second.kind === 'unreachable' ? second.detail : 'the certificate is still refused after pinning'

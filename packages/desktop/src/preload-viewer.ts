@@ -30,6 +30,7 @@ const bridge: DesktopViewerBridge = {
   openAuthSession: (startUrl: string): Promise<DesktopAuthSessionResult> =>
     ipcRenderer.invoke(VIEWER_IPC.openAuthSession, startUrl),
   migratedHubUrls: (): Promise<readonly string[]> => ipcRenderer.invoke(VIEWER_IPC.migratedHubUrls),
+  ackMigratedHubUrls: (): Promise<void> => ipcRenderer.invoke(VIEWER_IPC.ackMigratedHubUrls),
 }
 
 contextBridge.exposeInMainWorld(VIEWER_BRIDGE_GLOBAL, bridge)

@@ -23,6 +23,7 @@ import {
   builtInOrigins,
   type CorsVerdict,
   corsResponseHeaders,
+  DESKTOP_VIEWER_ORIGIN,
   hostsOfOrigins,
   judgeCorsOrigin,
   OPAQUE_ORIGIN,
@@ -122,7 +123,12 @@ export function createCorsPolicy(deps: CorsPolicyDeps): CorsPolicy {
 
   return {
     viewerOrigins() {
-      return [...currentList()].filter((origin) => origin !== OPAQUE_ORIGIN)
+      // The desktop viewer's origin is a CORS/WS allowance only. Its sign-in
+      // returns through the custom scheme (`dominevo://auth-callback`), so it is
+      // never a web return target.
+      return [...currentList()].filter(
+        (origin) => origin !== OPAQUE_ORIGIN && origin !== DESKTOP_VIEWER_ORIGIN,
+      )
     },
     judge(headers) {
       const verdict = judgeCorsOrigin(

@@ -13,7 +13,7 @@
  *
  * Electron-bound glue; every decision it makes lives in a pure, specced module.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { VIEWER_IPC, type DesktopBrowseHubsResult } from '@dominevo/viewer-bridge'
 import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
@@ -25,6 +25,7 @@ import { prepareHub, type TrustPrompt } from './hub-prepare'
 import {
   isViewerPageUrl,
   resolveViewerAsset,
+  type ViewerAssetFs,
   VIEWER_ENTRY_URL,
   VIEWER_SCHEME,
 } from './viewer-protocol'
@@ -57,8 +58,10 @@ export interface ViewerAppDeps {
   readonly shellVersion: string
   readonly pinFor: (hostname: string) => string | null
   readonly pinHost: (hostname: string, fingerprint: string) => void
-  /** Read-once: hub addresses carried over from the old viewer. */
-  readonly takeMigratedHubUrls: () => readonly string[]
+  /** Hub addresses carried over from the old viewer, kept until acknowledged. */
+  readonly migratedHubUrls: () => readonly string[]
+  /** The picker holds the migrated addresses; forget them. */
+  readonly clearMigratedHubUrls: () => void
   readonly browseHubs: () => Promise<DesktopBrowseHubsResult>
   readonly bounds: () => { width: number; height: number; x?: number; y?: number }
   readonly onBoundsChanged: (bounds: {
@@ -73,20 +76,23 @@ export interface ViewerAppDeps {
   readonly log: (message: string) => void
 }
 
-const MIME: Readonly<Record<string, string>> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.wasm': 'application/wasm',
+const diskFs: ViewerAssetFs = {
+  stat: (absolutePath) => {
+    try {
+      const info = statSync(absolutePath)
+      if (info.isFile()) return 'file'
+      return info.isDirectory() ? 'directory' : 'missing'
+    } catch {
+      return 'missing'
+    }
+  },
+  realpath: (absolutePath) => {
+    try {
+      return realpathSync(absolutePath)
+    } catch {
+      return null
+    }
+  },
 }
 
 function dateText(epochSeconds: number): string {
@@ -97,6 +103,7 @@ export class ViewerAppWindow {
   private win: BrowserWindow | null = null
   private readonly rejections = new CertRejectionMemory()
   private started = false
+  private readonly preparedOrigins = new Set<string>()
 
   constructor(private readonly deps: ViewerAppDeps) {}
 
@@ -129,7 +136,7 @@ export class ViewerAppWindow {
   }
 
   private serve(url: string): Promise<Response> | Response {
-    const resolved = resolveViewerAsset(this.deps.bundleRoot, url, existsSync)
+    const resolved = resolveViewerAsset(this.deps.bundleRoot, url, diskFs)
     if (resolved.kind === 'refused') {
       this.deps.log(`[viewer] scheme refused a request: ${resolved.reason}`)
       return new Response('refused', { status: 403 })
@@ -158,14 +165,20 @@ export class ViewerAppWindow {
         preload: this.deps.preloadPath,
       },
     })
-    // The page may navigate inside the bundle; any other web link opens in the
-    // system browser, never in a window that carries the bridge.
-    win.webContents.on('will-navigate', (event, url) => {
-      if (isViewerPageUrl(url)) return
-      event.preventDefault()
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-      else this.deps.log('[viewer] navigation away from the bundle refused')
-    })
+    // A page may reach another document of the bundle by any of the three paths a
+    // navigation arrives through; anything else is stopped, and a web link goes to
+    // the system browser, never into a window that carries the bridge.
+    const guard =
+      (eventName: string) =>
+      (event: { url: string; isMainFrame: boolean; preventDefault: () => void }): void => {
+        if (isViewerPageUrl(event.url)) return
+        event.preventDefault()
+        if (/^https?:\/\//i.test(event.url) && event.isMainFrame) void shell.openExternal(event.url)
+        else this.deps.log(`[viewer] ${eventName} away from the bundle refused`)
+      }
+    win.webContents.on('will-navigate', guard('will-navigate'))
+    win.webContents.on('will-redirect', guard('will-redirect'))
+    win.webContents.on('will-frame-navigate', guard('will-frame-navigate'))
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
       return { action: 'deny' }
@@ -209,11 +222,14 @@ export class ViewerAppWindow {
       return this.deps.browseHubs()
     })
     ipcMain.handle(VIEWER_IPC.migratedHubUrls, (event): readonly string[] =>
-      this.trusted(event) ? this.deps.takeMigratedHubUrls() : [],
+      this.trusted(event) ? this.deps.migratedHubUrls() : [],
     )
+    ipcMain.handle(VIEWER_IPC.ackMigratedHubUrls, (event): void => {
+      if (this.trusted(event)) this.deps.clearMigratedHubUrls()
+    })
     ipcMain.handle(VIEWER_IPC.prepareHub, async (event, url: unknown) => {
       if (!this.trusted(event) || typeof url !== 'string') return { status: 'invalid' as const }
-      return prepareHub(url, {
+      const result = await prepareHub(url, {
         probe: (target) => httpStatus(target, VIEWER_PARTITION),
         rejections: this.rejections,
         pinFor: this.deps.pinFor,
@@ -225,10 +241,25 @@ export class ViewerAppWindow {
         },
         log: this.deps.log,
       })
+      if (result.status === 'ready') this.preparedOrigins.add(result.origin)
+      return result
     })
     ipcMain.handle(VIEWER_IPC.openAuthSession, async (event, startUrl: unknown) => {
       if (!this.trusted(event) || typeof startUrl !== 'string') {
         return { status: 'failed' as const, reason: 'refused' }
+      }
+      // A sign-in opens only on a hub the shell made reachable (prepareHub said
+      // ready for this exact origin) — which also means http is allowed only for a
+      // hub whose http origin was itself prepared.
+      let startOrigin: string
+      try {
+        startOrigin = new URL(startUrl).origin
+      } catch {
+        return { status: 'failed' as const, reason: 'not a URL' }
+      }
+      if (!this.preparedOrigins.has(startOrigin)) {
+        this.deps.log(`[viewer] auth session refused: ${startOrigin} was not prepared`)
+        return { status: 'failed' as const, reason: 'the hub was not prepared' }
       }
       return openAuthSessionWindow(startUrl, {
         partition: VIEWER_PARTITION,

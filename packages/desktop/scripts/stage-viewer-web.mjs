@@ -12,7 +12,7 @@
  * PURE node:fs / node:path — no server closure is touched here, which is what
  * `check-viewer-build-carries-no-server.ts` keeps true of the viewer product.
  */
-import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +23,21 @@ const REPO = resolve(DESKTOP, '..', '..')
 
 /** Where the shell serves the bundle from, relative to `packages/desktop`. */
 export const STAGED_DIR_NAME = 'viewer-web'
+
+/**
+ * Recursive copy that follows symlinks and writes REAL files, so nothing in the
+ * staged bundle points outside it. (`cpSync({ dereference: true })` still copies
+ * a symlink as a link on Node 24, so the walk is done by hand.)
+ */
+function copyDereferenced(from, to) {
+  mkdirSync(to, { recursive: true })
+  for (const name of readdirSync(from)) {
+    const source = join(from, name)
+    const target = join(to, name)
+    if (statSync(source).isDirectory()) copyDereferenced(source, target)
+    else copyFileSync(source, target)
+  }
+}
 
 /**
  * Copy `from` (a viewer `dist/`) to `to`, replacing whatever was there, and
@@ -36,7 +51,7 @@ export function stageViewerWeb({ from, to, manifestWriter }) {
     )
   }
   rmSync(to, { recursive: true, force: true })
-  cpSync(from, to, { recursive: true })
+  copyDereferenced(from, to)
   if (manifestWriter === undefined || manifestWriter === null) return null
   const pkg = JSON.parse(readFileSync(join(from, '..', 'package.json'), 'utf8'))
   return manifestWriter({ root: to, version: String(pkg.version), files: manifestWriter.listFiles(to) })

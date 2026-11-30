@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { proxyToUpstream } from '@dominevo/server/system'
+import { parseAppFlowRequest, parseAppRedirect } from '@dominevo/types'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
@@ -170,6 +171,32 @@ describe('judgeCorsOrigin — the hub’s own addresses (palette)', () => {
   it('still denies a foreign origin and a palette host on another port', () => {
     expect(judge(FOREIGN)).toMatchObject({ kind: 'denied' })
     expect(judge('https://192.168.1.9:9999')).toMatchObject({ kind: 'denied' })
+  })
+})
+
+describe('the desktop viewer origin stays out of the app sign-in web origins', () => {
+  // `viewerOrigins()` feeds the SSO-finish, app-signin, passkey and sso routes: the
+  // ONLY origins a sign-in may be returned to. The desktop viewer returns through the
+  // custom scheme (`dominevo://auth-callback`, run by the shell's auth window); it is
+  // on the CORS and WS lists, never on that one.
+  it('is allowed by judge() but not listed as a sign-in return origin', () => {
+    const { policy } = makePolicy()
+    expect(policy.judge({ origin: DESKTOP_VIEWER_ORIGIN, host: HUB_HOST })).toMatchObject({
+      kind: 'allowed',
+    })
+    expect(policy.viewerOrigins()).toContain(VIEWER_PWA_ORIGIN)
+    expect(policy.viewerOrigins()).not.toContain(DESKTOP_VIEWER_ORIGIN)
+  })
+
+  it('is no web return target for the sign-in flow either way', () => {
+    const redirect = `${DESKTOP_VIEWER_ORIGIN}/auth/app-callback`
+    expect(parseAppRedirect(redirect, [DESKTOP_VIEWER_ORIGIN])).toBeNull()
+    expect(
+      parseAppFlowRequest(
+        { redirect, state: 'abcdefgh12345678' },
+        { webOrigins: [DESKTOP_VIEWER_ORIGIN] },
+      ),
+    ).toMatchObject({ ok: false })
   })
 })
 

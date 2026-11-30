@@ -13,7 +13,7 @@
  */
 import type { DesktopAuthSessionResult } from '@dominevo/viewer-bridge'
 import { BrowserWindow, shell } from 'electron'
-import { classifyAuthWindowOpen, wireAuthNavigation } from './auth-navigation'
+import { classifyAuthWindowOpen, stateOf, wireAuthNavigation } from './auth-navigation'
 
 export interface AuthSessionDeps {
   readonly partition: string
@@ -28,6 +28,13 @@ export function openAuthSessionWindow(
   if (!/^https?:\/\//i.test(startUrl)) {
     deps.log('[viewer] auth session refused a non-web start url')
     return Promise.resolve({ status: 'failed', reason: 'the sign-in address is not a web page' })
+  }
+  // The hub echoes the start URL's `state` into the callback; the window accepts
+  // only a callback carrying it, so another flow's callback is never delivered.
+  const expectedState = stateOf(startUrl)
+  if (expectedState === null || expectedState === '') {
+    deps.log('[viewer] auth session refused a start url with no state')
+    return Promise.resolve({ status: 'failed', reason: 'the sign-in address carries no state' })
   }
   return new Promise((resolve) => {
     let settled = false
@@ -52,7 +59,7 @@ export function openAuthSessionWindow(
     })
     win.setMenuBarVisibility(false)
 
-    wireAuthNavigation(win.webContents, {
+    wireAuthNavigation(win.webContents, expectedState, {
       onCallback: (callbackUrl) => {
         deps.log('[viewer] auth session completed at the app callback')
         settle({ status: 'completed', callbackUrl })

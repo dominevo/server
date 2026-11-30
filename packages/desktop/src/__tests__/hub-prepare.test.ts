@@ -131,4 +131,32 @@ describe('prepareHub', () => {
     const result = await prepareHub('https://hub.lan:4443', h.deps)
     expect(result.status).toBe('unreachable')
   })
+
+  it('never pins host A with a refusal that was recorded for host B', async () => {
+    const h = harness({ answers: ['down'], accept: true })
+    h.deps.rejections.record({ ...rejection('sha256/OTHER-HOST-ROOT'), hostname: 'b.lan' })
+    // The probe of A fails the way a cached refusal does, with no new record for A.
+    const result = await prepareHub('https://a.lan:4443', {
+      ...h.deps,
+      probe: async () => ({ kind: 'error', detail: 'net::ERR_FAILED' }),
+    })
+    expect(result.status).toBe('unreachable')
+    expect(h.confirmTrust).not.toHaveBeenCalled()
+    expect(h.pins.size).toBe(0)
+  })
+
+  it('refuses to pin when the refusal on record names another host', async () => {
+    const h = harness({ answers: ['cert'], accept: true })
+    const wrongHost = {
+      ...h.deps,
+      probe: async (): Promise<HttpProbeResult> => {
+        h.deps.rejections.record({ ...rejection('sha256/B'), hostname: 'b.lan' })
+        return { kind: 'error', detail: 'net::ERR_CERT_AUTHORITY_INVALID' }
+      },
+    }
+    const result = await prepareHub('https://a.lan:4443', wrongHost)
+    expect(result.status).toBe('unreachable')
+    expect(h.confirmTrust).not.toHaveBeenCalled()
+    expect(h.pins.size).toBe(0)
+  })
 })

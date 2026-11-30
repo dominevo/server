@@ -22,9 +22,30 @@ function withoutRiders(url: string): string {
   return cut < 0 ? url : url.slice(0, cut)
 }
 
-export function classifyAuthNavigation(url: string): AuthNavigation {
+/** The `state` query value of a URL, or null. */
+export function stateOf(url: string): string | null {
+  try {
+    return new URL(url).searchParams.get('state')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * `expectedState` is the `state` of the start URL this window was opened for:
+ * the hub echoes it into the callback, so a callback whose `state` differs (or
+ * is missing) belongs to some other flow and is stopped, not delivered. A
+ * callback reached in a subframe is never delivered either.
+ */
+export function classifyAuthNavigation(
+  url: string,
+  expectedState: string,
+  isMainFrame = true,
+): AuthNavigation {
   if (parseAppAuthCallback(withoutRiders(url)) !== null) {
-    return { kind: 'callback', callbackUrl: url }
+    return isMainFrame && stateOf(url) === expectedState
+      ? { kind: 'callback', callbackUrl: url }
+      : { kind: 'block' }
   }
   return /^https?:\/\//i.test(url) ? { kind: 'allow' } : { kind: 'block' }
 }
@@ -41,6 +62,8 @@ export function classifyAuthWindowOpen(url: string): AuthWindowOpen {
 /** The slice of an Electron navigation event the wiring reads. */
 export interface AuthNavigationEvent {
   readonly url: string
+  /** Absent only in fakes that do not care; Electron always sets it. */
+  readonly isMainFrame?: boolean
   preventDefault(): void
 }
 
@@ -63,11 +86,12 @@ export const AUTH_NAVIGATION_EVENTS = [
 
 export function wireAuthNavigation(
   target: AuthNavigationTarget,
+  expectedState: string,
   handlers: AuthNavigationHandlers,
 ): void {
   for (const eventName of AUTH_NAVIGATION_EVENTS) {
     target.on(eventName, (event) => {
-      const verdict = classifyAuthNavigation(event.url)
+      const verdict = classifyAuthNavigation(event.url, expectedState, event.isMainFrame ?? true)
       if (verdict.kind === 'allow') return
       event.preventDefault()
       if (verdict.kind === 'callback') handlers.onCallback(verdict.callbackUrl)

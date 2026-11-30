@@ -155,8 +155,13 @@ export class CertRejectionMemory {
    */
   probeFailure(
     detail: string,
+    hostname?: string,
   ): { kind: 'cert-rejected' } | { kind: 'unreachable'; detail: string } {
-    if (this.rejection !== null && CACHED_REFUSAL_SIGNATURE.test(detail)) {
+    // The slot holds ONE refusal for the whole session; when the caller names
+    // the host it probed, a refusal recorded for another host is not an answer.
+    const forThisHost =
+      hostname === undefined || this.rejection?.hostname.toLowerCase() === hostname.toLowerCase()
+    if (this.rejection !== null && forThisHost && CACHED_REFUSAL_SIGNATURE.test(detail)) {
       return { kind: 'cert-rejected' }
     }
     return { kind: 'unreachable', detail }
