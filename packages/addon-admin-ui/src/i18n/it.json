@@ -1565,7 +1565,8 @@
     "motionWord": "movimento",
     "stale": "obsoleto",
     "tags": "Tag",
-    "more": "Altro"
+    "more": "Altro",
+    "discard": "Annulla modifiche"
   },
   "connection": {
     "disconnected": "Server non raggiungibile — riconnessione in corso…",
@@ -5922,7 +5923,9 @@
         "nodes": "Nodi",
         "pipelineRoles": "Pipeline → Ruoli e nodi"
       },
-      "allClusterSettingsElsewhere": "Le sue impostazioni per tutto il cluster sono nella pagina indicata sopra."
+      "allClusterSettingsElsewhere": "Le sue impostazioni per tutto il cluster sono nella pagina indicata sopra.",
+      "dev": "Dev",
+      "retry": "Riprova"
     },
     "addonRow": {
       "systemPackage": "Pacchetto di sistema",
@@ -5960,7 +5963,9 @@
     "nodeOnlyPackagesPanel": {
       "installedOnAgentsButNot": "Installati sugli agenti ma non sull'hub",
       "installedOnButNotOn": "Installato su {{name}} ma non sull'hub",
-      "unreachable": "Impossibile interrogare {{nodes}} — i suoi pacchetti non sono elencati."
+      "unreachable": "Impossibile interrogare {{nodes}} — i suoi pacchetti non sono elencati.",
+      "agentOnly": "Solo agent",
+      "agentOnlyOn": "Solo agent su {{name}}"
     },
     "updatesList": {
       "checking": "Verifica…",
@@ -6021,6 +6026,89 @@
       "missingReadme": "Questo pacchetto non ha un README.",
       "missingChangelog": "Questo pacchetto non ha un CHANGELOG.",
       "install": "Installa"
+    },
+    "autoUpdate": {
+      "inherit": "Usa l'impostazione dell'hub",
+      "off": "Disattivato",
+      "latest": "Ultime versioni",
+      "beta": "Versioni beta",
+      "title": "Aggiornamenti automatici",
+      "channel": "Installa gli aggiornamenti automaticamente",
+      "checkHint": "Il controllo gira anche quando gli aggiornamenti non vengono installati in automatico, così sei avvisato quando ce n'è uno."
+    },
+    "card": {
+      "open": "Apri {{name}}",
+      "nodes": "{{synced}}/{{total}} nodi"
+    },
+    "status": {
+      "ok": "OK",
+      "error": "Errore",
+      "update": "Aggiornamento",
+      "updating": "In aggiornamento",
+      "offline": "Offline"
+    },
+    "detail": {
+      "back": "Torna al pacchetto"
+    },
+    "tabs": {
+      "overview": "Panoramica",
+      "settings": "Impostazioni",
+      "readme": "README",
+      "changelog": "Changelog"
+    },
+    "overview": {
+      "newIn": "Novità in {{version}}",
+      "newInCount": "{{count}} voci di changelog dalla {{version}}",
+      "openChangelog": "Apri il changelog",
+      "bundleComponents": "Componenti ({{count}})",
+      "capabilities": "Capability"
+    },
+    "changelog": {
+      "new": "Nuovo"
+    },
+    "bands": {
+      "nodeOffline": "{{name}} non è raggiungibile. L'elenco mostra l'ultimo stato noto.",
+      "show": "Mostra",
+      "errors": "{{count}} addon in errore",
+      "requiresServer": "{{count}} aggiornamenti richiedono il server {{version}} o successivo",
+      "errors_one": "{{count}} addon in errore",
+      "errors_other": "{{count}} addon in errore",
+      "requiresServer_one": "{{count}} aggiornamento richiede il server {{version}} o successivo",
+      "requiresServer_other": "{{count}} aggiornamenti richiedono il server {{version}} o successivo"
+    },
+    "view": {
+      "grid": "Griglia",
+      "table": "Tabella",
+      "label": "Vista"
+    },
+    "install": {
+      "button": "Installa",
+      "title": "Installa un addon"
+    },
+    "sections": {
+      "updates": "Aggiornamenti disponibili",
+      "integrations": "Integrazioni",
+      "services": "Servizi",
+      "system": "Sistema"
+    },
+    "table": {
+      "name": "Addon",
+      "status": "Stato",
+      "version": "Versione",
+      "versionNotSortable": "Le versioni non sono ordinabili qui",
+      "nodes": "Nodi",
+      "actionsNotSortable": "Azioni"
+    },
+    "toolbar": {
+      "all": "Tutti",
+      "updatable": "Aggiornabili {{count}}",
+      "errors": "Errori {{count}}",
+      "search": "Cerca tra gli addon installati…",
+      "searchLabel": "Cerca tra gli addon installati",
+      "bundles": "Raggruppa i pacchetti"
+    },
+    "empty": {
+      "noMatch": "Nessun addon corrisponde a questi filtri su {{name}}."
     }
   },
   "brokers": {

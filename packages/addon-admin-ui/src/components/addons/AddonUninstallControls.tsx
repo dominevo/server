@@ -37,7 +37,7 @@ export const ALL_PACKAGES = {} as const
 export const INSTALLATIONS_STALE_MS = 30_000
 
 const BUTTON =
-  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium border border-border text-foreground-subtle hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10 disabled:opacity-50 transition-colors'
+  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium border border-border text-foreground-subtle hover:text-danger hover:border-danger/30 hover:bg-danger/10 disabled:opacity-50 transition-colors'
 
 /**
  * Per-node and cluster-wide uninstall for one package (`addons.uninstallPackage`

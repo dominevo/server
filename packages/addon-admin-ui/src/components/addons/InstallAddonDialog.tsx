@@ -18,7 +18,7 @@ import {
   useAddonsGetPackageDocs,
   useAddonsGetVersions,
 } from '@dominevo/ui-library'
-import { AddonMarkdown } from './render-addon-markdown'
+import { PackageDocBody } from './PackageDocBody'
 import {
   hiddenOlderVersionCount,
   isDeprecatedVersion,
@@ -30,12 +30,6 @@ export interface InstallAddonTarget {
   readonly name: string
   readonly version: string
   readonly description: string
-}
-
-interface PackageDocBody {
-  readonly status: 'ok' | 'missing' | 'error'
-  readonly markdown?: string
-  readonly message?: string
 }
 
 interface InstallAddonDialogProps {
@@ -58,51 +52,6 @@ function optionRows(
   const visible = versionsForPicker(versions, showOlder)
   if (visible.some((entry) => entry.version === selected)) return visible
   return [{ version: selected, distTags: [], deprecated: undefined }, ...visible]
-}
-
-function DocBody({
-  pending,
-  failed,
-  body,
-  missing,
-}: {
-  readonly pending: boolean
-  readonly failed: boolean
-  readonly body: PackageDocBody | undefined
-  readonly missing: string
-}): JSX.Element {
-  const { t } = useTranslation()
-  if (pending) {
-    return (
-      <div className="flex items-center gap-2 py-6 text-xs text-foreground-subtle">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        {t('addons.installDialog.loadingDocument', 'Loading…')}
-      </div>
-    )
-  }
-  if (failed || body === undefined) {
-    return (
-      <p className="py-4 text-xs text-danger">
-        {t(
-          'addons.installDialog.couldNotLoadDocument',
-          'Could not load this file from the registry.',
-        )}
-      </p>
-    )
-  }
-  if (body.status === 'ok' && body.markdown !== undefined) {
-    return <AddonMarkdown markdown={body.markdown} />
-  }
-  if (body.status === 'error') {
-    return (
-      <p className="py-4 text-xs text-danger">
-        {t('addons.installDialog.documentError', 'Could not load this file. {{message}}', {
-          message: body.message ?? '',
-        })}
-      </p>
-    )
-  }
-  return <p className="py-4 text-xs text-foreground-subtle">{missing}</p>
 }
 
 export function InstallAddonDialog({
@@ -187,7 +136,7 @@ export function InstallAddonDialog({
             </TabsList>
             <TabsContent value="readme">
               <div className="max-h-80 overflow-auto rounded-md border border-border bg-background p-3">
-                <DocBody
+                <PackageDocBody
                   pending={docsQuery.isPending}
                   failed={docsQuery.isError}
                   body={docs?.readme}
@@ -197,7 +146,7 @@ export function InstallAddonDialog({
             </TabsContent>
             <TabsContent value="changelog">
               <div className="max-h-80 overflow-auto rounded-md border border-border bg-background p-3">
-                <DocBody
+                <PackageDocBody
                   pending={docsQuery.isPending}
                   failed={docsQuery.isError}
                   body={docs?.changelog}

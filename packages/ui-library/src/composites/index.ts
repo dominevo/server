@@ -334,7 +334,7 @@ export type {
   DataTableFilterBarLabels,
   DataTableFilterBarProps,
 } from './data-table-filter-bar'
-export { DataTableFilterBar } from './data-table-filter-bar'
+export { DataTableFilterBar, CHIP_ON, CHIP_OFF } from './data-table-filter-bar'
 export { ToggleChipRow, type ToggleChip, type ToggleChipRowProps } from './toggle-chip-row'
 export type {
   DataTableFilter,

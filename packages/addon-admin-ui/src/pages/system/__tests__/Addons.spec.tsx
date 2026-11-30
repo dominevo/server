@@ -8,7 +8,7 @@
  * no SystemPackagesSection, post-restart toast) remain.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,6 +121,7 @@ vi.mock('@dominevo/ui-library', async () => {
   const actual =
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
+    ...actual,
     FileInput: actual.FileInput,
     Textarea: actual.Textarea,
     Checkbox: actual.Checkbox,
@@ -130,7 +131,7 @@ vi.mock('@dominevo/ui-library', async () => {
     Input: ({ leftSlot: _l, rightSlot: _r, ...rest }: Record<string, unknown>) => (
       <input {...rest} />
     ),
-    // Hooks used by InstalledTab
+    // Hooks used by the Addons page
     useAddonsListUpdates: (input: { nodeId?: string } | undefined) => {
       listUpdatesNodeIds.push(input?.nodeId)
       return { data: mockUpdates, staleTime: 5 * 60_000 }
@@ -488,7 +489,7 @@ describe('Addons page — "Update all" engine job + layout', () => {
     renderPage()
 
     // The toast text is rendered inside the local toast element
-    expect(screen.getByText(/bulk update completed/i)).toBeTruthy()
+    expect(screen.getByText(/system packages updated/i)).toBeTruthy()
   })
 })
 
@@ -580,6 +581,14 @@ function twoAddonsWithUpdates() {
   ]
 }
 
+function enabledUpdateButton(): HTMLElement {
+  const button = screen
+    .getAllByRole('button', { name: /^update to/i })
+    .find((candidate) => !candidate.hasAttribute('disabled'))
+  if (button === undefined) throw new Error('no enabled Update button')
+  return button
+}
+
 describe('Addons page — concurrent per-addon update progress (F4)', () => {
   beforeEach(() => {
     mockUpdates = []
@@ -599,21 +608,21 @@ describe('Addons page — concurrent per-addon update progress (F4)', () => {
     // Kick off BOTH updates (re-query after each click — the clicked row's
     // Update button is replaced by the Updating… pill).
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^update$/i })[0]!)
+      fireEvent.click(enabledUpdateButton())
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^update$/i })[0]!)
+      fireEvent.click(enabledUpdateButton())
     })
 
     // BOTH rows show their own in-flight state — the 2nd update must not
     // have overwritten the 1st (the old single-string `updatingPackage` bug).
-    expect(screen.getAllByText('Updating…').length).toBe(2)
+    expect(screen.getAllByText('Updating').length).toBe(2)
 
     // First addon finishes — the second keeps its progress.
     await act(async () => {
       capturedUpdateOpts?.onSuccess?.({ success: true }, { name: '@dominevo/addon-a' })
     })
-    expect(screen.getAllByText('Updating…').length).toBe(1)
+    expect(screen.getAllByText('Updating').length).toBe(1)
   })
 
   it('a failed update surfaces a per-package error without clearing the other update', async () => {
@@ -621,10 +630,10 @@ describe('Addons page — concurrent per-addon update progress (F4)', () => {
     renderPage()
 
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^update$/i })[0]!)
+      fireEvent.click(enabledUpdateButton())
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^update$/i })[0]!)
+      fireEvent.click(enabledUpdateButton())
     })
 
     // Addon B fails with a wrapped cap error.
@@ -638,7 +647,7 @@ describe('Addons page — concurrent per-addon update progress (F4)', () => {
     expect(screen.getByText(/failed to update @dominevo\/addon-b/i)).toBeTruthy()
     expect(screen.getByText(/npm registry 404/i)).toBeTruthy()
     // Addon A is still updating.
-    expect(screen.getAllByText('Updating…').length).toBe(1)
+    expect(screen.getAllByText('Updating').length).toBe(1)
   })
 
   it('renders independent job-engine progress badges for two concurrent jobs', () => {
@@ -923,7 +932,7 @@ describe('Addons page — placement banner + list filters (task 8)', () => {
     expect(screen.getByText('@dominevo/addon-b')).toBeTruthy()
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^updatable$/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^updatable/i }))
     })
 
     expect(screen.getByText('@dominevo/addon-a')).toBeTruthy()
@@ -960,18 +969,54 @@ describe('Addons page — placement banner + list filters (task 8)', () => {
       },
     ]
     renderPage()
-    expect(screen.getByText('@dominevo/addon-npm')).toBeTruthy()
-    expect(screen.getByText('@dominevo/addon-dev')).toBeTruthy()
+    expect(screen.getByText('Npm addon')).toBeTruthy()
+    expect(screen.getByText('Dev addon')).toBeTruthy()
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^dev$/i }))
     })
 
-    expect(screen.queryByText('@dominevo/addon-npm')).toBeNull()
-    expect(screen.getByText('@dominevo/addon-dev')).toBeTruthy()
+    expect(screen.queryByText('Npm addon')).toBeNull()
+    expect(screen.getByText('Dev addon')).toBeTruthy()
   })
 
-  it('source npm filter shows only non-local packages', async () => {
+  it('?source=npm (an old link) still shows only non-local packages', () => {
+    mockAddons = [
+      {
+        manifest: {
+          id: 'npm-pkg',
+          name: 'Npm addon',
+          packageName: '@dominevo/addon-npm',
+          version: '1.0.0',
+          packageVersion: '1.0.0',
+          capabilities: [],
+        },
+        source: 'installed',
+        installSource: 'npm',
+        hasBackup: false,
+      },
+      {
+        manifest: {
+          id: 'dev-pkg',
+          name: 'Dev addon',
+          packageName: '@dominevo/addon-dev',
+          version: '1.0.0',
+          packageVersion: '1.0.0',
+          capabilities: [],
+        },
+        source: 'installed',
+        installSource: 'local',
+        hasBackup: false,
+      },
+    ]
+    mockSearch = '?source=npm'
+    renderPage()
+
+    expect(screen.getByText('Npm addon')).toBeTruthy()
+    expect(screen.queryByText('Dev addon')).toBeNull()
+  })
+
+  it('the All chip clears the Dev filter', async () => {
     mockAddons = [
       {
         manifest: {
@@ -1003,56 +1048,17 @@ describe('Addons page — placement banner + list filters (task 8)', () => {
     renderPage()
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^npm$/i }))
-    })
-
-    expect(screen.getByText('@dominevo/addon-npm')).toBeTruthy()
-    expect(screen.queryByText('@dominevo/addon-dev')).toBeNull()
-  })
-
-  it('source filter is exclusive — npm and Dev cannot both stay pressed', async () => {
-    mockAddons = [
-      {
-        manifest: {
-          id: 'npm-pkg',
-          name: 'Npm addon',
-          packageName: '@dominevo/addon-npm',
-          version: '1.0.0',
-          packageVersion: '1.0.0',
-          capabilities: [],
-        },
-        source: 'installed',
-        installSource: 'npm',
-        hasBackup: false,
-      },
-      {
-        manifest: {
-          id: 'dev-pkg',
-          name: 'Dev addon',
-          packageName: '@dominevo/addon-dev',
-          version: '1.0.0',
-          packageVersion: '1.0.0',
-          capabilities: [],
-        },
-        source: 'installed',
-        installSource: 'local',
-        hasBackup: false,
-      },
-    ]
-    renderPage()
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^npm$/i }))
-    })
-    expect(screen.getByRole('button', { name: /^npm$/i })).toHaveAttribute('aria-pressed', 'true')
-
-    await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^dev$/i }))
     })
-    expect(screen.getByRole('button', { name: /^npm$/i })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: /^dev$/i })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('@dominevo/addon-npm')).toBeNull()
-    expect(screen.getByText('@dominevo/addon-dev')).toBeTruthy()
+    expect(screen.queryByText('Npm addon')).toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^all$/i }))
+    })
+    expect(screen.getByRole('button', { name: /^dev$/i })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Npm addon')).toBeTruthy()
+    expect(screen.getByText('Dev addon')).toBeTruthy()
   })
 
   it('filters stay applied after switching node (URL-backed)', () => {
@@ -1117,20 +1123,23 @@ describe('Addons page — placement banner + list filters (task 8)', () => {
       },
     ]
     // Same filters, different node — what selectNode leaves in the bar after
-    // InstalledTab remounts for the agent list refetch.
+    // the page remounts for the agent list refetch.
     mockSearch = '?node=agent-1&updatable=1&source=npm'
     renderPage()
 
     expect(screen.getByTestId('node-picker').textContent).toBe('agent-1')
-    expect(screen.getByRole('button', { name: /^updatable$/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^updatable/i })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(screen.getByRole('button', { name: /^npm$/i })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('@dominevo/addon-npm')).toBeTruthy()
-    expect(screen.queryByText('@dominevo/addon-dev')).toBeNull()
+    expect(screen.getByText('Npm addon')).toBeTruthy()
+    expect(screen.queryByText('Dev addon')).toBeNull()
   })
 })
+
+function catalogRegion(): HTMLElement {
+  return screen.getByRole('region', { name: 'Available to install' })
+}
 
 describe('Addons page — ?capability= offers uninstalled addons (D860)', () => {
   const tailscale = {
@@ -1167,13 +1176,13 @@ describe('Addons page — ?capability= offers uninstalled addons (D860)', () => 
     expect(searchAvailableInputs).toContain('mesh-network')
     expect(screen.getByText('Available to install')).toBeTruthy()
     expect(screen.getByText('addon-tailscale'.replace('addon-', ''))).toBeTruthy()
-    expect(screen.getByRole('button', { name: /install/i })).toBeTruthy()
+    expect(within(catalogRegion()).getByRole('button', { name: /install/i })).toBeTruthy()
   })
 
   it('opens the install dialog and does not install until that dialog confirms', () => {
     mockInstall.mockClear()
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /^install$/i }))
+    fireEvent.click(within(catalogRegion()).getByRole('button', { name: /^install$/i }))
     expect(mockInstall).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: /install tailscale/i })).toBeTruthy()
     expect(screen.getByText('Connects the hub.')).toBeTruthy()
@@ -1232,7 +1241,7 @@ describe('Addons page — ?capability= offers uninstalled addons (D860)', () => 
     }
     renderPage()
     expect(screen.getByText(/already installed/i)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /install/i })).toBeNull()
+    expect(within(catalogRegion()).queryByRole('button', { name: /install/i })).toBeNull()
   })
 
   it('without ?capability= there is no catalog group', () => {

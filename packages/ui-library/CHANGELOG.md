@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export the CHIP_ON and CHIP_OFF filter-chip classes
+
 ## [0.1.8] - 2026-11-30
 
 ### Changed

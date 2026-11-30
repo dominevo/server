@@ -99,7 +99,7 @@ function renderTree(node: ReactNode) {
   )
 }
 
-/** The Addons page's mount (AddonCard): cluster-scoped, no tab scope. */
+/** The Addons page's mount (the detail window's Settings tab): cluster-scoped, no tab scope. */
 function alexaPanel(): ReactNode {
   return (
     <NodeAddonsSettingsPanel

@@ -3284,6 +3284,20 @@
       "summary": "Responsive design tokens — three-tier system."
     },
     {
+      "name": "CHIP_OFF",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/data-table-filter-bar.tsx",
+      "summary": "The controls of one table's filter: a search box and the facet chips."
+    },
+    {
+      "name": "CHIP_ON",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/data-table-filter-bar.tsx",
+      "summary": "The controls of one table's filter: a search box and the facet chips."
+    },
+    {
       "name": "chipOverflow",
       "kind": "function",
       "area": "composites",

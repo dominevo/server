@@ -75,7 +75,6 @@ status colours remain on touch.
 
 **Raw hex in a component.** Load-chart series and event-track overlays now
 read `var(--color-chart-series-*)` / `var(--color-warning|info|success|danger)`.
-Remainders include `packages/addon-admin-ui/src/components/addons/AddonCard.tsx`.
 → a token, read as `var(--color-…)` where the value has to be a string (SVG
 `stroke`, canvas). A terminal emulator's 16-colour palette (`TerminalPanel.tsx`)
 is the kind of exception that earns a `ui-check-ok` with its reason.

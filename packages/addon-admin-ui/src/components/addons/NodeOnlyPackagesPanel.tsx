@@ -1,6 +1,6 @@
 import type { PackageInstallation } from '@dominevo/types'
-import { useAddonsListInstallations } from '@dominevo/ui-library'
-import { AlertTriangle } from 'lucide-react'
+import { Badge, TEXT_SECTION_LABEL, useAddonsListInstallations } from '@dominevo/ui-library'
+import { Package } from 'lucide-react'
 import {
   AddonUninstallControls,
   ALL_PACKAGES,
@@ -53,51 +53,64 @@ export function NodeOnlyPackagesPanel({ selectedNode }: { selectedNode: Uninstal
   if (groups.length === 0 && unreachable.length === 0) return null
 
   return (
-    <div className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2.5 space-y-2">
-      <div className="flex items-center gap-2 text-[11px] font-semibold text-foreground">
-        <AlertTriangle className="h-3.5 w-3.5 text-warning" />
+    <section
+      aria-labelledby="addons-section-agent-only"
+      data-testid="addons-section-agent-only"
+      className="min-w-0 space-y-2"
+    >
+      <h2 id="addons-section-agent-only" className={TEXT_SECTION_LABEL}>
         {selectedNode.isHub
-          ? t(
-              'addons.nodeOnlyPackagesPanel.installedOnAgentsButNot',
-              'Installed on agents but not on the hub',
-            )
-          : t(
-              'addons.nodeOnlyPackagesPanel.installedOnButNotOn',
-              'Installed on {{name}} but not on the hub',
-              { name: selectedNode.name },
-            )}
-      </div>
+          ? t('addons.nodeOnlyPackagesPanel.agentOnly', 'Agent-only')
+          : t('addons.nodeOnlyPackagesPanel.agentOnlyOn', 'Agent-only on {{name}}', {
+              name: selectedNode.name,
+            })}
+      </h2>
+      <p className="text-[11px] text-foreground-subtle">
+        {t(
+          'addons.nodeOnlyPackagesPanel.installedOnAgentsButNot',
+          'Installed on agents but not on the hub',
+        )}
+      </p>
       {unreachable.length > 0 && (
-        <div className="text-[10px] text-foreground-subtle">
+        <p className="text-[11px] text-warning">
           {t('addons.nodeOnlyPackagesPanel.unreachable', {
             nodes: unreachable.map((u) => u.nodeId).join(', '),
           })}
-        </div>
+        </p>
       )}
-      {groups.map((group) => (
-        <div
-          key={group.packageName}
-          className="flex items-center justify-between gap-3 flex-wrap rounded-md border border-border bg-surface px-3 py-2"
-        >
-          <div className="min-w-0">
-            <div className="text-xs font-mono text-foreground break-all">{group.packageName}</div>
-            <div className="text-[10px] text-foreground-subtle">
-              {group.rows
-                .map(
-                  (r) =>
-                    `${r.nodeName}${r.version !== null ? ` ${r.version}` : ''}${r.isOnline ? '' : ' (offline)'}`,
-                )
-                .join(' · ')}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+        {groups.map((group) => (
+          <article
+            key={group.packageName}
+            data-testid={`addon-card-agent-only-${group.packageName}`}
+            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Package className="h-4 w-4" aria-hidden />
+              </span>
+              <p className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-foreground">
+                {group.packageName}
+              </p>
             </div>
-          </div>
-          <AddonUninstallControls
-            packageName={group.packageName}
-            displayName={group.packageName}
-            selectedNode={selectedNode}
-            hideNodeAction={selectedNode.isHub}
-          />
-        </div>
-      ))}
-    </div>
+            <div className="flex flex-wrap gap-1">
+              {group.rows.map((r) => (
+                <Badge key={r.nodeId} variant={r.isOnline ? 'neutral' : 'warning'} size="sm">
+                  {`${r.nodeName}${r.version !== null ? ` ${r.version}` : ''}${r.isOnline ? '' : ' (offline)'}`}
+                </Badge>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <AddonUninstallControls
+                packageName={group.packageName}
+                displayName={group.packageName}
+                selectedNode={selectedNode}
+                hideNodeAction={selectedNode.isHub}
+              />
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   )
 }

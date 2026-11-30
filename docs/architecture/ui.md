@@ -962,6 +962,17 @@ The Addons page also stopped building its own node list. It polled
 `useClusterNodes` — two lists on one page, and a selection resolved against the
 one the operator was not looking at.
 
+**The Addons page is a grid of cards; the addon opens in a window.** Sections
+(Updates available, Integrations, Services, System, then Agent-only) come from
+`lib/addon-row-model.ts`; a header switch swaps cards for a `DataTable` with the
+same split. A card opens `AddonDetailDialog` (tabs Overview, Settings, README,
+Changelog, Logs, Events); only its Update button acts in place. README and
+Changelog read the INSTALLED version through `addons.getPackageDocs`; when an
+update exists the changelog is read at the latest version and the entries newer
+than the installed one are marked "New". A document that is still loading is a
+spinner and an answered "missing" is its own message (D315). Attention bands
+(`AddonsAttentionBands`) appear only when there is something to say.
+
 ## Events and Debug pages: field-learned facts
 
 **The Events page lists TRACKS, and the name is the only thing that says

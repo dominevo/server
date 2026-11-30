@@ -26,6 +26,24 @@ interface VersionPickerProps {
    */
   onSelect?: (version: string) => void
   selectedVersion?: string
+  /** Render in flow (inside a dialog) instead of as a popover anchored to its parent. */
+  inline?: boolean
+}
+
+function positionBelowParent(el: HTMLDivElement | null): void {
+  if (!el) return
+  const rect = el.parentElement?.getBoundingClientRect()
+  if (!rect) return
+  const spaceBelow = window.innerHeight - rect.bottom
+  const spaceAbove = rect.top
+  if (spaceBelow < 280 && spaceAbove > spaceBelow) {
+    el.style.bottom = `${window.innerHeight - rect.top + 4}px`
+    el.style.top = 'auto'
+  } else {
+    el.style.top = `${rect.bottom + 4}px`
+    el.style.bottom = 'auto'
+  }
+  el.style.right = `${window.innerWidth - rect.right}px`
 }
 
 export function VersionPicker({
@@ -36,6 +54,7 @@ export function VersionPicker({
   onClose,
   onSelect,
   selectedVersion,
+  inline = false,
 }: VersionPickerProps) {
   const { t } = useTranslation()
   const isOverridden = installSource === 'upload' || installSource === 'local'
@@ -46,23 +65,12 @@ export function VersionPicker({
 
   return (
     <div
-      className="fixed z-50 w-72 rounded-lg border border-border bg-surface shadow-xl overflow-hidden"
-      style={{ top: 'auto', bottom: 'auto' }}
-      ref={(el) => {
-        if (!el) return
-        const rect = el.parentElement?.getBoundingClientRect()
-        if (!rect) return
-        const spaceBelow = window.innerHeight - rect.bottom
-        const spaceAbove = rect.top
-        if (spaceBelow < 280 && spaceAbove > spaceBelow) {
-          el.style.bottom = `${window.innerHeight - rect.top + 4}px`
-          el.style.top = 'auto'
-        } else {
-          el.style.top = `${rect.bottom + 4}px`
-          el.style.bottom = 'auto'
-        }
-        el.style.right = `${window.innerWidth - rect.right}px`
-      }}
+      className={
+        inline
+          ? 'w-full overflow-hidden rounded-lg border border-border bg-surface'
+          : 'fixed z-50 w-72 rounded-lg border border-border bg-surface shadow-xl overflow-hidden'
+      }
+      ref={inline ? undefined : positionBelowParent}
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
@@ -85,9 +93,9 @@ export function VersionPicker({
           installable so the operator can swap back to the registry
           release without bumping the version number. */}
       {isOverridden && (
-        <div className="flex items-start gap-2 px-3 py-2 border-b border-border bg-cyan-500/10 text-[10px]">
-          <Upload className="h-3 w-3 mt-0.5 text-cyan-500 shrink-0" />
-          <div className="text-cyan-700 dark:text-cyan-200">
+        <div className="flex items-start gap-2 px-3 py-2 border-b border-border bg-info/10 text-[10px]">
+          <Upload className="h-3 w-3 mt-0.5 text-info shrink-0" />
+          <div className="text-info">
             <span className="font-semibold">
               {t('addons.versionPicker.inPlace', {
                 kind:
@@ -131,7 +139,7 @@ export function VersionPicker({
             const rowBody = (
               <>
                 <span
-                  className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary font-semibold' : isPreRelease ? 'text-amber-400' : 'text-foreground'}`}
+                  className={`font-mono flex-1 text-left ${isCurrent ? 'text-primary font-semibold' : isPreRelease ? 'text-warning' : 'text-foreground'}`}
                 >
                   {v.version}
                 </span>
@@ -145,17 +153,17 @@ export function VersionPicker({
                     key={tag}
                     className={`text-[9px] rounded-full px-1.5 py-0.5 font-medium ${
                       tag === 'latest'
-                        ? 'bg-emerald-500/15 text-emerald-400'
+                        ? 'bg-success/15 text-success'
                         : tag === 'beta'
-                          ? 'bg-amber-500/15 text-amber-400'
-                          : 'bg-gray-500/15 text-gray-400'
+                          ? 'bg-warning/15 text-warning'
+                          : 'bg-surface-hover text-foreground-subtle'
                     }`}
                   >
                     {tag}
                   </span>
                 ))}
                 {isDeprecatedVersion(v) && (
-                  <span className="text-[9px] text-red-400 line-through">
+                  <span className="text-[9px] text-danger line-through">
                     {t('common.deprecated')}
                   </span>
                 )}

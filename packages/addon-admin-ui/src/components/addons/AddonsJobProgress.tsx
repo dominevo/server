@@ -153,7 +153,7 @@ interface PhaseVariant {
 const PHASE_VARIANTS: Record<TaskPhase, PhaseVariant> = {
   queued: {
     icon: Clock,
-    cls: 'bg-muted text-foreground-subtle',
+    cls: 'bg-surface-hover text-foreground-subtle',
     labelKey: 'addons.jobProgress.queued',
   },
   fetching: {
@@ -182,7 +182,7 @@ const PHASE_VARIANTS: Record<TaskPhase, PhaseVariant> = {
   },
   restarting: {
     icon: Loader2,
-    cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    cls: 'bg-warning/10 text-warning',
     labelKey: 'addons.jobProgress.restarting',
     spin: true,
   },
@@ -200,7 +200,7 @@ const PHASE_VARIANTS: Record<TaskPhase, PhaseVariant> = {
   },
   skipped: {
     icon: SkipForward,
-    cls: 'bg-muted text-foreground-subtle',
+    cls: 'bg-surface-hover text-foreground-subtle',
     labelKey: 'addons.jobProgress.skipped',
   },
 }

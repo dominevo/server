@@ -1565,7 +1565,8 @@
     "motionWord": "motion",
     "stale": "stale",
     "tags": "Tags",
-    "more": "More"
+    "more": "More",
+    "discard": "Discard"
   },
   "connection": {
     "disconnected": "Server unreachable — reconnecting…",
@@ -5847,7 +5848,9 @@
         "nodes": "Nodes",
         "pipelineRoles": "Pipeline → Roles & nodes"
       },
-      "allClusterSettingsElsewhere": "Its cluster-wide settings are on the page linked above."
+      "allClusterSettingsElsewhere": "Its cluster-wide settings are on the page linked above.",
+      "dev": "Dev",
+      "retry": "Retry"
     },
     "addonRow": {
       "systemPackage": "System package",
@@ -5885,7 +5888,9 @@
     "nodeOnlyPackagesPanel": {
       "installedOnAgentsButNot": "Installed on agents but not on the hub",
       "installedOnButNotOn": "Installed on {{name}} but not on the hub",
-      "unreachable": "Could not ask {{nodes}} — its packages are not listed."
+      "unreachable": "Could not ask {{nodes}} — its packages are not listed.",
+      "agentOnly": "Agent-only",
+      "agentOnlyOn": "Agent-only on {{name}}"
     },
     "updatesList": {
       "checking": "Checking…",
@@ -5946,6 +5951,89 @@
       "missingReadme": "This package has no README.",
       "missingChangelog": "This package has no CHANGELOG.",
       "install": "Install"
+    },
+    "autoUpdate": {
+      "inherit": "Use the hub setting",
+      "off": "Off",
+      "latest": "Latest releases",
+      "beta": "Beta releases",
+      "title": "Auto-updates",
+      "channel": "Install updates automatically",
+      "checkHint": "The check runs even when updates are not installed automatically, so you are told when one is available."
+    },
+    "card": {
+      "open": "Open {{name}}",
+      "nodes": "{{synced}}/{{total}} nodes"
+    },
+    "status": {
+      "ok": "OK",
+      "error": "Error",
+      "update": "Update",
+      "updating": "Updating",
+      "offline": "Offline"
+    },
+    "detail": {
+      "back": "Back to the bundle"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "settings": "Settings",
+      "readme": "README",
+      "changelog": "Changelog"
+    },
+    "overview": {
+      "newIn": "New in {{version}}",
+      "newInCount": "{{count}} changelog entries since {{version}}",
+      "openChangelog": "Open changelog",
+      "bundleComponents": "Components ({{count}})",
+      "capabilities": "Capabilities"
+    },
+    "changelog": {
+      "new": "New"
+    },
+    "bands": {
+      "nodeOffline": "{{name}} is not reachable. The list shows what was last known.",
+      "show": "Show",
+      "errors": "{{count}} addons are in error",
+      "requiresServer": "{{count}} updates need server {{version}} or newer",
+      "errors_one": "{{count}} addon is in error",
+      "errors_other": "{{count}} addons are in error",
+      "requiresServer_one": "{{count}} update needs server {{version}} or newer",
+      "requiresServer_other": "{{count}} updates need server {{version}} or newer"
+    },
+    "view": {
+      "grid": "Grid",
+      "table": "Table",
+      "label": "Layout"
+    },
+    "install": {
+      "button": "Install",
+      "title": "Install an addon"
+    },
+    "sections": {
+      "updates": "Updates available",
+      "integrations": "Integrations",
+      "services": "Services",
+      "system": "System"
+    },
+    "table": {
+      "name": "Addon",
+      "status": "Status",
+      "version": "Version",
+      "versionNotSortable": "Versions are not ordered here",
+      "nodes": "Nodes",
+      "actionsNotSortable": "Actions"
+    },
+    "toolbar": {
+      "all": "All",
+      "updatable": "Updatable {{count}}",
+      "errors": "Errors {{count}}",
+      "search": "Search installed addons…",
+      "searchLabel": "Search installed addons",
+      "bundles": "Group bundles"
+    },
+    "empty": {
+      "noMatch": "No addons match these filters on {{name}}."
     }
   },
   "brokers": {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
  *
  * The defect it prevents is invisible at runtime — both surfaces render, both
  * show a value, and only the store row afterwards says which node was written.
- * `AddonCard`'s dialog pinned a literal `nodeId="hub"` while the node card
+ * the Addons card's dialog pinned a literal `nodeId="hub"` while the node card
  * wrote `@<that node>`, so the same label edited from two places hit two
  * different keys. A rule nothing checks has already been broken somewhere;
  * this is the check.
@@ -38,8 +38,8 @@ function panelUsage(source: string): string {
   return source.slice(start, end).replace(/\s+/g, ' ')
 }
 
-describe('the Addons card dialog does not claim a node it does not have', () => {
-  const source = read('components/addons/AddonCard.tsx')
+describe('the Addons detail window does not claim a node it does not have', () => {
+  const source = read('components/addons/AddonDetailTabs.tsx')
 
   it('passes no hardcoded node id', () => {
     expect(code(source)).not.toContain('nodeId="hub"')
