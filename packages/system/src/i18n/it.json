@@ -92,7 +92,6 @@
   "globalSettings.s_alerts.retentionDays.label": "Conservazione degli avvisi (giorni)",
   "globalSettings.s_alerts.retentionDays.description": "Gli avvisi più vecchi di questo valore vengono rimossi automaticamente.",
   "gridDevice.s_camera-grid-layout.title": "Disposizione della griglia",
-  "gridDevice.s_camera-grid-layout._gridLayout.label": "",
   "globalSettings.s_console-logging.title": "Log su console",
   "globalSettings.s_console-logging.description": "Livello minimo di log da emettere su stdout/stderr. Indipendente dalla destinazione su file ruotati (Winston).",
   "globalSettings.s_console-logging.level.label": "Livello di log",
@@ -270,5 +269,15 @@
   "globalSettings.s_jobs.jobsRetentionDays.label": "Conservazione operazioni concluse (giorni)",
   "globalSettings.s_jobs.jobsRetentionDays.description": "Le operazioni concluse più vecchie vengono rimosse. Quelle in corso mai.",
   "globalSettings.s_jobs.jobsMaxPerOwner.label": "Operazioni concluse conservate per utente",
-  "globalSettings.s_jobs.jobsMaxPerOwner.description": "Oltre questo numero vengono rimosse le più vecchie di ogni utente."
+  "globalSettings.s_jobs.jobsMaxPerOwner.description": "Oltre questo numero vengono rimosse le più vecchie di ogni utente.",
+  "ecowitt.setup-integration": "Un gateway Ecowitt si configura come integrazione, non si aggiunge come dispositivo",
+  "smtp.relay-disabled": "Il relay di posta \"{name}\" è disattivato",
+  "system.tag-not-found": "Tag non trovato",
+  "system.tag-name-taken": "Esiste già un tag con questo nome",
+  "system.room-not-found": "Stanza non trovata",
+  "system.room-name-taken": "Esiste già una stanza con questo nome",
+  "device.config-key-not-owned": "Dispositivo {id}: {keys} non si può modificare da qui; nulla è stato scritto",
+  "auth.cli-login-unknown": "Richiesta di accesso sconosciuta o scaduta",
+  "auth.cli-login-invalid": "Richiesta di accesso sconosciuta o già usata",
+  "server.cli-approval-busy": "Troppe richieste di accesso in attesa da questo indirizzo"
 }

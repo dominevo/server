@@ -59,7 +59,6 @@ export function buildGridDeviceSchema(isGrid: boolean): ConfigUISchema | null {
             type: 'widget' as const,
             key: '_gridLayout',
             label: '',
-            labelKey: 'server:gridDevice.s_camera-grid-layout._gridLayout.label',
             widgetId: GRID_LAYOUT_WIDGET_ID,
           },
         ],

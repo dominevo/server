@@ -193,3 +193,11 @@ if git diff --cached -G"['\"](en|it)['\"]|\b(en|it)\??: *string" --name-only |
   grep -qE '^(packages|server|scripts)/.*\.(tsx?|mts)$'; then
   npx tsx scripts/check-locale-registry.ts || exit 1
 fi
+# The catalogs are whole: every language has every key with the same
+# placeholders, and every key or error code a source names exists. Runs when a
+# catalog is staged, or a staged line names a catalog key or a coded error.
+if git diff --cached --name-only | grep -qE '(^|/)i18n/[A-Za-z-]+\.json$' ||
+  git diff --cached -G'(label|description|title|content)Key:|[uU]serError\(' --name-only |
+  grep -qE '^(packages|server)/.*\.tsx?$'; then
+  npx tsx scripts/check-catalogs.ts || exit 1
+fi

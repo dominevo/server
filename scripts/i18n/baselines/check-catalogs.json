@@ -1,0 +1,12 @@
+{
+  "cloudflare": 2,
+  "google-services": 3,
+  "import-alexa": 2,
+  "mqtt-broker": 4,
+  "provider-bosch": 19,
+  "provider-enpal": 2,
+  "provider-homeassistant": 12,
+  "provider-homematic": 8,
+  "provider-vesync": 26,
+  "server": 17
+}

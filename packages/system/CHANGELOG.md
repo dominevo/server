@@ -149,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps for the viewer shell are declared through the app-source capability and listed, filtered by role, by the apps capability.
 - Integrations can adopt what they discover on their own: the device manager keeps an adopt mode per instance, records who adopted each device, and marks a device the source stopped listing as withdrawn without removing it
 - A device released before adoption records existed has no record, so switching an existing instance to auto adoption may adopt it again
+- Ten error messages that reached an Italian operator in English are now translated (tags, rooms, mail relay, CLI sign-in, Ecowitt setup).
 - Local access, Alerts and Snapshot cache settings sections no longer pin one column, so they use the available width
 
 ### Removed

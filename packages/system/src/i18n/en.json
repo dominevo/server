@@ -92,7 +92,6 @@
   "globalSettings.s_alerts.retentionDays.label": "Alert retention (days)",
   "globalSettings.s_alerts.retentionDays.description": "Alerts older than this are automatically removed.",
   "gridDevice.s_camera-grid-layout.title": "Grid layout",
-  "gridDevice.s_camera-grid-layout._gridLayout.label": "",
   "globalSettings.s_console-logging.title": "Console Logging",
   "globalSettings.s_console-logging.description": "Minimum log level to emit on stdout/stderr. Independent from the rotated-file (Winston) destination.",
   "globalSettings.s_console-logging.level.label": "Log Level",
@@ -270,5 +269,15 @@
   "globalSettings.s_jobs.jobsRetentionDays.label": "Finished jobs retention (days)",
   "globalSettings.s_jobs.jobsRetentionDays.description": "Finished jobs older than this are removed. Running jobs are never removed.",
   "globalSettings.s_jobs.jobsMaxPerOwner.label": "Finished jobs kept per user",
-  "globalSettings.s_jobs.jobsMaxPerOwner.description": "Beyond this many, the oldest finished jobs of a user are removed."
+  "globalSettings.s_jobs.jobsMaxPerOwner.description": "Beyond this many, the oldest finished jobs of a user are removed.",
+  "ecowitt.setup-integration": "An Ecowitt gateway is set up as an integration, not added as a device",
+  "smtp.relay-disabled": "Mail relay \"{name}\" is switched off",
+  "system.tag-not-found": "Tag not found",
+  "system.tag-name-taken": "A tag with this name already exists",
+  "system.room-not-found": "Room not found",
+  "system.room-name-taken": "A room with this name already exists",
+  "device.config-key-not-owned": "Device {id}: {keys} cannot be changed here; nothing was written",
+  "auth.cli-login-unknown": "Unknown or expired sign-in request",
+  "auth.cli-login-invalid": "Unknown or already used sign-in request",
+  "server.cli-approval-busy": "Too many pending sign-in requests from this address"
 }

@@ -9,7 +9,7 @@
  *
  * Paths after the flags are relative to `--pkg`. Then:
  *   1. translate the NEW keys it prints into `<pkg>/i18n/it.json` (same key set);
- *   2. run `npx vitest run scripts/i18n` (key-parity spec) and format the touched files.
+ *   2. run `npx tsx scripts/check-catalogs.ts` and format the touched files.
  *
  * What it recognises (string literals, `'a' + 'b'` and no-substitution templates only):
  *   - section   `{ id, title, description? }`          -> titleKey, descriptionKey
@@ -17,7 +17,8 @@
  *   - option    `{ value, label }` inside a field      -> labelKey
  * Objects carrying an `icon` (tab declarations) are skipped. Re-running is
  * idempotent: an object that already has the key is left alone. A dynamic label
- * (template with `${}`, a variable) is reported and left English.
+ * (template with `${}`, a variable) is reported and left English; an empty text
+ * gets no key.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -131,6 +132,8 @@ export function addLabelKeys(
       )
       return
     }
+    // An empty label has nothing to translate, and an empty catalog text is refused.
+    if (text.trim() === '') return
     const multiline =
       source.slice(target.getStart(sf), target.end).includes('\n') ||
       /\n/.test(source.slice(obj.getStart(sf), obj.end))
