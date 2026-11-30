@@ -469,6 +469,8 @@ describe('auth.router — passkey second factor', () => {
           createdAt: 1,
           lastUsedAt: null,
           transports: [],
+          rpId: 'hub.example',
+          status: 'current',
         },
       ])
       const router = createAuthRouter(auth, registry as never)
