@@ -331,5 +331,22 @@
   "stateSection.o_active.label": "Active",
   "stateSection.o_readonly.label": "Read-only",
   "protectionSection.s_protection.title": "Disk protection",
-  "location-instances.s_provider.title": "Provider"
+  "location-instances.s_provider.title": "Provider",
+  "stateSection.mode.label": "State",
+  "stateSection.nodeId.label": "Node",
+  "stateSection.nodeId.description": "The node whose disk this location is. Empty means the hub.",
+  "protectionSection.s_protection.minFreePercent.label": "Keep free (%)",
+  "protectionSection.s_protection.maxUsedGb.label": "Use at most (GB)",
+  "location-instances.s_provider.providerId.label": "Provider",
+  "systemConfigAddon.bootstrap.s_system-config-server.name.label": "Server name",
+  "systemConfigAddon.bootstrap.s_system-config-cluster.description": "Agents join this hub by pairing (System → Cluster → Agents): the hub signs a certificate for the agent after the operator confirms the same 6-digit code on the hub and in the agent's own page. There is no shared cluster secret.",
+  "stateSection.s_state.titlePlacement": "Placement",
+  "stateSection.s_state.titleNode": "Node",
+  "global.s_system-config-server.title": "Server",
+  "global.s_system-config-auth.title": "Authentication",
+  "systemConfigAddon.bootstrap.s_system-config-cluster.title": "Cluster",
+  "cluster_step_models.face-embedding.label": "Face recognition model",
+  "cluster_step_models.face-embedding.description": "Used on every node. A node that has no build of this model skips the step (and logs it) rather than use another model. Changing it hides what is already in the enrolled face gallery until it is re-embedded.",
+  "cluster_step_models.clip-embedding.label": "Semantic search model",
+  "cluster_step_models.clip-embedding.description": "Used on every node. A node that has no build of this model skips the step (and logs it) rather than use another model. Changing it hides what is already in the object semantic-search index until it is re-embedded."
 }

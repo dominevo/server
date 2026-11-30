@@ -52,5 +52,6 @@
   "connection.s_connection.__shc-pairing-hint.label": "Pair with the controller",
   "connection.s_connection.__shc-register.label": "Client registration",
   "connection.s_connection.__shc-advanced.__shc-registered.label": "Client registration",
-  "connection.s_connection.__shc-advanced.__shc-reregister.label": "Register again"
+  "connection.s_connection.__shc-advanced.__shc-reregister.label": "Register again",
+  "homeConnect.s_gateway.applianceSecrets.label": "Appliance keys"
 }

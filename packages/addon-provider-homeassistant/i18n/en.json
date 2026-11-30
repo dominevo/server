@@ -31,5 +31,7 @@
   "homeassistantTargetKind.channel.label": "Android channel",
   "homeassistantTargetKind.sound.label": "Sound",
   "targetForm.s_ha-export-target.mediaRole.o_internal.label": "Internal (LAN address)",
-  "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Public endpoint (reachable from outside)"
+  "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Public endpoint (reachable from outside)",
+  "contribution.s_ha-export.descriptionTargets": "Each target receives only the devices switched on for it.",
+  "contribution.s_ha-export.descriptionNone": "No Home Assistant export target is enabled."
 }

@@ -142,6 +142,7 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
     title: 'Connection',
     titleKey: 'export-alexa:connectionSection.s_export-alexa-connection.title',
     description: CONNECTION_DESCRIPTION,
+    descriptionKey: 'export-alexa:connectionSection.s_export-alexa-connection.description',
     columns: 1,
     fields,
   }

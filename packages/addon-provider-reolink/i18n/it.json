@@ -225,5 +225,18 @@
   "connection.s_mailbox.description": "La casella a cui le telecamere singole inviano le notifiche email.",
   "connection.s_mailbox.mailboxId.label": "Casella email delle telecamere",
   "schema.s_siren.sirenSecondsPerPlay.label": "Secondi per riproduzione",
-  "schema.s_siren.sirenSecondsPerPlay.description": "Quanto dura una riproduzione del tono d'allarme su questa telecamera; converte la durata della sirena in riproduzioni."
+  "schema.s_siren.sirenSecondsPerPlay.description": "Quanto dura una riproduzione del tono d'allarme su questa telecamera; converte la durata della sirena in riproduzioni.",
+  "batteryRefreshDeviceSection.s_battery-refresh.title": "Aggiornamento programmato",
+  "batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.label": "Finestra di aggiornamento (min)",
+  "batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.description": "Una telecamera rimasta in sospensione per tutta la finestra viene svegliata una volta per aggiornarsi. 0 disattiva l'aggiornamento programmato.",
+  "clipRefreshSettings.s_clip-catalog-refresh.title": "Aggiornamento del catalogo clip",
+  "clipRefreshSettings.s_clip-catalog-refresh.description": "Valore predefinito per ogni telecamera; una telecamera può sostituirlo nelle proprie impostazioni di registrazione.",
+  "clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Intervallo di aggiornamento (min)",
+  "clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "Su una telecamera a batteria autonoma il timer segna solo il catalogo come invecchiato; non sveglia mai la telecamera. 0 lo disattiva.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.title": "Aggiornamento del catalogo clip",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.description": "Lascia vuoto l'intervallo per usare il valore predefinito delle impostazioni dell'addon Reolink.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Intervallo di aggiornamento (min)",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "Su una telecamera a batteria autonoma il timer segna solo il catalogo come invecchiato; non sveglia mai la telecamera. 0 lo disattiva.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.label": "Sveglia questa telecamera per aggiornare",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Lascia che il timer svegli una telecamera a batteria autonoma: una sveglia per intervallo, a spese della batteria. Nessun effetto sulle telecamere figlie dell'hub o alimentate dalla rete."
 }

@@ -397,6 +397,7 @@ export function buildHomeConnectFormSchema(): ConfigUISchema {
             type: 'password',
             key: APPLIANCE_SECRETS_KEY,
             label: 'Appliance keys',
+            labelKey: 'provider-bosch:homeConnect.s_gateway.applianceSecrets.label',
             required: false,
             showWhen: pairedOnly,
           },

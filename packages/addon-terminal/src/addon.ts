@@ -1016,6 +1016,8 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
               label: 'Arguments',
               labelKey: 'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.label',
               description: GLANCES_ARGS_DESCRIPTION,
+              descriptionKey:
+                'terminal:terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.description',
               default: [...DEFAULT_GLANCES_ARGS],
               perNode: true,
               span: 2,

@@ -225,5 +225,18 @@
   "connection.s_mailbox.description": "The mailbox the standalone cameras send their email push to.",
   "connection.s_mailbox.mailboxId.label": "Camera mailbox",
   "schema.s_siren.sirenSecondsPerPlay.label": "Seconds per play",
-  "schema.s_siren.sirenSecondsPerPlay.description": "How long one play of the alarm tone lasts on this camera; converts the siren duration into plays."
+  "schema.s_siren.sirenSecondsPerPlay.description": "How long one play of the alarm tone lasts on this camera; converts the siren duration into plays.",
+  "batteryRefreshDeviceSection.s_battery-refresh.title": "Scheduled refresh",
+  "batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.label": "Refresh window (min)",
+  "batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.description": "A camera that slept the whole window is woken once to refresh. 0 turns the scheduled refresh off.",
+  "clipRefreshSettings.s_clip-catalog-refresh.title": "Clip catalog refresh",
+  "clipRefreshSettings.s_clip-catalog-refresh.description": "Default for every camera; a camera can override it in its Recording settings.",
+  "clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Refresh interval (min)",
+  "clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "On a standalone battery camera the timer only marks the catalog as ageing; it never wakes the camera. 0 turns it off.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.title": "Clip catalog refresh",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.description": "Leave the interval empty to use the default from the Reolink addon settings.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Refresh interval (min)",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "On a standalone battery camera the timer only marks the catalog as ageing; it never wakes the camera. 0 turns it off.",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.label": "Wake this camera to refresh",
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Let the timer wake a standalone battery camera: one wake per interval, at the battery’s cost. No effect on hub children or mains cameras."
 }

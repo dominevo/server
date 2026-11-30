@@ -3342,6 +3342,10 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
             enabled.length > 0
               ? 'Each target receives only the devices switched on for it.'
               : 'No Home Assistant export target is enabled.',
+          descriptionKey:
+            enabled.length > 0
+              ? 'provider-homeassistant:contribution.s_ha-export.descriptionTargets'
+              : 'provider-homeassistant:contribution.s_ha-export.descriptionNone',
           tab: 'export',
           columns: 1,
           order: 30,
@@ -3460,7 +3464,10 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
             value: linkFailure ?? 'none',
           },
           { label: 'Entities pushed', value: String(this.entityCount) },
-          { label: 'Push endpoint', value: PUSH_PATH },
+          {
+            label: 'Push endpoint',
+            value: PUSH_PATH,
+          },
           {
             label: 'Capabilities unclassified',
             value: this.unclassified.length === 0 ? 'none' : this.unclassified.join(', '),

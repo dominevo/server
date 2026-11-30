@@ -72,5 +72,6 @@
   "glances_plugins.showContainers.label": "Containers",
   "glances_plugins.showSensors.label": "Sensors",
   "glancesSettings.s_glances-panels.title": "Glances panels",
-  "glancesSettings.s_glances-panels.description": "Turn off a panel to pass --disable-plugin to this Terminal only. All on is the measured default (~1% of one core at the camera grid)."
+  "glancesSettings.s_glances-panels.description": "Turn off a panel to pass --disable-plugin to this Terminal only. All on is the measured default (~1% of one core at the camera grid).",
+  "terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.description": "Exact arguments passed to Glances. One tag per argv entry. Empty is the measured-best default: at the camera grid Glances costs ~1% of one core, and the cheapest tuning found (`-t 5 --disable-plugin processlist,containers,sensors`) saves only ~0.4% of one core while removing the panels most people open it for. `-t` also makes the camera show stale numbers — it renders at 2 FPS and Glances already repaints every 2s."
 }

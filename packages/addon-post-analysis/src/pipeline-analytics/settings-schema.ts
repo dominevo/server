@@ -1186,8 +1186,12 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           type: 'text',
           key: SUGGESTION_THRESHOLD_READOUT_KEY,
           label: 'Suggestion threshold (derived)',
+          labelKey:
+            'post-analysis:generalSections.s_face-recognition.suggestionThresholdReadout.label',
           description:
             'Read-only: 80% of the similarity threshold. A face scoring between this and the threshold, or a match too small to auto-assign, is offered as a one-tap suggestion.',
+          descriptionKey:
+            'post-analysis:generalSections.s_face-recognition.suggestionThresholdReadout.description',
           readonlyField: true,
           default: '',
         },

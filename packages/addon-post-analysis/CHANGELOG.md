@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Reads the active provider of a device binding from its addon, as bindings no longer carry a kind
+- The face suggestion-threshold readout is available in Italian.
 
 ## [0.1.3] - 2026-11-30
 

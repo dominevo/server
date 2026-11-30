@@ -420,6 +420,7 @@ export class SystemConfigAddon extends BaseAddon {
         {
           id: 'system-config-server',
           title: SECTION_TITLES['server']!,
+          titleKey: 'server:global.s_system-config-server.title',
           description:
             'The name of this server, and its connection settings (read-only, set by the environment).',
           descriptionKey: 'server:global.s_system-config-server.description',
@@ -429,6 +430,7 @@ export class SystemConfigAddon extends BaseAddon {
               type: 'text',
               key: SERVER_NAME_FIELD,
               label: 'Server name',
+              labelKey: 'server:systemConfigAddon.bootstrap.s_system-config-server.name.label',
               description:
                 `Shown in the admin UI and on the apps' sign-in screen (1 to ${SERVER_NAME_MAX_LENGTH} ` +
                 "characters). Leave empty to use this machine's hostname.",
@@ -477,6 +479,7 @@ export class SystemConfigAddon extends BaseAddon {
         {
           id: 'system-config-auth',
           title: SECTION_TITLES['auth']!,
+          titleKey: 'server:global.s_system-config-auth.title',
           description: 'Token and session settings.',
           descriptionKey: 'server:global.s_system-config-auth.description',
           columns: 1,
@@ -579,10 +582,12 @@ export class SystemConfigAddon extends BaseAddon {
         {
           id: SYSTEM_CONFIG_CLUSTER_SECTION_ID,
           title: SECTION_TITLES['cluster']!,
+          titleKey: 'server:systemConfigAddon.bootstrap.s_system-config-cluster.title',
           description:
             'Agents join this hub by pairing (System → Cluster → Agents): the hub signs a ' +
             'certificate for the agent after the operator confirms the same 6-digit code on the ' +
             "hub and in the agent's own page. There is no shared cluster secret.",
+          descriptionKey: 'server:systemConfigAddon.bootstrap.s_system-config-cluster.description',
           columns: 1,
           fields: [],
         },

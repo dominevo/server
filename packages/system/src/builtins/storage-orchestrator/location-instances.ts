@@ -191,6 +191,7 @@ function stateSection(nodeLocalIds: readonly string[] | null, withState = false)
       type: 'select',
       key: MODE_FIELD,
       label: 'State',
+      labelKey: 'server:stateSection.mode.label',
       default: 'active',
       options: [
         { value: 'active', label: 'Active', labelKey: 'server:stateSection.o_active.label' },
@@ -203,13 +204,23 @@ function stateSection(nodeLocalIds: readonly string[] | null, withState = false)
       type: 'text',
       key: NODE_FIELD,
       label: 'Node',
+      labelKey: 'server:stateSection.nodeId.label',
       description: 'The node whose disk this location is. Empty means the hub.',
+      descriptionKey: 'server:stateSection.nodeId.description',
       ...(nodeLocalIds === null
         ? {}
         : { showWhen: { field: PROVIDER_FIELD, in: [...nodeLocalIds] } }),
     })
   }
-  return { id: 'state', title: withState ? 'Placement' : 'Node', columns: 1, fields }
+  return {
+    id: 'state',
+    title: withState ? 'Placement' : 'Node',
+    titleKey: withState
+      ? 'server:stateSection.s_state.titlePlacement'
+      : 'server:stateSection.s_state.titleNode',
+    columns: 1,
+    fields,
+  }
 }
 
 function protectionSection(): ConfigSection {
@@ -223,6 +234,7 @@ function protectionSection(): ConfigSection {
         type: 'number',
         key: MIN_FREE_FIELD,
         label: 'Keep free (%)',
+        labelKey: 'server:protectionSection.s_protection.minFreePercent.label',
         min: 0,
         max: 100,
       },
@@ -230,6 +242,7 @@ function protectionSection(): ConfigSection {
         type: 'number',
         key: MAX_USED_FIELD,
         label: 'Use at most (GB)',
+        labelKey: 'server:protectionSection.s_protection.maxUsedGb.label',
         min: 0,
       },
     ],
@@ -328,6 +341,7 @@ export class StorageLocationInstances {
                 type: 'select',
                 key: PROVIDER_FIELD,
                 label: 'Provider',
+                labelKey: 'server:location-instances.s_provider.providerId.label',
                 required: true,
                 options: providers.map((p) => ({
                   value: p.providerId,

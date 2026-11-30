@@ -240,5 +240,7 @@
   "generalSections.s_face-recognition.bufferMaxPerDevice.label": "Buffer massimo per dispositivo",
   "generalSections.s_face-recognition.bufferMaxPerDevice.description": "Numero massimo di volti in buffer conservati per dispositivo.",
   "generalSections.s_face-recognition.keepSourceFrames.label": "Conserva il fotogramma di origine di ogni volto in buffer",
-  "generalSections.s_face-recognition.keepSourceFrames.description": "Salva anche l'intero fotogramma da cui proviene ogni volto (circa 1,6 MB in 4K), così i volti possono essere riestratti in seguito con un modello migliore. Off per impostazione predefinita."
+  "generalSections.s_face-recognition.keepSourceFrames.description": "Salva anche l'intero fotogramma da cui proviene ogni volto (circa 1,6 MB in 4K), così i volti possono essere riestratti in seguito con un modello migliore. Off per impostazione predefinita.",
+  "generalSections.s_face-recognition.suggestionThresholdReadout.label": "Soglia dei suggerimenti (derivata)",
+  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Sola lettura: l'80% della soglia di similarità. Un volto con punteggio tra questo valore e la soglia, o una corrispondenza troppo piccola per l'assegnazione automatica, viene proposto come suggerimento con un tocco."
 }

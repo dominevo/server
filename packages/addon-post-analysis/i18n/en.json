@@ -240,5 +240,7 @@
   "generalSections.s_face-recognition.bufferMaxPerDevice.label": "Buffer max per device",
   "generalSections.s_face-recognition.bufferMaxPerDevice.description": "Maximum buffered face entries kept per device.",
   "generalSections.s_face-recognition.keepSourceFrames.label": "Keep the source frame of every buffered face",
-  "generalSections.s_face-recognition.keepSourceFrames.description": "Also store the whole frame each face came from (about 1.6 MB at 4K), so faces can be re-extracted later with a better model. Off by default."
+  "generalSections.s_face-recognition.keepSourceFrames.description": "Also store the whole frame each face came from (about 1.6 MB at 4K), so faces can be re-extracted later with a better model. Off by default.",
+  "generalSections.s_face-recognition.suggestionThresholdReadout.label": "Suggestion threshold (derived)",
+  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Read-only: 80% of the similarity threshold. A face scoring between this and the threshold, or a match too small to auto-assign, is offered as a one-tap suggestion."
 }

@@ -177,6 +177,7 @@ function createFormSchema(): ConfigUISchema {
             type: 'select',
             key: COUNTRY_FIELD,
             label: 'Country',
+            labelKey: 'waste-collections:waste-source-instances.s_service.countryId.label',
             options: countries.map((c) => ({ value: c.id, label: c.label })),
           },
           ...serviceFields,

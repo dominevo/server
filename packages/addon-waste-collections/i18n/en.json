@@ -6,5 +6,6 @@
   "waste-source-instances.s_service.title": "Calendar service",
   "waste-source-instances.s_service.description": "Pick the country, then the service that publishes your collection calendar.",
   "edit.s_args.title": "Calendar service",
-  "edit.s_args.description": "This source matches no service of the catalog; delete it and add it again."
+  "edit.s_args.description": "This source matches no service of the catalog; delete it and add it again.",
+  "waste-source-instances.s_service.countryId.label": "Country"
 }

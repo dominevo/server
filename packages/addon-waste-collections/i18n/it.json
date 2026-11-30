@@ -6,5 +6,6 @@
   "waste-source-instances.s_service.title": "Servizio del calendario",
   "waste-source-instances.s_service.description": "Scegli il paese, poi il servizio che pubblica il calendario di raccolta.",
   "edit.s_args.title": "Servizio del calendario",
-  "edit.s_args.description": "Questa sorgente non corrisponde a nessun servizio del catalogo; eliminala e aggiungila di nuovo."
+  "edit.s_args.description": "Questa sorgente non corrisponde a nessun servizio del catalogo; eliminala e aggiungila di nuovo.",
+  "waste-source-instances.s_service.countryId.label": "Paese"
 }

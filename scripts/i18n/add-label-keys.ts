@@ -15,8 +15,13 @@
  *   - section   `{ id, title, description? }`          -> titleKey, descriptionKey
  *   - field     `{ key, label, description? }`         -> labelKey, descriptionKey
  *   - option    `{ value, label }` inside a field      -> labelKey
+ * An `id` / `key` / `value` / text that is an identifier is resolved statically
+ * (a `const` of the same file, a relative import, or an exported constant of
+ * `packages/types/src`); one that cannot be resolved is reported as dynamic.
  * Objects carrying an `icon` (tab declarations) are skipped, and so are the rows
- * of a local table whose row type is written inline. Re-running is
+ * of a local table whose row type is written inline. An object that is a pure
+ * field-name mapping (`{ key: 'key', label: 'label' }`: both values equal their
+ * property name) is not a schema node either. Re-running is
  * idempotent: an object that already has the key is left alone. A dynamic label
  * (template with `${}`, a variable) is reported and left English; an empty text
  * gets no key.
@@ -41,15 +46,100 @@ export interface CodemodResult {
   readonly dynamic: readonly string[]
 }
 
-function literalText(node: ts.Expression): string | null {
+export type ConstResolver = (name: string) => string | null
+
+function literalText(node: ts.Expression, resolve?: ConstResolver): string | null {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
-  if (ts.isParenthesizedExpression(node)) return literalText(node.expression)
+  if (ts.isParenthesizedExpression(node)) return literalText(node.expression, resolve)
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+    return literalText(node.expression, resolve)
+  }
+  if (ts.isIdentifier(node)) return resolve === undefined ? null : resolve(node.text)
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-    const left = literalText(node.left)
-    const right = literalText(node.right)
+    const left = literalText(node.left, resolve)
+    const right = literalText(node.right, resolve)
     return left !== null && right !== null ? left + right : null
   }
   return null
+}
+
+/** Top-level `const NAME = <literal> [as const]` of a parsed file. */
+function topLevelConst(sf: ts.SourceFile, name: string): string | null {
+  for (const st of sf.statements) {
+    if (!ts.isVariableStatement(st)) continue
+    for (const d of st.declarationList.declarations) {
+      if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer !== undefined) {
+        return literalText(d.initializer)
+      }
+    }
+  }
+  return null
+}
+
+const TYPES_SRC = path.join(ROOT, 'packages', 'types', 'src')
+const EXPORTED_CONST =
+  /^export const (\w+)\s*=\s*(?:'([^'\n]*)'|"([^"\n]*)")(?:\s+as const)?\s*;?\s*$/gm
+let typesIndex: ReadonlyMap<string, string | null> | null = null
+
+/** Every `export const NAME = 'literal'` of packages/types/src; a name declared twice with two values is ambiguous (null). */
+function typesConstIndex(): ReadonlyMap<string, string | null> {
+  if (typesIndex !== null) return typesIndex
+  const index = new Map<string, string | null>()
+  const walk = (dir: string): void => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) {
+        if (e.name !== '__tests__' && e.name !== 'node_modules') walk(full)
+      } else if (e.name.endsWith('.ts') && !e.name.endsWith('.d.ts')) {
+        for (const m of fs.readFileSync(full, 'utf8').matchAll(EXPORTED_CONST)) {
+          const name = m[1]
+          const value = m[2] ?? m[3] ?? ''
+          if (name === undefined) continue
+          index.set(name, index.has(name) && index.get(name) !== value ? null : value)
+        }
+      }
+    }
+  }
+  if (fs.existsSync(TYPES_SRC)) walk(TYPES_SRC)
+  typesIndex = index
+  return index
+}
+
+function resolveRelative(from: string, spec: string): string | null {
+  const base = path.resolve(path.dirname(from), spec)
+  const stem = base.replace(/\.(m|c)?js$/, '')
+  for (const c of [base, `${stem}.ts`, `${base}.ts`, path.join(base, 'index.ts')]) {
+    if (fs.existsSync(c) && fs.statSync(c).isFile()) return c
+  }
+  return null
+}
+
+/** The constant `name` seen from `sf`: its own file, a relative import, or `@dominevo/types`. */
+function makeResolver(sf: ts.SourceFile): ConstResolver {
+  return (name) => {
+    const own = topLevelConst(sf, name)
+    if (own !== null) return own
+    for (const st of sf.statements) {
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue
+      const bindings = st.importClause?.namedBindings
+      if (bindings === undefined || !ts.isNamedImports(bindings)) continue
+      const el = bindings.elements.find((e) => e.name.text === name)
+      if (el === undefined) continue
+      const exported = (el.propertyName ?? el.name).text
+      const spec = st.moduleSpecifier.text
+      if (spec === '@dominevo/types') return typesConstIndex().get(exported) ?? null
+      if (spec.startsWith('.')) {
+        const file = resolveRelative(sf.fileName, spec)
+        if (file === null) return null
+        return topLevelConst(
+          ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
+          exported,
+        )
+      }
+      return null
+    }
+    return null
+  }
 }
 
 function propName(p: ts.ObjectLiteralElementLike): string | null {
@@ -64,9 +154,13 @@ function getProp(obj: ts.ObjectLiteralExpression, name: string): ts.PropertyAssi
   return null
 }
 
-function stringProp(obj: ts.ObjectLiteralExpression, name: string): string | null {
+function stringProp(
+  obj: ts.ObjectLiteralExpression,
+  name: string,
+  resolve?: ConstResolver,
+): string | null {
   const p = getProp(obj, name)
-  return p === null ? null : literalText(p.initializer)
+  return p === null ? null : literalText(p.initializer, resolve)
 }
 
 function declarationTag(name: string): string | null {
@@ -104,6 +198,16 @@ function enclosingTag(node: ts.Node, fallback: string): string {
   return fallback
 }
 
+/** `{ key: 'key', label: 'label' }`: values equal to their own property names, so the object maps field names. */
+function isFieldNameMapping(obj: ts.ObjectLiteralExpression): boolean {
+  return (
+    getProp(obj, 'label') !== null &&
+    getProp(obj, 'key') !== null &&
+    stringProp(obj, 'label') === 'label' &&
+    stringProp(obj, 'key') === 'key'
+  )
+}
+
 const SEGMENT = /[^A-Za-z0-9_-]+/g
 const seg = (s: string): string => s.replace(SEGMENT, '_')
 
@@ -123,6 +227,7 @@ export function addLabelKeys(
     .basename(fileName)
     .replace(/\.tsx?$/, '')
     .replace(/-schema$/, '')
+  const resolve = makeResolver(sf)
   const insertions: KeyInsertion[] = []
   const added: Record<string, string> = {}
   const dynamic: string[] = []
@@ -141,7 +246,7 @@ export function addLabelKeys(
   ): void => {
     const target = getProp(obj, textProp)
     if (target === null || getProp(obj, keyProp) !== null) return
-    const text = literalText(target.initializer)
+    const text = literalText(target.initializer, resolve)
     if (text === null) {
       dynamic.push(
         `${fileName}:${sf.getLineAndCharacterOfPosition(target.getStart(sf)).line + 1} ${textProp}`,
@@ -192,10 +297,14 @@ export function addLabelKeys(
     ) {
       const tag = trail.length === 0 ? (keyPrefix ?? enclosingTag(node, fallback)) : null
       const base = trail.length === 0 && tag !== null ? [tag] : trail
-      const id = stringProp(node, 'id')
-      const key = stringProp(node, 'key')
+      const id = stringProp(node, 'id', resolve)
+      const key = stringProp(node, 'key', resolve)
+      // An option `value` is data, never resolved: a `{ label, value: CONST }` row of a
+      // status list is not an option and takes no key.
       const value = stringProp(node, 'value')
-      if (id !== null && getProp(node, 'title') !== null) {
+      if (isFieldNameMapping(node)) {
+        next = base
+      } else if (id !== null && getProp(node, 'title') !== null) {
         next = [...base, `s_${seg(id)}`]
         emit(node, 'title', 'titleKey', `${next.join('.')}.title`)
         emit(node, 'description', 'descriptionKey', `${next.join('.')}.description`)

@@ -146,8 +146,11 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: SESSION_PLACEMENT_SETTING_KEY,
           type: 'select',
           label: 'Session placement',
+          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_load.sessionPlacement.label',
           description:
             'How a new detection session picks its node and device. Honour shares (default) = the share of PARALLEL sessions is held to the node and device shares, and a node at its cap yields to a free one. Least-loaded = the node with the fewest sessions per unit of weight; an idle node always wins the tie, so weights only matter once nodes are busy.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_load.sessionPlacement.description',
           options: [
             {
               value: 'share',
@@ -240,15 +243,20 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: CLUSTER_MODEL_SECTION_ID,
       title: 'Enrichment models',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_cluster-step-models.title',
       tab: 'pipeline',
       description:
         'The face and search encoders, one each for the whole cluster: each fills a single shared index, and vectors from two models cannot be compared. Changing one keeps what is stored but hides it from matching and search until it is re-embedded.',
+      descriptionKey:
+        'pipeline-orchestrator:globalSettingsSections.s_cluster-step-models.description',
       fields: [
         ...CLUSTER_MODEL_SCOPED_STEPS.map((step) => ({
           key: clusterModelSettingKey(step.stepId),
           type: 'select' as const,
           label: step.label,
+          labelKey: step.labelKey,
           description: `Used on every node. A node that has no build of this model skips the step (and logs it) rather than use another model. Changing it hides what is already in ${step.indexName} until it is re-embedded.`,
+          descriptionKey: step.descriptionKey,
           options: step.options.map((o) => ({ value: o.id, label: o.label })),
           default: step.defaultModelId,
         })),
@@ -273,16 +281,22 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: DETAIL_CROP_SECTION_ID,
       title: 'Enrichment crop',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_detail-crop.title',
       tab: 'pipeline',
       description:
         'How the crop handed to the search, face and plate models is cut from the frame. One value for the whole cluster, because search results are only comparable when every crop is cut the same way. After changing it, rebuild the search index (Camera → Semantic search index → Rebuild).',
+      descriptionKey: 'pipeline-orchestrator:globalSettingsSections.s_detail-crop.description',
       fields: [
         {
           key: DETAIL_CROP_PADDING_KEY,
           type: 'slider',
           label: 'Crop margin',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_detail-crop.detailCropPaddingRatio.label',
           description:
             'Extra margin added on each side of the detection box, as a fraction of its size. 0 = tight box, 0.15 = default. Search works better with some surroundings in the crop.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_detail-crop.detailCropPaddingRatio.description',
           min: DETAIL_CROP_PADDING_FIELD.min,
           max: DETAIL_CROP_PADDING_FIELD.max,
           step: DETAIL_CROP_PADDING_FIELD.step,
@@ -293,8 +307,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: DETAIL_CROP_SQUARE_KEY,
           type: 'boolean',
           label: 'Square the crop',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_detail-crop.detailCropSquare.label',
           description:
             'Widen the crop to a square so a tall subject is not squashed when the model resizes it. Off by default because the existing index was built without it.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_detail-crop.detailCropSquare.description',
           default: DEFAULT_DETAIL_CROP_CONVENTION.square,
         },
       ],
@@ -305,16 +323,22 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: FACE_RESCORE_SECTION_ID,
       title: 'Face suggestions',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_face-rescore.title',
       tab: 'pipeline',
       description:
         'How often the people suggestions on unassigned faces are refreshed against the current gallery. The job only runs when the gallery or the set of unassigned faces changed since the last run; otherwise it does nothing.',
+      descriptionKey: 'pipeline-orchestrator:globalSettingsSections.s_face-rescore.description',
       fields: [
         {
           key: FACE_RESCORE_INTERVAL_KEY,
           type: 'slider',
           label: 'Suggestion refresh interval',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_face-rescore.faceRescoreIntervalMinutes.label',
           description:
             '0 = off (use the Recompute suggestions button). Values from 1 to 9 run every 10 minutes. The first run happens one interval after the addon starts.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_face-rescore.faceRescoreIntervalMinutes.description',
           min: FACE_RESCORE_INTERVAL_FIELD.min,
           max: FACE_RESCORE_INTERVAL_FIELD.max,
           step: FACE_RESCORE_INTERVAL_FIELD.step,
@@ -335,16 +359,22 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
     {
       id: NATIVE_LEASE_SECTION_ID,
       title: 'Native frame lease',
+      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_native-lease.title',
       tab: 'pipeline',
       description:
         'How each camera keeps full-resolution pixels so a crop taken seconds later (snapshot, face, plate) is sharp instead of cut from the small detection frame. A held frame is a whole picture (~25 MB at 4K) kept until its detections arrive; a tile is one subject, or one whole-scene copy, saved as JPEG for tens of seconds. Applies from the next session of each camera.',
+      descriptionKey: 'pipeline-orchestrator:globalSettingsSections.s_native-lease.description',
       fields: [
         {
           key: NATIVE_LEASE_HOLD_KEY,
           type: 'slider',
           label: 'Frames held at once',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseHoldFrames.label',
           description:
             'Most frames kept per camera while their detections are pending; past it the oldest is dropped. 1 to 4 are in use normally. Raise it only if a slow node drops frames (holdOverflow in the logs) — it does not make crops sharper.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseHoldFrames.description',
           min: NATIVE_LEASE_HOLD_FIELD.min,
           max: NATIVE_LEASE_HOLD_FIELD.max,
           step: NATIVE_LEASE_HOLD_FIELD.step,
@@ -356,8 +386,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: NATIVE_LEASE_TILE_BUDGET_KEY,
           type: 'slider',
           label: 'Subject tile RAM',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeTileBudgetMb.label',
           description:
             'RAM per camera for subject tiles: full-resolution crops of each detected subject, kept so a crop asked for seconds later is still sharp. A tile is ~60-120 KB. 0 = off (late crops come from the small detection frame).',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeTileBudgetMb.description',
           min: NATIVE_LEASE_TILE_BUDGET_FIELD.min,
           max: NATIVE_LEASE_TILE_BUDGET_FIELD.max,
           step: NATIVE_LEASE_TILE_BUDGET_FIELD.step,
@@ -369,8 +403,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: NATIVE_LEASE_SCENE_BUDGET_KEY,
           type: 'slider',
           label: 'Scene tile RAM',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeSceneBudgetMb.label',
           description:
             'RAM per camera for scene tiles: a full-resolution JPEG of the whole picture (~2 MB at 4K) on frames where something was detected, for key frames and whole-frame crops. 0 = off (those then fall back to the small detection frame).',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeSceneBudgetMb.description',
           min: NATIVE_LEASE_SCENE_BUDGET_FIELD.min,
           max: NATIVE_LEASE_SCENE_BUDGET_FIELD.max,
           step: NATIVE_LEASE_SCENE_BUDGET_FIELD.step,
@@ -382,8 +420,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: NATIVE_LEASE_BUDGET_KEY,
           type: 'slider',
           label: 'Lease RAM ceiling',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseBudgetMb.label',
           description:
             'Safety ceiling on the RAM held frames may use per camera; the frame count above is what normally limits it. Lower it on a small host. 0 turns full-resolution crops off almost entirely — for diagnosis only.',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseBudgetMb.description',
           min: NATIVE_LEASE_BUDGET_FIELD.min,
           max: NATIVE_LEASE_BUDGET_FIELD.max,
           step: NATIVE_LEASE_BUDGET_FIELD.step,
@@ -395,8 +437,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: NATIVE_LEASE_ACTIVITY_KEY,
           type: 'slider',
           label: 'Demand window',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseActivityMs.label',
           description:
             'Keep full-resolution pixels only within this long of the last crop request, so a camera nobody crops costs nothing; the first crop after a quiet spell falls back once. 0 = always keep (heavy on small hosts).',
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseActivityMs.description',
           min: NATIVE_LEASE_ACTIVITY_FIELD.min,
           max: NATIVE_LEASE_ACTIVITY_FIELD.max,
           step: NATIVE_LEASE_ACTIVITY_FIELD.step,
@@ -409,8 +455,12 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           key: NATIVE_LEASE_ADMISSION_KEY,
           type: 'select',
           label: 'What to retain',
+          labelKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseAdmission.label',
           description:
             "Which frames get a full-resolution copy. 'Only frames sent to inference' keeps the frames a crop can actually ask for (about 80% less RAM); 'Every delivered frame' keeps all of them.",
+          descriptionKey:
+            'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseAdmission.description',
           options: NATIVE_LEASE_ADMISSION_FIELD.options,
           default: NATIVE_LEASE_ADMISSION_FIELD.default,
         },

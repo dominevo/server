@@ -72,5 +72,6 @@
   "glances_plugins.showContainers.label": "Container",
   "glances_plugins.showSensors.label": "Sensori",
   "glancesSettings.s_glances-panels.title": "Pannelli Glances",
-  "glancesSettings.s_glances-panels.description": "Disattiva un pannello per passare --disable-plugin solo a questo Terminale. Tutti attivi è il valore misurato predefinito (~1% di un core nella griglia delle telecamere)."
+  "glancesSettings.s_glances-panels.description": "Disattiva un pannello per passare --disable-plugin solo a questo Terminale. Tutti attivi è il valore misurato predefinito (~1% di un core nella griglia delle telecamere).",
+  "terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.description": "Argomenti esatti passati a Glances. Un tag per ogni argomento di argv. Vuoto è il valore predefinito migliore misurato: nella griglia delle telecamere Glances costa ~1% di un core, e la regolazione più economica trovata (`-t 5 --disable-plugin processlist,containers,sensors`) fa risparmiare solo ~0,4% di un core rimuovendo i pannelli per cui la maggior parte delle persone lo apre. `-t` fa anche mostrare alla telecamera numeri non aggiornati: viene renderizzata a 2 FPS e Glances si ridisegna già ogni 2 s."
 }

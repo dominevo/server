@@ -76,4 +76,39 @@ class VehicleClassifierStep {
     expect(result.added).toEqual({ 'demo.s_main.title': 'Main' })
     expect(result.source).not.toContain('demo.s_main.grid.label')
   })
+
+  it('resolves an identifier id / key / text to its constant, and reports one it cannot resolve', () => {
+    const src = `import { SESSION_PLACEMENT_SETTING_KEY } from '@dominevo/types'
+const SECTION_ID = 'local-section'
+const NOTE = 'A constant note'
+export function buildDemoSchema(id: string) {
+  return { sections: [{ id: SECTION_ID, title: 'Local', fields: [
+    { type: 'select', key: SESSION_PLACEMENT_SETTING_KEY, label: 'Session placement', description: NOTE },
+    { type: 'text', key: id, label: 'Unknown' },
+  ] }] }
+}
+`
+    const result = addLabelKeys('demo.ts', src, 'demo')
+    expect(result.added).toEqual({
+      'demo.s_local-section.title': 'Local',
+      'demo.s_local-section.sessionPlacement.label': 'Session placement',
+      'demo.s_local-section.sessionPlacement.description': 'A constant note',
+    })
+    expect(result.dynamic).toHaveLength(0)
+    const unresolved = addLabelKeys(
+      'demo.ts',
+      `export function buildDemoSchema(id: string) {
+  return { sections: [{ id: 'a', title: 'A', fields: [{ type: 'text', key: 'k', label: id }] }] }
+}
+`,
+      'demo',
+    )
+    expect(unresolved.dynamic).toHaveLength(1)
+  })
+
+  it('does not take a field-name mapping for a schema field', () => {
+    const src = `export const MAP = { items: { key: 'key', label: 'label' } }
+`
+    expect(addLabelKeys('demo.ts', src, 'demo').added).toEqual({})
+  })
 })

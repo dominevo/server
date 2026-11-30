@@ -26,13 +26,18 @@ export function buildBatteryRefreshDeviceSection(input: {
       id: BATTERY_REFRESH_SECTION_ID,
       tab: 'general',
       title: 'Scheduled refresh',
+      titleKey: 'provider-reolink:batteryRefreshDeviceSection.s_battery-refresh.title',
       columns: 1,
       fields: [
         {
           type: 'number',
           key: BATTERY_REFRESH_MINUTES_KEY,
           label: 'Refresh window (min)',
+          labelKey:
+            'provider-reolink:batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.label',
           description: BATTERY_REFRESH_MINUTES_DESCRIPTION,
+          descriptionKey:
+            'provider-reolink:batteryRefreshDeviceSection.s_battery-refresh.batteryRefreshMinutes.description',
           default: BATTERY_REFRESH_MINUTES_DEFAULT,
           min: BATTERY_REFRESH_OFF,
           max: BATTERY_REFRESH_MINUTES_MAX,

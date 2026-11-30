@@ -28,5 +28,9 @@
   "acl_form.s_mqtt-acl-rule.access.o_pub.label": "Publish only",
   "acl_form.s_mqtt-acl-rule.access.o_both.label": "Subscribe + publish",
   "mqttBrokerAddon.brokerForm.s_broker.title": "Onboard broker",
-  "mqttBrokerAddon.brokerForm.s_broker.description": "A Dominevo-hosted broker on this hub. Its port was chosen when it was created."
+  "mqttBrokerAddon.brokerForm.s_broker.description": "A Dominevo-hosted broker on this hub. Its port was chosen when it was created.",
+  "fullSettings.brokers.s_broker.titleCreating": "MQTT broker",
+  "fullSettings.brokers.s_broker.titleExternal": "External broker",
+  "fullSettings.brokers.s_broker.descriptionCreating": "Run a broker on this hub, or connect to one running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain.",
+  "fullSettings.brokers.s_broker.descriptionExternal": "A broker running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain."
 }

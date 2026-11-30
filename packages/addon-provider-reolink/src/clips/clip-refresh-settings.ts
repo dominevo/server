@@ -46,15 +46,21 @@ export function buildClipRefreshSettingsSchema(): ConfigUISchema {
       {
         id: CLIP_REFRESH_SECTION_ID,
         title: 'Clip catalog refresh',
+        titleKey: 'provider-reolink:clipRefreshSettings.s_clip-catalog-refresh.title',
         description:
           'Default for every camera; a camera can override it in its Recording settings.',
+        descriptionKey: 'provider-reolink:clipRefreshSettings.s_clip-catalog-refresh.description',
         columns: 1,
         fields: [
           {
             type: 'number',
             key: CLIP_CATALOG_REFRESH_MINUTES_KEY,
             label: 'Refresh interval (min)',
+            labelKey:
+              'provider-reolink:clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label',
             description: CLIP_CATALOG_REFRESH_MINUTES_DESCRIPTION,
+            descriptionKey:
+              'provider-reolink:clipRefreshSettings.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description',
             default: CLIP_CATALOG_REFRESH_MINUTES_DEFAULT,
             min: CLIP_CATALOG_REFRESH_OFF,
             max: CLIP_CATALOG_REFRESH_MINUTES_MAX,
@@ -86,14 +92,21 @@ export function buildClipRefreshDeviceSection(input: {
       id: CLIP_REFRESH_SECTION_ID,
       tab: 'recording',
       title: 'Clip catalog refresh',
+      titleKey: 'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.title',
       description: 'Leave the interval empty to use the default from the Reolink addon settings.',
+      descriptionKey:
+        'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.description',
       columns: 1,
       fields: [
         {
           type: 'number',
           key: CLIP_CATALOG_REFRESH_MINUTES_KEY,
           label: 'Refresh interval (min)',
+          labelKey:
+            'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label',
           description: CLIP_CATALOG_REFRESH_MINUTES_DESCRIPTION,
+          descriptionKey:
+            'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description',
           min: CLIP_CATALOG_REFRESH_OFF,
           max: CLIP_CATALOG_REFRESH_MINUTES_MAX,
           step: 5,
@@ -108,7 +121,11 @@ export function buildClipRefreshDeviceSection(input: {
                 type: 'boolean' as const,
                 key: CLIP_CATALOG_FORCED_WAKE_KEY,
                 label: 'Wake this camera to refresh',
+                labelKey:
+                  'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.label',
                 description: CLIP_CATALOG_FORCED_WAKE_DESCRIPTION,
+                descriptionKey:
+                  'provider-reolink:clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description',
                 default: false,
                 style: 'switch' as const,
               },

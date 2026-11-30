@@ -87,6 +87,13 @@ export interface ClusterModelScopedStep {
   readonly stepId: string
   /** Operator-facing label for the settings row. */
   readonly label: string
+  /** Catalog key of `label`. */
+  readonly labelKey: string
+  /**
+   * Catalog key of the row's description (the whole sentence, with this step's
+   * `indexName` written out: a schema text carries no placeholders).
+   */
+  readonly descriptionKey: string
   /**
    * The model in force when nobody has chosen — the step's catalog
    * `defaultModelId`, so declaring the scope is behaviour-neutral.
@@ -115,6 +122,8 @@ export const CLUSTER_MODEL_SCOPED_STEPS: readonly ClusterModelScopedStep[] = [
   {
     stepId: 'face-embedding',
     label: 'Face recognition model',
+    labelKey: 'server:cluster_step_models.face-embedding.label',
+    descriptionKey: 'server:cluster_step_models.face-embedding.description',
     // D651: AuraFace is the default — and, now, the only entry in the catalog.
     defaultModelId: 'auraface-r100',
     indexName: 'the enrolled face gallery',
@@ -123,6 +132,8 @@ export const CLUSTER_MODEL_SCOPED_STEPS: readonly ClusterModelScopedStep[] = [
   {
     stepId: 'clip-embedding',
     label: 'Semantic search model',
+    labelKey: 'server:cluster_step_models.clip-embedding.label',
+    descriptionKey: 'server:cluster_step_models.clip-embedding.description',
     defaultModelId: 'siglip2-b16-224',
     indexName: 'the object semantic-search index',
     options: [{ id: 'siglip2-b16-224', label: 'SigLIP2 B/16 (Apache-2.0)' }],

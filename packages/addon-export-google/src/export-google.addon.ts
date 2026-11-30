@@ -321,8 +321,10 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
         {
           id: ADDON_ID,
           title: 'Connection',
+          titleKey: 'export-google:exportGoogleAddon.homeForm.s_export-google.title',
           description:
             'Publishes switches, dimmable lights, locks and covers to Google Home. The hub answers Google directly — no cloud function, and no Google credential is stored here.',
+          descriptionKey: 'export-google:exportGoogleAddon.homeForm.s_export-google.description',
           columns: 1,
           fields: [
             {

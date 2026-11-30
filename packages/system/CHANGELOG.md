@@ -154,6 +154,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The apps list passes each app's icon (glyph or image) through
 - Device bindings no longer carry a kind
 - The device history, notifier group and storage location settings carry catalog keys, with Italian
+- The storage location, system configuration and cluster model forms are available in Italian.
 
 ### Removed
 

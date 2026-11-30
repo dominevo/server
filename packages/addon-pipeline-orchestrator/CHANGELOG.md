@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Viewer app declares its own image icon in the app switcher
 - The pipeline orchestrator settings, including the cluster step sliders, are available in Italian.
+- The session placement, enrichment, detail crop, face suggestion and native frame lease settings are available in Italian.
 
 ## [0.1.8] - 2026-11-30
 

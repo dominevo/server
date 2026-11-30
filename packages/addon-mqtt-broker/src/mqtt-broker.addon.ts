@@ -1086,9 +1086,15 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
         {
           id: 'broker',
           title: creating ? 'MQTT broker' : 'External broker',
+          titleKey: creating
+            ? 'mqtt-broker:fullSettings.brokers.s_broker.titleCreating'
+            : 'mqtt-broker:fullSettings.brokers.s_broker.titleExternal',
           description: creating
             ? 'Run a broker on this hub, or connect to one running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain.'
             : 'A broker running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain.',
+          descriptionKey: creating
+            ? 'mqtt-broker:fullSettings.brokers.s_broker.descriptionCreating'
+            : 'mqtt-broker:fullSettings.brokers.s_broker.descriptionExternal',
           columns: 1,
           fields: [
             ...(creating
