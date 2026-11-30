@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { DeviceType, type IScopedLogger } from '@dominevo/types'
-import { PersistedMatterDevices } from '../matter-persisted-devices.js'
+import type { IScopedLogger } from '@dominevo/types'
+import { isStableIdPersisted, type ListPersistedRows } from '../matter-persisted-devices.js'
 import { buildMatterAdoptionProvider } from '../matter-adoption-provider.js'
 import { MatterBrokerRegistry } from '../matter-broker-registry.js'
 import { matterNodes } from '../matter-gateway.js'
@@ -329,8 +329,6 @@ describe('the boot sweep adopts nodes commissioned before automatic adoption', (
     readonly isAdopted: (nodeId: string) => Promise<boolean>
     readonly adopt?: (node: MatterNodeSnapshot) => Promise<void>
     readonly onRead?: () => void
-    /** Runs once the fabric started, while the sweep may still be waiting. */
-    readonly afterStart?: () => void
   }): Promise<Sweep> {
     const adopted: string[] = []
     const lines: string[] = []
@@ -355,7 +353,6 @@ describe('the boot sweep adopts nodes commissioned before automatic adoption', (
       },
     })
     await registry.restore([{ id: 'matter_001', name: 'Fabric', connection: CONNECTION }])
-    options.afterStart?.()
     await registry.sweepsSettled()
     return { adopted, lines, controller, registry }
   }
@@ -414,41 +411,39 @@ describe('the boot sweep adopts nodes commissioned before automatic adoption', (
     await registry.shutdown()
   })
 
-  it('the registry is empty at sweep time but the persisted list has the node: no adoption', async () => {
-    const persisted = new PersistedMatterDevices()
-    let startReturned = false
+  // The sweep asks the owner's durable rows (the in-process registry is empty until restore).
+  const isAdoptedFrom =
+    (list: ListPersistedRows) =>
+    (nodeId: string): Promise<boolean> =>
+      isStableIdPersisted(list, `matter:matter_001:${nodeId}`)
+
+  it('the node is persisted (registry empty at sweep time): no adoption, nothing withdrawn', async () => {
     const { adopted, controller, registry } = await sweep({
       nodes: [LOCK],
-      isAdopted: (nodeId) => persisted.isAdopted('matter_001', nodeId),
-      afterStart: () => {
-        // initialize() has returned and the kernel delivers the rows only now.
-        startReturned = true
-        persisted.record([
-          {
-            id: 5,
-            stableId: 'matter:matter_001:7',
-            type: DeviceType.Container,
-            name: 'Serratura ingresso',
-            location: null,
-            disabled: false,
-            parentDeviceId: null,
-            config: { brokerId: 'matter_001', nodeId: '7' },
-          },
-        ])
-      },
+      isAdopted: isAdoptedFrom(async () => [
+        { stableId: 'matter:matter_001:7', parentDeviceId: null },
+      ]),
     })
-    expect(startReturned).toBe(true)
     expect(adopted).toEqual([])
     expect(controller.removed()).toEqual([])
     await registry.shutdown()
   })
 
+  it('zero persisted rows (the kernel never calls restoreDevices): the node IS adopted', async () => {
+    const { adopted, registry } = await sweep({
+      nodes: [LOCK],
+      isAdopted: isAdoptedFrom(async () => []),
+    })
+    expect(adopted).toEqual(['7'])
+    await registry.shutdown()
+  })
+
   it('a failed persisted read is "unknown": the node is skipped, never adopted', async () => {
-    const persisted = new PersistedMatterDevices()
     const { adopted, controller, lines, registry } = await sweep({
       nodes: [LOCK],
-      isAdopted: (nodeId) => persisted.isAdopted('matter_001', nodeId),
-      afterStart: () => persisted.abandon('restore failed'),
+      isAdopted: isAdoptedFrom(async () => {
+        throw new Error('device-manager not ready')
+      }),
     })
     expect(adopted).toEqual([])
     expect(controller.removed()).toEqual([])

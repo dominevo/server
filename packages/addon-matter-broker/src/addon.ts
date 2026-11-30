@@ -23,7 +23,6 @@ import {
   type IDeviceAdoptionProvider,
   type ProviderRegistration,
   type RecordIntegrationInstances,
-  type SavedDevice,
   isInstanceOn,
 } from '@dominevo/types'
 import type { MatterAddonConfig } from './config.js'
@@ -35,7 +34,11 @@ import { buildMatterBrokerProvider } from './matter-broker-provider.js'
 import { buildMatterAdoptionProvider } from './matter-adoption-provider.js'
 import { cascadeRemoveDevicesForBroker } from './matter-broker-device-cascade.js'
 import { setBrokerDevicesOnline, type OfflineTarget } from './matter-broker-offline.js'
-import { PersistedMatterDevices, createOrKeepNodeDevice } from './matter-persisted-devices.js'
+import {
+  createOrKeepNodeDevice,
+  isStableIdPersisted,
+  type ListPersistedRows,
+} from './matter-persisted-devices.js'
 import { matterCommands, matterNodes } from './matter-gateway.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
 import type { MatterAttributeReport, MatterNodeSnapshot } from './matter-controller.js'
@@ -83,8 +86,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   private registry: MatterBrokerRegistry | null = null
-  /** The persisted device list of this lifetime; the in-process registry is empty until restore. */
-  private persisted = new PersistedMatterDevices()
   private endpointReporterInstance: NodeEndpointReporter | null = null
 
   private get endpointReporter(): NodeEndpointReporter {
@@ -127,7 +128,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         ...matterBrokerLinkPorts(records, (message) => this.ctx.logger.warn(message)),
       }),
     )
-    this.persisted = new PersistedMatterDevices()
     this.activeBrokers = await this.loadPersistedBrokers()
 
     this.registry = new MatterBrokerRegistry(this.ctx.logger, {
@@ -358,7 +358,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   protected override async onShutdown(): Promise<void> {
-    this.persisted.abandon('matter-broker is shutting down before its devices were restored')
     matterMesh.detach()
     matterCommands.clear()
     try {
@@ -489,17 +488,12 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       name,
     }
     const stableId = this.generateStableId(DeviceType.Container, config)
-    const exists =
-      this.persisted.hasStableId(stableId) ||
-      (await this.listAdoptedMatter()).some(
-        (d) => d.config['brokerId'] === brokerId && d.config['nodeId'] === nodeId,
-      )
     const device = await createOrKeepNodeDevice({
       devices,
+      list: this.listPersistedRows,
       stableId,
       deviceClass: MatterNodeDevice,
       config,
-      exists,
       type: DeviceType.Container,
       name,
       integrationId,
@@ -538,14 +532,12 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         },
       })
     }
-    for (const adopted of await this.listAdoptedMatter()) {
-      if (adopted.config['brokerId'] === brokerId && adopted.config['nodeId'] === node.nodeId) {
-        this.ctx.logger.info('matter adopt: node already adopted, nothing to do', {
-          tags: { deviceId: adopted.id },
-          meta: { brokerId, nodeId: node.nodeId },
-        })
-        return
-      }
+    if (await this.isNodeAdopted(brokerId, node.nodeId)) {
+      this.ctx.logger.info('matter adopt: node already adopted, nothing to do', {
+        tags: { brokerId },
+        meta: { nodeId: node.nodeId },
+      })
+      return
     }
     const name = node.label.length > 0 ? node.label : `Matter node ${node.nodeId}`
     const { deviceId, accessoryDeviceIds } = await this.adoptMatterNode({
@@ -566,17 +558,20 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   /**
-   * The boot sweep asks this for every node of the fabric. It answers from the persisted device
-   * list the kernel hands to `restoreDevices` (the in-process registry is empty until then) and
-   * waits for it. It throws when that list never came: not knowing is not "unadopted".
+   * The owner's durable device rows, through the same device-manager read the kernel's restore
+   * pass uses. It does not depend on that pass having run (the kernel skips an owner with zero
+   * rows), and the in-process registry, empty until then, is never consulted.
+   */
+  private readonly listPersistedRows: ListPersistedRows = () =>
+    this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId })
+
+  /**
+   * The boot sweep asks this for every node of the fabric. It throws when the persisted read
+   * fails: not knowing is not "unadopted".
    */
   private isNodeAdopted(brokerId: string, nodeId: string): Promise<boolean> {
-    return this.persisted.isAdopted(brokerId, nodeId)
-  }
-
-  override async restoreDevices(saved: readonly SavedDevice[]): Promise<void> {
-    this.persisted.record(saved)
-    await super.restoreDevices(saved)
+    const stableId = this.generateStableId(DeviceType.Container, { brokerId, nodeId })
+    return isStableIdPersisted(this.listPersistedRows, stableId)
   }
 
   private async listAdoptedMatter(): Promise<
