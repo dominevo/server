@@ -219,11 +219,7 @@ export type ScopeMemo = Map<string, ScopeMemoEntry>
  */
 const USERS_MEMO_TTL_MS = 5_000
 
-type DirectoryUser = {
-  id: string
-  isAdmin: boolean
-  scopes?: readonly UserScope[]
-}
+type DirectoryUser = { id: string; isAdmin: boolean; scopes?: readonly UserScope[] }
 
 export interface UsersMemo {
   entry: {
@@ -373,11 +369,13 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
   // ── Session and account-link JWTs ────────────────────────────────────
 
   /** A minted token's claims, or `null` when `token` is not one (D895: its own audience). */
-  const credentialClaims = (token: string): CredentialTokenClaims | null => {
+  const credentialClaims = (
+    token: string,
+  ): { readonly claims: CredentialTokenClaims } | { readonly error: unknown } => {
     try {
-      return deps.verifyCredentialJwt(token)
-    } catch {
-      return null
+      return { claims: deps.verifyCredentialJwt(token) }
+    } catch (error) {
+      return { error }
     }
   }
 
@@ -388,12 +386,19 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     } catch (err) {
       // Not a session-family JWT. A minted token is refused by `verifyJwt` by
       // construction (its audience), and verifies only through its own door.
-      const claims = credentialClaims(token)
-      if (claims === null) {
-        reportRefusal(token, refusalReasonOf(err), facts)
+      const credential = credentialClaims(token)
+      if ('error' in credential) {
+        // A session that ended is named as such; anything else is the minted-token
+        // verifier's own verdict (expired, bad signature), not the audience refusal
+        // `verifyJwt` gives every minted token.
+        const reason =
+          err instanceof Error && err.name === 'SessionRevokedError'
+            ? 'session-ended'
+            : refusalReasonOf(credential.error)
+        reportRefusal(token, reason, facts)
         return null
       }
-      const principal = await unifiedToken(claims, facts)
+      const principal = await unifiedToken(credential.claims, facts)
       if (principal === null) reportRefusal(token, 'token-not-live', facts)
       return principal
     }
@@ -407,10 +412,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     const classified = classifyBearerPrincipal(payload)
     if (classified.kind === 'not-a-credential') {
       deps.logger?.warn('auth: refused a bearer that is not an API credential', {
-        meta: {
-          reason: classified.reason,
-          userId: stringClaim(payload.userId) ?? 'unknown',
-        },
+        meta: { reason: classified.reason, userId: stringClaim(payload.userId) ?? 'unknown' },
       })
       return null
     }
@@ -453,11 +455,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // A person's session always reaches its OWN account preferences (D894);
     // `'*'` does not imply that grant, so the admin session names it too.
     if (payload.isAdmin) {
-      return {
-        ...base,
-        scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE],
-        isAdmin: true,
-      }
+      return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }
     }
     const fresh = await liveScopes(userId)
     const capability = fresh ?? normalizeTokenScopes(payload.scopes ?? [])
