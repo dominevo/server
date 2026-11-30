@@ -394,7 +394,7 @@ describe('device-manager bindings store', () => {
     await seedDeviceRow(store, { deviceId: CAM_01, type: 'camera' })
     const wrapped = async (): Promise<boolean> =>
       (await addon.getBindings({ deviceId: CAM_01 })).entries.some(
-        (e) => e.capName === 'snapshot' && e.kind === 'wrapped',
+        (e) => e.capName === 'snapshot' && e.providerAddonId === 'core/snapshot',
       )
     expect(await wrapped()).toBe(false)
 
@@ -571,7 +571,6 @@ describe('device-manager bindings store', () => {
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'snapshot')
     expect(entry).toBeDefined()
-    expect(entry?.kind).toBe('wrapped')
     expect(entry?.providerAddonId).toBe('core/snapshot')
   })
 
@@ -590,8 +589,8 @@ describe('device-manager bindings store', () => {
     })
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'snapshot')
-    // Either the entry is absent (no wrapper, no known native → no entry) OR kind='native' (if a native is inferable)
-    expect(entry == null || entry.kind === 'native').toBe(true)
+    // Either the entry is absent (no wrapper, no known native → no entry) OR the native is the active provider (if a native is inferable)
+    expect(entry == null || entry.providerAddonId === entry.nativeAddonId).toBe(true)
   })
 
   it('folds in native registrations even without wrapper configuration', async () => {
@@ -602,7 +601,6 @@ describe('device-manager bindings store', () => {
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'snapshot')
     expect(entry).toMatchObject({
-      kind: 'native',
       providerAddonId: 'addon-provider-onvif',
       nativeAddonId: 'addon-provider-onvif',
       providerNodeId: 'hub',
@@ -624,7 +622,6 @@ describe('device-manager bindings store', () => {
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'snapshot')
     expect(entry).toMatchObject({
-      kind: 'wrapped',
       providerAddonId: 'core/snapshot',
       nativeAddonId: 'addon-provider-onvif',
       providerNodeId: 'hub',
@@ -643,7 +640,6 @@ describe('device-manager bindings store', () => {
     const binding = await addon.getBindings({ deviceId: CAM_01 })
     const entry = binding.entries.find((e) => e.capName === 'motion-detection')
     expect(entry).toMatchObject({
-      kind: 'wrapped',
       providerAddonId: 'motion-wasm',
       nativeAddonId: '',
       providerNodeId: 'hub',
@@ -733,7 +729,6 @@ describe('device-manager bindings store', () => {
     it('still auto-binds a camera-typed wrapper onto a camera', async () => {
       const { entries } = await addon.getBindings({ deviceId: CAMERA })
       expect(entries.find((e) => e.capName === 'snapshot')).toMatchObject({
-        kind: 'wrapped',
         providerAddonId: 'core/snapshot',
       })
     })
@@ -855,7 +850,13 @@ describe('device-manager bindings store', () => {
         const registry = ctx.kernel.capabilityRegistry as CapabilityRegistry
         registry.registerNativeProvider('snapshot', GONE, 'provider-test', {})
         const { entries } = await addon.getBindings({ deviceId: GONE })
-        expect(entries).toEqual([expect.objectContaining({ capName: 'snapshot', kind: 'native' })])
+        expect(entries).toEqual([
+          expect.objectContaining({
+            capName: 'snapshot',
+            providerAddonId: 'provider-test',
+            nativeAddonId: 'provider-test',
+          }),
+        ])
       })
 
       it('a device the REGISTRY still knows is present even without a meta row', async () => {
@@ -891,7 +892,6 @@ describe('device-manager bindings store', () => {
       })
       const { entries } = await addon.getBindings({ deviceId: EMITTER })
       expect(entries.find((e) => e.capName === 'snapshot')).toMatchObject({
-        kind: 'wrapped',
         providerAddonId: 'core/snapshot',
       })
     })
@@ -903,7 +903,6 @@ describe('device-manager bindings store', () => {
       registry.registerNativeProvider('snapshot', EMITTER, 'provider-test', {})
       const { entries } = await addon.getBindings({ deviceId: EMITTER })
       expect(entries.find((e) => e.capName === 'snapshot')).toMatchObject({
-        kind: 'native',
         providerAddonId: 'provider-test',
       })
     })

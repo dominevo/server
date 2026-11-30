@@ -504,7 +504,7 @@ export async function readSwitchAuthorities(
         const providers = new Map<string, string>()
         for (const e of row.entries) {
           all.push(e.capName)
-          if (e.kind !== 'wrapped') continue
+          if (e.providerAddonId === e.nativeAddonId) continue
           active.push(e.capName)
           if (e.providerAddonId !== '') providers.set(e.capName, e.providerAddonId)
         }

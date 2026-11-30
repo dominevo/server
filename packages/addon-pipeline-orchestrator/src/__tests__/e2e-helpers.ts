@@ -1199,7 +1199,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       const { deviceId } = input as { deviceId: number }
       const entries: Array<{
         capName: string
-        kind: 'native' | 'wrapped'
         providerAddonId: string
         providerNodeId: string
         nativeAddonId: string
@@ -1213,7 +1212,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       ) {
         entries.push({
           capName: 'audio-analysis',
-          kind: 'wrapped',
           providerAddonId: 'audio-analyzer',
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -1228,7 +1226,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       ) {
         entries.push({
           capName: 'detection-pipeline',
-          kind: 'wrapped',
           providerAddonId: 'detection-pipeline',
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -1244,7 +1241,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       ) {
         entries.push({
           capName: 'detection-pipeline',
-          kind: 'wrapped',
           providerAddonId: 'detection-pipeline',
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -1258,7 +1254,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       if (!isCapDisabled(deviceId, 'motion-detection')) {
         entries.push({
           capName: 'motion-detection',
-          kind: 'wrapped',
           providerAddonId: 'motion-wasm',
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -1270,7 +1265,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       ) {
         entries.push({
           capName: 'analysis-pipeline',
-          kind: 'wrapped',
           providerAddonId: 'analysis-pipeline-addon',
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -1279,7 +1273,7 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
       // Native cap entries — synthesised from `opts.nativeProviders`
       // keyed by `${capName}:${deviceId}`. The orchestrator's
       // `deviceHasOnboardMotionCap` resolver scans `getBindings` for
-      // `kind:'native'` entries to decide whether to default
+      // native entries (provider equals native) to decide whether to default
       // `motionSources` to `['onboard']` instead of `['analyzer']`.
       // Without this synthesis the dynamic resolver would never see
       // the seeded provider and tests asserting onboard-motion default
@@ -1290,7 +1284,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
         if (entries.some((e) => e.capName === capName)) continue
         entries.push({
           capName,
-          kind: 'native',
           providerAddonId: 'test-native',
           providerNodeId: 'hub',
           nativeAddonId: 'test-native',
@@ -1311,7 +1304,6 @@ export function makeFakeContext(opts: FakeContextOptions = {}): {
                 []
               ).map((capName) => ({
                 capName,
-                kind: 'native' as const,
                 providerAddonId: 'test-native',
                 providerNodeId: 'hub',
                 nativeAddonId: 'test-native',

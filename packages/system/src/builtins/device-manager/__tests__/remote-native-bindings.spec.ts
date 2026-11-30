@@ -220,7 +220,6 @@ describe('device-manager remote native-cap mirroring', () => {
     expect(binding.entries).toHaveLength(1)
     expect(binding.entries[0]).toMatchObject({
       capName: 'snapshot',
-      kind: 'native',
       providerAddonId: 'provider-rtsp',
       nativeAddonId: 'provider-rtsp',
       providerNodeId: 'worker-rtsp-1',
@@ -493,12 +492,12 @@ describe('device-manager remote native-cap mirroring', () => {
     const cam2 = await addonWithCluster.getBindings({ deviceId: RTSP_CAM_02 })
 
     const cam1Caps = cam1.entries
-      .filter((e) => e.kind === 'native')
+      .filter((e) => e.providerAddonId === e.nativeAddonId)
       .map((e) => e.capName)
       .toSorted()
     expect(cam1Caps).toEqual(['intercom', 'snapshot'])
     const cam2Caps = cam2.entries
-      .filter((e) => e.kind === 'native')
+      .filter((e) => e.providerAddonId === e.nativeAddonId)
       .map((e) => e.capName)
       .toSorted()
     expect(cam2Caps).toEqual(['snapshot'])

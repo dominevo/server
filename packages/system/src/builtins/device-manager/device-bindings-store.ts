@@ -508,10 +508,8 @@ function collectionBindings(
       seen.add(identity)
       out.push({
         capName: declared.name,
-        // `kind` is UI metadata and must never be branched on for routing
-        // (D13). Every source of a collection cap is reached the same way —
-        // by its addon id — so they all report the same shape.
-        kind: 'wrapped',
+        // Every source of a collection cap is reached the same way — by its
+        // addon id — so they all report the same shape.
         providerAddonId: identity,
         providerNodeId: resolveWrapperNodeId(identity),
         nativeAddonId: nativeAddonId === null ? '' : addonIdentityOf(nativeAddonId),
@@ -659,7 +657,6 @@ async function resolveBindingsForDevice(
     }
     entries.push({
       capName,
-      kind: wrapperAddonId ? 'wrapped' : 'native',
       providerAddonId: wrapperAddonId ?? nativeAddonId,
       providerNodeId: wrapperAddonId
         ? resolveWrapperNodeId(wrapperAddonId)
@@ -735,7 +732,6 @@ async function resolveBindingsForDevice(
       const nativeAddonId = hubLocalNative ?? remoteNative?.addonId ?? ''
       entries.push({
         capName,
-        kind: 'wrapped',
         providerAddonId: defaultWrapperAddonId,
         providerNodeId: resolveWrapperNodeId(defaultWrapperAddonId),
         nativeAddonId,
@@ -765,7 +761,6 @@ async function resolveBindingsForDevice(
       const implementedMethods = localImplementedMethods(deps, capName, deviceId)
       entries.push({
         capName,
-        kind: 'native',
         providerAddonId: nativeAddonId,
         providerNodeId: deps.ctx.kernel.localNodeId ?? 'hub',
         nativeAddonId,
@@ -796,7 +791,6 @@ async function resolveBindingsForDevice(
       if (seenCaps.has(capName)) continue
       entries.push({
         capName,
-        kind: 'native',
         providerAddonId: info.addonId,
         providerNodeId: toRoutableProviderNodeId(info.nodeId),
         nativeAddonId: info.addonId,
@@ -824,7 +818,6 @@ async function resolveBindingsForDevice(
       if (entry.nodeId === localNodeId) continue
       entries.push({
         capName: entry.capName,
-        kind: 'native',
         providerAddonId: entry.addonId,
         providerNodeId: toRoutableProviderNodeId(entry.nodeId),
         nativeAddonId: entry.addonId,
@@ -847,7 +840,6 @@ async function resolveBindingsForDevice(
       if (seenCaps.has(capName)) continue
       entries.push({
         capName,
-        kind: 'native',
         providerAddonId: COMPOSER_ADDON_ID,
         providerNodeId: deps.ctx.kernel.localNodeId ?? 'hub',
         nativeAddonId: COMPOSER_ADDON_ID,

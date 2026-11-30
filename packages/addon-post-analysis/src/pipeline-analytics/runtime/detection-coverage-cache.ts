@@ -172,8 +172,11 @@ export class DetectionCoverageCache {
 function hasWrappedDetection(
   entries: ReadonlyArray<{
     readonly capName: string
-    readonly kind: 'native' | 'wrapped'
+    readonly providerAddonId: string
+    readonly nativeAddonId: string
   }>,
 ): boolean {
-  return entries.some((e) => e.capName === DETECTION_PIPELINE_CAP_NAME && e.kind === 'wrapped')
+  return entries.some(
+    (e) => e.capName === DETECTION_PIPELINE_CAP_NAME && e.providerAddonId !== e.nativeAddonId,
+  )
 }

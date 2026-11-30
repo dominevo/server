@@ -126,7 +126,7 @@ describe('a stored activation of a retired wrapper (task 17 review M1)', () => {
     const { addon } = await boot({ deviceBindings: { [CAMERA]: STALE_DOORBELL } })
     const { entries } = await addon.getBindings({ deviceId: CAMERA })
     expect(entries.filter((e) => e.capName === 'doorbell')).toEqual([
-      expect.objectContaining({ kind: 'native', providerAddonId: 'composer' }),
+      expect.objectContaining({ providerAddonId: 'composer', nativeAddonId: 'composer' }),
     ])
   })
 
@@ -179,7 +179,7 @@ describe('a stored activation of a retired wrapper (task 17 review M1)', () => {
     await settle()
     const { entries } = await addon.getBindings({ deviceId: CAMERA })
     expect(entries.filter((e) => e.capName === 'ptz-autotrack')).toEqual([
-      expect.objectContaining({ kind: 'wrapped', providerAddonId: 'autotrack' }),
+      expect.objectContaining({ providerAddonId: 'autotrack', nativeAddonId: '' }),
     ])
     expect(staleWarns(warns)).toEqual([])
   })

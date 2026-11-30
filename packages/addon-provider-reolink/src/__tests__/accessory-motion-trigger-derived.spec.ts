@@ -82,7 +82,6 @@ function derivedFeatures(registered: readonly Registered[]): DeviceFeature[] {
   const entries = registered.map(
     (r): DeviceBindingEntry => ({
       capName: r.name,
-      kind: 'native',
       nativeAddonId: 'reolink',
       providerAddonId: 'reolink',
       providerNodeId: 'hub',

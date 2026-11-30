@@ -18,7 +18,6 @@ describe('a DeviceProxy command carries the origin claim it is given', () => {
     entries: [
       {
         capName: 'switch',
-        kind: 'native',
         providerNodeId: 'n1',
         providerAddonId: 'a',
         nativeAddonId: 'a',

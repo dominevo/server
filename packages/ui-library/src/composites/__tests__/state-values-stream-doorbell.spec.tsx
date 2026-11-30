@@ -21,7 +21,6 @@ interface SnapshotQueryResult {
 
 interface BindingsEntry {
   readonly capName: string
-  readonly kind: string
   readonly providerAddonId: string
   readonly providerNodeId: string
   readonly nativeAddonId: string
@@ -70,7 +69,6 @@ const DEVICE_ID = 101
 function doorbellBinding(): BindingsEntry {
   return {
     capName: 'doorbell',
-    kind: 'native',
     providerAddonId: 'composer',
     providerNodeId: 'hub',
     nativeAddonId: 'composer',

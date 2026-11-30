@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the unused capabilities.setDeviceCapability, clearDeviceCapability and getDeviceCapabilities methods and the kind field of device bindings (the active provider is named by its addon id)
+
 ## [0.1.24] - 2026-11-30
 
 ### Changed

@@ -103,6 +103,7 @@ export function BindingsTab({ deviceId }: BindingsTabProps) {
   for (const entry of bindings?.entries ?? []) {
     entriesByCap.set(entry.capName, {
       ...entry,
+      kind: entry.providerAddonId === entry.nativeAddonId ? 'native' : 'wrapped',
       wrappers: wrappersByCap[entry.capName] ?? [],
     })
   }

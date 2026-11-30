@@ -23,7 +23,6 @@ function logger(): IScopedLogger {
 function entry(capName: string): DeviceBindingEntry {
   return {
     capName,
-    kind: 'native',
     providerAddonId: 'prov',
     providerNodeId: 'hub',
     nativeAddonId: 'prov',
@@ -143,7 +142,6 @@ describe('FeatureDeriver', () => {
     // and intercom are UNKNOWN, not absent.
     const wrapper = (capName: string): DeviceBindingEntry => ({
       capName,
-      kind: 'wrapped',
       providerAddonId: 'pipeline',
       providerNodeId: 'hub',
       nativeAddonId: '',
@@ -164,7 +162,6 @@ describe('FeatureDeriver', () => {
   it('derives once the device provider answers from a node the registry calls online', async () => {
     const wrapped: DeviceBindingEntry = {
       capName: 'snapshot',
-      kind: 'wrapped',
       providerAddonId: 'pipeline',
       providerNodeId: 'hub',
       nativeAddonId: 'prov',
@@ -206,7 +203,6 @@ describe('FeatureDeriver', () => {
     // decorates does not say where that native runs.
     const wrapped: DeviceBindingEntry = {
       capName: 'snapshot',
-      kind: 'wrapped',
       providerAddonId: 'pipeline',
       providerNodeId: 'hub',
       nativeAddonId: 'prov',

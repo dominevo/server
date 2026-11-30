@@ -143,10 +143,19 @@ export function DeviceInfoAdapter() {
   // "Capabilities" fallback so it surfaces only what the device actually does.
   const INFRA_CAPS = new Set(['device-status', 'feature-probe', 'device-ops'])
   const nativeCaps = (
-    (bindings as { entries?: readonly { capName: string; kind: string }[] } | undefined)?.entries ??
-    []
+    (
+      bindings as
+        | {
+            entries?: readonly {
+              capName: string
+              providerAddonId: string
+              nativeAddonId: string
+            }[]
+          }
+        | undefined
+    )?.entries ?? []
   )
-    .filter((e) => e.kind === 'native' && !INFRA_CAPS.has(e.capName))
+    .filter((e) => e.providerAddonId === e.nativeAddonId && !INFRA_CAPS.has(e.capName))
     .map((e) => e.capName)
   // Show DeviceFeature flags when present (curated, camera-rich); otherwise
   // fall back to the device's native caps so sensors aren't shown as "None".

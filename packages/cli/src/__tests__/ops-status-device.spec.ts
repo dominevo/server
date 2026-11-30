@@ -173,7 +173,6 @@ describe('ops_device', () => {
       entries: [
         {
           capName: 'snapshot',
-          kind: 'native',
           providerAddonId: 'p',
           providerNodeId: 'hub',
         },

@@ -73,7 +73,7 @@ async function resolveBoundWrapper(
   const bindings = await api.deviceManager.getBindings.query({ deviceId })
   for (const entry of bindings.entries) {
     if (entry.capName !== capName) continue
-    if (entry.kind !== 'wrapped') continue
+    if (entry.providerAddonId === entry.nativeAddonId) continue
     // A bound wrapper with an empty provider id is a broken binding, not an
     // absent one — writing it would be a no-op nobody would ever notice.
     if (entry.providerAddonId === '') return null

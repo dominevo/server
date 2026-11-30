@@ -120,14 +120,12 @@ function makeApi(rec: Recorder, fault: CameraFault, camera: CameraState): never 
         entries: [
           {
             capName: 'detection-pipeline',
-            kind: 'wrapped' as const,
             providerAddonId: 'detection-pipeline',
             providerNodeId: 'hub',
             nativeAddonId: '',
           },
           {
             capName: PRIVACY_MASK_CAP_NAME,
-            kind: 'native' as const,
             providerAddonId: '',
             providerNodeId: 'hub',
             nativeAddonId: 'provider-wyze',

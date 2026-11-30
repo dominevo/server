@@ -2544,7 +2544,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:590`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:589`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -2626,9 +2626,9 @@
 | getStreamProfileMap | `deviceManager.getStreamProfileMap` | query | protected | `{ deviceId: number }` | `Record<string, string \| null>` |
 | setStreamProfileMap | `deviceManager.setStreamProfileMap` | mutation | admin | `{ deviceId: number; profileMap: Record<string, string \| null> }` | `{ success: true }` |
 | probeStreams | `deviceManager.probeStreams` | mutation | admin | `{ deviceId: number }` | `({ streamId: string; width?: number; height?: number; codec?: string; fps?: number; bitrateKbps?: number })[]` |
-| getBindings | `deviceManager.getBindings` | query | protected | `{ deviceId: number }` | `{ deviceId: number; entries: ({ capName: string; kind: "native" \| "wrapped"; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] }` |
-| getBindingsBatch | `deviceManager.getBindingsBatch` | query | protected | `{ deviceIds: number[] }` | `({ deviceId: number; entries: ({ capName: string; kind: "native" \| "wrapped"; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] })[]` |
-| getAllBindings | `deviceManager.getAllBindings` | query | protected | `{}` | `({ deviceId: number; entries: ({ capName: string; kind: "native" \| "wrapped"; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] })[]` |
+| getBindings | `deviceManager.getBindings` | query | protected | `{ deviceId: number }` | `{ deviceId: number; entries: ({ capName: string; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] }` |
+| getBindingsBatch | `deviceManager.getBindingsBatch` | query | protected | `{ deviceIds: number[] }` | `({ deviceId: number; entries: ({ capName: string; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] })[]` |
+| getAllBindings | `deviceManager.getAllBindings` | query | protected | `{}` | `({ deviceId: number; entries: ({ capName: string; providerAddonId: string; providerNodeId: string; nativeAddonId: string; implementedMethods?: string[] })[] })[]` |
 | listDeviceIdsByCaps | `deviceManager.listDeviceIdsByCaps` | query | protected | `{ capNames: string[] }` | `number[]` |
 | setWrapperActive | `deviceManager.setWrapperActive` | mutation | admin | `{ deviceId: number; capName: string; wrapperAddonId: string; active: boolean }` | `void` |
 | getWrapperActivation | `deviceManager.getWrapperActivation` | query | protected | `{ deviceId: number; capName: string }` | `WrapperActivationReadSchema` |

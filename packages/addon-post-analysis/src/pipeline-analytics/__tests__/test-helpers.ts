@@ -1315,7 +1315,6 @@ export function makeFakeDeviceManager(): FakeDeviceManager {
             deviceId: input.deviceId,
             entries: Array.from(set).map((capName) => ({
               capName,
-              kind: 'wrapped' as const,
               providerAddonId: 'test',
               providerNodeId: 'hub',
               nativeAddonId: '',

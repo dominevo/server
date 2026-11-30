@@ -13,7 +13,6 @@ import { DeviceFeature } from '../device-type.js'
 function entry(capName: string, implementedMethods?: string[]): DeviceBindingEntry {
   return {
     capName,
-    kind: 'native',
     providerAddonId: 'prov',
     providerNodeId: 'hub',
     nativeAddonId: 'prov',

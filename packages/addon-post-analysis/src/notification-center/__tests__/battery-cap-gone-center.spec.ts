@@ -17,12 +17,12 @@ const STORAGE = 5693
 
 const WITH_BATTERY: NcDeviceBindingsFacts = {
   entries: [
-    { capName: 'numeric-sensor', kind: 'native' },
-    { capName: 'battery', kind: 'native' },
+    { capName: 'numeric-sensor', providerAddonId: 'p', nativeAddonId: 'p' },
+    { capName: 'battery', providerAddonId: 'p', nativeAddonId: 'p' },
   ],
 }
 const WITHOUT_BATTERY: NcDeviceBindingsFacts = {
-  entries: [{ capName: 'numeric-sensor', kind: 'native' }],
+  entries: [{ capName: 'numeric-sensor', providerAddonId: 'p', nativeAddonId: 'p' }],
 }
 const PROVIDER_DOWN: NcDeviceBindingsFacts = { entries: [] }
 

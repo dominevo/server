@@ -25,7 +25,8 @@ import { DETECTION_PIPELINE_CAP_NAME, type AddonApi } from '@dominevo/types'
 
 interface BindingEntry {
   readonly capName: string
-  readonly kind: 'native' | 'wrapped'
+  readonly providerAddonId: string
+  readonly nativeAddonId: string
 }
 
 interface FleetRow {
@@ -34,7 +35,9 @@ interface FleetRow {
 }
 
 function entry(capName: string, kind: 'native' | 'wrapped'): BindingEntry {
-  return { capName, kind }
+  return kind === 'native'
+    ? { capName, providerAddonId: 'n', nativeAddonId: 'n' }
+    : { capName, providerAddonId: 'w', nativeAddonId: 'n' }
 }
 
 function wrappedDetection(): BindingEntry {
@@ -64,9 +67,7 @@ function makeApi(fleet: readonly FleetRow[]): Harness {
             deviceId: r.deviceId,
             entries: r.entries.map((e) => ({
               ...e,
-              providerAddonId: 'x',
               providerNodeId: 'hub',
-              nativeAddonId: '',
             })),
           }))
         },
@@ -79,9 +80,7 @@ function makeApi(fleet: readonly FleetRow[]): Harness {
             deviceId: input.deviceId,
             entries: entries.map((e) => ({
               ...e,
-              providerAddonId: 'x',
               providerNodeId: 'hub',
-              nativeAddonId: '',
             })),
           }
         },

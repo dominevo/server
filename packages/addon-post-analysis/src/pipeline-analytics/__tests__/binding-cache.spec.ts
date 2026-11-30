@@ -62,7 +62,6 @@ describe('BindingCache', () => {
               entries: [
                 {
                   capName: 'pipeline-analytics',
-                  kind: 'wrapped',
                   providerAddonId: 'pipeline-analytics',
                   providerNodeId: 'hub',
                   nativeAddonId: '',
@@ -175,7 +174,6 @@ describe('BindingCache', () => {
                 ? [
                     {
                       capName: 'pipeline-analytics',
-                      kind: 'wrapped',
                       providerAddonId: 'x',
                       providerNodeId: 'hub',
                       nativeAddonId: '',

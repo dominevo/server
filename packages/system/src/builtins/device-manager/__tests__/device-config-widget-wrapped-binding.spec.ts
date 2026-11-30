@@ -57,7 +57,6 @@ const NO_REGISTRY = {
 
 const WRAPPED: DeviceBindingEntry = {
   capName: 'videoclips',
-  kind: 'wrapped',
   providerAddonId: 'post-analysis',
   providerNodeId: 'hub',
   nativeAddonId: '',
@@ -92,13 +91,13 @@ describe('deriveDeviceConfigContribution — a WRAPPED binding entry', () => {
       widgetId: 'host/clips-browser',
     })
 
-    // Same input with `kind:'native'` — the two answers are identical, which
-    // is the claim: the derive is binding-entry shaped, not binding-KIND shaped.
+    // Same input with the native as the active provider — the two answers are identical, which
+    // is the claim: the derive is binding-entry shaped, not binding-provider-shape shaped.
     const native = await deriveDeviceConfigContribution(
       makeDeps(),
       NO_REGISTRY,
       def,
-      { ...WRAPPED, kind: 'native' },
+      { ...WRAPPED, nativeAddonId: WRAPPED.providerAddonId },
       592,
       'settings',
     )

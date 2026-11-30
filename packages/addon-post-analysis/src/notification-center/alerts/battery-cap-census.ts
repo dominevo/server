@@ -19,7 +19,8 @@ export interface NcBatteryCapCensus {
 /** The part of a `deviceManager.getBindings` entry the census reads. */
 export interface NcBindingEntryFacts {
   readonly capName: string
-  readonly kind: 'native' | 'wrapped'
+  readonly providerAddonId: string
+  readonly nativeAddonId: string
 }
 
 /** The part of a `deviceManager.getBindings` answer the census reads. */
@@ -38,7 +39,8 @@ export function batteryCapCensusOver(read: NcReadDeviceBindings): NcBatteryCapCe
       const { entries } = await read(deviceId)
       return {
         battery: entries.some((entry) => entry.capName === batteryCapability.name),
-        nativeBindings: entries.filter((entry) => entry.kind === 'native').length,
+        nativeBindings: entries.filter((entry) => entry.providerAddonId === entry.nativeAddonId)
+          .length,
       }
     } catch {
       return null

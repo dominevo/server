@@ -96,35 +96,6 @@ export function createCapabilitiesRouter(
         await writeCollectionEnabledSet(config, registry, input.capability, input.enabledAddonIds)
       }),
 
-    setDeviceCapability: adminProcedure
-      .input(z.object({ deviceId: z.string(), capability: z.string(), addonId: z.string() }))
-      .output(z.void())
-      .mutation(({ input }) => {
-        if (!registry) throw new Error('Capability registry unavailable')
-        registry.setDeviceOverride(input.deviceId, input.capability, input.addonId)
-      }),
-
-    clearDeviceCapability: adminProcedure
-      .input(z.object({ deviceId: z.string(), capability: z.string() }))
-      .output(z.void())
-      .mutation(({ input }) => {
-        if (!registry) throw new Error('Capability registry unavailable')
-        registry.clearDeviceOverride(input.deviceId, input.capability)
-      }),
-
-    getDeviceCapabilities: adminProcedure
-      .input(z.object({ deviceId: z.string() }))
-      .output(z.record(z.string(), z.string()))
-      .query(({ input }) => {
-        if (!registry) return {}
-        const overrides = registry.getDeviceOverrides(input.deviceId)
-        const result: Record<string, string> = {}
-        for (const [cap, addonId] of overrides) {
-          result[cap] = addonId
-        }
-        return result
-      }),
-
     /*
      * `setDeviceCollectionFilter` / `clearDeviceCollectionFilter` were REMOVED
      * here (D556). They wrote an in-memory per-device allow list that nothing

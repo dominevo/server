@@ -33,7 +33,6 @@ const registry = {
 } as unknown as ICapabilityRegistry
 const entry = (providerAddonId: string): DeviceBindingEntry => ({
   capName: 'power-meter',
-  kind: 'native',
   providerAddonId,
   providerNodeId: 'hub',
   nativeAddonId: providerAddonId,

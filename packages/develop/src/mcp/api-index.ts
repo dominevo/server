@@ -54,12 +54,6 @@ export const CORE_QUERY_METHODS: readonly ApiMethod[] = [
   { path: 'logs.query', kind: 'query', auth: 'admin', capability: '(core) logs' },
   { path: 'capabilities.listCapabilities', kind: 'query', auth: 'admin', capability: '(core)' },
   { path: 'capabilities.getCapability', kind: 'query', auth: 'admin', capability: '(core)' },
-  {
-    path: 'capabilities.getDeviceCapabilities',
-    kind: 'query',
-    auth: 'admin',
-    capability: '(core)',
-  },
 ]
 
 export function loadApiIndex(workspaceRoot: string): ApiIndex {

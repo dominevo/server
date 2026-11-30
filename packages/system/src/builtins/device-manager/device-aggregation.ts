@@ -216,7 +216,7 @@ export async function getDeviceAggregate(
       // Bug-3 fix: contribution methods (getDeviceSettingsContribution,
       // getDeviceLiveContribution, applyDeviceSettingsPatch) live on the
       // provider registered by `entry.providerAddonId` — the wrapper addon
-      // for `kind:'wrapped'` entries (e.g. SnapshotAddon), or the system
+      // for wrapped entries (e.g. SnapshotAddon), or the system
       // addon for native-only singletons. `getProviderForDevice` would
       // return the per-device NATIVE first when present (e.g. Reolink/ONVIF),
       // which does NOT implement contribution methods and throws
@@ -995,7 +995,7 @@ export async function dispatchDeviceAction(
 /**
  * Resolve the `DeviceSettingsContribution` provider that owns a tagged
  * field. The `writerAddonId` on a tagged field equals `entry.providerAddonId`
- * from the binding that produced it — for `kind:'wrapped'` entries, that is
+ * from the binding that produced it — for wrapped entries, that is
  * the wrapper addon id (e.g. 'snapshot-addon'); for native-only entries,
  * the system addon id.
  *

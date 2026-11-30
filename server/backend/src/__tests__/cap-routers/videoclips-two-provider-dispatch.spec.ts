@@ -192,7 +192,6 @@ function makeRegistry(options: RegistryOptions, logger: IScopedLogger): Capabili
         deviceId: input.deviceId,
         entries: (bindings[input.deviceId] ?? []).map((providerAddonId) => ({
           capName: 'videoclips',
-          kind: 'wrapped' as const,
           providerAddonId,
           providerNodeId: 'hub',
           nativeAddonId: '',
@@ -680,7 +679,6 @@ describe('videoclips — the device SOURCES are its bindings, not the registrati
           deviceId: input.deviceId,
           entries: options.bound.map((providerAddonId) => ({
             capName: 'videoclips',
-            kind: 'wrapped' as const,
             providerAddonId,
             providerNodeId: 'hub',
             nativeAddonId: '',
@@ -826,7 +824,6 @@ describe('videoclips — listClips is asked of ONE provider', () => {
         deviceId: input.deviceId,
         entries: bound.map((providerAddonId) => ({
           capName: 'videoclips',
-          kind: 'wrapped' as const,
           providerAddonId,
           providerNodeId: 'hub',
           nativeAddonId: '',

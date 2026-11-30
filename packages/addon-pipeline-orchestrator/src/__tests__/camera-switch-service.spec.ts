@@ -149,14 +149,12 @@ function makeApi(world: FakeWorld, calls: Call[]): never {
           entries: [
             ...[...world.boundWrappers].map(([capName, providerAddonId]) => ({
               capName,
-              kind: 'wrapped' as const,
               providerAddonId,
               providerNodeId: 'hub',
               nativeAddonId: '',
             })),
             ...[...world.nativeCaps].map((capName) => ({
               capName,
-              kind: 'native' as const,
               providerAddonId: '',
               providerNodeId: 'hub',
               nativeAddonId: 'provider-hikvision',

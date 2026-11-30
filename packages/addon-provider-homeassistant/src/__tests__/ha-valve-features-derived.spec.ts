@@ -89,7 +89,6 @@ function makeValve(
   return registered.map(
     (r): DeviceBindingEntry => ({
       capName: r.name,
-      kind: 'native',
       nativeAddonId: 'homeassistant',
       providerAddonId: 'homeassistant',
       providerNodeId: 'hub',

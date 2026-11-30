@@ -153,7 +153,6 @@ describe('a composed `add` claim binds its cap from boot', () => {
     const { entries } = await addon.getBindings({ deviceId: CAM })
     const entry = entries.find((e) => e.capName === 'doorbell')
     expect(entry?.providerAddonId).toBe(COMPOSER_ADDON_ID)
-    expect(entry?.kind).toBe('native')
   })
 
   it('no claim, no binding', async () => {
@@ -234,7 +233,6 @@ describe('a composed cap follows its claim through the real claim API, and its f
     // What step 3/4 reports once the composer's graft has registered: the same cap, same provider.
     const graft: DeviceBindingEntry = {
       capName: 'doorbell',
-      kind: 'native',
       providerAddonId: COMPOSER_ADDON_ID,
       providerNodeId: 'hub',
       nativeAddonId: COMPOSER_ADDON_ID,

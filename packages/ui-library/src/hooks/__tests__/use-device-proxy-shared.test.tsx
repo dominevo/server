@@ -19,7 +19,6 @@ function bindingOf(deviceId: number, capName: string): DeviceBinding {
     entries: [
       {
         capName,
-        kind: 'native',
         providerAddonId: 'fake',
         providerNodeId: 'hub',
         nativeAddonId: 'fake',

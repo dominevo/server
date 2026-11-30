@@ -802,7 +802,7 @@ export class PipelineSettingsStore {
     try {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
       return bindings.entries.some(
-        (e) => e.capName === 'detection-pipeline' && e.kind === 'wrapped',
+        (e) => e.capName === 'detection-pipeline' && e.providerAddonId !== e.nativeAddonId,
       )
     } catch (err: unknown) {
       this.deps.logger.warn('binding lookup failed — defaulting cap:active', {

@@ -2338,7 +2338,8 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       .then((bindings) => {
         const active: string[] = []
         for (const entry of bindings.entries) {
-          if (entry.kind !== 'wrapped') continue
+          // A wrapper is the active provider when it is not the native one.
+          if (entry.providerAddonId === entry.nativeAddonId) continue
           active.push(entry.capName)
           if (entry.providerAddonId !== '')
             wrapperAddonIdByCap.set(entry.capName, entry.providerAddonId)

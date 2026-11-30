@@ -22,7 +22,7 @@ describe('findDegradedProcedures', () => {
       [
         'capabilities',
         proc('listCapabilities', 'Query', 'void', 'any') +
-          proc('getDeviceCapabilities', 'Query', '{ deviceId: string; }', 'Record<string, string>'),
+          proc('getCapability', 'Query', '{ name: string; }', 'Record<string, string>'),
       ],
     ])
     expect(findDegradedProcedures(texts)).toEqual([

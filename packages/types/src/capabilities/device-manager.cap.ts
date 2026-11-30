@@ -317,7 +317,6 @@ export const DeviceBindingsForDeviceSchema = z.object({
   entries: z.array(
     z.object({
       capName: z.string(),
-      kind: z.enum(['native', 'wrapped']),
       providerAddonId: z.string(),
       providerNodeId: z.string(),
       nativeAddonId: z.string(),

@@ -162,7 +162,6 @@ function build(setup: Setup, stores: Stores, logger: IScopedLogger) {
       deviceId: input.deviceId,
       entries: setup.bound.map((providerAddonId) => ({
         capName: 'device-extension',
-        kind: 'wrapped' as const,
         providerAddonId,
         providerNodeId: 'hub',
         nativeAddonId: '',

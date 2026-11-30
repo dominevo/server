@@ -152,6 +152,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ten error messages that reached an Italian operator in English are now translated (tags, rooms, mail relay, CLI sign-in, Ecowitt setup).
 - Local access, Alerts and Snapshot cache settings sections no longer pin one column, so they use the available width
 - The apps list passes each app's icon (glyph or image) through
+- Device bindings no longer carry a kind
 
 ### Removed
 

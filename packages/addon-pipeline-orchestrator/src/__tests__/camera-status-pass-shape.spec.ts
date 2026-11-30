@@ -63,14 +63,12 @@ const SILENT_LOGGER: IScopedLogger = {
 const BINDING_ENTRIES = [
   {
     capName: 'detection-pipeline',
-    kind: 'wrapped' as const,
     providerAddonId: 'detection-pipeline',
     providerNodeId: 'hub',
     nativeAddonId: '',
   },
   {
     capName: 'privacy-mask',
-    kind: 'native' as const,
     providerAddonId: '',
     providerNodeId: 'hub',
     nativeAddonId: 'provider-hikvision',

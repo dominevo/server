@@ -95,7 +95,6 @@ describe('HikvisionCamera boot: PTZ caps from the persisted probe', () => {
     const entries = registered.map(
       (r): DeviceBindingEntry => ({
         capName: r.name,
-        kind: 'native',
         nativeAddonId: 'hikvision',
         providerAddonId: 'hikvision',
         providerNodeId: 'hub',

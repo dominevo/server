@@ -31,19 +31,23 @@ const NOW = Date.UTC(2026, 10, 12, 20, 0)
 type Answer = 'battery' | 'no-battery' | 'no-bindings' | 'fails'
 
 const NATIVE_BASE: readonly NcBindingEntryFacts[] = [
-  { capName: 'device-status', kind: 'native' },
-  { capName: 'numeric-sensor', kind: 'native' },
+  { capName: 'device-status', providerAddonId: 'p', nativeAddonId: 'p' },
+  { capName: 'numeric-sensor', providerAddonId: 'p', nativeAddonId: 'p' },
 ]
 
 function bindingsFor(answer: Answer): NcDeviceBindingsFacts {
   switch (answer) {
     case 'battery':
-      return { entries: [...NATIVE_BASE, { capName: 'battery', kind: 'native' }] }
+      return {
+        entries: [...NATIVE_BASE, { capName: 'battery', providerAddonId: 'p', nativeAddonId: 'p' }],
+      }
     case 'no-battery':
       return { entries: NATIVE_BASE }
     case 'no-bindings':
       // The owning runner is down: only a wrapper another addon holds is left.
-      return { entries: [{ capName: 'detection-pipeline', kind: 'wrapped' }] }
+      return {
+        entries: [{ capName: 'detection-pipeline', providerAddonId: 'w', nativeAddonId: 'n' }],
+      }
     case 'fails':
       throw new Error('getBindings timed out')
   }

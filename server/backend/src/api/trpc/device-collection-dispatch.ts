@@ -142,8 +142,7 @@ interface DeviceBindingsReader {
  * camera because a configuration elsewhere put it there, not because some
  * addon somewhere registered the capability.
  *
- * The binding names an ADDON, never a shape: `DeviceBindingEntry.kind` is UI
- * metadata and is not branched on here (D13). A named addon is looked up in the
+ * The binding names an ADDON, never a shape. A named addon is looked up in the
  * cap's collection map, and failing that against the device's native provider,
  * which the registry cannot always NAME (a cross-process native arrives through
  * `setNativeFallback` with no addon id of its own) — in that case the binding is

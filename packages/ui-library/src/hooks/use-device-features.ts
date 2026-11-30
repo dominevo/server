@@ -13,8 +13,8 @@
  *
  * Result semantics (intentional):
  *   - feature has a cap mapping AND that cap IS in bindings →
- *     show as `native` (binding.kind === 'native') or `enhanced`
- *     (binding.kind === 'wrapped' — a wrapper addon enhances it).
+ *     show as `native` (the active provider is the native one) or
+ *     `enhanced` (a wrapper addon is the active provider).
  *   - feature has NO cap mapping → it's an informational marker
  *     (`battery-operated`, `doorbell-button`, etc.). Render but
  *     don't claim a binding state.
@@ -50,8 +50,8 @@ export interface UseDeviceFeaturesResult {
 
 const EMPTY: readonly ResolvedFeature[] = Object.freeze([])
 
-function bindingKindToFeatureKind(kind: DeviceBindingEntry['kind']): 'native' | 'enhanced' {
-  return kind === 'native' ? 'native' : 'enhanced'
+function bindingFeatureKind(entry: DeviceBindingEntry): 'native' | 'enhanced' {
+  return entry.providerAddonId === entry.nativeAddonId ? 'native' : 'enhanced'
 }
 
 function asMarkers(features: readonly string[]): readonly ResolvedFeature[] {
@@ -83,7 +83,7 @@ function buildResolved(
       // Advertised but cap not registered — broken state, hide.
       continue
     }
-    out.push({ kind: bindingKindToFeatureKind(entry.kind), feature, capName })
+    out.push({ kind: bindingFeatureKind(entry), feature, capName })
   }
   return out
 }

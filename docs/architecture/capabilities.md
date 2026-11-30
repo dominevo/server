@@ -277,7 +277,7 @@ top-level `getOptions`.
 ## Resolution and registries
 
 - One resolver: `CapabilityRegistry.getProviderForDevice(capName, deviceId)`.
-  Never branch on `DeviceBindingEntry.kind` ([D13](../decisions/adr-0013.md)).
+  `DeviceBindingEntry` carries no shape tag (D13): a provider is named by its addon id, never by native-versus-wrapped.
 - **`getStatus` of a CLAIMED cap is the hub mirror's merged slice, for every
   caller.** The device-manager installs a `StatusOverlay` over its
   `DeviceStateMirror` and claims index (`registry.setStatusOverlay`);

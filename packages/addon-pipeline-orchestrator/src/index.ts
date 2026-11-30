@@ -4011,7 +4011,9 @@ export default class PipelineOrchestratorAddon
     if (!api) return true
     try {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
-      return bindings.entries.some((e) => e.capName === capName && e.kind === 'wrapped')
+      return bindings.entries.some(
+        (e) => e.capName === capName && e.providerAddonId !== e.nativeAddonId,
+      )
     } catch (err: unknown) {
       this.ctx.logger.warn('binding lookup failed — defaulting cap:active', {
         tags: { deviceId },
@@ -4063,7 +4065,9 @@ export default class PipelineOrchestratorAddon
     if (!api) return false
     try {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
-      return bindings.entries.some((e) => e.kind === 'native' && e.capName === 'recording-signal')
+      return bindings.entries.some(
+        (e) => e.providerAddonId === e.nativeAddonId && e.capName === 'recording-signal',
+      )
     } catch {
       return false
     }
@@ -4076,7 +4080,7 @@ export default class PipelineOrchestratorAddon
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
       return bindings.entries.some(
         (e) =>
-          e.kind === 'native' &&
+          e.providerAddonId === e.nativeAddonId &&
           (e.capName === 'motion' || e.capName === 'native-object-detection'),
       )
     } catch {
@@ -4095,7 +4099,7 @@ export default class PipelineOrchestratorAddon
     try {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
       return bindings.entries.some(
-        (e) => e.kind === 'native' && e.capName === 'native-object-detection',
+        (e) => e.providerAddonId === e.nativeAddonId && e.capName === 'native-object-detection',
       )
     } catch {
       return false

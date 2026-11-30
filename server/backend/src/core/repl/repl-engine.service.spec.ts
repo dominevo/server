@@ -147,7 +147,6 @@ const mkBinding = (deviceId: number, capNames: string[]): DeviceBinding => ({
   deviceId,
   entries: capNames.map((capName) => ({
     capName,
-    kind: 'native' as const,
     providerAddonId: 'test',
     providerNodeId: 'hub',
     nativeAddonId: 'test',

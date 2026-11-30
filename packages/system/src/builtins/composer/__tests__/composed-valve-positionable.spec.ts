@@ -83,7 +83,6 @@ function harness(): {
       [...live].map(
         ([capName, provider]): DeviceBindingEntry => ({
           capName,
-          kind: 'native',
           nativeAddonId: 'composer',
           providerAddonId: 'composer',
           providerNodeId: 'hub',
