@@ -3,6 +3,7 @@ import {
   Button,
   DataTable,
   formatLocaleDateTime,
+  formatLocaleFixed,
   formatNumeric,
   useDeviceProxy,
   useSystem,
@@ -208,13 +209,13 @@ function HistoricalTrackRow({ track }: { readonly track: Track }) {
                 mobile: 'keep',
                 key: 'x',
                 header: 'X',
-                render: (pos) => <PositionCell>{pos.x.toFixed(3)}</PositionCell>,
+                render: (pos) => <PositionCell>{formatLocaleFixed(pos.x, 3)}</PositionCell>,
               },
               {
                 mobile: 'keep',
                 key: 'y',
                 header: 'Y',
-                render: (pos) => <PositionCell>{pos.y.toFixed(3)}</PositionCell>,
+                render: (pos) => <PositionCell>{formatLocaleFixed(pos.y, 3)}</PositionCell>,
               },
               {
                 mobile: 'primary',

@@ -54,6 +54,7 @@ import {
   formatBitrate,
   formatBytes,
   formatChannelCount,
+  formatFixed,
   formatFps,
   formatSampleRate,
   formatTraffic,
@@ -491,7 +492,7 @@ function UnassignedStreamRow({ deviceId, camStreamId, camStreams }: UnassignedSt
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
           <span className="inline-flex whitespace-nowrap gap-1">
             <span className="text-foreground-subtle">{t('stats.fps')}</span>
-            <span className="text-foreground">{stats.inputFps.toFixed(1)}</span>
+            <span className="text-foreground">{formatFixed(stats.inputFps, 1)}</span>
           </span>
           <span className="inline-flex whitespace-nowrap gap-1">
             <span className="text-foreground-subtle">{t('stats.bitrate')}</span>
@@ -505,7 +506,7 @@ function UnassignedStreamRow({ deviceId, camStreamId, camStreams }: UnassignedSt
             <span className="text-foreground-subtle">{t('stats.pkts')}</span>
             <span className="text-foreground">
               {stats.packetCount > 1000
-                ? `${(stats.packetCount / 1000).toFixed(1)}k`
+                ? `${formatFixed(stats.packetCount / 1000, 1)}k`
                 : stats.packetCount}
             </span>
           </span>
@@ -751,7 +752,7 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
               <span className="hidden @[480px]:inline-flex whitespace-nowrap gap-1">
                 <span className="text-foreground-subtle">{t('stats.idr')}</span>
                 <span className="text-foreground">
-                  {stats.idrIntervalMs > 0 ? `${(stats.idrIntervalMs / 1000).toFixed(1)}s` : '—'}
+                  {stats.idrIntervalMs > 0 ? `${formatFixed(stats.idrIntervalMs / 1000, 1)}s` : '—'}
                 </span>
               </span>
               <span className="inline-flex whitespace-nowrap gap-1">
@@ -766,7 +767,7 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
                 <span className="text-foreground-subtle">{t('stats.packets')}</span>
                 <span className="text-foreground">
                   {stats.packetCount > 1000
-                    ? `${(stats.packetCount / 1000).toFixed(1)}k`
+                    ? `${formatFixed(stats.packetCount / 1000, 1)}k`
                     : stats.packetCount}
                 </span>
               </span>

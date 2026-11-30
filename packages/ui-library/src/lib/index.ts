@@ -15,6 +15,7 @@ export {
   browserTimeZone,
   formatLocaleDate,
   formatLocaleDateTime,
+  formatLocaleFixed,
   formatLocaleNumber,
   formatLocaleTime,
   pageLocale,

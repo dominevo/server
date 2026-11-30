@@ -21,12 +21,12 @@
  * observed, and the line says so in words. No placeholder date, no "soon", no
  * dash that could be mistaken for a value.
  */
-import { formatLocaleDateTime } from '@dominevo/ui-library'
+import { formatLocaleDateTime, formatLocaleFixed } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import type { DrainDisplay } from './drain-progress'
 
 function formatGb(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(bytes >= 100 * 1024 ** 3 ? 0 : 1)} GB` // i18n-ignore: SI unit symbol
+  return `${formatLocaleFixed(bytes / 1024 ** 3, bytes >= 100 * 1024 ** 3 ? 0 : 1)} GB` // i18n-ignore: SI unit symbol
 }
 
 /** Absolute and unambiguous: the operator is reading this to decide whether to

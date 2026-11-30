@@ -16,6 +16,7 @@ import {
   type DataColumn,
   DataTable,
   ErrorBox,
+  formatLocaleFixed,
   IconButton,
   SECTION_BODY,
   SectionCard,
@@ -84,9 +85,9 @@ interface UpdateStartResult {
 
 export function formatBytes(bytes: number): string {
   // i18n-ignore: unit symbol, the same in every language
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  if (bytes < 1024 * 1024) return `${formatLocaleFixed(bytes / 1024, 0)} KB`
   // i18n-ignore: unit symbol, the same in every language
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${formatLocaleFixed(bytes / 1024 / 1024, 1)} MB`
 }
 
 type BadgeStatus = 'running' | 'error' | 'stopped' | 'unknown'
@@ -230,7 +231,7 @@ export function buildColumns(h: ColumnHandlers): readonly DataColumn<AddonRuntim
       header: h.t('addons.columns.cpu'),
       align: 'right',
       sortValue: (r) => r.runner?.cpuPercent ?? null,
-      render: (r) => (r.runner === null ? '—' : `${r.runner.cpuPercent.toFixed(1)}%`),
+      render: (r) => (r.runner === null ? '—' : `${formatLocaleFixed(r.runner.cpuPercent, 1)}%`),
     },
     {
       mobile: 'hidden',

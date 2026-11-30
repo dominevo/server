@@ -9716,6 +9716,13 @@
       "summary": "Date and time (`toLocaleString`)."
     },
     {
+      "name": "formatLocaleFixed",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "A number with exactly `digits` decimals (the `toFixed` replacement), with the page language's separators."
+    },
+    {
       "name": "formatLocaleNumber",
       "kind": "function",
       "area": "lib",

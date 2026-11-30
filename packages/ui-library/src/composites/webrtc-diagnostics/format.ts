@@ -2,7 +2,7 @@
  * Rendering helpers for the WebRTC diagnostics: an unmeasured value is the
  * word "unknown", never a dash that reads as zero and never a 0 (D393).
  */
-import { formatLocaleNumber } from '../../lib/format-locale'
+import { formatLocaleFixed, formatLocaleNumber } from '../../lib/format-locale'
 import { formatNumeric } from '../../lib/format-numeric'
 
 export const UNKNOWN_TEXT = 'unknown'
@@ -21,8 +21,8 @@ export const fmtBytes = (v: number | null): string =>
   formatMaybe(v, (n) => {
     // i18n-ignore-start: unit symbols
     if (n < 1024) return `${String(n)} B`
-    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`
-    return `${(n / (1024 * 1024)).toFixed(2)} MiB`
+    if (n < 1024 * 1024) return `${formatLocaleFixed(n / 1024, 1)} KiB`
+    return `${formatLocaleFixed(n / (1024 * 1024), 2)} MiB`
     // i18n-ignore-end
   })
 

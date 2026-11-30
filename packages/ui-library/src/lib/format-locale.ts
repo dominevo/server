@@ -68,6 +68,11 @@ export function formatLocaleNumber(value: number, options?: Intl.NumberFormatOpt
   return new Intl.NumberFormat(pageLocale(), options).format(value)
 }
 
+/** A number with exactly `digits` decimals (the `toFixed` replacement), with the page language's separators. */
+export function formatLocaleFixed(value: number, digits: number): string {
+  return formatLocaleNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
 /** The browser's IANA time zone; independent of the language. */
 export function browserTimeZone(): string {
   return new Intl.DateTimeFormat(pageLocale()).resolvedOptions().timeZone

@@ -37,7 +37,7 @@ import { useLogNames } from '../hooks/use-log-names'
 import { useLogStreamColumns } from '../hooks/use-log-stream-columns'
 import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
 import { cn } from '../lib/cn'
-import { formatLocaleTime } from '../lib/format-locale'
+import { formatLocaleFixed, formatLocaleTime } from '../lib/format-locale'
 import { Button } from '../primitives/button'
 import { Checkbox } from '../primitives/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
@@ -1046,7 +1046,7 @@ function HistoryEdge({
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
         {scanning
           ? t('uiLibrary.logStream.searching', 'Searching older logs… ({{mb}} MB scanned)', {
-              mb: (scannedBytes / BYTES_PER_MB).toFixed(1),
+              mb: formatLocaleFixed(scannedBytes / BYTES_PER_MB, 1),
             })
           : t('uiLibrary.logStream.loading', 'Loading logs...')}
         <Button variant="outline" size="sm" onClick={onCancel}>

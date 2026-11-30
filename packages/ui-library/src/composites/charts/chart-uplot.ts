@@ -5,7 +5,7 @@
  */
 
 import type uPlot from 'uplot'
-import { formatLocaleNumber } from '../../lib/format-locale'
+import { formatLocaleFixed, formatLocaleNumber } from '../../lib/format-locale'
 import { formatNumeric } from '../../lib/format-numeric'
 import { bandToken, type ChartBand } from './chart-bands'
 import { formatTimeLabel, type GapSpan } from './chart-data'
@@ -250,7 +250,7 @@ export function formatChartBytes(bytes: number): string {
     if (Math.abs(value) < 1024) break
     value /= 1024
   }
-  return `${Math.abs(value) < 100 ? value.toFixed(1) : value.toFixed(0)} ${unit}`
+  return `${formatLocaleFixed(value, Math.abs(value) < 100 ? 1 : 0)} ${unit}`
 }
 
 /** A number at a precision its magnitude justifies: integers from 100 up, else the shared two-decimal rule. */

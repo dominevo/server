@@ -7,6 +7,7 @@ import {
   browserTimeZone,
   formatLocaleDate,
   formatLocaleDateTime,
+  formatLocaleFixed,
   formatLocaleNumber,
   formatLocaleTime,
   pageLocale,
@@ -63,6 +64,17 @@ describe('format-locale', () => {
 
   it('reports the browser time zone without asking for a locale', () => {
     expect(browserTimeZone().length).toBeGreaterThan(0)
+  })
+})
+
+describe('formatLocaleFixed', () => {
+  it('prints exactly the asked decimals with the page separators', () => {
+    setPageLanguage('it')
+    expect(formatLocaleFixed(1.5, 1)).toBe('1,5')
+    expect(formatLocaleFixed(2, 2)).toBe('2,00')
+    expect(formatLocaleFixed(12345.678, 0)).toBe('12.346')
+    setPageLanguage('en')
+    expect(formatLocaleFixed(1.5, 1)).toBe('1.5')
   })
 })
 

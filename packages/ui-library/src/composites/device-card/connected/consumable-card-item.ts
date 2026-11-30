@@ -14,7 +14,7 @@ import {
   formatReading,
 } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
-import { formatLocaleDate } from '../../../lib/format-locale'
+import { formatLocaleDate, formatLocaleFixed, formatLocaleNumber } from '../../../lib/format-locale'
 import { consumableItemLevel, consumableLevelLabel } from '../../consumable-level-badge'
 import type { CardConsumable } from '../shell/model'
 
@@ -26,9 +26,9 @@ function formatDistance(metres: number, system: DisplayPreference, precision?: n
   const digits = (value: number): string =>
     precision === undefined
       ? Number.isInteger(value)
-        ? String(value)
-        : value.toFixed(2).replace(/\.?0+$/, '')
-      : value.toFixed(precision)
+        ? formatLocaleNumber(value)
+        : formatLocaleNumber(value, { maximumFractionDigits: 2 })
+      : formatLocaleFixed(value, precision)
   if (system === 'imperial') {
     const miles = convertUnit(metres, 'm', 'mi')
     return miles >= MILES_MIN

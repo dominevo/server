@@ -1,4 +1,4 @@
-import { formatLocaleDateTime } from '@dominevo/ui-library'
+import { formatLocaleDateTime, formatLocaleFixed } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 /**
  * The client half of `nc.getRuleStatus` — the LIVE line under a rule's title.
@@ -294,11 +294,12 @@ export function humanDuration(ms: number): string {
 export function humanBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`
   const kb = bytes / 1024
-  if (kb < 1024) return i18n.t('helpers.notificationRuleStatus.sizeKb', { value: kb.toFixed(0) })
+  if (kb < 1024)
+    return i18n.t('helpers.notificationRuleStatus.sizeKb', { value: formatLocaleFixed(kb, 0) })
   const mb = kb / 1024
   return mb < 1024
-    ? i18n.t('helpers.notificationRuleStatus.sizeMb', { value: mb.toFixed(1) })
-    : i18n.t('helpers.notificationRuleStatus.sizeGb', { value: (mb / 1024).toFixed(2) })
+    ? i18n.t('helpers.notificationRuleStatus.sizeMb', { value: formatLocaleFixed(mb, 1) })
+    : i18n.t('helpers.notificationRuleStatus.sizeGb', { value: formatLocaleFixed(mb / 1024, 2) })
 }
 
 /**
