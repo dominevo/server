@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-training",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Cloud training for Dominevo: fine-tune the root detector on your own frames, on your own GPU-cloud account",
   "keywords": [
     "dominevo",
@@ -88,9 +88,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.25",
+      "server": ">=0.1.26",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.23"
+        "@dominevo/addon-admin-ui": ">=0.1.24"
       }
     }
   },

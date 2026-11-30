@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-dreo",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Dreo smart-device (fan / air-circulator / purifier / heater / humidifier) device-provider addon for Dominevo — runs the maintained Python Dreo library (pydreo-community, REST + WebSocket) in a bundled worker",
   "keywords": [
     "dominevo",
@@ -69,7 +69,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.8"
+      "server": ">=0.1.26"
     }
   },
   "files": [

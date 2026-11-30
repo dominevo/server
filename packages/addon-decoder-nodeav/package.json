@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-decoder-nodeav",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Standalone in-process node-av decoder addon for Dominevo",
   "keywords": [
     "dominevo",
@@ -62,7 +62,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.25"
+      "server": ">=0.1.26"
     }
   },
   "files": [

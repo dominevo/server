@@ -7,9 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
+## [0.1.16] - 2026-11-30
 
 ### Added
 
@@ -18,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
 - Customize: Used by helpers for the stored records that read a device (compositionUsages, withoutUsage)
 
+### Changed
+
+- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
 
 ## [0.1.15] - 2026-11-30
 

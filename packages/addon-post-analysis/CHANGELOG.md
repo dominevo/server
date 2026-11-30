@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The addon name and description are translated; Italian included
+## [0.1.5] - 2026-11-30
 
 ### Added
 
 - A device fault notification sent to a person's own destination now carries a Confirm button that acknowledges that fault on the device.
 - A device fault notification offers a Confirm button only for faults the device can actually acknowledge.
 
+### Changed
+
+- The addon name and description are translated; Italian included
 
 ## [0.1.4] - 2026-11-30
 

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-tuya",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Tuya / Smart Life device-provider addon for Dominevo — account-onboarded (Tuya IoT cloud fetch of device localKeys) + LOCAL DP control via the @apocaliss92/nodetuya encrypted-LAN client, exposing switch / water-heater-family kettle entities",
   "keywords": [
     "dominevo",
@@ -64,7 +64,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.1"
+      "server": ">=0.1.26"
     }
   },
   "files": [

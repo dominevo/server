@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-post-analysis",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output.",
   "keywords": [
     "dominevo",
@@ -144,7 +144,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.25"
+      "server": ">=0.1.26"
     }
   },
   "scripts": {

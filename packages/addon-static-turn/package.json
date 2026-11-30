@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-static-turn",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Static / self-hosted (coturn) TURN provider for Dominevo",
   "keywords": [
     "dominevo",
@@ -56,7 +56,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.1"
+      "server": ">=0.1.26"
     }
   },
   "files": [
