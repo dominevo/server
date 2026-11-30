@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-30
+
 ### Changed
 
 - A query kept fresh by events can be scoped to one device, given a slow fallback refresh and paused, and fetches nothing while the tab is hidden

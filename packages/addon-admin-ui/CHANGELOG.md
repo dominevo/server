@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-11-30
+
 ### Changed
 
 - The device page refreshes its header on events for the device shown instead of every 5 seconds, and its live info no longer reloads once a second for every camera in the system
