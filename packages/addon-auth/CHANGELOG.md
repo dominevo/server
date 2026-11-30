@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Passkeys now record the domain they were registered on, and a passkey bound to a domain the hub no longer uses is reported as orphaned.
+- The OIDC connection form and the passkey relying-party settings now show in the operator's language, with an Italian catalog.
 
 ## [0.1.2] - 2026-11-29
 

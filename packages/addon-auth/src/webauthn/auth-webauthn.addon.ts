@@ -184,14 +184,17 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
         {
           id: 'webauthn',
           title: 'WebAuthn / Passkey Settings',
+          titleKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.title',
           description:
             "Configure the relying-party (RP) identity baked into every enrolled passkey. RP ID MUST match the hub's public domain (or a parent of it) — changing it invalidates existing passkeys.",
+          descriptionKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.description',
           columns: 1,
           fields: [
             {
               type: 'info',
               key: 'rpIdHint',
               label: 'Choosing the RP ID',
+              labelKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.rpIdHint.label',
               content:
                 'Pick one canonical hostname for the hub: the public endpoints are listed on the Network page. Changing the RP ID invalidates every already-enrolled passkey.',
               variant: 'info',
@@ -200,30 +203,39 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
               type: 'text',
               key: 'rpName',
               label: 'Product name',
+              labelKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.rpName.label',
               description: 'Shown in the OS authenticator UI (e.g. "Dominevo"). Cosmetic only.',
+              descriptionKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.rpName.description',
               default: DEFAULT_CONFIG.rpName,
             }),
             this.field({
               type: 'text',
               key: 'rpID',
               label: 'RP ID',
+              labelKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.rpID.label',
               description:
                 'Hub domain (NO scheme, NO port). Empty = derive from the hub address in Network (public tunnel, then mesh, then LAN). Pin it: changing RP ID invalidates enrolled passkeys. localhost works for dev.',
+              descriptionKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.rpID.description',
               default: '',
             }),
             this.field({
               type: 'text',
               key: 'origin',
               label: 'Origin',
+              labelKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.origin.label',
               description:
                 'Full origin scheme+host+port allowed for assertions. Empty = the hub address in Network.',
+              descriptionKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.origin.description',
               default: '',
             }),
             this.field({
               type: 'number',
               key: 'challengeTtlSec',
               label: 'Challenge TTL (seconds)',
+              labelKey: 'auth:authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.label',
               description: 'How long an in-flight challenge stays valid. Default 300.',
+              descriptionKey:
+                'auth:authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.description',
               default: DEFAULT_CONFIG.challengeTtlSec,
             }),
           ],
@@ -433,7 +445,10 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (stored.userId !== userId) return { verified: false }
 
     const rpId = await this.resolveRpID()
-    let verification: { verified: boolean; authenticationInfo?: { newCounter: number } }
+    let verification: {
+      verified: boolean
+      authenticationInfo?: { newCounter: number }
+    }
     try {
       verification = await verifyAuthenticationResponse({
         response: response as never,
@@ -449,7 +464,10 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
       })
     } catch (err) {
       this.ctx.logger.warn('Passkey verification threw', {
-        meta: { credentialId, err: err instanceof Error ? err.message : String(err) },
+        meta: {
+          credentialId,
+          err: err instanceof Error ? err.message : String(err),
+        },
       })
       return { verified: false }
     }
@@ -528,7 +546,10 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (!stored) return { verified: false, userId: null }
 
     const rpId = await this.resolveRpID()
-    let verification: { verified: boolean; authenticationInfo?: { newCounter: number } }
+    let verification: {
+      verified: boolean
+      authenticationInfo?: { newCounter: number }
+    }
     try {
       verification = await verifyAuthenticationResponse({
         response: response as never,
@@ -549,7 +570,10 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
       // Includes @simplewebauthn's counter-regression rejection
       // (cloned-authenticator detection) and signature failures.
       this.ctx.logger.warn('Discoverable passkey verification threw', {
-        meta: { credentialId, err: err instanceof Error ? err.message : String(err) },
+        meta: {
+          credentialId,
+          err: err instanceof Error ? err.message : String(err),
+        },
       })
       return { verified: false, userId: null }
     }
@@ -559,7 +583,11 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     }
     await this.store.recordAssertion(credentialId, verification.authenticationInfo.newCounter, rpId)
     this.ctx.logger.info('passkey login verified', {
-      meta: { userId: stored.userId, credentialId, transports: stored.transports },
+      meta: {
+        userId: stored.userId,
+        credentialId,
+        transports: stored.transports,
+      },
     })
     return { verified: true, userId: stored.userId }
   }
@@ -650,7 +678,11 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (typeof clientDataJSON !== 'string') return null
     try {
       const raw = Buffer.from(clientDataJSON, 'base64url').toString('utf-8')
-      return JSON.parse(raw) as { challenge?: string; type?: string; origin?: string }
+      return JSON.parse(raw) as {
+        challenge?: string
+        type?: string
+        origin?: string
+      }
     } catch {
       return null
     }
