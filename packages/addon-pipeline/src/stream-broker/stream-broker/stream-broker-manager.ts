@@ -9155,10 +9155,25 @@ export class StreamBrokerManager {
       deviceId,
       camStreams,
     })
+    this.emitDeviceStreamsRegistered(deviceId)
+  }
+
+  /**
+   * Tell the system a device's streams changed (a cam stream published or
+   * retracted, a profile slot re-assigned), so a view of them follows by event
+   * instead of a poll. Telemetry: a dropped event is covered by the viewer's
+   * safety net.
+   */
+  private emitDeviceStreamsRegistered(deviceId: number): void {
+    this.emitCapEvent(EventCategory.DeviceStreamsRegistered, deviceId, {
+      deviceId,
+      providerId: 'stream-broker',
+    })
   }
 
   private emitProfileSlotsChanged(deviceId: number): void {
     const profileSlots = this.snapshotProfileSlots(deviceId)
+    this.emitDeviceStreamsRegistered(deviceId)
     this.emitCapEvent('camera-streams.onProfileSlotsChanged', deviceId, {
       deviceId,
       profileSlots,

@@ -1139,6 +1139,7 @@ export interface EventCatalog {
   // ── Integration ────────────────────────────────────────────────────────
   'integration.enabled': { integrationId: string; addonId: string }
   'integration.disabled': { integrationId: string; addonId: string }
+  'integration.instances-changed': { addonId: string; instanceId: string }
 
   // ── Broker (unified pub/sub registry) ──────────────────────────────────
   'broker.status-changed': {

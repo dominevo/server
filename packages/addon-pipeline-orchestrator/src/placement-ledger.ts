@@ -12,13 +12,10 @@
  * (mechanical, zero logic change) from `index.ts`.
  *
  * `recordAssignment`/`dropAssignment` fold in the event-emitting bodies of
- * the former private `recordAssignment`/`emitUnassigned` methods —
- * `dropAssignment(deviceId, 'unassigned')` reproduces the exact
- * `assignments.delete(deviceId); emitUnassigned(assignment, 'unassigned')`
- * pair (delete always happens; the event fires iff an assignment existed);
- * `dropAssignment(deviceId, 'silent')` reproduces every call site that just
- * did `this.assignments.delete(deviceId)` with no event (failover cleanup,
- * remote-health replace, session teardown).
+ * the former private `recordAssignment`/`emitUnassigned` methods. A drop
+ * always deletes the entry and fires `PipelineCameraUnassigned` iff an
+ * assignment existed, whatever dropped it (unassign, failover cleanup,
+ * remote-health replace, session teardown), so a view follows by event.
  *
  * Iteration accessors return SNAPSHOT arrays (`assignmentEntries` /
  * `configEntries`), not live Map/Set references, so a caller that deletes
@@ -148,33 +145,26 @@ export class PlacementLedger {
   }
 
   /**
-   * Drop an assignment. Always deletes the map entry (mirrors every prior
-   * unconditional `this.assignments.delete(deviceId)` call site).
-   * `emit: 'unassigned'` additionally fires `PipelineCameraUnassigned` —
-   * but ONLY when an assignment existed to drop (mirrors the former
-   * `if (current) { ...; emitUnassigned(current, 'unassigned') }` guard).
-   * `emit: 'silent'` mirrors every call site that dropped the map entry
-   * with no event (failover cleanup, remote-health replace, session
-   * teardown — the M1 "symmetry with scheduleSessionTeardown" note).
+   * Drop an assignment. Always deletes the map entry; fires
+   * `PipelineCameraUnassigned` ONLY when an assignment existed to drop.
    */
-  dropAssignment(deviceId: number, emit: 'unassigned' | 'silent'): void {
+  dropAssignment(deviceId: number): void {
     const assignment = this.assignments.get(deviceId)
     this.assignments.delete(deviceId)
-    if (emit === 'unassigned' && assignment) {
-      const payload: PipelineCameraAssignmentPayload = {
-        deviceId: assignment.deviceId,
-        agentNodeId: assignment.agentNodeId,
-        pinned: assignment.pinned,
-        reason: 'unassigned',
-      }
-      this.deps.eventBus.emit(
-        createEvent(
-          EventCategory.PipelineCameraUnassigned,
-          { type: 'device', id: assignment.deviceId, nodeId: assignment.agentNodeId },
-          payload,
-        ),
-      )
+    if (!assignment) return
+    const payload: PipelineCameraAssignmentPayload = {
+      deviceId: assignment.deviceId,
+      agentNodeId: assignment.agentNodeId,
+      pinned: assignment.pinned,
+      reason: 'unassigned',
     }
+    this.deps.eventBus.emit(
+      createEvent(
+        EventCategory.PipelineCameraUnassigned,
+        { type: 'device', id: assignment.deviceId, nodeId: assignment.agentNodeId },
+        payload,
+      ),
+    )
   }
 
   /** Test-seam: raw assignment write (no event emit, no pendingReasons clear) — mirrors a direct `Map.set` on the pre-ledger `assignments` field, used by specs that stage state directly (e.g. an aged `assignedAt` to simulate past-grace). */

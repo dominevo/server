@@ -427,7 +427,7 @@ export class ReconcileController {
       })
       let standingDrops = 0
       for (const deviceId of dropStaleAssignment) {
-        this.deps.ledger.dropAssignment(deviceId, 'silent')
+        this.deps.ledger.dropAssignment(deviceId)
         if (this.deps.isSessionCamera(deviceId)) {
           // A stale on-motion assignment just means the session already
           // ended (e.g. teardown raced a node hiccup) — deregister and
@@ -654,7 +654,7 @@ export class ReconcileController {
         meta: { why, attempts: count, windowMs: REMOTE_HEALTH_WINDOW_MS },
       })
       // Drop the dead assignment + detach so the camera surfaces as pending.
-      this.deps.ledger.dropAssignment(deviceId, 'silent')
+      this.deps.ledger.dropAssignment(deviceId)
       this.deps.ledger.setPendingReason(deviceId, 'unhealthy')
       await this.deps.detachOn(assignment.agentNodeId, deviceId).catch((err: unknown) => {
         this.deps.logger.debug('remote-health exhausted-detach failed', {
@@ -684,7 +684,7 @@ export class ReconcileController {
         meta: { error: errMsg(err) },
       })
     })
-    this.deps.ledger.dropAssignment(deviceId, 'silent')
+    this.deps.ledger.dropAssignment(deviceId)
     await this.deps.redispatchCamera(cfg).catch((err: unknown) => {
       this.deps.logger.warn('remote-health re-dispatch failed', {
         tags: { deviceId },

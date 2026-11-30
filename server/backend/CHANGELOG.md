@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Creating, deleting or updating an integration instance now announces integration.instances-changed so the admin UI refreshes at once
+
 ## [0.1.17] - 2026-11-30
 
 ### Changed

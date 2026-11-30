@@ -85,6 +85,12 @@ export type {
 } from './use-doorbell-events'
 export { useDoorbellEvents } from './use-doorbell-events'
 export {
+  ADDONS_LIST_PATH,
+  CAPABILITY_PROVIDER_EVENTS,
+  INSTANCE_LIST_EVENTS,
+  LIST_CAPABILITY_PROVIDERS_PATH,
+} from './capability-provider-events'
+export {
   LIVE_REFRESH_SAFETY_NET_MS,
   useEventInvalidation,
   type EventInvalidationHandle,

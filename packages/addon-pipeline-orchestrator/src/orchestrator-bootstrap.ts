@@ -701,7 +701,7 @@ export async function buildOrchestratorControllers(
         ),
     recordAssignment: (deviceId, agentNodeId, reason, pinned) =>
       ledger.recordAssignment(deviceId, agentNodeId, reason, pinned),
-    dropAssignment: (deviceId, emit) => ledger.dropAssignment(deviceId, emit),
+    dropAssignment: (deviceId) => ledger.dropAssignment(deviceId),
     reconcilePlacementFromRunners: () => reconcile!.reconcilePlacementFromRunners(),
     // Lazy closures onto `detectionWiring` (constructed LAST — see its
     // field doc in `index.ts` for why this forward reference is boot-safe).

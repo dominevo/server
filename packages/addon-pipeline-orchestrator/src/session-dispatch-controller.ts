@@ -268,7 +268,7 @@ export interface SessionDispatchControllerDeps {
     pinned: boolean,
   ) => void
   /** Thin seam onto `ledger.dropAssignment`. */
-  readonly dropAssignment: (deviceId: number, emit: 'unassigned' | 'silent') => void
+  readonly dropAssignment: (deviceId: number) => void
   /** Reconcile runner truth before choosing a node for a fresh ephemeral session. */
   readonly reconcilePlacementFromRunners: () => Promise<void>
   /** `activeDetections.get(deviceId)` — the addon's per-device active detection config cache. */
@@ -746,7 +746,7 @@ export class SessionDispatchController {
       // Silent drop + deregister — mirrors `scheduleSessionTeardown`'s
       // teardown half (the session's `assignments` record goes with it, so no
       // stale `{pinned:false}` row shadows the new pin in the admin UI).
-      this.deps.dropAssignment(deviceId, 'silent')
+      this.deps.dropAssignment(deviceId)
       this.sessionRegistry.deregister(deviceId)
       this.lastSubjectSeenAt.delete(deviceId)
       this.lastLiveTrackCount.delete(deviceId)
@@ -1689,7 +1689,7 @@ export class SessionDispatchController {
         meta: { error: errMsg(err), reason },
       })
     })
-    this.deps.dropAssignment(deviceId, 'unassigned')
+    this.deps.dropAssignment(deviceId)
     this.sessionRegistry.deregister(deviceId)
     this.lastSubjectSeenAt.delete(deviceId)
     // What the tracker still held on the session's last tracked frame. `null`
@@ -1831,9 +1831,9 @@ export class SessionDispatchController {
         // standing `assignments` entry it created for the session attach —
         // without this, a session torn down here (rather than via cooldown)
         // left a stale `assignments` entry that only self-healed on the next
-        // reconcile pass. `'silent'` — no `PipelineCameraUnassigned` event,
-        // matching the original bare `assignments.delete`.
-        this.deps.dropAssignment(deviceId, 'silent')
+        // reconcile pass. The drop announces
+        // `PipelineCameraUnassigned`, so a view of the assignment follows it.
+        this.deps.dropAssignment(deviceId)
         this.notePlacementChanged()
       }
       // C1: see the extended note above — this delete must stay inside the

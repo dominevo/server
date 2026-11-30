@@ -259,6 +259,14 @@ export enum EventCategory {
   IntegrationEnabled = 'integration.enabled',
   IntegrationDisabled = 'integration.disabled',
   IntegrationDeleted = 'integration.deleted',
+  /**
+   * The instance list of an addon's `integration-instances` holder changed
+   * through the hub: an instance was created, deleted or updated. Carries
+   * `{ addonId, instanceId }`. Telemetry for views that list instances, which
+   * refetch on it; it is not a lifecycle signal (providers react to
+   * `IntegrationDeleted`, never to this).
+   */
+  IntegrationInstancesChanged = 'integration.instances-changed',
 
   // Broker (unified pub/sub registry — MQTT / HA / future)
   /** Emitted when a broker connection's status flips (connected /

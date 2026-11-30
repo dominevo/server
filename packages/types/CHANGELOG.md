@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new event, integration.instances-changed, announces an instance created, deleted or updated
+
 ## [0.1.10] - 2026-11-29
 
 ### Changed

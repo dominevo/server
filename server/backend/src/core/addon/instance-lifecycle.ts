@@ -515,6 +515,21 @@ export function cachedDescription(
 }
 
 /** `integration.enabled` / `integration.disabled`, only when the switch actually moved. */
+/** Tell the views that list an addon's instances that the list moved (telemetry). */
+function announceInstancesChanged(
+  deps: Pick<InstanceLifecycleDeps, 'eventBus'>,
+  addonId: string,
+  instanceId: string,
+): void {
+  deps.eventBus.emit({
+    id: `integration-instances-changed-${addonId}-${instanceId}-${Date.now()}`,
+    timestamp: new Date(),
+    source: { type: 'integration', id: instanceId },
+    category: EventCategory.IntegrationInstancesChanged,
+    data: { addonId, instanceId },
+  })
+}
+
 async function emitSwitchEvent(
   deps: Pick<InstanceLifecycleDeps, 'eventBus' | 'logger'>,
   integration: Integration,
@@ -546,7 +561,7 @@ export function withInstanceLifecycle(
   deps: InstanceLifecycleDeps,
 ): IIntegrationInstancesProvider {
   const bare = bareAddonId(addonId)
-  const createInstance: IIntegrationInstancesProvider['createInstance'] = async (input) => {
+  const createInstanceInner: IIntegrationInstancesProvider['createInstance'] = async (input) => {
     if (input.seed !== undefined) {
       // The seed variant states an integration the addon OWNS. The transport stamps who called
       // (an HTTP session's claim is stripped), so an operator, or another addon, never gets here.
@@ -596,11 +611,28 @@ export function withInstanceLifecycle(
     })
     return { id: created.id }
   }
-  const deleteInstance: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
+  const deleteInstanceInner: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
     const integration = await deps.integrations().getIntegration(input.id)
     if (integration === null || integration.addonId !== bare) return provider.deleteInstance(input)
     await deleteRegisteredInstance(deps, provider, integration)
     return { ok: true as const }
+  }
+  // Every way an instance list changes through the hub is announced once it SUCCEEDED, so a view
+  // of the list follows by event. A refused call changed nothing and announces nothing.
+  const createInstance: IIntegrationInstancesProvider['createInstance'] = async (input) => {
+    const created = await createInstanceInner(input)
+    announceInstancesChanged(deps, bare, created.id)
+    return created
+  }
+  const deleteInstance: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
+    const deleted = await deleteInstanceInner(input)
+    announceInstancesChanged(deps, bare, input.id)
+    return deleted
+  }
+  const updateInstance: IIntegrationInstancesProvider['updateInstance'] = async (input) => {
+    const updated = await provider.updateInstance(input)
+    announceInstancesChanged(deps, bare, input.id)
+    return updated
   }
   // The switch is the registry row's, for every row: what the addon lists is overlaid with it.
   const withRegistryFlag = async (instance: IntegrationInstance): Promise<IntegrationInstance> => {
@@ -633,6 +665,7 @@ export function withInstanceLifecycle(
     get(target, prop) {
       if (prop === 'createInstance') return createInstance
       if (prop === 'deleteInstance') return deleteInstance
+      if (prop === 'updateInstance') return updateInstance
       if (prop === 'listInstances') return listInstances
       if (prop === 'getInstance') return getInstance
       if (prop === 'setInstanceEnabled') return setInstanceEnabled

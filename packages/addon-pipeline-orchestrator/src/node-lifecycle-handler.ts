@@ -147,7 +147,7 @@ export class NodeLifecycleHandler {
       let dropped = 0
       for (const [deviceId, assignment] of this.deps.ledger.assignmentEntries()) {
         if (assignment.agentNodeId !== nodeId) continue
-        this.deps.ledger.dropAssignment(deviceId, 'unassigned')
+        this.deps.ledger.dropAssignment(deviceId)
         // Session camera (Task 3, Phase 3 slice 2): also deregister so a
         // stale "active" session entry doesn't linger and wedge
         // `handleSessionMotion`'s dispatch gate — the next motion event
@@ -173,7 +173,7 @@ export class NodeLifecycleHandler {
       // motion event re-dispatches via `dispatchDetectionSession` on a
       // live node, so this deliberately skips the migrate loop below.
       if (this.deps.isSessionCamera(deviceId)) {
-        this.deps.ledger.dropAssignment(deviceId, 'unassigned')
+        this.deps.ledger.dropAssignment(deviceId)
         this.deps.deregisterSession(deviceId)
         continue
       }
@@ -228,7 +228,7 @@ export class NodeLifecycleHandler {
         this.deps.logger.error('Failover: no online runner', {
           tags: { deviceId },
         })
-        this.deps.ledger.dropAssignment(deviceId, 'silent')
+        this.deps.ledger.dropAssignment(deviceId)
         continue
       }
       if (decision.kind === 'pending') {
@@ -243,7 +243,7 @@ export class NodeLifecycleHandler {
           tags: { deviceId },
           meta: { reason: decision.reason },
         })
-        this.deps.ledger.dropAssignment(deviceId, 'silent')
+        this.deps.ledger.dropAssignment(deviceId)
         continue
       }
       try {

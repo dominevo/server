@@ -822,6 +822,13 @@
       "summary": "A new 1×1 button on the first free cell; refused as `outside` when the grid is full."
     },
     {
+      "name": "ADDONS_LIST_PATH",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "`addons.list`, as a procedure path."
+    },
+    {
       "name": "AddonScopedSettingsForm",
       "kind": "component",
       "area": "composites",
@@ -2761,6 +2768,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-instances-of-cap.ts",
       "summary": "The instances an operator can link to, read from the ONE instance model (D1013 rule 5): every provider of `integration-instances` that also serves the function cap describes its kinds, and the instances of a kind whos…"
+    },
+    {
+      "name": "CAPABILITY_PROVIDER_EVENTS",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "The events after which `addons.listCapabilityProviders` / `addons.list` can answer differently: an addon came, went, crashed or was stopped, its runner died (terminally, or to be respawned) or its node went away, or a…"
     },
     {
       "name": "capabilityPresenceOnNode",
@@ -11671,6 +11685,13 @@
       "summary": "Put `token` at the selection (replacing it), clamped to the text."
     },
     {
+      "name": "INSTANCE_LIST_EVENTS",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "What makes the instance list of an addon's `integration-instances` holder move through the hub: an instance created, deleted or updated, or switched. It is NOT every change of the list: an instance's `status` follows …"
+    },
+    {
       "name": "InstancePickerSlotProvider",
       "kind": "function",
       "area": "contexts",
@@ -12479,6 +12500,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
       "summary": "Every link that touches a node, with the peer's key on the other end."
+    },
+    {
+      "name": "LIST_CAPABILITY_PROVIDERS_PATH",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "`addons.listCapabilityProviders`, as a procedure path."
     },
     {
       "name": "LIST_ROW",

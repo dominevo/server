@@ -4,7 +4,17 @@
  * for each provider that is both, its description and its records. One query per provider, by
  * `addonId` — a record carries no addon id, so a fan-out without one could not route an action.
  */
-import { useAddonsList, useAddonsListCapabilityProviders, useSystem } from '@dominevo/ui-library'
+import {
+  ADDONS_LIST_PATH,
+  CAPABILITY_PROVIDER_EVENTS,
+  INSTANCE_LIST_EVENTS,
+  LIST_CAPABILITY_PROVIDERS_PATH,
+  LIVE_REFRESH_SAFETY_NET_MS,
+  useAddonsList,
+  useAddonsListCapabilityProviders,
+  useEventInvalidation,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useQueries } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import {
@@ -38,16 +48,26 @@ export interface InstancesData {
 
 export function useInstancesData(functionCap: string): InstancesData {
   const system = useSystem()
-  const functionQuery = useAddonsListCapabilityProviders(
-    { capName: functionCap },
-    { refetchInterval: POLL_INTERVAL_MS },
-  )
-  const holdersQuery = useAddonsListCapabilityProviders(
-    { capName: HOLDER_CAP },
-    { refetchInterval: POLL_INTERVAL_MS },
-  )
-  const addonsQuery = useAddonsList(undefined, {
-    refetchInterval: POLL_INTERVAL_MS,
+  const functionQuery = useAddonsListCapabilityProviders({ capName: functionCap })
+  const holdersQuery = useAddonsListCapabilityProviders({ capName: HOLDER_CAP })
+  const addonsQuery = useAddonsList()
+  // Who provides the capability, and the addon list behind the names (running
+  // or not), change only when an addon comes, goes, dies or is rebound, and
+  // each of those is announced: followed by event, not polled.
+  useEventInvalidation(LIST_CAPABILITY_PROVIDERS_PATH, CAPABILITY_PROVIDER_EVENTS, {
+    initial: false,
+    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
+  })
+  useEventInvalidation(ADDONS_LIST_PATH, CAPABILITY_PROVIDER_EVENTS, {
+    initial: false,
+    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
+  })
+  // The per-holder instance lists below keep their poll (an instance's
+  // `status` follows the addon's probes, which announce nothing); an announced
+  // create / delete / update / switch is shown at once.
+  useEventInvalidation([HOLDER_QUERY_KEY], INSTANCE_LIST_EVENTS, {
+    initial: false,
+    keyShape: 'raw',
   })
 
   const functionProviders = useMemo<readonly FunctionProvider[]>(

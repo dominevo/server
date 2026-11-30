@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The device page no longer polls `getDevice`: the binding refetches it on
- * the events that change it, for THIS device only. The aggregate and the
- * camera's assignment keep their poll and are only made faster by events.
+ * The device page no longer polls `getDevice`, the camera's assignment or its
+ * metrics: each binding refetches on the events that change it, for THIS device
+ * only. The aggregate keeps its poll and is only made faster by events.
  * Asserted on real cached queries keyed the way tRPC keys them, so a binding
  * that names the wrong procedure, the wrong event or the wrong device fails.
  */
@@ -17,6 +17,7 @@ import {
   DEVICE_AGGREGATE_EVENTS,
   DEVICE_RECORD_EVENTS,
   useCameraAssignmentLiveRefresh,
+  useCameraMetricsLiveRefresh,
   useDeviceAggregateLiveRefresh,
   useDeviceRecordLiveRefresh,
 } from '../use-device-live-refresh'
@@ -37,7 +38,15 @@ const OTHER_DEVICE_KEY = key('deviceManager', 'getDevice', { deviceId: OTHER })
 const AGGREGATE_KEY = key('deviceManager', 'getDeviceAggregate', { deviceId: DEVICE })
 const OTHER_AGGREGATE_KEY = key('deviceManager', 'getDeviceAggregate', { deviceId: OTHER })
 const ASSIGNMENT_KEY = key('pipelineOrchestrator', 'getPipelineAssignment', { deviceId: DEVICE })
-const ALL_KEYS = [DEVICE_KEY, OTHER_DEVICE_KEY, AGGREGATE_KEY, OTHER_AGGREGATE_KEY, ASSIGNMENT_KEY]
+const METRICS_KEY = key('pipelineRunner', 'getCameraMetrics', { deviceId: DEVICE })
+const ALL_KEYS = [
+  DEVICE_KEY,
+  OTHER_DEVICE_KEY,
+  AGGREGATE_KEY,
+  OTHER_AGGREGATE_KEY,
+  ASSIGNMENT_KEY,
+  METRICS_KEY,
+]
 
 let h: LiveEventHarness
 
@@ -104,8 +113,8 @@ describe('useDeviceRecordLiveRefresh', () => {
   it('follows no category that nothing emits', () => {
     for (const events of [DEVICE_RECORD_EVENTS, DEVICE_AGGREGATE_EVENTS]) {
       expect(events).not.toContain(EventCategory.DeviceUpdated)
-      expect(events).not.toContain(EventCategory.DeviceStreamsRegistered)
     }
+    expect(DEVICE_RECORD_EVENTS).not.toContain(EventCategory.DeviceStreamsRegistered)
   })
 
   it('disabled: no subscription, no safety net', () => {
@@ -125,6 +134,7 @@ describe('useDeviceAggregateLiveRefresh', () => {
     EventCategory.DeviceBindingsChanged,
     EventCategory.DeviceOffline,
     EventCategory.PipelineCameraUpdated,
+    EventCategory.DeviceStreamsRegistered,
     EventCategory.PipelineCameraMetricsSnapshot,
     EventCategory.StreamBrokerMetricsSnapshot,
   ])('%s on this device refetches its aggregate within a second', (category) => {
@@ -178,5 +188,55 @@ describe('useCameraAssignmentLiveRefresh', () => {
     h.fire(EventCategory.PipelineCameraAssigned, { deviceId: DEVICE })
     advance(CHANGE_WINDOW_MS)
     expect(stale(ASSIGNMENT_KEY)).toBe(true)
+  })
+
+  it('adds a safety net: the caller dropped its poll', () => {
+    renderHook(() => useCameraAssignmentLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    advance(LIVE_REFRESH_SAFETY_NET_MS)
+    expect(stale(ASSIGNMENT_KEY)).toBe(true)
+  })
+
+  it('a camera unassigned with no other signal still refetches it', () => {
+    renderHook(() => useCameraAssignmentLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    h.fire(EventCategory.PipelineCameraUnassigned, { deviceId: DEVICE })
+    advance(CHANGE_WINDOW_MS)
+    expect(stale(ASSIGNMENT_KEY)).toBe(true)
+  })
+})
+
+describe('useCameraMetricsLiveRefresh', () => {
+  it.each([
+    EventCategory.PipelineCameraMetricsSnapshot,
+    EventCategory.PipelineCameraUnassigned,
+    EventCategory.PipelineCameraAssigned,
+  ])('%s on this camera refetches its metrics', (category) => {
+    renderHook(() => useCameraMetricsLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    h.fire(category, { deviceId: DEVICE })
+    advance(3_000)
+    expect(stale(METRICS_KEY)).toBe(true)
+  })
+
+  it.each([
+    EventCategory.AddonRunnerFailed,
+    EventCategory.ProcessCrashed,
+    EventCategory.WorkerOffline,
+  ])('%s names no device and still refetches: the runner went away', (category) => {
+    renderHook(() => useCameraMetricsLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    h.fire(category, { runnerId: 'detection' })
+    advance(3_000)
+    expect(stale(METRICS_KEY)).toBe(true)
+  })
+
+  it("another camera's snapshot costs nothing", () => {
+    renderHook(() => useCameraMetricsLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    h.fire(EventCategory.PipelineCameraMetricsSnapshot, { deviceId: OTHER })
+    advance(10_000)
+    expect(stale(METRICS_KEY)).toBe(false)
+  })
+
+  it('a safety net covers a dropped event', () => {
+    renderHook(() => useCameraMetricsLiveRefresh(DEVICE), { wrapper: h.wrapper })
+    advance(LIVE_REFRESH_SAFETY_NET_MS)
+    expect(stale(METRICS_KEY)).toBe(true)
   })
 })

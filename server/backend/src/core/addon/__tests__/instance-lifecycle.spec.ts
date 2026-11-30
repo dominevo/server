@@ -354,6 +354,7 @@ describe('deleteInstance of an integration', () => {
     kit = await makeKit()
     id = (await kit.wrapped.createInstance({ name: 'Home', kind: 'connection' })).id
     kit.calls.length = 0
+    kit.emit.mockClear()
   })
 
   it('removes the devices first, then the record and the row, and announces it', async () => {
@@ -422,7 +423,9 @@ describe('deleteInstance of an integration', () => {
     })
     await kit.wrapped.deleteInstance({ id: 'svc-1' })
     expect(kit.removeByIntegration).not.toHaveBeenCalled()
-    expect(kit.emit).not.toHaveBeenCalled()
+    expect(kit.emit).not.toHaveBeenCalledWith(
+      expect.objectContaining({ category: EventCategory.IntegrationDeleted }),
+    )
     expect(kit.stored.has('svc-1')).toBe(false)
   })
 
@@ -675,5 +678,54 @@ describe('createInstance with a seed', () => {
     )
     expect((await kit.registry.getIntegration(created.id))?.originStableId).toBe('mac-aabbcc')
     expect(kit.stored.get(created.id)?.formValues).toMatchObject({ host: '192.0.2.9' })
+  })
+})
+
+describe('the instance list of an addon is announced when it changes', () => {
+  let kit: Kit
+  beforeEach(async () => {
+    kit = await makeKit()
+    kit.emit.mockClear()
+  })
+
+  const announced = (): readonly unknown[] =>
+    kit.emit.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event.category === EventCategory.IntegrationInstancesChanged)
+
+  it('after an instance that brings devices is created', async () => {
+    const created = await kit.wrapped.createInstance({ name: 'Home', kind: 'connection' })
+    expect(announced()).toEqual([
+      expect.objectContaining({ data: { addonId: ADDON, instanceId: created.id } }),
+    ])
+  })
+
+  it('after a services instance is created', async () => {
+    const created = await kit.wrapped.createInstance({ name: 'Out', kind: 'dest' })
+    expect(announced()).toEqual([
+      expect.objectContaining({ data: { addonId: ADDON, instanceId: created.id } }),
+    ])
+  })
+
+  it('after an instance is deleted', async () => {
+    const created = await kit.wrapped.createInstance({ name: 'Out', kind: 'dest' })
+    kit.emit.mockClear()
+    await kit.wrapped.deleteInstance({ id: created.id })
+    expect(announced()).toEqual([
+      expect.objectContaining({ data: { addonId: ADDON, instanceId: created.id } }),
+    ])
+  })
+
+  it('after an instance is updated', async () => {
+    const created = await kit.wrapped.createInstance({ name: 'Out', kind: 'dest' })
+    kit.emit.mockClear()
+    await kit.wrapped.updateInstance({ id: created.id, values: { k: 'v' } })
+    expect(announced()).toHaveLength(1)
+  })
+
+  it('not when the create is refused', async () => {
+    kit.failNextCreate.value = true
+    await expect(kit.wrapped.createInstance({ name: 'Out', kind: 'dest' })).rejects.toThrow()
+    expect(announced()).toHaveLength(0)
   })
 })

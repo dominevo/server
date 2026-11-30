@@ -209,6 +209,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'Integration deleted',
     'Integrazione eliminata',
   ),
+  [EventCategory.IntegrationInstancesChanged]: e(
+    'integrations',
+    'Integration instances changed',
+    'Istanze di integrazione cambiate',
+  ),
   [EventCategory.BrokerStatusChanged]: e(
     'integrations',
     'Broker status changed',

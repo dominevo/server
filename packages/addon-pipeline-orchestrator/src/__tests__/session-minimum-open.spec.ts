@@ -91,8 +91,7 @@ function makeHarness(config: CameraDetectionConfig): Harness {
     attachOn: async () => {},
     detachOn: (nodeId: string, deviceId: number) => detach(nodeId, deviceId),
     recordAssignment: noop,
-    dropAssignment: (deviceId: number, emit: 'unassigned' | 'silent') =>
-      dropAssignment(deviceId, emit),
+    dropAssignment: (deviceId: number) => dropAssignment(deviceId),
     reconcilePlacementFromRunners: async () => {},
     getActiveDetectionConfig: () => config,
     dropActiveDetection: noop,
