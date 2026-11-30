@@ -19,6 +19,7 @@
  * There is no other format: a bearer that is not a hub JWT authenticates
  * nobody (D895 removed the pre-D892 opaque formats outright).
  */
+import { createHash } from 'node:crypto'
 import type {
   BearerPayloadShape,
   CredentialScope,
@@ -98,6 +99,29 @@ export interface VerifierUsageRecorder {
 
 export interface VerifierLogger {
   warn(message: string, options?: { meta?: Record<string, unknown> }): void
+}
+
+/** Why a bearer verified to nobody, as the hub logs it (never the token). */
+export type BearerRefusalReason =
+  | 'expired'
+  | 'bad-signature'
+  | 'malformed'
+  | 'session-ended'
+  | 'token-not-live'
+  | 'unverifiable'
+
+/** Tokens already reported, by digest: one line per token, bounded. */
+const REPORTED_REFUSALS_MAX = 2048
+const reportedRefusals = new Set<string>()
+
+function refusalReasonOf(error: unknown): BearerRefusalReason {
+  if (!(error instanceof Error)) return 'unverifiable'
+  if (error.name === 'TokenExpiredError') return 'expired'
+  if (error.name === 'SessionRevokedError') return 'session-ended'
+  if (error.name === 'JsonWebTokenError') {
+    return error.message.includes('malformed') ? 'malformed' : 'bad-signature'
+  }
+  return 'unverifiable'
 }
 
 /** The user-management surface the verifier reads: who exists, who is admin, live scopes. */
@@ -195,7 +219,11 @@ export type ScopeMemo = Map<string, ScopeMemoEntry>
  */
 const USERS_MEMO_TTL_MS = 5_000
 
-type DirectoryUser = { id: string; isAdmin: boolean; scopes?: readonly UserScope[] }
+type DirectoryUser = {
+  id: string
+  isAdmin: boolean
+  scopes?: readonly UserScope[]
+}
 
 export interface UsersMemo {
   entry: {
@@ -264,6 +292,24 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
   }
 
   const usage = deps.usage ?? getCredentialUsageRecorder()
+
+  /** One warn per distinct token saying why it authenticates nobody; the token itself is never logged. */
+  const reportRefusal = (token: string, reason: BearerRefusalReason, facts: RequestFacts): void => {
+    if (deps.logger === null || deps.logger === undefined) return
+    const digest = createHash('sha256').update(token).digest('hex').slice(0, 16)
+    if (reportedRefusals.has(digest)) return
+    if (reportedRefusals.size >= REPORTED_REFUSALS_MAX) reportedRefusals.clear()
+    reportedRefusals.add(digest)
+    deps.logger.warn('auth: bearer token rejected, the call proceeds as anonymous', {
+      meta: {
+        reason,
+        tokenDigest: digest,
+        ...(facts.ip !== undefined ? { ip: facts.ip } : {}),
+        ...(facts.client !== undefined ? { client: facts.client } : {}),
+        ...(facts.path !== undefined ? { path: facts.path } : {}),
+      },
+    })
+  }
 
   /** Note one verified request of a credential: its last use, address, client. */
   const noteUse = (
@@ -339,11 +385,17 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     let payload: VerifiedJwtClaims
     try {
       payload = deps.verifyJwt(token)
-    } catch {
+    } catch (err) {
       // Not a session-family JWT. A minted token is refused by `verifyJwt` by
       // construction (its audience), and verifies only through its own door.
       const claims = credentialClaims(token)
-      return claims === null ? null : unifiedToken(claims, facts)
+      if (claims === null) {
+        reportRefusal(token, refusalReasonOf(err), facts)
+        return null
+      }
+      const principal = await unifiedToken(claims, facts)
+      if (principal === null) reportRefusal(token, 'token-not-live', facts)
+      return principal
     }
     // A pre-v2 JWT (no `isAdmin`) would degrade into "non-admin, no scopes";
     // refuse it so the client signs in again.
@@ -355,7 +407,10 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     const classified = classifyBearerPrincipal(payload)
     if (classified.kind === 'not-a-credential') {
       deps.logger?.warn('auth: refused a bearer that is not an API credential', {
-        meta: { reason: classified.reason, userId: stringClaim(payload.userId) ?? 'unknown' },
+        meta: {
+          reason: classified.reason,
+          userId: stringClaim(payload.userId) ?? 'unknown',
+        },
       })
       return null
     }
@@ -398,7 +453,11 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // A person's session always reaches its OWN account preferences (D894);
     // `'*'` does not imply that grant, so the admin session names it too.
     if (payload.isAdmin) {
-      return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }
+      return {
+        ...base,
+        scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE],
+        isAdmin: true,
+      }
     }
     const fresh = await liveScopes(userId)
     const capability = fresh ?? normalizeTokenScopes(payload.scopes ?? [])
