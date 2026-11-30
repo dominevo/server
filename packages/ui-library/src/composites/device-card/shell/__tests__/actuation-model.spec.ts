@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import type { DeviceTransition, TransitionActor } from '@dominevo/types'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  clearFrameworkStore,
+  installFrameworkCatalog,
+  type DeviceTransition,
+  type TransitionActor,
+} from '@dominevo/types'
 import {
   actionNamesFromList,
   actuationActorLabel,
@@ -15,6 +22,18 @@ import {
 } from '../actuation-model'
 
 const NOW = Date.UTC(2026, 9, 9, 9, 31)
+
+/** The cap vocabulary's Italian is catalog data (D1112): install the shipped files, as the host does. */
+function installItalianVocabulary(): void {
+  for (const ns of ['caps', 'vocab']) {
+    // Specs run with the package directory as the working directory.
+    const file = path.resolve(process.cwd(), '../types/i18n', ns, 'it.json')
+    installFrameworkCatalog(ns, 'it', JSON.parse(readFileSync(file, 'utf8')))
+  }
+}
+
+beforeEach(installItalianVocabulary)
+afterEach(clearFrameworkStore)
 
 const PHRASES: ActuationPhrases = {
   today: 'Today',

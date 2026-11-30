@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearVocabCatalogs, installVocabCatalog } from '../../../../test-setup/vocab-catalog'
 import { vocabularyCapTitle, vocabularyFieldLabel } from '../vocabulary-field-label'
 
 describe('vocabularyFieldLabel', () => {
+  beforeEach(() => {
+    installVocabCatalog('it')
+  })
+  afterEach(clearVocabCatalogs)
+
   it('uses the vocabulary noun and appends a declared unit', () => {
     expect(vocabularyCapTitle('temperature-sensor', 'en')).toBe('Temperature')
     expect(vocabularyCapTitle('temperature-sensor', 'it')).toBe('Temperatura')
