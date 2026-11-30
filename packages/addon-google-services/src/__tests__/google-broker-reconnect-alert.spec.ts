@@ -6,7 +6,7 @@ import {
   isInvalidGrantRefreshError,
 } from '../google-broker-reconnect-alert.js'
 import { GoogleServicesAddon } from '../google-services.addon.js'
-import { seededBrokerStore } from './seeded-broker-store.js'
+import { brokerStoreOf, seededBrokerStore } from './seeded-broker-store.js'
 
 vi.mock('../google-oauth.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../google-oauth.js')>()
@@ -205,6 +205,20 @@ describe('reconnect alert is level-triggered while needsReauth', () => {
     const addon = await seedAddon(emitMutate)
     markReauth(addon)
     call(addon, 'raiseOutstandingReconnectAlerts', [])
+    await vi.waitFor(() => expect(emitMutate).toHaveBeenCalledTimes(1))
+    expect(emitMutate.mock.calls[0]?.[0]).toMatchObject({ id: 'google-broker:google_001' })
+  })
+
+  it('raises the alert when the account reload finds a broker already in needsReauth', async () => {
+    const emitMutate = vi.fn<(alert: unknown) => Promise<void>>(async () => undefined)
+    const addon = await seedAddon(emitMutate)
+    await brokerStoreOf(addon).saveSession('google_001', {
+      refreshToken: 'rt',
+      accountEmail: 'a@example.com',
+      scopes: '',
+      needsReauth: true,
+    })
+    await call(addon, 'reloadAccounts', [])
     await vi.waitFor(() => expect(emitMutate).toHaveBeenCalledTimes(1))
     expect(emitMutate.mock.calls[0]?.[0]).toMatchObject({ id: 'google-broker:google_001' })
   })
