@@ -24,6 +24,9 @@
  *  - {@link OPAQUE_ORIGIN} (`null`): the native app's OTA-bundled embed is a
  *    `file://` page inside a WKWebView, whose origin is opaque. Removing it
  *    breaks live view on iOS;
+ *  - {@link DESKTOP_VIEWER_ORIGIN} (`dominevo-viewer://app`): the desktop
+ *    shell serves its bundled viewer from this privileged scheme. Exactly that
+ *    string; any other host under the scheme is denied;
  *  - the operator's extras (`auth.corsOrigins`, System → Authentication,
  *    read live from the settings store). The built-ins above are a floor that
  *    holds before the store is open. The hub's own public address needs no
@@ -40,13 +43,14 @@
  * Pure: no Fastify, no I/O — `register-cors-policy.ts` is the glue.
  */
 import {
+  DESKTOP_VIEWER_ORIGIN,
   normalizeOrigin,
   OPAQUE_ORIGIN,
   type ParsedOriginList,
   readOriginSetting,
 } from '@dominevo/server/system'
 
-export { normalizeOrigin, OPAQUE_ORIGIN, type ParsedOriginList }
+export { DESKTOP_VIEWER_ORIGIN, normalizeOrigin, OPAQUE_ORIGIN, type ParsedOriginList }
 
 /** The hosted viewer PWA (operator decision 2026-10-06). */
 export const VIEWER_PWA_ORIGIN = 'https://viewer.dominevo.app'
@@ -111,7 +115,7 @@ export function parseConfiguredOrigins(value: unknown): ParsedOriginList {
 
 /** The built-in entries. */
 export function builtInOrigins(): readonly string[] {
-  return [VIEWER_PWA_ORIGIN, OPAQUE_ORIGIN]
+  return [VIEWER_PWA_ORIGIN, OPAQUE_ORIGIN, DESKTOP_VIEWER_ORIGIN]
 }
 
 /** The first value of a possibly comma-joined forwarding header, lower case. */
@@ -123,7 +127,7 @@ function firstHost(value: string | undefined): string | null {
 
 /** `host[:port]` of an http(s) origin, or null. */
 function hostOfOrigin(origin: string): string | null {
-  if (origin === OPAQUE_ORIGIN) return null
+  if (origin === OPAQUE_ORIGIN || origin === DESKTOP_VIEWER_ORIGIN) return null
   try {
     return new URL(origin).host.toLowerCase()
   } catch {

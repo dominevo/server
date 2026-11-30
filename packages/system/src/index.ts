@@ -101,6 +101,7 @@ export type { CidrMatcher, ParsedCidr, ParsedCidrList } from './auth/cidr.js'
 export { createCidrMatcher, normalizeIp, parseCidrList, readCidrSetting } from './auth/cidr.js'
 export type { ParsedOriginList } from './auth/origin.js'
 export {
+  DESKTOP_VIEWER_ORIGIN,
   InvalidCorsOriginError,
   isInsecureOrigin,
   normalizeOrigin,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The hub accepts the desktop viewer's own origin for CORS and WebSocket upgrades only, never as a sign-in redirect target
+
 ### Changed
 
 - Removed the unused capabilities.setDeviceCapability, clearDeviceCapability and getDeviceCapabilities methods and the kind field of device bindings (the active provider is named by its addon id)

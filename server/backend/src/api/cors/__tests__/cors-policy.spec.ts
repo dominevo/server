@@ -4,6 +4,8 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
 import {
+  builtInOrigins,
+  DESKTOP_VIEWER_ORIGIN,
   hostsOfOrigins,
   judgeCorsOrigin,
   normalizeOrigin,
@@ -115,6 +117,38 @@ describe('judgeCorsOrigin', () => {
     expect(judge('null')).toMatchObject({ kind: 'allowed', reason: 'listed' })
     expect(judge(FOREIGN)).toEqual({ kind: 'denied', origin: FOREIGN })
     expect(judge('https://viewer.dominevo.app.evil.example')).toMatchObject({ kind: 'denied' })
+  })
+})
+
+describe('the desktop viewer origin', () => {
+  const listed = new Set(builtInOrigins())
+  const judge = (origin: string) =>
+    judgeCorsOrigin({ origin, host: HUB_HOST, forwardedHost: undefined }, listed)
+
+  it('is a built-in and allowed exactly', () => {
+    expect(DESKTOP_VIEWER_ORIGIN).toBe('dominevo-viewer://app')
+    expect(builtInOrigins()).toContain(DESKTOP_VIEWER_ORIGIN)
+    expect(normalizeOrigin(DESKTOP_VIEWER_ORIGIN)).toBe(DESKTOP_VIEWER_ORIGIN)
+    expect(judge(DESKTOP_VIEWER_ORIGIN)).toMatchObject({ kind: 'allowed', reason: 'listed' })
+  })
+
+  it('denies any other host or scheme', () => {
+    for (const origin of [
+      'dominevo-viewer://evil',
+      'dominevo-viewer://app.evil.example',
+      'dominevo-viewer://app:1234',
+      'dominevo-viewer://app/path',
+      'dominevo-viewer://',
+      'dominevo://app',
+      'file://app',
+    ]) {
+      expect(judge(origin)).toMatchObject({ kind: 'denied' })
+    }
+    expect(normalizeOrigin('dominevo-viewer://evil')).toBeNull()
+  })
+
+  it('is not mistaken for an own-host address', () => {
+    expect(hostsOfOrigins(builtInOrigins()).has('app')).toBe(false)
   })
 })
 
@@ -417,5 +451,11 @@ describe('refuseForeignWsUpgrade', () => {
     expect(await connect(port, `http://127.0.0.1:${port}`)).toBe('open')
     expect(await connect(port, undefined)).toBe('open')
     expect(await connect(port, FOREIGN)).toBe(403)
+  })
+
+  it('opens for the desktop viewer origin, refuses a look-alike', async () => {
+    const port = await wsServer(makePolicy().policy)
+    expect(await connect(port, DESKTOP_VIEWER_ORIGIN)).toBe('open')
+    expect(await connect(port, 'dominevo-viewer://evil')).toBe(403)
   })
 })

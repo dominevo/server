@@ -11,6 +11,13 @@
 export const OPAQUE_ORIGIN = 'null'
 
 /**
+ * The origin of the desktop viewer shell: it serves the bundled viewer from the
+ * privileged scheme `dominevo-viewer://app`. Exactly this string is accepted —
+ * no other host or port under the scheme.
+ */
+export const DESKTOP_VIEWER_ORIGIN = 'dominevo-viewer://app'
+
+/**
  * The canonical serialisation of an origin (`scheme://host[:port]`, lower
  * case, default port dropped), or `null` when `raw` is not an http(s) origin.
  * `null` (the opaque origin) is accepted verbatim.
@@ -18,6 +25,7 @@ export const OPAQUE_ORIGIN = 'null'
 export function normalizeOrigin(raw: string): string | null {
   const trimmed = raw.trim()
   if (trimmed === OPAQUE_ORIGIN) return OPAQUE_ORIGIN
+  if (trimmed === DESKTOP_VIEWER_ORIGIN) return DESKTOP_VIEWER_ORIGIN
   let url: URL
   try {
     url = new URL(trimmed)
