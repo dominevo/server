@@ -16,6 +16,8 @@ export interface SectionShape {
   readonly omitFieldKeys?: readonly string[]
   /** Strip each section's title and description. */
   readonly hideSectionChrome?: boolean
+  /** Override the section's column count (1–4) where the surface is wide enough for more. */
+  readonly columns?: 1 | 2 | 3 | 4
   /** `section.tab` → the tab it is shown on. */
   readonly tabAliases?: Readonly<Record<string, string>>
 }
@@ -24,6 +26,7 @@ interface ShapeableSection<F> {
   readonly tab?: string
   readonly title: string
   readonly description?: string
+  readonly columns?: 1 | 2 | 3 | 4
   readonly fields: readonly F[]
 }
 
@@ -56,6 +59,7 @@ export function shapeSections<F, S extends ShapeableSection<F>>(
       ...section,
       fields,
       ...(shape.tabAliases !== undefined ? { tab: shownTab(section.tab, shape.tabAliases) } : {}),
+      ...(shape.columns !== undefined ? { columns: shape.columns } : {}),
       ...(shape.hideSectionChrome === true ? { title: '', description: undefined } : {}),
     })
   }

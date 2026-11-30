@@ -39,4 +39,10 @@ describe('shapeSections', () => {
     expect(shownTab(undefined, { general: 'x' })).toBe('x')
     expect(shownTab('decoder')).toBe('decoder')
   })
+
+  it('overrides the column count a section declares', () => {
+    const out = shapeSections([{ ...SECTIONS[1]!, columns: 1 as const }], { columns: 2 })
+    expect(out[0]?.columns).toBe(2)
+    expect(shapeSections([{ ...SECTIONS[1]!, columns: 1 as const }], {})[0]?.columns).toBe(1)
+  })
 })

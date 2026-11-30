@@ -27,6 +27,8 @@ interface BootstrapSettingsFormProps {
   readonly omitSectionIds?: readonly string[]
   /** Strip the section titles (the host draws a card title). */
   readonly hideSectionChrome?: boolean
+  /** Lay the fields out in this many columns on wide containers (one on narrow ones). */
+  readonly columns?: 1 | 2 | 3 | 4
   /** Shown when the hub did not answer. */
   readonly emptyMessage: string
 }
@@ -35,6 +37,7 @@ export function BootstrapSettingsForm({
   sectionIds,
   omitSectionIds,
   hideSectionChrome,
+  columns,
   emptyMessage,
 }: BootstrapSettingsFormProps): React.ReactElement | null {
   const form = useBootstrapForm()
@@ -51,9 +54,10 @@ export function BootstrapSettingsForm({
       ...form.data,
       sections: shapeSections(sections, {
         ...(hideSectionChrome === true ? { hideSectionChrome } : {}),
+        ...(columns !== undefined ? { columns } : {}),
       }),
     }
-  }, [form.data, sectionIds, omitSectionIds, hideSectionChrome])
+  }, [form.data, sectionIds, omitSectionIds, hideSectionChrome, columns])
 
   if (form.isPending) return null
   if (shown === null || form.isError) {

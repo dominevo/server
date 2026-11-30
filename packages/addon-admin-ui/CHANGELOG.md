@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- System → Settings: the cards are spaced apart again, and the sign-in policy under Identity & Access → Authentication lays its fields out in two columns on wide windows.
+
 ## [0.1.16] - 2026-11-30
 
 ### Changed

@@ -55,4 +55,12 @@ describe('SettingsPage', () => {
     expect(screen.queryByTestId('bootstrap-form')).toBeNull()
     expect(screen.getByText(/No online hub node found/i)).toBeTruthy()
   })
+
+  it('stacks its sections in a spaced column, so the cards never touch', () => {
+    state.online = true
+    const { container } = render(<SettingsPage />)
+    const stack = screen.getByTestId('bootstrap-form').parentElement
+    expect(stack?.className).toContain('space-y-3')
+    expect(container.contains(stack)).toBe(true)
+  })
 })

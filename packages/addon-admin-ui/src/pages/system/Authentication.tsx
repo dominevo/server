@@ -85,6 +85,7 @@ export function AuthenticationPolicyCard(): React.ReactElement {
         <BootstrapSettingsForm
           sectionIds={[AUTH_POLICY_SECTION_ID]}
           hideSectionChrome
+          columns={2}
           emptyMessage={t(
             'system.authentication.policyUnavailable',
             'Not available — the addon that owns these settings did not answer.',

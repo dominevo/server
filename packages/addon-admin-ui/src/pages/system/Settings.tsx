@@ -41,41 +41,43 @@ export function SettingsPage() {
 
   return (
     <AdminPage embedded>
-      <SiteLocationCard />
-      <DaylightPhaseCard />
-      {isLoading ? (
-        <div className="text-foreground-subtle text-sm py-12 text-center">
-          {t('admin.system.settings.loadingHubTopology', 'Loading hub topology…')}
-        </div>
-      ) : !hub ? (
-        <div className="flex flex-col items-center justify-center text-foreground-subtle text-sm gap-2 py-12">
-          <SettingsIcon className="h-8 w-8 opacity-30" />
-          <p>{t('admin.system.settings.noOnlineHubNodeFound', 'No online hub node found.')}</p>
-          <p className="text-xs">
-            {t(
-              'admin.system.settings.settingsWillAppearOnceThe',
-              'Settings will appear once the hub is reachable.',
+      <div className="space-y-3 sm:space-y-4">
+        <SiteLocationCard />
+        <DaylightPhaseCard />
+        {isLoading ? (
+          <div className="text-foreground-subtle text-sm py-12 text-center">
+            {t('admin.system.settings.loadingHubTopology', 'Loading hub topology…')}
+          </div>
+        ) : !hub ? (
+          <div className="flex flex-col items-center justify-center text-foreground-subtle text-sm gap-2 py-12">
+            <SettingsIcon className="h-8 w-8 opacity-30" />
+            <p>{t('admin.system.settings.noOnlineHubNodeFound', 'No online hub node found.')}</p>
+            <p className="text-xs">
+              {t(
+                'admin.system.settings.settingsWillAppearOnceThe',
+                'Settings will appear once the hub is reachable.',
+              )}
+            </p>
+          </div>
+        ) : (
+          <BootstrapSettingsForm
+            emptyMessage={t(
+              'admin.system.settings.bootstrapUnavailable',
+              'Not available — the addon that owns the server settings did not answer.',
             )}
-          </p>
-        </div>
-      ) : (
-        <BootstrapSettingsForm
-          emptyMessage={t(
-            'admin.system.settings.bootstrapUnavailable',
-            'Not available — the addon that owns the server settings did not answer.',
-          )}
-        />
-      )}
-      <section aria-labelledby="settings-per-user" className="mt-3 sm:mt-4 space-y-3 sm:space-y-4">
-        <h2
-          id="settings-per-user"
-          className="text-xs font-semibold uppercase tracking-wide text-foreground-subtle"
-        >
-          {t('systemPage.settings.perUser', 'Your settings')}
-        </h2>
-        <UnitsSection />
-        <HotkeysCard />
-      </section>
+          />
+        )}
+        <section aria-labelledby="settings-per-user" className="space-y-3 sm:space-y-4">
+          <h2
+            id="settings-per-user"
+            className="text-xs font-semibold uppercase tracking-wide text-foreground-subtle"
+          >
+            {t('systemPage.settings.perUser', 'Your settings')}
+          </h2>
+          <UnitsSection />
+          <HotkeysCard />
+        </section>
+      </div>
     </AdminPage>
   )
 }
