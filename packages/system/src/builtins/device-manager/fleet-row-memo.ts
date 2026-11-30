@@ -24,9 +24,23 @@
  *    sequence number; a read clears only the touches it started after, a full
  *    read in flight stops being joined the moment a row is touched, and a read
  *    that lands after a later-started one is not kept.
- *  - **It expires.** A write that did not go through this process (a restore, a
- *    migration editing a row in the engine) is picked up within
- *    {@link FLEET_ROWS_REVALIDATE_MS}; `invalidate` drops it at once.
+ *  - **Concurrent readers of a cold copy share ONE full read, on purpose.**
+ *    A read never joins a refresh in flight when someone else may have written
+ *    the answer meanwhile (D224). Here only this process writes the rows, and
+ *    every one of its writes calls `touched`, which stops the read in flight
+ *    from being joined and leaves the touched id to be re-read by whoever
+ *    comes next. So a reader that joins has seen no write of ours since the
+ *    read began — it gets exactly what its own SELECT would have.
+ *  - **It expires, and that window is the bound for a write made elsewhere.**
+ *    Device-manager's own migrations write through `DeviceRowStore` and are
+ *    seen like any write. A row edited in the ENGINE is not: `rekeyDevice` /
+ *    `tombstoneDevice` of another owner's migration plan run inside the
+ *    settings store's process (`sqlite-storage/migrations/migration-edits.ts`),
+ *    as does a restore. Nothing there can call this process directly; the
+ *    addon drops the copy on `migration.applied`, which is telemetry and may
+ *    be lost (D8). So a deleted or re-keyed row can be listed for at most
+ *    {@link FLEET_ROWS_REVALIDATE_MS} after such an edit — never longer, and
+ *    never by `get` / `listByAddon`, which always ask the store.
  *
  * The rows are held exactly as the store answered them, every column: a
  * projection is cut by the reader, in memory.

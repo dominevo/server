@@ -231,6 +231,28 @@ describe('fleet listing — the owner answers from its own copy', () => {
     )
   })
 
+  it("an answer is the caller's own: mutating it never reaches the copy", async () => {
+    const h = await makeHarness()
+    await h.store.patch(1, { display: { label: 'porch' } })
+    const first = (await h.store.listAll()).find((r) => r.meta.id === 1)
+    const firstSlim = (await h.store.listFleet({ slim: true })).find((r) => r.meta.id === 1)
+    h.queries.length = 0
+    expect(first?.metadata).toEqual({ serial: 'sn-1' })
+    expect(first?.meta.display).toEqual({ label: 'porch' })
+
+    Reflect.set(first?.metadata ?? {}, 'serial', 'tampered')
+    Reflect.set(first?.meta.display ?? {}, 'label', 'tampered')
+    Reflect.set(firstSlim?.meta.display ?? {}, 'label', 'tampered')
+
+    const again = (await h.store.listAll()).find((r) => r.meta.id === 1)
+    const againSlim = (await h.store.listFleet({ slim: true })).find((r) => r.meta.id === 1)
+    expect(again?.metadata).toEqual({ serial: 'sn-1' })
+    expect(again?.meta.display).toEqual({ label: 'porch' })
+    expect(againSlim?.meta.display).toEqual({ label: 'porch' })
+    // Answered from the copy, not re-read: it is the copy that was left alone.
+    expect(h.queries).toHaveLength(0)
+  })
+
   it('invalidateFleet drops the copy at once', async () => {
     const h = await makeHarness()
     await h.store.listAll()

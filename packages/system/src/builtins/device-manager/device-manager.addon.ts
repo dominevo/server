@@ -765,9 +765,11 @@ export class DeviceManagerAddon extends BaseAddon {
     )
     await deviceRows.declare()
     this.deviceRows = deviceRows
-    // A migration edits rows in the engine, behind this store. Its event drops
-    // the owner's copy of the fleet at once; a lost event costs at most the
-    // copy's own window (`FLEET_ROWS_REVALIDATE_MS`), never a wrong answer kept.
+    // Another owner's migration can re-key or tombstone a row in the engine,
+    // inside the settings store's process, where nothing can call this store.
+    // Its event drops the copy at once; the event may be lost (D8), and then
+    // the stale row is listed for at most `FLEET_ROWS_REVALIDATE_MS`
+    // (`fleet-row-memo.ts`, "It expires").
     this.subscribe({ category: EventCategory.MigrationApplied }, () => {
       deviceRows.invalidateFleet()
     })

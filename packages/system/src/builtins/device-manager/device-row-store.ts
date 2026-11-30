@@ -933,13 +933,16 @@ export class DeviceRowStore {
     const records =
       wanted === null ? held : held.filter((record) => wanted.has(Number(record.data['deviceId'])))
     this.census.record(site, records.length)
+    // Every answer is a CLONE. `decodeDeviceRow` hands out the JSON columns it
+    // was given by reference (`metadata`, `childLayout`, `display`): harmless
+    // when each call decoded a fresh store answer, but here the input is the
+    // copy every later caller is served from, so a caller mutating its answer
+    // would rewrite the fleet for everyone until the window closed.
     return this.decodeRecords(
-      opts.slim === true
-        ? records.map((record) => ({
-            id: record.id,
-            data: slimColumnsOf(record.data),
-          }))
-        : records,
+      records.map((record) => ({
+        id: record.id,
+        data: structuredClone(opts.slim === true ? slimColumnsOf(record.data) : record.data),
+      })),
     )
   }
 
