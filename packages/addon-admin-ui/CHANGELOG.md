@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-11-30
+
 ### Changed
 
 - Addons page: grid view with a detail window showing each addon's README and changelog; the Errors chip now counts health failures only after the boot grace period

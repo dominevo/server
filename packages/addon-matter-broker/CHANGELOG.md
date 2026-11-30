@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-30
+
 ### Fixed
 
 - Matter locks no longer go deaf after a failed connection: redials back off up to 15 minutes, the subscription asks for a ten-minute report ceiling, a handshake in progress is never restarted, a known node skips the full read at boot, and 64-bit attribute values no longer break report handling.
