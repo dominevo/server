@@ -54,7 +54,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-11-26
+last-verified: 2026-11-30
 ---
 
 # Admin UI
@@ -852,7 +852,17 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   `text-xs` and a `sm` `IconButton` for ✕; selects, inputs and checkboxes are
   the library's `Select` / `Input` / `Checkbox`. The tab had drifted to `text-sm`
   rows, 44 px ✕ buttons and `h-11` native selects — about twice the height of
-  the Bindings table beside it (operator report, 2026-10-07).
+  the device page's other tables (operator report, 2026-10-07). (operator report, 2026-10-07).
+- **Which provider serves a capability is a Customize section, not a tab
+  (planning#815 P1b).** The Bindings tab is gone; `?tab=bindings` falls through
+  to the default tab. `kinds/ProviderRows.tsx` adds a Providers section to the
+  one table: per capability where a wrapper can serve it (`providerRows`,
+  `kinds/provider-model.ts`), the active provider (native or wrapper, addon,
+  node chip; wrapper told by `isWrapperBinding`, D13) and a `Select` to pick.
+  It stores nothing (D62): the pick waits in the draft and the tab's Save sends
+  `deviceManager.setWrapperActive`, the authority; a collection source is never
+  a row. In the registry it is the `provider` kind, whose pieces and its
+  stamp say why they are not needed.
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

@@ -36,6 +36,7 @@ const EXPECTED_GAPS: Readonly<Record<CustomizeKind, readonly string[]>> = {
   'linked-devices': [],
   'linked-actions': [],
   'triggered-by': [],
+  provider: [],
 }
 
 describe('Customize registry (D1098 phase 1)', () => {
@@ -83,6 +84,7 @@ function reasonsOf(spec: CustomizeKindSpec): readonly string[] {
     spec.owner.dialog,
     spec.owner.remove,
     spec.owner.enabled,
+    spec.stamp,
   ]
   return slots.flatMap((piece) => {
     if ('notNeeded' in piece) return [piece.notNeeded]
@@ -103,14 +105,15 @@ describe('Customize registry (D1098 phase 2b): one owner shape for every kind', 
   )('%s: its stamp is read, sent and chained as expectedUpdatedAt', (kind) => {
     const { stamp } = CUSTOMIZE_REGISTRY[kind]
     if ('gap' in stamp) throw new Error(`${kind} lacks a stamp`)
+    if ('notNeeded' in stamp) return // provider: setWrapperActive is absolute, nothing to stamp
     expect(stamp.present.field).toBe('expectedUpdatedAt')
   })
 
-  it('only follow-switch and config-extension may skip the dialog or the remove', () => {
+  it('only follow-switch, config-extension and provider may skip the dialog or the remove', () => {
     const skipping = CUSTOMIZE_KINDS.filter((kind) => {
       const { owner } = CUSTOMIZE_REGISTRY[kind]
       return 'notNeeded' in owner.dialog || 'notNeeded' in owner.remove
     })
-    expect(skipping).toEqual(['follow-switch', 'config-extension'])
+    expect(skipping).toEqual(['follow-switch', 'config-extension', 'provider'])
   })
 })

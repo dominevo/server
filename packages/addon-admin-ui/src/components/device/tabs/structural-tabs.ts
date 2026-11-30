@@ -18,7 +18,7 @@ export interface StructuralTab {
 // the Config tab aggregator under the "Pipeline" sub-tab — no
 // dedicated top-level tab needed.
 //
-// Structural tabs are hardcoded (overview/config/pipeline/bindings)
+// Structural tabs are hardcoded (overview/config/customize/history/pipeline)
 // — each has bespoke React content not driven by the settings schema.
 // Addon-contributed top tabs (e.g. Zones, Recording) are discovered at
 // render time from sections marked `location: 'top-tab'` in the device
@@ -80,12 +80,8 @@ const STRUCTURAL_TABS_ALL = [
     cameraOnly: true,
     adminOnly: false,
   },
-  {
-    id: 'bindings',
-    labelKey: 'helpers.structuralTabs.bindings',
-    cameraOnly: true,
-    adminOnly: false,
-  },
+  // `bindings` is gone too (planning#815): the provider of each capability is a row of
+  // the Customize table, and a `?tab=bindings` link falls through to the default tab.
   // There was another: `wiring`. It rendered on essentially every device,
   // offered `device-status.online` and `feature-probe.*` as its only targets,
   // and a month after shipping had produced 0 links across 302 devices —

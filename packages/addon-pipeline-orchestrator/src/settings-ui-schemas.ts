@@ -577,7 +577,7 @@ export function buildDeviceSettingsSections(nodeOptions: NodeOptionLists): Confi
   return [
     // ── Motion tab ────────────────────────────────────────────────
     // Motion on/off lives in the `motion-detection` wrapper binding
-    // (BindingsTab). This section only exposes the tuning knobs —
+    // (the Customize provider rows). This section only exposes the tuning knobs —
     // sources, stream profile, FPS, cooldown. See F15a.
     //
     // The cap-1:1 fields (motionSources, motionFps, detectionFps,

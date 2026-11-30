@@ -27,6 +27,7 @@ export const CUSTOMIZE_KINDS = [
   'linked-devices',
   'linked-actions',
   'triggered-by',
+  'provider',
 ] as const
 export type CustomizeKind = (typeof CUSTOMIZE_KINDS)[number]
 
@@ -87,6 +88,7 @@ export type CustomizeStorageShape =
   | 'extension-slot'
   | 'automation'
   | 'action-links'
+  | 'binding-activation'
 
 /**
  * A piece the kind does not need, with the reason: not a gap, because nothing
@@ -143,7 +145,11 @@ export interface CustomizeKindSpec<I extends CustomizeImplTypes> {
   readonly owner: CustomizeOwnerSpec<I>
   /** `notNeeded` only for a kind whose stored record names no other device. */
   readonly linkedSide: Piece<'linkedSide', CustomizeLinkedSideSpec<I>> | NotNeeded
-  readonly stamp: Piece<'stamp', CustomizeStampSpec<I>>
+  /**
+   * `notNeeded` only for a kind whose write is ONE absolute row that the last
+   * write simply replaces: there is nothing a stale read could overwrite.
+   */
+  readonly stamp: Piece<'stamp', CustomizeStampSpec<I>> | NotNeeded
 }
 
 export type CustomizeRegistry<I extends CustomizeImplTypes> = Readonly<
@@ -202,6 +208,7 @@ export function reasonsOf<I extends CustomizeImplTypes>(
   if ('notNeeded' in spec.owner.remove) add('remove', spec.owner.remove.notNeeded)
   if ('notTogglable' in spec.owner.enabled) add('enabled', spec.owner.enabled.notTogglable)
   if ('notNeeded' in spec.linkedSide) add('linkedSide', spec.linkedSide.notNeeded)
+  if ('notNeeded' in spec.stamp) add('stamp', spec.stamp.notNeeded)
   return out
 }
 

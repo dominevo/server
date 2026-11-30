@@ -96,7 +96,6 @@ import {
   StreamPanelContent,
 } from '../components/device/PanelContent'
 import { resolveActiveDeviceTab } from '../components/device/tabs/active-device-tab'
-import { BindingsTab } from '../components/device/tabs/BindingsTab'
 import { ConfigTab } from '../components/device/tabs/ConfigTab'
 import { hasConfigTabContent } from '../components/device/tabs/config-tab-sections'
 import { DetectionPipelineTab } from '../components/device/tabs/DetectionPipelineTab'
@@ -817,8 +816,6 @@ export function DeviceDetailPage() {
             onSubTabChange={handleSubTabChange}
           />
         )
-      case 'bindings':
-        return <BindingsTab deviceId={deviceId} />
       case HISTORY_TAB_ID:
         return <DeviceHistoryView deviceId={deviceId} onNavigate={(path) => navigate(path)} />
       case CUSTOMIZE_TAB_ID:

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device Customize tab now shows which provider serves each capability (native or wrapper, addon, node) and lets you pick a wrapper, saved with the tab's Save; the Bindings tab is removed.
+
 ## [0.1.26] - 2026-12-01
 
 ### Changed

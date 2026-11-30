@@ -103,7 +103,7 @@ export function CameraFunctionSwitches({ deviceId }: CameraFunctionSwitchesProps
 
   const switchesQuery = usePipelineOrchestratorGetCameraSwitches({ deviceId }, { enabled })
 
-  // A binding flipped anywhere else — the Bindings tab, another admin, the
+  // A binding flipped anywhere else — the Customize provider rows, another admin, the
   // viewer — must move this control too. Two surfaces onto one authority that
   // disagree is exactly what composing from the authority is meant to end.
   useEventInvalidation(

@@ -61,6 +61,16 @@ import {
 } from '../kinds/LinkedCamerasRows'
 import { EXTENSION_SLOT_ROWS } from '../kinds/ExtensionSlotSections'
 import {
+  isProviderLine,
+  ProviderItem,
+  type ProviderTableLine,
+  ProviderSource,
+  type ProvidersState,
+  ProviderValue,
+  providerTableLines,
+  useProviders,
+} from '../kinds/ProviderRows'
+import {
   isLinkedDeviceLine,
   LinkedDeviceButtons,
   LinkedDeviceItem,
@@ -159,6 +169,7 @@ type TableLine =
   | UsedByTableLine
   | LinkedDeviceTableLine
   | TriggerTableLine
+  | ProviderTableLine
 
 function lineKey(line: TableLine): string {
   switch (line.kind) {
@@ -222,6 +233,14 @@ function lineKey(line: TableLine): string {
       return `trigger-notice:${line.message}`
     case 'triggerEntry':
       return `trigger:${line.row.key}`
+    case 'providerSection':
+      return 'provider-section'
+    case 'providerPending':
+      return 'provider-pending'
+    case 'providerError':
+      return 'provider-error'
+    case 'providerEntry':
+      return `provider:${line.row.capName}`
   }
 }
 
@@ -273,6 +292,7 @@ function buildLines(
   cameras: readonly LinkedCameraTableLine[],
   triggers: readonly TriggerTableLine[],
   usedBy: readonly UsedByTableLine[],
+  providers: readonly ProviderTableLine[],
 ): readonly TableLine[] {
   // A link sits right above the first listed row of its cap; a cap with nothing listed yet
   // (every reading still in "+ Add") gets it at the end of its section.
@@ -324,7 +344,16 @@ function buildLines(
       ? group.advanced.map((row): TableLine => ({ kind: 'field', row }))
       : []),
   ])
-  return [...catalog, ...rest, ...actions, ...devices, ...cameras, ...triggers, ...usedBy]
+  return [
+    ...catalog,
+    ...rest,
+    ...actions,
+    ...devices,
+    ...cameras,
+    ...triggers,
+    ...providers,
+    ...usedBy,
+  ]
 }
 
 /** The rows of the kinds that are not catalog rows: each is a hook, so a device class calls a fixed set. */
@@ -333,6 +362,7 @@ interface TableKinds {
   readonly devices: LinkedDevicesState | null
   readonly cameras: LinkedCamerasState | null
   readonly triggers: TriggeredByState
+  readonly providers: ProvidersState
 }
 
 export function CustomizeTable(props: CustomizeTableProps): ReactNode {
@@ -347,8 +377,12 @@ export function CustomizeTable(props: CustomizeTableProps): ReactNode {
 function GuestCustomizeTable(props: CustomizeTableProps): ReactNode {
   const cameras = useLinkedCameras(props.device)
   const triggers = useTriggeredBy(props.device)
+  const providers = useProviders(props.device)
   return (
-    <CustomizeTableBody {...props} kinds={{ actions: null, devices: null, cameras, triggers }} />
+    <CustomizeTableBody
+      {...props}
+      kinds={{ actions: null, devices: null, cameras, triggers, providers }}
+    />
   )
 }
 
@@ -357,15 +391,22 @@ function CameraCustomizeTable(props: CustomizeTableProps): ReactNode {
   const actions = useLinkedActions(props.device)
   const devices = EXTENSION_SLOT_ROWS['linked-devices'].useRows(props.device)
   const triggers = useTriggeredBy(props.device)
-  return <CustomizeTableBody {...props} kinds={{ actions, devices, cameras: null, triggers }} />
+  const providers = useProviders(props.device)
+  return (
+    <CustomizeTableBody
+      {...props}
+      kinds={{ actions, devices, cameras: null, triggers, providers }}
+    />
+  )
 }
 
 function PlainCustomizeTable(props: CustomizeTableProps): ReactNode {
   const triggers = useTriggeredBy(props.device)
+  const providers = useProviders(props.device)
   return (
     <CustomizeTableBody
       {...props}
-      kinds={{ actions: null, devices: null, cameras: null, triggers }}
+      kinds={{ actions: null, devices: null, cameras: null, triggers, providers }}
     />
   )
 }
@@ -376,7 +417,7 @@ interface CustomizeTableBodyProps extends CustomizeTableProps {
 
 function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const { device, handle, facts } = props
-  const { actions, devices, cameras, triggers } = props.kinds
+  const { actions, devices, cameras, triggers, providers } = props.kinds
   const usedBy = useUsedBy(device)
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState<string | null>(null)
@@ -425,6 +466,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const actionLines = actions === null ? [] : linkedActionTableLines(actions)
   const allCameraLines = cameras === null ? [] : cameras.lines
   const allDeviceLines = devices === null ? [] : devices.lines
+  const providerLines = providerTableLines(providers)
   const uiText = useUiText()
   const allEntries = entryRowsOf<TableLine>([
     ...allDeviceLines,
@@ -446,6 +488,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     deviceLines.length === 0 &&
     triggers.lines.length === 0 &&
     usedBy.lines.length === 0 &&
+    providerLines.length === 0 &&
     cameras?.canAdd !== true &&
     linkLines.length === 0
   )
@@ -467,6 +510,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     cameraLines,
     triggerLines,
     usedBy.lines,
+    providerLines,
   )
   const openField = groups
     .flatMap((group) => [...group.rows, ...group.advanced])
@@ -494,6 +538,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         if (isLinkedDeviceLine(line)) return <LinkedDeviceItem line={line} />
         if (isTriggerLine(line)) return <TriggerItem line={line} />
         if (isUsedByLine(line)) return <UsedByItem line={line} />
+        if (isProviderLine(line)) return <ProviderItem line={line} />
         if (line.kind === 'section' || line.kind === 'capSection') {
           return (
             <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted">
@@ -551,6 +596,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         if (isLinkedDeviceLine(line)) return <LinkedDeviceValue line={line} />
         if (isTriggerLine(line)) return <TriggerValue line={line} />
         if (isUsedByLine(line)) return <UsedByValue line={line} />
+        if (isProviderLine(line)) return <ProviderValue line={line} />
         if (line.kind === 'capLink') {
           return <CapLinkValueCell device={device} handle={handle} offered={line.offered} />
         }
@@ -596,6 +642,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         }
         if (isTriggerLine(line)) return <TriggerSource line={line} state={triggers} />
         if (isUsedByLine(line)) return null
+        if (isProviderLine(line)) return <ProviderSource line={line} state={providers} />
         if (line.kind === 'capLink') {
           return <CapLinkSourceCell device={device} handle={handle} offered={line.offered} />
         }
@@ -644,6 +691,8 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         }
         if (isTriggerLine(line)) return <TriggerButtons line={line} state={triggers} />
         if (isUsedByLine(line)) return <UsedByButtons line={line} state={usedBy} />
+        // A provider row has no button: the pick in its Source cell is the whole edit.
+        if (isProviderLine(line)) return null
         if (line.kind === 'capLink') {
           return (
             <CapLinkActionsCell
@@ -813,6 +862,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
               line.kind === 'cameraSection' ||
               line.kind === 'deviceSection' ||
               line.kind === 'triggerSection' ||
+              line.kind === 'providerSection' ||
               line.kind === 'usedBySection'
                 ? 'bg-surface-hover'
                 : undefined

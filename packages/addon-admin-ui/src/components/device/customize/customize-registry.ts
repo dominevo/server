@@ -15,6 +15,7 @@ import {
   type CustomizeKindSpec,
   type CustomizeRegistry,
 } from './customize-spec'
+import { ProviderItem } from './kinds/ProviderRows'
 import { KeyedArrayCard } from './keyed/KeyedArrayCard'
 import { KeyedArrayItemDialog } from './keyed/KeyedArrayItemDialog'
 import { EventPulseDialog } from './event/EventPulseDialog'
@@ -253,6 +254,22 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
     linkedSide: USED_BY,
     // `useTriggeredBy` sends the stamp it read and chains the one each write returns.
     stamp: { present: { field: 'expectedUpdatedAt', plan: useTriggeredBy } },
+  },
+  provider: {
+    kind: 'provider',
+    // Not a record of ours (D62): the activation `setWrapperActive` writes, read back through `getBindings`.
+    storage: {
+      shape: 'binding-activation',
+      discriminant: { notNeeded: CUSTOMIZE_REASONS['provider.discriminant'] },
+    },
+    owner: {
+      row: { present: { component: ProviderItem } },
+      dialog: { notNeeded: CUSTOMIZE_REASONS['provider.dialog'] },
+      remove: { notNeeded: CUSTOMIZE_REASONS['provider.remove'] },
+      enabled: { notTogglable: CUSTOMIZE_REASONS['provider.enabled'] },
+    },
+    linkedSide: { notNeeded: CUSTOMIZE_REASONS['provider.linkedSide'] },
+    stamp: { notNeeded: CUSTOMIZE_REASONS['provider.stamp'] },
   },
 }
 

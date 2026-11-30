@@ -129,7 +129,6 @@ vi.mock('../../components/device/PanelContent', () => ({
 }))
 vi.mock('../../components/device/tabs/OverviewTab', () => ({ OverviewTab: () => null }))
 vi.mock('../../components/device/tabs/ConfigTab', () => ({ ConfigTab: () => null }))
-vi.mock('../../components/device/tabs/BindingsTab', () => ({ BindingsTab: () => null }))
 vi.mock('../../components/device/tabs/DetectionPipelineTab', () => ({
   DetectionPipelineTab: () => null,
 }))

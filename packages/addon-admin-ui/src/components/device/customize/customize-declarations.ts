@@ -23,6 +23,18 @@ export const CUSTOMIZE_REASONS = {
   'linked-actions.enabled': 'a link to an action is present or absent; it has no enabled flag',
   'linked-actions.linkedSide':
     "actions are hub records and the link is {deviceId, actionIds} on the device that lists them: no other device's record names this one. A step that targets devices belongs to the action's own record, not to this kind",
+  'provider.discriminant':
+    'the store is the discriminant: the activation lives in deviceManager.setWrapperActive, keyed by device and capability',
+  'provider.dialog':
+    'the choice is a Select in the row itself: native, off or each wrapper, with nothing more to configure',
+  'provider.remove':
+    'picking the native provider IS the removal: it clears the wrapper activation, and a provider is never deleted',
+  'provider.enabled':
+    'the choice is the switch: the native option is the off position of a wrapper, and a cap with no native has Off',
+  'provider.linkedSide':
+    'the stored activation names an addon, never another device: no other device record points at this one',
+  'provider.stamp':
+    'one absolute row per device and capability that the last write replaces; there is no earlier read to overwrite',
 } as const
 
 export type CustomizeReasonKey = keyof typeof CUSTOMIZE_REASONS

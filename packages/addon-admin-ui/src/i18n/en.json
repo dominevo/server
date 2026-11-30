@@ -1509,7 +1509,6 @@
     "onlineCount": "{{count}} online",
     "offlineCount": "{{count}} offline",
     "synced": "synced",
-    "unbound": "unbound",
     "never": "never",
     "auto": "auto",
     "copiedLower": "copied",
@@ -3207,6 +3206,18 @@
     },
     "refusals": {
       "featureGone": "That feature is no longer there."
+    },
+    "providers": {
+      "title": "Providers",
+      "loading": "Reading the providers…",
+      "unreadable": "Could not read the providers: {{reason}}",
+      "native": "Native",
+      "wrapper": "Wrapper",
+      "off": "Off",
+      "nativeOption": "Native ({{addon}})",
+      "pickAria": "Provider of {{cap}}",
+      "nodeAria": "Runs on node {{node}}",
+      "hint": "Which provider serves a capability of this device: its own native one, or a wrapper addon."
     }
   },
   "compositionEditor": {
@@ -4958,25 +4969,6 @@
       "reSync": "Re-sync",
       "reAlignThisDeviceS": "Re-align this device's type, role, capabilities and units with its source.",
       "reSyncing": "Re-syncing…"
-    },
-    "bindingsTab": {
-      "failedToLoadBindings": "Failed to load bindings:",
-      "noCapabilityProvidersApplicableTo": "No capability providers applicable to this device yet.",
-      "nativeProvidersShowUpHere": "Native providers show up here as soon as the owning addon registers them.",
-      "capability": "Capability",
-      "kind": "Kind",
-      "activeProvider": "Active Provider",
-      "node": "Node",
-      "native": "Native",
-      "wrapper": "Wrapper",
-      "noneAvailable": "none available",
-      "clickToDeactivateRevertTo": "Click to deactivate (revert to native)",
-      "activateWrapper": "Activate wrapper {{wrapperId}}",
-      "boundSummary_one": "<b>{{bound}}</b> of {{count}} capability bound — rows marked <em>unbound</em> have a wrapper available you can activate.",
-      "boundSummary_other": "<b>{{bound}}</b> of {{count}} capabilities bound — rows marked <em>unbound</em> have a wrapper available you can activate.",
-      "kindNative": "native",
-      "wrapped": "wrapped",
-      "linked": "linked"
     },
     "cameraStepInspector": {
       "loadingPipeline": "Loading pipeline…",
@@ -12436,7 +12428,6 @@
       "config": "Device settings",
       "customize": "Customize",
       "detectionPipeline": "Detection pipeline",
-      "bindings": "Bindings",
       "history": "History"
     },
     "authAuditWording": {

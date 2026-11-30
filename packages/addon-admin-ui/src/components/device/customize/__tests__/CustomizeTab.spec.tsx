@@ -211,6 +211,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     // The Presets section (Task 13) reads these facts; unanswered here, so it only says "Checking…".
     useCoreBlocksListComposableCaps: () => composable.current,
     useDeviceManagerGetBindings: () => bindings.current,
+    // The provider rows (planning#815 P1b): nothing to choose here, so the section stays out of the way.
+    useDeviceManagerListBindableCapsForDeviceType: () => ({ data: [], error: null }),
+    useDeviceManagerSetWrapperActive: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useEventInvalidation: () => undefined,
     useDeviceManagerGetWireableFields: () => wireable.current,
     useDeviceStateGetSnapshot: () => ({ status: 'pending', data: undefined }),
     // The Advanced editor (Task 19) validates the draft on the server; not under test here.

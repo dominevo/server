@@ -55,6 +55,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useDeviceManagerGetWireableFields: () => pending,
     useDeviceManagerListAll: () => ({ status: 'success', data: [] }),
+    // The provider rows (planning#815 P1b) read these; nothing to choose here.
+    useDeviceManagerListBindableCapsForDeviceType: () => ({ data: [], error: null }),
+    useDeviceManagerSetWrapperActive: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useEventInvalidation: () => undefined,
     useDeviceManagerSetRole: () => ({ mutate: vi.fn(), isPending: false }),
     useDeviceManagerSetDisplay: () => ({ mutate: vi.fn(), isPending: false }),
     useDeviceManagerSetName: mutation,

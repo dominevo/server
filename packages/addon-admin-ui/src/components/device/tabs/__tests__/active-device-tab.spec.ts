@@ -15,12 +15,17 @@ const CAMERA_TABS = [
   { id: 'overview' },
   { id: 'config' },
   { id: 'detection-pipeline' },
-  { id: 'bindings' },
   { id: 'stream-broker' },
 ]
 
 /** A plug: structural tabs only, no stream broker anywhere. */
 const PLUG_TABS = [{ id: 'overview' }, { id: 'config' }]
+
+describe('?tab=bindings (the tab is a Customize provider row now, planning#815)', () => {
+  it('falls through to Overview: the stale link of a removed tab', () => {
+    expect(resolveActiveDeviceTab(CAMERA_TABS, 'bindings')).toBe(DEFAULT_DEVICE_TAB)
+  })
+})
 
 describe('?tab=stream-broker', () => {
   it('opens the Stream Broker tab on a camera that has one', () => {

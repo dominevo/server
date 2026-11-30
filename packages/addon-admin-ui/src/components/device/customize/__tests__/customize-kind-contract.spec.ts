@@ -169,7 +169,8 @@ describe.each(CUSTOMIZE_KINDS)('Customize kind %s', (kind: CustomizeKind) => {
   it('implements every piece, or says why it does not need it', () => {
     expect(gapsOf(spec)).toEqual([])
     for (const { reason } of reasonsOf(spec)) expect(reason.trim().length).toBeGreaterThan(20)
-    expect(spec.stamp).toHaveProperty('present.field')
+    if ('notNeeded' in spec.stamp) expect(spec.stamp.notNeeded.trim().length).toBeGreaterThan(20)
+    else expect(spec.stamp).toHaveProperty('present.field')
   })
 
   it('has a linked side that is either the Used by list or a stated reason', () => {

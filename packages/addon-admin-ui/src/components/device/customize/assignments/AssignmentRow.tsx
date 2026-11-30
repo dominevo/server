@@ -4,7 +4,7 @@
  * (a mode select) and the value sit under it. A row owns no store.
  *
  * Density is the device page's list row (`LIST_ROW`, `text-xs`, a `sm`
- * IconButton) — the same rhythm as the Bindings table and the Overview cards.
+ * IconButton) — the same rhythm as the Customize table and the Overview cards.
  */
 import { IconButton, LIST_ROW } from '@dominevo/ui-library'
 import { X } from 'lucide-react'

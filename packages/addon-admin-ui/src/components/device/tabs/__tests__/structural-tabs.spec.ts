@@ -14,7 +14,6 @@ describe('structural tabs — Customize (D676 ruling 1)', () => {
       'config',
       'customize',
       'detection-pipeline',
-      'bindings',
     ])
   })
   it('a non-admin never sees it — every coreBlocks method is admin', () => {
@@ -27,7 +26,6 @@ describe('structural tabs — Customize (D676 ruling 1)', () => {
       'overview',
       'config',
       'detection-pipeline',
-      'bindings',
     ])
   })
 })

@@ -1509,7 +1509,6 @@
     "onlineCount": "{{count}} online",
     "offlineCount": "{{count}} offline",
     "synced": "sincronizzato",
-    "unbound": "non associato",
     "never": "mai",
     "auto": "auto",
     "copiedLower": "copiato",
@@ -3282,6 +3281,18 @@
     },
     "refusals": {
       "featureGone": "Questa funzione non c'è più."
+    },
+    "providers": {
+      "title": "Provider",
+      "loading": "Lettura dei provider…",
+      "unreadable": "Impossibile leggere i provider: {{reason}}",
+      "native": "Nativo",
+      "wrapper": "Wrapper",
+      "off": "Spento",
+      "nativeOption": "Nativo ({{addon}})",
+      "pickAria": "Provider di {{cap}}",
+      "nodeAria": "Gira sul nodo {{node}}",
+      "hint": "Quale provider serve una capability di questo dispositivo: quello nativo, o un addon wrapper."
     }
   },
   "compositionEditor": {
@@ -5033,25 +5044,6 @@
       "reSync": "Risincronizza",
       "reAlignThisDeviceS": "Riallinea tipo, ruolo, capability e unità di questo dispositivo alla sua sorgente.",
       "reSyncing": "Risincronizzazione…"
-    },
-    "bindingsTab": {
-      "failedToLoadBindings": "Impossibile caricare i binding:",
-      "noCapabilityProvidersApplicableTo": "Ancora nessun provider di capability applicabile a questo dispositivo.",
-      "nativeProvidersShowUpHere": "I provider nativi compaiono qui non appena l'addon che li gestisce li registra.",
-      "capability": "Capability",
-      "kind": "Tipo",
-      "activeProvider": "Provider attivo",
-      "node": "Nodo",
-      "native": "Nativo",
-      "wrapper": "Wrapper",
-      "noneAvailable": "nessuno disponibile",
-      "clickToDeactivateRevertTo": "Clicca per disattivare (torna al nativo)",
-      "activateWrapper": "Attiva il wrapper {{wrapperId}}",
-      "boundSummary_one": "<b>{{bound}}</b> capability su {{count}} associata — le righe contrassegnate <em>non associata</em> hanno un wrapper disponibile che puoi attivare.",
-      "boundSummary_other": "<b>{{bound}}</b> capability su {{count}} associate — le righe contrassegnate <em>non associata</em> hanno un wrapper disponibile che puoi attivare.",
-      "kindNative": "nativo",
-      "wrapped": "wrapper",
-      "linked": "collegato"
     },
     "cameraStepInspector": {
       "loadingPipeline": "Caricamento pipeline…",
@@ -12458,7 +12450,6 @@
       "config": "Impostazioni dispositivo",
       "customize": "Personalizza",
       "detectionPipeline": "Pipeline di rilevamento",
-      "bindings": "Associazioni",
       "history": "Cronologia"
     },
     "authAuditWording": {

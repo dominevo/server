@@ -41,6 +41,7 @@ const DRAFT_ORDER: readonly string[] = [
   'triggers',
   'config-remote',
   'config-fan-presets',
+  'providers',
 ]
 
 /** A composed device writes its own composition at once; what hangs off it still waits for Save. */
