@@ -37,11 +37,6 @@ export const NC_SET_TEXT_OVERRIDES_ACTION = 'nc.setTextOverrides'
 export const TEXT_LANGUAGES = SUPPORTED_LOCALES
 export type TextLanguage = (typeof TEXT_LANGUAGES)[number]
 
-export const TEXT_LANGUAGE_LABELS: Readonly<Record<TextLanguage, string>> = {
-  en: 'English',
-  it: 'Italiano',
-}
-
 /** Which layer answered a key. The rule's own template — layer 1 of the chain —
  *  is per-rule and can never appear here. */
 export type TextLayer = 'override' | 'shipped' | 'fallback'

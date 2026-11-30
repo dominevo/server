@@ -17,5 +17,7 @@
   "connection.s_polling.pollIntervalMs.label": "Poll interval (ms)",
   "connection.s_polling.invertBatteryPower.label": "Battery power is positive while discharging",
   "manifest.provider-enpal.name": "Enpal",
-  "manifest.provider-enpal.description": "Add an Enpal solar box as an integration (its own web-page channel, InfluxDB or the device page) and adopt its equipment: photovoltaic, battery, grid, house and heat pump"
+  "manifest.provider-enpal.description": "Add an Enpal solar box as an integration (its own web-page channel, InfluxDB or the device page) and adopt its equipment: photovoltaic, battery, grid, house and heat pump",
+  "catalog.name.house": "House consumption",
+  "catalog.name.heatpump": "Heat pump consumption"
 }

@@ -134,10 +134,16 @@ const HARDENING =
 
 /** How the answer's own prose must be written, per language. Separate literals
  *  rather than an interpolated language name, for the reason the digest gives:
- *  the sentence an operator reads back has to be the one the model was given. */
-const LANGUAGE_CLAUSE: Readonly<Record<NcRuleAiLanguage, string>> = {
-  en: 'Write it in English.',
-  it: 'Write it in ITALIANO (Italian).',
+ *  the sentence an operator reads back has to be the one the model was given.
+ *  Each is an instruction TO the model about the language it must answer in —
+ *  not one text translated twice — so it lives here, whole, per language. */
+function languageClause(language: NcRuleAiLanguage): string {
+  switch (language) {
+    case 'en':
+      return 'Write it in English.'
+    case 'it':
+      return 'Write it in ITALIANO (Italian).'
+  }
 }
 
 /**
@@ -244,7 +250,7 @@ export function buildRuleAiSystemPrompt(
   return [
     grouped && shape === 'detection-immediate' ? GROUPED_IMMEDIATE_CONTRACT : SHAPE_CONTRACT[shape],
     `Use at most ${String(maxWords)} words of prose. `,
-    `${LANGUAGE_CLAUSE[language]} `,
+    `${languageClause(language)} `,
     HARDENING,
   ].join('')
 }

@@ -2,12 +2,16 @@
  * The CCU's faults as `error` cap readings: the WatchDog system variables of the
  * box, and the MAINTENANCE service flags of a device. Pure mapping, no session.
  */
-import { ERROR_STATUS_COLD } from '@dominevo/types'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { ERROR_STATUS_COLD, phraseText } from '@dominevo/types'
 import type { HmSysVar, HmValue } from 'nodehomematic'
 import { describe, expect, it } from 'vitest'
 import {
   maintenanceFaultReading,
   maintenanceFaultTypes,
+  RADIO_SILENT_FAULT,
+  RADIO_UNREACHABLE_FAULT,
   watchdogFaultReading,
   watchdogFaultTypes,
   WATCHDOG_FAULTS,
@@ -151,5 +155,34 @@ describe('the declared fault catalogs', () => {
     expect(maintenanceFaultTypes().map((t) => t.code)).toEqual(
       expect.arrayContaining(['UNREACH', 'LOW_BAT', 'CONFIG_PENDING']),
     )
+  })
+})
+
+describe('fault wording through the addon catalog', () => {
+  const catalog = (lang: 'en' | 'it'): Readonly<Record<string, string>> =>
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL(`../../i18n/${lang}.json`, import.meta.url)), 'utf8'),
+    )
+  const italian = catalog('it')
+  const lookup =
+    (texts: Readonly<Record<string, string>>) =>
+    (ns: string, key: string): string | undefined =>
+      ns === 'provider-homematic' ? texts[key] : undefined
+
+  it('keeps the English on the cap label and the Italian in the catalog', () => {
+    for (const rule of [...WATCHDOG_FAULTS, RADIO_SILENT_FAULT, RADIO_UNREACHABLE_FAULT]) {
+      const key = rule.words.key.slice('provider-homematic:'.length)
+      expect(italian[key], key).toBeTruthy()
+      expect(catalog('en')[key], key).toBe(rule.words.en)
+    }
+    expect(phraseText(RADIO_SILENT_FAULT.words, lookup(italian))).toBe(
+      'Nessun evento radio ricevuto',
+    )
+  })
+
+  it('fills the flag name into the device-error phrase', () => {
+    const reading = maintenanceFaultReading(new Map([['ERROR_OVERHEAT', true]]), NOW)
+    expect(reading.label).toBe('Device error: overheat')
+    expect(italian['fault.deviceError']).toBe('Errore del dispositivo: {name}')
   })
 })

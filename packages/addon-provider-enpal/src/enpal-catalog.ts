@@ -3,6 +3,7 @@ import {
   type EnumSensorStatus,
   type MeterStatus,
   type NumericSensorStatus,
+  type Phrase,
   type PowerMeterStatus,
   type ReadingQuantity,
 } from '@dominevo/types'
@@ -77,13 +78,14 @@ export type EnpalSpec = PowerMeterSpec | BatterySpec | MeterSpec | NumericSpec |
 
 /**
  * The two meters the box both called "Consumption". English is the device
- * name (one string, like every other catalog entry); Italian is kept here
- * until device names are localised.
+ * name (one string, like every other catalog entry); the Italian is the
+ * addon catalog's entry under the phrase's key, for when device names are
+ * localised.
  */
 export const ENPAL_CONSUMPTION_NAMES = {
-  house: { en: 'House consumption', it: 'Consumo casa' },
-  heatpump: { en: 'Heat pump consumption', it: 'Consumo pompa di calore' },
-} as const
+  house: { key: 'provider-enpal:catalog.name.house', en: 'House consumption' },
+  heatpump: { key: 'provider-enpal:catalog.name.heatpump', en: 'Heat pump consumption' },
+} as const satisfies Readonly<Record<string, Phrase>>
 
 /** The name both meters were created with, before the catalogue split them. */
 export const ENPAL_LEGACY_CONSUMPTION_NAME = 'Consumption'

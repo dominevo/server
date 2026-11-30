@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Fault wording is a phrase per fault, its Italian in the addon catalog
+
 ## [0.1.4] - 2026-11-30
 
 ### Added

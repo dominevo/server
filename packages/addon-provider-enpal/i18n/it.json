@@ -17,5 +17,7 @@
   "connection.s_polling.pollIntervalMs.label": "Intervallo di polling (ms)",
   "connection.s_polling.invertBatteryPower.label": "La potenza della batteria è positiva in scarica",
   "manifest.provider-enpal.name": "Enpal",
-  "manifest.provider-enpal.description": "Aggiunge un Enpal Box solare come integrazione (la sua pagina web, InfluxDB o la pagina del dispositivo) e adotta i suoi impianti: fotovoltaico, batteria, rete, casa e pompa di calore"
+  "manifest.provider-enpal.description": "Aggiunge un Enpal Box solare come integrazione (la sua pagina web, InfluxDB o la pagina del dispositivo) e adotta i suoi impianti: fotovoltaico, batteria, rete, casa e pompa di calore",
+  "catalog.name.house": "Consumo casa",
+  "catalog.name.heatpump": "Consumo pompa di calore"
 }

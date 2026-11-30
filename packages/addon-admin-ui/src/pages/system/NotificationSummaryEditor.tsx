@@ -37,7 +37,7 @@
  */
 
 import type { NcTaxonomy } from '@dominevo/types'
-import { pickerForCondition } from '@dominevo/types'
+import { LOCALE_DESCRIPTORS, pickerForCondition } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -132,11 +132,6 @@ import { Trans, useTranslation } from 'react-i18next'
 const AI_ON_FAILURE_LABELS: Readonly<Record<SummaryAiOnFailure, string>> = {
   'deliver-without-text': 'Deliver the digest anyway, without the text',
   skip: 'Hold the whole digest — deliver nothing',
-}
-
-const AI_LANGUAGE_LABELS: Readonly<Record<SummaryAiLanguage, string>> = {
-  en: 'English',
-  it: 'Italiano',
 }
 
 export interface NotificationSummaryEditorProps {
@@ -792,7 +787,7 @@ export function NotificationSummaryEditor({
                         },
                         ...SUMMARY_AI_LANGUAGES.map((l) => ({
                           value: l,
-                          label: AI_LANGUAGE_LABELS[l],
+                          label: LOCALE_DESCRIPTORS[l].displayName,
                         })),
                       ]}
                       onChange={(e) => patch({ aiLanguage: parseAiLanguage(e.target.value) })}

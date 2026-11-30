@@ -1,4 +1,10 @@
 {
+  "clockField.lastChangedAt": "Last change",
+  "clockField.lastDetectedAt": "Last detection",
+  "clockField.lastFetchedAt": "Last update",
+  "clockField.lastPressedAt": "Last press",
+  "clockField.pressCountSinceStart": "Press count",
+  "clockField.since": "Since",
   "deviceTemplate.abs.description": "The absolute value of a number.",
   "deviceTemplate.abs.example": "{{ garage.power | abs }}",
   "deviceTemplate.ago.description": "The same duration as since, followed by “ago”.",

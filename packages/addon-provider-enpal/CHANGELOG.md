@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The addon name and description are translated; Italian included
 - Removes unused translation entries; no change in behaviour.
+- The two consumption meter names are phrases whose Italian lives in the addon catalog
 
 ## [0.1.2] - 2026-11-30
 

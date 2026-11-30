@@ -1,4 +1,10 @@
 {
+  "clockField.lastChangedAt": "Ultima variazione",
+  "clockField.lastDetectedAt": "Ultimo rilevamento",
+  "clockField.lastFetchedAt": "Ultimo aggiornamento",
+  "clockField.lastPressedAt": "Ultima pressione",
+  "clockField.pressCountSinceStart": "Conteggio pressioni",
+  "clockField.since": "Da",
   "deviceTemplate.abs.description": "Il valore assoluto di un numero.",
   "deviceTemplate.abs.example": "{{ garage.power | abs }}",
   "deviceTemplate.ago.description": "La stessa durata di since, seguita da «ago».",

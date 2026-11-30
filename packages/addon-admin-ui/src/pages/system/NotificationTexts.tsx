@@ -38,6 +38,7 @@ import {
   Select,
   useSystem,
 } from '@dominevo/ui-library'
+import { LOCALE_DESCRIPTORS } from '@dominevo/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Languages, Loader2, RotateCcw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -55,7 +56,6 @@ import {
   NC_SET_TEXT_OVERRIDES_ACTION,
   parseTextCatalog,
   pluralWarning,
-  TEXT_LANGUAGE_LABELS,
   type TextCatalog,
   type TextEntry,
   type TextLanguage,
@@ -257,7 +257,7 @@ export function NotificationTextsPage() {
 
   const languageOptions = catalog.languages.map((code) => ({
     value: code,
-    label: TEXT_LANGUAGE_LABELS[code],
+    label: LOCALE_DESCRIPTORS[code].displayName,
   }))
 
   const editDraft = (key: string, value: string): void =>

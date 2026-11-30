@@ -6,6 +6,7 @@
  * `check-catalogs` (parity and source hash). Pure — the generator and its spec
  * share it.
  */
+import { CLOCK_FIELD_LABELS } from '../../packages/addon-admin-ui/src/components/device/customize/vocabulary-field-label.ts'
 import {
   DEVICE_ROLE_NOUNS,
   DEVICE_TYPE_NOUNS,
@@ -41,6 +42,7 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
     ]),
   ),
   DEVICE_TEMPLATE_CATALOGUE_TEXT,
+  CLOCK_FIELD_LABELS,
   Object.fromEntries(
     Object.entries(EVENT_CATEGORY_CATALOG).map(([id, entry]) => [id, entry.label]),
   ),

@@ -1,6 +1,3 @@
 {
-  "packages/addon-admin-ui": 8,
-  "packages/addon-post-analysis": 1,
-  "packages/addon-provider-enpal": 2,
   "packages/types": 11
 }

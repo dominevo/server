@@ -3,20 +3,21 @@
  * A path with no vocabulary row and no clock phrase keeps the path, so an
  * unnamed leaf is still identifiable.
  */
-import { CAP_VOCABULARY_BY_NAME, vocabTextFor, type VocabEntryText } from '@dominevo/types'
+import {
+  CAP_VOCABULARY_BY_NAME,
+  vocabTextFor,
+  type Phrase,
+  type VocabEntryText,
+} from '@dominevo/types'
 
-interface L10nPair {
-  readonly en: string
-  readonly it: string
-}
-
-const CLOCK_FIELD_LABELS: Readonly<Record<string, L10nPair>> = {
-  lastChangedAt: { en: 'Last change', it: 'Ultima variazione' },
-  lastFetchedAt: { en: 'Last update', it: 'Ultimo aggiornamento' },
-  lastDetectedAt: { en: 'Last detection', it: 'Ultimo rilevamento' },
-  lastPressedAt: { en: 'Last press', it: 'Ultima pressione' },
-  pressCountSinceStart: { en: 'Press count', it: 'Conteggio pressioni' },
-  since: { en: 'Since', it: 'Da' },
+/** The clock fields every source carries, as `vocab:clockField.<field>` phrases. */
+export const CLOCK_FIELD_LABELS: Readonly<Record<string, Phrase>> = {
+  lastChangedAt: { key: 'vocab:clockField.lastChangedAt', en: 'Last change' },
+  lastFetchedAt: { key: 'vocab:clockField.lastFetchedAt', en: 'Last update' },
+  lastDetectedAt: { key: 'vocab:clockField.lastDetectedAt', en: 'Last detection' },
+  lastPressedAt: { key: 'vocab:clockField.lastPressedAt', en: 'Last press' },
+  pressCountSinceStart: { key: 'vocab:clockField.pressCountSinceStart', en: 'Press count' },
+  since: { key: 'vocab:clockField.since', en: 'Since' },
 }
 
 function pick(pair: VocabEntryText, language: string): string {

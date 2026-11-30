@@ -2,8 +2,11 @@ import {
   type DeviceErrorSeverity,
   type DeviceFault,
   type DeviceFaultType,
+  englishLookup,
   ERROR_STATUS_COLD,
   type ErrorStatus,
+  type Phrase,
+  phraseText,
 } from '@dominevo/types'
 import type { HmSysVar, HmValue } from 'nodehomematic'
 
@@ -16,33 +19,24 @@ import type { HmSysVar, HmValue } from 'nodehomematic'
  * something about the flags; "no fault" is only ever written from a value that
  * was read (D315, D393).
  *
- * The cap's `label` is a plain string the provider translates, and the server
- * has no per-operator language: the label carries the English words, and the
- * Italian beside it stays in the table for the surface that can pick one.
+ * The cap's `label` is a plain string and the server has no per-operator
+ * language: the label carries the English words. A rule's `words` is a phrase
+ * under `provider-homematic:fault.<code>`, so the Italian is the addon catalog's
+ * entry for the surface that can pick one.
  */
-
-/** The two languages of one fault, side by side so neither is forgotten. */
-function words(en: string, it: string): FaultWords {
-  return { en, it }
-}
-
-interface FaultWords {
-  readonly en: string
-  readonly it: string
-}
 
 /** One fault the mapping can raise. */
 export interface FaultRule {
   /** The code published on the cap. */
   readonly key: string
   readonly severity: DeviceErrorSeverity
-  readonly words: FaultWords
+  readonly words: Phrase
 }
 
 const SEVERITY_ORDER: Readonly<Record<DeviceErrorSeverity, number>> = { error: 0, warning: 1 }
 
 function toFault(rule: FaultRule): DeviceFault {
-  return { code: rule.key, label: rule.words.en, severity: rule.severity }
+  return { code: rule.key, label: phraseText(rule.words, englishLookup), severity: rule.severity }
 }
 
 /** Errors first, then warnings; the order inside a tier is the rule order. */
@@ -95,32 +89,35 @@ export const WATCHDOG_FAULTS: readonly FaultRule[] = [
   {
     key: 'hb-rf-eth-connection',
     severity: 'error',
-    words: words('HB-RF-ETH connection lost', 'Connessione HB-RF-ETH persa'),
+    words: {
+      key: 'provider-homematic:fault.hb-rf-eth-connection',
+      en: 'HB-RF-ETH connection lost',
+    },
   },
   {
     key: 'low-voltage',
     severity: 'error',
-    words: words('CCU supply voltage low', 'Tensione di alimentazione della CCU bassa'),
+    words: { key: 'provider-homematic:fault.low-voltage', en: 'CCU supply voltage low' },
   },
   {
     key: 'rfd-restart',
     severity: 'warning',
-    words: words('The radio service restarted', 'Il servizio radio si è riavviato'),
+    words: { key: 'provider-homematic:fault.rfd-restart', en: 'The radio service restarted' },
   },
   {
     key: 'regahss-restart',
     severity: 'warning',
-    words: words('The ReGa service restarted', 'Il servizio ReGa si è riavviato'),
+    words: { key: 'provider-homematic:fault.regahss-restart', en: 'The ReGa service restarted' },
   },
   {
     key: 'no-internet',
     severity: 'warning',
-    words: words('The CCU has no internet', 'La CCU non ha internet'),
+    words: { key: 'provider-homematic:fault.no-internet', en: 'The CCU has no internet' },
   },
   {
     key: 'unclean-shutdown',
     severity: 'warning',
-    words: words('The CCU shut down uncleanly', 'La CCU si è spenta in modo anomalo'),
+    words: { key: 'provider-homematic:fault.unclean-shutdown', en: 'The CCU shut down uncleanly' },
   },
 ]
 
@@ -182,17 +179,17 @@ export function watchdogFaultReading(
 export const RADIO_UNREACHABLE_FAULT: FaultRule = {
   key: 'radio-unreachable',
   severity: 'error',
-  words: words(
-    'Several radio devices became unreachable',
-    'Più dispositivi radio non raggiungibili',
-  ),
+  words: {
+    key: 'provider-homematic:fault.radio-unreachable',
+    en: 'Several radio devices became unreachable',
+  },
 }
 
 /** No radio device event for too long (`homematic-radio-silent.ts`). */
 export const RADIO_SILENT_FAULT: FaultRule = {
   key: 'radio-silent',
   severity: 'error',
-  words: words('No radio events received', 'Nessun evento radio ricevuto'),
+  words: { key: 'provider-homematic:fault.radio-silent', en: 'No radio events received' },
 }
 
 /** A reading for one rule: raised, fine, or unknown (`null`). */
@@ -224,27 +221,35 @@ const MAINTENANCE_FAULTS: readonly FaultRule[] = [
   {
     key: 'UNREACH',
     severity: 'error',
-    words: words('Device unreachable', 'Dispositivo non raggiungibile'),
+    words: { key: 'provider-homematic:fault.UNREACH', en: 'Device unreachable' },
   },
   {
     key: 'STICKY_UNREACH',
     severity: 'warning',
-    words: words(
-      'Device was unreachable (not acknowledged)',
-      'Dispositivo stato non raggiungibile',
-    ),
+    words: {
+      key: 'provider-homematic:fault.STICKY_UNREACH',
+      en: 'Device was unreachable (not acknowledged)',
+    },
   },
-  { key: 'LOW_BAT', severity: 'warning', words: words('Battery low', 'Batteria scarica') },
-  { key: 'LOWBAT', severity: 'warning', words: words('Battery low', 'Batteria scarica') },
+  {
+    key: 'LOW_BAT',
+    severity: 'warning',
+    words: { key: 'provider-homematic:fault.LOW_BAT', en: 'Battery low' },
+  },
+  {
+    key: 'LOWBAT',
+    severity: 'warning',
+    words: { key: 'provider-homematic:fault.LOWBAT', en: 'Battery low' },
+  },
   {
     key: 'CONFIG_PENDING',
     severity: 'warning',
-    words: words('Configuration pending', 'Configurazione in attesa'),
+    words: { key: 'provider-homematic:fault.CONFIG_PENDING', en: 'Configuration pending' },
   },
   {
     key: 'DUTY_CYCLE',
     severity: 'warning',
-    words: words('Radio duty cycle exhausted', 'Duty cycle radio esaurito'),
+    words: { key: 'provider-homematic:fault.DUTY_CYCLE', en: 'Radio duty cycle exhausted' },
   },
 ]
 
@@ -265,7 +270,11 @@ function errorFlagRule(param: string): FaultRule {
   return {
     key: param,
     severity: 'error',
-    words: words(`Device error: ${name}`, `Errore del dispositivo: ${name}`),
+    words: {
+      key: 'provider-homematic:fault.deviceError',
+      en: 'Device error: {name}',
+      params: { name },
+    },
   }
 }
 

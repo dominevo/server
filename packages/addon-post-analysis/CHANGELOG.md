@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification command label is read in the delivery language from the framework catalogs.
 - Notification action labels are read through the VocabText reader (no visible change)
 - Notification captions and class nouns read the event-kind names from the delivery language's catalog
+- The AI analyst language clause is a per-language instruction, no longer an inline en/it pair
 
 ## [0.1.5] - 2026-11-30
 
