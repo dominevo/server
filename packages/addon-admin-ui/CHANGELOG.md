@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.24] - 2026-11-30
 ### Changed
 
-- The addon name and description are translated; Italian included
 - Italian texts for the remaining admin literals (hotkey and tab labels, run trace causes, notification preview sample); byte sizes and positions use the decimal comma.
+
+## [0.1.24] - 2026-11-30
 
 ### Added
 

@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dates and times keep the browser's region (24-hour clock, day-first) when its language is the page language; decimals in sizes, rates and positions follow the page language.
+
 ## [0.1.11] - 2026-11-30
 
 ### Changed
 
 - Generated hooks include the new error.acknowledgeFault method
-- Dates and times keep the browser's region (24-hour clock, day-first) when its language is the page language; decimals in sizes, rates and positions follow the page language.
 
 ## [0.1.10] - 2026-11-30
 

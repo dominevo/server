@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The stream broker panel prints rates and sizes with the page language's decimal separator.
+
 ## [0.1.5] - 2026-11-30
 
 ### Changed
 
 - The addon name and description are translated; Italian included
-- The stream broker panel prints rates and sizes with the page language's decimal separator.
 
 ## [0.1.4] - 2026-11-30
 
