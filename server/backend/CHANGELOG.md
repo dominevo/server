@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-11-30
+
 ### Added
 
 - The hub accepts the desktop viewer's own origin for CORS and WebSocket upgrades only, never as a sign-in redirect target
@@ -15,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed the unused capabilities.setDeviceCapability, clearDeviceCapability and getDeviceCapabilities methods and the kind field of device bindings (the active provider is named by its addon id)
 - The terminal profile, stream parameter and pipeline configuration schemas are translated.
-
 
 ## [0.1.24] - 2026-11-30
 

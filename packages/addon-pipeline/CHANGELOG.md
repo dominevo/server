@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-30
+
 ### Changed
 
 - Page text bypassing the translation call is now marked as non-translatable (units, flags, dev shells); no visible change

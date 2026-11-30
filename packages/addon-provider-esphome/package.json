@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-esphome",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "ESPHome device-provider addon for Dominevo: one broker per board, spoken over the native API (Noise) with esphome-client",
   "keywords": [
     "dominevo",
@@ -62,7 +62,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.1"
+      "server": ">=0.1.25"
     }
   },
   "files": [

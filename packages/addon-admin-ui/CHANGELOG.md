@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-11-30
+
 ### Changed
 
 - Bindings tab derives native vs wrapped from the binding's provider, as device bindings no longer carry a kind

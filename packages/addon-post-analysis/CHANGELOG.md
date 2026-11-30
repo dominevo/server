@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-30
+
 ### Changed
 
 - Reads the active provider of a device binding from its addon, as bindings no longer carry a kind

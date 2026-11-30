@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-smtp-nodemailer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "SMTP email provider addon for Dominevo — wraps `nodemailer` and registers a `smtp-provider` cap collection entry. Used by notifier addons.",
   "keywords": [
     "dominevo",
@@ -59,7 +59,7 @@
       "smtp-server"
     ],
     "requires": {
-      "server": ">=0.1.1"
+      "server": ">=0.1.25"
     }
   },
   "files": [
