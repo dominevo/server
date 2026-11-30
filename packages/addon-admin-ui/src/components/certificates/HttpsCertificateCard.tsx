@@ -14,6 +14,7 @@ import {
   useLocalNetworkGetTlsStatus,
   useLocalNetworkRegenerateCertificate,
   useLocalNetworkRevertToGeneratedCertificate,
+  useLocalNetworkRotateLocalCa,
   useLocalNetworkUseStoredUploadedCertificate,
   useLocalNetworkUploadCertificate,
 } from '@dominevo/ui-library'
@@ -42,6 +43,9 @@ export function HttpsCertificateCard(): ReactNode {
   const queryClient = useQueryClient()
   const tlsQuery = useLocalNetworkGetTlsStatus(undefined, { refetchInterval: 15_000 })
   const regenerate = useLocalNetworkRegenerateCertificate({
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: [['localNetwork']] }),
+  })
+  const rotateCa = useLocalNetworkRotateLocalCa({
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: [['localNetwork']] }),
   })
   const revert = useLocalNetworkRevertToGeneratedCertificate({
@@ -217,6 +221,18 @@ export function HttpsCertificateCard(): ReactNode {
             confirmLabel={t('system.localAccess.regenerate', 'Regenerate')}
             disabled={tls?.mode === 'uploaded' || regenerate.isPending}
             action={() => regenerate.mutateAsync({})}
+          />
+          <ConfirmActionButton
+            label={t('system.localAccess.rotateCa', 'Rotate local CA')}
+            title={t('system.localAccess.rotateCaTitle', 'Rotate the local CA?')}
+            description={t(
+              'system.localAccess.rotateCaImpact',
+              'Creates a NEW root CA and issues the HTTPS certificate under it, served at once. Every browser, OS keychain or app that trusted the current CA (SHA-256 {{fingerprint}}) must trust the new one: use Download CA on this card after the rotation. Until then they will warn about this hub. Cluster nodes are not cut off, but each node HTTPS certificate must be renewed from Nodes to chain to the new CA. The old CA and its key are kept aside on the hub.',
+              { fingerprint: truncateFingerprint(tls?.caFingerprintSha256 ?? null) },
+            )}
+            confirmLabel={t('system.localAccess.rotateCa', 'Rotate local CA')}
+            disabled={tls?.mode !== 'generated' || rotateCa.isPending}
+            action={() => rotateCa.mutateAsync({})}
           />
           <Button size="sm" variant="outline" onClick={() => setUploadOpen((open) => !open)}>
             {t('system.localAccess.upload', 'Upload')}

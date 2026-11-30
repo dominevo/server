@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Certificates: Rotate local CA button with a confirmation that states the trust impact.
 - The list of languages is read from one registry instead of being repeated; no behaviour change.
 
 ## [0.1.18] - 2026-11-30

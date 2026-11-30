@@ -192,7 +192,10 @@
       "storedUpload": "Stored upload",
       "storedUploadValue": "valid to {{validTo}}, {{ca}}",
       "storedUploadWithCa": "with its CA",
-      "storedUploadNoCa": "no CA"
+      "storedUploadNoCa": "no CA",
+      "rotateCa": "Rotate local CA",
+      "rotateCaTitle": "Rotate the local CA?",
+      "rotateCaImpact": "Creates a NEW root CA and issues the HTTPS certificate under it, served at once. Every browser, OS keychain or app that trusted the current CA (SHA-256 {{fingerprint}}) must trust the new one: use Download CA on this card after the rotation. Until then they will warn about this hub. Cluster nodes are not cut off, but each node's HTTPS certificate must be renewed from Nodes to chain to the new CA. The old CA and its key are kept aside on the hub."
     },
     "logging": {
       "destinations": "Destinations",

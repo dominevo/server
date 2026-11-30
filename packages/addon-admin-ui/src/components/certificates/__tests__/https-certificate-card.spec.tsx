@@ -23,6 +23,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     AddonScopedSettingsForm: () => <div data-testid="lan-http-panel" />,
     useLocalNetworkGetTlsStatus: () => ({ data: h.tls.current, isError: false }),
     useLocalNetworkRegenerateCertificate: mutation,
+    useLocalNetworkRotateLocalCa: mutation,
     useLocalNetworkRevertToGeneratedCertificate: mutation,
     useLocalNetworkUseStoredUploadedCertificate: mutation,
     useLocalNetworkUploadCertificate: mutation,

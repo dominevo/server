@@ -192,7 +192,10 @@
       "storedUpload": "Caricamento conservato",
       "storedUploadValue": "valido fino al {{validTo}}, {{ca}}",
       "storedUploadWithCa": "con la sua CA",
-      "storedUploadNoCa": "senza CA"
+      "storedUploadNoCa": "senza CA",
+      "rotateCa": "Ruota la CA locale",
+      "rotateCaTitle": "Ruotare la CA locale?",
+      "rotateCaImpact": "Crea una NUOVA CA radice ed emette sotto di essa il certificato HTTPS, servito subito. Ogni browser, portachiavi o app che si fidava della CA attuale (SHA-256 {{fingerprint}}) deve fidarsi della nuova: usa Scarica CA in questa scheda dopo la rotazione. Fino ad allora segnaleranno questo hub. I nodi del cluster non perdono l'accesso, ma il certificato HTTPS di ogni nodo va rinnovato da Nodi per concatenarsi alla nuova CA. La vecchia CA e la sua chiave restano da parte sull'hub."
     },
     "logging": {
       "destinations": "Destinazioni",

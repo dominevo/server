@@ -111,9 +111,9 @@ export default defineFixtures({
     }),
     'auth.listOwnDeviceCredentials': DEVICES.filter((d) => d.userId === 'u-admin'),
     'localNetwork.getTlsStatus': {
-      mode: 'uploaded',
+      mode: 'generated',
       leafFingerprintSha256: HASH('hub-leaf'),
-      caFingerprintSha256: null,
+      caFingerprintSha256: HASH('hub-local-ca'),
       validTo: new Date(NOW + 80 * D).toISOString(),
       sans: ['hub.example.com'],
       caCertPem: null,
