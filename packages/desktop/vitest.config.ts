@@ -15,6 +15,8 @@ export default defineConfig({
     alias: {
       '@dominevo/hub-discovery': resolve(__dirname, '../develop/src/hub-discovery/mdns-browse.ts'),
       '@dominevo/owner-only-file': resolve(__dirname, '../types/src/util/owner-only-file.ts'),
+      '@dominevo/app-auth-callback': resolve(__dirname, '../types/src/auth/app-callback.ts'),
+      '@dominevo/viewer-bridge': resolve(__dirname, '../types/src/desktop/viewer-bridge.ts'),
     },
   },
 })

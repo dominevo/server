@@ -764,6 +764,17 @@ jobs:
         # self-hosted mac runners).
         run: npm run build -w ${{ matrix.workspace }}
 
+      - name: Bundle the viewer web export (desktop-viewer)
+        # The viewer product serves its own copy of the viewer from
+        # `dominevo-viewer://app` (planning#820). The export has NO base path —
+        # the shell serves it from the origin root — and is staged into
+        # packages/desktop/viewer-web/, which electron-builder.viewer.json packs.
+        if: matrix.target == 'desktop-viewer'
+        run: |
+          git submodule update --init --depth 1 viewer
+          (cd viewer && npm ci && npm run build:web)
+          node packages/desktop/scripts/stage-viewer-web.mjs --from viewer/dist
+
       - name: Clear stale dmg-builder cache (macOS)
         if: runner.os == 'macOS'
         run: |

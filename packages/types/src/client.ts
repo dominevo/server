@@ -161,3 +161,15 @@ export type { RemoteRoleVocabEntry, VocabLocale } from './index.js'
 export type { DeviceIconKey } from './index.js'
 export { parseAppBridgeMessage, AppBridgeMessageSchema } from './app-bridge.js'
 export type { AppBridgeMessage, AppToShellMessage, ShellToAppMessage } from './app-bridge.js'
+export {
+  DESKTOP_BRIDGE_API,
+  VIEWER_BRIDGE_GLOBAL,
+  VIEWER_BRIDGE_KEYS,
+} from './desktop/viewer-bridge.js'
+export type {
+  DesktopAuthSessionResult,
+  DesktopBrowseHubsResult,
+  DesktopHubSuggestion,
+  DesktopPrepareHubResult,
+  DesktopViewerBridge,
+} from './desktop/viewer-bridge.js'

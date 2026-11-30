@@ -1,0 +1,306 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- Electron types not resolved by eslint */
+/**
+ * The bundled viewer's window: the shell serves the viewer web export from the
+ * privileged scheme `dominevo-viewer://app` and the page talks to the hub
+ * itself — there is no hub URL to load and no per-hub partition.
+ *
+ * The shell owns four things the page cannot be trusted with:
+ *  - the scheme handler (`viewer-protocol.ts` decides what a path may read),
+ *  - certificate trust on the ONE `persist:viewer` session (a pin per HOSTNAME,
+ *    written only from the shell's own dialog),
+ *  - the bridge's IPC handlers, answered only to a page of the bundle,
+ *  - the sign-in window (`auth-session-window.ts`).
+ *
+ * Electron-bound glue; every decision it makes lives in a pure, specced module.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { VIEWER_IPC, type DesktopBrowseHubsResult } from '@dominevo/viewer-bridge'
+import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
+import { BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
+import { openAuthSessionWindow } from './auth-session-window'
+import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
+import { httpStatus } from './http-probe'
+import { prepareHub, type TrustPrompt } from './hub-prepare'
+import {
+  isViewerPageUrl,
+  resolveViewerAsset,
+  VIEWER_ENTRY_URL,
+  VIEWER_SCHEME,
+} from './viewer-protocol'
+import { renderCertTrustPage } from './viewer-connection'
+
+export const VIEWER_PARTITION = 'persist:viewer'
+
+/** Before `app` is ready: the scheme must be privileged for fetch, storage and history. */
+export function registerViewerScheme(): void {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: VIEWER_SCHEME,
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        allowServiceWorkers: true,
+        corsEnabled: true,
+        stream: true,
+      },
+    },
+  ])
+}
+
+export interface ViewerAppDeps {
+  /** Directory holding the staged web export (`viewer-web/`). */
+  readonly bundleRoot: string
+  readonly preloadPath: string
+  readonly iconPath: string
+  readonly shellVersion: string
+  readonly pinFor: (hostname: string) => string | null
+  readonly pinHost: (hostname: string, fingerprint: string) => void
+  /** Read-once: hub addresses carried over from the old viewer. */
+  readonly takeMigratedHubUrls: () => readonly string[]
+  readonly browseHubs: () => Promise<DesktopBrowseHubsResult>
+  readonly bounds: () => { width: number; height: number; x?: number; y?: number }
+  readonly onBoundsChanged: (bounds: {
+    width: number
+    height: number
+    x?: number
+    y?: number
+  }) => void
+  readonly onSession: (ses: Session) => void
+  readonly isQuitting: () => boolean
+  readonly hasTray: () => boolean
+  readonly log: (message: string) => void
+}
+
+const MIME: Readonly<Record<string, string>> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
+}
+
+function dateText(epochSeconds: number): string {
+  return new Date(epochSeconds * 1000).toISOString()
+}
+
+export class ViewerAppWindow {
+  private win: BrowserWindow | null = null
+  private readonly rejections = new CertRejectionMemory()
+  private started = false
+
+  constructor(private readonly deps: ViewerAppDeps) {}
+
+  /** Wire the session, the scheme and the bridge once; idempotent. */
+  start(): Session {
+    const ses = session.fromPartition(VIEWER_PARTITION)
+    if (this.started) return ses
+    this.started = true
+    installCertificateTrust(ses, {
+      pinnedFingerprint: (hostname) => this.deps.pinFor(hostname),
+      onDecision: (decision, hostname, result) =>
+        this.deps.log(`[viewer] certificate ${hostname}: ${decision.reason} (${result})`),
+      onRejected: (rejection) => this.rejections.record(rejection),
+    })
+    ses.protocol.handle(VIEWER_SCHEME, (request) => this.serve(request.url))
+    this.deps.onSession(ses)
+    this.registerIpc(ses)
+    return ses
+  }
+
+  show(): void {
+    this.start()
+    if (this.win !== null && !this.win.isDestroyed()) {
+      if (this.win.isMinimized()) this.win.restore()
+      this.win.show()
+      this.win.focus()
+      return
+    }
+    this.win = this.createWindow()
+  }
+
+  private serve(url: string): Promise<Response> | Response {
+    const resolved = resolveViewerAsset(this.deps.bundleRoot, url, existsSync)
+    if (resolved.kind === 'refused') {
+      this.deps.log(`[viewer] scheme refused a request: ${resolved.reason}`)
+      return new Response('refused', { status: 403 })
+    }
+    if (resolved.kind === 'not-found') return new Response('not found', { status: 404 })
+    return net.fetch(pathToFileURL(resolved.path).toString(), {
+      bypassCustomProtocolHandlers: true,
+    })
+  }
+
+  private createWindow(): BrowserWindow {
+    const bounds = this.deps.bounds()
+    const win = new BrowserWindow({
+      width: bounds.width,
+      height: bounds.height,
+      x: bounds.x,
+      y: bounds.y,
+      title: 'Dominevo',
+      backgroundColor: '#0c0a09',
+      icon: nativeImage.createFromPath(this.deps.iconPath),
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        partition: VIEWER_PARTITION,
+        preload: this.deps.preloadPath,
+      },
+    })
+    // The page may navigate inside the bundle; any other web link opens in the
+    // system browser, never in a window that carries the bridge.
+    win.webContents.on('will-navigate', (event, url) => {
+      if (isViewerPageUrl(url)) return
+      event.preventDefault()
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+      else this.deps.log('[viewer] navigation away from the bundle refused')
+    })
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    const saveBounds = (): void => {
+      if (!win.isMaximized() && !win.isMinimized()) this.deps.onBoundsChanged(win.getBounds())
+    }
+    win.on('resize', saveBounds)
+    win.on('move', saveBounds)
+    win.on('close', (event) => {
+      if (this.deps.isQuitting() || !this.deps.hasTray()) return
+      event.preventDefault()
+      win.hide()
+    })
+    win.on('closed', () => {
+      this.win = null
+    })
+    win.loadURL(VIEWER_ENTRY_URL).catch((err: unknown) => {
+      this.deps.log(
+        `[viewer] bundle failed to load: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    })
+    this.deps.log('[viewer] bundled viewer window opened')
+    return win
+  }
+
+  /** Only a page of the bundle gets an answer; anything else is refused by name. */
+  private trusted(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+    const url = event.senderFrame?.url ?? ''
+    if (isViewerPageUrl(url)) return true
+    this.deps.log('[viewer] bridge call from a page outside the bundle refused')
+    return false
+  }
+
+  private registerIpc(ses: Session): void {
+    ipcMain.on(VIEWER_IPC.shellVersion, (event) => {
+      event.returnValue = this.trusted(event) ? this.deps.shellVersion : ''
+    })
+    ipcMain.handle(VIEWER_IPC.browseHubs, async (event): Promise<DesktopBrowseHubsResult> => {
+      if (!this.trusted(event)) return { status: 'error', message: 'refused' }
+      return this.deps.browseHubs()
+    })
+    ipcMain.handle(VIEWER_IPC.migratedHubUrls, (event): readonly string[] =>
+      this.trusted(event) ? this.deps.takeMigratedHubUrls() : [],
+    )
+    ipcMain.handle(VIEWER_IPC.prepareHub, async (event, url: unknown) => {
+      if (!this.trusted(event) || typeof url !== 'string') return { status: 'invalid' as const }
+      return prepareHub(url, {
+        probe: (target) => httpStatus(target, VIEWER_PARTITION),
+        rejections: this.rejections,
+        pinFor: this.deps.pinFor,
+        pinHost: this.deps.pinHost,
+        confirmTrust: (prompt) => this.confirmTrust(prompt),
+        dropConnections: async () => {
+          await ses.closeAllConnections()
+          await ses.clearHostResolverCache()
+        },
+        log: this.deps.log,
+      })
+    })
+    ipcMain.handle(VIEWER_IPC.openAuthSession, async (event, startUrl: unknown) => {
+      if (!this.trusted(event) || typeof startUrl !== 'string') {
+        return { status: 'failed' as const, reason: 'refused' }
+      }
+      return openAuthSessionWindow(startUrl, {
+        partition: VIEWER_PARTITION,
+        parent: this.win,
+        log: this.deps.log,
+      })
+    })
+  }
+
+  /**
+   * The shell's own trust dialog: the existing trust page in a modal. Only the
+   * page's accept button (`dominevo-trust:accept`) resolves true, and only when
+   * no pin was held — a mismatch page carries no accept control at all.
+   */
+  private confirmTrust(prompt: TrustPrompt): Promise<boolean> {
+    return new Promise((resolve) => {
+      const dlg = new BrowserWindow({
+        width: 640,
+        height: 620,
+        modal: this.win !== null,
+        ...(this.win === null ? {} : { parent: this.win }),
+        title: 'Dominevo — certificate',
+        backgroundColor: '#0c0a09',
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+      })
+      dlg.setMenuBarVisibility(false)
+      let answered = false
+      const answer = (value: boolean): void => {
+        if (answered) return
+        answered = true
+        resolve(value)
+        if (!dlg.isDestroyed()) dlg.close()
+      }
+      dlg.webContents.on('will-navigate', (event, url) => {
+        event.preventDefault()
+        if (url === 'dominevo-trust:accept' && !prompt.hadPin) answer(true)
+      })
+      dlg.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      dlg.on('closed', () => answer(false))
+      const html = renderCertTrustPage({
+        hubUrl: prompt.origin,
+        hostname: prompt.rejection.hostname,
+        hadPin: prompt.hadPin,
+        presentedIssuerFingerprint: prompt.rejection.issuerFingerprint,
+        leafSubjectName: prompt.rejection.leafSubjectName,
+        leafIssuerName: prompt.rejection.leafIssuerName,
+        validFrom: dateText(prompt.rejection.validStart),
+        validTo: dateText(prompt.rejection.validExpiry),
+        verificationResult: prompt.rejection.verificationResult,
+      })
+      dlg
+        .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+        .catch((err: unknown) => {
+          this.deps.log(
+            `[viewer] trust dialog failed to load: ${err instanceof Error ? err.message : String(err)}`,
+          )
+          answer(false)
+        })
+    })
+  }
+}
+
+/** Reads a JSON file, or null — used by the shell to find the bundled manifest version. */
+export function readBundleVersion(bundleRoot: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(`${bundleRoot}/viewer-manifest.json`, 'utf8'))
+    if (typeof parsed === 'object' && parsed !== null && 'version' in parsed) {
+      const { version } = parsed
+      return typeof version === 'string' ? version : null
+    }
+    return null
+  } catch {
+    return null
+  }
+}

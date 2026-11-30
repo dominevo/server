@@ -82,8 +82,8 @@ export interface CertTrustRejection {
 }
 
 export interface CertTrustHooks {
-  /** The pin for the ACTIVE hub, read fresh on every verification. */
-  readonly pinnedFingerprint: () => string | null
+  /** The pin held for the HOSTNAME being verified, read fresh on every verification. */
+  readonly pinnedFingerprint: (hostname: string) => string | null
   /** Called for every verdict — trust decisions are never silent. */
   readonly onDecision: (
     decision: CertTrustDecision,
@@ -105,7 +105,7 @@ export function installCertificateTrust(session: Session, hooks: CertTrustHooks)
     const decision = decideCertificateTrust({
       verificationResult: request.verificationResult,
       issuerFingerprint,
-      pinnedFingerprint: hooks.pinnedFingerprint(),
+      pinnedFingerprint: hooks.pinnedFingerprint(request.hostname),
     })
     hooks.onDecision(decision, request.hostname, request.verificationResult)
     if (!decision.accept) {

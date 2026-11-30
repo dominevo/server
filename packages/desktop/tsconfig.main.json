@@ -26,6 +26,12 @@
       "@dominevo/hub-discovery": [
         "../develop/src/hub-discovery/mdns-browse.ts"
       ],
+      "@dominevo/app-auth-callback": [
+        "../types/src/auth/app-callback.ts"
+      ],
+      "@dominevo/viewer-bridge": [
+        "../types/src/desktop/viewer-bridge.ts"
+      ],
       "@dominevo/owner-only-file": [
         "../types/src/util/owner-only-file.ts"
       ]

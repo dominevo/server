@@ -92,8 +92,16 @@ import { AGENT_LOCAL_PORT, HUB_PROD_PORT, isSupervisedRole, nodeUrl } from './ro
 import type { ViewerConnectionState } from './role/viewer-connection'
 import { connectionLabel } from './role/viewer-connection'
 import { browseHubsMdns } from '@dominevo/hub-discovery'
-import { registerHubSuggestionsHandler } from './role/hub-suggestions'
+import { findHubSuggestions, registerHubSuggestionsHandler } from './role/hub-suggestions'
 import { ViewerWindowController } from './role/viewer-window'
+import { registerViewerScheme, ViewerAppWindow } from './role/viewer-app-window'
+import {
+  EMPTY_TRUSTED_HOSTS,
+  migrateViewerHubs,
+  pinForHost,
+  withHostPin,
+  type TrustedHosts,
+} from './role/trusted-hosts'
 import {
   answerAccountSelection,
   createDialogChooser,
@@ -163,6 +171,12 @@ interface AppConfig {
   runAsService: boolean
   /** Viewer role only: the hubs this client knows, and their CA pins. */
   viewerHubs: HubRecord
+  /** Bundled viewer: one root-CA pin per hostname (`trusted-hosts.ts`). */
+  viewerTrustedHosts: TrustedHosts
+  /** Bundled viewer: hub addresses carried over from `viewerHubs`, handed to the picker once. */
+  viewerMigratedHubUrls: string[]
+  /** The one-shot `viewerHubs` -> bundled viewer migration ran. */
+  viewerMigrated: boolean
 }
 
 /**
@@ -292,6 +306,10 @@ const nodeManager = new NodeProcessManager()
 
 /** Viewer role only — created lazily, never for a supervised role. */
 let viewerWindow: ViewerWindowController | null = null
+let viewerApp: ViewerAppWindow | null = null
+
+// The bundled viewer's scheme must be privileged before `app` is ready.
+registerViewerScheme()
 let viewerState: ViewerConnectionState = 'connecting'
 
 // Auto-update handle + latest known state (surfaced to the tray + node UI).
@@ -881,7 +899,74 @@ function ensureViewerWindow(): ViewerWindowController {
   return viewerWindow
 }
 
+/** The staged viewer web export, when this build carries one. */
+function viewerBundleRoot(): string {
+  return path.join(app.getAppPath(), 'viewer-web')
+}
+
+function hasViewerBundle(): boolean {
+  return fs.existsSync(path.join(viewerBundleRoot(), 'index.html'))
+}
+
+/**
+ * The bundled viewer (planning#820): the shell serves the web export itself and
+ * the page picks its hub. The pre-bundle window above stays until it is retired.
+ */
+function ensureViewerApp(): ViewerAppWindow {
+  if (viewerApp !== null) return viewerApp
+  viewerApp = new ViewerAppWindow({
+    bundleRoot: viewerBundleRoot(),
+    preloadPath: path.join(__dirname, 'preload-viewer.js'),
+    iconPath: path.join(__dirname, '..', 'assets', 'icon.png'),
+    shellVersion: app.getVersion(),
+    pinFor: (hostname) => pinForHost(store.get('viewerTrustedHosts'), hostname),
+    pinHost: (hostname, fingerprint) =>
+      store.set(
+        'viewerTrustedHosts',
+        withHostPin(store.get('viewerTrustedHosts'), hostname, fingerprint),
+      ),
+    takeMigratedHubUrls: () => {
+      const urls = store.get('viewerMigratedHubUrls')
+      store.set('viewerMigratedHubUrls', [])
+      return urls
+    },
+    browseHubs: () =>
+      findHubSuggestions({
+        browse: browseHubsMdns,
+        log: (line) => appendShellLog(shellLogPath(), line),
+      }),
+    bounds: () => store.get('windowBounds') ?? { width: 1200, height: 800 },
+    onBoundsChanged: (bounds) => store.set('windowBounds', { ...bounds }),
+    onSession: (ses) => attachAccountChooser(ses),
+    isQuitting: () => appQuitting,
+    hasTray: () => tray !== null,
+    log: (line) => appendShellLog(shellLogPath(), line),
+  })
+  return viewerApp
+}
+
+/** One-shot: carry the old viewer's hub list and pins into the bundled viewer's records. */
+function migrateLegacyViewerHubs(): void {
+  if (store.get('viewerMigrated')) return
+  const migration = migrateViewerHubs(store.get('viewerHubs'), store.get('viewerTrustedHosts'))
+  store.set('viewerTrustedHosts', migration.trusted)
+  store.set('viewerMigratedHubUrls', [...migration.origins])
+  store.set('viewerMigrated', true)
+  const line = `[viewer] migrated ${migration.origins.length} hub(s) into the bundled viewer`
+  appendShellLog(shellLogPath(), line)
+  for (const hostname of migration.conflicts) {
+    appendShellLog(
+      shellLogPath(),
+      `[viewer] migration: hubs on ${hostname} carried different pins; the active one won`,
+    )
+  }
+}
+
 function showMainWindow(): void {
+  if (currentRole() === 'viewer' && hasViewerBundle()) {
+    ensureViewerApp().show()
+    return
+  }
   if (currentRole() === 'viewer') {
     if (activeHub(store.get('viewerHubs')) === null) {
       console.warn('[viewer] no hub configured — showing setup')
@@ -1201,6 +1286,9 @@ void app.whenReady().then(async () => {
       openAtLogin: true,
       runAsService: false,
       viewerHubs: EMPTY_HUB_RECORD,
+      viewerTrustedHosts: EMPTY_TRUSTED_HOSTS,
+      viewerMigratedHubUrls: [],
+      viewerMigrated: false,
     },
   }) as TypedStore<AppConfig>
 
@@ -1223,7 +1311,9 @@ void app.whenReady().then(async () => {
   // remote origin in the meantime, which is what makes coercing that role to
   // `hub` (and re-arming the certificate switch) safe. See ADR-0402.
   const roleRetired = isRoleRetiredByProduct(PRODUCT, parseRoleSetting(store.get('role')))
-  if (!store.get('setupComplete') || roleRetired) {
+  const bundledViewer = storedRole === 'viewer' && hasViewerBundle()
+  if (bundledViewer) migrateLegacyViewerHubs()
+  if ((!store.get('setupComplete') && !bundledViewer) || roleRetired) {
     showSetupWindow()
   } else {
     // Boot call site #1. The viewer supervises nothing: it starts no child, so

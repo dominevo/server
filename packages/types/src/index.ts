@@ -3186,3 +3186,17 @@ export {
 } from './device/switch-run-limits.js'
 
 export { STALE_STAMP_CODE, StaleStampError } from './stale-stamp.js'
+export {
+  DESKTOP_BRIDGE_API,
+  VIEWER_BRIDGE_GLOBAL,
+  VIEWER_BRIDGE_KEYS,
+  VIEWER_IPC,
+} from './desktop/viewer-bridge.js'
+export type {
+  DesktopAuthSessionResult,
+  DesktopBrowseHubsResult,
+  DesktopHubSuggestion,
+  DesktopPrepareHubResult,
+  DesktopViewerBridge,
+  ViewerBridgeKey,
+} from './desktop/viewer-bridge.js'

@@ -31,6 +31,8 @@ export default defineConfig({
     main: 'src/main.ts',
     preload: 'src/preload.ts',
     'preload-ui': 'src/preload-ui.ts',
+    // The bundled viewer's bridge (window.dominevoDesktop); sandboxed, so one self-contained file.
+    'preload-viewer': 'src/preload-viewer.ts',
     // The Windows service's supervisor: a standalone file run by the BUNDLED
     // Node (outside the asar), see src/windows-service/supervisor.ts.
     'service-supervisor': 'src/windows-service/service-supervisor-main.ts',
@@ -48,6 +50,8 @@ export default defineConfig({
   noExternal: [
     /^@dominevo\/node-root/,
     /^@dominevo\/owner-only-file/,
+    /^@dominevo\/app-auth-callback/,
+    /^@dominevo\/viewer-bridge/,
     // The CLI's mDNS browse, bundled with its `multicast-dns` (pure JS) so the
     // packaged asar needs no extra node_modules entry.
     /^@dominevo\/hub-discovery/,
@@ -64,6 +68,8 @@ export default defineConfig({
     options.alias = {
       ...options.alias,
       '@dominevo/owner-only-file': resolve(__dirname, '../types/src/util/owner-only-file.ts'),
+      '@dominevo/app-auth-callback': resolve(__dirname, '../types/src/auth/app-callback.ts'),
+      '@dominevo/viewer-bridge': resolve(__dirname, '../types/src/desktop/viewer-bridge.ts'),
       '@dominevo/hub-discovery': resolve(__dirname, '../develop/src/hub-discovery/mdns-browse.ts'),
     }
   },

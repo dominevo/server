@@ -132,3 +132,4 @@ scratchpad/
 .cursor/
 server/backend/system/
 server/backend/closure-pins.json
+packages/desktop/viewer-web/

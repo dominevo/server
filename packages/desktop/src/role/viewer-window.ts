@@ -24,10 +24,11 @@
  * `viewer-connection.ts`; certificate policy in `cert-trust.ts`.
  */
 import type { Session } from 'electron'
-import { BrowserWindow, nativeImage, net, session, shell } from 'electron'
+import { BrowserWindow, nativeImage, session, shell } from 'electron'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import type { HubEntry } from './hub-pin-store'
 import { healthUrlForOrigin, partitionForHub, viewerUrlForOrigin } from './hub-pin-store'
+import { httpStatus } from './http-probe'
 import { classifyWindowOpen } from './window-open-policy'
 import type { ProbeOutcome, ViewerConnectionState } from './viewer-connection'
 import {
@@ -39,9 +40,6 @@ import {
   shouldLoadViewerUi,
   TRUST_ACCEPT_URL,
 } from './viewer-connection'
-
-/** How long a probe may take before it counts as unreachable. */
-const PROBE_TIMEOUT_MS = 5_000
 
 export interface ViewerWindowBounds {
   readonly width: number
@@ -411,51 +409,6 @@ export class ViewerWindowController {
     if (viewer.status === 503) return { kind: 'viewer-starting' }
     return { kind: 'reachable' }
   }
-}
-
-type HttpProbeResult =
-  | { readonly kind: 'status'; readonly status: number }
-  | { readonly kind: 'error'; readonly detail: string }
-
-/**
- * A HEAD-like GET through the hub's own session partition, so the request is
- * adjudicated by the same certificate policy the window uses.
- */
-function httpStatus(url: string, partition: string): Promise<HttpProbeResult> {
-  return new Promise<HttpProbeResult>((resolve) => {
-    let settled = false
-    const finish = (result: HttpProbeResult): void => {
-      if (settled) return
-      settled = true
-      resolve(result)
-    }
-    let request: Electron.ClientRequest
-    try {
-      request = net.request({ method: 'GET', url, partition })
-    } catch (err: unknown) {
-      finish({ kind: 'error', detail: errorText(err) })
-      return
-    }
-    const timer = setTimeout(() => {
-      request.abort()
-      finish({ kind: 'error', detail: `timed out after ${PROBE_TIMEOUT_MS}ms` })
-    }, PROBE_TIMEOUT_MS)
-    request.on('response', (response) => {
-      clearTimeout(timer)
-      response.on('data', () => {
-        /* drained — only the status matters */
-      })
-      response.on('end', () => {
-        /* nothing to do */
-      })
-      finish({ kind: 'status', status: response.statusCode })
-    })
-    request.on('error', (err: Error) => {
-      clearTimeout(timer)
-      finish({ kind: 'error', detail: err.message })
-    })
-    request.end()
-  })
 }
 
 function describeOutcome(outcome: ProbeOutcome): string {
