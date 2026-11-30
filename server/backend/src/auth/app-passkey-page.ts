@@ -19,6 +19,7 @@ import {
   appCancelLink,
   appErrorLine,
   appHint,
+  APP_CALLBACK_REGEX_SOURCE,
   appPageCsp,
   appParagraph,
   escapeHtml,
@@ -33,7 +34,7 @@ const PAGE_SCRIPT = `(function () {
   var msg = document.getElementById('msg');
   var S = function (k) { return document.body.getAttribute('data-s-' + k) || ''; };
   var KEYS = ['code_challenge', 'code_challenge_method', 'state', 'purpose', 'redirect', 'lang'];
-  var APP_CALLBACK = /^dominevo(\\.dev)?:\\/\\/auth-callback(\\?|$)/;
+  var APP_CALLBACK = /${APP_CALLBACK_REGEX_SOURCE}/;
   function fromB64u(s) {
     s = s.replace(/-/g, '+').replace(/_/g, '/');
     while (s.length % 4) s += '=';

@@ -16,6 +16,7 @@ import {
   appCancelLink,
   appErrorLine,
   appHint,
+  APP_CALLBACK_REGEX_SOURCE,
   appPageCsp,
   appParagraph,
   escapeHtml,
@@ -27,7 +28,7 @@ const PAGE_SCRIPT = `(function () {
   var btn = document.getElementById('go');
   var msg = document.getElementById('msg');
   var S = function (k) { return document.body.getAttribute('data-s-' + k) || ''; };
-  var APP_CALLBACK = /^dominevo(\\.dev)?:\\/\\/auth-callback(\\?|$)/;
+  var APP_CALLBACK = /${APP_CALLBACK_REGEX_SOURCE}/;
   btn.addEventListener('click', function () {
     btn.disabled = true;
     msg.textContent = '';

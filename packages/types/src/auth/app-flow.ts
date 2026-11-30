@@ -17,7 +17,7 @@
  */
 import { z } from 'zod'
 import { LocaleSchema } from '../i18n/locales.js'
-import { parseAppAuthCallback } from './app-callback.js'
+import { parseAppRedirect } from './app-callback.js'
 
 /** What the app redeems the code for. `step-up` yields a proof, never a session. */
 export const AppFlowPurposeSchema = z.enum(['new-session', 'step-up'])
@@ -104,6 +104,11 @@ export function isAppStartRefusal(value: unknown): value is AppStartRefusal {
   return typeof value === 'string' && Object.hasOwn(APP_START_REFUSAL_MESSAGES, value)
 }
 
+/** What a leg knows beyond the query: the viewer origins this hub accepts a web return at (D1114). */
+export interface AppFlowParseOptions {
+  readonly webOrigins?: readonly string[]
+}
+
 /**
  * Read the app parameters off a start query: `code_challenge`,
  * `code_challenge_method`, `state`, `purpose`, `redirect`, and the optional `lang` (an unknown value is
@@ -112,6 +117,7 @@ export function isAppStartRefusal(value: unknown): value is AppStartRefusal {
  */
 export function parseAppFlowRequest(
   query: Readonly<Record<string, string | undefined>>,
+  options: AppFlowParseOptions = {},
 ): AppFlowParse {
   const challenge = query['code_challenge']
   if (challenge === undefined || !CHALLENGE_PATTERN.test(challenge)) {
@@ -126,7 +132,9 @@ export function parseAppFlowRequest(
   if (!purpose.success) return { ok: false, reason: 'bad-purpose' }
   const redirectParam = query['redirect']
   const redirect =
-    redirectParam === undefined ? APP_FLOW_DEFAULT_REDIRECT : parseAppAuthCallback(redirectParam)
+    redirectParam === undefined
+      ? APP_FLOW_DEFAULT_REDIRECT
+      : parseAppRedirect(redirectParam, options.webOrigins)
   if (redirect === null) return { ok: false, reason: 'bad-redirect' }
   const lang = parseAppPageLang(query['lang'])
   return {

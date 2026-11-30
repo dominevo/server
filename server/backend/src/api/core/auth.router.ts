@@ -50,13 +50,10 @@ import {
   SecondFactorPreferenceSchema,
   SetSecondFactorPreferenceSchema,
 } from '../../auth/passkey-provider.js'
-import {
-  collectSecondFactors,
-  type SecondFactor,
-  SecondFactorSchema,
-} from '../../auth/second-factors.js'
+import { SecondFactorSchema } from '../../auth/second-factors.js'
 import { readSessionCookieFromHeader } from '../../auth/session-cookie.js'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
+import { createFactorsOwed } from '../../auth/second-factors-owed.js'
 import { profileLanguageOf } from '../../i18n/profile-language.js'
 import {
   createSessionMinter,
@@ -453,49 +450,8 @@ export function createAuthRouter(
     }
   }
 
-  /** The second factors a primary login still owes (`auth/second-factors.ts`). */
-  const collectSecondFactorsFor = async (
-    userId: string,
-    primary: 'password' | 'passkey',
-  ): Promise<SecondFactor[]> => {
-    const userMgmt = registry?.getSingleton('user-management')
-    return collectSecondFactors(
-      {
-        ...(userMgmt && typeof userMgmt.getTotpStatus === 'function'
-          ? { getTotpStatus: (input: { userId: string }) => userMgmt.getTotpStatus(input) }
-          : {}),
-        passkeyProvider: () => resolvePasskeyProvider(registry, moleculer),
-      },
-      userId,
-      primary,
-    )
-  }
-
-  /**
-   * The second factors THIS login owes: none when the operator listed a
-   * trusted network, the request came DIRECTLY from it (never through the
-   * tunnel or any proxy — `auth-network-policy.ts`), and the user has
-   * factors to skip. Every skip is audited.
-   */
-  const factorsOwedHere = async (
-    userId: string,
-    primary: 'password' | 'passkey',
-    req: TrpcRequest | undefined,
-  ): Promise<SecondFactor[]> => {
-    const factors = await collectSecondFactorsFor(userId, primary)
-    if (factors.length === 0) return factors
-    const address = network.clientAddress(req)
-    if (!network.isTrustedNetworkLogin(address)) return factors
-    const internal = registry === null ? null : userManagementInternal(registry)
-    if (internal === null) return factors // cannot audit it → do not skip it
-    await internal.audit.record({
-      action: 'second-factor-skipped',
-      userId,
-      ...(address.ip !== null ? { ip: address.ip } : {}),
-      detail: { method: primary, factors: factors.join(',') },
-    })
-    return []
-  }
+  /** The second factors THIS login owes (`auth/second-factors-owed.ts`). */
+  const factorsOwedHere = createFactorsOwed({ registry, moleculer, network })
 
   /**
    * The login page's methods: every enabled auth addon's `login-method`

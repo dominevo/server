@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Identity -> Certificates has a Rotate local CA button: it mints a new root named after the hub and serves a leaf under it at once; devices must trust the new CA (the old one is kept aside on the hub).
+- New hub sign-in page for apps and web viewers (password, second factor, passkey) that hands a one-time code back to the viewer.
 
 ## [0.1.20] - 2026-11-30
 

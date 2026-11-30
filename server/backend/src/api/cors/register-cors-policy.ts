@@ -25,6 +25,7 @@ import {
   corsResponseHeaders,
   hostsOfOrigins,
   judgeCorsOrigin,
+  OPAQUE_ORIGIN,
   parseConfiguredOrigins,
 } from './cors-policy.js'
 
@@ -55,6 +56,12 @@ export interface CorsPolicyDeps {
 
 export interface CorsPolicy {
   judge(headers: IncomingHttpHeaders): CorsVerdict
+  /**
+   * The viewer origins this hub lists (built-ins and the operator's extras,
+   * normalised, never the opaque `null` origin): the ONLY origins a web viewer
+   * sign-in may be returned to (D1114).
+   */
+  viewerOrigins(): readonly string[]
 }
 
 /** Distinct refused origins remembered for log de-duplication. */
@@ -114,6 +121,9 @@ export function createCorsPolicy(deps: CorsPolicyDeps): CorsPolicy {
   }
 
   return {
+    viewerOrigins() {
+      return [...currentList()].filter((origin) => origin !== OPAQUE_ORIGIN)
+    },
     judge(headers) {
       const verdict = judgeCorsOrigin(
         {

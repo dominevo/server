@@ -44,6 +44,8 @@ export interface SsoRoutesDeps {
   /** Parked "sign the app in?" confirmations - the code is minted at Continue (D858). */
   readonly confirmations: AppConfirmations
   readonly minter: SessionMinter
+  /** The viewer origins a web return may go to (D1114). */
+  readonly webOrigins?: () => readonly string[]
   readonly logger: SsoRoutesLogger
 }
 
@@ -134,6 +136,7 @@ export function registerSsoRoutes(fastify: FastifyInstance, deps: SsoRoutesDeps)
         ),
         minter: deps.minter,
         confirmations: deps.confirmations,
+        ...(deps.webOrigins !== undefined ? { webOrigins: deps.webOrigins } : {}),
         logRefusal: (error) => deps.logger.warn('SSO app finish refused', { meta: { error } }),
       })
       reply.code(302)

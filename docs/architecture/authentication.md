@@ -579,6 +579,10 @@ The hub pages of this flow (passkey, confirmation, refusals, and the OAuth2 cons
 
 Those pages speak English and Italian (D858 amendment). All prose is in `app-page-strings.ts`; `resolveAppPageLang` picks the language: the app's optional `lang` query parameter (`en` | `it`, carried through the OIDC pending state, the bridge claim `app.lang` and the confirmation entry) wins, else `Accept-Language`, else English, and neither is ever echoed. Script-written texts reach the page as `data-s-*` attributes so the script, and its CSP hash, never vary by language. A page that needs a new sentence adds a key to BOTH locales.
 
+### A web viewer on another origin signs in on the hub origin (D1114)
+
+The hosted viewer cannot run WebAuthn (the relying party is the hub domain), so it opens `/auth/app/signin` on the hub with the D858 parameters and `redirect=https://<origin>/auth/callback`. `<origin>` must be exactly one of the viewer CORS origins (`CorsPolicy.viewerOrigins()`, D707): no wildcard, no other path, no query (`parseAppRedirect` in `@dominevo/types`). The page is standalone (hashed inline script, `connect-src 'self'`, `frame-ancestors 'none'`) and offers password with a TOTP or passkey second factor (`createFactorsOwed`, the same decision as `auth.login`), passkey-first and OIDC. It mints a PKCE/state-bound single-use handoff code and navigates to `<redirect>?code=&state=` (`?error=` on a refusal). The viewer then calls `auth.redeemHandoffCode({ code, codeVerifier, state, refreshable: true })` over CORS and receives an access and a refresh token. The page serves `dominevo://auth-callback` too, which is how a native app completes a passkey second factor. Only `new-session` is served here; a step-up stays native-only. OIDC for a web redirect needs the OIDC addon to learn the viewer origins and is not wired yet.
+
 
 ## The hub's name (D861)
 

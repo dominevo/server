@@ -678,9 +678,12 @@ export {
 export {
   APP_AUTH_CALLBACK_MAX_LENGTH,
   APP_AUTH_CALLBACK_URLS,
+  APP_WEB_CALLBACK_PATH,
   canonicalizeAppCallback,
   hasUrlScheme,
   parseAppAuthCallback,
+  parseAppRedirect,
+  parseAppWebCallback,
 } from './auth/app-callback.js'
 export {
   APP_FLOW_DEFAULT_REDIRECT,
@@ -689,6 +692,7 @@ export {
   APP_REFUSED_PATH,
   APP_START_REFUSAL_MESSAGES,
   type AppFlowParse,
+  type AppFlowParseOptions,
   type AppFlowPurpose,
   AppFlowPurposeSchema,
   type AppFlowRefusal,

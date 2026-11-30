@@ -66,9 +66,11 @@ const COMPONENT_CSS = [
   `code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow-wrap:anywhere}`,
   `.field{display:flex;flex-direction:column;gap:var(--spacing-md)}`,
   `.field label{font-size:12px;line-height:16px;font-weight:500;color:var(--color-foreground-muted)}`,
-  `input[type=url],input[type=text]{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-background);color:var(--color-foreground);font:inherit}`,
-  `input[type=url]:focus-visible,input[type=text]:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}`,
+  `input[type=url],input[type=text],input[type=password]{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-background);color:var(--color-foreground);font:inherit}`,
+  `input[type=url]:focus-visible,input[type=text]:focus-visible,input[type=password]:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}`,
   `form{display:contents}`,
+  `[hidden]{display:none!important}`,
+  `a.btn{box-sizing:border-box}`,
   `.actions{display:flex;flex-direction:column;gap:var(--spacing-md)}`,
 ].join('')
 
@@ -102,6 +104,13 @@ export function appPageCsp(options: AppPageCspOptions = {}): string {
     "frame-ancestors 'none'",
   ].join('; ')
 }
+
+/**
+ * Where a page's script may navigate after a sign-in: the app's custom scheme or
+ * a web viewer's `/auth/callback` (D1114). Defence in depth - the hub already
+ * answered with an allow-listed URL; the script refuses anything else.
+ */
+export const APP_CALLBACK_REGEX_SOURCE = String.raw`^(dominevo(\.dev)?:\/\/auth-callback|https?:\/\/[^\/?#@]+\/auth\/callback)(\?|$)`
 
 /** Escapes text for an HTML text node or a double-quoted attribute. */
 export function escapeHtml(text: string): string {

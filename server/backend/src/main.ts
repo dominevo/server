@@ -143,6 +143,10 @@ import { AppConfirmations } from './auth/app-confirmations.js'
 import { registerAppConfirmRoutes } from './auth/app-confirm-routes.js'
 import { registerAppPasskeyRoutes } from './auth/app-passkey-routes.js'
 import { registerAppRefusedRoute } from './auth/app-refused-route.js'
+import { registerAppSignInRoutes } from './auth/app-signin-routes.js'
+import { listAppSsoMethods } from './auth/app-signin-sso-methods.js'
+import { createFactorsOwed } from './auth/second-factors-owed.js'
+import { PROCESS_AUTH_LIMITERS } from './api/core/auth-limits.js'
 import { resolvePasskeyProvider } from './auth/passkey-provider.js'
 import { collectSecondFactors } from './auth/second-factors.js'
 import { registerSsoRoutes } from './auth/sso-routes.js'
@@ -1193,6 +1197,7 @@ async function bootstrap() {
       browserHandoffCodes,
       confirmations: appConfirmations,
       minter: ssoMinter,
+      webOrigins: () => corsPolicy.viewerOrigins(),
       logger: app.get(LoggingService).createLogger('sso-finish'),
     })
 
@@ -1219,9 +1224,29 @@ async function bootstrap() {
       },
       minter: ssoMinter,
       confirmations: appConfirmations,
+      webOrigins: () => corsPolicy.viewerOrigins(),
       network: authNetwork,
       limiter: authRouteLimiter,
       logger: app.get(LoggingService).createLogger('app-passkey'),
+    })
+    // The hub-served sign-in for a viewer on a foreign origin (D1114): password +
+    // second factors here, passkey-first and OIDC through the legs above.
+    registerAppSignInRoutes(fastify, {
+      directory: () => capabilityRegistry.getSingleton('user-management'),
+      challenges: app.get(AuthService),
+      passkeys: () => resolvePasskeyProvider(capabilityRegistry, app.get(MoleculerService)),
+      factorsOwed: createFactorsOwed({
+        registry: capabilityRegistry,
+        moleculer: app.get(MoleculerService),
+        network: authNetwork,
+      }),
+      limiters: PROCESS_AUTH_LIMITERS,
+      handoffCodes: handoffCodeService,
+      ssoMethods: () => listAppSsoMethods(capabilityRegistry),
+      webOrigins: () => corsPolicy.viewerOrigins(),
+      network: authNetwork,
+      limiter: authRouteLimiter,
+      logger: app.get(LoggingService).createLogger('app-signin'),
     })
     registerAppRefusedRoute(fastify)
     // The last step of both app flows: "Sign in the app as <user>?" - the

@@ -30,7 +30,7 @@
 import {
   APP_FLOW_DEFAULT_REDIRECT,
   appFlowLocation,
-  parseAppAuthCallback,
+  parseAppRedirect,
   type SsoBridgeClaimsSchema,
 } from '@dominevo/types'
 import type { z } from 'zod'
@@ -71,6 +71,8 @@ export type SsoFinishAppDeps = Pick<
   readonly minter: Pick<SessionMinter, 'findUser'>
   /** Parks the person's confirmation: the code is minted only after "Continue" (D858). */
   readonly confirmations: Pick<AppConfirmations, 'create'>
+  /** The viewer origins a web return may go to (D1114); absent means native callbacks only. */
+  readonly webOrigins?: () => readonly string[]
   /** A refusal, for the server log: the code only - never the app's parameters. */
   readonly logRefusal?: (error: AppFinishError) => void
 }
@@ -109,7 +111,7 @@ export async function finishSsoApp(
   }
   // The signed redirect is checked against the allow-list again: the finish
   // never trusts a stored URL to be one it would accept.
-  const redirect = parseAppAuthCallback(app.redirect)
+  const redirect = parseAppRedirect(app.redirect, deps.webOrigins?.() ?? [])
   if (redirect === null) return refused('not-app-flow', deps, fallback, undefined)
   const deny = (error: AppFinishError) => refused(error, deps, redirect, app.state)
 

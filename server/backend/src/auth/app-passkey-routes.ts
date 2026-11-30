@@ -17,6 +17,7 @@
 import {
   APP_FLOW_REFUSAL_MESSAGES,
   appFlowLocation,
+  type AppFlowParseOptions,
   type IUserPasskeysProvider,
   parseAppFlowRequest,
 } from '@dominevo/types'
@@ -51,6 +52,8 @@ export interface AppPasskeyDeps {
   readonly minter: Pick<SessionMinter, 'findUser'>
   /** Parks the person's confirmation: the code is minted only after "Continue" (D858). */
   readonly confirmations: Pick<AppConfirmations, 'create'>
+  /** The viewer origins a web return may go to (D1114). */
+  readonly webOrigins?: () => readonly string[]
   readonly network: AuthNetworkPolicy
   readonly limiter: RateLimiter
   readonly logger: AppPasskeyLogger
@@ -72,6 +75,7 @@ function noStore(reply: FastifyReply): void {
 }
 
 export function registerAppPasskeyRoutes(fastify: FastifyInstance, deps: AppPasskeyDeps): void {
+  const flowOptions = (): AppFlowParseOptions => ({ webOrigins: deps.webOrigins?.() ?? [] })
   const limited = (bucket: string, request: unknown, reply: FastifyReply): boolean => {
     const client = clientKeyFromRequest(request, deps.network)
     if (client === null) return false
@@ -87,7 +91,7 @@ export function registerAppPasskeyRoutes(fastify: FastifyInstance, deps: AppPass
     async (request, reply) => {
       noStore(reply)
       reply.type('text/html; charset=utf-8')
-      const parsed = parseAppFlowRequest(request.query)
+      const parsed = parseAppFlowRequest(request.query, flowOptions())
       const lang = resolveAppPageLang({
         lang: parsed.ok ? parsed.request.lang : request.query['lang'],
         acceptLanguage: request.headers['accept-language'],
@@ -120,7 +124,7 @@ export function registerAppPasskeyRoutes(fastify: FastifyInstance, deps: AppPass
           Object.entries(body.data).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])),
         )
       : {}
-    const parsed = parseAppFlowRequest(query)
+    const parsed = parseAppFlowRequest(query, flowOptions())
     if (!parsed.ok)
       return reply.status(400).send({ error: APP_FLOW_REFUSAL_MESSAGES[parsed.reason] })
     const provider = deps.passkeys()
@@ -140,14 +144,17 @@ export function registerAppPasskeyRoutes(fastify: FastifyInstance, deps: AppPass
     if (limited('app-passkey-finish', request, reply)) return reply
     const body = FinishBodySchema.safeParse(request.body)
     if (!body.success) return reply.status(400).send({ error: 'Malformed sign-in request.' })
-    const parsed = parseAppFlowRequest({
-      code_challenge: body.data.code_challenge,
-      code_challenge_method: body.data.code_challenge_method,
-      state: body.data.state,
-      purpose: body.data.purpose,
-      redirect: body.data.redirect,
-      lang: body.data.lang,
-    })
+    const parsed = parseAppFlowRequest(
+      {
+        code_challenge: body.data.code_challenge,
+        code_challenge_method: body.data.code_challenge_method,
+        state: body.data.state,
+        purpose: body.data.purpose,
+        redirect: body.data.redirect,
+        lang: body.data.lang,
+      },
+      flowOptions(),
+    )
     if (!parsed.ok)
       return reply.status(400).send({ error: APP_FLOW_REFUSAL_MESSAGES[parsed.reason] })
     const app = parsed.request

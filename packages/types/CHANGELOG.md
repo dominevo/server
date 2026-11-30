@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - localNetwork.rotateLocalCa capability method (operator-triggered local root rotation).
 - The list of languages is read from one registry instead of being repeated; no behaviour change.
+- A web viewer on another origin can sign in through the hub: the app sign-in flow accepts an allow-listed https callback.
 
 ## [0.1.12] - 2026-11-30
 

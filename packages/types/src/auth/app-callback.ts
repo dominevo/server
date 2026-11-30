@@ -38,6 +38,46 @@ export function parseAppAuthCallback(raw: string | null | undefined): string | n
   return APP_AUTH_CALLBACK_URLS.includes(canonical) ? canonical : null
 }
 
+/**
+ * The ONE path a web viewer exposes for the sign-in return (D1114). A viewer
+ * running on a foreign origin (the hosted PWA, a localhost dev server) signs in
+ * through a window on the hub's own domain and is sent back to
+ * `<its origin>/auth/callback?code=…&state=…`.
+ */
+export const APP_WEB_CALLBACK_PATH = '/auth/callback'
+
+/**
+ * The canonical web callback `raw` names, or `null`. `webOrigins` is the
+ * hub's own list of viewer origins (the CORS allow-list, normalised): the URL
+ * must be EXACTLY `<one of them><APP_WEB_CALLBACK_PATH>` - no wildcard, no other
+ * path, no query, fragment or credentials, no trailing slash.
+ */
+export function parseAppWebCallback(
+  raw: string | null | undefined,
+  webOrigins: readonly string[],
+): string | null {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > APP_AUTH_CALLBACK_MAX_LENGTH)
+    return null
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  if (!webOrigins.includes(url.origin)) return null
+  const canonical = `${url.origin}${APP_WEB_CALLBACK_PATH}`
+  return raw === canonical ? canonical : null
+}
+
+/** A native callback (custom scheme) or, when `webOrigins` names its origin, a web viewer callback. */
+export function parseAppRedirect(
+  raw: string | null | undefined,
+  webOrigins: readonly string[] = [],
+): string | null {
+  return parseAppAuthCallback(raw) ?? parseAppWebCallback(raw, webOrigins)
+}
+
 /** True for a URL with a scheme (`dominevo://…`, `https://…`) — not a hub-relative path. */
 export function hasUrlScheme(url: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(url)

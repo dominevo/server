@@ -30,6 +30,10 @@ export interface AppPageScriptStrings {
   readonly passkeyUnavailable: string
   readonly passkeyCancelled: string
   readonly signInFailed: string
+  readonly invalidCredentials: string
+  readonly invalidCode: string
+  readonly tooManyAttempts: string
+  readonly passkeyFailed: string
 }
 
 export interface AppPageStrings {
@@ -54,6 +58,22 @@ export interface AppPageStrings {
     readonly heading: string
     readonly body: string
     readonly button: string
+    readonly cancel: string
+    readonly noscript: string
+  }
+  readonly signin: {
+    readonly title: string
+    readonly heading: string
+    readonly body: string
+    readonly usernameLabel: string
+    readonly passwordLabel: string
+    readonly submit: string
+    readonly passkeyButton: string
+    readonly ssoPrefix: string
+    readonly factorHeading: string
+    readonly codeLabel: string
+    readonly codeSubmit: string
+    readonly factorPasskeyButton: string
     readonly cancel: string
     readonly noscript: string
   }
@@ -99,6 +119,22 @@ const EN: AppPageStrings = {
     cancel: 'Cancel',
     noscript: 'JavaScript is required to use a passkey.',
   },
+  signin: {
+    title: 'Sign in to Dominevo',
+    heading: 'Sign in to Dominevo',
+    body: 'Sign in here to continue in the viewer you came from.',
+    usernameLabel: 'Username',
+    passwordLabel: 'Password',
+    submit: 'Sign in',
+    passkeyButton: 'Sign in with a passkey',
+    ssoPrefix: 'Continue with ',
+    factorHeading: 'Second step',
+    codeLabel: 'Authentication code',
+    codeSubmit: 'Verify',
+    factorPasskeyButton: 'Use a passkey',
+    cancel: 'Cancel',
+    noscript: 'JavaScript is required to sign in.',
+  },
   refused: {
     title: 'Sign-in request refused',
     hint: 'Close this window and try again from the app.',
@@ -120,6 +156,10 @@ const EN: AppPageStrings = {
     passkeyUnavailable: 'Passkeys are not available.',
     passkeyCancelled: 'The passkey request was cancelled.',
     signInFailed: 'Sign-in failed. Try again.',
+    invalidCredentials: 'Wrong username or password.',
+    invalidCode: 'That code is not valid.',
+    tooManyAttempts: 'Too many attempts. Wait a moment and try again.',
+    passkeyFailed: 'The passkey was not accepted.',
   },
 }
 
@@ -146,6 +186,22 @@ const IT: AppPageStrings = {
     button: 'Accedi con una passkey',
     cancel: 'Annulla',
     noscript: 'Per usare una passkey serve JavaScript.',
+  },
+  signin: {
+    title: 'Accedi a Dominevo',
+    heading: 'Accedi a Dominevo',
+    body: 'Accedi qui per continuare nel viewer da cui arrivi.',
+    usernameLabel: 'Nome utente',
+    passwordLabel: 'Parola d’accesso',
+    submit: 'Accedi',
+    passkeyButton: 'Accedi con una passkey',
+    ssoPrefix: 'Continua con ',
+    factorHeading: 'Secondo passaggio',
+    codeLabel: 'Codice di autenticazione',
+    codeSubmit: 'Verifica',
+    factorPasskeyButton: 'Usa una passkey',
+    cancel: 'Annulla',
+    noscript: 'Per accedere serve JavaScript.',
   },
   refused: {
     title: 'Richiesta di accesso rifiutata',
@@ -177,6 +233,10 @@ const IT: AppPageStrings = {
     passkeyUnavailable: 'Le passkey non sono disponibili.',
     passkeyCancelled: 'La richiesta della passkey è stata annullata.',
     signInFailed: 'Accesso non riuscito. Riprova.',
+    invalidCredentials: 'Nome utente o password errati.',
+    invalidCode: 'Il codice non è valido.',
+    tooManyAttempts: 'Troppi tentativi. Attendi un momento e riprova.',
+    passkeyFailed: 'La passkey non è stata accettata.',
   },
 }
 
