@@ -24,7 +24,6 @@ import type {
   RecordsAccess,
 } from '@dominevo/types'
 import {
-  canonicalStoredBlockTarget,
   CoreBlockSchema,
   coreBlockSourceKind,
   normalizeCoreBlockWrite,
@@ -56,6 +55,7 @@ export interface NamedCompositionInput extends CompositionBlockInput {
  *     table and takes the operator's source code with it."
  */
 import { CORE_BLOCKS_COLLECTION } from './record-kinds.js'
+import { parseStoredCoreBlock } from './stored-block.js'
 
 export { CORE_BLOCKS_COLLECTION } from './record-kinds.js'
 
@@ -180,7 +180,7 @@ export class CoreBlockStore {
       const unreadable: ComposerUnreadableBlock[] = []
       for (const row of rows) {
         const raw = row.data.block
-        const parsed = CoreBlockSchema.safeParse(canonicalStoredBlockTarget(raw))
+        const parsed = parseStoredCoreBlock(raw)
         if (!parsed.success) {
           skipped += 1
           if (mayBeComposition(raw)) {

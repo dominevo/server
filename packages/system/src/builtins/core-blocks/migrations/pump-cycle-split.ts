@@ -35,6 +35,7 @@ import {
 } from '@dominevo/types'
 import { readAllRows } from '../../../records/read-all-rows.js'
 import type { CoreBlockRowBody } from '../record-kinds.js'
+import { parseStoredCoreBlock } from '../stored-block.js'
 
 export const PUMP_CYCLE_SPLIT_ID = 'core-blocks/2026-11-02-pump-cycle-split'
 
@@ -160,7 +161,7 @@ interface Rewrite {
 }
 
 function rewriteOf(row: StoredBlockRow, ports: CoreBlocksMigrationPorts): Rewrite | null {
-  const parsed = CoreBlockSchema.safeParse(row.data.block)
+  const parsed = parseStoredCoreBlock(row.data.block)
   if (!parsed.success) return null
   const split = splitBlock(parsed.data)
   if (split === null) return null

@@ -24,6 +24,7 @@ import {
   resolveCoreBlockEntry,
 } from '@dominevo/types'
 import type { CoreBlockRowBody } from '../record-kinds.js'
+import { parseStoredCoreBlock } from '../stored-block.js'
 import type { CoreBlocksMigrationPorts, StoredBlockRow } from './pump-cycle-split.js'
 
 /** One generator change, as a list of text replacements: [before, after]. */
@@ -85,7 +86,7 @@ function rewriteOf(
   ports: CoreBlocksMigrationPorts,
   regeneration: AutomationRegeneration,
 ): Rewrite | null {
-  const parsed = CoreBlockSchema.safeParse(row.data.block)
+  const parsed = parseStoredCoreBlock(row.data.block)
   if (!parsed.success) return null
   const block = parsed.data
   const verdict = verdictOf(block, regeneration)

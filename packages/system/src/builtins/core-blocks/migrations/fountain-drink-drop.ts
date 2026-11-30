@@ -23,6 +23,7 @@ import {
   type MigrationProcedureResult,
 } from '@dominevo/types'
 import type { CoreBlockRowBody } from '../record-kinds.js'
+import { parseStoredCoreBlock } from '../stored-block.js'
 import type { CoreBlocksMigrationPorts, StoredBlockRow } from './pump-cycle-split.js'
 
 export const FOUNTAIN_DRINK_DROP_ID = 'core-blocks/2026-11-06-fountain-drink-drop'
@@ -73,7 +74,7 @@ interface Rewrite {
 }
 
 function rewriteOf(row: StoredBlockRow, ports: CoreBlocksMigrationPorts): Rewrite | null {
-  const parsed = CoreBlockSchema.safeParse(row.data.block)
+  const parsed = parseStoredCoreBlock(row.data.block)
   if (!parsed.success) return null
   const dropped = dropFromBlock(parsed.data)
   if (dropped === null) return null
