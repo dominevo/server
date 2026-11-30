@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The addon name and description are translated; Italian included
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed
 
 - The AI profile and chat settings are available in Italian.
-- The addon name and description are translated; Italian included
 
 ## [0.1.1] - 2026-11-28
 

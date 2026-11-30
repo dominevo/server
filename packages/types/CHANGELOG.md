@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
+
 ## [0.1.15] - 2026-11-30
 
 ### Added
@@ -19,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added isWrapperBinding and the collectionSource field on device binding entries
 - The pipeline runner, stream parameter, cluster step and instance-link settings carry catalog keys, with Italian
 - The cluster model steps declare catalog keys for their label and description.
-- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
 
 ## [0.1.14] - 2026-11-30
 

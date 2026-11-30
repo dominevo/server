@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The addon name and description are translated; Italian included
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed
@@ -14,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reads the active provider of a device binding from its addon, as bindings no longer carry a kind
 - The settings schemas carry catalog keys, so the forms show in Italian
 - The Home Assistant export section description is available in Italian.
-- The addon name and description are translated; Italian included
 
 ## [0.1.1] - 2026-11-28
 
