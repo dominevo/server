@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks include the new error.acknowledgeFault method
+
 ## [0.1.10] - 2026-11-30
 
 ### Changed

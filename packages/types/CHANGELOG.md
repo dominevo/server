@@ -7,27 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
-- Customize: Used by helpers for the stored records that read a device (compositionUsages, withoutUsage)
-
-### Added
-
-- Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
+- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
 
 ### Added
 
 - A device can now confirm or clear one of its faults through the new error.acknowledgeFault method; devices that cannot answer unsupported.
 - A fault type can declare itself acknowledgeable; a device fault notification offers Confirm only for those.
+- Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
+- Customize: Used by helpers for the stored records that read a device (compositionUsages, withoutUsage)
 
-### Added
-
-- A device can now confirm or clear one of its faults through the new error.acknowledgeFault method; devices that cannot answer unsupported.
-
-### Changed
-
-- A manifest row can carry a nameKey, which the hub swaps for the translated addon name
 
 ## [0.1.15] - 2026-11-30
 
