@@ -85,14 +85,18 @@ export function buildGoogleCalendarInstances(
       {
         id: 'google-calendar-pick',
         title: 'Calendar',
+        titleKey: 'google-services:instances.s_google-calendar-pick.title',
         columns: 1,
         fields: [
           {
             type: 'select',
             key: 'calendarId',
             label: 'Calendar',
+            labelKey: 'google-services:instances.s_google-calendar-pick.calendarId.label',
             options: [...(await deps.catalog(accountId))],
             description: 'The calendars of that account. Sign the account in to see them.',
+            descriptionKey:
+              'google-services:instances.s_google-calendar-pick.calendarId.description',
           },
         ],
       },

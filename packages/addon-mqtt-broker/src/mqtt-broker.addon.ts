@@ -1069,8 +1069,10 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
           {
             id: 'broker',
             title: 'Onboard broker',
+            titleKey: 'mqtt-broker:mqttBrokerAddon.brokerForm.s_broker.title',
             description:
               'A Dominevo-hosted broker on this hub. Its port was chosen when it was created.',
+            descriptionKey: 'mqtt-broker:mqttBrokerAddon.brokerForm.s_broker.description',
             columns: 1,
             fields: credentials,
           },

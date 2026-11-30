@@ -75,14 +75,19 @@ export function buildHaCalendarInstances(
       {
         id: 'ha-calendar-pick',
         title: 'Calendar',
+        titleKey: 'provider-homeassistant:haCalendarInstances.s_ha-calendar-pick.title',
         columns: 1,
         fields: [
           {
             type: 'select',
             key: 'calendarId',
             label: 'Calendar',
+            labelKey:
+              'provider-homeassistant:haCalendarInstances.s_ha-calendar-pick.calendarId.label',
             options: [...deps.catalog(accountId)],
             description: 'The calendars of that connection. It must be connected to list them.',
+            descriptionKey:
+              'provider-homeassistant:haCalendarInstances.s_ha-calendar-pick.calendarId.description',
           },
         ],
       },

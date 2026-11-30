@@ -12290,7 +12290,8 @@
       "filterZones_other": "{{count}} zone",
       "filterImportance": "importanza ≥ {{value}}",
       "filterStay": "permanenza ≥ {{value}}",
-      "filterParked": "inclusi parcheggiati"
+      "filterParked": "inclusi parcheggiati",
+      "tab_ai": "IA"
     },
     "notificationAlarm": {
       "delayMin": "{{minutes}} min",

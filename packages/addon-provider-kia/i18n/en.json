@@ -5,5 +5,10 @@
   "connection.s_credentials.pin.label": "Security PIN",
   "connection.s_cloud.title": "Cloud",
   "connection.s_cloud.region.label": "Region",
-  "connection.s_cloud.brand.label": "Brand"
+  "connection.s_cloud.brand.label": "Brand",
+  "connection.s_cloud.region.o_europe.label": "Europe",
+  "connection.s_cloud.region.o_europe-cci.label": "Europe (CCI)",
+  "connection.s_cloud.brand.o_kia.label": "Kia",
+  "connection.s_cloud.brand.o_hyundai.label": "Hyundai",
+  "connection.s_cloud.brand.o_genesis.label": "Genesis"
 }

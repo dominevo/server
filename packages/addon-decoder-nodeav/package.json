@@ -67,6 +67,7 @@
   },
   "files": [
     "dist",
+    "i18n",
     "assets",
     "README.md",
     "CHANGELOG.md"

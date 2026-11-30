@@ -1145,22 +1145,30 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
         {
           id: 'tailnet',
           title: 'Tailnet',
+          titleKey: 'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.title',
           description:
             'The pre-auth key and hostname this hub joins the tailnet with. Routing, tags, SSH and the daemon source are per-node settings.',
+          descriptionKey: 'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.description',
           fields: [
             {
               type: 'password',
               key: 'authKey',
               label: 'Pre-auth key',
+              labelKey: 'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.authKey.label',
               description:
                 'tskey-auth-* token from the Tailscale admin console. Leave empty when using the browser-redirect flow.',
+              descriptionKey:
+                'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.authKey.description',
               showToggle: true,
             },
             {
               type: 'text',
               key: 'hostname',
               label: 'Hostname',
+              labelKey: 'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.hostname.label',
               description: 'Hostname advertised in the tailnet. Empty = use the OS hostname.',
+              descriptionKey:
+                'tailscale:tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description',
             },
           ],
         },

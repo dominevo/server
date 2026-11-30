@@ -899,8 +899,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         {
           id: 'bridge',
           title: 'HomeKit bridge',
+          titleKey: 'export-hap:exportHapAddon.bridgeForm.s_bridge.title',
           description:
             'One HomeKit bridge carries every exported device that is not a camera (switches, sensors, locks, alarm panels); each camera is published as its own accessory with the same setup code.',
+          descriptionKey: 'export-hap:exportHapAddon.bridgeForm.s_bridge.description',
           fields: [
             ...(id === null
               ? []
@@ -909,8 +911,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
                     type: 'addon-action-button' as const,
                     key: '__regenerate-bridge',
                     label: 'Regenerate setup code',
+                    labelKey:
+                      'export-hap:exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.label',
                     description:
                       'Creates a new setup code and unpairs every controller from this bridge: each iPhone, iPad and Apple TV must add it again. The bridge and its exported devices stay.',
+                    descriptionKey:
+                      'export-hap:exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.description',
                     addonId: EXPORT_HAP_ADDON_ID,
                     action: 'regenerateBridge',
                     buttonLabel: 'Regenerate',
@@ -2013,8 +2019,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       key: 'interfaceName',
       perNode: true,
       label: 'Network interface',
+      labelKey: 'export-hap:exportHapAddon.interfaceNameField.interfaceName.label',
       description:
         'Optional. Restrict mDNS advertisement and HAP bind to this node\'s interface (e.g. "en0"). Leave blank to advertise on all interfaces.',
+      descriptionKey: 'export-hap:exportHapAddon.interfaceNameField.interfaceName.description',
       default: DEFAULT_CONFIG.interfaceName,
       requiresRestart: true,
       placement: { tab: 'advanced' },
@@ -2028,6 +2036,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
             {
               id: 'export-hap-node',
               title: 'HomeKit Export',
+              titleKey: 'export-hap:exportHapAddon.nodeSettings.s_export-hap-node.title',
               fields: [this.interfaceNameField()],
             },
           ],
@@ -2043,13 +2052,18 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
             {
               id: 'export-hap-defaults',
               title: 'HomeKit Export',
+              titleKey: 'export-hap:exportHapAddon.deviceDefaults.s_export-hap-defaults.title',
               fields: [
                 this.field({
                   type: 'number',
                   key: 'clipRetentionDays',
                   label: 'Keep HomeKit clips for (days)',
+                  labelKey:
+                    'export-hap:exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.label',
                   description:
                     'Dominevo keeps its own copy of every clip it sends to HomeKit Secure Video — HomeKit itself never gives one back. This is the fleet default; each camera can override it, and each can switch the copies off entirely. Clips are also capped at 200 per camera, 512 MB per camera and 4 GB overall — whichever limit is reached first wins, and the log names which one.',
+                  descriptionKey:
+                    'export-hap:exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.description',
                   default: DEFAULT_CONFIG.clipRetentionDays,
                   placement: { tab: 'advanced' },
                 }),

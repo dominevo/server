@@ -85,6 +85,7 @@
   },
   "files": [
     "dist",
+    "i18n",
     "python",
     "THIRD_PARTY_MODELS.md",
     "assets",

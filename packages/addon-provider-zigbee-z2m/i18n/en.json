@@ -1,0 +1,23 @@
+{
+  "managementSection.s_z2m-management.title": "Network management",
+  "managementSection.s_z2m-management.__permit-join.label": "Allow new devices",
+  "managementSection.s_z2m-management.__permit-join.description": "Opens the network so a device in pairing mode can join, then closes it on its own. Enter 0 to close it now.",
+  "managementSection.s_z2m-management.__rename-device.label": "Rename a device",
+  "managementSection.s_z2m-management.__rename-device.description": "Renames the device on the Zigbee2MQTT server; its Dominevo device keeps its identity.",
+  "managementSection.s_z2m-management.__remove-device.label": "Remove a device",
+  "managementSection.s_z2m-management.__remove-device.description": "Removes the device from the network. It has to be paired again to come back.",
+  "managementSection.s_z2m-management.__remove-device-force.label": "Force remove a device",
+  "managementSection.s_z2m-management.__remove-device-force.description": "For a device that no longer answers: it is dropped from the server even though the device did not confirm.",
+  "managementSection.s_z2m-management.__check-update.label": "Check a device for firmware",
+  "managementSection.s_z2m-management.__check-update.description": "Asks the server whether a firmware image is available. A battery device is only asked when it next wakes.",
+  "managementSection.s_z2m-management.__update-device.label": "Update a device firmware",
+  "managementSection.s_z2m-management.__update-device.description": "Starts the firmware update. It runs for minutes and a sleepy device may need to be woken; do not power it off meanwhile.",
+  "managementSection.s_z2m-management.__restart-bridge.label": "Restart Zigbee2MQTT",
+  "managementSection.s_z2m-management.__restart-bridge.description": "Restarts the server process. The network is unavailable for a moment.",
+  "connection.s_connection.title": "Connection",
+  "connection.s_connection.name.label": "Name",
+  "connection.s_connection.host.label": "Host",
+  "connection.s_connection.port.label": "Frontend port",
+  "connection.s_connection.tls.label": "Use TLS (wss)",
+  "connection.s_connection.token.label": "Auth token (optional)"
+}

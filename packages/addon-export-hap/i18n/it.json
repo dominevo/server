@@ -1,0 +1,12 @@
+{
+  "exportHapAddon.bridgeForm.s_bridge.title": "Bridge HomeKit",
+  "exportHapAddon.bridgeForm.s_bridge.description": "Un solo bridge HomeKit porta tutti i dispositivi esportati che non sono telecamere (interruttori, sensori, serrature, centrali d'allarme); ogni telecamera viene pubblicata come accessorio a sé con lo stesso codice di configurazione.",
+  "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.label": "Rigenera il codice di configurazione",
+  "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.description": "Crea un nuovo codice di configurazione e scollega ogni controller da questo bridge: ogni iPhone, iPad e Apple TV deve aggiungerlo di nuovo. Il bridge e i suoi dispositivi esportati restano.",
+  "exportHapAddon.interfaceNameField.interfaceName.label": "Interfaccia di rete",
+  "exportHapAddon.interfaceNameField.interfaceName.description": "Facoltativo. Limita l'annuncio mDNS e il bind HAP all'interfaccia di questo nodo (ad es. \"en0\"). Lascia vuoto per annunciare su tutte le interfacce.",
+  "exportHapAddon.nodeSettings.s_export-hap-node.title": "Esportazione HomeKit",
+  "exportHapAddon.deviceDefaults.s_export-hap-defaults.title": "Esportazione HomeKit",
+  "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.label": "Conserva le clip HomeKit per (giorni)",
+  "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.description": "Dominevo conserva una propria copia di ogni clip che invia a HomeKit Secure Video, perché HomeKit non ne restituisce mai nessuna. Questo è il valore predefinito per tutti; ogni telecamera può sovrascriverlo e ognuna può disattivare del tutto le copie. Le clip sono inoltre limitate a 200 per telecamera, 512 MB per telecamera e 4 GB in totale: vale il primo limite raggiunto, e il log indica quale."
+}

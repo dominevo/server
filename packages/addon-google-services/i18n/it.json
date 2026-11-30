@@ -13,5 +13,8 @@
   "googleBrokerSettings.s_gmail-send.fromName.label": "Nome visualizzato del mittente (facoltativo)",
   "googleFeatureSettings.s_setup-intro.title": "Broker Google",
   "googleFeatureSettings.s_setup-intro._setupSteps.label": "Configurazione",
-  "googleFeatureSettings._setupSteps.label": "Configurazione"
+  "googleFeatureSettings._setupSteps.label": "Configurazione",
+  "instances.s_google-calendar-pick.title": "Calendario",
+  "instances.s_google-calendar-pick.calendarId.label": "Calendario",
+  "instances.s_google-calendar-pick.calendarId.description": "I calendari di quell'account. Accedi con l'account per vederli."
 }

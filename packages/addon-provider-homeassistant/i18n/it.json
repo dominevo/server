@@ -23,5 +23,13 @@
   "globalSettings.s_ha-export-target.connectionId.label": "Connessione Home Assistant",
   "globalSettings.s_ha-export-target.connectionId.description": "Il broker Home Assistant a cui questa destinazione invia. Più destinazioni possono condividerne uno.",
   "globalSettings.s_ha-export-target.mediaRole.label": "Link alle immagini",
-  "globalSettings.s_ha-export-target.mediaRole.description": "Quale indirizzo usa Home Assistant per scaricare le immagini."
+  "globalSettings.s_ha-export-target.mediaRole.description": "Quale indirizzo usa Home Assistant per scaricare le immagini.",
+  "haCalendarInstances.s_ha-calendar-pick.title": "Calendario",
+  "haCalendarInstances.s_ha-calendar-pick.calendarId.label": "Calendario",
+  "haCalendarInstances.s_ha-calendar-pick.calendarId.description": "I calendari di quella connessione. Deve essere connessa per elencarli.",
+  "homeassistantTargetKind.group.label": "Gruppo di notifiche",
+  "homeassistantTargetKind.channel.label": "Canale Android",
+  "homeassistantTargetKind.sound.label": "Suono",
+  "targetForm.s_ha-export-target.mediaRole.o_internal.label": "Interno (indirizzo LAN)",
+  "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Endpoint pubblico (raggiungibile dall'esterno)"
 }

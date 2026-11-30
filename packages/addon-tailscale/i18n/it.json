@@ -46,5 +46,11 @@
   "globalSettings.s_tailscale-ingress.upstreamScheme.description": "Come Tailscale raggiunge l'hub locale. L'hub ascolta in HTTPS con un certificato autofirmato per impostazione predefinita: mantieni \"https+insecure\". Usa \"http\" SOLO se l'hub gira con tls.enabled: false (una regola \"http\" verso il listener TLS restituisce 502).",
   "globalSettings.s_tailscale-ingress.upstreamScheme.o_https_insecure.label": "HTTPS, certificato autofirmato (predefinito)",
   "globalSettings.s_tailscale-ingress.upstreamScheme.o_https.label": "HTTPS, certificato valido",
-  "globalSettings.s_tailscale-ingress.upstreamScheme.o_http.label": "HTTP (solo se TLS dell'hub è disattivato)"
+  "globalSettings.s_tailscale-ingress.upstreamScheme.o_http.label": "HTTP (solo se TLS dell'hub è disattivato)",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.title": "Tailnet",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.description": "La chiave di pre-autenticazione e il nome host con cui questo hub entra nella tailnet. Routing, tag, SSH e origine del daemon sono impostazioni per nodo.",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.label": "Chiave di pre-autenticazione",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.description": "Token tskey-auth-* dalla console di amministrazione di Tailscale. Lascia vuoto se usi il flusso con reindirizzamento dal browser.",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.label": "Nome host",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Nome host annunciato nella tailnet. Vuoto = usa il nome host del sistema operativo."
 }

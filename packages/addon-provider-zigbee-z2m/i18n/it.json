@@ -1,0 +1,23 @@
+{
+  "managementSection.s_z2m-management.title": "Gestione della rete",
+  "managementSection.s_z2m-management.__permit-join.label": "Consenti nuovi dispositivi",
+  "managementSection.s_z2m-management.__permit-join.description": "Apre la rete perché un dispositivo in modalità di associazione possa unirsi, poi la richiude da sola. Inserisci 0 per chiuderla subito.",
+  "managementSection.s_z2m-management.__rename-device.label": "Rinomina un dispositivo",
+  "managementSection.s_z2m-management.__rename-device.description": "Rinomina il dispositivo sul server Zigbee2MQTT; il suo dispositivo Dominevo mantiene la propria identità.",
+  "managementSection.s_z2m-management.__remove-device.label": "Rimuovi un dispositivo",
+  "managementSection.s_z2m-management.__remove-device.description": "Rimuove il dispositivo dalla rete. Va associato di nuovo per tornare.",
+  "managementSection.s_z2m-management.__remove-device-force.label": "Forza la rimozione di un dispositivo",
+  "managementSection.s_z2m-management.__remove-device-force.description": "Per un dispositivo che non risponde più: viene eliminato dal server anche se il dispositivo non ha confermato.",
+  "managementSection.s_z2m-management.__check-update.label": "Cerca il firmware di un dispositivo",
+  "managementSection.s_z2m-management.__check-update.description": "Chiede al server se è disponibile un'immagine firmware. Un dispositivo a batteria viene interrogato solo al suo prossimo risveglio.",
+  "managementSection.s_z2m-management.__update-device.label": "Aggiorna il firmware di un dispositivo",
+  "managementSection.s_z2m-management.__update-device.description": "Avvia l'aggiornamento del firmware. Dura diversi minuti e un dispositivo in sospensione potrebbe dover essere risvegliato; nel frattempo non spegnerlo.",
+  "managementSection.s_z2m-management.__restart-bridge.label": "Riavvia Zigbee2MQTT",
+  "managementSection.s_z2m-management.__restart-bridge.description": "Riavvia il processo del server. La rete non è disponibile per un momento.",
+  "connection.s_connection.title": "Connessione",
+  "connection.s_connection.name.label": "Nome",
+  "connection.s_connection.host.label": "Host",
+  "connection.s_connection.port.label": "Porta del frontend",
+  "connection.s_connection.tls.label": "Usa TLS (wss)",
+  "connection.s_connection.token.label": "Token di autenticazione (facoltativo)"
+}

@@ -63,6 +63,7 @@
   },
   "files": [
     "dist",
+    "i18n",
     "python",
     "assets",
     "THIRD_PARTY.md",

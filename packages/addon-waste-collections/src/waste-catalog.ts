@@ -144,19 +144,23 @@ export function serviceFormSchema(service: CatalogService): ConfigUISchema {
       {
         id: 'identity',
         title: 'Calendar',
+        titleKey: 'waste-collections:service.s_identity.title',
         columns: 2,
         fields: [
           {
             type: 'text',
             key: 'label',
             label: 'Label',
+            labelKey: 'waste-collections:service.s_identity.label.label',
             description: 'Shown under System → Calendars.',
+            descriptionKey: 'waste-collections:service.s_identity.label.description',
             default: service.label,
           },
           {
             type: 'boolean',
             key: 'enabled',
             label: 'Enabled',
+            labelKey: 'waste-collections:service.s_identity.enabled.label',
             default: true,
           },
         ],

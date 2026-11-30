@@ -114,9 +114,24 @@ export function homeassistantTargetKind(addonId: string): TargetKind {
     // Where the Companion app groups the notification (both platforms) and the
     // Android channel it rides on: a rule may set either per target (#487).
     deliveryParams: [
-      { key: 'group', label: 'Notification group', type: 'string' },
-      { key: 'channel', label: 'Android channel', type: 'string' },
-      { key: 'sound', label: 'Sound', type: 'string' },
+      {
+        key: 'group',
+        label: 'Notification group',
+        labelKey: 'provider-homeassistant:homeassistantTargetKind.group.label',
+        type: 'string',
+      },
+      {
+        key: 'channel',
+        label: 'Android channel',
+        labelKey: 'provider-homeassistant:homeassistantTargetKind.channel.label',
+        type: 'string',
+      },
+      {
+        key: 'sound',
+        label: 'Sound',
+        labelKey: 'provider-homeassistant:homeassistantTargetKind.sound.label',
+        type: 'string',
+      },
     ],
     caps: {
       // HA Companion push accepts one media URL per notification.

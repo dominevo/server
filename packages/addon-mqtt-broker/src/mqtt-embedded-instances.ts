@@ -44,15 +44,19 @@ const CLIENT_FORM: ConfigUISchema = {
     {
       id: 'mqtt-client',
       title: 'Client credentials',
+      titleKey: 'mqtt-broker:client_form.s_mqtt-client.title',
       description:
         'The instance name is the username. Paste the bcrypt hash of the password (cost factor 10, for example from `npx bcrypt-cli`).',
+      descriptionKey: 'mqtt-broker:client_form.s_mqtt-client.description',
       columns: 1,
       fields: [
         {
           type: 'text',
           key: 'passwordHash',
           label: 'bcrypt hash',
+          labelKey: 'mqtt-broker:client_form.s_mqtt-client.passwordHash.label',
           description: 'bcrypt hash of the password (cost factor 10).',
+          descriptionKey: 'mqtt-broker:client_form.s_mqtt-client.passwordHash.description',
           required: true,
         },
       ],
@@ -65,26 +69,49 @@ const ACL_FORM: ConfigUISchema = {
     {
       id: 'mqtt-acl-rule',
       title: 'Topic rule',
+      titleKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.title',
       description:
         'With zero rules the broker is open to authenticated clients. With at least one rule, every user needs a rule that matches the topic.',
+      descriptionKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.description',
       columns: 1,
       fields: [
-        { type: 'text', key: 'username', label: 'Username', required: true },
+        {
+          type: 'text',
+          key: 'username',
+          label: 'Username',
+          labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.username.label',
+          required: true,
+        },
         {
           type: 'text',
           key: 'topicPattern',
           label: 'Topic pattern',
+          labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.topicPattern.label',
           description: 'MQTT wildcards: `+` = single level, `#` = multi-level.',
+          descriptionKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.topicPattern.description',
           required: true,
         },
         {
           type: 'select',
           key: 'access',
           label: 'Access',
+          labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.access.label',
           options: [
-            { value: 'sub', label: 'Subscribe only' },
-            { value: 'pub', label: 'Publish only' },
-            { value: 'both', label: 'Subscribe + publish' },
+            {
+              value: 'sub',
+              label: 'Subscribe only',
+              labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.access.o_sub.label',
+            },
+            {
+              value: 'pub',
+              label: 'Publish only',
+              labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.access.o_pub.label',
+            },
+            {
+              value: 'both',
+              label: 'Subscribe + publish',
+              labelKey: 'mqtt-broker:acl_form.s_mqtt-acl-rule.access.o_both.label',
+            },
           ],
         },
       ],

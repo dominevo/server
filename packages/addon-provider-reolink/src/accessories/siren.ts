@@ -534,8 +534,10 @@ export class SirenAccessory extends BaseDevice<typeof sirenAccessorySchema> {
               type: 'number',
               key: 'sirenSecondsPerPlay',
               label: 'Seconds per play',
+              labelKey: 'provider-reolink:schema.s_siren.sirenSecondsPerPlay.label',
               description:
                 'How long one play of the alarm tone lasts on this camera; converts the siren duration into plays.',
+              descriptionKey: 'provider-reolink:schema.s_siren.sirenSecondsPerPlay.description',
               default: DEFAULT_SECONDS_PER_PLAY,
               min: 0.5,
               max: 60,

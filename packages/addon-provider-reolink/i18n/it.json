@@ -223,5 +223,7 @@
   "schema.s_power-source.powerSource.o_battery.label": "Alimentazione a batteria",
   "connection.s_mailbox.title": "Casella email delle telecamere",
   "connection.s_mailbox.description": "La casella a cui le telecamere singole inviano le notifiche email.",
-  "connection.s_mailbox.mailboxId.label": "Casella email delle telecamere"
+  "connection.s_mailbox.mailboxId.label": "Casella email delle telecamere",
+  "schema.s_siren.sirenSecondsPerPlay.label": "Secondi per riproduzione",
+  "schema.s_siren.sirenSecondsPerPlay.description": "Quanto dura una riproduzione del tono d'allarme su questa telecamera; converte la durata della sirena in riproduzioni."
 }

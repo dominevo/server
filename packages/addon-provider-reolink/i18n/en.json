@@ -223,5 +223,7 @@
   "schema.s_power-source.powerSource.o_battery.label": "Battery power",
   "connection.s_mailbox.title": "Camera mailbox",
   "connection.s_mailbox.description": "The mailbox the standalone cameras send their email push to.",
-  "connection.s_mailbox.mailboxId.label": "Camera mailbox"
+  "connection.s_mailbox.mailboxId.label": "Camera mailbox",
+  "schema.s_siren.sirenSecondsPerPlay.label": "Seconds per play",
+  "schema.s_siren.sirenSecondsPerPlay.description": "How long one play of the alarm tone lasts on this camera; converts the siren duration into plays."
 }

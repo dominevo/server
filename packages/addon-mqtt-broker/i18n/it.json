@@ -13,5 +13,20 @@
   "fullSettings.brokers.port.label": "Porta",
   "fullSettings.brokers.port.description": "Porta TCP del broker integrato. Lascia vuoto per assegnarne automaticamente una libera.",
   "fullSettings.brokers.allowAnonymous.label": "Consenti l'accesso anonimo",
-  "fullSettings.brokers.allowAnonymous.description": "Consente ai client di connettersi senza nome utente e password."
+  "fullSettings.brokers.allowAnonymous.description": "Consente ai client di connettersi senza nome utente e password.",
+  "client_form.s_mqtt-client.title": "Credenziali del client",
+  "client_form.s_mqtt-client.description": "Il nome dell'istanza è il nome utente. Incolla l'hash bcrypt della password (fattore di costo 10, ad esempio da `npx bcrypt-cli`).",
+  "client_form.s_mqtt-client.passwordHash.label": "Hash bcrypt",
+  "client_form.s_mqtt-client.passwordHash.description": "Hash bcrypt della password (fattore di costo 10).",
+  "acl_form.s_mqtt-acl-rule.title": "Regola sui topic",
+  "acl_form.s_mqtt-acl-rule.description": "Senza regole il broker è aperto ai client autenticati. Con almeno una regola, ogni utente ha bisogno di una regola che corrisponda al topic.",
+  "acl_form.s_mqtt-acl-rule.username.label": "Nome utente",
+  "acl_form.s_mqtt-acl-rule.topicPattern.label": "Pattern del topic",
+  "acl_form.s_mqtt-acl-rule.topicPattern.description": "Wildcard MQTT: `+` = un solo livello, `#` = più livelli.",
+  "acl_form.s_mqtt-acl-rule.access.label": "Accesso",
+  "acl_form.s_mqtt-acl-rule.access.o_sub.label": "Solo sottoscrizione",
+  "acl_form.s_mqtt-acl-rule.access.o_pub.label": "Solo pubblicazione",
+  "acl_form.s_mqtt-acl-rule.access.o_both.label": "Sottoscrizione e pubblicazione",
+  "mqttBrokerAddon.brokerForm.s_broker.title": "Broker integrato",
+  "mqttBrokerAddon.brokerForm.s_broker.description": "Un broker ospitato da Dominevo su questo hub. La sua porta è stata scelta alla creazione."
 }

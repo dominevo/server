@@ -1,0 +1,12 @@
+{
+  "modal_entry.s_credentials.title": "Credentials",
+  "modal_entry.s_credentials.tokenId.label": "Token id",
+  "modal_entry.s_credentials.tokenSecret.label": "Token secret",
+  "modal_entry.s_credentials.environment.label": "Environment",
+  "modal_entry.s_defaults.title": "Defaults",
+  "modal_entry.s_defaults.gpuType.label": "GPU",
+  "modal_entry.s_defaults.region.label": "Region",
+  "modal_entry.s_defaults.costCapUsd.label": "Cost cap (USD)",
+  "modal_entry.s_defaults.maxRuntimeHours.label": "Max runtime (hours)",
+  "modal_entry.s_defaults.failedDatasetGraceHours.label": "Failed-job dataset grace (hours)"
+}

@@ -120,6 +120,7 @@ const descriptor: TargetKind = {
     {
       key: 'threadId',
       label: 'Topic (thread id)',
+      labelKey: 'notifiers:descriptor.threadId.label',
       type: 'number',
       min: 1,
     },

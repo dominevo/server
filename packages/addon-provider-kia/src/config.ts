@@ -83,8 +83,16 @@ export function buildConnectionFormSchema(): ConfigUISchema {
             labelKey: 'provider-kia:connection.s_cloud.region.label',
             default: 'europe',
             options: [
-              { value: 'europe', label: 'Europe' },
-              { value: 'europe-cci', label: 'Europe (CCI)' },
+              {
+                value: 'europe',
+                label: 'Europe',
+                labelKey: 'provider-kia:connection.s_cloud.region.o_europe.label',
+              },
+              {
+                value: 'europe-cci',
+                label: 'Europe (CCI)',
+                labelKey: 'provider-kia:connection.s_cloud.region.o_europe-cci.label',
+              },
             ],
           },
           {
@@ -94,9 +102,21 @@ export function buildConnectionFormSchema(): ConfigUISchema {
             labelKey: 'provider-kia:connection.s_cloud.brand.label',
             default: 'kia',
             options: [
-              { value: 'kia', label: 'Kia' },
-              { value: 'hyundai', label: 'Hyundai' },
-              { value: 'genesis', label: 'Genesis' },
+              {
+                value: 'kia',
+                label: 'Kia',
+                labelKey: 'provider-kia:connection.s_cloud.brand.o_kia.label',
+              },
+              {
+                value: 'hyundai',
+                label: 'Hyundai',
+                labelKey: 'provider-kia:connection.s_cloud.brand.o_hyundai.label',
+              },
+              {
+                value: 'genesis',
+                label: 'Genesis',
+                labelKey: 'provider-kia:connection.s_cloud.brand.o_genesis.label',
+              },
             ],
           },
         ],

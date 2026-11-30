@@ -1,0 +1,7 @@
+{
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.title": "Accelerazione hardware",
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.description": "L'accelerazione hardware di decodifica che questo nodo dichiara tramite decoder.getInfo, letta dalla transcodifica in uscita e da HomeKit. \"Auto\" si affida al migliore rilevato; i backend specifici lo forzano. Le modifiche valgono per le NUOVE transcodifiche.",
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.hwaccel.label": "Backend preferito",
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.label": "Migliore rilevato",
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.description": "Il miglior backend di decodifica rilevato automaticamente su questo host. Clicca l'icona di aggiornamento per rieseguire il rilevamento."
+}

@@ -437,7 +437,14 @@ const zentikDescriptor: TargetKind = {
   configSchema: zentikConfigSchema(),
   supportsDiscovery: true,
   // The alert sound: a rule may set it per target (#487).
-  deliveryParams: [{ key: 'sound', label: 'Sound', type: 'string' }],
+  deliveryParams: [
+    {
+      key: 'sound',
+      label: 'Sound',
+      labelKey: 'notifiers:zentikDescriptor.sound.label',
+      type: 'string',
+    },
+  ],
   caps: {
     attachments: {
       mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'],

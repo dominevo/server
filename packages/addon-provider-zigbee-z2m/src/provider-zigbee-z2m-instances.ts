@@ -48,6 +48,7 @@ function managementSection(params: ActionParams): ConfigSection {
   return {
     id: 'z2m-management',
     title: 'Network management',
+    titleKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.title',
     columns: 1,
     fields: [
       {
@@ -56,8 +57,11 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__permit-join',
         label: 'Allow new devices',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__permit-join.label',
         description:
           'Opens the network so a device in pairing mode can join, then closes it on its own. Enter 0 to close it now.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__permit-join.description',
         buttonLabel: 'Allow joining…',
         action: 'permitJoin',
         variant: 'default',
@@ -75,8 +79,11 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__rename-device',
         label: 'Rename a device',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__rename-device.label',
         description:
           'Renames the device on the Zigbee2MQTT server; its Dominevo device keeps its identity.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__rename-device.description',
         buttonLabel: 'Rename…',
         action: 'renameDevice',
         variant: 'default',
@@ -94,7 +101,10 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__remove-device',
         label: 'Remove a device',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.label',
         description: 'Removes the device from the network. It has to be paired again to come back.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device.description',
         buttonLabel: 'Remove…',
         action: 'removeDevice',
         variant: 'danger',
@@ -112,8 +122,12 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: { ...params, force: true },
         key: '__remove-device-force',
         label: 'Force remove a device',
+        labelKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.label',
         description:
           'For a device that no longer answers: it is dropped from the server even though the device did not confirm.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__remove-device-force.description',
         buttonLabel: 'Force remove…',
         action: 'removeDevice',
         variant: 'danger',
@@ -131,8 +145,11 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__check-update',
         label: 'Check a device for firmware',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__check-update.label',
         description:
           'Asks the server whether a firmware image is available. A battery device is only asked when it next wakes.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__check-update.description',
         buttonLabel: 'Check…',
         action: 'checkDeviceUpdate',
         variant: 'default',
@@ -150,8 +167,11 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__update-device',
         label: 'Update a device firmware',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__update-device.label',
         description:
           'Starts the firmware update. It runs for minutes and a sleepy device may need to be woken; do not power it off meanwhile.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__update-device.description',
         buttonLabel: 'Update…',
         action: 'updateDevice',
         variant: 'danger',
@@ -169,7 +189,10 @@ function managementSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__restart-bridge',
         label: 'Restart Zigbee2MQTT',
+        labelKey: 'provider-zigbee-z2m:managementSection.s_z2m-management.__restart-bridge.label',
         description: 'Restarts the server process. The network is unavailable for a moment.',
+        descriptionKey:
+          'provider-zigbee-z2m:managementSection.s_z2m-management.__restart-bridge.description',
         buttonLabel: 'Restart now',
         action: 'restartBridge',
         variant: 'danger',
@@ -184,26 +207,40 @@ export function buildProviderZigbeeZ2mConnectionForm(id: string | null = null): 
   const connection: ConfigSection = {
     id: 'connection',
     title: 'Connection',
+    titleKey: 'provider-zigbee-z2m:connection.s_connection.title',
     columns: 1,
     fields: [
-      { type: 'text', key: 'name', label: 'Name' },
-      { type: 'text', key: 'host', label: 'Host' },
+      {
+        type: 'text',
+        key: 'name',
+        label: 'Name',
+        labelKey: 'provider-zigbee-z2m:connection.s_connection.name.label',
+      },
+      {
+        type: 'text',
+        key: 'host',
+        label: 'Host',
+        labelKey: 'provider-zigbee-z2m:connection.s_connection.host.label',
+      },
       {
         type: 'number',
         key: 'port',
         label: 'Frontend port',
+        labelKey: 'provider-zigbee-z2m:connection.s_connection.port.label',
         default: Z2M_DEFAULT_PORT,
       },
       {
         type: 'boolean',
         key: 'tls',
         label: 'Use TLS (wss)',
+        labelKey: 'provider-zigbee-z2m:connection.s_connection.tls.label',
         default: false,
       },
       {
         type: 'password',
         key: 'token',
         label: 'Auth token (optional)',
+        labelKey: 'provider-zigbee-z2m:connection.s_connection.token.label',
         showToggle: true,
       },
     ],

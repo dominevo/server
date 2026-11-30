@@ -264,14 +264,21 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
         {
           id: 'frigate-plus',
           title: 'plus catalog',
+          titleKey: 'model-studio:modelStudioAddon.clusterSettings.s_frigate-plus.title',
           description:
             'Credentials for importing your personal plus catalog models. Create an API key in your plus catalog account (https://plus.frigate.video → Settings → API keys; see docs.frigate.video/integrations/plus). The key is used only server-side against api.frigate.video and is never sent to the browser.',
+          descriptionKey:
+            'model-studio:modelStudioAddon.clusterSettings.s_frigate-plus.description',
           fields: [
             {
               type: 'password',
               key: 'plusCatalogPlusApiKey',
               label: 'plus catalog API key',
+              labelKey:
+                'model-studio:modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.label',
               description: 'Shape: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:40-hex-chars',
+              descriptionKey:
+                'model-studio:modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.description',
               showToggle: true,
             },
           ],

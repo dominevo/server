@@ -426,21 +426,29 @@ export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
         {
           id: 'smtp-relay',
           title: 'SMTP Relay',
+          titleKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.title',
           description:
             'Outbound SMTP relay used by notifications and alerts. Tested with the Test connection button.',
+          descriptionKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.description',
           columns: 2,
           fields: [
             {
               type: 'text',
               key: 'host',
               label: 'Host',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.host.label',
               description: 'SMTP host (e.g. `smtp.postmarkapp.com`).',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.host.description',
             },
             {
               type: 'number',
               key: 'port',
               label: 'Port',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.port.label',
               description: 'Common values: 25 (plain), 465 (TLS), 587 (STARTTLS).',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.port.description',
               min: RELAY_PORT_BOUNDS.min,
               max: RELAY_PORT_BOUNDS.max,
               step: 1,
@@ -449,32 +457,46 @@ export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
               type: 'boolean',
               key: 'secure',
               label: 'Use TLS on connect',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.secure.label',
               description: 'Enable for implicit TLS (port 465). Leave off for STARTTLS on 587/25.',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.secure.description',
             },
             {
               type: 'text',
               key: 'username',
               label: 'Username',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.username.label',
               description: 'Leave blank for anonymous relays.',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.username.description',
             },
             {
               type: 'password',
               key: 'password',
               label: 'Password',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.password.label',
               showToggle: true,
             },
             {
               type: 'text',
               key: 'fromAddress',
               label: 'Default From address',
+              labelKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.fromAddress.label',
               description:
                 'Used when a `sendEmail` caller omits `from`. Must be authorised by your relay.',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.fromAddress.description',
             },
             {
               type: 'text',
               key: 'fromName',
               label: 'Default From display name',
+              labelKey: 'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.fromName.label',
               description: 'Optional. Rendered as `"Name" <addr>` in the From header.',
+              descriptionKey:
+                'smtp-nodemailer:smtpNodemailerAddon.relayForm.s_smtp-relay.fromName.description',
             },
           ],
         },

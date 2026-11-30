@@ -261,16 +261,22 @@ export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
         {
           id: 'osd-manager',
           title: 'OSD Manager',
+          titleKey: 'osd-manager:osdManagerAddon.clusterSettings.s_osd-manager.title',
           description:
             'Drives the text cameras burn into their own video. Slot bindings are configured per camera; this page only sets how often bound cameras are re-rendered. A slot is written only when its text changes.',
+          descriptionKey: 'osd-manager:osdManagerAddon.clusterSettings.s_osd-manager.description',
           columns: 2,
           fields: [
             this.field({
               type: 'number',
               key: 'tickSeconds',
               label: 'Safety-net render interval (seconds)',
+              labelKey:
+                'osd-manager:osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.label',
               description:
                 'How often every bound camera is re-rendered even when nothing woke it. A slot re-renders by itself when a device its text reads changes, and a clock on the minute.',
+              descriptionKey:
+                'osd-manager:osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.description',
               min: 1,
               max: 300,
               step: 1,

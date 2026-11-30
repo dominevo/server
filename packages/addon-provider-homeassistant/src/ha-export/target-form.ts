@@ -44,10 +44,17 @@ export function buildTargetForm(): ConfigUISchema {
               'The hub address this Home Assistant fetches image links from. Public endpoint is the default, so notifications show images away from home; when none is set the internal address is used.',
             descriptionKey: `${NS}.s_ha-export-target.mediaRole.description`,
             options: [
-              { value: 'internal', label: 'Internal (LAN address)' },
+              {
+                value: 'internal',
+                label: 'Internal (LAN address)',
+                labelKey:
+                  'provider-homeassistant:targetForm.s_ha-export-target.mediaRole.o_internal.label',
+              },
               {
                 value: 'publicEndpoint',
                 label: 'Public endpoint (reachable from outside)',
+                labelKey:
+                  'provider-homeassistant:targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label',
               },
             ],
             default: 'publicEndpoint',

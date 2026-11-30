@@ -1,0 +1,10 @@
+{
+  "service.s_identity.title": "Calendar",
+  "service.s_identity.label.label": "Label",
+  "service.s_identity.label.description": "Shown under System → Calendars.",
+  "service.s_identity.enabled.label": "Enabled",
+  "waste-source-instances.s_service.title": "Calendar service",
+  "waste-source-instances.s_service.description": "Pick the country, then the service that publishes your collection calendar.",
+  "edit.s_args.title": "Calendar service",
+  "edit.s_args.description": "This source matches no service of the catalog; delete it and add it again."
+}

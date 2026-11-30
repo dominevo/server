@@ -1,0 +1,6 @@
+{
+  "modelStudioAddon.clusterSettings.s_frigate-plus.title": "plus catalog",
+  "modelStudioAddon.clusterSettings.s_frigate-plus.description": "Credenziali per importare i modelli del tuo plus catalog personale. Crea una chiave API nel tuo account plus catalog (https://plus.frigate.video → Settings → API keys; vedi docs.frigate.video/integrations/plus). La chiave è usata solo lato server verso api.frigate.video e non viene mai inviata al browser.",
+  "modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.label": "Chiave API di plus catalog",
+  "modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.description": "Formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:40 caratteri esadecimali"
+}

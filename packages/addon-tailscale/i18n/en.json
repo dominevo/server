@@ -46,5 +46,11 @@
   "globalSettings.s_tailscale-ingress.upstreamScheme.description": "How Tailscale reaches the local hub. The hub listens HTTPS with a self-signed cert by default — keep \"https+insecure\". Use \"http\" ONLY if the hub runs with tls.enabled: false (a plain \"http\" rule against the TLS listener returns 502).",
   "globalSettings.s_tailscale-ingress.upstreamScheme.o_https_insecure.label": "HTTPS, self-signed (default)",
   "globalSettings.s_tailscale-ingress.upstreamScheme.o_https.label": "HTTPS, valid cert",
-  "globalSettings.s_tailscale-ingress.upstreamScheme.o_http.label": "HTTP (only if hub TLS disabled)"
+  "globalSettings.s_tailscale-ingress.upstreamScheme.o_http.label": "HTTP (only if hub TLS disabled)",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.title": "Tailnet",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.description": "The pre-auth key and hostname this hub joins the tailnet with. Routing, tags, SSH and the daemon source are per-node settings.",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.label": "Pre-auth key",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.description": "tskey-auth-* token from the Tailscale admin console. Leave empty when using the browser-redirect flow.",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.label": "Hostname",
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Hostname advertised in the tailnet. Empty = use the OS hostname."
 }

@@ -75,6 +75,7 @@ export function buildConnectionFormSchema(): ConfigUISchema {
             type: 'info',
             key: '__shc-pairing-hint',
             label: 'Pair with the controller',
+            labelKey: 'provider-bosch:connection.s_connection.__shc-pairing-hint.label',
             content:
               'Press the button on the controller until the LED blinks. Enter the password you created in the Bosch Smart Home app, not the code printed on the controller, then register.',
           },
@@ -91,6 +92,7 @@ export function buildConnectionFormSchema(): ConfigUISchema {
             addonId: 'bosch-shc',
             key: '__shc-register',
             label: 'Client registration',
+            labelKey: 'provider-bosch:connection.s_connection.__shc-register.label',
             buttonLabel: 'Register on controller',
             action: 'registerClient',
             variant: 'primary',
@@ -117,6 +119,8 @@ export function buildConnectionFormSchema(): ConfigUISchema {
                 type: 'secret-presence',
                 key: '__shc-registered',
                 label: 'Client registration',
+                labelKey:
+                  'provider-bosch:connection.s_connection.__shc-advanced.__shc-registered.label',
                 sourceKey: 'sslCertificate',
                 yesLabel: 'Client registered: yes',
                 noLabel: 'Client registered: no',
@@ -126,6 +130,8 @@ export function buildConnectionFormSchema(): ConfigUISchema {
                 addonId: 'bosch-shc',
                 key: '__shc-reregister',
                 label: 'Register again',
+                labelKey:
+                  'provider-bosch:connection.s_connection.__shc-advanced.__shc-reregister.label',
                 buttonLabel: 'Register again',
                 action: 'registerClient',
                 paramsFromForm: {

@@ -86,7 +86,14 @@ function descriptor(): TargetKind {
     addonId: 'notifiers',
     supportsDiscovery: true,
     // The alert sound: a rule may set it per target (#487).
-    deliveryParams: [{ key: 'sound', label: 'Sound', type: 'string' }],
+    deliveryParams: [
+      {
+        key: 'sound',
+        label: 'Sound',
+        labelKey: 'notifiers:descriptor.sound.label',
+        type: 'string',
+      },
+    ],
     caps: {
       attachments: {
         mediaTypes: ['image'],

@@ -48,5 +48,9 @@
   "home-connect.s_gateway.__home-connect-guide-firefox.label": "Firefox: prima di accedere premi F12, apri Network, apri il menu a ingranaggio e attiva “Persist Logs”. Dopo il fallimento fai clic destro sull'ultima richiesta, Copy Value, Copy URL.",
   "home-connect.s_gateway.__home-connect-guide-safari.label": "Safari: attiva il menu Sviluppo (Impostazioni, Avanzate), poi Sviluppo, Mostra Web Inspector, Network, e lascia attivo “Preserve Log”. Dopo il fallimento copia l'indirizzo dell'ultima richiesta. Safari può mostrare l'indirizzo anche nel messaggio “impossibile aprire”.",
   "home-connect.s_gateway.__home-connect-guide-phone.label": "Telefono o tablet: l'indirizzo che ha fallito spesso resta nella barra degli indirizzi; tienilo premuto per copiarlo. Se non c'è, ripeti l'accesso da un computer.",
-  "home-connect.s_gateway.__home-connect-guide-paste.label": "4. Incolla l'indirizzo intero (o solo il codice dopo “code=”) nella casella che compare sotto il pulsante. L'accesso si completa da solo; il codice vale circa dieci minuti."
+  "home-connect.s_gateway.__home-connect-guide-paste.label": "4. Incolla l'indirizzo intero (o solo il codice dopo “code=”) nella casella che compare sotto il pulsante. L'accesso si completa da solo; il codice vale circa dieci minuti.",
+  "connection.s_connection.__shc-pairing-hint.label": "Associa con il controller",
+  "connection.s_connection.__shc-register.label": "Registrazione del client",
+  "connection.s_connection.__shc-advanced.__shc-registered.label": "Registrazione del client",
+  "connection.s_connection.__shc-advanced.__shc-reregister.label": "Registra di nuovo"
 }

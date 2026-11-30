@@ -122,5 +122,8 @@
   "config.s_whatsapp.apiTokenInstance.label": "API Token (apiTokenInstance)",
   "config.s_whatsapp.chatId.label": "Chat ID / phone number",
   "config.s_whatsapp.chatId.description": "Recipient in international format without \"+\", or a full WhatsApp id (…@c.us / …@g.us). Instance must be authorized in the Green API console.",
-  "config.s_whatsapp.acknowledgeToS.label": "I understand the ban risk and accept the WhatsApp Terms-of-Service violation"
+  "config.s_whatsapp.acknowledgeToS.label": "I understand the ban risk and accept the WhatsApp Terms-of-Service violation",
+  "descriptor.sound.label": "Sound",
+  "descriptor.threadId.label": "Topic (thread id)",
+  "zentikDescriptor.sound.label": "Sound"
 }

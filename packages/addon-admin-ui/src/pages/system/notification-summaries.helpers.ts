@@ -1142,7 +1142,9 @@ export const NC_SUMMARY_TABS: readonly SummaryTab[] = [
   },
   {
     key: 'ai',
-    label: 'AI',
+    get label() {
+      return i18n.t('helpers.notificationSummaries.tab_ai')
+    },
     fields: [
       'aiEnabled',
       'aiProfileId',

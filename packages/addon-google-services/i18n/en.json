@@ -13,5 +13,8 @@
   "googleBrokerSettings.s_gmail-send.fromName.label": "From display name (optional)",
   "googleFeatureSettings.s_setup-intro.title": "Google brokers",
   "googleFeatureSettings.s_setup-intro._setupSteps.label": "Setup",
-  "googleFeatureSettings._setupSteps.label": "Setup"
+  "googleFeatureSettings._setupSteps.label": "Setup",
+  "instances.s_google-calendar-pick.title": "Calendar",
+  "instances.s_google-calendar-pick.calendarId.label": "Calendar",
+  "instances.s_google-calendar-pick.calendarId.description": "The calendars of that account. Sign the account in to see them."
 }

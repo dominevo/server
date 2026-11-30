@@ -23,5 +23,13 @@
   "globalSettings.s_ha-export-target.connectionId.label": "Home Assistant connection",
   "globalSettings.s_ha-export-target.connectionId.description": "The Home Assistant broker this target pushes to. Several targets may share one.",
   "globalSettings.s_ha-export-target.mediaRole.label": "Image links",
-  "globalSettings.s_ha-export-target.mediaRole.description": "Which address Home Assistant uses to fetch images."
+  "globalSettings.s_ha-export-target.mediaRole.description": "Which address Home Assistant uses to fetch images.",
+  "haCalendarInstances.s_ha-calendar-pick.title": "Calendar",
+  "haCalendarInstances.s_ha-calendar-pick.calendarId.label": "Calendar",
+  "haCalendarInstances.s_ha-calendar-pick.calendarId.description": "The calendars of that connection. It must be connected to list them.",
+  "homeassistantTargetKind.group.label": "Notification group",
+  "homeassistantTargetKind.channel.label": "Android channel",
+  "homeassistantTargetKind.sound.label": "Sound",
+  "targetForm.s_ha-export-target.mediaRole.o_internal.label": "Internal (LAN address)",
+  "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Public endpoint (reachable from outside)"
 }

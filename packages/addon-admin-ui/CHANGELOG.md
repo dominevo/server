@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Admin app declares its own image icon in the app switcher
+- The settings schemas carry catalog keys, so the forms show in Italian
 
 ## [0.1.21] - 2026-11-30
 

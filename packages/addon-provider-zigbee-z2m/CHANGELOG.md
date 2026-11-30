@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The settings schemas carry catalog keys, so the forms show in Italian
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed

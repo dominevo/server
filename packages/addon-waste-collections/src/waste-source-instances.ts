@@ -168,7 +168,9 @@ function createFormSchema(): ConfigUISchema {
       {
         id: 'service',
         title: 'Calendar service',
+        titleKey: 'waste-collections:waste-source-instances.s_service.title',
         description: 'Pick the country, then the service that publishes your collection calendar.',
+        descriptionKey: 'waste-collections:waste-source-instances.s_service.description',
         columns: 1,
         fields: [
           {
@@ -192,7 +194,9 @@ function editFormSchema(service: CatalogService | undefined): ConfigUISchema {
         {
           id: 'args',
           title: 'Calendar service',
+          titleKey: 'waste-collections:edit.s_args.title',
           description: 'This source matches no service of the catalog; delete it and add it again.',
+          descriptionKey: 'waste-collections:edit.s_args.description',
           columns: 1,
           fields: [],
         },

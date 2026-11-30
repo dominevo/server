@@ -250,16 +250,21 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
         {
           id: 'esp-ir',
           title: 'Infrared / RF transmitters',
+          titleKey: 'provider-esphome:eSPHomeProviderAddon.deviceSettings.s_esp-ir.title',
           columns: 1,
           fields: [
             {
               type: 'tags' as const,
               key: 'irServices',
               label: 'Transmitter services',
+              labelKey:
+                'provider-esphome:eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.label',
               description:
                 'API services of this board that become transmitters. Leave unset for automatic ' +
                 '(every service whose only argument is an int[]). Write a name, or name:rf for a ' +
                 'radio transmitter. Setting the list empty removes every transmitter.',
+              descriptionKey:
+                'provider-esphome:eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description',
             },
           ],
         },

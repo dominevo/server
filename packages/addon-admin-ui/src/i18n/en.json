@@ -12268,7 +12268,8 @@
       "filterZones_other": "{{count}} zones",
       "filterImportance": "importance ≥ {{value}}",
       "filterStay": "stay ≥ {{value}}",
-      "filterParked": "incl. parked"
+      "filterParked": "incl. parked",
+      "tab_ai": "AI"
     },
     "notificationAlarm": {
       "delayMin": "{{minutes}} min",

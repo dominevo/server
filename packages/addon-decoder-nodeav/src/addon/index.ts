@@ -55,14 +55,17 @@ export default class DecoderNodeAvAddon
         {
           id: 'hwaccel',
           title: 'Hardware acceleration',
+          titleKey: 'decoder-nodeav:decoderNodeAvAddon.nodeSettings.s_hwaccel.title',
           tab: 'decoder',
           description:
             'Decode hwaccel this node reports through decoder.getInfo — read by the egress transcode and HomeKit. "Auto" defers to the probed best; concrete backends force it. Changes apply to NEW transcodes.',
+          descriptionKey: 'decoder-nodeav:decoderNodeAvAddon.nodeSettings.s_hwaccel.description',
           fields: [
             this.field({
               type: 'select',
               key: 'hwaccel',
               label: 'Preferred backend',
+              labelKey: 'decoder-nodeav:decoderNodeAvAddon.nodeSettings.s_hwaccel.hwaccel.label',
               options: [...HWACCEL_OPTIONS],
               default: 'auto',
               immediate: true,
@@ -74,8 +77,12 @@ export default class DecoderNodeAvAddon
               type: 'text',
               key: 'probedBestHwaccel',
               label: 'Probed best',
+              labelKey:
+                'decoder-nodeav:decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.label',
               description:
                 'Auto-detected best decoder backend on this host. Click the refresh icon to re-run the probe.',
+              descriptionKey:
+                'decoder-nodeav:decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.description',
               readonlyField: true,
               default: '',
               perNode: true,

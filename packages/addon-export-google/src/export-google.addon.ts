@@ -329,6 +329,7 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
               type: 'info' as const,
               key: '__google-setup-banner',
               label: 'Setup overview',
+              labelKey: 'export-google:exportGoogleAddon.homeForm.__google-setup-banner.label',
               variant: 'info' as const,
               content: [
                 'This hub must be reachable from the public internet over HTTPS (Cloudflare Tunnel, Tailscale Funnel, …) — Google calls the fulfillment URL from its own cloud.',
