@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings forms and cards (System Settings, Nodes, Retention, Certificates) use the available window width instead of a narrow left column
+
 ## [0.1.17] - 2026-11-30
 
 ### Changed
 
 - The admin sidebar is wider on large screens (a step at 1280 px and another at 1536 px); the collapsed bar and the phone drawer are unchanged.
-- Settings forms and cards (System Settings, Nodes, Retention, Certificates) use the available window width instead of a narrow left column
 
 ### Fixed
 
