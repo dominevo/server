@@ -543,6 +543,8 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
       key: 'value',
       header: t('customize.table.col.value'),
       notSortableReason: t('customize.table.col.value'),
+      // A long value (a note, a list of sources) wraps inside its column; the actions column stays in view.
+      nowrap: false,
       render: (line) => {
         if (isLinkedActionLine(line)) return <LinkedActionValue line={line} />
         if (isLinkedCameraLine(line)) return <LinkedCameraValue line={line} />
@@ -810,7 +812,8 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
               line.kind === 'actionSection' ||
               line.kind === 'cameraSection' ||
               line.kind === 'deviceSection' ||
-              line.kind === 'triggerSection'
+              line.kind === 'triggerSection' ||
+              line.kind === 'usedBySection'
                 ? 'bg-surface-hover'
                 : undefined
             }

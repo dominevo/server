@@ -59,7 +59,7 @@ export function CapLinkValueCell(props: CapLinkCellProps): ReactNode {
       {facts.state === 'disabled' && (
         <Badge variant="neutral">{t('customize.table.capLink.off')}</Badge>
       )}
-      <span className="text-[11px] text-foreground-muted">
+      <span className="text-[11px] text-foreground-muted max-sm:max-w-[9rem] max-sm:whitespace-normal">
         {props.offered.link.mode === 'reference'
           ? t('customize.table.capLink.referenceHint')
           : t('customize.table.capLink.projectHint')}
