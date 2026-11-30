@@ -3231,3 +3231,11 @@ export type {
   PieceGap,
   PiecePresent,
 } from './capabilities/customize-kinds.js'
+export {
+  compositionUsages,
+  withoutUsage,
+  type CompositionUsage,
+  type CompositionUsageKind,
+  type UsageEntry,
+  type UsageSection,
+} from './composition/used-by.js'

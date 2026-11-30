@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
+- Customize: Used by helpers for the stored records that read a device (compositionUsages, withoutUsage)
+
+### Added
+
+- Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
 
 ### Added
 
