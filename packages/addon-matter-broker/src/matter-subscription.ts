@@ -7,6 +7,7 @@
 
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { describeErrorChain } from './matter-error-chain.js'
+import { toTransportSafe } from './matter-safe-value.js'
 import type { MatterAttributeReport, MatterEventReport } from './matter-controller.js'
 
 /** First wait before our own re-establishment of an offline node's subscription. */
@@ -19,8 +20,12 @@ export const SUBSCRIPTION_BOOT_STAGGER_MS = 750
 export const SUBSCRIPTION_CLOSE_TIMEOUT_MS = 5_000
 /** Every Nth retry of an unreachable node logs a summary at info. */
 export const SUBSCRIPTION_SUMMARY_EVERY = 10
-/** Cap so a sleepy Thread node cannot be hammered. */
-export const SUBSCRIPTION_BACKOFF_MAX_MS = 60_000
+/**
+ * Cap of the exponential backoff (15 s, 30 s, 60 s, ... one hour). A battery lock that
+ * ignores us is not helped by a dial every minute: every attempt costs it a CASE session,
+ * and a lock that served too many of them goes deaf for an hour (planning#793).
+ */
+export const SUBSCRIPTION_BACKOFF_MAX_MS = 3_600_000
 
 export type SubscriptionPhase =
   | 'subscribed'
@@ -77,6 +82,10 @@ export interface MatterSubscriptionSupervisorOptions {
   readonly bootStaggerMs?: number
   /** Bound on one subscription close at shutdown. */
   readonly closeTimeoutMs?: number
+  /** First retry delay (default {@link SUBSCRIPTION_BACKOFF_INITIAL_MS}). */
+  readonly backoffInitialMs?: number
+  /** Retry delay ceiling (default {@link SUBSCRIPTION_BACKOFF_MAX_MS}). */
+  readonly backoffMaxMs?: number
 }
 
 interface Slot {
@@ -113,13 +122,17 @@ export class MatterSubscriptionSupervisor {
   #stopped = false
   readonly #bootStaggerMs: number
   readonly #closeTimeoutMs: number
+  readonly #backoffInitialMs: number
+  readonly #backoffMaxMs: number
   /** Peers whose boot attempt is scheduled or running: never two (single flight). */
   readonly #booting: Set<string> = new Set()
   /** The peers of the latest `sync`: a staggered boot dials only a peer still in it. */
   #wanted: ReadonlySet<string> = new Set()
   /** A boot waiting out its stagger: the timer and the resolver that releases the wait. */
-  readonly #bootWaits: Set<{ timer: ReturnType<typeof setTimeout>; release: () => void }> =
-    new Set()
+  readonly #bootWaits: Set<{
+    timer: ReturnType<typeof setTimeout>
+    release: () => void
+  }> = new Set()
 
   constructor(options: MatterSubscriptionSupervisorOptions) {
     this.#brokerId = options.brokerId
@@ -130,6 +143,8 @@ export class MatterSubscriptionSupervisor {
     this.#onPresence = options.onPresence ?? (() => undefined)
     this.#bootStaggerMs = options.bootStaggerMs ?? 0
     this.#closeTimeoutMs = options.closeTimeoutMs ?? SUBSCRIPTION_CLOSE_TIMEOUT_MS
+    this.#backoffInitialMs = options.backoffInitialMs ?? SUBSCRIPTION_BACKOFF_INITIAL_MS
+    this.#backoffMaxMs = options.backoffMaxMs ?? SUBSCRIPTION_BACKOFF_MAX_MS
   }
 
   /** How many times `subscribe` has been entered for a node (tests). */
@@ -413,7 +428,10 @@ export class MatterSubscriptionSupervisor {
         why = reason
       })
       if (!dialed) return skip(why ?? 'no reason given')
-      this.#logger.info('retry: connect succeeded', { tags, meta: { nodeId: peer.nodeId } })
+      this.#logger.info('retry: connect succeeded', {
+        tags,
+        meta: { nodeId: peer.nodeId },
+      })
       return 'dialed'
     } catch (err: unknown) {
       this.#logger.warn('retry: connect failed', {
@@ -439,7 +457,7 @@ export class MatterSubscriptionSupervisor {
     if (immediate) slot.bootRetrySpent = true
     const delay = immediate
       ? 0
-      : Math.min(SUBSCRIPTION_BACKOFF_MAX_MS, SUBSCRIPTION_BACKOFF_INITIAL_MS * 2 ** slot.attempt)
+      : Math.min(this.#backoffMaxMs, this.#backoffInitialMs * 2 ** slot.attempt)
     if (!immediate) slot.attempt += 1
     if (slot.phase !== 'offline') slot.phase = 'backing-off'
     this.#log(nodeId, 'backing-off', { delayMs: delay, attempt: slot.attempt }, false)
@@ -676,7 +694,7 @@ function eventFromRecord(nodeId: string, record: unknown): MatterEventReport | n
     eventId,
     eventNumber: asFiniteNumber(record['number']),
     timestampMs: asFiniteNumber(record['epochTimestamp']),
-    value: record['value'],
+    value: toTransportSafe(record['value']),
   }
 }
 
@@ -690,5 +708,11 @@ function reportFromRecord(nodeId: string, report: unknown): MatterAttributeRepor
   const clusterId = asFiniteNumber(path['clusterId'])
   const attributeId = asFiniteNumber(path['attributeId'])
   if (endpointId === null || clusterId === null || attributeId === null) return null
-  return { nodeId, endpointId, clusterId, attributeId, value: report['value'] }
+  return {
+    nodeId,
+    endpointId,
+    clusterId,
+    attributeId,
+    value: toTransportSafe(report['value']),
+  }
 }

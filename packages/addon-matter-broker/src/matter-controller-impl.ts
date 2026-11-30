@@ -47,6 +47,7 @@ import {
 } from './matter-commission-progress.js'
 import { prepareFabricStorage } from './matter-storage-lock.js'
 import { readPeerAttributes } from './matter-peer-read.js'
+import { toTransportSafe } from './matter-safe-value.js'
 import { dialPeer, refreshPeer, subscribableFromPeer } from './matter-peer-subscribe.js'
 import { attachMatterJsLogger } from './matter-js-logging.js'
 import {
@@ -403,7 +404,12 @@ export class MatterJsController implements MatterController {
         )
         continue
       }
-      const subscribable = subscribableFromPeer(peer, view.id, this.#logger)
+      const subscribable = subscribableFromPeer(
+        peer,
+        view.id,
+        this.#logger,
+        isRecord(peer) && isInterviewed(peer),
+      )
       if (subscribable === null) {
         this.#logger.warn('MatterJsController: peer has no attribute subscription', {
           tags: { brokerId: this.#options.brokerId },
@@ -666,7 +672,7 @@ export class MatterJsController implements MatterController {
             endpointId: ep.number,
             clusterId: attr.clusterId,
             attributeId: attr.attributeId,
-            value: attr.value,
+            value: toTransportSafe(attr.value),
           }
           this.#emitIfChanged(report)
         }

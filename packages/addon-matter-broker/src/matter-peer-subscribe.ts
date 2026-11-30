@@ -23,9 +23,14 @@ import {
   SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
 } from './matter-subscription.js'
 
-/** Sleepy Thread locks (the U200) report on a short floor and a one-minute ceiling. */
+/**
+ * Report floor and ceiling. A battery lock cannot keep a one-minute report ceiling: it
+ * misses liveness, our supervisor redials, and every redial burns one of its few CASE
+ * sessions until it ignores us for an hour (planning#793). Ten minutes is what other
+ * controllers use for such nodes.
+ */
 export const SUBSCRIPTION_MIN_INTERVAL_S = 0
-export const SUBSCRIPTION_MAX_INTERVAL_S = 60
+export const SUBSCRIPTION_MAX_INTERVAL_S = 600
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -103,18 +108,38 @@ export async function dialPeer(
   if (!isRecord(protocolPeer)) return refuse(skipped, 'PeerSet has no such peer')
   const connect = protocolPeer['connect']
   if (typeof connect !== 'function') return refuse(skipped, 'peer has no connect')
+  // One dial in flight per peer: a second attempt joins it and never kicks (tears down) the
+  // handshake that is in progress; a new CASE session per attempt is what keeps a lock deaf.
+  const running = dialsInFlight.get(protocolPeer)
+  if (running !== undefined) {
+    await running
+    return true
+  }
   const kick = protocolPeer['kick']
   if (typeof kick === 'function') Reflect.apply(kick, protocolPeer, [])
   // `kick` + an explicit timeout: without `kick` matter.js subtracts the time the
   // peer has been offline from the timeout, so a peer offline for over 90 s aborts
   // at once ("Operation aborted") without ever dialling.
-  await Promise.resolve(
+  const dial = Promise.resolve(
     Reflect.apply(connect, protocolPeer, [
-      { abort: signal, kick: true, connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS },
+      {
+        abort: signal,
+        kick: true,
+        connectionTimeout: SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
+      },
     ]),
   )
+  dialsInFlight.set(protocolPeer, dial)
+  try {
+    await dial
+  } finally {
+    dialsInFlight.delete(protocolPeer)
+  }
   return true
 }
+
+/** The dial running against a protocol peer, if any. */
+const dialsInFlight = new WeakMap<object, Promise<unknown>>()
 
 function refuse(skipped: (reason: string) => void, reason: string): false {
   skipped(reason)
@@ -150,6 +175,7 @@ export function subscribableFromPeer(
   peer: unknown,
   nodeId: string,
   logger?: IScopedLogger,
+  structureKnown = false,
 ): MatterSubscribablePeer | null {
   if (!isRecord(peer)) return null
   const interaction = peer['interaction']
@@ -176,7 +202,9 @@ export function subscribableFromPeer(
           maxIntervalCeiling: Seconds(SUBSCRIPTION_MAX_INTERVAL_S),
         }),
         sustain: true,
-        bootstrapWithRead: true,
+        // The subscription's priming report carries every value; a full read first is the
+        // interview, needed only while the node's structure is not persisted yet.
+        bootstrapWithRead: !structureKnown,
         updated: async (update: unknown) => {
           // The result is a one-shot stream: read it once, split by kind.
           const records = await materialiseUpdate(update)

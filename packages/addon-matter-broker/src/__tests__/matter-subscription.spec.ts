@@ -3,7 +3,6 @@ import type { IScopedLogger } from '@dominevo/types'
 import {
   MatterSubscriptionSupervisor,
   SUBSCRIPTION_BACKOFF_INITIAL_MS,
-  SUBSCRIPTION_BACKOFF_MAX_MS,
   SUBSCRIBE_ATTEMPT_TIMEOUT_MS,
   collectAttributeReports,
   type MatterSubscribablePeer,
@@ -71,6 +70,9 @@ function peer(input: {
     subscribeCount: () => subscribeCount,
   }
 }
+
+/** The cap the retry specs inject, so they stay short. */
+const TEST_BACKOFF_CAP_MS = 60_000
 
 describe('collectAttributeReports', () => {
   it('delivers an attribute value and drops a missing one', async () => {
@@ -238,6 +240,7 @@ describe('classifyCommissionError', () => {
         logger: silentLogger(lines),
         resolveDeviceId: () => deviceId,
         onReport: () => undefined,
+        backoffMaxMs: TEST_BACKOFF_CAP_MS,
       })
       return { supervisor, lines }
     }
@@ -256,17 +259,39 @@ describe('classifyCommissionError', () => {
       await vi.advanceTimersByTimeAsync(2 * SUBSCRIPTION_BACKOFF_INITIAL_MS)
       expect(node.subscribeCount()).toBe(3)
       // Capped: 60 s apart, never longer, however many attempts have passed.
-      await vi.advanceTimersByTimeAsync(SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(TEST_BACKOFF_CAP_MS)
       expect(node.subscribeCount()).toBe(4)
-      await vi.advanceTimersByTimeAsync(SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(TEST_BACKOFF_CAP_MS)
       expect(node.subscribeCount()).toBe(5)
       // Info carries the first attempt only; repeats are debug.
       expect(lines.filter((l) => l.includes(':7:resubscribing')).length).toBe(1)
       node.goOnline()
       await vi.waitFor(() => expect(supervisor.phase('n1')).toBe('subscribed'))
       const settled = node.subscribeCount()
-      await vi.advanceTimersByTimeAsync(10 * SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(10 * TEST_BACKOFF_CAP_MS)
       expect(node.subscribeCount()).toBe(settled)
+      await supervisor.stop()
+    })
+
+    it('keeps backing off past a minute by default, up to an hour, instead of redialling every minute', async () => {
+      vi.useFakeTimers()
+      const supervisor = new MatterSubscriptionSupervisor({
+        brokerId: 'matter_001',
+        logger: silentLogger([]),
+        resolveDeviceId: () => 7,
+        onReport: () => undefined,
+      })
+      const node = peer({ nodeId: 'n1' })
+      await supervisor.sync([node.peer])
+      node.goOffline()
+      // Delays: 15 s, 30 s, 60 s, 120 s ... Five attempts need 15+30+60+120 = 225 s.
+      await vi.advanceTimersByTimeAsync(15_000 + 30_000 + 60_000)
+      expect(node.subscribeCount()).toBe(4)
+      // Under the old 60 s ceiling the fifth attempt came 60 s later.
+      await vi.advanceTimersByTimeAsync(61_000)
+      expect(node.subscribeCount()).toBe(4)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(node.subscribeCount()).toBe(5)
       await supervisor.stop()
     })
 
@@ -279,7 +304,7 @@ describe('classifyCommissionError', () => {
       expect(vi.getTimerCount()).toBeGreaterThan(0)
       await supervisor.stop()
       expect(vi.getTimerCount()).toBe(0)
-      await vi.advanceTimersByTimeAsync(10 * SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(10 * TEST_BACKOFF_CAP_MS)
       expect(node.subscribeCount()).toBe(1)
     })
 
@@ -311,7 +336,7 @@ describe('classifyCommissionError', () => {
       void supervisor.sync([slowPeer])
       node.goOffline()
       node.goOnline()
-      await vi.advanceTimersByTimeAsync(SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(TEST_BACKOFF_CAP_MS)
       expect(maxInFlight).toBe(1)
       gate.release?.()
       await first
@@ -363,7 +388,7 @@ describe('classifyCommissionError', () => {
       await vi.advanceTimersByTimeAsync(SUBSCRIPTION_BACKOFF_INITIAL_MS)
       expect(node.subscribeCount()).toBe(2)
       await supervisor.sync([node.peer])
-      await vi.advanceTimersByTimeAsync(SUBSCRIPTION_BACKOFF_MAX_MS)
+      await vi.advanceTimersByTimeAsync(TEST_BACKOFF_CAP_MS)
       expect(node.subscribeCount()).toBeGreaterThanOrEqual(3)
       await supervisor.stop()
     })

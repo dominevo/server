@@ -36,4 +36,25 @@ describe('dialPeer', () => {
     expect(dialed).toBe(false)
     expect(reasons).toEqual(['PeerSet has no such peer'])
   })
+
+  it('never kicks a handshake in flight: a second dial joins the running one', async () => {
+    const calls: string[] = []
+    const gate: { release: () => void } = { release: () => undefined }
+    const protocolPeer = {
+      kick: () => calls.push('kick'),
+      connect: () => {
+        calls.push('connect')
+        return new Promise<void>((resolve) => {
+          gate.release = resolve
+        })
+      },
+    }
+    const node = nodeWith({ get: () => protocolPeer })
+    const signal = new AbortController().signal
+    const first = dialPeer(node, signal, () => undefined)
+    const second = dialPeer(node, signal, () => undefined)
+    gate.release()
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true])
+    expect(calls).toEqual(['kick', 'connect'])
+  })
 })
