@@ -2,16 +2,22 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { frameworkCatalogLookup } from '../i18n/framework-catalogs-node.js'
 import {
   DEVICE_TEMPLATE_CATALOGUE,
   DEVICE_TEMPLATE_CATALOGUE_TEXT,
   deviceTemplateCallableBounds,
+  deviceTemplateCatalogueSentence,
   deviceTemplateCatalogueEntrySchema,
   deviceTemplateFilterMaxParams,
   deviceTemplateFilterNames,
   deviceTemplateParamChoices,
   deviceTemplateParamValuesSchema,
 } from '../device-template-catalogue.js'
+
+const italian = frameworkCatalogLookup('it')
+const italianOf = (key: string): string | undefined =>
+  deviceTemplateCatalogueSentence(key, 'it', italian)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const TEMPLATE = 'packages/system/src/builtins/device-manager/device-template'
@@ -85,9 +91,9 @@ describe('device template catalogue', () => {
       expect(names.has(item.name)).toBe(false)
       names.add(item.name)
       expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[item.descriptionKey]?.en).toBeTruthy()
-      expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[item.descriptionKey]?.it).toBeTruthy()
+      expect(italianOf(item.descriptionKey)).toBeTruthy()
       expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[item.exampleKey]?.en).toBeTruthy()
-      expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[item.exampleKey]?.it).toBeTruthy()
+      expect(italianOf(item.exampleKey)).toBeTruthy()
     }
   })
 
@@ -191,7 +197,21 @@ describe('parameter value sources', () => {
     expect(first.map((c) => c.value)).toContain('HH:mm')
     for (const choice of first) {
       expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[choice.labelKey ?? '']?.en).toBeTruthy()
-      expect(DEVICE_TEMPLATE_CATALOGUE_TEXT[choice.labelKey ?? '']?.it).toBeTruthy()
+      expect(italianOf(choice.labelKey ?? '')).toBeTruthy()
     }
+  })
+})
+
+describe('catalogue sentences through the real catalog', () => {
+  it('reads a description and a time pattern in Italian and English', () => {
+    expect(italianOf('uiLibrary.deviceTemplateCatalogue.round.description')).toBe(
+      'Arrotonda un numero ai decimali indicati.',
+    )
+    expect(italianOf('uiLibrary.deviceTemplateCatalogue.choice.time.hm')).toBe(
+      'Ore e minuti (14:05)',
+    )
+    expect(
+      deviceTemplateCatalogueSentence('uiLibrary.deviceTemplateCatalogue.round.description', 'en'),
+    ).toBe('Rounds a number to the given decimals.')
   })
 })

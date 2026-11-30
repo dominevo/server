@@ -11,6 +11,8 @@
 import { z } from 'zod'
 import { vocabTextFor } from './device/cap-vocabulary/vocab-text.js'
 import type { Locale } from './i18n/locales.js'
+import type { Phrase } from './i18n/phrase.js'
+import type { CatalogLookup } from './i18n/translation.js'
 import { unitDimension, unitsForDimension } from './units/convert.js'
 import { UNIT_TABLE, type UnitDimension } from './units/unit-table.js'
 
@@ -91,14 +93,12 @@ export type DeviceTemplateCatalogueEntry = z.infer<typeof deviceTemplateCatalogu
 export const deviceTemplateCatalogueEntrySchema: z.ZodType<DeviceTemplateCatalogueEntry> =
   deviceTemplateCatalogueEntrySchemaValue
 
-export interface DeviceTemplateCatalogueText {
-  readonly en: string
-  readonly it: string
-}
+/** A catalogue sentence is a catalog phrase, `vocab:deviceTemplate.<name>.description|example`. */
+export type DeviceTemplateCatalogueText = Phrase
 
 interface CatalogueCopy {
-  readonly description: readonly [string, string]
-  readonly example: readonly [string, string]
+  readonly description: string
+  readonly example: string
 }
 
 function param(
@@ -138,27 +138,23 @@ const DIGITS = param('digits', 'number', true, 0, {
 const UNITS_OF_FIELD: DeviceTemplateParamValues = { kind: 'units-of-field' }
 
 /** Named time patterns: the engine's tokens are `YYYY MM DD HH mm ss`. */
-const TIME_PATTERNS: readonly (readonly [id: string, pattern: string, en: string, it: string])[] = [
-  ['hm', 'HH:mm', 'Hours and minutes (14:05)', 'Ore e minuti (14:05)'],
-  ['hms', 'HH:mm:ss', 'Hours, minutes, seconds (14:05:09)', 'Ore, minuti, secondi (14:05:09)'],
-  ['dm', 'DD/MM', 'Day and month (31/12)', 'Giorno e mese (31/12)'],
-  ['dmy', 'DD/MM/YYYY', 'Day, month, year (31/12/2026)', 'Giorno, mese, anno (31/12/2026)'],
-  [
-    'dmyhm',
-    'DD/MM/YYYY HH:mm',
-    'Date and time (31/12/2026 14:05)',
-    'Data e ora (31/12/2026 14:05)',
-  ],
-  ['iso', 'YYYY-MM-DD', 'ISO date (2026-12-31)', 'Data ISO (2026-12-31)'],
-  [
-    'isohms',
-    'YYYY-MM-DD HH:mm:ss',
-    'ISO date and time (2026-12-31 14:05:09)',
-    'Data e ora ISO (2026-12-31 14:05:09)',
-  ],
+const TIME_PATTERNS: readonly (readonly [id: string, pattern: string, en: string])[] = [
+  ['hm', 'HH:mm', 'Hours and minutes (14:05)'],
+  ['hms', 'HH:mm:ss', 'Hours, minutes, seconds (14:05:09)'],
+  ['dm', 'DD/MM', 'Day and month (31/12)'],
+  ['dmy', 'DD/MM/YYYY', 'Day, month, year (31/12/2026)'],
+  ['dmyhm', 'DD/MM/YYYY HH:mm', 'Date and time (31/12/2026 14:05)'],
+  ['iso', 'YYYY-MM-DD', 'ISO date (2026-12-31)'],
+  ['isohms', 'YYYY-MM-DD HH:mm:ss', 'ISO date and time (2026-12-31 14:05:09)'],
 ]
 const TIME_PATTERN_KEY = (id: string): string =>
   `uiLibrary.deviceTemplateCatalogue.choice.time.${id}`
+const CATALOGUE_UI_PREFIX = 'uiLibrary.deviceTemplateCatalogue.'
+
+/** The catalog phrase of one catalogue sentence; its ui-text key names it. */
+function cataloguePhrase(uiKey: string, en: string): DeviceTemplateCatalogueText {
+  return { key: `vocab:deviceTemplate.${uiKey.slice(CATALOGUE_UI_PREFIX.length)}`, en }
+}
 const TIME_PATTERN_VALUES: DeviceTemplateParamValues = {
   kind: 'choices',
   options: TIME_PATTERNS.map(([id, pattern]) => ({
@@ -230,207 +226,145 @@ export const DEVICE_TEMPLATE_CATALOGUE: readonly DeviceTemplateCatalogueEntry[] 
 
 const COPY: Readonly<Record<string, CatalogueCopy>> = {
   unit: {
-    description: [
-      'Converts a number from the field’s base unit and prints the symbol.',
-      'Converte un numero dall’unità di base del campo e stampa il simbolo.',
-    ],
-    example: ["{{ garage.temperature | unit('°C') }}", "{{ garage.temperature | unit('°C') }}"],
+    description: 'Converts a number from the field’s base unit and prints the symbol.',
+    example: "{{ garage.temperature | unit('°C') }}",
   },
   round: {
-    description: [
-      'Rounds a number to the given decimals.',
-      'Arrotonda un numero ai decimali indicati.',
-    ],
-    example: ['{{ garage.temperature | round(1) }}', '{{ garage.temperature | round(1) }}'],
+    description: 'Rounds a number to the given decimals.',
+    example: '{{ garage.temperature | round(1) }}',
   },
   trunc: {
-    description: [
-      'Cuts decimals toward zero, without rounding.',
-      'Taglia i decimali verso zero, senza arrotondare.',
-    ],
-    example: ['{{ garage.temperature | trunc(1) }}', '{{ garage.temperature | trunc(1) }}'],
+    description: 'Cuts decimals toward zero, without rounding.',
+    example: '{{ garage.temperature | trunc(1) }}',
   },
   onoff: {
-    description: ['Prints a boolean as ON or OFF.', 'Stampa un sì/no come ON oppure OFF.'],
-    example: ['{{ garage.switch | onoff }}', '{{ garage.switch | onoff }}'],
+    description: 'Prints a boolean as ON or OFF.',
+    example: '{{ garage.switch | onoff }}',
   },
   default: {
-    description: [
-      'Replaces a missing value. The second argument also replaces a false or zero.',
-      'Sostituisce un valore assente. Il secondo argomento sostituisce anche falso o zero.',
-    ],
-    example: ["{{ camera.lastPerson | default('') }}", "{{ camera.lastPerson | default('') }}"],
+    description: 'Replaces a missing value. The second argument also replaces a false or zero.',
+    example: "{{ camera.lastPerson | default('') }}",
   },
   since: {
-    description: [
-      'How long ago a timestamp was, as “5 min”.',
-      'Quanto tempo fa era un istante, come «5 min».',
-    ],
-    example: ['{{ garage.updated | since }}', '{{ garage.updated | since }}'],
+    description: 'How long ago a timestamp was, as “5 min”.',
+    example: '{{ garage.updated | since }}',
   },
   ago: {
-    description: [
-      'The same duration as since, followed by “ago”.',
-      'La stessa durata di since, seguita da «ago».',
-    ],
-    example: ['{{ garage.updated | ago }}', '{{ garage.updated | ago }}'],
+    description: 'The same duration as since, followed by “ago”.',
+    example: '{{ garage.updated | ago }}',
   },
   format: {
-    description: [
-      'Prints one value with a single %s, %d or %.Nf placeholder.',
-      'Stampa un valore con un solo segnaposto %s, %d o %.Nf.',
-    ],
-    example: [
-      "{{ garage.temperature | format('%.1f') }}",
-      "{{ garage.temperature | format('%.1f') }}",
-    ],
+    description: 'Prints one value with a single %s, %d or %.Nf placeholder.',
+    example: "{{ garage.temperature | format('%.1f') }}",
   },
   upper: {
-    description: ['Uppercase text.', 'Testo in maiuscolo.'],
-    example: ['{{ camera.lastPerson | upper }}', '{{ camera.lastPerson | upper }}'],
+    description: 'Uppercase text.',
+    example: '{{ camera.lastPerson | upper }}',
   },
   lower: {
-    description: ['Lowercase text.', 'Testo in minuscolo.'],
-    example: ['{{ camera.lastPlate | lower }}', '{{ camera.lastPlate | lower }}'],
+    description: 'Lowercase text.',
+    example: '{{ camera.lastPlate | lower }}',
   },
   title: {
-    description: ['Capitalises each word.', 'Mette la maiuscola a ogni parola.'],
-    example: ['{{ camera.lastPerson | title }}', '{{ camera.lastPerson | title }}'],
+    description: 'Capitalises each word.',
+    example: '{{ camera.lastPerson | title }}',
   },
   capitalize: {
-    description: ['Capitalises the first letter.', 'Mette la maiuscola alla prima lettera.'],
-    example: ['{{ camera.lastPerson | capitalize }}', '{{ camera.lastPerson | capitalize }}'],
+    description: 'Capitalises the first letter.',
+    example: '{{ camera.lastPerson | capitalize }}',
   },
   trim: {
-    description: ['Removes spaces at both ends.', 'Toglie gli spazi alle estremità.'],
-    example: ['{{ camera.lastPerson | trim }}', '{{ camera.lastPerson | trim }}'],
+    description: 'Removes spaces at both ends.',
+    example: '{{ camera.lastPerson | trim }}',
   },
   abs: {
-    description: ['The absolute value of a number.', 'Il valore assoluto di un numero.'],
-    example: ['{{ garage.power | abs }}', '{{ garage.power | abs }}'],
+    description: 'The absolute value of a number.',
+    example: '{{ garage.power | abs }}',
   },
   int: {
-    description: ['The whole part of a number.', 'La parte intera di un numero.'],
-    example: ['{{ garage.temperature | int }}', '{{ garage.temperature | int }}'],
+    description: 'The whole part of a number.',
+    example: '{{ garage.temperature | int }}',
   },
   float: {
-    description: ['Reads the value as a decimal number.', 'Legge il valore come numero decimale.'],
-    example: ['{{ garage.temperature | float }}', '{{ garage.temperature | float }}'],
+    description: 'Reads the value as a decimal number.',
+    example: '{{ garage.temperature | float }}',
   },
   length: {
-    description: ['How many characters or items.', 'Quanti caratteri o elementi.'],
-    example: ['{{ camera.lastPerson | length }}', '{{ camera.lastPerson | length }}'],
+    description: 'How many characters or items.',
+    example: '{{ camera.lastPerson | length }}',
   },
   d: {
-    description: ['The short name of default.', 'Il nome breve di default.'],
-    example: ["{{ camera.lastPerson | d('') }}", "{{ camera.lastPerson | d('') }}"],
+    description: 'The short name of default.',
+    example: "{{ camera.lastPerson | d('') }}",
   },
   join: {
-    description: ['Joins a list with a separator.', 'Unisce un elenco con un separatore.'],
-    example: ["{{ range(3) | join(', ') }}", "{{ range(3) | join(', ') }}"],
+    description: 'Joins a list with a separator.',
+    example: "{{ range(3) | join(', ') }}",
   },
   replace: {
-    description: [
-      'Replaces text, optionally only the first few times.',
-      'Sostituisce del testo, volendo solo le prime volte.',
-    ],
-    example: [
-      "{{ camera.lastPlate | replace(' ', '') }}",
-      "{{ camera.lastPlate | replace(' ', '') }}",
-    ],
+    description: 'Replaces text, optionally only the first few times.',
+    example: "{{ camera.lastPlate | replace(' ', '') }}",
   },
   first: {
-    description: ['The first item of a list.', 'Il primo elemento di un elenco.'],
-    example: ['{{ range(3) | first }}', '{{ range(3) | first }}'],
+    description: 'The first item of a list.',
+    example: '{{ range(3) | first }}',
   },
   last: {
-    description: ['The last item of a list.', 'L’ultimo elemento di un elenco.'],
-    example: ['{{ range(3) | last }}', '{{ range(3) | last }}'],
+    description: 'The last item of a list.',
+    example: '{{ range(3) | last }}',
   },
   sort: {
-    description: [
-      'Sorts a list. The arguments reverse it or keep case.',
-      'Ordina un elenco. Gli argomenti lo invertono o rispettano le maiuscole.',
-    ],
-    example: ['{{ range(3) | reverse | sort }}', '{{ range(3) | reverse | sort }}'],
+    description: 'Sorts a list. The arguments reverse it or keep case.',
+    example: '{{ range(3) | reverse | sort }}',
   },
   reverse: {
-    description: ['Reverses a list.', 'Inverte un elenco.'],
-    example: ['{{ range(3) | reverse }}', '{{ range(3) | reverse }}'],
+    description: 'Reverses a list.',
+    example: '{{ range(3) | reverse }}',
   },
   sum: {
-    description: ['Adds the numbers in a list.', 'Somma i numeri di un elenco.'],
-    example: ['{{ range(3) | sum }}', '{{ range(3) | sum }}'],
+    description: 'Adds the numbers in a list.',
+    example: '{{ range(3) | sum }}',
   },
   string: {
-    description: ['Prints the value as text.', 'Stampa il valore come testo.'],
-    example: ['{{ garage.temperature | string }}', '{{ garage.temperature | string }}'],
+    description: 'Prints the value as text.',
+    example: '{{ garage.temperature | string }}',
   },
   list: {
-    description: ['Wraps the value in a list.', 'Mette il valore in un elenco.'],
-    example: ['{{ garage.temperature | list }}', '{{ garage.temperature | list }}'],
+    description: 'Wraps the value in a list.',
+    example: '{{ garage.temperature | list }}',
   },
   truncate: {
-    description: [
-      'Shortens text to a length, with an ending.',
-      'Accorcia il testo a una lunghezza, con una chiusura.',
-    ],
-    example: ['{{ camera.lastPerson | truncate(12) }}', '{{ camera.lastPerson | truncate(12) }}'],
+    description: 'Shortens text to a length, with an ending.',
+    example: '{{ camera.lastPerson | truncate(12) }}',
   },
   time: {
-    description: [
-      'Prints a timestamp in the server’s time zone. Tokens: YYYY MM DD HH mm ss.',
-      'Stampa un istante nel fuso del server. Segni: YYYY MM DD HH mm ss.',
-    ],
-    example: ["{{ now | time('HH:mm') }}", "{{ now | time('HH:mm') }}"],
+    description: 'Prints a timestamp in the server’s time zone. Tokens: YYYY MM DD HH mm ss.',
+    example: "{{ now | time('HH:mm') }}",
   },
   range: {
-    description: [
-      'The integers up to stop, or from start to stop by step. At most 1000 items.',
-      'Gli interi fino a stop, oppure da start a stop con step. Al massimo 1000 elementi.',
-    ],
-    example: [
-      '{% for i in range(3) %}{{ i }}{% endfor %}',
-      '{% for i in range(3) %}{{ i }}{% endfor %}',
-    ],
+    description: 'The integers up to stop, or from start to stop by step. At most 1000 items.',
+    example: '{% for i in range(3) %}{{ i }}{% endfor %}',
   },
   now: {
-    description: [
-      'The hub clock. A bare now prints ISO; time prints a pattern.',
-      'L’orologio dell’hub. now da solo stampa ISO; time stampa un formato.',
-    ],
-    example: ["{{ now | time('HH:mm') }}", "{{ now | time('HH:mm') }}"],
+    description: 'The hub clock. A bare now prints ISO; time prints a pattern.',
+    example: "{{ now | time('HH:mm') }}",
   },
   camera: {
-    description: [
+    description:
       'The device this text is written for. It stays correct when the text is copied to another camera.',
-      'Il dispositivo per cui è scritto il testo. Resta corretto se il testo viene copiato su un’altra telecamera.',
-    ],
-    example: ['{{ camera.temperature }}', '{{ camera.temperature }}'],
+    example: '{{ camera.temperature }}',
   },
   loop: {
-    description: [
-      'The for-loop counter (index, length) inside {% for %}.',
-      'Il contatore del ciclo (index, length) dentro {% for %}.',
-    ],
-    example: [
-      '{% for i in range(3) %}{{ loop.index }}{% endfor %}',
-      '{% for i in range(3) %}{{ loop.index }}{% endfor %}',
-    ],
+    description: 'The for-loop counter (index, length) inside {% for %}.',
+    example: '{% for i in range(3) %}{{ loop.index }}{% endfor %}',
   },
   lastPerson: {
-    description: [
-      'The last person recognised on this camera, empty until there is one.',
-      'L’ultima persona riconosciuta su questa telecamera, vuota finché non ce n’è una.',
-    ],
-    example: ['{{ camera.lastPerson }}', '{{ camera.lastPerson }}'],
+    description: 'The last person recognised on this camera, empty until there is one.',
+    example: '{{ camera.lastPerson }}',
   },
   lastPlate: {
-    description: [
-      'The last plate recognised on this camera, empty until there is one.',
-      'L’ultima targa riconosciuta su questa telecamera, vuota finché non ce n’è una.',
-    ],
-    example: ['{{ camera.lastPlate }}', '{{ camera.lastPlate }}'],
+    description: 'The last plate recognised on this camera, empty until there is one.',
+    example: '{{ camera.lastPlate }}',
   },
 }
 
@@ -439,17 +373,16 @@ function buildText(): Readonly<Record<string, DeviceTemplateCatalogueText>> {
   for (const item of DEVICE_TEMPLATE_CATALOGUE) {
     const row = COPY[item.name]
     if (row === undefined) continue
-    out[item.descriptionKey] = {
-      en: row.description[0],
-      it: row.description[1],
-    }
-    out[item.exampleKey] = { en: row.example[0], it: row.example[1] }
+    out[item.descriptionKey] = cataloguePhrase(item.descriptionKey, row.description)
+    out[item.exampleKey] = cataloguePhrase(item.exampleKey, row.example)
   }
-  for (const [id, , en, it] of TIME_PATTERNS) out[TIME_PATTERN_KEY(id)] = { en, it }
+  for (const [id, , en] of TIME_PATTERNS) {
+    out[TIME_PATTERN_KEY(id)] = cataloguePhrase(TIME_PATTERN_KEY(id), en)
+  }
   return out
 }
 
-/** English and Italian for every description and example key. */
+/** The phrase of every description, example and time-pattern key. */
 export const DEVICE_TEMPLATE_CATALOGUE_TEXT: Readonly<Record<string, DeviceTemplateCatalogueText>> =
   buildText()
 
@@ -509,9 +442,13 @@ export function deviceTemplateSignature(item: DeviceTemplateCatalogueEntry): str
 }
 
 /** The operator-facing English (or Italian) sentence for a catalogue key. */
-export function deviceTemplateCatalogueSentence(key: string, language: Locale): string | undefined {
+export function deviceTemplateCatalogueSentence(
+  key: string,
+  language: Locale,
+  lookup?: CatalogLookup,
+): string | undefined {
   const text = DEVICE_TEMPLATE_CATALOGUE_TEXT[key]
-  return text === undefined ? undefined : vocabTextFor(language).text(text)
+  return text === undefined ? undefined : vocabTextFor(language, lookup).text(text)
 }
 
 /** A markdown table of the catalogue, for the public docs page. */

@@ -1,7 +1,6 @@
 {
   "packages/addon-admin-ui/src/components/device/customize/vocabulary-field-label.ts": 1,
   "packages/addon-provider-homematic/src/homematic-fault-mapping.ts": 2,
-  "packages/types/src/device-template-catalogue.ts": 2,
   "packages/types/src/device/cap-vocabulary/l10n.ts": 1,
   "packages/types/src/device/cap-vocabulary/types.ts": 1,
   "packages/types/src/device/hero/hero-contributions-climate.ts": 3,

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remote key names and the built-in remote component names read from the vocab catalog; remoteRoleLabel takes an optional catalog lookup
 - Sensor transition sentences ("starts" / "finishes") read from the vocab catalog
 - Event category labels are read from the vocab catalog instead of inline pairs
+- Device template catalogue descriptions, examples and time-pattern labels are read from the vocab catalog
 
 ## [0.1.16] - 2026-11-30
 
