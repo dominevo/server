@@ -42,6 +42,9 @@ const ManifestShapeSchema = z.object({
   name: z.string().optional(),
   version: z.string().optional(),
   description: z.string().optional(),
+  /** Catalog references of `name` / `description` (`<ns>:manifest.<id>.name`); the hub swaps them per request language. */
+  nameKey: z.string().optional(),
+  descriptionKey: z.string().optional(),
   icon: z.string().optional(),
   color: z.string().optional(),
   // Loose schema for `manifest.capabilities` — runtime entries are

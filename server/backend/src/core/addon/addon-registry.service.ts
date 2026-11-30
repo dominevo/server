@@ -106,7 +106,7 @@ import { MoleculerService } from '../moleculer/moleculer.service'
 import { StorageService } from '../storage/storage.service'
 import { StreamProbeService } from '../streaming/stream-probe.service'
 import { AddonCallGateway } from './addon-call-gateway.js'
-import { overlayDeclaration } from './addon-row-manifest'
+import { manifestTextKeys, overlayDeclaration } from './addon-row-manifest'
 import { createAddonSettingsProvider } from './addon-settings-provider.js'
 import { DeviceMetaMirror } from './device-meta-mirror.js'
 import {
@@ -2790,6 +2790,8 @@ export class AddonRegistryService {
       bundle?: { displayName: string; description?: string; icon?: string }
       protected?: boolean
       removable?: boolean
+      nameKey?: string
+      descriptionKey?: string
     }
     declaration?: AddonDeclaration
     source: AddonSource
@@ -2829,6 +2831,7 @@ export class AddonRegistryService {
             })
           }
         }
+        const overlaid = overlayDeclaration(entry.addon.manifest!, entry.declaration)
         return {
           manifest: {
             // Overlay the fresh on-disk declaration (refreshed by
@@ -2838,7 +2841,8 @@ export class AddonRegistryService {
             // `overlayDeclaration` — this is what keeps Home Assistant
             // (post broker rework: broker + device-adoption) visible in the
             // "+ New Integration" picker.
-            ...overlayDeclaration(entry.addon.manifest!, entry.declaration),
+            ...overlaid,
+            ...manifestTextKeys(entry.packageName, overlaid),
             packageName: entry.packageName,
             packageVersion: entry.packageVersion,
             packageDisplayName: entry.packageDisplayName,

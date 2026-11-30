@@ -93,6 +93,34 @@ describe('localizeConfigTree', () => {
   })
 })
 
+describe('localizeConfigTree - addon manifest rows', () => {
+  const row = {
+    manifest: {
+      id: 'demo-addon',
+      name: 'Demo',
+      nameKey: 'demo:manifest.demo-addon.name',
+      description: 'A demo addon',
+      descriptionKey: 'demo:manifest.demo-addon.description',
+    },
+  }
+  const lookup = (ns: string, key: string): string | undefined =>
+    ns === 'demo' && key === 'manifest.demo-addon.name'
+      ? 'Dimostrazione'
+      : ns === 'demo' && key === 'manifest.demo-addon.description'
+        ? 'Un addon di prova'
+        : undefined
+
+  it('swaps the addon name and description for the catalog text', () => {
+    const out = JSON.stringify(localizeConfigTree([row], lookup))
+    expect(out).toContain('"name":"Dimostrazione"')
+    expect(out).toContain('"description":"Un addon di prova"')
+  })
+
+  it('keeps the English name when the catalog does not hold the key', () => {
+    expect(localizeConfigTree([row], () => undefined)).toEqual([row])
+  })
+})
+
 describe('DominevoError', () => {
   it('is an Error whose message is the English fallback', () => {
     const err = userError('device.not-found', { id: 3 }, 'Device 3 not found')

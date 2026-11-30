@@ -69,7 +69,12 @@ describe('schema localization middleware', () => {
     getCatalogRegistry().set(
       'demo',
       'it',
-      { 'host.label': 'Server', 'sec.title': 'Connessione' },
+      {
+        'host.label': 'Server',
+        'sec.title': 'Connessione',
+        'manifest.demo-addon.name': 'Dimostrazione',
+        'manifest.demo-addon.description': 'Un addon di prova',
+      },
       'spec',
     )
   })
@@ -102,6 +107,19 @@ describe('schema localization middleware', () => {
     pipelineExecutor: trpcRouter({
       getOrchestratorConfigSchema: protectedProcedure.query(() => schema),
       getDetectionConfigSchema: protectedProcedure.query(() => schema),
+    }),
+    addons: trpcRouter({
+      list: protectedProcedure.query(() => [
+        {
+          manifest: {
+            id: 'demo-addon',
+            name: 'Demo',
+            nameKey: 'demo:manifest.demo-addon.name',
+            description: 'A demo addon',
+            descriptionKey: 'demo:manifest.demo-addon.description',
+          },
+        },
+      ]),
     }),
     other: trpcRouter({ getThing: protectedProcedure.query(() => schema) }),
   })
@@ -144,6 +162,14 @@ describe('schema localization middleware', () => {
     expect(orchestrator.sections[0]?.title).toBe('Connessione')
     const detection = await caller(ctxFor('it')).pipelineExecutor.getDetectionConfigSchema()
     expect(detection.sections[0]?.title).toBe('Connessione')
+  })
+
+  it('localizes the addon roster: name and description follow the request language', async () => {
+    const italian = await caller(ctxFor('it')).addons.list()
+    expect(italian[0]?.manifest.name).toBe('Dimostrazione')
+    expect(italian[0]?.manifest.description).toBe('Un addon di prova')
+    const en = await caller(ctxFor('en')).addons.list()
+    expect(en[0]?.manifest.name).toBe('Demo')
   })
 
   it('only touches the methods that serve a schema', async () => {

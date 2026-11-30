@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed the unused capabilities.setDeviceCapability, clearDeviceCapability and getDeviceCapabilities methods and the kind field of device bindings (the active provider is named by its addon id)
 - The terminal profile, stream parameter and pipeline configuration schemas are translated.
+- Addon names and descriptions on the Addons page follow the page language; Italian included
 
 ## [0.1.24] - 2026-11-30
 

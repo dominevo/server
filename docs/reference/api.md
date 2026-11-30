@@ -1733,7 +1733,7 @@
 
 ### `addons` → `addons.*`
 
-- **Source:** `packages/types/src/capabilities/addons.cap.ts:366`
+- **Source:** `packages/types/src/capabilities/addons.cap.ts:369`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAddonsProvider`

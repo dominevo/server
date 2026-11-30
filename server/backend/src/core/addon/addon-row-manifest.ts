@@ -1,3 +1,5 @@
+import { catalogNamespaceOf } from '@dominevo/server/system'
+
 /**
  * Overlay the fresh on-disk `declaration` onto a live addon instance's
  * `manifest` when building the rows returned by `listAddons()`.
@@ -26,4 +28,34 @@ export function overlayDeclaration<M extends object>(
   declaration: Partial<M> | undefined,
 ): M {
   return { ...instanceManifest, ...declaration }
+}
+
+/** The catalog references an addon row carries beside its English name / description (D863). */
+export interface ManifestTextKeys {
+  readonly nameKey?: string
+  readonly descriptionKey?: string
+}
+
+/** The manifest texts a row can carry a key for. */
+export interface ManifestTexts {
+  readonly id: string
+  readonly name?: string
+  readonly description?: string
+}
+
+/**
+ * `<namespace>:manifest.<addon id>.name` / `.description`, derived in ONE place
+ * from the package name and the addon id - the keys the package catalog holds
+ * (`check-manifest-text-keyed`). A text the manifest does not carry names no key.
+ * The English text stays beside the key, so a catalog that is not loaded (or
+ * has no such key) leaves the row in English.
+ */
+export function manifestTextKeys(packageName: string, manifest: ManifestTexts): ManifestTextKeys {
+  const ns = catalogNamespaceOf(packageName)
+  return {
+    ...(manifest.name !== undefined ? { nameKey: `${ns}:manifest.${manifest.id}.name` } : {}),
+    ...(manifest.description !== undefined
+      ? { descriptionKey: `${ns}:manifest.${manifest.id}.description` }
+      : {}),
+  }
 }

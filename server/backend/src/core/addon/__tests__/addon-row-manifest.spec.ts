@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { overlayDeclaration } from '../addon-row-manifest.js'
+import { manifestTextKeys, overlayDeclaration } from '../addon-row-manifest.js'
 
 /**
  * Regression: after the HA broker rework, redeploying provider-homeassistant
@@ -58,5 +58,30 @@ describe('overlayDeclaration — listAddons row manifest freshness', () => {
 
     expect(merged.icon).toBe('assets/icon.svg')
     expect(merged.capabilities).toContainEqual({ name: 'device-adoption' })
+  })
+})
+
+describe('manifestTextKeys', () => {
+  it('derives the catalog references from the package name and the addon id', () => {
+    expect(
+      manifestTextKeys('@dominevo/addon-provider-reolink', {
+        id: 'provider-reolink',
+        name: 'Reolink',
+        description: 'Reolink cameras',
+      }),
+    ).toEqual({
+      nameKey: 'provider-reolink:manifest.provider-reolink.name',
+      descriptionKey: 'provider-reolink:manifest.provider-reolink.description',
+    })
+  })
+
+  it('uses the server namespace for the builtins', () => {
+    expect(manifestTextKeys('@dominevo/server', { id: 'alerts', name: 'Alerts' })).toEqual({
+      nameKey: 'server:manifest.alerts.name',
+    })
+  })
+
+  it('names no key for a text the manifest does not carry', () => {
+    expect(manifestTextKeys('@dominevo/addon-x', { id: 'x' })).toEqual({})
   })
 })
