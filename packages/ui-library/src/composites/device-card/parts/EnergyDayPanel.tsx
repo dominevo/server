@@ -6,7 +6,7 @@ import { Button } from '../../../primitives/button'
 import { IconButton } from '../../../primitives/icon-button'
 import { Skeleton } from '../../../primitives/skeleton'
 import type { ChartBand, ChartBandTone } from '../../charts/chart-bands'
-import { chartLocale } from '../../charts/chart-data'
+import { pageLocale } from '../../../lib/format-locale'
 import { TimeSeriesChart, type TimeSeriesDef } from '../../charts/TimeSeriesChart'
 import type { EnergyFlowSource, EnergyFlowSpan } from '../connected/energy-day'
 
@@ -122,7 +122,7 @@ function DayBar({
       >
         {isToday
           ? t('uiLibrary.deviceCard.energy.day.today', 'Today')
-          : new Intl.DateTimeFormat(chartLocale(), DAY_FORMAT_OPTIONS).format(dayStart)}
+          : new Intl.DateTimeFormat(pageLocale(), DAY_FORMAT_OPTIONS).format(dayStart)}
       </span>
       <IconButton
         icon={ChevronRight}
