@@ -39,6 +39,9 @@ const HOP_BY_HOP = new Set([
 ])
 
 /** Credentials the client or the hub attached for the HUB — never for the upstream. */
+/** Response headers that act on the hub's ORIGIN, not on the upstream's page. */
+const ORIGIN_ACTING_RESPONSE_HEADERS = new Set(['set-cookie', 'set-cookie2', 'clear-site-data'])
+const FORWARDED_PREFIX = 'x-forwarded-'
 const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'host', 'content-length'])
 /** Every header the hub itself writes (`x-dominevo-dataplane-secret`, `-user`, `-share-*`). */
 const HUB_HEADER_PREFIX = 'x-dominevo-'
@@ -89,9 +92,11 @@ function upstreamRequestHeaders(req: IncomingMessage, host: string): OutgoingHtt
     const lower = name.toLowerCase()
     if (value === undefined) continue
     if (HOP_BY_HOP.has(lower) || named.has(lower) || CREDENTIAL_HEADERS.has(lower)) continue
-    if (lower.startsWith(HUB_HEADER_PREFIX)) continue
+    if (lower.startsWith(HUB_HEADER_PREFIX) || lower.startsWith(FORWARDED_PREFIX)) continue
     out[lower] = value
   }
+  const peer = req.socket.remoteAddress
+  if (peer !== undefined) out['x-forwarded-for'] = peer
   out.host = host
   return out
 }
@@ -101,7 +106,13 @@ function upstreamResponseHeaders(res: IncomingMessage): OutgoingHttpHeaders {
   const out: OutgoingHttpHeaders = {}
   for (const [name, value] of Object.entries(res.headers)) {
     const lower = name.toLowerCase()
-    if (value === undefined || HOP_BY_HOP.has(lower) || named.has(lower)) continue
+    if (
+      value === undefined ||
+      HOP_BY_HOP.has(lower) ||
+      named.has(lower) ||
+      ORIGIN_ACTING_RESPONSE_HEADERS.has(lower)
+    )
+      continue
     out[lower] = value
   }
   return out
@@ -185,6 +196,13 @@ export function createUpstreamProxyHandler(options: UpstreamProxyHandlerOptions)
       },
       (upRes) => {
         res.writeHead(upRes.statusCode ?? 502, upstreamResponseHeaders(upRes))
+        res.flushHeaders()
+        // A body that stops short is NOT a finished response: end the client's
+        // connection so it sees the cut instead of waiting for bytes forever.
+        upRes.on('error', () => res.destroy())
+        upRes.on('close', () => {
+          if (!upRes.complete) res.destroy()
+        })
         upRes.pipe(res)
       },
     )

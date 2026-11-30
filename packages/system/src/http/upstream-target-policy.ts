@@ -74,8 +74,50 @@ const lists: ReadonlyArray<readonly [AddressClass, BlockList]> = (() => {
   ]
 })()
 
-/** Classify one literal IP address (v4, v6, or v4-mapped v6). */
+/** The 8 groups of an IPv6 literal, or null. Handles `::` and an embedded IPv4 tail. */
+function ipv6Groups(address: string): readonly number[] | null {
+  const bare = address.split('%')[0] ?? address
+  let text = bare
+  const tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(text)
+  if (tail?.[1] !== undefined) {
+    const o = tail[1].split('.').map(Number)
+    if (o.length !== 4 || o.some((n) => n > 255)) return null
+    const hi = ((o[0] ?? 0) << 8) | (o[1] ?? 0)
+    const lo = ((o[2] ?? 0) << 8) | (o[3] ?? 0)
+    text = `${text.slice(0, text.length - tail[1].length)}${hi.toString(16)}:${lo.toString(16)}`
+  }
+  const halves = text.split('::')
+  if (halves.length > 2) return null
+  const parse = (part: string): number[] =>
+    part === '' ? [] : part.split(':').map((g) => Number.parseInt(g, 16))
+  const head = parse(halves[0] ?? '')
+  const rest = halves.length === 2 ? parse(halves[1] ?? '') : []
+  if (halves.length === 1) return head.length === 8 ? head : null
+  const fill = 8 - head.length - rest.length
+  if (fill < 0) return null
+  const groups = [...head, ...Array<number>(fill).fill(0), ...rest]
+  return groups.some((g) => Number.isNaN(g)) ? null : groups
+}
+
+/** The IPv4 address embedded in a NAT64 (`64:ff9b::/96`) or v4-compatible
+ *  (`::a.b.c.d`) IPv6 address, which a translator or a stack would connect to. */
+function embeddedIpv4(address: string): string | null {
+  const g = ipv6Groups(address)
+  if (g === null) return null
+  const nat64 = g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)
+  const compat = g.slice(0, 6).every((x) => x === 0) && !(g[6] === 0 && (g[7] ?? 0) <= 1)
+  if (!nat64 && !compat) return null
+  const a = g[6] ?? 0
+  const b = g[7] ?? 0
+  return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`
+}
+
+/** Classify one literal IP address (v4, v6, v4-mapped, NAT64 or v4-compatible v6). */
 export function classifyAddress(address: string): AddressClass {
+  if (isIP(address) === 6) {
+    const embedded = embeddedIpv4(address)
+    if (embedded !== null) return classifyAddress(embedded)
+  }
   const family = isIP(address) === 6 ? 'ipv6' : 'ipv4'
   for (const [name, list] of lists) {
     if (list.check(address, family)) return name

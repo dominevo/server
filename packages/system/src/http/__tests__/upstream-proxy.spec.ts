@@ -92,6 +92,12 @@ describe('classifyAddress', () => {
     ['::', 'unspecified'],
     ['224.0.0.1', 'multicast'],
     ['ff02::1', 'multicast'],
+    ['64:ff9b::7f00:1', 'loopback'],
+    ['64:ff9b::169.254.169.254', 'metadata'],
+    ['64:ff9b::c0a8:114', 'allowed'],
+    ['::127.0.0.1', 'loopback'],
+    ['::a9fe:a9fe', 'metadata'],
+    ['::c0a8:114', 'allowed'],
     ['192.168.1.20', 'allowed'],
     ['10.0.0.5', 'allowed'],
     ['172.16.4.4', 'allowed'],
@@ -341,6 +347,80 @@ describe('createUpstreamProxyHandler', () => {
     })
     expect(first).toBe('data: one\n\n')
     finishUpstream()
+  })
+
+  it('ends the client response when the upstream drops mid-stream', async () => {
+    const up = await listen((_q, s) => {
+      s.writeHead(200, { 'content-type': 'text/event-stream' })
+      s.write('data: one\n\n')
+      setTimeout(() => s.destroy(), 30)
+    })
+    const port = await listen(
+      createUpstreamProxyHandler({
+        ...base,
+        logger: logger(),
+        target: () => `http://127.0.0.1:${up}`,
+      }),
+    )
+    const outcome = await new Promise<string>((resolve) => {
+      const timer = setTimeout(() => resolve('hung'), 2000)
+      const req = httpRequest({ host: '127.0.0.1', port, path: '/events' }, (res) => {
+        res.on('data', () => undefined)
+        res.on('aborted', () => {
+          clearTimeout(timer)
+          resolve('aborted')
+        })
+        res.on('error', () => {
+          clearTimeout(timer)
+          resolve('aborted')
+        })
+        res.on('end', () => {
+          clearTimeout(timer)
+          resolve(res.complete ? 'complete' : 'aborted')
+        })
+      })
+      req.on('error', () => {
+        clearTimeout(timer)
+        resolve('aborted')
+      })
+      req.end()
+    })
+    expect(outcome).toBe('aborted')
+  })
+
+  it('does not let the upstream set cookies on the hub origin and replaces x-forwarded-*', async () => {
+    let seen: IncomingHttpHeaders = {}
+    const up = await listen((q, s) => {
+      seen = q.headers
+      s.writeHead(200, {
+        'set-cookie': 'dominevo_session=evil',
+        'set-cookie2': 'a=b',
+        'clear-site-data': '"cookies"',
+        'x-ok': '1',
+      })
+      s.end()
+    })
+    const port = await listen(
+      createUpstreamProxyHandler({
+        ...base,
+        logger: logger(),
+        target: () => `http://127.0.0.1:${up}`,
+      }),
+    )
+    const r = await call(port, '/x', {
+      headers: {
+        'x-forwarded-for': '6.6.6.6',
+        'x-forwarded-host': 'evil',
+        'x-forwarded-proto': 'gopher',
+      },
+    })
+    expect(r.headers['set-cookie']).toBeUndefined()
+    expect(r.headers['set-cookie2']).toBeUndefined()
+    expect(r.headers['clear-site-data']).toBeUndefined()
+    expect(r.headers['x-ok']).toBe('1')
+    expect(seen['x-forwarded-for']).toBe('127.0.0.1')
+    expect(seen['x-forwarded-host']).toBeUndefined()
+    expect(seen['x-forwarded-proto']).toBeUndefined()
   })
 
   it('answers backend-unreachable when nothing listens', async () => {
