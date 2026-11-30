@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A restart no longer re-adopts commissioned Matter devices and overwrites their names
+
 ## [0.1.5] - 2026-11-30
 
 ### Fixed

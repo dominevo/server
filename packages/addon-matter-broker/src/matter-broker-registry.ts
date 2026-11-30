@@ -21,6 +21,7 @@ export type ManagerLike = Pick<
   MatterIntegrationManager,
   | 'start'
   | 'stop'
+  | 'sweepSettled'
   | 'applyConnection'
   | 'getInfo'
   | 'getConnection'
@@ -136,6 +137,11 @@ export class MatterBrokerRegistry {
         })
       }
     }
+  }
+
+  /** Resolves when every fabric's boot sweep has finished. */
+  async sweepsSettled(): Promise<void> {
+    await Promise.all(Array.from(this.#managers.values()).map((m) => m.sweepSettled()))
   }
 
   async shutdown(): Promise<void> {

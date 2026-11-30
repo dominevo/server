@@ -124,6 +124,7 @@ export class MatterIntegrationManager {
   readonly #leaveTimeoutMs: number
 
   #controller: MatterController | null = null
+  #sweepRun: Promise<void> = Promise.resolve()
   #reportUnsub: Unsubscribe | null = null
   #eventUnsub: Unsubscribe | null = null
   #reconcileTimer: ReturnType<typeof setInterval> | null = null
@@ -474,7 +475,14 @@ export class MatterIntegrationManager {
       this.#logger.info('MatterIntegrationManager: started', {
         tags: { brokerId: this.#id },
       })
-      await this.#sweepUnadopted(controller)
+      // Off the start path: the sweep waits for the persisted device list, which only arrives
+      // after the addon's initialize returned. Awaiting it here would hold initialize back.
+      this.#sweepRun = this.#sweepUnadopted(controller).catch((err: unknown) => {
+        this.#logger.warn('MatterIntegrationManager: unadopted-node sweep failed', {
+          tags: { brokerId: this.#id },
+          meta: { error: errMsg(err) },
+        })
+      })
     } catch (err: unknown) {
       this.#status = 'error'
       this.#error = errMsg(err)
@@ -531,7 +539,10 @@ export class MatterIntegrationManager {
             node.nodeId,
             controller.withdrawNode(node.nodeId),
           )
-          return { nodeId: node.nodeId, fabricLeftOnDevice: result.fabricLeftOnDevice }
+          return {
+            nodeId: node.nodeId,
+            fabricLeftOnDevice: result.fabricLeftOnDevice,
+          }
         } catch (err: unknown) {
           this.#logger.warn('MatterIntegrationManager: node could not leave the fabric', {
             tags: this.#tagsFor(node.nodeId),
@@ -583,6 +594,11 @@ export class MatterIntegrationManager {
         meta: { error: errMsg(err) },
       })
     }
+  }
+
+  /** Resolves when the boot sweep of unadopted nodes has finished (tests, shutdown). */
+  sweepSettled(): Promise<void> {
+    return this.#sweepRun
   }
 
   /** Stop reconcile timer + subscription, close the controller (FIRST), null it. */

@@ -23,6 +23,7 @@ import {
   type IDeviceAdoptionProvider,
   type ProviderRegistration,
   type RecordIntegrationInstances,
+  type SavedDevice,
   isInstanceOn,
 } from '@dominevo/types'
 import type { MatterAddonConfig } from './config.js'
@@ -34,6 +35,7 @@ import { buildMatterBrokerProvider } from './matter-broker-provider.js'
 import { buildMatterAdoptionProvider } from './matter-adoption-provider.js'
 import { cascadeRemoveDevicesForBroker } from './matter-broker-device-cascade.js'
 import { setBrokerDevicesOnline, type OfflineTarget } from './matter-broker-offline.js'
+import { PersistedMatterDevices, createOrKeepNodeDevice } from './matter-persisted-devices.js'
 import { matterCommands, matterNodes } from './matter-gateway.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
 import type { MatterAttributeReport, MatterNodeSnapshot } from './matter-controller.js'
@@ -81,6 +83,8 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   private registry: MatterBrokerRegistry | null = null
+  /** The persisted device list of this lifetime; the in-process registry is empty until restore. */
+  private persisted = new PersistedMatterDevices()
   private endpointReporterInstance: NodeEndpointReporter | null = null
 
   private get endpointReporter(): NodeEndpointReporter {
@@ -123,6 +127,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         ...matterBrokerLinkPorts(records, (message) => this.ctx.logger.warn(message)),
       }),
     )
+    this.persisted = new PersistedMatterDevices()
     this.activeBrokers = await this.loadPersistedBrokers()
 
     this.registry = new MatterBrokerRegistry(this.ctx.logger, {
@@ -353,6 +358,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.persisted.abandon('matter-broker is shutting down before its devices were restored')
     matterMesh.detach()
     matterCommands.clear()
     try {
@@ -483,7 +489,17 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       name,
     }
     const stableId = this.generateStableId(DeviceType.Container, config)
-    const device = await devices.create(stableId, MatterNodeDevice, config, null, {
+    const exists =
+      this.persisted.hasStableId(stableId) ||
+      (await this.listAdoptedMatter()).some(
+        (d) => d.config['brokerId'] === brokerId && d.config['nodeId'] === nodeId,
+      )
+    const device = await createOrKeepNodeDevice({
+      devices,
+      stableId,
+      deviceClass: MatterNodeDevice,
+      config,
+      exists,
       type: DeviceType.Container,
       name,
       integrationId,
@@ -550,15 +566,17 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   /**
-   * The boot sweep asks this for every node of the fabric. It throws while the device registry is
-   * not up: a false "not adopted" would send a live node through adoption (and withdrawal).
+   * The boot sweep asks this for every node of the fabric. It answers from the persisted device
+   * list the kernel hands to `restoreDevices` (the in-process registry is empty until then) and
+   * waits for it. It throws when that list never came: not knowing is not "unadopted".
    */
-  private async isNodeAdopted(brokerId: string, nodeId: string): Promise<boolean> {
-    if (!this.ctx.kernel.deviceRegistry || !this.ctx.kernel.devices) {
-      throw new Error('device registry unavailable: cannot tell whether the node is adopted')
-    }
-    const adopted = await this.listAdoptedMatter()
-    return adopted.some((d) => d.config['brokerId'] === brokerId && d.config['nodeId'] === nodeId)
+  private isNodeAdopted(brokerId: string, nodeId: string): Promise<boolean> {
+    return this.persisted.isAdopted(brokerId, nodeId)
+  }
+
+  override async restoreDevices(saved: readonly SavedDevice[]): Promise<void> {
+    this.persisted.record(saved)
+    await super.restoreDevices(saved)
   }
 
   private async listAdoptedMatter(): Promise<
