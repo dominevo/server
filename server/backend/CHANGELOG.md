@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Addon names and descriptions on the Addons page follow the page language; Italian included
+- Refusals from the API (sign-in, tokens, certificates, agent pairing, capability calls) follow the page language; Italian included
 
 ## [0.1.25] - 2026-11-30
 
