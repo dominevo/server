@@ -20,6 +20,8 @@
  *    that stays `clusterNodes.forgetNode`.
  */
 import { X509Certificate } from 'node:crypto'
+import { userError } from '@dominevo/types'
+import { trpcUserError } from '../trpc/user-error.js'
 import type {
   CapabilityRegistry,
   MeshCertificateRegistry,
@@ -199,10 +201,12 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
   const localNetwork = () => {
     const provider = deps.registry?.getSingleton('local-network')
     if (!provider) {
-      throw new TRPCError({
-        code: 'PRECONDITION_FAILED',
-        message: 'The local-network capability is not available yet',
-      })
+      throw trpcUserError(
+        'PRECONDITION_FAILED',
+        'local-network.unavailable',
+        undefined,
+        'The local-network capability is not available yet',
+      )
     }
     return provider
   }
@@ -250,11 +254,12 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
 
   const requireAgent = (nodeId: string): NodeCertificatesClient => {
     if (nodeId === HUB_NODE_ID) {
-      throw new TRPCError({
-        code: 'PRECONDITION_FAILED',
-        message:
-          'The hub is not an agent: its HTTPS leaf is renewed with renewHttpsOnNode on "hub", and its mesh leaf is re-issued at every boot.',
-      })
+      throw trpcUserError(
+        'PRECONDITION_FAILED',
+        'certificate.hub-not-agent',
+        undefined,
+        'The hub is not an agent: its HTTPS leaf is renewed with renewHttpsOnNode on "hub", and its mesh leaf is re-issued at every boot.',
+      )
     }
     const client = deps.nodeClient(nodeId)
     if (client === null) {
@@ -408,7 +413,9 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
             // LIVE mesh socket. Whatever the agent reports is dropped (and logged below).
             const observedAddress = peers.peerLeaf(input.nodeId)?.remoteAddress
             if (observedAddress === undefined) {
-              throw new Error(
+              throw userError(
+                'certificate.node-no-mesh-connection',
+                undefined,
                 'the node has no live mesh connection the hub can read its address from - connect it first',
               )
             }
@@ -416,7 +423,9 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
             // node's, so it signs nothing.
             const names = httpsNames()
             if (names === null) {
-              throw new Error(
+              throw userError(
+                'certificate.https-names-not-loaded',
+                undefined,
                 'the agent HTTPS names registry is not loaded yet - try again shortly',
               )
             }
@@ -536,10 +545,12 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
         const ca = meshCa()
         const registry = meshRegistry()
         if (ca === null || registry === null) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: 'The mesh CA or the certificate registry is not available yet.',
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'certificate.mesh-ca-unavailable',
+            undefined,
+            'The mesh CA or the certificate registry is not available yet.',
+          )
         }
         const result = await exclusive(input.nodeId, 'mesh', () =>
           renewMeshCertificate({
@@ -572,18 +583,21 @@ export function createCertificatesRouter(deps: CertificatesRouterDeps) {
       .output(MeshRevokeResultSchema)
       .mutation(async ({ input }) => {
         if (input.nodeId === HUB_NODE_ID) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message:
-              "The hub's own mesh leaf is re-issued at every boot; there is nothing to revoke.",
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'certificate.hub-leaf-nothing-to-revoke',
+            undefined,
+            "The hub's own mesh leaf is re-issued at every boot; there is nothing to revoke.",
+          )
         }
         const registry = meshRegistry()
         if (registry === null) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: 'The certificate registry is not available yet.',
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'certificate.registry-unavailable',
+            undefined,
+            'The certificate registry is not available yet.',
+          )
         }
         const result = await revokeMeshCertificate({
           nodeId: input.nodeId,

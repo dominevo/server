@@ -1,4 +1,7 @@
 import type { SettingsStoreClient } from '@dominevo/types'
+import { TRPCError } from '@trpc/server'
+import { formatTrpcError } from '../../trpc/cap-route-error-formatter.js'
+
 import {
   describeMeshLeaf,
   generateMeshCa,
@@ -432,6 +435,30 @@ describe('certificates router - mesh', () => {
     await expect(caller.revokeMeshOnNode({ nodeId: 'hub' })).rejects.toThrow(
       /re-issued at every boot/,
     )
+  })
+
+  it('the refusal to revoke the hub leaf is coded: Italian for it, English for en, same status', async () => {
+    const { caller } = await setup()
+    const refusal = await caller.revokeMeshOnNode({ nodeId: 'hub' }).then(
+      () => null,
+      (caught: unknown) => caught,
+    )
+    if (!(refusal instanceof TRPCError)) throw new Error('expected a TRPCError')
+    const shape = {
+      message: refusal.message,
+      code: -32603,
+      data: { code: refusal.code, httpStatus: 412 },
+    }
+    const en = formatTrpcError({ error: refusal, shape, ctx: { lang: 'en' } })
+    const it_ = formatTrpcError({ error: refusal, shape, ctx: { lang: 'it' } })
+    expect(refusal.code).toBe('PRECONDITION_FAILED')
+    expect(en.message).toBe(
+      "The hub's own mesh leaf is re-issued at every boot; there is nothing to revoke.",
+    )
+    expect(it_.message).toBe(
+      "Il certificato mesh dell'hub viene riemesso a ogni avvio: non c'è nulla da revocare.",
+    )
+    expect(it_.data.i18n?.code).toBe('certificate.hub-leaf-nothing-to-revoke')
   })
 
   it('is admin only', async () => {

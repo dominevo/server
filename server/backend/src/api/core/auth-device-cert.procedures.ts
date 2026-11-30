@@ -452,10 +452,12 @@ export function createDeviceCertProcedures(deps: DeviceCertProcedureDeps) {
         assertReauthenticated(deps.auth, ctx.user, input.reauthToken)
         // One reauthentication, one proof (or one step-up handoff code).
         if (!deps.enrollProofs.consumeReauth(input.reauthToken)) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'This re-authentication was already used - confirm it is you again',
-          })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.reauth-already-used',
+            undefined,
+            'This re-authentication was already used - confirm it is you again',
+          )
         }
         return deps.enrollProofs.mint(ctx.user.id)
       }),
@@ -489,10 +491,12 @@ export function createDeviceCertProcedures(deps: DeviceCertProcedureDeps) {
               reason: reason ?? (grant?.purpose !== 'step-up' ? 'wrong-purpose' : 'other-user'),
             },
           })
-          throw new TRPCError({
-            code: 'UNAUTHORIZED',
-            message: 'Invalid, expired or mismatched step-up code — sign in again',
-          })
+          throw trpcUserError(
+            'UNAUTHORIZED',
+            'auth.step-up-code-invalid',
+            undefined,
+            'Invalid, expired or mismatched step-up code — sign in again',
+          )
         }
         return deps.enrollProofs.mint(ctx.user.id)
       }),

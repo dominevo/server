@@ -30,6 +30,7 @@
  *  - **Audited.** One `credentials-revoked` row per call: counts, ids.
  */
 import type { CapabilityRegistry } from '@dominevo/server/system'
+import { trpcUserError } from '../trpc/user-error.js'
 import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
@@ -77,10 +78,12 @@ interface Caller {
 
 function assertSignedInAdminSession(user: Caller): void {
   if (user.interactive !== true) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: 'Revoking credentials in bulk needs a signed-in admin session',
-    })
+    throw trpcUserError(
+      'FORBIDDEN',
+      'auth.bulk-revoke-needs-admin-session',
+      undefined,
+      'Revoking credentials in bulk needs a signed-in admin session',
+    )
   }
 }
 

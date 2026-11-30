@@ -25,6 +25,7 @@
  */
 
 import { bringsDevices, describedRoleOf, resolveIntegrationRole } from './integration-role.js'
+import { trpcUserError } from '../trpc/user-error.js'
 import { findInstancesProvider } from '../../core/addon/integration-instances-provider.js'
 import { randomUUID } from 'node:crypto'
 import * as os from 'node:os'
@@ -1384,10 +1385,12 @@ function ensureCustomActionAuth(ctx: TrpcContext, level: CapabilityMethodAuth): 
   if (level === 'protected') return
   if (level === 'admin') {
     if (!ctx.user.isAdmin) {
-      throw new TRPCError({
-        code: 'FORBIDDEN',
-        message: 'custom action requires admin',
-      })
+      throw trpcUserError(
+        'FORBIDDEN',
+        'capability.custom-action-admin-only',
+        undefined,
+        'custom action requires admin',
+      )
     }
     return
   }

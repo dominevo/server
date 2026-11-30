@@ -479,6 +479,7 @@ async function inferDeviceAdoptionCollectionAddonPin(
 
   if (methodName === 'resync' || (camDeviceId !== undefined && integrationId === undefined)) {
     if (camDeviceId === undefined) {
+      // i18n-internal: a caller-contract violation by the typed client, never an operator input
       throw new TRPCError({
         code: 'BAD_REQUEST',
         message:

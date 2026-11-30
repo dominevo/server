@@ -19,6 +19,9 @@
  *   - drop the `addon-routes` refusal in `scopesWithin` → alice mints it;
  *   - drop `canTalkOn` in `scopesWithin` → alice mints talk-back.
  */
+import { TRPCError } from '@trpc/server'
+import { formatTrpcError } from '../../trpc/cap-route-error-formatter.js'
+
 import { makeInMemoryRecords, type TokenScope } from '@dominevo/types'
 import { getCredentialUsageRecorder, type UsageAuditEvent } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +31,22 @@ import { coreAuthRecordKinds } from '../../../core/auth/record-kinds.js'
 import { createTrpcContext, type AuthenticatedAgent } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
 import { createAuthRouter } from '../auth.router.js'
+
+/** What the hub answers for a thrown refusal in `lang`: status code and message. */
+async function answerIn(lang: 'en' | 'it', run: () => Promise<unknown>) {
+  const error = await run().then(
+    () => null,
+    (caught: unknown) => caught,
+  )
+  if (!(error instanceof TRPCError)) throw new Error('expected a TRPCError')
+  const shape = {
+    message: error.message,
+    code: -32603,
+    data: { code: error.code, httpStatus: 400 },
+  }
+  const out = formatTrpcError({ error, shape, ctx: { lang } })
+  return { code: error.code, message: out.message, i18n: out.data.i18n?.code }
+}
 
 const VIEW_USERS: TokenScope = { type: 'capability', target: 'user-management', access: ['view'] }
 const MANAGE_USERS: TokenScope = {
@@ -229,6 +248,30 @@ describe('auth.mintToken — one format, permissions as scopes', () => {
       viaToken.mintToken({ scopes: [VIEW_USERS], expiresIn: DAY, label: 'y' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(viaToken.createHandoffCode()).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('the refusal to mint from a token is coded: Italian for it, the old English for en, same status', async () => {
+    const h = await setup()
+    const { token } = await h.root.mintToken({
+      scopes: ['*'],
+      expiresIn: DAY,
+      label: 'ops',
+      reauthToken: await h.proof(),
+    })
+    const principal = await h.principalFor(token)
+    if (principal === null) throw new Error('no principal')
+    const viaToken = h.router.createCaller({ user: principal })
+    const mint = () => viaToken.mintToken({ scopes: [VIEW_USERS], expiresIn: DAY, label: 'y' })
+    expect(await answerIn('en', mint)).toEqual({
+      code: 'FORBIDDEN',
+      message: 'A token can only be minted from a signed-in session',
+      i18n: 'auth.token-mint-needs-session',
+    })
+    expect(await answerIn('it', mint)).toEqual({
+      code: 'FORBIDDEN',
+      message: 'Un token può essere creato solo da una sessione con accesso effettuato',
+      i18n: 'auth.token-mint-needs-session',
+    })
   })
 
   it('SECURITY: every use of a token is recorded with the client address and agent, and the row stamped', async () => {

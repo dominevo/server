@@ -54,7 +54,7 @@ describe('generated cap routers: coded refusals', () => {
       lang,
     })
     const router = createCapRouter_lockControl(() => ({
-      getStatus: async () => ({ state: 'locked' }),
+      getStatus: async () => null,
       lock: async () => undefined,
       unlock: async () => undefined,
     }))

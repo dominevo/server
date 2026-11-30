@@ -9,6 +9,7 @@
  * here as part of eliminating the `streaming` aggregator capability.
  */
 import { z } from 'zod'
+import { userError } from '@dominevo/types'
 import { classifyStream } from '@dominevo/types'
 import type { StreamProbeService } from '../../core/streaming/stream-probe.service.js'
 import { trpcRouter, adminProcedure } from '../trpc/trpc.middleware.js'
@@ -34,7 +35,12 @@ export function createStreamProbeRouter(sp: StreamProbeService | null) {
       .input(z.object({ url: z.string(), force: z.boolean().optional() }))
       .output(ProbedStreamSchema)
       .mutation(async ({ input }) => {
-        if (!sp) throw new Error('StreamProbeService not available')
+        if (!sp)
+          throw userError(
+            'stream-probe.service-unavailable',
+            undefined,
+            'StreamProbeService not available',
+          )
         const metadata = await sp.probe(input.url, { force: input.force })
         return { ...metadata, quality: classifyStream(metadata) }
       }),
@@ -50,7 +56,12 @@ export function createStreamProbeRouter(sp: StreamProbeService | null) {
       .input(z.object({ key: z.string(), value: z.unknown() }))
       .output(FieldProbeResultSchema)
       .mutation(async ({ input }) => {
-        if (!sp) throw new Error('StreamProbeService not available')
+        if (!sp)
+          throw userError(
+            'stream-probe.service-unavailable',
+            undefined,
+            'StreamProbeService not available',
+          )
         return sp.probeField(input.key, input.value)
       }),
   })

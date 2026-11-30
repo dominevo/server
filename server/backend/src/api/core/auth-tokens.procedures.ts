@@ -23,6 +23,7 @@
  * no other token format and no other share surface (D895).
  */
 import type { CapabilityRegistry } from '@dominevo/server/system'
+import { trpcUserError } from '../trpc/user-error.js'
 import type { CredentialScope } from '@dominevo/types'
 import { CredentialScopeSchema, scopesGrantAdmin, shareViewGrantOf } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
@@ -121,7 +122,12 @@ export function requireCredentialTokens(
   service: CredentialTokenService | null,
 ): CredentialTokenService {
   if (service === null) {
-    throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Tokens are not available' })
+    throw trpcUserError(
+      'PRECONDITION_FAILED',
+      'auth.tokens-not-available',
+      undefined,
+      'Tokens are not available',
+    )
   }
   return service
 }
@@ -149,10 +155,12 @@ function provenanceAllows(user: AuthenticatedAgent, scopes: readonly CredentialS
 /** The lifetime rules every mint and every extend obey. Throws a BAD_REQUEST. */
 function assertLifetime(scopes: readonly CredentialScope[], expiresIn: number | 'never'): void {
   if (expiresIn === 'never' && shareViewGrantOf(scopes) === null) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Only a share link may be minted without an expiry',
-    })
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'auth.token-never-expiry-share-only',
+      undefined,
+      'Only a share link may be minted without an expiry',
+    )
   }
 }
 
@@ -170,17 +178,21 @@ export async function mintFor(
 ): Promise<{ readonly token: string; readonly record: CredentialTokenRecord }> {
   const user = ctx.user
   if (!provenanceAllows(user, request.scopes)) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: 'A token can only be minted from a signed-in session',
-    })
+    throw trpcUserError(
+      'FORBIDDEN',
+      'auth.token-mint-needs-session',
+      undefined,
+      'A token can only be minted from a signed-in session',
+    )
   }
   const share = shareViewGrantOf(request.scopes)
   if (share !== null && request.scopes.length !== 1) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'A share-view grant must be the token’s only scope',
-    })
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'auth.token-share-single-scope',
+      undefined,
+      'A share-view grant must be the token’s only scope',
+    )
   }
   assertLifetime(request.scopes, request.expiresIn)
   const verdict = scopesWithin(request.scopes, user.scopes ?? [], ctx.deviceScopeLookup)
@@ -195,13 +207,20 @@ export async function mintFor(
   }
   const subjectId = request.subjectId ?? user.id
   if (subjectId !== user.id && !user.isAdmin) {
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an admin mints for another user' })
+    throw trpcUserError(
+      'FORBIDDEN',
+      'auth.token-mint-other-admin-only',
+      undefined,
+      'Only an admin mints for another user',
+    )
   }
   if (subjectId !== user.id && scopesGrantAdmin(request.scopes)) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: "A '*' token acts for the admin who mints it, never for another user",
-    })
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'auth.token-wildcard-own-user',
+      undefined,
+      "A '*' token acts for the admin who mints it, never for another user",
+    )
   }
   const service = requireCredentialTokens(deps.credentialTokens)
   const minted = await service.mint({
@@ -258,7 +277,12 @@ export function createTokenProcedures(deps: TokenProcedureDeps) {
       .output(z.array(TokenSummarySchema))
       .query(async ({ ctx, input }) => {
         if (ctx.user.userDelegated !== true) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Requires a signed-in user session' })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.session-required',
+            undefined,
+            'Requires a signed-in user session',
+          )
         }
         const rows = await requireCredentialTokens(deps.credentialTokens).list(
           ctx.user.isAdmin ? undefined : ctx.user.id,
@@ -289,16 +313,20 @@ export function createTokenProcedures(deps: TokenProcedureDeps) {
           throw new TRPCError({ code: 'NOT_FOUND', message: `Token not found: ${input.id}` })
         }
         if (!ctx.user.isAdmin && record.subjectId !== ctx.user.id) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Only the owner or an admin extends a token',
-          })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.token-extend-owner-only',
+            undefined,
+            'Only the owner or an admin extends a token',
+          )
         }
         if (!provenanceAllows(ctx.user, record.scopes)) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'A token can only be extended from a signed-in session',
-          })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.token-extend-needs-session',
+            undefined,
+            'A token can only be extended from a signed-in session',
+          )
         }
         assertLifetime(record.scopes, input.expiresIn)
         const moved = await service.setExpiry(input.id, expiryOf(input.expiresIn))
@@ -317,22 +345,31 @@ export function createTokenProcedures(deps: TokenProcedureDeps) {
       .output(z.object({ success: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.userDelegated !== true) {
-          throw new TRPCError({ code: 'FORBIDDEN', message: 'Requires a signed-in user session' })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.session-required',
+            undefined,
+            'Requires a signed-in user session',
+          )
         }
         const service = requireCredentialTokens(deps.credentialTokens)
         const record = await service.get(input.id)
         if (record === null) return { success: false }
         if (!ctx.user.isAdmin && record.subjectId !== ctx.user.id) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Only the owner or an admin revokes a token',
-          })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.token-revoke-owner-only',
+            undefined,
+            'Only the owner or an admin revokes a token',
+          )
         }
         if (!provenanceAllows(ctx.user, record.scopes)) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'An account link revokes only its share links',
-          })
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.token-revoke-share-only',
+            undefined,
+            'An account link revokes only its share links',
+          )
         }
         const success = await service.revoke(input.id)
         const internal = deps.registry === null ? null : userManagementInternal(deps.registry)

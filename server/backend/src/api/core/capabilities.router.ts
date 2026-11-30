@@ -51,6 +51,7 @@ export function createCapabilitiesRouter(
       )
       .output(z.void())
       .mutation(async ({ input }) => {
+        // i18n-internal: the registry is injected at boot; null only in a mis-wired test harness
         if (!registry) throw new Error('Capability registry unavailable')
         // Persist FIRST, under the key the boot restorer reads
         // (`capabilities.singleton.<cap>` / `capabilities.singletonNode.<cap>.<node>`),
@@ -66,6 +67,7 @@ export function createCapabilitiesRouter(
       .input(z.object({ capability: z.string(), nodeId: z.string() }))
       .output(z.void())
       .mutation(async ({ input }) => {
+        // i18n-internal: the registry is injected at boot; null only in a mis-wired test harness
         if (!registry) throw new Error('Capability registry unavailable')
         // Persist the cleared state as null FIRST so the boot restorer doesn't
         // re-apply a stale override; only a write that landed clears it live.
@@ -89,6 +91,7 @@ export function createCapabilitiesRouter(
       )
       .output(z.void())
       .mutation(async ({ input }) => {
+        // i18n-internal: the registry is injected at boot; null only in a mis-wired test harness
         if (!registry) throw new Error('Capability registry unavailable')
         // Persisted under `capabilities.collection.<cap>` BEFORE the live
         // switch. It used to switch live only, so the operator's pick

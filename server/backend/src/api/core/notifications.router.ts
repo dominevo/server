@@ -9,6 +9,7 @@
  * legacy router only exposes category→target routing.
  */
 import { z } from 'zod'
+import { userError } from '@dominevo/types'
 import type { NotificationService } from '@dominevo/server/system'
 import { trpcRouter, protectedProcedure, adminProcedure } from '../trpc/trpc.middleware.js'
 
@@ -41,7 +42,12 @@ export function createNotificationsRouter(ns: NotificationService | null) {
       )
       .output(z.void())
       .mutation(({ input }) => {
-        if (!ns) throw new Error('Notification service unavailable')
+        if (!ns)
+          throw userError(
+            'notification.service-unavailable',
+            undefined,
+            'Notification service unavailable',
+          )
         ns.setRouting(input.category, input.targets)
       }),
   })

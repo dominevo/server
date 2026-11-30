@@ -8,7 +8,7 @@
  * `auth.mintToken` / `auth.listTokens` / `auth.revokeToken`.
  */
 import type { CapabilityRegistry } from '@dominevo/server/system'
-import { TRPCError } from '@trpc/server'
+import { trpcUserError } from '../trpc/user-error.js'
 import { z } from 'zod'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
 import { adminProcedure } from '../trpc/trpc.middleware.js'
@@ -45,10 +45,12 @@ export function createAuthAuditProcedures(deps: AuthAuditProcedureDeps) {
       .query(async ({ input }) => {
         const internal = deps.registry === null ? null : userManagementInternal(deps.registry)
         if (internal === null) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: 'User management is not available',
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'auth.user-management-not-available',
+            undefined,
+            'User management is not available',
+          )
         }
         return [
           ...(await internal.audit.list({

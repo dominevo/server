@@ -1,4 +1,5 @@
 import { X509Certificate } from 'node:crypto'
+import { userError } from '@dominevo/types'
 /**
  * Agent pairing — fixed core API for System -> Cluster -> Agents (D857).
  *
@@ -141,7 +142,9 @@ export interface AgentHubAddresses {
 export function resolveAgentHubAddresses(book: AgentOfferAddressBook): AgentHubAddresses {
   const internal = book.roles.internal.resolved
   if (internal === null) {
-    throw new Error(
+    throw userError(
+      'pairing.hub-address-missing',
+      undefined,
       'The hub has no LAN address to give an agent yet - set one on System -> Network',
     )
   }
@@ -170,7 +173,11 @@ export function createAgentPairingRouter(deps: AgentPairingRouterDeps) {
   const localNetwork = () => {
     const provider = deps.registry?.getSingleton('local-network')
     if (!provider) {
-      throw new Error('The local-network capability is not available yet')
+      throw userError(
+        'local-network.unavailable',
+        undefined,
+        'The local-network capability is not available yet',
+      )
     }
     return provider
   }
@@ -199,7 +206,11 @@ export function createAgentPairingRouter(deps: AgentPairingRouterDeps) {
     recordIssued: async (nodeId, certPem) => {
       const registry = meshRegistry()
       if (registry === null) {
-        throw new Error('the certificate registry is not loaded - the pairing was not completed')
+        throw userError(
+          'pairing.registry-not-loaded',
+          undefined,
+          'the certificate registry is not loaded - the pairing was not completed',
+        )
       }
       await registry.recordIssued(nodeId, certPem, 'pairing')
     },
@@ -257,6 +268,8 @@ export function createAgentPairingRouter(deps: AgentPairingRouterDeps) {
       throw new TRPCError({
         code: 'PRECONDITION_FAILED',
         message: err instanceof Error ? err.message : String(err),
+        // A coded refusal keeps its code through the wrap, so the hub can translate it.
+        cause: err,
       })
     }
   }
@@ -327,11 +340,19 @@ export function createAgentPairingRouter(deps: AgentPairingRouterDeps) {
       .mutation(({ input }) =>
         guard(async () => {
           if (input.nodeId === HUB_NODE_ID) {
-            throw new Error('The hub is not an agent and cannot be unpaired')
+            throw userError(
+              'pairing.hub-not-unpairable',
+              undefined,
+              'The hub is not an agent and cannot be unpaired',
+            )
           }
           const registry = meshRegistry()
           if (registry === null) {
-            throw new Error('The certificate registry is not loaded - nothing can be revoked yet')
+            throw userError(
+              'pairing.revoke-registry-not-loaded',
+              undefined,
+              'The certificate registry is not loaded - nothing can be revoked yet',
+            )
           }
           const tags = { nodeId: input.nodeId }
           let agentNotified = false

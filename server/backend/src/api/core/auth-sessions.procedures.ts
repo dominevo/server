@@ -79,10 +79,12 @@ export interface SessionProcedureDeps {
 function requireSessions(registry: CapabilityRegistry | null) {
   const internal = registry === null ? null : userManagementInternal(registry)
   if (internal === null) {
-    throw new TRPCError({
-      code: 'PRECONDITION_FAILED',
-      message: 'Login sessions are not available',
-    })
+    throw trpcUserError(
+      'PRECONDITION_FAILED',
+      'auth.sessions-unavailable',
+      undefined,
+      'Login sessions are not available',
+    )
   }
   return internal.sessions
 }
@@ -163,10 +165,12 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
             })
           }
           if (error instanceof SessionUserGoneError) {
-            throw new TRPCError({
-              code: 'UNAUTHORIZED',
-              message: 'Session expired — sign in again',
-            })
+            throw trpcUserError(
+              'UNAUTHORIZED',
+              'auth.session-expired',
+              undefined,
+              'Session expired — sign in again',
+            )
           }
           throw error
         }

@@ -6,6 +6,9 @@
  * The agent is the real `AgentPairing` behind an in-memory transport; the CA, the
  * certificate registry and the CRL are the real ones.
  */
+import { TRPCError } from '@trpc/server'
+import { formatTrpcError } from '../../trpc/cap-route-error-formatter.js'
+
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -336,6 +339,25 @@ describe('agentPairing router', () => {
   it('refuses to unpair the hub', async () => {
     const { caller } = await setup()
     await expect(caller.unpairAgent({ nodeId: 'hub' })).rejects.toThrow(/not an agent/)
+  })
+
+  it('the refusal keeps its code through the guard, so the hub can translate it', async () => {
+    const { caller } = await setup()
+    const refusal = await caller.unpairAgent({ nodeId: 'hub' }).then(
+      () => null,
+      (caught: unknown) => caught,
+    )
+    if (!(refusal instanceof TRPCError)) throw new Error('expected a TRPCError')
+    const shape = {
+      message: refusal.message,
+      code: -32603,
+      data: { code: refusal.code, httpStatus: 412 },
+    }
+    const en = formatTrpcError({ error: refusal, shape, ctx: { lang: 'en' } })
+    const it_ = formatTrpcError({ error: refusal, shape, ctx: { lang: 'it' } })
+    expect(refusal.code).toBe('PRECONDITION_FAILED')
+    expect(en.message).toBe('The hub is not an agent and cannot be unpaired')
+    expect(it_.message).toBe("L'hub non è un agent e non può essere scollegato")
   })
 })
 

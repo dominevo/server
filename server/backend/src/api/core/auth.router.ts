@@ -654,7 +654,9 @@ export function createAuthRouter(
           // Check the server log for `[hub/local-auth]` errors —
           // common cause is a settings-store regression that breaks
           // the `users` collection query path.
-          throw new Error(
+          throw userError(
+            'auth.login-unavailable-addon-failed',
+            undefined,
             'Login unavailable — `user-management` capability not registered. ' +
               'The `local-auth` addon failed to initialize; check server logs ' +
               'for an error tagged `[hub/local-auth]`.',
@@ -723,11 +725,19 @@ export function createAuthRouter(
       .mutation(async ({ input, ctx }) => {
         const claims = auth.verifyTotpChallengeToken(input.challengeToken)
         if (!claims) {
-          throw new Error('Invalid or expired TOTP challenge — please re-enter your password')
+          throw userError(
+            'auth.totp-challenge-invalid',
+            undefined,
+            'Invalid or expired TOTP challenge — please re-enter your password',
+          )
         }
         const userMgmt = registry?.getSingleton('user-management')
         if (!userMgmt) {
-          throw new Error('Login unavailable — `user-management` capability not registered')
+          throw userError(
+            'server.login-unavailable',
+            undefined,
+            'Login unavailable — `user-management` capability not registered',
+          )
         }
         assertAccountNotLocked(limiters, claims.username)
         const verify =
@@ -764,7 +774,12 @@ export function createAuthRouter(
           )
         }
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey authentication is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-auth-unavailable',
+            undefined,
+            'Passkey authentication is not available',
+          )
         return provider.beginAuthentication({ userId: claims.userId })
       }),
 
@@ -794,7 +809,12 @@ export function createAuthRouter(
           )
         }
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey authentication is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-auth-unavailable',
+            undefined,
+            'Passkey authentication is not available',
+          )
         assertAccountNotLocked(limiters, claims.username)
         const result = await provider.finishAuthentication({
           userId: claims.userId,
@@ -830,7 +850,12 @@ export function createAuthRouter(
       .output(OptionsJsonSchema)
       .mutation(async () => {
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey authentication is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-auth-unavailable',
+            undefined,
+            'Passkey authentication is not available',
+          )
         return provider.beginDiscoverableAuthentication({})
       }),
 
@@ -856,7 +881,12 @@ export function createAuthRouter(
       .output(LoginResultSchema)
       .mutation(async ({ input, ctx }) => {
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey authentication is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-auth-unavailable',
+            undefined,
+            'Passkey authentication is not available',
+          )
         const result = await provider.finishDiscoverableAuthentication({
           response: input.response,
         })
@@ -1007,10 +1037,12 @@ export function createAuthRouter(
             tags: { userId: ctx.user.id },
             meta: { purpose },
           })
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'codeChallenge (S256) and state are required for this handoff',
-          })
+          throw trpcUserError(
+            'BAD_REQUEST',
+            'auth.handoff-challenge-required',
+            undefined,
+            'codeChallenge (S256) and state are required for this handoff',
+          )
         }
         if (purpose === 'step-up') assertFreshAuthentication(ctx.user, input?.reauthToken)
         // `renew` (the default — what installed viewer apps call this for)
@@ -1087,10 +1119,12 @@ export function createAuthRouter(
               error instanceof SessionRefreshRefusedError ||
               error instanceof SessionUserGoneError
             ) {
-              throw new TRPCError({
-                code: 'UNAUTHORIZED',
-                message: 'Session expired — sign in again',
-              })
+              throw trpcUserError(
+                'UNAUTHORIZED',
+                'auth.session-expired',
+                undefined,
+                'Session expired — sign in again',
+              )
             }
             throw error
           }
@@ -1146,7 +1180,12 @@ export function createAuthRouter(
       .mutation(async ({ input, ctx }) => {
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const internal = registry === null ? null : userManagementInternal(registry)
-        if (internal === null) throw new Error('user-management capability not available')
+        if (internal === null)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         await internal.language.set(ctx.user.id, input.language)
         return { language: input.language }
       }),
@@ -1231,7 +1270,12 @@ export function createAuthRouter(
             }
           | null
           | undefined
-        if (!userMgmt) throw new Error('user-management capability not available')
+        if (!userMgmt)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         // Re-validate the current password against the live store to
         // confirm session identity → password ownership match. Stops a
@@ -1246,7 +1290,12 @@ export function createAuthRouter(
         // Hub-internal: the password changes AND every other session of the
         // user ends (this one stays signed in).
         const internal = registry === null ? null : userManagementInternal(registry)
-        if (internal === null) throw new Error('user-management capability not available')
+        if (internal === null)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         await internal.setPassword({
           userId: ctx.user.id,
           newPassword: input.newPassword,
@@ -1265,7 +1314,12 @@ export function createAuthRouter(
             }
           | null
           | undefined
-        if (!userMgmt) throw new Error('user-management capability not available')
+        if (!userMgmt)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         return userMgmt.setupTotp({ userId: ctx.user.id })
       }),
@@ -1278,7 +1332,12 @@ export function createAuthRouter(
           | { confirmTotp: (i: { userId: string; code: string }) => Promise<{ success: true }> }
           | null
           | undefined
-        if (!userMgmt) throw new Error('user-management capability not available')
+        if (!userMgmt)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         return userMgmt.confirmTotp({ userId: ctx.user.id, code: input.code })
       }),
@@ -1293,7 +1352,12 @@ export function createAuthRouter(
           | { disableTotp: (i: { userId: string }) => Promise<{ success: true }> }
           | null
           | undefined
-        if (!userMgmt) throw new Error('user-management capability not available')
+        if (!userMgmt)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         return userMgmt.disableTotp({ userId: ctx.user.id })
       }),
@@ -1328,7 +1392,12 @@ export function createAuthRouter(
       .mutation(async ({ ctx }) => {
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey enrollment is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-enrollment-unavailable',
+            undefined,
+            'Passkey enrollment is not available',
+          )
         return provider.beginRegistration({ userId: ctx.user.id, username: ctx.user.username })
       }),
 
@@ -1338,7 +1407,12 @@ export function createAuthRouter(
       .mutation(async ({ input, ctx }) => {
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey enrollment is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-enrollment-unavailable',
+            undefined,
+            'Passkey enrollment is not available',
+          )
         return provider.finishRegistration({
           userId: ctx.user.id,
           response: input.response,
@@ -1368,7 +1442,12 @@ export function createAuthRouter(
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         assertReauthenticated(auth, ctx.user, input.reauthToken)
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey management is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-management-unavailable',
+            undefined,
+            'Passkey management is not available',
+          )
         return provider.removePasskey({ userId: ctx.user.id, credentialId: input.credentialId })
       }),
 
@@ -1400,7 +1479,12 @@ export function createAuthRouter(
       .mutation(async ({ input, ctx }) => {
         if (!ctx.user) throw userError('auth.not-authenticated', undefined, 'Not authenticated')
         const provider = resolvePasskeyProvider(registry, moleculer)
-        if (!provider) throw new Error('Passkey management is not available')
+        if (!provider)
+          throw userError(
+            'auth.passkey-management-unavailable',
+            undefined,
+            'Passkey management is not available',
+          )
         return provider.setSecondFactorPreference({
           userId: ctx.user.id,
           enabled: input.enabled,
@@ -1496,10 +1580,12 @@ export function createAuthRouter(
         const returnTo =
           input.returnTo === undefined ? undefined : parseAppAuthCallback(input.returnTo)
         if (returnTo === null) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'returnTo is not an allowed app callback',
-          })
+          throw trpcUserError(
+            'BAD_REQUEST',
+            'auth.return-to-not-allowed',
+            undefined,
+            'returnTo is not an allowed app callback',
+          )
         }
         const target = (await linkableProviders()).find((p) => p.provider === input.provider)
         if (target === undefined) {
@@ -1531,10 +1617,12 @@ export function createAuthRouter(
         if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' })
         assertRealUserSession(ctx.user, 'Linking a sign-in account')
         if (nativeLink === null) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: 'Native linking is not available',
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'auth.native-link-unavailable',
+            undefined,
+            'Native linking is not available',
+          )
         }
         const parked = nativeLink.completions.claim(input.code)
         if (parked === null) return { outcome: 'expired' as const }
@@ -1557,10 +1645,12 @@ export function createAuthRouter(
         if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' })
         assertRealUserSession(ctx.user, 'Opening the account page in a browser')
         if (nativeLink === null) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: 'Browser handoff is not available',
-          })
+          throw trpcUserError(
+            'PRECONDITION_FAILED',
+            'auth.browser-handoff-unavailable',
+            undefined,
+            'Browser handoff is not available',
+          )
         }
         const parentCredential = credentialOfSession(ctx.user.sessionId)
         const destination = input?.destination ?? 'account'
@@ -1604,7 +1694,12 @@ export function createAuthRouter(
         if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' })
         assertRealUserSession(ctx.user, 'Unlinking a sign-in account')
         const userMgmt = registry?.getSingleton('user-management')
-        if (!userMgmt) throw new Error('user-management capability not available')
+        if (!userMgmt)
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
         return userMgmt.unlinkExternalIdentity({
           userId: ctx.user.id,
           provider: input.provider,
