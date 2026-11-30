@@ -1,5 +1,10 @@
 import { EventCategory, EVENT_CATEGORY_CATALOG, offerableEventCategories } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { loadFrameworkCatalog } from '@dominevo/types/node'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  registerFrameworkCatalog,
+  resetFrameworkCatalogsForTests,
+} from '../../i18n/framework-catalogs'
 import {
   eventCategoryGroups,
   eventCategoryLabel,
@@ -60,10 +65,16 @@ describe('eventCategoryGroups', () => {
 })
 
 describe('eventCategoryLabel', () => {
+  beforeEach(() => {
+    registerFrameworkCatalog('vocab', 'it', loadFrameworkCatalog('vocab', 'it').texts)
+  })
+  afterEach(resetFrameworkCatalogsForTests)
+
   it('follows the language and falls back to English', () => {
     const entry = EVENT_CATEGORY_CATALOG[EventCategory.AddonStarted]
-    expect(eventCategoryLabel(entry, 'it')).toBe(entry.label.it)
-    expect(eventCategoryLabel(entry, 'it-IT')).toBe(entry.label.it)
-    expect(eventCategoryLabel(entry, 'fr')).toBe(entry.label.en)
+    expect(entry.label.en).toBe('Addon started')
+    expect(eventCategoryLabel(entry, 'it')).toBe('Addon avviato')
+    expect(eventCategoryLabel(entry, 'it-IT')).toBe('Addon avviato')
+    expect(eventCategoryLabel(entry, 'fr')).toBe('Addon started')
   })
 })

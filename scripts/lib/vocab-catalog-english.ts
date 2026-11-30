@@ -11,6 +11,7 @@ import {
   DEVICE_TYPE_NOUNS,
   FALLBACK_NOUN,
 } from '../../packages/ui-library/src/composites/device-name/device-name-nouns.ts'
+import { EVENT_CATEGORY_CATALOG } from '../../packages/types/src/enums/event-category-catalog.ts'
 import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
@@ -37,6 +38,9 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
       [`${kind}.starts`, meaning.starts],
       [`${kind}.finishes`, meaning.finishes],
     ]),
+  ),
+  Object.fromEntries(
+    Object.entries(EVENT_CATEGORY_CATALOG).map(([id, entry]) => [id, entry.label]),
   ),
   Object.fromEntries(
     [...DEVICE_ROLE_NOUNS, ...DEVICE_TYPE_NOUNS, FALLBACK_NOUN].flatMap((spec) => [

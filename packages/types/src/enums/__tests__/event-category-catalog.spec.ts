@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { vocabTextFor } from '../../device/cap-vocabulary/vocab-text.js'
+import { frameworkCatalogLookup } from '../../i18n/framework-catalogs-node.js'
 import type { KnownEventCategory } from '../../interfaces/event-bus.js'
 import { EventCategory, isOwnerOnlyEventCategory } from '../event-category.js'
 import {
@@ -19,6 +21,7 @@ type CatalogKeyOutsideEnum = Exclude<KnownEventCategory, `${EventCategory}` | St
 const NO_NEW_STRAY_KEYS: readonly CatalogKeyOutsideEnum[] = []
 
 describe('EVENT_CATEGORY_CATALOG', () => {
+  const italian = vocabTextFor('it', frameworkCatalogLookup('it'))
   const all = catalogedEventCategories()
 
   it('has no new EventCatalog key outside the enum (type-level ratchet)', () => {
@@ -32,9 +35,16 @@ describe('EVENT_CATEGORY_CATALOG', () => {
   it('labels every category in English and Italian', () => {
     for (const c of all) {
       const { label } = EVENT_CATEGORY_CATALOG[c]
+      expect(label.key, `${c} key`).toBe(`vocab:eventCategory.${c}`)
       expect(label.en.trim(), `${c} en`).not.toBe('')
-      expect(label.it.trim(), `${c} it`).not.toBe('')
+      expect(italian.text(label).trim(), `${c} it`).not.toBe('')
     }
+  })
+
+  it('reads representative labels through the real catalog', () => {
+    const label = EVENT_CATEGORY_CATALOG[EventCategory.SystemBoot].label
+    expect(italian.text(label)).toBe('Sistema avviato')
+    expect(vocabTextFor('en', frameworkCatalogLookup('en')).text(label)).toBe('System booted')
   })
 
   it('puts every category in a group the picker orders', () => {
