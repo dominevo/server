@@ -7,14 +7,21 @@
  * server-side so a non-admin user can manage their own credentials without an
  * admin gate.
  */
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+
+import {
+  Button,
+  formatLocaleDateTime,
+  Input,
+  useSystem,
+  useWidgetMetadata,
+  WidgetSlot,
+} from '@dominevo/ui-library'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertCircle, CheckCircle, Copy, KeyRound, Loader2, Lock, Smartphone } from 'lucide-react'
-import { Button, useSystem, useWidgetMetadata, WidgetSlot, Input } from '@dominevo/ui-library'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-
-import { TotpQrCode } from './TotpQrCode'
 import { useReauthPrompt } from '../auth/ReauthDialog'
+import { TotpQrCode } from './TotpQrCode'
 
 // ── Change password ──────────────────────────────────────────────────
 
@@ -358,7 +365,7 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
                 </div>
                 <div className="text-foreground-subtle">
                   {t('common.enrolledOn', {
-                    when: status.confirmedAt ? new Date(status.confirmedAt).toLocaleString() : '—',
+                    when: status.confirmedAt ? formatLocaleDateTime(status.confirmedAt) : '—',
                   })}
                 </div>
               </div>

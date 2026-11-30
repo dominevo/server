@@ -1,57 +1,39 @@
-import { Slider } from '../primitives/slider'
-import { Checkbox } from '../primitives/checkbox'
-import { useState, useCallback, useRef, useEffect, type JSX } from 'react'
-import {
-  Wifi,
-  Loader2,
-  CheckCircle,
-  AlertCircle,
-  Copy,
-  RefreshCw,
-  ExternalLink,
-  Trash2,
-  Download,
-  Upload,
-  Wrench,
-  Plus,
-  Minus,
-} from 'lucide-react'
 import type {
+  ConfigAddonActionButtonField,
+  ConfigAddonActionSelectField,
+  ConfigBooleanField,
+  ConfigButtonField,
+  ConfigColorField,
+  ConfigDateTimeField,
+  ConfigDeviceActionButtonField,
+  ConfigDeviceMultiSelectField,
+  ConfigDeviceSelectField,
+  ConfigDurationField,
+  ConfigEditableArrayField,
   ConfigField,
   ConfigGroupField,
-  ConfigSubTabsField,
-  ConfigInfoField,
-  ConfigQrCodeField,
-  ConfigObjectArrayField,
-  ConfigEditableArrayField,
-  ConfigMultiSelectField,
-  ConfigNumberField,
-  ConfigBooleanField,
-  ConfigSelectField,
-  ConfigInstanceSelectField,
-  ConfigTimezoneField,
-  ConfigDateTimeField,
-  ConfigDurationField,
-  ConfigTimeWindowField,
-  ConfigColorField,
   ConfigIconField,
-  ConfigTextAreaField,
-  ConfigSliderField,
-  ConfigTagsField,
-  ConfigPasswordField,
-  ConfigTextField,
-  ConfigProbeField,
-  ConfigButtonField,
-  ConfigNodeSelectField,
+  ConfigInfoField,
+  ConfigInstanceSelectField,
+  ConfigMultiSelectField,
   ConfigNodeMultiSelectField,
-  ConfigDeviceSelectField,
-  ConfigDeviceMultiSelectField,
-  ConfigNotificationTargetSelectField,
+  ConfigNodeSelectField,
   ConfigNotificationTargetMultiSelectField,
+  ConfigNotificationTargetSelectField,
+  ConfigNumberField,
+  ConfigObjectArrayField,
+  ConfigPasswordField,
+  ConfigProbeField,
+  ConfigQrCodeField,
+  ConfigSelectField,
+  ConfigSliderField,
+  ConfigSubTabsField,
+  ConfigTagsField,
+  ConfigTextAreaField,
+  ConfigTextField,
+  ConfigTimeWindowField,
+  ConfigTimezoneField,
   ConfigWidgetField,
-  ConfigAddonActionSelectField,
-  ConfigAddonActionButtonField,
-  ConfigDeviceActionButtonField,
   FieldInlineAction,
   FieldProbeResult,
 } from '@dominevo/types'
@@ -62,47 +44,66 @@ import {
   type TimeWindow,
   TimeWindowDraftSchema,
 } from '@dominevo/types'
-import { useClusterNodes as useClusterNodesHook } from '../hooks/use-cluster-nodes'
+import {
+  AlertCircle,
+  CheckCircle,
+  Copy,
+  Download,
+  ExternalLink,
+  Loader2,
+  Minus,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  Wifi,
+  Wrench,
+} from 'lucide-react'
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react'
+import { useCustomFieldRenderer } from '../contexts/custom-field-renderers'
+import { useDeviceId } from '../contexts/device-context'
+import { useUiText } from '../contexts/ui-text'
 import { useCapabilityNodePresence } from '../hooks/use-capability-presence'
-import { ConfigIconFieldControl } from './config-icon-field'
-import { sanitizeInfoHtml } from './sanitize-info-html.js'
+import { useClusterNodes as useClusterNodesHook } from '../hooks/use-cluster-nodes'
 import {
   FORM_DESCRIPTION_MEASURE,
-  fieldSpan,
   FormColumnsContext,
+  fieldSpan,
   formGridClassWithGap,
   formSpanClass,
   useFormColumns,
 } from '../lib/form-grid'
+import { formatLocaleTime } from '../lib/format-locale'
+import { formatNumeric } from '../lib/format-numeric'
+import { Checkbox } from '../primitives/checkbox'
+import { DisclosureChevron } from '../primitives/disclosure-chevron'
 import { PasswordInput } from '../primitives/password-input'
 import { Select } from '../primitives/select'
-import { DisclosureChevron } from '../primitives/disclosure-chevron'
+import { Slider } from '../primitives/slider'
+import { AccountSignInField, SecretPresenceField } from './account-sign-in-field'
+import { ConfigDiscoveredSelectControl } from './config-discovered-select-field'
+import type { TranslationFn } from './config-form-builder'
+import { resolveLabel } from './config-form-builder'
+import { ConfigIconFieldControl } from './config-icon-field'
+import { ConfigInstanceSelectControl } from './config-instance-select-field'
 import { isKeychainFieldValue, SecretFieldControl } from './config-secret-field'
+import { useConfirm, usePrompt } from './confirm-dialog'
 import {
   DeviceMultiSelectFormField,
   DeviceSelectFormField,
 } from './device-value-picker/device-value-form-fields'
+import { DurationInput } from './duration-input/DurationInput'
+import { EventKindGlyph } from './event-kind-visuals'
 import {
   ConfigNotificationTargetMultiSelectFieldView,
   ConfigNotificationTargetSelectFieldView,
 } from './notification-targets-field'
-import type { TranslationFn } from './config-form-builder'
-import { resolveLabel } from './config-form-builder'
-import { useCustomFieldRenderer } from '../contexts/custom-field-renderers'
-import { useUiText } from '../contexts/ui-text'
-import { EventKindGlyph } from './event-kind-visuals'
-import { AccountSignInField, SecretPresenceField } from './account-sign-in-field'
-import { useConfirm, usePrompt } from './confirm-dialog'
-import { useDeviceId } from '../contexts/device-context'
-import { WidgetSlot } from './widget-slot'
-import { QrCode } from './qr-code'
-import { TimezoneSelector } from './timezone-selector'
 import { OptionSelect, type OptionSelectOption } from './option-select'
-import { ConfigInstanceSelectControl } from './config-instance-select-field'
-import { ConfigDiscoveredSelectControl } from './config-discovered-select-field'
-import { formatNumeric } from '../lib/format-numeric'
-import { DurationInput } from './duration-input/DurationInput'
+import { QrCode } from './qr-code'
+import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import { TimeWindowInput } from './time-window-input/TimeWindowInput'
+import { TimezoneSelector } from './timezone-selector'
+import { WidgetSlot } from './widget-slot'
 
 /** Probe state for a single field — exported for callers that need to track probe lifecycle externally. */
 export interface ProbeState {
@@ -1760,7 +1761,7 @@ function formatDuration(ms: number): string {
 
 function formatTimestamp(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '—'
-  return new Date(ms).toLocaleTimeString()
+  return formatLocaleTime(ms)
 }
 
 function ObjectArrayCell({

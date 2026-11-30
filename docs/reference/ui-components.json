@@ -2282,6 +2282,13 @@
       "summary": "The brokers of one holder: instances whose kind is a `broker` kind, optionally of one registry kind. The kinds are the holder's own declaration (D1013, `check-instances-kinds-declared`): a holder without `kinds` decla…"
     },
     {
+      "name": "browserTimeZone",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "The browser's IANA time zone; independent of the language."
+    },
+    {
       "name": "BTN_COMPACT",
       "kind": "constant",
       "area": "lib",
@@ -9695,6 +9702,34 @@
       "summary": "Relative \"last seen\" formatter for the offline affordance."
     },
     {
+      "name": "formatLocaleDate",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "Date only (`toLocaleDateString`)."
+    },
+    {
+      "name": "formatLocaleDateTime",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "Date and time (`toLocaleString`)."
+    },
+    {
+      "name": "formatLocaleNumber",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "A number with the page language's separators (`toLocaleString`)."
+    },
+    {
+      "name": "formatLocaleTime",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "Time only (`toLocaleTimeString`)."
+    },
+    {
       "name": "formatNumeric",
       "kind": "function",
       "area": "lib",
@@ -14287,6 +14322,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/page-shell.tsx",
       "summary": "Put `children` in the actions area of the enclosing PageShell header, from any depth of the page body (a table that owns its own Add button). Outside a shell with a title row there is no header to join, so it renders …"
+    },
+    {
+      "name": "pageLocale",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/format-locale.ts",
+      "summary": "The locale every formatter uses: the page language (`it-IT` -> `it`)."
     },
     {
       "name": "pageRows",

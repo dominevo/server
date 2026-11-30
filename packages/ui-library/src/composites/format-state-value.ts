@@ -27,6 +27,8 @@
  * unreadability for another.
  */
 
+import { formatLocaleDateTime } from '../lib/format-locale'
+
 /**
  * Keys that name an instant. Anchored to the END of the key so `updatedAt` and
  * `lastPushAtMs` match while `timeoutMs`, `batchIntervalMs`, `retentionDays` and
@@ -75,7 +77,7 @@ export function epochMsOf(value: number): number | null {
 export function formatLocalDate(epochMs: number): string {
   const date = new Date(epochMs)
   if (Number.isNaN(date.getTime())) return String(epochMs)
-  return date.toLocaleString(undefined, {
+  return formatLocaleDateTime(date, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

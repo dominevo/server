@@ -25,20 +25,21 @@
 import type { DataStoreDatabase } from '@dominevo/types'
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  formatLocaleDateTime,
+  Input,
+  Radio,
   Select,
   useBackupGetEntries,
   useBackupListArchives,
   useBackupListDestinations,
   useBackupRestore,
-  Checkbox,
-  Input,
-  Radio,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Loader2, Lock, RotateCw } from 'lucide-react'
@@ -361,7 +362,7 @@ function Step1({
                         {a.label ?? a.id}
                       </div>
                       <div className="text-[10px] text-foreground-subtle">
-                        {new Date(a.createdAt).toLocaleString()}
+                        {formatLocaleDateTime(a.createdAt)}
                       </div>
                       <div className="pt-1">
                         <BackupDatabaseBadges
@@ -493,7 +494,7 @@ function Step3({ destinationName, archive, picked, databases, snapshotsOnly }: S
         {archive && (
           <Detail
             term="Created"
-            value={`${new Date(archive.createdAt).toLocaleString()} · ${formatBytes(archive.sizeBytes)}`}
+            value={`${formatLocaleDateTime(archive.createdAt)} · ${formatBytes(archive.sizeBytes)}`}
           />
         )}
         <div className="flex justify-between gap-3">

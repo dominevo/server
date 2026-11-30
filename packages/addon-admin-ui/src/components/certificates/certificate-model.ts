@@ -4,7 +4,9 @@
  * whether Renew is offered, what a failed handover is called). No React here, so
  * each rule is pinned by a plain spec.
  */
+
 import type { trpc } from '@dominevo/ui-library'
+import { formatLocaleDateTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 
 type Utils = ReturnType<typeof trpc.useUtils>
@@ -84,7 +86,7 @@ export function canRevokeDevice(row: StatusCarrier): boolean {
 export function formatDateTime(ms: number | null, none = '—'): string {
   if (ms === null) return none
   const d = new Date(ms)
-  return Number.isNaN(d.getTime()) ? none : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? none : formatLocaleDateTime(d)
 }
 
 /** Whole days from `now` to `ms` (negative once passed); `null` for an unreadable date. */

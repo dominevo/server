@@ -7,7 +7,7 @@
  * shown in a second table that outlives the refreshed list (a deleted or
  * no-longer-orphan series is absent from it by definition).
  */
-import { useMemo, useState, type ReactNode } from 'react'
+
 import type { DeviceHistoryOrphanList } from '@dominevo/types'
 import {
   Button,
@@ -18,24 +18,26 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  formatLocaleNumber,
   TABLE_SCROLL_MAX_H,
   useConfirm,
 } from '@dominevo/ui-library'
 import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  type DeviceNames,
   deviceLabel,
   orphanColumns,
   outcomeColumns,
   seriesLabel,
-  type DeviceNames,
 } from './orphan-series-columns'
 import {
   deleteOrphansInBatches,
-  pairOutcomes,
-  summarizeOutcomes,
   type OrphanDeleteCall,
   type OrphanOutcomeRow,
+  pairOutcomes,
+  summarizeOutcomes,
 } from './orphan-series-model'
 
 export interface OrphanSeriesDialogProps {
@@ -136,7 +138,7 @@ export function OrphanSeriesDialog({
                 {t('history.orphans.summary', {
                   count: summary.deleted,
                   refused: summary.refused,
-                  points: summary.points.toLocaleString(),
+                  points: formatLocaleNumber(summary.points),
                   defaultValue_one:
                     '{{count}} series deleted ({{points}} points), {{refused}} kept.',
                   defaultValue_other:

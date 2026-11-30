@@ -21,6 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
   FormSaveBar,
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleTime,
   Input,
   useCalendarsGetPreferences,
   useCalendarsListCalendars,
@@ -79,7 +82,7 @@ function visibleWindow(anchor: Date, mode: ViewMode): { startMs: number; endMs: 
 
 function periodLabel(anchor: Date, mode: ViewMode): string {
   if (mode === 'day') {
-    return anchor.toLocaleDateString(undefined, {
+    return formatLocaleDate(anchor, {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -90,12 +93,12 @@ function periodLabel(anchor: Date, mode: ViewMode): string {
     const start = startOfWeek(anchor)
     const end = addDays(start, 6)
     const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
-    return `${start.toLocaleDateString(undefined, opts)} – ${end.toLocaleDateString(undefined, {
+    return `${formatLocaleDate(start, opts)} – ${formatLocaleDate(end, {
       ...opts,
       year: 'numeric',
     })}`
   }
-  return anchor.toLocaleDateString(undefined, {
+  return formatLocaleDate(anchor, {
     month: 'long',
     year: 'numeric',
   })
@@ -133,7 +136,7 @@ function formatEventTime(ev: CalendarEvent): string {
     hour: '2-digit',
     minute: '2-digit',
   }
-  return `${start.toLocaleTimeString([], opts)} – ${end.toLocaleTimeString([], opts)}`
+  return `${formatLocaleTime(start, opts)} – ${formatLocaleTime(end, opts)}`
 }
 
 function formatEventWhen(ev: CalendarEvent): string {
@@ -152,12 +155,12 @@ function formatEventWhen(ev: CalendarEvent): string {
     const lastDay = addDays(endExclusive, -1)
     if (isSameDay(startDay, lastDay)) {
       return i18n.t('systemPage.calendars.dayAllDay', {
-        date: start.toLocaleDateString(undefined, dateOpts),
+        date: formatLocaleDate(start, dateOpts),
       })
     }
     return i18n.t('systemPage.calendars.rangeAllDay', {
-      from: start.toLocaleDateString(undefined, dateOpts),
-      to: lastDay.toLocaleDateString(undefined, dateOpts),
+      from: formatLocaleDate(start, dateOpts),
+      to: formatLocaleDate(lastDay, dateOpts),
     })
   }
   const timeOpts: Intl.DateTimeFormatOptions = {
@@ -165,9 +168,9 @@ function formatEventWhen(ev: CalendarEvent): string {
     minute: '2-digit',
   }
   if (isSameDay(start, end)) {
-    return `${start.toLocaleDateString(undefined, dateOpts)} · ${start.toLocaleTimeString([], timeOpts)} – ${end.toLocaleTimeString([], timeOpts)}`
+    return `${formatLocaleDate(start, dateOpts)} · ${formatLocaleTime(start, timeOpts)} – ${formatLocaleTime(end, timeOpts)}`
   }
-  return `${start.toLocaleString(undefined, { ...dateOpts, ...timeOpts })} – ${end.toLocaleString(undefined, { ...dateOpts, ...timeOpts })}`
+  return `${formatLocaleDateTime(start, { ...dateOpts, ...timeOpts })} – ${formatLocaleDateTime(end, { ...dateOpts, ...timeOpts })}`
 }
 
 function DetailRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -590,7 +593,7 @@ function WeekGrid({
                   : 'mb-2 text-xs font-medium text-foreground-subtle'
               }
             >
-              {day.toLocaleDateString(undefined, {
+              {formatLocaleDate(day, {
                 weekday: 'short',
                 day: 'numeric',
               })}

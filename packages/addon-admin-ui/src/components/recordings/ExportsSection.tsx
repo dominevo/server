@@ -17,8 +17,10 @@ import type { ExportRecord } from '@dominevo/types'
 import { EventCategory } from '@dominevo/types'
 import type { DataColumn } from '@dominevo/ui-library'
 import {
+  Button,
   DataTable,
   EmptyState,
+  formatLocaleDateTime,
   Select,
   useConfirm,
   useDeviceManagerListAll,
@@ -27,20 +29,20 @@ import {
   useRecordingExportDeleteExport,
   useRecordingExportListExports,
   useSystem,
-  Button,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Film, Loader2, Trash2, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
+import { authedFetchBlob } from '../../lib/authed-media.js'
+import { formatBytes } from '../../lib/format-size'
 import {
   EXPORT_CAMERA_PARAM,
   exportCameraIds,
   exportsOfCamera,
   parseExportCamera,
 } from './export-camera-filter'
-import { authedFetchBlob } from '../../lib/authed-media.js'
-import { formatBytes } from '../../lib/format-size'
 import {
   describeVariant,
   type ExportCompletedEvent,
@@ -51,7 +53,6 @@ import {
   mergeLiveExports,
 } from './export-format'
 import { NewExportModal } from './NewExportModal'
-import { useTranslation } from 'react-i18next'
 
 const RECORDING_EXPORT_QUERY_KEY = [['recordingExport']] as const
 
@@ -255,7 +256,7 @@ export function ExportsSection() {
         sortValue: (r) => r.createdAt,
         render: (r) => (
           <span className="text-foreground-subtle tabular-nums">
-            {new Date(r.createdAt).toLocaleString()}
+            {formatLocaleDateTime(r.createdAt)}
             <span className="ml-1">
               {t('recordings.exportsSection.by', 'by {{who}}', { who: r.createdBy })}
             </span>
@@ -324,7 +325,7 @@ export function ExportsSection() {
         nowrap: true,
         render: (r) => (
           <span className="text-foreground-subtle tabular-nums">
-            {r.downloadedAt === null ? '—' : new Date(r.downloadedAt).toLocaleString()}
+            {r.downloadedAt === null ? '—' : formatLocaleDateTime(r.downloadedAt)}
           </span>
         ),
       },

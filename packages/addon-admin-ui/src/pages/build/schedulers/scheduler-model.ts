@@ -18,8 +18,8 @@ import {
   SchedulerInputSchema,
   type SchedulerIssue,
   type SchedulerPoint,
-  type SchedulerProfile,
   type SchedulerPointMode,
+  type SchedulerProfile,
   type TimeSite,
   validateSchedulerInput,
   type WeekdayKey,
@@ -91,9 +91,12 @@ export function siteOf(view: SiteView): TimeSite | null {
   }
 }
 
+/** Fixed on purpose: the parts are read back as digits, never shown. */
+const PARSE_LOCALE = 'en-US'
+
 /** Minute of the site-local day of an instant. */
 export function minuteOfDay(epochMs: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = new Intl.DateTimeFormat(PARSE_LOCALE, {
     timeZone,
     hourCycle: 'h23',
     hour: '2-digit',

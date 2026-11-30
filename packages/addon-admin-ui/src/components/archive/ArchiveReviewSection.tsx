@@ -26,14 +26,18 @@
  * only orders the list.
  * Phone: one column — player, timeline, events.
  */
+
+import { type CamProfile, type Clip, RECORDING_SOURCE_DOMINEVO_ADDON } from '@dominevo/types'
 import {
-  clipAtInstant,
   ClipPanel,
-  clipProviderOptions,
   ClipSourceLanes,
-  defaultClipProvider,
+  clipAtInstant,
+  clipProviderOptions,
+  type DayWindow,
   DeviceContextProvider,
+  defaultClipProvider,
   ErrorBox,
+  formatLocaleTime,
   PlayerOverlaysProvider,
   RecordedPlaybackProvider,
   RecordingTimeline,
@@ -43,31 +47,29 @@ import {
   useVideoclipsListSources,
   VodPlaybackProvider,
   ZoneEditingProvider,
-  type DayWindow,
 } from '@dominevo/ui-library'
-import { RECORDING_SOURCE_DOMINEVO_ADDON, type CamProfile, type Clip } from '@dominevo/types'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import type { EventsListReport } from '../detection-intelligence/EventsSection'
 import { EventsSection } from '../detection-intelligence/EventsSection'
 import { KEY_EVENTS_PER_CAMERA_LIMIT } from '../detection-intelligence/use-key-events-feed'
-import type { EventsListReport } from '../detection-intelligence/EventsSection'
 import { StreamPanelContent } from '../device/PanelContent'
 import { NewExportModal } from '../recordings/NewExportModal'
-import {
-  densityPointsOf,
-  factsByTrack,
-  needsTrackFacts,
-  NO_REVIEW_FILTERS,
-  reviewRowFilter,
-  uncheckedRows,
-  zonesVisited,
-  type ReviewFilters,
-  type TrackFacts,
-} from './review-filters'
 import { libraryExportsPath } from './archive-redirects'
 import { ReviewEventTools } from './ReviewEventTools'
 import { ReviewFilterBar } from './ReviewFilterBar'
+import {
+  densityPointsOf,
+  factsByTrack,
+  NO_REVIEW_FILTERS,
+  needsTrackFacts,
+  type ReviewFilters,
+  reviewRowFilter,
+  type TrackFacts,
+  uncheckedRows,
+  zonesVisited,
+} from './review-filters'
 
 export interface ArchiveReviewSectionProps {
   readonly deviceId: number
@@ -260,7 +262,7 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
             message={t(
               'archive.review.noClipAt',
               'This source holds no clip at {{time}}. Pick another source or another moment.',
-              { time: new Date(clipMiss).toLocaleTimeString() },
+              { time: formatLocaleTime(clipMiss) },
             )}
           />
         )}

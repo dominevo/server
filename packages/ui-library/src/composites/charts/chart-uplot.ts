@@ -3,12 +3,14 @@
  * axis per unit, recessive chrome in theme tokens, the synced cursor and the
  * hole shading. Every colour is a FUNCTION so a theme switch is a redraw.
  */
+
 import type uPlot from 'uplot'
+import { formatLocaleNumber } from '../../lib/format-locale'
 import { formatNumeric } from '../../lib/format-numeric'
 import { bandToken, type ChartBand } from './chart-bands'
 import { formatTimeLabel, type GapSpan } from './chart-data'
 import { resolveChartColor, withAlpha } from './chart-palette'
-import { axisTicks, niceMax, niceRange, type AxisScale } from './chart-scale'
+import { type AxisScale, axisTicks, niceMax, niceRange } from './chart-scale'
 
 const AXIS_FONT_PX = 10
 
@@ -255,7 +257,7 @@ export function formatChartBytes(bytes: number): string {
 export function formatChartNumber(v: number): string {
   if (!Number.isFinite(v)) return '—'
   const abs = Math.abs(v)
-  if (abs >= 1000) return Math.round(v).toLocaleString()
+  if (abs >= 1000) return formatLocaleNumber(Math.round(v))
   if (abs >= 100) return v.toFixed(0)
   // Float residue on a zero-crossing axis is zero, not a small value.
   if (abs < 1e-9) return '0'

@@ -1,18 +1,24 @@
-import { type ReactNode, useState } from 'react'
+import type { Track } from '@dominevo/types'
+import {
+  Button,
+  DataTable,
+  formatLocaleDateTime,
+  formatNumeric,
+  useDeviceProxy,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Footprints,
-  MapPin,
-  Clock,
   Activity,
+  AlertCircle,
   ChevronDown,
   ChevronRight,
-  AlertCircle,
+  Clock,
+  Footprints,
+  MapPin,
 } from 'lucide-react'
-import type { Track } from '@dominevo/types'
-import { useDeviceProxy, useSystem, Button, DataTable } from '@dominevo/ui-library'
+import { type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { formatNumeric } from '@dominevo/ui-library'
 
 /**
  * TracksTab — replaces the legacy TrackTrailTab. Reads from the
@@ -42,7 +48,7 @@ function formatDuration(startTime: number): string {
 }
 
 function formatTimestamp(ts: number): string {
-  return new Date(ts).toLocaleString(undefined, {
+  return formatLocaleDateTime(ts, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

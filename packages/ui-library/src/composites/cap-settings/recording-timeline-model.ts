@@ -1,3 +1,4 @@
+import { formatLocaleTime } from '../../lib/format-locale'
 // ---------------------------------------------------------------------------
 // recording-timeline-model — pure, testable logic for the navigable timeline:
 // server-driven density bucketization, seek-target resolution against
@@ -297,7 +298,7 @@ export interface AxisTick {
  */
 export function axisTicks(fromMs: number, toMs: number, count: number): AxisTick[] {
   if (count <= 1) {
-    const label = new Date(fromMs).toLocaleTimeString(undefined, {
+    const label = formatLocaleTime(fromMs, {
       hour: '2-digit',
       minute: '2-digit',
     })
@@ -308,7 +309,7 @@ export function axisTicks(fromMs: number, toMs: number, count: number): AxisTick
   for (let i = 0; i < count; i++) {
     const ms = fromMs + (i / (count - 1)) * (toMs - fromMs)
     const pct = pctForMs(ms, fromMs, toMs)
-    const label = new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    const label = formatLocaleTime(ms, { hour: '2-digit', minute: '2-digit' })
     ticks.push({ pct, label })
   }
   return ticks

@@ -4,17 +4,18 @@
  * table; a row opens its detail.
  */
 import {
+  type DataColumn,
   DataTable,
   DataTableFilterBar,
+  type DataTableFilterConfig,
+  formatLocaleDateTime,
   TABLE_SCROLL_MAX_H,
   useDataTableFilter,
-  type DataColumn,
-  type DataTableFilterConfig,
 } from '@dominevo/ui-library'
-import { useMemo, type ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MIGRATION_STATUS_LABEL, MigrationStatusBadge } from './MigrationStatusBadge'
-import { statusRank, type MigrationRow, type MigrationRowStatus } from './migration-rows'
+import { type MigrationRow, type MigrationRowStatus, statusRank } from './migration-rows'
 
 const FILTER_CONFIG: DataTableFilterConfig<MigrationRow> = {
   searchText: (r) => [r.id, r.owner, r.meta?.description ?? ''],
@@ -29,7 +30,7 @@ export const MIGRATIONS_PAGE_SIZE = 25
 export function formatApplied(ts: number | null): string {
   if (ts === null) return '—'
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '—' : formatLocaleDateTime(d)
 }
 
 export interface MigrationsTableProps {

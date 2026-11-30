@@ -11,11 +11,14 @@
 import {
   Badge,
   Button,
+  type DataColumn,
   DataTable,
-  PageHeaderActions,
+  type DataTableRowApi,
   EmptyState,
   ErrorBox,
+  formatLocaleDateTime,
   IconButton,
+  PageHeaderActions,
   SECTION_CARD,
   SectionCard,
   Switch,
@@ -26,54 +29,52 @@ import {
   useInstancesOfCap,
   useItemFormUrl,
   useSystem,
-  type DataColumn,
-  type DataTableRowApi,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link2, Link2Off, Loader2, Pencil, Play, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { Link2, Link2Off, Loader2, type LucideIcon, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
   useCallback,
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { KindCell } from './kind-cell'
 import { fillBrokerConnectPath, startServerNavigation } from '../../lib/broker-oauth-popup'
-import {
-  TestVerdictBanner,
-  toTestVerdict,
-  type TestVerdict,
-} from '../integrations/connection-test-verdict'
-import { pushToast } from '../ui/toast-bus'
 import { RestartButton } from '../integration-hub/addon-controls'
 import { IntegrationActivity } from '../integration-hub/IntegrationActivity'
+import {
+  type TestVerdict,
+  TestVerdictBanner,
+  toTestVerdict,
+} from '../integrations/connection-test-verdict'
+import { IntegrationWizard } from '../integrations/IntegrationWizard'
+import { pushToast } from '../ui/toast-bus'
 import { FixedRowSettingsDialog } from './FixedRowSettingsDialog'
 import { InstanceEditorDialog } from './InstanceEditorDialog'
-import { InstanceProviderPills, type InstanceInstallLink } from './InstanceProviderPills'
-import { IntegrationWizard } from '../integrations/IntegrationWizard'
+import { type InstanceInstallLink, InstanceProviderPills } from './InstanceProviderPills'
+import { InstanceSwitchCell } from './InstanceSwitchCell'
 import {
   creatableKinds,
   creatableProviders,
+  type FixedRow,
   filterRows,
   formatEditRef,
+  type InstanceRow,
+  needsKindPicker,
+  type PanelRow,
   parseEditRef,
   providerPills,
-  needsKindPicker,
-  sectionDescription,
   providersOf,
+  sectionDescription,
   statusText,
-  targetsPinning,
-  type FixedRow,
-  type InstanceRow,
-  type PanelRow,
   type TypedIdRuleFor,
+  targetsPinning,
 } from './instances-model'
-import { InstanceSwitchCell } from './InstanceSwitchCell'
-import { HOLDER_QUERY_KEY, useInstancesData, type InstancesData } from './use-instances-data'
+import { KindCell } from './kind-cell'
+import { HOLDER_QUERY_KEY, type InstancesData, useInstancesData } from './use-instances-data'
 
 /** The `?<key>=` that holds an open instance in the URL. */
 const EDIT_KEY = 'instance'
@@ -159,7 +160,7 @@ function RowIconButton(props: ComponentProps<typeof IconButton>): ReactElement {
 function statusTitle(row: InstanceRow): string | undefined {
   const parts = [
     row.status?.detail,
-    row.lastCheckedAt !== undefined ? new Date(row.lastCheckedAt).toLocaleString() : undefined,
+    row.lastCheckedAt !== undefined ? formatLocaleDateTime(row.lastCheckedAt) : undefined,
   ].filter((p): p is string => p !== undefined && p.length > 0)
   return parts.length > 0 ? parts.join(' · ') : undefined
 }

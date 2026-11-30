@@ -33,6 +33,7 @@ import {
   ConfirmActionButton,
   DataTable,
   ErrorBox,
+  formatLocaleDateTime,
   KebabMenu,
   useConfirm,
   useDeviceManagerListAll,
@@ -42,6 +43,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Download, Trash2, Unlock } from 'lucide-react'
 import { type JSX, useMemo, useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { PromoteForm } from './EventsDebugTapesPromoteForm'
 import { TapeReview } from './EventsDebugTapesReview'
 import { DEBUG_ADDON_ID, formatDuration } from './events-debug.helpers'
@@ -63,7 +65,6 @@ import {
   tapeOperationMessage,
   UNREADABLE,
 } from './events-debug-tapes.helpers'
-import { Trans, useTranslation } from 'react-i18next'
 
 const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'
 
@@ -439,7 +440,7 @@ function TapesBody(): JSX.Element {
             key: 'window',
             header: t('eventsDebugTapes.window', 'Window'),
             render: (tape) =>
-              `${new Date(tape.fromMs).toLocaleString()} · ${formatDuration(tape.toMs - tape.fromMs)} · ${tape.lighting}`,
+              `${formatLocaleDateTime(tape.fromMs)} · ${formatDuration(tape.toMs - tape.fromMs)} · ${tape.lighting}`,
           },
           {
             mobile: 'detail',

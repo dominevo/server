@@ -3,20 +3,21 @@
  * is wrong, where the addon runs and what it provides; Settings holds what the
  * operator can change.
  */
-import { type ReactElement } from 'react'
+
+import { Badge, Button, DeviceExportPanel, formatLocaleTime } from '@dominevo/ui-library'
 import { AlertOctagon, ArrowRight, ChevronRight } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, DeviceExportPanel } from '@dominevo/ui-library'
+import { Link, useNavigate } from 'react-router-dom'
 import { addonProcessProblem } from '../../lib/addon-process-problem'
-import type { AddonRowModel } from '../../lib/addon-row-model'
 import { rosterMembers } from '../../lib/addon-roster'
+import type { AddonRowModel } from '../../lib/addon-row-model'
 import { systemTabHref } from '../../lib/system-page-url'
-import type { AddonListItem, AddonManifest } from './addon-types'
 import { AddonAutoUpdateSelector } from './AddonAutoUpdateSelector'
+import { AddonRetryButton } from './AddonCardParts'
 import { AddonClusterSettings } from './AddonClusterSettings'
 import { useNewInUpdate } from './AddonDocsTabs'
-import { AddonRetryButton } from './AddonCardParts'
+import type { AddonListItem, AddonManifest } from './addon-types'
 
 const SUBHEAD = 'text-[10px] font-medium uppercase tracking-wide text-foreground-subtle'
 
@@ -63,7 +64,7 @@ function HealthBanner({ addon }: { readonly addon: AddonListItem }): ReactElemen
             {health.nextRetryAt !== null && !health.retrying && (
               <div className="text-[10px] text-foreground-subtle">
                 {t('addons.addonCard.autoRetryAt', {
-                  time: new Date(health.nextRetryAt).toLocaleTimeString(),
+                  time: formatLocaleTime(health.nextRetryAt),
                 })}
               </div>
             )}

@@ -21,9 +21,10 @@
  * that meant a Save click without first blurring the input read stale
  * state. Controlled-only avoids that footgun.
  */
-import { useEffect, useMemo, useState } from 'react'
+
+import { Button, formatLocaleDateTime, Input, useBackupPreviewSchedule } from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
-import { useBackupPreviewSchedule, Button, Input } from '@dominevo/ui-library'
+import { useEffect, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
 
@@ -261,7 +262,7 @@ function PreviewBlock({ cron: _cron, preview, loading }: PreviewBlockProps) {
             key={`${ts}-${idx}`}
             className="flex items-center justify-between px-3 py-1.5 text-[11px]"
           >
-            <span className="text-foreground tabular-nums">{new Date(ts).toLocaleString()}</span>
+            <span className="text-foreground tabular-nums">{formatLocaleDateTime(ts)}</span>
             <span className="text-foreground-subtle text-[10px] tabular-nums">
               {formatRelativeFuture(ts)}
             </span>

@@ -1,18 +1,18 @@
-import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { RECORDING_SOURCE_DOMINEVO_ADDON } from '@dominevo/types'
 import { Film, Pause, Play, Radio } from 'lucide-react'
 import {
+  type JSX,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type WheelEvent,
-  type JSX,
 } from 'react'
 import { useRecordedPlayback } from '../../contexts/recorded-playback'
 import { useSystem } from '../../contexts/system-context'
+import { type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useVodPlayback } from '../../contexts/vod-playback'
 import {
   usePipelineAnalyticsGetAudioEvents,
@@ -22,12 +22,13 @@ import {
   useRecordingGetAvailability,
   useRecordingGetDaysWithRecordings,
 } from '../../generated/system-hooks'
+import { formatLocaleDateTime, formatLocaleTime } from '../../lib/format-locale'
 import type { RecordedPlaybackMode } from '../../lib/recorded-control-protocol'
 import { type PlaybackControlSink, useScrubController } from '../../lib/scrub-controller'
 import { Button } from '../../primitives/button'
 import { EmptyState } from '../empty-state'
-import { SendFrameToTrainingButton } from '../training/send-frame-to-training'
 import { ErrorBox } from '../error-box'
+import { SendFrameToTrainingButton } from '../training/send-frame-to-training'
 import { CoverageTrack } from './CoverageTrack'
 import { type BucketClip, EventBucketStrip } from './EventBucketStrip'
 import { EventHeatmap } from './EventHeatmap'
@@ -37,8 +38,8 @@ import {
   axisTicks,
   bucketMsForSpan,
   type DayWindow,
-  dayWindow,
   type DensityPoint,
+  dayWindow,
   densityPointsToRows,
   densityRowsToBuckets,
   formatFootageDuration,
@@ -522,7 +523,7 @@ export function RecordingTimeline({
         scrubSeek(target.fromMs, 'timeline')
         return
       }
-      const label = `Recording · ${new Date(target.fromMs).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+      const label = `Recording · ${formatLocaleDateTime(target.fromMs, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
       void playWindow(`seek:${target.fromMs}`, target.fromMs, target.toMs, label, target.fromMs)
     },
     [spans, playWindow, scrubSeek],
@@ -554,7 +555,7 @@ export function RecordingTimeline({
         scrubSeek(clip.timestamp - EVENT_PRE_MS, 'timeline')
         return
       }
-      const label = `${clip.label} · ${new Date(clip.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
+      const label = `${clip.label} · ${formatLocaleTime(clip.timestamp, { hour: '2-digit', minute: '2-digit' })}`
       // `playWindow`'s first arg is a busy/UI key only, never a media-owner
       // key — but D476 means a bare numeric id is no longer unique across
       // motion/object/audio, so it is still prefixed with the clip's own
@@ -695,7 +696,7 @@ export function RecordingTimeline({
           </span>
           {framePush && recordedPositionMs !== null && !scrubState.scrubbing ? (
             <span className="tabular-nums text-foreground-subtle">
-              {new Date(recordedPositionMs).toLocaleTimeString()}
+              {formatLocaleTime(recordedPositionMs)}
             </span>
           ) : null}
           {showRateToggle ? (
@@ -771,7 +772,7 @@ export function RecordingTimeline({
                         'uiLibrary.recordingTimeline.noFootageLatest',
                         'No footage here — latest: {{when}} ({{duration}})',
                         {
-                          when: new Date(latestFootage.endMs).toLocaleString(undefined, {
+                          when: formatLocaleDateTime(latestFootage.endMs, {
                             month: 'short',
                             day: 'numeric',
                             hour: '2-digit',

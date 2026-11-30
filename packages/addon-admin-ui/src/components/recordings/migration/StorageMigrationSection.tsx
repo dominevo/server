@@ -56,8 +56,14 @@ import type {
   StorageMigrationResidue,
   StorageMigrationSources,
 } from '@dominevo/types'
+import { mayWriteToLocation } from '@dominevo/types'
 import {
+  Button,
   EmptyState,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  formatLocaleTime,
+  Select,
   useConfirm,
   useStorageListLocations,
   useStorageMigrationCancel,
@@ -68,17 +74,14 @@ import {
   useStorageMigrationResidue,
   useStorageMigrationStart,
   useStorageMigrationStatus,
-  Button,
-  Select,
 } from '@dominevo/ui-library'
-import { mayWriteToLocation } from '@dominevo/types'
 import { AlertTriangle, ArrowRightLeft, Loader2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '../../../i18n/index'
 import { useCapabilityPresence } from '../../../lib/capability-presence'
 import { formatBytes } from '../../../lib/format-size'
 import { describeProgress, progressSummary } from './mover-progress'
-import { useTranslation } from 'react-i18next'
-import i18n from '../../../i18n/index'
 
 const STORAGE_MIGRATION_CAPABILITY_ID = 'storage-migration'
 
@@ -562,7 +565,7 @@ function MigrationHistory() {
               .map(([cls, dest]) => `${cls} → ${dest}`)
               .join(', ')}
             {' · '}
-            {new Date(job.startedAt).toLocaleString()}
+            {formatLocaleDateTime(job.startedAt)}
           </div>
         ))}
       </div>
@@ -654,7 +657,7 @@ function DrainSection({ running }: DrainSectionProps) {
           <span className="text-[10px] text-foreground-subtle">
             {residueQuery.dataUpdatedAt > 0
               ? t('migration.storageMigrationSection.measured', 'Measured {{value1}}', {
-                  value1: new Date(residueQuery.dataUpdatedAt).toLocaleTimeString(),
+                  value1: formatLocaleTime(residueQuery.dataUpdatedAt),
                 })
               : t('migration.storageMigrationSection.measuredNever', 'Measured — never')}
           </span>
@@ -724,7 +727,7 @@ function DrainSection({ running }: DrainSectionProps) {
  */
 function describeResidue(entry: StorageMigrationResidue): string {
   if (entry.items === null) return i18n.t('recordings.storageMigrationSection.residueUnknown')
-  const items = entry.items.toLocaleString('en-US')
+  const items = formatLocaleNumber(entry.items)
   return entry.bytes === null
     ? i18n.t('recordings.storageMigrationSection.residueRows', { count: entry.items, items })
     : i18n.t('recordings.storageMigrationSection.residueSegments', {

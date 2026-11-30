@@ -7,14 +7,13 @@
  * and "never expires" sink to the bottom whichever way the column points.
  */
 import type { DataColumn } from '@dominevo/ui-library'
-import { Badge, Button } from '@dominevo/ui-library'
+import { Badge, Button, formatLocaleDateTime, formatLocaleNumber } from '@dominevo/ui-library'
 import type { LucideIcon } from 'lucide-react'
 import { Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
-
-import type { CredentialRow, CredentialStatus } from './credential-row'
-import { describeClient } from '../auth/session-client'
 import i18n from '../../i18n/index'
+import { describeClient } from '../auth/session-client'
+import type { CredentialRow, CredentialStatus } from './credential-row'
 
 const STATUS_LABEL_KEY: Readonly<Record<CredentialStatus, string>> = {
   active: 'access.credentialColumns.statusActive',
@@ -47,7 +46,7 @@ const STATUS_RANK: Readonly<Record<CredentialStatus, number>> = {
 export function formatWhen(ts: number | null, none: string): string {
   if (ts === null) return none
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '—' : formatLocaleDateTime(d)
 }
 
 function CredentialStatusBadge({ status }: { readonly status: CredentialStatus }): ReactNode {
@@ -218,7 +217,7 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
       sortValue: (r) => r.useCount,
       render: (r) => (
         <span className="tabular-nums text-foreground-subtle">
-          {r.useCount === null ? '—' : r.useCount.toLocaleString()}
+          {r.useCount === null ? '—' : formatLocaleNumber(r.useCount)}
         </span>
       ),
     },

@@ -12,13 +12,15 @@
  * collection list is admin-only, and a button that 403s is worse than no
  * button. It is disabled, with the reason, while there is no playhead.
  */
+
 import { GraduationCap, Loader2 } from 'lucide-react'
-import { useState, type JSX } from 'react'
+import { type JSX, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
 import {
   usePipelineAnalyticsAddRetrainFrameFromRecording,
   usePipelineAnalyticsListRetrainCollections,
 } from '../../generated/system-hooks'
-import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleDateTime } from '../../lib/format-locale'
 import { Button } from '../../primitives/button'
 import {
   Dialog,
@@ -109,7 +111,7 @@ export function SendFrameToTrainingButton({
                 ? t(
                     'uiLibrary.sendFrameToTraining.description',
                     "The camera's frame at {{time}} is taken from the recording at full resolution and added to the collection. Annotate it on the Retrain page — including what the model missed.",
-                    { time: new Date(instant).toLocaleString() },
+                    { time: formatLocaleDateTime(instant) },
                   )
                 : ''}
             </DialogDescription>

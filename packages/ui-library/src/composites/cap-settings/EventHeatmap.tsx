@@ -1,5 +1,6 @@
-import { useMemo, type JSX } from 'react'
+import { type JSX, useMemo } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleTime } from '../../lib/format-locale'
 import { BarSeries } from '../charts/BarSeries'
 import type { BarBucket, BarLayerDef } from '../charts/bar-series-model'
 import type { DensityBucket, TimelineKind } from './recording-timeline-model'
@@ -79,7 +80,7 @@ export function EventHeatmap({
             'uiLibrary.eventHeatmap.bucketTitle',
             '{{time}} · motion {{motion}} · object {{object}}',
             {
-              time: new Date(b.startMs).toLocaleTimeString(undefined, {
+              time: formatLocaleTime(b.startMs, {
                 hour: '2-digit',
                 minute: '2-digit',
               }),

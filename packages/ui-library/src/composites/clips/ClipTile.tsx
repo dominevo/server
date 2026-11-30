@@ -18,20 +18,22 @@
  * the camera gave it, `Skeleton` while a mint is in flight. Only the ladder
  * above is this file's own, because only it is a decision.
  */
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { useUiText } from '../../contexts/ui-text.js'
-import { hubPath } from '../../lib/hub-mount.js'
+
 import type { Clip } from '@dominevo/types'
+import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text.js'
+import { formatDurationMs } from '../../lib/format-duration.js'
+import { formatLocaleTime } from '../../lib/format-locale'
+import { hubPath } from '../../lib/hub-mount.js'
 import { Badge } from '../../primitives/badge.js'
 import { Card } from '../../primitives/card.js'
 import { Skeleton } from '../../primitives/skeleton.js'
-import { formatDurationMs } from '../../lib/format-duration.js'
-import { resolveTileMedia, type ClipTileMedia } from './clip-tile-media.js'
-import { fetchMintedThumbnail } from './clip-thumbnail-fetch.js'
 import { planStillRetry } from './clip-still-retry.js'
+import { fetchMintedThumbnail } from './clip-thumbnail-fetch.js'
+import { type ClipTileMedia, resolveTileMedia } from './clip-tile-media.js'
 
 function clockOf(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, {
+  return formatLocaleTime(ms, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',

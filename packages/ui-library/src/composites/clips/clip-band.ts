@@ -32,6 +32,7 @@
  * afford and rendering those is the defect this refusal exists to prevent — it
  * is an empty list reading as "no clips" with extra steps.
  */
+import { formatLocaleTime } from '../../lib/format-locale'
 import type { DayWindow } from '../cap-settings/recording-timeline-model.js'
 import { formatDayLabel, shiftDay, toDayId } from './clip-day-window.js'
 
@@ -121,7 +122,7 @@ export function bandForSelection(view: DayWindow, bucket: ClipBandBucket | null)
 }
 
 function formatTime(instant: number): string {
-  return new Date(instant).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return formatLocaleTime(instant, { hour: '2-digit', minute: '2-digit' })
 }
 
 /**

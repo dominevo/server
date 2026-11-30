@@ -9,6 +9,7 @@
  * Everything in this module is pure + framework-free so it is unit-testable.
  */
 
+import { formatLocaleDate, formatLocaleDateTime, formatLocaleTime } from '@dominevo/ui-library'
 /** Minimal shape needed to date-filter / format a face. */
 export interface TimestampedFace {
   readonly timestamp: number
@@ -127,13 +128,13 @@ export function formatFaceTimestamp(ms: number, nowMs: number): string {
     return i18n.t('helpers.relativeTime.hoursAgo', { count: Math.floor(delta / HOUR_MS) })
   if (delta < 7 * DAY_MS)
     return i18n.t('helpers.relativeTime.daysAgo', { count: Math.floor(delta / DAY_MS) })
-  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return formatLocaleDate(ms, { month: 'short', day: 'numeric' })
 }
 
 /** Clock-only timestamp for per-media rows ("14:32:07"). */
 export function formatClockTime(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '—'
-  return new Date(ms).toLocaleTimeString(undefined, {
+  return formatLocaleTime(ms, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -143,7 +144,7 @@ export function formatClockTime(ms: number): string {
 /** Full absolute timestamp for the detail panel ("Apr 3, 2026, 14:32:07"). */
 export function formatFaceTimestampFull(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '—'
-  return new Date(ms).toLocaleString(undefined, {
+  return formatLocaleDateTime(ms, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

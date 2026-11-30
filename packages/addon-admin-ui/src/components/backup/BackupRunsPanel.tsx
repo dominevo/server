@@ -25,12 +25,13 @@
  */
 import type { BackupRun } from '@dominevo/types'
 import {
+  Button,
+  type DataColumn,
+  DataTable,
+  formatLocaleDateTime,
   useBackupCancel,
   useBackupListRuns,
   useConfirm,
-  Button,
-  DataTable,
-  type DataColumn,
 } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
 import {
@@ -579,7 +580,7 @@ export function formatElapsed(ms: number): string {
 }
 
 function formatTimestamp(ts: number): string {
-  return new Date(ts).toLocaleString(undefined, {
+  return formatLocaleDateTime(ts, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

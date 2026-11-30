@@ -1,5 +1,6 @@
+import { type JSX, useCallback, useEffect, useRef } from 'react'
 import { useUiText } from '../contexts/ui-text'
-import { useRef, useEffect, useCallback, type JSX } from 'react'
+import { formatLocaleNumber } from '../lib/format-locale'
 import { formatNumeric } from '../lib/format-numeric'
 
 // ---------------------------------------------------------------------------
@@ -135,7 +136,7 @@ export function AudioWaveform({
             {
               duration: durationSec,
               rate: sampleRate / 1000,
-              samples: samples.length.toLocaleString(),
+              samples: formatLocaleNumber(samples.length),
             },
           )}
         </div>

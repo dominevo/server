@@ -37,13 +37,14 @@
  * take the delete button away exactly when it is needed.
  */
 
-import { useUiText } from '../../contexts/ui-text'
-import { useConfirm } from '../confirm-dialog'
 import type { SceneMonitor, SceneReference } from '@dominevo/types'
 import { ImageOff, Trash2 } from 'lucide-react'
-import { useState, type JSX } from 'react'
+import { type JSX, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleDate, formatLocaleTime } from '../../lib/format-locale'
 import { hubPath } from '../../lib/hub-mount'
 import { TEXT_HINT } from '../../lib/responsive'
+import { useConfirm } from '../confirm-dialog'
 import { variantLabel } from './scene-monitor-copy'
 
 /** The hub-proxied prefix for the pipeline-analytics event-media data plane. */
@@ -246,5 +247,5 @@ function ReferenceThumb({ reference }: { readonly reference: SceneReference }) {
 
 function formatCapturedAt(at: number): string {
   const d = new Date(at)
-  return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  return `${formatLocaleDate(d)} ${formatLocaleTime(d, { hour: '2-digit', minute: '2-digit' })}`
 }

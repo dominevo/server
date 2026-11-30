@@ -8,16 +8,23 @@
  */
 
 import type { NcHistoryStatus, NcRule, NcRuleLastRuns } from '@dominevo/types'
-import { Button, Tooltip, TooltipContent, TooltipTrigger, useSystem } from '@dominevo/ui-library'
+import {
+  Button,
+  formatLocaleDateTime,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { History } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { formatRelativeTime } from '../../components/device/hero/format'
 import {
   type RuleLastRunCell,
   type RuleLastRunsView,
   ruleLastRunCell,
 } from './notification-rule-last-run'
-import { useTranslation } from 'react-i18next'
 
 export const RULE_LAST_RUNS_QUERY_KEY = ['notificationRules', 'getRuleLastRuns'] as const
 
@@ -74,7 +81,7 @@ export function RuleLastRunCellView({ cell }: { readonly cell: RuleLastRunCell }
       return <span className="text-[11px] text-foreground-subtle">{cell.phrase}</span>
     case 'ran':
       return (
-        <span className="flex items-center gap-1.5" title={new Date(cell.lastAt).toLocaleString()}>
+        <span className="flex items-center gap-1.5" title={formatLocaleDateTime(cell.lastAt)}>
           <span
             data-testid="rule-last-run-dot"
             title={cell.status}

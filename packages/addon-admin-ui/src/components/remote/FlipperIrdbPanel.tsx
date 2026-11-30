@@ -5,7 +5,7 @@
  * and the operator applies the result explicitly, like the SmartIR import.
  */
 import type { SmartIrDraft } from '@dominevo/types'
-import { Button, Input } from '@dominevo/ui-library'
+import { Button, formatLocaleTime, Input } from '@dominevo/ui-library'
 import { ChevronRight, FileText, Folder } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -81,7 +81,7 @@ export function FlipperIrdbPanel({
   const errorText = (error: FlipperIrdbError): string => {
     if (error.code === 'rate-limited' && error.resetAtMs !== null) {
       return t('remote.flipper.error.rate-limitedAt', {
-        time: new Date(error.resetAtMs).toLocaleTimeString(),
+        time: formatLocaleTime(error.resetAtMs),
       })
     }
     return t(`remote.flipper.error.${error.code}`)

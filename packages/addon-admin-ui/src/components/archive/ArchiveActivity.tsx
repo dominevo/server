@@ -11,13 +11,14 @@ import {
   DataTable,
   EmptyState,
   ErrorBox,
+  formatLocaleDateTime,
   Select,
   TABLE_SCROLL_MAX_H,
   usePipelineAnalyticsListOpsLog,
   useRecordingArchiveListOpsLog,
 } from '@dominevo/ui-library'
 import { Activity } from 'lucide-react'
-import { useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type ActivityFilter,
@@ -81,7 +82,7 @@ export function ArchiveActivity({
         sortValue: (r) => r.at,
         render: (r) => (
           <span className="tabular-nums text-foreground-subtle">
-            {r.at === 0 ? '—' : new Date(r.at).toLocaleString()}
+            {r.at === 0 ? '—' : formatLocaleDateTime(r.at)}
           </span>
         ),
       },

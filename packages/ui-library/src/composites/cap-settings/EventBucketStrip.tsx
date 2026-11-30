@@ -1,8 +1,9 @@
-import { Checkbox } from '../../primitives/checkbox'
 import { Loader2, Play } from 'lucide-react'
-import { EventThumb, EventKindIcon, type ClipKind } from './event-thumb'
 import { type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleTime } from '../../lib/format-locale'
+import { Checkbox } from '../../primitives/checkbox'
+import { type ClipKind, EventKindIcon, EventThumb } from './event-thumb'
 
 export interface BucketClip {
   readonly id: string
@@ -32,7 +33,7 @@ interface EventBucketStripProps {
 }
 
 function formatTime(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return formatLocaleTime(ms, { hour: '2-digit', minute: '2-digit' })
 }
 
 // Drill-down strip: thumbnails for the events inside the selected heatmap

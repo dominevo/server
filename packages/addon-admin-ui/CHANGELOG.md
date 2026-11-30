@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Bindings tab derives native vs wrapped from the binding's provider, as device bindings no longer carry a kind
 - The settings schemas carry catalog keys, so the forms show in Italian
+- Dates, times and numbers now follow the page language instead of the browser's
 
 ## [0.1.22] - 2026-11-30
 

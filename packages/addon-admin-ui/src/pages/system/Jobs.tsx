@@ -4,24 +4,26 @@
  * Activity panel in the shell shows the same rows compactly and links here.
  * `jobs` has no live event, so the list polls.
  */
+
+import type { Job } from '@dominevo/types'
 import {
+  type DataColumn,
   DataTable,
   DataTableFilterBar,
+  type DataTableFilterConfig,
   ErrorBox,
+  formatLocaleDateTime,
   TABLE_SCROLL_MAX_H,
   useDataTableFilter,
   useJobsList,
-  type DataColumn,
-  type DataTableFilterConfig,
 } from '@dominevo/ui-library'
-import type { Job } from '@dominevo/types'
 import { Activity } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
 import { useUserNames } from '../../components/access/AccessSection'
-import { JobActions, JobProgress, JobStateBadge } from '../../components/activity/job-parts'
 import { jobKindLabelKey, jobStateLabelKey, sortJobs } from '../../components/activity/job-model'
+import { JobActions, JobProgress, JobStateBadge } from '../../components/activity/job-parts'
 import i18n from '../../i18n/index'
 
 export const JOBS_PAGE_SIZE = 25
@@ -58,7 +60,7 @@ function toRow(job: Job, names: ReadonlyMap<string, string>): JobRow {
 }
 
 const when = (ts: number | null, none: string): string =>
-  ts === null ? none : new Date(ts).toLocaleString()
+  ts === null ? none : formatLocaleDateTime(ts)
 
 function jobColumns(): readonly DataColumn<JobRow>[] {
   return [

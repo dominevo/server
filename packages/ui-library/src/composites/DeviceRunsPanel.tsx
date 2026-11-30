@@ -8,21 +8,23 @@
  * unanswered query is not an empty one (D315). A measurement that failed is
  * `—`, never `0` (D393).
  */
-import { useState, type JSX } from 'react'
+
 import type { DeviceRun } from '@dominevo/types'
-import { useUiText, type UiTextFn } from '../contexts/ui-text'
+import { type JSX, useState } from 'react'
+import { type UiTextFn, useUiText } from '../contexts/ui-text'
+import { formatLocaleDateTime } from '../lib/format-locale'
 import { Badge } from '../primitives/badge'
 import { CollapsibleCard } from '../primitives/collapsible-card'
-import { DataTable, type DataColumn } from './data-table'
+import { type DataColumn, DataTable } from './data-table'
 import {
   formatKwh,
   formatRunDuration,
   formatWatts,
+  type RunStatus,
   runDurationMs,
   runStatus,
   runTone,
   runWindow,
-  type RunStatus,
 } from './device-history/history-runs'
 import type { HistoryWindow } from './device-history/history-window'
 
@@ -52,7 +54,7 @@ function statusLabel(status: RunStatus, t: UiTextFn): string {
 }
 
 const formatStamp = (ms: number): string =>
-  new Date(ms).toLocaleString(undefined, {
+  formatLocaleDateTime(ms, {
     dateStyle: 'short',
     timeStyle: 'short',
   })

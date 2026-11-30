@@ -3,25 +3,28 @@
  * local CA or an uploaded pair. Regenerate / upload / revert / use-stored are
  * `local-network` cap *actions*, not a second settings store.
  */
-import { useState, type ReactNode } from 'react'
-import { Shield } from 'lucide-react'
+
 import {
   Button,
   ConfirmActionButton,
   ErrorBox,
+  formatLocaleDate,
+  formatLocaleDateTime,
   SECTION_BODY,
   SectionCard,
   useLocalNetworkGetTlsStatus,
   useLocalNetworkRegenerateCertificate,
   useLocalNetworkRevertToGeneratedCertificate,
   useLocalNetworkRotateLocalCa,
-  useLocalNetworkUseStoredUploadedCertificate,
   useLocalNetworkUploadCertificate,
+  useLocalNetworkUseStoredUploadedCertificate,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
-import { checkPem } from '../../pages/system/pem-file'
-import { PemField } from '../../pages/system/PemField'
+import { Shield } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PemField } from '../../pages/system/PemField'
+import { checkPem } from '../../pages/system/pem-file'
 
 const CA_REPLACED_NOTICE_DAYS = 30
 
@@ -140,7 +143,7 @@ export function HttpsCertificateCard(): ReactNode {
             message={t(
               'system.localAccess.caReplacedBody',
               'The previous local CA had no name constraints: if its key ever leaked it could vouch for any website. The hub now uses a CA limited to private addresses and local names. Download it again and trust it on every phone and computer that used the old one (replaced {{when}}).',
-              { when: new Date(tls.caReplacedAt).toLocaleString() },
+              { when: formatLocaleDateTime(tls.caReplacedAt) },
             )}
           />
         )}
@@ -153,9 +156,7 @@ export function HttpsCertificateCard(): ReactNode {
             <dt className="text-foreground-subtle">
               {t('system.localAccess.validTo', 'Valid to')}
             </dt>
-            <dd className="font-mono">
-              {tls?.validTo ? new Date(tls.validTo).toLocaleString() : '—'}
-            </dd>
+            <dd className="font-mono">{tls?.validTo ? formatLocaleDateTime(tls.validTo) : '—'}</dd>
           </div>
           <div>
             <dt className="text-foreground-subtle">
@@ -172,7 +173,7 @@ export function HttpsCertificateCard(): ReactNode {
               </dt>
               <dd className="font-medium">
                 {t('system.localAccess.storedUploadValue', 'valid to {{validTo}}, {{ca}}', {
-                  validTo: new Date(tls.storedUpload.validTo).toLocaleDateString(),
+                  validTo: formatLocaleDate(tls.storedUpload.validTo),
                   ca: tls.storedUpload.hasCa
                     ? t('system.localAccess.storedUploadWithCa', 'with its CA')
                     : t('system.localAccess.storedUploadNoCa', 'no CA'),

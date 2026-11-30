@@ -35,6 +35,7 @@ import {
   EmptyState,
   ErrorBox,
   FormSaveBar,
+  formatLocaleTime,
   Input,
   LIST_ROW,
   SECTION_BODY,
@@ -55,10 +56,9 @@ import {
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 import { Cpu, Lightbulb, PinOff, Scale, Sparkles, Zap } from 'lucide-react'
 import { useMemo, useState } from 'react'
-
+import { useTranslation } from 'react-i18next'
 import { cameraNamer } from '../assignments/assignment-rows'
 import { LiveLoadPanel } from '../LiveLoadPanel'
-import { NodeLoadOverview } from '../NodeLoadOverview'
 import { effectiveCapabilitySettings } from '../lib/node-enablement'
 import {
   benchmarkFallbackNote,
@@ -71,10 +71,10 @@ import {
   stalePinText,
   suggestedCapsByNode,
 } from '../load-balancing/load-balancing-view-model'
+import { NodeLoadOverview } from '../NodeLoadOverview'
 import { invalidatePlacementQueries, readNumberObjectField } from '../placement-board/board-model'
 import { NodeInferenceDevices } from '../placement-board/NodeInferenceDevices'
-import { WeightSliderStack, type WeightSliderNode } from '../placement-board/WeightSliderStack'
-import { useTranslation } from 'react-i18next'
+import { type WeightSliderNode, WeightSliderStack } from '../placement-board/WeightSliderStack'
 
 /** The "actual" window of the share readout. */
 const STATS_WINDOW_MS = 60 * 60 * 1000
@@ -331,7 +331,7 @@ export function ClusterLoadBalancingTab({
                               ? 'pipeline.clusterLoadBalancingTab.lastAtTrigger'
                               : 'pipeline.clusterLoadBalancingTab.lastAt',
                             {
-                              time: new Date(effective.computedAt).toLocaleTimeString(),
+                              time: formatLocaleTime(effective.computedAt),
                               trigger: effective.trigger ?? '',
                             },
                           )}

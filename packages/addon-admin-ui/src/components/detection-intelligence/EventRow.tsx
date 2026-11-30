@@ -11,12 +11,13 @@
 import {
   Button,
   Checkbox,
+  formatLocaleTime,
   IconButton,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@dominevo/ui-library'
-import { ImageOff, Info, Play, type LucideIcon } from 'lucide-react'
+import { ImageOff, Info, type LucideIcon, Play } from 'lucide-react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mediaIdPath, mediaOwnerPath, useAuthedImage } from '../../lib/authed-media.js'
@@ -49,7 +50,7 @@ export function EventRow<T extends TrackSubject>({
   )
   const importancePct = Math.round(row.importance * 100)
   const label = rowDisplayLabel(row)
-  const time = new Date(row.timestamp).toLocaleTimeString()
+  const time = formatLocaleTime(row.timestamp)
 
   return (
     <div

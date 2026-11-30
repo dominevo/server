@@ -34,6 +34,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  formatLocaleDateTime,
   Select,
   TABLE_SCROLL_MAX_H,
   useDeviceManagerListAll,
@@ -42,16 +43,16 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { History, Loader2, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../../components/AdminPage'
+import i18n from '../../i18n/index'
 import {
   type HistoryFilterState,
   historyRuleOptions,
   initialHistoryFilter,
   withHistoryRuleParam,
 } from './notification-history.helpers'
-import { useTranslation } from 'react-i18next'
-import i18n from '../../i18n/index'
 
 const WINDOW_OPTIONS: readonly { readonly value: number; readonly labelKey: string }[] = [
   { value: 1, labelKey: 'system.notificationHistory.windowLastHour' },
@@ -136,7 +137,7 @@ function HistoryDeliveryDialog({
                 <dt className="font-medium text-foreground-subtle">
                   {t('system.notificationHistory.when', 'When')}
                 </dt>
-                <dd className="text-foreground">{new Date(entry.createdAt).toLocaleString()}</dd>
+                <dd className="text-foreground">{formatLocaleDateTime(entry.createdAt)}</dd>
               </div>
               <div>
                 <dt className="font-medium text-foreground-subtle">
@@ -424,7 +425,7 @@ function historyColumns(
       nowrap: true,
       render: (e) => (
         <span className="text-[11px] text-foreground-subtle">
-          {new Date(e.createdAt).toLocaleString()}
+          {formatLocaleDateTime(e.createdAt)}
         </span>
       ),
     },

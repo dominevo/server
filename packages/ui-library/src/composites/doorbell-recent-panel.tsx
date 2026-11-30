@@ -7,11 +7,13 @@
  * when no presses have been observed yet so the parent layout
  * collapses cleanly.
  */
+
 import { Bell, BellRing } from 'lucide-react'
-import { cn } from '../lib/cn'
-import { useUiText, type UiTextFn } from '../contexts/ui-text'
-import type { DoorbellPressEvent } from '../hooks/use-doorbell-events'
 import { type JSX } from 'react'
+import { type UiTextFn, useUiText } from '../contexts/ui-text'
+import type { DoorbellPressEvent } from '../hooks/use-doorbell-events'
+import { cn } from '../lib/cn'
+import { formatLocaleDateTime, formatLocaleTime } from '../lib/format-locale'
 
 export interface DoorbellRecentPanelProps {
   readonly history: readonly DoorbellPressEvent[]
@@ -68,11 +70,11 @@ export function DoorbellRecentPanel({
           <li
             key={`${p.deviceId}-${p.timestamp}`}
             className="flex items-center justify-between text-[11px]"
-            title={new Date(p.timestamp).toLocaleString()}
+            title={formatLocaleDateTime(p.timestamp)}
           >
             <span className="text-foreground">{formatRelative(p.timestamp, t)}</span>
             <span className="text-foreground-subtle font-mono text-[10px]">
-              {new Date(p.timestamp).toLocaleTimeString()}
+              {formatLocaleTime(p.timestamp)}
             </span>
           </li>
         ))}

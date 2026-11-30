@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  formatLocaleDate,
   trpc,
   useConfirm,
   useUserManagementListExternalIdentities,
@@ -121,8 +122,7 @@ export function ExternalIdentitiesModal({
                         )}
                       </div>
                       <div className="text-[11px] text-foreground-subtle truncate">
-                        {link.label ?? link.subject} ·{' '}
-                        {new Date(link.linkedAt).toLocaleDateString()}
+                        {link.label ?? link.subject} · {formatLocaleDate(link.linkedAt)}
                       </div>
                     </div>
                     <Button

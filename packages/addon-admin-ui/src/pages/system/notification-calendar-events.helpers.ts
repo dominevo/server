@@ -11,11 +11,12 @@ import {
   scheduleForSendTimes,
   sendTimesOfSchedule,
 } from '@dominevo/types'
+import { browserTimeZone } from '@dominevo/ui-library'
 import { z } from 'zod'
+import i18n from '../../i18n/index'
 import { scheduleLabel } from './notification-digest.helpers'
 import { NC_ADDON_ID } from './notification-texts.helpers'
 import { overridesForSave, type TargetFieldsOf } from './rule-form-target-settings'
-import i18n from '../../i18n/index'
 import { tagsForCreate, tagsForPatch } from './rule-tags-wire'
 
 export { NC_ADDON_ID }
@@ -161,7 +162,7 @@ export interface CalendarEventsFormState {
 function defaultSchedule(): NcSchedule {
   return scheduleForSendTimes(
     [{ days: [0, 1, 2, 3, 4, 5, 6], minute: 7 * 60 }],
-    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    browserTimeZone() || 'UTC',
   )
 }
 

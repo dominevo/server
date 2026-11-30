@@ -1,20 +1,21 @@
 import type { EntryKindInfo, EntryView } from '@dominevo/types'
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useMemo, useState, type JSX, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button } from '../../primitives/button'
-import { EmptyState } from '../empty-state'
-import { ErrorBox } from '../error-box'
-import { DataTable, TABLE_SCROLL_MAX_H, type DataColumn } from '../data-table'
-import { ItemFormDialog } from '../item-form-dialog'
-import { useItemFormUrl } from '../use-item-form-url'
-import { useConfirm } from '../confirm-dialog'
+import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { type JSX, type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
 import {
   useRecordEntriesDeleteEntry,
   useRecordEntriesListEntries,
   useRecordEntriesPutEntry,
 } from '../../generated/system-hooks'
-import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleDate, formatLocaleDateTime } from '../../lib/format-locale'
+import { Button } from '../../primitives/button'
+import { useConfirm } from '../confirm-dialog'
+import { type DataColumn, DataTable, TABLE_SCROLL_MAX_H } from '../data-table'
+import { EmptyState } from '../empty-state'
+import { ErrorBox } from '../error-box'
+import { ItemFormDialog } from '../item-form-dialog'
+import { useItemFormUrl } from '../use-item-form-url'
 import { EntryJsonSchemaForm } from './entry-json-schema-form'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,9 +158,9 @@ export function RecordEntriesPanel({
                 // beside the row's actions.
                 <span
                   className="text-[11px] text-foreground-subtle"
-                  title={new Date(row.updatedAt).toLocaleString()}
+                  title={formatLocaleDateTime(row.updatedAt)}
                 >
-                  {new Date(row.updatedAt).toLocaleDateString()}
+                  {formatLocaleDate(row.updatedAt)}
                 </span>
               ),
             },

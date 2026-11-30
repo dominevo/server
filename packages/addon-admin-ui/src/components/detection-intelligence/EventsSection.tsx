@@ -14,8 +14,20 @@
  * that predates the framework train, so the Delete button renders disabled
  * with an "arrives with the next update" tooltip until the cap router lands.
  */
-import { useEffect, useMemo, useState, type JSX } from 'react'
-import { createPortal } from 'react-dom'
+
+import {
+  Button,
+  Checkbox,
+  EmptyState,
+  formatLocaleDateTime,
+  MediaGrid,
+  Slider,
+  useAlert,
+  useConfirm,
+  useDeviceManagerListAll,
+  usePersistedPageSize,
+  usePipelineAnalyticsListEventKindsBatch,
+} from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
@@ -27,59 +39,49 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { type JSX, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import {
-  Button,
-  Checkbox,
-  EmptyState,
-  MediaGrid,
-  useAlert,
-  useConfirm,
-  useDeviceManagerListAll,
-  usePipelineAnalyticsListEventKindsBatch,
-  Slider,
-  usePersistedPageSize,
-} from '@dominevo/ui-library'
-import {
-  filterKeyEvents,
-  sortKeyEvents,
-  groupTrackIdsByDevice,
-  trackSelectionKey,
-  resolveWindow,
-  type KeyEventRow,
-  type SortMode,
-} from './key-events-merge.js'
-import {
-  DELETE_TRACKS_AVAILABLE,
-  DELETE_UNAVAILABLE_TITLE,
-  useDeleteTracksMutation,
-} from './use-delete-tracks.js'
-import { useKeyEventsFeed } from './use-key-events-feed.js'
-import { useEventsLiveRefresh } from './use-events-live-refresh.js'
+  type DateRange,
+  distinctDeviceIds,
+  EMPTY_DATE_RANGE,
+} from '../../lib/face-gallery-filters.js'
+import { usePagedList } from '../../lib/use-paged-list.js'
+import { useScrolledPast } from '../../lib/use-scrolled-past.js'
+import { clusterEvents } from '../archive/event-clusters'
+import { GalleryPager } from '../GalleryPager.js'
 import { CameraMultiSelect } from './CameraMultiSelect.js'
+import { DateRangeFilter } from './DateRangeFilter.js'
+import { EventCard } from './EventCard.js'
 import { EventClassChips } from './EventClassChips.js'
+import { EventDetailPanel } from './EventDetailPanel.js'
+import { EventKindFilter } from './EventKindFilter.js'
+import { EventRow } from './EventRow.js'
+import { buildKindGroups } from './event-kind-vocabulary.js'
 import {
   EVENT_ROW_SIZE_DEFAULT,
   EVENT_ROW_SIZE_STORAGE_KEY,
   EVENT_ROW_SIZES,
   toEventRowSize,
 } from './event-row-size.js'
-import { EventKindFilter } from './EventKindFilter.js'
-import { buildKindGroups } from './event-kind-vocabulary.js'
-import { DateRangeFilter } from './DateRangeFilter.js'
-import { EventDetailPanel } from './EventDetailPanel.js'
-import { EventCard } from './EventCard.js'
-import { EventRow } from './EventRow.js'
-import { clusterEvents } from '../archive/event-clusters'
-import { GalleryPager } from '../GalleryPager.js'
-import { usePagedList } from '../../lib/use-paged-list.js'
-import { useScrolledPast } from '../../lib/use-scrolled-past.js'
 import {
-  distinctDeviceIds,
-  EMPTY_DATE_RANGE,
-  type DateRange,
-} from '../../lib/face-gallery-filters.js'
+  filterKeyEvents,
+  groupTrackIdsByDevice,
+  type KeyEventRow,
+  resolveWindow,
+  type SortMode,
+  sortKeyEvents,
+  trackSelectionKey,
+} from './key-events-merge.js'
 import type { CameraOption } from './types.js'
-import { useTranslation } from 'react-i18next'
+import {
+  DELETE_TRACKS_AVAILABLE,
+  DELETE_UNAVAILABLE_TITLE,
+  useDeleteTracksMutation,
+} from './use-delete-tracks.js'
+import { useEventsLiveRefresh } from './use-events-live-refresh.js'
+import { useKeyEventsFeed } from './use-key-events-feed.js'
 
 const EVENTS_FEED_KEY = ['events-feed']
 
@@ -651,7 +653,7 @@ export function EventsSection({
                   <div className="text-[11px] font-medium text-foreground-subtle">
                     {t('detectionIntelligence.eventsSection.clusterHeading', {
                       count: cluster.events.length,
-                      time: new Date(cluster.toMs).toLocaleString(),
+                      time: formatLocaleDateTime(cluster.toMs),
                     })}
                   </div>
                   {renderItems(cluster.events)}

@@ -14,8 +14,7 @@
  *   • "not_enrolled"  — show a read-only hint; no Setup button
  *   • "enrolled"      — show "Remove 2FA" destructive action
  */
-import { Smartphone, Loader2, CheckCircle, X, Info } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
+
 import {
   Button,
   Dialog,
@@ -23,10 +22,13 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  useUserManagementGetTotpStatus,
-  useUserManagementDisableTotp,
+  formatLocaleDateTime,
   useConfirm,
+  useUserManagementDisableTotp,
+  useUserManagementGetTotpStatus,
 } from '@dominevo/ui-library'
+import { useQueryClient } from '@tanstack/react-query'
+import { CheckCircle, Info, Loader2, Smartphone, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 interface TotpModalProps {
@@ -122,9 +124,7 @@ export function TotpModal({ userId, username, onClose }: TotpModalProps) {
                   </div>
                   <div className="text-foreground-subtle">
                     {t('common.enrolledOn', {
-                      when: status.confirmedAt
-                        ? new Date(status.confirmedAt).toLocaleString()
-                        : '—',
+                      when: status.confirmedAt ? formatLocaleDateTime(status.confirmedAt) : '—',
                     })}
                   </div>
                 </div>

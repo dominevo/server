@@ -55,14 +55,15 @@ import {
   Button,
   EmptyState,
   ErrorBox,
+  formatLocaleTime,
   IconButton,
   Input,
   Label,
   SECTION_BODY,
-  STACK_GAP,
   SectionCard,
   SegmentedChoice,
   Select,
+  STACK_GAP,
   useDeviceLabel,
   useDeviceManagerListAll,
   useDeviceSnapshotImage,
@@ -828,7 +829,7 @@ function TrackPicker({ onPick }: TrackPickerProps) {
             {nameById.get(track.deviceId) ?? track.deviceId}
           </span>
           <span className="shrink-0 text-foreground-subtle">
-            {new Date(track.lastSeen).toLocaleTimeString()}
+            {formatLocaleTime(track.lastSeen)}
           </span>
         </button>
       ))}

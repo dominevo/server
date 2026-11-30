@@ -4,15 +4,17 @@
  * a full dust bin warns and an unknown reading is never ok (D393); the state
  * is also said in words, so colour never carries it alone.
  */
+
 import {
+  type ConsumableItem,
+  type ConsumableRemaining,
   consumableFormOf,
   convertUnit,
   type DisplayPreference,
   formatReading,
-  type ConsumableItem,
-  type ConsumableRemaining,
 } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
+import { formatLocaleDate } from '../../../lib/format-locale'
 import { consumableItemLevel, consumableLevelLabel } from '../../consumable-level-badge'
 import type { CardConsumable } from '../shell/model'
 
@@ -63,7 +65,7 @@ function formatRemaining(
 /** A ms-epoch as a compact local date for the "replaced" hint. */
 function formatResetAt(ms: number): string {
   try {
-    return new Date(ms).toLocaleDateString(undefined, {
+    return formatLocaleDate(ms, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',

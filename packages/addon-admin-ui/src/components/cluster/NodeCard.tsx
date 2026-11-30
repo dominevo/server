@@ -1,12 +1,14 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Cpu, ExternalLink, MemoryStick, Trash2, Unlink } from 'lucide-react'
 import {
   Button,
+  formatLocaleDateTime,
   useConfirm,
   usePipelineOrchestratorListAgentSettings,
   useSystem,
 } from '@dominevo/ui-library'
+import { useQueryClient } from '@tanstack/react-query'
+import { Cpu, ExternalLink, MemoryStick, Trash2, Unlink } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   buildAgentDashboardBaseUrl,
   buildAgentDashboardTicketUrl,
@@ -15,17 +17,17 @@ import {
   parseMintUnlockResult,
   pickAgentDashboardHost,
 } from '../../lib/agent-dashboard-unlock'
+import { LoadTab } from './load/LoadTab'
+import { NodeGeneralIdentitySection } from './NodeGeneralIdentitySection'
 import { NodeTitle } from './NodeTitle'
 import { ForksTab } from './tabs/ForksTab'
-import { ProcessesTab } from './tabs/ProcessesTab'
-import { LoadTab } from './load/LoadTab'
-import { NodeDetailSettingsTab } from './tabs/NodeDetailSettingsTab'
 import { NodeDetailCapabilitiesTab } from './tabs/NodeDetailCapabilitiesTab'
+import { NodeDetailSettingsTab } from './tabs/NodeDetailSettingsTab'
 import { NodeInfoTab } from './tabs/NodeInfoTab'
-import { NodeGeneralIdentitySection } from './NodeGeneralIdentitySection'
 import { NodeLaunchSettingsCard } from './tabs/NodeLaunchSettingsCard'
 import { NodeServerManagementSection } from './tabs/NodeServerManagementSection'
-import { useTranslation } from 'react-i18next'
+import { ProcessesTab } from './tabs/ProcessesTab'
+
 // Models live in Model Studio (catalog + per-node download), not on
 // cluster cards and not on Pipeline → Nodo.
 
@@ -319,7 +321,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
           <span className="text-xs text-muted-foreground">
             {node.lastSeen ? (
               <span className="mr-1">
-                {t('cluster.nodeCard.lastSeen', { when: new Date(node.lastSeen).toLocaleString() })}
+                {t('cluster.nodeCard.lastSeen', { when: formatLocaleDateTime(node.lastSeen) })}
               </span>
             ) : null}
             {t('cluster.nodeCard.addonsAssigned', { count: node.addons.length })}

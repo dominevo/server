@@ -21,12 +21,14 @@
  * and the session cookie authenticates it (D549 decision 22); the same URL is
  * the download.
  */
-import { useEffect, type JSX } from 'react'
-import { Download } from 'lucide-react'
+
 import type { CamProfile, Clip } from '@dominevo/types'
-import { useVideoclipsGetClipPlayback } from '../../generated/system-hooks.js'
+import { Download } from 'lucide-react'
+import { type JSX, useEffect } from 'react'
 import { UiTrans, useUiText } from '../../contexts/ui-text.js'
 import { useVodPlayback } from '../../contexts/vod-playback.js'
+import { useVideoclipsGetClipPlayback } from '../../generated/system-hooks.js'
+import { formatLocaleDateTime } from '../../lib/format-locale'
 import { hubPath } from '../../lib/hub-mount.js'
 import { Button } from '../../primitives/button.js'
 import { Card } from '../../primitives/card.js'
@@ -52,7 +54,7 @@ export function ClipPanel({
   const vod = useVodPlayback()
   const playback = useVideoclipsGetClipPlayback({ deviceId, clipId: clip.id, profile })
   const data = playback.data
-  const label = `${new Date(clip.timeRange.startMs).toLocaleString()} · ${clip.source}`
+  const label = `${formatLocaleDateTime(clip.timeRange.startMs)} · ${clip.source}`
 
   useEffect(() => {
     if (data === undefined) return

@@ -24,6 +24,7 @@ import {
   Button,
   type DataColumn,
   ErrorBox,
+  formatLocaleTime,
   NodePicker,
   SectionCard,
   useCapabilityNodePresence,
@@ -47,15 +48,15 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { InstancesTable } from '../../../components/instances/InstancesTable'
-import type { InstanceRow, PanelRow } from '../../../components/instances/instances-model'
-import { TerminalPanel } from '../../../components/TerminalPanel'
-import { TerminalNodeSettings } from './TerminalNodeSettings'
 import {
   type TerminalCameraBlock,
   terminalCameraIndex,
 } from '../../../components/composition-editor/camera-block-model'
+import { InstancesTable } from '../../../components/instances/InstancesTable'
+import type { InstanceRow, PanelRow } from '../../../components/instances/instances-model'
+import { TerminalPanel } from '../../../components/TerminalPanel'
 import { terminalCameraCreatePath } from '../../../lib/customization-routes'
+import { TerminalNodeSettings } from './TerminalNodeSettings'
 import { TerminalProfileSettingsLead } from './TerminalProfileSettingsLead'
 
 /** The capability whose providers make a node a Terminal node. */
@@ -107,7 +108,7 @@ interface AttachedSession {
 }
 
 function formatStartedAt(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], {
+  return formatLocaleTime(ms, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',

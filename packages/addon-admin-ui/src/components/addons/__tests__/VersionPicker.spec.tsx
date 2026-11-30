@@ -2,8 +2,8 @@
  * VersionPicker — same-version reinstall from npm (Task 9).
  */
 
-import type { ReactNode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let mockVersions: Array<{
@@ -26,6 +26,7 @@ vi.mock('@dominevo/ui-library', () => ({
     </button>
   ),
   useAddonsGetVersions: () => ({ data: mockVersions, isLoading: false }),
+  formatLocaleDate: (value: number) => new Date(value).toLocaleDateString('en'),
 }))
 
 import { VersionPicker } from '../VersionPicker'

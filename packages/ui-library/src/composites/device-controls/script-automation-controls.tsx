@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react'
-import { AlertTriangle, CircleStop, Play, Zap } from 'lucide-react'
 import type { AutomationControlStatus, ScriptRunnerStatus } from '@dominevo/types'
+import { AlertTriangle, CircleStop, Play, Zap } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { useOneShotCommand } from '../../hooks/use-one-shot-command'
 import { cn } from '../../lib/cn'
-import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
+import { formatLocaleDate } from '../../lib/format-locale'
 import type { DeviceControlProps } from './control-registry'
 
 /**
@@ -71,7 +72,7 @@ export function lastRunLabel(
     return t('uiLibrary.scriptAutomationControls.hAgo', '{{count}} h ago', {
       count: Math.floor(deltaSec / 3600),
     })
-  return new Date(atMs).toLocaleDateString()
+  return formatLocaleDate(atMs)
 }
 
 interface LastRunProps {

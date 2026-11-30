@@ -22,6 +22,8 @@
  * the band's day walk terminate on a comparison rather than on a count.
  */
 
+import { formatLocaleDate } from '../../lib/format-locale'
+
 function pad2(value: number): string {
   return value < 10 ? `0${String(value)}` : String(value)
 }
@@ -54,7 +56,7 @@ export function shiftDay(dayId: string, days: number): string {
  */
 export function formatDayLabel(dayId: string): string {
   const start = startOfDay(dayId)
-  return start.toLocaleDateString(undefined, {
+  return formatLocaleDate(start, {
     weekday: 'short',
     year: 'numeric',
     month: 'short',

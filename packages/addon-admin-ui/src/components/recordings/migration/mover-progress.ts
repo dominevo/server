@@ -9,7 +9,9 @@
  * Every number comes from the hub — `startedAt` and `observedAt` are both the
  * hub's clock — so nothing here subtracts a browser clock from a server one.
  */
+
 import type { StorageMigrationMoveProgress } from '@dominevo/types'
+import { formatLocaleNumber } from '@dominevo/ui-library'
 import { formatBytes } from '../../../lib/format-size'
 
 /** What the UI renders for one mover, already worded. */
@@ -31,7 +33,7 @@ const MS_PER_MINUTE = 60 * MS_PER_SECOND
 const MS_PER_HOUR = 60 * MS_PER_MINUTE
 
 function formatCount(value: number): string {
-  return value.toLocaleString('en-US')
+  return formatLocaleNumber(value)
 }
 
 /** `5h 12m`, `12m 30s`, `45s`. Coarse on purpose: an estimate presented to the

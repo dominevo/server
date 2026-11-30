@@ -14,39 +14,41 @@
  * tRPC subscription cleans up automatically. The historical query
  * input refreshes when the active category set changes.
  */
-import { useEffect, useRef, useState, useMemo, useCallback, type JSX } from 'react'
-import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
+
+import { EventCategory, noiseEventCategories, offerableEventCategories } from '@dominevo/types'
 import {
-  X,
-  Loader2,
+  Activity,
+  AlertCircle,
+  AlertTriangle,
   ArrowUpToLine,
   Check,
-  Copy,
   ChevronDown,
   ChevronRight,
-  Play,
-  Square,
-  RefreshCw,
-  AlertTriangle,
-  AlertCircle,
+  Copy,
   Download,
+  Eye,
+  Filter,
+  Loader2,
+  Mic,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Scan,
+  Square,
+  Target,
   Trash2,
   Upload,
-  Activity,
-  Scan,
-  Eye,
-  Mic,
+  X,
   Zap,
-  Target,
-  Filter,
-  RotateCcw,
 } from 'lucide-react'
-import { EventCategory, noiseEventCategories, offerableEventCategories } from '@dominevo/types'
-import { trpc } from '../trpc-react'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { defaultUiText, type UiTextFn, useUiText } from '../contexts/ui-text'
+import { type LiveBuffer, useLiveBuffer } from '../hooks/use-live-buffer'
+import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
 import { cn } from '../lib/cn'
-import { defaultUiText, useUiText, type UiTextFn } from '../contexts/ui-text'
-import { useLiveBuffer, type LiveBuffer } from '../hooks/use-live-buffer'
 import { createCategoryMatcher } from '../lib/event-category-selection'
+import { formatLocaleTime } from '../lib/format-locale'
+import { trpc } from '../trpc-react'
 import { EventCategoryPicker } from './event-category-picker'
 
 // ---------------------------------------------------------------------------
@@ -793,7 +795,7 @@ export function EventStream({
         // Formatted timestamp ("20:14:36") so a user can paste a
         // log-line time into the search and pin it on the events tab.
         try {
-          if (new Date(e.timestamp).toLocaleTimeString().toLowerCase().includes(needle)) return true
+          if (formatLocaleTime(e.timestamp).toLowerCase().includes(needle)) return true
         } catch {
           /* invalid timestamp — skip */
         }
@@ -1047,7 +1049,7 @@ export function EventStream({
                   onClick={() => toggleRow(event.id)}
                 >
                   <span className="text-foreground-subtle whitespace-nowrap w-[70px] shrink-0 pt-0.5">
-                    {new Date(event.timestamp).toLocaleTimeString()}
+                    {formatLocaleTime(event.timestamp)}
                   </span>
                   <RowCopyButton copied={copiedRowId === event.id} onCopy={() => copyOne(event)} />
                   <div className="flex-1 min-w-0">

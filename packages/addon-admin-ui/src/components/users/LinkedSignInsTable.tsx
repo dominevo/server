@@ -9,9 +9,15 @@
  * (`createUser` requires one), so unlinking sign-in accounts can never leave a
  * user with zero ways in; the server likewise does not refuse it.
  */
-import { Button, DataTable, TABLE_SCROLL_MAX_H, useConfirm } from '@dominevo/ui-library'
+import {
+  Button,
+  DataTable,
+  formatLocaleDate,
+  TABLE_SCROLL_MAX_H,
+  useConfirm,
+} from '@dominevo/ui-library'
 import { Loader2, Unlink, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 export interface LinkedSignInRow {
@@ -179,9 +185,7 @@ export function LinkedSignInsTable({
             header: t('users.linkedSignIns.colLinkedOn', 'Linked on'),
             sortValue: (l) => l.linkedAt,
             render: (l) => (
-              <span className="text-foreground-subtle">
-                {new Date(l.linkedAt).toLocaleDateString()}
-              </span>
+              <span className="text-foreground-subtle">{formatLocaleDate(l.linkedAt)}</span>
             ),
           },
           {

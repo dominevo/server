@@ -5,7 +5,9 @@
  * and the seed-plus-live-events merge are unit-testable without mounting the
  * React tree or stubbing the tRPC provider.
  */
+
 import type { ExportOptions, ExportRecord } from '@dominevo/types'
+import { formatLocaleDateTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 
 /** Live event payloads emitted by the render engine, keyed by export id. */
@@ -35,7 +37,7 @@ export function describeVariant(options: ExportOptions): string {
 }
 
 function formatClock(ts: number): string {
-  return new Date(ts).toLocaleString(undefined, {
+  return formatLocaleDateTime(ts, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

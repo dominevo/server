@@ -16,11 +16,13 @@
 import type { DataStoreDatabase } from '@dominevo/types'
 import {
   Button,
+  Checkbox,
   type DataColumn,
   DataTable,
   EmptyState,
   ErrorBox,
   FormSaveBar,
+  formatLocaleDateTime,
   IconButton,
   Input,
   TABLE_SCROLL_MAX_H,
@@ -31,7 +33,6 @@ import {
   useBackupUpsertSchedule,
   useConfirm,
   useIsPhone,
-  Checkbox,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -340,7 +341,7 @@ function entryColumns(deps: EntryColumnsDeps): readonly DataColumn<EntryRow>[] {
           {row.lastRunAt !== undefined && (
             <span className="text-[10px] text-foreground-subtle">
               {i18n.t('backup.backupEntriesTable.lastRun', {
-                when: new Date(row.lastRunAt).toLocaleString(),
+                when: formatLocaleDateTime(row.lastRunAt),
               })}
             </span>
           )}
@@ -468,7 +469,7 @@ function EntryScheduleCell({ row }: { readonly row: EntryRow }): ReactNode {
       </span>
       {hasCron && row.nextRunAt !== undefined && (
         <span className="text-[10px] text-foreground-subtle">
-          {i18n.t('common.nextRun', { when: new Date(row.nextRunAt).toLocaleString() })}
+          {i18n.t('common.nextRun', { when: formatLocaleDateTime(row.nextRunAt) })}
         </span>
       )}
     </span>

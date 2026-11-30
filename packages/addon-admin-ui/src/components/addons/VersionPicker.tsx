@@ -1,9 +1,9 @@
+import { Button, formatLocaleDate, useAddonsGetVersions } from '@dominevo/ui-library'
 import { Check, Download, Loader2, Upload, X } from 'lucide-react'
 import { useState } from 'react'
-
-import { Button, useAddonsGetVersions } from '@dominevo/ui-library'
 import { Trans, useTranslation } from 'react-i18next'
 import { hiddenOlderVersionCount, isDeprecatedVersion, versionsForPicker } from './visible-versions'
+
 interface VersionPickerProps {
   packageName: string
   currentVersion: string
@@ -168,7 +168,7 @@ export function VersionPicker({
                   </span>
                 )}
                 <span className="text-[9px] text-foreground-subtle shrink-0">
-                  {new Date(v.publishedAt).toLocaleDateString()}
+                  {formatLocaleDate(v.publishedAt)}
                 </span>
               </>
             )

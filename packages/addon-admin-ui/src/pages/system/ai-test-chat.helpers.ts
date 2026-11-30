@@ -17,8 +17,9 @@
  * rather than casts: the addon owns the schema and the client never sees it, so
  * a line this build does not understand is SKIPPED rather than half-read.
  */
-import { hubPath } from '../../lib/mount'
+import { formatLocaleTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
+import { hubPath } from '../../lib/mount'
 
 /** The data-plane route the hub proxies to addon-ai. Same origin as the admin
  *  UI, so the `dominevo_session` cookie authenticates it. */
@@ -310,7 +311,7 @@ export function describeAttachment(attachment: TestChatAttachment): string {
   const parts = [attachment.kind === 'snapshot' ? 'camera snapshot' : 'track best-shot', size]
   if (attachment.mediaKind !== undefined) parts.push(attachment.mediaKind)
   if (attachment.capturedAt !== undefined) {
-    parts.push(new Date(attachment.capturedAt).toLocaleTimeString())
+    parts.push(formatLocaleTime(attachment.capturedAt))
   }
   return parts.join(' · ')
 }

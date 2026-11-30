@@ -22,18 +22,19 @@
  * `nodeId`-pinned. The status query is gated on `node.isOnline`.
  */
 import type { ServerUpdateActionResult } from '@dominevo/types'
-import { useQueryClient } from '@tanstack/react-query'
-import { ArrowDownToLine, HardDriveDownload, Loader2, RefreshCw, RotateCw } from 'lucide-react'
-import { useCallback, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
+  Button,
+  formatLocaleDateTime,
   useConfirm,
   useServerManagementApplyServerUpdate,
   useServerManagementCheckServerUpdate,
   useServerManagementGetServerPackageStatus,
   useServerManagementRestartServer,
-  Button,
 } from '@dominevo/ui-library'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowDownToLine, HardDriveDownload, Loader2, RefreshCw, RotateCw } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { NodeDesktopAppRow } from './NodeDesktopAppRow'
 
@@ -517,7 +518,7 @@ export function NodeServerManagementSection({ node }: NodeServerManagementSectio
         <p className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
           <HardDriveDownload className="h-3 w-3" />
           {t('serverManagement.lastChecked', 'Last checked: {{when}}', {
-            when: new Date(status.lastCheckedAtMs).toLocaleString(),
+            when: formatLocaleDateTime(status.lastCheckedAtMs),
           })}
         </p>
       )}

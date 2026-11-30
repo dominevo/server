@@ -11,14 +11,16 @@ import {
   type DataColumn,
   DataTable,
   EmptyState,
+  formatLocaleDate,
+  formatLocaleNumber,
   TABLE_SCROLL_MAX_H,
 } from '@dominevo/ui-library'
 import { Camera } from 'lucide-react'
-import { useMemo, type ReactElement } from 'react'
+import { type ReactElement, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { archiveCameraPath } from './archive-redirects'
 import { formatBytes } from '../../lib/format-size'
+import { archiveCameraPath } from './archive-redirects'
 import type { CameraRow, CameraRowState } from './camera-rows'
 
 const STATE_VARIANT: Readonly<Record<CameraRowState, 'success' | 'default' | 'warning'>> = {
@@ -100,7 +102,7 @@ export function ArchiveCameraTable({
           <span className="tabular-nums">
             {r.eventRows === null || r.eventBytes === null
               ? DASH
-              : `${r.eventRows.toLocaleString()} · ${formatBytes(r.eventBytes)}`}
+              : `${formatLocaleNumber(r.eventRows)} · ${formatBytes(r.eventBytes)}`}
           </span>
         ),
       },
@@ -113,7 +115,7 @@ export function ArchiveCameraTable({
         sortValue: (r) => r.oldestMs,
         render: (r) => (
           <span className="tabular-nums text-foreground-subtle">
-            {r.oldestMs === null ? DASH : new Date(r.oldestMs).toLocaleDateString()}
+            {r.oldestMs === null ? DASH : formatLocaleDate(r.oldestMs)}
           </span>
         ),
       },

@@ -11,13 +11,15 @@
  * A lane that could not answer says so in its own row; an empty bar is only
  * drawn for a source that answered with nothing.
  */
+
 import type { Clip } from '@dominevo/types'
 import type { JSX } from 'react'
-import { useVideoclipsListClips } from '../../generated/system-hooks.js'
 import { useUiText } from '../../contexts/ui-text.js'
+import { useVideoclipsListClips } from '../../generated/system-hooks.js'
+import { formatLocaleTime } from '../../lib/format-locale'
 import type { DayWindow } from '../cap-settings/recording-timeline-model.js'
 import { planClipBand } from './clip-band.js'
-import { clipLaneSpans, type ClipProviderOption } from './clip-source-options.js'
+import { type ClipProviderOption, clipLaneSpans } from './clip-source-options.js'
 import { describeSource } from './clip-source-state.js'
 
 /** Newest-first, bounded — the clips section's own page size. */
@@ -111,9 +113,9 @@ function ClipSourceLane({
             key={`${span.clip.source}:${span.clip.id}`}
             type="button"
             onClick={() => onPickClip(option.value, span.clip)}
-            title={new Date(span.clip.timeRange.startMs).toLocaleTimeString()}
+            title={formatLocaleTime(span.clip.timeRange.startMs)}
             aria-label={t('uiLibrary.clipSourceLanes.playClip', 'Play clip at {{time}}', {
-              time: new Date(span.clip.timeRange.startMs).toLocaleTimeString(),
+              time: formatLocaleTime(span.clip.timeRange.startMs),
             })}
             className={`absolute top-0.5 h-3 rounded-sm ${
               selected

@@ -18,14 +18,14 @@
  * empty panel on every detection rule.
  */
 
-import { useSystem } from '@dominevo/ui-library'
+import { formatLocaleDateTime, useSystem } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Radio } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  groupedStatusCounts,
   NC_ADDON_ID,
   NC_RULE_STATUS_ACTION,
-  groupedStatusCounts,
   type NcGroupedStatus,
   type NcRuleStatus,
   occupancyStatusLine,
@@ -203,7 +203,7 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
                 ? t(
                     'system.notificationRuleStatus.nextWindowOpens',
                     'Next window opens {{value1}}',
-                    { value1: new Date(status.nextWindow.startMs).toLocaleString() },
+                    { value1: formatLocaleDateTime(status.nextWindow.startMs) },
                   )
                 : t(
                     'system.notificationRuleStatus.noFurtherWindowOpensIn',

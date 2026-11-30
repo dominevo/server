@@ -10,17 +10,18 @@
  */
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  formatLocaleDateTime,
   useBackupDisableEncryption,
   useBackupGetEncryption,
   useBackupSetupEncryption,
   useConfirm,
-  Checkbox,
 } from '@dominevo/ui-library'
 import { AlertTriangle, Copy, Download, Lock, LockOpen } from 'lucide-react'
 import { useState } from 'react'
@@ -32,7 +33,7 @@ interface RevealedKey {
 }
 
 function when(ms: number | null): string {
-  return ms === null ? '—' : new Date(ms).toLocaleString()
+  return ms === null ? '—' : formatLocaleDateTime(ms)
 }
 
 function downloadKeyFile(key: RevealedKey): void {

@@ -21,8 +21,9 @@
  * observed, and the line says so in words. No placeholder date, no "soon", no
  * dash that could be mistaken for a value.
  */
-import type { DrainDisplay } from './drain-progress'
+import { formatLocaleDateTime } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
+import type { DrainDisplay } from './drain-progress'
 
 function formatGb(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(bytes >= 100 * 1024 ** 3 ? 0 : 1)} GB` // i18n-ignore: SI unit symbol
@@ -31,7 +32,7 @@ function formatGb(bytes: number): string {
 /** Absolute and unambiguous: the operator is reading this to decide whether to
  *  wait. A relative "in 3 days" hides which side of a weekend it lands on. */
 function formatEmptyAt(atMs: number): string {
-  return new Date(atMs).toLocaleString(undefined, {
+  return formatLocaleDateTime(atMs, {
     dateStyle: 'medium',
     timeStyle: 'short',
   })

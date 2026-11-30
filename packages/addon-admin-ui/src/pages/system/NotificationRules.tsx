@@ -1,4 +1,9 @@
-import { resolveParentNames, Checkbox, DurationInput } from '@dominevo/ui-library'
+import {
+  Checkbox,
+  DurationInput,
+  formatLocaleDateTime,
+  resolveParentNames,
+} from '@dominevo/ui-library'
 /**
  * Notification RULES management page (slice D1 — list + CRUD shell).
  *
@@ -25,10 +30,10 @@ import { resolveParentNames, Checkbox, DurationInput } from '@dominevo/ui-librar
 import type {
   NcConditionDescriptor,
   NcRule,
-  NotificationField,
   NcTaxonomy,
   NcTemplateVarContext,
   NcTestResult,
+  NotificationField,
   Target,
 } from '@dominevo/types'
 import {
@@ -36,16 +41,16 @@ import {
   DeviceType,
   imageModesForKind,
   isDoPickerDeviceType,
+  NC_GROUP_WITHIN_MAX_SEC,
   NC_GROUPING_DEFAULT_SEC,
   NC_GROUPING_MAX_SEC,
   NC_GROUPING_MIN_SEC,
-  NC_GROUP_WITHIN_MAX_SEC,
   ruleDeviceCompatCapQueries,
   ruleKindOf,
   ruleKindSpec,
   ruleTriggerZoneIds,
-  subjectHasPath,
   stateVocabularyFor,
+  subjectHasPath,
   systemEventDeliveryModesOf,
   systemFamilyOfKind,
 } from '@dominevo/types'
@@ -61,12 +66,12 @@ import {
   Select,
   Switch,
   TABLE_SCROLL_MAX_H,
-  TaggedDataTable,
-  TagInput,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  TaggedDataTable,
+  TagInput,
   useActionsList,
   useDeviceManagerListAll,
   useItemFormUrl,
@@ -82,11 +87,11 @@ import { TemplateField, TemplatePreview } from '../../components/notifications/T
 import { varsForContext } from '../../components/notifications/template-field.helpers'
 import { useTemplateCatalog } from '../../components/notifications/use-template-catalog'
 import { useScenesFeed } from '../../hooks/use-scenes-feed'
+import { type DeviceFleetView, fleetViewOf } from './device-fleet-view'
+import { useProducerRulesHost } from './NotificationProducerRules'
+import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { NotificationRuleActions } from './NotificationRuleActions'
-import { FieldDropHint, NotificationRuleTargetSettings } from './NotificationRuleTargetSettings'
-import { useTargetKinds } from './NotificationTargetOverridesField'
-import { fieldSupportForSelection, targetFieldsOf } from './rule-form-target-settings'
-import { formToActions, referencedActionIds } from './notification-rule-actions'
+import type { RuleColumnsDeps } from './NotificationRuleColumns'
 import {
   type RuleCameraOption,
   RuleConditionsAdvancedFields,
@@ -96,50 +101,35 @@ import { NotificationRuleDeviceScope } from './NotificationRuleDevices'
 import { useRuleLastRuns } from './NotificationRuleLastRun'
 import { NotificationRuleSnoozeControl } from './NotificationRuleSnoozeControl'
 import { useRuleSnoozes } from './NotificationRuleSnoozeSwitch'
-import { NotificationPruneBanner } from './NotificationPruneBanner'
 import { NotificationRuleStatus } from './NotificationRuleStatus'
+import { FieldDropHint, NotificationRuleTargetSettings } from './NotificationRuleTargetSettings'
 import { NotificationRuleTestButton } from './NotificationRuleTestButton'
 import { NotificationSnoozes } from './NotificationSnoozes'
-import { useProducerRulesHost } from './NotificationProducerRules'
-import {
-  CREATE_RULE_TYPE_OPTIONS,
-  type CreateRuleType,
-  isEventCreateType,
-  isProducerAreaKey,
-  isRuleSectionArea,
-  parseRulesArea,
-  producerAreaOf,
-  type RulesAreaKey,
-  visibleRulesAreas,
-} from './notification-rules-area'
-import { columnsForArea, minWidthForArea } from './unified-rules-columns'
-import {
-  countForArea,
-  rowsForArea,
-  type UnifiedRuleBags,
-  type UnifiedRuleRow,
-  unifiedRuleSearchText,
-  unifiedRuleTags,
-} from './unified-rules-model'
-import type { RuleColumnsDeps } from './NotificationRuleColumns'
+import { SystemEventDeliveryField } from './NotificationSystemEventDelivery'
+import { useTargetKinds } from './NotificationTargetOverridesField'
 import type { GateableDevice, GateableScene } from './notification-condition-widgets'
+import { NcListEmpty, NcListLoading } from './notification-list-chrome'
+import { formToActions, referencedActionIds } from './notification-rule-actions'
+import { ruleLastRunCell } from './notification-rule-last-run'
 import {
+  alertActionApplies,
   applyDeliveryChoice,
   buildRuleClears,
   buildRuleInput,
-  conditionTabLabel,
   changeSystemEventFamily,
+  conditionTabLabel,
   DEFAULT_NC_RULE_TAB,
   deliveryChoiceOf,
   deliveryChoicesFor,
   droppedConditions,
   emptyRuleForm,
   formScopedDeviceIds,
+  formStepsForSnooze,
   isRecognisedDelivery,
   isRuleEditable,
   isRuleFormValid,
-  formStepsForSnooze,
   isRuleSnoozeExempt,
+  isStateSummaryForm,
   isSystemDelivery,
   NC_CLIP_PROFILE_OPTIONS,
   NC_CLIP_SPEED_OPTIONS,
@@ -166,26 +156,41 @@ import {
   parseRuleTab,
   ruleFormProblems,
   rulePreservedFields,
-  isStateSummaryForm,
-  summaryTemplateWarning,
   ruleScopeExceptOffered,
   ruleSeedForSection,
   ruleTabsFor,
   ruleToForm,
   snoozeChoiceLabel,
-  alertActionApplies,
+  summaryTemplateWarning,
   verdictApplies,
   withLocalConditionDescriptors,
 } from './notification-rules.helpers'
+import {
+  CREATE_RULE_TYPE_OPTIONS,
+  type CreateRuleType,
+  isEventCreateType,
+  isProducerAreaKey,
+  isRuleSectionArea,
+  parseRulesArea,
+  producerAreaOf,
+  type RulesAreaKey,
+  visibleRulesAreas,
+} from './notification-rules-area'
 import { SystemFamilySelect } from './notification-system-event-field'
-import { SystemEventDeliveryField } from './NotificationSystemEventDelivery'
 import type { RuleDeviceOption } from './rule-device-filter'
-import { ruleLastRunCell } from './notification-rule-last-run'
-import { type DeviceFleetView, fleetViewOf } from './device-fleet-view'
+import { fieldSupportForSelection, targetFieldsOf } from './rule-form-target-settings'
 import { ruleScopeList } from './rule-scope-model'
+import { columnsForArea, minWidthForArea } from './unified-rules-columns'
+import {
+  countForArea,
+  rowsForArea,
+  type UnifiedRuleBags,
+  type UnifiedRuleRow,
+  unifiedRuleSearchText,
+  unifiedRuleTags,
+} from './unified-rules-model'
 import { useNotificationTargets } from './use-notification-targets'
 import { zoneCameraIds } from './zone-scope-items'
-import { NcListEmpty, NcListLoading } from './notification-list-chrome'
 
 /**
  * Query keys shared with the SIMULATE tab.
@@ -2270,7 +2275,7 @@ function TestRunResults({ delivery, results, targetNames }: TestRunResultsProps)
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
             )}
             <span className="w-32 shrink-0 text-foreground-subtle">
-              {new Date(r.timestamp).toLocaleString()}
+              {formatLocaleDateTime(r.timestamp)}
             </span>
             <span className="w-14 shrink-0 text-foreground-subtle">#{r.deviceId}</span>
             <span className="min-w-0 flex-1 truncate text-foreground">

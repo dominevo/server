@@ -5,6 +5,7 @@
 import type { Scheduler, SchedulerStatus } from '@dominevo/types'
 import {
   Badge,
+  formatLocaleTime,
   useSchedulersGetStatus,
   useSchedulersGetTraces,
   useSchedulersPreview,
@@ -13,8 +14,8 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { actionDeviceIds } from '../action-devices'
 import {
-  type QuickFact,
   QuickDeviceLinks,
+  type QuickFact,
   QuickFacts,
   QuickRunList,
   QuickSection,
@@ -66,7 +67,7 @@ export function SchedulerQuickBody({ scheduler, onOpenRun }: SchedulerQuickBodyP
       value:
         next === undefined
           ? t('build.quickModal.noMoreToday', 'Nothing more today')
-          : new Date(next).toLocaleTimeString(),
+          : formatLocaleTime(next),
     },
     { key: t('schedulers.list.priority', 'Priority'), value: String(scheduler.priority) },
     {

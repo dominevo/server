@@ -5,15 +5,14 @@
  * the last deletion adds what happened to each row.
  */
 import type { DeviceHistoryOrphanSeries, DeviceHistoryTierRows } from '@dominevo/types'
-import { Badge, type DataColumn } from '@dominevo/ui-library'
-import type { ReactNode } from 'react'
+import { Badge, type DataColumn, formatLocaleDate, formatLocaleNumber } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
-import { totalRows, type OrphanDeleteOutcome, type OrphanOutcomeRow } from './orphan-series-model'
+import type { ReactNode } from 'react'
+import { type OrphanDeleteOutcome, type OrphanOutcomeRow, totalRows } from './orphan-series-model'
 
 export type DeviceNames = ReadonlyMap<number, string>
 
-const day = (ts: number): string =>
-  new Date(ts).toLocaleDateString(undefined, { dateStyle: 'short' })
+const day = (ts: number): string => formatLocaleDate(ts, { dateStyle: 'short' })
 
 export function deviceLabel(
   s: DeviceHistoryOrphanSeries,
@@ -118,7 +117,7 @@ export function orphanColumns(
         align: 'right',
         render: (s) => (
           <span className="tabular-nums text-foreground-muted">
-            {s.rows[tier].toLocaleString()}
+            {formatLocaleNumber(s.rows[tier])}
           </span>
         ),
         sortValue: (s) => s.rows[tier],
@@ -133,7 +132,7 @@ function outcomeBadge(o: OrphanDeleteOutcome, t: TFunction): ReactNode {
       <Badge variant="success" className="text-[10px]">
         {t('history.orphans.deleted', {
           count: totalRows(o.deleted),
-          points: totalRows(o.deleted).toLocaleString(),
+          points: formatLocaleNumber(totalRows(o.deleted)),
           defaultValue_one: 'Deleted · {{points}} point',
           defaultValue_other: 'Deleted · {{points}} points',
         })}

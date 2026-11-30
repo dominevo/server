@@ -20,9 +20,10 @@
  * `if (status?.latestVersion == null) return` — a click that does not even
  * issue a request, and says so nowhere.
  */
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+
 import type { ServerPackageStatus, ServerUpdateActionResult } from '@dominevo/types'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const applySpy = vi.fn<(input: unknown) => Promise<ServerUpdateActionResult>>()
 const restartSpy = vi.fn<(input: unknown) => Promise<ServerUpdateActionResult>>()
@@ -55,6 +56,7 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     Button: actual.Button,
+    formatLocaleDateTime: actual.formatLocaleDateTime,
     Input: actual.Input,
     Select: actual.Select,
     FileInput: actual.FileInput,

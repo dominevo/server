@@ -1,11 +1,10 @@
 import type { RecordView, StorageKind } from '@dominevo/types'
 import { Loader2 } from 'lucide-react'
-import { useMemo, useState, type JSX } from 'react'
-import { trpc } from '../../trpc-react'
+import { type JSX, useMemo, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleDateTime } from '../../lib/format-locale'
 import { Badge } from '../../primitives/badge'
 import { Button } from '../../primitives/button'
-import { CodeBlock } from '../code-block'
-import { DataTable, TABLE_SCROLL_MAX_H, type DataColumn } from '../data-table'
 import {
   Dialog,
   DialogBody,
@@ -14,9 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../primitives/dialog'
+import { trpc } from '../../trpc-react'
+import { CodeBlock } from '../code-block'
+import { type DataColumn, DataTable, TABLE_SCROLL_MAX_H } from '../data-table'
 import { EmptyState } from '../empty-state'
 import { ErrorBox } from '../error-box'
-import { useUiText } from '../../contexts/ui-text'
 
 export interface StorageRecordsPanelProps {
   readonly kind: StorageKind
@@ -70,7 +71,7 @@ export function StorageRecordsPanel({ kind }: StorageRecordsPanelProps): JSX.Ele
         nowrap: true,
         render: (row) => (
           <span className="text-[11px] text-foreground-subtle">
-            {row.at === null ? '—' : new Date(row.at).toLocaleString()}
+            {row.at === null ? '—' : formatLocaleDateTime(row.at)}
           </span>
         ),
       },
@@ -81,7 +82,7 @@ export function StorageRecordsPanel({ kind }: StorageRecordsPanelProps): JSX.Ele
         nowrap: true,
         render: (row) => (
           <span className="text-[11px] text-foreground-subtle">
-            {new Date(row.updatedAt).toLocaleString()}
+            {formatLocaleDateTime(row.updatedAt)}
           </span>
         ),
       },

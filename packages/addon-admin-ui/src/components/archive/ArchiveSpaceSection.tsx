@@ -3,9 +3,10 @@
  * danger zone — apply retention now, delete this camera's footage, delete its
  * events. Moved here from the overview tables; each action keeps its confirmation.
  */
-import { resolveLocationMode, type OpsLogReason } from '@dominevo/types'
+import { type OpsLogReason, resolveLocationMode } from '@dominevo/types'
 import {
   Button,
+  formatLocaleDate,
   Select,
   useConfirm,
   usePipelineAnalyticsDeleteDeviceEvents,
@@ -16,7 +17,7 @@ import {
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { HardDrive, Scissors, Trash2 } from 'lucide-react'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '../../lib/format-size'
 import { resolveCameraDisk } from '../recordings/camera-disk'
@@ -135,7 +136,7 @@ export function ArchiveSpaceSection({
           {row.eventBytes === null ? DASH : formatBytes(row.eventBytes)}
         </WidgetMetricCard>
         <WidgetMetricCard label={t('archive.space.oldest', 'Oldest footage')}>
-          {row.oldestMs === null ? DASH : new Date(row.oldestMs).toLocaleDateString()}
+          {row.oldestMs === null ? DASH : formatLocaleDate(row.oldestMs)}
         </WidgetMetricCard>
       </div>
       <div className="flex flex-col gap-2 rounded-lg border border-danger/40 p-3">

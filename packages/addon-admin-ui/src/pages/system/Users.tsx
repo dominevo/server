@@ -1,49 +1,49 @@
-import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import {
-  Plus,
-  Trash2,
-  Key,
-  Loader2,
-  ShieldCheck,
-  Smartphone,
-  Link2,
-  MonitorSmartphone,
-  Pencil,
-  Users,
-} from 'lucide-react'
 import type { SafeUser } from '@dominevo/types'
-
 import {
-  useUserManagementCreateUser,
-  useUserManagementListUsers,
-  useUserManagementDeleteUser,
-  useUserManagementUpdateUser,
-  useUserManagementResetPassword,
-  useUserManagementSetUserScopes,
-  useConfirm,
-  usePrompt,
-  useItemFormUrl,
   Button,
+  Checkbox,
+  type DataColumn,
   DataTable,
   EmptyState,
   ErrorBox,
   FormField,
+  formatLocaleDate,
   Input,
   ItemFormDialog,
   PasswordInput,
   TABLE_SCROLL_MAX_H,
-  type DataColumn,
-  Checkbox,
+  useConfirm,
+  useItemFormUrl,
+  usePrompt,
+  useUserManagementCreateUser,
+  useUserManagementDeleteUser,
+  useUserManagementListUsers,
+  useUserManagementResetPassword,
+  useUserManagementSetUserScopes,
+  useUserManagementUpdateUser,
 } from '@dominevo/ui-library'
-import { useAuth } from '../../contexts/auth-context'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  Key,
+  Link2,
+  Loader2,
+  MonitorSmartphone,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+  Users,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
 import { ExternalIdentitiesModal } from '../../components/users/ExternalIdentitiesModal'
 import { TotpModal } from '../../components/users/TotpModal'
-import { UserSessionsModal } from '../../components/users/UserSessionsModal'
 import { UserAccessModal } from '../../components/users/UserAccessModal'
+import { UserSessionsModal } from '../../components/users/UserSessionsModal'
 import { draftFromUser, type RoleSaveRequest } from '../../components/users/user-role-model'
-import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../contexts/auth-context'
 import i18n from '../../i18n/index'
 
 /** Shortest password the hub accepts on create / reset. */
@@ -241,7 +241,7 @@ export function UsersPage() {
   function formatDate(ts: unknown): string {
     if (!ts) return '—'
     const d = new Date(typeof ts === 'number' ? ts : String(ts))
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    return formatLocaleDate(d, { day: '2-digit', month: 'short', year: 'numeric' })
   }
 
   const saving = createMutation.isPending || updateMutation.isPending

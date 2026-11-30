@@ -1,5 +1,6 @@
-import { useRef, useState, type MouseEvent, type PointerEvent, type JSX } from 'react'
+import { type JSX, type MouseEvent, type PointerEvent, useRef, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { formatLocaleDateTime } from '../../lib/format-locale'
 import type { PlaybackSpan } from './recording-spans'
 import { pctForMs } from './recording-timeline-model'
 
@@ -165,7 +166,7 @@ export function CoverageTrack({
   // Format the hovered timestamp as a full date+time label.
   const hoverLabel =
     hoverInfo !== null
-      ? new Date(hoverInfo.ms).toLocaleString(undefined, {
+      ? formatLocaleDateTime(hoverInfo.ms, {
           month: 'short',
           day: 'numeric',
           hour: '2-digit',

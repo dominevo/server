@@ -1,15 +1,17 @@
 /** The live status of a mesh provider: status grid, endpoints and the peers table. */
-import { useCallback, useMemo, type ReactElement } from 'react'
-import { ExternalLink, Globe, Copy, Loader2 } from 'lucide-react'
+
+import type { MeshPeer, MeshStatus } from '@dominevo/types'
 import {
   Badge,
   Button,
+  type DataColumn,
   DataTable,
   ErrorBox,
+  formatLocaleDate,
   useMeshNetworkListPeers,
-  type DataColumn,
 } from '@dominevo/ui-library'
-import type { MeshPeer, MeshStatus } from '@dominevo/types'
+import { Copy, ExternalLink, Globe, Loader2 } from 'lucide-react'
+import { type ReactElement, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
 import { useMeshStatus } from './use-mesh-status'
@@ -115,7 +117,7 @@ function formatExpiry(ms: number): string {
   const delta = ms - Date.now()
   if (delta < 0) return i18n.t('system.meshNetworks.expiredAgo', { when: formatRelative(ms) })
   const days = Math.floor(delta / 86_400_000)
-  if (days > 60) return new Date(ms).toLocaleDateString()
+  if (days > 60) return formatLocaleDate(ms)
   if (days > 1) return i18n.t('system.meshNetworks.expiryDays', { count: days })
   const hours = Math.floor(delta / 3_600_000)
   if (hours > 1) return i18n.t('system.meshNetworks.expiryHours', { count: hours })

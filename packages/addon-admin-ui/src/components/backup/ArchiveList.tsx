@@ -18,25 +18,27 @@
  *     with `(locationId, archiveId)`; the wizard (Task 25) owns the
  *     locations checklist + confirmation flow.
  */
-import { useCallback, useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Download, Loader2, Lock, RotateCw, Trash2 } from 'lucide-react'
+
+import type { DataStoreDatabase } from '@dominevo/types'
 import {
   Button,
+  type DataColumn,
   DataTable,
+  formatLocaleDateTime,
   IconButton,
   useBackupDelete,
   useBackupListArchives,
   useConfirm,
-  type DataColumn,
 } from '@dominevo/ui-library'
-import type { DataStoreDatabase } from '@dominevo/types'
+import { useQueryClient } from '@tanstack/react-query'
+import { Download, Loader2, Lock, RotateCw, Trash2 } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { authedFetchBlob } from '../../lib/authed-media.js'
+import { formatBytes } from '../../lib/format-size'
+import { hubPath } from '../../lib/mount'
 import { BackupDatabaseBadges } from './BackupDatabaseBadges'
 import { selectionOfRow } from './backup-databases'
-import { formatBytes } from '../../lib/format-size'
-import { authedFetchBlob } from '../../lib/authed-media.js'
-import { hubPath } from '../../lib/mount'
-import { useTranslation } from 'react-i18next'
 
 const QUERY_KEY_DESTS = [['backup', 'listDestinations']] as const
 const QUERY_KEY_ARCHIVES_PREFIX = ['backup', 'listArchives'] as const
@@ -301,7 +303,7 @@ function buildDownloadUrl(destinationId: string, archiveId: string): string {
 
 function formatTimestamp(ts: number): string {
   const d = new Date(ts)
-  return d.toLocaleString(undefined, {
+  return formatLocaleDateTime(d, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',

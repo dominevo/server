@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 /**
  * The client half of `nc.getRuleStatus` — the LIVE line under a rule's title.
@@ -341,14 +342,14 @@ export function timelapseDeviceLine(
     return i18n.t('helpers.notificationRuleStatus.tlRendering', {
       camera: cameraName,
       duration: humanDuration(Math.max(0, now - device.rendering.startedAt)),
-      from: new Date(device.rendering.windowStartMs).toLocaleString(),
-      to: new Date(device.rendering.windowEndMs).toLocaleString(),
+      from: formatLocaleDateTime(device.rendering.windowStartMs),
+      to: formatLocaleDateTime(device.rendering.windowEndMs),
     })
   }
   if (device.lastGeneratedAt === undefined) {
     return i18n.t('helpers.notificationRuleStatus.tlNever', { camera: cameraName })
   }
-  const when = new Date(device.lastGeneratedAt).toLocaleString()
+  const when = formatLocaleDateTime(device.lastGeneratedAt)
   const artifact = device.lastArtifact
   return artifact === undefined
     ? i18n.t('helpers.notificationRuleStatus.tlGone', { camera: cameraName, when })

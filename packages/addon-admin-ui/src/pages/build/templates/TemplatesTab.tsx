@@ -23,17 +23,17 @@ import {
   DialogTitle,
   EmptyState,
   ErrorBox,
+  formatLocaleDate,
   KebabMenu,
   Skeleton,
   TABLE_SCROLL_MAX_H,
+  TaggedDataTable,
   useAlert,
   useConfirm,
   useTemplateCreate,
   useTemplateDelete,
   useTemplateList,
-  TaggedDataTable,
 } from '@dominevo/ui-library'
-import { templateSearchText, templateTags } from '../tag-accessors'
 import { useQueryClient } from '@tanstack/react-query'
 import { Copy, LayoutTemplate, Pencil, Plus, Trash2, Workflow } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
@@ -44,12 +44,13 @@ import type { TemplateDraft } from '../../../components/remote/TemplateEditorDia
 import { templateKindView } from '../../../components/remote/template-kinds'
 import { useTemplateSave } from '../../../components/remote/useTemplateSave'
 import { BuildQuickModal } from '../shared/BuildQuickModal'
-import { TemplateQuickBody } from '../shared/quick-bodies/TemplateQuickBody'
 import { QuickEditDialog, type QuickEditValues } from '../shared/QuickEditDialog'
+import { TemplateQuickBody } from '../shared/quick-bodies/TemplateQuickBody'
 import { quickEditValuesOf, templateQuickEditDraft } from '../shared/quick-edit-inputs'
-import { FROM_TEMPLATE_PARAM } from './template-params'
-import { RemoteTemplateEditor } from './RemoteTemplateEditor'
+import { templateSearchText, templateTags } from '../tag-accessors'
 import { AutomationTemplateEditor, type AutomationTemplateTarget } from './AutomationTemplateEditor'
+import { RemoteTemplateEditor } from './RemoteTemplateEditor'
+import { FROM_TEMPLATE_PARAM } from './template-params'
 
 export interface TemplatesTabProps {
   /** Header "New template" on Build: open the choice once, then clear. */
@@ -279,7 +280,7 @@ export function TemplatesTab({
         sortValue: (r) => r.updatedAt,
         render: (r) => (
           <span className="text-foreground-muted">
-            {r.builtIn === true ? '' : new Date(r.updatedAt).toLocaleDateString()}
+            {r.builtIn === true ? '' : formatLocaleDate(r.updatedAt)}
           </span>
         ),
       },

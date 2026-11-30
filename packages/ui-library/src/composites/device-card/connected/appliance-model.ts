@@ -3,8 +3,10 @@
  * appliance scene's model — kept out of the components so each rule is
  * tested on its own.
  */
+
 import { DeviceType, type DishwasherStatus } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
+import { formatLocaleTime } from '../../../lib/format-locale'
 import type { ApplianceKind } from '../illustrations/ApplianceIllustration'
 import type { AppliancePhase, ApplianceProgramModel } from '../scenes/appliance/model'
 
@@ -132,7 +134,7 @@ export function dishwasherStartBlocked(status: DishwasherStatus, t: UiTextFn): s
 
 /** The wall-clock end of a cycle with `remainingSec` to go ("11:58"). */
 export function cycleEndsAt(remainingSec: number, now: number = Date.now()): string {
-  return new Date(now + remainingSec * 1000).toLocaleTimeString([], {
+  return formatLocaleTime(now + remainingSec * 1000, {
     hour: '2-digit',
     minute: '2-digit',
   })

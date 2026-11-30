@@ -4,6 +4,7 @@
  * and its sign-in method. Anything unrecognised is shown raw, truncated.
  */
 
+import { formatLocaleDateTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 
 const RAW_MAX = 40
@@ -88,5 +89,5 @@ export function describeMethod(method: string): string {
 export function formatDateTime(ts: number | null | undefined): string {
   if (ts === null || ts === undefined) return '—'
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '—' : formatLocaleDateTime(d)
 }

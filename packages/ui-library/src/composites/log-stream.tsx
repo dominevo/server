@@ -8,45 +8,47 @@
  *
  * Used inline (tabs, cards) and as a floating panel via FloatingLogStream.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type JSX } from 'react'
-import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
+
 import {
-  X,
-  Loader2,
-  AlertTriangle,
-  Info,
   AlertCircle,
-  Bug,
+  AlertTriangle,
   ArrowDownToLine,
+  Bug,
   Check,
-  Copy,
-  Trash2,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Columns3,
+  Copy,
   Download,
+  Info,
+  Loader2,
+  Trash2,
+  X,
 } from 'lucide-react'
-import { trpc } from '../trpc-react'
-import { cn } from '../lib/cn'
+import { type JSX, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useUiText } from '../contexts/ui-text'
-import { useLiveBuffer, type LiveBuffer } from '../hooks/use-live-buffer'
 import { useDebouncedString } from '../hooks/use-debounced-string'
 import { useIsPhone } from '../hooks/use-is-mobile'
-import { useLogHistory, type LogHistoryLevel } from '../hooks/use-log-history'
+import { type LiveBuffer, useLiveBuffer } from '../hooks/use-live-buffer'
+import { type LogHistoryLevel, useLogHistory } from '../hooks/use-log-history'
+import { useLogNames } from '../hooks/use-log-names'
+import { useLogStreamColumns } from '../hooks/use-log-stream-columns'
+import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
+import { cn } from '../lib/cn'
+import { formatLocaleTime } from '../lib/format-locale'
 import { Button } from '../primitives/button'
 import { Checkbox } from '../primitives/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
 import { Select } from '../primitives/select'
-import { useLogNames } from '../hooks/use-log-names'
-import { useLogStreamColumns } from '../hooks/use-log-stream-columns'
-import { LogExportDialog, type LogExportFetch } from './log-export-dialog'
+import { trpc } from '../trpc-react'
 import { logExportScopeOf } from './log-export'
+import { LogExportDialog, type LogExportFetch } from './log-export-dialog'
+import { type LogWireEntry, logEntryKey, mergeLogEntries } from './log-history-paging'
 import type { LogColumnConfig, LogColumnId } from './log-stream-columns'
 import { entryAddonId, entryDeviceId, nameOrId } from './log-stream-names'
 import { isPinnedToBottom, PIN_THRESHOLD_PX } from './log-stream-scroll'
-import { logEntryKey, mergeLogEntries, type LogWireEntry } from './log-history-paging'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -484,7 +486,7 @@ export function LogStream({
   // ── Handlers ──────────────────────────────────────────────────────
   const handleCopyAll = useCallback(() => {
     const lines = allLogs.map((log) => {
-      const time = new Date(log.timestamp).toLocaleTimeString()
+      const time = formatLocaleTime(log.timestamp)
       const tagsStr = log.tags
         ? ' ' +
           Object.entries(log.tags)
@@ -841,7 +843,7 @@ export function LogStream({
                       onClick={hasContext ? () => toggleRow(key) : undefined}
                     >
                       <td className="px-2 py-1 text-foreground-subtle whitespace-nowrap align-top w-[70px]">
-                        {new Date(log.timestamp).toLocaleTimeString()}
+                        {formatLocaleTime(log.timestamp)}
                       </td>
                       <td className={cn('px-1 py-1 align-top w-5', style.color)}>
                         <Icon className="h-3 w-3" />
