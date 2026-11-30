@@ -2392,6 +2392,18 @@ A RAISED episode carries `Alert.action` whole (`AlertEpisodePayload.action`; `ac
   Dropped on a link-only target — a preview bot must not run it.
 - a rule's `offerAlertAction: false` switches both off; absent means on. A resolved edge has none.
 
+### A device fault notification carries a Confirm button (planning#829)
+
+A `device-attention-required` row freezes the fault codes of its episode (`systemEvent.faultCodes`,
+from `metadata.faults`). `device-fault-buttons.ts` turns up to 3 of them into background buttons
+`device-fault-ack:<code>` on the D47 token plane, grant kind `device-fault-ack` (frozen `faultCode` +
+the row's device, 15 min window, one tap). A tap calls the device's own `error.acknowledgeFault`:
+the integration clears or confirms that fault (Homematic: acknowledges the CCU service messages of
+that code, or clears the WatchDog variable) and answers `acknowledged`, `not-active` or
+`unsupported`; the last two show a refusal page, never "Done". Offered only on a RAISE, on an OWNED
+target, when the node wires `acknowledgeDeviceFault`. Whether a fault is new is the alert
+episode's (`deviceErrorEdge` + `NcAlertEpisodeLedger.admit`, D911/D1088): a button adds no dedupe.
+
 A `server` href behind `access: 'admin'` (the Google "Sign in again") answers a phone browser with no
 session by redirecting to `/login?next=<route+query>`; the login page honours `next` with a full
 navigation, so the flow resumes after sign-in.

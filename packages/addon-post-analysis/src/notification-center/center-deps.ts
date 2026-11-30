@@ -2,7 +2,7 @@
  * What the notification centre is wired with, and the alarm panel port it talks to.
  * Extracted from notification-center/index.ts. The class re-exports both.
  */
-import type { RetrainVerdictSubject } from '@dominevo/types'
+import type { AcknowledgeFaultResult, RetrainVerdictSubject } from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
@@ -322,6 +322,16 @@ export interface NotificationCenterDeps {
    * Action ({@link actions}); this is not that path.
    */
   readonly actuate?: NcActuator
+  /**
+   * `error.acknowledgeFault` on one device, with its ANSWER. A separate seam from
+   * {@link actuate}, which discards what the method returns: a Confirm button
+   * that cannot tell `acknowledged` from `unsupported` would report both as done.
+   * Absent = no Confirm button is minted and a tap is refused.
+   */
+  readonly acknowledgeDeviceFault?: (input: {
+    readonly deviceId: number
+    readonly faultCode: string
+  }) => Promise<AcknowledgeFaultResult>
   /**
    * The `actions` cap as the centre uses it (planning#473): the list its
    * mirror is built from and `run`, the only way a rule or a button does

@@ -649,6 +649,12 @@ export interface NcOutboxPayload {
        * other kind, on a resolved edge and on an alert with no action.
        */
       readonly alertAction?: AlertEpisodeAction
+      /**
+       * `device-attention-*` rows only: the codes of the faults the episode
+       * named, frozen at intake. Each "Confirm" button is bound to one of them
+       * (`device-fault-buttons.ts`).
+       */
+      readonly faultCodes?: readonly string[]
       readonly deviceId?: number
       /**
        * The device's `DeviceType` at intake. Frozen here — not looked up at

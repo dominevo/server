@@ -343,6 +343,10 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         }
         await fn({ deviceId, ...args })
       },
+      // The Confirm button on a device fault: the device's own
+      // `error.acknowledgeFault`, answer kept (`actuate` drops it).
+      acknowledgeDeviceFault: ({ deviceId, faultCode }) =>
+        api.error.acknowledgeFault.mutate({ deviceId, faultCode }),
       // planning#473: a rule and a button run an Action by id — `actions.list`
       // feeds the centre's mirror, `actions.run` is the only way anything runs.
       actions: {

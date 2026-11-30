@@ -79,6 +79,8 @@ function describeGrant(grant: NcActionGrant): string {
       return `Server update on ${grant.nodeId}`
     case 'alert-invoke':
       return `Alert action ${grant.addonId}.${grant.invokeAction}`
+    case 'device-fault-ack':
+      return `Fault ${grant.faultCode} confirmed on the device`
     case 'detection-verdict':
       if (grant.verdict === 'wrong-label')
         return 'Marked label wrong, class right — kept for retraining'
@@ -141,6 +143,8 @@ function grantMeta(grant: NcActionGrant): Readonly<Record<string, unknown>> {
       return { ...common, nodeId: grant.nodeId }
     case 'alert-invoke':
       return { ...common, addonId: grant.addonId, invokeAction: grant.invokeAction }
+    case 'device-fault-ack':
+      return { ...common, faultCode: grant.faultCode }
     case 'detection-verdict':
       return {
         ...common,

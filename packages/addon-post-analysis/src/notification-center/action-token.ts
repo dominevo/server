@@ -205,6 +205,20 @@ export interface NcAlertInvokeGrant extends NcActionGrantBase {
 }
 
 /**
+ * Confirm ONE fault of ONE device, from the notification that announced it.
+ *
+ * The grant freezes `{deviceId, faultCode}` from the outbox row and nothing
+ * else: a forwarded or edited URL carries only `(id, exp, sig)`, so it can name
+ * neither another device nor another fault. What a tap does is the device's own
+ * `error.acknowledgeFault`; the integration decides what confirming means.
+ */
+export interface NcDeviceFaultAckGrant extends NcActionGrantBase {
+  readonly kind: 'device-fault-ack'
+  /** The device's own code, as its `error` slice and the notification named it. */
+  readonly faultCode: string
+}
+
+/**
  * "This detection was right / wrong": mark ONE track for retraining (#243).
  *
  * The grant freezes WHICH track (the one the notification reported), the
@@ -292,6 +306,7 @@ export type NcActionGrant =
   | NcAddonUpdateGrant
   | NcServerUpdateGrant
   | NcAlertInvokeGrant
+  | NcDeviceFaultAckGrant
   | NcDetectionVerdictGrant
 
 /** Why a claim did not produce a grant. Each is a DIFFERENT thing to tell a
@@ -389,6 +404,7 @@ export type NcActionTtlSubject =
   | { readonly kind: 'addon-update' }
   | { readonly kind: 'server-update' }
   | { readonly kind: 'alert-invoke' }
+  | { readonly kind: 'device-fault-ack' }
   | { readonly kind: 'detection-verdict' }
 
 /**
@@ -431,6 +447,11 @@ export function actionTtlMs(subject: NcActionTtlSubject): number {
     // The Action window: the alert it answers is current now, and an operator
     // who reads it later opens the app, where the alert still shows its action.
     case 'alert-invoke':
+      return DEFAULT_ACTION_TTL_MS
+    // The Action window too: the confirm clears something on the device's own
+    // system over a link that travelled through a push relay; an operator who
+    // reads the notification later opens the app, where the fault still shows.
+    case 'device-fault-ack':
       return DEFAULT_ACTION_TTL_MS
     // A day. The blast radius is the smallest in this file (one more
     // retraining mark on a track the recipient was shown, bounded by the

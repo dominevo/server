@@ -245,6 +245,7 @@ import {
   applyGrantedAddonUpdate as runApplyGrantedAddonUpdate,
   applyGrantedServerUpdate as runApplyGrantedServerUpdate,
   applyGrantedAlertInvoke as runApplyGrantedAlertInvoke,
+  applyGrantedDeviceFaultAck as runApplyGrantedDeviceFaultAck,
   applyGrantedDetectionVerdict as runApplyGrantedDetectionVerdict,
   announceServerUpdate as runAnnounceServerUpdate,
   announceAddonUpdate as runAnnounceAddonUpdate,
@@ -855,6 +856,8 @@ export class NotificationCenter implements NcEventConsumer {
       applyGrantedServerUpdate: (grant) => self.applyGrantedServerUpdate(grant),
       applyGrantedAlertInvoke: (grant) =>
         runApplyGrantedAlertInvoke(self.grantedActionsHost(), grant),
+      applyGrantedDeviceFaultAck: (grant) =>
+        runApplyGrantedDeviceFaultAck(self.grantedActionsHost(), grant),
       applyGrantedDetectionVerdict: (grant) => self.applyGrantedDetectionVerdict(grant),
       now: self.now,
       get verdicts() {

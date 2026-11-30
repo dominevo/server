@@ -13,6 +13,7 @@ import type {
   NcRunActionGrant,
   NcServerUpdateGrant,
   NcAlertInvokeGrant,
+  NcDeviceFaultAckGrant,
   NcSnoozeGrant,
   NcVerdictSubject,
 } from './action-token.js'
@@ -82,6 +83,7 @@ export interface GrantedActionsHost {
   applyGrantedBypassInput(panel: NcAlarmPanelPort, grant: NcAlarmBypassInputGrant): Promise<void>
   applyGrantedServerUpdate(grant: NcServerUpdateGrant): Promise<void>
   applyGrantedAlertInvoke(grant: NcAlertInvokeGrant): Promise<void>
+  applyGrantedDeviceFaultAck(grant: NcDeviceFaultAckGrant): Promise<void>
   applyGrantedDetectionVerdict(grant: NcDetectionVerdictGrant): Promise<void>
   applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
   readonly deps: NotificationCenterDeps
@@ -267,6 +269,8 @@ export async function runGrantedAction(
       return host.applyGrantedServerUpdate(grant)
     case 'alert-invoke':
       return host.applyGrantedAlertInvoke(grant)
+    case 'device-fault-ack':
+      return host.applyGrantedDeviceFaultAck(grant)
     case 'detection-verdict':
       return host.applyGrantedDetectionVerdict(grant)
   }
@@ -299,6 +303,50 @@ export async function applyGrantedAlertInvoke(
   }
   host.logger.info('alert action run from a notification button', {
     meta: { addonId: grant.addonId, action: grant.invokeAction },
+  })
+}
+
+/** What a person is told when the device answers a Confirm with something other than done. */
+export const DEVICE_FAULT_ACK_REFUSAL_COPY: Readonly<Record<'not-active' | 'unsupported', string>> =
+  {
+    'not-active': 'The device no longer reports this fault - nothing was changed',
+    unsupported: 'This fault cannot be confirmed from here - open the device to clear it',
+  }
+
+/**
+ * Confirm the ONE fault a notification button was minted for, on the device the
+ * grant froze: `error.acknowledgeFault({deviceId, faultCode})`. The integration
+ * decides what confirming means; an answer other than `acknowledged` is a named
+ * refusal the page shows (and a line), and a failed write propagates as a failure
+ * - a spent token is never reported as success.
+ */
+export async function applyGrantedDeviceFaultAck(
+  host: GrantedActionsHost,
+  grant: NcDeviceFaultAckGrant,
+): Promise<void> {
+  const tags = { deviceId: grant.deviceId }
+  const acknowledge = host.deps.acknowledgeDeviceFault
+  if (acknowledge === undefined) throw new Error('no fault acknowledgement is wired on this node')
+  let result: Awaited<ReturnType<typeof acknowledge>>
+  try {
+    result = await acknowledge({ deviceId: grant.deviceId, faultCode: grant.faultCode })
+  } catch (err) {
+    host.logger.warn('device fault confirm from a notification button failed', {
+      tags,
+      meta: { faultCode: grant.faultCode, error: String(err) },
+    })
+    throw err instanceof Error ? err : new Error(String(err))
+  }
+  if (result.outcome !== 'acknowledged') {
+    host.logger.info('device fault confirm from a notification button did nothing', {
+      tags,
+      meta: { faultCode: grant.faultCode, outcome: result.outcome },
+    })
+    throw new NcActionRefusedError(DEVICE_FAULT_ACK_REFUSAL_COPY[result.outcome])
+  }
+  host.logger.info('device fault confirmed from a notification button', {
+    tags,
+    meta: { faultCode: grant.faultCode },
   })
 }
 

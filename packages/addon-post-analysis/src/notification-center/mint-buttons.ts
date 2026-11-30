@@ -14,6 +14,7 @@ import {
   buildAlertOpenAction,
   ALERT_INVOKE_BUTTON_ID,
 } from './alert-action-buttons.js'
+import { buildDeviceFaultButtons, deviceFaultButtonRefusal } from './device-fault-buttons.js'
 import { addonUpdateButtonRefusal, buildAddonUpdateButtons } from './addon-update-buttons.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
 import type { NcMintButtonsInput, NcOutboxSystemEvent } from './dispatcher.js'
@@ -207,6 +208,62 @@ export async function mintButtons(
       return id
     })
     if (button !== null) alertInvokeButtons.push(button)
+  }
+
+  // 00b. "Confirm" on a device fault: one button per fault the row froze, each
+  //      bound to its own code. Pushed here so the draft order stays the button
+  //      order (see the note above).
+  const faultSubject = input.systemEvent
+  const faultRecipient = input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId } : {}
+  const faultRefusal =
+    faultSubject === undefined
+      ? 'not-a-device-fault'
+      : deviceFaultButtonRefusal(faultSubject, faultRecipient)
+  const faultAckWired = host.deps.acknowledgeDeviceFault !== undefined
+  const deviceFaultButtons =
+    faultSubject === undefined || !faultAckWired
+      ? []
+      : buildDeviceFaultButtons({
+          subject: faultSubject,
+          recipient: faultRecipient,
+          label: ({ faultCode, count }) =>
+            host.texts.text({
+              key: 'button.device-fault.ack',
+              vars: { code: faultCode },
+              count,
+            }),
+          mintUrl: ({ actionId, faultCode }) => {
+            const id = randomUUID()
+            drafts.push({
+              id,
+              ttlMs: actionTtlMs({ kind: 'device-fault-ack' }),
+              grant: (expiresAt) => ({
+                kind: 'device-fault-ack',
+                id,
+                faultCode,
+                deviceId: input.deviceId,
+                actionId,
+                targetId: input.targetId,
+                expiresAt,
+              }),
+            })
+            return id
+          },
+        })
+  if (
+    faultSubject?.kind === 'device-attention-required' &&
+    (!faultAckWired || faultRefusal === 'no-faults' || faultRefusal === 'unowned-target')
+  ) {
+    // The refusals an operator can meet after writing the rule, and would
+    // otherwise report as "the Confirm button is missing".
+    host.logger.info('device fault notification carries no Confirm button', {
+      tags: { deviceId: input.deviceId },
+      meta: {
+        ruleId: input.ruleId,
+        reason: faultAckWired ? faultRefusal : 'no-acknowledger-wired',
+        targetId: input.targetId,
+      },
+    })
   }
 
   // 0. "Was this detection right?" (#243). First, so that on a channel that
@@ -552,6 +609,7 @@ export async function mintButtons(
 
   const out = [
     ...alertInvokeButtons,
+    ...deviceFaultButtons,
     ...verdictButtons,
     ...actionButtons,
     ...snoozeButtons,
