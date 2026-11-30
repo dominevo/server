@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Addons page: grid view with a detail window showing each addon's README and changelog; the Errors chip now counts health failures only after the boot grace period
+
 ## [0.1.19] - 2026-11-30
 
 ### Changed
@@ -19,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Settings forms and cards (System Settings, Nodes, Retention, Certificates) use the available window width instead of a narrow left column
-- Addons page: grid view with a detail window showing each addon's README and changelog; the Errors chip now counts health failures only after the boot grace period
 
 ## [0.1.17] - 2026-11-30
 
