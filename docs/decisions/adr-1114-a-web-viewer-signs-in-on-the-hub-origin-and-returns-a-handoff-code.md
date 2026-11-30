@@ -42,7 +42,7 @@ native-only. A token never travels in a URL.
 
 An operator who runs a viewer on another origin adds it to the CORS origins and
 nothing else. The web redirect list is the CORS list: a new viewer origin is
-one setting. OIDC for a web redirect needs the OIDC addon to know the hub's
+one setting. An `http://` origin in that list receives the code in cleartext, so list one only for local development. OIDC for a web redirect needs the OIDC addon to know the hub's
 viewer origins (a follow-up: it validates the start request without the CORS
 list), so today the OIDC button works for the native scheme and the hub's own
 validation re-checks the redirect at finish.

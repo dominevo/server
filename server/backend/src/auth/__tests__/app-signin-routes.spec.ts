@@ -1,10 +1,9 @@
-import type { IUserPasskeysProvider } from '@dominevo/types'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAuthLimiters } from '../../api/core/auth-limits.js'
 import { HandoffCodeService, pkceChallenge } from '../../core/auth/handoff-code.service.js'
 import { APP_SIGNIN_CSP } from '../app-signin-page.js'
-import { registerAppSignInRoutes } from '../app-signin-routes.js'
+import { type AppSignInPasskeys, registerAppSignInRoutes } from '../app-signin-routes.js'
 import { DEFAULT_AUTH_NETWORK_POLICY } from '../auth-network-policy.js'
 import { createRateLimiter } from '../auth-rate-limit.js'
 import type { SecondFactor } from '../second-factors.js'
@@ -26,6 +25,10 @@ interface Options {
   readonly factors?: readonly SecondFactor[]
   readonly totpValid?: boolean
   readonly passkeyVerified?: boolean
+  /** Failed secrets one account may spend before the lockout (the product default is 20). */
+  readonly accountFailureMax?: number
+  /** Calls one client may make per route before the 429 (the spec default never trips). */
+  readonly clientMax?: number
 }
 
 let open: FastifyInstance[] = []
@@ -41,10 +44,10 @@ function boot(opts: Options = {}) {
   const logs: string[] = []
   const log = (m: string, o?: { meta?: Record<string, unknown> }) =>
     void logs.push(`${m} ${JSON.stringify(o?.meta ?? {})}`)
-  const provider = {
+  const provider: AppSignInPasskeys = {
     beginAuthentication: async () => ({ optionsJSON: { challenge: 'Y2hhbGxlbmdl' } }),
     finishAuthentication: async () => ({ verified: opts.passkeyVerified ?? true }),
-  } as unknown as IUserPasskeysProvider
+  }
   registerAppSignInRoutes(fastify, {
     directory: () => ({
       validateCredentials: async ({ username, password }) =>
@@ -64,14 +67,17 @@ function boot(opts: Options = {}) {
     },
     passkeys: () => provider,
     factorsOwed: async () => [...(opts.factors ?? [])],
-    limiters: createAuthLimiters(),
+    limiters: {
+      ...createAuthLimiters(),
+      accountFailures: createRateLimiter({ windowMs: 60_000, max: opts.accountFailureMax ?? 20 }),
+    },
     handoffCodes: handoffs,
     ssoMethods: async () => [
       { id: 'auth-oidc/acme', label: 'Acme', startPath: '/addon/auth-oidc/acme/start' },
     ],
     webOrigins: () => ['https://viewer.dominevo.app', 'http://localhost:8099'],
     network: DEFAULT_AUTH_NETWORK_POLICY,
-    limiter: createRateLimiter({ windowMs: 60_000, max: 1_000 }),
+    limiter: createRateLimiter({ windowMs: 60_000, max: opts.clientMax ?? 1_000 }),
     logger: { info: log, warn: log, error: log },
   })
   const post = (path: string, body: Record<string, unknown>) =>
@@ -90,13 +96,12 @@ describe('GET /auth/app/signin (redirect allow-list)', () => {
     return fastify.inject({ method: 'GET', url: `/auth/app/signin?${query.toString()}` })
   }
 
-  it('serves the page for a listed viewer origin, with the strict CSP and the OIDC button', async () => {
+  it('serves the page for a listed viewer origin, with the strict CSP', async () => {
     const res = await page(WEB)
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-security-policy']).toBe(APP_SIGNIN_CSP)
     expect(res.headers['content-security-policy']).toContain("connect-src 'self'")
     expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'")
-    expect(res.body).toContain('data-start="/addon/auth-oidc/acme/start"')
   })
 
   it('serves the page for the native scheme too', async () => {
@@ -112,7 +117,14 @@ describe('GET /auth/app/signin (redirect allow-list)', () => {
     const res = await page(redirect)
     expect(res.statusCode).toBe(400)
     expect(res.body).toContain('return address this hub does not accept')
-    expect(res.body).not.toContain('data-start')
+    expect(res.body).not.toContain('data-start="/addon')
+  })
+
+  it('a web redirect shows no OIDC button (that leg refuses it today); the native one keeps it', async () => {
+    const web = await page(WEB)
+    expect(web.statusCode).toBe(200)
+    expect(web.body).not.toContain('data-start="/addon')
+    expect((await page(NATIVE)).body).toContain('data-start="/addon/auth-oidc/acme/start"')
   })
 
   it('refuses a step-up (a device proof is native-only)', async () => {
@@ -132,6 +144,24 @@ describe('password sign-in -> a handoff code', () => {
     expect(location.startsWith(`${redirect}?`)).toBe(true)
     expect(new URL(location).searchParams.get('state')).toBe(STATE)
     expect(redeem(codeOf(location)).grant?.userId).toBe('u-alice')
+  })
+
+  it('a factor owed returns the factors and NO code', async () => {
+    const { post, handoffs } = boot({ factors: ['totp', 'passkey'] })
+    const res = await post('password', {
+      ...FLOW,
+      redirect: WEB,
+      username: 'alice',
+      password: 'right',
+    })
+    expect(res.statusCode).toBe(200)
+    const body = res.json<Record<string, unknown>>()
+    expect(body['factors']).toEqual(['totp', 'passkey'])
+    expect(body['challenge']).toEqual(expect.any(String))
+    expect(JSON.stringify(body)).not.toMatch(/code=|location/)
+    expect(
+      handoffs.redeemWithReason('anything', { codeVerifier: VERIFIER, state: STATE }).grant,
+    ).toBeNull()
   })
 
   it('a wrong password mints nothing', async () => {
@@ -244,6 +274,60 @@ describe('password sign-in -> a handoff code', () => {
     })
     expect(res.statusCode).toBe(401)
     expect(res.json()).toEqual({ error: 'passkey-failed' })
+  })
+})
+
+describe('lockout and rate limits', () => {
+  const wrong = { ...FLOW, redirect: WEB, username: 'alice', password: 'nope' }
+
+  it('the password leg locks the account after too many failures, even for the right password', async () => {
+    const { post } = boot({ accountFailureMax: 2 })
+    expect((await post('password', wrong)).statusCode).toBe(401)
+    expect((await post('password', wrong)).statusCode).toBe(401)
+    const locked = await post('password', { ...wrong, password: 'right' })
+    expect(locked.statusCode).toBe(429)
+    expect(locked.json()).toEqual({ error: 'too-many-attempts' })
+  })
+
+  it('the TOTP leg locks the account after too many wrong codes', async () => {
+    const { post } = boot({ factors: ['totp'], totpValid: false, accountFailureMax: 2 })
+    const first = await post('password', {
+      ...FLOW,
+      redirect: WEB,
+      username: 'alice',
+      password: 'right',
+    })
+    const { challenge } = first.json<{ challenge: string }>()
+    const attempt = { ...FLOW, redirect: WEB, challenge, code: '000000' }
+    expect((await post('totp', attempt)).statusCode).toBe(401)
+    expect((await post('totp', attempt)).statusCode).toBe(401)
+    expect((await post('totp', attempt)).statusCode).toBe(429)
+  })
+
+  it('the passkey leg locks the account after too many failed assertions', async () => {
+    const { post } = boot({ factors: ['passkey'], passkeyVerified: false, accountFailureMax: 2 })
+    const first = await post('password', {
+      ...FLOW,
+      redirect: WEB,
+      username: 'alice',
+      password: 'right',
+    })
+    const { challenge } = first.json<{ challenge: string }>()
+    const attempt = { ...FLOW, redirect: WEB, challenge, response: { id: 'c' } }
+    expect((await post('passkey-verify', attempt)).statusCode).toBe(401)
+    expect((await post('passkey-verify', attempt)).statusCode).toBe(401)
+    expect((await post('passkey-verify', attempt)).statusCode).toBe(429)
+  })
+
+  it('the per-client route limiter answers 429 with Retry-After and mints nothing', async () => {
+    const { post } = boot({ clientMax: 2 })
+    const ok = { ...FLOW, redirect: WEB, username: 'alice', password: 'right' }
+    expect((await post('password', ok)).statusCode).toBe(200)
+    expect((await post('password', ok)).statusCode).toBe(200)
+    const limited = await post('password', ok)
+    expect(limited.statusCode).toBe(429)
+    expect(limited.headers['retry-after']).toBeDefined()
+    expect(limited.json()).toEqual({ error: 'too-many-attempts' })
   })
 })
 

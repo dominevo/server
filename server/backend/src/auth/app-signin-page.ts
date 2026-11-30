@@ -199,6 +199,8 @@ export interface AppSignInPageInput {
   /** The app callback carrying `error=cancelled`. */
   readonly cancelHref: string
   readonly sso: readonly AppSignInSsoMethod[]
+  /** The validated return address: an http(s) one (a web viewer) gets no OIDC button yet. */
+  readonly redirect: string
   /** Whether a passkey provider is up (the passkey-first button is hidden otherwise). */
   readonly passkeys: boolean
 }
@@ -206,7 +208,9 @@ export interface AppSignInPageInput {
 export function appSignInPage(input: AppSignInPageInput): string {
   const t = appStrings(input.lang)
   const s = t.script
-  const sso = input.sso
+  // The OIDC leg refuses a web redirect today (`bad-redirect`), so it is not offered there (D1114).
+  const webRedirect = /^https?:\/\//i.test(input.redirect)
+  const sso = (webRedirect ? [] : input.sso)
     .map(
       (m) =>
         `<a class="btn secondary" data-start="${escapeHtml(m.startPath)}" href="#">${escapeHtml(t.signin.ssoPrefix + m.label)}</a>`,

@@ -79,10 +79,16 @@ export interface AppSignInLogger {
   error(message: string, options?: { meta?: Record<string, unknown> }): void
 }
 
+/** The two WebAuthn legs the page drives (a full provider satisfies it). */
+export type AppSignInPasskeys = Pick<
+  IUserPasskeysProvider,
+  'beginAuthentication' | 'finishAuthentication'
+>
+
 export interface AppSignInDeps {
   readonly directory: () => AppSignInDirectory | null
   readonly challenges: AppSignInChallenges
-  readonly passkeys: () => IUserPasskeysProvider | null
+  readonly passkeys: () => AppSignInPasskeys | null
   readonly factorsOwed: FactorsOwed
   readonly limiters: AuthLimiters
   readonly handoffCodes: Pick<HandoffCodeService, 'create'>
@@ -241,6 +247,7 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
             parsed.request.state,
           ),
           sso,
+          redirect: parsed.request.redirect,
           passkeys: deps.passkeys() !== null,
         }),
       )
