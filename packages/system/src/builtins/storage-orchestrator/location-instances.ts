@@ -193,8 +193,8 @@ function stateSection(nodeLocalIds: readonly string[] | null, withState = false)
       label: 'State',
       default: 'active',
       options: [
-        { value: 'active', label: 'Active' },
-        { value: 'readonly', label: 'Read-only' },
+        { value: 'active', label: 'Active', labelKey: 'server:stateSection.o_active.label' },
+        { value: 'readonly', label: 'Read-only', labelKey: 'server:stateSection.o_readonly.label' },
       ],
     })
   }
@@ -216,6 +216,7 @@ function protectionSection(): ConfigSection {
   return {
     id: 'protection',
     title: 'Disk protection',
+    titleKey: 'server:protectionSection.s_protection.title',
     columns: 2,
     fields: [
       {
@@ -320,6 +321,7 @@ export class StorageLocationInstances {
           {
             id: 'provider',
             title: 'Provider',
+            titleKey: 'server:location-instances.s_provider.title',
             columns: 1,
             fields: [
               {

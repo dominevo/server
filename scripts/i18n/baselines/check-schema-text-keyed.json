@@ -23,6 +23,5 @@
   "packages/addon-terminal": 74,
   "packages/addon-training": 10,
   "packages/addon-waste-collections": 8,
-  "packages/system": 23,
-  "packages/types": 30
+  "packages/types": 1
 }

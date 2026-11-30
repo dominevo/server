@@ -198,6 +198,7 @@ export function buildLinkedInstances<TBody extends InstanceBody>(
             {
               id: 'links',
               title: 'Linked instances',
+              titleKey: 'server:instances.s_links.title',
               columns: 1,
               fields: links.map((link) =>
                 linkFieldDescriptor(

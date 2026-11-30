@@ -153,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local access, Alerts and Snapshot cache settings sections no longer pin one column, so they use the available width
 - The apps list passes each app's icon (glyph or image) through
 - Device bindings no longer carry a kind
+- The device history, notifier group and storage location settings carry catalog keys, with Italian
 
 ### Removed
 

@@ -480,13 +480,16 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         {
           id: 'retention',
           title: 'History retention',
+          titleKey: 'server:deviceHistoryAddon.deviceSettings.s_retention.title',
           description: 'Leave a field empty to follow the system-wide window (Data → Retention).',
+          descriptionKey: 'server:deviceHistoryAddon.deviceSettings.s_retention.description',
           columns: 2,
           fields: [
             {
               type: 'number',
               key: 'rawDays',
               label: 'Raw points of measurements (days)',
+              labelKey: 'server:deviceHistoryAddon.deviceSettings.s_retention.rawDays.label',
               min: 1,
               max: 60,
               step: 1,
@@ -495,6 +498,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'rawDiscreteDays',
               label: 'Raw points of states (days)',
+              labelKey:
+                'server:deviceHistoryAddon.deviceSettings.s_retention.rawDiscreteDays.label',
               min: 1,
               max: 365,
               step: 1,
@@ -512,15 +517,20 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
         {
           id: 'retention',
           title: 'Retention',
+          titleKey: 'server:deviceHistoryAddon.clusterSettings.s_retention.title',
           description:
             'How long each tier is kept. The raw points feed the 5-minute rollup, and a state series keeps them longer than a measurement; the 1-day tier is kept forever unless a number of days is set. Device transitions (who changed what) are kept for their own number of days.',
+          descriptionKey: 'server:deviceHistoryAddon.clusterSettings.s_retention.description',
           columns: 2,
           fields: [
             {
               type: 'number',
               key: 'rawDays',
               label: 'Raw points of measurements (days)',
+              labelKey: 'server:deviceHistoryAddon.clusterSettings.s_retention.rawDays.label',
               description: 'Gauges and counters: temperature, power, battery level.',
+              descriptionKey:
+                'server:deviceHistoryAddon.clusterSettings.s_retention.rawDays.description',
               min: 1,
               max: 60,
               step: 1,
@@ -529,8 +539,12 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'rawDiscreteDays',
               label: 'Raw points of states (days)',
+              labelKey:
+                'server:deviceHistoryAddon.clusterSettings.s_retention.rawDiscreteDays.label',
               description:
                 'Booleans and enums: on/off, open/closed, modes. These are the changes the Interactions view lists, so they are kept longer.',
+              descriptionKey:
+                'server:deviceHistoryAddon.clusterSettings.s_retention.rawDiscreteDays.description',
               min: 1,
               max: 365,
               step: 1,
@@ -539,6 +553,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'fiveMinuteDays',
               label: '5-minute rollup (days)',
+              labelKey:
+                'server:deviceHistoryAddon.clusterSettings.s_retention.fiveMinuteDays.label',
               min: 1,
               max: 365,
               step: 1,
@@ -547,6 +563,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'hourDays',
               label: '1-hour rollup (days)',
+              labelKey: 'server:deviceHistoryAddon.clusterSettings.s_retention.hourDays.label',
               min: 7,
               max: 3650,
               step: 1,
@@ -555,6 +572,7 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'dayDays',
               label: '1-day rollup (days, 0 = forever)',
+              labelKey: 'server:deviceHistoryAddon.clusterSettings.s_retention.dayDays.label',
               min: 0,
               max: 36500,
               step: 1,
@@ -563,6 +581,8 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
               type: 'number',
               key: 'transitionDays',
               label: 'Device transitions (days)',
+              labelKey:
+                'server:deviceHistoryAddon.clusterSettings.s_retention.transitionDays.label',
               min: 7,
               max: 3650,
               step: 1,

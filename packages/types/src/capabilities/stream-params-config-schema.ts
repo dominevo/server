@@ -145,8 +145,8 @@ function buildProfileSection(
       key: `${meta.prefix}_bitrateMode`,
       label: 'Bitrate mode',
       options: [
-        { value: 'vbr', label: 'VBR (variable)' },
-        { value: 'cbr', label: 'CBR (constant)' },
+        { value: 'vbr', label: 'VBR (variable)', labelKey: 'server:profileSection.o_vbr.label' },
+        { value: 'cbr', label: 'CBR (constant)', labelKey: 'server:profileSection.o_cbr.label' },
       ],
       default: cur?.bitrateMode ?? 'vbr',
     })
@@ -159,9 +159,13 @@ function buildProfileSection(
       key: `${meta.prefix}_encoderProfile`,
       label: 'Encoder profile',
       options: [
-        { value: 'baseline', label: 'Baseline' },
-        { value: 'main', label: 'Main' },
-        { value: 'high', label: 'High' },
+        {
+          value: 'baseline',
+          label: 'Baseline',
+          labelKey: 'server:profileSection.o_baseline.label',
+        },
+        { value: 'main', label: 'Main', labelKey: 'server:profileSection.o_main.label' },
+        { value: 'high', label: 'High', labelKey: 'server:profileSection.o_high.label' },
       ],
       default: cur?.encoderProfile ?? 'main',
     })

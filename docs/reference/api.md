@@ -4264,7 +4264,7 @@
 
 ### `pipeline-runner` → `pipelineRunner.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-runner.cap.ts:1232`
+- **Source:** `packages/types/src/capabilities/pipeline-runner.cap.ts:1253`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPipelineRunnerProvider`

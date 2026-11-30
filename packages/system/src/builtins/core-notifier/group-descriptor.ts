@@ -19,20 +19,29 @@ export function groupConfigSchema(): TargetKind['configSchema'] {
       {
         id: 'members',
         title: 'Members',
+        titleKey: 'server:groupConfig.s_members.title',
         fields: [
           {
             type: 'editable-array',
             key: 'members',
             label: 'Members',
+            labelKey: 'server:groupConfig.s_members.members.label',
             description: 'The notifiers this group delivers to, each with its own policy.',
+            descriptionKey: 'server:groupConfig.s_members.members.description',
             itemFields: [
               {
                 type: 'text',
                 key: 'targetId',
                 label: 'Notifier',
+                labelKey: 'server:groupConfig.s_members.members.targetId.label',
                 required: true,
               },
-              { type: 'boolean', key: 'enabled', label: 'Enabled' },
+              {
+                type: 'boolean',
+                key: 'enabled',
+                label: 'Enabled',
+                labelKey: 'server:groupConfig.s_members.members.enabled.label',
+              },
             ],
           },
         ],

@@ -339,7 +339,9 @@ export interface ClusterStepSettingField {
   readonly stepId: string
   readonly key: string
   readonly label: string
+  readonly labelKey: string
   readonly description: string
+  readonly descriptionKey: string
   readonly type: 'slider'
   readonly min: number
   readonly max: number
@@ -355,8 +357,10 @@ export const CLUSTER_STEP_SETTING_FIELDS: readonly ClusterStepSettingField[] = [
     stepId: 'face-embedding',
     key: 'minLandmarkFaceSize',
     label: 'Min face size to embed (detection-frame px)',
+    labelKey: 'server:cluster_step_setting_fields.minLandmarkFaceSize.label',
     description:
       'Faces smaller than this in the small frame the detector sees are not embedded, so they can never be recognised. Below it the face cannot be aligned reliably and a bad embedding matches everyone. Same value on every node. 0 = no limit.',
+    descriptionKey: 'server:cluster_step_setting_fields.minLandmarkFaceSize.description',
     type: 'slider',
     min: 0,
     max: 64,
