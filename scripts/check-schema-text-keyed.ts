@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Settings-schema text travels with a catalog key (D863, D1110).
+ * Settings-schema text travels with a catalog key (D863, D1111).
  *
  * A `label` / `description` / `title` literal in a settings schema with no
  * sibling `labelKey` / `descriptionKey` / `titleKey` reaches every operator in

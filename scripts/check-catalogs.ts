@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * The hub-side translation catalogs are whole (D863, D1110).
+ * The hub-side translation catalogs are whole (D863, D1111).
  *
  * A catalog is `i18n/<lang>.json` in a package (`packages/system/src/i18n/` for
  * the core `server` namespace): a flat map of key to text. This was a spec in
@@ -54,7 +54,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SERVER_NAMESPACE = 'server'
 const SERVER_PACKAGE = 'packages/system'
 
-/** Namespaces only the framework may hold (D1110), with the package that holds one today. */
+/** Namespaces only the framework may hold (D1111), with the package that holds one today. */
 const RESERVED: ReadonlyMap<string, string | null> = new Map([
   [SERVER_NAMESPACE, SERVER_PACKAGE],
   ['caps', null],

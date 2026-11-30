@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * An addon's name and description travel with a catalog key (D863, D1110).
+ * An addon's name and description travel with a catalog key (D863, D1111).
  *
  * The Addons page, the integration picker and the install dialog show the
  * `name` / `description` of each `dominevo.addons[]` entry of a package's

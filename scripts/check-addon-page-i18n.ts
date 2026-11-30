@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * An addon page speaks the operator's language (D863, D1110).
+ * An addon page speaks the operator's language (D863, D1111).
  *
  * Visible text in an addon package's `.tsx` that does not go through a
  * translation call, counted per package. The scanner is the admin one

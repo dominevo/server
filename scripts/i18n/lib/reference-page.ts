@@ -2,7 +2,7 @@
  * `docs/reference/i18n.md`: what the translation system consists of today,
  * derived from the tree — the languages, every catalog with its key count and
  * how much of it each language covers, and every pinned count that still
- * stands between the tree and "nothing is English-only" (D1110).
+ * stands between the tree and "nothing is English-only" (D1111).
  *
  * Rendered by `scripts/docs-generate.ts`; the inputs are the locale registry,
  * the catalog files and `scripts/i18n/baselines/*.json`.
@@ -179,8 +179,8 @@ export function renderI18nReference(root: string, banner: string): string {
     '',
     'What the translation system consists of today: the languages, every catalog',
     'and how much of it each language covers, and every count of English-only',
-    'text that is pinned and may only shrink. The design is in D863 and D1110 to',
-    'D1112; this page is the state.',
+    'text that is pinned and may only shrink. The design is in D863 and D1111 to',
+    'D1113; this page is the state.',
     '',
     '## Languages',
     '',

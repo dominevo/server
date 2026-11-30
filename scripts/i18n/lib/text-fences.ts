@@ -1,6 +1,6 @@
 /**
  * The judges behind the translation fences that start from a pinned count
- * (i18n plan, section 4: G2, G3, G5, G7, G8, G9; D1110). Each one is a pure
+ * (i18n plan, section 4: G2, G3, G5, G7, G8, G9; D1111). Each one is a pure
  * function over file contents, so a spec plants one violation and reads the
  * verdict; the scripts in `scripts/check-*.ts` only read the tree and hand the
  * per-package counts to the shrink-only baseline.
@@ -123,7 +123,7 @@ const VOCABULARY_ROOT = /^packages\/types\/src\//
 /**
  * A text written in source in both languages: an `{ en: '…', it: '…' }`
  * literal, or a vocabulary `t('English', 'Italiano')` call in the types
- * package. The second language belongs in a catalog (D1110, D1111).
+ * package. The second language belongs in a catalog (D1111, D1112).
  */
 export function findInlineL10n(files: readonly FenceSource[]): readonly FenceFinding[] {
   return files.flatMap((file) => [

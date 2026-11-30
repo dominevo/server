@@ -6,7 +6,7 @@
  * `z.enum(['en', 'it'])`, `interface { en: string; it: string }`), so a third
  * language was a 34-file change, and a list that was missed kept answering in
  * two languages with no error. Every one of them is now `Locale`,
- * `LocaleSchema` or `SUPPORTED_LOCALES` imported from the registry (D1110).
+ * `LocaleSchema` or `SUPPORTED_LOCALES` imported from the registry (D1111).
  *
  * Refused, in code (comments are not judged):
  *

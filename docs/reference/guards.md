@@ -25,12 +25,12 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-addon-id-comparison.ts` | Addon-id guard — `ctx.id` is never compared to, or published as, a registry/store addon id without being normalised first. |
 | `scripts/check-addon-install-links.ts` | Addon install-link guard (D860) — **every "install an addon for X" offer must name a capability a published addon package actually declares.** ## The failure this catches An "Add destination" button on the Logging page linked to the addo… |
 | `scripts/check-addon-page-css.ts` | Addon-page CSS guard — every addon page's Tailwind classes ship in the admin-ui stylesheet (D747). |
-| `scripts/check-addon-page-i18n.ts` | An addon page speaks the operator's language (D863, D1110). |
+| `scripts/check-addon-page-i18n.ts` | An addon page speaks the operator's language (D863, D1111). |
 | `scripts/check-addon-pin-refusal.ts` | Pinned-`addonId` refusal guard — an unresolvable collection pin must never degrade into another provider's answer. |
 | `scripts/check-addon-readme-changelog.ts` | Every package that reaches npm (addons and framework packages alike) ships a README and a CHANGELOG, and both are in `files` so `npm pack` includes them. The CHANGELOG keeps a `## [Unreleased]` section for `npm run changelog:add` to writ… |
 | `scripts/check-addon-root-is-the-only-load-path.ts` | Addon load-path guard — an addon is loaded ONLY from `<dataDir>/addons`. |
 | `scripts/check-addon-types-entry.ts` | Addon `types` entry guard — a self-contained addon build does not emit `.d.ts`, so a `package.json` `types` field points at a file that never exists and breaks tooling that trusts the declaration. |
-| `scripts/check-admin-date-locale.ts` | A date or a number is formatted in the profile language (D1110). |
+| `scripts/check-admin-date-locale.ts` | A date or a number is formatted in the profile language (D1111). |
 | `scripts/check-admin-i18n.ts` | Guard: no user-visible literal in the admin UI (or in the ui-library the admin renders) bypasses i18n. |
 | `scripts/check-admin-link-builder-is-the-only-url-source.ts` | Admin-link URL guard — **`buildDeviceAdminUrl` is the only place a `device-admin-link` URL is assembled.** ## The failure this catches Every provider that can answer `device-admin-link` holds the device's host in the same object as its p… |
 | `scripts/check-age-keyed-retention.ts` | Retention guard — there is exactly ONE age-keyed sweep, and it is over TRACKS. |
@@ -46,7 +46,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-capability-union-complete.ts` | Union guard — every capability DEFINED in `packages/types/src/capabilities` must be a member of the `AnyCapability` union and a VALUE export of the barrel. |
 | `scripts/check-catalog-licence.ts` | Catalog-licence guard — a model Dominevo can download declares, in the catalog, what it is and on what terms (D661). |
 | `scripts/check-catalog-per-device-isolation.ts` | NO PER-DEVICE FAILURE MAY ABORT A FLEET-WIDE CATALOG BUILD. |
-| `scripts/check-catalogs.ts` | The hub-side translation catalogs are whole (D863, D1110). |
+| `scripts/check-catalogs.ts` | The hub-side translation catalogs are whole (D863, D1111). |
 | `scripts/check-cgroup-path-single-owner.ts` | A cgroup path is RESOLVED, never written down. |
 | `scripts/check-changelog-unreleased.ts` | A published package whose own files changed since the last `publish-*` tag must have at least one entry under `## [Unreleased]` in its CHANGELOG.md. |
 | `scripts/check-ci-baselines.ts` | Pinned-debt guard — lets CI enforce a check the repository does not yet pass. |
@@ -126,7 +126,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-locale-registry.ts` | The set of languages is declared in ONE place: `packages/types/src/i18n/locales.ts`. |
 | `scripts/check-log-channel-gated.ts` | Log-channel gating guard (D62) — every channel an addon DECLARES must be CONSULTED by a real gate, or be listed as a dated, reasoned exception. |
 | `scripts/check-log-channel-single-declaration.ts` | A built addon entry must declare each log channel EXACTLY ONCE. |
-| `scripts/check-manifest-text-keyed.ts` | An addon's name and description travel with a catalog key (D863, D1110). |
+| `scripts/check-manifest-text-keyed.ts` | An addon's name and description travel with a catalog key (D863, D1111). |
 | `scripts/check-mem-heartbeat-has-a-destination.ts` | A `[mem]` heartbeat that nobody can read is not telemetry. |
 | `scripts/check-method-access-map-coverage.ts` | Every tRPC cap path the routers expose must be IN `METHOD_ACCESS_MAP`. |
 | `scripts/check-method-roles.ts` | Method roles (D921): what each cap method is for a VIEWER. |
@@ -165,7 +165,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-hero-self-drawn-power.ts` | No device-controls hero card draws the device's electrical draw itself (D1004). |
 | `scripts/check-no-hub-address-env.ts` | No runtime code reads the hub's address from the environment. |
 | `scripts/check-no-hub-device-type.ts` | The device type `hub` is gone. A stored row with that type is unknown; it is not aliased to Gateway. This guard refuses the enum member, a device-type set that still lists it beside another device type (`nvr`, `camera`, …), and a compari… |
-| `scripts/check-no-inline-l10n.ts` | A second language is catalog data, not source (D1110, D1111). |
+| `scripts/check-no-inline-l10n.ts` | A second language is catalog data, not source (D1111, D1112). |
 | `scripts/check-no-integration-settings.ts` | The legacy integration settings store stays deleted (planning#416, D1007). |
 | `scripts/check-no-legacy-token-prefix.ts` | No source names a pre-D892 opaque token format (D895). |
 | `scripts/check-no-legacy-tracker.ts` | The old tracker stays deleted (D683). |
@@ -226,7 +226,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-runtime-state-durability.ts` | Runtime-state durability guard — a value reaches disk only because its own capability asked for it, in a diff someone reviewed. |
 | `scripts/check-runtime-state-row-writers.ts` | Runtime-state row writers guard (D677) — a device's runtime-state row is written by exactly two callers, and each reads the row before it replaces it. |
 | `scripts/check-safe-area-overlays.ts` | Safe-area guard — a viewport-anchored `fixed` overlay never uses a bare edge offset. |
-| `scripts/check-schema-text-keyed.ts` | Settings-schema text travels with a catalog key (D863, D1110). |
+| `scripts/check-schema-text-keyed.ts` | Settings-schema text travels with a catalog key (D863, D1111). |
 | `scripts/check-schema-type-twins.ts` | Twin guard — a hand-written `X` that shares its name with an exported Zod `XSchema` must be DERIVED from the schema (`z.infer`) or PINNED to it (`satisfies` both ways). A third, free-standing declaration is a twin, and a twin is a shape … |
 | `scripts/check-scope-preset-promises.ts` | A scope preset that NAMES a capability must be able to reach it. |
 | `scripts/check-scoped-settings-declared.ts` | Scoped settings are declared by a capability the addon provides, in ONE scope (D986). |
@@ -266,7 +266,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-types-browser-entry-node-free.ts` | The browser entry of `@dominevo/types` reaches no Node built-in. |
 | `scripts/check-ui-catalogue-current.ts` | The committed UI catalogue (`docs/reference/ui-components.json`) is what the sources produce: ui-library exports and props, the need table, the colour tokens and — when the `viewer/` submodule is checked out — the viewer kit. |
 | `scripts/check-ui-save-discard.ts` | An editable settings surface writes only on an explicit Save (planning#675). |
-| `scripts/check-user-error-coded.ts` | An error a person reads carries a code the hub can translate (D863, D1110). |
+| `scripts/check-user-error-coded.ts` | An error a person reads carries a code the hub can translate (D863, D1111). |
 | `scripts/check-user-facing-decision-ids.ts` | User-facing decision-id guard — no `D550` / `ADR-0550` in text an operator reads. |
 | `scripts/check-videoclips-footage-owner.ts` | A clip source over RECORDED FOOTAGE is declared by the addon that owns the footage (D560). |
 | `scripts/check-viewer-build-carries-no-server.ts` | Viewer-build guard — the reduced product stays reduced, and owns its own name. |
@@ -304,7 +304,7 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-capability-activation-single-authority.ts` | Capability activation has ONE authority: the addon manifest's `autoActivate`. |
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
-| `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1110). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
+| `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1111). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |

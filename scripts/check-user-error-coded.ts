@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * An error a person reads carries a code the hub can translate (D863, D1110).
+ * An error a person reads carries a code the hub can translate (D863, D1111).
  *
  * Refused above the pin: a `TRPCError` with a literal message anywhere, and a
  * literal `Error` constructed in a tRPC router file. Use `userError` /

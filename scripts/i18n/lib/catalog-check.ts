@@ -1,6 +1,6 @@
 /**
  * The judge behind `scripts/check-catalogs.ts`: what is wrong with the hub-side
- * translation catalogs (D863, D1110), as pure functions over what the guard
+ * translation catalogs (D863, D1111), as pure functions over what the guard
  * read from disk, so a spec can plant one violation of each kind.
  */
 import ts from 'typescript'

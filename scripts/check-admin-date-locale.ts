@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * A date or a number is formatted in the profile language (D1110).
+ * A date or a number is formatted in the profile language (D1111).
  *
  * Counted per package, in the admin UI and the UI library: `toLocaleString`,
  * `toLocaleDateString`, `toLocaleTimeString` and `Intl.*Format` called with no

@@ -1089,9 +1089,9 @@ that rots.
 | D1107 | [A device is migrated to the ambient-monitor role once, by a verdict that never overwrites a role the operator chose, and the marker is written only after the change lands](adr-1107-ambient-monitor-role-migration.md) | ✅ accepted | 2026-11-27 |
 | D1108 | [A change reaches main through a staging branch graded by the sharded CI, which fast-forwards main with the tested sha](adr-1108-a-change-reaches-main-through-a-staging-branch-and-the-sharded-ci.md) | ✅ accepted | 2026-11-29 |
 | D1109 | [One Shell top bar with fixed slots in every app, a per-app settings entry, and a This device page](adr-1109-one-shell-top-bar-and-a-per-app-settings-entry.md) | ✅ accepted | 2026-11-29 |
-| D1110 | [One locale registry, one catalog per package, the hub serves bundles; a language is data](adr-1110-one-locale-registry-one-catalog-per-package-the-hub-serves-bundles-a-language-is-data.md) | ✅ accepted | 2026-11-30 |
-| D1111 | [A cap's vocabulary keeps English on the cap; other languages are catalog data under generated keys](adr-1111-a-caps-vocabulary-keeps-english-on-the-cap-other-languages-are-catalog-data-under-generated-keys.md) | ✅ accepted | 2026-11-30 |
-| D1112 | [A notification is rendered in the language of its delivery, not of the hub](adr-1112-a-notification-is-rendered-in-the-language-of-its-delivery-not-of-the-hub.md) | ✅ accepted | 2026-11-30 |
+| D1111 | [One locale registry, one catalog per package, the hub serves bundles; a language is data](adr-1111-one-locale-registry-one-catalog-per-package-the-hub-serves-bundles-a-language-is-data.md) | ✅ accepted | 2026-11-30 |
+| D1112 | [A cap's vocabulary keeps English on the cap; other languages are catalog data under generated keys](adr-1112-a-caps-vocabulary-keeps-english-on-the-cap-other-languages-are-catalog-data-under-generated-keys.md) | ✅ accepted | 2026-11-30 |
+| D1113 | [A notification is rendered in the language of its delivery, not of the hub](adr-1113-a-notification-is-rendered-in-the-language-of-its-delivery-not-of-the-hub.md) | ✅ accepted | 2026-11-30 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

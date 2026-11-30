@@ -185,7 +185,7 @@ npx tsx scripts/check-nc-system-filter-scope.ts || exit 1
 # D854: the icon catalog is drawable by the installed lucide packages, and is the only icon list.
 npx tsx scripts/check-icon-catalog.ts || exit 1
 
-# ── Translation fences (D1110) ─────────────────────────────────────────────
+# ── Translation fences (D1111) ─────────────────────────────────────────────
 # The language set lives in `packages/types/src/i18n/locales.ts` only. The
 # guard walks the tracked sources (~4 s), so it runs only when a staged change
 # adds or removes a line that names a language code.

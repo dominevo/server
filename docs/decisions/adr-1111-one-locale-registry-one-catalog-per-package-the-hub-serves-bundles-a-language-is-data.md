@@ -1,5 +1,5 @@
 ---
-id: D1110
+id: D1111
 title: One locale registry, one catalog per package, the hub serves bundles; a language is data
 status: accepted
 date: 2026-11-30

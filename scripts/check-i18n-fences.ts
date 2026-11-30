@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * The six pinned translation fences in one walk of the tree, for the
- * pre-commit run (D1110). Each fence is also its own script, with its rule in
+ * pre-commit run (D1111). Each fence is also its own script, with its rule in
  * the header and `--update` to lower its pin; this one only says WHICH fence a
  * staged change moved, in either direction, and names the script to run.
  *

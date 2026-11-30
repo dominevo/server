@@ -1,5 +1,5 @@
 ---
-id: D1112
+id: D1113
 title: A notification is rendered in the language of its delivery, not of the hub
 status: accepted
 date: 2026-11-30

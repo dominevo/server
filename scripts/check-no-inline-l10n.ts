@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * A second language is catalog data, not source (D1110, D1111).
+ * A second language is catalog data, not source (D1111, D1112).
  *
  * Counted per package: an `{ en: '…', it: '…' }` literal anywhere in the
  * product source, and a vocabulary `t('English', 'Italiano')` call in

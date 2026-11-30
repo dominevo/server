@@ -1,5 +1,5 @@
 ---
-id: D1111
+id: D1112
 title: A cap's vocabulary keeps English on the cap; other languages are catalog data under generated keys
 status: accepted
 date: 2026-11-30
@@ -19,7 +19,7 @@ in place, `t(en, it)`, so that neither language could be forgotten in a diff.
 That holds for two languages and fails for a third: 1,095 phrases across 223
 capability files would each gain an argument, a wording fix in any language
 would be a framework release, and a translator would have to edit TypeScript.
-D1110 makes a language a data change; the vocabulary was the largest body of
+D1111 makes a language a data change; the vocabulary was the largest body of
 text that could not follow.
 
 Keeping `t(en, it)` and adding further languages in a catalog was considered
