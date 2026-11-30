@@ -394,6 +394,12 @@ jobs:
             scripts/check-admin-i18n.ts \
             scripts/check-locale-registry.ts \
             scripts/check-catalogs.ts \
+            scripts/check-schema-text-keyed.ts \
+            scripts/check-user-error-coded.ts \
+            scripts/check-no-inline-l10n.ts \
+            scripts/check-addon-page-i18n.ts \
+            scripts/check-admin-date-locale.ts \
+            scripts/check-manifest-text-keyed.ts \
           | xargs -P2 -n1 sh -c '
               out=$(npx tsx "$1" 2>&1); rc=$?
               printf "── %s (exit %s)\n%s\n" "$1" "$rc" "$out"

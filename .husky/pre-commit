@@ -201,3 +201,11 @@ if git diff --cached --name-only | grep -qE '(^|/)i18n/[A-Za-z-]+\.json$' ||
   grep -qE '^(packages|server)/.*\.tsx?$'; then
   npx tsx scripts/check-catalogs.ts || exit 1
 fi
+# Six counts that may only shrink (untranslated schema text, uncoded errors,
+# two languages spelled in source, addon page text, date formatting without the
+# page language, manifest text): one walk of the tree, when product source or a
+# package manifest is staged.
+if git diff --cached --name-only |
+  grep -qE '^(packages/[^/]+/(src/.*\.tsx?|package\.json|i18n/.*\.json)|server/backend/src/.*\.ts|scripts/i18n/baselines/.*\.json)$'; then
+  npx tsx scripts/check-i18n-fences.ts || exit 1
+fi
