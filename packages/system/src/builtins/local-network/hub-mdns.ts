@@ -55,6 +55,8 @@ export interface HubMdnsInputs {
   readonly version: string | null
   /** `getAddresses().roles.internal.resolved` — an https base URL or null. */
   readonly internalUrl: string | null
+  /** The https twin of an http `internalUrl`, from the address book rows; null when none. */
+  readonly internalHttpsTwin?: string | null
   /** `getAddresses().roles.appConnections.resolved`. */
   readonly appConnections?: readonly string[]
   /** `getAddresses().roles.publicEndpoint.resolved`. */
@@ -64,6 +66,8 @@ export interface HubMdnsInputs {
 /** What `readRoles` hands the advertiser: the roles' answers, unranked. */
 export interface HubMdnsRoles {
   readonly internalUrl: string | null
+  /** The https row of the same host as an http `internalUrl` (the book's twin), or null. */
+  readonly internalHttpsTwin?: string | null
   readonly appConnections: readonly string[]
   readonly publicEndpoint: string | null
 }
@@ -118,18 +122,66 @@ export function connectionTxt(
   return out
 }
 
-/** The announcement for the current address, or null when nothing qualifies. */
-export function buildHubAnnouncement(inputs: HubMdnsInputs): HubMdnsAnnouncement | null {
-  if (inputs.internalUrl === null) return null
-  let url: URL
+/** Why nothing is advertised, or the https origin that is. */
+export type HubMdnsAdvertisedUrl =
+  | { readonly kind: 'url'; readonly url: URL }
+  | {
+      readonly kind: 'none'
+      readonly reason: 'no-internal-address' | 'no-https-twin' | 'invalid-internal-url'
+    }
+
+function parseUrl(value: string | null | undefined): URL | null {
+  if (value === null || value === undefined) return null
   try {
-    url = new URL(inputs.internalUrl)
+    return new URL(value)
   } catch {
     return null
   }
-  if (url.protocol !== 'https:') return null
+}
+
+/**
+ * The https origin to advertise: the `internal` role's own answer when it is
+ * https, else the https twin of the same host. The role itself is never changed
+ * (cameras use it over http).
+ */
+export function advertisedUrlOf(inputs: HubMdnsInputs): HubMdnsAdvertisedUrl {
+  if (inputs.internalUrl === null) return { kind: 'none', reason: 'no-internal-address' }
+  const internal = parseUrl(inputs.internalUrl)
+  if (internal === null) return { kind: 'none', reason: 'invalid-internal-url' }
+  if (internal.protocol === 'https:') return checkedPort(internal)
+  const twin = parseUrl(inputs.internalHttpsTwin)
+  if (twin !== null && twin.protocol === 'https:' && twin.hostname === internal.hostname) {
+    return checkedPort(twin)
+  }
+  return { kind: 'none', reason: 'no-https-twin' }
+}
+
+function checkedPort(url: URL): HubMdnsAdvertisedUrl {
   const port = url.port === '' ? 443 : Number.parseInt(url.port, 10)
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { kind: 'none', reason: 'invalid-internal-url' }
+  }
+  return { kind: 'url', url }
+}
+
+function withdrawReason(advertised: HubMdnsAdvertisedUrl): string {
+  if (advertised.kind === 'url') return 'no announcement could be built'
+  switch (advertised.reason) {
+    case 'no-https-twin':
+      return 'internal address is not https and has no https twin'
+    case 'invalid-internal-url':
+      return 'internal address is not a usable https url'
+    case 'no-internal-address':
+      return 'no internal address'
+  }
+}
+
+/** The announcement for the current address, or null when nothing qualifies. */
+export function buildHubAnnouncement(inputs: HubMdnsInputs): HubMdnsAnnouncement | null {
+  const advertised = advertisedUrlOf(inputs)
+  if (advertised.kind === 'none') return null
+  const url = advertised.url
+  const port = url.port === '' ? 443 : Number.parseInt(url.port, 10)
   const host = url.hostname.replace(/^\[|\]$/g, '')
   const txt: Record<string, string> = {
     [HUB_MDNS_TXT_KEYS.nodeId]: inputs.nodeId,
@@ -201,16 +253,21 @@ export class HubMdnsAdvertiser {
     const { logger } = this.options
     try {
       const roles = await this.options.readRoles()
-      const next = buildHubAnnouncement({
+      const inputs: HubMdnsInputs = {
         nodeId: this.options.nodeId,
         hubId: this.options.hubId ?? null,
         version: this.options.version,
         ...roles,
-      })
+      }
+      const next = buildHubAnnouncement(inputs)
       if (next === null) {
         if (this.current !== null) {
           await this.withdraw()
-          logger.info('hub mDNS: no internal address, advertisement withdrawn')
+          const advertised = advertisedUrlOf(inputs)
+          const reason = withdrawReason(advertised)
+          logger.info(`hub mDNS: ${reason}, advertisement withdrawn`, {
+            meta: { url: inputs.internalUrl },
+          })
         }
         return
       }
@@ -259,10 +316,35 @@ export function internalUrlOf(book: Pick<HubAddressBook, 'roles'>): string | nul
 }
 
 /** The roles the advertisement is built from, read straight from the address book (D729). */
-export function mdnsRolesOf(book: Pick<HubAddressBook, 'roles'>): HubMdnsRoles {
+export function mdnsRolesOf(
+  book: Pick<HubAddressBook, 'roles'> & Partial<Pick<HubAddressBook, 'rows'>>,
+): HubMdnsRoles {
+  const internalUrl = book.roles.internal.resolved
   return {
-    internalUrl: book.roles.internal.resolved,
+    internalUrl,
+    internalHttpsTwin: httpsTwinOfInternal(book.rows ?? [], internalUrl),
     appConnections: book.roles.appConnections.resolved,
     publicEndpoint: book.roles.publicEndpoint.resolved,
   }
+}
+
+/** The address book's https row for the host of an http `internal` answer, if any. */
+function httpsTwinOfInternal(
+  rows: NonNullable<HubAddressBook['rows']>,
+  internalUrl: string | null,
+): string | null {
+  const internal = parseUrl(internalUrl)
+  if (internal === null || internal.protocol !== 'http:') return null
+  const twins = rows
+    .filter((row) => {
+      const u = parseUrl(row.baseUrl)
+      return (
+        u !== null &&
+        u.protocol === 'https:' &&
+        u.hostname === internal.hostname &&
+        row.eligible.includes('internal')
+      )
+    })
+    .sort((a, b) => a.priority - b.priority)
+  return twins[0]?.baseUrl ?? null
 }
