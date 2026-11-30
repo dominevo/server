@@ -78,7 +78,7 @@ import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
 import { buildModelDistributorProvider } from './api/model-distributor.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
-import { canonicalizeDataPlanePath, rawAddonSubPath } from './api/data-plane/canonical-path.js'
+import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
@@ -1342,6 +1342,10 @@ async function bootstrap() {
     // >1KiB (live-diagnosed 2026-07-16 — broke the notifier SVG icons; same
     // class addon-upload.ts already dodges). Addons that care about coding own
     // it end-to-end (see the notifier icon routes).
+    registerAddonPathGuard(fastify, {
+      hasDataPlane: (id) => dataPlaneRegistry.has(id),
+      logger: addonGateLogger,
+    })
     fastify.all<{
       Params: { addonId: string; '*': string }
       Querystring: Record<string, string>
@@ -1352,21 +1356,13 @@ async function bootstrap() {
       let subPath = request.params['*'] ?? ''
       let forwardSubPath = subPath
       const method = request.method
-      // A data-plane path is judged AND forwarded in ONE canonical form: a
-      // path that could resolve elsewhere (`pub/../admin`, `%2e%2e`, `%2f`, a backslash,
-      // NUL) is refused, never normalised — else the public endpoint's `access`
-      // would cover whatever the addon resolves it to.
-      if (dataPlaneRegistry.has(addonId)) {
-        const canonical = canonicalizeDataPlanePath(rawAddonSubPath(request.url))
-        if (!canonical.ok) {
-          addonGateLogger.warn('data-plane request refused: non-canonical path', {
-            tags: { addonId },
-            meta: { reason: canonical.reason },
-          })
-          return reply.status(400).send({ error: 'invalid-path', reason: canonical.reason })
-        }
-        subPath = canonical.subPath
-        forwardSubPath = canonical.forwardPath
+      // A data-plane path is judged AND forwarded in ONE canonical form: the
+      // guard registered above refused anything that could resolve elsewhere,
+      // and this is the path it accepted.
+      const canonicalPath = canonicalPathOf(request)
+      if (canonicalPath !== null) {
+        subPath = canonicalPath.subPath
+        forwardSubPath = canonicalPath.forwardPath
       }
       const fullPath = `/addon/${addonId}/${subPath}`
       const query: Record<string, string> = request.query ?? {}

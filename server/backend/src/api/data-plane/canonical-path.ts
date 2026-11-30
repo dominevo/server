@@ -42,6 +42,17 @@ function refusalOf(segment: string): DataPlanePathRefusal | null {
 }
 
 /**
+ * Re-encode one decoded segment, leaving every RFC 3986 `pchar` as it is
+ * (`:@!$&'()*+,;=`), so a name that held them on the wire reaches the addon
+ * byte for byte; only what MUST be encoded (space, `%`, `?`, `#`, non-ASCII…) is.
+ */
+export function encodePathSegment(segment: string): string {
+  return encodeURIComponent(segment).replace(/%(3A|40|24|26|2B|2C|3B|3D)/g, (_m, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  )
+}
+
+/**
  * @param rawSubPath the part after `/addon/<addonId>/` exactly as it arrived on
  *   the wire (percent-encoding intact, NO query string).
  */
@@ -65,13 +76,15 @@ export function canonicalizeDataPlanePath(rawSubPath: string): CanonicalDataPlan
   return {
     ok: true,
     subPath: decodedSegments.join('/'),
-    forwardPath: decodedSegments.map((s) => encodeURIComponent(s)).join('/'),
+    forwardPath: decodedSegments.map(encodePathSegment).join('/'),
   }
 }
 
 /** The sub-path of `/addon/<addonId>/<sub>` taken from the raw request URL. */
 export function rawAddonSubPath(requestUrl: string): string {
   const qIdx = requestUrl.indexOf('?')
-  const pathname = qIdx >= 0 ? requestUrl.slice(0, qIdx) : requestUrl
+  const withoutQuery = qIdx >= 0 ? requestUrl.slice(0, qIdx) : requestUrl
+  // An absolute-form request line (`GET http://h/addon/x/y`) carries scheme and authority.
+  const pathname = withoutQuery.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '')
   return pathname.split('/').slice(3).join('/')
 }
