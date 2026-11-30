@@ -94,3 +94,31 @@ export function SettingRow({
     </div>
   )
 }
+
+export interface SettingRowsProps {
+  readonly children: ReactNode
+  /** Extra classes on the grid (e.g. a spacing rule from the host card). */
+  readonly className?: string
+}
+
+/**
+ * A group of independent `SettingRow`s that uses the width it is given.
+ *
+ * One column in a narrow card; from an 880px container the rows flow into two
+ * label/value columns, so a settings card on a wide window is not a narrow
+ * column hugging the left edge. The track count follows the CONTAINER, not the
+ * viewport, like the schema form grid (`lib/form-grid.ts`).
+ *
+ * Only group rows that do not depend on each other: a chain (source -> sensor
+ * -> thresholds) reads top to bottom and stays a plain stack. A row that must
+ * take the whole line passes `className="@[880px]:col-span-2"`.
+ */
+export function SettingRows({ children, className }: SettingRowsProps): ReactNode {
+  return (
+    <div className="@container">
+      <div className={cn('grid grid-cols-1 gap-x-10 @[880px]:grid-cols-2', className)}>
+        {children}
+      </div>
+    </div>
+  )
+}

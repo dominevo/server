@@ -12,6 +12,7 @@ import {
   SECTION_BODY,
   SectionCard,
   SettingRow,
+  SettingRows,
   trpc,
 } from '@dominevo/ui-library'
 import type { RetentionKnob } from '@dominevo/types'
@@ -124,11 +125,11 @@ export function RetentionSection(): ReactNode {
           title={t(`retention.group.${g.group}`, g.group)}
           icon={Timer}
         >
-          <div className={SECTION_BODY}>
+          <SettingRows className={SECTION_BODY}>
             {g.knobs.map((k) => (
               <KnobRow key={k.id} knob={k} />
             ))}
-          </div>
+          </SettingRows>
         </SectionCard>
       ))}
     </div>

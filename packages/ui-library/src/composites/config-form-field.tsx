@@ -66,6 +66,13 @@ import { useClusterNodes as useClusterNodesHook } from '../hooks/use-cluster-nod
 import { useCapabilityNodePresence } from '../hooks/use-capability-presence'
 import { ConfigIconFieldControl } from './config-icon-field'
 import { sanitizeInfoHtml } from './sanitize-info-html.js'
+import {
+  FORM_DESCRIPTION_MEASURE,
+  fieldSpan,
+  formGridClassWithGap,
+  formSpanClass,
+  useFormColumns,
+} from '../lib/form-grid'
 import { PasswordInput } from '../primitives/password-input'
 import { Select } from '../primitives/select'
 import { DisclosureChevron } from '../primitives/disclosure-chevron'
@@ -150,7 +157,7 @@ const INPUT_CLASS =
   'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none disabled:opacity-50 disabled:cursor-not-allowed'
 
 const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1 break-words'
-const DESC_CLASS = 'text-[10px] text-foreground-subtle mt-0.5 break-words'
+const DESC_CLASS = `text-[10px] text-foreground-subtle mt-0.5 break-words ${FORM_DESCRIPTION_MEASURE}`
 
 function FieldWrapper({
   label,
@@ -170,19 +177,9 @@ function FieldWrapper({
   children: React.ReactNode
   translationFn?: TranslationFn
 }) {
-  // Span is RESPONSIVE and must track the section grid's column count. Below
-  // the grid's 2-col threshold the grid is a single column, and a raw
-  // `col-span-2`/`col-span-3` there forces an implicit auto-sized extra column
-  // that sibling fields collapse into. So spans stay `col-span-1` until the
-  // same `@[480px]` container width where the grid itself goes multi-column.
-  const colSpanClass =
-    span === 2
-      ? 'col-span-1 @[480px]:col-span-2'
-      : span === 3
-        ? 'col-span-1 @[480px]:col-span-2 @[880px]:col-span-3'
-        : span === 4
-          ? 'col-span-1 @[480px]:col-span-2 @[1140px]:col-span-4'
-          : 'col-span-1'
+  // Span is clamped to the section's own tracks (lib/form-grid.ts), so it never
+  // forces an implicit column below the grid's first tier.
+  const colSpanClass = formSpanClass(span, useFormColumns())
 
   const resolvedLabel = resolveLabel(label, translationFn)
   const resolvedDescription = resolveLabel(description, translationFn)
@@ -255,7 +252,7 @@ function KeychainOr({
       label={'label' in field ? field.label : undefined}
       description={'description' in field ? field.description : undefined}
       required={'required' in field ? field.required : undefined}
-      span={'span' in field ? field.span : undefined}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <SecretFieldControl
@@ -287,7 +284,7 @@ function TextField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <input
@@ -348,7 +345,7 @@ function NumberField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex items-center gap-1">
@@ -399,7 +396,7 @@ function BooleanField({
         label={undefined}
         description={field.description}
         required={field.required}
-        span={field.span}
+        span={fieldSpan(field)}
         translationFn={translationFn}
       >
         <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -424,7 +421,7 @@ function BooleanField({
       label={undefined}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex items-center justify-between">
@@ -507,7 +504,7 @@ function SelectField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       htmlFor={controlId}
       translationFn={translationFn}
     >
@@ -551,7 +548,7 @@ function InstanceSelectField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <ConfigInstanceSelectControl
@@ -583,7 +580,7 @@ function TimezoneField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <TimezoneSelector
@@ -615,7 +612,7 @@ function DateTimeField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <input
@@ -650,7 +647,7 @@ function DurationField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <DurationInput
@@ -692,7 +689,7 @@ function TimeWindowField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <TimeWindowInput
@@ -736,7 +733,7 @@ function MultiSelectField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex flex-wrap gap-2">
@@ -794,7 +791,7 @@ function PasswordField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <PasswordInput
@@ -836,7 +833,7 @@ function TextAreaField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <textarea
@@ -886,7 +883,7 @@ function SliderField({
         label={field.label}
         description={field.description}
         required={field.required}
-        span={field.span}
+        span={fieldSpan(field)}
         translationFn={translationFn}
       >
         <button
@@ -924,7 +921,7 @@ function SliderField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -1050,7 +1047,7 @@ function TagsField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <OptionSelect
@@ -1142,7 +1139,7 @@ function NodeSelectBody({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <Select
@@ -1189,7 +1186,7 @@ export function NodeMultiSelectField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex flex-wrap gap-1.5">
@@ -1236,7 +1233,7 @@ function ColorField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="flex items-center gap-2">
@@ -1294,7 +1291,7 @@ function IconField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <ConfigIconFieldControl
@@ -1404,7 +1401,7 @@ function ProbeField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="@container flex items-center gap-2" style={{ containerType: 'inline-size' }}>
@@ -1489,21 +1486,12 @@ function GroupField({
   const [collapsed, setCollapsed] = useState(field.defaultCollapsed ?? false)
   const isAccordion = field.style === 'accordion'
 
-  const colSpanClass =
-    field.span === 2
-      ? 'col-span-2'
-      : field.span === 3
-        ? 'col-span-3'
-        : field.span === 4
-          ? 'col-span-4'
-          : 'col-span-1'
+  const columns = useFormColumns()
+  const colSpanClass = formSpanClass(fieldSpan(field), columns)
 
   return (
     <div className={`${colSpanClass} min-w-0`}>
-      <div
-        className="@container rounded-lg border border-border bg-surface/50 overflow-hidden"
-        style={{ containerType: 'inline-size' }}
-      >
+      <div className="@container rounded-lg border border-border bg-surface/50 overflow-hidden">
         {isAccordion ? (
           <button // ui-check-ok: full-width disclosure header row; Button chrome breaks the section strip
             type="button"
@@ -1524,7 +1512,7 @@ function GroupField({
           </div>
         )}
         {!collapsed && (
-          <div className="px-3 pb-3 grid grid-cols-1 @[480px]:grid-cols-2 gap-x-4 gap-y-3">
+          <div className={`px-3 pb-3 ${formGridClassWithGap(columns)}`}>
             {field.fields.map((subField) => (
               <FormField
                 key={subField.key}
@@ -1565,14 +1553,8 @@ function SubTabsField({
   const firstId = field.tabs[0]?.id ?? ''
   const [active, setActive] = useState<string>(firstId)
 
-  const colSpanClass =
-    field.span === 2
-      ? 'col-span-2'
-      : field.span === 3
-        ? 'col-span-3'
-        : field.span === 4
-          ? 'col-span-4'
-          : 'col-span-1'
+  const columns = useFormColumns()
+  const colSpanClass = formSpanClass(fieldSpan(field), columns)
 
   if (field.tabs.length === 0) return null
 
@@ -1585,10 +1567,7 @@ function SubTabsField({
   return (
     <div className={`${colSpanClass} min-w-0`}>
       {field.label && <div className={LABEL_CLASS}>{resolveLabel(field.label, translationFn)}</div>}
-      <div
-        className="@container rounded-lg border border-border-subtle bg-surface-hover/40 overflow-hidden"
-        style={{ containerType: 'inline-size' }}
-      >
+      <div className="@container rounded-lg border border-border-subtle bg-surface-hover/40 overflow-hidden">
         <div
           className="flex flex-wrap gap-1 p-1.5 border-b border-border-subtle bg-surface/40"
           role="tablist"
@@ -1630,7 +1609,7 @@ function SubTabsField({
             <div
               key={t.id}
               role="tabpanel"
-              className="px-3 pb-3 pt-2 grid grid-cols-1 @[480px]:grid-cols-2 gap-x-4 gap-y-3"
+              className={`px-3 pb-3 pt-2 ${formGridClassWithGap(columns)}`}
             >
               {t.fields.map((subField, idx) => {
                 const stableKey =
@@ -1665,14 +1644,7 @@ function SubTabsField({
 // renderer the field falls through `default:` and renders nothing.
 
 function SeparatorField({ span }: { span?: number }) {
-  const colSpanClass =
-    span === 2
-      ? 'col-span-2'
-      : span === 3
-        ? 'col-span-3'
-        : span === 4
-          ? 'col-span-4'
-          : 'col-span-full'
+  const colSpanClass = span === undefined ? 'col-span-full' : formSpanClass(span, useFormColumns())
 
   return (
     <div className={colSpanClass}>
@@ -2090,7 +2062,7 @@ function ButtonField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
     >
       <button
         onClick={handleClick}
@@ -2258,7 +2230,7 @@ function AddonActionSelectField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
     >
       {missingParam ? (
         <div className="text-[11px] text-foreground-subtle italic">
@@ -2438,7 +2410,7 @@ function AddonActionButtonField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
     >
       <div className="flex flex-col gap-1.5">
         <button
@@ -2535,7 +2507,7 @@ function DeviceActionButtonField({
       label={field.label}
       description={field.description}
       required={field.required}
-      span={field.span}
+      span={fieldSpan(field)}
     >
       <div className="flex flex-col gap-1.5">
         <button
@@ -2583,7 +2555,7 @@ function WidgetField({ field }: { readonly field: ConfigWidgetField }) {
   // it the widget collapses to `col-span-1`, leaving half the row empty
   // and pulling the next field up beside it instead of below.
   return (
-    <FieldWrapper label={undefined} description={undefined} span={field.span}>
+    <FieldWrapper label={undefined} description={undefined} span={fieldSpan(field)}>
       <WidgetSlot
         widgetId={field.widgetId}
         host="device-tab"
@@ -2850,7 +2822,7 @@ function MultipleFieldWrapper({
       label={field.label}
       description={field.description}
       required={min > 0 ? field.required : false}
-      span={field.span}
+      span={fieldSpan(field)}
       translationFn={translationFn}
     >
       <div className="space-y-2">

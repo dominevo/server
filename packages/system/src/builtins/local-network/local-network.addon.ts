@@ -856,7 +856,6 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
           description:
             'Native apps on this Wi-Fi use http:// and skip the private certificate. The tunnel and this admin UI stay on HTTPS. Turn off once a publicly-trusted certificate covers the LAN name.',
           descriptionKey: 'server:globalSettings.s_local-access.description',
-          columns: 1,
           fields: [
             this.field({
               type: 'boolean',

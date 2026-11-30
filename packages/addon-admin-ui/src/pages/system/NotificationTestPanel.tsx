@@ -148,7 +148,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
       {/* One scroller (`DialogBody`), not a `max-h-[60vh]` box nested inside
           a dialog that also scrolled: the title and the Send test button now
           hold their place while the composer's fields move. */}
-      <DialogContent width="lg" className="!max-w-2xl" scroll="body">
+      <DialogContent width="form" scroll="body">
         <DialogHeader>
           <DialogTitle>
             {t('system.notificationTestPanel.testTitle', { name: target.name, kind: kind.label })}

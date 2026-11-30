@@ -12,6 +12,7 @@ import {
   Button,
   Input,
   SettingRow,
+  SettingRows,
   useServerManagementGetLaunchOverrides,
   useServerManagementSetLaunchOverrides,
 } from '@dominevo/ui-library'
@@ -92,7 +93,7 @@ export function NodeLaunchSettingsCard({ node }: { readonly node: LaunchSettings
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface/40 divide-y divide-border px-3">
+    <SettingRows className="rounded-lg border border-border bg-surface/40 px-3">
       <SettingRow label={t('nodes.launch.heap', 'Heap ceiling (MB)')}>
         <Input
           type="number"
@@ -132,6 +133,6 @@ export function NodeLaunchSettingsCard({ node }: { readonly node: LaunchSettings
       >
         {message ?? ''}
       </SettingRow>
-    </div>
+    </SettingRows>
   )
 }

@@ -10,6 +10,7 @@ import {
   Button,
   NODE_COLOR_IDS,
   SettingRow,
+  SettingRows,
   assignNodeColorId,
   nodeColorClass,
   usePipelineOrchestratorListAgentSettings,
@@ -91,7 +92,7 @@ export function NodeGeneralIdentitySection({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface/40 divide-y divide-border px-3">
+    <SettingRows className="rounded-lg border border-border bg-surface/40 px-3">
       <SettingRow label={t('nodes.general.nodeColour', 'Node colour')}>
         <div
           role="group"
@@ -134,6 +135,6 @@ export function NodeGeneralIdentitySection({
           onCommit={handleReachableHost}
         />
       </SettingRow>
-    </div>
+    </SettingRows>
   )
 }

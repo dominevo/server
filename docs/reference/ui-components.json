@@ -7968,7 +7968,7 @@
       "props": [
         {
           "name": "width",
-          "type": "'sm' | 'md' | 'lg' | 'xl' | 'full'",
+          "type": "'sm' | 'md' | 'lg' | 'form' | 'xl' | 'full'",
           "optional": true,
           "doc": ""
         },
@@ -9276,6 +9276,13 @@
       "summary": "A number slot takes numbers, a yes/no slot takes booleans; a text slot prints anything, so it takes every kind (a temperature in a sentence is the common case). An unknown kind is never offered to a typed slot."
     },
     {
+      "name": "fieldSpan",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "The span a field gets: its own `span` when set (an explicit `1` on a textarea wins), else the whole row for a full-row kind, else one track."
+    },
+    {
       "name": "FileInput",
       "kind": "component",
       "area": "primitives",
@@ -9569,11 +9576,39 @@
       "summary": "A tag filter's selection after a rename (`to`) or a remove (`to: null`): the renamed tag stays selected under its new name, a removed one leaves."
     },
     {
+      "name": "FORM_DESCRIPTION_MEASURE",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Section/field helper text: a readable measure, never the full line."
+    },
+    {
+      "name": "FORM_GRID_GAP",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Gap between fields — shared so both renderers agree."
+    },
+    {
+      "name": "FORM_GRID_TIERS",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Container widths (px) where an automatic grid gains a track."
+    },
+    {
       "name": "FORM_OPEN_ROUTER_STATE",
       "kind": "constant",
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-url-query.ts",
       "summary": "Router-made entries keep their `state` option under `usr`."
+    },
+    {
+      "name": "FORM_SECTIONS_GAP",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Vertical rhythm between the sections of one form."
     },
     {
       "name": "formatChartBytes",
@@ -9688,6 +9723,13 @@
       "summary": "A base-unit reading in the signed-in user's units, symbol included."
     },
     {
+      "name": "FormColumnsContext",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "The enclosing section's `columns`, so a field's span is clamped to its own grid. Provided by each renderer around the section grid."
+    },
+    {
       "name": "FormField",
       "kind": "component",
       "area": "composites",
@@ -9739,6 +9781,20 @@
       ]
     },
     {
+      "name": "formGridClass",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "The section grid's column classes. A one-column grid also gets `max-w-3xl` so a lone column never stretches inputs across a wide page."
+    },
+    {
+      "name": "formGridClassWithGap",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Grid + gap, the full className of a section's field grid."
+    },
+    {
       "name": "FormSaveBar",
       "kind": "component",
       "area": "composites",
@@ -9788,6 +9844,20 @@
           "doc": "Why the pending edits cannot be saved yet. Shown instead of the count and keeps Save disabled; Discard stays available, so a draft that is d"
         }
       ]
+    },
+    {
+      "name": "formSpanClass",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "A field's column span, clamped to the tracks its grid really has at each tier. Below 480px the grid is one column and every span is `col-span-1`: a raw `col-span-2` there forces an implicit auto-sized column that sibl…"
+    },
+    {
+      "name": "formTracks",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "Tracks the grid has at a container width. Mirrors exactly; the spec parses the classes and checks both agree."
     },
     {
       "name": "forwardRowApi",
@@ -12017,7 +12087,7 @@
         },
         {
           "name": "width",
-          "type": "DialogContentProps[\"width\"]",
+          "type": "DialogContentProps['width']",
           "optional": true,
           "doc": ""
         },
@@ -18152,6 +18222,27 @@
       ]
     },
     {
+      "name": "SettingRows",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/setting-row.tsx",
+      "summary": "A group of independent `SettingRow`s that uses the width it is given.",
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "optional": true,
+          "doc": "Extra classes on the grid (e.g. a spacing rule from the host card)."
+        }
+      ]
+    },
+    {
       "name": "settingsModelIdFor",
       "kind": "function",
       "area": "composites",
@@ -21996,6 +22087,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-event-stream.ts",
       "summary": "useEventStreamLatest — subscribe to a `live.onEvent` category and keep the LATEST payload in React state. Zero polling — pure push."
+    },
+    {
+      "name": "useFormColumns",
+      "kind": "hook",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/form-grid.ts",
+      "summary": "form-grid — the ONE place a form's column grid and field spans are decided."
     },
     {
       "name": "useHistoryPanels",

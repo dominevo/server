@@ -12,6 +12,7 @@ import {
   Select,
   SectionCard,
   SettingRow,
+  SettingRows,
   TEMPERATURE_SCALES,
   useAccountUnitPreferences,
   type TemperatureScale,
@@ -75,48 +76,50 @@ export function UnitsSection(): ReactElement {
           />
         )}
         {failure !== null && <ErrorBox message={failure} />}
-        <SettingRow label={t('systemPage.myAccess.units.temperature', 'Temperature')}>
-          <Select
-            aria-label={t('systemPage.myAccess.units.temperature', 'Temperature')}
-            value={prefs.value.temperature}
-            disabled={locked}
-            onChange={(e) => {
-              const next = e.target.value
-              if (isScale(next)) save({ temperature: next })
-            }}
-            options={[
-              {
-                value: 'celsius',
-                label: t('systemPage.myAccess.units.celsius', 'Celsius (°C)'),
-              },
-              {
-                value: 'fahrenheit',
-                label: t('systemPage.myAccess.units.fahrenheit', 'Fahrenheit (°F)'),
-              },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow label={t('systemPage.myAccess.units.system', 'Other measurements')}>
-          <Select
-            aria-label={t('systemPage.myAccess.units.system', 'Other measurements')}
-            value={prefs.value.system}
-            disabled={locked}
-            onChange={(e) => {
-              const next = e.target.value
-              if (isSystem(next)) save({ system: next })
-            }}
-            options={[
-              {
-                value: 'metric',
-                label: t('systemPage.myAccess.units.metric', 'Metric (km/h, hPa, mm)'),
-              },
-              {
-                value: 'imperial',
-                label: t('systemPage.myAccess.units.imperial', 'Imperial (mph, inHg, in)'),
-              },
-            ]}
-          />
-        </SettingRow>
+        <SettingRows>
+          <SettingRow label={t('systemPage.myAccess.units.temperature', 'Temperature')}>
+            <Select
+              aria-label={t('systemPage.myAccess.units.temperature', 'Temperature')}
+              value={prefs.value.temperature}
+              disabled={locked}
+              onChange={(e) => {
+                const next = e.target.value
+                if (isScale(next)) save({ temperature: next })
+              }}
+              options={[
+                {
+                  value: 'celsius',
+                  label: t('systemPage.myAccess.units.celsius', 'Celsius (°C)'),
+                },
+                {
+                  value: 'fahrenheit',
+                  label: t('systemPage.myAccess.units.fahrenheit', 'Fahrenheit (°F)'),
+                },
+              ]}
+            />
+          </SettingRow>
+          <SettingRow label={t('systemPage.myAccess.units.system', 'Other measurements')}>
+            <Select
+              aria-label={t('systemPage.myAccess.units.system', 'Other measurements')}
+              value={prefs.value.system}
+              disabled={locked}
+              onChange={(e) => {
+                const next = e.target.value
+                if (isSystem(next)) save({ system: next })
+              }}
+              options={[
+                {
+                  value: 'metric',
+                  label: t('systemPage.myAccess.units.metric', 'Metric (km/h, hPa, mm)'),
+                },
+                {
+                  value: 'imperial',
+                  label: t('systemPage.myAccess.units.imperial', 'Imperial (mph, inHg, in)'),
+                },
+              ]}
+            />
+          </SettingRow>
+        </SettingRows>
       </div>
     </SectionCard>
   )

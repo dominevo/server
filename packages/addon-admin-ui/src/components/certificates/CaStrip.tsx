@@ -4,7 +4,13 @@
  * client installs to trust the hub); the cluster CA signs what nodes present
  * to the hub, and its listener state says whether any node can connect.
  */
-import { Badge, Button, SettingRow, useLocalNetworkGetTlsStatus } from '@dominevo/ui-library'
+import {
+  Badge,
+  Button,
+  SettingRow,
+  SettingRows,
+  useLocalNetworkGetTlsStatus,
+} from '@dominevo/ui-library'
 import { AlertTriangle, Download } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -53,72 +59,78 @@ export function CaStrip({ https, mesh, now }: CaStripProps): ReactNode {
   const listener = mesh?.listener
 
   return (
-    <div className="space-y-1" data-testid="ca-strip">
-      <SettingRow
-        label={t('certificates.caStrip.localHttpsCaSha256', 'Local HTTPS CA (SHA-256)')}
-        valueClassName="font-mono"
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          {localCaFingerprint(https) ?? '—'}
-          {pem !== '' && (
-            <Button type="button" variant="ghost" size="sm" onClick={downloadCa}>
-              <Download className="h-3 w-3" aria-hidden />
-              {t('certificates.caStrip.downloadCa', 'Download CA')}
-            </Button>
-          )}
-        </span>
-      </SettingRow>
-      <SettingRow
-        label={t('certificates.caStrip.clusterCaSha256', 'Cluster CA (SHA-256)')}
-        valueClassName="font-mono"
-      >
-        {ca === undefined ? (
-          '—'
-        ) : ca.state === 'ready' ? (
-          ca.fingerprintSha256
-        ) : (
-          <span className="text-danger">
-            {t('certificates.caStrip.unavailable', { reason: ca.reason })}
-          </span>
-        )}
-      </SettingRow>
-      {ca?.state === 'ready' && (
-        <SettingRow label={t('certificates.caStrip.clusterCaValidUntil', 'Cluster CA valid until')}>
-          {ca.validTo}
-          {meshValidTo !== null && !Number.isNaN(meshValidTo) && (
-            <span className={`ml-2 text-[10px] ${TONE_CLASS[expiryTone(meshValidTo, now)]}`}>
-              ({describeExpiry(meshValidTo, now)})
-            </span>
-          )}
-        </SettingRow>
-      )}
-      {listener !== undefined && (
-        <SettingRow label={t('certificates.caStrip.nodeListener', 'Node listener')}>
-          {listener.state === 'open' && (
-            <Badge variant="success">{t('certificates.caStrip.open', 'Open')}</Badge>
-          )}
-          {listener.state === 'not-started' && (
-            <Badge variant="default">{t('certificates.caStrip.notStarted', 'Not started')}</Badge>
-          )}
-          {listener.state === 'closed' && (
-            <span className="text-danger">
-              {t('certificates.caStrip.closedSince', { when: formatDateTime(listener.since) })}{' '}
-              {listener.reason}
-            </span>
-          )}
-        </SettingRow>
-      )}
-      {mesh !== undefined && !mesh.registryAvailable && (
-        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[11px] text-foreground">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
-          <span>
-            {t(
-              'certificates.caStrip.theCertificateRegistryIsNot',
-              'The certificate registry is not up, so the node list below is incomplete.',
+    <div data-testid="ca-strip">
+      <SettingRows>
+        <SettingRow
+          label={t('certificates.caStrip.localHttpsCaSha256', 'Local HTTPS CA (SHA-256)')}
+          className="@[880px]:col-span-2"
+          valueClassName="font-mono"
+        >
+          <span className="flex flex-wrap items-center gap-2">
+            {localCaFingerprint(https) ?? '—'}
+            {pem !== '' && (
+              <Button type="button" variant="ghost" size="sm" onClick={downloadCa}>
+                <Download className="h-3 w-3" aria-hidden />
+                {t('certificates.caStrip.downloadCa', 'Download CA')}
+              </Button>
             )}
           </span>
-        </div>
-      )}
+        </SettingRow>
+        <SettingRow
+          label={t('certificates.caStrip.clusterCaSha256', 'Cluster CA (SHA-256)')}
+          className="@[880px]:col-span-2"
+          valueClassName="font-mono"
+        >
+          {ca === undefined ? (
+            '—'
+          ) : ca.state === 'ready' ? (
+            ca.fingerprintSha256
+          ) : (
+            <span className="text-danger">
+              {t('certificates.caStrip.unavailable', { reason: ca.reason })}
+            </span>
+          )}
+        </SettingRow>
+        {ca?.state === 'ready' && (
+          <SettingRow
+            label={t('certificates.caStrip.clusterCaValidUntil', 'Cluster CA valid until')}
+          >
+            {ca.validTo}
+            {meshValidTo !== null && !Number.isNaN(meshValidTo) && (
+              <span className={`ml-2 text-[10px] ${TONE_CLASS[expiryTone(meshValidTo, now)]}`}>
+                ({describeExpiry(meshValidTo, now)})
+              </span>
+            )}
+          </SettingRow>
+        )}
+        {listener !== undefined && (
+          <SettingRow label={t('certificates.caStrip.nodeListener', 'Node listener')}>
+            {listener.state === 'open' && (
+              <Badge variant="success">{t('certificates.caStrip.open', 'Open')}</Badge>
+            )}
+            {listener.state === 'not-started' && (
+              <Badge variant="default">{t('certificates.caStrip.notStarted', 'Not started')}</Badge>
+            )}
+            {listener.state === 'closed' && (
+              <span className="text-danger">
+                {t('certificates.caStrip.closedSince', { when: formatDateTime(listener.since) })}{' '}
+                {listener.reason}
+              </span>
+            )}
+          </SettingRow>
+        )}
+        {mesh !== undefined && !mesh.registryAvailable && (
+          <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[11px] text-foreground @[880px]:col-span-2">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
+            <span>
+              {t(
+                'certificates.caStrip.theCertificateRegistryIsNot',
+                'The certificate registry is not up, so the node list below is incomplete.',
+              )}
+            </span>
+          </div>
+        )}
+      </SettingRows>
     </div>
   )
 }

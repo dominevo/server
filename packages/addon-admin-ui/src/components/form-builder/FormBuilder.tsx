@@ -1,6 +1,13 @@
 import {
   ConfigFormField as FormField,
   DisclosureChevron,
+  FORM_DESCRIPTION_MEASURE,
+  FORM_SECTIONS_GAP,
+  FormColumnsContext,
+  fieldSpan,
+  formGridClassWithGap,
+  formSpanClass,
+  useFormColumns,
   isFieldVisible,
   OptionSelect,
   type OptionSelectOption,
@@ -93,31 +100,36 @@ function FieldNode({
   onAction?: (action: string, key: string, value?: unknown) => Promise<unknown>
 }) {
   const { t } = useTranslation()
+  // These branches bypass the library field wrapper, so they take their own
+  // span from the shared grid module (full-row kinds take the row).
+  const spanClass = formSpanClass(fieldSpan(field), useFormColumns())
   // Tags (catalog + free-form) share OptionSelect multi with creatable.
   if (field.type === 'tags') {
     if (!isFieldVisible(field, values, allFields)) return null
     const creatable = field.creatable !== false
     return (
-      <OptionSelect
-        mode="multi"
-        options={tagsFieldOptions(field)}
-        value={selectedStrings(values[field.key])}
-        onChange={(v) => onChange(field.key, v)}
-        disabled={disabled === true || field.disabled === true}
-        creatable={creatable}
-        {...(field.createLabel !== undefined ? { createLabel: field.createLabel } : {})}
-        {...(field.maxTags !== undefined ? { maxItems: field.maxTags } : {})}
-        label={resolveLabel(field.label, translationFn)}
-        description={
-          field.description !== undefined
-            ? resolveLabel(field.description, translationFn)
-            : undefined
-        }
-        placeholder={
-          field.placeholder ?? t('formBuilder.formBuilder.searchOrAdd', 'Search or add…')
-        }
-        testId={`config-tags-${field.key}`}
-      />
+      <div className={spanClass}>
+        <OptionSelect
+          mode="multi"
+          options={tagsFieldOptions(field)}
+          value={selectedStrings(values[field.key])}
+          onChange={(v) => onChange(field.key, v)}
+          disabled={disabled === true || field.disabled === true}
+          creatable={creatable}
+          {...(field.createLabel !== undefined ? { createLabel: field.createLabel } : {})}
+          {...(field.maxTags !== undefined ? { maxItems: field.maxTags } : {})}
+          label={resolveLabel(field.label, translationFn)}
+          description={
+            field.description !== undefined
+              ? resolveLabel(field.description, translationFn)
+              : undefined
+          }
+          placeholder={
+            field.placeholder ?? t('formBuilder.formBuilder.searchOrAdd', 'Search or add…')
+          }
+          testId={`config-tags-${field.key}`}
+        />
+      </div>
     )
   }
   // Same NcSchedule editor as Notification Center (`ScheduleField`).
@@ -129,12 +141,14 @@ function FieldNode({
       field.description !== undefined ? resolveLabel(field.description, translationFn) : undefined
     const mode = field.mode === 'times' ? 'times' : 'windows'
     return (
-      <div className="space-y-1" data-testid={`config-schedule-${field.key}`}>
+      <div className={`space-y-1 ${spanClass}`} data-testid={`config-schedule-${field.key}`}>
         {label !== undefined && (
           <label className="block text-[11px] font-medium text-foreground-subtle">{label}</label>
         )}
         {description !== undefined && (
-          <p className="text-[10px] text-foreground-subtle">{description}</p>
+          <p className={`text-[10px] text-foreground-subtle ${FORM_DESCRIPTION_MEASURE}`}>
+            {description}
+          </p>
         )}
         <ScheduleField
           mode={mode}
@@ -152,27 +166,29 @@ function FieldNode({
   ) {
     if (!isFieldVisible(field, values, allFields)) return null
     return (
-      <OptionSelect
-        mode="multi"
-        options={multiSelectOptions(field.options)}
-        value={selectedStrings(values[field.key])}
-        onChange={(v) => onChange(field.key, v)}
-        disabled={disabled === true || field.disabled === true}
-        creatable={field.creatable === true}
-        {...(field.createLabel !== undefined ? { createLabel: field.createLabel } : {})}
-        {...(field.maxItems !== undefined ? { maxItems: field.maxItems } : {})}
-        label={resolveLabel(field.label, translationFn)}
-        description={
-          field.description !== undefined
-            ? resolveLabel(field.description, translationFn)
-            : undefined
-        }
-        placeholder={
-          field.placeholder ?? t('formBuilder.formBuilder.searchToAdd', 'Search to add…')
-        }
-        testId={`config-multiselect-${field.key}`}
-        listboxId={`msel-${field.key}`}
-      />
+      <div className={spanClass}>
+        <OptionSelect
+          mode="multi"
+          options={multiSelectOptions(field.options)}
+          value={selectedStrings(values[field.key])}
+          onChange={(v) => onChange(field.key, v)}
+          disabled={disabled === true || field.disabled === true}
+          creatable={field.creatable === true}
+          {...(field.createLabel !== undefined ? { createLabel: field.createLabel } : {})}
+          {...(field.maxItems !== undefined ? { maxItems: field.maxItems } : {})}
+          label={resolveLabel(field.label, translationFn)}
+          description={
+            field.description !== undefined
+              ? resolveLabel(field.description, translationFn)
+              : undefined
+          }
+          placeholder={
+            field.placeholder ?? t('formBuilder.formBuilder.searchToAdd', 'Search to add…')
+          }
+          testId={`config-multiselect-${field.key}`}
+          listboxId={`msel-${field.key}`}
+        />
+      </div>
     )
   }
   return (
@@ -285,24 +301,10 @@ function SectionCard({
   )
   if (visibleFieldCount === 0) return null
 
-  // Container-query responsive grid: one field per row below ~480px, multi-col
-  // above. The column count adapts to the SECTION width (inline container-type
-  // below), not the viewport — vital in narrow device-detail panels. CRITICAL:
-  // the per-field col-span (FieldWrapper) is responsive at the SAME @[480px]
-  // threshold, so below it every field is col-span-1. A raw col-span-2 in a
-  // 1-col grid forces an implicit auto column that siblings collapse into (the
-  // hik "Mode sliver / Brightness regulator wide" bug) — keeping span and grid
-  // in lockstep avoids it.
+  // Container-query responsive grid (lib/form-grid.ts, shared with the library
+  // renderer): the track count follows the SECTION's width, `columns` is a maximum.
   const renderFields = section.fields
-  const columns = section.columns ?? 2
-  const gridClass =
-    columns === 1
-      ? 'grid-cols-1'
-      : columns === 3
-        ? 'grid-cols-1 @[480px]:grid-cols-2 @[880px]:grid-cols-3'
-        : columns === 4
-          ? 'grid-cols-1 @[480px]:grid-cols-2 @[1140px]:grid-cols-4'
-          : 'grid-cols-1 @[480px]:grid-cols-2'
+  const gridClass = formGridClassWithGap(section.columns)
 
   // A section whose entire content is a SINGLE `type:'widget'` field is
   // a full-bleed widget mount (PTZ / Motion Zones / Detection Zones /
@@ -325,7 +327,6 @@ function SectionCard({
   return (
     <div
       className="@container rounded-lg border border-border bg-surface p-3"
-      style={{ containerType: 'inline-size' }}
       data-settings-section={section.id}
     >
       {!hideHeader &&
@@ -343,7 +344,9 @@ function SectionCard({
                 </h3>
               )}
               {section.description && (
-                <p className="text-[10px] text-foreground-subtle mt-0.5">
+                <p
+                  className={`text-[10px] text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
+                >
                   {resolveLabel(section.description, translationFn)}
                 </p>
               )}
@@ -359,7 +362,9 @@ function SectionCard({
                 </h3>
               )}
               {section.description && (
-                <p className="text-[10px] text-foreground-subtle mt-0.5">
+                <p
+                  className={`text-[10px] text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
+                >
                   {resolveLabel(section.description, translationFn)}
                 </p>
               )}
@@ -385,23 +390,25 @@ function SectionCard({
           />
         ) : (
           <>
-            <div className={`grid ${gridClass} gap-x-3 gap-y-2.5`}>
-              {renderFields.map((field) => (
-                <FieldNode
-                  key={field.key}
-                  field={field}
-                  values={values}
-                  onChange={onChange}
-                  onChangeMany={onChangeMany}
-                  disabled={disabled}
-                  translationFn={translationFn}
-                  onTestField={onTestField}
-                  externalProbe={probeResults?.[field.key]}
-                  allFields={section.fields}
-                  onAction={onAction}
-                />
-              ))}
-            </div>
+            <FormColumnsContext.Provider value={section.columns}>
+              <div className={gridClass}>
+                {renderFields.map((field) => (
+                  <FieldNode
+                    key={field.key}
+                    field={field}
+                    values={values}
+                    onChange={onChange}
+                    onChangeMany={onChangeMany}
+                    disabled={disabled}
+                    translationFn={translationFn}
+                    onTestField={onTestField}
+                    externalProbe={probeResults?.[field.key]}
+                    allFields={section.fields}
+                    onAction={onAction}
+                  />
+                ))}
+              </div>
+            </FormColumnsContext.Provider>
           </>
         ))}
     </div>
@@ -439,7 +446,7 @@ export function FormBuilder({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={FORM_SECTIONS_GAP}>
       {schema.sections.map((section, index) => (
         <SectionCard
           // Compose `id + index` so the key stays stable across renders

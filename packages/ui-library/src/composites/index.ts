@@ -584,8 +584,8 @@ export { ResponseLog } from './response-log'
 export type { ScopeAccess } from './scope-picker'
 // Scope picker (auth) — used by Users / ApiKeys admin pages.
 export { ScopePicker, validateScopes } from './scope-picker'
-export type { SettingRowElements, SettingRowProps } from './setting-row'
-export { SettingRow } from './setting-row'
+export type { SettingRowElements, SettingRowProps, SettingRowsProps } from './setting-row'
+export { SettingRow, SettingRows } from './setting-row'
 // The `device-table/` skeleton (DeviceTable / TableStatusDot / IconAction) was
 // retired in Phase 5: its responsive table is superseded by the unified
 // `device-list` table, and `IconAction` was absorbed into

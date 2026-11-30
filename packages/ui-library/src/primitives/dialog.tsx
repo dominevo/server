@@ -113,6 +113,8 @@ const contentVariants = cva(
         sm: 'max-w-sm',
         md: 'max-w-md',
         lg: 'max-w-lg',
+        /** Form dialogs (ItemFormDialog): wide enough for a two-column form grid (672px). */
+        form: 'max-w-2xl',
         /** Wide editors (scripts, long forms). */
         xl: 'max-w-4xl',
         /** Full page: the dialog fills the viewport (picker modals over a long list). */
@@ -183,6 +185,11 @@ const contentVariants = cva(
       },
       {
         placement: 'sheet-on-mobile',
+        width: 'form',
+        class: 'md:w-[calc(100vw-2rem)] md:max-w-2xl',
+      },
+      {
+        placement: 'sheet-on-mobile',
         width: 'xl',
         class: 'md:w-[calc(100vw-2rem)] md:max-w-4xl',
       },
@@ -246,7 +253,7 @@ const contentVariants = cva(
 )
 
 export interface DialogContentProps extends DialogHTMLAttributes<HTMLDialogElement> {
-  width?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
+  width?: 'sm' | 'md' | 'lg' | 'form' | 'xl' | 'full'
   scroll?: 'content' | 'body'
   placement?: 'center' | 'sheet-on-mobile'
 }

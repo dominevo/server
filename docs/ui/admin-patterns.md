@@ -224,6 +224,31 @@ pending changes and sticks to the scroll parent.
 Operator rule, 2026-11-23 (the Customize trigger tables committed every edit
 on blur). Enforcement and the sweep: board #675.
 
+## A form uses the width it is given: `columns` is a maximum
+
+One module, `packages/ui-library/src/lib/form-grid.ts`, decides the grid for BOTH schema renderers
+(ui-library `ConfigFormBuilder`, admin-ui `FormBuilder`) and every span site. The grid follows the
+width of its own container, never the viewport:
+
+| Container width | `columns` unset | `2` | `3` | `4` | `1` |
+| --- | --- | --- | --- | --- | --- |
+| under 480px | 1 | 1 | 1 | 1 | 1 |
+| 480 to 879px | 2 | 2 | 2 | 2 | 1 |
+| 880 to 1319px | 3 | 2 | 3 | 2 | 1 |
+| 1320px and up | 4 | 2 | 3 | 4 (from 1140) | 1 |
+
+- **Omit `columns` unless the fields are pairs** (host/port, min/max). Pin `1` only where order
+  matters; a one-column grid is capped at `max-w-3xl`.
+- Full-row kinds without a `span`: `textarea`, `tags`, `multiselect` (and its device / node /
+  target variants), `time-window`, `widget`, `group`, `sub-tabs`. An explicit `span` wins; `span: 4`
+  is the whole row. A span is clamped to the tracks the grid really has.
+- Helper text is capped at `max-w-prose`.
+- `ItemFormDialog` defaults to `DialogContent width="form"` (672px), so a form dialog gets a stable
+  two-column container; `lg` stays 512px.
+- Rows of a hand-written settings card go in `SettingRows` (two label/value columns from an 880px
+  container). Keep a dependent chain (source, sensor, thresholds) as a plain stack.
+- Never write `grid-cols-2` beside form controls: call `formGridClass` / `formGridClassWithGap`.
+
 ## An addon page ships no CSS: its classes come from the host build ([D747](../decisions/adr-0747-every-addon-page-package-is-scanned-by-the-admin-ui-tailwind-build.md))
 
 `AddonPageLoader` loads an addon page's remote JavaScript and nothing else.

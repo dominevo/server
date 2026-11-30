@@ -418,7 +418,6 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
             titleKey: 'server:globalSettings.s_jobs.title',
             description: 'How long finished background jobs stay in the list.',
             descriptionKey: 'server:globalSettings.s_jobs.description',
-            columns: 1,
             fields: [
               this.field({
                 type: 'number',
@@ -459,7 +458,6 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
           titleKey: 'server:globalSettings.s_alerts.title',
           description: 'Configure alert storage and retention.',
           descriptionKey: 'server:globalSettings.s_alerts.description',
-          columns: 1,
           fields: [
             this.field({
               type: 'number',

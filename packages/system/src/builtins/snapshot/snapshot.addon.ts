@@ -1102,7 +1102,6 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
           description:
             'Stale fallback when live capture fails. Per-device freshness is configured under Device → Snapshot → Max cache age.',
           descriptionKey: 'server:globalSettings.s_snapshot-cache.description',
-          columns: 1,
           fields: [
             this.field({
               type: 'number',

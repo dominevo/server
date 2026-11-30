@@ -4,7 +4,7 @@
  * paired nothing yet) and `unavailable` means the keychain could not answer —
  * the reason is shown, never an empty card.
  */
-import { Badge, SettingRow, trpc } from '@dominevo/ui-library'
+import { Badge, SettingRow, SettingRows, trpc } from '@dominevo/ui-library'
 import { ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -36,46 +36,53 @@ export function DeviceCaCard(): ReactNode {
         onRetry={() => void query.refetch()}
       >
         {ca !== undefined && (
-          <div className="space-y-1" data-testid="device-ca-status">
-            <SettingRow label={t('certificates.deviceCaCard.state', 'State')}>
+          <div data-testid="device-ca-status">
+            <SettingRows>
+              <SettingRow label={t('certificates.deviceCaCard.state', 'State')}>
+                {ca.state === 'ready' && (
+                  <Badge variant="success">{t('certificates.deviceCaCard.ready', 'Ready')}</Badge>
+                )}
+                {ca.state === 'absent' && (
+                  <Badge variant="default">
+                    {t('certificates.deviceCaCard.notCreatedYet', 'Not created yet')}
+                  </Badge>
+                )}
+                {ca.state === 'unavailable' && (
+                  <Badge variant="danger">
+                    {t('certificates.deviceCaCard.unavailable', 'Unavailable')}
+                  </Badge>
+                )}
+              </SettingRow>
               {ca.state === 'ready' && (
-                <Badge variant="success">{t('certificates.deviceCaCard.ready', 'Ready')}</Badge>
-              )}
-              {ca.state === 'absent' && (
-                <Badge variant="default">
-                  {t('certificates.deviceCaCard.notCreatedYet', 'Not created yet')}
-                </Badge>
+                <>
+                  <SettingRow
+                    label={t('certificates.deviceCaCard.subject', 'Subject')}
+                    className="@[880px]:col-span-2"
+                    valueClassName="font-mono"
+                  >
+                    {ca.subject}
+                  </SettingRow>
+                  <SettingRow
+                    label={t(
+                      'certificates.deviceCaCard.fingerprintSha256',
+                      'Fingerprint (SHA-256)',
+                    )}
+                    className="@[880px]:col-span-2"
+                    valueClassName="font-mono"
+                  >
+                    {ca.fingerprintSha256}
+                  </SettingRow>
+                  <SettingRow label={t('certificates.deviceCaCard.validUntil', 'Valid until')}>
+                    {ca.validTo}
+                  </SettingRow>
+                </>
               )}
               {ca.state === 'unavailable' && (
-                <Badge variant="danger">
-                  {t('certificates.deviceCaCard.unavailable', 'Unavailable')}
-                </Badge>
+                <SettingRow label={t('certificates.deviceCaCard.reason', 'Reason')}>
+                  <span className="text-danger">{ca.reason}</span>
+                </SettingRow>
               )}
-            </SettingRow>
-            {ca.state === 'ready' && (
-              <>
-                <SettingRow
-                  label={t('certificates.deviceCaCard.subject', 'Subject')}
-                  valueClassName="font-mono"
-                >
-                  {ca.subject}
-                </SettingRow>
-                <SettingRow
-                  label={t('certificates.deviceCaCard.fingerprintSha256', 'Fingerprint (SHA-256)')}
-                  valueClassName="font-mono"
-                >
-                  {ca.fingerprintSha256}
-                </SettingRow>
-                <SettingRow label={t('certificates.deviceCaCard.validUntil', 'Valid until')}>
-                  {ca.validTo}
-                </SettingRow>
-              </>
-            )}
-            {ca.state === 'unavailable' && (
-              <SettingRow label={t('certificates.deviceCaCard.reason', 'Reason')}>
-                <span className="text-danger">{ca.reason}</span>
-              </SettingRow>
-            )}
+            </SettingRows>
           </div>
         )}
       </QueryBody>
