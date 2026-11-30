@@ -2,7 +2,7 @@
 description: When to use deploy --closure (dev) vs Publish Packages + applyServerUpdate (release) — align Cursor with Claude's ship cycle
 alwaysApply: true
 ---
-<!-- Cursor project rule — keep in sync with dominevo-server-change §3 and camstack-homelab-ops. -->
+<!-- Cursor project rule — keep in sync with dominevo-server-change §3 and dominevo-homelab-ops. -->
 
 # Ship channel — `deploy --closure` vs publish
 
@@ -80,5 +80,5 @@ admin-ui + hard reload.
 ## This cluster (operator overlay)
 
 Details (hosts, tokens, Path B fan-out): personal skill
-`camstack-homelab-ops`. Standing order: deploy after runtime work without
+`dominevo-homelab-ops`. Standing order: deploy after runtime work without
 asking; `.50` before prod for migrations; report what shipped.

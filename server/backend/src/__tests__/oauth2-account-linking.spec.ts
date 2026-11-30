@@ -1741,7 +1741,7 @@ describe('Alexa and Home Assistant declare through identical primitives', () => 
 // asks the REAL matcher whether the shipped descriptor permits each.
 describe('Home Assistant descriptor covers every path the component calls', () => {
   // Extracted from the published component source
-  // (dominevo/homeassistant-component, custom_components/camstack/*.py).
+  // (dominevo/homeassistant-component, custom_components/dominevo/*.py).
   // `auth.*` is unauthenticated, `dominevo.push` is the component's own
   // inbound view — neither traverses a hub scope check.
   const COMPONENT_TRPC_PATHS: readonly string[] = [

@@ -23,7 +23,7 @@ Do not open a whole architecture page.
 - You do not change code and you do not run `npm run verify:push`.
 
 - Follow the preloaded `dominevo-diagnose` skill. For this operator's hosts,
-  tokens and SSH aliases load the `camstack-homelab-ops` skill; for track and
+  tokens and SSH aliases load the `dominevo-homelab-ops` skill; for track and
   media complaints, `audit-debug-tracks`.
 - Queries are narrow and filtered: one camera (`deviceId`), one time window,
   one addon; `grep`/`jq` before output reaches you. Never a whole log, never

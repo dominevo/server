@@ -51,7 +51,7 @@ node scripts/hub/hub.mjs POST addons.custom \
 
 `debug.analyze` reads index rows only — no blobs, no decode — so the whole
 marked set goes in one call. Its finding codes are the same vocabulary as the
-`camstack-track-audit` runbook (`ZERO_MEDIA`/`MEDIA_EVICTED_OR_NEVER`,
+`dominevo-track-audit` runbook (`ZERO_MEDIA`/`MEDIA_EVICTED_OR_NEVER`,
 `MISSING_KEYFRAME`, `MISSING_FIRSTFRAME`, `MISSING_LASTFRAME`,
 `MISSING_THUMBNAIL`, `MISSING_BEST_CROP`, `LASTFRAME_STALE`,
 `MEDIA_STOPPED_EARLY`, `NO_PERIODIC_SNAPSHOTS`, `SHORT_TRACK`, `ZERO_EVENTS`,
