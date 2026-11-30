@@ -17888,7 +17888,7 @@
           {
             "icon": "bell-ring",
             "id": "event",
-            "text": { "en": "1 ring", "it": "1 squilli" },
+            "text": { "en": "1 ring", "it": "1 squillo" },
             "tone": "muted"
           }
         ],
@@ -17925,7 +17925,7 @@
         "stateAssumed": false,
         "statusLine": [
           { "en": "Offline", "it": "Non raggiungibile" },
-          { "en": "1 ring", "it": "1 squilli" }
+          { "en": "1 ring", "it": "1 squillo" }
         ],
         "timedRun": null,
         "trailing": null,

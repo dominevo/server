@@ -42,6 +42,14 @@ function isTypesPackageDir(dir: string): boolean {
  * `src/`, `dist/` and `dist/esm/`), or `null` when the package is not on disk.
  */
 export function frameworkCatalogDir(): string | null {
+  if (resolvedDir === undefined) resolvedDir = findCatalogDir()
+  return resolvedDir
+}
+
+/** Resolved once: the walk reads files, and a hot path asks for the directory per text. */
+let resolvedDir: string | null | undefined
+
+function findCatalogDir(): string | null {
   let dir = path.dirname(fileURLToPath(import.meta.url))
   for (;;) {
     if (isTypesPackageDir(dir)) return path.join(dir, 'i18n')
@@ -80,7 +88,28 @@ export function loadFrameworkCatalog(
   return { texts: kept, dropped }
 }
 
-const lookups = new Map<string, CatalogLookup>()
+interface CachedLookup {
+  readonly lookup: CatalogLookup
+  readonly dropped: readonly DroppedTranslation[]
+}
+
+const lookups = new Map<string, CachedLookup>()
+
+function cachedLookup(lang: CatalogLang, dir: string | null): CachedLookup {
+  const cacheKey = `${dir ?? ''}\u0000${lang}`
+  const cached = lookups.get(cacheKey)
+  if (cached !== undefined) return cached
+  const byNamespace = new Map<string, CatalogFile>()
+  const dropped: DroppedTranslation[] = []
+  for (const ns of FRAMEWORK_CATALOG_NAMESPACES) {
+    const loaded = loadFrameworkCatalog(ns, lang, dir)
+    byNamespace.set(ns, loaded.texts)
+    dropped.push(...loaded.dropped)
+  }
+  const built: CachedLookup = { lookup: (ns, key) => byNamespace.get(ns)?.[key], dropped }
+  lookups.set(cacheKey, built)
+  return built
+}
 
 /**
  * A lookup over `caps` and `vocab` for one language, cached per directory and
@@ -90,14 +119,17 @@ export function frameworkCatalogLookup(
   lang: CatalogLang,
   dir: string | null = frameworkCatalogDir(),
 ): CatalogLookup {
-  const cacheKey = `${dir ?? ''}\u0000${lang}`
-  const cached = lookups.get(cacheKey)
-  if (cached !== undefined) return cached
-  const byNamespace = new Map<string, CatalogFile>()
-  for (const ns of FRAMEWORK_CATALOG_NAMESPACES) {
-    byNamespace.set(ns, loadFrameworkCatalog(ns, lang, dir).texts)
-  }
-  const lookup: CatalogLookup = (ns, key) => byNamespace.get(ns)?.[key]
-  lookups.set(cacheKey, lookup)
-  return lookup
+  return cachedLookup(lang, dir).lookup
+}
+
+/**
+ * The translations {@link frameworkCatalogLookup} refuses for a language because
+ * their recorded English is not the English now (they read as English). The
+ * process that owns a logger reports them; this package has none.
+ */
+export function frameworkCatalogDropped(
+  lang: CatalogLang,
+  dir: string | null = frameworkCatalogDir(),
+): readonly DroppedTranslation[] {
+  return cachedLookup(lang, dir).dropped
 }

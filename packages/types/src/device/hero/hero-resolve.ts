@@ -34,19 +34,30 @@ function isPhrase(v: unknown): v is Phrase {
   )
 }
 
-/** One phrase in every locale. */
-export function resolveHeroText(p: Phrase, lookups: HeroLookups): HeroText {
+/** The lookup of every locale, asked for once per resolve and threaded down. */
+type LocaleLookups = ReadonlyArray<readonly [Locale, CatalogLookup]>
+
+function lookupsOf(lookups: HeroLookups): LocaleLookups {
+  return SUPPORTED_LOCALES.map((locale) => [locale, lookups(locale)] as const)
+}
+
+function textIn(p: Phrase, perLocale: LocaleLookups): HeroText {
   return HeroTextSchema.parse(
-    Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, phraseText(p, lookups(locale))])),
+    Object.fromEntries(perLocale.map(([locale, lookup]) => [locale, phraseText(p, lookup)])),
   )
 }
 
-function resolveTree(v: unknown, lookups: HeroLookups): unknown {
-  if (isPhrase(v)) return resolveHeroText(v, lookups)
-  if (Array.isArray(v)) return v.map((item) => resolveTree(item, lookups))
+/** One phrase in every locale. */
+export function resolveHeroText(p: Phrase, lookups: HeroLookups): HeroText {
+  return textIn(p, lookupsOf(lookups))
+}
+
+function resolveTree(v: unknown, perLocale: LocaleLookups): unknown {
+  if (isPhrase(v)) return textIn(v, perLocale)
+  if (Array.isArray(v)) return v.map((item) => resolveTree(item, perLocale))
   if (isRecord(v)) {
     return Object.fromEntries(
-      Object.entries(v).map(([name, value]) => [name, resolveTree(value, lookups)]),
+      Object.entries(v).map(([name, value]) => [name, resolveTree(value, perLocale)]),
     )
   }
   return v
@@ -54,12 +65,12 @@ function resolveTree(v: unknown, lookups: HeroLookups): unknown {
 
 /** The wire model of a draft; the schema parse is the typed boundary. */
 export function resolveHeroModel(draft: Draft<HeroModel>, lookups: HeroLookups): HeroModel {
-  return HeroModelSchema.parse(resolveTree(draft, lookups))
+  return HeroModelSchema.parse(resolveTree(draft, lookupsOf(lookups)))
 }
 
 /** The wire row of a draft row. */
 export function resolveHeroRow(draft: Draft<HeroRowModel>, lookups: HeroLookups): HeroRowModel {
-  return HeroRowModelSchema.parse(resolveTree(draft, lookups))
+  return HeroRowModelSchema.parse(resolveTree(draft, lookupsOf(lookups)))
 }
 
 /** The wire reading of a draft measurement (a sensor tile, a spec's expectation). */
@@ -67,5 +78,5 @@ export function resolveHeroMeasurement(
   draft: Draft<HeroMeasurement>,
   lookups: HeroLookups,
 ): HeroMeasurement {
-  return HeroMeasurementSchema.parse(resolveTree(draft, lookups))
+  return HeroMeasurementSchema.parse(resolveTree(draft, lookupsOf(lookups)))
 }

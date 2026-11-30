@@ -101,18 +101,28 @@ export async function loadFrameworkCatalogs(
   await Promise.all(namespaces.map((ns) => loadNamespace(ns, language, refs)))
 }
 
+/** The newest switch asked for; a slower, older one must not announce its language after it. */
+let latestSwitch = 0
+
 /**
  * Switches the UI language: the catalogs of the new language are installed
  * first, then i18next announces it, so the render that follows already finds
- * every phrase translated. The only caller of `i18n.changeLanguage`.
+ * every phrase translated. The only caller of `i18n.changeLanguage`. Of two
+ * switches in flight only the newest announces its language.
  */
-export async function switchUiLanguage(lang: string): Promise<void> {
+export async function switchUiLanguage(
+  lang: string,
+  loaders: CatalogLoaders = CATALOG_LOADERS,
+): Promise<void> {
+  latestSwitch += 1
+  const mine = latestSwitch
   try {
-    await loadFrameworkCatalogs(lang)
+    await loadFrameworkCatalogs(lang, loaders)
   } catch (err: unknown) {
     // A failed load leaves the English text, which is what a phrase falls back to.
     reportCatalogProblem(`${lang} not loaded: ${String(err)}`)
   }
+  if (mine !== latestSwitch) return
   await i18n.changeLanguage(lang)
 }
 

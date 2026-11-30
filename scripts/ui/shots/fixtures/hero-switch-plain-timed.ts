@@ -3,7 +3,7 @@
  * `switch` with no role, on, with the timed-run binding every switch has (D1097). Load
  * with `hero-model` BEFORE `helpers` (`--fixtures hero-model,hero-switch-plain-timed,helpers`).
  */
-import { buildHeroModel } from '../../../../packages/types/src/device/hero/build-hero-model.ts'
+import { wireHeroModel } from './_hero-wire.ts'
 import helpersArea from './helpers'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
@@ -73,7 +73,7 @@ export default defineFixtures({
         : base('deviceManager.getBindings')(i),
     'heroLayout.getHeroModel': (i: { deviceId?: number; canActuate?: boolean }) =>
       ours(i.deviceId)
-        ? buildHeroModel({
+        ? wireHeroModel({
             device: {
               id: ID,
               type: DEVICE.type,

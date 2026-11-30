@@ -47,7 +47,12 @@ export function heroEnglishOf(fileName: string, source: string): HeroEnglish {
         const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1
         refused.push(`${fileName}:${line}`)
       } else {
-        english[`${KEY_PREFIX}${key}`] = en
+        const full = `${KEY_PREFIX}${key}`
+        const prev = english[full]
+        if (prev !== undefined && prev !== en) {
+          refused.push(`${fileName}: ${full} is written twice with different English`)
+        }
+        english[full] = en
       }
     }
     ts.forEachChild(node, visit)

@@ -15,9 +15,9 @@
  * grid), 1541 one with three (the pie). Every hero model and row is built with the shared
  * pure builder, so the fixture draws exactly what the hub would serve.
  */
-import { buildHeroModel } from '../../../../packages/types/src/device/hero/build-hero-model.ts'
-import { projectDeviceRow } from '../../../../packages/types/src/device/hero/hero-row.ts'
+import type { HeroModelInput } from '../../../../packages/types/src/device/hero/build-hero-model.ts'
 import type { HeroModel } from '../../../../packages/types/src/device/hero/hero-model.ts'
+import { wireHeroModel, wireHeroRow } from './_hero-wire.ts'
 import { defineFixtures } from './_define'
 import historyArea from './history'
 import { MINUTE, NOW } from './_time'
@@ -304,11 +304,11 @@ function deviceOf(id: number, spec: Spec): Record<string, unknown> {
   }
 }
 
-function modelOf(id: number, canActuate: boolean): HeroModel | null {
+function inputOf(id: number, canActuate: boolean): HeroModelInput | null {
   const spec = SPECS[id]
   // A container has no model of its own: it draws as its primary child.
   if (spec === undefined || spec.type === 'container') return null
-  return buildHeroModel({
+  return {
     device: {
       id,
       type: spec.type,
@@ -323,7 +323,12 @@ function modelOf(id: number, canActuate: boolean): HeroModel | null {
     now: NOW,
     remoteCommands: null,
     access: { canActuate },
-  })
+  }
+}
+
+function wireModelOf(id: number, canActuate: boolean): HeroModel | null {
+  const input = inputOf(id, canActuate)
+  return input === null ? null : wireHeroModel(input)
 }
 
 const history = historyArea.handlers
@@ -382,11 +387,11 @@ export default defineFixtures({
     'deviceState.getCapSlice': (i: { deviceId?: number; capName?: string }) =>
       specOf(i.deviceId)?.slices[i.capName ?? ''] ?? {},
     'heroLayout.getHeroModel': (i: { deviceId?: number; canActuate?: boolean }) =>
-      modelOf(i.deviceId ?? 0, i.canActuate !== false),
+      wireModelOf(i.deviceId ?? 0, i.canActuate !== false),
     'heroLayout.getRowModels': (i: { deviceIds?: readonly number[]; canActuate?: boolean }) =>
       (i.deviceIds ?? []).map((id) => {
-        const model = modelOf(id, i.canActuate !== false)
-        return model === null ? null : projectDeviceRow(model)
+        const input = inputOf(id, i.canActuate !== false)
+        return input === null ? null : wireHeroRow(input)
       }),
     'deviceHistory.listSeries': viaHistory('deviceHistory.listSeries'),
     'deviceHistory.query': viaHistory('deviceHistory.query'),

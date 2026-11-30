@@ -789,7 +789,7 @@
   "hero.sensors.controlLabel": "Valore",
   "hero.sensors.detected.no": "Libero",
   "hero.sensors.detected.yes": "Rilevato",
-  "hero.sensors.doorbell.rings.one": "{count} squilli",
+  "hero.sensors.doorbell.rings.one": "{count} squillo",
   "hero.sensors.doorbell.rings.other": "{count} squilli",
   "hero.sensors.doorbell.title.ago": "Nessun squillo",
   "hero.sensors.doorbell.title.else": "Ultimo squillo {ago}",

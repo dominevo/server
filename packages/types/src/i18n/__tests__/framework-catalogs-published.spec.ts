@@ -60,9 +60,10 @@ describe('@dominevo/types publishes the framework catalogs', () => {
 
   // The package is also built as CommonJS (`dist/node.js`): its `import.meta.url` is rewritten
   // by the bundler, and a miss would make every Node reader serve English without a sound.
-  // Only checkable once the package is built, so it does not run on a bare checkout.
+  // Only checkable once the package is built, so it is skipped on a bare local checkout; in CI a
+  // missing build FAILS the spec (the run builds before it tests), it never skips silently.
   const builtNode = path.join(PACKAGE_DIR, 'dist', 'node.js')
-  it.skipIf(!fs.existsSync(builtNode))(
+  it.skipIf(!fs.existsSync(builtNode) && !process.env['CI'])(
     'reads Italian through the BUILT CommonJS entry (require, not source)',
     () => {
       // `require` answers `any`: typing the binding by the source entry is the contract check.

@@ -56,6 +56,7 @@ import {
   templateCapability,
   EventCategory,
   historyRetentionFromSettings,
+  SUPPORTED_LOCALES,
 } from '@dominevo/types'
 import {
   ADDON_MIGRATIONS,
@@ -87,7 +88,8 @@ import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
 import { RemoteComponentsService } from './remote-components-service.js'
 import { CapLinksService } from './cap-links.js'
 import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-removal.js'
-import { frameworkCatalogLookup } from '@dominevo/types/node'
+import { frameworkCatalogDropped, frameworkCatalogLookup } from '@dominevo/types/node'
+import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService } from './hero-layout-service.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
@@ -410,8 +412,14 @@ export class CoreBlocksAddon extends BaseAddon {
         throw new Error('core-blocks: no ctx.api on this node — hero-layout cannot reach devices')
       return api
     }
+    const heroLogger = this.ctx.logger.child('hero-layout')
+    reportDroppedTranslations(
+      heroLogger,
+      SUPPORTED_LOCALES.filter((lang) => lang !== 'en'),
+      (lang) => frameworkCatalogDropped(lang),
+    )
     return new HeroLayoutService({
-      logger: this.ctx.logger.child('hero-layout'),
+      logger: heroLogger,
       now: () => Date.now(),
       // The package's own catalog files, read in whichever process hosts core-blocks: no store to install.
       lookups: frameworkCatalogLookup,

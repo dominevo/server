@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearFrameworkStore, sourceHash, vocabTextFor, type Phrase } from '@dominevo/types'
 import i18n from '../index'
 import { loadFrameworkCatalogs, switchUiLanguage, type CatalogLoaders } from '../framework-catalogs'
@@ -80,6 +80,43 @@ describe('admin framework catalog loader', () => {
     expect(vocabTextFor('it').text({ key: 'caps:switch.noun', en: 'Switch' })).not.toBe('Switch')
   })
 
+  it('announces the language even when its catalogs fail to load, and says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const broken: CatalogLoaders = {
+        ...fakeFiles(),
+        '../../../types/i18n/caps/it.json': () => Promise.reject(new Error('offline')),
+      }
+      await switchUiLanguage('it', broken)
+      expect(i18n.language).toBe('it')
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('it not loaded'))
+      expect(vocabTextFor('it').text(FRESH)).toBe('Turn on')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('lets a slower, older switch finish without overriding the newer one', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow: CatalogLoaders = Object.fromEntries(
+      Object.entries(fakeFiles()).map(([file, load]) => [
+        file,
+        async () => {
+          await gate
+          return load()
+        },
+      ]),
+    )
+    const older = switchUiLanguage('it', slow)
+    await switchUiLanguage('fr', {})
+    release()
+    await older
+    expect(i18n.language).toBe('fr')
+  })
+
   it('is the only file of any package that imports the framework catalog JSON', () => {
     // A Module Federation remote that imported the JSON itself would bundle its own copy
     // and miss the host's language switch; it reads the types store instead.
@@ -96,5 +133,5 @@ describe('admin framework catalog loader', () => {
       )
       .map((file) => path.relative(PACKAGES_DIR, file))
     expect(importers).toEqual(['addon-admin-ui/src/i18n/framework-catalogs.ts'])
-  })
+  }, 60_000) // reads every package's sources
 })

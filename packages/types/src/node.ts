@@ -17,6 +17,7 @@ export { ensureFfmpeg } from './deps/ffmpeg-downloader.js'
 export type { LoadedFrameworkCatalog } from './i18n/framework-catalogs-node.js'
 export {
   frameworkCatalogDir,
+  frameworkCatalogDropped,
   frameworkCatalogLookup,
   loadFrameworkCatalog,
 } from './i18n/framework-catalogs-node.js'

@@ -7,7 +7,7 @@
  * 11xx = Tutti1 (climate, appliances, pets), 12xx = Tutti2 (robots, media, home),
  * 13xx = Tutti3 (sensors, switch, the rest).
  */
-import { buildHeroModel } from '../../../../packages/types/src/device/hero/build-hero-model.ts'
+import { wireHeroModel } from './_hero-wire.ts'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
 import { SPECS_TUTTI1 } from './_hero-mockups-1'
@@ -70,7 +70,7 @@ export default defineFixtures({
     'heroLayout.getHeroModel': (i: { deviceId?: number; canActuate?: boolean }) => {
       const spec = MOCKUP_SPECS[i.deviceId ?? 0]
       if (spec === undefined) return null
-      return buildHeroModel({
+      return wireHeroModel({
         device: {
           id: i.deviceId ?? 0,
           type: spec.type,

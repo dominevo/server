@@ -6,7 +6,7 @@
  * answers only `heroLayout.*`, so the device areas keep answering the rest.
  * 521 carries a cooling `climate-control` slice (setpoint, fan, mode).
  */
-import { buildHeroModel } from '../../../../packages/types/src/device/hero/build-hero-model.ts'
+import { wireHeroModel } from './_hero-wire.ts'
 import { DeviceFeature } from '../../../../packages/types/src/device/device-type.ts'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
@@ -165,7 +165,7 @@ export default defineFixtures({
     'heroLayout.getHeroModel': (i: { deviceId?: number; canActuate?: boolean }) => {
       const spec = SPECS[i.deviceId ?? 0]
       if (spec === undefined) return null
-      return buildHeroModel({
+      return wireHeroModel({
         device: {
           id: i.deviceId ?? 0,
           type: spec.type,

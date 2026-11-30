@@ -1,13 +1,19 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   frameworkCatalogDir,
+  frameworkCatalogDropped,
   frameworkCatalogLookup,
   loadFrameworkCatalog,
 } from '../framework-catalogs-node.js'
 import { sourceHash } from '../source-hash.js'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, readFileSync: vi.fn(actual.readFileSync) }
+})
 
 const dirs: string[] = []
 
@@ -69,5 +75,23 @@ describe('framework catalogs (Node loader)', () => {
     expect(lookup('caps', 'dim.label')).toBeUndefined()
     expect(lookup('server', 'switch.on')).toBeUndefined()
     expect(frameworkCatalogLookup('en', fixture())('caps', 'switch.on')).toBeUndefined()
+  })
+
+  it('names what a language refuses, for the process that owns a logger', () => {
+    const dir = fixture()
+    expect(frameworkCatalogDropped('it', dir)).toEqual([
+      { key: 'switch.off', reason: 'stale' },
+      { key: 'dim.label', reason: 'no-source' },
+    ])
+    expect(frameworkCatalogDropped('en', dir)).toEqual([])
+  })
+
+  it('resolves the catalog directory once: a hot path asking again reads no file', () => {
+    frameworkCatalogLookup('it')
+    const read = vi.mocked(fs.readFileSync)
+    read.mockClear()
+    frameworkCatalogDir()
+    frameworkCatalogLookup('it')
+    expect(read).not.toHaveBeenCalled()
   })
 })
