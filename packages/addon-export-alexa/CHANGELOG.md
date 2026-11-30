@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The account-linking page in the Alexa lambda uses the same look as the hub sign-in page.
+
 ## [0.1.3] - 2026-11-29
 
 ### Changed
