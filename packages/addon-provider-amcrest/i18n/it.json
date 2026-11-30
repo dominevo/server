@@ -48,5 +48,7 @@
   "extrasSections.s_auto-reboot.autoRebootDay.o_5.label": "Venerdì",
   "extrasSections.s_auto-reboot.autoRebootDay.o_6.label": "Sabato",
   "extrasSections.s_auto-reboot.autoRebootHour.label": "Ora (0-23)",
-  "extrasSections.s_auto-reboot.autoRebootMinute.label": "Minuto (0-59)"
+  "extrasSections.s_auto-reboot.autoRebootMinute.label": "Minuto (0-59)",
+  "manifest.provider-amcrest.name": "Amcrest",
+  "manifest.provider-amcrest.description": "Provider di telecamere Amcrest/Dahua via CGI: scopre gli stream RTSP, cattura le istantanee e configura PTZ, immagine e giorno/notte su HTTP digest"
 }

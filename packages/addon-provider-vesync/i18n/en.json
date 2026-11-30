@@ -35,5 +35,7 @@
   "connection.s_connection.countryCode.o_SE.label": "Sweden",
   "connection.s_connection.countryCode.o_CH.label": "Switzerland",
   "connection.s_connection.countryCode.o_GB.label": "United Kingdom",
-  "connection.s_connection.countryCode.o_US.label": "United States"
+  "connection.s_connection.countryCode.o_US.label": "United States",
+  "manifest.provider-vesync.name": "VeSync",
+  "manifest.provider-vesync.description": "Sign in to a VeSync cloud account and adopt its air purifiers as Fan devices (speed, preset, child-lock, display + air-quality / filter-life sensors) and its humidifiers as Humidifier devices (target humidity, mode, display + humidity / water-tank sensors)"
 }

@@ -107,5 +107,7 @@
   "schema.s_advanced.debugFlags.label": "Categorie di traccia",
   "schema.s_advanced.debugFlags.o_debugIsapi.label": "Corpi di richiesta e risposta ISAPI",
   "schema.s_advanced.debugFlags.o_traceAlarmStream.label": "Parser del flusso allarmi (per blocco)",
-  "schema.s_advanced.debugFlags.o_traceSnapshot.label": "Tempi e byte dello snapshot"
+  "schema.s_advanced.debugFlags.o_traceSnapshot.label": "Tempi e byte dello snapshot",
+  "manifest.provider-hikvision.name": "Hikvision",
+  "manifest.provider-hikvision.description": "Provider di telecamere/NVR Hikvision via ISAPI: scopre gli stream RTSP, cattura le istantanee, interpreta il flusso degli eventi di allarme"
 }

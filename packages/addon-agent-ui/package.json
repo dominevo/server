@@ -21,6 +21,7 @@
   "type": "module",
   "files": [
     "dist",
+    "i18n",
     "package.json",
     "assets",
     "README.md",

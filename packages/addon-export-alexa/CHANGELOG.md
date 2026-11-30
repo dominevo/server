@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Alexa export settings are available in Italian.
 - The Alexa connection description is available in Italian.
+- The addon name and description are translated; Italian included
 
 ## [0.1.4] - 2026-11-30
 

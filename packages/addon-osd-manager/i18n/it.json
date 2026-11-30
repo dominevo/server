@@ -2,5 +2,7 @@
   "osdManagerAddon.clusterSettings.s_osd-manager.title": "OSD Manager",
   "osdManagerAddon.clusterSettings.s_osd-manager.description": "Gestisce il testo che le telecamere scrivono nel proprio video. Gli abbinamenti degli slot si configurano per telecamera; questa pagina imposta solo ogni quanto le telecamere abbinate vengono ridisegnate. Uno slot viene scritto solo quando il suo testo cambia.",
   "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.label": "Intervallo di rendering di sicurezza (secondi)",
-  "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.description": "Ogni quanto ogni telecamera abbinata viene ridisegnata anche se nulla l'ha risvegliata. Uno slot si ridisegna da solo quando cambia un dispositivo che il suo testo legge, e con un orologio al minuto."
+  "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.description": "Ogni quanto ogni telecamera abbinata viene ridisegnata anche se nulla l'ha risvegliata. Uno slot si ridisegna da solo quando cambia un dispositivo che il suo testo legge, e con un orologio al minuto.",
+  "manifest.osd-manager.name": "Gestione OSD",
+  "manifest.osd-manager.description": "Gestisce il testo che una telecamera scrive nel proprio video. Ogni riquadro può essere legato allo stato di un dispositivo, all'ultima persona o targa riconosciuta, a un orologio o a un testo fisso. Non scrive nulla se il testo non è cambiato."
 }

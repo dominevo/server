@@ -4,5 +4,7 @@
   "connection.s_connection.__velux-discovered.label": "Gateway",
   "connection.s_connection.host.label": "Gateway host / IP",
   "connection.s_connection.host.description": "Filled when one gateway is found. Type the address if it is not.",
-  "connection.s_connection.password.label": "Password"
+  "connection.s_connection.password.label": "Password",
+  "manifest.provider-velux.name": "Velux",
+  "manifest.provider-velux.description": "Adopt a Velux KLF-200 gateway, its windows with rain sensor and its roller shutters, from an integration over the local network"
 }

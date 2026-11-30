@@ -35,5 +35,7 @@
   "connection.s_connection.countryCode.o_SE.label": "Svezia",
   "connection.s_connection.countryCode.o_CH.label": "Svizzera",
   "connection.s_connection.countryCode.o_GB.label": "Regno Unito",
-  "connection.s_connection.countryCode.o_US.label": "Stati Uniti"
+  "connection.s_connection.countryCode.o_US.label": "Stati Uniti",
+  "manifest.provider-vesync.name": "VeSync",
+  "manifest.provider-vesync.description": "Accede a un account cloud VeSync e adotta i suoi purificatori d'aria come dispositivi Ventilatore (velocità, preset, blocco bambini, display e sensori di qualità dell'aria / durata del filtro) e i suoi umidificatori come dispositivi Umidificatore (umidità obiettivo, modalità, display e sensori di umidità / serbatoio)"
 }

@@ -55,5 +55,13 @@
   "sftp.s_connection.hostKeyFingerprint.description": "Pin the server fingerprint (sha256:...) to mitigate MITM. Leave blank to accept any.",
   "sftp.s_storage.title": "Storage",
   "sftp.s_storage.basePath.label": "Remote Path",
-  "sftp.s_storage.basePath.description": "Absolute remote directory where files are written. Created if missing."
+  "sftp.s_storage.basePath.description": "Absolute remote directory where files are written. Created if missing.",
+  "manifest.sftp-storage.name": "SFTP Storage",
+  "manifest.sftp-storage.description": "SFTP / SSH-2 storage-provider for cap-mediated storage kinds (backups).",
+  "manifest.s3-storage.name": "S3 Storage",
+  "manifest.s3-storage.description": "AWS S3 + S3-compatible (Minio, R2, Backblaze) storage-provider.",
+  "manifest.webdav-storage.name": "WebDAV Storage",
+  "manifest.webdav-storage.description": "WebDAV / Nextcloud / OwnCloud storage-provider.",
+  "manifest.smb-storage.name": "SMB Storage",
+  "manifest.smb-storage.description": "SMB / CIFS storage-provider for a NAS share. Serves cap-mediated location kinds (backups); refused for recordings and event media by the storage access constraint."
 }

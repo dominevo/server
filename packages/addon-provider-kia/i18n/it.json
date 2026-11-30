@@ -10,5 +10,7 @@
   "connection.s_cloud.region.o_europe-cci.label": "Europa (CCI)",
   "connection.s_cloud.brand.o_kia.label": "Kia",
   "connection.s_cloud.brand.o_hyundai.label": "Hyundai",
-  "connection.s_cloud.brand.o_genesis.label": "Genesis"
+  "connection.s_cloud.brand.o_genesis.label": "Genesis",
+  "manifest.provider-kia.name": "Kia Connect",
+  "manifest.provider-kia.description": "Adotta un'auto connessa Kia (o Hyundai / Genesis): stato, posizione, distanza al tagliando, chiusura e climatizzazione tramite il cloud del costruttore"
 }

@@ -238,5 +238,7 @@
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Intervallo di aggiornamento (min)",
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "Su una telecamera a batteria autonoma il timer segna solo il catalogo come invecchiato; non sveglia mai la telecamera. 0 lo disattiva.",
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.label": "Sveglia questa telecamera per aggiornare",
-  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Lascia che il timer svegli una telecamera a batteria autonoma: una sveglia per intervallo, a spese della batteria. Nessun effetto sulle telecamere figlie dell'hub o alimentate dalla rete."
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Lascia che il timer svegli una telecamera a batteria autonoma: una sveglia per intervallo, a spese della batteria. Nessun effetto sulle telecamere figlie dell'hub o alimentate dalla rete.",
+  "manifest.provider-reolink.name": "Reolink",
+  "manifest.provider-reolink.description": "Connessione nativa con il protocollo Baichuan alle telecamere Reolink: push Annex-B diretto, senza intermediario RTSP"
 }

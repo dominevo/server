@@ -26,5 +26,7 @@
   "schema.s_map-style.mapShowSegmentNames.label": "Nomi delle stanze",
   "schema.s_map-style.mapColorObstaclesByType.label": "Colora gli ostacoli per tipo",
   "schema.s_map-style.mapShowFurniture.label": "Zone dei mobili",
-  "schema.s_map-style.mapShowCleanedArea.label": "Tinta dell'area pulita"
+  "schema.s_map-style.mapShowCleanedArea.label": "Tinta dell'area pulita",
+  "manifest.provider-dreame.name": "Dreame",
+  "manifest.provider-dreame.description": "Adotta robot aspirapolvere e tagliaerba Dreame tramite il cloud Dreamehome"
 }

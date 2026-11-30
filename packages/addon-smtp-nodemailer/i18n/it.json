@@ -24,5 +24,7 @@
   "mailboxSettings.s_mailbox.username.description": "Generato se lasciato vuoto.",
   "mailboxSettings.s_mailbox.password.label": "Password AUTH",
   "mailboxSettings.s_mailbox.password.description": "Generata se lasciata vuota.",
-  "mailboxSettings.s_mailbox.bindHost.label": "Indirizzo di ascolto"
+  "mailboxSettings.s_mailbox.bindHost.label": "Indirizzo di ascolto",
+  "manifest.smtp-nodemailer.name": "Email (SMTP)",
+  "manifest.smtp-nodemailer.description": "Relay SMTP in uscita basato su `nodemailer`, più il tipo di broker `smtp-inbound`: una casella a cui le telecamere possono inviare le email di allarme. Ogni relay è un'istanza di integrazione; `smtp-provider.sendEmail` e `verify` servono i consumatori (notifiche, avvisi), se si vuole legati a un solo relay."
 }

@@ -120,5 +120,16 @@
   "faceEmbedding.config.minLandmarkFaceSize.label": "Dimensione minima del volto per l'embedding (px del fotogramma di rilevamento)",
   "faceEmbedding.config.minLandmarkFaceSize.description": "Rifiuta di calcolare l'embedding di un volto più piccolo di questo valore NEL FOTOGRAMMA DI RILEVAMENTO — non alla risoluzione nativa. I 5 punti di riferimento che allineano il ritaglio sono stimati alla scala di rilevamento, quindi sotto questa soglia il ritaglio allineato non è un volto in modo affidabile, e un ritaglio a risoluzione nativa non può rimediare. Misurato su 60 ritagli reali: a 24 px il 61% risulta allineato correttamente contro il 20% senza soglia, al costo di circa il 70% del volume. Abbassalo se stai perdendo troppi volti; 0 disattiva il filtro. Un ritaglio degenere è peggio di nessun ritaglio — ottiene un'alta somiglianza con chiunque e inquina la galleria.",
   "vehicleClassifier.config.enabledClasses.label": "Tipi di veicolo",
-  "vehicleClassifier.config.enabledClasses.description": "Quali tipi di veicolo conservare (vuoto = tutti). Il classificatore valuta comunque ogni tipo ma sul rilevamento vengono restituiti solo quelli selezionati. Quando la fonte è il modello principale, la stessa lista decide quali delle sue etichette diventano il tipo; un tipo disattivato resta \"veicolo\"."
+  "vehicleClassifier.config.enabledClasses.description": "Quali tipi di veicolo conservare (vuoto = tutti). Il classificatore valuta comunque ogni tipo ma sul rilevamento vengono restituiti solo quelli selezionati. Quando la fonte è il modello principale, la stessa lista decide quali delle sue etichette diventano il tipo; un tipo disattivato resta \"veicolo\".",
+  "manifest.pipeline-runner.name": "Esecutore pipeline",
+  "manifest.pipeline-runner.description": "Scheduler di rilevamento per nodo: gestisce code di fotogrammi, semaforo, svuotamento del movimento e invio all'inferenza per le telecamere assegnate dall'orchestratore",
+  "manifest.detection-pipeline.name": "Pipeline di rilevamento",
+  "manifest.detection-pipeline.description": "Pipeline di rilevamento unificata: rilevamento di oggetti, riconoscimento di volti e targhe, classificazione, segmentazione",
+  "manifest.motion-wasm.name": "Rilevamento movimento",
+  "manifest.motion-wasm.description": "Rilevamento del movimento accelerato in WASM, con sfocatura, dilatazione ed etichettatura dei componenti connessi",
+  "manifest.audio-analyzer.name": "Analisi audio",
+  "manifest.audio-analyzer.description": "Misura del livello audio (dB/RMS) con classificazione opzionale",
+  "manifest.stream-broker.name": "Broker degli stream",
+  "manifest.recorder.name": "Registratore",
+  "manifest.recorder.description": "Registrazione continua, locale e su filesystem delle telecamere: un segmentatore ffmpeg in passthrough per profilo, con indice in RAM e playlist HLS di variante e master"
 }

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Homematic CCU page: acknowledge all service messages at once, and reset a WatchDog alarm from the gateway faults.
 - Page text bypassing the translation call is now marked as non-translatable (units, flags, dev shells); no visible change
+- The addon name and description are translated; Italian included
 
 ## [0.1.2] - 2026-11-30
 

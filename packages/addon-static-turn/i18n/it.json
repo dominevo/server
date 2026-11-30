@@ -7,5 +7,6 @@
   "globalSettings.s_turn.username.label": "Nome utente",
   "globalSettings.s_turn.username.description": "Nome utente a credenziale di lungo termine di coturn.",
   "globalSettings.s_turn.credential.label": "Credenziale / password",
-  "globalSettings.s_turn.credential.description": "Password a credenziale di lungo termine di coturn."
+  "globalSettings.s_turn.credential.description": "Password a credenziale di lungo termine di coturn.",
+  "manifest.static-turn.name": "Server TURN"
 }

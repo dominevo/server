@@ -7,5 +7,7 @@
   "waste-source-instances.s_service.description": "Pick the country, then the service that publishes your collection calendar.",
   "edit.s_args.title": "Calendar service",
   "edit.s_args.description": "This source matches no service of the catalog; delete it and add it again.",
-  "waste-source-instances.s_service.countryId.label": "Country"
+  "waste-source-instances.s_service.countryId.label": "Country",
+  "manifest.waste-collections.name": "Waste Collection",
+  "manifest.waste-collections.description": "Fetches municipal waste collection schedules through the HACS waste_collection_schedule source catalog (full set) and exposes them as calendars."
 }

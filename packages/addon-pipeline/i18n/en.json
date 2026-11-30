@@ -120,5 +120,16 @@
   "faceEmbedding.config.minLandmarkFaceSize.label": "Min face size to embed (detection-frame px)",
   "faceEmbedding.config.minLandmarkFaceSize.description": "Refuse to embed a face smaller than this IN THE DETECTION FRAME — not at native resolution. The 5 landmarks that align the crop are regressed at detection scale, so below this floor the aligned crop is not reliably a face, and a native-resolution cutout cannot fix it. Measured on 60 live crops: at 24px, 61% come out correctly aligned versus 20% with no floor, at the cost of about 70% of the volume. Lower it if you are losing too many faces; 0 disables the gate. A degenerate crop is worse than no crop — it scores high similarity against everyone and poisons the gallery.",
   "vehicleClassifier.config.enabledClasses.label": "Vehicle types",
-  "vehicleClassifier.config.enabledClasses.description": "Which vehicle types to keep (empty = all). The classifier still scores every type but only the selected ones are returned on the detection. When the root model is the source, the same list decides which of its labels become the type; a switched-off type stays \"vehicle\"."
+  "vehicleClassifier.config.enabledClasses.description": "Which vehicle types to keep (empty = all). The classifier still scores every type but only the selected ones are returned on the detection. When the root model is the source, the same list decides which of its labels become the type; a switched-off type stays \"vehicle\".",
+  "manifest.pipeline-runner.name": "Pipeline Runner",
+  "manifest.pipeline-runner.description": "Per-node detection scheduler — manages frame queues, semaphore, motion drain, and inference dispatch for cameras assigned by the orchestrator",
+  "manifest.detection-pipeline.name": "Detection Pipeline",
+  "manifest.detection-pipeline.description": "Unified detection pipeline — object detection, face/plate recognition, classification, segmentation",
+  "manifest.motion-wasm.name": "Motion Detection",
+  "manifest.motion-wasm.description": "WASM-accelerated motion detection with blur, dilation, and connected component labeling",
+  "manifest.audio-analyzer.name": "Audio Analyzer",
+  "manifest.audio-analyzer.description": "Audio level metering (dB/RMS) with optional classification",
+  "manifest.stream-broker.name": "Stream Broker",
+  "manifest.recorder.name": "Recorder",
+  "manifest.recorder.description": "Continuous, local, filesystem-native camera recording — passthrough ffmpeg segmenter per profile with a RAM index and HLS variant/master playlists"
 }

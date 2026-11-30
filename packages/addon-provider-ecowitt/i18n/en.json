@@ -11,5 +11,7 @@
   "connection.s_local.pollIntervalMs.label": "Poll interval (ms)",
   "connection.s_listener.title": "Push listener settings",
   "connection.s_listener.listenPort.label": "Listen port",
-  "connection.s_listener.listenHost.label": "Bind host (optional)"
+  "connection.s_listener.listenHost.label": "Bind host (optional)",
+  "manifest.provider-ecowitt.name": "Ecowitt",
+  "manifest.provider-ecowitt.description": "Add an Ecowitt weather-station gateway as an integration (local poll or push) and adopt its Gateway device, group containers and sensors"
 }

@@ -3,5 +3,7 @@
   "connection.s_credentials.email.label": "Email",
   "connection.s_credentials.password.label": "Password",
   "connection.s_region.title": "Regione",
-  "connection.s_region.region.label": "Regione"
+  "connection.s_region.region.label": "Regione",
+  "manifest.provider-dreo.name": "Dreo",
+  "manifest.provider-dreo.description": "Adotta ventilatori, circolatori d'aria, purificatori, stufe e umidificatori Dreo tramite il cloud Dreo"
 }

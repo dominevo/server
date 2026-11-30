@@ -1,0 +1,4 @@
+{
+  "manifest.agent-ui.name": "Agent UI",
+  "manifest.agent-ui.description": "Lightweight status dashboard for agent nodes"
+}

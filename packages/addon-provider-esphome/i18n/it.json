@@ -9,5 +9,7 @@
   "creation.password.description": "Solo per una scheda precedente alla cifratura, con api: password:.",
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.title": "Trasmettitori a infrarossi / RF",
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.label": "Servizi dei trasmettitori",
-  "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description": "Servizi API di questa scheda che diventano trasmettitori. Lascia non impostato per il rilevamento automatico (ogni servizio il cui unico argomento è un int[]). Scrivi un nome, oppure nome:rf per un trasmettitore radio. Con l'elenco vuoto vengono rimossi tutti i trasmettitori."
+  "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description": "Servizi API di questa scheda che diventano trasmettitori. Lascia non impostato per il rilevamento automatico (ogni servizio il cui unico argomento è un int[]). Scrivi un nome, oppure nome:rf per un trasmettitore radio. Con l'elenco vuoto vengono rimossi tutti i trasmettitori.",
+  "manifest.provider-esphome.name": "ESPHome",
+  "manifest.provider-esphome.description": "Si collega alle schede ESPHome di un'integrazione tramite la loro API nativa e adotta ogni scheda con i suoi interruttori, luci, tapparelle, pulsanti, sensori, numeri e selettori"
 }

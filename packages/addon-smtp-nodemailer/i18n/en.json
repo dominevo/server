@@ -24,5 +24,7 @@
   "mailboxSettings.s_mailbox.username.description": "Minted when left empty.",
   "mailboxSettings.s_mailbox.password.label": "AUTH password",
   "mailboxSettings.s_mailbox.password.description": "Minted when left empty.",
-  "mailboxSettings.s_mailbox.bindHost.label": "Bind address"
+  "mailboxSettings.s_mailbox.bindHost.label": "Bind address",
+  "manifest.smtp-nodemailer.name": "Email (SMTP)",
+  "manifest.smtp-nodemailer.description": "Outbound SMTP relay backed by `nodemailer`, plus the `smtp-inbound` broker kind: a mailbox cameras can send alarm mail to. Every relay is an integration instance; `smtp-provider.sendEmail` + `verify` serve consumers (notifications, alerts), optionally pinned to one relay."
 }

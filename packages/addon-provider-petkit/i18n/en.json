@@ -7,5 +7,7 @@
   "connection.s_region.region.label": "Region",
   "connection.s_advanced.title": "Advanced",
   "connection.s_advanced.timezone.label": "Timezone (IANA)",
-  "connection.s_advanced.pollIntervalMs.label": "Poll cadence (ms, 0 = eager only)"
+  "connection.s_advanced.pollIntervalMs.label": "Poll cadence (ms, 0 = eager only)",
+  "manifest.provider-petkit.name": "PetKit",
+  "manifest.provider-petkit.description": "Adopt PetKit smart feeders via the PetKit cloud account"
 }

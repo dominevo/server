@@ -52,5 +52,8 @@
   "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.label": "Pre-auth key",
   "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.description": "tskey-auth-* token from the Tailscale admin console. Leave empty when using the browser-redirect flow.",
   "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.label": "Hostname",
-  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Hostname advertised in the tailnet. Empty = use the OS hostname."
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Hostname advertised in the tailnet. Empty = use the OS hostname.",
+  "manifest.tailscale-client.name": "Tailscale",
+  "manifest.tailscale-ingress.name": "Tailscale Funnel",
+  "manifest.tailscale-ingress.description": "Exposes the Dominevo hub on the tailnet (Serve) or the public internet (Funnel). Requires the Tailscale addon to be installed and joined first."
 }

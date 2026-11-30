@@ -7,5 +7,7 @@
   "connection.s_region.region.label": "Regione",
   "connection.s_advanced.title": "Avanzate",
   "connection.s_advanced.timezone.label": "Fuso orario (IANA)",
-  "connection.s_advanced.pollIntervalMs.label": "Frequenza di lettura (ms, 0 = solo su richiesta)"
+  "connection.s_advanced.pollIntervalMs.label": "Frequenza di lettura (ms, 0 = solo su richiesta)",
+  "manifest.provider-petkit.name": "PetKit",
+  "manifest.provider-petkit.description": "Adotta i distributori di cibo intelligenti PetKit tramite l'account cloud PetKit"
 }

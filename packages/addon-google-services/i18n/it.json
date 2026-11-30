@@ -16,5 +16,7 @@
   "googleFeatureSettings._setupSteps.label": "Configurazione",
   "instances.s_google-calendar-pick.title": "Calendario",
   "instances.s_google-calendar-pick.calendarId.label": "Calendario",
-  "instances.s_google-calendar-pick.calendarId.description": "I calendari di quell'account. Accedi con l'account per vederli."
+  "instances.s_google-calendar-pick.calendarId.description": "I calendari di quell'account. Accedi con l'account per vederli.",
+  "manifest.google-services.name": "Google",
+  "manifest.google-services.description": "Broker Google (account OAuth2): Calendar come origine calendari, invio Gmail come provider SMTP."
 }

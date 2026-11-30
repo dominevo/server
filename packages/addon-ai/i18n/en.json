@@ -61,5 +61,7 @@
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.label": "Chat retention (days)",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.description": "Drop persisted chats older than this. 0 keeps them forever.",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.label": "Max chats per user",
-  "aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.description": "Keep only the newest N conversations per user. 0 means no cap."
+  "aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.description": "Keep only the newest N conversations per user. 0 means no cap.",
+  "manifest.ai.name": "AI",
+  "manifest.ai.description": "LLM profiles (cloud, LAN, managed local models) + per-node managed llama.cpp runtimes"
 }

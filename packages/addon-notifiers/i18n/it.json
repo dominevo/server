@@ -125,5 +125,7 @@
   "config.s_whatsapp.acknowledgeToS.label": "Ho capito il rischio di blocco e accetto la violazione dei Termini di servizio di WhatsApp",
   "descriptor.sound.label": "Suono",
   "descriptor.threadId.label": "Topic (ID del thread)",
-  "zentikDescriptor.sound.label": "Suono"
+  "zentikDescriptor.sound.label": "Suono",
+  "manifest.notifiers.name": "Notifiche",
+  "manifest.notifiers.description": "Destinazioni di consegna delle notifiche push (ntfy, Pushover, Gotify, Telegram, Discord, webhook generico, Zentik). Una notifica canonica viene adattata alle funzioni dichiarate da ciascuna destinazione."
 }

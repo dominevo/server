@@ -6,5 +6,7 @@
   "connection.s_connection.https.label": "Use HTTPS",
   "connection.s_connection.allowSelfSigned.label": "Allow self-signed certificate",
   "connection.s_connection.apiKey.label": "API key",
-  "connection.s_connection.pollIntervalMs.label": "Poll interval (ms)"
+  "connection.s_connection.pollIntervalMs.label": "Poll interval (ms)",
+  "manifest.provider-unraid.name": "Unraid",
+  "manifest.provider-unraid.description": "Add an Unraid server as an integration over its local GraphQL API and adopt the server itself as a workload Host (with its WebGUI link, array, disks and notifications), and one workload device per Docker container and VM, each with its own state, controls and power switch"
 }

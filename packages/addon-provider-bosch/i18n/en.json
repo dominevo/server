@@ -53,5 +53,11 @@
   "connection.s_connection.__shc-register.label": "Client registration",
   "connection.s_connection.__shc-advanced.__shc-registered.label": "Client registration",
   "connection.s_connection.__shc-advanced.__shc-reregister.label": "Register again",
-  "homeConnect.s_gateway.applianceSecrets.label": "Appliance keys"
+  "homeConnect.s_gateway.applianceSecrets.label": "Appliance keys",
+  "manifest.bosch-shc.name": "Bosch Smart Home",
+  "manifest.bosch-shc.description": "Adopt Bosch Smart Home Controller (SHC) devices via account onboarding — scaffold",
+  "manifest.bosch-home-connect.name": "Bosch Home Connect",
+  "manifest.bosch-home-connect.description": "Adopt Bosch Home Connect appliances via account onboarding — scaffold",
+  "manifest.bosch-homecom.name": "Bosch HomeCom",
+  "manifest.bosch-homecom.description": "Adopt Bosch HomeCom climate and water-heating devices via account onboarding — scaffold"
 }

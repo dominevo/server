@@ -32,5 +32,7 @@
   "fullSettings.brokers.s_broker.titleCreating": "Broker MQTT",
   "fullSettings.brokers.s_broker.titleExternal": "Broker esterno",
   "fullSettings.brokers.s_broker.descriptionCreating": "Avvia un broker su questo hub, oppure collegati a uno in esecuzione fuori da Dominevo (mosquitto, EMQX, HiveMQ, bridge cloud, …). La password è conservata nel portachiavi.",
-  "fullSettings.brokers.s_broker.descriptionExternal": "Un broker in esecuzione fuori da Dominevo (mosquitto, EMQX, HiveMQ, bridge cloud, …). La password è conservata nel portachiavi."
+  "fullSettings.brokers.s_broker.descriptionExternal": "Un broker in esecuzione fuori da Dominevo (mosquitto, EMQX, HiveMQ, bridge cloud, …). La password è conservata nel portachiavi.",
+  "manifest.mqtt-broker.name": "Broker MQTT",
+  "manifest.mqtt-broker.description": "Elenco dei broker MQTT (esterni e, a scelta, un broker aedes incorporato). Espone i dati di connessione tramite la cap `mqtt-broker`: gli addon che ne hanno bisogno si collegano con i propri client `mqtt.js`."
 }

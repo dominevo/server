@@ -28,5 +28,9 @@
   "authWebauthnAddon.relyingParty.s_webauthn.origin.label": "Origin",
   "authWebauthnAddon.relyingParty.s_webauthn.origin.description": "Full origin scheme+host+port allowed for assertions. Empty = the hub address in Network.",
   "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.label": "Challenge TTL (seconds)",
-  "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.description": "How long an in-flight challenge stays valid. Default 300."
+  "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.description": "How long an in-flight challenge stays valid. Default 300.",
+  "manifest.auth-oidc.name": "OpenID Connect",
+  "manifest.auth-oidc.description": "Standards-compliant OIDC authentication. Configure issuer URL + client credentials to enable SSO via Google, Microsoft, Okta, Keycloak, etc. In-process on hub root — pure HTTP/JWT, no native deps.",
+  "manifest.auth-webauthn.name": "Passkey",
+  "manifest.auth-webauthn.description": "Phishing-resistant passwordless 2FA via the WebAuthn standard. Users enroll a passkey (Touch ID, Windows Hello, YubiKey, …) and authenticate with the browser's native prompt — no codes to type."
 }

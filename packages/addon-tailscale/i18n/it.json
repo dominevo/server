@@ -52,5 +52,8 @@
   "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.label": "Chiave di pre-autenticazione",
   "tailscaleClientAddon.tailnetForm.s_tailnet.authKey.description": "Token tskey-auth-* dalla console di amministrazione di Tailscale. Lascia vuoto se usi il flusso con reindirizzamento dal browser.",
   "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.label": "Nome host",
-  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Nome host annunciato nella tailnet. Vuoto = usa il nome host del sistema operativo."
+  "tailscaleClientAddon.tailnetForm.s_tailnet.hostname.description": "Nome host annunciato nella tailnet. Vuoto = usa il nome host del sistema operativo.",
+  "manifest.tailscale-client.name": "Tailscale",
+  "manifest.tailscale-ingress.name": "Tailscale Funnel",
+  "manifest.tailscale-ingress.description": "Espone l'hub Dominevo sulla tailnet (Serve) o su Internet (Funnel). Richiede che l'addon Tailscale sia già installato e collegato."
 }

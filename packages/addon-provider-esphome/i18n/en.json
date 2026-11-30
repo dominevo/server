@@ -9,5 +9,7 @@
   "creation.password.description": "Only for a board that predates encryption and has api: password:.",
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.title": "Infrared / RF transmitters",
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.label": "Transmitter services",
-  "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description": "API services of this board that become transmitters. Leave unset for automatic (every service whose only argument is an int[]). Write a name, or name:rf for a radio transmitter. Setting the list empty removes every transmitter."
+  "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description": "API services of this board that become transmitters. Leave unset for automatic (every service whose only argument is an int[]). Write a name, or name:rf for a radio transmitter. Setting the list empty removes every transmitter.",
+  "manifest.provider-esphome.name": "ESPHome",
+  "manifest.provider-esphome.description": "Connect to the ESPHome boards of an integration over their native API and adopt each board with its switches, lights, covers, buttons, sensors, numbers and selects"
 }

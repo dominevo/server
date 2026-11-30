@@ -5,5 +5,7 @@
   "connection.s_connection.host.description": "L'indirizzo dell'hub HomePilot o Start2Smart sulla tua rete.",
   "connection.s_connection.password.label": "Password (facoltativa)",
   "connection.s_connection.pollIntervalMs.label": "Intervallo di lettura (ms)",
-  "connection.s_connection.basePath.label": "Percorso base dell'API (facoltativo)"
+  "connection.s_connection.basePath.label": "Percorso base dell'API (facoltativo)",
+  "manifest.provider-rademacher.name": "Rademacher",
+  "manifest.provider-rademacher.description": "Adotta un hub Rademacher HomePilot / Start2Smart (come dispositivo Gateway) e le sue tapparelle, da un'integrazione sulla rete locale"
 }

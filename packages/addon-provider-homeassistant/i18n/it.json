@@ -33,5 +33,9 @@
   "targetForm.s_ha-export-target.mediaRole.o_internal.label": "Interno (indirizzo LAN)",
   "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Endpoint pubblico (raggiungibile dall'esterno)",
   "contribution.s_ha-export.descriptionTargets": "Ogni destinazione riceve solo i dispositivi attivati per essa.",
-  "contribution.s_ha-export.descriptionNone": "Nessuna destinazione di esportazione Home Assistant è attiva."
+  "contribution.s_ha-export.descriptionNone": "Nessuna destinazione di esportazione Home Assistant è attiva.",
+  "manifest.provider-homeassistant.name": "Home Assistant",
+  "manifest.provider-homeassistant.description": "Adotta in Dominevo i dispositivi di Home Assistant tramite WebSocket",
+  "manifest.homeassistant-export.name": "Esportazione Home Assistant",
+  "manifest.homeassistant-export.description": "Invia le entità di Dominevo al componente personalizzato Dominevo per Home Assistant via HTTP. Sceglie quali dispositivi arrivano a quale istanza di Home Assistant; Home Assistant non interroga mai l'hub per leggere un valore."
 }

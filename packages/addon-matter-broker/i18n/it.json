@@ -4,5 +4,7 @@
   "connection.s_matter-fabric.threadDataset.label": "Dataset operativo Thread (esadecimale, facoltativo)",
   "connection.s_matter-fabric.wifiSsid.label": "SSID Wi-Fi (facoltativo)",
   "connection.s_matter-fabric.wifiPassword.label": "Password Wi-Fi (facoltativa)",
-  "connection.s_matter-fabric.reconcileIntervalMs.label": "Intervallo di riconciliazione dei nodi (ms)"
+  "connection.s_matter-fabric.reconcileIntervalMs.label": "Intervallo di riconciliazione dei nodi (ms)",
+  "manifest.matter-broker.name": "Matter",
+  "manifest.matter-broker.description": "Gestisce una fabric Matter e porta in Dominevo i nodi Matter già abbinati (abbinamento con QR / codice; gli endpoint diventano cap di dispositivo tipizzate)"
 }

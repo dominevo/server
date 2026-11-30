@@ -103,5 +103,7 @@
   "globalSettingsSections.s_native-lease.nativeLeaseActivityMs.label": "Demand window",
   "globalSettingsSections.s_native-lease.nativeLeaseActivityMs.description": "Keep full-resolution pixels only within this long of the last crop request, so a camera nobody crops costs nothing; the first crop after a quiet spell falls back once. 0 = always keep (heavy on small hosts).",
   "globalSettingsSections.s_native-lease.nativeLeaseAdmission.label": "What to retain",
-  "globalSettingsSections.s_native-lease.nativeLeaseAdmission.description": "Which frames get a full-resolution copy. 'Only frames sent to inference' keeps the frames a crop can actually ask for (about 80% less RAM); 'Every delivered frame' keeps all of them."
+  "globalSettingsSections.s_native-lease.nativeLeaseAdmission.description": "Which frames get a full-resolution copy. 'Only frames sent to inference' keeps the frames a crop can actually ask for (about 80% less RAM); 'Every delivered frame' keeps all of them.",
+  "manifest.pipeline-orchestrator.name": "Pipeline Orchestrator",
+  "manifest.pipeline-orchestrator.description": "Hub-side camera-to-agent load balancer with L1 manual affinity, L2 capacity, and L3 hardware-aware dispatch"
 }

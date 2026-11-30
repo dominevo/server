@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The OIDC connection form and the passkey relying-party settings now show in the operator's language, with an Italian catalog.
+- The addon name and description are translated; Italian included
 
 ## [0.1.3] - 2026-11-30
 

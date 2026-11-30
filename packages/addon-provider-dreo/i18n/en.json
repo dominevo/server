@@ -3,5 +3,7 @@
   "connection.s_credentials.email.label": "Email",
   "connection.s_credentials.password.label": "Password",
   "connection.s_region.title": "Region",
-  "connection.s_region.region.label": "Region"
+  "connection.s_region.region.label": "Region",
+  "manifest.provider-dreo.name": "Dreo",
+  "manifest.provider-dreo.description": "Adopt Dreo fans, air circulators, purifiers, heaters and humidifiers via the Dreo cloud"
 }

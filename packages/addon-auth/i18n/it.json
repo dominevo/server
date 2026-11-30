@@ -28,5 +28,9 @@
   "authWebauthnAddon.relyingParty.s_webauthn.origin.label": "Origine",
   "authWebauthnAddon.relyingParty.s_webauthn.origin.description": "Origine completa (schema+host+porta) ammessa per le asserzioni. Vuoto = l'indirizzo dell'hub in Rete.",
   "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.label": "TTL della challenge (secondi)",
-  "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.description": "Per quanto tempo una challenge in corso resta valida. Predefinito 300."
+  "authWebauthnAddon.relyingParty.s_webauthn.challengeTtlSec.description": "Per quanto tempo una challenge in corso resta valida. Predefinito 300.",
+  "manifest.auth-oidc.name": "OpenID Connect",
+  "manifest.auth-oidc.description": "Autenticazione OIDC conforme agli standard. Imposta l'URL dell'issuer e le credenziali del client per abilitare l'SSO con Google, Microsoft, Okta, Keycloak e altri. Gira nel processo dell'hub: solo HTTP/JWT, senza dipendenze native.",
+  "manifest.auth-webauthn.name": "Passkey",
+  "manifest.auth-webauthn.description": "Autenticazione a due fattori senza password e resistente al phishing, tramite lo standard WebAuthn. Gli utenti registrano una passkey (Touch ID, Windows Hello, YubiKey, …) e accedono con la richiesta nativa del browser, senza codici da digitare."
 }

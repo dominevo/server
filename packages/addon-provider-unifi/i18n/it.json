@@ -10,5 +10,7 @@
   "controller.s_signin.description": "Basta una delle due credenziali. La API key legge il controller; nome utente e password di un account LOCALE della console (non un account UI.com, senza accesso a due fattori) servono per accendere e spegnere le porte PoE. Con entrambe, la API key fa tutto il resto.",
   "controller.s_signin.apiKey.label": "API key",
   "controller.s_signin.username.label": "Nome utente",
-  "controller.s_signin.password.label": "Password"
+  "controller.s_signin.password.label": "Password",
+  "manifest.provider-unifi.name": "UniFi Network",
+  "manifest.provider-unifi.description": "Aggiunge un controller UniFi Network come integrazione (connessione e credenziali sono le sue impostazioni); adotta ogni console come Host del carico di lavoro (con riavvio e link di amministrazione), i dispositivi di rete (switch / AP / gateway) come host con PoE per porta, riavvio, LED e sensori di CPU/temperatura/client, e i client di rete come presenza. Le telecamere sono escluse."
 }

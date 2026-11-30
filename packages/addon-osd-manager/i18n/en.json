@@ -2,5 +2,7 @@
   "osdManagerAddon.clusterSettings.s_osd-manager.title": "OSD Manager",
   "osdManagerAddon.clusterSettings.s_osd-manager.description": "Drives the text cameras burn into their own video. Slot bindings are configured per camera; this page only sets how often bound cameras are re-rendered. A slot is written only when its text changes.",
   "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.label": "Safety-net render interval (seconds)",
-  "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.description": "How often every bound camera is re-rendered even when nothing woke it. A slot re-renders by itself when a device its text reads changes, and a clock on the minute."
+  "osdManagerAddon.clusterSettings.s_osd-manager.tickSeconds.description": "How often every bound camera is re-rendered even when nothing woke it. A slot re-renders by itself when a device its text reads changes, and a clock on the minute.",
+  "manifest.osd-manager.name": "OSD Manager",
+  "manifest.osd-manager.description": "Drives the text a camera burns into its own video. Each overlay slot can be bound to device state, the latest recognized person or plate, a clock, or a literal. Writes nothing when the rendered text has not changed."
 }

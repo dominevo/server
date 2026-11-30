@@ -38,5 +38,7 @@
   "settingsUI.s_stream.bitrate.o_sd.label": "SD",
   "settingsUI.s_stream.motionSource.label": "Sorgente del movimento",
   "settingsUI.s_stream.motionSource.o_cloud.label": "Eventi cloud",
-  "settingsUI.s_stream.motionSource.o_boa.label": "Di bordo (boa)"
+  "settingsUI.s_stream.motionSource.o_boa.label": "Di bordo (boa)",
+  "manifest.provider-wyze.name": "Wyze",
+  "manifest.provider-wyze.description": "Adotta le telecamere Wyze con il protocollo P2P/DTLS locale tramite il rilevamento sul cloud Wyze: H264/H265 e audio nello stream-broker, istantanea, movimento e audio bidirezionale"
 }

@@ -8,5 +8,7 @@
   "exportHapAddon.nodeSettings.s_export-hap-node.title": "Esportazione HomeKit",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.title": "Esportazione HomeKit",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.label": "Conserva le clip HomeKit per (giorni)",
-  "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.description": "Dominevo conserva una propria copia di ogni clip che invia a HomeKit Secure Video, perché HomeKit non ne restituisce mai nessuna. Questo è il valore predefinito per tutti; ogni telecamera può sovrascriverlo e ognuna può disattivare del tutto le copie. Le clip sono inoltre limitate a 200 per telecamera, 512 MB per telecamera e 4 GB in totale: vale il primo limite raggiunto, e il log indica quale."
+  "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.description": "Dominevo conserva una propria copia di ogni clip che invia a HomeKit Secure Video, perché HomeKit non ne restituisce mai nessuna. Questo è il valore predefinito per tutti; ogni telecamera può sovrascriverlo e ognuna può disattivare del tutto le copie. Le clip sono inoltre limitate a 200 per telecamera, 512 MB per telecamera e 4 GB in totale: vale il primo limite raggiunto, e il log indica quale.",
+  "manifest.export-hap.name": "Esportazione HomeKit",
+  "manifest.export-hap.description": "Pubblica i dispositivi Dominevo esposti in Casa di iOS tramite HomeKit (HAP): telecamere, campanelli, interruttori, luci, serrature e sensori, ciascuno come accessorio a sé con un unico codice di configurazione."
 }

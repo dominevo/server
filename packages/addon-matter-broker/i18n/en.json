@@ -4,5 +4,7 @@
   "connection.s_matter-fabric.threadDataset.label": "Thread operational dataset (hex, optional)",
   "connection.s_matter-fabric.wifiSsid.label": "Wi-Fi SSID (optional)",
   "connection.s_matter-fabric.wifiPassword.label": "Wi-Fi password (optional)",
-  "connection.s_matter-fabric.reconcileIntervalMs.label": "Node reconcile interval (ms)"
+  "connection.s_matter-fabric.reconcileIntervalMs.label": "Node reconcile interval (ms)",
+  "manifest.matter-broker.name": "Matter",
+  "manifest.matter-broker.description": "Own a Matter fabric and broker commissioned Matter nodes into Dominevo (commission via QR / pairing code; map endpoints to typed device caps)"
 }

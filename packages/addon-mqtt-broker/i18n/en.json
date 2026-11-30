@@ -32,5 +32,7 @@
   "fullSettings.brokers.s_broker.titleCreating": "MQTT broker",
   "fullSettings.brokers.s_broker.titleExternal": "External broker",
   "fullSettings.brokers.s_broker.descriptionCreating": "Run a broker on this hub, or connect to one running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain.",
-  "fullSettings.brokers.s_broker.descriptionExternal": "A broker running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain."
+  "fullSettings.brokers.s_broker.descriptionExternal": "A broker running outside Dominevo (mosquitto, EMQX, HiveMQ, cloud bridges, …). The password is kept in the keychain.",
+  "manifest.mqtt-broker.name": "MQTT Broker",
+  "manifest.mqtt-broker.description": "Registry of MQTT brokers (external + optionally an embedded aedes broker). Exposes connection details via the `mqtt-broker` cap — consumer addons connect with their own `mqtt.js` clients."
 }

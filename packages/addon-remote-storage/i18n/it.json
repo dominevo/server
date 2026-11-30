@@ -55,5 +55,13 @@
   "sftp.s_connection.hostKeyFingerprint.description": "Fissa l'impronta del server (sha256:...) per mitigare gli attacchi MITM. Lascia vuoto per accettare qualsiasi impronta.",
   "sftp.s_storage.title": "Archiviazione",
   "sftp.s_storage.basePath.label": "Percorso remoto",
-  "sftp.s_storage.basePath.description": "Cartella remota assoluta in cui vengono scritti i file. Creata se mancante."
+  "sftp.s_storage.basePath.description": "Cartella remota assoluta in cui vengono scritti i file. Creata se mancante.",
+  "manifest.sftp-storage.name": "Archiviazione SFTP",
+  "manifest.sftp-storage.description": "Provider di archiviazione SFTP / SSH-2 per i tipi di archiviazione gestiti dalle cap (backup).",
+  "manifest.s3-storage.name": "Archiviazione S3",
+  "manifest.s3-storage.description": "Provider di archiviazione per AWS S3 e servizi compatibili S3 (Minio, R2, Backblaze).",
+  "manifest.webdav-storage.name": "Archiviazione WebDAV",
+  "manifest.webdav-storage.description": "Provider di archiviazione WebDAV / Nextcloud / OwnCloud.",
+  "manifest.smb-storage.name": "Archiviazione SMB",
+  "manifest.smb-storage.description": "Provider di archiviazione SMB / CIFS per una condivisione NAS. Serve i tipi di posizione gestiti dalle cap (backup); rifiutato per registrazioni e media degli eventi dal vincolo di accesso all'archiviazione."
 }

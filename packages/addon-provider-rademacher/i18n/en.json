@@ -5,5 +5,7 @@
   "connection.s_connection.host.description": "The address of the HomePilot or Start2Smart hub on your network.",
   "connection.s_connection.password.label": "Password (optional)",
   "connection.s_connection.pollIntervalMs.label": "Poll interval (ms)",
-  "connection.s_connection.basePath.label": "API base path (optional)"
+  "connection.s_connection.basePath.label": "API base path (optional)",
+  "manifest.provider-rademacher.name": "Rademacher",
+  "manifest.provider-rademacher.description": "Adopt a Rademacher HomePilot / Start2Smart hub (as a Gateway device) and its roller shutters, from an integration over the local network"
 }

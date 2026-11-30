@@ -26,5 +26,7 @@
   "schema.s_map-style.mapShowSegmentNames.label": "Room names",
   "schema.s_map-style.mapColorObstaclesByType.label": "Colour obstacles by type",
   "schema.s_map-style.mapShowFurniture.label": "Furniture zones",
-  "schema.s_map-style.mapShowCleanedArea.label": "Cleaned-area tint"
+  "schema.s_map-style.mapShowCleanedArea.label": "Cleaned-area tint",
+  "manifest.provider-dreame.name": "Dreame",
+  "manifest.provider-dreame.description": "Adopt Dreame robot vacuums and lawn mowers via the Dreamehome cloud"
 }

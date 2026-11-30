@@ -5,5 +5,7 @@
   "connection.s_credentials.accessSecret.label": "Access Secret / Client Secret",
   "connection.s_region.title": "Region",
   "connection.s_region.region.label": "Data-centre region",
-  "connection.s_region.discoveryTimeoutMs.label": "LAN discovery window (ms)"
+  "connection.s_region.discoveryTimeoutMs.label": "LAN discovery window (ms)",
+  "manifest.provider-tuya.name": "Tuya",
+  "manifest.provider-tuya.description": "Adopt Tuya / Smart Life devices — account-onboarded (Tuya IoT cloud fetches each device's localKey) then controlled LOCALLY over the encrypted LAN protocol (switches + kettle)"
 }

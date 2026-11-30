@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Renamed to Dominevo: every persisted and wire name (files, headers, cookies, topics, URL schemes, manifest key) follows the new name, with no fallback to the old ones; existing nodes are migrated by the migration tool.
 - The settings schemas carry catalog keys, so the forms show in Italian
+- The addon name and description are translated; Italian included
 
 ## [0.1.0] - 2026-11-28
 

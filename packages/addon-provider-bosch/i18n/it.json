@@ -53,5 +53,11 @@
   "connection.s_connection.__shc-register.label": "Registrazione del client",
   "connection.s_connection.__shc-advanced.__shc-registered.label": "Registrazione del client",
   "connection.s_connection.__shc-advanced.__shc-reregister.label": "Registra di nuovo",
-  "homeConnect.s_gateway.applianceSecrets.label": "Chiavi degli elettrodomestici"
+  "homeConnect.s_gateway.applianceSecrets.label": "Chiavi degli elettrodomestici",
+  "manifest.bosch-shc.name": "Bosch Smart Home",
+  "manifest.bosch-shc.description": "Adotta i dispositivi Bosch Smart Home Controller (SHC) tramite l'onboarding dell'account — bozza iniziale",
+  "manifest.bosch-home-connect.name": "Bosch Home Connect",
+  "manifest.bosch-home-connect.description": "Adotta gli elettrodomestici Bosch Home Connect tramite l'onboarding dell'account — bozza iniziale",
+  "manifest.bosch-homecom.name": "Bosch HomeCom",
+  "manifest.bosch-homecom.description": "Adotta i dispositivi Bosch HomeCom di climatizzazione e riscaldamento dell'acqua tramite l'onboarding dell'account — bozza iniziale"
 }

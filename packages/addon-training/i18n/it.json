@@ -8,5 +8,9 @@
   "modal_entry.s_defaults.region.label": "Regione",
   "modal_entry.s_defaults.costCapUsd.label": "Limite di costo (USD)",
   "modal_entry.s_defaults.maxRuntimeHours.label": "Durata massima (ore)",
-  "modal_entry.s_defaults.failedDatasetGraceHours.label": "Conservazione del dataset dopo un job fallito (ore)"
+  "modal_entry.s_defaults.failedDatasetGraceHours.label": "Conservazione del dataset dopo un job fallito (ore)",
+  "manifest.training.name": "Addestramento",
+  "manifest.training.description": "Ottimizza il rilevatore di base sui tuoi fotogrammi annotati in un cloud GPU a tua scelta, confrontalo con il modello in uso e registralo in Model Studio solo quando lo decidi tu",
+  "manifest.training-modal.name": "Modal",
+  "manifest.training-modal.description": "Esegue gli addestramenti di Dominevo sul tuo account Modal (modal.com, 30 $ di credito gratuito al mese con il piano Starter). Inattivo finché non inserisci un token Modal"
 }

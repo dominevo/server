@@ -2,5 +2,7 @@
   "modelStudioAddon.clusterSettings.s_frigate-plus.title": "plus catalog",
   "modelStudioAddon.clusterSettings.s_frigate-plus.description": "Credentials for importing your personal plus catalog models. Create an API key in your plus catalog account (https://plus.frigate.video → Settings → API keys; see docs.frigate.video/integrations/plus). The key is used only server-side against api.frigate.video and is never sent to the browser.",
   "modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.label": "plus catalog API key",
-  "modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.description": "Shape: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:40-hex-chars"
+  "modelStudioAddon.clusterSettings.s_frigate-plus.plusCatalogPlusApiKey.description": "Shape: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:40-hex-chars",
+  "manifest.model-studio.name": "Model Studio",
+  "manifest.model-studio.description": "Register, manipulate and distribute custom detection models"
 }

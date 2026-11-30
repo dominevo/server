@@ -48,5 +48,7 @@
   "extrasSections.s_auto-reboot.autoRebootDay.o_5.label": "Friday",
   "extrasSections.s_auto-reboot.autoRebootDay.o_6.label": "Saturday",
   "extrasSections.s_auto-reboot.autoRebootHour.label": "Hour (0-23)",
-  "extrasSections.s_auto-reboot.autoRebootMinute.label": "Minute (0-59)"
+  "extrasSections.s_auto-reboot.autoRebootMinute.label": "Minute (0-59)",
+  "manifest.provider-amcrest.name": "Amcrest",
+  "manifest.provider-amcrest.description": "Amcrest/Dahua CGI camera provider — discovers RTSP streams, captures snapshots, and configures PTZ / image / day-night over HTTP digest auth"
 }

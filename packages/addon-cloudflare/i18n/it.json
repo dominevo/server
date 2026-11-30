@@ -48,5 +48,7 @@
   "globalSettings.s_credentials.apiToken.description": "Il token API mostrato insieme all'ID del token quando hai creato l'app TURN. È limitato all'app, separato da qualsiasi token API globale di Cloudflare.",
   "globalSettings.s_credentials.testCredentials.label": "Prova le credenziali",
   "globalSettings.s_credentials.testCredentials.description": "Interroga l'API TURN di Cloudflare con Key ID e token API attuali. In caso di successo mostra il numero di URL e se le credenziali sono arrivate; in caso di errore mostra la risposta grezza con un suggerimento per l'operatore.",
-  "globalSettings.s_credentials.usageHelp.label": "Utilizzo e quota gratuita"
+  "globalSettings.s_credentials.usageHelp.label": "Utilizzo e quota gratuita",
+  "manifest.cloudflare-tunnel.name": "Cloudflare Tunnel",
+  "manifest.cloudflare-turn.name": "Cloudflare TURN"
 }

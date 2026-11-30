@@ -238,5 +238,7 @@
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.label": "Refresh interval (min)",
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogRefreshMinutes.description": "On a standalone battery camera the timer only marks the catalog as ageing; it never wakes the camera. 0 turns it off.",
   "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.label": "Wake this camera to refresh",
-  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Let the timer wake a standalone battery camera: one wake per interval, at the battery’s cost. No effect on hub children or mains cameras."
+  "clipRefreshDeviceSection.s_clip-catalog-refresh.clipCatalogForcedWake.description": "Let the timer wake a standalone battery camera: one wake per interval, at the battery’s cost. No effect on hub children or mains cameras.",
+  "manifest.provider-reolink.name": "Reolink",
+  "manifest.provider-reolink.description": "Native Baichuan protocol connection to Reolink cameras — direct Annex-B push, no RTSP intermediary"
 }

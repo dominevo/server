@@ -1,0 +1,4 @@
+{
+  "manifest.agent-ui.name": "Interfaccia agente",
+  "manifest.agent-ui.description": "Pannello di stato leggero per i nodi agente"
+}

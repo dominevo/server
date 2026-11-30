@@ -4,5 +4,7 @@
   "onGetCreation.s_connection.host.label": "Host",
   "onGetCreation.s_connection.port.label": "Porta",
   "onGetCreation.s_connection.username.label": "Nome utente",
-  "onGetCreation.s_connection.password.label": "Password"
+  "onGetCreation.s_connection.password.label": "Password",
+  "manifest.provider-onvif.name": "ONVIF",
+  "manifest.provider-onvif.description": "Rilevamento automatico delle telecamere ONVIF sulla rete locale"
 }

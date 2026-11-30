@@ -4,5 +4,7 @@
   "connection.s_connection.__velux-discovered.label": "Gateway",
   "connection.s_connection.host.label": "Host / IP del gateway",
   "connection.s_connection.host.description": "Compilato quando viene trovato un solo gateway. Inserisci l'indirizzo se non viene trovato.",
-  "connection.s_connection.password.label": "Password"
+  "connection.s_connection.password.label": "Password",
+  "manifest.provider-velux.name": "Velux",
+  "manifest.provider-velux.description": "Adotta un gateway Velux KLF-200, le sue finestre con sensore pioggia e le sue tapparelle, da un'integrazione sulla rete locale"
 }

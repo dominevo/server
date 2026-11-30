@@ -5,5 +5,7 @@
   "connection.s_credentials.accessSecret.label": "Access Secret / Client Secret",
   "connection.s_region.title": "Regione",
   "connection.s_region.region.label": "Regione del data center",
-  "connection.s_region.discoveryTimeoutMs.label": "Finestra di rilevamento LAN (ms)"
+  "connection.s_region.discoveryTimeoutMs.label": "Finestra di rilevamento LAN (ms)",
+  "manifest.provider-tuya.name": "Tuya",
+  "manifest.provider-tuya.description": "Adotta i dispositivi Tuya / Smart Life: onboarding dell'account (il cloud Tuya IoT fornisce la localKey di ogni dispositivo) e poi controllo LOCALE con il protocollo LAN cifrato (interruttori e bollitore)"
 }

@@ -18,5 +18,7 @@
   "schema.s_credentials.title": "Credentials",
   "schema.s_credentials.description": "Optional. If the RTSP URL already contains user:pass@ you can leave these empty.",
   "schema.s_credentials.username.label": "Username",
-  "schema.s_credentials.password.label": "Password"
+  "schema.s_credentials.password.label": "Password",
+  "manifest.provider-rtsp.name": "RTSP",
+  "manifest.provider-rtsp.description": "Direct connection to cameras via RTSP URL"
 }

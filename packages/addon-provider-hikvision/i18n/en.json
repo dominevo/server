@@ -107,5 +107,7 @@
   "schema.s_advanced.debugFlags.label": "Trace categories",
   "schema.s_advanced.debugFlags.o_debugIsapi.label": "ISAPI request/response bodies",
   "schema.s_advanced.debugFlags.o_traceAlarmStream.label": "Alarm stream parser (per-block)",
-  "schema.s_advanced.debugFlags.o_traceSnapshot.label": "Snapshot timing + bytes"
+  "schema.s_advanced.debugFlags.o_traceSnapshot.label": "Snapshot timing + bytes",
+  "manifest.provider-hikvision.name": "Hikvision",
+  "manifest.provider-hikvision.description": "Hikvision ISAPI camera/NVR provider — discovers RTSP streams, captures snapshots, parses the alarm event stream"
 }

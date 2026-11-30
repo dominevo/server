@@ -6,5 +6,7 @@
   "connection.s_connection.https.label": "Usa HTTPS",
   "connection.s_connection.allowSelfSigned.label": "Consenti certificato autofirmato",
   "connection.s_connection.apiKey.label": "API key",
-  "connection.s_connection.pollIntervalMs.label": "Intervallo di lettura (ms)"
+  "connection.s_connection.pollIntervalMs.label": "Intervallo di lettura (ms)",
+  "manifest.provider-unraid.name": "Unraid",
+  "manifest.provider-unraid.description": "Aggiunge un server Unraid come integrazione tramite la sua API GraphQL locale e adotta il server stesso come Host del carico di lavoro (con link WebGUI, array, dischi e notifiche), più un dispositivo per ogni container Docker e VM, ciascuno con il proprio stato, i comandi e l'interruttore di alimentazione"
 }

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The settings schemas carry catalog keys, so the forms show in Italian
+- The addon name and description are translated; Italian included
 
 ## [0.1.4] - 2026-11-29
 

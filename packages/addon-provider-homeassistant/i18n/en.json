@@ -33,5 +33,9 @@
   "targetForm.s_ha-export-target.mediaRole.o_internal.label": "Internal (LAN address)",
   "targetForm.s_ha-export-target.mediaRole.o_publicEndpoint.label": "Public endpoint (reachable from outside)",
   "contribution.s_ha-export.descriptionTargets": "Each target receives only the devices switched on for it.",
-  "contribution.s_ha-export.descriptionNone": "No Home Assistant export target is enabled."
+  "contribution.s_ha-export.descriptionNone": "No Home Assistant export target is enabled.",
+  "manifest.provider-homeassistant.name": "Home Assistant",
+  "manifest.provider-homeassistant.description": "Adopt Home Assistant devices into Dominevo via WebSocket",
+  "manifest.homeassistant-export.name": "Home Assistant Export",
+  "manifest.homeassistant-export.description": "Pushes Dominevo entities to the Dominevo Home Assistant custom component over HTTP. Chooses which devices reach which Home Assistant instance; Home Assistant never polls the hub for a value."
 }

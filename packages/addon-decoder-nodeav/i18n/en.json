@@ -3,5 +3,7 @@
   "decoderNodeAvAddon.nodeSettings.s_hwaccel.description": "Decode hwaccel this node reports through decoder.getInfo — read by the egress transcode and HomeKit. \"Auto\" defers to the probed best; concrete backends force it. Changes apply to NEW transcodes.",
   "decoderNodeAvAddon.nodeSettings.s_hwaccel.hwaccel.label": "Preferred backend",
   "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.label": "Probed best",
-  "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.description": "Auto-detected best decoder backend on this host. Click the refresh icon to re-run the probe."
+  "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.description": "Auto-detected best decoder backend on this host. Click the refresh icon to re-run the probe.",
+  "manifest.decoder-nodeav.name": "Video Decoder",
+  "manifest.decoder-nodeav.description": "The node's decoder-hwaccel probe (decoder cap: getInfo / reprobeHwaccel) and the node-av audio codec (encode/decode + resample) for the audio-codec cap."
 }

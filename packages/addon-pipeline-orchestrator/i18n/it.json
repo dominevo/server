@@ -103,5 +103,7 @@
   "globalSettingsSections.s_native-lease.nativeLeaseActivityMs.label": "Finestra di richiesta",
   "globalSettingsSections.s_native-lease.nativeLeaseActivityMs.description": "Conserva i pixel a piena risoluzione solo entro questo tempo dall'ultima richiesta di ritaglio, così una telecamera di cui nessuno chiede ritagli non costa nulla; il primo ritaglio dopo una pausa ripiega una volta sul fotogramma piccolo. 0 = conserva sempre (pesante sugli host piccoli).",
   "globalSettingsSections.s_native-lease.nativeLeaseAdmission.label": "Cosa conservare",
-  "globalSettingsSections.s_native-lease.nativeLeaseAdmission.description": "Quali fotogrammi ricevono una copia a piena risoluzione. «Solo i fotogrammi inviati all'inferenza» conserva i fotogrammi per cui un ritaglio può davvero essere richiesto (circa l'80% di RAM in meno); «Ogni fotogramma consegnato» li conserva tutti."
+  "globalSettingsSections.s_native-lease.nativeLeaseAdmission.description": "Quali fotogrammi ricevono una copia a piena risoluzione. «Solo i fotogrammi inviati all'inferenza» conserva i fotogrammi per cui un ritaglio può davvero essere richiesto (circa l'80% di RAM in meno); «Ogni fotogramma consegnato» li conserva tutti.",
+  "manifest.pipeline-orchestrator.name": "Orchestratore pipeline",
+  "manifest.pipeline-orchestrator.description": "Bilanciatore sull'hub che assegna le telecamere agli agenti, con affinità manuale (L1), capacità (L2) e invio in base all'hardware (L3)"
 }

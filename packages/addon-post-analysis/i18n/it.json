@@ -242,5 +242,9 @@
   "generalSections.s_face-recognition.keepSourceFrames.label": "Conserva il fotogramma di origine di ogni volto in buffer",
   "generalSections.s_face-recognition.keepSourceFrames.description": "Salva anche l'intero fotogramma da cui proviene ogni volto (circa 1,6 MB in 4K), così i volti possono essere riestratti in seguito con un modello migliore. Off per impostazione predefinita.",
   "generalSections.s_face-recognition.suggestionThresholdReadout.label": "Soglia dei suggerimenti (derivata)",
-  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Sola lettura: l'80% della soglia di similarità. Un volto con punteggio tra questo valore e la soglia, o una corrispondenza troppo piccola per l'assegnazione automatica, viene proposto come suggerimento con un tocco."
+  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Sola lettura: l'80% della soglia di similarità. Un volto con punteggio tra questo valore e la soglia, o una corrispondenza troppo piccola per l'assegnazione automatica, viene proposto come suggerimento con un tocco.",
+  "manifest.embedding-encoder.name": "Codificatore di embedding",
+  "manifest.embedding-encoder.description": "Codificatore di embedding di immagini con ONNX Runtime. Produce vettori semantici dai ritagli dei rilevamenti per la ricerca per somiglianza e il tracciamento dello stato della scena.",
+  "manifest.pipeline-analytics.name": "Analisi della pipeline",
+  "manifest.pipeline-analytics.description": "Analisi delle zone e aggregazione delle metriche audio. Consuma gli eventi della pipeline per mostrare i contatori di zona per telecamera e gli istogrammi del livello audio."
 }

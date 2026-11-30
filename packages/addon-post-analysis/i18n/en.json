@@ -242,5 +242,9 @@
   "generalSections.s_face-recognition.keepSourceFrames.label": "Keep the source frame of every buffered face",
   "generalSections.s_face-recognition.keepSourceFrames.description": "Also store the whole frame each face came from (about 1.6 MB at 4K), so faces can be re-extracted later with a better model. Off by default.",
   "generalSections.s_face-recognition.suggestionThresholdReadout.label": "Suggestion threshold (derived)",
-  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Read-only: 80% of the similarity threshold. A face scoring between this and the threshold, or a match too small to auto-assign, is offered as a one-tap suggestion."
+  "generalSections.s_face-recognition.suggestionThresholdReadout.description": "Read-only: 80% of the similarity threshold. A face scoring between this and the threshold, or a match too small to auto-assign, is offered as a one-tap suggestion.",
+  "manifest.embedding-encoder.name": "Embedding Encoder",
+  "manifest.embedding-encoder.description": "ONNX-Runtime image-embedding encoder. Produces semantic vectors from detection crops for similarity search + scene-state tracking.",
+  "manifest.pipeline-analytics.name": "Pipeline Analytics",
+  "manifest.pipeline-analytics.description": "Zone analytics + audio metrics aggregator. Consumes pipeline events to surface per-camera zone counters and audio-level histograms."
 }

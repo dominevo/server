@@ -1,5 +1,7 @@
 {
   "exportGoogleAddon.homeForm.__google-setup-banner.label": "Panoramica della configurazione",
   "exportGoogleAddon.homeForm.s_export-google.title": "Connessione",
-  "exportGoogleAddon.homeForm.s_export-google.description": "Pubblica interruttori, luci dimmerabili, serrature e tapparelle su Google Home. L'hub risponde direttamente a Google: nessuna cloud function e nessuna credenziale Google viene memorizzata qui."
+  "exportGoogleAddon.homeForm.s_export-google.description": "Pubblica interruttori, luci dimmerabili, serrature e tapparelle su Google Home. L'hub risponde direttamente a Google: nessuna cloud function e nessuna credenziale Google viene memorizzata qui.",
+  "manifest.export-google.name": "Esportazione Google Home",
+  "manifest.export-google.description": "Pubblica interruttori, luci regolabili, serrature e tapparelle su Google Home / Google Assistant. L'hub risponde direttamente alle richieste smart home di Google (SYNC / QUERY / EXECUTE / DISCONNECT) e collega l'account tramite il server OAuth dell'hub: nessuna cloud function e nessuna credenziale Google. Telecamere e Report State proattivo sono volutamente esclusi."
 }
