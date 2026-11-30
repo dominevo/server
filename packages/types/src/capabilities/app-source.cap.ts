@@ -62,10 +62,28 @@ export const AppNavSectionSchema = z.object({
 })
 export type AppNavSection = z.infer<typeof AppNavSectionSchema>
 
+/**
+ * An app's icon (planning#816). `glyph` is a lucide icon name. `image` is a file
+ * the PROVIDING addon ships in its package, path relative to the package root;
+ * the hub serves it at `/api/addon-assets/<addonId>/<asset>` (`addonId` is the
+ * provider stamped on `AppInfo`). Bytes never travel on the cap (D613).
+ * `darkAsset` is an optional variant for a dark surface. A consumer falls back
+ * to a glyph when the image fails to load.
+ */
+export const AppIconSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('glyph'), name: z.string().min(1) }),
+  z.object({
+    kind: z.literal('image'),
+    asset: z.string().min(1),
+    darkAsset: z.string().min(1).optional(),
+  }),
+])
+export type AppIcon = z.infer<typeof AppIconSchema>
+
 export const AppDeclarationSchema = z.object({
   id: z.string(),
   label: AppLabelSchema,
-  icon: z.string(),
+  icon: AppIconSchema,
   order: z.number().optional(),
   entry: AppEntrySchema,
   reach: AppReachSchema,

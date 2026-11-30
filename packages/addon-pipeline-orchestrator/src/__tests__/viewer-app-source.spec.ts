@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AppDeclarationSchema } from '@dominevo/types'
 import { createViewerAppSourceProvider } from '../viewer-app-source.js'
@@ -16,6 +18,13 @@ describe('viewer app-source', () => {
       auth: 'session-cookie',
     })
     expect(viewer?.adminOnly).toBe(false)
+  })
+
+  it('declares an image icon the package really ships', async () => {
+    const [viewer] = await createViewerAppSourceProvider().listApps()
+    expect(viewer?.icon.kind).toBe('image')
+    if (viewer?.icon.kind !== 'image') return
+    expect(existsSync(resolve(__dirname, '../../', viewer.icon.asset))).toBe(true)
   })
 
   it('publishes no nav (its tabs stay in its own bar) and declares settings', async () => {

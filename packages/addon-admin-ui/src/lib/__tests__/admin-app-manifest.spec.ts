@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AppDeclarationSchema } from '@dominevo/types'
 import { buildAdminApp } from '../../server/admin-app'
@@ -73,5 +75,14 @@ describe('Admin manifest parity with buildNavSections', () => {
       section.items.filter((item) => item.adminOnly !== true).map((item) => item.path),
     )
     expect(visible).toEqual(sidebar.map((section) => section.items.map((item) => item.path)))
+  })
+})
+
+describe('admin app icon', () => {
+  it('is an image the package really ships', () => {
+    const { icon } = buildAdminApp()
+    expect(icon.kind).toBe('image')
+    if (icon.kind !== 'image') return
+    expect(existsSync(resolve(__dirname, '../../../', icon.asset))).toBe(true)
   })
 })

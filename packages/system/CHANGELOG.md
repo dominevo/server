@@ -151,6 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device released before adoption records existed has no record, so switching an existing instance to auto adoption may adopt it again
 - Ten error messages that reached an Italian operator in English are now translated (tags, rooms, mail relay, CLI sign-in, Ecowitt setup).
 - Local access, Alerts and Snapshot cache settings sections no longer pin one column, so they use the available width
+- The apps list passes each app's icon (glyph or image) through
 
 ### Removed
 

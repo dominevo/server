@@ -12,7 +12,7 @@ export function buildHomematicApp(): AppDeclaration {
   return {
     id: HOMEMATIC_APP_ID,
     label: { key: 'apps.homematicCcu', fallback: 'Homematic CCU' },
-    icon: 'plug',
+    icon: { kind: 'image', asset: 'assets/icon.svg' },
     order: 32,
     entry: { kind: 'addon-page', pageId: HOMEMATIC_APP_ID },
     reach: { kind: 'hub' },

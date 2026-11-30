@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- App icons are now a glyph or an image the providing addon ships (breaking: the plain string form is gone)
+
 ## [0.1.13] - 2026-11-30
 
 ### Changed

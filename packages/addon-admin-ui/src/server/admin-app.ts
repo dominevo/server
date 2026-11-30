@@ -15,7 +15,7 @@ export function buildAdminApp(addonPages: readonly ServerAddonPageInfo[] = []): 
   return {
     id: ADMIN_APP_ID,
     label: { key: 'apps.admin', fallback: 'Admin' },
-    icon: 'settings',
+    icon: { kind: 'image', asset: 'assets/app-icon.svg' },
     order: 20,
     // Served at the hub root; a browser handoff opens its session (D1094).
     entry: { kind: 'web', path: '/', auth: 'handoff' },

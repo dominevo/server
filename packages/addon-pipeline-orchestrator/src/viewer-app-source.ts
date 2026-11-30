@@ -13,7 +13,7 @@ export function buildViewerApp(): AppDeclaration {
   return {
     id: VIEWER_APP_ID,
     label: { key: 'apps.viewer', fallback: 'Viewer' },
-    icon: 'monitor',
+    icon: { kind: 'image', asset: 'assets/viewer/favicon.svg' },
     order: 10,
     entry: { kind: 'web', path: '/viewer/dominevo/', auth: 'session-cookie' },
     reach: { kind: 'hub' },
