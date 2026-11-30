@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-30
+
 ### Changed
 
 - Forms use the width they are given: a section's columns is a maximum (1 to 4 tracks at 480, 880 and 1320 px of container), long fields take the full row, helper text and one-column forms have a readable width, form dialogs are wider (new Dialog width form), and SettingRows lays settings cards out in two columns on wide windows

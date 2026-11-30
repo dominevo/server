@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-30
+
 ### Changed
 
 - mDNS hub discovery reads the hub's LAN http and public addresses (httpUrl, publicUrl, publicUrls)
