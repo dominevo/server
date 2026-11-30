@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The admin sidebar is wider on large screens (a step at 1280 px and another at 1536 px); the collapsed bar and the phone drawer are unchanged.
+
 ### Fixed
 
 - System → Settings: the cards are spaced apart again, and the sign-in policy under Identity & Access → Authentication lays its fields out in two columns on wide windows.

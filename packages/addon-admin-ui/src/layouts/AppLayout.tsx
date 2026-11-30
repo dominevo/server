@@ -599,7 +599,7 @@ export function AppLayout() {
         {!chromeless && !isMobile && (
           <aside
             className={`flex flex-col border-r border-border bg-surface shrink-0 transition-[width] duration-150 ease-out ${
-              compact ? 'w-12' : 'w-48'
+              compact ? 'w-12' : 'w-48 xl:w-56 2xl:w-64'
             }`}
           >
             {sidebarContent}
