@@ -76,11 +76,21 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
       type: 'select',
       key: 'skillMode',
       label: 'Alexa skill',
+      labelKey: 'export-alexa:fields.skillMode.label',
       description:
         'Public: the built-in Dominevo skill. Custom: your own skill and your own copy of the skill Lambda.',
+      descriptionKey: 'export-alexa:fields.skillMode.description',
       options: [
-        { value: 'public', label: 'Public (built-in Dominevo skill)' },
-        { value: 'custom', label: 'Custom skill' },
+        {
+          value: 'public',
+          label: 'Public (built-in Dominevo skill)',
+          labelKey: 'export-alexa:fields.skillMode.o_public.label',
+        },
+        {
+          value: 'custom',
+          label: 'Custom skill',
+          labelKey: 'export-alexa:fields.skillMode.o_custom.label',
+        },
       ],
       default: defaults.skillMode,
     },
@@ -90,6 +100,7 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
       type: 'info',
       key: '__alexa-enable-skill',
       label: 'Enable the skill',
+      labelKey: 'export-alexa:fields.__alexa-enable-skill.label',
       variant: 'info',
       format: 'html',
       content: `<a href="${ALEXA_BETA_INVITE_URL}">Enable the skill</a> in the Alexa app, signed in to the Amazon account you were invited with. Not invited yet? <a href="${ALEXA_BETA_REQUEST_URL}">Request access</a>.`,
@@ -103,12 +114,14 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
       type: 'select',
       key: 'region',
       label: 'Skill region',
+      labelKey: 'export-alexa:fields.region.label',
       description:
         'The Alexa Event Gateway this hub posts to: doorbell presses, motion, camera online/offline and state changes, and the device-list updates sent when you expose or unexpose a camera. Pick the region your Amazon account is in — events sent to another region are rejected.',
+      descriptionKey: 'export-alexa:fields.region.description',
       options: [
-        { value: 'NA', label: 'North America' },
-        { value: 'EU', label: 'Europe' },
-        { value: 'FE', label: 'Far East' },
+        { value: 'NA', label: 'North America', labelKey: 'export-alexa:fields.region.o_NA.label' },
+        { value: 'EU', label: 'Europe', labelKey: 'export-alexa:fields.region.o_EU.label' },
+        { value: 'FE', label: 'Far East', labelKey: 'export-alexa:fields.region.o_FE.label' },
       ],
       default: defaults.region,
     },
@@ -116,8 +129,10 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
       type: 'text',
       key: 'expectedAudience',
       label: 'Alexa skill id',
+      labelKey: 'export-alexa:fields.expectedAudience.label',
       description:
         "Your skill's id, format amzn1.ask.skill.xxxx, from the Alexa developer console. Directives for any other skill are refused.",
+      descriptionKey: 'export-alexa:fields.expectedAudience.description',
       default: defaults.expectedAudience,
       showWhen: CUSTOM_SKILL_ONLY,
     },
@@ -125,6 +140,7 @@ function connectionSection(input: AlexaInstanceFormInput): ConfigSection {
   return {
     id: 'export-alexa-connection',
     title: 'Connection',
+    titleKey: 'export-alexa:connectionSection.s_export-alexa-connection.title',
     description: CONNECTION_DESCRIPTION,
     columns: 1,
     fields,
@@ -136,30 +152,40 @@ function featuresSection(input: AlexaInstanceFormInput): ConfigSection {
   return {
     id: 'export-alexa-features',
     title: 'Features',
+    titleKey: 'export-alexa:featuresSection.s_export-alexa-features.title',
     columns: 1,
     fields: [
       {
         type: 'boolean',
         key: 'detectionSensors',
         label: 'Detection sensors',
+        labelKey: 'export-alexa:featuresSection.s_export-alexa-features.detectionSensors.label',
         description:
           'Master switch for the detection sensors: Alexa motion sensors named "<camera> Person", "Vehicle", "Animal" or "Package", usable as routine triggers (for example: when Front door Package detects motion, announce on the Echo devices). Which classes each camera sends is chosen on the camera\'s Export tab — none by default, and only the classes its pipeline detects. They report only "detected", no images. Off removes every one of them from Alexa.',
+        descriptionKey:
+          'export-alexa:featuresSection.s_export-alexa-features.detectionSensors.description',
         default: defaults.detectionSensors,
       },
       {
         type: 'boolean',
         key: 'objectDetection',
         label: 'Object detection (experimental)',
+        labelKey: 'export-alexa:featuresSection.s_export-alexa-features.objectDetection.label',
         description:
           'Each exposed camera reports person and package detections to Alexa as events, with an event history on the camera in the Alexa app and, where Alexa supports it, "person detected" announcements. Amazon documents this for US English only; it is on to find out what other languages do with it. If Alexa stops showing a camera, turn this off: the cameras are sent again without it. Images follow the Snapshots switch. Each camera can also be turned off on its Export tab.',
+        descriptionKey:
+          'export-alexa:featuresSection.s_export-alexa-features.objectDetection.description',
         default: defaults.objectDetection,
       },
       {
         type: 'boolean',
         key: 'snapshots',
         label: 'Snapshots in the Alexa app',
+        labelKey: 'export-alexa:featuresSection.s_export-alexa-features.snapshots.label',
         description:
           "Show each exposed camera's latest still on its tile in the Alexa app. While this is on, Amazon fetches still images of your cameras (re-encoded to about 480 px, each link valid ten minutes and only with your account's token). Off removes the feature from Alexa and invalidates every link already handed out. The external address must be set.",
+        descriptionKey:
+          'export-alexa:featuresSection.s_export-alexa-features.snapshots.description',
         default: defaults.snapshots,
       },
     ],
@@ -170,6 +196,7 @@ function accountLinkSection(input: AlexaInstanceFormInput, params: ActionParams)
   return {
     id: 'export-alexa-account',
     title: 'Account link',
+    titleKey: 'export-alexa:accountLinkSection.s_export-alexa-account.title',
     columns: 1,
     fields: [
       // Derived, never stored: rendered from `linkedAccounts` + `tokens` on
@@ -178,6 +205,8 @@ function accountLinkSection(input: AlexaInstanceFormInput, params: ActionParams)
         type: 'info',
         key: '__alexa-link-status',
         label: 'Status',
+        labelKey:
+          'export-alexa:accountLinkSection.s_export-alexa-account.__alexa-link-status.label',
         variant: 'info',
         content: buildLinkStatusContent({
           linkedAccounts: input.linkedAccounts,
@@ -193,8 +222,12 @@ function accountLinkSection(input: AlexaInstanceFormInput, params: ActionParams)
         paramsStatic: params,
         key: '__unlink-alexa-accounts',
         label: 'Unlink Amazon account',
+        labelKey:
+          'export-alexa:accountLinkSection.s_export-alexa-account.__unlink-alexa-accounts.label',
         description:
           'Revokes every Alexa account-link session on this hub and discards the stored Amazon push grant. Live view, voice control and proactive events stop immediately. The account-linking token never expires on its own, so this is the only way to sever the link. Re-link from the Alexa app afterwards; a new link also picks up widened permissions.',
+        descriptionKey:
+          'export-alexa:accountLinkSection.s_export-alexa-account.__unlink-alexa-accounts.description',
         buttonLabel: 'Unlink now',
         action: 'unlinkAlexaAccounts',
         variant: 'danger',
@@ -211,6 +244,7 @@ function troubleshootingSection(params: ActionParams): ConfigSection {
   return {
     id: 'export-alexa-troubleshooting',
     title: 'Troubleshooting',
+    titleKey: 'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.title',
     style: 'accordion',
     defaultCollapsed: true,
     columns: 1,
@@ -221,8 +255,12 @@ function troubleshootingSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__resync-discovery',
         label: 'Re-sync devices',
+        labelKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__resync-discovery.label',
         description:
           'Sends every exposed device to Alexa again, and removes from Alexa the devices you stopped exposing whose removal did not get through. Devices normally sync on their own; use this when the Alexa app disagrees with the exposed list. Needs a linked account. Safe to repeat.',
+        descriptionKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__resync-discovery.description',
         buttonLabel: 'Re-sync now',
         action: 'resyncDiscovery',
         variant: 'default',
@@ -235,8 +273,12 @@ function troubleshootingSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__remove-alexa-endpoints',
         label: 'Remove ids from Alexa',
+        labelKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__remove-alexa-endpoints.label',
         description:
           'For a device the Alexa app still shows that this hub no longer knows about (left over from an earlier link or addon version). You type the Alexa endpoint ids when you press the button: a camera is its device id ("54"), its parts add a suffix ("54__privacy", "54__98"). Removing an endpoint also removes it from any Alexa routine that uses it.',
+        descriptionKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__remove-alexa-endpoints.description',
         buttonLabel: 'Remove ids…',
         action: 'removeAlexaEndpoints',
         variant: 'danger',
@@ -255,8 +297,12 @@ function troubleshootingSection(params: ActionParams): ConfigSection {
         paramsStatic: params,
         key: '__rotate-broker-credential',
         label: 'Rotate broker credential',
+        labelKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__rotate-broker-credential.label',
         description:
           "Replaces the credential this hub uses at the skill's token broker with a fresh one; the old one stops working immediately. Use it if a backup of this hub's settings may have leaked. Re-linking also issues a fresh one.",
+        descriptionKey:
+          'export-alexa:troubleshootingSection.s_export-alexa-troubleshooting.__rotate-broker-credential.description',
         buttonLabel: 'Rotate credential',
         action: 'rotateBrokerCredential',
         variant: 'default',
@@ -271,14 +317,19 @@ function instanceSecuritySection(input: AlexaInstanceFormInput): ConfigSection {
   return {
     id: 'export-alexa-custom-security',
     title: 'Custom-skill security',
+    titleKey: 'export-alexa:instanceSecuritySection.s_export-alexa-custom-security.title',
     columns: 1,
     fields: [
       {
         type: 'boolean',
         key: 'enforceIngressToken',
         label: 'Require ingress token',
+        labelKey:
+          'export-alexa:instanceSecuritySection.s_export-alexa-custom-security.enforceIngressToken.label',
         description:
           'When on, this hub refuses skill calls without the matching token. Turn it on only after HUB_INGRESS_TOKEN is set in your Lambda. The token itself is shown on the addon page.',
+        descriptionKey:
+          'export-alexa:instanceSecuritySection.s_export-alexa-custom-security.enforceIngressToken.description',
         default: input.defaults.enforceIngressToken,
         // The first skill never enforces in public mode (its shared Lambda sends one token for
         // every hub); a later skill always has its own Lambda and enforces.
@@ -294,6 +345,7 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
   return {
     id: 'export-alexa-custom-security-token',
     title: 'Ingress token',
+    titleKey: 'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.title',
     style: 'accordion',
     defaultCollapsed: true,
     columns: 1,
@@ -303,6 +355,8 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
         ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
         key: '__ingress-token-info',
         label: 'Ingress token',
+        labelKey:
+          'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.__ingress-token-info.label',
         variant: 'info',
         content:
           'An optional shared secret your skill Lambda sends on every call to this hub. Show it, put it in the Lambda\'s HUB_INGRESS_TOKEN environment variable, then turn on "Require ingress token" on the skill. After a rotation, update the Lambda.',
@@ -314,7 +368,11 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
         ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
         key: '__reveal-ingress-token',
         label: 'Show ingress token',
+        labelKey:
+          'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.__reveal-ingress-token.label',
         description: 'Administrators only. Shows the current token once, here.',
+        descriptionKey:
+          'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.__reveal-ingress-token.description',
         buttonLabel: 'Show ingress token',
         action: 'revealIngressToken',
         variant: 'default',
@@ -327,8 +385,12 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
         ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
         key: '__regenerate-ingress-token',
         label: 'Rotate ingress token',
+        labelKey:
+          'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.__regenerate-ingress-token.label',
         description:
           "Generates a new ingress token; the old one stops working. Update your Lambda's HUB_INGRESS_TOKEN afterwards.",
+        descriptionKey:
+          'export-alexa:ingressTokenSection.s_export-alexa-custom-security-token.__regenerate-ingress-token.description',
         buttonLabel: 'Regenerate token',
         action: 'regenerateIngressToken',
         variant: 'default',
