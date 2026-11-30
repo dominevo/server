@@ -403,5 +403,9 @@
   "manifest.composer.name": "Composer",
   "manifest.composer.description": "Runs every DECLARATIVE composition (a core block whose source is `composition`): declares the composed device under the shared Blocks integration, registers its caps natively, and derives each field from other devices' state by `from` / expression — event-driven, no polling. Hub-only. Runs in its OWN runner (`execution.isolate` + `group: composer`): frame-free and low-crash, grouped with no device provider or data plane.",
   "manifest.camera-grid.name": "Camera Grids",
-  "manifest.camera-grid.description": "Composite cameras: the engine behind the Camera grid block — several cameras composed into one fixed picture and emitted as an ordinary camera — recorded, played back and bound like any other. The composition runs only while something is consuming it; object detection is switched off on a new grid because the cameras it is composed from are already analysed. Runs in its OWN process (`execution.isolate`): it spawns an ffmpeg per live composition and relays its bytes, and neither belongs on the event loop that serves the API."
+  "manifest.camera-grid.description": "Composite cameras: the engine behind the Camera grid block — several cameras composed into one fixed picture and emitted as an ordinary camera — recorded, played back and bound like any other. The composition runs only while something is consuming it; object detection is switched off on a new grid because the cameras it is composed from are already analysed. Runs in its OWN process (`execution.isolate`): it spawns an ffmpeg per live composition and relays its bytes, and neither belongs on the event loop that serves the API.",
+  "cap.method-not-implemented": "Capability \"{cap}\" provider does not implement \"{method}\"",
+  "cap.provider-not-available": "Capability \"{cap}\" provider not available",
+  "cap.node-routing-unavailable": "Node routing not available for \"{cap}\"",
+  "cap.not-available-on-node": "Capability \"{cap}\" not available on node \"{node}\""
 }

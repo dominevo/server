@@ -107,10 +107,12 @@ function callProviderMethod(capName: string, method: MethodInfo, arg: string): s
   return [
     `        const fn = p.${method.name}`,
     `        if (typeof fn !== 'function') {`,
-    `          throw new TRPCError({`,
-    `            code: 'NOT_IMPLEMENTED',`,
-    `            message: 'Capability "${capName}" provider does not implement "${method.name}"',`,
-    `          })`,
+    `          throw trpcUserError(`,
+    `            'NOT_IMPLEMENTED',`,
+    `            'cap.method-not-implemented',`,
+    `            { cap: '${capName}', method: '${method.name}' },`,
+    `            'Capability "${capName}" provider does not implement "${method.name}"',`,
+    `          )`,
     `        }`,
     cast,
     `        return fn.call(p, ${arg} as any)`,
@@ -323,12 +325,14 @@ function generateRouterCreator(cap: CapInfo): string[] {
           // method (`log-destination.describeRead`) is just as absent.
           lines.push(`        const fn = p.${method.name}`)
           lines.push(`        if (typeof fn !== 'function') {`)
-          lines.push(`          throw new TRPCError({`)
-          lines.push(`            code: 'NOT_IMPLEMENTED',`)
+          lines.push(`          throw trpcUserError(`)
+          lines.push(`            'NOT_IMPLEMENTED',`)
+          lines.push(`            'cap.method-not-implemented',`)
+          lines.push(`            { cap: '${cap.capName}', method: '${method.name}' },`)
           lines.push(
-            `            message: 'Capability "${cap.capName}" provider does not implement "${method.name}"',`,
+            `            'Capability "${cap.capName}" provider does not implement "${method.name}"',`,
           )
-          lines.push(`          })`)
+          lines.push(`          )`)
           lines.push(`        }`)
           lines.push(`        return fn.call(p)`)
         } else {
@@ -439,6 +443,8 @@ async function generate(): Promise<void> {
     '',
     "import { TRPCError } from '@trpc/server'",
     "import { CapRouteError } from '@dominevo/server/system'",
+    "import { userError } from '@dominevo/types'",
+    "import { trpcUserError } from './user-error.js'",
     "import { z } from 'zod'",
     `import { ${middlewareImports.join(', ')}, trpcRouter } from './trpc.middleware.js'`,
     `import type { InferProvider } from '@dominevo/types'`,
@@ -472,12 +478,21 @@ async function generate(): Promise<void> {
   lines.push('    throw new TRPCError({')
   lines.push("      code: 'PRECONDITION_FAILED',")
   lines.push(`      message: \`Capability "\${name}" provider not available\`,`)
-  lines.push('      cause: new CapRouteError(name, undefined, {')
-  lines.push("        reason: 'no-provider',")
+  lines.push('      cause: new CapRouteError(')
+  lines.push('        name,')
+  lines.push('        undefined,')
+  lines.push('        {')
+  lines.push("          reason: 'no-provider',")
   lines.push(
-    "        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],",
+    "          rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],",
   )
-  lines.push('      }),')
+  lines.push('        },')
+  lines.push('        userError(')
+  lines.push("          'cap.provider-not-available',")
+  lines.push('          { cap: name },')
+  lines.push('          `Capability "${name}" provider not available`,')
+  lines.push('        ),')
+  lines.push('      ),')
   lines.push('    })')
   lines.push('  }')
   lines.push('  return p')
@@ -510,33 +525,53 @@ async function generate(): Promise<void> {
   lines.push('    throw new TRPCError({')
   lines.push("      code: 'PRECONDITION_FAILED',")
   lines.push(`      message: \`Capability "\${capName}" provider not available\`,`)
-  lines.push('      cause: new CapRouteError(capName, undefined, {')
-  lines.push("        reason: 'no-provider',")
+  lines.push('      cause: new CapRouteError(')
+  lines.push('        capName,')
+  lines.push('        undefined,')
+  lines.push('        {')
+  lines.push("          reason: 'no-provider',")
   lines.push(
-    "        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap/device' }],",
+    "          rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap/device' }],",
   )
-  lines.push('      }),')
+  lines.push('        },')
+  lines.push('        userError(')
+  lines.push("          'cap.provider-not-available',")
+  lines.push('          { cap: capName },')
+  lines.push('          `Capability "${capName}" provider not available`,')
+  lines.push('        ),')
+  lines.push('      ),')
   lines.push('    })')
   lines.push('  }')
   lines.push('')
   lines.push('  if (!createProxy) {')
-  lines.push('    throw new TRPCError({')
-  lines.push("      code: 'BAD_REQUEST',")
-  lines.push(`      message: \`Node routing not available for "\${capName}"\`,`)
-  lines.push('    })')
+  lines.push('    throw trpcUserError(')
+  lines.push("      'BAD_REQUEST',")
+  lines.push("      'cap.node-routing-unavailable',")
+  lines.push('      { cap: capName },')
+  lines.push(`      \`Node routing not available for "\${capName}"\`,`)
+  lines.push('    )')
   lines.push('  }')
   lines.push('  const proxy = createProxy(capName, nodeId)')
   lines.push('  if (!proxy) {')
   lines.push('    throw new TRPCError({')
   lines.push("      code: 'PRECONDITION_FAILED',")
   lines.push(`      message: \`Capability "\${capName}" not available on node "\${nodeId}"\`,`)
-  lines.push('      cause: new CapRouteError(capName, undefined, {')
-  lines.push("        reason: 'no-provider',")
-  lines.push('        nodeId,')
+  lines.push('      cause: new CapRouteError(')
+  lines.push('        capName,')
+  lines.push('        undefined,')
+  lines.push('        {')
+  lines.push("          reason: 'no-provider',")
+  lines.push('          nodeId,')
   lines.push(
-    '        rejected: [{ kind: \'remote-moleculer\', why: `cap not available on node "${nodeId}"` }],',
+    '          rejected: [{ kind: \'remote-moleculer\', why: `cap not available on node "${nodeId}"` }],',
   )
-  lines.push('      }),')
+  lines.push('        },')
+  lines.push('        userError(')
+  lines.push("          'cap.not-available-on-node',")
+  lines.push('          { cap: capName, node: nodeId },')
+  lines.push('          `Capability "${capName}" not available on node "${nodeId}"`,')
+  lines.push('        ),')
+  lines.push('      ),')
   lines.push('    })')
   lines.push('  }')
   lines.push('  return proxy')

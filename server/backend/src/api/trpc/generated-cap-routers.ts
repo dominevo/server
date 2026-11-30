@@ -6,6 +6,8 @@
 
 import { TRPCError } from '@trpc/server'
 import { CapRouteError } from '@dominevo/server/system'
+import { userError } from '@dominevo/types'
+import { trpcUserError } from './user-error.js'
 import { z } from 'zod'
 import { adminProcedure, protectedProcedure, iterableSubscription, trpcRouter } from './trpc.middleware.js'
 import type { InferProvider } from '@dominevo/types'
@@ -246,10 +248,19 @@ export function requireCapProvider<T>(name: string, getProvider: () => T | null)
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: `Capability "${name}" provider not available`,
-      cause: new CapRouteError(name, undefined, {
-        reason: 'no-provider',
-        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],
-      }),
+      cause: new CapRouteError(
+        name,
+        undefined,
+        {
+          reason: 'no-provider',
+          rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],
+        },
+        userError(
+          'cap.provider-not-available',
+          { cap: name },
+          `Capability "${name}" provider not available`,
+        ),
+      ),
     })
   }
   return p
@@ -280,29 +291,49 @@ function resolveProvider<T>(
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: `Capability "${capName}" provider not available`,
-      cause: new CapRouteError(capName, undefined, {
-        reason: 'no-provider',
-        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap/device' }],
-      }),
+      cause: new CapRouteError(
+        capName,
+        undefined,
+        {
+          reason: 'no-provider',
+          rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap/device' }],
+        },
+        userError(
+          'cap.provider-not-available',
+          { cap: capName },
+          `Capability "${capName}" provider not available`,
+        ),
+      ),
     })
   }
 
   if (!createProxy) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: `Node routing not available for "${capName}"`,
-    })
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'cap.node-routing-unavailable',
+      { cap: capName },
+      `Node routing not available for "${capName}"`,
+    )
   }
   const proxy = createProxy(capName, nodeId)
   if (!proxy) {
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: `Capability "${capName}" not available on node "${nodeId}"`,
-      cause: new CapRouteError(capName, undefined, {
-        reason: 'no-provider',
-        nodeId,
-        rejected: [{ kind: 'remote-moleculer', why: `cap not available on node "${nodeId}"` }],
-      }),
+      cause: new CapRouteError(
+        capName,
+        undefined,
+        {
+          reason: 'no-provider',
+          nodeId,
+          rejected: [{ kind: 'remote-moleculer', why: `cap not available on node "${nodeId}"` }],
+        },
+        userError(
+          'cap.not-available-on-node',
+          { cap: capName, node: nodeId },
+          `Capability "${capName}" not available on node "${nodeId}"`,
+        ),
+      ),
     })
   }
   return proxy
@@ -2211,10 +2242,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setTargetRange
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setTargetRange"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setTargetRange' },
+            'Capability "climate-control" provider does not implement "setTargetRange"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2227,10 +2260,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setTargetHumidity
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setTargetHumidity"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setTargetHumidity' },
+            'Capability "climate-control" provider does not implement "setTargetHumidity"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2243,10 +2278,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setFanMode
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setFanMode"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setFanMode' },
+            'Capability "climate-control" provider does not implement "setFanMode"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2259,10 +2296,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setPreset
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setPreset"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setPreset' },
+            'Capability "climate-control" provider does not implement "setPreset"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2275,10 +2314,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setSwingVertical
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setSwingVertical"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setSwingVertical' },
+            'Capability "climate-control" provider does not implement "setSwingVertical"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2291,10 +2332,12 @@ export function createCapRouter_climateControl(
         const p = resolveProvider('climate-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setSwingHorizontal
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "climate-control" provider does not implement "setSwingHorizontal"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'climate-control', method: 'setSwingHorizontal' },
+            'Capability "climate-control" provider does not implement "setSwingHorizontal"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2508,10 +2551,12 @@ export function createCapRouter_control(
         const p = resolveProvider('control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.next
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "control" provider does not implement "next"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'control', method: 'next' },
+            'Capability "control" provider does not implement "next"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2524,10 +2569,12 @@ export function createCapRouter_control(
         const p = resolveProvider('control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.previous
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "control" provider does not implement "previous"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'control', method: 'previous' },
+            'Capability "control" provider does not implement "previous"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2540,10 +2587,12 @@ export function createCapRouter_control(
         const p = resolveProvider('control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.first
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "control" provider does not implement "first"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'control', method: 'first' },
+            'Capability "control" provider does not implement "first"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2556,10 +2605,12 @@ export function createCapRouter_control(
         const p = resolveProvider('control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.last
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "control" provider does not implement "last"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'control', method: 'last' },
+            'Capability "control" provider does not implement "last"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2883,10 +2934,12 @@ export function createCapRouter_cover(
         const p = resolveProvider('cover', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.stop
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "cover" provider does not implement "stop"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'cover', method: 'stop' },
+            'Capability "cover" provider does not implement "stop"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2899,10 +2952,12 @@ export function createCapRouter_cover(
         const p = resolveProvider('cover', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setPosition
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "cover" provider does not implement "setPosition"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'cover', method: 'setPosition' },
+            'Capability "cover" provider does not implement "setPosition"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -2915,10 +2970,12 @@ export function createCapRouter_cover(
         const p = resolveProvider('cover', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setTiltPosition
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "cover" provider does not implement "setTiltPosition"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'cover', method: 'setTiltPosition' },
+            'Capability "cover" provider does not implement "setTiltPosition"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -3590,10 +3647,12 @@ export function createCapRouter_deviceExport(
         const p = resolveProvider('device-export', input?.nodeId, () => getProvider(ctx, input?.addonId), createRemoteProxy)
         const fn = p.listSupportedEntityKinds
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "device-export" provider does not implement "listSupportedEntityKinds"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-export', method: 'listSupportedEntityKinds' },
+            'Capability "device-export" provider does not implement "listSupportedEntityKinds"',
+          )
         }
         return fn.call(p)
       }),
@@ -3605,10 +3664,12 @@ export function createCapRouter_deviceExport(
         const p = resolveProvider('device-export', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.listExposedEntities
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "device-export" provider does not implement "listExposedEntities"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-export', method: 'listExposedEntities' },
+            'Capability "device-export" provider does not implement "listExposedEntities"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -3621,10 +3682,12 @@ export function createCapRouter_deviceExport(
         const p = resolveProvider('device-export', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.exposeEntity
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "device-export" provider does not implement "exposeEntity"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-export', method: 'exposeEntity' },
+            'Capability "device-export" provider does not implement "exposeEntity"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -3637,10 +3700,12 @@ export function createCapRouter_deviceExport(
         const p = resolveProvider('device-export', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.unexposeEntity
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "device-export" provider does not implement "unexposeEntity"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-export', method: 'unexposeEntity' },
+            'Capability "device-export" provider does not implement "unexposeEntity"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6188,10 +6253,12 @@ export function createCapRouter_fanControl(
         const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setPercentage
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "fan-control" provider does not implement "setPercentage"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'setPercentage' },
+            'Capability "fan-control" provider does not implement "setPercentage"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6204,10 +6271,12 @@ export function createCapRouter_fanControl(
         const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setPreset
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "fan-control" provider does not implement "setPreset"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'setPreset' },
+            'Capability "fan-control" provider does not implement "setPreset"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6220,10 +6289,12 @@ export function createCapRouter_fanControl(
         const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setDirection
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "fan-control" provider does not implement "setDirection"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'setDirection' },
+            'Capability "fan-control" provider does not implement "setDirection"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6236,10 +6307,12 @@ export function createCapRouter_fanControl(
         const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setOscillating
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "fan-control" provider does not implement "setOscillating"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'setOscillating' },
+            'Capability "fan-control" provider does not implement "setOscillating"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6252,10 +6325,12 @@ export function createCapRouter_fanControl(
         const p = resolveProvider('fan-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setOscillationAxis
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "fan-control" provider does not implement "setOscillationAxis"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'fan-control', method: 'setOscillationAxis' },
+            'Capability "fan-control" provider does not implement "setOscillationAxis"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -6944,10 +7019,12 @@ export function createCapRouter_integrationInstances(
         const p = resolveProvider('integration-instances', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.testInstance
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "integration-instances" provider does not implement "testInstance"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'integration-instances', method: 'testInstance' },
+            'Capability "integration-instances" provider does not implement "testInstance"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8083,10 +8160,12 @@ export function createCapRouter_lockControl(
         const p = resolveProvider('lock-control', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.open
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "lock-control" provider does not implement "open"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'lock-control', method: 'open' },
+            'Capability "lock-control" provider does not implement "open"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8148,10 +8227,12 @@ export function createCapRouter_logDestination(
         const p = resolveProvider('log-destination', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.describeRead
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "log-destination" provider does not implement "describeRead"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'log-destination', method: 'describeRead' },
+            'Capability "log-destination" provider does not implement "describeRead"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8164,10 +8245,12 @@ export function createCapRouter_logDestination(
         const p = resolveProvider('log-destination', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.read
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "log-destination" provider does not implement "read"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'log-destination', method: 'read' },
+            'Capability "log-destination" provider does not implement "read"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8180,10 +8263,12 @@ export function createCapRouter_logDestination(
         const p = resolveProvider('log-destination', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         const fn = p.cancelRead
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "log-destination" provider does not implement "cancelRead"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'log-destination', method: 'cancelRead' },
+            'Capability "log-destination" provider does not implement "cancelRead"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8266,10 +8351,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.turnOn
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "turnOn"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'turnOn' },
+            'Capability "media-player" provider does not implement "turnOn"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8282,10 +8369,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.turnOff
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "turnOff"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'turnOff' },
+            'Capability "media-player" provider does not implement "turnOff"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8298,10 +8387,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.volumeUp
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "volumeUp"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'volumeUp' },
+            'Capability "media-player" provider does not implement "volumeUp"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8314,10 +8405,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.volumeDown
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "volumeDown"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'volumeDown' },
+            'Capability "media-player" provider does not implement "volumeDown"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8330,10 +8423,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.channelUp
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "channelUp"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'channelUp' },
+            'Capability "media-player" provider does not implement "channelUp"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8346,10 +8441,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.channelDown
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "channelDown"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'channelDown' },
+            'Capability "media-player" provider does not implement "channelDown"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8380,10 +8477,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.stop
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "stop"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'stop' },
+            'Capability "media-player" provider does not implement "stop"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8396,10 +8495,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.next
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "next"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'next' },
+            'Capability "media-player" provider does not implement "next"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8412,10 +8513,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.previous
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "previous"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'previous' },
+            'Capability "media-player" provider does not implement "previous"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8428,10 +8531,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setVolume
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "setVolume"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'setVolume' },
+            'Capability "media-player" provider does not implement "setVolume"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8444,10 +8549,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setMute
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "setMute"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'setMute' },
+            'Capability "media-player" provider does not implement "setMute"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8460,10 +8567,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setShuffle
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "setShuffle"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'setShuffle' },
+            'Capability "media-player" provider does not implement "setShuffle"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8476,10 +8585,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setRepeat
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "setRepeat"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'setRepeat' },
+            'Capability "media-player" provider does not implement "setRepeat"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8492,10 +8603,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.selectSource
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "selectSource"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'selectSource' },
+            'Capability "media-player" provider does not implement "selectSource"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8508,10 +8621,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.seek
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "seek"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'seek' },
+            'Capability "media-player" provider does not implement "seek"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -8524,10 +8639,12 @@ export function createCapRouter_mediaPlayer(
         const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.playMedia
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "media-player" provider does not implement "playMedia"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'playMedia' },
+            'Capability "media-player" provider does not implement "playMedia"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -15457,10 +15574,12 @@ export function createCapRouter_switch(
         const p = resolveProvider('switch', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.getOptions
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "switch" provider does not implement "getOptions"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'switch', method: 'getOptions' },
+            'Capability "switch" provider does not implement "getOptions"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -15473,10 +15592,12 @@ export function createCapRouter_switch(
         const p = resolveProvider('switch', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.powerCycle
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "switch" provider does not implement "powerCycle"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'switch', method: 'powerCycle' },
+            'Capability "switch" provider does not implement "powerCycle"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -15489,10 +15610,12 @@ export function createCapRouter_switch(
         const p = resolveProvider('switch', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.toggle
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "switch" provider does not implement "toggle"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'switch', method: 'toggle' },
+            'Capability "switch" provider does not implement "toggle"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16723,10 +16846,12 @@ export function createCapRouter_valve(
         const p = resolveProvider('valve', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.setPosition
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "valve" provider does not implement "setPosition"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'valve', method: 'setPosition' },
+            'Capability "valve" provider does not implement "setPosition"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16853,10 +16978,12 @@ export function createCapRouter_vehicle(
         const p = resolveProvider('vehicle', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.requestRefresh
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "vehicle" provider does not implement "requestRefresh"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'vehicle', method: 'requestRefresh' },
+            'Capability "vehicle" provider does not implement "requestRefresh"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16929,10 +17056,12 @@ export function createCapRouter_videoclips(
         const p = resolveProvider('videoclips', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.readClipBytes
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "videoclips" provider does not implement "readClipBytes"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'videoclips', method: 'readClipBytes' },
+            'Capability "videoclips" provider does not implement "readClipBytes"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16945,10 +17074,12 @@ export function createCapRouter_videoclips(
         const p = resolveProvider('videoclips', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.offerClipBytes
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "videoclips" provider does not implement "offerClipBytes"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'videoclips', method: 'offerClipBytes' },
+            'Capability "videoclips" provider does not implement "offerClipBytes"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16961,10 +17092,12 @@ export function createCapRouter_videoclips(
         const p = resolveProvider('videoclips', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.dialClipStream
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "videoclips" provider does not implement "dialClipStream"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'videoclips', method: 'dialClipStream' },
+            'Capability "videoclips" provider does not implement "dialClipStream"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -16977,10 +17110,12 @@ export function createCapRouter_videoclips(
         const p = resolveProvider('videoclips', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.getPlaybackOptions
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "videoclips" provider does not implement "getPlaybackOptions"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'videoclips', method: 'getPlaybackOptions' },
+            'Capability "videoclips" provider does not implement "getPlaybackOptions"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17241,10 +17376,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.start
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "start"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'start' },
+            'Capability "workload" provider does not implement "start"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17257,10 +17394,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.stop
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "stop"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'stop' },
+            'Capability "workload" provider does not implement "stop"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17273,10 +17412,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.restart
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "restart"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'restart' },
+            'Capability "workload" provider does not implement "restart"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17289,10 +17430,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.pause
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "pause"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'pause' },
+            'Capability "workload" provider does not implement "pause"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17305,10 +17448,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.resume
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "resume"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'resume' },
+            'Capability "workload" provider does not implement "resume"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
@@ -17321,10 +17466,12 @@ export function createCapRouter_workload(
         const p = resolveProvider('workload', nodeId, () => getProvider(ctx), createRemoteProxy)
         const fn = p.forceStop
         if (typeof fn !== 'function') {
-          throw new TRPCError({
-            code: 'NOT_IMPLEMENTED',
-            message: 'Capability "workload" provider does not implement "forceStop"',
-          })
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'workload', method: 'forceStop' },
+            'Capability "workload" provider does not implement "forceStop"',
+          )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
