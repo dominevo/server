@@ -20,4 +20,8 @@ export const LOCALIZED_SCHEMA_PATHS: ReadonlySet<string> = new Set([
   'deviceManager.providerDiscoveryParamsSchema',
   'storage.listProviders',
   'notificationOutput.listTargetKinds',
+  'terminalSession.listProfiles',
+  'streamParams.getConfigSchema',
+  'pipelineExecutor.getOrchestratorConfigSchema',
+  'pipelineExecutor.getDetectionConfigSchema',
 ])

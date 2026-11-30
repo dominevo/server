@@ -95,6 +95,14 @@ describe('schema localization middleware', () => {
     addonSettings: trpcRouter({
       getScopedSettings: protectedProcedure.query(() => schema),
     }),
+    terminalSession: trpcRouter({
+      listProfiles: protectedProcedure.query(() => [{ id: 'p', settingsSchema: schema }]),
+    }),
+    streamParams: trpcRouter({ getConfigSchema: protectedProcedure.query(() => schema) }),
+    pipelineExecutor: trpcRouter({
+      getOrchestratorConfigSchema: protectedProcedure.query(() => schema),
+      getDetectionConfigSchema: protectedProcedure.query(() => schema),
+    }),
     other: trpcRouter({ getThing: protectedProcedure.query(() => schema) }),
   })
   const caller = createCallerFactory(router)
@@ -125,6 +133,17 @@ describe('schema localization middleware', () => {
   it('localizes the scoped settings form the same way', async () => {
     const italian = await caller(ctxFor('it')).addonSettings.getScopedSettings()
     expect(italian.sections[0]?.title).toBe('Connessione')
+  })
+
+  it('localizes a schema nested inside a list answer (terminal profiles) and the other schema-serving caps', async () => {
+    const profiles = await caller(ctxFor('it')).terminalSession.listProfiles()
+    expect(profiles[0]?.settingsSchema.sections[0]?.title).toBe('Connessione')
+    const stream = await caller(ctxFor('it')).streamParams.getConfigSchema()
+    expect(stream.sections[0]?.title).toBe('Connessione')
+    const orchestrator = await caller(ctxFor('it')).pipelineExecutor.getOrchestratorConfigSchema()
+    expect(orchestrator.sections[0]?.title).toBe('Connessione')
+    const detection = await caller(ctxFor('it')).pipelineExecutor.getDetectionConfigSchema()
+    expect(detection.sections[0]?.title).toBe('Connessione')
   })
 
   it('only touches the methods that serve a schema', async () => {
