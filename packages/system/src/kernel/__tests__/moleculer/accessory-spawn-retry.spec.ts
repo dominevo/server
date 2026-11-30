@@ -183,6 +183,19 @@ describe('accessory spawn retry (D347 shape)', () => {
     expect(w.registry.getById(KEEP_ID)?.stableId).toBe(KEEP_STABLE)
   })
 
+  it('a failed loadMeta aborts the attempt: never read as a first spawn, no meta seeded', async () => {
+    const w = failingWorld(99, 'loadMeta')
+    await w.register()
+    await until(() => gaveUp(w.log))
+    expect(w.calls['applyInitialMeta'] ?? 0).toBe(0)
+    expect(w.calls['persistConfig'] ?? 0).toBe(0)
+    expect(w.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('loadMeta failed'),
+      expect.objectContaining({ tags: expect.objectContaining({ deviceId: KEEP_ID }) }),
+    )
+    expect(w.registry.getById(KEEP_ID)).toBeNull()
+  })
+
   it('gives up after the bound, at ERROR', async () => {
     const w = failingWorld(99, 'loadRuntimeState')
     await w.register()

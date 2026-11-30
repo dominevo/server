@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A provider default no longer overwrites a device name the operator set (Matter devices lost their names); a failed meta read no longer counts as a first spawn.
+
 ## [0.1.23] - 2026-11-30
 
 ### Changed

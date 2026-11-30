@@ -3078,6 +3078,29 @@ describe('DeviceManagerAddon', () => {
       expect(info?.role).toBe('numeric-sensor')
     })
 
+    it('never overwrites a name the operator set (userNamed)', async () => {
+      const { provider } = await setup(null)
+      const { id } = await provider.allocateDeviceId({ addonId: 'ha', stableId: 'acc-named' })
+      await provider.registerDevice({
+        addonId: 'ha',
+        stableId: 'acc-named',
+        id,
+        type: 'generic',
+        name: 'acc-named',
+        parentDeviceId: null,
+        config: {},
+      })
+      await provider.setName({ deviceId: id, name: 'Kitchen Plug' })
+      await provider.applyInitialMeta({
+        deviceId: id,
+        name: 'Provider Default',
+        role: 'numeric-sensor',
+      })
+      const info = await provider.getDevice({ deviceId: id })
+      expect(info?.name).toBe('Kitchen Plug')
+      expect(info?.role).toBe('numeric-sensor')
+    })
+
     it('leaves omitted fields untouched', async () => {
       const { provider } = await setup(null)
 

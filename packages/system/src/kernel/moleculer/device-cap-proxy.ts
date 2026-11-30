@@ -43,7 +43,6 @@ import type {
 import {
   addonSliceHandleApi,
   BOOT_RECOVERY_BACKOFF_MS,
-  COMPOSED_DEVICE_STABLE_ID_PREFIX,
   createDeviceProxy,
   createEventBusSliceSource,
   DeviceType,
@@ -1064,8 +1063,20 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     // existence check is "does the persisted meta carry a name
     // different from the placeholder (= stableId)?" — set on first
     // setName call.
+    // A FAILED read is not "no row": it would take the destructive first-spawn
+    // path and re-seed the name over the operator's (D49). Abort the attempt
+    // instead; the bounded spawn retry re-reads.
     const existingMeta = (await callDeviceManager(api, 'loadMeta', { deviceId: id }).catch(
-      () => null,
+      (err: unknown) => {
+        opts.logger.warn('Accessory spawn aborted: loadMeta failed, not treating as first spawn', {
+          tags: { deviceId: id, parentDeviceId: parent.id },
+          meta: {
+            stableId: childStableId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+        return Promise.reject(new AccessorySpawnStepError('loadMeta', id, err))
+      },
     )) as import('@dominevo/types').DeviceMeta | null
     const isFirstSpawn = !existingMeta || existingMeta.name === childStableId
     // Collapse the per-child meta pre-seed into ONE `applyInitialMeta` call
@@ -1327,13 +1338,13 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // `loadMeta` / `loadConfig` return it verbatim.
       if (initialMeta) {
         if (initialMeta.name !== undefined) {
-          // A composed device's first name is the block's, not the operator's.
-          // Stamping it would freeze that name against a later block rename.
-          const systemName = stableId.startsWith(COMPOSED_DEVICE_STABLE_ID_PREFIX)
+          // A provider's default name is never the operator's: never stamp
+          // `userNamed`, and `setName` refuses to overwrite a row the operator
+          // already named.
           await callDeviceManager(api, 'setName', {
             deviceId: id,
             name: initialMeta.name,
-            ...(systemName ? { stampUserNamed: false } : {}),
+            stampUserNamed: false,
           }).catch((err: unknown) => {
             opts.logger.warn('create: setName pre-seed failed', {
               tags: { stableId, deviceId: id },
