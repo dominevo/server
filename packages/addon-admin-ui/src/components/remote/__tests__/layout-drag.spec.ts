@@ -1,12 +1,14 @@
 import {
   builtinRemoteComponent,
+  englishLookup,
+  frameworkStoreLookup,
   insertComponent,
   localizedBuiltinRemoteComponents,
   type RemoteLayoutComponent,
   type RemoteLayoutPayload,
 } from '@dominevo/types'
-import { frameworkCatalogLookup } from '@dominevo/types/node'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearVocabCatalogs, installVocabCatalog } from '../../../test-setup/vocab-catalog'
 import {
   arrowStep,
   cellAt,
@@ -103,11 +105,14 @@ describe('component palette helpers', () => {
     expect(merged.map((c) => c.id)).toEqual(['core:power', 'core:dpad', 'vendor:power'])
   })
 
+  beforeEach(() => installVocabCatalog('it'))
+  afterEach(clearVocabCatalogs)
+
   it('names a component in the UI language, falling back to its name', () => {
     // The wire form: names in both languages, read from the real catalogs.
     const served = localizedBuiltinRemoteComponents({
-      en: frameworkCatalogLookup('en'),
-      it: frameworkCatalogLookup('it'),
+      en: englishLookup,
+      it: frameworkStoreLookup('it'),
     })
     const dpad = served.find((c) => c.id === 'core:dpad') ?? builtinRemoteComponent('core:dpad')
     expect(componentName(dpad, 'it-IT')).toBe('Croce direzionale con OK')
