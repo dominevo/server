@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
+import { frameworkCatalogLookup } from '../../i18n/framework-catalogs-node'
+import { vocabTextFor } from '../../device/cap-vocabulary/vocab-text'
 import { NC_SENSOR_TRANSITION_KINDS } from '../sensor-raised'
 import {
   NC_SENSOR_TRANSITION_MEANINGS,
   sensorTransitionMeaning,
 } from '../sensor-transition-meanings'
+
+const italian = vocabTextFor('it', frameworkCatalogLookup('it'))
 
 describe('NC_SENSOR_TRANSITION_MEANINGS', () => {
   it.each(NC_SENSOR_TRANSITION_KINDS)('%s has starts and finishes in en and it', (kind) => {
@@ -12,8 +16,17 @@ describe('NC_SENSOR_TRANSITION_MEANINGS', () => {
     expect(meaning).toBeDefined()
     for (const edge of [meaning?.starts, meaning?.finishes]) {
       expect(edge?.en.trim().length).toBeGreaterThan(0)
-      expect(edge?.it.trim().length).toBeGreaterThan(0)
+      expect(edge === undefined ? '' : italian.text(edge).trim().length).toBeGreaterThan(0)
     }
+  })
+
+  it('reads the Italian of an edge from the catalog', () => {
+    const flood = sensorTransitionMeaning('flood')
+    expect(flood && italian.text(flood.finishes)).toBe('di nuovo asciutto')
+    const co = sensorTransitionMeaning('carbon-monoxide')
+    expect(co && italian.text(co.starts)).toBe('monossido rilevato')
+    const cycle = sensorTransitionMeaning('appliance-cycle')
+    expect(cycle && italian.text(cycle.finishes)).toBe('il ciclo è terminato')
   })
 
   it('has no entry for a kind that has no raise', () => {

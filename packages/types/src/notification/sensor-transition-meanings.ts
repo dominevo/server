@@ -8,13 +8,12 @@
  * raise without a phrase here fails the build. Pure, RN-safe.
  */
 
+import type { VocabLocale } from '../device/cap-vocabulary/types.js'
+import type { Phrase } from '../i18n/phrase.js'
 import { NC_SENSOR_TRANSITION_KINDS } from './sensor-raised.js'
 
-/** One edge, in every locale the editors ship. */
-export interface NcSensorTransitionPhrase {
-  readonly en: string
-  readonly it: string
-}
+/** One edge: its catalog key (`vocab:sensorTransition.<kind>.<edge>`) and its English (D1112). */
+export type NcSensorTransitionPhrase = Phrase
 
 /** What the raise ("starts") and the clear ("finishes") mean for one kind. */
 export interface NcSensorTransitionMeaning {
@@ -23,45 +22,54 @@ export interface NcSensorTransitionMeaning {
 }
 
 /** Locales a {@link NcSensorTransitionPhrase} carries. */
-export type NcSensorTransitionLocale = keyof NcSensorTransitionPhrase
+export type NcSensorTransitionLocale = VocabLocale
 
 export const NC_SENSOR_TRANSITION_MEANINGS: Readonly<Record<string, NcSensorTransitionMeaning>> =
   Object.freeze({
     contact: {
-      starts: { en: 'opened', it: 'si apre' },
-      finishes: { en: 'closed', it: 'si chiude' },
+      starts: { key: 'vocab:sensorTransition.contact.starts', en: 'opened' },
+      finishes: { key: 'vocab:sensorTransition.contact.finishes', en: 'closed' },
     },
     'motion-sensor': {
-      starts: { en: 'motion detected', it: 'movimento rilevato' },
-      finishes: { en: 'motion stopped', it: 'movimento terminato' },
+      starts: { key: 'vocab:sensorTransition.motion-sensor.starts', en: 'motion detected' },
+      finishes: { key: 'vocab:sensorTransition.motion-sensor.finishes', en: 'motion stopped' },
     },
     smoke: {
-      starts: { en: 'smoke detected', it: 'fumo rilevato' },
-      finishes: { en: 'smoke gone', it: 'fumo scomparso' },
+      starts: { key: 'vocab:sensorTransition.smoke.starts', en: 'smoke detected' },
+      finishes: { key: 'vocab:sensorTransition.smoke.finishes', en: 'smoke gone' },
     },
     flood: {
-      starts: { en: 'water detected', it: 'acqua rilevata' },
-      finishes: { en: 'dry again', it: 'di nuovo asciutto' },
+      starts: { key: 'vocab:sensorTransition.flood.starts', en: 'water detected' },
+      finishes: { key: 'vocab:sensorTransition.flood.finishes', en: 'dry again' },
     },
     gas: {
-      starts: { en: 'gas detected', it: 'gas rilevato' },
-      finishes: { en: 'gas gone', it: 'gas scomparso' },
+      starts: { key: 'vocab:sensorTransition.gas.starts', en: 'gas detected' },
+      finishes: { key: 'vocab:sensorTransition.gas.finishes', en: 'gas gone' },
     },
     'carbon-monoxide': {
-      starts: { en: 'carbon monoxide detected', it: 'monossido rilevato' },
-      finishes: { en: 'carbon monoxide gone', it: 'monossido scomparso' },
+      starts: {
+        key: 'vocab:sensorTransition.carbon-monoxide.starts',
+        en: 'carbon monoxide detected',
+      },
+      finishes: {
+        key: 'vocab:sensorTransition.carbon-monoxide.finishes',
+        en: 'carbon monoxide gone',
+      },
     },
     vibration: {
-      starts: { en: 'vibration detected', it: 'vibrazione rilevata' },
-      finishes: { en: 'vibration stopped', it: 'vibrazione terminata' },
+      starts: { key: 'vocab:sensorTransition.vibration.starts', en: 'vibration detected' },
+      finishes: { key: 'vocab:sensorTransition.vibration.finishes', en: 'vibration stopped' },
     },
     tamper: {
-      starts: { en: 'tampered with', it: 'manomesso' },
-      finishes: { en: 'tamper cleared', it: 'manomissione rientrata' },
+      starts: { key: 'vocab:sensorTransition.tamper.starts', en: 'tampered with' },
+      finishes: { key: 'vocab:sensorTransition.tamper.finishes', en: 'tamper cleared' },
     },
     'appliance-cycle': {
-      starts: { en: 'the cycle started', it: 'il ciclo parte' },
-      finishes: { en: 'the cycle finished', it: 'il ciclo è terminato' },
+      starts: { key: 'vocab:sensorTransition.appliance-cycle.starts', en: 'the cycle started' },
+      finishes: {
+        key: 'vocab:sensorTransition.appliance-cycle.finishes',
+        en: 'the cycle finished',
+      },
     },
   } satisfies Record<string, NcSensorTransitionMeaning>)
 

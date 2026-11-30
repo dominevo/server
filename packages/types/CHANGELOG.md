@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capability vocabulary texts are English on the cap and Italian is read from the framework catalogs; a text is a catalog phrase instead of an inline pair
 - State words and event-kind names now read from the vocab catalog; stateLabel and eventKindLabel take an optional catalog lookup
 - Remote key names and the built-in remote component names read from the vocab catalog; remoteRoleLabel takes an optional catalog lookup
+- Sensor transition sentences ("starts" / "finishes") read from the vocab catalog
 
 ## [0.1.16] - 2026-11-30
 

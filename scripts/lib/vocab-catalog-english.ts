@@ -9,6 +9,7 @@
 import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
+import { NC_SENSOR_TRANSITION_MEANINGS } from '../../packages/types/src/notification/sensor-transition-meanings.ts'
 import { BUILTIN_REMOTE_COMPONENT_NAMES } from '../../packages/types/src/remote/remote-builtin-components.ts'
 import { REMOTE_ROLE_VOCABULARY } from '../../packages/types/src/remote/remote-role-vocabulary.ts'
 import { STATE_LABELS } from '../../packages/types/src/i18n/state-labels.ts'
@@ -26,6 +27,12 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
     Object.entries(REMOTE_ROLE_VOCABULARY).map(([role, entry]) => [role, entry.label]),
   ),
   BUILTIN_REMOTE_COMPONENT_NAMES,
+  Object.fromEntries(
+    Object.entries(NC_SENSOR_TRANSITION_MEANINGS).flatMap(([kind, meaning]) => [
+      [`${kind}.starts`, meaning.starts],
+      [`${kind}.finishes`, meaning.finishes],
+    ]),
+  ),
 ]
 
 /** key (without the namespace) to English; a key written twice with two Englishes is refused. */
