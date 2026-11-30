@@ -143,6 +143,7 @@ describe('the declared fault catalogs', () => {
       code: 'hb-rf-eth-connection',
       label: 'HB-RF-ETH connection lost',
       severity: 'error',
+      acknowledgeable: true,
     })
   })
 

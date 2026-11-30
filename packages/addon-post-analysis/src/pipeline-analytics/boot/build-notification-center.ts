@@ -347,6 +347,10 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // `error.acknowledgeFault`, answer kept (`actuate` drops it).
       acknowledgeDeviceFault: ({ deviceId, faultCode }) =>
         api.error.acknowledgeFault.mutate({ deviceId, faultCode }),
+      acknowledgeableFaultCodes: async (deviceId) => {
+        const { types } = await api.error.listFaultTypes.query({ deviceId })
+        return types.filter((type) => type.acknowledgeable === true).map((type) => type.code)
+      },
       // planning#473: a rule and a button run an Action by id — `actions.list`
       // feeds the centre's mirror, `actions.run` is the only way anything runs.
       actions: {

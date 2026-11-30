@@ -249,7 +249,12 @@ describe('HomematicGatewayDevice error cap', () => {
     new HomematicGatewayDevice(r.ctx)
     expect(await callCap(r.providers, 'error', 'listFaultTypes', { deviceId: 7 })).toMatchObject({
       types: expect.arrayContaining([
-        { code: 'hb-rf-eth-connection', label: 'HB-RF-ETH connection lost', severity: 'error' },
+        {
+          code: 'hb-rf-eth-connection',
+          label: 'HB-RF-ETH connection lost',
+          severity: 'error',
+          acknowledgeable: true,
+        },
       ]),
     })
   })
@@ -285,6 +290,16 @@ describe('HomematicGatewayDevice error cap', () => {
     hub.vars = [watchdog('hb-rf-eth-connection', false)]
     await device.pollFaults()
     expect(r.errorSlice()).toMatchObject({ active: false, code: null, faults: [] })
+  })
+
+  it('declares only the WatchDog alarms as acknowledgeable, never the radio-derived faults', async () => {
+    const r = rig(gatewayConfig)
+    new HomematicGatewayDevice(r.ctx)
+    const out = await callCap(r.providers, 'error', 'listFaultTypes', { deviceId: 7 })
+    const types = (out as { types: { code: string; acknowledgeable: boolean }[] }).types
+    expect(types.find((t) => t.code === 'hb-rf-eth-connection')?.acknowledgeable).toBe(true)
+    expect(types.find((t) => t.code === 'radio-silent')?.acknowledgeable).toBe(false)
+    expect(types.find((t) => t.code === 'radio-unreachable')?.acknowledgeable).toBe(false)
   })
 
   describe('error.acknowledgeFault', () => {
@@ -564,8 +579,14 @@ describe('HomematicGatewayDevice radio sources', () => {
           code: 'radio-unreachable',
           label: 'Several radio devices became unreachable',
           severity: 'error',
+          acknowledgeable: false,
         },
-        { code: 'radio-silent', label: 'No radio events received', severity: 'error' },
+        {
+          code: 'radio-silent',
+          label: 'No radio events received',
+          severity: 'error',
+          acknowledgeable: false,
+        },
       ]),
     })
   })

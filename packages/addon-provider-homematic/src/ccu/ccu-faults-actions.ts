@@ -1,7 +1,11 @@
 import type { LogTags } from '@dominevo/types'
 import type { HmDevice, HmValue } from 'nodehomematic'
 import { maintenanceFaultReading } from '../homematic-fault-mapping.js'
-import { clearWatchdogVariable } from './ccu-fault-writes.js'
+import {
+  acknowledgeMessages,
+  clearWatchdogVariable,
+  resolveWatchdogVariable,
+} from './ccu-fault-writes.js'
 import type { CcuActionDeps, CcuFacade } from './ccu-facade.js'
 import { errorText, requireConfirmed, requireFacade } from './ccu-facade.js'
 import { maintenanceChannel } from './ccu-device-rows.js'
@@ -146,16 +150,13 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
         throw error
       })
       const pending = all.filter((message) => message.acknowledgeable)
-      let acknowledged = 0
-      const failures: { id: string; label: string; error: string }[] = []
-      for (const message of pending) {
-        try {
-          await facade.acknowledgeServiceMessage(message.id)
-          acknowledged += 1
-        } catch (error: unknown) {
-          failures.push({ id: message.id, label: messageLabel(message), error: errorText(error) })
-        }
-      }
+      const result = await acknowledgeMessages(facade, pending)
+      const acknowledged = result.acknowledged
+      const failures = result.failures.map((failure) => ({
+        id: failure.message.id,
+        label: messageLabel(failure.message),
+        error: errorText(failure.error),
+      }))
       for (const failure of failures) {
         deps.logger.warn('Homematic: service message not acknowledged', {
           tags,
@@ -179,13 +180,13 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
       requireConfirmed(input.confirmed)
       const facade = requireFacade(deps, input.integrationId)
       const tags = gatewayTags(deps, input.integrationId)
-      let name: string
+      const name = resolveWatchdogVariable(facade, input.key)
       try {
-        name = await clearWatchdogVariable(facade, input.key)
+        await clearWatchdogVariable(facade, name)
       } catch (error: unknown) {
         deps.logger.warn('Homematic: WatchDog alarm reset failed', {
           tags,
-          meta: { integrationId: input.integrationId, key: input.key, error: errorText(error) },
+          meta: { integrationId: input.integrationId, variable: name, error: errorText(error) },
         })
         throw error
       }

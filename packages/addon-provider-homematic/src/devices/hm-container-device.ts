@@ -172,11 +172,16 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     const now = Date.now()
     const active = maintenanceFaultReading(this.maintenanceValues, now).faults ?? []
     if (!active.some((fault) => fault.code === faultCode)) return { outcome: 'not-active' }
-    const result = await acknowledgeDeviceMessages(facade, this.address, faultCode, errMsg)
+    const result = await acknowledgeDeviceMessages(facade, this.address, faultCode)
     for (const failure of result.failures) {
       this.ctx.logger.warn('HmContainerDevice: service message not acknowledged', {
         tags: { deviceId: this.id },
-        meta: { address: this.address, faultCode, messageId: failure.id, error: failure.error },
+        meta: {
+          address: this.address,
+          faultCode,
+          messageId: failure.message.id,
+          error: errMsg(failure.error),
+        },
       })
     }
     if (result.matched === 0) return { outcome: 'unsupported' }

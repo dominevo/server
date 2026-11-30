@@ -2923,7 +2923,7 @@
 
 ### `error` → `error.*`
 
-- **Source:** `packages/types/src/capabilities/error.cap.ts:89`
+- **Source:** `packages/types/src/capabilities/error.cap.ts:96`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IErrorProvider`

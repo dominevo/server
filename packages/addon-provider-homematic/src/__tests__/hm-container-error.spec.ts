@@ -210,6 +210,19 @@ describe('HmContainerDevice error.acknowledgeFault', () => {
     acknowledgeable,
   })
 
+  it('declares only the faults a CCU service message can confirm as acknowledgeable', async () => {
+    const { r } = setup({ UNREACH: false, LOW_BAT: false }, [])
+    const fn: unknown = Reflect.get(r.providers.get('error') ?? {}, 'listFaultTypes')
+    if (typeof fn !== 'function') throw new Error('no listFaultTypes')
+    const out: { types: { code: string; acknowledgeable: boolean }[] } = await fn({ deviceId: 9 })
+    const ack = (code: string): boolean | undefined =>
+      out.types.find((t) => t.code === code)?.acknowledgeable
+    expect(ack('LOW_BAT')).toBe(true)
+    expect(ack('STICKY_UNREACH')).toBe(true)
+    expect(ack('UNREACH')).toBe(false)
+    expect(ack('DUTY_CYCLE')).toBe(false)
+  })
+
   it("acknowledges this device's service messages of that code, and no other", async () => {
     const { r, acked, refreshed, ack } = setup({ UNREACH: false, LOW_BAT: true }, [
       msg('1', 'LOW_BAT'),

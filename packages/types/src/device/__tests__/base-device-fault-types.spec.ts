@@ -83,7 +83,23 @@ describe('error.listFaultTypes (the fault catalog)', () => {
       { code: 'low-bat', label: 'Battery low', severity: 'warning' },
     ]
     new FaultDevice(makeCtx(providers)).enable(types)
-    expect(await listTypes(providers)).toEqual({ types })
+    expect(await listTypes(providers)).toEqual({
+      types: types.map((type) => ({ ...type, acknowledgeable: false })),
+    })
+  })
+
+  it('a type is not acknowledgeable unless its integration says so', async () => {
+    const providers = new Map<string, unknown>()
+    new FaultDevice(makeCtx(providers)).enable([
+      { code: 'a', label: 'A', severity: 'error', acknowledgeable: true },
+      { code: 'b', label: 'B', severity: 'error' },
+    ])
+    expect(await listTypes(providers)).toMatchObject({
+      types: [
+        { code: 'a', acknowledgeable: true },
+        { code: 'b', acknowledgeable: false },
+      ],
+    })
   })
 })
 

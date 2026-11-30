@@ -10,7 +10,7 @@ import {
   type ErrorStatus,
   type InferNativeProvider,
 } from '@dominevo/types'
-import { clearWatchdogVariable } from '../ccu/ccu-fault-writes.js'
+import { clearWatchdogVariable, resolveWatchdogVariable } from '../ccu/ccu-fault-writes.js'
 import { homematicGatewayDeviceSchema } from '../config.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
@@ -129,19 +129,20 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     if (!(current.faults ?? []).some((fault) => fault.code === faultCode)) {
       return { outcome: 'not-active' }
     }
+    const variable = resolveWatchdogVariable(facade, faultCode)
     try {
-      const variable = await clearWatchdogVariable(facade, faultCode)
-      this.ctx.logger.info('Homematic gateway: WatchDog alarm acknowledged', {
-        tags: { deviceId: this.id },
-        meta: { variable },
-      })
+      await clearWatchdogVariable(facade, variable)
     } catch (err: unknown) {
       this.ctx.logger.warn('Homematic gateway: WatchDog alarm could not be acknowledged', {
         tags: { deviceId: this.id },
-        meta: { faultCode, error: errMsg(err) },
+        meta: { variable, error: errMsg(err) },
       })
       throw err
     }
+    this.ctx.logger.info('Homematic gateway: WatchDog alarm acknowledged', {
+      tags: { deviceId: this.id },
+      meta: { variable },
+    })
     await this.refreshAfterWrite()
     return { outcome: 'acknowledged' }
   }

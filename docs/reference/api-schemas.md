@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1181 shared schemas.**
+**1182 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1793,6 +1793,13 @@ Enum: `"warning" \| "error"`
 - `label`: `string`
 - `severity`: `DeviceErrorSeveritySchema`
 
+### `DeviceFaultTypeSchema`
+
+- `code`: `string`
+- `label`: `string`
+- `severity`: `DeviceErrorSeveritySchema`
+- `acknowledgeable?`: `boolean`
+
 ### `DeviceHistoryKindSchema`
 
 Enum: `"gauge" \| "counter" \| "boolean" \| "enum"`
@@ -2853,7 +2860,7 @@ Enum: `"empty-state" \| "duplicate-name" \| "duplicate-id" \| "too-many" \| "not
 
 ### `FaultTypesSchema`
 
-- `types`: `DeviceFaultSchema[]`
+- `types`: `DeviceFaultTypeSchema[]`
 
 ### `FeatureManifestSchema`
 

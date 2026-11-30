@@ -1,6 +1,7 @@
 import {
   type DeviceErrorSeverity,
   type DeviceFault,
+  type DeviceFaultType,
   ERROR_STATUS_COLD,
   type ErrorStatus,
 } from '@dominevo/types'
@@ -247,6 +248,17 @@ const MAINTENANCE_FAULTS: readonly FaultRule[] = [
   },
 ]
 
+/**
+ * The maintenance faults the CCU keeps as a service message an operator can
+ * confirm (the sticky and battery ones). UNREACH, CONFIG_PENDING and DUTY_CYCLE
+ * clear on their own, so no Confirm button is offered for them.
+ */
+const ACKNOWLEDGEABLE_MAINTENANCE_FAULTS: ReadonlySet<string> = new Set([
+  'STICKY_UNREACH',
+  'LOW_BAT',
+  'LOWBAT',
+])
+
 /** Every `ERROR_*` boolean flag the device raises is its own fault (overheat, overload, jammed…). */
 function errorFlagRule(param: string): FaultRule {
   const name = param.slice('ERROR_'.length).toLowerCase().replace(/_/g, ' ')
@@ -290,14 +302,23 @@ export function maintenanceFaultReading(
 
 // ── the declared fault catalogs (`error.listFaultTypes`) ───────────────
 
-/** The faults the CCU box can raise: its WatchDog variables. */
-export function watchdogFaultTypes(): DeviceFault[] {
-  return WATCHDOG_FAULTS.map(toFault)
+/** A catalog entry: the fault, plus whether a CCU write can clear it (`error.acknowledgeFault`). */
+function toFaultType(rule: FaultRule, acknowledgeable: boolean): DeviceFaultType {
+  return { ...toFault(rule), acknowledgeable }
+}
+
+/** The faults the CCU box can raise: its WatchDog variables, each cleared by writing its variable. */
+export function watchdogFaultTypes(): DeviceFaultType[] {
+  return WATCHDOG_FAULTS.map((rule) => toFaultType(rule, true))
 }
 
 /** Every fault the gateway can raise: WatchDog's plus the two derived from radio behaviour. */
-export function gatewayFaultTypes(): DeviceFault[] {
-  return [...WATCHDOG_FAULTS, RADIO_UNREACHABLE_FAULT, RADIO_SILENT_FAULT].map(toFault)
+export function gatewayFaultTypes(): DeviceFaultType[] {
+  return [
+    ...watchdogFaultTypes(),
+    toFaultType(RADIO_UNREACHABLE_FAULT, false),
+    toFaultType(RADIO_SILENT_FAULT, false),
+  ]
 }
 
 /**
@@ -305,6 +326,8 @@ export function gatewayFaultTypes(): DeviceFault[] {
  * The per-model `ERROR_*` flags are discovered from the channel, so they are
  * published when raised but not listed here.
  */
-export function maintenanceFaultTypes(): DeviceFault[] {
-  return MAINTENANCE_FAULTS.map(toFault)
+export function maintenanceFaultTypes(): DeviceFaultType[] {
+  return MAINTENANCE_FAULTS.map((rule) =>
+    toFaultType(rule, ACKNOWLEDGEABLE_MAINTENANCE_FAULTS.has(rule.key)),
+  )
 }

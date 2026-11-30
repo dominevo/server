@@ -14,6 +14,7 @@ import {
   buildAlertOpenAction,
   ALERT_INVOKE_BUTTON_ID,
 } from './alert-action-buttons.js'
+import { acknowledgeableSubject } from './acknowledgeable-fault-subject.js'
 import { buildDeviceFaultButtons, deviceFaultButtonRefusal } from './device-fault-buttons.js'
 import { addonUpdateButtonRefusal, buildAddonUpdateButtons } from './addon-update-buttons.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
@@ -213,7 +214,13 @@ export async function mintButtons(
   // 00b. "Confirm" on a device fault: one button per fault the row froze, each
   //      bound to its own code. Pushed here so the draft order stays the button
   //      order (see the note above).
-  const faultSubject = input.systemEvent
+  const faultSubject = await acknowledgeableSubject({
+    deps: host.deps,
+    logger: host.logger,
+    deviceId: input.deviceId,
+    ruleId: input.ruleId,
+    subject: input.systemEvent,
+  })
   const faultRecipient = input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId } : {}
   const faultRefusal =
     faultSubject === undefined

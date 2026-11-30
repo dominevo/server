@@ -20,7 +20,14 @@ export const DeviceFaultSchema = z.object({
 export type DeviceFault = z.infer<typeof DeviceFaultSchema>
 
 /** One kind of fault a device CAN raise: the integration's own declared catalog entry. */
-export const DeviceFaultTypeSchema = DeviceFaultSchema
+export const DeviceFaultTypeSchema = DeviceFaultSchema.extend({
+  /**
+   * Whether `acknowledgeFault` can actually clear or confirm this fault on the
+   * device. Absent means `false`: a notification never offers a Confirm button
+   * for a fault that could only be refused.
+   */
+  acknowledgeable: z.boolean().optional(),
+})
 export type DeviceFaultType = z.infer<typeof DeviceFaultTypeSchema>
 
 /**

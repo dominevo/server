@@ -628,7 +628,11 @@ export abstract class BaseDevice<
    * the catalog is still published. Call it before or after `registerErrorCap`.
    */
   protected declareFaultTypes(types: readonly DeviceFaultType[]): void {
-    this.faultTypes = types.map((type) => ({ ...type }))
+    // `acknowledgeable` defaults to false: only a type that says so is offered a Confirm button.
+    this.faultTypes = types.map((type) => ({
+      ...type,
+      acknowledgeable: type.acknowledgeable === true,
+    }))
   }
 
   /**

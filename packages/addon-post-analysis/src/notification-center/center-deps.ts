@@ -333,6 +333,12 @@ export interface NotificationCenterDeps {
     readonly faultCode: string
   }) => Promise<AcknowledgeFaultResult>
   /**
+   * The fault codes of a device whose declared fault type is `acknowledgeable`
+   * (`error.listFaultTypes`). A Confirm button is minted only for these, so a
+   * button never exists just to be refused. Absent, or a throw, = none.
+   */
+  readonly acknowledgeableFaultCodes?: (deviceId: number) => Promise<readonly string[]>
+  /**
    * The `actions` cap as the centre uses it (planning#473): the list its
    * mirror is built from and `run`, the only way a rule or a button does
    * anything. Absent = a rule that names Actions still notifies.

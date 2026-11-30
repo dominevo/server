@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A device fault notification sent to a person's own destination now carries a Confirm button that acknowledges that fault on the device.
+- A device fault notification offers a Confirm button only for faults the device can actually acknowledge.
+
+### Added
+
+- A device fault notification sent to a person's own destination now carries a Confirm button that acknowledges that fault on the device.
 
 ### Changed
 

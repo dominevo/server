@@ -42,7 +42,11 @@ interface HarnessOptions {
   readonly owned?: boolean
   readonly outcome?: AcknowledgeFaultResult['outcome']
   readonly wired?: boolean
+  /** The codes the device declares acknowledgeable; absent = every code the specs use. */
+  readonly acknowledgeable?: readonly string[]
 }
+
+const ALL_CODES = ['LOW_BAT', 'A', 'B', 'radio-silent']
 
 const centers: NotificationCenter[] = []
 
@@ -133,6 +137,8 @@ async function makeHarness(options: HarnessOptions = {}) {
     ...(options.wired === false
       ? {}
       : {
+          acknowledgeableFaultCodes: async (): Promise<readonly string[]> =>
+            options.acknowledgeable ?? ALL_CODES,
           acknowledgeDeviceFault: async (call: AckCall): Promise<AcknowledgeFaultResult> => {
             acked.push(call)
             return { outcome: options.outcome ?? 'acknowledged' }
@@ -209,6 +215,22 @@ describe('a device fault notification carries a Confirm button for that fault', 
     expect(h.acked).toHaveLength(1)
   })
 
+  it('the minted grant freezes the device and the fault code the row named', async () => {
+    const h = await makeHarness()
+    await deliver(h, episodeEvent(faultAlert(['LOW_BAT']), 'raised'))
+    const url = lastActions(h).find((a) => a.id === 'device-fault-ack:LOW_BAT')?.url ?? ''
+    const id = decodeURIComponent(new URL(url).pathname.split('/').at(-1) ?? '')
+    const claim = h.center.actionTokenRegistry.peek(id)
+    if (!claim.ok) throw new Error(`peek failed: ${claim.reason}`)
+    expect(claim.grant).toMatchObject({
+      kind: 'device-fault-ack',
+      deviceId: DEVICE_ID,
+      faultCode: 'LOW_BAT',
+      actionId: 'device-fault-ack:LOW_BAT',
+      targetId: 'target-1',
+    })
+  })
+
   it('several faults get one button each, every one bound to its own code', async () => {
     const h = await makeHarness()
     await deliver(h, episodeEvent(faultAlert(['A', 'B']), 'raised'))
@@ -232,6 +254,21 @@ describe('where the Confirm button is not offered', () => {
   it('a destination nobody owns gets none', async () => {
     const h = await makeHarness({ owned: false })
     await deliver(h, episodeEvent(faultAlert(['LOW_BAT']), 'raised'))
+    expect(lastActions(h).some((a) => a.id.startsWith('device-fault-ack:'))).toBe(false)
+  })
+
+  it('a fault the device cannot acknowledge gets none; the others keep theirs', async () => {
+    const h = await makeHarness({ acknowledgeable: ['A'] })
+    await deliver(h, episodeEvent(faultAlert(['radio-silent', 'A']), 'raised'))
+    const ids = lastActions(h)
+      .filter((a) => a.id.startsWith('device-fault-ack:'))
+      .map((a) => a.id)
+    expect(ids).toEqual(['device-fault-ack:A'])
+  })
+
+  it('a device that can acknowledge nothing gets no Confirm button at all', async () => {
+    const h = await makeHarness({ acknowledgeable: [] })
+    await deliver(h, episodeEvent(faultAlert(['radio-silent']), 'raised'))
     expect(lastActions(h).some((a) => a.id.startsWith('device-fault-ack:'))).toBe(false)
   })
 
