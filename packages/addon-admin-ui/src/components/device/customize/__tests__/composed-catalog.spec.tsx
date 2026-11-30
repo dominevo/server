@@ -115,6 +115,22 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   }
 })
 // The remote editor and the fan card talk to tRPC; this spec asks only whether they are offered.
+// "Used by" has its own spec (`customize-kind-contract.spec`); here the table only proves it has no usage to show.
+vi.mock('../kinds/UsedByRows', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kinds/UsedByRows')>()
+  return {
+    ...actual,
+    useUsedBy: (
+      target: import('@dominevo/types').DeviceInfo,
+    ): import('../kinds/UsedByRows').UsedByState => ({
+      device: target,
+      lines: [],
+      busy: false,
+      remove: () => undefined,
+    }),
+  }
+})
+
 vi.mock('../../../remote/RemoteConfigDialog', () => ({
   RemoteConfigDialog: () => <div data-testid="remote-editor" />,
 }))

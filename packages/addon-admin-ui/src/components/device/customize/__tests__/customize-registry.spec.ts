@@ -25,17 +25,17 @@ function gapSlots(spec: CustomizeKindSpec): readonly (readonly [CustomizePiece, 
 
 /** What phase 2 and 3 remove: each change to this list is a deliberate diff. */
 const EXPECTED_GAPS: Readonly<Record<CustomizeKind, readonly string[]>> = {
-  'field-override': ['linkedSide:3'],
-  'power-source': ['linkedSide:3'],
-  'lock-door-sensor': ['linkedSide:3'],
-  'follow-switch': ['linkedSide:3'],
-  'keyed-items': ['linkedSide:3'],
-  event: ['linkedSide:3'],
-  'config-extension': ['linkedSide:3'],
-  'cap-link': ['linkedSide:3'],
+  'field-override': [],
+  'power-source': [],
+  'lock-door-sensor': [],
+  'follow-switch': [],
+  'keyed-items': [],
+  event: [],
+  'config-extension': [],
+  'cap-link': [],
   'linked-devices': [],
-  'linked-actions': ['linkedSide:3'],
-  'triggered-by': ['linkedSide:3'],
+  'linked-actions': [],
+  'triggered-by': [],
 }
 
 describe('Customize registry (D1098 phase 1)', () => {

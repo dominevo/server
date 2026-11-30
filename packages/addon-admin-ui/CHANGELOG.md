@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Customize: a device now lists, under Used by, every other device's record that reads it (field override, power source, door sensor, items, event, capability link, trigger), and removes one from there
+
 ### Changed
 
 - The addon name and description are translated; Italian included

@@ -3261,6 +3261,23 @@
       "editTitle": "Trigger di {{name}}",
       "addTitle": "Aggiungi un comando",
       "notRead": "Questo trigger e cambiato dopo il caricamento dell'elenco. Ricarica e ripeti la modifica."
+    },
+    "usedBy": {
+      "section": "Usato da",
+      "reverseHint": "Record di altri dispositivi che leggono questo. Rimuoverne uno modifica quel record.",
+      "kind": {
+        "field-override": "Campo sostituito",
+        "power-source": "Fonte di alimentazione",
+        "lock-door-sensor": "Sensore porta",
+        "keyed-items": "Voci",
+        "event": "Evento",
+        "cap-link": "Collegamento di capability",
+        "triggered-by": "Trigger"
+      },
+      "unreadable": "Impossibile leggere cosa usa questo dispositivo: {{reason}}",
+      "removeFrom": "{{owner}} che legge {{device}}",
+      "someFailed": "Alcune modifiche non sono state salvate: {{failures}}",
+      "gone": "{{owner}}: non più salvato, niente da rimuovere"
     }
   },
   "compositionEditor": {

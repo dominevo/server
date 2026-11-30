@@ -20,6 +20,7 @@ import { KeyedArrayItemDialog } from './keyed/KeyedArrayItemDialog'
 import { EventPulseDialog } from './event/EventPulseDialog'
 import { LinkedActionItem } from './kinds/LinkedActionsCard'
 import { LinkedCameraItem } from './kinds/LinkedCamerasRows'
+import { UsedByItem } from './kinds/UsedByRows'
 import { RemoteEditor } from './config/ConfigCustomizeList'
 import { LinkedDeviceItem, useLinkedDevices } from './kinds/LinkedDevicesRows'
 import { OverrideFieldRow } from './override-row/OverrideFieldRow'
@@ -57,6 +58,9 @@ const ROW_SWITCH = { present: { control: RowActiveSwitch } }
  * `ScalarOverrideDialog` -> `SourceSelector`. Power source and lock door sensor
  * have NO component of their own, they are scalar targets rendered by it.
  */
+/** The linked side of every kind whose record names a source device in another record: one list. */
+const USED_BY = { present: { view: UsedByItem } }
+
 const SCALAR_ROW = { present: { component: ScalarSourceCell } }
 const SCALAR_DIALOG = { present: { component: ScalarOverrideDialog } }
 
@@ -70,7 +74,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'power-source': {
@@ -88,7 +92,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'lock-door-sensor': {
@@ -103,7 +107,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'follow-switch': {
@@ -124,7 +128,10 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       },
       enabled: { present: { control: FollowSwitchToggle } },
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: {
+      notNeeded:
+        "the stored record is the opt-out flag of the device's own running row and names no other device",
+    },
     stamp: COMPOSITION_STAMP,
   },
   'keyed-items': {
@@ -136,7 +143,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   event: {
@@ -148,7 +155,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'config-extension': {
@@ -167,7 +174,9 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
           'the configuration lives in the owning capability, which stores no enabled flag',
       },
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: {
+      notNeeded: 'the configuration lives in the owning capability and names no other device',
+    },
     stamp: COMPOSITION_STAMP,
   },
   'cap-link': {
@@ -183,7 +192,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: ROW_SWITCH,
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'linked-devices': {
@@ -218,7 +227,10 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: { notTogglable: 'a link to an action is present or absent; it has no enabled flag' },
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: {
+      notNeeded:
+        "a link names actions of the SAME device (actions.setLinks), so no other device's record reads this one",
+    },
     stamp: { present: { field: 'expectedUpdatedAt', plan: LinkedActionItem } },
   },
   'triggered-by': {
@@ -234,7 +246,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: { present: { control: TriggerButtons } },
     },
-    linkedSide: gap('linkedSide', 3),
+    linkedSide: USED_BY,
     // `useTriggeredBy` sends the stamp it read and chains the one each write returns.
     stamp: { present: { field: 'expectedUpdatedAt', plan: useTriggeredBy } },
   },

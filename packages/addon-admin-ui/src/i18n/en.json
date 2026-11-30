@@ -3186,6 +3186,23 @@
       "editTitle": "Trigger from {{name}}",
       "addTitle": "Add a trigger",
       "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again."
+    },
+    "usedBy": {
+      "section": "Used by",
+      "reverseHint": "Stored records of other devices that read this one. Removing one edits that record.",
+      "kind": {
+        "field-override": "Field override",
+        "power-source": "Power source",
+        "lock-door-sensor": "Door sensor",
+        "keyed-items": "Items",
+        "event": "Event",
+        "cap-link": "Capability link",
+        "triggered-by": "Trigger"
+      },
+      "unreadable": "Could not read what uses this device: {{reason}}",
+      "removeFrom": "{{owner}} reading {{device}}",
+      "someFailed": "Some changes were not saved: {{failures}}",
+      "gone": "{{owner}}: no longer stored, nothing to remove"
     }
   },
   "compositionEditor": {

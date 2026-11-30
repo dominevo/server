@@ -42,6 +42,14 @@ import {
   useLinkedActions,
 } from '../kinds/LinkedActionsCard'
 import {
+  isUsedByLine,
+  UsedByButtons,
+  UsedByItem,
+  type UsedByTableLine,
+  UsedByValue,
+  useUsedBy,
+} from '../kinds/UsedByRows'
+import {
   hasLinkedCameras,
   isLinkedCameraLine,
   LinkedCameraButtons,
@@ -148,6 +156,7 @@ type TableLine =
     }
   | LinkedActionTableLine
   | LinkedCameraTableLine
+  | UsedByTableLine
   | LinkedDeviceTableLine
   | TriggerTableLine
 
@@ -183,6 +192,14 @@ function lineKey(line: TableLine): string {
       return 'camera-error'
     case 'cameraEntry':
       return `camera:${line.camera.id}`
+    case 'usedBySection':
+      return 'used-by-section'
+    case 'usedByPending':
+      return 'used-by-pending'
+    case 'usedByError':
+      return 'used-by-error'
+    case 'usedByEntry':
+      return `used-by:${line.entry.key}`
     case 'deviceSection':
       return 'device-section'
     case 'devicePending':
@@ -255,6 +272,7 @@ function buildLines(
   devices: readonly LinkedDeviceTableLine[],
   cameras: readonly LinkedCameraTableLine[],
   triggers: readonly TriggerTableLine[],
+  usedBy: readonly UsedByTableLine[],
 ): readonly TableLine[] {
   // A link sits right above the first listed row of its cap; a cap with nothing listed yet
   // (every reading still in "+ Add") gets it at the end of its section.
@@ -306,7 +324,7 @@ function buildLines(
       ? group.advanced.map((row): TableLine => ({ kind: 'field', row }))
       : []),
   ])
-  return [...catalog, ...rest, ...actions, ...devices, ...cameras, ...triggers]
+  return [...catalog, ...rest, ...actions, ...devices, ...cameras, ...triggers, ...usedBy]
 }
 
 /** The rows of the kinds that are not catalog rows: each is a hook, so a device class calls a fixed set. */
@@ -359,6 +377,7 @@ interface CustomizeTableBodyProps extends CustomizeTableProps {
 function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const { device, handle, facts } = props
   const { actions, devices, cameras, triggers } = props.kinds
+  const usedBy = useUsedBy(device)
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -426,6 +445,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     cameraLines.length === 0 &&
     deviceLines.length === 0 &&
     triggers.lines.length === 0 &&
+    usedBy.lines.length === 0 &&
     cameras?.canAdd !== true &&
     linkLines.length === 0
   )
@@ -446,6 +466,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     deviceLines,
     cameraLines,
     triggerLines,
+    usedBy.lines,
   )
   const openField = groups
     .flatMap((group) => [...group.rows, ...group.advanced])
@@ -472,6 +493,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         if (isLinkedCameraLine(line)) return <LinkedCameraItem line={line} />
         if (isLinkedDeviceLine(line)) return <LinkedDeviceItem line={line} />
         if (isTriggerLine(line)) return <TriggerItem line={line} />
+        if (isUsedByLine(line)) return <UsedByItem line={line} />
         if (line.kind === 'section' || line.kind === 'capSection') {
           return (
             <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted">
@@ -526,6 +548,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         if (isLinkedCameraLine(line)) return <LinkedCameraValue line={line} />
         if (isLinkedDeviceLine(line)) return <LinkedDeviceValue line={line} />
         if (isTriggerLine(line)) return <TriggerValue line={line} />
+        if (isUsedByLine(line)) return <UsedByValue line={line} />
         if (line.kind === 'capLink') {
           return <CapLinkValueCell device={device} handle={handle} offered={line.offered} />
         }
@@ -570,6 +593,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
           return devices === null ? null : <LinkedDeviceSource line={line} state={devices} />
         }
         if (isTriggerLine(line)) return <TriggerSource line={line} state={triggers} />
+        if (isUsedByLine(line)) return null
         if (line.kind === 'capLink') {
           return <CapLinkSourceCell device={device} handle={handle} offered={line.offered} />
         }
@@ -617,6 +641,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
           return devices === null ? null : <LinkedDeviceButtons line={line} state={devices} />
         }
         if (isTriggerLine(line)) return <TriggerButtons line={line} state={triggers} />
+        if (isUsedByLine(line)) return <UsedByButtons line={line} state={usedBy} />
         if (line.kind === 'capLink') {
           return (
             <CapLinkActionsCell
