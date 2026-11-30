@@ -84,7 +84,17 @@ export type {
   UseDoorbellEventsResult,
 } from './use-doorbell-events'
 export { useDoorbellEvents } from './use-doorbell-events'
-export { useEventInvalidation } from './use-event-invalidation'
+export {
+  CAPABILITY_PROVIDER_EVENTS,
+  LIST_CAPABILITY_PROVIDERS_PATH,
+} from './capability-provider-events'
+export {
+  LIVE_REFRESH_SAFETY_NET_MS,
+  useEventInvalidation,
+  type EventInvalidationHandle,
+  type EventInvalidationKeyShape,
+  type EventInvalidationOptions,
+} from './use-event-invalidation'
 export { useEventStreamLatest, useEventStreamMap } from './use-event-stream'
 export { useIsMidWidth, useIsMobile, useIsPhone } from './use-is-mobile'
 export { useCollapsedSections, type CollapsedSections } from './use-collapsed-sections'

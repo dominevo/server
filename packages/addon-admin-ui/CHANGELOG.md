@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device page, its settings and live info, the cameras overview and the integration tables refresh on events for the device shown instead of polling every 2.5-10 seconds, and fetch nothing while the tab is hidden
+
 ## [0.1.14] - 2026-11-29
 
 ### Changed

@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CamerasOverview } from '../CamerasOverview'
-import type { CameraStatus } from '@dominevo/types'
+import { EventCategory, type CameraStatus } from '@dominevo/types'
 
 expect.extend(jestDomMatchers)
 
@@ -15,6 +15,8 @@ expect.extend(jestDomMatchers)
 
 const mockUseDeviceList = vi.fn()
 const mockGetCameraStatuses = vi.fn()
+const mockStatusQueryOptions = vi.fn()
+const mockEventInvalidation = vi.fn()
 
 // Path is relative to THIS test file's location in __tests__/:
 // 4 levels up to reach src/ (cameras → pipeline → components → src).
@@ -37,7 +39,14 @@ vi.mock('@dominevo/ui-library', async () => {
     Radio: actual.Radio,
     useUiText: () => (_key: string, fallback: string | { other: string }) =>
       typeof fallback === 'string' ? fallback : fallback.other,
-    usePipelineOrchestratorGetCameraStatuses: () => mockGetCameraStatuses(),
+    usePipelineOrchestratorGetCameraStatuses: (_input: unknown, options: unknown) => {
+      mockStatusQueryOptions(options)
+      return mockGetCameraStatuses()
+    },
+    useEventInvalidation: (...args: readonly unknown[]) => {
+      mockEventInvalidation(...args)
+      return { pending: false, refreshNow: () => undefined }
+    },
     useDeviceManagerListAll: () => ({ data: undefined }),
     useClusterNodes: () => ({ nodes: [{ id: 'hub', name: 'hub', isOnline: true }] }),
     useLiveEvent: () => undefined,
@@ -213,5 +222,31 @@ describe('CamerasOverview', () => {
     expect(screen.queryByText(/shared-memory/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^SHM/)).not.toBeInTheDocument()
     expect(screen.queryByText('Sessions')).not.toBeInTheDocument()
+  })
+
+  // The roster was a 5 s poll of the whole fleet's status. It now follows the
+  // events that move a camera, with a slow poll left as the fallback.
+  it('follows camera events instead of polling the fleet status every 5 s', () => {
+    mockUseDeviceList.mockReturnValue({ data: [], isLoading: false })
+    mockGetCameraStatuses.mockReturnValue({ data: [], isLoading: false })
+    renderOverview()
+
+    const [path, categories, options] = mockEventInvalidation.mock.calls[0] ?? []
+    expect(path).toEqual(['pipelineOrchestrator', 'getCameraStatuses'])
+    expect(categories).toEqual(
+      expect.arrayContaining([
+        EventCategory.PipelineCameraAssigned,
+        EventCategory.PipelineCameraUnassigned,
+        EventCategory.DeviceOnline,
+        EventCategory.DeviceOffline,
+        EventCategory.RecordingStopped,
+      ]),
+    )
+    // The 1 Hz snapshot is rendered straight from the event: it must not drive a refetch.
+    expect(categories).not.toContain(EventCategory.PipelineCameraMetricsSnapshot)
+    expect(options).toMatchObject({ initial: false })
+
+    const queryOptions: unknown = mockStatusQueryOptions.mock.calls[0]?.[0]
+    expect(queryOptions).toEqual({ refetchInterval: 30_000 })
   })
 })

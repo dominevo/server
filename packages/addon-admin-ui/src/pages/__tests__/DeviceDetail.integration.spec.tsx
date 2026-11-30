@@ -8,7 +8,8 @@
  * "composer" and linked nowhere.
  */
 
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { EventCategory } from '@dominevo/types'
+import { ConfirmDialogProvider, LIVE_REFRESH_SAFETY_NET_MS } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -38,6 +39,16 @@ const DEVICE = {
 
 const integrationState = vi.hoisted(() => ({ answered: true }))
 const historyState = vi.hoisted(() => ({ series: [] as readonly { readonly key: string }[] }))
+// What the page asks of the live-refresh hook, and the options of its `getDevice` reads.
+const live = vi.hoisted(() => ({
+  invalidation: vi.fn(
+    (_path: readonly unknown[], _categories: readonly string[], _options?: unknown) => ({
+      pending: false,
+      refreshNow: () => {},
+    }),
+  ),
+  getDeviceOptions: [] as unknown[],
+}))
 
 vi.mock('@dominevo/ui-library', async () => {
   const actual =
@@ -47,13 +58,17 @@ vi.mock('@dominevo/ui-library', async () => {
   return {
     ...actual,
     useSystem: () => ({ trpcClient: {} }),
+    useEventInvalidation: live.invalidation,
     useThemeMode: () => ({ resolvedMode: 'light' }),
-    useDeviceManagerGetDevice: ({ deviceId }: { deviceId: number }) => ({
-      data: deviceId === DEVICE.id ? DEVICE : undefined,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    }),
+    useDeviceManagerGetDevice: ({ deviceId }: { deviceId: number }, options?: unknown) => {
+      live.getDeviceOptions.push(options)
+      return {
+        data: deviceId === DEVICE.id ? DEVICE : undefined,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      }
+    },
     useDeviceManagerGetDeviceAggregate: emptyQuery,
     useDeviceManagerGetBindings: emptyQuery,
     useIntegrationsList: () => ({
@@ -163,6 +178,38 @@ describe('DeviceDetailPage — integration identity', () => {
     expect(screen.getByText('Loading integration…')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /open integration/i })).toBeNull()
     expect(screen.queryByText('composer')).toBeNull()
+  })
+})
+
+describe('DeviceDetailPage — live refresh instead of polling', () => {
+  beforeEach(() => {
+    integrationState.answered = true
+    live.invalidation.mockClear()
+    live.getDeviceOptions.length = 0
+    localStorage.clear()
+  })
+
+  it('follows the events of THIS device for its record, with the safety net, and polls nothing', () => {
+    render(renderPage())
+
+    const record = live.invalidation.mock.calls.find(
+      ([path]) => JSON.stringify(path) === JSON.stringify(['deviceManager', 'getDevice']),
+    )
+    if (record === undefined) throw new Error('getDevice is not followed by any event')
+    const [, categories, options] = record
+    expect(categories).toContain(EventCategory.DeviceSettingsUpdated)
+    expect(categories).toContain(EventCategory.DeviceOffline)
+    expect(options).toMatchObject({
+      deviceId: DEVICE.id,
+      input: { deviceId: DEVICE.id },
+      enabled: true,
+      safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
+    })
+
+    expect(live.getDeviceOptions.length).toBeGreaterThan(0)
+    for (const readOptions of live.getDeviceOptions) {
+      expect(readOptions ?? {}).not.toHaveProperty('refetchInterval')
+    }
   })
 })
 

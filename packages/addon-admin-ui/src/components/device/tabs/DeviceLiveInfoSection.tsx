@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Loader2, Activity } from 'lucide-react'
 
 import { useDeviceManagerGetDeviceAggregate } from '@dominevo/ui-library'
-import { useEventInvalidation } from '../../../hooks/useEventInvalidation'
+import { useDeviceAggregateLiveRefresh } from '../../../hooks/use-device-live-refresh'
 import { FormBuilder } from '../../form-builder/FormBuilder'
 import type {
   ConfigUISchemaWithValues,
@@ -24,40 +24,22 @@ import { useTranslation } from 'react-i18next'
  * belongs next to the live stream viewer on Overview; settings stay in
  * Config.
  *
- * Both this component and `DeviceAggregateSection` hit the same
- * `['device-aggregate', deviceId]` query key, so react-query de-dupes the
- * tRPC call even when both tabs are mounted. Polling cadence stays on
- * the Config-side pause-while-editing logic; Overview just reads the
- * same cached payload.
+ * Both this component and `DeviceAggregateSection` read the same
+ * `deviceManager.getDeviceAggregate({ deviceId })` query, so react-query
+ * de-dupes the tRPC call even when both are mounted, and both keep it fresh
+ * through `useDeviceAggregateLiveRefresh`.
  */
 export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
   const { t } = useTranslation()
-  // Live aggregate is invalidated on every signal that can mutate
-  // its contribution surface: pipeline metrics tick (covers detection
-  // phase / fps), camera assignment changes, broker stats tick,
-  // device-binding changes, and device online/offline transitions.
-  useEventInvalidation(
-    ['deviceManager', 'getDeviceAggregate'],
-    [
-      'pipeline.camera-metrics-snapshot',
-      'pipeline.camera-assigned',
-      'pipeline.camera-unassigned',
-      'pipeline.camera-updated',
-      'stream-broker.metrics-snapshot',
-      'capability.binding-changed',
-      'device.online',
-      'device.offline',
-      'device.streams-registered',
-      'device.streams-unregistered',
-    ],
-  )
+  // No poll. The aggregate is refetched on the events that change it — and,
+  // at most once per tick window, on this camera's own pipeline and broker
+  // telemetry (detection phase / fps, broker stats). The rest of the fleet
+  // ticking costs nothing here.
+  useDeviceAggregateLiveRefresh(deviceId, { enabled: Number.isFinite(deviceId) })
 
   const { data: aggregateData, isLoading } = useDeviceManagerGetDeviceAggregate(
     { deviceId },
-    {
-      refetchInterval: 5_000,
-      enabled: Number.isFinite(deviceId),
-    },
+    { enabled: Number.isFinite(deviceId) },
   )
 
   const liveSchema = aggregateData?.live ?? null

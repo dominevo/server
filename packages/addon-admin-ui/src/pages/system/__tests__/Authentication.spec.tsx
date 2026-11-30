@@ -37,6 +37,8 @@ vi.mock('@dominevo/ui-library', async () => {
   })
   return {
     ...actual,
+    // No live system in this spec: the lists are fixtures, nothing to follow.
+    useEventInvalidation: () => ({ pending: false, refreshNow: () => {} }),
     useAddonsListCapabilityProviders: (input: { capName: string }) =>
       query(input.capName === 'integration-instances' ? h.holders : h.fn),
     useInstancesOfCap: () => ({ data: [], isLoading: false }),

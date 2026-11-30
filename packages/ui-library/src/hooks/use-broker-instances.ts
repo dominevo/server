@@ -10,6 +10,11 @@ import { useMemo } from 'react'
 import type { IntegrationInstance, IntegrationInstanceDescription } from '@dominevo/types'
 import { useSystem } from '../contexts/system-context'
 import { useAddonsListCapabilityProviders } from '../generated/system-hooks'
+import {
+  CAPABILITY_PROVIDER_EVENTS,
+  LIST_CAPABILITY_PROVIDERS_PATH,
+} from './capability-provider-events'
+import { LIVE_REFRESH_SAFETY_NET_MS, useEventInvalidation } from './use-event-invalidation'
 
 const POLL_INTERVAL_MS = 5_000
 const BROKER_FUNCTION_CAP = 'broker'
@@ -99,12 +104,20 @@ export function useBrokerInstances(
   const enabled = opts.enabled ?? true
   const brokerProviders = useAddonsListCapabilityProviders(
     { capName: BROKER_FUNCTION_CAP },
-    { refetchInterval: POLL_INTERVAL_MS, enabled },
+    { enabled },
   )
   const holders = useAddonsListCapabilityProviders(
     { capName: 'integration-instances' },
-    { refetchInterval: POLL_INTERVAL_MS, enabled },
+    { enabled },
   )
+  // Who provides a capability changes when an addon comes, goes or is
+  // rebound — followed by event, not polled. The per-holder instance lists
+  // below still poll: an instance connecting or dropping emits nothing.
+  useEventInvalidation(LIST_CAPABILITY_PROVIDERS_PATH, CAPABILITY_PROVIDER_EVENTS, {
+    initial: false,
+    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
+    enabled,
+  })
   const holderIds = useMemo<readonly string[]>(() => {
     const holding = new Set((holders.data ?? []).map((p) => p.addonId))
     return (brokerProviders.data ?? []).map((p) => p.addonId).filter((id) => holding.has(id))

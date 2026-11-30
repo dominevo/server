@@ -4,15 +4,12 @@
  * 30s `getKeyEvents` poll fallback (`refetchInterval` in
  * `use-key-events-feed.ts`).
  *
- * Subscribes to the two live categories a key-event can derive from —
- * `PipelineAnalyticsDetectionEvent` (a fresh detection) and
- * `PipelineAnalyticsTrackEnded` (a track summary finalized) — via the shared
- * `useLiveEvent` hook, which already guards subscribe/unsubscribe lifecycle
- * and no-ops when the live channel is unavailable. Every event opens the pure
- * `createDebouncedInvalidate` window (`debounced-invalidate.ts`) so a burst
- * collapses into ONE invalidation of the `['events-feed']` query root ~2000ms
- * after the first event. Invalidating the prefix `['events-feed']`
- * prefix-matches every per-device feed key.
+ * A thin binding of the shared `useEventInvalidation` over the two live
+ * categories a key-event can derive from — `PipelineAnalyticsDetectionEvent`
+ * (a fresh detection) and `PipelineAnalyticsTrackEnded` (a track summary
+ * finalized). A burst collapses into ONE invalidation of the `['events-feed']`
+ * query root ~2000ms after its first event; that prefix matches every
+ * per-device feed key. The key is not a tRPC path, hence `keyShape: 'raw'`.
  *
  * ## Why `paused` exists
  *
@@ -26,17 +23,15 @@
  * *application* of the result is deferred, and `pending` goes true so the UI can
  * offer it. The moment `paused` goes false the owed refresh flushes
  * automatically; `refreshNow()` applies it on demand.
- *
- * Mirrors `use-face-gallery-live-refresh.ts`, which has no such gate because a
- * gallery grid is keyed and stable rather than time-ordered.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useLiveEvent } from '@dominevo/ui-library'
+import { useEventInvalidation } from '@dominevo/ui-library'
 import { EventCategory } from '@dominevo/types'
-import { createDebouncedInvalidate, type DebouncedInvalidate } from './debounced-invalidate.js'
 
 const EVENTS_FEED_KEY = ['events-feed']
+const CATEGORIES = [
+  EventCategory.PipelineAnalyticsDetectionEvent,
+  EventCategory.PipelineAnalyticsTrackEnded,
+]
 const DEBOUNCE_MS = 2_000
 
 export interface EventsLiveRefreshOptions {
@@ -50,69 +45,15 @@ export interface EventsLiveRefreshOptions {
 export interface EventsLiveRefresh {
   /** A refresh arrived while paused and has not been applied yet. */
   readonly pending: boolean
-  /** Apply an owed refresh now. No-op when nothing is owed. */
+  /** Apply an owed refresh now. */
   readonly refreshNow: () => void
 }
 
 export function useEventsLiveRefresh(options?: EventsLiveRefreshOptions): EventsLiveRefresh {
-  const queryClient = useQueryClient()
-  const paused = options?.paused === true
-
-  // Latest-queryClient ref so the debouncer (created once) always
-  // invalidates against the current client without being recreated.
-  const queryClientRef = useRef(queryClient)
-  queryClientRef.current = queryClient
-
-  // Read inside the debouncer callback, which was created on the first render
-  // and would otherwise close over the initial `paused` forever.
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-
-  const [pending, setPending] = useState(false)
-
-  const invalidate = useCallback((): void => {
-    void queryClientRef.current.invalidateQueries({ queryKey: EVENTS_FEED_KEY })
-  }, [])
-
-  const debouncerRef = useRef<DebouncedInvalidate | undefined>(undefined)
-  if (!debouncerRef.current) {
-    debouncerRef.current = createDebouncedInvalidate({
-      delayMs: DEBOUNCE_MS,
-      invalidate: () => {
-        // Paused: remember that a refresh is owed rather than dropping it. The
-        // window still closed, so a later burst opens a fresh one and the flag
-        // simply stays true — no queue to grow.
-        if (pausedRef.current) setPending(true)
-        else invalidate()
-      },
-    })
-  }
-
-  // Cancel any pending window on unmount so a stale debounce never fires
-  // an invalidate against an unmounted page.
-  useEffect(() => {
-    return () => debouncerRef.current?.cancel()
-  }, [])
-
-  // Flush the moment the operator is done. Deliberately keyed on `paused` only:
-  // when it goes false and something is owed, apply it.
-  useEffect(() => {
-    if (paused || !pending) return
-    setPending(false)
-    invalidate()
-  }, [paused, pending, invalidate])
-
-  const refreshNow = useCallback((): void => {
-    setPending(false)
-    invalidate()
-  }, [invalidate])
-
-  useLiveEvent(EventCategory.PipelineAnalyticsDetectionEvent, () => {
-    debouncerRef.current?.trigger()
+  return useEventInvalidation(EVENTS_FEED_KEY, CATEGORIES, {
+    keyShape: 'raw',
+    debounceMs: DEBOUNCE_MS,
+    initial: false,
+    paused: options?.paused === true,
   })
-  useLiveEvent(EventCategory.PipelineAnalyticsTrackEnded, () => {
-    debouncerRef.current?.trigger()
-  })
-
-  return { pending, refreshNow }
 }

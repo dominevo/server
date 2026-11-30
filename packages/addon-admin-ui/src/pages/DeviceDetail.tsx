@@ -112,6 +112,11 @@ import { CapabilityBadges } from '../components/shared/CapabilityBadges'
 import { IntegrationLogoLink } from '../components/shared/IntegrationLogoLink'
 import { useAuth } from '../contexts/auth-context'
 import { useDeviceChildren } from '../hooks/useDevice'
+import {
+  useCameraAssignmentLiveRefresh,
+  useCameraMetricsLiveRefresh,
+  useDeviceRecordLiveRefresh,
+} from '../hooks/use-device-live-refresh'
 import { authedDownload } from '../lib/authed-media.js'
 import { CUSTOMIZE_TAB_ID } from '../lib/customization-routes'
 import {
@@ -279,10 +284,11 @@ export function DeviceDetailPage() {
     { deviceId },
     {
       enabled: isValidDeviceId,
-      refetchInterval: 5_000,
       retry: 1,
     },
   )
+  // The record is refetched on the events that change it, not on a timer.
+  useDeviceRecordLiveRefresh(deviceId, { enabled: isValidDeviceId })
 
   // Discover addon-contributed top tabs from the device aggregate.
   // Sections marked `location: 'top-tab'` (e.g. orchestrator's Zones
@@ -733,11 +739,9 @@ export function DeviceDetailPage() {
 
   const { data: cameraAssignment } = usePipelineOrchestratorGetPipelineAssignment(
     { deviceId },
-    {
-      enabled: isValidDeviceId && isCamera,
-      refetchInterval: 10_000,
-    },
+    { enabled: isValidDeviceId && isCamera },
   )
+  useCameraAssignmentLiveRefresh(deviceId, { enabled: isValidDeviceId && isCamera })
 
   // Same sanity check the OverviewTab applies: the orchestrator
   // occasionally returns a cap-provider id (`addon:pipeline-runner`) as
@@ -759,13 +763,14 @@ export function DeviceDetailPage() {
     },
     {
       enabled: isValidDeviceId && isCamera,
-      refetchInterval: 3_000,
       retry: false,
     },
   )
+  // Follows the runner's own snapshot tick: no request for a camera nobody analyses.
+  useCameraMetricsLiveRefresh(deviceId, { enabled: isValidDeviceId && isCamera })
 
-  // Live audio level for the header strip. Polled like the pipeline metrics;
-  // null until a snapshot exists (no audio analysis for this device yet).
+  // Live audio level for the header strip. Polled: the audio analyser emits
+  // no snapshot event to follow. null until a snapshot exists (no audio analysis for this device yet).
   // Cameras only — a climate or switch has no audio snapshot, and the query
   // otherwise warns on every poll.
   const { data: audioSnapshot } = useAudioMetricsGetCurrentSnapshot(

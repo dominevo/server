@@ -1,54 +1,27 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import type { SystemLiveEvent } from '@dominevo/sdk'
+import { EventCategory } from '@dominevo/types'
 
 /**
- * useFaceGalleryLiveRefresh subscribes to the face-gallery-changed event
- * via `useLiveEvent` (from `@dominevo/ui-library`) and, on the trailing
- * edge of a `createDebouncedInvalidate` window, invalidates the
- * `faceGallery` query on the ambient `useQueryClient()`. We mock both
- * seams so the test drives the subscribed callback directly and asserts
- * on the query-client invalidation without a real live-event transport
- * or a real tRPC/query-client stack.
+ * `useFaceGalleryLiveRefresh` and its plate twin bind the shared
+ * `useEventInvalidation` to one category and one tRPC root. Driven through a
+ * fake live channel and a real query client, so the binding is what is under
+ * test: the category subscribed, the key invalidated, the 2 s window, and no
+ * invalidation on mount.
  */
-
-const { capturedCallback, mockInvalidateQueries } = vi.hoisted(() => ({
-  capturedCallback: {
-    current: undefined as ((event: SystemLiveEvent<unknown>) => void) | undefined,
-  },
-  mockInvalidateQueries: vi.fn(),
-}))
-
-vi.mock('@dominevo/ui-library', () => ({
-  useLiveEvent: (_category: string, cb: (event: SystemLiveEvent<unknown>) => void) => {
-    capturedCallback.current = cb
-  },
-}))
-
-vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({
-    invalidateQueries: mockInvalidateQueries,
-  }),
-}))
-
+import { makeLiveEventHarness } from '../../../test-setup/live-event-harness'
 import { useFaceGalleryLiveRefresh } from '../use-face-gallery-live-refresh'
+import { usePlateGalleryLiveRefresh } from '../use-plate-gallery-live-refresh'
 
 const FACE_GALLERY_KEY = [['faceGallery']]
+const PLATE_GALLERY_KEY = [['plateGallery']]
+const FACE_EVENT = EventCategory.PipelineAnalyticsFaceGalleryChanged
+const PLATE_EVENT = EventCategory.PipelineAnalyticsPlateGalleryChanged
 const DEBOUNCE_MS = 2_000
-
-const fireEvent = (): void => {
-  capturedCallback.current?.({
-    category: 'pipeline.analytics.face-gallery-changed',
-    data: undefined,
-    timestamp: Date.now(),
-  } as unknown as SystemLiveEvent<unknown>)
-}
 
 beforeEach(() => {
   vi.useFakeTimers()
-  mockInvalidateQueries.mockClear()
-  capturedCallback.current = undefined
 })
 
 afterEach(() => {
@@ -56,45 +29,76 @@ afterEach(() => {
 })
 
 describe('useFaceGalleryLiveRefresh', () => {
-  it('invalidates the faceGallery query exactly once, ~2000ms after a single event', () => {
-    renderHook(() => useFaceGalleryLiveRefresh())
+  it('does not invalidate on mount', () => {
+    const h = makeLiveEventHarness()
+    renderHook(() => useFaceGalleryLiveRefresh(), { wrapper: h.wrapper })
+    expect(h.invalidate).not.toHaveBeenCalled()
+  })
 
-    fireEvent()
+  it('invalidates the faceGallery query exactly once, ~2000ms after a single event', () => {
+    const h = makeLiveEventHarness()
+    renderHook(() => useFaceGalleryLiveRefresh(), { wrapper: h.wrapper })
+
+    h.fire(FACE_EVENT)
 
     vi.advanceTimersByTime(DEBOUNCE_MS - 1)
-    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+    expect(h.invalidate).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(1)
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(1)
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: FACE_GALLERY_KEY })
+    expect(h.invalidate).toHaveBeenCalledTimes(1)
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: FACE_GALLERY_KEY })
   })
 
   it('coalesces a burst of 3 events within the window into exactly one invalidate', () => {
-    renderHook(() => useFaceGalleryLiveRefresh())
+    const h = makeLiveEventHarness()
+    renderHook(() => useFaceGalleryLiveRefresh(), { wrapper: h.wrapper })
 
-    fireEvent() // t=0 — opens the window
+    h.fire(FACE_EVENT) // t=0 — opens the window
     vi.advanceTimersByTime(500)
-    fireEvent() // t=500 — coalesced
+    h.fire(FACE_EVENT) // t=500 — coalesced
     vi.advanceTimersByTime(500)
-    fireEvent() // t=1000 — coalesced
+    h.fire(FACE_EVENT) // t=1000 — coalesced
 
     vi.advanceTimersByTime(DEBOUNCE_MS - 1000 - 1)
-    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+    expect(h.invalidate).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(1)
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(1)
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: FACE_GALLERY_KEY })
+    expect(h.invalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores the plate-gallery event', () => {
+    const h = makeLiveEventHarness()
+    renderHook(() => useFaceGalleryLiveRefresh(), { wrapper: h.wrapper })
+    h.fire(PLATE_EVENT)
+    vi.advanceTimersByTime(DEBOUNCE_MS * 2)
+    expect(h.invalidate).not.toHaveBeenCalled()
   })
 
   it('cancels a pending window on unmount so no invalidate fires afterward', () => {
-    const { unmount } = renderHook(() => useFaceGalleryLiveRefresh())
+    const h = makeLiveEventHarness()
+    const { unmount } = renderHook(() => useFaceGalleryLiveRefresh(), { wrapper: h.wrapper })
 
-    fireEvent() // opens a pending window
+    h.fire(FACE_EVENT) // opens a pending window
     vi.advanceTimersByTime(1_000) // still inside the window when we unmount
 
     unmount()
 
     vi.advanceTimersByTime(DEBOUNCE_MS + 1_000) // well past the original deadline
-    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+    expect(h.invalidate).not.toHaveBeenCalled()
+  })
+})
+
+describe('usePlateGalleryLiveRefresh', () => {
+  it('invalidates the plateGallery root ~2000ms after a plate-gallery event', () => {
+    const h = makeLiveEventHarness()
+    renderHook(() => usePlateGalleryLiveRefresh(), { wrapper: h.wrapper })
+    expect(h.invalidate).not.toHaveBeenCalled()
+
+    h.fire(PLATE_EVENT)
+    vi.advanceTimersByTime(DEBOUNCE_MS - 1)
+    expect(h.invalidate).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(h.invalidate).toHaveBeenCalledTimes(1)
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: PLATE_GALLERY_KEY })
   })
 })

@@ -2763,6 +2763,13 @@
       "summary": "The instances an operator can link to, read from the ONE instance model (D1013 rule 5): every provider of `integration-instances` that also serves the function cap describes its kinds, and the instances of a kind whos…"
     },
     {
+      "name": "CAPABILITY_PROVIDER_EVENTS",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "The events after which `addons.listCapabilityProviders` / `addons.list` can answer differently: an addon came, went or changed state, or a capability was bound to another provider. The hooks that list the instances of…"
+    },
+    {
       "name": "capabilityPresenceOnNode",
       "kind": "function",
       "area": "hooks",
@@ -12481,11 +12488,25 @@
       "summary": "Every link that touches a node, with the peer's key on the other end."
     },
     {
+      "name": "LIST_CAPABILITY_PROVIDERS_PATH",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
+      "summary": "`addons.listCapabilityProviders`, as a procedure path."
+    },
+    {
       "name": "LIST_ROW",
       "kind": "constant",
       "area": "lib",
       "file": "packages/ui-library/src/lib/responsive.ts",
       "summary": "Row padding inside a divided list (e.g. InfoRow)."
+    },
+    {
+      "name": "LIVE_REFRESH_SAFETY_NET_MS",
+      "kind": "constant",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-event-invalidation.ts",
+      "summary": "The slow periodic invalidation of a query that is otherwise kept fresh by events. An event may be dropped, so \"never\" is not an option; this bounds how long a missed one can leave the page stale."
     },
     {
       "name": "loadIconGlyphs",

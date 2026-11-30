@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Lists of integration instances and brokers follow addon and binding events instead of asking for the provider list every 5 seconds; a hidden tab fetches nothing
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed
