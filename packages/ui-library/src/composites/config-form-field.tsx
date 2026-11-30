@@ -69,6 +69,7 @@ import { sanitizeInfoHtml } from './sanitize-info-html.js'
 import {
   FORM_DESCRIPTION_MEASURE,
   fieldSpan,
+  FormColumnsContext,
   formGridClassWithGap,
   formSpanClass,
   useFormColumns,
@@ -1973,21 +1974,23 @@ function EditableArrayField({
                   {t('uiLibrary.configFormField.remove', 'Remove')}
                 </button>
               </div>
-              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-x-3 gap-y-2 p-3">
-                {field.itemFields.map((sub) => (
-                  <FormField
-                    key={sub.key}
-                    field={sub}
-                    values={row}
-                    onChange={(k, v) => updateRow(idx, k, v)}
-                    disabled={disabled}
-                    translationFn={translationFn}
-                    onTestField={onTestField}
-                    allFields={field.itemFields}
-                    onAction={onAction}
-                  />
-                ))}
-              </div>
+              <FormColumnsContext.Provider value={2}>
+                <div className={`${formGridClassWithGap(2)} p-3`}>
+                  {field.itemFields.map((sub) => (
+                    <FormField
+                      key={sub.key}
+                      field={sub}
+                      values={row}
+                      onChange={(k, v) => updateRow(idx, k, v)}
+                      disabled={disabled}
+                      translationFn={translationFn}
+                      onTestField={onTestField}
+                      allFields={field.itemFields}
+                      onAction={onAction}
+                    />
+                  ))}
+                </div>
+              </FormColumnsContext.Provider>
             </div>
           ))}
         </div>

@@ -22,6 +22,7 @@ vi.mock('@dominevo/ui-library', async () => {
     Button: actual.Button,
     Input: actual.Input,
     SettingRow: actual.SettingRow,
+    SettingRows: actual.SettingRows,
     useServerManagementGetLaunchOverrides: (
       input: unknown,
       options: { enabled?: boolean } | undefined,

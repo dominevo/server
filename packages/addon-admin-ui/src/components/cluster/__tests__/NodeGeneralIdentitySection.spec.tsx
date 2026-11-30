@@ -72,6 +72,7 @@ vi.mock('@dominevo/ui-library', () => ({
       {children}
     </div>
   ),
+  SettingRows: ({ children }: { readonly children: React.ReactNode }) => <div>{children}</div>,
   Button: ({
     'aria-label': ariaLabel,
     onClick,
