@@ -129,7 +129,10 @@ async function readDeviceConfigs(
   deviceIds: readonly number[],
 ): Promise<ReadonlyMap<number, Record<string, unknown>>> {
   if (deviceIds.length === 0) return new Map()
-  return pctx.settings.readDeviceStoreBatch(deviceIds)
+  // From the owner's copy (`device-config-memo.ts`): the store read behind it
+  // is the whole `device-manager:` scope whatever the ids, so it is paid once
+  // per window, not once per question.
+  return pctx.deviceConfigs.many(deviceIds)
 }
 
 export async function listAll(
@@ -377,7 +380,7 @@ export async function getDevice(
   if (row === null) return null
   const { meta: m, metadata } = row
   const { addonId: aid, stableId } = m
-  const persistedConfig = (await pctx.settings.readDeviceStore(m.id)) as Record<string, unknown>
+  const persistedConfig = await pctx.deviceConfigs.one(m.id)
   // Name now lives exclusively on the meta surface (mutated via
   // `setName` action) — the legacy config.name fallback is gone
   // since drivers no longer carry `name` in their config schema.

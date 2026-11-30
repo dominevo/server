@@ -54,6 +54,13 @@ import { AdoptionAutopilot } from './adoption-autopilot.js'
 import { RecordsAdoptionLedger } from './adoption-ledger.js'
 import { AdoptionJobEngine } from './adoption-job-engine.js'
 import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
+import {
+  createDeviceConfigMemo,
+  type DeviceConfigMemo,
+  type DeviceConfigReader,
+  type DeviceConfigReads,
+  touchingDeviceConfigWrites,
+} from './device-config-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
 import {
   type AggregationDeps,
@@ -109,7 +116,11 @@ import { DeviceMetaStore } from './device-meta-store.js'
 import type { ContributionShape } from './device-meta-types.js'
 import type { ProviderContext, ProviderHost } from './device-provider-context.js'
 import * as queries from './device-queries.js'
-import { cleanupDeletedDevicesData, settingsScopes } from './device-removal-hooks.js'
+import {
+  cleanupDeletedDevicesData,
+  type SettingsScopeAccess,
+  settingsScopes,
+} from './device-removal-hooks.js'
 import { DeviceTombstoneStore } from './device-tombstone-store.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
@@ -468,6 +479,8 @@ export class DeviceManagerAddon extends BaseAddon {
   private readonly addonStoreWriteLock: WriteLock = createWriteLock()
   /** The owner's in-memory copy of the `deviceBindings` record (`bindings-store-memo.ts`). */
   private readonly bindingsMemo: BindingsStoreMemo = createBindingsStoreMemo()
+  /** The owner's copy of its per-device config rows (`device-config-memo.ts`). */
+  private readonly deviceConfigMemo: DeviceConfigMemo = createDeviceConfigMemo()
 
   /** Stored activations of RETIRED wrappers, said once per process (task 17 review M1). */
   private staleWrapperActivationsImpl: StaleWrapperActivations | null = null
@@ -687,11 +700,15 @@ export class DeviceManagerAddon extends BaseAddon {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[] | void> {
-    const settings = this.ctx.settings
-    if (!settings) {
+    const storedSettings = this.ctx.settings
+    if (!storedSettings) {
       this.ctx.logger.warn('ctx.settings not available — device persistence unavailable')
       return
     }
+    // Every per-device write of this addon goes through `settings`, and each
+    // one tells the config copy which device it touched.
+    const deviceConfigMemo = this.deviceConfigMemo
+    const settings = touchingDeviceConfigWrites(storedSettings, deviceConfigMemo)
 
     const registry = this.ctx.kernel.deviceRegistry ?? null
 
@@ -772,7 +789,33 @@ export class DeviceManagerAddon extends BaseAddon {
     // (`fleet-row-memo.ts`, "It expires").
     this.subscribe({ category: EventCategory.MigrationApplied }, () => {
       deviceRows.invalidateFleet()
+      deviceConfigMemo.invalidate()
     })
+    const deviceConfigReader: DeviceConfigReader = {
+      one: (deviceId) => storedSettings.readDeviceStore(deviceId),
+      many: (deviceIds) => storedSettings.readDeviceStoreBatch(deviceIds),
+    }
+    const deviceConfigs: DeviceConfigReads = {
+      one: (deviceId) => deviceConfigMemo.read(deviceId, deviceConfigReader),
+      many: (deviceIds) => deviceConfigMemo.readMany(deviceIds, deviceConfigReader),
+      touched: (deviceId) => deviceConfigMemo.touched(deviceId),
+    }
+    // The central delete of a device's settings removes this addon's own rows
+    // too, behind the wrapped settings view: it names the device as well.
+    const allScopes = settingsScopes(this.ctx.api?.settingsStore)
+    const deletedDeviceScopes: SettingsScopeAccess | undefined =
+      allScopes === undefined
+        ? undefined
+        : {
+            list: () => allScopes.list(),
+            clear: async (deviceId) => {
+              try {
+                return await allScopes.clear(deviceId)
+              } finally {
+                deviceConfigMemo.touched(deviceId)
+              }
+            },
+          }
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('[device-manager] ctx.records is required on the hub')
@@ -998,6 +1041,7 @@ export class DeviceManagerAddon extends BaseAddon {
       ensureTagIds: (names) => tagNames.ensureIds(names),
       metaStore,
       settings,
+      deviceConfigs,
       registry,
       bindingsDeps: this.bindingsDeps,
       migrationGuard: createMigrationGuard(),
@@ -1123,7 +1167,7 @@ export class DeviceManagerAddon extends BaseAddon {
           {
             api: this.ctx.api,
             logger: this.ctx.logger,
-            settings: settingsScopes(this.ctx.api?.settingsStore),
+            settings: deletedDeviceScopes,
             reads: {
               readFleet: async () => {
                 const rows = await deviceRows.listAll()

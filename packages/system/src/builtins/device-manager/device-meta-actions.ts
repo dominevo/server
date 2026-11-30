@@ -885,10 +885,16 @@ function removalSteps(
       run: async () => {
         const api = pctx.host.ctx.api?.settingsStore
         if (api === undefined) throw new Error('settings-store api not available')
-        return clearDeviceSettings(
-          { deleteWhere: (input) => api.deleteWhere.mutate(input) },
-          deviceId,
-        )
+        try {
+          return await clearDeviceSettings(
+            { deleteWhere: (input) => api.deleteWhere.mutate(input) },
+            deviceId,
+          )
+        } finally {
+          // This delete matches the device's rows of EVERY addon, this one's
+          // included, and does not go through the wrapped settings view.
+          pctx.deviceConfigs.touched(deviceId)
+        }
       },
     },
     {

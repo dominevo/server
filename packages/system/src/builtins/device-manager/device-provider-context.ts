@@ -26,6 +26,7 @@ import type { AdoptionAutopilot } from './adoption-autopilot.js'
 import type { AdoptionJobEngine } from './adoption-job-engine.js'
 import type { RoomStore } from './room-store.js'
 import type { BindingsDeps } from './device-bindings-store.js'
+import type { DeviceConfigReads } from './device-config-memo.js'
 import type { DeviceManagerSettings, DeviceMetaStore } from './device-meta-store.js'
 import type { FieldClaimsIndex } from './field-claims-index.js'
 import type { OwnedCaps } from './field-ownership.js'
@@ -126,6 +127,12 @@ export interface ProviderContext {
   readonly ensureTagIds: (names: readonly string[]) => Promise<string[]>
   readonly metaStore: DeviceMetaStore
   readonly settings: DeviceManagerSettings
+  /**
+   * Device configs for the READ projections (`listAll`, `getDevice`,
+   * `getChildren*`), from the owner's copy. A path that reads to write back
+   * uses `settings`, which always asks the store.
+   */
+  readonly deviceConfigs: DeviceConfigReads
   /** Hub-process device registry (null when this node owns no registry). */
   readonly registry: IDeviceRegistry | null
   readonly bindingsDeps: BindingsDeps

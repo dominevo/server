@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device lists and device pages no longer re-read every device's stored configuration on each request: the hub keeps its own copy for a minute and refreshes a device the moment its configuration is saved or removed, which cuts the settings-store traffic behind a slow admin UI.
+
 ## [0.1.15] - 2026-11-30
 
 ### Changed
