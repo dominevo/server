@@ -41,7 +41,7 @@ async function answerIn(lang: 'en' | 'it', run: () => Promise<unknown>) {
   if (!(error instanceof TRPCError)) throw new Error('expected a TRPCError')
   const shape = {
     message: error.message,
-    code: -32603,
+    code: -32603 as const,
     data: { code: error.code, httpStatus: 400 },
   }
   const out = formatTrpcError({ error, shape, ctx: { lang } })

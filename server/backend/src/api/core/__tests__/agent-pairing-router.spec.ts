@@ -350,7 +350,7 @@ describe('agentPairing router', () => {
     if (!(refusal instanceof TRPCError)) throw new Error('expected a TRPCError')
     const shape = {
       message: refusal.message,
-      code: -32603,
+      code: -32603 as const,
       data: { code: refusal.code, httpStatus: 412 },
     }
     const en = formatTrpcError({ error: refusal, shape, ctx: { lang: 'en' } })
