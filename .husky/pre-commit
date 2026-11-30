@@ -209,3 +209,10 @@ if git diff --cached --name-only |
   grep -qE '^(packages/[^/]+/(src/.*\.tsx?|package\.json|i18n/.*\.json)|server/backend/src/.*\.ts|scripts/i18n/baselines/.*\.json)$'; then
   npx tsx scripts/check-i18n-fences.ts || exit 1
 fi
+# `docs/reference/i18n.md` is derived from the catalogs, the locale registry
+# and the baselines above; regenerate it when one of them is staged.
+if git diff --cached --name-only |
+  grep -qE '(^|/)i18n/[A-Za-z-]+\.json$|^scripts/i18n/baselines/.*\.json$|^packages/types/src/i18n/locales\.ts$'; then
+  npx tsx scripts/docs-generate.ts --only i18n.md || exit 1
+  git add docs/reference/i18n.md
+fi

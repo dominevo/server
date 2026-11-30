@@ -36,6 +36,7 @@ import {
   HISTORY_ITEM_CATALOG,
   HISTORY_NONE_CAPS,
 } from '../packages/types/src/generated/history-catalog.js'
+import { renderI18nReference } from './i18n/lib/reference-page.js'
 import { type CapInfo, parseAllCaps } from './lib/parse-cap.js'
 import {
   buildDurableCatalogue,
@@ -891,6 +892,13 @@ function build(): GeneratedFile[] {
     files.push({
       file: path.join(OUT_DIR, 'storage.md'),
       content: renderStorage(buildStorageMap(ROOT, SETTINGS_BACKEND), buildDurableCatalogue(ROOT)),
+    })
+  }
+  // The translation state: languages, catalogs and their coverage, pinned counts.
+  if (wanted('i18n.md')) {
+    files.push({
+      file: path.join(OUT_DIR, 'i18n.md'),
+      content: renderI18nReference(ROOT, BANNER),
     })
   }
   // The subsystem index. Its ONE hand-written input is `docs/subsystems.yaml`;

@@ -21,6 +21,7 @@ here, it will rot:
 | Which tRPC method, with what input/output? | `docs/reference/api.md` |
 | What will the repo refuse to let me commit? | `docs/reference/guards.md` |
 | Which SQLite tables exist, and who owns each? | `docs/reference/storage.md` |
+| Which languages and catalogs exist, and what is still English-only? | `docs/reference/i18n.md` |
 | Why is it like this? | `docs/decisions/index.md` |
 | Everything else | `docs/README.md` |
 
