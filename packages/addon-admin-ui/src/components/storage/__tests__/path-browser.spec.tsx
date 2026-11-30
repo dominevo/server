@@ -21,6 +21,7 @@ vi.mock('@dominevo/ui-library', async () => {
     Checkbox: actual.Checkbox,
     Slider: actual.Slider,
     Radio: actual.Radio,
+    formatLocaleFixed: actual.formatLocaleFixed,
     useSystem: () => ({
       trpcClient: {
         filesystemBrowse: {
