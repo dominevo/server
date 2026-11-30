@@ -159,6 +159,9 @@ export function customizeCoverageHits(input: CoverageInput): readonly CoverageHi
       miss(`customize kind ${kind}`, `no entry in ${REGISTRY_FILE}`)
     }
   }
+  if (registry !== null) {
+    for (const hit of registryDeclarationHits(registry)) miss(hit.surface, hit.message)
+  }
   for (const file of input.kindFiles) {
     const text = input.read(file) ?? ''
     const code = text
@@ -173,6 +176,49 @@ export function customizeCoverageHits(input: CoverageInput): readonly CoverageHi
       )
     }
   }
+  return hits
+}
+
+/** A reason shorter than this is a placeholder, not an explanation. */
+const MIN_REASON_LENGTH = 12
+const KIND_HEADER = /^ {2}'?([a-z-]+)'?: \{/
+const GAP_CALL = /\bgap\(\s*'([A-Za-z]+)'/
+const REASON_KEY = /\b(notNeeded|notTogglable):\s*(?:'([^']*)'|"([^"]*)")?/
+const COMMENT_LINE = /^\s*(\*|\/\/|\/\*)/
+
+/**
+ * What the registry declares per kind, read from its source (the registry
+ * imports the UI and cannot load under tsx): a `gap(...)` is a piece the kind
+ * lacks and is refused; a `notNeeded` / `notTogglable` must carry a reason,
+ * inline or on the next line.
+ */
+export function registryDeclarationHits(registry: string): readonly CoverageHit[] {
+  const hits: CoverageHit[] = []
+  const lines = registry.split('\n')
+  let kind: string | null = null
+  lines.forEach((line, index) => {
+    const header = KIND_HEADER.exec(line)
+    if (header !== null) kind = header[1] ?? null
+    if (kind === null || COMMENT_LINE.test(line)) return
+    const gap = GAP_CALL.exec(line)
+    if (gap !== null) {
+      hits.push({
+        surface: `customize kind ${kind}`,
+        message: `declares a gap on ${gap[1]}: a kind implements every piece or says why it does not need it`,
+      })
+    }
+    const reason = REASON_KEY.exec(line)
+    if (reason !== null) {
+      const next = (lines[index + 1] ?? '').trim()
+      const text = reason[2] ?? reason[3] ?? (/^['"]/.test(next) ? next : '')
+      if (text.replace(/['",]/g, '').trim().length < MIN_REASON_LENGTH) {
+        hits.push({
+          surface: `customize kind ${kind}`,
+          message: `${reason[1]} has no reason: say why the piece does not apply`,
+        })
+      }
+    }
+  })
   return hits
 }
 

@@ -20,6 +20,7 @@ import {
   listKindFiles,
   listLinkSources,
   readRepoFile,
+  REGISTRY_FILE,
 } from '../lib/customize-coverage.ts'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -122,6 +123,32 @@ describe('customize coverage guard', () => {
   it('a kind with no registry entry is a hit', () => {
     const hits = customizeCoverageHits({ ...base, customizeKinds: [...CUSTOMIZE_KINDS, 'dimmer'] })
     expect(hits.map((hit) => hit.surface)).toEqual(['customize kind dimmer'])
+  })
+
+  it('a kind that declares a gap is a hit, naming the kind and the piece', () => {
+    const registry = base.read(REGISTRY_FILE) ?? ''
+    const withGap = registry.replace(
+      /(  'power-source': \{[\s\S]*?)stamp: COMPOSITION_STAMP/,
+      "$1stamp: gap('stamp', 2)",
+    )
+    expect(withGap).not.toBe(registry)
+    const hits = customizeCoverageHits({
+      ...base,
+      read: (file) => (file === REGISTRY_FILE ? withGap : base.read(file)),
+    })
+    expect(hits.map((hit) => hit.surface)).toEqual(['customize kind power-source'])
+    expect(hits[0]?.message).toContain('stamp')
+  })
+
+  it('a kind that says "not needed" without a reason is a hit', () => {
+    const registry = base.read(REGISTRY_FILE) ?? ''
+    const bare = registry.replace(/notTogglable:\s*'a slot value[^']*'/, "notTogglable: ''")
+    expect(bare).not.toBe(registry)
+    const hits = customizeCoverageHits({
+      ...base,
+      read: (file) => (file === REGISTRY_FILE ? bare : base.read(file)),
+    })
+    expect(hits.map((hit) => hit.surface)).toEqual(['customize kind linked-devices'])
   })
 
   it('a Checkbox or a loose device picker in a kind folder is a hit, a comment is not', () => {
