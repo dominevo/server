@@ -10,10 +10,11 @@
  * missing cap. `scripts/check-cap-vocabulary.ts` checks what a type cannot:
  * that every operate method is phrased or excused, that offered values agree
  * with the method's Zod input, that every placeholder has an arg, and that
- * every label carries both languages.
+ * every text has a key and its English.
  *
- * Translations live INLINE (`{ en, it }`) next to the entry they translate —
- * one source, so a new action cannot ship in one language.
+ * A text is a {@link Phrase}: its catalog key and its English. The English is
+ * written once, in the capability's own file; the other languages are the
+ * `caps` catalog under that key (D1112).
  */
 import type { z } from 'zod'
 import type * as CapRegistry from '../../generated/capability-router-map.js'
@@ -21,11 +22,16 @@ import type { EventCategory } from '../../enums/event-category.js'
 import type { ICON_KEYS } from '../icon-catalog.generated.js'
 import type { DeviceRole, DeviceType } from '../device-type.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
+import type { Phrase } from '../../i18n/phrase.js'
 
 /** One catalog icon key (lucide id) — the same vocabulary as `IconKey`. */
 export type VocabIcon = (typeof ICON_KEYS)[number]
 
-/** A human string in every language the map carries. */
+/**
+ * A human string in every language the framework dictionaries still carry
+ * inline (state, event-kind and role labels, hero texts). The cap vocabulary
+ * no longer uses it: it holds {@link Phrase}s.
+ */
 export interface L10n {
   readonly en: string
   readonly it: string
@@ -128,7 +134,7 @@ export type CapEventName<C extends VocabCapName> =
 /** One choice of a closed set, with its label. */
 export interface VocabChoice {
   readonly value: string | number
-  readonly label: L10n
+  readonly label: Phrase
 }
 
 /** A closed set — every value MUST be one the method's Zod input accepts. */
@@ -231,7 +237,7 @@ export type VocabOffer<C extends VocabCapName> =
 /** An arg the operator fills after picking the action. */
 export interface VocabOpenArg<C extends VocabCapName, K extends string> {
   readonly key: K
-  readonly label: L10n
+  readonly label: Phrase
   readonly offer: VocabOffer<C>
   /** The method accepts the call without it. */
   readonly optional?: boolean
@@ -306,12 +312,12 @@ export interface VocabActionFor<C extends VocabCapName, M extends CapMethodName<
   readonly id: string
   readonly method: M
   /** Short label for a picker ("Turn on"). */
-  readonly label: L10n
+  readonly label: Phrase
   /**
    * The sentence ("Turn on {device}", "Move {device} to {presetId}").
    * Placeholders: `{device}` and any open or fixed arg key.
    */
-  readonly phrase: L10n
+  readonly phrase: Phrase
   readonly icon: VocabIcon
   /** Args baked into the action — never asked. */
   readonly args?: Partial<ActionArgs<C, M>>
@@ -339,9 +345,9 @@ export interface BooleanStateTrigger<C extends VocabCapName> {
   readonly kind: 'boolean'
   readonly field: CapStatusField<C>
   /** What the field is ("Contact", "Motion") — a picker label. */
-  readonly label: L10n
-  readonly whenTrue: L10n
-  readonly whenFalse: L10n
+  readonly label: Phrase
+  readonly whenTrue: Phrase
+  readonly whenFalse: Phrase
   readonly icon: VocabIcon
 }
 
@@ -351,8 +357,8 @@ export interface NumericStateTrigger<C extends VocabCapName> {
   /** A top-level field, or a number nested one object down ({@link CapNestedNumericPath}). */
   readonly field: CapStatusField<C> | CapNestedNumericPath<C>
   /** The quantity WITH its article, as it reads in a sentence ("the temperature" / "la temperatura"). */
-  readonly quantity: L10n
-  readonly label: L10n
+  readonly quantity: Phrase
+  readonly label: Phrase
   /** Display unit. The stored number is the quantity base; this is the label. */
   readonly unit?: string
   /** @deprecated D944 removed slice unit siblings. Kept so old rows still parse. */
@@ -363,16 +369,16 @@ export interface NumericStateTrigger<C extends VocabCapName> {
 /** One value of an enum field, with how "becomes" reads for it. */
 export interface EnumStateValue {
   readonly value: string
-  readonly label: L10n
+  readonly label: Phrase
   /** Override of the default "When {device} changes to {value}". */
-  readonly phrase?: L10n
+  readonly phrase?: Phrase
 }
 
 /** A closed set of states. */
 export interface EnumStateTrigger<C extends VocabCapName> {
   readonly kind: 'enum'
   readonly field: CapStatusField<C>
-  readonly label: L10n
+  readonly label: Phrase
   readonly values: readonly EnumStateValue[]
   readonly icon: VocabIcon
 }
@@ -381,11 +387,11 @@ export interface EnumStateTrigger<C extends VocabCapName> {
 export interface ValueStateTrigger<C extends VocabCapName> {
   readonly kind: 'value'
   readonly field: CapStatusField<C>
-  readonly label: L10n
+  readonly label: Phrase
   /** Where known values come from, when the device lists them. */
   readonly offer?: DynamicOffer<C>
   /** Override of the default "When {device} changes to {value}". */
-  readonly phrase?: L10n
+  readonly phrase?: Phrase
   readonly icon: VocabIcon
 }
 
@@ -401,8 +407,8 @@ export type VocabStateTrigger<C extends VocabCapName> =
 /** A bus event the device emits, phrased ("When {device} rings"). */
 export interface VocabEventTrigger {
   readonly category: EventCategory
-  readonly label: L10n
-  readonly phrase: L10n
+  readonly label: Phrase
+  readonly phrase: Phrase
   readonly icon: VocabIcon
 }
 
@@ -415,24 +421,24 @@ export interface VocabEventExcused {
 
 /** Re-wording of one action for a kind of device. */
 export interface VocabActionWording {
-  readonly label?: L10n
-  readonly phrase?: L10n
+  readonly label?: Phrase
+  readonly phrase?: Phrase
   readonly icon?: VocabIcon
 }
 
 /** Re-wording of one state trigger for a kind of device. */
 export interface VocabStateWording {
-  readonly label?: L10n
-  readonly whenTrue?: L10n
-  readonly whenFalse?: L10n
-  readonly quantity?: L10n
+  readonly label?: Phrase
+  readonly whenTrue?: Phrase
+  readonly whenFalse?: Phrase
+  readonly quantity?: Phrase
   readonly icon?: VocabIcon
 }
 
 /** Re-wording of one declared event for a kind of device. */
 export interface VocabEventWording {
-  readonly label?: L10n
-  readonly phrase?: L10n
+  readonly label?: Phrase
+  readonly phrase?: Phrase
   readonly icon?: VocabIcon
 }
 
@@ -465,7 +471,7 @@ type DeviceEventsBlock<C extends VocabCapName> = [CapEventName<C>] extends [neve
 export type DeviceCapVocabulary<C extends VocabCapName> = {
   readonly scope: 'device'
   /** What the cap is, for grouping ("Switch" / "Interruttore"). */
-  readonly noun: L10n
+  readonly noun: Phrase
   readonly actions?: readonly VocabAction<C>[]
   /** Operate methods deliberately NOT offered, with the reason. */
   readonly notOperatorFacing?: { readonly [M in CapMethodName<C>]?: string }
@@ -528,7 +534,7 @@ export type LooseVocabOffer = EnumOffer | NumberOffer | TextOffer | BooleanOffer
 /** An open arg as a consumer reads it, with no cap-specific key type. */
 export interface LooseVocabOpenArg {
   readonly key: string
-  readonly label: L10n
+  readonly label: Phrase
   readonly offer: LooseVocabOffer
   readonly optional?: boolean
 }
@@ -548,8 +554,8 @@ export type LooseVocabSideEffect = (
 export interface LooseVocabAction {
   readonly id: string
   readonly method: string
-  readonly label: L10n
-  readonly phrase: L10n
+  readonly label: Phrase
+  readonly phrase: Phrase
   readonly icon: VocabIcon
   readonly args?: Readonly<Record<string, unknown>>
   readonly openArgs?: readonly LooseVocabOpenArg[]
@@ -575,9 +581,9 @@ export interface LooseVocabActionGate {
 export interface LooseBooleanStateTrigger {
   readonly kind: 'boolean'
   readonly field: string
-  readonly label: L10n
-  readonly whenTrue: L10n
-  readonly whenFalse: L10n
+  readonly label: Phrase
+  readonly whenTrue: Phrase
+  readonly whenFalse: Phrase
   readonly icon: VocabIcon
 }
 
@@ -585,8 +591,8 @@ export interface LooseBooleanStateTrigger {
 export interface LooseNumericStateTrigger {
   readonly kind: 'numeric'
   readonly field: string
-  readonly quantity: L10n
-  readonly label: L10n
+  readonly quantity: Phrase
+  readonly label: Phrase
   readonly unit?: string
   readonly unitField?: string
   readonly icon: VocabIcon
@@ -596,7 +602,7 @@ export interface LooseNumericStateTrigger {
 export interface LooseEnumStateTrigger {
   readonly kind: 'enum'
   readonly field: string
-  readonly label: L10n
+  readonly label: Phrase
   readonly values: readonly EnumStateValue[]
   readonly icon: VocabIcon
 }
@@ -605,9 +611,9 @@ export interface LooseEnumStateTrigger {
 export interface LooseValueStateTrigger {
   readonly kind: 'value'
   readonly field: string
-  readonly label: L10n
+  readonly label: Phrase
   readonly offer?: LooseDynamicOffer
-  readonly phrase?: L10n
+  readonly phrase?: Phrase
   readonly icon: VocabIcon
 }
 
@@ -634,7 +640,7 @@ export interface LooseVocabOverrides {
 /** Any entry of the map, string-keyed. */
 export interface LooseCapVocabularyEntry {
   readonly scope: 'device' | 'system'
-  readonly noun?: L10n
+  readonly noun?: Phrase
   readonly actions?: readonly LooseVocabAction[]
   readonly notOperatorFacing?: string | Readonly<Record<string, string | undefined>>
   readonly state?: readonly LooseVocabStateTrigger[]

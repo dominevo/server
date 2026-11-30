@@ -23,6 +23,7 @@ import {
 import {
   FRAMEWORK_CATALOG_NAMESPACES,
   frameworkCatalogDir,
+  installFrameworkCatalog,
   loadFrameworkCatalog,
 } from '@dominevo/types/node'
 import serverEn from './en.json'
@@ -132,6 +133,7 @@ function registerFrameworkCatalogs(
   registry: CatalogRegistry,
   warn: CatalogWarn,
   dir: string | null,
+  installInStore: boolean,
 ): void {
   if (dir === null) {
     warn('i18n framework catalogs not found: @dominevo/types/i18n is missing on disk')
@@ -141,6 +143,8 @@ function registerFrameworkCatalogs(
     for (const lang of CATALOG_LANGS) {
       const { texts, dropped } = loadFrameworkCatalog(ns, lang, dir)
       registry.set(ns, lang, texts, `${ns}/${lang}`)
+      // The vocabulary reader (`vocabTextFor`) asks the process-wide store: the hub fills it.
+      if (installInStore) installFrameworkCatalog(ns, lang, texts)
       if (dropped.length > 0) {
         const keys = dropped.map((d) => `${d.key} (${d.reason})`).join(', ')
         warn(`i18n ${ns}/${lang}: ${dropped.length} translation(s) dropped, not fresh: ${keys}`)
@@ -157,17 +161,18 @@ function registerFrameworkCatalogs(
 export function createCoreCatalogRegistry(
   warn: CatalogWarn = () => undefined,
   frameworkDir: string | null = frameworkCatalogDir(),
+  installInStore = false,
 ): CatalogRegistry {
   const registry = new CatalogRegistry(warn)
   registry.set(SERVER_NAMESPACE, 'en', serverEn, 'server/en.json')
   registry.set(SERVER_NAMESPACE, 'it', serverIt, 'server/it.json')
-  registerFrameworkCatalogs(registry, warn, frameworkDir)
+  registerFrameworkCatalogs(registry, warn, frameworkDir, installInStore)
   return registry
 }
 
 /** The hub's one registry, core catalogs preloaded. */
 export function getCatalogRegistry(warn?: CatalogWarn): CatalogRegistry {
-  if (shared === null) shared = createCoreCatalogRegistry(warn)
+  if (shared === null) shared = createCoreCatalogRegistry(warn, frameworkCatalogDir(), true)
   return shared
 }
 

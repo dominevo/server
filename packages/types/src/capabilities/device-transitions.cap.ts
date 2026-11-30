@@ -11,8 +11,6 @@ import {
   method,
   systemMethod,
 } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * device-transitions - what was asked of a device and what it reported back
  * (D1022, D1084).
@@ -125,7 +123,7 @@ export const deviceTransitionsCapability = {
       auth: 'admin',
     }),
   },
-  vocabulary: { noun: t('Transitions', 'Transizioni'), order: 2140 },
+  vocabulary: { noun: 'Transitions', order: 2140 },
 } as const satisfies CapabilityDefinition
 
 export type IDeviceTransitionsProvider = InferProvider<typeof deviceTransitionsCapability>

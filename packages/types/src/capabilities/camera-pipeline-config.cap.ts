@@ -1,7 +1,5 @@
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * camera-pipeline-config — device-scoped wrapper that carries the
  * pipeline-orchestrator's PER-DEVICE settings contribution into the
@@ -41,7 +39,7 @@ export const cameraPipelineConfigCapability = {
   exposesDeviceSettings: true,
   methods: {},
   vocabulary: {
-    noun: t('Detection settings', 'Impostazioni di rilevamento'),
+    noun: 'Detection settings',
     order: 3050,
   },
 } as const satisfies CapabilityDefinition

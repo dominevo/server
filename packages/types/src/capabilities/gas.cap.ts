@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Combustible-gas (LPG / methane / hydrogen) alarm sensor. Drives
  * Home Assistant `binary_sensor` entries with `device_class: gas`.
@@ -48,15 +46,15 @@ export const gasCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Gas sensor', 'Sensore di gas'),
+    noun: 'Gas sensor',
     order: 5080,
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: t('Detected', 'Rilevato'),
-        whenTrue: t('When {device} detects gas', 'Quando {device} rileva gas'),
-        whenFalse: t('When the gas clears on {device}', 'Quando il gas su {device} rientra'),
+        label: 'Detected',
+        whenTrue: 'When {device} detects gas',
+        whenFalse: 'When the gas clears on {device}',
         icon: 'flame',
       },
     ],

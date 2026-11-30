@@ -165,8 +165,8 @@ describe('an access point that goes offline and comes back', () => {
     ).state
     expect(offline).toBe('crashed')
     expect(workloadTransition('running', offline)).toBe('crashed')
-    expect(hostEvents.onCrashed.label.en).toBe('Went down')
+    expect(hostEvents.onCrashed.label).toBe('Went down')
     expect(workloadTransition('crashed', online)).toBe('recovered')
-    expect(hostEvents.onRecovered.label.en).toBe('Came online')
+    expect(hostEvents.onRecovered.label).toBe('Came online')
   })
 })

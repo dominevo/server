@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
@@ -222,38 +221,38 @@ export const powerMeterCapability = {
   volatileStateFields: ['lastFetchedAt'],
   customize: powerMeterCustomize,
   vocabulary: {
-    noun: t('Power meter', 'Misuratore di energia'),
+    noun: 'Power meter',
     order: 5160,
     state: [
       {
         kind: 'numeric',
         field: 'power',
-        quantity: t('the power draw', 'il consumo'),
-        label: t('Power', 'Potenza'),
+        quantity: 'the power draw',
+        label: 'Power',
         unit: 'W',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'energy',
-        quantity: t('the energy used', 'l’energia consumata'),
-        label: t('Energy', 'Energia'),
+        quantity: 'the energy used',
+        label: 'Energy',
         unit: 'kWh',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'voltage',
-        quantity: t('the voltage', 'la tensione'),
-        label: t('Voltage', 'Tensione'),
+        quantity: 'the voltage',
+        label: 'Voltage',
         unit: 'V',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'current',
-        quantity: t('the current', 'la corrente'),
-        label: t('Current', 'Corrente'),
+        quantity: 'the current',
+        label: 'Current',
         unit: 'A',
         icon: 'zap',
       },

@@ -3,6 +3,21 @@ import type { DeviceBinding } from '../../device-binding.js'
 import { DeviceRole, DeviceType } from '../../device-type.js'
 import { EventCategory } from '../../../enums/event-category.js'
 import { actionsForDevice, renderVocabPhrase, triggersForDevice } from '../resolve.js'
+import { vocabTextFor, type VocabEntryText } from '../vocab-text.js'
+import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+
+const enReader = vocabTextFor('en', frameworkCatalogLookup('en'))
+const itReader = vocabTextFor('it', frameworkCatalogLookup('it'))
+function defined(p: VocabEntryText | undefined): VocabEntryText {
+  if (p === undefined) throw new Error('expected a text')
+  return p
+}
+const enText = (p: VocabEntryText | undefined): string => enReader.text(defined(p))
+const itText = (p: VocabEntryText | undefined): string => itReader.text(defined(p))
+const both = (p: VocabEntryText | undefined): { en: string; it: string } => ({
+  en: enText(p),
+  it: itText(p),
+})
 
 function binding(caps: readonly string[], kind: 'native' | 'wrapped' = 'native'): DeviceBinding {
   return {
@@ -31,8 +46,8 @@ describe('actionsForDevice', () => {
       'motionTrigger.off',
     ])
     const on = actions[0]
-    expect(on?.label).toEqual({ en: 'Sound', it: 'Fai suonare' })
-    expect(on?.phrase.en).toBe('Sound {device}')
+    expect(both(on?.label)).toEqual({ en: 'Sound', it: 'Fai suonare' })
+    expect(enText(on?.phrase)).toBe('Sound {device}')
     expect(on?.icon).toBe('siren')
     expect(on).toMatchObject({
       cap: 'switch',
@@ -44,14 +59,14 @@ describe('actionsForDevice', () => {
 
   it('a plain switch keeps the generic wording; a switch whose ROLE is siren takes the siren wording', () => {
     const plain = actionsForDevice(['switch'], DeviceType.Switch)
-    expect(plain[0]?.phrase.en).toBe('Turn on {device}')
+    expect(enText(plain[0]?.phrase)).toBe('Turn on {device}')
     const toggle = plain.find((a) => a.id === 'switch.toggle')
-    expect(toggle?.label).toEqual({ en: 'Toggle', it: 'Commuta' })
-    expect(toggle?.phrase).toEqual({ en: 'Toggle {device}', it: 'Commuta {device}' })
+    expect(both(toggle?.label)).toEqual({ en: 'Toggle', it: 'Commuta' })
+    expect(both(toggle?.phrase)).toEqual({ en: 'Toggle {device}', it: 'Commuta {device}' })
     expect(toggle?.icon).toBe('toggle-right')
     expect(toggle).toMatchObject({ cap: 'switch', method: 'toggle', args: {} })
     const siren = actionsForDevice(['switch'], DeviceType.Switch, DeviceRole.Siren)
-    expect(siren[0]?.phrase).toEqual({
+    expect(both(siren[0]?.phrase)).toEqual({
       en: 'Sound {device}',
       it: 'Fai suonare {device}',
     })
@@ -63,11 +78,11 @@ describe('actionsForDevice', () => {
       DeviceType.Camera,
     )
     const goTo = actions.find((a) => a.id === 'ptz.goToPreset')
-    expect(goTo?.phrase.en).toBe('Move {device} to {presetId}')
+    expect(enText(goTo?.phrase)).toBe('Move {device} to {presetId}')
     expect(goTo?.openArgs).toEqual([
       {
         key: 'presetId',
-        label: { en: 'Preset', it: 'Preset' },
+        label: { key: 'caps:ptz.actions.ptz.goToPreset.openArgs.presetId.label', en: 'Preset' },
         offer: {
           kind: 'dynamic',
           from: 'method',
@@ -88,7 +103,7 @@ describe('actionsForDevice', () => {
     expect(actions[1]?.openArgs).toEqual([
       {
         key: 'code',
-        label: { en: 'PIN code', it: 'Codice PIN' },
+        label: { key: 'caps:lock-control.actions.lock.unlock.openArgs.code.label', en: 'PIN code' },
         offer: { kind: 'text', secret: true },
         optional: true,
       },
@@ -152,11 +167,11 @@ describe('triggersForDevice', () => {
     expect(triggers.map((tr) => tr.id)).toEqual(['switch.state.on', 'motion-trigger.state.enabled'])
     const on = triggers[0]
     if (on?.kind !== 'boolean') throw new Error('expected a boolean trigger')
-    expect(on.whenTrue.en).toBe('When {device} starts sounding')
-    expect(on.whenTrueFor.en).toBe(
+    expect(enText(on.whenTrue)).toBe('When {device} starts sounding')
+    expect(enText(on.whenTrueFor)).toBe(
       'When {device} starts sounding and stays that way for {minutes} minutes',
     )
-    expect(on.whenFalseFor.it).toBe(
+    expect(itText(on.whenFalseFor)).toBe(
       'Quando {device} smette di suonare e resta così per {minutes} minuti',
     )
   })
@@ -170,30 +185,30 @@ describe('triggersForDevice', () => {
     })
     const motion = triggersForDevice(['binary'], DeviceType.Sensor, DeviceRole.MotionSensor)
     if (motion[0]?.kind !== 'boolean') throw new Error('expected a boolean trigger')
-    expect(motion[0].whenTrue.en).toBe('When {device} detects motion')
+    expect(enText(motion[0].whenTrue)).toBe('When {device} detects motion')
   })
 
   it('a numeric field is phrased as rises above / falls below / changes by, with its unit', () => {
     const [temp] = triggersForDevice(['temperature-sensor'], DeviceType.Sensor)
     if (temp?.kind !== 'numeric') throw new Error('expected a numeric trigger')
     expect(temp.unit).toBe('°C')
-    expect(temp.above.en).toBe('When the temperature of {device} rises above {threshold}')
-    expect(temp.below.it).toBe('Quando la temperatura di {device} scende sotto {threshold}')
-    expect(temp.changesBy.en).toBe('When the temperature of {device} changes by {delta}')
+    expect(enText(temp.above)).toBe('When the temperature of {device} rises above {threshold}')
+    expect(itText(temp.below)).toBe('Quando la temperatura di {device} scende sotto {threshold}')
+    expect(enText(temp.changesBy)).toBe('When the temperature of {device} changes by {delta}')
   })
 
   it('an enum field phrases each value, with the default wording where none is given', () => {
     const [lock] = triggersForDevice(['lock-control'], DeviceType.Lock)
     if (lock?.kind !== 'enum') throw new Error('expected an enum trigger')
-    expect(lock.values.find((v) => v.value === 'jammed')?.phrase.en).toBe('When {device} jams')
+    expect(enText(lock.values.find((v) => v.value === 'jammed')?.phrase)).toBe('When {device} jams')
     const [cover] = triggersForDevice(['cover'], DeviceType.Cover)
     if (cover?.kind !== 'enum') throw new Error('expected an enum trigger')
-    expect(cover.values.find((v) => v.value === 'open')?.phrase.en).toBe(
+    expect(enText(cover.values.find((v) => v.value === 'open')?.phrase)).toBe(
       'When {device} is fully open',
     )
     const [climate] = triggersForDevice(['climate-control'], DeviceType.Climate)
     if (climate?.kind !== 'enum') throw new Error('expected an enum trigger')
-    expect(climate.values.find((v) => v.value === 'dry')?.phrase).toEqual({
+    expect(both(climate.values.find((v) => v.value === 'dry')?.phrase)).toEqual({
       en: 'When {device} changes to Dry',
       it: 'Quando {device} passa a Deumidificazione',
     })
@@ -206,10 +221,10 @@ describe('triggersForDevice', () => {
       kind: 'event',
       cap: 'doorbell',
       category: EventCategory.DoorbellOnPressed,
-      phrase: {
-        en: 'When someone rings {device}',
-        it: 'Quando qualcuno suona a {device}',
-      },
+    })
+    expect(both(ring?.kind === 'event' ? ring.phrase : undefined)).toEqual({
+      en: 'When someone rings {device}',
+      it: 'Quando qualcuno suona a {device}',
     })
     expect(triggers.some((tr) => tr.kind === 'boolean' && tr.cap === 'motion')).toBe(true)
   })
@@ -218,15 +233,15 @@ describe('triggersForDevice', () => {
     const dish = triggersForDevice(['dishwasher'], DeviceType.Dishwasher)
     const cycle = dish.find((tr) => tr.id === 'dishwasher.state.state')
     if (cycle?.kind !== 'enum') throw new Error('expected an enum trigger')
-    expect(cycle.values.find((v) => v.value === 'finished')?.phrase.en).toBe(
+    expect(enText(cycle.values.find((v) => v.value === 'finished')?.phrase)).toBe(
       'When {device} finishes',
     )
     const vac = triggersForDevice(['vacuum-control'], DeviceType.Vacuum)
     const state = vac.find((tr) => tr.id === 'vacuum-control.state.state')
     if (state?.kind !== 'enum') throw new Error('expected an enum trigger')
-    expect(state.values.find((v) => v.value === 'docked')?.phrase.it).toBe(
-      'Quando {device} arriva alla base',
-    )
+    const docked = state.values.find((v) => v.value === 'docked')?.phrase
+    if (docked === undefined) throw new Error('expected a docked value')
+    expect(itText(docked)).toBe('Quando {device} arriva alla base')
   })
 })
 

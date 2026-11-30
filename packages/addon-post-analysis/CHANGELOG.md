@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The face suggestion-threshold readout is available in Italian.
 - Page text bypassing the translation call is now marked as non-translatable (units, flags, dev shells); no visible change
 - Notification action labels are read through the VocabText reader (no visible change)
+- A notification command label is read in the delivery language from the framework catalogs
 
 ## [0.1.3] - 2026-11-30
 

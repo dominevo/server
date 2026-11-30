@@ -1,7 +1,6 @@
 {
   "packages/addon-admin-ui/src/components/device/customize/vocabulary-field-label.ts": 1,
   "packages/addon-provider-homematic/src/homematic-fault-mapping.ts": 2,
-  "packages/types/src/capabilities/weather-station.cap.ts": 2,
   "packages/types/src/device-template-catalogue.ts": 2,
   "packages/types/src/device/cap-vocabulary/l10n.ts": 1,
   "packages/types/src/device/cap-vocabulary/types.ts": 1,
@@ -13,6 +12,5 @@
   "packages/types/src/i18n/event-kind-labels.ts": 1,
   "packages/types/src/i18n/state-labels.ts": 1,
   "packages/types/src/notification/sensor-transition-meanings.ts": 1,
-  "packages/ui-library/src/composites/device-name/device-name-nouns.ts": 1,
-  "scripts/lib/cap-vocabulary-literal.ts": 1
+  "packages/ui-library/src/composites/device-name/device-name-nouns.ts": 1
 }

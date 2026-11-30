@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Heat pump settable surface (D1026): one typed method per parameter, never a
  * generic `set(key, value)`. The values a mode takes and the limits of a number
@@ -24,7 +22,7 @@ const temp = z.number().finite()
  */
 const HEATING_CIRCUIT = {
   key: 'circuitId',
-  label: t('Circuit', 'Circuito'),
+  label: 'Circuit',
   offer: {
     kind: 'dynamic',
     from: 'status',
@@ -37,19 +35,19 @@ const HEATING_CIRCUIT = {
 } as const
 const HOT_WATER_CIRCUIT = {
   ...HEATING_CIRCUIT,
-  label: t('Hot water circuit', 'Circuito acqua calda'),
+  label: 'Hot water circuit',
   offer: { ...HEATING_CIRCUIT.offer, where: { key: 'kind', equals: 'dhw' } },
 } as const
-const MODE_ARG = { key: 'mode', label: t('Mode', 'Modalità'), offer: { kind: 'text' } } as const
-const LEVEL_ARG = { key: 'level', label: t('Level', 'Livello'), offer: { kind: 'text' } } as const
+const MODE_ARG = { key: 'mode', label: 'Mode', offer: { kind: 'text' } } as const
+const LEVEL_ARG = { key: 'level', label: 'Level', offer: { kind: 'text' } } as const
 const TEMP_ARG = {
   key: 'temp',
-  label: t('Temperature', 'Temperatura'),
+  label: 'Temperature',
   offer: { kind: 'number', step: 0.5, unit: '°C' },
 } as const
 const MINUTES_ARG = {
   key: 'minutes',
-  label: t('Minutes', 'Minuti'),
+  label: 'Minutes',
   offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
 } as const
 
@@ -68,22 +66,19 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.silent',
-          label: t('Set silent mode', 'Imposta la modalità silenziosa'),
-          phrase: t(
-            'Set silent mode of {device} to {mode}',
-            'Imposta la modalità silenziosa di {device} su {mode}',
-          ),
+          label: 'Set silent mode',
+          phrase: 'Set silent mode of {device} to {mode}',
           icon: 'volume-x',
           openArgs: [
             {
               key: 'mode',
-              label: t('Silent mode', 'Modalità silenziosa'),
+              label: 'Silent mode',
               offer: {
                 kind: 'enum',
                 values: [
-                  { value: 'off', label: t('Off', 'Off') },
-                  { value: 'auto', label: t('Auto', 'Auto') },
-                  { value: 'on', label: t('On', 'On') },
+                  { value: 'off', label: 'Off' },
+                  { value: 'auto', label: 'Auto' },
+                  { value: 'on', label: 'On' },
                 ],
               },
             },
@@ -98,21 +93,18 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.away',
-          label: t('Set away mode', 'Imposta la modalità assente'),
-          phrase: t(
-            'Set away mode of {device} to {mode}',
-            'Imposta la modalità assente di {device} su {mode}',
-          ),
+          label: 'Set away mode',
+          phrase: 'Set away mode of {device} to {mode}',
           icon: 'plane',
           openArgs: [
             {
               key: 'mode',
-              label: t('Away mode', 'Modalità assente'),
+              label: 'Away mode',
               offer: {
                 kind: 'enum',
                 values: [
-                  { value: 'off', label: t('Off', 'Off') },
-                  { value: 'on', label: t('On', 'On') },
+                  { value: 'off', label: 'Off' },
+                  { value: 'on', label: 'On' },
                 ],
               },
             },
@@ -127,22 +119,19 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.additionalHeater',
-          label: t('Set additional heater', 'Imposta il riscaldatore aggiuntivo'),
-          phrase: t(
-            'Set the additional heater of {device} to {mode}',
-            'Imposta il riscaldatore aggiuntivo di {device} su {mode}',
-          ),
+          label: 'Set additional heater',
+          phrase: 'Set the additional heater of {device} to {mode}',
           icon: 'flame',
           openArgs: [
             {
               key: 'mode',
-              label: t('Additional heater', 'Riscaldatore aggiuntivo'),
+              label: 'Additional heater',
               offer: {
                 kind: 'enum',
                 values: [
-                  { value: 'off', label: t('Off', 'Off') },
-                  { value: 'manual', label: t('Manual', 'Manuale') },
-                  { value: 'auto', label: t('Auto', 'Auto') },
+                  { value: 'off', label: 'Off' },
+                  { value: 'manual', label: 'Manual' },
+                  { value: 'auto', label: 'Auto' },
                 ],
               },
             },
@@ -157,28 +146,25 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.holiday',
-          label: t('Set holiday mode', 'Imposta la modalità vacanza'),
-          phrase: t(
-            'Set holiday mode of {device} to {mode}',
-            'Imposta la modalità vacanza di {device} su {mode}',
-          ),
+          label: 'Set holiday mode',
+          phrase: 'Set holiday mode of {device} to {mode}',
           icon: 'tree-palm',
           openArgs: [
             {
               key: 'mode',
-              label: t('Holiday programme', 'Programma vacanza'),
+              label: 'Holiday programme',
               offer: {
                 kind: 'enum',
                 values: [
-                  { value: 'off', label: t('Off', 'Off') },
-                  { value: 'hm1', label: t('Programme 1', 'Programma 1') },
-                  { value: 'hm2', label: t('Programme 2', 'Programma 2') },
-                  { value: 'hm3', label: t('Programme 3', 'Programma 3') },
-                  { value: 'hm4', label: t('Programme 4', 'Programma 4') },
-                  { value: 'hm5', label: t('Programme 5', 'Programma 5') },
-                  { value: 'hm6', label: t('Programme 6', 'Programma 6') },
-                  { value: 'hm7', label: t('Programme 7', 'Programma 7') },
-                  { value: 'hm8', label: t('Programme 8', 'Programma 8') },
+                  { value: 'off', label: 'Off' },
+                  { value: 'hm1', label: 'Programme 1' },
+                  { value: 'hm2', label: 'Programme 2' },
+                  { value: 'hm3', label: 'Programme 3' },
+                  { value: 'hm4', label: 'Programme 4' },
+                  { value: 'hm5', label: 'Programme 5' },
+                  { value: 'hm6', label: 'Programme 6' },
+                  { value: 'hm7', label: 'Programme 7' },
+                  { value: 'hm8', label: 'Programme 8' },
                 ],
               },
             },
@@ -194,11 +180,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitOperationMode',
-          label: t('Set circuit operation mode', 'Imposta la modalità del circuito'),
-          phrase: t(
-            'Set {circuitId} of {device} to {mode}',
-            'Imposta {circuitId} di {device} su {mode}',
-          ),
+          label: 'Set circuit operation mode',
+          phrase: 'Set {circuitId} of {device} to {mode}',
           icon: 'thermometer',
           openArgs: [HEATING_CIRCUIT, MODE_ARG],
         },
@@ -211,11 +194,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitHeatCoolMode',
-          label: t('Set circuit heat / cool', 'Imposta caldo / freddo del circuito'),
-          phrase: t(
-            'Set {circuitId} of {device} to {mode}',
-            'Imposta {circuitId} di {device} su {mode}',
-          ),
+          label: 'Set circuit heat / cool',
+          phrase: 'Set {circuitId} of {device} to {mode}',
           icon: 'sun-snow',
           openArgs: [HEATING_CIRCUIT, MODE_ARG],
         },
@@ -228,11 +208,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitSummerWinter',
-          label: t('Set circuit summer / winter', 'Imposta estate / inverno del circuito'),
-          phrase: t(
-            'Set {circuitId} of {device} to {mode}',
-            'Imposta {circuitId} di {device} su {mode}',
-          ),
+          label: 'Set circuit summer / winter',
+          phrase: 'Set {circuitId} of {device} to {mode}',
           icon: 'sun',
           openArgs: [HEATING_CIRCUIT, MODE_ARG],
         },
@@ -245,11 +222,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitComfortSetpoint',
-          label: t('Set comfort temperature', 'Imposta la temperatura comfort'),
-          phrase: t(
-            'Set the comfort temperature of {circuitId} on {device} to {temp}',
-            'Imposta la temperatura comfort di {circuitId} su {device} a {temp}',
-          ),
+          label: 'Set comfort temperature',
+          phrase: 'Set the comfort temperature of {circuitId} on {device} to {temp}',
           icon: 'thermometer-sun',
           openArgs: [HEATING_CIRCUIT, TEMP_ARG],
         },
@@ -262,11 +236,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitEcoSetpoint',
-          label: t('Set eco temperature', 'Imposta la temperatura eco'),
-          phrase: t(
-            'Set the eco temperature of {circuitId} on {device} to {temp}',
-            'Imposta la temperatura eco di {circuitId} su {device} a {temp}',
-          ),
+          label: 'Set eco temperature',
+          phrase: 'Set the eco temperature of {circuitId} on {device} to {temp}',
           icon: 'leaf',
           openArgs: [HEATING_CIRCUIT, TEMP_ARG],
         },
@@ -279,11 +250,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitMaxFlowTemp',
-          label: t('Set maximum flow temperature', 'Imposta la temperatura massima di mandata'),
-          phrase: t(
-            'Set the maximum flow temperature of {circuitId} on {device} to {temp}',
-            'Imposta la temperatura massima di mandata di {circuitId} su {device} a {temp}',
-          ),
+          label: 'Set maximum flow temperature',
+          phrase: 'Set the maximum flow temperature of {circuitId} on {device} to {temp}',
           icon: 'flame',
           openArgs: [HEATING_CIRCUIT, TEMP_ARG],
         },
@@ -297,11 +265,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.dhwOperationMode',
-          label: t('Set hot water mode', 'Imposta la modalità acqua calda'),
-          phrase: t(
-            'Set hot water {circuitId} of {device} to {mode}',
-            "Imposta l'acqua calda {circuitId} di {device} su {mode}",
-          ),
+          label: 'Set hot water mode',
+          phrase: 'Set hot water {circuitId} of {device} to {mode}',
           icon: 'shower-head',
           openArgs: [HOT_WATER_CIRCUIT, MODE_ARG],
         },
@@ -314,11 +279,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.dhwTemperatureLevel',
-          label: t('Set hot water level', 'Imposta il livello acqua calda'),
-          phrase: t(
-            'Set hot water {circuitId} of {device} to level {level}',
-            "Imposta l'acqua calda {circuitId} di {device} al livello {level}",
-          ),
+          label: 'Set hot water level',
+          phrase: 'Set hot water {circuitId} of {device} to level {level}',
           icon: 'droplet',
           openArgs: [HOT_WATER_CIRCUIT, LEVEL_ARG],
         },
@@ -334,11 +296,8 @@ export const heatPumpControlCapability = {
         actions: [
           {
             id: 'heatPump.dhwChargeDuration',
-            label: t('Set hot water charge duration', 'Imposta la durata della carica acqua calda'),
-            phrase: t(
-              'Set the charge of hot water {circuitId} on {device} to {minutes} min',
-              "Imposta la carica dell'acqua calda {circuitId} di {device} a {minutes} min",
-            ),
+            label: 'Set hot water charge duration',
+            phrase: 'Set the charge of hot water {circuitId} on {device} to {minutes} min',
             icon: 'timer',
             openArgs: [HOT_WATER_CIRCUIT, MINUTES_ARG],
           },
@@ -352,11 +311,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.extraHotWater',
-          label: t('Start extra hot water', 'Avvia acqua calda extra'),
-          phrase: t(
-            'Start an extra hot water charge of {circuitId} on {device}',
-            'Avvia una carica extra di acqua calda {circuitId} su {device}',
-          ),
+          label: 'Start extra hot water',
+          phrase: 'Start an extra hot water charge of {circuitId} on {device}',
           icon: 'droplets',
           openArgs: [HOT_WATER_CIRCUIT],
         },
@@ -369,17 +325,14 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitControlType',
-          label: t('Set circuit control type', 'Imposta il tipo di regolazione del circuito'),
-          phrase: t(
-            'Set the control type of {circuitId} on {device} to {controlType}',
-            'Imposta il tipo di regolazione di {circuitId} su {device} a {controlType}',
-          ),
+          label: 'Set circuit control type',
+          phrase: 'Set the control type of {circuitId} on {device} to {controlType}',
           icon: 'sliders-horizontal',
           openArgs: [
             HEATING_CIRCUIT,
             {
               key: 'controlType',
-              label: t('Control type', 'Tipo di regolazione'),
+              label: 'Control type',
               offer: { kind: 'text' },
             },
           ],
@@ -393,11 +346,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.circuitTargetTemp',
-          label: t('Set circuit target temperature', 'Imposta la temperatura target del circuito'),
-          phrase: t(
-            'Set the target temperature of {circuitId} on {device} to {temp}',
-            'Imposta la temperatura target di {circuitId} su {device} a {temp}',
-          ),
+          label: 'Set circuit target temperature',
+          phrase: 'Set the target temperature of {circuitId} on {device} to {temp}',
           icon: 'thermometer',
           openArgs: [HEATING_CIRCUIT, TEMP_ARG],
         },
@@ -410,14 +360,8 @@ export const heatPumpControlCapability = {
       actions: [
         {
           id: 'heatPump.dhwLevelTemp',
-          label: t(
-            'Set hot water level temperature',
-            'Imposta la temperatura del livello acqua calda',
-          ),
-          phrase: t(
-            'Set level {level} of hot water {circuitId} on {device} to {temp}',
-            "Imposta il livello {level} dell'acqua calda {circuitId} su {device} a {temp}",
-          ),
+          label: 'Set hot water level temperature',
+          phrase: 'Set level {level} of hot water {circuitId} on {device} to {temp}',
           icon: 'thermometer-sun',
           openArgs: [HOT_WATER_CIRCUIT, LEVEL_ARG, TEMP_ARG],
         },
@@ -425,7 +369,7 @@ export const heatPumpControlCapability = {
     }),
   },
   vocabulary: {
-    noun: t('Heat pump settings', 'Impostazioni pompa di calore'),
+    noun: 'Heat pump settings',
     order: 4010,
   },
 } as const satisfies CapabilityDefinition

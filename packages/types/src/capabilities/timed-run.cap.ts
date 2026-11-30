@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { DeviceType } from '../device/device-type.js'
 import { switchRunLimitOf } from '../device/switch-run-limits.js'
 
@@ -215,34 +214,28 @@ export const timedRunCapability = {
         actions: [
           {
             id: 'timedRun.runForMinutes',
-            label: t('Run for minutes', 'Accendi per alcuni minuti'),
-            phrase: t(
-              'Run {device} for {duration} minutes, then switch it off',
-              'Tieni acceso {device} per {duration} minuti, poi spegnilo',
-            ),
+            label: 'Run for minutes',
+            phrase: 'Run {device} for {duration} minutes, then switch it off',
             icon: 'timer',
             args: { unit: 'min' },
             openArgs: [
               {
                 key: 'duration',
-                label: t('Minutes', 'Minuti'),
+                label: 'Minutes',
                 offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
               },
             ],
           },
           {
             id: 'timedRun.runForSeconds',
-            label: t('Run for seconds', 'Accendi per alcuni secondi'),
-            phrase: t(
-              'Run {device} for {duration} seconds, then switch it off',
-              'Tieni acceso {device} per {duration} secondi, poi spegnilo',
-            ),
+            label: 'Run for seconds',
+            phrase: 'Run {device} for {duration} seconds, then switch it off',
             icon: 'timer',
             args: { unit: 's' },
             openArgs: [
               {
                 key: 'duration',
-                label: t('Seconds', 'Secondi'),
+                label: 'Seconds',
                 offer: { kind: 'number', min: 1, step: 1, unit: 's' },
               },
             ],
@@ -257,11 +250,8 @@ export const timedRunCapability = {
       actions: [
         {
           id: 'timedRun.cancel',
-          label: t('Cancel the timer', 'Annulla il timer'),
-          phrase: t(
-            'Cancel the pending switch-off of {device}',
-            'Annulla lo spegnimento programmato di {device}',
-          ),
+          label: 'Cancel the timer',
+          phrase: 'Cancel the pending switch-off of {device}',
           icon: 'timer-off',
         },
       ],
@@ -275,7 +265,7 @@ export const timedRunCapability = {
    */
   durability: 'session',
   history: 'none',
-  vocabulary: { noun: t('Timed run', 'Esecuzione a tempo'), order: 2150 },
+  vocabulary: { noun: 'Timed run', order: 2150 },
 } as const satisfies CapabilityDefinition
 
 export type ITimedRunProvider = InferProvider<typeof timedRunCapability>

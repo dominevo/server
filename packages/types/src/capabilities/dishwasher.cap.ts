@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Smart-dishwasher cap — program lifecycle, door / remote-start gates and
  * common program options. Salt and rinse aid are NOT here: they are items of
@@ -212,13 +210,13 @@ export const dishwasherCapability = {
         actions: [
           {
             id: 'dishwasher.start',
-            label: t('Start cycle', 'Avvia il lavaggio'),
-            phrase: t('Start {device}', 'Avvia {device}'),
+            label: 'Start cycle',
+            phrase: 'Start {device}',
             icon: 'play',
             openArgs: [
               {
                 key: 'program',
-                label: t('Programme', 'Programma'),
+                label: 'Programme',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -238,8 +236,8 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.pause',
-          label: t('Pause', 'Metti in pausa'),
-          phrase: t('Pause {device}', 'Metti in pausa {device}'),
+          label: 'Pause',
+          phrase: 'Pause {device}',
           icon: 'pause',
         },
       ],
@@ -251,8 +249,8 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.resume',
-          label: t('Resume', 'Riprendi'),
-          phrase: t('Resume {device}', 'Riprendi il lavaggio di {device}'),
+          label: 'Resume',
+          phrase: 'Resume {device}',
           icon: 'play',
         },
       ],
@@ -264,8 +262,8 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.stop',
-          label: t('Stop', 'Ferma'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -283,16 +281,13 @@ export const dishwasherCapability = {
         actions: [
           {
             id: 'dishwasher.program',
-            label: t('Choose programme', 'Scegli il programma'),
-            phrase: t(
-              'Select the {program} programme on {device}',
-              'Seleziona il programma {program} su {device}',
-            ),
+            label: 'Choose programme',
+            phrase: 'Select the {program} programme on {device}',
             icon: 'list',
             openArgs: [
               {
                 key: 'program',
-                label: t('Programme', 'Programma'),
+                label: 'Programme',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -311,15 +306,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.powerOn',
-          label: t('Power on', 'Accendi'),
-          phrase: t('Turn on {device}', 'Accendi {device}'),
+          label: 'Power on',
+          phrase: 'Turn on {device}',
           icon: 'power',
           args: { on: true },
         },
         {
           id: 'dishwasher.powerOff',
-          label: t('Power off', 'Spegni'),
-          phrase: t('Turn off {device}', 'Spegni {device}'),
+          label: 'Power off',
+          phrase: 'Turn off {device}',
           icon: 'power-off',
           args: { on: false },
         },
@@ -332,15 +327,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.halfLoadOn',
-          label: t('Half load on', 'Mezzo carico attivo'),
-          phrase: t('Turn on half load on {device}', 'Attiva il mezzo carico su {device}'),
+          label: 'Half load on',
+          phrase: 'Turn on half load on {device}',
           icon: 'contrast',
           args: { on: true },
         },
         {
           id: 'dishwasher.halfLoadOff',
-          label: t('Half load off', 'Mezzo carico spento'),
-          phrase: t('Turn off half load on {device}', 'Disattiva il mezzo carico su {device}'),
+          label: 'Half load off',
+          phrase: 'Turn off half load on {device}',
           icon: 'contrast',
           args: { on: false },
         },
@@ -353,15 +348,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.hygienePlusOn',
-          label: t('Hygiene Plus on', 'Igiene Plus attiva'),
-          phrase: t('Turn on Hygiene Plus on {device}', 'Attiva Igiene Plus su {device}'),
+          label: 'Hygiene Plus on',
+          phrase: 'Turn on Hygiene Plus on {device}',
           icon: 'sparkles',
           args: { on: true },
         },
         {
           id: 'dishwasher.hygienePlusOff',
-          label: t('Hygiene Plus off', 'Igiene Plus spenta'),
-          phrase: t('Turn off Hygiene Plus on {device}', 'Disattiva Igiene Plus su {device}'),
+          label: 'Hygiene Plus off',
+          phrase: 'Turn off Hygiene Plus on {device}',
           icon: 'sparkles',
           args: { on: false },
         },
@@ -374,15 +369,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.extraDryOn',
-          label: t('Extra dry on', 'Asciugatura extra attiva'),
-          phrase: t('Turn on extra dry on {device}', 'Attiva l’asciugatura extra su {device}'),
+          label: 'Extra dry on',
+          phrase: 'Turn on extra dry on {device}',
           icon: 'sun',
           args: { on: true },
         },
         {
           id: 'dishwasher.extraDryOff',
-          label: t('Extra dry off', 'Asciugatura extra spenta'),
-          phrase: t('Turn off extra dry on {device}', 'Disattiva l’asciugatura extra su {device}'),
+          label: 'Extra dry off',
+          phrase: 'Turn off extra dry on {device}',
           icon: 'sun',
           args: { on: false },
         },
@@ -395,21 +390,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.intensiveZoneOn',
-          label: t('Intensive zone on', 'Zona intensiva attiva'),
-          phrase: t(
-            'Turn on the intensive zone on {device}',
-            'Attiva la zona intensiva su {device}',
-          ),
+          label: 'Intensive zone on',
+          phrase: 'Turn on the intensive zone on {device}',
           icon: 'flame',
           args: { on: true },
         },
         {
           id: 'dishwasher.intensiveZoneOff',
-          label: t('Intensive zone off', 'Zona intensiva spenta'),
-          phrase: t(
-            'Turn off the intensive zone on {device}',
-            'Disattiva la zona intensiva su {device}',
-          ),
+          label: 'Intensive zone off',
+          phrase: 'Turn off the intensive zone on {device}',
           icon: 'flame',
           args: { on: false },
         },
@@ -422,18 +411,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.varioSpeedOn',
-          label: t('Speed boost on', 'Lavaggio rapido attivo'),
-          phrase: t('Turn on the speed boost on {device}', 'Attiva il lavaggio rapido su {device}'),
+          label: 'Speed boost on',
+          phrase: 'Turn on the speed boost on {device}',
           icon: 'zap',
           args: { on: true },
         },
         {
           id: 'dishwasher.varioSpeedOff',
-          label: t('Speed boost off', 'Lavaggio rapido spento'),
-          phrase: t(
-            'Turn off the speed boost on {device}',
-            'Disattiva il lavaggio rapido su {device}',
-          ),
+          label: 'Speed boost off',
+          phrase: 'Turn off the speed boost on {device}',
           icon: 'zap',
           args: { on: false },
         },
@@ -446,18 +432,15 @@ export const dishwasherCapability = {
       actions: [
         {
           id: 'dishwasher.childLockOn',
-          label: t('Child lock on', 'Blocco bambini attivo'),
-          phrase: t('Turn on the child lock of {device}', 'Attiva il blocco bambini di {device}'),
+          label: 'Child lock on',
+          phrase: 'Turn on the child lock of {device}',
           icon: 'lock',
           args: { on: true },
         },
         {
           id: 'dishwasher.childLockOff',
-          label: t('Child lock off', 'Blocco bambini spento'),
-          phrase: t(
-            'Turn off the child lock of {device}',
-            'Disattiva il blocco bambini di {device}',
-          ),
+          label: 'Child lock off',
+          phrase: 'Turn off the child lock of {device}',
           icon: 'lock-open',
           args: { on: false },
         },
@@ -508,80 +491,65 @@ export const dishwasherCapability = {
     },
   },
   vocabulary: {
-    noun: t('Dishwasher', 'Lavastoviglie'),
+    noun: 'Dishwasher',
     order: 2020,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('Cycle', 'Ciclo'),
+        label: 'Cycle',
         values: [
-          { value: 'idle', label: t('Idle', 'Inattiva') },
+          { value: 'idle', label: 'Idle' },
           {
             value: 'running',
-            label: t('Running', 'In funzione'),
-            phrase: t('When {device} starts a cycle', 'Quando {device} inizia un lavaggio'),
+            label: 'Running',
+            phrase: 'When {device} starts a cycle',
           },
-          { value: 'paused', label: t('Paused', 'In pausa') },
+          { value: 'paused', label: 'Paused' },
           {
             value: 'finished',
-            label: t('Finished', 'Terminato'),
-            phrase: t('When {device} finishes', 'Quando {device} finisce il lavaggio'),
+            label: 'Finished',
+            phrase: 'When {device} finishes',
           },
           {
             value: 'error',
-            label: t('Error', 'Errore'),
-            phrase: t('When {device} reports an error', 'Quando {device} segnala un errore'),
+            label: 'Error',
+            phrase: 'When {device} reports an error',
           },
-          { value: 'unavailable', label: t('Unavailable', 'Non disponibile') },
+          { value: 'unavailable', label: 'Unavailable' },
         ],
         icon: 'washing-machine',
       },
       {
         kind: 'numeric',
         field: 'progress',
-        quantity: t('the cycle progress', 'l’avanzamento del lavaggio'),
-        label: t('Progress', 'Avanzamento'),
+        quantity: 'the cycle progress',
+        label: 'Progress',
         unit: '%',
         icon: 'loader',
       },
       {
         kind: 'boolean',
         field: 'doorOpen',
-        label: t('Door open', 'Sportello aperto'),
-        whenTrue: t('When the door of {device} opens', 'Quando si apre lo sportello di {device}'),
-        whenFalse: t(
-          'When the door of {device} closes',
-          'Quando si chiude lo sportello di {device}',
-        ),
+        label: 'Door open',
+        whenTrue: 'When the door of {device} opens',
+        whenFalse: 'When the door of {device} closes',
         icon: 'door-open',
       },
       {
         kind: 'boolean',
         field: 'filterCleaningDue',
-        label: t('Filter cleaning due', 'Pulizia filtro da fare'),
-        whenTrue: t(
-          'When {device} asks for its filter to be cleaned',
-          'Quando {device} chiede di pulire il filtro',
-        ),
-        whenFalse: t(
-          'When the filter reminder of {device} clears',
-          'Quando l’avviso filtro di {device} rientra',
-        ),
+        label: 'Filter cleaning due',
+        whenTrue: 'When {device} asks for its filter to be cleaned',
+        whenFalse: 'When the filter reminder of {device} clears',
         icon: 'funnel',
       },
       {
         kind: 'boolean',
         field: 'machineCareDue',
-        label: t('Machine care due', 'Manutenzione da fare'),
-        whenTrue: t(
-          'When {device} asks for a machine-care cycle',
-          'Quando {device} chiede un ciclo di manutenzione',
-        ),
-        whenFalse: t(
-          'When the machine-care reminder of {device} clears',
-          'Quando l’avviso di manutenzione di {device} rientra',
-        ),
+        label: 'Machine care due',
+        whenTrue: 'When {device} asks for a machine-care cycle',
+        whenFalse: 'When the machine-care reminder of {device} clears',
         icon: 'wrench',
       },
     ],

@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Single-metric temperature reading. Drives Home Assistant `sensor`
  * entries with `device_class: temperature` and any future native
@@ -62,14 +60,14 @@ export const temperatureSensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Temperature', 'Temperatura'),
+    noun: 'Temperature',
     order: 5210,
     state: [
       {
         kind: 'numeric',
         field: 'temperature',
-        quantity: t('the temperature', 'la temperatura'),
-        label: t('Temperature', 'Temperatura'),
+        quantity: 'the temperature',
+        label: 'Temperature',
         unit: '°C',
         icon: 'thermometer',
       },

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Motion-trigger toggle for accessory devices.
  *
@@ -72,19 +70,16 @@ export const motionTriggerCapability = {
         actions: [
           {
             id: 'motionTrigger.on',
-            label: t('Motion trigger on', 'Attivazione al movimento attiva'),
-            phrase: t('Let motion trigger {device}', 'Fai attivare {device} dal movimento'),
+            label: 'Motion trigger on',
+            phrase: 'Let motion trigger {device}',
             icon: 'activity',
             effect: { field: 'enabled', value: true },
             args: { enabled: true },
           },
           {
             id: 'motionTrigger.off',
-            label: t('Motion trigger off', 'Attivazione al movimento spenta'),
-            phrase: t(
-              'Stop motion triggering {device}',
-              'Non far più attivare {device} dal movimento',
-            ),
+            label: 'Motion trigger off',
+            phrase: 'Stop motion triggering {device}',
             icon: 'activity',
             effect: { field: 'enabled', value: false },
             args: { enabled: false },
@@ -121,21 +116,15 @@ export const motionTriggerCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Motion trigger', 'Attivazione al movimento'),
+    noun: 'Motion trigger',
     order: 1160,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Motion trigger', 'Attivazione al movimento'),
-        whenTrue: t(
-          'When motion triggering is turned on for {device}',
-          'Quando si attiva l’attivazione al movimento di {device}',
-        ),
-        whenFalse: t(
-          'When motion triggering is turned off for {device}',
-          'Quando si disattiva l’attivazione al movimento di {device}',
-        ),
+        label: 'Motion trigger',
+        whenTrue: 'When motion triggering is turned on for {device}',
+        whenFalse: 'When motion triggering is turned off for {device}',
         icon: 'activity',
       },
     ],

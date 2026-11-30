@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cluster model steps declare catalog keys for their label and description.
 - Groundwork: capability and vocabulary wording can be translated from catalogs shipped with the package (no visible change yet).
 - Vocabulary texts are read through one VocabText reader (no visible change)
+- Capability vocabulary texts are English on the cap and Italian is read from the framework catalogs; a text is a catalog phrase instead of an inline pair
 
 ## [0.1.14] - 2026-11-30
 

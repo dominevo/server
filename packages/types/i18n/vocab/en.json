@@ -1,1 +1,7 @@
-{}
+{
+  "frame.becomes": "When {device} changes to {value}",
+  "frame.heldFor": "{trigger} and stays that way for {minutes} minutes",
+  "frame.numericAbove": "When {quantity} of {device} rises above {threshold}",
+  "frame.numericBelow": "When {quantity} of {device} falls below {threshold}",
+  "frame.numericChangesBy": "When {quantity} of {device} changes by {delta}"
+}

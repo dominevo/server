@@ -3,7 +3,6 @@ import { paramMeta } from '../units/quantity-input.js'
 import { readingMeta } from '../units/quantity.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { ONE_SHOT_HOLD_MS } from '../device/cap-vocabulary/hold-limits.js'
 
 /**
@@ -164,14 +163,14 @@ export const petFeederCapability = {
         actions: [
           {
             id: 'petFeeder.feed',
-            label: t('Feed', 'Dai da mangiare'),
-            phrase: t('Dispense {grams} from {device}', 'Eroga {grams} da {device}'),
+            label: 'Feed',
+            phrase: 'Dispense {grams} from {device}',
             icon: 'paw-print',
             hold: { effects: [{ field: 'feeding', value: true }], holdMs: ONE_SHOT_HOLD_MS },
             openArgs: [
               {
                 key: 'grams',
-                label: t('Grams', 'Grammi'),
+                label: 'Grams',
                 offer: {
                   kind: 'number',
                   min: 4,
@@ -186,17 +185,14 @@ export const petFeederCapability = {
           },
           {
             id: 'petFeeder.feedHoppers',
-            label: t('Feed from both hoppers', 'Eroga da entrambi i serbatoi'),
-            phrase: t(
-              'Dispense {hopper1} and {hopper2} from {device}',
-              'Eroga {hopper1} e {hopper2} da {device}',
-            ),
+            label: 'Feed from both hoppers',
+            phrase: 'Dispense {hopper1} and {hopper2} from {device}',
             icon: 'paw-print',
             hold: { effects: [{ field: 'feeding', value: true }], holdMs: ONE_SHOT_HOLD_MS },
             openArgs: [
               {
                 key: 'hopper1',
-                label: t('Hopper 1', 'Serbatoio 1'),
+                label: 'Hopper 1',
                 offer: {
                   kind: 'number',
                   min: 4,
@@ -209,7 +205,7 @@ export const petFeederCapability = {
               },
               {
                 key: 'hopper2',
-                label: t('Hopper 2', 'Serbatoio 2'),
+                label: 'Hopper 2',
                 offer: {
                   kind: 'number',
                   min: 4,
@@ -232,8 +228,8 @@ export const petFeederCapability = {
       actions: [
         {
           id: 'petFeeder.cancelFeed',
-          label: t('Cancel feeding', 'Annulla l’erogazione'),
-          phrase: t('Cancel the feeding on {device}', 'Annulla l’erogazione di {device}'),
+          label: 'Cancel feeding',
+          phrase: 'Cancel the feeding on {device}',
           icon: 'circle-x',
         },
       ],
@@ -245,8 +241,8 @@ export const petFeederCapability = {
       actions: [
         {
           id: 'petFeeder.callPet',
-          label: t('Call pet', 'Chiama l’animale'),
-          phrase: t('Call your pet with {device}', 'Chiama l’animale con {device}'),
+          label: 'Call pet',
+          phrase: 'Call your pet with {device}',
           icon: 'megaphone',
         },
       ],
@@ -264,16 +260,13 @@ export const petFeederCapability = {
         actions: [
           {
             id: 'petFeeder.playSound',
-            label: t('Play sound', 'Riproduci un suono'),
-            phrase: t(
-              'Play sound {soundId} on {device}',
-              'Riproduci il suono {soundId} su {device}',
-            ),
+            label: 'Play sound',
+            phrase: 'Play sound {soundId} on {device}',
             icon: 'volume-2',
             openArgs: [
               {
                 key: 'soundId',
-                label: t('Sound', 'Suono'),
+                label: 'Sound',
                 offer: { kind: 'number', min: 0, step: 1 },
               },
             ],
@@ -288,11 +281,8 @@ export const petFeederCapability = {
       actions: [
         {
           id: 'petFeeder.resetDesiccant',
-          label: t('Desiccant replaced', 'Essiccante sostituito'),
-          phrase: t(
-            'Mark the desiccant of {device} as replaced',
-            'Segna come sostituito l’essiccante di {device}',
-          ),
+          label: 'Desiccant replaced',
+          phrase: 'Mark the desiccant of {device} as replaced',
           icon: 'refresh-cw',
         },
       ],
@@ -306,8 +296,8 @@ export const petFeederCapability = {
       actions: [
         {
           id: 'petFeeder.foodReplenished',
-          label: t('Food refilled', 'Cibo ricaricato'),
-          phrase: t('Mark {device} as refilled', 'Segna {device} come ricaricato'),
+          label: 'Food refilled',
+          phrase: 'Mark {device} as refilled',
           icon: 'package',
         },
       ],
@@ -323,19 +313,16 @@ export const petFeederCapability = {
           {
             id: 'petFeeder.childLockOn',
             effect: { field: 'childLock', value: true },
-            label: t('Child lock on', 'Blocco bambini attivo'),
-            phrase: t('Turn on the child lock of {device}', 'Attiva il blocco bambini di {device}'),
+            label: 'Child lock on',
+            phrase: 'Turn on the child lock of {device}',
             icon: 'lock',
             args: { on: true },
           },
           {
             id: 'petFeeder.childLockOff',
             effect: { field: 'childLock', value: false },
-            label: t('Child lock off', 'Blocco bambini spento'),
-            phrase: t(
-              'Turn off the child lock of {device}',
-              'Disattiva il blocco bambini di {device}',
-            ),
+            label: 'Child lock off',
+            phrase: 'Turn off the child lock of {device}',
             icon: 'lock-open',
             args: { on: false },
           },
@@ -353,16 +340,16 @@ export const petFeederCapability = {
           {
             id: 'petFeeder.lightOn',
             effect: { field: 'indicatorLight', value: true },
-            label: t('Indicator light on', 'Spia accesa'),
-            phrase: t('Turn on the indicator light of {device}', 'Accendi la spia di {device}'),
+            label: 'Indicator light on',
+            phrase: 'Turn on the indicator light of {device}',
             icon: 'lightbulb',
             args: { on: true },
           },
           {
             id: 'petFeeder.lightOff',
             effect: { field: 'indicatorLight', value: false },
-            label: t('Indicator light off', 'Spia spenta'),
-            phrase: t('Turn off the indicator light of {device}', 'Spegni la spia di {device}'),
+            label: 'Indicator light off',
+            phrase: 'Turn off the indicator light of {device}',
             icon: 'lightbulb-off',
             args: { on: false },
           },
@@ -380,22 +367,16 @@ export const petFeederCapability = {
           {
             id: 'petFeeder.feedSoundOn',
             effect: { field: 'feedSound', value: true },
-            label: t('Feeding sound on', 'Suono di erogazione attivo'),
-            phrase: t(
-              'Turn on the feeding sound of {device}',
-              'Attiva il suono di erogazione di {device}',
-            ),
+            label: 'Feeding sound on',
+            phrase: 'Turn on the feeding sound of {device}',
             icon: 'volume-2',
             args: { on: true },
           },
           {
             id: 'petFeeder.feedSoundOff',
             effect: { field: 'feedSound', value: false },
-            label: t('Feeding sound off', 'Suono di erogazione spento'),
-            phrase: t(
-              'Turn off the feeding sound of {device}',
-              'Disattiva il suono di erogazione di {device}',
-            ),
+            label: 'Feeding sound off',
+            phrase: 'Turn off the feeding sound of {device}',
             icon: 'volume-x',
             args: { on: false },
           },
@@ -416,16 +397,13 @@ export const petFeederCapability = {
           {
             id: 'petFeeder.volume',
             effect: { field: 'volume', fromArg: 'level' },
-            label: t('Set volume', 'Imposta il volume'),
-            phrase: t(
-              'Set the volume of {device} to {level}',
-              'Imposta il volume di {device} a {level}',
-            ),
+            label: 'Set volume',
+            phrase: 'Set the volume of {device} to {level}',
             icon: 'volume-2',
             openArgs: [
               {
                 key: 'level',
-                label: t('Volume', 'Volume'),
+                label: 'Volume',
                 offer: { kind: 'number', min: 0, step: 1 },
               },
             ],
@@ -471,33 +449,30 @@ export const petFeederCapability = {
     },
   },
   vocabulary: {
-    noun: t('Pet feeder', 'Distributore di cibo'),
+    noun: 'Pet feeder',
     order: 2030,
     state: [
       {
         kind: 'boolean',
         field: 'lowFood',
-        label: t('Food low', 'Cibo in esaurimento'),
-        whenTrue: t('When {device} runs low on food', 'Quando il cibo di {device} sta finendo'),
-        whenFalse: t(
-          'When {device} has enough food again',
-          'Quando {device} ha di nuovo cibo a sufficienza',
-        ),
+        label: 'Food low',
+        whenTrue: 'When {device} runs low on food',
+        whenFalse: 'When {device} has enough food again',
         icon: 'package',
       },
       {
         kind: 'boolean',
         field: 'feeding',
-        label: t('Feeding', 'In erogazione'),
-        whenTrue: t('When {device} starts feeding', 'Quando {device} inizia a erogare'),
-        whenFalse: t('When {device} finishes feeding', 'Quando {device} finisce di erogare'),
+        label: 'Feeding',
+        whenTrue: 'When {device} starts feeding',
+        whenFalse: 'When {device} finishes feeding',
         icon: 'paw-print',
       },
       {
         kind: 'numeric',
         field: 'desiccantLeftDays',
-        quantity: t('the desiccant life', 'la durata dell’essiccante'),
-        label: t('Desiccant', 'Essiccante'),
+        quantity: 'the desiccant life',
+        label: 'Desiccant',
         unit: 'd',
         icon: 'calendar-clock',
       },

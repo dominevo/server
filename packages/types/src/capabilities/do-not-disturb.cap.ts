@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * do-not-disturb - whether a speaker or display holds back its own sounds
  * (announcements, notifications, alarms) until the operator lets it speak again.
@@ -35,15 +33,15 @@ export const doNotDisturbCapability = {
       actions: [
         {
           id: 'dnd.on',
-          label: t('Do not disturb on', 'Attiva Non disturbare'),
-          phrase: t('Turn on Do not disturb on {device}', 'Attiva Non disturbare su {device}'),
+          label: 'Do not disturb on',
+          phrase: 'Turn on Do not disturb on {device}',
           icon: 'bell-off',
           args: { enabled: true },
         },
         {
           id: 'dnd.off',
-          label: t('Do not disturb off', 'Disattiva Non disturbare'),
-          phrase: t('Turn off Do not disturb on {device}', 'Disattiva Non disturbare su {device}'),
+          label: 'Do not disturb off',
+          phrase: 'Turn off Do not disturb on {device}',
           icon: 'bell',
           args: { enabled: false },
         },
@@ -67,21 +65,15 @@ export const doNotDisturbCapability = {
     },
   },
   vocabulary: {
-    noun: t('Do not disturb', 'Non disturbare'),
+    noun: 'Do not disturb',
     order: 2160,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Do not disturb', 'Non disturbare'),
-        whenTrue: t(
-          'When Do not disturb turns on on {device}',
-          'Quando {device} attiva Non disturbare',
-        ),
-        whenFalse: t(
-          'When Do not disturb turns off on {device}',
-          'Quando {device} disattiva Non disturbare',
-        ),
+        label: 'Do not disturb',
+        whenTrue: 'When Do not disturb turns on on {device}',
+        whenFalse: 'When Do not disturb turns off on {device}',
         icon: 'bell-off',
       },
     ],

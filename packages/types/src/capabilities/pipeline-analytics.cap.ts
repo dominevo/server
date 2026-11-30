@@ -45,7 +45,6 @@ import { CLUSTER_MODEL_CHOICE_UNREADABLE_REASONS } from '../pipeline/cluster-mod
 import { AudioClassifyOutcomeSchema } from './schemas/detection-shared.js'
 import { ClipSearchStrictnessSchema } from '../types/clip-model.js'
 import { BoundingBoxSchema } from './schemas/detection-shared.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -4159,11 +4158,8 @@ export const pipelineAnalyticsCapability = {
       }),
       trigger: {
         category: EventCategory.PipelineAnalyticsTrackStarted,
-        label: t('Subject appeared', 'Soggetto comparso'),
-        phrase: t(
-          'When {device} starts following a subject',
-          'Quando {device} inizia a seguire un soggetto',
-        ),
+        label: 'Subject appeared',
+        phrase: 'When {device} starts following a subject',
         icon: 'scan-eye',
       },
     },
@@ -4177,11 +4173,8 @@ export const pipelineAnalyticsCapability = {
       }),
       trigger: {
         category: EventCategory.PipelineAnalyticsTrackEnded,
-        label: t('Subject left', 'Soggetto uscito'),
-        phrase: t(
-          'When a subject leaves the view of {device}',
-          'Quando un soggetto esce dall’inquadratura di {device}',
-        ),
+        label: 'Subject left',
+        phrase: 'When a subject leaves the view of {device}',
         icon: 'scan-eye',
       },
     },
@@ -4195,35 +4188,26 @@ export const pipelineAnalyticsCapability = {
       }),
       trigger: {
         category: EventCategory.PipelineAnalyticsDetectionEvent,
-        label: t('Detection event', 'Evento di rilevamento'),
-        phrase: t(
-          'When {device} records a detection event',
-          'Quando {device} registra un evento di rilevamento',
-        ),
+        label: 'Detection event',
+        phrase: 'When {device} records a detection event',
         icon: 'radar',
       },
     },
   },
   vocabulary: {
-    noun: t('Tracking', 'Tracciamento'),
+    noun: 'Tracking',
     order: 3200,
     extraEvents: [
       {
         category: EventCategory.PipelineAnalyticsPackageDelivered,
-        label: t('Package delivered', 'Pacco consegnato'),
-        phrase: t(
-          'When a package is left in front of {device}',
-          'Quando viene lasciato un pacco davanti a {device}',
-        ),
+        label: 'Package delivered',
+        phrase: 'When a package is left in front of {device}',
         icon: 'package',
       },
       {
         category: EventCategory.PipelineAnalyticsPackagePickedUp,
-        label: t('Package picked up', 'Pacco ritirato'),
-        phrase: t(
-          'When a package is picked up in front of {device}',
-          'Quando viene ritirato un pacco davanti a {device}',
-        ),
+        label: 'Package picked up',
+        phrase: 'When a package is picked up in front of {device}',
         icon: 'package-open',
       },
     ],

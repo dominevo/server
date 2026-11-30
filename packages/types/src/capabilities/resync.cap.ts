@@ -1,7 +1,6 @@
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { ResyncResultSchema } from './device-adoption.cap.js'
 
 /**
@@ -38,7 +37,7 @@ export const resyncCapability = {
         'device adoption — re-aligning a device with its source is an onboarding step, not an automation action',
     }),
   },
-  vocabulary: { noun: t('Re-sync', 'Risincronizzazione'), order: 3245 },
+  vocabulary: { noun: 'Re-sync', order: 3245 },
 } as const satisfies CapabilityDefinition
 
 export type IResyncProvider = InferProvider<typeof resyncCapability>

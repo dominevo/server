@@ -20,6 +20,11 @@ import { DeviceRole, DeviceType } from '../../device/device-type.js'
 import { capAppliesToDeviceKind } from '../../device/device-kind.js'
 import { DeviceRuntimeState } from '../../device/device-runtime-state.js'
 import { buildPowerSwitch, powerServedBy, type PowerSwitchHost } from '../../device/power-switch.js'
+import { frameworkCatalogLookup } from '../../i18n/framework-catalogs-node.js'
+
+const lookupIt = frameworkCatalogLookup('it')
+const capsIt = (key: string): string | undefined => lookupIt('caps', key)
+const HOST = 'workload.overrides.byRole.host'
 
 const DEVICE_ID = 7
 
@@ -161,15 +166,15 @@ describe('workload cap — roles narrow it (D1033)', () => {
 
   it('words a host restart as a reboot, by role', () => {
     const host = workloadCapability.vocabulary.overrides.byRole[DeviceRole.Host]
-    expect(host.actions['workload.restart'].label.en).toBe('Reboot')
-    expect(host.actions['workload.restart'].label.it).toBe('Riavvia')
+    expect(host.actions['workload.restart'].label).toBe('Reboot')
+    expect(capsIt(`${HOST}.actions.workload.restart.label`)).toBe('Riavvia')
   })
 
   it('words a host that answers again after going down as came online, not a crash recovery', () => {
     const host = workloadCapability.vocabulary.overrides.byRole[DeviceRole.Host]
-    expect(host.events.onCrashed.label.en).toBe('Went down')
-    expect(host.events.onRecovered.label.en).toBe('Came online')
-    expect(host.events.onRecovered.label.it).toBe('Tornato in linea')
+    expect(host.events.onCrashed.label).toBe('Went down')
+    expect(host.events.onRecovered.label).toBe('Came online')
+    expect(capsIt(`${HOST}.events.onRecovered.label`)).toBe('Tornato in linea')
   })
 })
 

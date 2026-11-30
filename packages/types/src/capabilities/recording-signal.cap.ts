@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * A camera's own "record me NOW" LEVEL — a signal the device raises while
  * something it knows about is happening (a robot vacuum cleaning, a machine
@@ -81,15 +79,15 @@ export const recordingSignalCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Recording signal', 'Segnale di registrazione'),
+    noun: 'Recording signal',
     order: 3270,
     state: [
       {
         kind: 'boolean',
         field: 'active',
-        label: t('Recording', 'In registrazione'),
-        whenTrue: t('When {device} starts recording', 'Quando {device} inizia a registrare'),
-        whenFalse: t('When {device} stops recording', 'Quando {device} smette di registrare'),
+        label: 'Recording',
+        whenTrue: 'When {device} starts recording',
+        whenFalse: 'When {device} stops recording',
         icon: 'circle-dot',
       },
     ],

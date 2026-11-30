@@ -1,7 +1,5 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * How loudly a fault wants the operator. An `error` raises the attention event;
  * a `warning` is shown on the device and opens a warning alert, nothing more.
@@ -132,18 +130,15 @@ export const errorCapability = {
   /** The fault itself is carried by the attention alerts; no series is recorded. */
   history: 'none',
   vocabulary: {
-    noun: t('Fault', 'Guasto'),
+    noun: 'Fault',
     order: 5265,
     state: [
       {
         kind: 'boolean',
         field: 'active',
-        label: t('Fault', 'Guasto'),
-        whenTrue: t('When {device} reports a fault', 'Quando {device} segnala un guasto'),
-        whenFalse: t(
-          'When the fault of {device} clears',
-          'Quando il guasto di {device} si risolve',
-        ),
+        label: 'Fault',
+        whenTrue: 'When {device} reports a fault',
+        whenFalse: 'When the fault of {device} clears',
         icon: 'triangle-alert',
       },
     ],

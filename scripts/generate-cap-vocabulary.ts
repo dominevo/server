@@ -8,7 +8,9 @@
  * block. The map is typed `CapVocabularyMap`, so a method, status field, arg
  * or event a declaration names that its cap does not have is a TypeScript
  * error here. Plain data: no cap module (and no Zod graph) reaches a bundle
- * that reads the vocabulary.
+ * that reads the vocabulary. Every text is a `{ key, en }` phrase (D1112): the
+ * English is also written to `packages/types/i18n/caps/en.json`, the key's
+ * other languages live beside it.
  *
  * Run manually: npx tsx scripts/generate-cap-vocabulary.ts
  */
@@ -16,13 +18,16 @@ import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { CapabilityDefinition } from '../packages/types/src/capabilities/capability-definition.ts'
 import { writeIfChanged } from './codegen-write.ts'
+import { phraseVocabulary } from './lib/cap-vocabulary-catalog.ts'
 import { projectCapVocabularies } from './lib/cap-vocabulary-project.ts'
+import { VOCAB_TEMPLATES } from '../packages/types/src/device/cap-vocabulary/templates.ts'
 import { quote, vocabLiteralBlock } from './lib/cap-vocabulary-literal.ts'
 import { parseAllCaps } from './lib/parse-cap.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const CAPS_DIR = path.join(ROOT, 'packages/types/src/capabilities')
 const OUTPUT = path.join(ROOT, 'packages/types/src/generated/cap-vocabulary.ts')
+const CATALOG_DIR = path.join(ROOT, 'packages/types/i18n')
 
 function isCapabilityDefinition(value: unknown): value is CapabilityDefinition {
   return (
@@ -44,12 +49,28 @@ async function loadDefinitions(): Promise<readonly CapabilityDefinition[]> {
   return out
 }
 
+/** A catalog file: flat, keys sorted, two-space JSON. */
+function catalogJson(texts: Readonly<Record<string, string>>): string {
+  const sorted = Object.fromEntries(
+    Object.entries(texts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  )
+  return `${JSON.stringify(sorted, null, 2)}\n`
+}
+
+/** The sentence frames' English, keyed without the `vocab:` namespace. */
+function frameEnglish(): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.values(VOCAB_TEMPLATES).map((frame) => [frame.key.replace(/^vocab:/, ''), frame.en]),
+  )
+}
+
 async function main(): Promise<void> {
   const projected = projectCapVocabularies(await loadDefinitions())
-  const body = projected
+  const phrased = phraseVocabulary(projected)
+  const body = phrased.entries
     .map(
       ({ cap, entry }) =>
-        `  ${quote(cap)}: ${vocabLiteralBlock(entry, 'object', 2, undefined, 4 + cap.length + 4)},`,
+        `  ${quote(cap)}: ${vocabLiteralBlock(entry, 2, undefined, 4 + cap.length + 4)},`,
     )
     .join('\n')
   const device = projected.filter((p) => p.order !== null).length
@@ -71,6 +92,8 @@ ${body}
 }
 `
   writeIfChanged(OUTPUT, out)
+  writeIfChanged(path.join(CATALOG_DIR, 'caps', 'en.json'), catalogJson(phrased.english))
+  writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(frameEnglish()))
   // eslint-disable-next-line no-console
   console.log(`cap vocabulary → ${path.relative(ROOT, OUTPUT)} (${projected.length} caps)`)
 }

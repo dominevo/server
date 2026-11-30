@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Door / window / opening / garage / valve contact sensor. Boolean
  * "is the entry currently open" with the timestamp of the last
@@ -56,15 +54,15 @@ export const contactCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Contact', 'Contatto'),
+    noun: 'Contact',
     order: 5050,
     state: [
       {
         kind: 'boolean',
         field: 'entryOpen',
-        label: t('Open', 'Aperto'),
-        whenTrue: t('When {device} opens', 'Quando {device} si apre'),
-        whenFalse: t('When {device} closes', 'Quando {device} si chiude'),
+        label: 'Open',
+        whenTrue: 'When {device} opens',
+        whenFalse: 'When {device} closes',
         icon: 'door-open',
       },
     ],

@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Single-metric humidity reading. Drives Home Assistant `sensor`
  * entries with `device_class: humidity`.
@@ -60,14 +58,14 @@ export const humiditySensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Humidity', 'Umidità'),
+    noun: 'Humidity',
     order: 5120,
     state: [
       {
         kind: 'numeric',
         field: 'humidity',
-        quantity: t('the humidity', 'l’umidità'),
-        label: t('Humidity', 'Umidità'),
+        quantity: 'the humidity',
+        label: 'Humidity',
         unit: '%',
         icon: 'droplets',
       },

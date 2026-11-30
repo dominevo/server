@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Enum-state sensor — a string value picked from a finite option set.
  * Drives HA `sensor` entries with `state_class: enum` (HVAC action
@@ -62,13 +60,13 @@ export const enumSensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt', 'timestamp'],
   vocabulary: {
-    noun: t('State sensor', 'Sensore di stato'),
+    noun: 'State sensor',
     order: 5060,
     state: [
       {
         kind: 'value',
         field: 'value',
-        label: t('State', 'Stato'),
+        label: 'State',
         icon: 'list',
       },
     ],

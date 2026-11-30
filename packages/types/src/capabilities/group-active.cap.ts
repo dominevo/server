@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Whether a helper actuator group counts as active (D944): at least one
  * included member is, or every included member is. What "active" means is the
@@ -49,7 +47,7 @@ export const groupActiveCapability = {
    */
   durability: 'session',
   history: 'none',
-  vocabulary: { noun: t('Group state', 'Stato del gruppo'), order: 5090 },
+  vocabulary: { noun: 'Group state', order: 5090 },
 } as const satisfies CapabilityDefinition
 
 export type IGroupActiveProvider = InferProvider<typeof groupActiveCapability>

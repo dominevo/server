@@ -3,7 +3,6 @@ import { type CapabilityDefinition, type InferProvider } from './capability-defi
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -278,61 +277,58 @@ export const batteryCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastUpdated'],
   vocabulary: {
-    noun: t('Battery', 'Batteria'),
+    noun: 'Battery',
     order: 5240,
     state: [
       {
         kind: 'numeric',
         field: 'level',
-        quantity: t('the battery level', 'il livello della batteria'),
-        label: t('Battery', 'Batteria'),
+        quantity: 'the battery level',
+        label: 'Battery',
         unit: '%',
         icon: 'battery',
       },
       {
         kind: 'boolean',
         field: 'sleeping',
-        label: t('Asleep', 'In sospensione'),
-        whenTrue: t('When {device} goes to sleep', 'Quando {device} va in sospensione'),
-        whenFalse: t('When {device} wakes up', 'Quando {device} si risveglia'),
+        label: 'Asleep',
+        whenTrue: 'When {device} goes to sleep',
+        whenFalse: 'When {device} wakes up',
         icon: 'moon',
       },
       {
         kind: 'enum',
         field: 'charging',
-        label: t('Charging', 'Ricarica'),
+        label: 'Charging',
         values: [
           {
             value: 'dc',
-            label: t('Charging from mains', 'In carica da rete'),
-            phrase: t('When {device} starts charging', 'Quando {device} inizia a caricarsi'),
+            label: 'Charging from mains',
+            phrase: 'When {device} starts charging',
           },
           {
             value: 'solar',
-            label: t('Charging from solar', 'In carica dal pannello solare'),
-            phrase: t(
-              'When {device} charges from its solar panel',
-              'Quando {device} si carica dal pannello solare',
-            ),
+            label: 'Charging from solar',
+            phrase: 'When {device} charges from its solar panel',
           },
           {
             value: 'none',
-            label: t('Not charging', 'Non in carica'),
-            phrase: t('When {device} stops charging', 'Quando {device} smette di caricarsi'),
+            label: 'Not charging',
+            phrase: 'When {device} stops charging',
           },
-          { value: 'unknown', label: t('Unknown', 'Sconosciuto') },
+          { value: 'unknown', label: 'Unknown' },
         ],
         icon: 'battery-charging',
       },
       {
         kind: 'enum',
         field: 'chargeState',
-        label: t('Charge state', 'Stato di carica'),
+        label: 'Charge state',
         values: [
-          { value: 'charging', label: t('Charging', 'In carica') },
-          { value: 'full', label: t('Full', 'Carica completa') },
-          { value: 'idle', label: t('Not charging', 'Non in carica') },
-          { value: 'unknown', label: t('Unknown', 'Sconosciuto') },
+          { value: 'charging', label: 'Charging' },
+          { value: 'full', label: 'Full' },
+          { value: 'idle', label: 'Not charging' },
+          { value: 'unknown', label: 'Unknown' },
         ],
         icon: 'battery-charging',
       },
@@ -340,14 +336,14 @@ export const batteryCapability = {
     extraEvents: [
       {
         category: EventCategory.DeviceAwake,
-        label: t('Woke up', 'Risvegliato'),
-        phrase: t('When {device} wakes up', 'Quando {device} si risveglia'),
+        label: 'Woke up',
+        phrase: 'When {device} wakes up',
         icon: 'sun',
       },
       {
         category: EventCategory.DeviceSleeping,
-        label: t('Went to sleep', 'In sospensione'),
-        phrase: t('When {device} goes to sleep', 'Quando {device} va in sospensione'),
+        label: 'Went to sleep',
+        phrase: 'When {device} goes to sleep',
         icon: 'moon',
       },
     ],

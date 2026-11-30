@@ -15,8 +15,6 @@ import {
   ProfileRtspEntrySchema,
 } from './schemas/streaming-shared.js'
 import { RtspRestreamEntrySchema } from './stream-broker.cap.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 // ── pickStream request / response ─────────────────────────────────────
 //
 // `pickStream` is the consumer-facing "given my decode constraints,
@@ -356,7 +354,7 @@ export const cameraStreamsCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Camera streams', 'Flussi della telecamera'),
+    noun: 'Camera streams',
     order: 3060,
   },
 } as const satisfies CapabilityDefinition

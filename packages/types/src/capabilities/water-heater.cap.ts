@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Water heater / boiler cap. Models HA `water_heater.*` entities — a
  * climate-family actuator with a target temperature, an operation-mode
@@ -75,22 +73,22 @@ export const waterHeaterCapability = {
         actions: [
           {
             id: 'waterHeater.off',
-            label: t('Water heater off', 'Scaldacqua spento'),
-            phrase: t('Turn off {device}', 'Spegni {device}'),
+            label: 'Water heater off',
+            phrase: 'Turn off {device}',
             icon: 'power-off',
             effect: { field: 'operationMode', value: 'off' },
             args: { mode: 'off' },
           },
           {
             id: 'waterHeater.mode',
-            label: t('Set mode', 'Imposta la modalità'),
-            phrase: t('Set {device} to {mode}', 'Imposta {device} su {mode}'),
+            label: 'Set mode',
+            phrase: 'Set {device} to {mode}',
             icon: 'list',
             effect: { field: 'operationMode', fromArg: 'mode' },
             openArgs: [
               {
                 key: 'mode',
-                label: t('Mode', 'Modalità'),
+                label: 'Mode',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -115,16 +113,16 @@ export const waterHeaterCapability = {
         actions: [
           {
             id: 'waterHeater.awayOn',
-            label: t('Water heater away on', 'Scaldacqua in modalità assenza'),
-            phrase: t('Put {device} in away mode', 'Metti {device} in modalità assenza'),
+            label: 'Water heater away on',
+            phrase: 'Put {device} in away mode',
             icon: 'plane',
             effect: { field: 'away', value: true },
             args: { on: true },
           },
           {
             id: 'waterHeater.awayOff',
-            label: t('Water heater away off', 'Scaldacqua fuori dalla modalità assenza'),
-            phrase: t('Take {device} out of away mode', 'Togli {device} dalla modalità assenza'),
+            label: 'Water heater away off',
+            phrase: 'Take {device} out of away mode',
             icon: 'house',
             effect: { field: 'away', value: false },
             args: { on: false },
@@ -145,17 +143,14 @@ export const waterHeaterCapability = {
         actions: [
           {
             id: 'waterHeater.target',
-            label: t('Set temperature', 'Imposta la temperatura'),
-            phrase: t(
-              'Heat the water of {device} to {temp}',
-              'Scalda l’acqua di {device} a {temp}',
-            ),
+            label: 'Set temperature',
+            phrase: 'Heat the water of {device} to {temp}',
             icon: 'thermometer',
             effect: { field: 'targetTemp', fromArg: 'temp' },
             openArgs: [
               {
                 key: 'temp',
-                label: t('Temperature', 'Temperatura'),
+                label: 'Temperature',
                 offer: { kind: 'number', step: 1, unit: '°C' },
               },
             ],
@@ -193,35 +188,29 @@ export const waterHeaterCapability = {
     },
   },
   vocabulary: {
-    noun: t('Water heater', 'Scaldacqua'),
+    noun: 'Water heater',
     order: 1100,
     state: [
       {
         kind: 'numeric',
         field: 'currentTemp',
-        quantity: t('the water temperature', 'la temperatura dell’acqua'),
-        label: t('Water temperature', 'Temperatura dell’acqua'),
+        quantity: 'the water temperature',
+        label: 'Water temperature',
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'boolean',
         field: 'away',
-        label: t('Away mode', 'Modalità assenza'),
-        whenTrue: t(
-          'When {device} goes into away mode',
-          'Quando {device} entra in modalità assenza',
-        ),
-        whenFalse: t(
-          'When {device} leaves away mode',
-          'Quando {device} esce dalla modalità assenza',
-        ),
+        label: 'Away mode',
+        whenTrue: 'When {device} goes into away mode',
+        whenFalse: 'When {device} leaves away mode',
         icon: 'plane',
       },
       {
         kind: 'value',
         field: 'operationMode',
-        label: t('Mode', 'Modalità'),
+        label: 'Mode',
         offer: { kind: 'dynamic', from: 'status', field: 'availableModes' },
         icon: 'list',
       },

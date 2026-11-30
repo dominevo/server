@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Generic on-screen-display (video overlay) cap. Each camera exposes
  * a firmware-defined list of overlays (channel name, timestamp,
@@ -133,7 +131,7 @@ export const osdCapability = {
     ],
   },
   vocabulary: {
-    noun: t('On-screen text', 'Testo in sovrimpressione'),
+    noun: 'On-screen text',
     order: 3190,
   },
 } as const satisfies CapabilityDefinition

@@ -111,4 +111,10 @@ export function buildDemoSchema(id: string) {
 `
     expect(addLabelKeys('demo.ts', src, 'demo').added).toEqual({})
   })
+
+  it('leaves the arguments of a cap vocabulary action alone: the generator keys them', () => {
+    const src = `export const CAP = { actions: [{ id: 'a.b', openArgs: [{ key: 'level', label: 'Level' }] }] }
+`
+    expect(addLabelKeys('demo.cap.ts', src, 'demo').added).toEqual({})
+  })
 })

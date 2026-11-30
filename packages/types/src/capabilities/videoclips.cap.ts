@@ -8,8 +8,6 @@ import {
   method,
   optionalMethod,
 } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * `videoclips` — the unified, navigable-clip surface for a camera.
  *
@@ -1126,7 +1124,7 @@ export const videoclipsCapability = {
       { kind: 'query', auth: 'protected' },
     ),
   },
-  vocabulary: { noun: t('Video clips', 'Clip video'), order: 3330 },
+  vocabulary: { noun: 'Video clips', order: 3330 },
 } as const satisfies CapabilityDefinition
 
 export type IVideoclipsProvider = InferProvider<typeof videoclipsCapability>

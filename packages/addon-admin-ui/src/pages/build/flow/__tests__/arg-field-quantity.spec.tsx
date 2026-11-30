@@ -10,7 +10,7 @@ import { ArgField } from '../ArgField'
 
 const ARG: LooseVocabOpenArg = {
   key: 'grams',
-  label: { en: 'Portion', it: 'Porzione' },
+  label: { key: 'caps:test.portion', en: 'Portion' },
   offer: { kind: 'number', unit: 'g', quantity: 'mass', min: 4, max: 200 },
 }
 

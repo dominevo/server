@@ -1,5 +1,5 @@
 /**
- * Writes cap-vocabulary data back as TypeScript source (D1050): enum values as
+ * Writes cap-vocabulary data (texts are `{ key, en }` phrases) back as TypeScript source (D1050): enum values as
  * their enum members (`EventCategory.DoorbellRing`, `[DeviceType.Siren]`), so
  * the generated map type-checks against the enums, not against bare strings.
  */
@@ -33,27 +33,12 @@ function propertyKey(key: string, parent: string | undefined): string {
   return IDENT.test(key) ? key : quote(key)
 }
 
-function isL10n(value: object): value is { readonly en: string; readonly it: string } {
-  const keys = Object.keys(value)
-  return (
-    keys.length === 2 &&
-    keys.includes('en') &&
-    keys.includes('it') &&
-    typeof Reflect.get(value, 'en') === 'string' &&
-    typeof Reflect.get(value, 'it') === 'string'
-  )
-}
-
-/** How a `{ en, it }` pair is written: a plain object, or a `t(en, it)` call. */
-export type L10nStyle = 'object' | 't'
-
 /** Serialises one value on one line; `parent` is the key it sits under. */
-export function vocabLiteral(value: unknown, l10n: L10nStyle, parent?: string): string {
-  if (Array.isArray(value)) return `[${value.map((v) => vocabLiteral(v, l10n)).join(', ')}]`
+export function vocabLiteral(value: unknown, parent?: string): string {
+  if (Array.isArray(value)) return `[${value.map((v) => vocabLiteral(v)).join(', ')}]`
   if (value !== null && typeof value === 'object') {
-    if (l10n === 't' && isL10n(value)) return `t(${quote(value.en)}, ${quote(value.it)})`
     const inner = Object.entries(value).map(
-      ([k, v]) => `${propertyKey(k, parent)}: ${vocabLiteral(v, l10n, k)}`,
+      ([k, v]) => `${propertyKey(k, parent)}: ${vocabLiteral(v, k)}`,
     )
     return `{ ${inner.join(', ')} }`
   }
@@ -76,23 +61,21 @@ const WIDTH = 100
  */
 export function vocabLiteralBlock(
   value: unknown,
-  l10n: L10nStyle,
   indent: number,
   parent?: string,
   column: number = indent,
 ): string {
-  const flat = vocabLiteral(value, l10n, parent)
+  const flat = vocabLiteral(value, parent)
   if (column + flat.length <= WIDTH || value === null || typeof value !== 'object') return flat
-  if (l10n === 't' && !Array.isArray(value) && isL10n(value)) return flat
   const pad = ' '.repeat(indent + 2)
   const end = ' '.repeat(indent)
   if (Array.isArray(value)) {
-    const items = value.map((v) => `${pad}${vocabLiteralBlock(v, l10n, indent + 2)},`)
+    const items = value.map((v) => `${pad}${vocabLiteralBlock(v, indent + 2)},`)
     return `[\n${items.join('\n')}\n${end}]`
   }
   const items = Object.entries(value).map(([k, v]) => {
     const key = propertyKey(k, parent)
-    return `${pad}${key}: ${vocabLiteralBlock(v, l10n, indent + 2, k, indent + 2 + key.length + 2)},`
+    return `${pad}${key}: ${vocabLiteralBlock(v, indent + 2, k, indent + 2 + key.length + 2)},`
   })
   return `{\n${items.join('\n')}\n${end}}`
 }

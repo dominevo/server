@@ -41,8 +41,6 @@ const motionCustomize = {
 } as const satisfies CapabilityCustomizeSpec
 import { MotionRegionSchema } from './motion-detection.cap.js'
 import { MotionSourceEnum } from './pipeline-runner.cap.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Hardware / firmware motion sensor cap — binary detected state plus
  * a timestamp of the last observation. Distinct from
@@ -229,15 +227,15 @@ export const motionCapability = {
   },
   customize: motionCustomize,
   vocabulary: {
-    noun: t('Motion', 'Movimento'),
+    noun: 'Motion',
     order: 5130,
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: t('Motion', 'Movimento'),
-        whenTrue: t('When {device} detects motion', 'Quando {device} rileva movimento'),
-        whenFalse: t('When motion clears on {device}', 'Quando il movimento su {device} cessa'),
+        label: 'Motion',
+        whenTrue: 'When {device} detects motion',
+        whenFalse: 'When motion clears on {device}',
         icon: 'activity',
       },
     ],

@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -285,16 +284,13 @@ export const zoneAnalyticsCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Zone occupancy', 'Occupazione delle zone'),
+    noun: 'Zone occupancy',
     order: 3350,
     extraEvents: [
       {
         category: EventCategory.ZoneAnalyticsOccupancyChanged,
-        label: t('Zone occupancy changed', 'Occupazione della zona cambiata'),
-        phrase: t(
-          'When someone enters or leaves a zone of {device}',
-          'Quando qualcuno entra o esce da una zona di {device}',
-        ),
+        label: 'Zone occupancy changed',
+        phrase: 'When someone enters or leaves a zone of {device}',
         icon: 'square-dashed',
       },
     ],

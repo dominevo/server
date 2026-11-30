@@ -1412,6 +1412,7 @@ export type {
   VocabBindingsInput,
   VocabCapName,
   VocabLocale,
+  VocabEntryText,
   VocabText,
   CapVocabularyDecl,
   DeviceCapVocabularyDecl,
@@ -2605,6 +2606,11 @@ export {
 export type { Phrase, FrameworkCatalogNamespace } from './i18n/phrase.js'
 export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
 export { sourceHash } from './i18n/source-hash.js'
+export {
+  clearFrameworkStore,
+  frameworkStoreLookup,
+  installFrameworkCatalog,
+} from './i18n/framework-store.js'
 export type {
   DroppedReason,
   DroppedTranslation,

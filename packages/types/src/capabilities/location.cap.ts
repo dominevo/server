@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import type { CapabilityDefinition, InferProvider } from './capability-definition.js'
@@ -166,7 +165,7 @@ export const locationCapability = {
   },
   /** Clocks, not content: a re-read that moved nothing costs no commit. */
   volatileStateFields: ['fixAt', 'lastChangedAt', 'lastFetchedAt'],
-  vocabulary: { noun: t('Location', 'Posizione'), order: 2180 },
+  vocabulary: { noun: 'Location', order: 2180 },
 } as const satisfies CapabilityDefinition
 
 export type ILocationProvider = InferProvider<typeof locationCapability>

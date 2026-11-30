@@ -26,7 +26,7 @@
  */
 import type {
   LooseVocabActionGate,
-  L10n,
+  LooseCapVocabularyEntry,
   LooseVocabEffect,
   LooseVocabOffer,
   LooseVocabActionHold,
@@ -38,6 +38,28 @@ import type {
   VocabEventTrigger,
   VocabIcon,
 } from './types.js'
+import type { Phrase } from '../../i18n/phrase.js'
+
+/**
+ * What a capability WRITES for a vocabulary shape (D1112): the same structure
+ * with every {@link Phrase} replaced by its English string. The key and the
+ * other languages are the generator's and the `caps` catalog's.
+ */
+export type Declared<T> = T extends Phrase
+  ? string
+  : T extends readonly (infer E)[]
+    ? readonly Declared<E>[]
+    : T extends (...args: never[]) => unknown
+      ? T
+      : T extends object
+        ? { readonly [K in keyof T]: Declared<T[K]> }
+        : T
+
+/** A cap's vocabulary entry as its declarations project it: English only. */
+export type DeclaredCapVocabularyEntry = Declared<LooseCapVocabularyEntry>
+
+/** A declared event trigger. */
+export type DeclaredVocabEventTrigger = Declared<VocabEventTrigger>
 
 /** The operator-supplied keys of a method input (`deviceId` is the target). */
 export type MethodActionArgs<TInput> = TInput extends object
@@ -47,8 +69,8 @@ export type MethodActionArgs<TInput> = TInput extends object
 /** An open arg of a method action, keyed by the method's own input. */
 export interface MethodActionOpenArg<TKey extends string = string> {
   readonly key: TKey
-  readonly label: L10n
-  readonly offer: LooseVocabOffer
+  readonly label: string
+  readonly offer: Declared<LooseVocabOffer>
   /** The method accepts the call without it. */
   readonly optional?: boolean
 }
@@ -76,9 +98,9 @@ export interface MethodActionDecl<TInput = Readonly<Record<string, unknown>>> {
   /** Stable id — persisted by steps as their `actionId` (`switch.on`). */
   readonly id: string
   /** Short label for a picker ("Turn on"). */
-  readonly label: L10n
+  readonly label: string
   /** The sentence ("Turn on {device}"); placeholders are `{device}` and arg keys. */
-  readonly phrase: L10n
+  readonly phrase: string
   readonly icon: VocabIcon
   /** Args baked into the action — never asked. */
   readonly args?: Partial<MethodActionArgs<TInput>>
@@ -110,8 +132,8 @@ export interface MethodActionDecl<TInput = Readonly<Record<string, unknown>>> {
 /** A method action as codegen reads it off a method schema, string-keyed. */
 export interface LooseMethodActionDecl {
   readonly id: string
-  readonly label: L10n
-  readonly phrase: L10n
+  readonly label: string
+  readonly phrase: string
   readonly icon: VocabIcon
   readonly args?: Readonly<Record<string, unknown>>
   readonly openArgs?: readonly MethodActionOpenArg[]
@@ -123,24 +145,24 @@ export interface LooseMethodActionDecl {
 
 /** What a declared cap event is to an automation: a trigger, or an excuse. */
 export type EventVocabularyDecl =
-  | { readonly trigger: VocabEventTrigger; readonly notOperatorFacing?: undefined }
+  | { readonly trigger: DeclaredVocabEventTrigger; readonly notOperatorFacing?: undefined }
   | { readonly notOperatorFacing: string; readonly trigger?: undefined }
 
 /** The `vocabulary` block of a device-scoped cap. */
 export interface DeviceCapVocabularyDecl {
   /** What the cap is, for grouping ("Switch" / "Interruttore"). */
-  readonly noun: L10n
+  readonly noun: string
   /**
    * Where the cap's actions and triggers sit among a device's caps in a
    * picker — lower first. Caps of one family share a thousand
    * (actuators 1xxx, appliances 2xxx, camera 3xxx, heat pump 4xxx, sensors 5xxx).
    */
   readonly order: number
-  readonly state?: readonly LooseVocabStateTrigger[]
+  readonly state?: readonly Declared<LooseVocabStateTrigger>[]
   /** Bus events the cap's devices emit with no declared cap event behind them. */
-  readonly extraEvents?: readonly VocabEventTrigger[]
+  readonly extraEvents?: readonly DeclaredVocabEventTrigger[]
   /** Wording that differs for a device type or role (a switch that is a siren). */
-  readonly overrides?: LooseVocabOverrides
+  readonly overrides?: Declared<LooseVocabOverrides>
   readonly notOperatorFacing?: undefined
 }
 

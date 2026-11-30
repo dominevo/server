@@ -39,8 +39,6 @@ import {
   ExtensionSlotValueSchema,
 } from '../generated/extension-slots.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /** Separator between the source and the slot id in a `slotRef`. It is the
  *  D554 routing separator: the dispatcher matches `<source>:` prefixes. */
 export const EXTENSION_SLOT_REF_SEPARATOR = ':'
@@ -246,7 +244,7 @@ export const deviceExtensionCapability = {
     }),
   },
   vocabulary: {
-    noun: t('Device extension', 'Estensione del dispositivo'),
+    noun: 'Device extension',
     order: 3100,
   },
 } as const satisfies CapabilityDefinition

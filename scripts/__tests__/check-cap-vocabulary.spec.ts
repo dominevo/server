@@ -69,18 +69,18 @@ const backupDef = {
   },
 } satisfies CapabilityDefinition
 
-const L = { en: 'x', it: 'x' }
+const L = { key: 'caps:test.x', en: 'x' }
 
 function goodSwitch(): LooseCapVocabularyEntry {
   return {
     scope: 'device',
-    noun: { en: 'Switch', it: 'Interruttore' },
+    noun: { key: 'caps:test', en: 'Switch' },
     actions: [
       {
         id: 'switch.on',
         method: 'setState',
-        label: { en: 'Turn on', it: 'Accendi' },
-        phrase: { en: 'Turn on {device}', it: 'Accendi {device}' },
+        label: { key: 'caps:test', en: 'Turn on' },
+        phrase: { key: 'caps:test', en: 'Turn on {device}' },
         icon: 'power',
         args: { on: true },
       },
@@ -88,10 +88,7 @@ function goodSwitch(): LooseCapVocabularyEntry {
         id: 'switch.level',
         method: 'setLevel',
         label: L,
-        phrase: {
-          en: 'Set {device} to {level}',
-          it: 'Imposta {device} a {level}',
-        },
+        phrase: { key: 'caps:test', en: 'Set {device} to {level}' },
         icon: 'gauge',
         openArgs: [
           {
@@ -105,10 +102,7 @@ function goodSwitch(): LooseCapVocabularyEntry {
         id: 'switch.mode',
         method: 'setMode',
         label: L,
-        phrase: {
-          en: 'Set {device} to {mode}',
-          it: 'Imposta {device} su {mode}',
-        },
+        phrase: { key: 'caps:test', en: 'Set {device} to {mode}' },
         icon: 'gauge',
         openArgs: [
           {
@@ -148,7 +142,7 @@ function goodSwitch(): LooseCapVocabularyEntry {
       onPressed: {
         category: 'doorbell.onPressed',
         label: L,
-        phrase: { en: 'When {device} rings', it: 'Quando {device} suona' },
+        phrase: { key: 'caps:test', en: 'When {device} rings' },
         icon: 'bell',
       },
     },
@@ -233,10 +227,7 @@ describe('checkCapVocabulary', () => {
       a.id === 'switch.on'
         ? {
             ...a,
-            phrase: {
-              en: 'Turn on {device} at {when}',
-              it: 'Accendi {device}',
-            },
+            phrase: { key: 'caps:test', en: 'Turn on {device} at {when}' },
           }
         : a,
     )
@@ -245,9 +236,15 @@ describe('checkCapVocabulary', () => {
     ])
   })
 
-  it('refuses a label without Italian', () => {
-    expect(problemsOf({ ...goodSwitch(), noun: { en: 'Switch', it: '' } })).toEqual([
-      "switch.noun: label lacks 'it'",
+  it('refuses a label with no English', () => {
+    expect(problemsOf({ ...goodSwitch(), noun: { key: 'caps:test', en: '' } })).toEqual([
+      "switch.noun: label lacks 'en'",
+    ])
+  })
+
+  it('refuses a label with no catalog key', () => {
+    expect(problemsOf({ ...goodSwitch(), noun: { key: '', en: 'Switch' } })).toEqual([
+      "switch.noun: label has no 'caps:' catalog key",
     ])
   })
 

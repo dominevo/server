@@ -16,7 +16,6 @@ import type { DeviceBinding, DeviceBindingEntry } from '../device-binding.js'
 import { BECOMES, HELD_FOR, NUMERIC_ABOVE, NUMERIC_BELOW, NUMERIC_CHANGES_BY } from './templates.js'
 import type {
   EnumStateValue,
-  L10n,
   LooseCapVocabularyEntry,
   LooseDynamicOffer,
   LooseVocabAction,
@@ -31,7 +30,8 @@ import type {
   VocabStateWording,
 } from './types.js'
 import { CAP_VOCABULARY_BY_NAME } from './vocabulary.js'
-import { englishVocabText, vocabTextFor } from './vocab-text.js'
+import { type VocabEntryText, vocabTextFor } from './vocab-text.js'
+import type { Phrase } from '../../i18n/phrase.js'
 
 /** A device's caps, however the caller holds them. */
 export type VocabBindingsInput = DeviceBinding | readonly DeviceBindingEntry[] | readonly string[]
@@ -41,8 +41,8 @@ export interface ResolvedVocabAction {
   readonly id: string
   readonly cap: string
   readonly method: string
-  readonly label: L10n
-  readonly phrase: L10n
+  readonly label: Phrase
+  readonly phrase: Phrase
   readonly icon: VocabIcon
   /** Baked args — sent as they are. */
   readonly args: Readonly<Record<string, unknown>>
@@ -57,7 +57,7 @@ export interface ResolvedVocabAction {
 interface ResolvedTriggerBase {
   readonly id: string
   readonly cap: string
-  readonly label: L10n
+  readonly label: Phrase
   readonly icon: VocabIcon
 }
 
@@ -65,10 +65,10 @@ interface ResolvedTriggerBase {
 export interface ResolvedBooleanTrigger extends ResolvedTriggerBase {
   readonly kind: 'boolean'
   readonly field: string
-  readonly whenTrue: L10n
-  readonly whenFalse: L10n
-  readonly whenTrueFor: L10n
-  readonly whenFalseFor: L10n
+  readonly whenTrue: Phrase
+  readonly whenFalse: Phrase
+  readonly whenTrueFor: Phrase
+  readonly whenFalseFor: Phrase
 }
 
 /** A number: phrases carry `{threshold}` / `{delta}`. */
@@ -78,17 +78,17 @@ export interface ResolvedNumericTrigger extends ResolvedTriggerBase {
   readonly unit: string | null
   /** Status field holding the device's own unit, when it states one. */
   readonly unitField: string | null
-  readonly above: L10n
-  readonly below: L10n
-  readonly changesBy: L10n
+  readonly above: Phrase
+  readonly below: Phrase
+  readonly changesBy: Phrase
 }
 
 /** One value of an enum trigger, phrased. */
 export interface ResolvedEnumValue {
   readonly value: string
-  readonly label: L10n
-  readonly phrase: L10n
-  readonly phraseFor: L10n
+  readonly label: Phrase
+  readonly phrase: Phrase
+  readonly phraseFor: Phrase
 }
 
 /** A closed set of states. */
@@ -102,8 +102,8 @@ export interface ResolvedEnumTrigger extends ResolvedTriggerBase {
 export interface ResolvedValueTrigger extends ResolvedTriggerBase {
   readonly kind: 'value'
   readonly field: string
-  readonly phrase: L10n
-  readonly phraseFor: L10n
+  readonly phrase: Phrase
+  readonly phraseFor: Phrase
   readonly offer: LooseDynamicOffer | null
 }
 
@@ -111,7 +111,7 @@ export interface ResolvedValueTrigger extends ResolvedTriggerBase {
 export interface ResolvedEventTrigger extends ResolvedTriggerBase {
   readonly kind: 'event'
   readonly category: EventCategory
-  readonly phrase: L10n
+  readonly phrase: Phrase
 }
 
 /** Anything a device can be watched for. */
@@ -124,28 +124,20 @@ export type ResolvedVocabTrigger =
 
 /** Fill `{name}` placeholders from `values`; an unknown one stays visible. */
 export function renderVocabPhrase(
-  phrase: L10n,
+  phrase: VocabEntryText,
   locale: VocabLocale,
   values: Readonly<Record<string, string>>,
 ): string {
   return vocabTextFor(locale).render(phrase, values)
 }
 
-function fill(
-  phrase: L10n,
-  values: Readonly<Record<VocabLocale, Readonly<Record<string, string>>>>,
-): L10n {
-  return {
-    en: renderVocabPhrase(phrase, 'en', values.en),
-    it: renderVocabPhrase(phrase, 'it', values.it),
-  }
+/** A frame with its holes named: the catalog fills them in whichever language is read. */
+function fill(frame: Phrase, params: Readonly<Record<string, Phrase>>): Phrase {
+  return { key: frame.key, en: frame.en, params }
 }
 
-function heldFor(trigger: L10n): L10n {
-  return fill(HELD_FOR, {
-    en: { trigger: englishVocabText.text(trigger) },
-    it: { trigger: vocabTextFor('it').text(trigger) },
-  })
+function heldFor(trigger: Phrase): Phrase {
+  return fill(HELD_FOR, { trigger })
 }
 
 function isBindingList(
@@ -336,7 +328,7 @@ export function offeredActionsWith<
 }
 
 function resolveEnumValue(v: EnumStateValue): ResolvedEnumValue {
-  const phrase = v.phrase ?? fill(BECOMES, { en: { value: v.label.en }, it: { value: v.label.it } })
+  const phrase = v.phrase ?? fill(BECOMES, { value: v.label })
   return { value: v.value, label: v.label, phrase, phraseFor: heldFor(phrase) }
 }
 
@@ -367,10 +359,7 @@ function resolveState(
   }
   if (trigger.kind === 'numeric') {
     const quantity = w.quantity ?? trigger.quantity
-    const values = {
-      en: { quantity: quantity.en },
-      it: { quantity: quantity.it },
-    }
+    const values = { quantity }
     return {
       kind: 'numeric',
       id,

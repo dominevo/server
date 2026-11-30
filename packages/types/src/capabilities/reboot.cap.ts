@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * reboot — device-scoped capability for "soft" device reboots (firmware
  * reboot via vendor protocol; cameras, NVRs, doorbells). Surfaces a
@@ -34,15 +32,15 @@ export const rebootCapability = {
         actions: [
           {
             id: 'reboot.reboot',
-            label: t('Reboot device', 'Riavvia il dispositivo'),
-            phrase: t('Reboot {device}', 'Riavvia {device}'),
+            label: 'Reboot device',
+            phrase: 'Reboot {device}',
             icon: 'refresh-cw',
           },
         ],
       },
     ),
   },
-  vocabulary: { noun: t('Reboot', 'Riavvio'), order: 3240 },
+  vocabulary: { noun: 'Reboot', order: 3240 },
 } as const satisfies CapabilityDefinition
 
 export type IRebootProvider = InferProvider<typeof rebootCapability>

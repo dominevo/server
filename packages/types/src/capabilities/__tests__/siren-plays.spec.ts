@@ -18,6 +18,10 @@ import {
   sirenCapability,
   type SirenOptions,
 } from '../siren.cap.js'
+import { frameworkCatalogLookup } from '../../i18n/framework-catalogs-node.js'
+
+const lookupIt = frameworkCatalogLookup('it')
+const capsIt = (key: string): string | undefined => lookupIt('caps', key)
 
 const secondsCamera: SirenOptions = {
   allowedSeconds: null,
@@ -170,7 +174,7 @@ describe('the rule action', () => {
       key: 'plays',
       offer: { kind: 'dynamic', from: 'method', method: 'getPlayChoices', valueKind: 'number' },
     })
-    expect(byPlays?.phrase.en).toContain('{plays}')
-    expect(byPlays?.phrase.it).toContain('{plays}')
+    expect(byPlays?.phrase).toContain('{plays}')
+    expect(capsIt('siren.actions.siren.triggerPlays.phrase')).toContain('{plays}')
   })
 })

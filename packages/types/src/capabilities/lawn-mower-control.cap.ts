@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Robotic lawn-mower cap. Models HA `lawn_mower.*` entities — anything
  * with a mowing lifecycle plus a dock action.
@@ -60,8 +58,8 @@ export const lawnMowerControlCapability = {
       actions: [
         {
           id: 'lawnMower.start',
-          label: t('Start mowing', 'Avvia il taglio'),
-          phrase: t('Start {device} mowing', 'Fai partire il taglio di {device}'),
+          label: 'Start mowing',
+          phrase: 'Start {device} mowing',
           icon: 'play',
         },
       ],
@@ -73,8 +71,8 @@ export const lawnMowerControlCapability = {
       actions: [
         {
           id: 'lawnMower.pause',
-          label: t('Pause mower', 'Metti in pausa il tosaerba'),
-          phrase: t('Pause {device}', 'Metti in pausa {device}'),
+          label: 'Pause mower',
+          phrase: 'Pause {device}',
           icon: 'pause',
         },
       ],
@@ -86,8 +84,8 @@ export const lawnMowerControlCapability = {
       actions: [
         {
           id: 'lawnMower.dock',
-          label: t('Dock mower', 'Riporta alla base'),
-          phrase: t('Send {device} back to its dock', 'Rimanda {device} alla base'),
+          label: 'Dock mower',
+          phrase: 'Send {device} back to its dock',
           icon: 'house',
         },
       ],
@@ -120,30 +118,30 @@ export const lawnMowerControlCapability = {
     },
   },
   vocabulary: {
-    noun: t('Robot mower', 'Robot tosaerba'),
+    noun: 'Robot mower',
     order: 2010,
     state: [
       {
         kind: 'enum',
         field: 'activity',
-        label: t('Activity', 'Attività'),
+        label: 'Activity',
         values: [
-          { value: 'idle', label: t('Idle', 'Inattivo') },
+          { value: 'idle', label: 'Idle' },
           {
             value: 'mowing',
-            label: t('Mowing', 'In taglio'),
-            phrase: t('When {device} starts mowing', 'Quando {device} inizia a tagliare'),
+            label: 'Mowing',
+            phrase: 'When {device} starts mowing',
           },
-          { value: 'paused', label: t('Paused', 'In pausa') },
+          { value: 'paused', label: 'Paused' },
           {
             value: 'docked',
-            label: t('Docked', 'Alla base'),
-            phrase: t('When {device} docks', 'Quando {device} arriva alla base'),
+            label: 'Docked',
+            phrase: 'When {device} docks',
           },
           {
             value: 'error',
-            label: t('Error', 'Errore'),
-            phrase: t('When {device} reports an error', 'Quando {device} segnala un errore'),
+            label: 'Error',
+            phrase: 'When {device} reports an error',
           },
         ],
         icon: 'bot',
@@ -151,8 +149,8 @@ export const lawnMowerControlCapability = {
       {
         kind: 'numeric',
         field: 'batteryLevel',
-        quantity: t('the battery level', 'il livello della batteria'),
-        label: t('Battery', 'Batteria'),
+        quantity: 'the battery level',
+        label: 'Battery',
         unit: '%',
         icon: 'battery',
       },

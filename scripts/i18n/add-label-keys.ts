@@ -289,11 +289,20 @@ export function addLabelKeys(
       ts.isVariableDeclaration(node.parent.parent) &&
       node.parent.parent.type !== undefined &&
       /\{[^}]*\blabel\b/.test(node.parent.parent.type.getText(sf))
+    // `openArgs: [{ key, label, offer }]` of a cap's vocabulary names an ARGUMENT of an
+    // action: its label is a catalog phrase the generator keys (D1112), not schema text.
+    const isVocabularyOpenArg =
+      ts.isObjectLiteralExpression(node) &&
+      node.parent !== undefined &&
+      ts.isArrayLiteralExpression(node.parent) &&
+      ts.isPropertyAssignment(node.parent.parent) &&
+      propName(node.parent.parent) === 'openArgs'
     if (
       ts.isObjectLiteralExpression(node) &&
       getProp(node, 'icon') === null &&
       !isMapOption &&
-      !isLocalTableRow
+      !isLocalTableRow &&
+      !isVocabularyOpenArg
     ) {
       const tag = trail.length === 0 ? (keyPrefix ?? enclosingTag(node, fallback)) : null
       const base = trail.length === 0 && tag !== null ? [tag] : trail

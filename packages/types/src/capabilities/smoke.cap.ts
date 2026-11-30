@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Smoke alarm sensor — boolean "is smoke currently detected" with
  * timestamp of the last transition. Drives Home Assistant
@@ -52,15 +50,15 @@ export const smokeCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Smoke detector', 'Rilevatore di fumo'),
+    noun: 'Smoke detector',
     order: 5190,
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: t('Detected', 'Rilevato'),
-        whenTrue: t('When {device} detects smoke', 'Quando {device} rileva fumo'),
-        whenFalse: t('When smoke clears on {device}', 'Quando il fumo su {device} si dirada'),
+        label: 'Detected',
+        whenTrue: 'When {device} detects smoke',
+        whenFalse: 'When smoke clears on {device}',
         icon: 'alarm-smoke',
       },
     ],

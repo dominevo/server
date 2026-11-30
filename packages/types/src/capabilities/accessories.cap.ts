@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * List of accessory children linked to a parent device. The cap surfaces
  * the grouping and the per-child UI-visibility flag — the single source
@@ -112,7 +110,7 @@ export const accessoriesCapability = {
     schema: AccessoriesStatusSchema,
     kind: 'command-driven',
   },
-  vocabulary: { noun: t('Accessories', 'Accessori'), order: 3000 },
+  vocabulary: { noun: 'Accessories', order: 3000 },
 } as const satisfies CapabilityDefinition
 
 export type IAccessoriesProvider = InferProvider<typeof accessoriesCapability>

@@ -7,8 +7,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType, DeviceRole } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Window covering / blinds / garage door / valve cap. Models HA
  * `cover.*` entities — anything that moves between an open and a
@@ -63,8 +61,8 @@ export const coverCapability = {
       actions: [
         {
           id: 'cover.open',
-          label: t('Open', 'Apri'),
-          phrase: t('Open {device}', 'Apri {device}'),
+          label: 'Open',
+          phrase: 'Open {device}',
           icon: 'arrow-up-to-line',
           effect: { field: 'state', value: 'open' },
         },
@@ -77,8 +75,8 @@ export const coverCapability = {
       actions: [
         {
           id: 'cover.close',
-          label: t('Close', 'Chiudi'),
-          phrase: t('Close {device}', 'Chiudi {device}'),
+          label: 'Close',
+          phrase: 'Close {device}',
           icon: 'arrow-down-to-line',
           effect: { field: 'state', value: 'closed' },
         },
@@ -91,8 +89,8 @@ export const coverCapability = {
       actions: [
         {
           id: 'cover.stop',
-          label: t('Stop', 'Ferma'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -110,17 +108,14 @@ export const coverCapability = {
         actions: [
           {
             id: 'cover.position',
-            label: t('Set position', 'Imposta la posizione'),
-            phrase: t(
-              'Move {device} to {position} open',
-              'Porta {device} al {position} di apertura',
-            ),
+            label: 'Set position',
+            phrase: 'Move {device} to {position} open',
             icon: 'blinds',
             effect: { field: 'position', fromArg: 'position' },
             openArgs: [
               {
                 key: 'position',
-                label: t('Position', 'Posizione'),
+                label: 'Position',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -141,14 +136,14 @@ export const coverCapability = {
         actions: [
           {
             id: 'cover.tilt',
-            label: t('Set tilt', 'Imposta l’inclinazione'),
-            phrase: t('Tilt {device} to {tiltPosition}', 'Inclina {device} al {tiltPosition}'),
+            label: 'Set tilt',
+            phrase: 'Tilt {device} to {tiltPosition}',
             icon: 'blinds',
             effect: { field: 'tiltPosition', fromArg: 'tiltPosition' },
             openArgs: [
               {
                 key: 'tiltPosition',
-                label: t('Tilt', 'Inclinazione'),
+                label: 'Tilt',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -186,38 +181,38 @@ export const coverCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Cover', 'Copertura'),
+    noun: 'Cover',
     order: 1030,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('State', 'Stato'),
+        label: 'State',
         values: [
           {
             value: 'open',
-            label: t('Open', 'Aperto'),
-            phrase: t('When {device} is fully open', 'Quando {device} è tutto aperto'),
+            label: 'Open',
+            phrase: 'When {device} is fully open',
           },
           {
             value: 'opening',
-            label: t('Opening', 'In apertura'),
-            phrase: t('When {device} starts opening', 'Quando {device} inizia ad aprirsi'),
+            label: 'Opening',
+            phrase: 'When {device} starts opening',
           },
           {
             value: 'closing',
-            label: t('Closing', 'In chiusura'),
-            phrase: t('When {device} starts closing', 'Quando {device} inizia a chiudersi'),
+            label: 'Closing',
+            phrase: 'When {device} starts closing',
           },
           {
             value: 'closed',
-            label: t('Closed', 'Chiuso'),
-            phrase: t('When {device} is fully closed', 'Quando {device} è tutto chiuso'),
+            label: 'Closed',
+            phrase: 'When {device} is fully closed',
           },
           {
             value: 'stopped',
-            label: t('Stopped', 'Fermo'),
-            phrase: t('When {device} stops part-way', 'Quando {device} si ferma a metà'),
+            label: 'Stopped',
+            phrase: 'When {device} stops part-way',
           },
         ],
         icon: 'blinds',
@@ -225,8 +220,8 @@ export const coverCapability = {
       {
         kind: 'numeric',
         field: 'position',
-        quantity: t('the opening', 'l’apertura'),
-        label: t('Position', 'Posizione'),
+        quantity: 'the opening',
+        label: 'Position',
         unit: '%',
         icon: 'blinds',
       },
@@ -236,11 +231,11 @@ export const coverCapability = {
         [DeviceRole.CoverGarage]: {
           actions: {
             'cover.open': {
-              phrase: t('Open the garage door {device}', 'Apri il garage {device}'),
+              phrase: 'Open the garage door {device}',
               icon: 'warehouse',
             },
             'cover.close': {
-              phrase: t('Close the garage door {device}', 'Chiudi il garage {device}'),
+              phrase: 'Close the garage door {device}',
               icon: 'warehouse',
             },
           },
@@ -248,11 +243,11 @@ export const coverCapability = {
         [DeviceRole.CoverGate]: {
           actions: {
             'cover.open': {
-              phrase: t('Open the gate {device}', 'Apri il cancello {device}'),
+              phrase: 'Open the gate {device}',
               icon: 'fence',
             },
             'cover.close': {
-              phrase: t('Close the gate {device}', 'Chiudi il cancello {device}'),
+              phrase: 'Close the gate {device}',
               icon: 'fence',
             },
           },
@@ -260,11 +255,11 @@ export const coverCapability = {
         [DeviceRole.CoverDoor]: {
           actions: {
             'cover.open': {
-              phrase: t('Open the door {device}', 'Apri la porta {device}'),
+              phrase: 'Open the door {device}',
               icon: 'door-open',
             },
             'cover.close': {
-              phrase: t('Close the door {device}', 'Chiudi la porta {device}'),
+              phrase: 'Close the door {device}',
               icon: 'door-closed',
             },
           },
@@ -272,11 +267,11 @@ export const coverCapability = {
         [DeviceRole.CoverWindow]: {
           actions: {
             'cover.open': {
-              phrase: t('Open the window {device}', 'Apri la finestra {device}'),
+              phrase: 'Open the window {device}',
               icon: 'app-window',
             },
             'cover.close': {
-              phrase: t('Close the window {device}', 'Chiudi la finestra {device}'),
+              phrase: 'Close the window {device}',
               icon: 'app-window',
             },
           },
@@ -284,20 +279,20 @@ export const coverCapability = {
         [DeviceRole.CoverShutter]: {
           actions: {
             'cover.open': {
-              phrase: t('Raise the shutter {device}', 'Alza la tapparella {device}'),
+              phrase: 'Raise the shutter {device}',
             },
             'cover.close': {
-              phrase: t('Lower the shutter {device}', 'Abbassa la tapparella {device}'),
+              phrase: 'Lower the shutter {device}',
             },
           },
         },
         [DeviceRole.CoverAwning]: {
           actions: {
             'cover.open': {
-              phrase: t('Extend the awning {device}', 'Apri la tenda da sole {device}'),
+              phrase: 'Extend the awning {device}',
             },
             'cover.close': {
-              phrase: t('Retract the awning {device}', 'Chiudi la tenda da sole {device}'),
+              phrase: 'Retract the awning {device}',
             },
           },
         },

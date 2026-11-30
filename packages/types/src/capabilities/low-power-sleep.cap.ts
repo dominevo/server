@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { readingMeta } from '../units/quantity.js'
 
 /**
@@ -91,7 +90,7 @@ export const lowPowerSleepCapability = {
   volatileStateFields: ['lastUpdated'],
   // The sleep state stays phrased through the battery vocabulary (asleep / woke
   // up) until its writer moves here; `wakeUp` carries its own excuse.
-  vocabulary: { noun: t('Low-power sleep', 'Sospensione a basso consumo'), order: 5245 },
+  vocabulary: { noun: 'Low-power sleep', order: 5245 },
 } as const satisfies CapabilityDefinition
 
 export type ILowPowerSleepProvider = InferProvider<typeof lowPowerSleepCapability>

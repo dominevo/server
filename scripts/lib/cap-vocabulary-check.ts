@@ -28,9 +28,8 @@ import type {
   CapabilityMethodAccess,
 } from '../../packages/types/src/capabilities/capability-definition.ts'
 import { resolveMethodAuth } from '../../packages/types/src/capabilities/cap-router-predicates.ts'
-import { SUPPORTED_LOCALES } from '../../packages/types/src/i18n/locales.ts'
+import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
 import type {
-  L10n,
   LooseCapVocabularyEntry,
   LooseDynamicOffer,
   LooseVocabAction,
@@ -166,51 +165,62 @@ function statusFieldAt(
   return statusFieldAt(objectShape(field), rest.join('.'))
 }
 
-/** Every `{ en, it }` in a value, with its path. */
-function collectL10n(value: unknown, path: string, out: { path: string; value: object }[]): void {
+/** Every catalog phrase (`{ key, en }`) or leftover inline pair (`{ en, it }`) in a value, with its path. */
+function collectPhrases(
+  value: unknown,
+  path: string,
+  out: { path: string; value: object }[],
+): void {
   if (value === null || typeof value !== 'object') return
   if (Array.isArray(value)) {
-    value.forEach((item, i) => collectL10n(item, `${path}[${i}]`, out))
+    value.forEach((item, i) => collectPhrases(item, `${path}[${i}]`, out))
     return
   }
   if ('en' in value || 'it' in value) {
     out.push({ path, value })
     return
   }
-  for (const [key, child] of Object.entries(value)) collectL10n(child, `${path}.${key}`, out)
+  for (const [key, child] of Object.entries(value)) collectPhrases(child, `${path}.${key}`, out)
 }
 
 function nonEmpty(value: unknown): boolean {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function checkL10nComplete(
+/**
+ * A vocabulary text is a catalog reference with its English (D1112): a key in the
+ * `caps` namespace and a non-empty English. The other languages are the
+ * catalog's, and `check-catalogs` holds their completeness (strict parity for
+ * `caps`), so nothing here reads a second language.
+ */
+function checkPhrasesComplete(
   capName: string,
   entry: LooseCapVocabularyEntry,
   problems: string[],
 ): void {
   const found: { path: string; value: object }[] = []
-  collectL10n(entry, capName, found)
+  collectPhrases(entry, capName, found)
   for (const { path, value } of found) {
     const en = 'en' in value ? value.en : undefined
-    const it = 'it' in value ? value.it : undefined
+    const key = 'key' in value ? value.key : undefined
+    if ('it' in value)
+      problems.push(`${path}: an inline Italian text; it belongs in the 'caps' catalog`)
     if (!nonEmpty(en)) problems.push(`${path}: label lacks 'en'`)
-    if (!nonEmpty(it)) problems.push(`${path}: label lacks 'it'`)
+    if (typeof key !== 'string' || !key.startsWith('caps:') || key.length <= 'caps:'.length)
+      problems.push(`${path}: label has no 'caps:' catalog key`)
   }
 }
 
 function checkPhrase(
   where: string,
-  phrase: L10n | undefined,
+  phrase: Phrase | undefined,
   allowed: ReadonlySet<string>,
   problems: string[],
 ): void {
   if (phrase === undefined) return
-  for (const lang of SUPPORTED_LOCALES) {
-    for (const ph of placeholders(phrase[lang])) {
-      if (!allowed.has(ph)) {
-        problems.push(`${where} (${lang}): placeholder {${ph}} has no arg to fill it`)
-      }
+  for (const ph of placeholders(phrase.en)) {
+    if (!allowed.has(ph)) {
+      problems.push(`${where} (en): placeholder {${ph}} has no arg to fill it`)
     }
   }
 }
@@ -611,7 +621,7 @@ export function checkCapVocabulary(input: CapVocabularyCheckInput): CapVocabular
       problems.push(`${def.name}: entry scope '${entry.scope}' but the cap is '${def.scope}'`)
       continue
     }
-    checkL10nComplete(def.name, entry, problems)
+    checkPhrasesComplete(def.name, entry, problems)
     if (entry.scope === 'system') {
       stats.systemCaps++
       if (!nonEmpty(entry.notOperatorFacing)) {

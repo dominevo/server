@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Ambient illuminance reading in lux. Drives Home Assistant `sensor`
  * entries with `device_class: illuminance`.
@@ -58,14 +56,14 @@ export const ambientLightSensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Light level', 'Luminosità ambiente'),
+    noun: 'Light level',
     order: 5010,
     state: [
       {
         kind: 'numeric',
         field: 'illuminance',
-        quantity: t('the light level', 'la luminosità'),
-        label: t('Illuminance', 'Illuminamento'),
+        quantity: 'the light level',
+        label: 'Illuminance',
         unit: 'lx',
         icon: 'sun',
       },

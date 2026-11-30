@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * button — device-scoped capability for HA `button.*` / `input_button.*`
  * fire-only actuators. A button entity has no readable state — pressing it
@@ -27,14 +25,14 @@ export const buttonCapability = {
       actions: [
         {
           id: 'button.press',
-          label: t('Press', 'Premi'),
-          phrase: t('Press {device}', 'Premi {device}'),
+          label: 'Press',
+          phrase: 'Press {device}',
           icon: 'circle-dot',
         },
       ],
     }),
   },
-  vocabulary: { noun: t('Button', 'Pulsante'), order: 1130 },
+  vocabulary: { noun: 'Button', order: 1130 },
 } as const satisfies CapabilityDefinition
 
 export type IButtonProvider = InferProvider<typeof buttonCapability>

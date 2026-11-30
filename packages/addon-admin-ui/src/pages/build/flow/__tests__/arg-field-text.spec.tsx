@@ -10,12 +10,12 @@ import { ArgField } from '../ArgField'
 
 const TEXT: LooseVocabOpenArg = {
   key: 'message',
-  label: { en: 'Message', it: 'Messaggio' },
+  label: { key: 'caps:test.Message', en: 'Message' },
   offer: { kind: 'text' },
 }
 const SECRET: LooseVocabOpenArg = {
   key: 'pin',
-  label: { en: 'PIN', it: 'PIN' },
+  label: { key: 'caps:test.PIN', en: 'PIN' },
   offer: { kind: 'text', secret: true },
 }
 const base = { locale: 'en' as const, variables: [] }

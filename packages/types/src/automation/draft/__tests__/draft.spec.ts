@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { compareDraft } from '../compare-draft.js'
 import {
   buildDraftPrompt,
@@ -12,6 +12,16 @@ import { DRAFT_KINDS, SLICE_MAX_LINES } from '../draft-types.js'
 import { validateDraft } from '../validate-draft.js'
 import { buildVocabularySlice } from '../vocabulary-slice.js'
 import { casesOf, caseEntity, edited, fewShotsOf, SITE } from './draft-fixtures.js'
+import { loadFrameworkCatalog } from '../../../i18n/framework-catalogs-node.js'
+import { clearFrameworkStore, installFrameworkCatalog } from '../../../i18n/framework-store.js'
+import { FRAMEWORK_CATALOG_NAMESPACES } from '../../../i18n/phrase.js'
+
+// The slice matches Italian words through the `caps` catalog, which the host installs.
+beforeAll(() => {
+  for (const ns of FRAMEWORK_CATALOG_NAMESPACES)
+    installFrameworkCatalog(ns, 'it', loadFrameworkCatalog(ns, 'it').texts)
+})
+afterAll(clearFrameworkStore)
 
 describe('buildVocabularySlice', () => {
   it('is deterministic and within the line budget', () => {
@@ -40,10 +50,10 @@ describe('buildVocabularySlice', () => {
 })
 
 describe('buildDraftJsonSchema', () => {
-  const slice = buildVocabularySlice(
-    SITE,
-    'Quando suona il campanello accendi la luce della veranda',
-  )
+  let slice: ReturnType<typeof buildVocabularySlice>
+  beforeAll(() => {
+    slice = buildVocabularySlice(SITE, 'Quando suona il campanello accendi la luce della veranda')
+  })
 
   it('is deterministic for a kind and a slice', () => {
     for (const kind of DRAFT_KINDS) {

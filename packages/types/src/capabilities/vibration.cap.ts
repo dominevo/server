@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Vibration / shake / impact sensor. Drives Home Assistant
  * `binary_sensor` entries with `device_class: vibration`. Push-driven.
@@ -47,15 +45,15 @@ export const vibrationCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Vibration', 'Vibrazione'),
+    noun: 'Vibration',
     order: 5220,
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: t('Vibration', 'Vibrazione'),
-        whenTrue: t('When {device} vibrates', 'Quando {device} vibra'),
-        whenFalse: t('When {device} is still again', 'Quando {device} torna fermo'),
+        label: 'Vibration',
+        whenTrue: 'When {device} vibrates',
+        whenFalse: 'When {device} is still again',
         icon: 'vibrate',
       },
     ],

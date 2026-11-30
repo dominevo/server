@@ -1,6 +1,6 @@
 /**
- * Projects the vocabulary a capability DECLARES (D1050) into the entry of the
- * cap vocabulary map (D920): actions off the methods they call, event wording
+ * Projects the vocabulary a capability DECLARES (D1050) — English only (D1112) —
+ * into the entry of the cap vocabulary map (D920): actions off the methods they call, event wording
  * off the events, the rest off the cap's `vocabulary` block. Pure — the
  * generator (`scripts/generate-cap-vocabulary.ts`) and its spec share it.
  */
@@ -10,17 +10,20 @@ import type {
   CapabilityMethodSchema,
 } from '../../packages/types/src/capabilities/capability-definition.ts'
 import type {
-  LooseCapVocabularyEntry,
-  LooseVocabAction,
-  VocabEventTrigger,
-} from '../../packages/types/src/device/cap-vocabulary/types.ts'
+  Declared,
+  DeclaredCapVocabularyEntry,
+  DeclaredVocabEventTrigger,
+} from '../../packages/types/src/device/cap-vocabulary/declaration.ts'
+import type { LooseVocabAction } from '../../packages/types/src/device/cap-vocabulary/types.ts'
+
+type DeclaredVocabAction = Declared<LooseVocabAction>
 
 /** One projected entry, with the picker order a device entry carries. */
 export interface ProjectedVocabularyEntry {
   readonly cap: string
   /** Device caps: the declared picker order. System caps: none (they sort last, by name). */
   readonly order: number | null
-  readonly entry: LooseCapVocabularyEntry
+  readonly entry: DeclaredCapVocabularyEntry
 }
 
 /** Why a cap's declarations cannot be projected. */
@@ -38,10 +41,10 @@ function eventsOf(
   return def.events === undefined ? [] : Object.entries(def.events)
 }
 
-function projectActions(def: CapabilityDefinition): readonly LooseVocabAction[] {
+function projectActions(def: CapabilityDefinition): readonly DeclaredVocabAction[] {
   return methodsOf(def).flatMap(([method, schema]) =>
     (schema.actions ?? []).map(
-      (a): LooseVocabAction => ({
+      (a): DeclaredVocabAction => ({
         id: a.id,
         method,
         label: a.label,
@@ -66,7 +69,7 @@ function projectExcuses(def: CapabilityDefinition): Readonly<Record<string, stri
   )
 }
 
-type EventEntry = VocabEventTrigger | { readonly notOperatorFacing: string }
+type EventEntry = DeclaredVocabEventTrigger | { readonly notOperatorFacing: string }
 
 function projectEvents(def: CapabilityDefinition): Readonly<Record<string, EventEntry>> {
   const out: Record<string, EventEntry> = {}
@@ -103,7 +106,7 @@ export function projectCapVocabulary(def: CapabilityDefinition): ProjectedVocabu
   const actions = projectActions(def)
   const excuses = projectExcuses(def)
   const events = projectEvents(def)
-  const entry: LooseCapVocabularyEntry = {
+  const entry: DeclaredCapVocabularyEntry = {
     scope: 'device',
     noun: decl.noun,
     ...(actions.length > 0 ? { actions } : {}),

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Timed siren: trigger the siren for a duration and know until when it sounds.
  *
@@ -143,20 +141,20 @@ export const sirenCapability = {
       actions: [
         {
           id: 'siren.trigger',
-          label: t('Sound the siren', 'Fai suonare la sirena'),
-          phrase: t('Sound {device}', 'Fai suonare {device}'),
+          label: 'Sound the siren',
+          phrase: 'Sound {device}',
           icon: 'siren',
           args: {},
         },
         {
           id: 'siren.triggerPlays',
-          label: t('Sound the siren N times', 'Fai suonare la sirena N volte'),
-          phrase: t('Sound {device} {plays} times', 'Fai suonare {device} {plays} volte'),
+          label: 'Sound the siren N times',
+          phrase: 'Sound {device} {plays} times',
           icon: 'siren',
           openArgs: [
             {
               key: 'plays',
-              label: t('Plays', 'Riproduzioni'),
+              label: 'Plays',
               offer: {
                 kind: 'dynamic',
                 from: 'method',
@@ -175,8 +173,8 @@ export const sirenCapability = {
       actions: [
         {
           id: 'siren.stop',
-          label: t('Silence the siren', 'Zittisci la sirena'),
-          phrase: t('Silence {device}', 'Zittisci {device}'),
+          label: 'Silence the siren',
+          phrase: 'Silence {device}',
           icon: 'siren',
           effect: { field: 'active', value: false },
           args: {},
@@ -212,15 +210,15 @@ export const sirenCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Siren', 'Sirena'),
+    noun: 'Siren',
     order: 1170,
     state: [
       {
         kind: 'boolean',
         field: 'active',
-        label: t('Siren sounding', 'Sirena in funzione'),
-        whenTrue: t('When {device} starts sounding', 'Quando {device} inizia a suonare'),
-        whenFalse: t('When {device} falls silent', 'Quando {device} smette di suonare'),
+        label: 'Siren sounding',
+        whenTrue: 'When {device} starts sounding',
+        whenFalse: 'When {device} falls silent',
         icon: 'siren',
       },
     ],

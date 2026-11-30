@@ -3,8 +3,6 @@ import { DeviceType } from '../device/device-type.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { BoundingBoxSchema, FrameInputSchema } from './schemas/detection-shared.js'
 import { FrameHandleSchema } from './schemas/streaming-shared.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 const MotionRegionSchema = z.object({
   bbox: BoundingBoxSchema,
   pixelCount: z.number(),
@@ -82,7 +80,7 @@ export const motionDetectionCapability = {
     },
   },
   vocabulary: {
-    noun: t('Motion analysis', 'Analisi del movimento'),
+    noun: 'Motion analysis',
     order: 3160,
   },
 } as const satisfies CapabilityDefinition

@@ -3,8 +3,6 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Generic device-consumables capability — the ONE place a device reports what
  * it uses up or fills: wear parts (vacuum filters/brushes, cartridges,
@@ -273,16 +271,13 @@ export const consumablesCapability = {
         actions: [
           {
             id: 'consumables.reset',
-            label: t('Mark as replaced', 'Segna come sostituito'),
-            phrase: t(
-              'Mark {key} as replaced on {device}',
-              'Segna {key} come sostituito su {device}',
-            ),
+            label: 'Mark as replaced',
+            phrase: 'Mark {key} as replaced on {device}',
             icon: 'refresh-cw',
             openArgs: [
               {
                 key: 'key',
-                label: t('Consumable', 'Materiale'),
+                label: 'Consumable',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -371,7 +366,7 @@ export const consumablesCapability = {
   },
   /** Clocks, not content: a re-read that changed no item costs no commit. */
   volatileStateFields: ['lastChangedAt', 'lastFetchedAt'],
-  vocabulary: { noun: t('Consumables', 'Materiali di consumo'), order: 2070 },
+  vocabulary: { noun: 'Consumables', order: 2070 },
 } as const satisfies CapabilityDefinition
 
 export type IConsumablesProvider = InferProvider<typeof consumablesCapability>

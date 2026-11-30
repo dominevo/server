@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Humidifier / dehumidifier cap. Models HA `humidifier.*` entities —
  * an on/off actuator with an optional target-humidity setpoint and an
@@ -66,16 +64,16 @@ export const humidifierCapability = {
         actions: [
           {
             id: 'humidifier.on',
-            label: t('Humidifier on', 'Umidificatore acceso'),
-            phrase: t('Turn on {device}', 'Accendi {device}'),
+            label: 'Humidifier on',
+            phrase: 'Turn on {device}',
             icon: 'power',
             effect: { field: 'on', value: true },
             args: { on: true },
           },
           {
             id: 'humidifier.off',
-            label: t('Humidifier off', 'Umidificatore spento'),
-            phrase: t('Turn off {device}', 'Spegni {device}'),
+            label: 'Humidifier off',
+            phrase: 'Turn off {device}',
             icon: 'power-off',
             effect: { field: 'on', value: false },
             args: { on: false },
@@ -96,17 +94,14 @@ export const humidifierCapability = {
         actions: [
           {
             id: 'humidifier.target',
-            label: t('Set humidity', 'Imposta l’umidità'),
-            phrase: t(
-              'Set {device} to {humidity} humidity',
-              'Imposta {device} al {humidity} di umidità',
-            ),
+            label: 'Set humidity',
+            phrase: 'Set {device} to {humidity} humidity',
             icon: 'droplets',
             effect: { field: 'targetHumidity', fromArg: 'humidity' },
             openArgs: [
               {
                 key: 'humidity',
-                label: t('Humidity', 'Umidità'),
+                label: 'Humidity',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -127,14 +122,14 @@ export const humidifierCapability = {
         actions: [
           {
             id: 'humidifier.mode',
-            label: t('Set mode', 'Imposta la modalità'),
-            phrase: t('Set {device} to {mode}', 'Imposta {device} su {mode}'),
+            label: 'Set mode',
+            phrase: 'Set {device} to {mode}',
             icon: 'list',
             effect: { field: 'mode', fromArg: 'mode' },
             openArgs: [
               {
                 key: 'mode',
-                label: t('Mode', 'Modalità'),
+                label: 'Mode',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -174,22 +169,22 @@ export const humidifierCapability = {
     },
   },
   vocabulary: {
-    noun: t('Humidifier', 'Umidificatore'),
+    noun: 'Humidifier',
     order: 1090,
     state: [
       {
         kind: 'boolean',
         field: 'on',
-        label: t('On', 'Acceso'),
-        whenTrue: t('When {device} turns on', 'Quando {device} si accende'),
-        whenFalse: t('When {device} turns off', 'Quando {device} si spegne'),
+        label: 'On',
+        whenTrue: 'When {device} turns on',
+        whenFalse: 'When {device} turns off',
         icon: 'power',
       },
       {
         kind: 'numeric',
         field: 'currentHumidity',
-        quantity: t('the humidity', 'l’umidità'),
-        label: t('Humidity', 'Umidità'),
+        quantity: 'the humidity',
+        label: 'Humidity',
         unit: '%',
         icon: 'droplets',
       },

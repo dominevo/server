@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * A monotonic total between resets (D944). Energy uses `power-meter.energy`
  * so dashboards keep one series; every other instantaneous reading lands here.
@@ -47,14 +45,14 @@ export const meterCapability = {
   },
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Meter', 'Contatore'),
+    noun: 'Meter',
     order: 5140,
     state: [
       {
         kind: 'numeric',
         field: 'value',
-        quantity: t('the total', 'il totale'),
-        label: t('Total', 'Totale'),
+        quantity: 'the total',
+        label: 'Total',
         icon: 'gauge',
       },
     ],

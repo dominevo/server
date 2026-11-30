@@ -13,7 +13,12 @@
  * answers `undefined` and the phrase reads as its English text.
  */
 import { useMemo, useSyncExternalStore } from 'react'
-import type { CatalogFile, CatalogLookup } from '@dominevo/types'
+import {
+  clearFrameworkStore,
+  installFrameworkCatalog,
+  type CatalogFile,
+  type CatalogLookup,
+} from '@dominevo/types'
 import { currentAddonLanguage, normalizeLanguage, subscribeAddonI18n } from './addon-i18n'
 
 const catalogs = new Map<string, Map<string, CatalogFile>>()
@@ -26,6 +31,8 @@ export function registerFrameworkCatalog(ns: string, lang: string, catalog: Cata
   const byNamespace = catalogs.get(language) ?? new Map<string, CatalogFile>()
   byNamespace.set(ns, catalog)
   catalogs.set(language, byNamespace)
+  // The vocabulary reads (`vocabTextFor`) go through the types store: one fill serves both.
+  installFrameworkCatalog(ns, language, catalog)
   version += 1
   for (const listener of listeners) listener()
 }
@@ -68,5 +75,6 @@ export function useCatalogLookup(): CatalogLookup {
 /** Spec hook: forget every registered catalog. */
 export function resetFrameworkCatalogsForTests(): void {
   catalogs.clear()
+  clearFrameworkStore()
   version += 1
 }

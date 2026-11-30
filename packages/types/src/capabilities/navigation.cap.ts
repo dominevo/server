@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * `navigation` — a device-scoped capability that natively expresses the FULL
  * navigation / action surface of a robot that DRIVES ITSELF and carries an
@@ -392,8 +390,8 @@ export const navigationCapability = {
       actions: [
         {
           id: 'navigation.stop',
-          label: t('Stop', 'Ferma'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -421,57 +419,57 @@ export const navigationCapability = {
         actions: [
           {
             id: 'navigation.runAction',
-            label: t('Run a routine', 'Esegui una routine'),
-            phrase: t('Have {device} {actionId}', 'Fai eseguire a {device}: {actionId}'),
+            label: 'Run a routine',
+            phrase: 'Have {device} {actionId}',
             icon: 'bot',
             openArgs: [
               {
                 key: 'actionId',
-                label: t('Routine', 'Routine'),
+                label: 'Routine',
                 offer: {
                   kind: 'enum',
                   values: [
-                    { value: 'goHome', label: t('go home', 'torna alla base') },
+                    { value: 'goHome', label: 'go home' },
                     {
                       value: 'locate',
-                      label: t('beep so you can find it', 'suona per farsi trovare'),
+                      label: 'beep so you can find it',
                     },
                     {
                       value: 'spotClean',
-                      label: t('clean this spot', 'pulisci questo punto'),
+                      label: 'clean this spot',
                     },
                     {
                       value: 'findPet',
-                      label: t('find the pet', 'cerca l’animale'),
+                      label: 'find the pet',
                     },
                     {
                       value: 'personFollow',
-                      label: t('follow a person', 'segui una persona'),
+                      label: 'follow a person',
                     },
-                    { value: 'stop', label: t('stop', 'fermati') },
+                    { value: 'stop', label: 'stop' },
                     {
                       value: 'startClean',
-                      label: t('start cleaning', 'inizia a pulire'),
+                      label: 'start cleaning',
                     },
                     {
                       value: 'pauseClean',
-                      label: t('pause cleaning', 'metti in pausa la pulizia'),
+                      label: 'pause cleaning',
                     },
                     {
                       value: 'dockWash',
-                      label: t('wash the mop at the dock', 'lava il mocio alla base'),
+                      label: 'wash the mop at the dock',
                     },
                     {
                       value: 'autoEmpty',
-                      label: t('empty the bin at the dock', 'svuota il contenitore alla base'),
+                      label: 'empty the bin at the dock',
                     },
                     {
                       value: 'flashOn',
-                      label: t('turn the flash on', 'accendi il flash'),
+                      label: 'turn the flash on',
                     },
                     {
                       value: 'flashOff',
-                      label: t('turn the flash off', 'spegni il flash'),
+                      label: 'turn the flash off',
                     },
                   ],
                 },
@@ -487,13 +485,13 @@ export const navigationCapability = {
       actions: [
         {
           id: 'navigation.playSound',
-          label: t('Play sound', 'Riproduci un suono'),
-          phrase: t('Play {soundId} on {device}', 'Riproduci {soundId} su {device}'),
+          label: 'Play sound',
+          phrase: 'Play {soundId} on {device}',
           icon: 'volume-2',
           openArgs: [
             {
               key: 'soundId',
-              label: t('Sound', 'Suono'),
+              label: 'Sound',
               offer: {
                 kind: 'dynamic',
                 from: 'method',
@@ -517,15 +515,15 @@ export const navigationCapability = {
       actions: [
         {
           id: 'navigation.lightOn',
-          label: t('Light on', 'Luce accesa'),
-          phrase: t('Turn on the light of {device}', 'Accendi la luce di {device}'),
+          label: 'Light on',
+          phrase: 'Turn on the light of {device}',
           icon: 'lightbulb',
           args: { on: true },
         },
         {
           id: 'navigation.lightOff',
-          label: t('Light off', 'Luce spenta'),
-          phrase: t('Turn off the light of {device}', 'Spegni la luce di {device}'),
+          label: 'Light off',
+          phrase: 'Turn off the light of {device}',
           icon: 'lightbulb-off',
           args: { on: false },
         },
@@ -553,11 +551,8 @@ export const navigationCapability = {
         actions: [
           {
             id: 'navigation.lightAuto',
-            label: t('Light automatic', 'Luce automatica'),
-            phrase: t(
-              'Set the light of {device} to automatic',
-              'Metti la luce di {device} in automatico',
-            ),
+            label: 'Light automatic',
+            phrase: 'Set the light of {device} to automatic',
             icon: 'lightbulb',
             args: { mode: 'auto' },
           },
@@ -576,16 +571,13 @@ export const navigationCapability = {
         actions: [
           {
             id: 'navigation.lightLevel',
-            label: t('Set light level', 'Imposta la luce'),
-            phrase: t(
-              'Set the light of {device} to {level}',
-              'Imposta la luce di {device} al {level}',
-            ),
+            label: 'Set light level',
+            phrase: 'Set the light of {device} to {level}',
             icon: 'sun-medium',
             openArgs: [
               {
                 key: 'level',
-                label: t('Level', 'Livello'),
+                label: 'Level',
                 offer: {
                   kind: 'number',
                   min: 40,
@@ -639,25 +631,25 @@ export const navigationCapability = {
    */
   history: { fields: { mode: { kind: 'enum' } } },
   vocabulary: {
-    noun: t('Robot movement', 'Movimento del robot'),
+    noun: 'Robot movement',
     order: 2080,
     state: [
       {
         kind: 'enum',
         field: 'mode',
-        label: t('Activity', 'Attività'),
+        label: 'Activity',
         values: [
-          { value: 'idle', label: t('Idle', 'Inattivo') },
-          { value: 'cleaning', label: t('Cleaning', 'In pulizia') },
-          { value: 'spot', label: t('Spot cleaning', 'Pulizia localizzata') },
-          { value: 'following', label: t('Following', 'In inseguimento') },
+          { value: 'idle', label: 'Idle' },
+          { value: 'cleaning', label: 'Cleaning' },
+          { value: 'spot', label: 'Spot cleaning' },
+          { value: 'following', label: 'Following' },
           {
             value: 'goto',
-            label: t('Moving to a point', 'In movimento verso un punto'),
+            label: 'Moving to a point',
           },
-          { value: 'returning', label: t('Returning', 'In rientro') },
-          { value: 'paused', label: t('Paused', 'In pausa') },
-          { value: 'unknown', label: t('Unknown', 'Sconosciuto') },
+          { value: 'returning', label: 'Returning' },
+          { value: 'paused', label: 'Paused' },
+          { value: 'unknown', label: 'Unknown' },
         ],
         icon: 'bot',
       },

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Automation-control cap. Models HA `automation.*` entities on
  * `DeviceType.Automation`. An automation is a trigger+condition+
@@ -47,8 +45,8 @@ export const automationControlCapability = {
         {
           id: 'haAutomation.enable',
           effect: { field: 'enabled', value: true },
-          label: t('Enable automation', 'Abilita l’automazione'),
-          phrase: t('Enable {device}', 'Abilita {device}'),
+          label: 'Enable automation',
+          phrase: 'Enable {device}',
           icon: 'toggle-right',
         },
       ],
@@ -61,8 +59,8 @@ export const automationControlCapability = {
         {
           id: 'haAutomation.disable',
           effect: { field: 'enabled', value: false },
-          label: t('Disable automation', 'Disabilita l’automazione'),
-          phrase: t('Disable {device}', 'Disabilita {device}'),
+          label: 'Disable automation',
+          phrase: 'Disable {device}',
           icon: 'toggle-left',
         },
       ],
@@ -83,8 +81,8 @@ export const automationControlCapability = {
         actions: [
           {
             id: 'haAutomation.trigger',
-            label: t('Trigger automation', 'Avvia l’automazione'),
-            phrase: t('Run {device} now', 'Esegui subito {device}'),
+            label: 'Trigger automation',
+            phrase: 'Run {device} now',
             icon: 'workflow',
           },
         ],
@@ -114,23 +112,23 @@ export const automationControlCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Automation', 'Automazione'),
+    noun: 'Automation',
     order: 2100,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Enabled', 'Abilitata'),
-        whenTrue: t('When {device} is enabled', 'Quando {device} viene abilitata'),
-        whenFalse: t('When {device} is disabled', 'Quando {device} viene disabilitata'),
+        label: 'Enabled',
+        whenTrue: 'When {device} is enabled',
+        whenFalse: 'When {device} is disabled',
         icon: 'toggle-right',
       },
       {
         kind: 'boolean',
         field: 'isRunning',
-        label: t('Running', 'In esecuzione'),
-        whenTrue: t('When {device} starts running', 'Quando {device} parte'),
-        whenFalse: t('When {device} finishes', 'Quando {device} termina'),
+        label: 'Running',
+        whenTrue: 'When {device} starts running',
+        whenFalse: 'When {device} finishes',
         icon: 'workflow',
       },
     ],

@@ -14,13 +14,13 @@ import { EventCategory } from '../enums/event-category.js'
 export const CAP_VOCABULARY: CapVocabularyMap = {
   'switch': {
     scope: 'device',
-    noun: { en: 'Switch', it: 'Interruttore' },
+    noun: { key: 'caps:switch.noun', en: 'Switch' },
     actions: [
       {
         id: 'switch.on',
         method: 'setState',
-        label: { en: 'Turn on', it: 'Accendi' },
-        phrase: { en: 'Turn on {device}', it: 'Accendi {device}' },
+        label: { key: 'caps:switch.actions.switch.on.label', en: 'Turn on' },
+        phrase: { key: 'caps:switch.actions.switch.on.phrase', en: 'Turn on {device}' },
         icon: 'power',
         args: { on: true },
         effect: { field: 'on', value: true },
@@ -29,8 +29,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'switch.off',
         method: 'setState',
-        label: { en: 'Turn off', it: 'Spegni' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:switch.actions.switch.off.label', en: 'Turn off' },
+        phrase: { key: 'caps:switch.actions.switch.off.phrase', en: 'Turn off {device}' },
         icon: 'power-off',
         args: { on: false },
         effect: { field: 'on', value: false },
@@ -39,8 +39,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'switch.toggle',
         method: 'toggle',
-        label: { en: 'Toggle', it: 'Commuta' },
-        phrase: { en: 'Toggle {device}', it: 'Commuta {device}' },
+        label: { key: 'caps:switch.actions.switch.toggle.label', en: 'Toggle' },
+        phrase: { key: 'caps:switch.actions.switch.toggle.phrase', en: 'Toggle {device}' },
         icon: 'toggle-right',
         sideEffects: [{ field: 'on', negate: true }],
         offeredWhen: { method: 'getOptions', field: 'supportsSetState' },
@@ -53,9 +53,9 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'on',
-        label: { en: 'On', it: 'Acceso' },
-        whenTrue: { en: 'When {device} turns on', it: 'Quando {device} si accende' },
-        whenFalse: { en: 'When {device} turns off', it: 'Quando {device} si spegne' },
+        label: { key: 'caps:switch.state.on.label', en: 'On' },
+        whenTrue: { key: 'caps:switch.state.on.whenTrue', en: 'When {device} turns on' },
+        whenFalse: { key: 'caps:switch.state.on.whenFalse', en: 'When {device} turns off' },
         icon: 'power',
       },
     ],
@@ -69,26 +69,38 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceType.Siren]: {
           actions: {
             'switch.on': {
-              label: { en: 'Sound', it: 'Fai suonare' },
-              phrase: { en: 'Sound {device}', it: 'Fai suonare {device}' },
+              label: {
+                key: 'caps:switch.overrides.byType.siren.actions.switch.on.label',
+                en: 'Sound',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byType.siren.actions.switch.on.phrase',
+                en: 'Sound {device}',
+              },
               icon: 'siren',
             },
             'switch.off': {
-              label: { en: 'Silence', it: 'Zittisci' },
-              phrase: { en: 'Silence {device}', it: 'Zittisci {device}' },
+              label: {
+                key: 'caps:switch.overrides.byType.siren.actions.switch.off.label',
+                en: 'Silence',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byType.siren.actions.switch.off.phrase',
+                en: 'Silence {device}',
+              },
               icon: 'volume-x',
             },
           },
           state: {
             on: {
-              label: { en: 'Sounding', it: 'In funzione' },
+              label: { key: 'caps:switch.overrides.byType.siren.state.on.label', en: 'Sounding' },
               whenTrue: {
+                key: 'caps:switch.overrides.byType.siren.state.on.whenTrue',
                 en: 'When {device} starts sounding',
-                it: 'Quando {device} inizia a suonare',
               },
               whenFalse: {
+                key: 'caps:switch.overrides.byType.siren.state.on.whenFalse',
                 en: 'When {device} falls silent',
-                it: 'Quando {device} smette di suonare',
               },
               icon: 'siren',
             },
@@ -103,26 +115,38 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.Siren]: {
           actions: {
             'switch.on': {
-              label: { en: 'Sound', it: 'Fai suonare' },
-              phrase: { en: 'Sound {device}', it: 'Fai suonare {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.siren.actions.switch.on.label',
+                en: 'Sound',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.siren.actions.switch.on.phrase',
+                en: 'Sound {device}',
+              },
               icon: 'siren',
             },
             'switch.off': {
-              label: { en: 'Silence', it: 'Zittisci' },
-              phrase: { en: 'Silence {device}', it: 'Zittisci {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.siren.actions.switch.off.label',
+                en: 'Silence',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.siren.actions.switch.off.phrase',
+                en: 'Silence {device}',
+              },
               icon: 'volume-x',
             },
           },
           state: {
             on: {
-              label: { en: 'Sounding', it: 'In funzione' },
+              label: { key: 'caps:switch.overrides.byRole.siren.state.on.label', en: 'Sounding' },
               whenTrue: {
+                key: 'caps:switch.overrides.byRole.siren.state.on.whenTrue',
                 en: 'When {device} starts sounding',
-                it: 'Quando {device} inizia a suonare',
               },
               whenFalse: {
+                key: 'caps:switch.overrides.byRole.siren.state.on.whenFalse',
                 en: 'When {device} falls silent',
-                it: 'Quando {device} smette di suonare',
               },
               icon: 'siren',
             },
@@ -143,13 +167,25 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.Chime]: {
           actions: {
             'switch.on': {
-              label: { en: 'Enable chime', it: 'Attiva il campanello' },
-              phrase: { en: 'Enable the chime {device}', it: 'Attiva il campanello {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.chime.actions.switch.on.label',
+                en: 'Enable chime',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.chime.actions.switch.on.phrase',
+                en: 'Enable the chime {device}',
+              },
               icon: 'bell',
             },
             'switch.off': {
-              label: { en: 'Mute chime', it: 'Silenzia il campanello' },
-              phrase: { en: 'Mute the chime {device}', it: 'Silenzia il campanello {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.chime.actions.switch.off.label',
+                en: 'Mute chime',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.chime.actions.switch.off.phrase',
+                en: 'Mute the chime {device}',
+              },
               icon: 'bell-off',
             },
           },
@@ -157,15 +193,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.PirSensor]: {
           actions: {
             'switch.on': {
-              label: { en: 'Arm PIR', it: 'Attiva il PIR' },
-              phrase: { en: 'Arm the PIR sensor {device}', it: 'Attiva il sensore PIR {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.pir-sensor.actions.switch.on.label',
+                en: 'Arm PIR',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.pir-sensor.actions.switch.on.phrase',
+                en: 'Arm the PIR sensor {device}',
+              },
               icon: 'radar',
             },
             'switch.off': {
-              label: { en: 'Disarm PIR', it: 'Disattiva il PIR' },
+              label: {
+                key: 'caps:switch.overrides.byRole.pir-sensor.actions.switch.off.label',
+                en: 'Disarm PIR',
+              },
               phrase: {
+                key: 'caps:switch.overrides.byRole.pir-sensor.actions.switch.off.phrase',
                 en: 'Disarm the PIR sensor {device}',
-                it: 'Disattiva il sensore PIR {device}',
               },
               icon: 'radar',
             },
@@ -174,18 +219,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.Nightvision]: {
           actions: {
             'switch.on': {
-              label: { en: 'Night vision on', it: 'Visione notturna attiva' },
+              label: {
+                key: 'caps:switch.overrides.byRole.nightvision.actions.switch.on.label',
+                en: 'Night vision on',
+              },
               phrase: {
+                key: 'caps:switch.overrides.byRole.nightvision.actions.switch.on.phrase',
                 en: 'Turn on night vision on {device}',
-                it: 'Attiva la visione notturna di {device}',
               },
               icon: 'moon',
             },
             'switch.off': {
-              label: { en: 'Night vision off', it: 'Visione notturna spenta' },
+              label: {
+                key: 'caps:switch.overrides.byRole.nightvision.actions.switch.off.label',
+                en: 'Night vision off',
+              },
               phrase: {
+                key: 'caps:switch.overrides.byRole.nightvision.actions.switch.off.phrase',
                 en: 'Turn off night vision on {device}',
-                it: 'Disattiva la visione notturna di {device}',
               },
               icon: 'sun',
             },
@@ -194,13 +245,25 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.PrivacyMask]: {
           actions: {
             'switch.on': {
-              label: { en: 'Privacy on', it: 'Privacy attiva' },
-              phrase: { en: 'Turn on privacy on {device}', it: 'Attiva la privacy su {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.privacy-mask.actions.switch.on.label',
+                en: 'Privacy on',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.privacy-mask.actions.switch.on.phrase',
+                en: 'Turn on privacy on {device}',
+              },
               icon: 'eye-off',
             },
             'switch.off': {
-              label: { en: 'Privacy off', it: 'Privacy disattiva' },
-              phrase: { en: 'Turn off privacy on {device}', it: 'Disattiva la privacy su {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.privacy-mask.actions.switch.off.label',
+                en: 'Privacy off',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.privacy-mask.actions.switch.off.phrase',
+                en: 'Turn off privacy on {device}',
+              },
               icon: 'eye',
             },
           },
@@ -208,18 +271,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.Autotrack]: {
           actions: {
             'switch.on': {
-              label: { en: 'Autotrack on', it: 'Inseguimento attivo' },
+              label: {
+                key: 'caps:switch.overrides.byRole.autotrack.actions.switch.on.label',
+                en: 'Autotrack on',
+              },
               phrase: {
+                key: 'caps:switch.overrides.byRole.autotrack.actions.switch.on.phrase',
                 en: 'Start autotracking on {device}',
-                it: 'Attiva l’inseguimento su {device}',
               },
               icon: 'crosshair',
             },
             'switch.off': {
-              label: { en: 'Autotrack off', it: 'Inseguimento spento' },
+              label: {
+                key: 'caps:switch.overrides.byRole.autotrack.actions.switch.off.label',
+                en: 'Autotrack off',
+              },
               phrase: {
+                key: 'caps:switch.overrides.byRole.autotrack.actions.switch.off.phrase',
                 en: 'Stop autotracking on {device}',
-                it: 'Disattiva l’inseguimento su {device}',
               },
               icon: 'crosshair',
             },
@@ -232,23 +301,38 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.PoePort]: {
           actions: {
             'switch.on': {
-              label: { en: 'Power on', it: 'Alimenta' },
-              phrase: { en: 'Power on {device}', it: 'Alimenta {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.poe-port.actions.switch.on.label',
+                en: 'Power on',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.poe-port.actions.switch.on.phrase',
+                en: 'Power on {device}',
+              },
               icon: 'plug-zap',
             },
             'switch.off': {
-              label: { en: 'Power off', it: 'Togli alimentazione' },
-              phrase: { en: 'Power off {device}', it: 'Togli alimentazione a {device}' },
+              label: {
+                key: 'caps:switch.overrides.byRole.poe-port.actions.switch.off.label',
+                en: 'Power off',
+              },
+              phrase: {
+                key: 'caps:switch.overrides.byRole.poe-port.actions.switch.off.phrase',
+                en: 'Power off {device}',
+              },
               icon: 'unplug',
             },
           },
           state: {
             on: {
-              label: { en: 'Powered', it: 'Alimentata' },
-              whenTrue: { en: 'When {device} is powered', it: 'Quando {device} viene alimentata' },
+              label: { key: 'caps:switch.overrides.byRole.poe-port.state.on.label', en: 'Powered' },
+              whenTrue: {
+                key: 'caps:switch.overrides.byRole.poe-port.state.on.whenTrue',
+                en: 'When {device} is powered',
+              },
               whenFalse: {
+                key: 'caps:switch.overrides.byRole.poe-port.state.on.whenFalse',
                 en: 'When {device} loses power',
-                it: 'Quando {device} perde l’alimentazione',
               },
               icon: 'plug-zap',
             },
@@ -259,15 +343,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'brightness': {
     scope: 'device',
-    noun: { en: 'Brightness', it: 'Luminosità' },
+    noun: { key: 'caps:brightness.noun', en: 'Brightness' },
     actions: [
       {
         id: 'brightness.full',
         method: 'setBrightness',
-        label: { en: 'Full brightness', it: 'Luminosità massima' },
+        label: { key: 'caps:brightness.actions.brightness.full.label', en: 'Full brightness' },
         phrase: {
+          key: 'caps:brightness.actions.brightness.full.phrase',
           en: 'Set {device} to full brightness',
-          it: 'Porta {device} alla massima luminosità',
         },
         icon: 'sun',
         args: { level: 100 },
@@ -276,8 +360,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'brightness.half',
         method: 'setBrightness',
-        label: { en: 'Half brightness', it: 'Luminosità a metà' },
-        phrase: { en: 'Dim {device} to half', it: 'Abbassa {device} a metà luminosità' },
+        label: { key: 'caps:brightness.actions.brightness.half.label', en: 'Half brightness' },
+        phrase: {
+          key: 'caps:brightness.actions.brightness.half.phrase',
+          en: 'Dim {device} to half',
+        },
         icon: 'sun-dim',
         args: { level: 50 },
         effect: { field: 'level', value: 50 },
@@ -285,8 +372,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'brightness.off',
         method: 'setBrightness',
-        label: { en: 'Brightness off', it: 'Luminosità a zero' },
-        phrase: { en: 'Dim {device} to zero', it: 'Abbassa {device} a zero' },
+        label: { key: 'caps:brightness.actions.brightness.off.label', en: 'Brightness off' },
+        phrase: { key: 'caps:brightness.actions.brightness.off.phrase', en: 'Dim {device} to zero' },
         icon: 'lightbulb-off',
         args: { level: 0 },
         effect: { field: 'level', value: 0 },
@@ -294,16 +381,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'brightness.set',
         method: 'setBrightness',
-        label: { en: 'Set brightness', it: 'Imposta la luminosità' },
+        label: { key: 'caps:brightness.actions.brightness.set.label', en: 'Set brightness' },
         phrase: {
+          key: 'caps:brightness.actions.brightness.set.phrase',
           en: 'Set the brightness of {device} to {level}',
-          it: 'Imposta la luminosità di {device} a {level}',
         },
         icon: 'sun-medium',
         openArgs: [
           {
             key: 'level',
-            label: { en: 'Percentage', it: 'Percentuale' },
+            label: {
+              key: 'caps:brightness.actions.brightness.set.openArgs.level.label',
+              en: 'Percentage',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -314,8 +404,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'level',
-        quantity: { en: 'the brightness', it: 'la luminosità' },
-        label: { en: 'Brightness', it: 'Luminosità' },
+        quantity: { key: 'caps:brightness.state.level.quantity', en: 'the brightness' },
+        label: { key: 'caps:brightness.state.level.label', en: 'Brightness' },
         unit: '%',
         icon: 'sun',
       },
@@ -326,45 +416,51 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'color': {
     scope: 'device',
-    noun: { en: 'Colour', it: 'Colore' },
+    noun: { key: 'caps:color.noun', en: 'Colour' },
     actions: [
       {
         id: 'color.warmWhite',
         method: 'setColor',
-        label: { en: 'Warm white', it: 'Bianco caldo' },
-        phrase: { en: 'Set {device} to warm white', it: 'Imposta {device} su bianco caldo' },
+        label: { key: 'caps:color.actions.color.warmWhite.label', en: 'Warm white' },
+        phrase: {
+          key: 'caps:color.actions.color.warmWhite.phrase',
+          en: 'Set {device} to warm white',
+        },
         icon: 'sun',
         args: { color: { mode: 'mired', colorTemperature: 370 } },
       },
       {
         id: 'color.coolWhite',
         method: 'setColor',
-        label: { en: 'Cool white', it: 'Bianco freddo' },
-        phrase: { en: 'Set {device} to cool white', it: 'Imposta {device} su bianco freddo' },
+        label: { key: 'caps:color.actions.color.coolWhite.label', en: 'Cool white' },
+        phrase: {
+          key: 'caps:color.actions.color.coolWhite.phrase',
+          en: 'Set {device} to cool white',
+        },
         icon: 'snowflake',
         args: { color: { mode: 'mired', colorTemperature: 200 } },
       },
       {
         id: 'color.red',
         method: 'setColor',
-        label: { en: 'Red', it: 'Rosso' },
-        phrase: { en: 'Turn {device} red', it: 'Colora {device} di rosso' },
+        label: { key: 'caps:color.actions.color.red.label', en: 'Red' },
+        phrase: { key: 'caps:color.actions.color.red.phrase', en: 'Turn {device} red' },
         icon: 'palette',
         args: { color: { mode: 'rgb', rgb: { r: 255, g: 0, b: 0 } } },
       },
       {
         id: 'color.green',
         method: 'setColor',
-        label: { en: 'Green', it: 'Verde' },
-        phrase: { en: 'Turn {device} green', it: 'Colora {device} di verde' },
+        label: { key: 'caps:color.actions.color.green.label', en: 'Green' },
+        phrase: { key: 'caps:color.actions.color.green.phrase', en: 'Turn {device} green' },
         icon: 'palette',
         args: { color: { mode: 'rgb', rgb: { r: 0, g: 255, b: 0 } } },
       },
       {
         id: 'color.blue',
         method: 'setColor',
-        label: { en: 'Blue', it: 'Blu' },
-        phrase: { en: 'Turn {device} blue', it: 'Colora {device} di blu' },
+        label: { key: 'caps:color.actions.color.blue.label', en: 'Blue' },
+        phrase: { key: 'caps:color.actions.color.blue.phrase', en: 'Turn {device} blue' },
         icon: 'palette',
         args: { color: { mode: 'rgb', rgb: { r: 0, g: 0, b: 255 } } },
       },
@@ -373,11 +469,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'mode',
-        label: { en: 'Colour mode', it: 'Modalità colore' },
+        label: { key: 'caps:color.state.mode.label', en: 'Colour mode' },
         values: [
-          { value: 'rgb', label: { en: 'RGB colour', it: 'Colore RGB' } },
-          { value: 'hsv', label: { en: 'HSV colour', it: 'Colore HSV' } },
-          { value: 'mired', label: { en: 'White temperature', it: 'Temperatura del bianco' } },
+          {
+            value: 'rgb',
+            label: { key: 'caps:color.state.mode.values.rgb.label', en: 'RGB colour' },
+          },
+          {
+            value: 'hsv',
+            label: { key: 'caps:color.state.mode.values.hsv.label', en: 'HSV colour' },
+          },
+          {
+            value: 'mired',
+            label: { key: 'caps:color.state.mode.values.mired.label', en: 'White temperature' },
+          },
         ],
         icon: 'palette',
       },
@@ -390,44 +495,47 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'cover': {
     scope: 'device',
-    noun: { en: 'Cover', it: 'Copertura' },
+    noun: { key: 'caps:cover.noun', en: 'Cover' },
     actions: [
       {
         id: 'cover.open',
         method: 'open',
-        label: { en: 'Open', it: 'Apri' },
-        phrase: { en: 'Open {device}', it: 'Apri {device}' },
+        label: { key: 'caps:cover.actions.cover.open.label', en: 'Open' },
+        phrase: { key: 'caps:cover.actions.cover.open.phrase', en: 'Open {device}' },
         icon: 'arrow-up-to-line',
         effect: { field: 'state', value: 'open' },
       },
       {
         id: 'cover.close',
         method: 'close',
-        label: { en: 'Close', it: 'Chiudi' },
-        phrase: { en: 'Close {device}', it: 'Chiudi {device}' },
+        label: { key: 'caps:cover.actions.cover.close.label', en: 'Close' },
+        phrase: { key: 'caps:cover.actions.cover.close.phrase', en: 'Close {device}' },
         icon: 'arrow-down-to-line',
         effect: { field: 'state', value: 'closed' },
       },
       {
         id: 'cover.stop',
         method: 'stop',
-        label: { en: 'Stop', it: 'Ferma' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:cover.actions.cover.stop.label', en: 'Stop' },
+        phrase: { key: 'caps:cover.actions.cover.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'cover.position',
         method: 'setPosition',
-        label: { en: 'Set position', it: 'Imposta la posizione' },
+        label: { key: 'caps:cover.actions.cover.position.label', en: 'Set position' },
         phrase: {
+          key: 'caps:cover.actions.cover.position.phrase',
           en: 'Move {device} to {position} open',
-          it: 'Porta {device} al {position} di apertura',
         },
         icon: 'blinds',
         openArgs: [
           {
             key: 'position',
-            label: { en: 'Position', it: 'Posizione' },
+            label: {
+              key: 'caps:cover.actions.cover.position.openArgs.position.label',
+              en: 'Position',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -436,13 +544,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'cover.tilt',
         method: 'setTiltPosition',
-        label: { en: 'Set tilt', it: 'Imposta l’inclinazione' },
-        phrase: { en: 'Tilt {device} to {tiltPosition}', it: 'Inclina {device} al {tiltPosition}' },
+        label: { key: 'caps:cover.actions.cover.tilt.label', en: 'Set tilt' },
+        phrase: {
+          key: 'caps:cover.actions.cover.tilt.phrase',
+          en: 'Tilt {device} to {tiltPosition}',
+        },
         icon: 'blinds',
         openArgs: [
           {
             key: 'tiltPosition',
-            label: { en: 'Tilt', it: 'Inclinazione' },
+            label: { key: 'caps:cover.actions.cover.tilt.openArgs.tiltPosition.label', en: 'Tilt' },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -453,32 +564,47 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'State', it: 'Stato' },
+        label: { key: 'caps:cover.state.state.label', en: 'State' },
         values: [
           {
             value: 'open',
-            label: { en: 'Open', it: 'Aperto' },
-            phrase: { en: 'When {device} is fully open', it: 'Quando {device} è tutto aperto' },
+            label: { key: 'caps:cover.state.state.values.open.label', en: 'Open' },
+            phrase: {
+              key: 'caps:cover.state.state.values.open.phrase',
+              en: 'When {device} is fully open',
+            },
           },
           {
             value: 'opening',
-            label: { en: 'Opening', it: 'In apertura' },
-            phrase: { en: 'When {device} starts opening', it: 'Quando {device} inizia ad aprirsi' },
+            label: { key: 'caps:cover.state.state.values.opening.label', en: 'Opening' },
+            phrase: {
+              key: 'caps:cover.state.state.values.opening.phrase',
+              en: 'When {device} starts opening',
+            },
           },
           {
             value: 'closing',
-            label: { en: 'Closing', it: 'In chiusura' },
-            phrase: { en: 'When {device} starts closing', it: 'Quando {device} inizia a chiudersi' },
+            label: { key: 'caps:cover.state.state.values.closing.label', en: 'Closing' },
+            phrase: {
+              key: 'caps:cover.state.state.values.closing.phrase',
+              en: 'When {device} starts closing',
+            },
           },
           {
             value: 'closed',
-            label: { en: 'Closed', it: 'Chiuso' },
-            phrase: { en: 'When {device} is fully closed', it: 'Quando {device} è tutto chiuso' },
+            label: { key: 'caps:cover.state.state.values.closed.label', en: 'Closed' },
+            phrase: {
+              key: 'caps:cover.state.state.values.closed.phrase',
+              en: 'When {device} is fully closed',
+            },
           },
           {
             value: 'stopped',
-            label: { en: 'Stopped', it: 'Fermo' },
-            phrase: { en: 'When {device} stops part-way', it: 'Quando {device} si ferma a metà' },
+            label: { key: 'caps:cover.state.state.values.stopped.label', en: 'Stopped' },
+            phrase: {
+              key: 'caps:cover.state.state.values.stopped.phrase',
+              en: 'When {device} stops part-way',
+            },
           },
         ],
         icon: 'blinds',
@@ -486,8 +612,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'position',
-        quantity: { en: 'the opening', it: 'l’apertura' },
-        label: { en: 'Position', it: 'Posizione' },
+        quantity: { key: 'caps:cover.state.position.quantity', en: 'the opening' },
+        label: { key: 'caps:cover.state.position.label', en: 'Position' },
         unit: '%',
         icon: 'blinds',
       },
@@ -497,11 +623,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.CoverGarage]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Open the garage door {device}', it: 'Apri il garage {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-garage.actions.cover.open.phrase',
+                en: 'Open the garage door {device}',
+              },
               icon: 'warehouse',
             },
             'cover.close': {
-              phrase: { en: 'Close the garage door {device}', it: 'Chiudi il garage {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-garage.actions.cover.close.phrase',
+                en: 'Close the garage door {device}',
+              },
               icon: 'warehouse',
             },
           },
@@ -509,11 +641,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.CoverGate]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Open the gate {device}', it: 'Apri il cancello {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-gate.actions.cover.open.phrase',
+                en: 'Open the gate {device}',
+              },
               icon: 'fence',
             },
             'cover.close': {
-              phrase: { en: 'Close the gate {device}', it: 'Chiudi il cancello {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-gate.actions.cover.close.phrase',
+                en: 'Close the gate {device}',
+              },
               icon: 'fence',
             },
           },
@@ -521,11 +659,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.CoverDoor]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Open the door {device}', it: 'Apri la porta {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-door.actions.cover.open.phrase',
+                en: 'Open the door {device}',
+              },
               icon: 'door-open',
             },
             'cover.close': {
-              phrase: { en: 'Close the door {device}', it: 'Chiudi la porta {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-door.actions.cover.close.phrase',
+                en: 'Close the door {device}',
+              },
               icon: 'door-closed',
             },
           },
@@ -533,11 +677,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.CoverWindow]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Open the window {device}', it: 'Apri la finestra {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-window.actions.cover.open.phrase',
+                en: 'Open the window {device}',
+              },
               icon: 'app-window',
             },
             'cover.close': {
-              phrase: { en: 'Close the window {device}', it: 'Chiudi la finestra {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-window.actions.cover.close.phrase',
+                en: 'Close the window {device}',
+              },
               icon: 'app-window',
             },
           },
@@ -545,20 +695,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.CoverShutter]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Raise the shutter {device}', it: 'Alza la tapparella {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-shutter.actions.cover.open.phrase',
+                en: 'Raise the shutter {device}',
+              },
             },
             'cover.close': {
-              phrase: { en: 'Lower the shutter {device}', it: 'Abbassa la tapparella {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-shutter.actions.cover.close.phrase',
+                en: 'Lower the shutter {device}',
+              },
             },
           },
         },
         [DeviceRole.CoverAwning]: {
           actions: {
             'cover.open': {
-              phrase: { en: 'Extend the awning {device}', it: 'Apri la tenda da sole {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-awning.actions.cover.open.phrase',
+                en: 'Extend the awning {device}',
+              },
             },
             'cover.close': {
-              phrase: { en: 'Retract the awning {device}', it: 'Chiudi la tenda da sole {device}' },
+              phrase: {
+                key: 'caps:cover.overrides.byRole.cover-awning.actions.cover.close.phrase',
+                en: 'Retract the awning {device}',
+              },
             },
           },
         },
@@ -567,41 +729,47 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'valve': {
     scope: 'device',
-    noun: { en: 'Valve', it: 'Valvola' },
+    noun: { key: 'caps:valve.noun', en: 'Valve' },
     actions: [
       {
         id: 'valve.open',
         method: 'open',
-        label: { en: 'Open valve', it: 'Apri la valvola' },
-        phrase: { en: 'Open {device}', it: 'Apri {device}' },
+        label: { key: 'caps:valve.actions.valve.open.label', en: 'Open valve' },
+        phrase: { key: 'caps:valve.actions.valve.open.phrase', en: 'Open {device}' },
         icon: 'droplets',
         effect: { field: 'state', value: 'open' },
       },
       {
         id: 'valve.close',
         method: 'close',
-        label: { en: 'Close valve', it: 'Chiudi la valvola' },
-        phrase: { en: 'Close {device}', it: 'Chiudi {device}' },
+        label: { key: 'caps:valve.actions.valve.close.label', en: 'Close valve' },
+        phrase: { key: 'caps:valve.actions.valve.close.phrase', en: 'Close {device}' },
         icon: 'droplet-off',
         effect: { field: 'state', value: 'closed' },
       },
       {
         id: 'valve.stop',
         method: 'stop',
-        label: { en: 'Stop valve', it: 'Ferma la valvola' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:valve.actions.valve.stop.label', en: 'Stop valve' },
+        phrase: { key: 'caps:valve.actions.valve.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'valve.position',
         method: 'setPosition',
-        label: { en: 'Set opening', it: 'Imposta l’apertura' },
-        phrase: { en: 'Open {device} to {position}', it: 'Apri {device} al {position}' },
+        label: { key: 'caps:valve.actions.valve.position.label', en: 'Set opening' },
+        phrase: {
+          key: 'caps:valve.actions.valve.position.phrase',
+          en: 'Open {device} to {position}',
+        },
         icon: 'droplets',
         openArgs: [
           {
             key: 'position',
-            label: { en: 'Opening', it: 'Apertura' },
+            label: {
+              key: 'caps:valve.actions.valve.position.openArgs.position.label',
+              en: 'Opening',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -612,32 +780,47 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'State', it: 'Stato' },
+        label: { key: 'caps:valve.state.state.label', en: 'State' },
         values: [
           {
             value: 'open',
-            label: { en: 'Open', it: 'Aperto' },
-            phrase: { en: 'When {device} is fully open', it: 'Quando {device} è tutto aperto' },
+            label: { key: 'caps:valve.state.state.values.open.label', en: 'Open' },
+            phrase: {
+              key: 'caps:valve.state.state.values.open.phrase',
+              en: 'When {device} is fully open',
+            },
           },
           {
             value: 'opening',
-            label: { en: 'Opening', it: 'In apertura' },
-            phrase: { en: 'When {device} starts opening', it: 'Quando {device} inizia ad aprirsi' },
+            label: { key: 'caps:valve.state.state.values.opening.label', en: 'Opening' },
+            phrase: {
+              key: 'caps:valve.state.state.values.opening.phrase',
+              en: 'When {device} starts opening',
+            },
           },
           {
             value: 'closing',
-            label: { en: 'Closing', it: 'In chiusura' },
-            phrase: { en: 'When {device} starts closing', it: 'Quando {device} inizia a chiudersi' },
+            label: { key: 'caps:valve.state.state.values.closing.label', en: 'Closing' },
+            phrase: {
+              key: 'caps:valve.state.state.values.closing.phrase',
+              en: 'When {device} starts closing',
+            },
           },
           {
             value: 'closed',
-            label: { en: 'Closed', it: 'Chiuso' },
-            phrase: { en: 'When {device} is fully closed', it: 'Quando {device} è tutto chiuso' },
+            label: { key: 'caps:valve.state.state.values.closed.label', en: 'Closed' },
+            phrase: {
+              key: 'caps:valve.state.state.values.closed.phrase',
+              en: 'When {device} is fully closed',
+            },
           },
           {
             value: 'stopped',
-            label: { en: 'Stopped', it: 'Fermo' },
-            phrase: { en: 'When {device} stops part-way', it: 'Quando {device} si ferma a metà' },
+            label: { key: 'caps:valve.state.state.values.stopped.label', en: 'Stopped' },
+            phrase: {
+              key: 'caps:valve.state.state.values.stopped.phrase',
+              en: 'When {device} stops part-way',
+            },
           },
         ],
         icon: 'droplets',
@@ -645,8 +828,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'position',
-        quantity: { en: 'the opening', it: 'l’apertura' },
-        label: { en: 'Opening', it: 'Apertura' },
+        quantity: { key: 'caps:valve.state.position.quantity', en: 'the opening' },
+        label: { key: 'caps:valve.state.position.label', en: 'Opening' },
         unit: '%',
         icon: 'droplets',
       },
@@ -654,31 +837,37 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'power-source': {
     scope: 'device',
-    noun: { en: 'Power source', it: 'Alimentazione' },
+    noun: { key: 'caps:power-source.noun', en: 'Power source' },
     actions: [
       {
         id: 'powerSource.on',
         method: 'powerOn',
-        label: { en: 'Power on', it: 'Dai corrente' },
-        phrase: { en: 'Power on {device}', it: 'Dai corrente a {device}' },
+        label: { key: 'caps:power-source.actions.powerSource.on.label', en: 'Power on' },
+        phrase: { key: 'caps:power-source.actions.powerSource.on.phrase', en: 'Power on {device}' },
         icon: 'power',
         offeredWhen: { method: 'getStatus', field: 'switchSettable' },
       },
       {
         id: 'powerSource.off',
         method: 'powerOff',
-        label: { en: 'Power off', it: 'Togli corrente' },
-        phrase: { en: 'Cut the power of {device}', it: 'Togli la corrente a {device}' },
+        label: { key: 'caps:power-source.actions.powerSource.off.label', en: 'Power off' },
+        phrase: {
+          key: 'caps:power-source.actions.powerSource.off.phrase',
+          en: 'Cut the power of {device}',
+        },
         icon: 'power-off',
         offeredWhen: { method: 'getStatus', field: 'switchSettable' },
       },
       {
         id: 'powerSource.forceRestart',
         method: 'forceRestart',
-        label: { en: 'Force restart', it: 'Riavvio forzato' },
+        label: {
+          key: 'caps:power-source.actions.powerSource.forceRestart.label',
+          en: 'Force restart',
+        },
         phrase: {
+          key: 'caps:power-source.actions.powerSource.forceRestart.phrase',
           en: 'Force restart {device} by cutting its power',
-          it: 'Riavvia {device} togliendo la corrente',
         },
         icon: 'refresh-cw',
       },
@@ -687,14 +876,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'switchOn',
-        label: { en: 'Power switch on', it: 'Presa accesa' },
+        label: { key: 'caps:power-source.state.switchOn.label', en: 'Power switch on' },
         whenTrue: {
+          key: 'caps:power-source.state.switchOn.whenTrue',
           en: 'When the power of {device} comes on',
-          it: 'Quando arriva la corrente a {device}',
         },
         whenFalse: {
+          key: 'caps:power-source.state.switchOn.whenFalse',
           en: 'When the power of {device} is cut',
-          it: 'Quando manca la corrente a {device}',
         },
         icon: 'power',
       },
@@ -702,18 +891,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'lock-control': {
     scope: 'device',
-    noun: { en: 'Lock', it: 'Serratura' },
+    noun: { key: 'caps:lock-control.noun', en: 'Lock' },
     actions: [
       {
         id: 'lock.lock',
         method: 'lock',
-        label: { en: 'Lock', it: 'Chiudi a chiave' },
-        phrase: { en: 'Lock {device}', it: 'Chiudi a chiave {device}' },
+        label: { key: 'caps:lock-control.actions.lock.lock.label', en: 'Lock' },
+        phrase: { key: 'caps:lock-control.actions.lock.lock.phrase', en: 'Lock {device}' },
         icon: 'lock',
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:lock-control.actions.lock.lock.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -728,13 +920,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'lock.unlock',
         method: 'unlock',
-        label: { en: 'Unlock', it: 'Apri la serratura' },
-        phrase: { en: 'Unlock {device}', it: 'Sblocca {device}' },
+        label: { key: 'caps:lock-control.actions.lock.unlock.label', en: 'Unlock' },
+        phrase: { key: 'caps:lock-control.actions.lock.unlock.phrase', en: 'Unlock {device}' },
         icon: 'lock-open',
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:lock-control.actions.lock.unlock.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -749,8 +944,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'lock.open',
         method: 'open',
-        label: { en: 'Open latch', it: 'Apri lo scrocco' },
-        phrase: { en: 'Release the latch of {device}', it: 'Fai scattare lo scrocco di {device}' },
+        label: { key: 'caps:lock-control.actions.lock.open.label', en: 'Open latch' },
+        phrase: {
+          key: 'caps:lock-control.actions.lock.open.phrase',
+          en: 'Release the latch of {device}',
+        },
         icon: 'door-open',
       },
     ],
@@ -758,42 +956,54 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'Lock state', it: 'Stato della serratura' },
+        label: { key: 'caps:lock-control.state.state.label', en: 'Lock state' },
         values: [
           {
             value: 'locked',
-            label: { en: 'Locked', it: 'Chiusa a chiave' },
-            phrase: { en: 'When {device} locks', it: 'Quando {device} si chiude a chiave' },
+            label: { key: 'caps:lock-control.state.state.values.locked.label', en: 'Locked' },
+            phrase: {
+              key: 'caps:lock-control.state.state.values.locked.phrase',
+              en: 'When {device} locks',
+            },
           },
           {
             value: 'unlocked',
-            label: { en: 'Unlocked', it: 'Sbloccata' },
-            phrase: { en: 'When {device} unlocks', it: 'Quando {device} si sblocca' },
+            label: { key: 'caps:lock-control.state.state.values.unlocked.label', en: 'Unlocked' },
+            phrase: {
+              key: 'caps:lock-control.state.state.values.unlocked.phrase',
+              en: 'When {device} unlocks',
+            },
           },
           {
             value: 'locking',
-            label: { en: 'Locking', it: 'In chiusura' },
-            phrase: { en: 'When {device} starts locking', it: 'Quando {device} inizia a chiudersi' },
+            label: { key: 'caps:lock-control.state.state.values.locking.label', en: 'Locking' },
+            phrase: {
+              key: 'caps:lock-control.state.state.values.locking.phrase',
+              en: 'When {device} starts locking',
+            },
           },
           {
             value: 'unlocking',
-            label: { en: 'Unlocking', it: 'In apertura' },
+            label: { key: 'caps:lock-control.state.state.values.unlocking.label', en: 'Unlocking' },
             phrase: {
+              key: 'caps:lock-control.state.state.values.unlocking.phrase',
               en: 'When {device} starts unlocking',
-              it: 'Quando {device} inizia a sbloccarsi',
             },
           },
           {
             value: 'jammed',
-            label: { en: 'Jammed', it: 'Inceppata' },
-            phrase: { en: 'When {device} jams', it: 'Quando {device} si inceppa' },
+            label: { key: 'caps:lock-control.state.state.values.jammed.label', en: 'Jammed' },
+            phrase: {
+              key: 'caps:lock-control.state.state.values.jammed.phrase',
+              en: 'When {device} jams',
+            },
           },
           {
             value: 'door-open',
-            label: { en: 'Door open', it: 'Porta aperta' },
+            label: { key: 'caps:lock-control.state.state.values.door-open.label', en: 'Door open' },
             phrase: {
+              key: 'caps:lock-control.state.state.values.door-open.phrase',
               en: 'When the door of {device} opens',
-              it: 'Quando la porta di {device} si apre',
             },
           },
         ],
@@ -803,13 +1013,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'climate-control': {
     scope: 'device',
-    noun: { en: 'Climate', it: 'Clima' },
+    noun: { key: 'caps:climate-control.noun', en: 'Climate' },
     actions: [
       {
         id: 'climate.off',
         method: 'setMode',
-        label: { en: 'Climate off', it: 'Clima spento' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:climate-control.actions.climate.off.label', en: 'Climate off' },
+        phrase: { key: 'caps:climate-control.actions.climate.off.phrase', en: 'Turn off {device}' },
         icon: 'power-off',
         args: { mode: 'off' },
         effect: { field: 'mode', value: 'off' },
@@ -817,8 +1027,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.heat',
         method: 'setMode',
-        label: { en: 'Heat', it: 'Riscalda' },
-        phrase: { en: 'Set {device} to heat', it: 'Metti {device} in riscaldamento' },
+        label: { key: 'caps:climate-control.actions.climate.heat.label', en: 'Heat' },
+        phrase: {
+          key: 'caps:climate-control.actions.climate.heat.phrase',
+          en: 'Set {device} to heat',
+        },
         icon: 'flame',
         args: { mode: 'heat' },
         effect: { field: 'mode', value: 'heat' },
@@ -826,8 +1039,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.cool',
         method: 'setMode',
-        label: { en: 'Cool', it: 'Raffresca' },
-        phrase: { en: 'Set {device} to cool', it: 'Metti {device} in raffrescamento' },
+        label: { key: 'caps:climate-control.actions.climate.cool.label', en: 'Cool' },
+        phrase: {
+          key: 'caps:climate-control.actions.climate.cool.phrase',
+          en: 'Set {device} to cool',
+        },
         icon: 'snowflake',
         args: { mode: 'cool' },
         effect: { field: 'mode', value: 'cool' },
@@ -835,8 +1051,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.auto',
         method: 'setMode',
-        label: { en: 'Climate auto', it: 'Clima automatico' },
-        phrase: { en: 'Set {device} to automatic', it: 'Metti {device} in automatico' },
+        label: { key: 'caps:climate-control.actions.climate.auto.label', en: 'Climate auto' },
+        phrase: {
+          key: 'caps:climate-control.actions.climate.auto.phrase',
+          en: 'Set {device} to automatic',
+        },
         icon: 'thermometer',
         args: { mode: 'auto' },
         effect: { field: 'mode', value: 'auto' },
@@ -844,23 +1063,71 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.mode',
         method: 'setMode',
-        label: { en: 'Set mode', it: 'Imposta la modalità' },
-        phrase: { en: 'Set {device} to {mode}', it: 'Imposta {device} su {mode}' },
+        label: { key: 'caps:climate-control.actions.climate.mode.label', en: 'Set mode' },
+        phrase: {
+          key: 'caps:climate-control.actions.climate.mode.phrase',
+          en: 'Set {device} to {mode}',
+        },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Mode', it: 'Modalità' },
+            label: {
+              key: 'caps:climate-control.actions.climate.mode.openArgs.mode.label',
+              en: 'Mode',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Spento' } },
-                { value: 'heat', label: { en: 'Heat', it: 'Riscaldamento' } },
-                { value: 'cool', label: { en: 'Cool', it: 'Raffrescamento' } },
-                { value: 'auto', label: { en: 'Automatic', it: 'Automatico' } },
-                { value: 'heat_cool', label: { en: 'Heat and cool', it: 'Caldo e freddo' } },
-                { value: 'fan_only', label: { en: 'Fan only', it: 'Solo ventilazione' } },
-                { value: 'dry', label: { en: 'Dry', it: 'Deumidificazione' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'heat',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.heat.label',
+                    en: 'Heat',
+                  },
+                },
+                {
+                  value: 'cool',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.cool.label',
+                    en: 'Cool',
+                  },
+                },
+                {
+                  value: 'auto',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.auto.label',
+                    en: 'Automatic',
+                  },
+                },
+                {
+                  value: 'heat_cool',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.heat_cool.label',
+                    en: 'Heat and cool',
+                  },
+                },
+                {
+                  value: 'fan_only',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.fan_only.label',
+                    en: 'Fan only',
+                  },
+                },
+                {
+                  value: 'dry',
+                  label: {
+                    key: 'caps:climate-control.actions.climate.mode.openArgs.mode.offer.values.dry.label',
+                    en: 'Dry',
+                  },
+                },
               ],
             },
           },
@@ -870,13 +1137,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.target',
         method: 'setTarget',
-        label: { en: 'Set temperature', it: 'Imposta la temperatura' },
-        phrase: { en: 'Set {device} to {target}', it: 'Imposta {device} a {target}' },
+        label: { key: 'caps:climate-control.actions.climate.target.label', en: 'Set temperature' },
+        phrase: {
+          key: 'caps:climate-control.actions.climate.target.phrase',
+          en: 'Set {device} to {target}',
+        },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'target',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:climate-control.actions.climate.target.openArgs.target.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -885,21 +1158,30 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.targetRange',
         method: 'setTargetRange',
-        label: { en: 'Set temperature range', it: 'Imposta l’intervallo di temperatura' },
+        label: {
+          key: 'caps:climate-control.actions.climate.targetRange.label',
+          en: 'Set temperature range',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.targetRange.phrase',
           en: 'Keep {device} between {targetLow} and {targetHigh}',
-          it: 'Mantieni {device} tra {targetLow} e {targetHigh}',
         },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'targetLow',
-            label: { en: 'Lowest', it: 'Minima' },
+            label: {
+              key: 'caps:climate-control.actions.climate.targetRange.openArgs.targetLow.label',
+              en: 'Lowest',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
           {
             key: 'targetHigh',
-            label: { en: 'Highest', it: 'Massima' },
+            label: {
+              key: 'caps:climate-control.actions.climate.targetRange.openArgs.targetHigh.label',
+              en: 'Highest',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -909,16 +1191,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.targetHumidity',
         method: 'setTargetHumidity',
-        label: { en: 'Set humidity', it: 'Imposta l’umidità' },
+        label: {
+          key: 'caps:climate-control.actions.climate.targetHumidity.label',
+          en: 'Set humidity',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.targetHumidity.phrase',
           en: 'Set the humidity target of {device} to {targetHumidity}',
-          it: 'Imposta l’umidità obiettivo di {device} al {targetHumidity}',
         },
         icon: 'droplets',
         openArgs: [
           {
             key: 'targetHumidity',
-            label: { en: 'Humidity', it: 'Umidità' },
+            label: {
+              key: 'caps:climate-control.actions.climate.targetHumidity.openArgs.targetHumidity.label',
+              en: 'Humidity',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -927,16 +1215,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.fanMode',
         method: 'setFanMode',
-        label: { en: 'Set fan mode', it: 'Imposta la ventilazione' },
+        label: { key: 'caps:climate-control.actions.climate.fanMode.label', en: 'Set fan mode' },
         phrase: {
+          key: 'caps:climate-control.actions.climate.fanMode.phrase',
           en: 'Set the fan of {device} to {fanMode}',
-          it: 'Imposta la ventilazione di {device} su {fanMode}',
         },
         icon: 'fan',
         openArgs: [
           {
             key: 'fanMode',
-            label: { en: 'Fan mode', it: 'Ventilazione' },
+            label: {
+              key: 'caps:climate-control.actions.climate.fanMode.openArgs.fanMode.label',
+              en: 'Fan mode',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availableFanModes' },
           },
         ],
@@ -945,16 +1236,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.preset',
         method: 'setPreset',
-        label: { en: 'Set preset', it: 'Imposta il preset' },
+        label: { key: 'caps:climate-control.actions.climate.preset.label', en: 'Set preset' },
         phrase: {
+          key: 'caps:climate-control.actions.climate.preset.phrase',
           en: 'Set {device} to preset {preset}',
-          it: 'Imposta {device} sul preset {preset}',
         },
         icon: 'list',
         openArgs: [
           {
             key: 'preset',
-            label: { en: 'Preset', it: 'Preset' },
+            label: {
+              key: 'caps:climate-control.actions.climate.preset.openArgs.preset.label',
+              en: 'Preset',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availablePresets' },
           },
         ],
@@ -963,10 +1257,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.swingVerticalOn',
         method: 'setSwingVertical',
-        label: { en: 'Vertical swing on', it: 'Oscillazione verticale attiva' },
+        label: {
+          key: 'caps:climate-control.actions.climate.swingVerticalOn.label',
+          en: 'Vertical swing on',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.swingVerticalOn.phrase',
           en: 'Start the vertical swing of {device}',
-          it: 'Attiva l’oscillazione verticale di {device}',
         },
         icon: 'move-vertical',
         args: { on: true },
@@ -975,10 +1272,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.swingVerticalOff',
         method: 'setSwingVertical',
-        label: { en: 'Vertical swing off', it: 'Oscillazione verticale spenta' },
+        label: {
+          key: 'caps:climate-control.actions.climate.swingVerticalOff.label',
+          en: 'Vertical swing off',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.swingVerticalOff.phrase',
           en: 'Stop the vertical swing of {device}',
-          it: 'Ferma l’oscillazione verticale di {device}',
         },
         icon: 'move-vertical',
         args: { on: false },
@@ -987,10 +1287,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.swingHorizontalOn',
         method: 'setSwingHorizontal',
-        label: { en: 'Horizontal swing on', it: 'Oscillazione orizzontale attiva' },
+        label: {
+          key: 'caps:climate-control.actions.climate.swingHorizontalOn.label',
+          en: 'Horizontal swing on',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.swingHorizontalOn.phrase',
           en: 'Start the horizontal swing of {device}',
-          it: 'Attiva l’oscillazione orizzontale di {device}',
         },
         icon: 'move-horizontal',
         args: { on: true },
@@ -999,10 +1302,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'climate.swingHorizontalOff',
         method: 'setSwingHorizontal',
-        label: { en: 'Horizontal swing off', it: 'Oscillazione orizzontale spenta' },
+        label: {
+          key: 'caps:climate-control.actions.climate.swingHorizontalOff.label',
+          en: 'Horizontal swing off',
+        },
         phrase: {
+          key: 'caps:climate-control.actions.climate.swingHorizontalOff.phrase',
           en: 'Stop the horizontal swing of {device}',
-          it: 'Ferma l’oscillazione orizzontale di {device}',
         },
         icon: 'move-horizontal',
         args: { on: false },
@@ -1013,57 +1319,75 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'mode',
-        label: { en: 'Mode', it: 'Modalità' },
+        label: { key: 'caps:climate-control.state.mode.label', en: 'Mode' },
         values: [
           {
             value: 'off',
-            label: { en: 'Off', it: 'Spento' },
-            phrase: { en: 'When {device} turns off', it: 'Quando {device} si spegne' },
+            label: { key: 'caps:climate-control.state.mode.values.off.label', en: 'Off' },
+            phrase: {
+              key: 'caps:climate-control.state.mode.values.off.phrase',
+              en: 'When {device} turns off',
+            },
           },
           {
             value: 'heat',
-            label: { en: 'Heat', it: 'Riscaldamento' },
+            label: { key: 'caps:climate-control.state.mode.values.heat.label', en: 'Heat' },
             phrase: {
+              key: 'caps:climate-control.state.mode.values.heat.phrase',
               en: 'When {device} starts heating',
-              it: 'Quando {device} passa al riscaldamento',
             },
           },
           {
             value: 'cool',
-            label: { en: 'Cool', it: 'Raffrescamento' },
+            label: { key: 'caps:climate-control.state.mode.values.cool.label', en: 'Cool' },
             phrase: {
+              key: 'caps:climate-control.state.mode.values.cool.phrase',
               en: 'When {device} starts cooling',
-              it: 'Quando {device} passa al raffrescamento',
             },
           },
-          { value: 'auto', label: { en: 'Automatic', it: 'Automatico' } },
-          { value: 'heat_cool', label: { en: 'Heat and cool', it: 'Caldo e freddo' } },
-          { value: 'fan_only', label: { en: 'Fan only', it: 'Solo ventilazione' } },
-          { value: 'dry', label: { en: 'Dry', it: 'Deumidificazione' } },
+          {
+            value: 'auto',
+            label: { key: 'caps:climate-control.state.mode.values.auto.label', en: 'Automatic' },
+          },
+          {
+            value: 'heat_cool',
+            label: {
+              key: 'caps:climate-control.state.mode.values.heat_cool.label',
+              en: 'Heat and cool',
+            },
+          },
+          {
+            value: 'fan_only',
+            label: { key: 'caps:climate-control.state.mode.values.fan_only.label', en: 'Fan only' },
+          },
+          {
+            value: 'dry',
+            label: { key: 'caps:climate-control.state.mode.values.dry.label', en: 'Dry' },
+          },
         ],
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'currentTemp',
-        quantity: { en: 'the temperature', it: 'la temperatura' },
-        label: { en: 'Temperature', it: 'Temperatura' },
+        quantity: { key: 'caps:climate-control.state.currentTemp.quantity', en: 'the temperature' },
+        label: { key: 'caps:climate-control.state.currentTemp.label', en: 'Temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'currentHumidity',
-        quantity: { en: 'the humidity', it: 'l’umidità' },
-        label: { en: 'Humidity', it: 'Umidità' },
+        quantity: { key: 'caps:climate-control.state.currentHumidity.quantity', en: 'the humidity' },
+        label: { key: 'caps:climate-control.state.currentHumidity.label', en: 'Humidity' },
         unit: '%',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'target',
-        quantity: { en: 'the set temperature', it: 'la temperatura impostata' },
-        label: { en: 'Set temperature', it: 'Temperatura impostata' },
+        quantity: { key: 'caps:climate-control.state.target.quantity', en: 'the set temperature' },
+        label: { key: 'caps:climate-control.state.target.label', en: 'Set temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
@@ -1071,13 +1395,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'fan-control': {
     scope: 'device',
-    noun: { en: 'Fan', it: 'Ventilatore' },
+    noun: { key: 'caps:fan-control.noun', en: 'Fan' },
     actions: [
       {
         id: 'fan.off',
         method: 'setPercentage',
-        label: { en: 'Fan off', it: 'Ventilatore spento' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:fan-control.actions.fan.off.label', en: 'Fan off' },
+        phrase: { key: 'caps:fan-control.actions.fan.off.phrase', en: 'Stop {device}' },
         icon: 'power-off',
         args: { speed: 0 },
         effect: { field: 'speed', value: 0 },
@@ -1085,8 +1409,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.full',
         method: 'setPercentage',
-        label: { en: 'Fan full', it: 'Ventilatore al massimo' },
-        phrase: { en: 'Run {device} at full speed', it: 'Porta {device} alla massima velocità' },
+        label: { key: 'caps:fan-control.actions.fan.full.label', en: 'Fan full' },
+        phrase: {
+          key: 'caps:fan-control.actions.fan.full.phrase',
+          en: 'Run {device} at full speed',
+        },
         icon: 'fan',
         args: { speed: 100 },
         effect: { field: 'speed', value: 100 },
@@ -1095,16 +1422,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.speed',
         method: 'setPercentage',
-        label: { en: 'Set speed', it: 'Imposta la velocità' },
+        label: { key: 'caps:fan-control.actions.fan.speed.label', en: 'Set speed' },
         phrase: {
+          key: 'caps:fan-control.actions.fan.speed.phrase',
           en: 'Set the speed of {device} to {speed}',
-          it: 'Imposta la velocità di {device} al {speed}',
         },
         icon: 'fan',
         openArgs: [
           {
             key: 'speed',
-            label: { en: 'Speed', it: 'Velocità' },
+            label: { key: 'caps:fan-control.actions.fan.speed.openArgs.speed.label', en: 'Speed' },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -1114,16 +1441,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.preset',
         method: 'setPreset',
-        label: { en: 'Set preset', it: 'Imposta il preset' },
+        label: { key: 'caps:fan-control.actions.fan.preset.label', en: 'Set preset' },
         phrase: {
+          key: 'caps:fan-control.actions.fan.preset.phrase',
           en: 'Set {device} to preset {preset}',
-          it: 'Imposta {device} sul preset {preset}',
         },
         icon: 'list',
         openArgs: [
           {
             key: 'preset',
-            label: { en: 'Preset', it: 'Preset' },
+            label: {
+              key: 'caps:fan-control.actions.fan.preset.openArgs.preset.label',
+              en: 'Preset',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availablePresets' },
           },
         ],
@@ -1132,8 +1462,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.forward',
         method: 'setDirection',
-        label: { en: 'Spin forward', it: 'Rotazione avanti' },
-        phrase: { en: 'Spin {device} forward', it: 'Fai girare {device} in avanti' },
+        label: { key: 'caps:fan-control.actions.fan.forward.label', en: 'Spin forward' },
+        phrase: { key: 'caps:fan-control.actions.fan.forward.phrase', en: 'Spin {device} forward' },
         icon: 'refresh-cw',
         args: { direction: 'forward' },
         effect: { field: 'direction', value: 'forward' },
@@ -1141,8 +1471,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.reverse',
         method: 'setDirection',
-        label: { en: 'Spin in reverse', it: 'Rotazione inversa' },
-        phrase: { en: 'Spin {device} in reverse', it: 'Fai girare {device} al contrario' },
+        label: { key: 'caps:fan-control.actions.fan.reverse.label', en: 'Spin in reverse' },
+        phrase: {
+          key: 'caps:fan-control.actions.fan.reverse.phrase',
+          en: 'Spin {device} in reverse',
+        },
         icon: 'rotate-ccw',
         args: { direction: 'reverse' },
         effect: { field: 'direction', value: 'reverse' },
@@ -1150,8 +1483,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.oscillateOn',
         method: 'setOscillating',
-        label: { en: 'Oscillate', it: 'Oscillazione attiva' },
-        phrase: { en: 'Make {device} oscillate', it: 'Fai oscillare {device}' },
+        label: { key: 'caps:fan-control.actions.fan.oscillateOn.label', en: 'Oscillate' },
+        phrase: {
+          key: 'caps:fan-control.actions.fan.oscillateOn.phrase',
+          en: 'Make {device} oscillate',
+        },
         icon: 'move-horizontal',
         args: { oscillating: true },
         effect: { field: 'oscillating', value: true },
@@ -1159,8 +1495,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.oscillateOff',
         method: 'setOscillating',
-        label: { en: 'Stop oscillating', it: 'Oscillazione spenta' },
-        phrase: { en: 'Stop {device} oscillating', it: 'Ferma l’oscillazione di {device}' },
+        label: { key: 'caps:fan-control.actions.fan.oscillateOff.label', en: 'Stop oscillating' },
+        phrase: {
+          key: 'caps:fan-control.actions.fan.oscillateOff.phrase',
+          en: 'Stop {device} oscillating',
+        },
         icon: 'move-horizontal',
         args: { oscillating: false },
         effect: { field: 'oscillating', value: false },
@@ -1168,10 +1507,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.horizontalOscillateOn',
         method: 'setOscillationAxis',
-        label: { en: 'Horizontal oscillation on', it: 'Oscillazione orizzontale attiva' },
+        label: {
+          key: 'caps:fan-control.actions.fan.horizontalOscillateOn.label',
+          en: 'Horizontal oscillation on',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.horizontalOscillateOn.phrase',
           en: 'Start the horizontal oscillation of {device}',
-          it: 'Attiva l’oscillazione orizzontale di {device}',
         },
         icon: 'move-horizontal',
         args: { axis: 'horizontal', oscillating: true },
@@ -1179,10 +1521,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.horizontalOscillateOff',
         method: 'setOscillationAxis',
-        label: { en: 'Horizontal oscillation off', it: 'Oscillazione orizzontale spenta' },
+        label: {
+          key: 'caps:fan-control.actions.fan.horizontalOscillateOff.label',
+          en: 'Horizontal oscillation off',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.horizontalOscillateOff.phrase',
           en: 'Stop the horizontal oscillation of {device}',
-          it: 'Ferma l’oscillazione orizzontale di {device}',
         },
         icon: 'move-horizontal',
         args: { axis: 'horizontal', oscillating: false },
@@ -1190,10 +1535,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.verticalOscillateOn',
         method: 'setOscillationAxis',
-        label: { en: 'Vertical oscillation on', it: 'Oscillazione verticale attiva' },
+        label: {
+          key: 'caps:fan-control.actions.fan.verticalOscillateOn.label',
+          en: 'Vertical oscillation on',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.verticalOscillateOn.phrase',
           en: 'Start the vertical oscillation of {device}',
-          it: 'Attiva l’oscillazione verticale di {device}',
         },
         icon: 'move-vertical',
         args: { axis: 'vertical', oscillating: true },
@@ -1201,10 +1549,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.verticalOscillateOff',
         method: 'setOscillationAxis',
-        label: { en: 'Vertical oscillation off', it: 'Oscillazione verticale spenta' },
+        label: {
+          key: 'caps:fan-control.actions.fan.verticalOscillateOff.label',
+          en: 'Vertical oscillation off',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.verticalOscillateOff.phrase',
           en: 'Stop the vertical oscillation of {device}',
-          it: 'Ferma l’oscillazione verticale di {device}',
         },
         icon: 'move-vertical',
         args: { axis: 'vertical', oscillating: false },
@@ -1212,17 +1563,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.horizontalAngle',
         method: 'setOscillationAxis',
-        label: { en: 'Horizontal fixed angle', it: 'Angolo fisso orizzontale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.horizontalAngle.label',
+          en: 'Horizontal fixed angle',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.horizontalAngle.phrase',
           en: 'Point the horizontal angle of {device} at {angle} degrees',
-          it: 'Porta l’angolo orizzontale di {device} a {angle} gradi',
         },
         icon: 'move-horizontal',
         args: { axis: 'horizontal' },
         openArgs: [
           {
             key: 'angle',
-            label: { en: 'Fixed angle (degrees)', it: 'Angolo fisso (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.horizontalAngle.openArgs.angle.label',
+              en: 'Fixed angle (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1230,17 +1587,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.horizontalSweepFrom',
         method: 'setOscillationAxis',
-        label: { en: 'Horizontal sweep start', it: 'Inizio oscillazione orizzontale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.horizontalSweepFrom.label',
+          en: 'Horizontal sweep start',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.horizontalSweepFrom.phrase',
           en: 'Start the horizontal sweep of {device} at {sweepFrom} degrees',
-          it: 'Inizia l’oscillazione orizzontale di {device} a {sweepFrom} gradi',
         },
         icon: 'move-horizontal',
         args: { axis: 'horizontal' },
         openArgs: [
           {
             key: 'sweepFrom',
-            label: { en: 'Sweep start (degrees)', it: 'Inizio oscillazione (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.horizontalSweepFrom.openArgs.sweepFrom.label',
+              en: 'Sweep start (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1248,17 +1611,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.horizontalSweepTo',
         method: 'setOscillationAxis',
-        label: { en: 'Horizontal sweep end', it: 'Fine oscillazione orizzontale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.horizontalSweepTo.label',
+          en: 'Horizontal sweep end',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.horizontalSweepTo.phrase',
           en: 'End the horizontal sweep of {device} at {sweepTo} degrees',
-          it: 'Termina l’oscillazione orizzontale di {device} a {sweepTo} gradi',
         },
         icon: 'move-horizontal',
         args: { axis: 'horizontal' },
         openArgs: [
           {
             key: 'sweepTo',
-            label: { en: 'Sweep end (degrees)', it: 'Fine oscillazione (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.horizontalSweepTo.openArgs.sweepTo.label',
+              en: 'Sweep end (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1266,17 +1635,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.verticalAngle',
         method: 'setOscillationAxis',
-        label: { en: 'Vertical fixed angle', it: 'Angolo fisso verticale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.verticalAngle.label',
+          en: 'Vertical fixed angle',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.verticalAngle.phrase',
           en: 'Point the vertical angle of {device} at {angle} degrees',
-          it: 'Porta l’angolo verticale di {device} a {angle} gradi',
         },
         icon: 'move-vertical',
         args: { axis: 'vertical' },
         openArgs: [
           {
             key: 'angle',
-            label: { en: 'Fixed angle (degrees)', it: 'Angolo fisso (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.verticalAngle.openArgs.angle.label',
+              en: 'Fixed angle (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1284,17 +1659,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.verticalSweepFrom',
         method: 'setOscillationAxis',
-        label: { en: 'Vertical sweep start', it: 'Inizio oscillazione verticale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.verticalSweepFrom.label',
+          en: 'Vertical sweep start',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.verticalSweepFrom.phrase',
           en: 'Start the vertical sweep of {device} at {sweepFrom} degrees',
-          it: 'Inizia l’oscillazione verticale di {device} a {sweepFrom} gradi',
         },
         icon: 'move-vertical',
         args: { axis: 'vertical' },
         openArgs: [
           {
             key: 'sweepFrom',
-            label: { en: 'Sweep start (degrees)', it: 'Inizio oscillazione (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.verticalSweepFrom.openArgs.sweepFrom.label',
+              en: 'Sweep start (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1302,17 +1683,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'fan.verticalSweepTo',
         method: 'setOscillationAxis',
-        label: { en: 'Vertical sweep end', it: 'Fine oscillazione verticale' },
+        label: {
+          key: 'caps:fan-control.actions.fan.verticalSweepTo.label',
+          en: 'Vertical sweep end',
+        },
         phrase: {
+          key: 'caps:fan-control.actions.fan.verticalSweepTo.phrase',
           en: 'End the vertical sweep of {device} at {sweepTo} degrees',
-          it: 'Termina l’oscillazione verticale di {device} a {sweepTo} gradi',
         },
         icon: 'move-vertical',
         args: { axis: 'vertical' },
         openArgs: [
           {
             key: 'sweepTo',
-            label: { en: 'Sweep end (degrees)', it: 'Fine oscillazione (gradi)' },
+            label: {
+              key: 'caps:fan-control.actions.fan.verticalSweepTo.openArgs.sweepTo.label',
+              en: 'Sweep end (degrees)',
+            },
             offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
           },
         ],
@@ -1322,22 +1709,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'speed',
-        quantity: { en: 'the speed', it: 'la velocità' },
-        label: { en: 'Speed', it: 'Velocità' },
+        quantity: { key: 'caps:fan-control.state.speed.quantity', en: 'the speed' },
+        label: { key: 'caps:fan-control.state.speed.label', en: 'Speed' },
         unit: '%',
         icon: 'fan',
       },
       {
         kind: 'boolean',
         field: 'oscillating',
-        label: { en: 'Oscillating', it: 'Oscillazione' },
+        label: { key: 'caps:fan-control.state.oscillating.label', en: 'Oscillating' },
         whenTrue: {
+          key: 'caps:fan-control.state.oscillating.whenTrue',
           en: 'When {device} starts oscillating',
-          it: 'Quando {device} inizia a oscillare',
         },
         whenFalse: {
+          key: 'caps:fan-control.state.oscillating.whenFalse',
           en: 'When {device} stops oscillating',
-          it: 'Quando {device} smette di oscillare',
         },
         icon: 'move-horizontal',
       },
@@ -1345,13 +1732,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'humidifier': {
     scope: 'device',
-    noun: { en: 'Humidifier', it: 'Umidificatore' },
+    noun: { key: 'caps:humidifier.noun', en: 'Humidifier' },
     actions: [
       {
         id: 'humidifier.on',
         method: 'setOn',
-        label: { en: 'Humidifier on', it: 'Umidificatore acceso' },
-        phrase: { en: 'Turn on {device}', it: 'Accendi {device}' },
+        label: { key: 'caps:humidifier.actions.humidifier.on.label', en: 'Humidifier on' },
+        phrase: { key: 'caps:humidifier.actions.humidifier.on.phrase', en: 'Turn on {device}' },
         icon: 'power',
         args: { on: true },
         effect: { field: 'on', value: true },
@@ -1359,8 +1746,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'humidifier.off',
         method: 'setOn',
-        label: { en: 'Humidifier off', it: 'Umidificatore spento' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:humidifier.actions.humidifier.off.label', en: 'Humidifier off' },
+        phrase: { key: 'caps:humidifier.actions.humidifier.off.phrase', en: 'Turn off {device}' },
         icon: 'power-off',
         args: { on: false },
         effect: { field: 'on', value: false },
@@ -1368,16 +1755,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'humidifier.target',
         method: 'setTargetHumidity',
-        label: { en: 'Set humidity', it: 'Imposta l’umidità' },
+        label: { key: 'caps:humidifier.actions.humidifier.target.label', en: 'Set humidity' },
         phrase: {
+          key: 'caps:humidifier.actions.humidifier.target.phrase',
           en: 'Set {device} to {humidity} humidity',
-          it: 'Imposta {device} al {humidity} di umidità',
         },
         icon: 'droplets',
         openArgs: [
           {
             key: 'humidity',
-            label: { en: 'Humidity', it: 'Umidità' },
+            label: {
+              key: 'caps:humidifier.actions.humidifier.target.openArgs.humidity.label',
+              en: 'Humidity',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -1386,13 +1776,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'humidifier.mode',
         method: 'setMode',
-        label: { en: 'Set mode', it: 'Imposta la modalità' },
-        phrase: { en: 'Set {device} to {mode}', it: 'Imposta {device} su {mode}' },
+        label: { key: 'caps:humidifier.actions.humidifier.mode.label', en: 'Set mode' },
+        phrase: {
+          key: 'caps:humidifier.actions.humidifier.mode.phrase',
+          en: 'Set {device} to {mode}',
+        },
         icon: 'list',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Mode', it: 'Modalità' },
+            label: {
+              key: 'caps:humidifier.actions.humidifier.mode.openArgs.mode.label',
+              en: 'Mode',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availableModes' },
           },
         ],
@@ -1403,16 +1799,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'on',
-        label: { en: 'On', it: 'Acceso' },
-        whenTrue: { en: 'When {device} turns on', it: 'Quando {device} si accende' },
-        whenFalse: { en: 'When {device} turns off', it: 'Quando {device} si spegne' },
+        label: { key: 'caps:humidifier.state.on.label', en: 'On' },
+        whenTrue: { key: 'caps:humidifier.state.on.whenTrue', en: 'When {device} turns on' },
+        whenFalse: { key: 'caps:humidifier.state.on.whenFalse', en: 'When {device} turns off' },
         icon: 'power',
       },
       {
         kind: 'numeric',
         field: 'currentHumidity',
-        quantity: { en: 'the humidity', it: 'l’umidità' },
-        label: { en: 'Humidity', it: 'Umidità' },
+        quantity: { key: 'caps:humidifier.state.currentHumidity.quantity', en: 'the humidity' },
+        label: { key: 'caps:humidifier.state.currentHumidity.label', en: 'Humidity' },
         unit: '%',
         icon: 'droplets',
       },
@@ -1420,13 +1816,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'water-heater': {
     scope: 'device',
-    noun: { en: 'Water heater', it: 'Scaldacqua' },
+    noun: { key: 'caps:water-heater.noun', en: 'Water heater' },
     actions: [
       {
         id: 'waterHeater.off',
         method: 'setOperationMode',
-        label: { en: 'Water heater off', it: 'Scaldacqua spento' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:water-heater.actions.waterHeater.off.label', en: 'Water heater off' },
+        phrase: { key: 'caps:water-heater.actions.waterHeater.off.phrase', en: 'Turn off {device}' },
         icon: 'power-off',
         args: { mode: 'off' },
         effect: { field: 'operationMode', value: 'off' },
@@ -1434,13 +1830,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'waterHeater.mode',
         method: 'setOperationMode',
-        label: { en: 'Set mode', it: 'Imposta la modalità' },
-        phrase: { en: 'Set {device} to {mode}', it: 'Imposta {device} su {mode}' },
+        label: { key: 'caps:water-heater.actions.waterHeater.mode.label', en: 'Set mode' },
+        phrase: {
+          key: 'caps:water-heater.actions.waterHeater.mode.phrase',
+          en: 'Set {device} to {mode}',
+        },
         icon: 'list',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Mode', it: 'Modalità' },
+            label: {
+              key: 'caps:water-heater.actions.waterHeater.mode.openArgs.mode.label',
+              en: 'Mode',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availableModes' },
           },
         ],
@@ -1449,8 +1851,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'waterHeater.awayOn',
         method: 'setAway',
-        label: { en: 'Water heater away on', it: 'Scaldacqua in modalità assenza' },
-        phrase: { en: 'Put {device} in away mode', it: 'Metti {device} in modalità assenza' },
+        label: {
+          key: 'caps:water-heater.actions.waterHeater.awayOn.label',
+          en: 'Water heater away on',
+        },
+        phrase: {
+          key: 'caps:water-heater.actions.waterHeater.awayOn.phrase',
+          en: 'Put {device} in away mode',
+        },
         icon: 'plane',
         args: { on: true },
         effect: { field: 'away', value: true },
@@ -1458,10 +1866,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'waterHeater.awayOff',
         method: 'setAway',
-        label: { en: 'Water heater away off', it: 'Scaldacqua fuori dalla modalità assenza' },
+        label: {
+          key: 'caps:water-heater.actions.waterHeater.awayOff.label',
+          en: 'Water heater away off',
+        },
         phrase: {
+          key: 'caps:water-heater.actions.waterHeater.awayOff.phrase',
           en: 'Take {device} out of away mode',
-          it: 'Togli {device} dalla modalità assenza',
         },
         icon: 'house',
         args: { on: false },
@@ -1470,16 +1881,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'waterHeater.target',
         method: 'setTargetTemp',
-        label: { en: 'Set temperature', it: 'Imposta la temperatura' },
+        label: { key: 'caps:water-heater.actions.waterHeater.target.label', en: 'Set temperature' },
         phrase: {
+          key: 'caps:water-heater.actions.waterHeater.target.phrase',
           en: 'Heat the water of {device} to {temp}',
-          it: 'Scalda l’acqua di {device} a {temp}',
         },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:water-heater.actions.waterHeater.target.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 1, unit: '°C' },
           },
         ],
@@ -1490,29 +1904,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'currentTemp',
-        quantity: { en: 'the water temperature', it: 'la temperatura dell’acqua' },
-        label: { en: 'Water temperature', it: 'Temperatura dell’acqua' },
+        quantity: {
+          key: 'caps:water-heater.state.currentTemp.quantity',
+          en: 'the water temperature',
+        },
+        label: { key: 'caps:water-heater.state.currentTemp.label', en: 'Water temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'boolean',
         field: 'away',
-        label: { en: 'Away mode', it: 'Modalità assenza' },
+        label: { key: 'caps:water-heater.state.away.label', en: 'Away mode' },
         whenTrue: {
+          key: 'caps:water-heater.state.away.whenTrue',
           en: 'When {device} goes into away mode',
-          it: 'Quando {device} entra in modalità assenza',
         },
         whenFalse: {
+          key: 'caps:water-heater.state.away.whenFalse',
           en: 'When {device} leaves away mode',
-          it: 'Quando {device} esce dalla modalità assenza',
         },
         icon: 'plane',
       },
       {
         kind: 'value',
         field: 'operationMode',
-        label: { en: 'Mode', it: 'Modalità' },
+        label: { key: 'caps:water-heater.state.operationMode.label', en: 'Mode' },
         offer: { kind: 'dynamic', from: 'status', field: 'availableModes' },
         icon: 'list',
       },
@@ -1520,13 +1937,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'heating-valve': {
     scope: 'device',
-    noun: { en: 'Radiator valve', it: 'Valvola termostatica' },
+    noun: { key: 'caps:heating-valve.noun', en: 'Radiator valve' },
     state: [
       {
         kind: 'numeric',
         field: 'position',
-        quantity: { en: 'the valve opening', it: 'l’apertura della valvola' },
-        label: { en: 'Valve opening', it: 'Apertura della valvola' },
+        quantity: { key: 'caps:heating-valve.state.position.quantity', en: 'the valve opening' },
+        label: { key: 'caps:heating-valve.state.position.label', en: 'Valve opening' },
         unit: '%',
         icon: 'heater',
       },
@@ -1534,25 +1951,31 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'alarm-panel': {
     scope: 'device',
-    noun: { en: 'Alarm panel', it: 'Centrale d’allarme' },
+    noun: { key: 'caps:alarm-panel.noun', en: 'Alarm panel' },
     actions: [
       {
         id: 'alarm.trigger',
         method: 'trigger',
-        label: { en: 'Trigger alarm', it: 'Fai scattare l’allarme' },
-        phrase: { en: 'Trigger the alarm on {device}', it: 'Fai scattare l’allarme su {device}' },
+        label: { key: 'caps:alarm-panel.actions.alarm.trigger.label', en: 'Trigger alarm' },
+        phrase: {
+          key: 'caps:alarm-panel.actions.alarm.trigger.phrase',
+          en: 'Trigger the alarm on {device}',
+        },
         icon: 'siren',
       },
       {
         id: 'alarm.disarm',
         method: 'disarm',
-        label: { en: 'Disarm', it: 'Disinserisci' },
-        phrase: { en: 'Disarm {device}', it: 'Disinserisci {device}' },
+        label: { key: 'caps:alarm-panel.actions.alarm.disarm.label', en: 'Disarm' },
+        phrase: { key: 'caps:alarm-panel.actions.alarm.disarm.phrase', en: 'Disarm {device}' },
         icon: 'shield-off',
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.disarm.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1567,14 +1990,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'alarm.arm.home',
         method: 'arm',
-        label: { en: 'Arm home', it: 'Inserisci in casa' },
-        phrase: { en: 'Arm {device} for home', it: 'Inserisci {device} in modalità casa' },
+        label: { key: 'caps:alarm-panel.actions.alarm.arm.home.label', en: 'Arm home' },
+        phrase: {
+          key: 'caps:alarm-panel.actions.alarm.arm.home.phrase',
+          en: 'Arm {device} for home',
+        },
         icon: 'house',
         args: { mode: 'home' },
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.arm.home.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1589,14 +2018,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'alarm.arm.away',
         method: 'arm',
-        label: { en: 'Arm away', it: 'Inserisci fuori casa' },
-        phrase: { en: 'Arm {device} for away', it: 'Inserisci {device} in modalità fuori casa' },
+        label: { key: 'caps:alarm-panel.actions.alarm.arm.away.label', en: 'Arm away' },
+        phrase: {
+          key: 'caps:alarm-panel.actions.alarm.arm.away.phrase',
+          en: 'Arm {device} for away',
+        },
         icon: 'shield-check',
         args: { mode: 'away' },
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.arm.away.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1611,14 +2046,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'alarm.arm.night',
         method: 'arm',
-        label: { en: 'Arm night', it: 'Inserisci notte' },
-        phrase: { en: 'Arm {device} for the night', it: 'Inserisci {device} in modalità notte' },
+        label: { key: 'caps:alarm-panel.actions.alarm.arm.night.label', en: 'Arm night' },
+        phrase: {
+          key: 'caps:alarm-panel.actions.alarm.arm.night.phrase',
+          en: 'Arm {device} for the night',
+        },
         icon: 'moon',
         args: { mode: 'night' },
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.arm.night.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1633,14 +2074,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'alarm.arm.vacation',
         method: 'arm',
-        label: { en: 'Arm vacation', it: 'Inserisci vacanza' },
-        phrase: { en: 'Arm {device} for vacation', it: 'Inserisci {device} in modalità vacanza' },
+        label: { key: 'caps:alarm-panel.actions.alarm.arm.vacation.label', en: 'Arm vacation' },
+        phrase: {
+          key: 'caps:alarm-panel.actions.alarm.arm.vacation.phrase',
+          en: 'Arm {device} for vacation',
+        },
         icon: 'plane',
         args: { mode: 'vacation' },
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.arm.vacation.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1655,17 +2102,23 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'alarm.arm.custom_bypass',
         method: 'arm',
-        label: { en: 'Arm custom bypass', it: 'Inserisci con esclusioni' },
+        label: {
+          key: 'caps:alarm-panel.actions.alarm.arm.custom_bypass.label',
+          en: 'Arm custom bypass',
+        },
         phrase: {
+          key: 'caps:alarm-panel.actions.alarm.arm.custom_bypass.phrase',
           en: 'Arm {device} with its custom bypass',
-          it: 'Inserisci {device} con le zone escluse',
         },
         icon: 'shield-half',
         args: { mode: 'custom_bypass' },
         openArgs: [
           {
             key: 'code',
-            label: { en: 'PIN code', it: 'Codice PIN' },
+            label: {
+              key: 'caps:alarm-panel.actions.alarm.arm.custom_bypass.openArgs.code.label',
+              en: 'PIN code',
+            },
             offer: { kind: 'text', secret: true },
             optional: true,
           },
@@ -1686,49 +2139,76 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'Alarm state', it: 'Stato dell’allarme' },
+        label: { key: 'caps:alarm-panel.state.state.label', en: 'Alarm state' },
         values: [
           {
             value: 'disarmed',
-            label: { en: 'Disarmed', it: 'Disinserito' },
-            phrase: { en: 'When {device} is disarmed', it: 'Quando {device} viene disinserito' },
+            label: { key: 'caps:alarm-panel.state.state.values.disarmed.label', en: 'Disarmed' },
+            phrase: {
+              key: 'caps:alarm-panel.state.state.values.disarmed.phrase',
+              en: 'When {device} is disarmed',
+            },
           },
           {
             value: 'armed_home',
-            label: { en: 'Armed home', it: 'Inserito in casa' },
+            label: { key: 'caps:alarm-panel.state.state.values.armed_home.label', en: 'Armed home' },
             phrase: {
+              key: 'caps:alarm-panel.state.state.values.armed_home.phrase',
               en: 'When {device} is armed for home',
-              it: 'Quando {device} viene inserito in modalità casa',
             },
           },
           {
             value: 'armed_away',
-            label: { en: 'Armed away', it: 'Inserito fuori casa' },
+            label: { key: 'caps:alarm-panel.state.state.values.armed_away.label', en: 'Armed away' },
             phrase: {
+              key: 'caps:alarm-panel.state.state.values.armed_away.phrase',
               en: 'When {device} is armed for away',
-              it: 'Quando {device} viene inserito in modalità fuori casa',
             },
           },
           {
             value: 'armed_night',
-            label: { en: 'Armed night', it: 'Inserito notte' },
+            label: {
+              key: 'caps:alarm-panel.state.state.values.armed_night.label',
+              en: 'Armed night',
+            },
             phrase: {
+              key: 'caps:alarm-panel.state.state.values.armed_night.phrase',
               en: 'When {device} is armed for the night',
-              it: 'Quando {device} viene inserito in modalità notte',
             },
           },
-          { value: 'armed_vacation', label: { en: 'Armed vacation', it: 'Inserito vacanza' } },
+          {
+            value: 'armed_vacation',
+            label: {
+              key: 'caps:alarm-panel.state.state.values.armed_vacation.label',
+              en: 'Armed vacation',
+            },
+          },
           {
             value: 'armed_custom_bypass',
-            label: { en: 'Armed with bypass', it: 'Inserito con esclusioni' },
+            label: {
+              key: 'caps:alarm-panel.state.state.values.armed_custom_bypass.label',
+              en: 'Armed with bypass',
+            },
           },
-          { value: 'arming', label: { en: 'Arming', it: 'In inserimento' } },
-          { value: 'disarming', label: { en: 'Disarming', it: 'In disinserimento' } },
-          { value: 'pending', label: { en: 'Entry delay', it: 'Ritardo d’ingresso' } },
+          {
+            value: 'arming',
+            label: { key: 'caps:alarm-panel.state.state.values.arming.label', en: 'Arming' },
+          },
+          {
+            value: 'disarming',
+            label: { key: 'caps:alarm-panel.state.state.values.disarming.label', en: 'Disarming' },
+          },
+          {
+            value: 'pending',
+            label: { key: 'caps:alarm-panel.state.state.values.pending.label', en: 'Entry delay' },
+          },
           {
             value: 'triggered',
-            label: { en: 'Triggered', it: 'In allarme' },
-            phrase: { en: 'When {device} goes off', it: 'Quando {device} scatta' },
+            label: { key: 'caps:alarm-panel.state.state.values.triggered.label', en: 'Triggered' },
+            phrase: {
+              key: 'caps:alarm-panel.state.state.values.triggered.phrase',
+              en: 'When {device} goes off',
+            },
           },
         ],
         icon: 'shield',
@@ -1737,20 +2217,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'button': {
     scope: 'device',
-    noun: { en: 'Button', it: 'Pulsante' },
+    noun: { key: 'caps:button.noun', en: 'Button' },
     actions: [
       {
         id: 'button.press',
         method: 'press',
-        label: { en: 'Press', it: 'Premi' },
-        phrase: { en: 'Press {device}', it: 'Premi {device}' },
+        label: { key: 'caps:button.actions.button.press.label', en: 'Press' },
+        phrase: { key: 'caps:button.actions.button.press.phrase', en: 'Press {device}' },
         icon: 'circle-dot',
       },
     ],
   },
   'ir-transmitter': {
     scope: 'device',
-    noun: { en: 'IR / RF transmitter', it: 'Trasmettitore IR / RF' },
+    noun: { key: 'caps:ir-transmitter.noun', en: 'IR / RF transmitter' },
     notOperatorFacing: {
       send: 'a raw pulse train is not something an operator composes in an automation; the remote that owns the command table sends it',
       learn: 'an interactive capture the operator starts from the source dialog and answers by pressing a physical remote; no automation can supply the signal',
@@ -1758,21 +2238,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'control': {
     scope: 'device',
-    noun: { en: 'Control', it: 'Controllo' },
+    noun: { key: 'caps:control.noun', en: 'Control' },
     actions: [
       {
         id: 'select.next',
         method: 'next',
-        label: { en: 'Next option', it: 'Opzione successiva' },
+        label: { key: 'caps:control.actions.select.next.label', en: 'Next option' },
         phrase: {
+          key: 'caps:control.actions.select.next.phrase',
           en: 'Select the next option on {device}',
-          it: 'Seleziona l’opzione successiva su {device}',
         },
         icon: 'skip-forward',
         openArgs: [
           {
             key: 'cycle',
-            label: { en: 'Wrap to the first option', it: 'Ricomincia dalla prima opzione' },
+            label: {
+              key: 'caps:control.actions.select.next.openArgs.cycle.label',
+              en: 'Wrap to the first option',
+            },
             offer: { kind: 'boolean' },
           },
         ],
@@ -1780,16 +2263,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'select.previous',
         method: 'previous',
-        label: { en: 'Previous option', it: 'Opzione precedente' },
+        label: { key: 'caps:control.actions.select.previous.label', en: 'Previous option' },
         phrase: {
+          key: 'caps:control.actions.select.previous.phrase',
           en: 'Select the previous option on {device}',
-          it: 'Seleziona l’opzione precedente su {device}',
         },
         icon: 'skip-back',
         openArgs: [
           {
             key: 'cycle',
-            label: { en: 'Wrap to the last option', it: 'Ricomincia dall’ultima opzione' },
+            label: {
+              key: 'caps:control.actions.select.previous.openArgs.cycle.label',
+              en: 'Wrap to the last option',
+            },
             offer: { kind: 'boolean' },
           },
         ],
@@ -1797,20 +2283,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'select.first',
         method: 'first',
-        label: { en: 'First option', it: 'Prima opzione' },
+        label: { key: 'caps:control.actions.select.first.label', en: 'First option' },
         phrase: {
+          key: 'caps:control.actions.select.first.phrase',
           en: 'Select the first option on {device}',
-          it: 'Seleziona la prima opzione su {device}',
         },
         icon: 'chevron-first',
       },
       {
         id: 'select.last',
         method: 'last',
-        label: { en: 'Last option', it: 'Ultima opzione' },
+        label: { key: 'caps:control.actions.select.last.label', en: 'Last option' },
         phrase: {
+          key: 'caps:control.actions.select.last.phrase',
           en: 'Select the last option on {device}',
-          it: 'Seleziona l’ultima opzione su {device}',
         },
         icon: 'chevron-last',
       },
@@ -1822,7 +2308,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'value',
         field: 'value',
-        label: { en: 'Value', it: 'Valore' },
+        label: { key: 'caps:control.state.value.label', en: 'Value' },
         offer: { kind: 'dynamic', from: 'status', field: 'options' },
         icon: 'sliders-horizontal',
       },
@@ -1830,13 +2316,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'motion-trigger': {
     scope: 'device',
-    noun: { en: 'Motion trigger', it: 'Attivazione al movimento' },
+    noun: { key: 'caps:motion-trigger.noun', en: 'Motion trigger' },
     actions: [
       {
         id: 'motionTrigger.on',
         method: 'setMotionTrigger',
-        label: { en: 'Motion trigger on', it: 'Attivazione al movimento attiva' },
-        phrase: { en: 'Let motion trigger {device}', it: 'Fai attivare {device} dal movimento' },
+        label: {
+          key: 'caps:motion-trigger.actions.motionTrigger.on.label',
+          en: 'Motion trigger on',
+        },
+        phrase: {
+          key: 'caps:motion-trigger.actions.motionTrigger.on.phrase',
+          en: 'Let motion trigger {device}',
+        },
         icon: 'activity',
         args: { enabled: true },
         effect: { field: 'enabled', value: true },
@@ -1844,10 +2336,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'motionTrigger.off',
         method: 'setMotionTrigger',
-        label: { en: 'Motion trigger off', it: 'Attivazione al movimento spenta' },
+        label: {
+          key: 'caps:motion-trigger.actions.motionTrigger.off.label',
+          en: 'Motion trigger off',
+        },
         phrase: {
+          key: 'caps:motion-trigger.actions.motionTrigger.off.phrase',
           en: 'Stop motion triggering {device}',
-          it: 'Non far più attivare {device} dal movimento',
         },
         icon: 'activity',
         args: { enabled: false },
@@ -1858,14 +2353,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Motion trigger', it: 'Attivazione al movimento' },
+        label: { key: 'caps:motion-trigger.state.enabled.label', en: 'Motion trigger' },
         whenTrue: {
+          key: 'caps:motion-trigger.state.enabled.whenTrue',
           en: 'When motion triggering is turned on for {device}',
-          it: 'Quando si attiva l’attivazione al movimento di {device}',
         },
         whenFalse: {
+          key: 'caps:motion-trigger.state.enabled.whenFalse',
           en: 'When motion triggering is turned off for {device}',
-          it: 'Quando si disattiva l’attivazione al movimento di {device}',
         },
         icon: 'activity',
       },
@@ -1878,26 +2373,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'siren': {
     scope: 'device',
-    noun: { en: 'Siren', it: 'Sirena' },
+    noun: { key: 'caps:siren.noun', en: 'Siren' },
     actions: [
       {
         id: 'siren.trigger',
         method: 'trigger',
-        label: { en: 'Sound the siren', it: 'Fai suonare la sirena' },
-        phrase: { en: 'Sound {device}', it: 'Fai suonare {device}' },
+        label: { key: 'caps:siren.actions.siren.trigger.label', en: 'Sound the siren' },
+        phrase: { key: 'caps:siren.actions.siren.trigger.phrase', en: 'Sound {device}' },
         icon: 'siren',
         args: {  },
       },
       {
         id: 'siren.triggerPlays',
         method: 'trigger',
-        label: { en: 'Sound the siren N times', it: 'Fai suonare la sirena N volte' },
-        phrase: { en: 'Sound {device} {plays} times', it: 'Fai suonare {device} {plays} volte' },
+        label: { key: 'caps:siren.actions.siren.triggerPlays.label', en: 'Sound the siren N times' },
+        phrase: {
+          key: 'caps:siren.actions.siren.triggerPlays.phrase',
+          en: 'Sound {device} {plays} times',
+        },
         icon: 'siren',
         openArgs: [
           {
             key: 'plays',
-            label: { en: 'Plays', it: 'Riproduzioni' },
+            label: {
+              key: 'caps:siren.actions.siren.triggerPlays.openArgs.plays.label',
+              en: 'Plays',
+            },
             offer: {
               kind: 'dynamic',
               from: 'method',
@@ -1910,8 +2411,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'siren.stop',
         method: 'stop',
-        label: { en: 'Silence the siren', it: 'Zittisci la sirena' },
-        phrase: { en: 'Silence {device}', it: 'Zittisci {device}' },
+        label: { key: 'caps:siren.actions.siren.stop.label', en: 'Silence the siren' },
+        phrase: { key: 'caps:siren.actions.siren.stop.phrase', en: 'Silence {device}' },
         icon: 'siren',
         args: {  },
         effect: { field: 'active', value: false },
@@ -1921,9 +2422,9 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'active',
-        label: { en: 'Siren sounding', it: 'Sirena in funzione' },
-        whenTrue: { en: 'When {device} starts sounding', it: 'Quando {device} inizia a suonare' },
-        whenFalse: { en: 'When {device} falls silent', it: 'Quando {device} smette di suonare' },
+        label: { key: 'caps:siren.state.active.label', en: 'Siren sounding' },
+        whenTrue: { key: 'caps:siren.state.active.whenTrue', en: 'When {device} starts sounding' },
+        whenFalse: { key: 'caps:siren.state.active.whenFalse', en: 'When {device} falls silent' },
         icon: 'siren',
       },
     ],
@@ -1935,59 +2436,68 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'vacuum-control': {
     scope: 'device',
-    noun: { en: 'Robot vacuum', it: 'Robot aspirapolvere' },
+    noun: { key: 'caps:vacuum-control.noun', en: 'Robot vacuum' },
     actions: [
       {
         id: 'vacuum.start',
         method: 'start',
-        label: { en: 'Start cleaning', it: 'Avvia la pulizia' },
-        phrase: { en: 'Start {device} cleaning', it: 'Fai partire la pulizia di {device}' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.start.label', en: 'Start cleaning' },
+        phrase: {
+          key: 'caps:vacuum-control.actions.vacuum.start.phrase',
+          en: 'Start {device} cleaning',
+        },
         icon: 'play',
       },
       {
         id: 'vacuum.pause',
         method: 'pause',
-        label: { en: 'Pause', it: 'Metti in pausa' },
-        phrase: { en: 'Pause {device}', it: 'Metti in pausa {device}' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.pause.label', en: 'Pause' },
+        phrase: { key: 'caps:vacuum-control.actions.vacuum.pause.phrase', en: 'Pause {device}' },
         icon: 'pause',
       },
       {
         id: 'vacuum.stop',
         method: 'stop',
-        label: { en: 'Stop', it: 'Ferma' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.stop.label', en: 'Stop' },
+        phrase: { key: 'caps:vacuum-control.actions.vacuum.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'vacuum.dock',
         method: 'returnToBase',
-        label: { en: 'Return to base', it: 'Torna alla base' },
-        phrase: { en: 'Send {device} back to its base', it: 'Rimanda {device} alla base' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.dock.label', en: 'Return to base' },
+        phrase: {
+          key: 'caps:vacuum-control.actions.vacuum.dock.phrase',
+          en: 'Send {device} back to its base',
+        },
         icon: 'house',
       },
       {
         id: 'vacuum.locate',
         method: 'locate',
-        label: { en: 'Locate', it: 'Trova' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.locate.label', en: 'Locate' },
         phrase: {
+          key: 'caps:vacuum-control.actions.vacuum.locate.phrase',
           en: 'Make {device} beep so you can find it',
-          it: 'Fai suonare {device} per trovarlo',
         },
         icon: 'map-pin',
       },
       {
         id: 'vacuum.fanSpeed',
         method: 'setFanSpeed',
-        label: { en: 'Set suction', it: 'Imposta l’aspirazione' },
+        label: { key: 'caps:vacuum-control.actions.vacuum.fanSpeed.label', en: 'Set suction' },
         phrase: {
+          key: 'caps:vacuum-control.actions.vacuum.fanSpeed.phrase',
           en: 'Set the suction of {device} to {speed}',
-          it: 'Imposta l’aspirazione di {device} su {speed}',
         },
         icon: 'fan',
         openArgs: [
           {
             key: 'speed',
-            label: { en: 'Suction', it: 'Aspirazione' },
+            label: {
+              key: 'caps:vacuum-control.actions.vacuum.fanSpeed.openArgs.speed.label',
+              en: 'Suction',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availableFanSpeeds' },
           },
         ],
@@ -1997,35 +2507,53 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'Activity', it: 'Attività' },
+        label: { key: 'caps:vacuum-control.state.state.label', en: 'Activity' },
         values: [
-          { value: 'idle', label: { en: 'Idle', it: 'Inattivo' } },
+          {
+            value: 'idle',
+            label: { key: 'caps:vacuum-control.state.state.values.idle.label', en: 'Idle' },
+          },
           {
             value: 'cleaning',
-            label: { en: 'Cleaning', it: 'In pulizia' },
-            phrase: { en: 'When {device} starts cleaning', it: 'Quando {device} inizia a pulire' },
+            label: { key: 'caps:vacuum-control.state.state.values.cleaning.label', en: 'Cleaning' },
+            phrase: {
+              key: 'caps:vacuum-control.state.state.values.cleaning.phrase',
+              en: 'When {device} starts cleaning',
+            },
           },
-          { value: 'paused', label: { en: 'Paused', it: 'In pausa' } },
+          {
+            value: 'paused',
+            label: { key: 'caps:vacuum-control.state.state.values.paused.label', en: 'Paused' },
+          },
           {
             value: 'returning',
-            label: { en: 'Returning', it: 'In rientro' },
+            label: {
+              key: 'caps:vacuum-control.state.state.values.returning.label',
+              en: 'Returning',
+            },
             phrase: {
+              key: 'caps:vacuum-control.state.state.values.returning.phrase',
               en: 'When {device} heads back to its base',
-              it: 'Quando {device} torna alla base',
             },
           },
           {
             value: 'docked',
-            label: { en: 'Docked', it: 'Alla base' },
-            phrase: { en: 'When {device} docks', it: 'Quando {device} arriva alla base' },
+            label: { key: 'caps:vacuum-control.state.state.values.docked.label', en: 'Docked' },
+            phrase: {
+              key: 'caps:vacuum-control.state.state.values.docked.phrase',
+              en: 'When {device} docks',
+            },
           },
-          { value: 'drying', label: { en: 'Drying', it: 'In asciugatura' } },
+          {
+            value: 'drying',
+            label: { key: 'caps:vacuum-control.state.state.values.drying.label', en: 'Drying' },
+          },
           {
             value: 'error',
-            label: { en: 'Error', it: 'Errore' },
+            label: { key: 'caps:vacuum-control.state.state.values.error.label', en: 'Error' },
             phrase: {
+              key: 'caps:vacuum-control.state.state.values.error.phrase',
               en: 'When {device} reports an error',
-              it: 'Quando {device} segnala un errore',
             },
           },
         ],
@@ -2034,8 +2562,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'batteryLevel',
-        quantity: { en: 'the battery level', it: 'il livello della batteria' },
-        label: { en: 'Battery', it: 'Batteria' },
+        quantity: {
+          key: 'caps:vacuum-control.state.batteryLevel.quantity',
+          en: 'the battery level',
+        },
+        label: { key: 'caps:vacuum-control.state.batteryLevel.label', en: 'Battery' },
         unit: '%',
         icon: 'battery',
       },
@@ -2043,27 +2574,36 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'lawn-mower-control': {
     scope: 'device',
-    noun: { en: 'Robot mower', it: 'Robot tosaerba' },
+    noun: { key: 'caps:lawn-mower-control.noun', en: 'Robot mower' },
     actions: [
       {
         id: 'lawnMower.start',
         method: 'startMowing',
-        label: { en: 'Start mowing', it: 'Avvia il taglio' },
-        phrase: { en: 'Start {device} mowing', it: 'Fai partire il taglio di {device}' },
+        label: { key: 'caps:lawn-mower-control.actions.lawnMower.start.label', en: 'Start mowing' },
+        phrase: {
+          key: 'caps:lawn-mower-control.actions.lawnMower.start.phrase',
+          en: 'Start {device} mowing',
+        },
         icon: 'play',
       },
       {
         id: 'lawnMower.pause',
         method: 'pause',
-        label: { en: 'Pause mower', it: 'Metti in pausa il tosaerba' },
-        phrase: { en: 'Pause {device}', it: 'Metti in pausa {device}' },
+        label: { key: 'caps:lawn-mower-control.actions.lawnMower.pause.label', en: 'Pause mower' },
+        phrase: {
+          key: 'caps:lawn-mower-control.actions.lawnMower.pause.phrase',
+          en: 'Pause {device}',
+        },
         icon: 'pause',
       },
       {
         id: 'lawnMower.dock',
         method: 'dock',
-        label: { en: 'Dock mower', it: 'Riporta alla base' },
-        phrase: { en: 'Send {device} back to its dock', it: 'Rimanda {device} alla base' },
+        label: { key: 'caps:lawn-mower-control.actions.lawnMower.dock.label', en: 'Dock mower' },
+        phrase: {
+          key: 'caps:lawn-mower-control.actions.lawnMower.dock.phrase',
+          en: 'Send {device} back to its dock',
+        },
         icon: 'house',
       },
     ],
@@ -2071,26 +2611,47 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'activity',
-        label: { en: 'Activity', it: 'Attività' },
+        label: { key: 'caps:lawn-mower-control.state.activity.label', en: 'Activity' },
         values: [
-          { value: 'idle', label: { en: 'Idle', it: 'Inattivo' } },
+          {
+            value: 'idle',
+            label: { key: 'caps:lawn-mower-control.state.activity.values.idle.label', en: 'Idle' },
+          },
           {
             value: 'mowing',
-            label: { en: 'Mowing', it: 'In taglio' },
-            phrase: { en: 'When {device} starts mowing', it: 'Quando {device} inizia a tagliare' },
+            label: {
+              key: 'caps:lawn-mower-control.state.activity.values.mowing.label',
+              en: 'Mowing',
+            },
+            phrase: {
+              key: 'caps:lawn-mower-control.state.activity.values.mowing.phrase',
+              en: 'When {device} starts mowing',
+            },
           },
-          { value: 'paused', label: { en: 'Paused', it: 'In pausa' } },
+          {
+            value: 'paused',
+            label: {
+              key: 'caps:lawn-mower-control.state.activity.values.paused.label',
+              en: 'Paused',
+            },
+          },
           {
             value: 'docked',
-            label: { en: 'Docked', it: 'Alla base' },
-            phrase: { en: 'When {device} docks', it: 'Quando {device} arriva alla base' },
+            label: {
+              key: 'caps:lawn-mower-control.state.activity.values.docked.label',
+              en: 'Docked',
+            },
+            phrase: {
+              key: 'caps:lawn-mower-control.state.activity.values.docked.phrase',
+              en: 'When {device} docks',
+            },
           },
           {
             value: 'error',
-            label: { en: 'Error', it: 'Errore' },
+            label: { key: 'caps:lawn-mower-control.state.activity.values.error.label', en: 'Error' },
             phrase: {
+              key: 'caps:lawn-mower-control.state.activity.values.error.phrase',
               en: 'When {device} reports an error',
-              it: 'Quando {device} segnala un errore',
             },
           },
         ],
@@ -2099,8 +2660,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'batteryLevel',
-        quantity: { en: 'the battery level', it: 'il livello della batteria' },
-        label: { en: 'Battery', it: 'Batteria' },
+        quantity: {
+          key: 'caps:lawn-mower-control.state.batteryLevel.quantity',
+          en: 'the battery level',
+        },
+        label: { key: 'caps:lawn-mower-control.state.batteryLevel.label', en: 'Battery' },
         unit: '%',
         icon: 'battery',
       },
@@ -2108,18 +2672,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'dishwasher': {
     scope: 'device',
-    noun: { en: 'Dishwasher', it: 'Lavastoviglie' },
+    noun: { key: 'caps:dishwasher.noun', en: 'Dishwasher' },
     actions: [
       {
         id: 'dishwasher.start',
         method: 'start',
-        label: { en: 'Start cycle', it: 'Avvia il lavaggio' },
-        phrase: { en: 'Start {device}', it: 'Avvia {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.start.label', en: 'Start cycle' },
+        phrase: { key: 'caps:dishwasher.actions.dishwasher.start.phrase', en: 'Start {device}' },
         icon: 'play',
         openArgs: [
           {
             key: 'program',
-            label: { en: 'Programme', it: 'Programma' },
+            label: {
+              key: 'caps:dishwasher.actions.dishwasher.start.openArgs.program.label',
+              en: 'Programme',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availablePrograms' },
             optional: true,
           },
@@ -2128,37 +2695,40 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.pause',
         method: 'pause',
-        label: { en: 'Pause', it: 'Metti in pausa' },
-        phrase: { en: 'Pause {device}', it: 'Metti in pausa {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.pause.label', en: 'Pause' },
+        phrase: { key: 'caps:dishwasher.actions.dishwasher.pause.phrase', en: 'Pause {device}' },
         icon: 'pause',
       },
       {
         id: 'dishwasher.resume',
         method: 'resume',
-        label: { en: 'Resume', it: 'Riprendi' },
-        phrase: { en: 'Resume {device}', it: 'Riprendi il lavaggio di {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.resume.label', en: 'Resume' },
+        phrase: { key: 'caps:dishwasher.actions.dishwasher.resume.phrase', en: 'Resume {device}' },
         icon: 'play',
       },
       {
         id: 'dishwasher.stop',
         method: 'stop',
-        label: { en: 'Stop', it: 'Ferma' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.stop.label', en: 'Stop' },
+        phrase: { key: 'caps:dishwasher.actions.dishwasher.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'dishwasher.program',
         method: 'setProgram',
-        label: { en: 'Choose programme', it: 'Scegli il programma' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.program.label', en: 'Choose programme' },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.program.phrase',
           en: 'Select the {program} programme on {device}',
-          it: 'Seleziona il programma {program} su {device}',
         },
         icon: 'list',
         openArgs: [
           {
             key: 'program',
-            label: { en: 'Programme', it: 'Programma' },
+            label: {
+              key: 'caps:dishwasher.actions.dishwasher.program.openArgs.program.label',
+              en: 'Programme',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availablePrograms' },
           },
         ],
@@ -2166,34 +2736,40 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.powerOn',
         method: 'setPower',
-        label: { en: 'Power on', it: 'Accendi' },
-        phrase: { en: 'Turn on {device}', it: 'Accendi {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.powerOn.label', en: 'Power on' },
+        phrase: { key: 'caps:dishwasher.actions.dishwasher.powerOn.phrase', en: 'Turn on {device}' },
         icon: 'power',
         args: { on: true },
       },
       {
         id: 'dishwasher.powerOff',
         method: 'setPower',
-        label: { en: 'Power off', it: 'Spegni' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.powerOff.label', en: 'Power off' },
+        phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.powerOff.phrase',
+          en: 'Turn off {device}',
+        },
         icon: 'power-off',
         args: { on: false },
       },
       {
         id: 'dishwasher.halfLoadOn',
         method: 'setHalfLoad',
-        label: { en: 'Half load on', it: 'Mezzo carico attivo' },
-        phrase: { en: 'Turn on half load on {device}', it: 'Attiva il mezzo carico su {device}' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.halfLoadOn.label', en: 'Half load on' },
+        phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.halfLoadOn.phrase',
+          en: 'Turn on half load on {device}',
+        },
         icon: 'contrast',
         args: { on: true },
       },
       {
         id: 'dishwasher.halfLoadOff',
         method: 'setHalfLoad',
-        label: { en: 'Half load off', it: 'Mezzo carico spento' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.halfLoadOff.label', en: 'Half load off' },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.halfLoadOff.phrase',
           en: 'Turn off half load on {device}',
-          it: 'Disattiva il mezzo carico su {device}',
         },
         icon: 'contrast',
         args: { on: false },
@@ -2201,26 +2777,38 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.hygienePlusOn',
         method: 'setHygienePlus',
-        label: { en: 'Hygiene Plus on', it: 'Igiene Plus attiva' },
-        phrase: { en: 'Turn on Hygiene Plus on {device}', it: 'Attiva Igiene Plus su {device}' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.hygienePlusOn.label',
+          en: 'Hygiene Plus on',
+        },
+        phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.hygienePlusOn.phrase',
+          en: 'Turn on Hygiene Plus on {device}',
+        },
         icon: 'sparkles',
         args: { on: true },
       },
       {
         id: 'dishwasher.hygienePlusOff',
         method: 'setHygienePlus',
-        label: { en: 'Hygiene Plus off', it: 'Igiene Plus spenta' },
-        phrase: { en: 'Turn off Hygiene Plus on {device}', it: 'Disattiva Igiene Plus su {device}' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.hygienePlusOff.label',
+          en: 'Hygiene Plus off',
+        },
+        phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.hygienePlusOff.phrase',
+          en: 'Turn off Hygiene Plus on {device}',
+        },
         icon: 'sparkles',
         args: { on: false },
       },
       {
         id: 'dishwasher.extraDryOn',
         method: 'setExtraDry',
-        label: { en: 'Extra dry on', it: 'Asciugatura extra attiva' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.extraDryOn.label', en: 'Extra dry on' },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.extraDryOn.phrase',
           en: 'Turn on extra dry on {device}',
-          it: 'Attiva l’asciugatura extra su {device}',
         },
         icon: 'sun',
         args: { on: true },
@@ -2228,10 +2816,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.extraDryOff',
         method: 'setExtraDry',
-        label: { en: 'Extra dry off', it: 'Asciugatura extra spenta' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.extraDryOff.label', en: 'Extra dry off' },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.extraDryOff.phrase',
           en: 'Turn off extra dry on {device}',
-          it: 'Disattiva l’asciugatura extra su {device}',
         },
         icon: 'sun',
         args: { on: false },
@@ -2239,10 +2827,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.intensiveZoneOn',
         method: 'setIntensiveZone',
-        label: { en: 'Intensive zone on', it: 'Zona intensiva attiva' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.intensiveZoneOn.label',
+          en: 'Intensive zone on',
+        },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.intensiveZoneOn.phrase',
           en: 'Turn on the intensive zone on {device}',
-          it: 'Attiva la zona intensiva su {device}',
         },
         icon: 'flame',
         args: { on: true },
@@ -2250,10 +2841,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.intensiveZoneOff',
         method: 'setIntensiveZone',
-        label: { en: 'Intensive zone off', it: 'Zona intensiva spenta' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.intensiveZoneOff.label',
+          en: 'Intensive zone off',
+        },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.intensiveZoneOff.phrase',
           en: 'Turn off the intensive zone on {device}',
-          it: 'Disattiva la zona intensiva su {device}',
         },
         icon: 'flame',
         args: { on: false },
@@ -2261,10 +2855,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.varioSpeedOn',
         method: 'setVarioSpeedPlus',
-        label: { en: 'Speed boost on', it: 'Lavaggio rapido attivo' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.varioSpeedOn.label',
+          en: 'Speed boost on',
+        },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.varioSpeedOn.phrase',
           en: 'Turn on the speed boost on {device}',
-          it: 'Attiva il lavaggio rapido su {device}',
         },
         icon: 'zap',
         args: { on: true },
@@ -2272,10 +2869,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.varioSpeedOff',
         method: 'setVarioSpeedPlus',
-        label: { en: 'Speed boost off', it: 'Lavaggio rapido spento' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.varioSpeedOff.label',
+          en: 'Speed boost off',
+        },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.varioSpeedOff.phrase',
           en: 'Turn off the speed boost on {device}',
-          it: 'Disattiva il lavaggio rapido su {device}',
         },
         icon: 'zap',
         args: { on: false },
@@ -2283,10 +2883,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.childLockOn',
         method: 'setChildLock',
-        label: { en: 'Child lock on', it: 'Blocco bambini attivo' },
+        label: { key: 'caps:dishwasher.actions.dishwasher.childLockOn.label', en: 'Child lock on' },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.childLockOn.phrase',
           en: 'Turn on the child lock of {device}',
-          it: 'Attiva il blocco bambini di {device}',
         },
         icon: 'lock',
         args: { on: true },
@@ -2294,10 +2894,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dishwasher.childLockOff',
         method: 'setChildLock',
-        label: { en: 'Child lock off', it: 'Blocco bambini spento' },
+        label: {
+          key: 'caps:dishwasher.actions.dishwasher.childLockOff.label',
+          en: 'Child lock off',
+        },
         phrase: {
+          key: 'caps:dishwasher.actions.dishwasher.childLockOff.phrase',
           en: 'Turn off the child lock of {device}',
-          it: 'Disattiva il blocco bambini di {device}',
         },
         icon: 'lock-open',
         args: { on: false },
@@ -2310,79 +2913,97 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'Cycle', it: 'Ciclo' },
+        label: { key: 'caps:dishwasher.state.state.label', en: 'Cycle' },
         values: [
-          { value: 'idle', label: { en: 'Idle', it: 'Inattiva' } },
+          {
+            value: 'idle',
+            label: { key: 'caps:dishwasher.state.state.values.idle.label', en: 'Idle' },
+          },
           {
             value: 'running',
-            label: { en: 'Running', it: 'In funzione' },
-            phrase: { en: 'When {device} starts a cycle', it: 'Quando {device} inizia un lavaggio' },
+            label: { key: 'caps:dishwasher.state.state.values.running.label', en: 'Running' },
+            phrase: {
+              key: 'caps:dishwasher.state.state.values.running.phrase',
+              en: 'When {device} starts a cycle',
+            },
           },
-          { value: 'paused', label: { en: 'Paused', it: 'In pausa' } },
+          {
+            value: 'paused',
+            label: { key: 'caps:dishwasher.state.state.values.paused.label', en: 'Paused' },
+          },
           {
             value: 'finished',
-            label: { en: 'Finished', it: 'Terminato' },
-            phrase: { en: 'When {device} finishes', it: 'Quando {device} finisce il lavaggio' },
+            label: { key: 'caps:dishwasher.state.state.values.finished.label', en: 'Finished' },
+            phrase: {
+              key: 'caps:dishwasher.state.state.values.finished.phrase',
+              en: 'When {device} finishes',
+            },
           },
           {
             value: 'error',
-            label: { en: 'Error', it: 'Errore' },
+            label: { key: 'caps:dishwasher.state.state.values.error.label', en: 'Error' },
             phrase: {
+              key: 'caps:dishwasher.state.state.values.error.phrase',
               en: 'When {device} reports an error',
-              it: 'Quando {device} segnala un errore',
             },
           },
-          { value: 'unavailable', label: { en: 'Unavailable', it: 'Non disponibile' } },
+          {
+            value: 'unavailable',
+            label: {
+              key: 'caps:dishwasher.state.state.values.unavailable.label',
+              en: 'Unavailable',
+            },
+          },
         ],
         icon: 'washing-machine',
       },
       {
         kind: 'numeric',
         field: 'progress',
-        quantity: { en: 'the cycle progress', it: 'l’avanzamento del lavaggio' },
-        label: { en: 'Progress', it: 'Avanzamento' },
+        quantity: { key: 'caps:dishwasher.state.progress.quantity', en: 'the cycle progress' },
+        label: { key: 'caps:dishwasher.state.progress.label', en: 'Progress' },
         unit: '%',
         icon: 'loader',
       },
       {
         kind: 'boolean',
         field: 'doorOpen',
-        label: { en: 'Door open', it: 'Sportello aperto' },
+        label: { key: 'caps:dishwasher.state.doorOpen.label', en: 'Door open' },
         whenTrue: {
+          key: 'caps:dishwasher.state.doorOpen.whenTrue',
           en: 'When the door of {device} opens',
-          it: 'Quando si apre lo sportello di {device}',
         },
         whenFalse: {
+          key: 'caps:dishwasher.state.doorOpen.whenFalse',
           en: 'When the door of {device} closes',
-          it: 'Quando si chiude lo sportello di {device}',
         },
         icon: 'door-open',
       },
       {
         kind: 'boolean',
         field: 'filterCleaningDue',
-        label: { en: 'Filter cleaning due', it: 'Pulizia filtro da fare' },
+        label: { key: 'caps:dishwasher.state.filterCleaningDue.label', en: 'Filter cleaning due' },
         whenTrue: {
+          key: 'caps:dishwasher.state.filterCleaningDue.whenTrue',
           en: 'When {device} asks for its filter to be cleaned',
-          it: 'Quando {device} chiede di pulire il filtro',
         },
         whenFalse: {
+          key: 'caps:dishwasher.state.filterCleaningDue.whenFalse',
           en: 'When the filter reminder of {device} clears',
-          it: 'Quando l’avviso filtro di {device} rientra',
         },
         icon: 'funnel',
       },
       {
         kind: 'boolean',
         field: 'machineCareDue',
-        label: { en: 'Machine care due', it: 'Manutenzione da fare' },
+        label: { key: 'caps:dishwasher.state.machineCareDue.label', en: 'Machine care due' },
         whenTrue: {
+          key: 'caps:dishwasher.state.machineCareDue.whenTrue',
           en: 'When {device} asks for a machine-care cycle',
-          it: 'Quando {device} chiede un ciclo di manutenzione',
         },
         whenFalse: {
+          key: 'caps:dishwasher.state.machineCareDue.whenFalse',
           en: 'When the machine-care reminder of {device} clears',
-          it: 'Quando l’avviso di manutenzione di {device} rientra',
         },
         icon: 'wrench',
       },
@@ -2390,18 +3011,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'pet-feeder': {
     scope: 'device',
-    noun: { en: 'Pet feeder', it: 'Distributore di cibo' },
+    noun: { key: 'caps:pet-feeder.noun', en: 'Pet feeder' },
     actions: [
       {
         id: 'petFeeder.feed',
         method: 'feed',
-        label: { en: 'Feed', it: 'Dai da mangiare' },
-        phrase: { en: 'Dispense {grams} from {device}', it: 'Eroga {grams} da {device}' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.feed.label', en: 'Feed' },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.feed.phrase',
+          en: 'Dispense {grams} from {device}',
+        },
         icon: 'paw-print',
         openArgs: [
           {
             key: 'grams',
-            label: { en: 'Grams', it: 'Grammi' },
+            label: {
+              key: 'caps:pet-feeder.actions.petFeeder.feed.openArgs.grams.label',
+              en: 'Grams',
+            },
             offer: { kind: 'number', min: 4, max: 200, step: 1, unit: 'g', quantity: 'mass' },
             optional: true,
           },
@@ -2411,22 +3038,31 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.feedHoppers',
         method: 'feed',
-        label: { en: 'Feed from both hoppers', it: 'Eroga da entrambi i serbatoi' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedHoppers.label',
+          en: 'Feed from both hoppers',
+        },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedHoppers.phrase',
           en: 'Dispense {hopper1} and {hopper2} from {device}',
-          it: 'Eroga {hopper1} e {hopper2} da {device}',
         },
         icon: 'paw-print',
         openArgs: [
           {
             key: 'hopper1',
-            label: { en: 'Hopper 1', it: 'Serbatoio 1' },
+            label: {
+              key: 'caps:pet-feeder.actions.petFeeder.feedHoppers.openArgs.hopper1.label',
+              en: 'Hopper 1',
+            },
             offer: { kind: 'number', min: 4, max: 200, step: 1, unit: 'g', quantity: 'mass' },
             optional: true,
           },
           {
             key: 'hopper2',
-            label: { en: 'Hopper 2', it: 'Serbatoio 2' },
+            label: {
+              key: 'caps:pet-feeder.actions.petFeeder.feedHoppers.openArgs.hopper2.label',
+              en: 'Hopper 2',
+            },
             offer: { kind: 'number', min: 4, max: 200, step: 1, unit: 'g', quantity: 'mass' },
             optional: true,
           },
@@ -2436,30 +3072,39 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.cancelFeed',
         method: 'cancelFeed',
-        label: { en: 'Cancel feeding', it: 'Annulla l’erogazione' },
-        phrase: { en: 'Cancel the feeding on {device}', it: 'Annulla l’erogazione di {device}' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.cancelFeed.label', en: 'Cancel feeding' },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.cancelFeed.phrase',
+          en: 'Cancel the feeding on {device}',
+        },
         icon: 'circle-x',
       },
       {
         id: 'petFeeder.callPet',
         method: 'callPet',
-        label: { en: 'Call pet', it: 'Chiama l’animale' },
-        phrase: { en: 'Call your pet with {device}', it: 'Chiama l’animale con {device}' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.callPet.label', en: 'Call pet' },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.callPet.phrase',
+          en: 'Call your pet with {device}',
+        },
         icon: 'megaphone',
       },
       {
         id: 'petFeeder.playSound',
         method: 'playSound',
-        label: { en: 'Play sound', it: 'Riproduci un suono' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.playSound.label', en: 'Play sound' },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.playSound.phrase',
           en: 'Play sound {soundId} on {device}',
-          it: 'Riproduci il suono {soundId} su {device}',
         },
         icon: 'volume-2',
         openArgs: [
           {
             key: 'soundId',
-            label: { en: 'Sound', it: 'Suono' },
+            label: {
+              key: 'caps:pet-feeder.actions.petFeeder.playSound.openArgs.soundId.label',
+              en: 'Sound',
+            },
             offer: { kind: 'number', min: 0, step: 1 },
           },
         ],
@@ -2467,27 +3112,36 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.resetDesiccant',
         method: 'resetDesiccant',
-        label: { en: 'Desiccant replaced', it: 'Essiccante sostituito' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.resetDesiccant.label',
+          en: 'Desiccant replaced',
+        },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.resetDesiccant.phrase',
           en: 'Mark the desiccant of {device} as replaced',
-          it: 'Segna come sostituito l’essiccante di {device}',
         },
         icon: 'refresh-cw',
       },
       {
         id: 'petFeeder.foodReplenished',
         method: 'markFoodReplenished',
-        label: { en: 'Food refilled', it: 'Cibo ricaricato' },
-        phrase: { en: 'Mark {device} as refilled', it: 'Segna {device} come ricaricato' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.foodReplenished.label',
+          en: 'Food refilled',
+        },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.foodReplenished.phrase',
+          en: 'Mark {device} as refilled',
+        },
         icon: 'package',
       },
       {
         id: 'petFeeder.childLockOn',
         method: 'setChildLock',
-        label: { en: 'Child lock on', it: 'Blocco bambini attivo' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.childLockOn.label', en: 'Child lock on' },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.childLockOn.phrase',
           en: 'Turn on the child lock of {device}',
-          it: 'Attiva il blocco bambini di {device}',
         },
         icon: 'lock',
         args: { on: true },
@@ -2496,10 +3150,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.childLockOff',
         method: 'setChildLock',
-        label: { en: 'Child lock off', it: 'Blocco bambini spento' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.childLockOff.label', en: 'Child lock off' },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.childLockOff.phrase',
           en: 'Turn off the child lock of {device}',
-          it: 'Disattiva il blocco bambini di {device}',
         },
         icon: 'lock-open',
         args: { on: false },
@@ -2508,8 +3162,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.lightOn',
         method: 'setIndicatorLight',
-        label: { en: 'Indicator light on', it: 'Spia accesa' },
-        phrase: { en: 'Turn on the indicator light of {device}', it: 'Accendi la spia di {device}' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.lightOn.label', en: 'Indicator light on' },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.lightOn.phrase',
+          en: 'Turn on the indicator light of {device}',
+        },
         icon: 'lightbulb',
         args: { on: true },
         effect: { field: 'indicatorLight', value: true },
@@ -2517,8 +3174,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.lightOff',
         method: 'setIndicatorLight',
-        label: { en: 'Indicator light off', it: 'Spia spenta' },
-        phrase: { en: 'Turn off the indicator light of {device}', it: 'Spegni la spia di {device}' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.lightOff.label',
+          en: 'Indicator light off',
+        },
+        phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.lightOff.phrase',
+          en: 'Turn off the indicator light of {device}',
+        },
         icon: 'lightbulb-off',
         args: { on: false },
         effect: { field: 'indicatorLight', value: false },
@@ -2526,10 +3189,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.feedSoundOn',
         method: 'setFeedSound',
-        label: { en: 'Feeding sound on', it: 'Suono di erogazione attivo' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedSoundOn.label',
+          en: 'Feeding sound on',
+        },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedSoundOn.phrase',
           en: 'Turn on the feeding sound of {device}',
-          it: 'Attiva il suono di erogazione di {device}',
         },
         icon: 'volume-2',
         args: { on: true },
@@ -2538,10 +3204,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.feedSoundOff',
         method: 'setFeedSound',
-        label: { en: 'Feeding sound off', it: 'Suono di erogazione spento' },
+        label: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedSoundOff.label',
+          en: 'Feeding sound off',
+        },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.feedSoundOff.phrase',
           en: 'Turn off the feeding sound of {device}',
-          it: 'Disattiva il suono di erogazione di {device}',
         },
         icon: 'volume-x',
         args: { on: false },
@@ -2550,16 +3219,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFeeder.volume',
         method: 'setVolume',
-        label: { en: 'Set volume', it: 'Imposta il volume' },
+        label: { key: 'caps:pet-feeder.actions.petFeeder.volume.label', en: 'Set volume' },
         phrase: {
+          key: 'caps:pet-feeder.actions.petFeeder.volume.phrase',
           en: 'Set the volume of {device} to {level}',
-          it: 'Imposta il volume di {device} a {level}',
         },
         icon: 'volume-2',
         openArgs: [
           {
             key: 'level',
-            label: { en: 'Volume', it: 'Volume' },
+            label: {
+              key: 'caps:pet-feeder.actions.petFeeder.volume.openArgs.level.label',
+              en: 'Volume',
+            },
             offer: { kind: 'number', min: 0, step: 1 },
           },
         ],
@@ -2570,33 +3242,39 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'lowFood',
-        label: { en: 'Food low', it: 'Cibo in esaurimento' },
+        label: { key: 'caps:pet-feeder.state.lowFood.label', en: 'Food low' },
         whenTrue: {
+          key: 'caps:pet-feeder.state.lowFood.whenTrue',
           en: 'When {device} runs low on food',
-          it: 'Quando il cibo di {device} sta finendo',
         },
         whenFalse: {
+          key: 'caps:pet-feeder.state.lowFood.whenFalse',
           en: 'When {device} has enough food again',
-          it: 'Quando {device} ha di nuovo cibo a sufficienza',
         },
         icon: 'package',
       },
       {
         kind: 'boolean',
         field: 'feeding',
-        label: { en: 'Feeding', it: 'In erogazione' },
-        whenTrue: { en: 'When {device} starts feeding', it: 'Quando {device} inizia a erogare' },
+        label: { key: 'caps:pet-feeder.state.feeding.label', en: 'Feeding' },
+        whenTrue: {
+          key: 'caps:pet-feeder.state.feeding.whenTrue',
+          en: 'When {device} starts feeding',
+        },
         whenFalse: {
+          key: 'caps:pet-feeder.state.feeding.whenFalse',
           en: 'When {device} finishes feeding',
-          it: 'Quando {device} finisce di erogare',
         },
         icon: 'paw-print',
       },
       {
         kind: 'numeric',
         field: 'desiccantLeftDays',
-        quantity: { en: 'the desiccant life', it: 'la durata dell’essiccante' },
-        label: { en: 'Desiccant', it: 'Essiccante' },
+        quantity: {
+          key: 'caps:pet-feeder.state.desiccantLeftDays.quantity',
+          en: 'the desiccant life',
+        },
+        label: { key: 'caps:pet-feeder.state.desiccantLeftDays.label', en: 'Desiccant' },
         unit: 'd',
         icon: 'calendar-clock',
       },
@@ -2604,13 +3282,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'pet-fountain': {
     scope: 'device',
-    noun: { en: 'Pet fountain', it: 'Fontana per animali' },
+    noun: { key: 'caps:pet-fountain.noun', en: 'Pet fountain' },
     actions: [
       {
         id: 'petFountain.pumpOn',
         method: 'setPump',
-        label: { en: 'Pump on', it: 'Pompa accesa' },
-        phrase: { en: 'Start the pump of {device}', it: 'Avvia la pompa di {device}' },
+        label: { key: 'caps:pet-fountain.actions.petFountain.pumpOn.label', en: 'Pump on' },
+        phrase: {
+          key: 'caps:pet-fountain.actions.petFountain.pumpOn.phrase',
+          en: 'Start the pump of {device}',
+        },
         icon: 'play',
         args: { on: true },
         effect: { field: 'pumpRunning', value: true },
@@ -2618,8 +3299,11 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'petFountain.pumpOff',
         method: 'setPump',
-        label: { en: 'Pump off', it: 'Pompa spenta' },
-        phrase: { en: 'Stop the pump of {device}', it: 'Ferma la pompa di {device}' },
+        label: { key: 'caps:pet-fountain.actions.petFountain.pumpOff.label', en: 'Pump off' },
+        phrase: {
+          key: 'caps:pet-fountain.actions.petFountain.pumpOff.phrase',
+          en: 'Stop the pump of {device}',
+        },
         icon: 'square',
         args: { on: false },
         effect: { field: 'pumpRunning', value: false },
@@ -2629,22 +3313,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'empty',
-        label: { en: 'Tank empty', it: 'Serbatoio vuoto' },
+        label: { key: 'caps:pet-fountain.state.empty.label', en: 'Tank empty' },
         whenTrue: {
+          key: 'caps:pet-fountain.state.empty.whenTrue',
           en: 'When the tank of {device} is empty',
-          it: 'Quando il serbatoio di {device} è vuoto',
         },
         whenFalse: {
+          key: 'caps:pet-fountain.state.empty.whenFalse',
           en: 'When the tank of {device} is refilled',
-          it: 'Quando il serbatoio di {device} viene riempito',
         },
         icon: 'droplet',
       },
       {
         kind: 'numeric',
         field: 'waterLevel',
-        quantity: { en: 'the water level', it: 'il livello dell’acqua' },
-        label: { en: 'Water level', it: 'Livello dell’acqua' },
+        quantity: { key: 'caps:pet-fountain.state.waterLevel.quantity', en: 'the water level' },
+        label: { key: 'caps:pet-fountain.state.waterLevel.label', en: 'Water level' },
         unit: '%',
         icon: 'droplets',
       },
@@ -2652,15 +3336,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'pump-cycle': {
     scope: 'device',
-    noun: { en: 'Pump cycle', it: 'Ciclo della pompa' },
+    noun: { key: 'caps:pump-cycle.noun', en: 'Pump cycle' },
     actions: [
       {
         id: 'pumpCycle.on',
         method: 'setEnabled',
-        label: { en: 'Pump cycle on', it: 'Ciclo pompa attivo' },
+        label: { key: 'caps:pump-cycle.actions.pumpCycle.on.label', en: 'Pump cycle on' },
         phrase: {
+          key: 'caps:pump-cycle.actions.pumpCycle.on.phrase',
           en: 'Run the pump of {device} on its on/off cycle',
-          it: 'Fai lavorare la pompa di {device} a ciclo acceso/spento',
         },
         icon: 'timer',
         args: { on: true },
@@ -2669,10 +3353,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'pumpCycle.off',
         method: 'setEnabled',
-        label: { en: 'Pump cycle off', it: 'Ciclo pompa spento' },
+        label: { key: 'caps:pump-cycle.actions.pumpCycle.off.label', en: 'Pump cycle off' },
         phrase: {
+          key: 'caps:pump-cycle.actions.pumpCycle.off.phrase',
           en: 'Run the pump of {device} continuously',
-          it: 'Fai lavorare la pompa di {device} in continuo',
         },
         icon: 'timer-off',
         args: { on: false },
@@ -2681,16 +3365,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'pumpCycle.onMinutes',
         method: 'setOnMinutes',
-        label: { en: 'Set pump run time', it: 'Imposta il tempo di lavoro della pompa' },
+        label: { key: 'caps:pump-cycle.actions.pumpCycle.onMinutes.label', en: 'Set pump run time' },
         phrase: {
+          key: 'caps:pump-cycle.actions.pumpCycle.onMinutes.phrase',
           en: 'Set the pump of {device} to run {minutes} minutes per cycle',
-          it: 'Imposta la pompa di {device} a lavorare {minutes} minuti per ciclo',
         },
         icon: 'timer',
         openArgs: [
           {
             key: 'minutes',
-            label: { en: 'Minutes', it: 'Minuti' },
+            label: {
+              key: 'caps:pump-cycle.actions.pumpCycle.onMinutes.openArgs.minutes.label',
+              en: 'Minutes',
+            },
             offer: { kind: 'number', min: 0, step: 1, unit: 'min' },
           },
         ],
@@ -2699,16 +3386,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'pumpCycle.offMinutes',
         method: 'setOffMinutes',
-        label: { en: 'Set pump rest time', it: 'Imposta il tempo di riposo della pompa' },
+        label: {
+          key: 'caps:pump-cycle.actions.pumpCycle.offMinutes.label',
+          en: 'Set pump rest time',
+        },
         phrase: {
+          key: 'caps:pump-cycle.actions.pumpCycle.offMinutes.phrase',
           en: 'Set the pump of {device} to rest {minutes} minutes per cycle',
-          it: 'Imposta la pompa di {device} a riposare {minutes} minuti per ciclo',
         },
         icon: 'timer-off',
         openArgs: [
           {
             key: 'minutes',
-            label: { en: 'Minutes', it: 'Minuti' },
+            label: {
+              key: 'caps:pump-cycle.actions.pumpCycle.offMinutes.openArgs.minutes.label',
+              en: 'Minutes',
+            },
             offer: { kind: 'number', min: 0, step: 1, unit: 'min' },
           },
         ],
@@ -2719,14 +3412,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Pump cycle', it: 'Ciclo pompa' },
+        label: { key: 'caps:pump-cycle.state.enabled.label', en: 'Pump cycle' },
         whenTrue: {
+          key: 'caps:pump-cycle.state.enabled.whenTrue',
           en: 'When {device} starts running its pump on a cycle',
-          it: 'Quando {device} inizia a far lavorare la pompa a ciclo',
         },
         whenFalse: {
+          key: 'caps:pump-cycle.state.enabled.whenFalse',
           en: 'When {device} runs its pump continuously',
-          it: 'Quando {device} fa lavorare la pompa in continuo',
         },
         icon: 'timer',
       },
@@ -2734,112 +3427,121 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'media-player': {
     scope: 'device',
-    noun: { en: 'Media player', it: 'Lettore multimediale' },
+    noun: { key: 'caps:media-player.noun', en: 'Media player' },
     actions: [
       {
         id: 'media.turnOn',
         method: 'turnOn',
-        label: { en: 'Turn on', it: 'Accendi' },
-        phrase: { en: 'Turn on {device}', it: 'Accendi {device}' },
+        label: { key: 'caps:media-player.actions.media.turnOn.label', en: 'Turn on' },
+        phrase: { key: 'caps:media-player.actions.media.turnOn.phrase', en: 'Turn on {device}' },
         icon: 'power',
       },
       {
         id: 'media.turnOff',
         method: 'turnOff',
-        label: { en: 'Turn off', it: 'Spegni' },
-        phrase: { en: 'Turn off {device}', it: 'Spegni {device}' },
+        label: { key: 'caps:media-player.actions.media.turnOff.label', en: 'Turn off' },
+        phrase: { key: 'caps:media-player.actions.media.turnOff.phrase', en: 'Turn off {device}' },
         icon: 'power',
       },
       {
         id: 'media.volumeUp',
         method: 'volumeUp',
-        label: { en: 'Volume up', it: 'Alza il volume' },
-        phrase: { en: 'Raise the volume of {device}', it: 'Alza il volume di {device}' },
+        label: { key: 'caps:media-player.actions.media.volumeUp.label', en: 'Volume up' },
+        phrase: {
+          key: 'caps:media-player.actions.media.volumeUp.phrase',
+          en: 'Raise the volume of {device}',
+        },
         icon: 'volume-2',
       },
       {
         id: 'media.volumeDown',
         method: 'volumeDown',
-        label: { en: 'Volume down', it: 'Abbassa il volume' },
-        phrase: { en: 'Lower the volume of {device}', it: 'Abbassa il volume di {device}' },
+        label: { key: 'caps:media-player.actions.media.volumeDown.label', en: 'Volume down' },
+        phrase: {
+          key: 'caps:media-player.actions.media.volumeDown.phrase',
+          en: 'Lower the volume of {device}',
+        },
         icon: 'volume-2',
       },
       {
         id: 'media.channelUp',
         method: 'channelUp',
-        label: { en: 'Channel up', it: 'Canale successivo' },
+        label: { key: 'caps:media-player.actions.media.channelUp.label', en: 'Channel up' },
         phrase: {
+          key: 'caps:media-player.actions.media.channelUp.phrase',
           en: 'Go to the next channel on {device}',
-          it: 'Passa al canale successivo su {device}',
         },
         icon: 'skip-forward',
       },
       {
         id: 'media.channelDown',
         method: 'channelDown',
-        label: { en: 'Channel down', it: 'Canale precedente' },
+        label: { key: 'caps:media-player.actions.media.channelDown.label', en: 'Channel down' },
         phrase: {
+          key: 'caps:media-player.actions.media.channelDown.phrase',
           en: 'Go to the previous channel on {device}',
-          it: 'Torna al canale precedente su {device}',
         },
         icon: 'skip-back',
       },
       {
         id: 'media.play',
         method: 'play',
-        label: { en: 'Play', it: 'Riproduci' },
-        phrase: { en: 'Play on {device}', it: 'Avvia la riproduzione su {device}' },
+        label: { key: 'caps:media-player.actions.media.play.label', en: 'Play' },
+        phrase: { key: 'caps:media-player.actions.media.play.phrase', en: 'Play on {device}' },
         icon: 'play',
         effect: { field: 'state', value: 'playing' },
       },
       {
         id: 'media.pause',
         method: 'pause',
-        label: { en: 'Pause media', it: 'Metti in pausa' },
-        phrase: { en: 'Pause {device}', it: 'Metti in pausa {device}' },
+        label: { key: 'caps:media-player.actions.media.pause.label', en: 'Pause media' },
+        phrase: { key: 'caps:media-player.actions.media.pause.phrase', en: 'Pause {device}' },
         icon: 'pause',
         effect: { field: 'state', value: 'paused' },
       },
       {
         id: 'media.stop',
         method: 'stop',
-        label: { en: 'Stop media', it: 'Ferma la riproduzione' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:media-player.actions.media.stop.label', en: 'Stop media' },
+        phrase: { key: 'caps:media-player.actions.media.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'media.next',
         method: 'next',
-        label: { en: 'Next track', it: 'Brano successivo' },
+        label: { key: 'caps:media-player.actions.media.next.label', en: 'Next track' },
         phrase: {
+          key: 'caps:media-player.actions.media.next.phrase',
           en: 'Skip to the next track on {device}',
-          it: 'Passa al brano successivo su {device}',
         },
         icon: 'skip-forward',
       },
       {
         id: 'media.previous',
         method: 'previous',
-        label: { en: 'Previous track', it: 'Brano precedente' },
+        label: { key: 'caps:media-player.actions.media.previous.label', en: 'Previous track' },
         phrase: {
+          key: 'caps:media-player.actions.media.previous.phrase',
           en: 'Go back to the previous track on {device}',
-          it: 'Torna al brano precedente su {device}',
         },
         icon: 'skip-back',
       },
       {
         id: 'media.volume',
         method: 'setVolume',
-        label: { en: 'Set volume', it: 'Imposta il volume' },
+        label: { key: 'caps:media-player.actions.media.volume.label', en: 'Set volume' },
         phrase: {
+          key: 'caps:media-player.actions.media.volume.phrase',
           en: 'Set the volume of {device} to {volumeLevel}',
-          it: 'Imposta il volume di {device} al {volumeLevel}',
         },
         icon: 'volume-2',
         openArgs: [
           {
             key: 'volumeLevel',
-            label: { en: 'Volume', it: 'Volume' },
+            label: {
+              key: 'caps:media-player.actions.media.volume.openArgs.volumeLevel.label',
+              en: 'Volume',
+            },
             offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -2848,8 +3550,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.mute',
         method: 'setMute',
-        label: { en: 'Mute', it: 'Silenzia' },
-        phrase: { en: 'Mute {device}', it: 'Silenzia {device}' },
+        label: { key: 'caps:media-player.actions.media.mute.label', en: 'Mute' },
+        phrase: { key: 'caps:media-player.actions.media.mute.phrase', en: 'Mute {device}' },
         icon: 'volume-x',
         args: { muted: true },
         effect: { field: 'isMuted', value: true },
@@ -2857,8 +3559,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.unmute',
         method: 'setMute',
-        label: { en: 'Unmute', it: 'Riattiva l’audio' },
-        phrase: { en: 'Unmute {device}', it: 'Riattiva l’audio di {device}' },
+        label: { key: 'caps:media-player.actions.media.unmute.label', en: 'Unmute' },
+        phrase: { key: 'caps:media-player.actions.media.unmute.phrase', en: 'Unmute {device}' },
         icon: 'volume-2',
         args: { muted: false },
         effect: { field: 'isMuted', value: false },
@@ -2866,10 +3568,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.shuffleOn',
         method: 'setShuffle',
-        label: { en: 'Shuffle on', it: 'Riproduzione casuale attiva' },
+        label: { key: 'caps:media-player.actions.media.shuffleOn.label', en: 'Shuffle on' },
         phrase: {
+          key: 'caps:media-player.actions.media.shuffleOn.phrase',
           en: 'Turn on shuffle on {device}',
-          it: 'Attiva la riproduzione casuale su {device}',
         },
         icon: 'shuffle',
         args: { shuffle: true },
@@ -2878,10 +3580,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.shuffleOff',
         method: 'setShuffle',
-        label: { en: 'Shuffle off', it: 'Riproduzione casuale spenta' },
+        label: { key: 'caps:media-player.actions.media.shuffleOff.label', en: 'Shuffle off' },
         phrase: {
+          key: 'caps:media-player.actions.media.shuffleOff.phrase',
           en: 'Turn off shuffle on {device}',
-          it: 'Disattiva la riproduzione casuale su {device}',
         },
         icon: 'shuffle',
         args: { shuffle: false },
@@ -2890,22 +3592,43 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.repeat',
         method: 'setRepeat',
-        label: { en: 'Set repeat', it: 'Imposta la ripetizione' },
+        label: { key: 'caps:media-player.actions.media.repeat.label', en: 'Set repeat' },
         phrase: {
+          key: 'caps:media-player.actions.media.repeat.phrase',
           en: 'Set repeat on {device} to {repeat}',
-          it: 'Imposta la ripetizione di {device} su {repeat}',
         },
         icon: 'repeat',
         openArgs: [
           {
             key: 'repeat',
-            label: { en: 'Repeat', it: 'Ripetizione' },
+            label: {
+              key: 'caps:media-player.actions.media.repeat.openArgs.repeat.label',
+              en: 'Repeat',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Disattivata' } },
-                { value: 'all', label: { en: 'All', it: 'Tutti i brani' } },
-                { value: 'one', label: { en: 'One track', it: 'Un brano' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:media-player.actions.media.repeat.openArgs.repeat.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'all',
+                  label: {
+                    key: 'caps:media-player.actions.media.repeat.openArgs.repeat.offer.values.all.label',
+                    en: 'All',
+                  },
+                },
+                {
+                  value: 'one',
+                  label: {
+                    key: 'caps:media-player.actions.media.repeat.openArgs.repeat.offer.values.one.label',
+                    en: 'One track',
+                  },
+                },
               ],
             },
           },
@@ -2915,13 +3638,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.source',
         method: 'selectSource',
-        label: { en: 'Select source', it: 'Scegli la sorgente' },
-        phrase: { en: 'Switch {device} to {source}', it: 'Passa {device} alla sorgente {source}' },
+        label: { key: 'caps:media-player.actions.media.source.label', en: 'Select source' },
+        phrase: {
+          key: 'caps:media-player.actions.media.source.phrase',
+          en: 'Switch {device} to {source}',
+        },
         icon: 'cast',
         openArgs: [
           {
             key: 'source',
-            label: { en: 'Source', it: 'Sorgente' },
+            label: {
+              key: 'caps:media-player.actions.media.source.openArgs.source.label',
+              en: 'Source',
+            },
             offer: { kind: 'dynamic', from: 'status', field: 'availableSources' },
           },
         ],
@@ -2930,13 +3659,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.seek',
         method: 'seek',
-        label: { en: 'Seek', it: 'Vai al punto' },
-        phrase: { en: 'Move {device} to {position}', it: 'Porta {device} al punto {position}' },
+        label: { key: 'caps:media-player.actions.media.seek.label', en: 'Seek' },
+        phrase: {
+          key: 'caps:media-player.actions.media.seek.phrase',
+          en: 'Move {device} to {position}',
+        },
         icon: 'fast-forward',
         openArgs: [
           {
             key: 'position',
-            label: { en: 'Position', it: 'Posizione' },
+            label: {
+              key: 'caps:media-player.actions.media.seek.openArgs.position.label',
+              en: 'Position',
+            },
             offer: { kind: 'number', min: 0, step: 1000, unit: 'ms' },
           },
         ],
@@ -2944,14 +3679,27 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'media.playMedia',
         method: 'playMedia',
-        label: { en: 'Play media', it: 'Riproduci un contenuto' },
-        phrase: { en: 'Play {mediaId} on {device}', it: 'Riproduci {mediaId} su {device}' },
+        label: { key: 'caps:media-player.actions.media.playMedia.label', en: 'Play media' },
+        phrase: {
+          key: 'caps:media-player.actions.media.playMedia.phrase',
+          en: 'Play {mediaId} on {device}',
+        },
         icon: 'music',
         openArgs: [
-          { key: 'mediaId', label: { en: 'Media', it: 'Contenuto' }, offer: { kind: 'text' } },
+          {
+            key: 'mediaId',
+            label: {
+              key: 'caps:media-player.actions.media.playMedia.openArgs.mediaId.label',
+              en: 'Media',
+            },
+            offer: { kind: 'text' },
+          },
           {
             key: 'mediaType',
-            label: { en: 'Media type', it: 'Tipo di contenuto' },
+            label: {
+              key: 'caps:media-player.actions.media.playMedia.openArgs.mediaType.label',
+              en: 'Media type',
+            },
             offer: { kind: 'text' },
           },
         ],
@@ -2961,57 +3709,78 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'Playback', it: 'Riproduzione' },
+        label: { key: 'caps:media-player.state.state.label', en: 'Playback' },
         values: [
           {
             value: 'off',
-            label: { en: 'Off', it: 'Spento' },
-            phrase: { en: 'When {device} turns off', it: 'Quando {device} si spegne' },
+            label: { key: 'caps:media-player.state.state.values.off.label', en: 'Off' },
+            phrase: {
+              key: 'caps:media-player.state.state.values.off.phrase',
+              en: 'When {device} turns off',
+            },
           },
           {
             value: 'on',
-            label: { en: 'On', it: 'Acceso' },
-            phrase: { en: 'When {device} turns on', it: 'Quando {device} si accende' },
+            label: { key: 'caps:media-player.state.state.values.on.label', en: 'On' },
+            phrase: {
+              key: 'caps:media-player.state.state.values.on.phrase',
+              en: 'When {device} turns on',
+            },
           },
-          { value: 'idle', label: { en: 'Idle', it: 'Inattivo' } },
+          {
+            value: 'idle',
+            label: { key: 'caps:media-player.state.state.values.idle.label', en: 'Idle' },
+          },
           {
             value: 'playing',
-            label: { en: 'Playing', it: 'In riproduzione' },
+            label: { key: 'caps:media-player.state.state.values.playing.label', en: 'Playing' },
             phrase: {
+              key: 'caps:media-player.state.state.values.playing.phrase',
               en: 'When {device} starts playing',
-              it: 'Quando {device} inizia a riprodurre',
             },
           },
           {
             value: 'paused',
-            label: { en: 'Paused', it: 'In pausa' },
-            phrase: { en: 'When {device} is paused', it: 'Quando {device} va in pausa' },
+            label: { key: 'caps:media-player.state.state.values.paused.label', en: 'Paused' },
+            phrase: {
+              key: 'caps:media-player.state.state.values.paused.phrase',
+              en: 'When {device} is paused',
+            },
           },
-          { value: 'buffering', label: { en: 'Buffering', it: 'In caricamento' } },
-          { value: 'standby', label: { en: 'Standby', it: 'In standby' } },
+          {
+            value: 'buffering',
+            label: { key: 'caps:media-player.state.state.values.buffering.label', en: 'Buffering' },
+          },
+          {
+            value: 'standby',
+            label: { key: 'caps:media-player.state.state.values.standby.label', en: 'Standby' },
+          },
         ],
         icon: 'music',
       },
       {
         kind: 'numeric',
         field: 'volumeLevel',
-        quantity: { en: 'the volume', it: 'il volume' },
-        label: { en: 'Volume', it: 'Volume' },
+        quantity: { key: 'caps:media-player.state.volumeLevel.quantity', en: 'the volume' },
+        label: { key: 'caps:media-player.state.volumeLevel.label', en: 'Volume' },
         unit: '%',
         icon: 'volume-2',
       },
       {
         kind: 'boolean',
         field: 'isMuted',
-        label: { en: 'Muted', it: 'Silenziato' },
-        whenTrue: { en: 'When {device} is muted', it: 'Quando {device} viene silenziato' },
-        whenFalse: { en: 'When {device} is unmuted', it: 'Quando l’audio di {device} torna attivo' },
+        label: { key: 'caps:media-player.state.isMuted.label', en: 'Muted' },
+        whenTrue: { key: 'caps:media-player.state.isMuted.whenTrue', en: 'When {device} is muted' },
+        whenFalse: {
+          key: 'caps:media-player.state.isMuted.whenFalse',
+          en: 'When {device} is unmuted',
+        },
         icon: 'volume-x',
       },
       {
         kind: 'value',
         field: 'source',
-        label: { en: 'Source', it: 'Sorgente' },
+        label: { key: 'caps:media-player.state.source.label', en: 'Source' },
         offer: { kind: 'dynamic', from: 'status', field: 'availableSources' },
         icon: 'cast',
       },
@@ -3019,21 +3788,24 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'consumables': {
     scope: 'device',
-    noun: { en: 'Consumables', it: 'Materiali di consumo' },
+    noun: { key: 'caps:consumables.noun', en: 'Consumables' },
     actions: [
       {
         id: 'consumables.reset',
         method: 'reset',
-        label: { en: 'Mark as replaced', it: 'Segna come sostituito' },
+        label: { key: 'caps:consumables.actions.consumables.reset.label', en: 'Mark as replaced' },
         phrase: {
+          key: 'caps:consumables.actions.consumables.reset.phrase',
           en: 'Mark {key} as replaced on {device}',
-          it: 'Segna {key} come sostituito su {device}',
         },
         icon: 'refresh-cw',
         openArgs: [
           {
             key: 'key',
-            label: { en: 'Consumable', it: 'Materiale' },
+            label: {
+              key: 'caps:consumables.actions.consumables.reset.openArgs.key.label',
+              en: 'Consumable',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -3049,52 +3821,118 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'navigation': {
     scope: 'device',
-    noun: { en: 'Robot movement', it: 'Movimento del robot' },
+    noun: { key: 'caps:navigation.noun', en: 'Robot movement' },
     actions: [
       {
         id: 'navigation.stop',
         method: 'stop',
-        label: { en: 'Stop', it: 'Ferma' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:navigation.actions.navigation.stop.label', en: 'Stop' },
+        phrase: { key: 'caps:navigation.actions.navigation.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
       },
       {
         id: 'navigation.runAction',
         method: 'runAction',
-        label: { en: 'Run a routine', it: 'Esegui una routine' },
-        phrase: { en: 'Have {device} {actionId}', it: 'Fai eseguire a {device}: {actionId}' },
+        label: { key: 'caps:navigation.actions.navigation.runAction.label', en: 'Run a routine' },
+        phrase: {
+          key: 'caps:navigation.actions.navigation.runAction.phrase',
+          en: 'Have {device} {actionId}',
+        },
         icon: 'bot',
         openArgs: [
           {
             key: 'actionId',
-            label: { en: 'Routine', it: 'Routine' },
+            label: {
+              key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.label',
+              en: 'Routine',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'goHome', label: { en: 'go home', it: 'torna alla base' } },
+                {
+                  value: 'goHome',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.goHome.label',
+                    en: 'go home',
+                  },
+                },
                 {
                   value: 'locate',
-                  label: { en: 'beep so you can find it', it: 'suona per farsi trovare' },
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.locate.label',
+                    en: 'beep so you can find it',
+                  },
                 },
-                { value: 'spotClean', label: { en: 'clean this spot', it: 'pulisci questo punto' } },
-                { value: 'findPet', label: { en: 'find the pet', it: 'cerca l’animale' } },
-                { value: 'personFollow', label: { en: 'follow a person', it: 'segui una persona' } },
-                { value: 'stop', label: { en: 'stop', it: 'fermati' } },
-                { value: 'startClean', label: { en: 'start cleaning', it: 'inizia a pulire' } },
+                {
+                  value: 'spotClean',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.spotClean.label',
+                    en: 'clean this spot',
+                  },
+                },
+                {
+                  value: 'findPet',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.findPet.label',
+                    en: 'find the pet',
+                  },
+                },
+                {
+                  value: 'personFollow',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.personFollow.label',
+                    en: 'follow a person',
+                  },
+                },
+                {
+                  value: 'stop',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.stop.label',
+                    en: 'stop',
+                  },
+                },
+                {
+                  value: 'startClean',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.startClean.label',
+                    en: 'start cleaning',
+                  },
+                },
                 {
                   value: 'pauseClean',
-                  label: { en: 'pause cleaning', it: 'metti in pausa la pulizia' },
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.pauseClean.label',
+                    en: 'pause cleaning',
+                  },
                 },
                 {
                   value: 'dockWash',
-                  label: { en: 'wash the mop at the dock', it: 'lava il mocio alla base' },
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.dockWash.label',
+                    en: 'wash the mop at the dock',
+                  },
                 },
                 {
                   value: 'autoEmpty',
-                  label: { en: 'empty the bin at the dock', it: 'svuota il contenitore alla base' },
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.autoEmpty.label',
+                    en: 'empty the bin at the dock',
+                  },
                 },
-                { value: 'flashOn', label: { en: 'turn the flash on', it: 'accendi il flash' } },
-                { value: 'flashOff', label: { en: 'turn the flash off', it: 'spegni il flash' } },
+                {
+                  value: 'flashOn',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.flashOn.label',
+                    en: 'turn the flash on',
+                  },
+                },
+                {
+                  value: 'flashOff',
+                  label: {
+                    key: 'caps:navigation.actions.navigation.runAction.openArgs.actionId.offer.values.flashOff.label',
+                    en: 'turn the flash off',
+                  },
+                },
               ],
             },
           },
@@ -3103,13 +3941,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'navigation.playSound',
         method: 'playSound',
-        label: { en: 'Play sound', it: 'Riproduci un suono' },
-        phrase: { en: 'Play {soundId} on {device}', it: 'Riproduci {soundId} su {device}' },
+        label: { key: 'caps:navigation.actions.navigation.playSound.label', en: 'Play sound' },
+        phrase: {
+          key: 'caps:navigation.actions.navigation.playSound.phrase',
+          en: 'Play {soundId} on {device}',
+        },
         icon: 'volume-2',
         openArgs: [
           {
             key: 'soundId',
-            label: { en: 'Sound', it: 'Suono' },
+            label: {
+              key: 'caps:navigation.actions.navigation.playSound.openArgs.soundId.label',
+              en: 'Sound',
+            },
             offer: {
               kind: 'dynamic',
               from: 'method',
@@ -3125,26 +3969,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'navigation.lightOn',
         method: 'setLightOn',
-        label: { en: 'Light on', it: 'Luce accesa' },
-        phrase: { en: 'Turn on the light of {device}', it: 'Accendi la luce di {device}' },
+        label: { key: 'caps:navigation.actions.navigation.lightOn.label', en: 'Light on' },
+        phrase: {
+          key: 'caps:navigation.actions.navigation.lightOn.phrase',
+          en: 'Turn on the light of {device}',
+        },
         icon: 'lightbulb',
         args: { on: true },
       },
       {
         id: 'navigation.lightOff',
         method: 'setLightOn',
-        label: { en: 'Light off', it: 'Luce spenta' },
-        phrase: { en: 'Turn off the light of {device}', it: 'Spegni la luce di {device}' },
+        label: { key: 'caps:navigation.actions.navigation.lightOff.label', en: 'Light off' },
+        phrase: {
+          key: 'caps:navigation.actions.navigation.lightOff.phrase',
+          en: 'Turn off the light of {device}',
+        },
         icon: 'lightbulb-off',
         args: { on: false },
       },
       {
         id: 'navigation.lightAuto',
         method: 'setLightMode',
-        label: { en: 'Light automatic', it: 'Luce automatica' },
+        label: { key: 'caps:navigation.actions.navigation.lightAuto.label', en: 'Light automatic' },
         phrase: {
+          key: 'caps:navigation.actions.navigation.lightAuto.phrase',
           en: 'Set the light of {device} to automatic',
-          it: 'Metti la luce di {device} in automatico',
         },
         icon: 'lightbulb',
         args: { mode: 'auto' },
@@ -3152,16 +4002,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'navigation.lightLevel',
         method: 'setLightLevel',
-        label: { en: 'Set light level', it: 'Imposta la luce' },
+        label: { key: 'caps:navigation.actions.navigation.lightLevel.label', en: 'Set light level' },
         phrase: {
+          key: 'caps:navigation.actions.navigation.lightLevel.phrase',
           en: 'Set the light of {device} to {level}',
-          it: 'Imposta la luce di {device} al {level}',
         },
         icon: 'sun-medium',
         openArgs: [
           {
             key: 'level',
-            label: { en: 'Level', it: 'Livello' },
+            label: {
+              key: 'caps:navigation.actions.navigation.lightLevel.openArgs.level.label',
+              en: 'Level',
+            },
             offer: { kind: 'number', min: 40, max: 100, step: 1, unit: '%' },
           },
         ],
@@ -3175,16 +4028,40 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'mode',
-        label: { en: 'Activity', it: 'Attività' },
+        label: { key: 'caps:navigation.state.mode.label', en: 'Activity' },
         values: [
-          { value: 'idle', label: { en: 'Idle', it: 'Inattivo' } },
-          { value: 'cleaning', label: { en: 'Cleaning', it: 'In pulizia' } },
-          { value: 'spot', label: { en: 'Spot cleaning', it: 'Pulizia localizzata' } },
-          { value: 'following', label: { en: 'Following', it: 'In inseguimento' } },
-          { value: 'goto', label: { en: 'Moving to a point', it: 'In movimento verso un punto' } },
-          { value: 'returning', label: { en: 'Returning', it: 'In rientro' } },
-          { value: 'paused', label: { en: 'Paused', it: 'In pausa' } },
-          { value: 'unknown', label: { en: 'Unknown', it: 'Sconosciuto' } },
+          {
+            value: 'idle',
+            label: { key: 'caps:navigation.state.mode.values.idle.label', en: 'Idle' },
+          },
+          {
+            value: 'cleaning',
+            label: { key: 'caps:navigation.state.mode.values.cleaning.label', en: 'Cleaning' },
+          },
+          {
+            value: 'spot',
+            label: { key: 'caps:navigation.state.mode.values.spot.label', en: 'Spot cleaning' },
+          },
+          {
+            value: 'following',
+            label: { key: 'caps:navigation.state.mode.values.following.label', en: 'Following' },
+          },
+          {
+            value: 'goto',
+            label: { key: 'caps:navigation.state.mode.values.goto.label', en: 'Moving to a point' },
+          },
+          {
+            value: 'returning',
+            label: { key: 'caps:navigation.state.mode.values.returning.label', en: 'Returning' },
+          },
+          {
+            value: 'paused',
+            label: { key: 'caps:navigation.state.mode.values.paused.label', en: 'Paused' },
+          },
+          {
+            value: 'unknown',
+            label: { key: 'caps:navigation.state.mode.values.unknown.label', en: 'Unknown' },
+          },
         ],
         icon: 'bot',
       },
@@ -3195,21 +4072,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'script-runner': {
     scope: 'device',
-    noun: { en: 'Script', it: 'Script' },
+    noun: { key: 'caps:script-runner.noun', en: 'Script' },
     actions: [
       {
         id: 'script.run',
         method: 'run',
-        label: { en: 'Run script', it: 'Esegui lo script' },
-        phrase: { en: 'Run {device}', it: 'Esegui {device}' },
+        label: { key: 'caps:script-runner.actions.script.run.label', en: 'Run script' },
+        phrase: { key: 'caps:script-runner.actions.script.run.phrase', en: 'Run {device}' },
         icon: 'scroll-text',
         hold: { effects: [{ field: 'isRunning', value: true }], holdMs: 10000 },
       },
       {
         id: 'script.stop',
         method: 'stop',
-        label: { en: 'Stop script', it: 'Ferma lo script' },
-        phrase: { en: 'Stop {device}', it: 'Ferma {device}' },
+        label: { key: 'caps:script-runner.actions.script.stop.label', en: 'Stop script' },
+        phrase: { key: 'caps:script-runner.actions.script.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
         effect: { field: 'isRunning', value: false },
       },
@@ -3218,38 +4095,62 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'isRunning',
-        label: { en: 'Running', it: 'In esecuzione' },
-        whenTrue: { en: 'When {device} starts running', it: 'Quando {device} parte' },
-        whenFalse: { en: 'When {device} finishes', it: 'Quando {device} termina' },
+        label: { key: 'caps:script-runner.state.isRunning.label', en: 'Running' },
+        whenTrue: {
+          key: 'caps:script-runner.state.isRunning.whenTrue',
+          en: 'When {device} starts running',
+        },
+        whenFalse: {
+          key: 'caps:script-runner.state.isRunning.whenFalse',
+          en: 'When {device} finishes',
+        },
         icon: 'scroll-text',
       },
     ],
   },
   'automation-control': {
     scope: 'device',
-    noun: { en: 'Automation', it: 'Automazione' },
+    noun: { key: 'caps:automation-control.noun', en: 'Automation' },
     actions: [
       {
         id: 'haAutomation.enable',
         method: 'enable',
-        label: { en: 'Enable automation', it: 'Abilita l’automazione' },
-        phrase: { en: 'Enable {device}', it: 'Abilita {device}' },
+        label: {
+          key: 'caps:automation-control.actions.haAutomation.enable.label',
+          en: 'Enable automation',
+        },
+        phrase: {
+          key: 'caps:automation-control.actions.haAutomation.enable.phrase',
+          en: 'Enable {device}',
+        },
         icon: 'toggle-right',
         effect: { field: 'enabled', value: true },
       },
       {
         id: 'haAutomation.disable',
         method: 'disable',
-        label: { en: 'Disable automation', it: 'Disabilita l’automazione' },
-        phrase: { en: 'Disable {device}', it: 'Disabilita {device}' },
+        label: {
+          key: 'caps:automation-control.actions.haAutomation.disable.label',
+          en: 'Disable automation',
+        },
+        phrase: {
+          key: 'caps:automation-control.actions.haAutomation.disable.phrase',
+          en: 'Disable {device}',
+        },
         icon: 'toggle-left',
         effect: { field: 'enabled', value: false },
       },
       {
         id: 'haAutomation.trigger',
         method: 'trigger',
-        label: { en: 'Trigger automation', it: 'Avvia l’automazione' },
-        phrase: { en: 'Run {device} now', it: 'Esegui subito {device}' },
+        label: {
+          key: 'caps:automation-control.actions.haAutomation.trigger.label',
+          en: 'Trigger automation',
+        },
+        phrase: {
+          key: 'caps:automation-control.actions.haAutomation.trigger.phrase',
+          en: 'Run {device} now',
+        },
         icon: 'workflow',
       },
     ],
@@ -3257,49 +4158,95 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Enabled', it: 'Abilitata' },
-        whenTrue: { en: 'When {device} is enabled', it: 'Quando {device} viene abilitata' },
-        whenFalse: { en: 'When {device} is disabled', it: 'Quando {device} viene disabilitata' },
+        label: { key: 'caps:automation-control.state.enabled.label', en: 'Enabled' },
+        whenTrue: {
+          key: 'caps:automation-control.state.enabled.whenTrue',
+          en: 'When {device} is enabled',
+        },
+        whenFalse: {
+          key: 'caps:automation-control.state.enabled.whenFalse',
+          en: 'When {device} is disabled',
+        },
         icon: 'toggle-right',
       },
       {
         kind: 'boolean',
         field: 'isRunning',
-        label: { en: 'Running', it: 'In esecuzione' },
-        whenTrue: { en: 'When {device} starts running', it: 'Quando {device} parte' },
-        whenFalse: { en: 'When {device} finishes', it: 'Quando {device} termina' },
+        label: { key: 'caps:automation-control.state.isRunning.label', en: 'Running' },
+        whenTrue: {
+          key: 'caps:automation-control.state.isRunning.whenTrue',
+          en: 'When {device} starts running',
+        },
+        whenFalse: {
+          key: 'caps:automation-control.state.isRunning.whenFalse',
+          en: 'When {device} finishes',
+        },
         icon: 'workflow',
       },
     ],
   },
   'notifier': {
     scope: 'device',
-    noun: { en: 'Notifier', it: 'Notificatore' },
+    noun: { key: 'caps:notifier.noun', en: 'Notifier' },
     actions: [
       {
         id: 'notifier.send',
         method: 'send',
-        label: { en: 'Send a notification', it: 'Invia una notifica' },
-        phrase: { en: 'Send “{body}” through {device}', it: 'Invia «{body}» tramite {device}' },
+        label: { key: 'caps:notifier.actions.notifier.send.label', en: 'Send a notification' },
+        phrase: {
+          key: 'caps:notifier.actions.notifier.send.phrase',
+          en: 'Send “{body}” through {device}',
+        },
         icon: 'send',
         openArgs: [
           {
             key: 'title',
-            label: { en: 'Title', it: 'Titolo' },
+            label: { key: 'caps:notifier.actions.notifier.send.openArgs.title.label', en: 'Title' },
             offer: { kind: 'text' },
             optional: true,
           },
-          { key: 'body', label: { en: 'Message', it: 'Messaggio' }, offer: { kind: 'text' } },
+          {
+            key: 'body',
+            label: { key: 'caps:notifier.actions.notifier.send.openArgs.body.label', en: 'Message' },
+            offer: { kind: 'text' },
+          },
           {
             key: 'priority',
-            label: { en: 'Priority', it: 'Priorità' },
+            label: {
+              key: 'caps:notifier.actions.notifier.send.openArgs.priority.label',
+              en: 'Priority',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'min', label: { en: 'Minimal', it: 'Minima' } },
-                { value: 'low', label: { en: 'Low', it: 'Bassa' } },
-                { value: 'normal', label: { en: 'Normal', it: 'Normale' } },
-                { value: 'high', label: { en: 'High', it: 'Alta' } },
+                {
+                  value: 'min',
+                  label: {
+                    key: 'caps:notifier.actions.notifier.send.openArgs.priority.offer.values.min.label',
+                    en: 'Minimal',
+                  },
+                },
+                {
+                  value: 'low',
+                  label: {
+                    key: 'caps:notifier.actions.notifier.send.openArgs.priority.offer.values.low.label',
+                    en: 'Low',
+                  },
+                },
+                {
+                  value: 'normal',
+                  label: {
+                    key: 'caps:notifier.actions.notifier.send.openArgs.priority.offer.values.normal.label',
+                    en: 'Normal',
+                  },
+                },
+                {
+                  value: 'high',
+                  label: {
+                    key: 'caps:notifier.actions.notifier.send.openArgs.priority.offer.values.high.label',
+                    en: 'High',
+                  },
+                },
               ],
             },
             optional: true,
@@ -3315,28 +4262,34 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'running-state': {
     scope: 'device',
-    noun: { en: 'Running', it: 'In funzione' },
+    noun: { key: 'caps:running-state.noun', en: 'Running' },
     state: [
       {
         kind: 'boolean',
         field: 'running',
-        label: { en: 'Running', it: 'In funzione' },
-        whenTrue: { en: 'When {device} starts', it: 'Quando {device} inizia' },
-        whenFalse: { en: 'When {device} finishes', it: 'Quando {device} finisce' },
+        label: { key: 'caps:running-state.state.running.label', en: 'Running' },
+        whenTrue: { key: 'caps:running-state.state.running.whenTrue', en: 'When {device} starts' },
+        whenFalse: {
+          key: 'caps:running-state.state.running.whenFalse',
+          en: 'When {device} finishes',
+        },
         icon: 'play',
       },
     ],
     events: {
       onStarted: {
         category: EventCategory.RunningStarted,
-        label: { en: 'Started running', it: 'Ha iniziato a funzionare' },
-        phrase: { en: 'When {device} starts running', it: 'Quando {device} inizia a funzionare' },
+        label: { key: 'caps:running-state.events.onStarted.label', en: 'Started running' },
+        phrase: {
+          key: 'caps:running-state.events.onStarted.phrase',
+          en: 'When {device} starts running',
+        },
         icon: 'play',
       },
       onFinished: {
         category: EventCategory.RunningFinished,
-        label: { en: 'Finished', it: 'Ha finito' },
-        phrase: { en: 'When {device} finishes', it: 'Quando {device} finisce' },
+        label: { key: 'caps:running-state.events.onFinished.label', en: 'Finished' },
+        phrase: { key: 'caps:running-state.events.onFinished.phrase', en: 'When {device} finishes' },
         icon: 'square',
       },
     },
@@ -3345,21 +4298,27 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceType.Washer]: {
           state: {
             running: {
-              whenTrue: { en: 'When the washing machine starts', it: 'Quando la lavatrice inizia' },
+              whenTrue: {
+                key: 'caps:running-state.overrides.byType.washer.state.running.whenTrue',
+                en: 'When the washing machine starts',
+              },
               whenFalse: {
+                key: 'caps:running-state.overrides.byType.washer.state.running.whenFalse',
                 en: 'When the washing machine has finished',
-                it: 'Quando la lavatrice ha finito',
               },
             },
           },
           events: {
             onStarted: {
-              phrase: { en: 'When the washing machine starts', it: 'Quando la lavatrice inizia' },
+              phrase: {
+                key: 'caps:running-state.overrides.byType.washer.events.onStarted.phrase',
+                en: 'When the washing machine starts',
+              },
             },
             onFinished: {
               phrase: {
+                key: 'caps:running-state.overrides.byType.washer.events.onFinished.phrase',
                 en: 'When the washing machine has finished',
-                it: 'Quando la lavatrice ha finito',
               },
             },
           },
@@ -3367,40 +4326,55 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceType.Dryer]: {
           state: {
             running: {
-              whenTrue: { en: 'When the dryer starts', it: 'Quando l\'asciugatrice inizia' },
+              whenTrue: {
+                key: 'caps:running-state.overrides.byType.dryer.state.running.whenTrue',
+                en: 'When the dryer starts',
+              },
               whenFalse: {
+                key: 'caps:running-state.overrides.byType.dryer.state.running.whenFalse',
                 en: 'When the dryer has finished',
-                it: 'Quando l\'asciugatrice ha finito',
               },
             },
           },
           events: {
             onStarted: {
-              phrase: { en: 'When the dryer starts', it: 'Quando l\'asciugatrice inizia' },
+              phrase: {
+                key: 'caps:running-state.overrides.byType.dryer.events.onStarted.phrase',
+                en: 'When the dryer starts',
+              },
             },
             onFinished: {
-              phrase: { en: 'When the dryer has finished', it: 'Quando l\'asciugatrice ha finito' },
+              phrase: {
+                key: 'caps:running-state.overrides.byType.dryer.events.onFinished.phrase',
+                en: 'When the dryer has finished',
+              },
             },
           },
         },
         [DeviceType.Dishwasher]: {
           state: {
             running: {
-              whenTrue: { en: 'When the dishwasher starts', it: 'Quando la lavastoviglie inizia' },
+              whenTrue: {
+                key: 'caps:running-state.overrides.byType.dishwasher.state.running.whenTrue',
+                en: 'When the dishwasher starts',
+              },
               whenFalse: {
+                key: 'caps:running-state.overrides.byType.dishwasher.state.running.whenFalse',
                 en: 'When the dishwasher has finished',
-                it: 'Quando la lavastoviglie ha finito',
               },
             },
           },
           events: {
             onStarted: {
-              phrase: { en: 'When the dishwasher starts', it: 'Quando la lavastoviglie inizia' },
+              phrase: {
+                key: 'caps:running-state.overrides.byType.dishwasher.events.onStarted.phrase',
+                en: 'When the dishwasher starts',
+              },
             },
             onFinished: {
               phrase: {
+                key: 'caps:running-state.overrides.byType.dishwasher.events.onFinished.phrase',
                 en: 'When the dishwasher has finished',
-                it: 'Quando la lavastoviglie ha finito',
               },
             },
           },
@@ -3410,7 +4384,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'device-runs': {
     scope: 'device',
-    noun: { en: 'Runs', it: 'Esecuzioni' },
+    noun: { key: 'caps:device-runs.noun', en: 'Runs' },
     events: {
       onRunOpened: {
         notOperatorFacing: 'the durable record of a run that the running-state start flip already announces',
@@ -3420,25 +4394,31 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       },
     },
   },
-  'device-transitions': { scope: 'device', noun: { en: 'Transitions', it: 'Transizioni' } },
+  'device-transitions': {
+    scope: 'device',
+    noun: { key: 'caps:device-transitions.noun', en: 'Transitions' },
+  },
   'timed-run': {
     scope: 'device',
-    noun: { en: 'Timed run', it: 'Esecuzione a tempo' },
+    noun: { key: 'caps:timed-run.noun', en: 'Timed run' },
     actions: [
       {
         id: 'timedRun.runForMinutes',
         method: 'runFor',
-        label: { en: 'Run for minutes', it: 'Accendi per alcuni minuti' },
+        label: { key: 'caps:timed-run.actions.timedRun.runForMinutes.label', en: 'Run for minutes' },
         phrase: {
+          key: 'caps:timed-run.actions.timedRun.runForMinutes.phrase',
           en: 'Run {device} for {duration} minutes, then switch it off',
-          it: 'Tieni acceso {device} per {duration} minuti, poi spegnilo',
         },
         icon: 'timer',
         args: { unit: 'min' },
         openArgs: [
           {
             key: 'duration',
-            label: { en: 'Minutes', it: 'Minuti' },
+            label: {
+              key: 'caps:timed-run.actions.timedRun.runForMinutes.openArgs.duration.label',
+              en: 'Minutes',
+            },
             offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
           },
         ],
@@ -3446,17 +4426,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'timedRun.runForSeconds',
         method: 'runFor',
-        label: { en: 'Run for seconds', it: 'Accendi per alcuni secondi' },
+        label: { key: 'caps:timed-run.actions.timedRun.runForSeconds.label', en: 'Run for seconds' },
         phrase: {
+          key: 'caps:timed-run.actions.timedRun.runForSeconds.phrase',
           en: 'Run {device} for {duration} seconds, then switch it off',
-          it: 'Tieni acceso {device} per {duration} secondi, poi spegnilo',
         },
         icon: 'timer',
         args: { unit: 's' },
         openArgs: [
           {
             key: 'duration',
-            label: { en: 'Seconds', it: 'Secondi' },
+            label: {
+              key: 'caps:timed-run.actions.timedRun.runForSeconds.openArgs.duration.label',
+              en: 'Seconds',
+            },
             offer: { kind: 'number', min: 1, step: 1, unit: 's' },
           },
         ],
@@ -3464,10 +4447,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'timedRun.cancel',
         method: 'cancel',
-        label: { en: 'Cancel the timer', it: 'Annulla il timer' },
+        label: { key: 'caps:timed-run.actions.timedRun.cancel.label', en: 'Cancel the timer' },
         phrase: {
+          key: 'caps:timed-run.actions.timedRun.cancel.phrase',
           en: 'Cancel the pending switch-off of {device}',
-          it: 'Annulla lo spegnimento programmato di {device}',
         },
         icon: 'timer-off',
       },
@@ -3478,15 +4461,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'do-not-disturb': {
     scope: 'device',
-    noun: { en: 'Do not disturb', it: 'Non disturbare' },
+    noun: { key: 'caps:do-not-disturb.noun', en: 'Do not disturb' },
     actions: [
       {
         id: 'dnd.on',
         method: 'setEnabled',
-        label: { en: 'Do not disturb on', it: 'Attiva Non disturbare' },
+        label: { key: 'caps:do-not-disturb.actions.dnd.on.label', en: 'Do not disturb on' },
         phrase: {
+          key: 'caps:do-not-disturb.actions.dnd.on.phrase',
           en: 'Turn on Do not disturb on {device}',
-          it: 'Attiva Non disturbare su {device}',
         },
         icon: 'bell-off',
         args: { enabled: true },
@@ -3494,10 +4477,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dnd.off',
         method: 'setEnabled',
-        label: { en: 'Do not disturb off', it: 'Disattiva Non disturbare' },
+        label: { key: 'caps:do-not-disturb.actions.dnd.off.label', en: 'Do not disturb off' },
         phrase: {
+          key: 'caps:do-not-disturb.actions.dnd.off.phrase',
           en: 'Turn off Do not disturb on {device}',
-          it: 'Disattiva Non disturbare su {device}',
         },
         icon: 'bell',
         args: { enabled: false },
@@ -3507,14 +4490,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Do not disturb', it: 'Non disturbare' },
+        label: { key: 'caps:do-not-disturb.state.enabled.label', en: 'Do not disturb' },
         whenTrue: {
+          key: 'caps:do-not-disturb.state.enabled.whenTrue',
           en: 'When Do not disturb turns on on {device}',
-          it: 'Quando {device} attiva Non disturbare',
         },
         whenFalse: {
+          key: 'caps:do-not-disturb.state.enabled.whenFalse',
           en: 'When Do not disturb turns off on {device}',
-          it: 'Quando {device} disattiva Non disturbare',
         },
         icon: 'bell-off',
       },
@@ -3522,15 +4505,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'update': {
     scope: 'device',
-    noun: { en: 'Firmware update', it: 'Aggiornamento firmware' },
+    noun: { key: 'caps:update.noun', en: 'Firmware update' },
     actions: [
       {
         id: 'update.install',
         method: 'installUpdate',
-        label: { en: 'Install update', it: 'Installa l’aggiornamento' },
+        label: { key: 'caps:update.actions.update.install.label', en: 'Install update' },
         phrase: {
+          key: 'caps:update.actions.update.install.phrase',
           en: 'Install the available update on {device}',
-          it: 'Installa l’aggiornamento disponibile su {device}',
         },
         icon: 'download',
       },
@@ -3539,40 +4522,49 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'updatable',
-        label: { en: 'Update available', it: 'Aggiornamento disponibile' },
+        label: { key: 'caps:update.state.updatable.label', en: 'Update available' },
         whenTrue: {
+          key: 'caps:update.state.updatable.whenTrue',
           en: 'When an update is available for {device}',
-          it: 'Quando è disponibile un aggiornamento per {device}',
         },
-        whenFalse: { en: 'When {device} is up to date', it: 'Quando {device} è aggiornato' },
+        whenFalse: {
+          key: 'caps:update.state.updatable.whenFalse',
+          en: 'When {device} is up to date',
+        },
         icon: 'download',
       },
       {
         kind: 'boolean',
         field: 'inProgress',
-        label: { en: 'Updating', it: 'In aggiornamento' },
+        label: { key: 'caps:update.state.inProgress.label', en: 'Updating' },
         whenTrue: {
+          key: 'caps:update.state.inProgress.whenTrue',
           en: 'When {device} starts updating',
-          it: 'Quando {device} inizia ad aggiornarsi',
         },
         whenFalse: {
+          key: 'caps:update.state.inProgress.whenFalse',
           en: 'When {device} finishes updating',
-          it: 'Quando {device} finisce di aggiornarsi',
         },
         icon: 'loader',
       },
     ],
   },
-  'location': { scope: 'device', noun: { en: 'Location', it: 'Posizione' } },
+  'location': { scope: 'device', noun: { key: 'caps:location.noun', en: 'Location' } },
   'vehicle': {
     scope: 'device',
-    noun: { en: 'Vehicle', it: 'Veicolo' },
+    noun: { key: 'caps:vehicle.noun', en: 'Vehicle' },
     actions: [
       {
         id: 'vehicle.requestRefresh',
         method: 'requestRefresh',
-        label: { en: 'Refresh from the car', it: 'Aggiorna dall\'auto' },
-        phrase: { en: 'Ask {device} for fresh data', it: 'Chiedi dati aggiornati a {device}' },
+        label: {
+          key: 'caps:vehicle.actions.vehicle.requestRefresh.label',
+          en: 'Refresh from the car',
+        },
+        phrase: {
+          key: 'caps:vehicle.actions.vehicle.requestRefresh.phrase',
+          en: 'Ask {device} for fresh data',
+        },
         icon: 'refresh-cw',
       },
     ],
@@ -3580,55 +4572,58 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'engineOn',
-        label: { en: 'Engine on', it: 'Motore acceso' },
+        label: { key: 'caps:vehicle.state.engineOn.label', en: 'Engine on' },
         whenTrue: {
+          key: 'caps:vehicle.state.engineOn.whenTrue',
           en: 'When {device}\'s engine starts',
-          it: 'Quando il motore di {device} si avvia',
         },
         whenFalse: {
+          key: 'caps:vehicle.state.engineOn.whenFalse',
           en: 'When {device}\'s engine stops',
-          it: 'Quando il motore di {device} si spegne',
         },
         icon: 'car',
       },
       {
         kind: 'boolean',
         field: 'trunkOpen',
-        label: { en: 'Trunk open', it: 'Bagagliaio aperto' },
+        label: { key: 'caps:vehicle.state.trunkOpen.label', en: 'Trunk open' },
         whenTrue: {
+          key: 'caps:vehicle.state.trunkOpen.whenTrue',
           en: 'When {device}\'s trunk opens',
-          it: 'Quando il bagagliaio di {device} si apre',
         },
         whenFalse: {
+          key: 'caps:vehicle.state.trunkOpen.whenFalse',
           en: 'When {device}\'s trunk closes',
-          it: 'Quando il bagagliaio di {device} si chiude',
         },
         icon: 'car',
       },
       {
         kind: 'boolean',
         field: 'hoodOpen',
-        label: { en: 'Hood open', it: 'Cofano aperto' },
-        whenTrue: { en: 'When {device}\'s hood opens', it: 'Quando il cofano di {device} si apre' },
+        label: { key: 'caps:vehicle.state.hoodOpen.label', en: 'Hood open' },
+        whenTrue: { key: 'caps:vehicle.state.hoodOpen.whenTrue', en: 'When {device}\'s hood opens' },
         whenFalse: {
+          key: 'caps:vehicle.state.hoodOpen.whenFalse',
           en: 'When {device}\'s hood closes',
-          it: 'Quando il cofano di {device} si chiude',
         },
         icon: 'car',
       },
       {
         kind: 'numeric',
         field: 'range',
-        quantity: { en: 'the range', it: 'l\'autonomia' },
-        label: { en: 'Range', it: 'Autonomia' },
+        quantity: { key: 'caps:vehicle.state.range.quantity', en: 'the range' },
+        label: { key: 'caps:vehicle.state.range.label', en: 'Range' },
         unit: 'm',
         icon: 'gauge',
       },
       {
         kind: 'numeric',
         field: 'auxBatteryLevel',
-        quantity: { en: 'the 12 V battery level', it: 'il livello della batteria a 12 V' },
-        label: { en: '12 V battery', it: 'Batteria a 12 V' },
+        quantity: {
+          key: 'caps:vehicle.state.auxBatteryLevel.quantity',
+          en: 'the 12 V battery level',
+        },
+        label: { key: 'caps:vehicle.state.auxBatteryLevel.label', en: '12 V battery' },
         unit: '%',
         icon: 'battery',
       },
@@ -3636,52 +4631,55 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'workload': {
     scope: 'device',
-    noun: { en: 'Workload', it: 'Carico di lavoro' },
+    noun: { key: 'caps:workload.noun', en: 'Workload' },
     actions: [
       {
         id: 'workload.start',
         method: 'start',
-        label: { en: 'Start', it: 'Avvia' },
-        phrase: { en: 'Start {device}', it: 'Avvia {device}' },
+        label: { key: 'caps:workload.actions.workload.start.label', en: 'Start' },
+        phrase: { key: 'caps:workload.actions.workload.start.phrase', en: 'Start {device}' },
         icon: 'play',
         effect: { field: 'state', value: 'running' },
       },
       {
         id: 'workload.stop',
         method: 'stop',
-        label: { en: 'Stop', it: 'Arresta' },
-        phrase: { en: 'Stop {device}', it: 'Arresta {device}' },
+        label: { key: 'caps:workload.actions.workload.stop.label', en: 'Stop' },
+        phrase: { key: 'caps:workload.actions.workload.stop.phrase', en: 'Stop {device}' },
         icon: 'square',
         effect: { field: 'state', value: 'stopped' },
       },
       {
         id: 'workload.restart',
         method: 'restart',
-        label: { en: 'Restart', it: 'Riavvia' },
-        phrase: { en: 'Restart {device}', it: 'Riavvia {device}' },
+        label: { key: 'caps:workload.actions.workload.restart.label', en: 'Restart' },
+        phrase: { key: 'caps:workload.actions.workload.restart.phrase', en: 'Restart {device}' },
         icon: 'rotate-ccw',
       },
       {
         id: 'workload.pause',
         method: 'pause',
-        label: { en: 'Pause', it: 'Metti in pausa' },
-        phrase: { en: 'Pause {device}', it: 'Metti in pausa {device}' },
+        label: { key: 'caps:workload.actions.workload.pause.label', en: 'Pause' },
+        phrase: { key: 'caps:workload.actions.workload.pause.phrase', en: 'Pause {device}' },
         icon: 'pause',
         effect: { field: 'state', value: 'paused' },
       },
       {
         id: 'workload.resume',
         method: 'resume',
-        label: { en: 'Resume', it: 'Riprendi' },
-        phrase: { en: 'Resume {device}', it: 'Riprendi {device}' },
+        label: { key: 'caps:workload.actions.workload.resume.label', en: 'Resume' },
+        phrase: { key: 'caps:workload.actions.workload.resume.phrase', en: 'Resume {device}' },
         icon: 'circle-play',
         effect: { field: 'state', value: 'running' },
       },
       {
         id: 'workload.forceStop',
         method: 'forceStop',
-        label: { en: 'Force stop', it: 'Arresto forzato' },
-        phrase: { en: 'Force {device} to stop', it: 'Forza l’arresto di {device}' },
+        label: { key: 'caps:workload.actions.workload.forceStop.label', en: 'Force stop' },
+        phrase: {
+          key: 'caps:workload.actions.workload.forceStop.phrase',
+          en: 'Force {device} to stop',
+        },
         icon: 'octagon-x',
         effect: { field: 'state', value: 'stopped' },
       },
@@ -3690,27 +4688,42 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'state',
-        label: { en: 'State', it: 'Stato' },
+        label: { key: 'caps:workload.state.state.label', en: 'State' },
         values: [
           {
             value: 'running',
-            label: { en: 'Running', it: 'In esecuzione' },
-            phrase: { en: 'When {device} is running', it: 'Quando {device} è in esecuzione' },
+            label: { key: 'caps:workload.state.state.values.running.label', en: 'Running' },
+            phrase: {
+              key: 'caps:workload.state.state.values.running.phrase',
+              en: 'When {device} is running',
+            },
           },
-          { value: 'paused', label: { en: 'Paused', it: 'In pausa' } },
+          {
+            value: 'paused',
+            label: { key: 'caps:workload.state.state.values.paused.label', en: 'Paused' },
+          },
           {
             value: 'stopped',
-            label: { en: 'Stopped', it: 'Arrestato' },
-            phrase: { en: 'When {device} is stopped', it: 'Quando {device} è arrestato' },
+            label: { key: 'caps:workload.state.state.values.stopped.label', en: 'Stopped' },
+            phrase: {
+              key: 'caps:workload.state.state.values.stopped.phrase',
+              en: 'When {device} is stopped',
+            },
           },
-          { value: 'starting', label: { en: 'Starting', it: 'In avvio' } },
-          { value: 'stopping', label: { en: 'Stopping', it: 'In arresto' } },
+          {
+            value: 'starting',
+            label: { key: 'caps:workload.state.state.values.starting.label', en: 'Starting' },
+          },
+          {
+            value: 'stopping',
+            label: { key: 'caps:workload.state.state.values.stopping.label', en: 'Stopping' },
+          },
           {
             value: 'crashed',
-            label: { en: 'Crashed', it: 'Arrestato in modo anomalo' },
+            label: { key: 'caps:workload.state.state.values.crashed.label', en: 'Crashed' },
             phrase: {
+              key: 'caps:workload.state.state.values.crashed.phrase',
               en: 'When {device} has crashed',
-              it: 'Quando {device} è arrestato in modo anomalo',
             },
           },
         ],
@@ -3719,24 +4732,30 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'numeric',
         field: 'resources.cpuPercent',
-        quantity: { en: 'the CPU use', it: 'l\'uso della CPU' },
-        label: { en: 'CPU', it: 'CPU' },
+        quantity: { key: 'caps:workload.state.resources.cpuPercent.quantity', en: 'the CPU use' },
+        label: { key: 'caps:workload.state.resources.cpuPercent.label', en: 'CPU' },
         unit: '%',
         icon: 'cpu',
       },
       {
         kind: 'numeric',
         field: 'resources.memoryPercent',
-        quantity: { en: 'the memory use', it: 'l\'uso della memoria' },
-        label: { en: 'Memory', it: 'Memoria' },
+        quantity: {
+          key: 'caps:workload.state.resources.memoryPercent.quantity',
+          en: 'the memory use',
+        },
+        label: { key: 'caps:workload.state.resources.memoryPercent.label', en: 'Memory' },
         unit: '%',
         icon: 'memory-stick',
       },
       {
         kind: 'numeric',
         field: 'resources.temperature',
-        quantity: { en: 'the temperature', it: 'la temperatura' },
-        label: { en: 'Temperature', it: 'Temperatura' },
+        quantity: {
+          key: 'caps:workload.state.resources.temperature.quantity',
+          en: 'the temperature',
+        },
+        label: { key: 'caps:workload.state.resources.temperature.label', en: 'Temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
@@ -3744,31 +4763,31 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     events: {
       onStarted: {
         category: EventCategory.WorkloadStarted,
-        label: { en: 'Started', it: 'Avviato' },
-        phrase: { en: 'When {device} starts', it: 'Quando {device} si avvia' },
+        label: { key: 'caps:workload.events.onStarted.label', en: 'Started' },
+        phrase: { key: 'caps:workload.events.onStarted.phrase', en: 'When {device} starts' },
         icon: 'play',
       },
       onStopped: {
         category: EventCategory.WorkloadStopped,
-        label: { en: 'Stopped', it: 'Arrestato' },
-        phrase: { en: 'When {device} stops', it: 'Quando {device} si arresta' },
+        label: { key: 'caps:workload.events.onStopped.label', en: 'Stopped' },
+        phrase: { key: 'caps:workload.events.onStopped.phrase', en: 'When {device} stops' },
         icon: 'square',
       },
       onCrashed: {
         category: EventCategory.WorkloadCrashed,
-        label: { en: 'Crashed', it: 'Arrestato in modo anomalo' },
+        label: { key: 'caps:workload.events.onCrashed.label', en: 'Crashed' },
         phrase: {
+          key: 'caps:workload.events.onCrashed.phrase',
           en: 'When {device} stops without being asked',
-          it: 'Quando {device} si arresta senza che sia stato richiesto',
         },
         icon: 'triangle-alert',
       },
       onRecovered: {
         category: EventCategory.WorkloadRecovered,
-        label: { en: 'Recovered', it: 'Ripristinato' },
+        label: { key: 'caps:workload.events.onRecovered.label', en: 'Recovered' },
         phrase: {
+          key: 'caps:workload.events.onRecovered.phrase',
           en: 'When {device} runs again after a crash',
-          it: 'Quando {device} riparte dopo un arresto anomalo',
         },
         icon: 'heart-pulse',
       },
@@ -3794,46 +4813,82 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.Host]: {
           actions: {
             'workload.start': {
-              label: { en: 'Power on', it: 'Accendi' },
-              phrase: { en: 'Power on {device}', it: 'Accendi {device}' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.start.label',
+                en: 'Power on',
+              },
+              phrase: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.start.phrase',
+                en: 'Power on {device}',
+              },
               icon: 'power',
             },
             'workload.stop': {
-              label: { en: 'Shut down', it: 'Spegni' },
-              phrase: { en: 'Shut down {device}', it: 'Spegni {device}' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.stop.label',
+                en: 'Shut down',
+              },
+              phrase: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.stop.phrase',
+                en: 'Shut down {device}',
+              },
               icon: 'power-off',
             },
             'workload.restart': {
-              label: { en: 'Reboot', it: 'Riavvia' },
-              phrase: { en: 'Reboot {device}', it: 'Riavvia {device}' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.restart.label',
+                en: 'Reboot',
+              },
+              phrase: {
+                key: 'caps:workload.overrides.byRole.host.actions.workload.restart.phrase',
+                en: 'Reboot {device}',
+              },
               icon: 'refresh-cw',
             },
           },
           state: { state: { icon: 'server' } },
           events: {
             onStarted: {
-              label: { en: 'Came online', it: 'Tornato in linea' },
-              phrase: { en: 'When {device} comes online', it: 'Quando {device} torna in linea' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.events.onStarted.label',
+                en: 'Came online',
+              },
+              phrase: {
+                key: 'caps:workload.overrides.byRole.host.events.onStarted.phrase',
+                en: 'When {device} comes online',
+              },
               icon: 'server',
             },
             onStopped: {
-              label: { en: 'Shut down', it: 'Spento' },
-              phrase: { en: 'When {device} shuts down', it: 'Quando {device} si spegne' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.events.onStopped.label',
+                en: 'Shut down',
+              },
+              phrase: {
+                key: 'caps:workload.overrides.byRole.host.events.onStopped.phrase',
+                en: 'When {device} shuts down',
+              },
               icon: 'server-off',
             },
             onCrashed: {
-              label: { en: 'Went down', it: 'Caduto' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.events.onCrashed.label',
+                en: 'Went down',
+              },
               phrase: {
+                key: 'caps:workload.overrides.byRole.host.events.onCrashed.phrase',
                 en: 'When {device} goes down unexpectedly',
-                it: 'Quando {device} cade inaspettatamente',
               },
               icon: 'server-crash',
             },
             onRecovered: {
-              label: { en: 'Came online', it: 'Tornato in linea' },
+              label: {
+                key: 'caps:workload.overrides.byRole.host.events.onRecovered.label',
+                en: 'Came online',
+              },
               phrase: {
+                key: 'caps:workload.overrides.byRole.host.events.onRecovered.phrase',
                 en: 'When {device} comes back online after going down',
-                it: 'Quando {device} torna in linea dopo essere caduto',
               },
               icon: 'server',
             },
@@ -3844,7 +4899,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'accessories': {
     scope: 'device',
-    noun: { en: 'Accessories', it: 'Accessori' },
+    noun: { key: 'caps:accessories.noun', en: 'Accessories' },
     events: {
       onAccessoriesChanged: {
         notOperatorFacing: 'the device’s child list changed — administration, not a happening',
@@ -3856,26 +4911,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'audio-analysis': {
     scope: 'device',
-    noun: { en: 'Audio analysis', it: 'Analisi audio' },
+    noun: { key: 'caps:audio-analysis.noun', en: 'Audio analysis' },
     events: {
       onAudioLevel: {
         notOperatorFacing: 'a sound-level sample at stream rate; loud-noise rules belong to the detection pipeline',
       },
     },
   },
-  'audio-metrics': { scope: 'device', noun: { en: 'Audio metrics', it: 'Metriche audio' } },
+  'audio-metrics': {
+    scope: 'device',
+    noun: { key: 'caps:audio-metrics.noun', en: 'Audio metrics' },
+  },
   'camera-credentials': {
     scope: 'device',
-    noun: { en: 'Camera credentials', it: 'Credenziali della telecamera' },
+    noun: { key: 'caps:camera-credentials.noun', en: 'Camera credentials' },
   },
-  'camera-grid-layout': { scope: 'device', noun: { en: 'Grid layout', it: 'Layout a griglia' } },
+  'camera-grid-layout': {
+    scope: 'device',
+    noun: { key: 'caps:camera-grid-layout.noun', en: 'Grid layout' },
+  },
   'camera-pipeline-config': {
     scope: 'device',
-    noun: { en: 'Detection settings', it: 'Impostazioni di rilevamento' },
+    noun: { key: 'caps:camera-pipeline-config.noun', en: 'Detection settings' },
   },
   'camera-streams': {
     scope: 'device',
-    noun: { en: 'Camera streams', it: 'Flussi della telecamera' },
+    noun: { key: 'caps:camera-streams.noun', en: 'Camera streams' },
     events: {
       onCamStreamsChanged: {
         notOperatorFacing: 'the stream catalog was rebuilt — plumbing, not a happening',
@@ -3887,15 +4948,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'day-night': {
     scope: 'device',
-    noun: { en: 'Day/night', it: 'Giorno/notte' },
+    noun: { key: 'caps:day-night.noun', en: 'Day/night' },
     actions: [
       {
         id: 'dayNight.auto',
         method: 'setSettings',
-        label: { en: 'Day/night auto', it: 'Giorno/notte automatico' },
+        label: { key: 'caps:day-night.actions.dayNight.auto.label', en: 'Day/night auto' },
         phrase: {
+          key: 'caps:day-night.actions.dayNight.auto.phrase',
           en: 'Let {device} switch day and night by itself',
-          it: 'Fai passare {device} da giorno a notte in automatico',
         },
         icon: 'sun-moon',
         args: { settings: { mode: 'auto' } },
@@ -3903,16 +4964,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'dayNight.day',
         method: 'setSettings',
-        label: { en: 'Day mode', it: 'Modalità giorno' },
-        phrase: { en: 'Force {device} into day mode', it: 'Forza {device} in modalità giorno' },
+        label: { key: 'caps:day-night.actions.dayNight.day.label', en: 'Day mode' },
+        phrase: {
+          key: 'caps:day-night.actions.dayNight.day.phrase',
+          en: 'Force {device} into day mode',
+        },
         icon: 'sun',
         args: { settings: { mode: 'day' } },
       },
       {
         id: 'dayNight.night',
         method: 'setSettings',
-        label: { en: 'Night mode', it: 'Modalità notte' },
-        phrase: { en: 'Force {device} into night mode', it: 'Forza {device} in modalità notte' },
+        label: { key: 'caps:day-night.actions.dayNight.night.label', en: 'Night mode' },
+        phrase: {
+          key: 'caps:day-night.actions.dayNight.night.phrase',
+          en: 'Force {device} into night mode',
+        },
         icon: 'moon',
         args: { settings: { mode: 'night' } },
       },
@@ -3921,26 +4988,32 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'enum',
         field: 'mode',
-        label: { en: 'Day/night mode', it: 'Modalità giorno/notte' },
+        label: { key: 'caps:day-night.state.mode.label', en: 'Day/night mode' },
         values: [
-          { value: 'auto', label: { en: 'Automatic', it: 'Automatica' } },
+          {
+            value: 'auto',
+            label: { key: 'caps:day-night.state.mode.values.auto.label', en: 'Automatic' },
+          },
           {
             value: 'day',
-            label: { en: 'Day', it: 'Giorno' },
+            label: { key: 'caps:day-night.state.mode.values.day.label', en: 'Day' },
             phrase: {
+              key: 'caps:day-night.state.mode.values.day.phrase',
               en: 'When {device} switches to day mode',
-              it: 'Quando {device} passa in modalità giorno',
             },
           },
           {
             value: 'night',
-            label: { en: 'Night', it: 'Notte' },
+            label: { key: 'caps:day-night.state.mode.values.night.label', en: 'Night' },
             phrase: {
+              key: 'caps:day-night.state.mode.values.night.phrase',
               en: 'When {device} switches to night mode',
-              it: 'Quando {device} passa in modalità notte',
             },
           },
-          { value: 'schedule', label: { en: 'Scheduled', it: 'Programmata' } },
+          {
+            value: 'schedule',
+            label: { key: 'caps:day-night.state.mode.values.schedule.label', en: 'Scheduled' },
+          },
         ],
         icon: 'sun-moon',
       },
@@ -3948,40 +5021,40 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'detection-pipeline': {
     scope: 'device',
-    noun: { en: 'Detection pipeline', it: 'Pipeline di rilevamento' },
+    noun: { key: 'caps:detection-pipeline.noun', en: 'Detection pipeline' },
   },
   'device-admin-link': {
     scope: 'device',
-    noun: { en: 'Admin link', it: 'Link di amministrazione' },
+    noun: { key: 'caps:device-admin-link.noun', en: 'Admin link' },
   },
   'device-extension': {
     scope: 'device',
-    noun: { en: 'Device extension', it: 'Estensione del dispositivo' },
+    noun: { key: 'caps:device-extension.noun', en: 'Device extension' },
   },
   'device-ops': {
     scope: 'device',
-    noun: { en: 'Device operations', it: 'Operazioni del dispositivo' },
+    noun: { key: 'caps:device-ops.noun', en: 'Device operations' },
     notOperatorFacing: {
       runAction: 'a provider-defined custom action whose id and input only the addon knows; it reaches the picker through the custom-actions surface, not a fixed phrase',
     },
   },
   'feature-probe': {
     scope: 'device',
-    noun: { en: 'Feature probe', it: 'Rilevamento funzioni' },
+    noun: { key: 'caps:feature-probe.noun', en: 'Feature probe' },
     events: {
       onProbeChanged: {
         notOperatorFacing: 'the device’s capabilities were re-probed — plumbing, not a happening',
       },
     },
   },
-  'image': { scope: 'device', noun: { en: 'Image', it: 'Immagine' } },
+  'image': { scope: 'device', noun: { key: 'caps:image.noun', en: 'Image' } },
   'image-settings': {
     scope: 'device',
-    noun: { en: 'Image settings', it: 'Impostazioni immagine' },
+    noun: { key: 'caps:image-settings.noun', en: 'Image settings' },
   },
   'intercom': {
     scope: 'device',
-    noun: { en: 'Intercom', it: 'Citofono' },
+    noun: { key: 'caps:intercom.noun', en: 'Intercom' },
     notOperatorFacing: {
       startSession: 'live-stream session plumbing driven by a viewer, never a discrete step',
       handleAnswer: 'live-stream session plumbing driven by a viewer, never a discrete step',
@@ -3994,14 +5067,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'talking',
-        label: { en: 'Talking', it: 'In conversazione' },
+        label: { key: 'caps:intercom.state.talking.label', en: 'Talking' },
         whenTrue: {
+          key: 'caps:intercom.state.talking.whenTrue',
           en: 'When someone starts talking through {device}',
-          it: 'Quando qualcuno inizia a parlare tramite {device}',
         },
         whenFalse: {
+          key: 'caps:intercom.state.talking.whenFalse',
           en: 'When the conversation on {device} ends',
-          it: 'Quando la conversazione su {device} finisce',
         },
         icon: 'mic',
       },
@@ -4014,7 +5087,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'motion-detection': {
     scope: 'device',
-    noun: { en: 'Motion analysis', it: 'Analisi del movimento' },
+    noun: { key: 'caps:motion-detection.noun', en: 'Motion analysis' },
     notOperatorFacing: {
       analyze: 'the pipeline feeds it frames — an internal stage, never called by a person',
       removeCamera: 'pipeline housekeeping when a camera leaves',
@@ -4026,18 +5099,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       },
     },
   },
-  'motion-zones': { scope: 'device', noun: { en: 'Motion zones', it: 'Zone di movimento' } },
+  'motion-zones': { scope: 'device', noun: { key: 'caps:motion-zones.noun', en: 'Motion zones' } },
   'native-object-detection': {
     scope: 'device',
-    noun: { en: 'On-camera detection', it: 'Rilevamento a bordo' },
+    noun: { key: 'caps:native-object-detection.noun', en: 'On-camera detection' },
     actions: [
       {
         id: 'nativeDetection.on',
         method: 'setEnabled',
-        label: { en: 'On-camera detection on', it: 'Rilevamento a bordo attivo' },
+        label: {
+          key: 'caps:native-object-detection.actions.nativeDetection.on.label',
+          en: 'On-camera detection on',
+        },
         phrase: {
+          key: 'caps:native-object-detection.actions.nativeDetection.on.phrase',
           en: 'Turn on the on-camera detection of {device}',
-          it: 'Attiva il rilevamento a bordo di {device}',
         },
         icon: 'scan-eye',
         args: { enabled: true },
@@ -4045,10 +5121,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'nativeDetection.off',
         method: 'setEnabled',
-        label: { en: 'On-camera detection off', it: 'Rilevamento a bordo spento' },
+        label: {
+          key: 'caps:native-object-detection.actions.nativeDetection.off.label',
+          en: 'On-camera detection off',
+        },
         phrase: {
+          key: 'caps:native-object-detection.actions.nativeDetection.off.phrase',
           en: 'Turn off the on-camera detection of {device}',
-          it: 'Disattiva il rilevamento a bordo di {device}',
         },
         icon: 'scan-eye',
         args: { enabled: false },
@@ -4058,14 +5137,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'On-camera detection', it: 'Rilevamento a bordo' },
+        label: {
+          key: 'caps:native-object-detection.state.enabled.label',
+          en: 'On-camera detection',
+        },
         whenTrue: {
+          key: 'caps:native-object-detection.state.enabled.whenTrue',
           en: 'When the on-camera detection of {device} is turned on',
-          it: 'Quando si attiva il rilevamento a bordo di {device}',
         },
         whenFalse: {
+          key: 'caps:native-object-detection.state.enabled.whenFalse',
           en: 'When the on-camera detection of {device} is turned off',
-          it: 'Quando si disattiva il rilevamento a bordo di {device}',
         },
         icon: 'scan-eye',
       },
@@ -4073,10 +5155,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     events: {
       onDetected: {
         category: EventCategory.DetectionCameraNative,
-        label: { en: 'Camera spotted something', it: 'La telecamera ha rilevato qualcosa' },
+        label: {
+          key: 'caps:native-object-detection.events.onDetected.label',
+          en: 'Camera spotted something',
+        },
         phrase: {
+          key: 'caps:native-object-detection.events.onDetected.phrase',
           en: 'When {device} spots something with its own detector',
-          it: 'Quando {device} rileva qualcosa con il proprio rilevatore',
         },
         icon: 'scan-eye',
       },
@@ -4084,7 +5169,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'osd': {
     scope: 'device',
-    noun: { en: 'On-screen text', it: 'Testo in sovrimpressione' },
+    noun: { key: 'caps:osd.noun', en: 'On-screen text' },
     events: {
       onStatusChanged: {
         notOperatorFacing: 'an overlay setting changed — configuration, not a happening',
@@ -4093,7 +5178,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'pipeline-analytics': {
     scope: 'device',
-    noun: { en: 'Tracking', it: 'Tracciamento' },
+    noun: { key: 'caps:pipeline-analytics.noun', en: 'Tracking' },
     notOperatorFacing: {
       setTrackFlags: 'curating a recorded track in the review UI, not a live step',
       setTrackRelation: 'curating recorded tracks in the review UI, not a live step',
@@ -4106,28 +5191,34 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       },
       onTrackStarted: {
         category: EventCategory.PipelineAnalyticsTrackStarted,
-        label: { en: 'Subject appeared', it: 'Soggetto comparso' },
+        label: {
+          key: 'caps:pipeline-analytics.events.onTrackStarted.label',
+          en: 'Subject appeared',
+        },
         phrase: {
+          key: 'caps:pipeline-analytics.events.onTrackStarted.phrase',
           en: 'When {device} starts following a subject',
-          it: 'Quando {device} inizia a seguire un soggetto',
         },
         icon: 'scan-eye',
       },
       onTrackEnded: {
         category: EventCategory.PipelineAnalyticsTrackEnded,
-        label: { en: 'Subject left', it: 'Soggetto uscito' },
+        label: { key: 'caps:pipeline-analytics.events.onTrackEnded.label', en: 'Subject left' },
         phrase: {
+          key: 'caps:pipeline-analytics.events.onTrackEnded.phrase',
           en: 'When a subject leaves the view of {device}',
-          it: 'Quando un soggetto esce dall’inquadratura di {device}',
         },
         icon: 'scan-eye',
       },
       onDetectionEvent: {
         category: EventCategory.PipelineAnalyticsDetectionEvent,
-        label: { en: 'Detection event', it: 'Evento di rilevamento' },
+        label: {
+          key: 'caps:pipeline-analytics.events.onDetectionEvent.label',
+          en: 'Detection event',
+        },
         phrase: {
+          key: 'caps:pipeline-analytics.events.onDetectionEvent.phrase',
           en: 'When {device} records a detection event',
-          it: 'Quando {device} registra un evento di rilevamento',
         },
         icon: 'radar',
       },
@@ -4135,19 +5226,25 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     extraEvents: [
       {
         category: EventCategory.PipelineAnalyticsPackageDelivered,
-        label: { en: 'Package delivered', it: 'Pacco consegnato' },
+        label: {
+          key: 'caps:pipeline-analytics.extraEvents.pipeline-analytics.package-delivered.label',
+          en: 'Package delivered',
+        },
         phrase: {
+          key: 'caps:pipeline-analytics.extraEvents.pipeline-analytics.package-delivered.phrase',
           en: 'When a package is left in front of {device}',
-          it: 'Quando viene lasciato un pacco davanti a {device}',
         },
         icon: 'package',
       },
       {
         category: EventCategory.PipelineAnalyticsPackagePickedUp,
-        label: { en: 'Package picked up', it: 'Pacco ritirato' },
+        label: {
+          key: 'caps:pipeline-analytics.extraEvents.pipeline-analytics.package-picked-up.label',
+          en: 'Package picked up',
+        },
         phrase: {
+          key: 'caps:pipeline-analytics.extraEvents.pipeline-analytics.package-picked-up.phrase',
           en: 'When a package is picked up in front of {device}',
-          it: 'Quando viene ritirato un pacco davanti a {device}',
         },
         icon: 'package-open',
       },
@@ -4155,15 +5252,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'privacy-mask': {
     scope: 'device',
-    noun: { en: 'Privacy', it: 'Privacy' },
+    noun: { key: 'caps:privacy-mask.noun', en: 'Privacy' },
     actions: [
       {
         id: 'privacy.maskOn',
         method: 'setMask',
-        label: { en: 'Privacy mask on', it: 'Maschera privacy attiva' },
+        label: { key: 'caps:privacy-mask.actions.privacy.maskOn.label', en: 'Privacy mask on' },
         phrase: {
+          key: 'caps:privacy-mask.actions.privacy.maskOn.phrase',
           en: 'Cover the privacy zones of {device}',
-          it: 'Oscura le zone private di {device}',
         },
         icon: 'eye-off',
         args: { patch: { enabled: true } },
@@ -4171,10 +5268,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'privacy.maskOff',
         method: 'setMask',
-        label: { en: 'Privacy mask off', it: 'Maschera privacy spenta' },
+        label: { key: 'caps:privacy-mask.actions.privacy.maskOff.label', en: 'Privacy mask off' },
         phrase: {
+          key: 'caps:privacy-mask.actions.privacy.maskOff.phrase',
           en: 'Uncover the privacy zones of {device}',
-          it: 'Scopri le zone private di {device}',
         },
         icon: 'eye',
         args: { patch: { enabled: false } },
@@ -4182,18 +5279,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'privacy.micOn',
         method: 'setAudioEnabled',
-        label: { en: 'Microphone on', it: 'Microfono attivo' },
-        phrase: { en: 'Turn on the microphone of {device}', it: 'Attiva il microfono di {device}' },
+        label: { key: 'caps:privacy-mask.actions.privacy.micOn.label', en: 'Microphone on' },
+        phrase: {
+          key: 'caps:privacy-mask.actions.privacy.micOn.phrase',
+          en: 'Turn on the microphone of {device}',
+        },
         icon: 'mic',
         args: { enabled: true },
       },
       {
         id: 'privacy.micOff',
         method: 'setAudioEnabled',
-        label: { en: 'Microphone off', it: 'Microfono spento' },
+        label: { key: 'caps:privacy-mask.actions.privacy.micOff.label', en: 'Microphone off' },
         phrase: {
+          key: 'caps:privacy-mask.actions.privacy.micOff.phrase',
           en: 'Turn off the microphone of {device}',
-          it: 'Disattiva il microfono di {device}',
         },
         icon: 'mic-off',
         args: { enabled: false },
@@ -4203,28 +5303,28 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Privacy mask', it: 'Maschera privacy' },
+        label: { key: 'caps:privacy-mask.state.enabled.label', en: 'Privacy mask' },
         whenTrue: {
+          key: 'caps:privacy-mask.state.enabled.whenTrue',
           en: 'When the privacy mask of {device} is turned on',
-          it: 'Quando si attiva la maschera privacy di {device}',
         },
         whenFalse: {
+          key: 'caps:privacy-mask.state.enabled.whenFalse',
           en: 'When the privacy mask of {device} is turned off',
-          it: 'Quando si disattiva la maschera privacy di {device}',
         },
         icon: 'eye-off',
       },
       {
         kind: 'boolean',
         field: 'audioEnabled',
-        label: { en: 'Microphone', it: 'Microfono' },
+        label: { key: 'caps:privacy-mask.state.audioEnabled.label', en: 'Microphone' },
         whenTrue: {
+          key: 'caps:privacy-mask.state.audioEnabled.whenTrue',
           en: 'When the microphone of {device} is turned on',
-          it: 'Quando si attiva il microfono di {device}',
         },
         whenFalse: {
+          key: 'caps:privacy-mask.state.audioEnabled.whenFalse',
           en: 'When the microphone of {device} is turned off',
-          it: 'Quando si disattiva il microfono di {device}',
         },
         icon: 'mic',
       },
@@ -4232,28 +5332,28 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'ptz': {
     scope: 'device',
-    noun: { en: 'Pan / tilt / zoom', it: 'Brandeggio' },
+    noun: { key: 'caps:ptz.noun', en: 'Pan / tilt / zoom' },
     actions: [
       {
         id: 'ptz.goHome',
         method: 'goHome',
-        label: { en: 'PTZ go home', it: 'Torna alla posizione iniziale' },
+        label: { key: 'caps:ptz.actions.ptz.goHome.label', en: 'PTZ go home' },
         phrase: {
+          key: 'caps:ptz.actions.ptz.goHome.phrase',
           en: 'Send {device} to its home position',
-          it: 'Riporta {device} alla posizione iniziale',
         },
         icon: 'house',
       },
       {
         id: 'ptz.goToPreset',
         method: 'goToPreset',
-        label: { en: 'PTZ go to preset', it: 'Vai a un preset' },
-        phrase: { en: 'Move {device} to {presetId}', it: 'Sposta {device} su {presetId}' },
+        label: { key: 'caps:ptz.actions.ptz.goToPreset.label', en: 'PTZ go to preset' },
+        phrase: { key: 'caps:ptz.actions.ptz.goToPreset.phrase', en: 'Move {device} to {presetId}' },
         icon: 'move',
         openArgs: [
           {
             key: 'presetId',
-            label: { en: 'Preset', it: 'Preset' },
+            label: { key: 'caps:ptz.actions.ptz.goToPreset.openArgs.presetId.label', en: 'Preset' },
             offer: {
               kind: 'dynamic',
               from: 'method',
@@ -4267,16 +5367,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'ptz.savePreset',
         method: 'savePreset',
-        label: { en: 'Save PTZ preset here', it: 'Salva qui un preset' },
+        label: { key: 'caps:ptz.actions.ptz.savePreset.label', en: 'Save PTZ preset here' },
         phrase: {
+          key: 'caps:ptz.actions.ptz.savePreset.phrase',
           en: 'Save where {device} points now as preset {presetId} ({name})',
-          it: 'Salva la posizione attuale di {device} come preset {presetId} ({name})',
         },
         icon: 'bookmark-plus',
         openArgs: [
           {
             key: 'presetId',
-            label: { en: 'Preset', it: 'Preset' },
+            label: { key: 'caps:ptz.actions.ptz.savePreset.openArgs.presetId.label', en: 'Preset' },
             offer: {
               kind: 'dynamic',
               from: 'method',
@@ -4285,29 +5385,36 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               labelKey: 'name',
             },
           },
-          { key: 'name', label: { en: 'Name', it: 'Nome' }, offer: { kind: 'text' } },
+          {
+            key: 'name',
+            label: { key: 'caps:ptz.actions.ptz.savePreset.openArgs.name.label', en: 'Name' },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'ptz.stop',
         method: 'stop',
-        label: { en: 'Stop moving', it: 'Ferma il movimento' },
-        phrase: { en: 'Stop {device} moving', it: 'Ferma il movimento di {device}' },
+        label: { key: 'caps:ptz.actions.ptz.stop.label', en: 'Stop moving' },
+        phrase: { key: 'caps:ptz.actions.ptz.stop.phrase', en: 'Stop {device} moving' },
         icon: 'square',
       },
       {
         id: 'ptz.setHomePreset',
         method: 'setHomePreset',
-        label: { en: 'Set PTZ home preset', it: 'Imposta il preset iniziale' },
+        label: { key: 'caps:ptz.actions.ptz.setHomePreset.label', en: 'Set PTZ home preset' },
         phrase: {
+          key: 'caps:ptz.actions.ptz.setHomePreset.phrase',
           en: 'Make {presetId} the home position of {device}',
-          it: 'Rendi {presetId} la posizione iniziale di {device}',
         },
         icon: 'house',
         openArgs: [
           {
             key: 'presetId',
-            label: { en: 'Preset', it: 'Preset' },
+            label: {
+              key: 'caps:ptz.actions.ptz.setHomePreset.openArgs.presetId.label',
+              en: 'Preset',
+            },
             offer: {
               kind: 'dynamic',
               from: 'method',
@@ -4321,31 +5428,37 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'ptz.captureHomeHere',
         method: 'captureHomeHere',
-        label: { en: 'Set PTZ home here', it: 'Imposta qui la posizione iniziale' },
+        label: { key: 'caps:ptz.actions.ptz.captureHomeHere.label', en: 'Set PTZ home here' },
         phrase: {
+          key: 'caps:ptz.actions.ptz.captureHomeHere.phrase',
           en: 'Make where {device} points now its home position',
-          it: 'Rendi la posizione attuale di {device} la sua posizione iniziale',
         },
         icon: 'map-pin',
       },
       {
         id: 'ptz.setHomeReturn',
         method: 'setHomeReturn',
-        label: { en: 'Set PTZ return home', it: 'Imposta il ritorno alla posizione iniziale' },
+        label: { key: 'caps:ptz.actions.ptz.setHomeReturn.label', en: 'Set PTZ return home' },
         phrase: {
+          key: 'caps:ptz.actions.ptz.setHomeReturn.phrase',
           en: 'Set {device} to return home when idle ({enabled}) after {seconds} s',
-          it: 'Imposta {device} per tornare alla posizione iniziale da fermo ({enabled}) dopo {seconds} s',
         },
         icon: 'undo-2',
         openArgs: [
           {
             key: 'enabled',
-            label: { en: 'Return home', it: 'Torna alla posizione iniziale' },
+            label: {
+              key: 'caps:ptz.actions.ptz.setHomeReturn.openArgs.enabled.label',
+              en: 'Return home',
+            },
             offer: { kind: 'boolean' },
           },
           {
             key: 'seconds',
-            label: { en: 'Idle seconds', it: 'Secondi da fermo' },
+            label: {
+              key: 'caps:ptz.actions.ptz.setHomeReturn.openArgs.seconds.label',
+              en: 'Idle seconds',
+            },
             offer: { kind: 'number', min: 0, max: 3600, step: 1, unit: 's' },
           },
         ],
@@ -4353,16 +5466,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'ptz.autofocusOn',
         method: 'setAutofocus',
-        label: { en: 'Autofocus on', it: 'Autofocus attivo' },
-        phrase: { en: 'Turn on autofocus on {device}', it: 'Attiva l’autofocus su {device}' },
+        label: { key: 'caps:ptz.actions.ptz.autofocusOn.label', en: 'Autofocus on' },
+        phrase: {
+          key: 'caps:ptz.actions.ptz.autofocusOn.phrase',
+          en: 'Turn on autofocus on {device}',
+        },
         icon: 'focus',
         args: { enabled: true },
       },
       {
         id: 'ptz.autofocusOff',
         method: 'setAutofocus',
-        label: { en: 'Autofocus off', it: 'Autofocus spento' },
-        phrase: { en: 'Turn off autofocus on {device}', it: 'Disattiva l’autofocus su {device}' },
+        label: { key: 'caps:ptz.actions.ptz.autofocusOff.label', en: 'Autofocus off' },
+        phrase: {
+          key: 'caps:ptz.actions.ptz.autofocusOff.phrase',
+          en: 'Turn off autofocus on {device}',
+        },
         icon: 'focus',
         args: { enabled: false },
       },
@@ -4374,15 +5493,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'ptz-autotrack': {
     scope: 'device',
-    noun: { en: 'Autotracking', it: 'Inseguimento automatico' },
+    noun: { key: 'caps:ptz-autotrack.noun', en: 'Autotracking' },
     actions: [
       {
         id: 'ptz.autotrackOn',
         method: 'setEnabled',
-        label: { en: 'Autotrack on', it: 'Inseguimento attivo' },
+        label: { key: 'caps:ptz-autotrack.actions.ptz.autotrackOn.label', en: 'Autotrack on' },
         phrase: {
+          key: 'caps:ptz-autotrack.actions.ptz.autotrackOn.phrase',
           en: 'Start autotracking on {device}',
-          it: 'Attiva l’inseguimento automatico su {device}',
         },
         icon: 'crosshair',
         args: { enabled: true },
@@ -4390,10 +5509,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'ptz.autotrackOff',
         method: 'setEnabled',
-        label: { en: 'Autotrack off', it: 'Inseguimento spento' },
+        label: { key: 'caps:ptz-autotrack.actions.ptz.autotrackOff.label', en: 'Autotrack off' },
         phrase: {
+          key: 'caps:ptz-autotrack.actions.ptz.autotrackOff.phrase',
           en: 'Stop autotracking on {device}',
-          it: 'Disattiva l’inseguimento automatico su {device}',
         },
         icon: 'crosshair',
         args: { enabled: false },
@@ -4406,14 +5525,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'enabled',
-        label: { en: 'Autotracking', it: 'Inseguimento automatico' },
+        label: { key: 'caps:ptz-autotrack.state.enabled.label', en: 'Autotracking' },
         whenTrue: {
+          key: 'caps:ptz-autotrack.state.enabled.whenTrue',
           en: 'When autotracking is turned on for {device}',
-          it: 'Quando si attiva l’inseguimento automatico di {device}',
         },
         whenFalse: {
+          key: 'caps:ptz-autotrack.state.enabled.whenFalse',
           en: 'When autotracking is turned off for {device}',
-          it: 'Quando si disattiva l’inseguimento automatico di {device}',
         },
         icon: 'crosshair',
       },
@@ -4426,27 +5545,27 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'reboot': {
     scope: 'device',
-    noun: { en: 'Reboot', it: 'Riavvio' },
+    noun: { key: 'caps:reboot.noun', en: 'Reboot' },
     actions: [
       {
         id: 'reboot.reboot',
         method: 'reboot',
-        label: { en: 'Reboot device', it: 'Riavvia il dispositivo' },
-        phrase: { en: 'Reboot {device}', it: 'Riavvia {device}' },
+        label: { key: 'caps:reboot.actions.reboot.reboot.label', en: 'Reboot device' },
+        phrase: { key: 'caps:reboot.actions.reboot.reboot.phrase', en: 'Reboot {device}' },
         icon: 'refresh-cw',
       },
     ],
   },
   'resync': {
     scope: 'device',
-    noun: { en: 'Re-sync', it: 'Risincronizzazione' },
+    noun: { key: 'caps:resync.noun', en: 'Re-sync' },
     notOperatorFacing: {
       resync: 'device adoption — re-aligning a device with its source is an onboarding step, not an automation action',
     },
   },
   'device-state-refresh': {
     scope: 'device',
-    noun: { en: 'State refresh', it: 'Aggiornamento dello stato' },
+    noun: { key: 'caps:device-state-refresh.noun', en: 'State refresh' },
     notOperatorFacing: {
       refresh: 'the core schedules state refreshes itself; an operator never asks for one',
       resubscribe: 'the core schedules state refreshes itself; an operator never asks for one',
@@ -4454,7 +5573,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'device-mesh': {
     scope: 'device',
-    noun: { en: 'Device mesh', it: 'Mesh dei dispositivi' },
+    noun: { key: 'caps:device-mesh.noun', en: 'Device mesh' },
     notOperatorFacing: {
       getTopology: 'network diagnostics are an admin tool, not an ecosystem entity',
       getNodeDiagnostics: 'network diagnostics are an admin tool, not an ecosystem entity',
@@ -4471,18 +5590,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       },
     },
   },
-  'recording': { scope: 'device', noun: { en: 'Recording', it: 'Registrazione' } },
+  'recording': { scope: 'device', noun: { key: 'caps:recording.noun', en: 'Recording' } },
   'recording-onboard': {
     scope: 'device',
-    noun: { en: 'On-camera recording', it: 'Registrazione a bordo' },
+    noun: { key: 'caps:recording-onboard.noun', en: 'On-camera recording' },
     actions: [
       {
         id: 'recordingOnboard.on',
         method: 'setSettings',
-        label: { en: 'On-camera recording on', it: 'Registrazione a bordo attiva' },
+        label: {
+          key: 'caps:recording-onboard.actions.recordingOnboard.on.label',
+          en: 'On-camera recording on',
+        },
         phrase: {
+          key: 'caps:recording-onboard.actions.recordingOnboard.on.phrase',
           en: 'Turn on recording to the card of {device}',
-          it: 'Attiva la registrazione sulla scheda di {device}',
         },
         icon: 'hard-drive',
         args: { settings: { enabled: true } },
@@ -4490,10 +5612,13 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'recordingOnboard.off',
         method: 'setSettings',
-        label: { en: 'On-camera recording off', it: 'Registrazione a bordo spenta' },
+        label: {
+          key: 'caps:recording-onboard.actions.recordingOnboard.off.label',
+          en: 'On-camera recording off',
+        },
         phrase: {
+          key: 'caps:recording-onboard.actions.recordingOnboard.off.phrase',
           en: 'Turn off recording to the card of {device}',
-          it: 'Disattiva la registrazione sulla scheda di {device}',
         },
         icon: 'hard-drive',
         args: { settings: { enabled: false } },
@@ -4503,14 +5628,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'recordingToNowhere',
-        label: { en: 'Recording to nowhere', it: 'Registra nel vuoto' },
+        label: {
+          key: 'caps:recording-onboard.state.recordingToNowhere.label',
+          en: 'Recording to nowhere',
+        },
         whenTrue: {
+          key: 'caps:recording-onboard.state.recordingToNowhere.whenTrue',
           en: 'When {device} is recording with no card to write to',
-          it: 'Quando {device} registra senza una scheda su cui scrivere',
         },
         whenFalse: {
+          key: 'caps:recording-onboard.state.recordingToNowhere.whenFalse',
           en: 'When {device} has a card to record to again',
-          it: 'Quando {device} ha di nuovo una scheda su cui registrare',
         },
         icon: 'hard-drive',
       },
@@ -4518,19 +5646,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'recording-signal': {
     scope: 'device',
-    noun: { en: 'Recording signal', it: 'Segnale di registrazione' },
+    noun: { key: 'caps:recording-signal.noun', en: 'Recording signal' },
     state: [
       {
         kind: 'boolean',
         field: 'active',
-        label: { en: 'Recording', it: 'In registrazione' },
+        label: { key: 'caps:recording-signal.state.active.label', en: 'Recording' },
         whenTrue: {
+          key: 'caps:recording-signal.state.active.whenTrue',
           en: 'When {device} starts recording',
-          it: 'Quando {device} inizia a registrare',
         },
         whenFalse: {
+          key: 'caps:recording-signal.state.active.whenFalse',
           en: 'When {device} stops recording',
-          it: 'Quando {device} smette di registrare',
         },
         icon: 'circle-dot',
       },
@@ -4538,21 +5666,27 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'scene-monitor': {
     scope: 'device',
-    noun: { en: 'Scene watch', it: 'Controllo della scena' },
+    noun: { key: 'caps:scene-monitor.noun', en: 'Scene watch' },
     actions: [
       {
         id: 'sceneMonitor.recheck',
         method: 'recheckNow',
-        label: { en: 'Re-check a scene', it: 'Ricontrolla una scena' },
+        label: {
+          key: 'caps:scene-monitor.actions.sceneMonitor.recheck.label',
+          en: 'Re-check a scene',
+        },
         phrase: {
+          key: 'caps:scene-monitor.actions.sceneMonitor.recheck.phrase',
           en: 'Re-check {monitorId} on {device} now',
-          it: 'Ricontrolla subito {monitorId} su {device}',
         },
         icon: 'scan-search',
         openArgs: [
           {
             key: 'monitorId',
-            label: { en: 'Scene', it: 'Scena' },
+            label: {
+              key: 'caps:scene-monitor.actions.sceneMonitor.recheck.openArgs.monitorId.label',
+              en: 'Scene',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4567,26 +5701,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     extraEvents: [
       {
         category: EventCategory.EnrichmentSceneStateChanged,
-        label: { en: 'Scene changed', it: 'Scena cambiata' },
+        label: {
+          key: 'caps:scene-monitor.extraEvents.enrichment.scene.state-changed.label',
+          en: 'Scene changed',
+        },
         phrase: {
+          key: 'caps:scene-monitor.extraEvents.enrichment.scene.state-changed.phrase',
           en: 'When a watched scene on {device} changes',
-          it: 'Quando cambia una scena controllata su {device}',
         },
         icon: 'scan-search',
       },
     ],
   },
-  'snapshot': { scope: 'device', noun: { en: 'Snapshot', it: 'Istantanea' } },
-  'stream-catalog': { scope: 'device', noun: { en: 'Stream catalog', it: 'Catalogo dei flussi' } },
+  'snapshot': { scope: 'device', noun: { key: 'caps:snapshot.noun', en: 'Snapshot' } },
+  'stream-catalog': {
+    scope: 'device',
+    noun: { key: 'caps:stream-catalog.noun', en: 'Stream catalog' },
+  },
   'stream-params': {
     scope: 'device',
-    noun: { en: 'Stream parameters', it: 'Parametri dei flussi' },
+    noun: { key: 'caps:stream-params.noun', en: 'Stream parameters' },
   },
-  'stream-signals': { scope: 'device', noun: { en: 'Stream signals', it: 'Segnali dei flussi' } },
-  'videoclips': { scope: 'device', noun: { en: 'Video clips', it: 'Clip video' } },
+  'stream-signals': {
+    scope: 'device',
+    noun: { key: 'caps:stream-signals.noun', en: 'Stream signals' },
+  },
+  'videoclips': { scope: 'device', noun: { key: 'caps:videoclips.noun', en: 'Video clips' } },
   'webrtc-session': {
     scope: 'device',
-    noun: { en: 'Live session', it: 'Sessione live' },
+    noun: { key: 'caps:webrtc-session.noun', en: 'Live session' },
     notOperatorFacing: {
       createSession: 'live-stream session plumbing driven by a viewer, never a discrete step',
       handleOffer: 'live-stream session plumbing driven by a viewer, never a discrete step',
@@ -4598,45 +5741,75 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'zone-analytics': {
     scope: 'device',
-    noun: { en: 'Zone occupancy', it: 'Occupazione delle zone' },
+    noun: { key: 'caps:zone-analytics.noun', en: 'Zone occupancy' },
     extraEvents: [
       {
         category: EventCategory.ZoneAnalyticsOccupancyChanged,
-        label: { en: 'Zone occupancy changed', it: 'Occupazione della zona cambiata' },
+        label: {
+          key: 'caps:zone-analytics.extraEvents.zone-analytics.occupancy-changed.label',
+          en: 'Zone occupancy changed',
+        },
         phrase: {
+          key: 'caps:zone-analytics.extraEvents.zone-analytics.occupancy-changed.phrase',
           en: 'When someone enters or leaves a zone of {device}',
-          it: 'Quando qualcuno entra o esce da una zona di {device}',
         },
         icon: 'square-dashed',
       },
     ],
   },
-  'zone-rules': { scope: 'device', noun: { en: 'Zone rules', it: 'Regole delle zone' } },
-  'zones': { scope: 'device', noun: { en: 'Zones', it: 'Zone' } },
-  'heat-pump-status': { scope: 'device', noun: { en: 'Heat pump', it: 'Pompa di calore' } },
+  'zone-rules': { scope: 'device', noun: { key: 'caps:zone-rules.noun', en: 'Zone rules' } },
+  'zones': { scope: 'device', noun: { key: 'caps:zones.noun', en: 'Zones' } },
+  'heat-pump-status': {
+    scope: 'device',
+    noun: { key: 'caps:heat-pump-status.noun', en: 'Heat pump' },
+  },
   'heat-pump-control': {
     scope: 'device',
-    noun: { en: 'Heat pump settings', it: 'Impostazioni pompa di calore' },
+    noun: { key: 'caps:heat-pump-control.noun', en: 'Heat pump settings' },
     actions: [
       {
         id: 'heatPump.silent',
         method: 'setSilentMode',
-        label: { en: 'Set silent mode', it: 'Imposta la modalità silenziosa' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.silent.label',
+          en: 'Set silent mode',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.silent.phrase',
           en: 'Set silent mode of {device} to {mode}',
-          it: 'Imposta la modalità silenziosa di {device} su {mode}',
         },
         icon: 'volume-x',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Silent mode', it: 'Modalità silenziosa' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.silent.openArgs.mode.label',
+              en: 'Silent mode',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Off' } },
-                { value: 'auto', label: { en: 'Auto', it: 'Auto' } },
-                { value: 'on', label: { en: 'On', it: 'On' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.silent.openArgs.mode.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'auto',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.silent.openArgs.mode.offer.values.auto.label',
+                    en: 'Auto',
+                  },
+                },
+                {
+                  value: 'on',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.silent.openArgs.mode.offer.values.on.label',
+                    en: 'On',
+                  },
+                },
               ],
             },
           },
@@ -4645,21 +5818,36 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.away',
         method: 'setAwayMode',
-        label: { en: 'Set away mode', it: 'Imposta la modalità assente' },
+        label: { key: 'caps:heat-pump-control.actions.heatPump.away.label', en: 'Set away mode' },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.away.phrase',
           en: 'Set away mode of {device} to {mode}',
-          it: 'Imposta la modalità assente di {device} su {mode}',
         },
         icon: 'plane',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Away mode', it: 'Modalità assente' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.away.openArgs.mode.label',
+              en: 'Away mode',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Off' } },
-                { value: 'on', label: { en: 'On', it: 'On' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.away.openArgs.mode.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'on',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.away.openArgs.mode.offer.values.on.label',
+                    en: 'On',
+                  },
+                },
               ],
             },
           },
@@ -4668,22 +5856,46 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.additionalHeater',
         method: 'setAdditionalHeaterMode',
-        label: { en: 'Set additional heater', it: 'Imposta il riscaldatore aggiuntivo' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.label',
+          en: 'Set additional heater',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.phrase',
           en: 'Set the additional heater of {device} to {mode}',
-          it: 'Imposta il riscaldatore aggiuntivo di {device} su {mode}',
         },
         icon: 'flame',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Additional heater', it: 'Riscaldatore aggiuntivo' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.openArgs.mode.label',
+              en: 'Additional heater',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Off' } },
-                { value: 'manual', label: { en: 'Manual', it: 'Manuale' } },
-                { value: 'auto', label: { en: 'Auto', it: 'Auto' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.openArgs.mode.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'manual',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.openArgs.mode.offer.values.manual.label',
+                    en: 'Manual',
+                  },
+                },
+                {
+                  value: 'auto',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.additionalHeater.openArgs.mode.offer.values.auto.label',
+                    en: 'Auto',
+                  },
+                },
               ],
             },
           },
@@ -4692,28 +5904,88 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.holiday',
         method: 'setHolidayMode',
-        label: { en: 'Set holiday mode', it: 'Imposta la modalità vacanza' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.holiday.label',
+          en: 'Set holiday mode',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.holiday.phrase',
           en: 'Set holiday mode of {device} to {mode}',
-          it: 'Imposta la modalità vacanza di {device} su {mode}',
         },
         icon: 'tree-palm',
         openArgs: [
           {
             key: 'mode',
-            label: { en: 'Holiday programme', it: 'Programma vacanza' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.label',
+              en: 'Holiday programme',
+            },
             offer: {
               kind: 'enum',
               values: [
-                { value: 'off', label: { en: 'Off', it: 'Off' } },
-                { value: 'hm1', label: { en: 'Programme 1', it: 'Programma 1' } },
-                { value: 'hm2', label: { en: 'Programme 2', it: 'Programma 2' } },
-                { value: 'hm3', label: { en: 'Programme 3', it: 'Programma 3' } },
-                { value: 'hm4', label: { en: 'Programme 4', it: 'Programma 4' } },
-                { value: 'hm5', label: { en: 'Programme 5', it: 'Programma 5' } },
-                { value: 'hm6', label: { en: 'Programme 6', it: 'Programma 6' } },
-                { value: 'hm7', label: { en: 'Programme 7', it: 'Programma 7' } },
-                { value: 'hm8', label: { en: 'Programme 8', it: 'Programma 8' } },
+                {
+                  value: 'off',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.off.label',
+                    en: 'Off',
+                  },
+                },
+                {
+                  value: 'hm1',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm1.label',
+                    en: 'Programme 1',
+                  },
+                },
+                {
+                  value: 'hm2',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm2.label',
+                    en: 'Programme 2',
+                  },
+                },
+                {
+                  value: 'hm3',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm3.label',
+                    en: 'Programme 3',
+                  },
+                },
+                {
+                  value: 'hm4',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm4.label',
+                    en: 'Programme 4',
+                  },
+                },
+                {
+                  value: 'hm5',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm5.label',
+                    en: 'Programme 5',
+                  },
+                },
+                {
+                  value: 'hm6',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm6.label',
+                    en: 'Programme 6',
+                  },
+                },
+                {
+                  value: 'hm7',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm7.label',
+                    en: 'Programme 7',
+                  },
+                },
+                {
+                  value: 'hm8',
+                  label: {
+                    key: 'caps:heat-pump-control.actions.heatPump.holiday.openArgs.mode.offer.values.hm8.label',
+                    en: 'Programme 8',
+                  },
+                },
               ],
             },
           },
@@ -4722,16 +5994,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.circuitOperationMode',
         method: 'setCircuitOperationMode',
-        label: { en: 'Set circuit operation mode', it: 'Imposta la modalità del circuito' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitOperationMode.label',
+          en: 'Set circuit operation mode',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitOperationMode.phrase',
           en: 'Set {circuitId} of {device} to {mode}',
-          it: 'Imposta {circuitId} di {device} su {mode}',
         },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitOperationMode.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4742,22 +6020,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'heating' },
             },
           },
-          { key: 'mode', label: { en: 'Mode', it: 'Modalità' }, offer: { kind: 'text' } },
+          {
+            key: 'mode',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitOperationMode.openArgs.mode.label',
+              en: 'Mode',
+            },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'heatPump.circuitHeatCoolMode',
         method: 'setCircuitHeatCoolMode',
-        label: { en: 'Set circuit heat / cool', it: 'Imposta caldo / freddo del circuito' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitHeatCoolMode.label',
+          en: 'Set circuit heat / cool',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitHeatCoolMode.phrase',
           en: 'Set {circuitId} of {device} to {mode}',
-          it: 'Imposta {circuitId} di {device} su {mode}',
         },
         icon: 'sun-snow',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitHeatCoolMode.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4768,22 +6059,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'heating' },
             },
           },
-          { key: 'mode', label: { en: 'Mode', it: 'Modalità' }, offer: { kind: 'text' } },
+          {
+            key: 'mode',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitHeatCoolMode.openArgs.mode.label',
+              en: 'Mode',
+            },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'heatPump.circuitSummerWinter',
         method: 'setCircuitSummerWinter',
-        label: { en: 'Set circuit summer / winter', it: 'Imposta estate / inverno del circuito' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitSummerWinter.label',
+          en: 'Set circuit summer / winter',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitSummerWinter.phrase',
           en: 'Set {circuitId} of {device} to {mode}',
-          it: 'Imposta {circuitId} di {device} su {mode}',
         },
         icon: 'sun',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitSummerWinter.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4794,22 +6098,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'heating' },
             },
           },
-          { key: 'mode', label: { en: 'Mode', it: 'Modalità' }, offer: { kind: 'text' } },
+          {
+            key: 'mode',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitSummerWinter.openArgs.mode.label',
+              en: 'Mode',
+            },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'heatPump.circuitComfortSetpoint',
         method: 'setCircuitComfortSetpoint',
-        label: { en: 'Set comfort temperature', it: 'Imposta la temperatura comfort' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitComfortSetpoint.label',
+          en: 'Set comfort temperature',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitComfortSetpoint.phrase',
           en: 'Set the comfort temperature of {circuitId} on {device} to {temp}',
-          it: 'Imposta la temperatura comfort di {circuitId} su {device} a {temp}',
         },
         icon: 'thermometer-sun',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitComfortSetpoint.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4822,7 +6139,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitComfortSetpoint.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -4830,16 +6150,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.circuitEcoSetpoint',
         method: 'setCircuitEcoSetpoint',
-        label: { en: 'Set eco temperature', it: 'Imposta la temperatura eco' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitEcoSetpoint.label',
+          en: 'Set eco temperature',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitEcoSetpoint.phrase',
           en: 'Set the eco temperature of {circuitId} on {device} to {temp}',
-          it: 'Imposta la temperatura eco di {circuitId} su {device} a {temp}',
         },
         icon: 'leaf',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitEcoSetpoint.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4852,7 +6178,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitEcoSetpoint.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -4861,18 +6190,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         id: 'heatPump.circuitMaxFlowTemp',
         method: 'setCircuitMaxFlowTemp',
         label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitMaxFlowTemp.label',
           en: 'Set maximum flow temperature',
-          it: 'Imposta la temperatura massima di mandata',
         },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitMaxFlowTemp.phrase',
           en: 'Set the maximum flow temperature of {circuitId} on {device} to {temp}',
-          it: 'Imposta la temperatura massima di mandata di {circuitId} su {device} a {temp}',
         },
         icon: 'flame',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitMaxFlowTemp.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4885,7 +6217,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitMaxFlowTemp.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -4893,16 +6228,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.dhwOperationMode',
         method: 'setDhwOperationMode',
-        label: { en: 'Set hot water mode', it: 'Imposta la modalità acqua calda' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwOperationMode.label',
+          en: 'Set hot water mode',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwOperationMode.phrase',
           en: 'Set hot water {circuitId} of {device} to {mode}',
-          it: 'Imposta l\'acqua calda {circuitId} di {device} su {mode}',
         },
         icon: 'shower-head',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Hot water circuit', it: 'Circuito acqua calda' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwOperationMode.openArgs.circuitId.label',
+              en: 'Hot water circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4913,22 +6254,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'dhw' },
             },
           },
-          { key: 'mode', label: { en: 'Mode', it: 'Modalità' }, offer: { kind: 'text' } },
+          {
+            key: 'mode',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwOperationMode.openArgs.mode.label',
+              en: 'Mode',
+            },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'heatPump.dhwTemperatureLevel',
         method: 'setDhwTemperatureLevel',
-        label: { en: 'Set hot water level', it: 'Imposta il livello acqua calda' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwTemperatureLevel.label',
+          en: 'Set hot water level',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwTemperatureLevel.phrase',
           en: 'Set hot water {circuitId} of {device} to level {level}',
-          it: 'Imposta l\'acqua calda {circuitId} di {device} al livello {level}',
         },
         icon: 'droplet',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Hot water circuit', it: 'Circuito acqua calda' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwTemperatureLevel.openArgs.circuitId.label',
+              en: 'Hot water circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4939,25 +6293,35 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'dhw' },
             },
           },
-          { key: 'level', label: { en: 'Level', it: 'Livello' }, offer: { kind: 'text' } },
+          {
+            key: 'level',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwTemperatureLevel.openArgs.level.label',
+              en: 'Level',
+            },
+            offer: { kind: 'text' },
+          },
         ],
       },
       {
         id: 'heatPump.dhwChargeDuration',
         method: 'setDhwChargeDuration',
         label: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwChargeDuration.label',
           en: 'Set hot water charge duration',
-          it: 'Imposta la durata della carica acqua calda',
         },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwChargeDuration.phrase',
           en: 'Set the charge of hot water {circuitId} on {device} to {minutes} min',
-          it: 'Imposta la carica dell\'acqua calda {circuitId} di {device} a {minutes} min',
         },
         icon: 'timer',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Hot water circuit', it: 'Circuito acqua calda' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwChargeDuration.openArgs.circuitId.label',
+              en: 'Hot water circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -4970,7 +6334,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'minutes',
-            label: { en: 'Minutes', it: 'Minuti' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwChargeDuration.openArgs.minutes.label',
+              en: 'Minutes',
+            },
             offer: { kind: 'number', min: 1, step: 1, unit: 'min' },
           },
         ],
@@ -4978,16 +6345,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.extraHotWater',
         method: 'startExtraHotWater',
-        label: { en: 'Start extra hot water', it: 'Avvia acqua calda extra' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.extraHotWater.label',
+          en: 'Start extra hot water',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.extraHotWater.phrase',
           en: 'Start an extra hot water charge of {circuitId} on {device}',
-          it: 'Avvia una carica extra di acqua calda {circuitId} su {device}',
         },
         icon: 'droplets',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Hot water circuit', it: 'Circuito acqua calda' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.extraHotWater.openArgs.circuitId.label',
+              en: 'Hot water circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -5003,16 +6376,22 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         id: 'heatPump.circuitControlType',
         method: 'setCircuitControlType',
-        label: { en: 'Set circuit control type', it: 'Imposta il tipo di regolazione del circuito' },
+        label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitControlType.label',
+          en: 'Set circuit control type',
+        },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitControlType.phrase',
           en: 'Set the control type of {circuitId} on {device} to {controlType}',
-          it: 'Imposta il tipo di regolazione di {circuitId} su {device} a {controlType}',
         },
         icon: 'sliders-horizontal',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitControlType.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -5025,7 +6404,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'controlType',
-            label: { en: 'Control type', it: 'Tipo di regolazione' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitControlType.openArgs.controlType.label',
+              en: 'Control type',
+            },
             offer: { kind: 'text' },
           },
         ],
@@ -5034,18 +6416,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         id: 'heatPump.circuitTargetTemp',
         method: 'setCircuitTargetTemp',
         label: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitTargetTemp.label',
           en: 'Set circuit target temperature',
-          it: 'Imposta la temperatura target del circuito',
         },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.circuitTargetTemp.phrase',
           en: 'Set the target temperature of {circuitId} on {device} to {temp}',
-          it: 'Imposta la temperatura target di {circuitId} su {device} a {temp}',
         },
         icon: 'thermometer',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Circuit', it: 'Circuito' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitTargetTemp.openArgs.circuitId.label',
+              en: 'Circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -5058,7 +6443,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
           },
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.circuitTargetTemp.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
@@ -5067,18 +6455,21 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         id: 'heatPump.dhwLevelTemp',
         method: 'setDhwLevelTemp',
         label: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwLevelTemp.label',
           en: 'Set hot water level temperature',
-          it: 'Imposta la temperatura del livello acqua calda',
         },
         phrase: {
+          key: 'caps:heat-pump-control.actions.heatPump.dhwLevelTemp.phrase',
           en: 'Set level {level} of hot water {circuitId} on {device} to {temp}',
-          it: 'Imposta il livello {level} dell\'acqua calda {circuitId} su {device} a {temp}',
         },
         icon: 'thermometer-sun',
         openArgs: [
           {
             key: 'circuitId',
-            label: { en: 'Hot water circuit', it: 'Circuito acqua calda' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwLevelTemp.openArgs.circuitId.label',
+              en: 'Hot water circuit',
+            },
             offer: {
               kind: 'dynamic',
               from: 'status',
@@ -5089,71 +6480,87 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
               where: { key: 'kind', equals: 'dhw' },
             },
           },
-          { key: 'level', label: { en: 'Level', it: 'Livello' }, offer: { kind: 'text' } },
+          {
+            key: 'level',
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwLevelTemp.openArgs.level.label',
+              en: 'Level',
+            },
+            offer: { kind: 'text' },
+          },
           {
             key: 'temp',
-            label: { en: 'Temperature', it: 'Temperatura' },
+            label: {
+              key: 'caps:heat-pump-control.actions.heatPump.dhwLevelTemp.openArgs.temp.label',
+              en: 'Temperature',
+            },
             offer: { kind: 'number', step: 0.5, unit: '°C' },
           },
         ],
       },
     ],
   },
-  'energy-system': { scope: 'device', noun: { en: 'Energy system', it: 'Sistema energetico' } },
+  'energy-system': {
+    scope: 'device',
+    noun: { key: 'caps:energy-system.noun', en: 'Energy system' },
+  },
   'air-quality-sensor': {
     scope: 'device',
-    noun: { en: 'Air quality', it: 'Qualità dell’aria' },
+    noun: { key: 'caps:air-quality-sensor.noun', en: 'Air quality' },
     state: [
       {
         kind: 'numeric',
         field: 'co2',
-        quantity: { en: 'the CO₂', it: 'la CO₂' },
-        label: { en: 'CO₂', it: 'CO₂' },
+        quantity: { key: 'caps:air-quality-sensor.state.co2.quantity', en: 'the CO₂' },
+        label: { key: 'caps:air-quality-sensor.state.co2.label', en: 'CO₂' },
         unit: 'ppm',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'voc',
-        quantity: { en: 'the VOC level', it: 'il livello di COV' },
-        label: { en: 'VOC', it: 'COV' },
+        quantity: { key: 'caps:air-quality-sensor.state.voc.quantity', en: 'the VOC level' },
+        label: { key: 'caps:air-quality-sensor.state.voc.label', en: 'VOC' },
         unit: 'ppb',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'pm25',
-        quantity: { en: 'the PM2.5', it: 'il PM2,5' },
-        label: { en: 'PM2.5', it: 'PM2,5' },
+        quantity: { key: 'caps:air-quality-sensor.state.pm25.quantity', en: 'the PM2.5' },
+        label: { key: 'caps:air-quality-sensor.state.pm25.label', en: 'PM2.5' },
         unit: 'µg/m³',
         icon: 'cloud-fog',
       },
       {
         kind: 'numeric',
         field: 'pm10',
-        quantity: { en: 'the PM10', it: 'il PM10' },
-        label: { en: 'PM10', it: 'PM10' },
+        quantity: { key: 'caps:air-quality-sensor.state.pm10.quantity', en: 'the PM10' },
+        label: { key: 'caps:air-quality-sensor.state.pm10.label', en: 'PM10' },
         unit: 'µg/m³',
         icon: 'cloud-fog',
       },
       {
         kind: 'numeric',
         field: 'aqi',
-        quantity: { en: 'the air quality index', it: 'l’indice di qualità dell’aria' },
-        label: { en: 'AQI', it: 'IQA' },
+        quantity: { key: 'caps:air-quality-sensor.state.aqi.quantity', en: 'the air quality index' },
+        label: { key: 'caps:air-quality-sensor.state.aqi.label', en: 'AQI' },
         icon: 'wind',
       },
     ],
   },
   'ambient-light-sensor': {
     scope: 'device',
-    noun: { en: 'Light level', it: 'Luminosità ambiente' },
+    noun: { key: 'caps:ambient-light-sensor.noun', en: 'Light level' },
     state: [
       {
         kind: 'numeric',
         field: 'illuminance',
-        quantity: { en: 'the light level', it: 'la luminosità' },
-        label: { en: 'Illuminance', it: 'Illuminamento' },
+        quantity: {
+          key: 'caps:ambient-light-sensor.state.illuminance.quantity',
+          en: 'the light level',
+        },
+        label: { key: 'caps:ambient-light-sensor.state.illuminance.label', en: 'Illuminance' },
         unit: 'lx',
         icon: 'sun',
       },
@@ -5161,14 +6568,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'binary': {
     scope: 'device',
-    noun: { en: 'Binary sensor', it: 'Sensore binario' },
+    noun: { key: 'caps:binary.noun', en: 'Binary sensor' },
     state: [
       {
         kind: 'boolean',
         field: 'on',
-        label: { en: 'On', it: 'Acceso' },
-        whenTrue: { en: 'When {device} turns active', it: 'Quando {device} si attiva' },
-        whenFalse: { en: 'When {device} turns inactive', it: 'Quando {device} si disattiva' },
+        label: { key: 'caps:binary.state.on.label', en: 'On' },
+        whenTrue: { key: 'caps:binary.state.on.whenTrue', en: 'When {device} turns active' },
+        whenFalse: { key: 'caps:binary.state.on.whenFalse', en: 'When {device} turns inactive' },
         icon: 'toggle-right',
       },
     ],
@@ -5177,14 +6584,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.MotionSensor]: {
           state: {
             on: {
-              label: { en: 'Motion', it: 'Movimento' },
+              label: {
+                key: 'caps:binary.overrides.byRole.motion-sensor.state.on.label',
+                en: 'Motion',
+              },
               whenTrue: {
+                key: 'caps:binary.overrides.byRole.motion-sensor.state.on.whenTrue',
                 en: 'When {device} detects motion',
-                it: 'Quando {device} rileva movimento',
               },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.motion-sensor.state.on.whenFalse',
                 en: 'When motion clears on {device}',
-                it: 'Quando il movimento su {device} cessa',
               },
               icon: 'activity',
             },
@@ -5193,9 +6603,18 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.ContactSensor]: {
           state: {
             on: {
-              label: { en: 'Open', it: 'Aperto' },
-              whenTrue: { en: 'When {device} opens', it: 'Quando {device} si apre' },
-              whenFalse: { en: 'When {device} closes', it: 'Quando {device} si chiude' },
+              label: {
+                key: 'caps:binary.overrides.byRole.contact-sensor.state.on.label',
+                en: 'Open',
+              },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.contact-sensor.state.on.whenTrue',
+                en: 'When {device} opens',
+              },
+              whenFalse: {
+                key: 'caps:binary.overrides.byRole.contact-sensor.state.on.whenFalse',
+                en: 'When {device} closes',
+              },
               icon: 'door-open',
             },
           },
@@ -5203,12 +6622,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.LeakSensor]: {
           state: {
             on: {
-              label: { en: 'Leak', it: 'Perdita' },
+              label: { key: 'caps:binary.overrides.byRole.leak-sensor.state.on.label', en: 'Leak' },
               whenTrue: {
+                key: 'caps:binary.overrides.byRole.leak-sensor.state.on.whenTrue',
                 en: 'When {device} detects a leak',
-                it: 'Quando {device} rileva una perdita',
               },
-              whenFalse: { en: 'When {device} is dry again', it: 'Quando {device} torna asciutto' },
+              whenFalse: {
+                key: 'caps:binary.overrides.byRole.leak-sensor.state.on.whenFalse',
+                en: 'When {device} is dry again',
+              },
               icon: 'droplets',
             },
           },
@@ -5216,11 +6638,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.SmokeSensor]: {
           state: {
             on: {
-              label: { en: 'Smoke', it: 'Fumo' },
-              whenTrue: { en: 'When {device} detects smoke', it: 'Quando {device} rileva fumo' },
+              label: {
+                key: 'caps:binary.overrides.byRole.smoke-sensor.state.on.label',
+                en: 'Smoke',
+              },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.smoke-sensor.state.on.whenTrue',
+                en: 'When {device} detects smoke',
+              },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.smoke-sensor.state.on.whenFalse',
                 en: 'When smoke clears on {device}',
-                it: 'Quando il fumo su {device} si dirada',
               },
               icon: 'alarm-smoke',
             },
@@ -5229,14 +6657,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.COSensor]: {
           state: {
             on: {
-              label: { en: 'Carbon monoxide', it: 'Monossido di carbonio' },
+              label: {
+                key: 'caps:binary.overrides.byRole.co-sensor.state.on.label',
+                en: 'Carbon monoxide',
+              },
               whenTrue: {
+                key: 'caps:binary.overrides.byRole.co-sensor.state.on.whenTrue',
                 en: 'When {device} detects carbon monoxide',
-                it: 'Quando {device} rileva monossido di carbonio',
               },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.co-sensor.state.on.whenFalse',
                 en: 'When the carbon monoxide clears on {device}',
-                it: 'Quando il monossido su {device} rientra',
               },
               icon: 'cloud-alert',
             },
@@ -5245,11 +6676,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.GasSensor]: {
           state: {
             on: {
-              label: { en: 'Gas', it: 'Gas' },
-              whenTrue: { en: 'When {device} detects gas', it: 'Quando {device} rileva gas' },
+              label: { key: 'caps:binary.overrides.byRole.gas-sensor.state.on.label', en: 'Gas' },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.gas-sensor.state.on.whenTrue',
+                en: 'When {device} detects gas',
+              },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.gas-sensor.state.on.whenFalse',
                 en: 'When the gas clears on {device}',
-                it: 'Quando il gas su {device} rientra',
               },
               icon: 'flame',
             },
@@ -5258,14 +6692,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.TamperSensor]: {
           state: {
             on: {
-              label: { en: 'Tampered', it: 'Manomesso' },
+              label: {
+                key: 'caps:binary.overrides.byRole.tamper-sensor.state.on.label',
+                en: 'Tampered',
+              },
               whenTrue: {
+                key: 'caps:binary.overrides.byRole.tamper-sensor.state.on.whenTrue',
                 en: 'When {device} is tampered with',
-                it: 'Quando {device} viene manomesso',
               },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.tamper-sensor.state.on.whenFalse',
                 en: 'When the tamper alert on {device} clears',
-                it: 'Quando l’allarme di manomissione di {device} rientra',
               },
               icon: 'shield-alert',
             },
@@ -5274,9 +6711,18 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.VibrationSensor]: {
           state: {
             on: {
-              label: { en: 'Vibration', it: 'Vibrazione' },
-              whenTrue: { en: 'When {device} vibrates', it: 'Quando {device} vibra' },
-              whenFalse: { en: 'When {device} is still again', it: 'Quando {device} torna fermo' },
+              label: {
+                key: 'caps:binary.overrides.byRole.vibration-sensor.state.on.label',
+                en: 'Vibration',
+              },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.vibration-sensor.state.on.whenTrue',
+                en: 'When {device} vibrates',
+              },
+              whenFalse: {
+                key: 'caps:binary.overrides.byRole.vibration-sensor.state.on.whenFalse',
+                en: 'When {device} is still again',
+              },
               icon: 'vibrate',
             },
           },
@@ -5284,9 +6730,18 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.ConnectivitySensor]: {
           state: {
             on: {
-              label: { en: 'Connected', it: 'Connesso' },
-              whenTrue: { en: 'When {device} connects', it: 'Quando {device} si connette' },
-              whenFalse: { en: 'When {device} disconnects', it: 'Quando {device} si disconnette' },
+              label: {
+                key: 'caps:binary.overrides.byRole.connectivity-sensor.state.on.label',
+                en: 'Connected',
+              },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.connectivity-sensor.state.on.whenTrue',
+                en: 'When {device} connects',
+              },
+              whenFalse: {
+                key: 'caps:binary.overrides.byRole.connectivity-sensor.state.on.whenFalse',
+                en: 'When {device} disconnects',
+              },
               icon: 'wifi',
             },
           },
@@ -5294,11 +6749,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.SoundSensor]: {
           state: {
             on: {
-              label: { en: 'Sound', it: 'Suono' },
-              whenTrue: { en: 'When {device} hears a sound', it: 'Quando {device} sente un suono' },
+              label: {
+                key: 'caps:binary.overrides.byRole.sound-sensor.state.on.label',
+                en: 'Sound',
+              },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.sound-sensor.state.on.whenTrue',
+                en: 'When {device} hears a sound',
+              },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.sound-sensor.state.on.whenFalse',
                 en: 'When {device} is quiet again',
-                it: 'Quando {device} torna silenzioso',
               },
               icon: 'ear',
             },
@@ -5307,14 +6768,17 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.BatterySensor]: {
           state: {
             on: {
-              label: { en: 'Battery low', it: 'Batteria scarica' },
+              label: {
+                key: 'caps:binary.overrides.byRole.battery-sensor.state.on.label',
+                en: 'Battery low',
+              },
               whenTrue: {
+                key: 'caps:binary.overrides.byRole.battery-sensor.state.on.whenTrue',
                 en: 'When the battery of {device} runs low',
-                it: 'Quando la batteria di {device} si scarica',
               },
               whenFalse: {
+                key: 'caps:binary.overrides.byRole.battery-sensor.state.on.whenFalse',
                 en: 'When the battery of {device} is fine again',
-                it: 'Quando la batteria di {device} torna a posto',
               },
               icon: 'battery-low',
             },
@@ -5323,9 +6787,15 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         [DeviceRole.BinaryHelper]: {
           state: {
             on: {
-              label: { en: 'On', it: 'Acceso' },
-              whenTrue: { en: 'When {device} turns on', it: 'Quando {device} si accende' },
-              whenFalse: { en: 'When {device} turns off', it: 'Quando {device} si spegne' },
+              label: { key: 'caps:binary.overrides.byRole.binary-helper.state.on.label', en: 'On' },
+              whenTrue: {
+                key: 'caps:binary.overrides.byRole.binary-helper.state.on.whenTrue',
+                en: 'When {device} turns on',
+              },
+              whenFalse: {
+                key: 'caps:binary.overrides.byRole.binary-helper.state.on.whenFalse',
+                en: 'When {device} turns off',
+              },
               icon: 'toggle-right',
             },
           },
@@ -5335,19 +6805,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'carbon-monoxide': {
     scope: 'device',
-    noun: { en: 'Carbon monoxide', it: 'Monossido di carbonio' },
+    noun: { key: 'caps:carbon-monoxide.noun', en: 'Carbon monoxide' },
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: { en: 'Detected', it: 'Rilevato' },
+        label: { key: 'caps:carbon-monoxide.state.detected.label', en: 'Detected' },
         whenTrue: {
+          key: 'caps:carbon-monoxide.state.detected.whenTrue',
           en: 'When {device} detects carbon monoxide',
-          it: 'Quando {device} rileva monossido di carbonio',
         },
         whenFalse: {
+          key: 'caps:carbon-monoxide.state.detected.whenFalse',
           en: 'When the carbon monoxide clears on {device}',
-          it: 'Quando il monossido su {device} rientra',
         },
         icon: 'cloud-alert',
       },
@@ -5355,106 +6825,122 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'connectivity': {
     scope: 'device',
-    noun: { en: 'Connectivity', it: 'Connettività' },
+    noun: { key: 'caps:connectivity.noun', en: 'Connectivity' },
     state: [
       {
         kind: 'boolean',
         field: 'connected',
-        label: { en: 'Connected', it: 'Connesso' },
-        whenTrue: { en: 'When {device} connects', it: 'Quando {device} si connette' },
-        whenFalse: { en: 'When {device} disconnects', it: 'Quando {device} si disconnette' },
+        label: { key: 'caps:connectivity.state.connected.label', en: 'Connected' },
+        whenTrue: {
+          key: 'caps:connectivity.state.connected.whenTrue',
+          en: 'When {device} connects',
+        },
+        whenFalse: {
+          key: 'caps:connectivity.state.connected.whenFalse',
+          en: 'When {device} disconnects',
+        },
         icon: 'wifi',
       },
     ],
   },
   'contact': {
     scope: 'device',
-    noun: { en: 'Contact', it: 'Contatto' },
+    noun: { key: 'caps:contact.noun', en: 'Contact' },
     state: [
       {
         kind: 'boolean',
         field: 'entryOpen',
-        label: { en: 'Open', it: 'Aperto' },
-        whenTrue: { en: 'When {device} opens', it: 'Quando {device} si apre' },
-        whenFalse: { en: 'When {device} closes', it: 'Quando {device} si chiude' },
+        label: { key: 'caps:contact.state.entryOpen.label', en: 'Open' },
+        whenTrue: { key: 'caps:contact.state.entryOpen.whenTrue', en: 'When {device} opens' },
+        whenFalse: { key: 'caps:contact.state.entryOpen.whenFalse', en: 'When {device} closes' },
         icon: 'door-open',
       },
     ],
   },
   'enum-sensor': {
     scope: 'device',
-    noun: { en: 'State sensor', it: 'Sensore di stato' },
-    state: [{ kind: 'value', field: 'value', label: { en: 'State', it: 'Stato' }, icon: 'list' }],
+    noun: { key: 'caps:enum-sensor.noun', en: 'State sensor' },
+    state: [
+      {
+        kind: 'value',
+        field: 'value',
+        label: { key: 'caps:enum-sensor.state.value.label', en: 'State' },
+        icon: 'list',
+      },
+    ],
   },
   'flood': {
     scope: 'device',
-    noun: { en: 'Leak sensor', it: 'Sensore di allagamento' },
+    noun: { key: 'caps:flood.noun', en: 'Leak sensor' },
     state: [
       {
         kind: 'boolean',
         field: 'flooded',
-        label: { en: 'Leak', it: 'Perdita' },
-        whenTrue: { en: 'When {device} detects a leak', it: 'Quando {device} rileva una perdita' },
-        whenFalse: { en: 'When {device} is dry again', it: 'Quando {device} torna asciutto' },
+        label: { key: 'caps:flood.state.flooded.label', en: 'Leak' },
+        whenTrue: { key: 'caps:flood.state.flooded.whenTrue', en: 'When {device} detects a leak' },
+        whenFalse: { key: 'caps:flood.state.flooded.whenFalse', en: 'When {device} is dry again' },
         icon: 'droplets',
       },
     ],
   },
   'gas': {
     scope: 'device',
-    noun: { en: 'Gas sensor', it: 'Sensore di gas' },
+    noun: { key: 'caps:gas.noun', en: 'Gas sensor' },
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: { en: 'Detected', it: 'Rilevato' },
-        whenTrue: { en: 'When {device} detects gas', it: 'Quando {device} rileva gas' },
+        label: { key: 'caps:gas.state.detected.label', en: 'Detected' },
+        whenTrue: { key: 'caps:gas.state.detected.whenTrue', en: 'When {device} detects gas' },
         whenFalse: {
+          key: 'caps:gas.state.detected.whenFalse',
           en: 'When the gas clears on {device}',
-          it: 'Quando il gas su {device} rientra',
         },
         icon: 'flame',
       },
     ],
   },
-  'group-active': { scope: 'device', noun: { en: 'Group state', it: 'Stato del gruppo' } },
-  'group-commands': { scope: 'device', noun: { en: 'Group command', it: 'Comando di gruppo' } },
+  'group-active': { scope: 'device', noun: { key: 'caps:group-active.noun', en: 'Group state' } },
+  'group-commands': {
+    scope: 'device',
+    noun: { key: 'caps:group-commands.noun', en: 'Group command' },
+  },
   'group-status': {
     scope: 'device',
-    noun: { en: 'Group', it: 'Gruppo' },
+    noun: { key: 'caps:group-status.noun', en: 'Group' },
     state: [
       {
         kind: 'numeric',
         field: 'included',
-        quantity: { en: 'the members reporting', it: 'i membri che rispondono' },
-        label: { en: 'Reporting', it: 'Rispondono' },
+        quantity: { key: 'caps:group-status.state.included.quantity', en: 'the members reporting' },
+        label: { key: 'caps:group-status.state.included.label', en: 'Reporting' },
         icon: 'users',
       },
       {
         kind: 'numeric',
         field: 'excluded',
-        quantity: { en: 'the members left out', it: 'i membri esclusi' },
-        label: { en: 'Excluded', it: 'Esclusi' },
+        quantity: { key: 'caps:group-status.state.excluded.quantity', en: 'the members left out' },
+        label: { key: 'caps:group-status.state.excluded.label', en: 'Excluded' },
         icon: 'users',
       },
       {
         kind: 'numeric',
         field: 'total',
-        quantity: { en: 'the member count', it: 'il numero di membri' },
-        label: { en: 'Members', it: 'Membri' },
+        quantity: { key: 'caps:group-status.state.total.quantity', en: 'the member count' },
+        label: { key: 'caps:group-status.state.total.label', en: 'Members' },
         icon: 'sigma',
       },
     ],
   },
   'humidity-sensor': {
     scope: 'device',
-    noun: { en: 'Humidity', it: 'Umidità' },
+    noun: { key: 'caps:humidity-sensor.noun', en: 'Humidity' },
     state: [
       {
         kind: 'numeric',
         field: 'humidity',
-        quantity: { en: 'the humidity', it: 'l’umidità' },
-        label: { en: 'Humidity', it: 'Umidità' },
+        quantity: { key: 'caps:humidity-sensor.state.humidity.quantity', en: 'the humidity' },
+        label: { key: 'caps:humidity-sensor.state.humidity.label', en: 'Humidity' },
         unit: '%',
         icon: 'droplets',
       },
@@ -5462,16 +6948,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'motion': {
     scope: 'device',
-    noun: { en: 'Motion', it: 'Movimento' },
+    noun: { key: 'caps:motion.noun', en: 'Motion' },
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: { en: 'Motion', it: 'Movimento' },
-        whenTrue: { en: 'When {device} detects motion', it: 'Quando {device} rileva movimento' },
+        label: { key: 'caps:motion.state.detected.label', en: 'Motion' },
+        whenTrue: { key: 'caps:motion.state.detected.whenTrue', en: 'When {device} detects motion' },
         whenFalse: {
+          key: 'caps:motion.state.detected.whenFalse',
           en: 'When motion clears on {device}',
-          it: 'Quando il movimento su {device} cessa',
         },
         icon: 'activity',
       },
@@ -5484,63 +6970,63 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'meter': {
     scope: 'device',
-    noun: { en: 'Meter', it: 'Contatore' },
+    noun: { key: 'caps:meter.noun', en: 'Meter' },
     state: [
       {
         kind: 'numeric',
         field: 'value',
-        quantity: { en: 'the total', it: 'il totale' },
-        label: { en: 'Total', it: 'Totale' },
+        quantity: { key: 'caps:meter.state.value.quantity', en: 'the total' },
+        label: { key: 'caps:meter.state.value.label', en: 'Total' },
         icon: 'gauge',
       },
     ],
   },
   'numeric-sensor': {
     scope: 'device',
-    noun: { en: 'Sensor', it: 'Sensore' },
+    noun: { key: 'caps:numeric-sensor.noun', en: 'Sensor' },
     state: [
       {
         kind: 'numeric',
         field: 'value',
-        quantity: { en: 'the reading', it: 'il valore' },
-        label: { en: 'Reading', it: 'Valore' },
+        quantity: { key: 'caps:numeric-sensor.state.value.quantity', en: 'the reading' },
+        label: { key: 'caps:numeric-sensor.state.value.label', en: 'Reading' },
         icon: 'gauge',
       },
     ],
   },
   'power-meter': {
     scope: 'device',
-    noun: { en: 'Power meter', it: 'Misuratore di energia' },
+    noun: { key: 'caps:power-meter.noun', en: 'Power meter' },
     state: [
       {
         kind: 'numeric',
         field: 'power',
-        quantity: { en: 'the power draw', it: 'il consumo' },
-        label: { en: 'Power', it: 'Potenza' },
+        quantity: { key: 'caps:power-meter.state.power.quantity', en: 'the power draw' },
+        label: { key: 'caps:power-meter.state.power.label', en: 'Power' },
         unit: 'W',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'energy',
-        quantity: { en: 'the energy used', it: 'l’energia consumata' },
-        label: { en: 'Energy', it: 'Energia' },
+        quantity: { key: 'caps:power-meter.state.energy.quantity', en: 'the energy used' },
+        label: { key: 'caps:power-meter.state.energy.label', en: 'Energy' },
         unit: 'kWh',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'voltage',
-        quantity: { en: 'the voltage', it: 'la tensione' },
-        label: { en: 'Voltage', it: 'Tensione' },
+        quantity: { key: 'caps:power-meter.state.voltage.quantity', en: 'the voltage' },
+        label: { key: 'caps:power-meter.state.voltage.label', en: 'Voltage' },
         unit: 'V',
         icon: 'zap',
       },
       {
         kind: 'numeric',
         field: 'current',
-        quantity: { en: 'the current', it: 'la corrente' },
-        label: { en: 'Current', it: 'Corrente' },
+        quantity: { key: 'caps:power-meter.state.current.quantity', en: 'the current' },
+        label: { key: 'caps:power-meter.state.current.label', en: 'Current' },
         unit: 'A',
         icon: 'zap',
       },
@@ -5548,26 +7034,26 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'presence': {
     scope: 'device',
-    noun: { en: 'Presence', it: 'Presenza' },
+    noun: { key: 'caps:presence.noun', en: 'Presence' },
     state: [
       {
         kind: 'value',
         field: 'state',
-        label: { en: 'Where', it: 'Posizione' },
-        phrase: { en: 'When {device} is at {value}', it: 'Quando {device} è in {value}' },
+        label: { key: 'caps:presence.state.state.label', en: 'Where' },
+        phrase: { key: 'caps:presence.state.state.phrase', en: 'When {device} is at {value}' },
         icon: 'map-pin',
       },
     ],
   },
   'pressure-sensor': {
     scope: 'device',
-    noun: { en: 'Pressure', it: 'Pressione' },
+    noun: { key: 'caps:pressure-sensor.noun', en: 'Pressure' },
     state: [
       {
         kind: 'numeric',
         field: 'pressure',
-        quantity: { en: 'the pressure', it: 'la pressione' },
-        label: { en: 'Pressure', it: 'Pressione' },
+        quantity: { key: 'caps:pressure-sensor.state.pressure.quantity', en: 'the pressure' },
+        label: { key: 'caps:pressure-sensor.state.pressure.label', en: 'Pressure' },
         unit: 'hPa',
         icon: 'gauge',
       },
@@ -5575,16 +7061,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'smoke': {
     scope: 'device',
-    noun: { en: 'Smoke detector', it: 'Rilevatore di fumo' },
+    noun: { key: 'caps:smoke.noun', en: 'Smoke detector' },
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: { en: 'Detected', it: 'Rilevato' },
-        whenTrue: { en: 'When {device} detects smoke', it: 'Quando {device} rileva fumo' },
+        label: { key: 'caps:smoke.state.detected.label', en: 'Detected' },
+        whenTrue: { key: 'caps:smoke.state.detected.whenTrue', en: 'When {device} detects smoke' },
         whenFalse: {
+          key: 'caps:smoke.state.detected.whenFalse',
           en: 'When smoke clears on {device}',
-          it: 'Quando il fumo su {device} si dirada',
         },
         icon: 'alarm-smoke',
       },
@@ -5592,16 +7078,19 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'tamper': {
     scope: 'device',
-    noun: { en: 'Tamper', it: 'Manomissione' },
+    noun: { key: 'caps:tamper.noun', en: 'Tamper' },
     state: [
       {
         kind: 'boolean',
         field: 'tampered',
-        label: { en: 'Tampered', it: 'Manomesso' },
-        whenTrue: { en: 'When {device} is tampered with', it: 'Quando {device} viene manomesso' },
+        label: { key: 'caps:tamper.state.tampered.label', en: 'Tampered' },
+        whenTrue: {
+          key: 'caps:tamper.state.tampered.whenTrue',
+          en: 'When {device} is tampered with',
+        },
         whenFalse: {
+          key: 'caps:tamper.state.tampered.whenFalse',
           en: 'When the tamper alert on {device} clears',
-          it: 'Quando l’allarme di manomissione di {device} rientra',
         },
         icon: 'shield-alert',
       },
@@ -5609,13 +7098,16 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'temperature-sensor': {
     scope: 'device',
-    noun: { en: 'Temperature', it: 'Temperatura' },
+    noun: { key: 'caps:temperature-sensor.noun', en: 'Temperature' },
     state: [
       {
         kind: 'numeric',
         field: 'temperature',
-        quantity: { en: 'the temperature', it: 'la temperatura' },
-        label: { en: 'Temperature', it: 'Temperatura' },
+        quantity: {
+          key: 'caps:temperature-sensor.state.temperature.quantity',
+          en: 'the temperature',
+        },
+        label: { key: 'caps:temperature-sensor.state.temperature.label', en: 'Temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
@@ -5623,61 +7115,64 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'vibration': {
     scope: 'device',
-    noun: { en: 'Vibration', it: 'Vibrazione' },
+    noun: { key: 'caps:vibration.noun', en: 'Vibration' },
     state: [
       {
         kind: 'boolean',
         field: 'detected',
-        label: { en: 'Vibration', it: 'Vibrazione' },
-        whenTrue: { en: 'When {device} vibrates', it: 'Quando {device} vibra' },
-        whenFalse: { en: 'When {device} is still again', it: 'Quando {device} torna fermo' },
+        label: { key: 'caps:vibration.state.detected.label', en: 'Vibration' },
+        whenTrue: { key: 'caps:vibration.state.detected.whenTrue', en: 'When {device} vibrates' },
+        whenFalse: {
+          key: 'caps:vibration.state.detected.whenFalse',
+          en: 'When {device} is still again',
+        },
         icon: 'vibrate',
       },
     ],
   },
   'weather': {
     scope: 'device',
-    noun: { en: 'Weather', it: 'Meteo' },
+    noun: { key: 'caps:weather.noun', en: 'Weather' },
     state: [
       {
         kind: 'value',
         field: 'condition',
-        label: { en: 'Conditions', it: 'Condizioni' },
+        label: { key: 'caps:weather.state.condition.label', en: 'Conditions' },
         phrase: {
+          key: 'caps:weather.state.condition.phrase',
           en: 'When the weather at {device} turns {value}',
-          it: 'Quando il meteo di {device} diventa {value}',
         },
         icon: 'cloud-sun',
       },
       {
         kind: 'numeric',
         field: 'temperature',
-        quantity: { en: 'the outdoor temperature', it: 'la temperatura esterna' },
-        label: { en: 'Temperature', it: 'Temperatura' },
+        quantity: { key: 'caps:weather.state.temperature.quantity', en: 'the outdoor temperature' },
+        label: { key: 'caps:weather.state.temperature.label', en: 'Temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'humidity',
-        quantity: { en: 'the outdoor humidity', it: 'l’umidità esterna' },
-        label: { en: 'Humidity', it: 'Umidità' },
+        quantity: { key: 'caps:weather.state.humidity.quantity', en: 'the outdoor humidity' },
+        label: { key: 'caps:weather.state.humidity.label', en: 'Humidity' },
         unit: '%',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'windSpeed',
-        quantity: { en: 'the wind speed', it: 'la velocità del vento' },
-        label: { en: 'Wind', it: 'Vento' },
+        quantity: { key: 'caps:weather.state.windSpeed.quantity', en: 'the wind speed' },
+        label: { key: 'caps:weather.state.windSpeed.label', en: 'Wind' },
         unit: 'm/s',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'pressure',
-        quantity: { en: 'the air pressure', it: 'la pressione atmosferica' },
-        label: { en: 'Pressure', it: 'Pressione' },
+        quantity: { key: 'caps:weather.state.pressure.quantity', en: 'the air pressure' },
+        label: { key: 'caps:weather.state.pressure.label', en: 'Pressure' },
         unit: 'hPa',
         icon: 'gauge',
       },
@@ -5685,165 +7180,201 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'weather-station': {
     scope: 'device',
-    noun: { en: 'Weather station', it: 'Stazione meteo' },
+    noun: { key: 'caps:weather-station.noun', en: 'Weather station' },
     state: [
       {
         kind: 'numeric',
         field: 'temperature',
-        quantity: { en: 'the outdoor temperature', it: 'la temperatura esterna' },
-        label: { en: 'Temperature', it: 'Temperatura' },
+        quantity: {
+          key: 'caps:weather-station.state.temperature.quantity',
+          en: 'the outdoor temperature',
+        },
+        label: { key: 'caps:weather-station.state.temperature.label', en: 'Temperature' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'humidity',
-        quantity: { en: 'the outdoor humidity', it: 'l’umidità esterna' },
-        label: { en: 'Humidity', it: 'Umidità' },
+        quantity: {
+          key: 'caps:weather-station.state.humidity.quantity',
+          en: 'the outdoor humidity',
+        },
+        label: { key: 'caps:weather-station.state.humidity.label', en: 'Humidity' },
         unit: '%',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'pressure',
-        quantity: { en: 'the air pressure', it: 'la pressione atmosferica' },
-        label: { en: 'Pressure', it: 'Pressione' },
+        quantity: { key: 'caps:weather-station.state.pressure.quantity', en: 'the air pressure' },
+        label: { key: 'caps:weather-station.state.pressure.label', en: 'Pressure' },
         unit: 'hPa',
         icon: 'gauge',
       },
       {
         kind: 'numeric',
         field: 'windSpeed',
-        quantity: { en: 'the wind speed', it: 'la velocità del vento' },
-        label: { en: 'Wind', it: 'Vento' },
+        quantity: { key: 'caps:weather-station.state.windSpeed.quantity', en: 'the wind speed' },
+        label: { key: 'caps:weather-station.state.windSpeed.label', en: 'Wind' },
         unit: 'm/s',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'windGust',
-        quantity: { en: 'the wind gust', it: 'la raffica di vento' },
-        label: { en: 'Gust', it: 'Raffica' },
+        quantity: { key: 'caps:weather-station.state.windGust.quantity', en: 'the wind gust' },
+        label: { key: 'caps:weather-station.state.windGust.label', en: 'Gust' },
         unit: 'm/s',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'windBearing',
-        quantity: { en: 'the wind bearing', it: 'la direzione del vento' },
-        label: { en: 'Wind bearing', it: 'Direzione del vento' },
+        quantity: { key: 'caps:weather-station.state.windBearing.quantity', en: 'the wind bearing' },
+        label: { key: 'caps:weather-station.state.windBearing.label', en: 'Wind bearing' },
         unit: '°',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'rainRate',
-        quantity: { en: 'the rain rate', it: 'l’intensità della pioggia' },
-        label: { en: 'Rain rate', it: 'Intensità pioggia' },
+        quantity: { key: 'caps:weather-station.state.rainRate.quantity', en: 'the rain rate' },
+        label: { key: 'caps:weather-station.state.rainRate.label', en: 'Rain rate' },
         unit: 'mm/h',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'rainDaily',
-        quantity: { en: 'the rain today', it: 'la pioggia di oggi' },
-        label: { en: 'Rain today', it: 'Pioggia oggi' },
+        quantity: { key: 'caps:weather-station.state.rainDaily.quantity', en: 'the rain today' },
+        label: { key: 'caps:weather-station.state.rainDaily.label', en: 'Rain today' },
         unit: 'mm',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'rainEvent',
-        quantity: { en: 'the rain this event', it: 'la pioggia di questo evento' },
-        label: { en: 'Rain event', it: 'Evento di pioggia' },
+        quantity: {
+          key: 'caps:weather-station.state.rainEvent.quantity',
+          en: 'the rain this event',
+        },
+        label: { key: 'caps:weather-station.state.rainEvent.label', en: 'Rain event' },
         unit: 'mm',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'uv',
-        quantity: { en: 'the UV index', it: 'l’indice UV' },
-        label: { en: 'UV', it: 'UV' },
+        quantity: { key: 'caps:weather-station.state.uv.quantity', en: 'the UV index' },
+        label: { key: 'caps:weather-station.state.uv.label', en: 'UV' },
         unit: '',
         icon: 'cloud-sun',
       },
       {
         kind: 'numeric',
         field: 'solarRadiation',
-        quantity: { en: 'the solar radiation', it: 'la radiazione solare' },
-        label: { en: 'Solar', it: 'Sole' },
+        quantity: {
+          key: 'caps:weather-station.state.solarRadiation.quantity',
+          en: 'the solar radiation',
+        },
+        label: { key: 'caps:weather-station.state.solarRadiation.label', en: 'Solar' },
         unit: 'W/m²',
         icon: 'cloud-sun',
       },
       {
         kind: 'numeric',
         field: 'dewPoint',
-        quantity: { en: 'the dew point', it: 'il punto di rugiada' },
-        label: { en: 'Dew point', it: 'Punto di rugiada' },
+        quantity: { key: 'caps:weather-station.state.dewPoint.quantity', en: 'the dew point' },
+        label: { key: 'caps:weather-station.state.dewPoint.label', en: 'Dew point' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'feelsLike',
-        quantity: { en: 'the feels-like temperature', it: 'la temperatura percepita' },
-        label: { en: 'Feels like', it: 'Percepita' },
+        quantity: {
+          key: 'caps:weather-station.state.feelsLike.quantity',
+          en: 'the feels-like temperature',
+        },
+        label: { key: 'caps:weather-station.state.feelsLike.label', en: 'Feels like' },
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'vpd',
-        quantity: { en: 'the vapour-pressure deficit', it: 'il deficit di pressione di vapore' },
-        label: { en: 'VPD', it: 'VPD' },
+        quantity: {
+          key: 'caps:weather-station.state.vpd.quantity',
+          en: 'the vapour-pressure deficit',
+        },
+        label: { key: 'caps:weather-station.state.vpd.label', en: 'VPD' },
         unit: 'kPa',
         icon: 'gauge',
       },
       {
         kind: 'numeric',
         field: 'windGustMax',
-        quantity: { en: 'the highest gust today', it: 'la raffica massima di oggi' },
-        label: { en: 'Max gust', it: 'Raffica max' },
+        quantity: {
+          key: 'caps:weather-station.state.windGustMax.quantity',
+          en: 'the highest gust today',
+        },
+        label: { key: 'caps:weather-station.state.windGustMax.label', en: 'Max gust' },
         unit: 'm/s',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'windBearingAvg',
-        quantity: { en: 'the average wind bearing', it: 'la direzione media del vento' },
-        label: { en: 'Avg bearing', it: 'Direzione media' },
+        quantity: {
+          key: 'caps:weather-station.state.windBearingAvg.quantity',
+          en: 'the average wind bearing',
+        },
+        label: { key: 'caps:weather-station.state.windBearingAvg.label', en: 'Avg bearing' },
         unit: '°',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'rain24h',
-        quantity: { en: 'the rain in the last 24 hours', it: 'la pioggia delle ultime 24 ore' },
-        label: { en: 'Rain 24 h', it: 'Pioggia 24 h' },
+        quantity: {
+          key: 'caps:weather-station.state.rain24h.quantity',
+          en: 'the rain in the last 24 hours',
+        },
+        label: { key: 'caps:weather-station.state.rain24h.label', en: 'Rain 24 h' },
         unit: 'mm',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'rainWeekly',
-        quantity: { en: 'the rain this week', it: 'la pioggia di questa settimana' },
-        label: { en: 'Rain week', it: 'Pioggia settimana' },
+        quantity: {
+          key: 'caps:weather-station.state.rainWeekly.quantity',
+          en: 'the rain this week',
+        },
+        label: { key: 'caps:weather-station.state.rainWeekly.label', en: 'Rain week' },
         unit: 'mm',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'rainMonthly',
-        quantity: { en: 'the rain this month', it: 'la pioggia di questo mese' },
-        label: { en: 'Rain month', it: 'Pioggia mese' },
+        quantity: {
+          key: 'caps:weather-station.state.rainMonthly.quantity',
+          en: 'the rain this month',
+        },
+        label: { key: 'caps:weather-station.state.rainMonthly.label', en: 'Rain month' },
         unit: 'mm',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'rainYearly',
-        quantity: { en: 'the rain this year', it: 'la pioggia di quest’anno' },
-        label: { en: 'Rain year', it: 'Pioggia anno' },
+        quantity: {
+          key: 'caps:weather-station.state.rainYearly.quantity',
+          en: 'the rain this year',
+        },
+        label: { key: 'caps:weather-station.state.rainYearly.label', en: 'Rain year' },
         unit: 'mm',
         icon: 'droplets',
       },
@@ -5851,66 +7382,84 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'battery': {
     scope: 'device',
-    noun: { en: 'Battery', it: 'Batteria' },
+    noun: { key: 'caps:battery.noun', en: 'Battery' },
     state: [
       {
         kind: 'numeric',
         field: 'level',
-        quantity: { en: 'the battery level', it: 'il livello della batteria' },
-        label: { en: 'Battery', it: 'Batteria' },
+        quantity: { key: 'caps:battery.state.level.quantity', en: 'the battery level' },
+        label: { key: 'caps:battery.state.level.label', en: 'Battery' },
         unit: '%',
         icon: 'battery',
       },
       {
         kind: 'boolean',
         field: 'sleeping',
-        label: { en: 'Asleep', it: 'In sospensione' },
-        whenTrue: { en: 'When {device} goes to sleep', it: 'Quando {device} va in sospensione' },
-        whenFalse: { en: 'When {device} wakes up', it: 'Quando {device} si risveglia' },
+        label: { key: 'caps:battery.state.sleeping.label', en: 'Asleep' },
+        whenTrue: { key: 'caps:battery.state.sleeping.whenTrue', en: 'When {device} goes to sleep' },
+        whenFalse: { key: 'caps:battery.state.sleeping.whenFalse', en: 'When {device} wakes up' },
         icon: 'moon',
       },
       {
         kind: 'enum',
         field: 'charging',
-        label: { en: 'Charging', it: 'Ricarica' },
+        label: { key: 'caps:battery.state.charging.label', en: 'Charging' },
         values: [
           {
             value: 'dc',
-            label: { en: 'Charging from mains', it: 'In carica da rete' },
+            label: { key: 'caps:battery.state.charging.values.dc.label', en: 'Charging from mains' },
             phrase: {
+              key: 'caps:battery.state.charging.values.dc.phrase',
               en: 'When {device} starts charging',
-              it: 'Quando {device} inizia a caricarsi',
             },
           },
           {
             value: 'solar',
-            label: { en: 'Charging from solar', it: 'In carica dal pannello solare' },
+            label: {
+              key: 'caps:battery.state.charging.values.solar.label',
+              en: 'Charging from solar',
+            },
             phrase: {
+              key: 'caps:battery.state.charging.values.solar.phrase',
               en: 'When {device} charges from its solar panel',
-              it: 'Quando {device} si carica dal pannello solare',
             },
           },
           {
             value: 'none',
-            label: { en: 'Not charging', it: 'Non in carica' },
+            label: { key: 'caps:battery.state.charging.values.none.label', en: 'Not charging' },
             phrase: {
+              key: 'caps:battery.state.charging.values.none.phrase',
               en: 'When {device} stops charging',
-              it: 'Quando {device} smette di caricarsi',
             },
           },
-          { value: 'unknown', label: { en: 'Unknown', it: 'Sconosciuto' } },
+          {
+            value: 'unknown',
+            label: { key: 'caps:battery.state.charging.values.unknown.label', en: 'Unknown' },
+          },
         ],
         icon: 'battery-charging',
       },
       {
         kind: 'enum',
         field: 'chargeState',
-        label: { en: 'Charge state', it: 'Stato di carica' },
+        label: { key: 'caps:battery.state.chargeState.label', en: 'Charge state' },
         values: [
-          { value: 'charging', label: { en: 'Charging', it: 'In carica' } },
-          { value: 'full', label: { en: 'Full', it: 'Carica completa' } },
-          { value: 'idle', label: { en: 'Not charging', it: 'Non in carica' } },
-          { value: 'unknown', label: { en: 'Unknown', it: 'Sconosciuto' } },
+          {
+            value: 'charging',
+            label: { key: 'caps:battery.state.chargeState.values.charging.label', en: 'Charging' },
+          },
+          {
+            value: 'full',
+            label: { key: 'caps:battery.state.chargeState.values.full.label', en: 'Full' },
+          },
+          {
+            value: 'idle',
+            label: { key: 'caps:battery.state.chargeState.values.idle.label', en: 'Not charging' },
+          },
+          {
+            value: 'unknown',
+            label: { key: 'caps:battery.state.chargeState.values.unknown.label', en: 'Unknown' },
+          },
         ],
         icon: 'battery-charging',
       },
@@ -5923,46 +7472,64 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     extraEvents: [
       {
         category: EventCategory.DeviceAwake,
-        label: { en: 'Woke up', it: 'Risvegliato' },
-        phrase: { en: 'When {device} wakes up', it: 'Quando {device} si risveglia' },
+        label: { key: 'caps:battery.extraEvents.device.awake.label', en: 'Woke up' },
+        phrase: {
+          key: 'caps:battery.extraEvents.device.awake.phrase',
+          en: 'When {device} wakes up',
+        },
         icon: 'sun',
       },
       {
         category: EventCategory.DeviceSleeping,
-        label: { en: 'Went to sleep', it: 'In sospensione' },
-        phrase: { en: 'When {device} goes to sleep', it: 'Quando {device} va in sospensione' },
+        label: { key: 'caps:battery.extraEvents.device.sleeping.label', en: 'Went to sleep' },
+        phrase: {
+          key: 'caps:battery.extraEvents.device.sleeping.phrase',
+          en: 'When {device} goes to sleep',
+        },
         icon: 'moon',
       },
     ],
   },
   'low-power-sleep': {
     scope: 'device',
-    noun: { en: 'Low-power sleep', it: 'Sospensione a basso consumo' },
+    noun: { key: 'caps:low-power-sleep.noun', en: 'Low-power sleep' },
     notOperatorFacing: {
       wakeUp: 'a stream consumer wakes a sleeping camera to watch it; an automation that wants footage asks for the footage',
     },
   },
   'network-link': {
     scope: 'device',
-    noun: { en: 'Network link', it: 'Collegamento di rete' },
+    noun: { key: 'caps:network-link.noun', en: 'Network link' },
     state: [
       {
         kind: 'numeric',
         field: 'signal',
-        quantity: { en: 'the signal strength', it: 'l’intensità del segnale' },
-        label: { en: 'Signal', it: 'Segnale' },
+        quantity: { key: 'caps:network-link.state.signal.quantity', en: 'the signal strength' },
+        label: { key: 'caps:network-link.state.signal.label', en: 'Signal' },
         unit: '%',
         icon: 'wifi',
       },
       {
         kind: 'enum',
         field: 'type',
-        label: { en: 'Link type', it: 'Tipo di collegamento' },
+        label: { key: 'caps:network-link.state.type.label', en: 'Link type' },
         values: [
-          { value: 'wifi', label: { en: 'Wi-Fi', it: 'Wi-Fi' } },
-          { value: 'ethernet', label: { en: 'Ethernet', it: 'Ethernet' } },
-          { value: 'cellular', label: { en: 'Cellular', it: 'Rete mobile' } },
-          { value: 'unknown', label: { en: 'Unknown', it: 'Sconosciuto' } },
+          {
+            value: 'wifi',
+            label: { key: 'caps:network-link.state.type.values.wifi.label', en: 'Wi-Fi' },
+          },
+          {
+            value: 'ethernet',
+            label: { key: 'caps:network-link.state.type.values.ethernet.label', en: 'Ethernet' },
+          },
+          {
+            value: 'cellular',
+            label: { key: 'caps:network-link.state.type.values.cellular.label', en: 'Cellular' },
+          },
+          {
+            value: 'unknown',
+            label: { key: 'caps:network-link.state.type.values.unknown.label', en: 'Unknown' },
+          },
         ],
         icon: 'network',
       },
@@ -5975,14 +7542,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'device-status': {
     scope: 'device',
-    noun: { en: 'Reachability', it: 'Raggiungibilità' },
+    noun: { key: 'caps:device-status.noun', en: 'Reachability' },
     state: [
       {
         kind: 'boolean',
         field: 'online',
-        label: { en: 'Online', it: 'Online' },
-        whenTrue: { en: 'When {device} comes back online', it: 'Quando {device} torna online' },
-        whenFalse: { en: 'When {device} goes offline', it: 'Quando {device} va offline' },
+        label: { key: 'caps:device-status.state.online.label', en: 'Online' },
+        whenTrue: {
+          key: 'caps:device-status.state.online.whenTrue',
+          en: 'When {device} comes back online',
+        },
+        whenFalse: {
+          key: 'caps:device-status.state.online.whenFalse',
+          en: 'When {device} goes offline',
+        },
         icon: 'wifi',
       },
     ],
@@ -5994,30 +7567,36 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     extraEvents: [
       {
         category: EventCategory.DeviceOnline,
-        label: { en: 'Came online', it: 'Tornato online' },
-        phrase: { en: 'When {device} comes back online', it: 'Quando {device} torna online' },
+        label: { key: 'caps:device-status.extraEvents.device.online.label', en: 'Came online' },
+        phrase: {
+          key: 'caps:device-status.extraEvents.device.online.phrase',
+          en: 'When {device} comes back online',
+        },
         icon: 'wifi',
       },
       {
         category: EventCategory.DeviceOffline,
-        label: { en: 'Went offline', it: 'Andato offline' },
-        phrase: { en: 'When {device} goes offline', it: 'Quando {device} va offline' },
+        label: { key: 'caps:device-status.extraEvents.device.offline.label', en: 'Went offline' },
+        phrase: {
+          key: 'caps:device-status.extraEvents.device.offline.phrase',
+          en: 'When {device} goes offline',
+        },
         icon: 'wifi-off',
       },
     ],
   },
   'error': {
     scope: 'device',
-    noun: { en: 'Fault', it: 'Guasto' },
+    noun: { key: 'caps:error.noun', en: 'Fault' },
     state: [
       {
         kind: 'boolean',
         field: 'active',
-        label: { en: 'Fault', it: 'Guasto' },
-        whenTrue: { en: 'When {device} reports a fault', it: 'Quando {device} segnala un guasto' },
+        label: { key: 'caps:error.state.active.label', en: 'Fault' },
+        whenTrue: { key: 'caps:error.state.active.whenTrue', en: 'When {device} reports a fault' },
         whenFalse: {
+          key: 'caps:error.state.active.whenFalse',
           en: 'When the fault of {device} clears',
-          it: 'Quando il guasto di {device} si risolve',
         },
         icon: 'triangle-alert',
       },
@@ -6025,24 +7604,27 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   },
   'doorbell': {
     scope: 'device',
-    noun: { en: 'Doorbell', it: 'Campanello' },
+    noun: { key: 'caps:doorbell.noun', en: 'Doorbell' },
     events: {
       onPressed: {
         category: EventCategory.DoorbellOnPressed,
-        label: { en: 'Rang', it: 'Ha suonato' },
-        phrase: { en: 'When someone rings {device}', it: 'Quando qualcuno suona a {device}' },
+        label: { key: 'caps:doorbell.events.onPressed.label', en: 'Rang' },
+        phrase: { key: 'caps:doorbell.events.onPressed.phrase', en: 'When someone rings {device}' },
         icon: 'bell-ring',
       },
     },
   },
   'event-emitter': {
     scope: 'device',
-    noun: { en: 'Event source', it: 'Sorgente di eventi' },
+    noun: { key: 'caps:event-emitter.noun', en: 'Event source' },
     events: {
       onEvent: {
         category: EventCategory.EventEmitted,
-        label: { en: 'Fired an event', it: 'Ha generato un evento' },
-        phrase: { en: 'When {device} fires an event', it: 'Quando {device} genera un evento' },
+        label: { key: 'caps:event-emitter.events.onEvent.label', en: 'Fired an event' },
+        phrase: {
+          key: 'caps:event-emitter.events.onEvent.phrase',
+          en: 'When {device} fires an event',
+        },
         icon: 'zap',
       },
     },

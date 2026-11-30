@@ -7,8 +7,6 @@ import {
 } from './capability-definition.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Smart-lock cap. Models HA `lock.*` entities — anything with a
  * locked / unlocked binary state plus the four transient lifecycle
@@ -111,8 +109,8 @@ export const lockControlCapability = {
         actions: [
           {
             id: 'lock.lock',
-            label: t('Lock', 'Chiudi a chiave'),
-            phrase: t('Lock {device}', 'Chiudi a chiave {device}'),
+            label: 'Lock',
+            phrase: 'Lock {device}',
             icon: 'lock',
             effect: { field: 'state', value: 'locked' },
             hold: {
@@ -123,7 +121,7 @@ export const lockControlCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -152,8 +150,8 @@ export const lockControlCapability = {
         actions: [
           {
             id: 'lock.unlock',
-            label: t('Unlock', 'Apri la serratura'),
-            phrase: t('Unlock {device}', 'Sblocca {device}'),
+            label: 'Unlock',
+            phrase: 'Unlock {device}',
             icon: 'lock-open',
             effect: { field: 'state', value: 'unlocked' },
             hold: {
@@ -168,7 +166,7 @@ export const lockControlCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -189,8 +187,8 @@ export const lockControlCapability = {
         actions: [
           {
             id: 'lock.open',
-            label: t('Open latch', 'Apri lo scrocco'),
-            phrase: t('Release the latch of {device}', 'Fai scattare lo scrocco di {device}'),
+            label: 'Open latch',
+            phrase: 'Release the latch of {device}',
             icon: 'door-open',
           },
         ],
@@ -225,43 +223,43 @@ export const lockControlCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Lock', 'Serratura'),
+    noun: 'Lock',
     order: 1060,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('Lock state', 'Stato della serratura'),
+        label: 'Lock state',
         values: [
           {
             value: 'locked',
-            label: t('Locked', 'Chiusa a chiave'),
-            phrase: t('When {device} locks', 'Quando {device} si chiude a chiave'),
+            label: 'Locked',
+            phrase: 'When {device} locks',
           },
           {
             value: 'unlocked',
-            label: t('Unlocked', 'Sbloccata'),
-            phrase: t('When {device} unlocks', 'Quando {device} si sblocca'),
+            label: 'Unlocked',
+            phrase: 'When {device} unlocks',
           },
           {
             value: 'locking',
-            label: t('Locking', 'In chiusura'),
-            phrase: t('When {device} starts locking', 'Quando {device} inizia a chiudersi'),
+            label: 'Locking',
+            phrase: 'When {device} starts locking',
           },
           {
             value: 'unlocking',
-            label: t('Unlocking', 'In apertura'),
-            phrase: t('When {device} starts unlocking', 'Quando {device} inizia a sbloccarsi'),
+            label: 'Unlocking',
+            phrase: 'When {device} starts unlocking',
           },
           {
             value: 'jammed',
-            label: t('Jammed', 'Inceppata'),
-            phrase: t('When {device} jams', 'Quando {device} si inceppa'),
+            label: 'Jammed',
+            phrase: 'When {device} jams',
           },
           {
             value: 'door-open',
-            label: t('Door open', 'Porta aperta'),
-            phrase: t('When the door of {device} opens', 'Quando la porta di {device} si apre'),
+            label: 'Door open',
+            phrase: 'When the door of {device} opens',
           },
         ],
         icon: 'lock',

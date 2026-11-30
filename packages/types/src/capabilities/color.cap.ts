@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Color-light cap. Coexists with `switch` (on/off) and `brightness`
  * (level) on the same device — `switch` toggles the bulb, `brightness`
@@ -97,36 +95,36 @@ export const colorCapability = {
         actions: [
           {
             id: 'color.warmWhite',
-            label: t('Warm white', 'Bianco caldo'),
-            phrase: t('Set {device} to warm white', 'Imposta {device} su bianco caldo'),
+            label: 'Warm white',
+            phrase: 'Set {device} to warm white',
             icon: 'sun',
             args: { color: { mode: 'mired', colorTemperature: 370 } },
           },
           {
             id: 'color.coolWhite',
-            label: t('Cool white', 'Bianco freddo'),
-            phrase: t('Set {device} to cool white', 'Imposta {device} su bianco freddo'),
+            label: 'Cool white',
+            phrase: 'Set {device} to cool white',
             icon: 'snowflake',
             args: { color: { mode: 'mired', colorTemperature: 200 } },
           },
           {
             id: 'color.red',
-            label: t('Red', 'Rosso'),
-            phrase: t('Turn {device} red', 'Colora {device} di rosso'),
+            label: 'Red',
+            phrase: 'Turn {device} red',
             icon: 'palette',
             args: { color: { mode: 'rgb', rgb: { r: 255, g: 0, b: 0 } } },
           },
           {
             id: 'color.green',
-            label: t('Green', 'Verde'),
-            phrase: t('Turn {device} green', 'Colora {device} di verde'),
+            label: 'Green',
+            phrase: 'Turn {device} green',
             icon: 'palette',
             args: { color: { mode: 'rgb', rgb: { r: 0, g: 255, b: 0 } } },
           },
           {
             id: 'color.blue',
-            label: t('Blue', 'Blu'),
-            phrase: t('Turn {device} blue', 'Colora {device} di blu'),
+            label: 'Blue',
+            phrase: 'Turn {device} blue',
             icon: 'palette',
             args: { color: { mode: 'rgb', rgb: { r: 0, g: 0, b: 255 } } },
           },
@@ -175,19 +173,19 @@ export const colorCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Colour', 'Colore'),
+    noun: 'Colour',
     order: 1020,
     state: [
       {
         kind: 'enum',
         field: 'mode',
-        label: t('Colour mode', 'Modalità colore'),
+        label: 'Colour mode',
         values: [
-          { value: 'rgb', label: t('RGB colour', 'Colore RGB') },
-          { value: 'hsv', label: t('HSV colour', 'Colore HSV') },
+          { value: 'rgb', label: 'RGB colour' },
+          { value: 'hsv', label: 'HSV colour' },
           {
             value: 'mired',
-            label: t('White temperature', 'Temperatura del bianco'),
+            label: 'White temperature',
           },
         ],
         icon: 'palette',

@@ -6,8 +6,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Vendor-neutral image / picture-adjustment cap — the per-camera config
  * cap shared by reolink / hikvision / amcrest. Models the common ISP
@@ -177,7 +175,7 @@ export const imageSettingsCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Image settings', 'Impostazioni immagine'),
+    noun: 'Image settings',
     order: 3140,
   },
 } as const satisfies CapabilityDefinition

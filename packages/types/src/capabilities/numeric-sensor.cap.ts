@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Generic numeric sensor — last-resort fallback when no typed numeric
  * cap fits (HA `sensor` whose `device_class` we don't have a typed cap
@@ -61,14 +59,14 @@ export const numericSensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Sensor', 'Sensore'),
+    noun: 'Sensor',
     order: 5150,
     state: [
       {
         kind: 'numeric',
         field: 'value',
-        quantity: t('the reading', 'il valore'),
-        label: t('Reading', 'Valore'),
+        quantity: 'the reading',
+        label: 'Reading',
         icon: 'gauge',
       },
     ],

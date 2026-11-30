@@ -21,11 +21,11 @@ import type { MethodRoleDecl } from '../auth/viewer-access.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import type {
   CapVocabularyDecl,
+  DeclaredVocabEventTrigger,
   EventVocabularyDecl,
   LooseMethodActionDecl,
   MethodActionDecl,
 } from '../device/cap-vocabulary/declaration.js'
-import type { VocabEventTrigger } from '../device/cap-vocabulary/types.js'
 
 // ── Method & Event Schemas ───────────────────────────────────────────
 
@@ -217,7 +217,7 @@ export interface CapabilityEventSchema<TData extends z.ZodType = z.ZodType> {
   /** A strict numeric state advance derives this one-shot event (D670). */
   readonly fromState?: CapabilityEventFromState
   /** The automation trigger this event is (D1050), phrased. */
-  readonly trigger?: VocabEventTrigger
+  readonly trigger?: DeclaredVocabEventTrigger
   /** Why this event is not an automation trigger (D1050) — the alternative to `trigger`. */
   readonly notOperatorFacing?: string
 }

@@ -159,6 +159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The storage location, system configuration and cluster model forms are available in Italian.
 - Error texts of the API have catalog entries with Italian; unused translation entries removed
 - Groundwork: the hub loads the capability and vocabulary translation catalogs and refuses a stale translation (no visible change yet).
+- The hub installs the framework catalogs into the process-wide store when it builds its catalog registry
 
 ### Removed
 

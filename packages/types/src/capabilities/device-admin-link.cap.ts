@@ -62,8 +62,6 @@
  */
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Whose page is it. The distinction is for the OPERATOR, who needs to know
  * before clicking whether he is about to land on a camera's own web server or
@@ -134,7 +132,7 @@ export const deviceAdminLinkCapability = {
       { auth: 'admin' },
     ),
   },
-  vocabulary: { noun: t('Admin link', 'Link di amministrazione'), order: 3090 },
+  vocabulary: { noun: 'Admin link', order: 3090 },
 } as const satisfies CapabilityDefinition
 
 export type IDeviceAdminLinkProvider = InferProvider<typeof deviceAdminLinkCapability>

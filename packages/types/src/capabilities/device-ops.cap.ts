@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * device-ops — device-scoped cap that unifies the per-IDevice operations
  * previously routed through the `.device-ops` Moleculer bridge service.
@@ -148,7 +146,7 @@ export const deviceOpsCapability = {
     }),
   },
   vocabulary: {
-    noun: t('Device operations', 'Operazioni del dispositivo'),
+    noun: 'Device operations',
     order: 3110,
   },
 } as const satisfies CapabilityDefinition

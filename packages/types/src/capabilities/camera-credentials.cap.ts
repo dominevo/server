@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * camera-credentials — device-scoped cap exposing the camera's network
  * + auth surface in a vendor-neutral shape.
@@ -97,7 +95,7 @@ export const cameraCredentialsCapability = {
     kind: 'command-driven',
   },
   vocabulary: {
-    noun: t('Camera credentials', 'Credenziali della telecamera'),
+    noun: 'Camera credentials',
     order: 3030,
   },
 } as const satisfies CapabilityDefinition

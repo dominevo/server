@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import {
@@ -155,8 +154,8 @@ export const vehicleCapability = {
         actions: [
           {
             id: 'vehicle.requestRefresh',
-            label: t('Refresh from the car', "Aggiorna dall'auto"),
-            phrase: t('Ask {device} for fresh data', 'Chiedi dati aggiornati a {device}'),
+            label: 'Refresh from the car',
+            phrase: 'Ask {device} for fresh data',
             icon: 'refresh-cw',
           },
         ],
@@ -204,7 +203,7 @@ export const vehicleCapability = {
   /** Clocks, not content: a re-read that changed no reading costs no commit. */
   volatileStateFields: ['reportedAt', 'lastChangedAt', 'lastFetchedAt'],
   vocabulary: {
-    noun: t('Vehicle', 'Veicolo'),
+    noun: 'Vehicle',
     order: 2190,
     // State triggers name a TOP-LEVEL status field, so the nested per-door and
     // per-tyre booleans have no trigger of their own; they are still recorded.
@@ -212,40 +211,40 @@ export const vehicleCapability = {
       {
         kind: 'boolean',
         field: 'engineOn',
-        label: t('Engine on', 'Motore acceso'),
-        whenTrue: t("When {device}'s engine starts", 'Quando il motore di {device} si avvia'),
-        whenFalse: t("When {device}'s engine stops", 'Quando il motore di {device} si spegne'),
+        label: 'Engine on',
+        whenTrue: "When {device}'s engine starts",
+        whenFalse: "When {device}'s engine stops",
         icon: 'car',
       },
       {
         kind: 'boolean',
         field: 'trunkOpen',
-        label: t('Trunk open', 'Bagagliaio aperto'),
-        whenTrue: t("When {device}'s trunk opens", 'Quando il bagagliaio di {device} si apre'),
-        whenFalse: t("When {device}'s trunk closes", 'Quando il bagagliaio di {device} si chiude'),
+        label: 'Trunk open',
+        whenTrue: "When {device}'s trunk opens",
+        whenFalse: "When {device}'s trunk closes",
         icon: 'car',
       },
       {
         kind: 'boolean',
         field: 'hoodOpen',
-        label: t('Hood open', 'Cofano aperto'),
-        whenTrue: t("When {device}'s hood opens", 'Quando il cofano di {device} si apre'),
-        whenFalse: t("When {device}'s hood closes", 'Quando il cofano di {device} si chiude'),
+        label: 'Hood open',
+        whenTrue: "When {device}'s hood opens",
+        whenFalse: "When {device}'s hood closes",
         icon: 'car',
       },
       {
         kind: 'numeric',
         field: 'range',
-        quantity: t('the range', "l'autonomia"),
-        label: t('Range', 'Autonomia'),
+        quantity: 'the range',
+        label: 'Range',
         unit: 'm',
         icon: 'gauge',
       },
       {
         kind: 'numeric',
         field: 'auxBatteryLevel',
-        quantity: t('the 12 V battery level', 'il livello della batteria a 12 V'),
-        label: t('12 V battery', 'Batteria a 12 V'),
+        quantity: 'the 12 V battery level',
+        label: '12 V battery',
         unit: '%',
         icon: 'battery',
       },

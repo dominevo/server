@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -83,29 +82,29 @@ export const deviceStatusCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Reachability', 'Raggiungibilità'),
+    noun: 'Reachability',
     order: 5260,
     state: [
       {
         kind: 'boolean',
         field: 'online',
-        label: t('Online', 'Online'),
-        whenTrue: t('When {device} comes back online', 'Quando {device} torna online'),
-        whenFalse: t('When {device} goes offline', 'Quando {device} va offline'),
+        label: 'Online',
+        whenTrue: 'When {device} comes back online',
+        whenFalse: 'When {device} goes offline',
         icon: 'wifi',
       },
     ],
     extraEvents: [
       {
         category: EventCategory.DeviceOnline,
-        label: t('Came online', 'Tornato online'),
-        phrase: t('When {device} comes back online', 'Quando {device} torna online'),
+        label: 'Came online',
+        phrase: 'When {device} comes back online',
         icon: 'wifi',
       },
       {
         category: EventCategory.DeviceOffline,
-        label: t('Went offline', 'Andato offline'),
-        phrase: t('When {device} goes offline', 'Quando {device} va offline'),
+        label: 'Went offline',
+        phrase: 'When {device} goes offline',
         icon: 'wifi-off',
       },
     ],

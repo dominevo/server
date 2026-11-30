@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { StateRefreshReasonSchema } from '../device/state-refresh.js'
 
 /**
@@ -51,7 +50,7 @@ export const deviceStateRefreshCapability = {
       notOperatorFacing: NOT_OPERATOR_FACING,
     }),
   },
-  vocabulary: { noun: t('State refresh', 'Aggiornamento dello stato'), order: 3247 },
+  vocabulary: { noun: 'State refresh', order: 3247 },
 } as const satisfies CapabilityDefinition
 
 export type IDeviceStateRefreshProvider = InferProvider<typeof deviceStateRefreshCapability>

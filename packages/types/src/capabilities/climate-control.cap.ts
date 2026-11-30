@@ -8,8 +8,6 @@ import {
 import type { CapabilityCustomizeSpec, ScalarCustomizeTarget } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * HVAC / climate control cap. Models the full surface of a HA
  * `climate.*` entity (thermostat, A/C, heat pump, dehumidifier)
@@ -186,62 +184,62 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.off',
-            label: t('Climate off', 'Clima spento'),
-            phrase: t('Turn off {device}', 'Spegni {device}'),
+            label: 'Climate off',
+            phrase: 'Turn off {device}',
             icon: 'power-off',
             effect: { field: 'mode', value: 'off' },
             args: { mode: 'off' },
           },
           {
             id: 'climate.heat',
-            label: t('Heat', 'Riscalda'),
-            phrase: t('Set {device} to heat', 'Metti {device} in riscaldamento'),
+            label: 'Heat',
+            phrase: 'Set {device} to heat',
             icon: 'flame',
             effect: { field: 'mode', value: 'heat' },
             args: { mode: 'heat' },
           },
           {
             id: 'climate.cool',
-            label: t('Cool', 'Raffresca'),
-            phrase: t('Set {device} to cool', 'Metti {device} in raffrescamento'),
+            label: 'Cool',
+            phrase: 'Set {device} to cool',
             icon: 'snowflake',
             effect: { field: 'mode', value: 'cool' },
             args: { mode: 'cool' },
           },
           {
             id: 'climate.auto',
-            label: t('Climate auto', 'Clima automatico'),
-            phrase: t('Set {device} to automatic', 'Metti {device} in automatico'),
+            label: 'Climate auto',
+            phrase: 'Set {device} to automatic',
             icon: 'thermometer',
             effect: { field: 'mode', value: 'auto' },
             args: { mode: 'auto' },
           },
           {
             id: 'climate.mode',
-            label: t('Set mode', 'Imposta la modalità'),
-            phrase: t('Set {device} to {mode}', 'Imposta {device} su {mode}'),
+            label: 'Set mode',
+            phrase: 'Set {device} to {mode}',
             icon: 'thermometer',
             effect: { field: 'mode', fromArg: 'mode' },
             openArgs: [
               {
                 key: 'mode',
-                label: t('Mode', 'Modalità'),
+                label: 'Mode',
                 offer: {
                   kind: 'enum',
                   values: [
-                    { value: 'off', label: t('Off', 'Spento') },
-                    { value: 'heat', label: t('Heat', 'Riscaldamento') },
-                    { value: 'cool', label: t('Cool', 'Raffrescamento') },
-                    { value: 'auto', label: t('Automatic', 'Automatico') },
+                    { value: 'off', label: 'Off' },
+                    { value: 'heat', label: 'Heat' },
+                    { value: 'cool', label: 'Cool' },
+                    { value: 'auto', label: 'Automatic' },
                     {
                       value: 'heat_cool',
-                      label: t('Heat and cool', 'Caldo e freddo'),
+                      label: 'Heat and cool',
                     },
                     {
                       value: 'fan_only',
-                      label: t('Fan only', 'Solo ventilazione'),
+                      label: 'Fan only',
                     },
-                    { value: 'dry', label: t('Dry', 'Deumidificazione') },
+                    { value: 'dry', label: 'Dry' },
                   ],
                 },
               },
@@ -263,14 +261,14 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.target',
-            label: t('Set temperature', 'Imposta la temperatura'),
-            phrase: t('Set {device} to {target}', 'Imposta {device} a {target}'),
+            label: 'Set temperature',
+            phrase: 'Set {device} to {target}',
             icon: 'thermometer',
             effect: { field: 'target', fromArg: 'target' },
             openArgs: [
               {
                 key: 'target',
-                label: t('Temperature', 'Temperatura'),
+                label: 'Temperature',
                 offer: { kind: 'number', step: 0.5, unit: '°C' },
               },
             ],
@@ -292,23 +290,20 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.targetRange',
-            label: t('Set temperature range', 'Imposta l’intervallo di temperatura'),
-            phrase: t(
-              'Keep {device} between {targetLow} and {targetHigh}',
-              'Mantieni {device} tra {targetLow} e {targetHigh}',
-            ),
+            label: 'Set temperature range',
+            phrase: 'Keep {device} between {targetLow} and {targetHigh}',
             icon: 'thermometer',
             effect: { field: 'targetLow', fromArg: 'targetLow' },
             sideEffects: [{ field: 'targetHigh', fromArg: 'targetHigh' }],
             openArgs: [
               {
                 key: 'targetLow',
-                label: t('Lowest', 'Minima'),
+                label: 'Lowest',
                 offer: { kind: 'number', step: 0.5, unit: '°C' },
               },
               {
                 key: 'targetHigh',
-                label: t('Highest', 'Massima'),
+                label: 'Highest',
                 offer: { kind: 'number', step: 0.5, unit: '°C' },
               },
             ],
@@ -329,17 +324,14 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.targetHumidity',
-            label: t('Set humidity', 'Imposta l’umidità'),
-            phrase: t(
-              'Set the humidity target of {device} to {targetHumidity}',
-              'Imposta l’umidità obiettivo di {device} al {targetHumidity}',
-            ),
+            label: 'Set humidity',
+            phrase: 'Set the humidity target of {device} to {targetHumidity}',
             icon: 'droplets',
             effect: { field: 'targetHumidity', fromArg: 'targetHumidity' },
             openArgs: [
               {
                 key: 'targetHumidity',
-                label: t('Humidity', 'Umidità'),
+                label: 'Humidity',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -360,17 +352,14 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.fanMode',
-            label: t('Set fan mode', 'Imposta la ventilazione'),
-            phrase: t(
-              'Set the fan of {device} to {fanMode}',
-              'Imposta la ventilazione di {device} su {fanMode}',
-            ),
+            label: 'Set fan mode',
+            phrase: 'Set the fan of {device} to {fanMode}',
             icon: 'fan',
             effect: { field: 'fanMode', fromArg: 'fanMode' },
             openArgs: [
               {
                 key: 'fanMode',
-                label: t('Fan mode', 'Ventilazione'),
+                label: 'Fan mode',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -395,14 +384,14 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.preset',
-            label: t('Set preset', 'Imposta il preset'),
-            phrase: t('Set {device} to preset {preset}', 'Imposta {device} sul preset {preset}'),
+            label: 'Set preset',
+            phrase: 'Set {device} to preset {preset}',
             icon: 'list',
             effect: { field: 'preset', fromArg: 'preset' },
             openArgs: [
               {
                 key: 'preset',
-                label: t('Preset', 'Preset'),
+                label: 'Preset',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -427,22 +416,16 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.swingVerticalOn',
-            label: t('Vertical swing on', 'Oscillazione verticale attiva'),
-            phrase: t(
-              'Start the vertical swing of {device}',
-              'Attiva l’oscillazione verticale di {device}',
-            ),
+            label: 'Vertical swing on',
+            phrase: 'Start the vertical swing of {device}',
             icon: 'move-vertical',
             effect: { field: 'swingVertical', value: true },
             args: { on: true },
           },
           {
             id: 'climate.swingVerticalOff',
-            label: t('Vertical swing off', 'Oscillazione verticale spenta'),
-            phrase: t(
-              'Stop the vertical swing of {device}',
-              'Ferma l’oscillazione verticale di {device}',
-            ),
+            label: 'Vertical swing off',
+            phrase: 'Stop the vertical swing of {device}',
             icon: 'move-vertical',
             effect: { field: 'swingVertical', value: false },
             args: { on: false },
@@ -463,22 +446,16 @@ export const climateControlCapability = {
         actions: [
           {
             id: 'climate.swingHorizontalOn',
-            label: t('Horizontal swing on', 'Oscillazione orizzontale attiva'),
-            phrase: t(
-              'Start the horizontal swing of {device}',
-              'Attiva l’oscillazione orizzontale di {device}',
-            ),
+            label: 'Horizontal swing on',
+            phrase: 'Start the horizontal swing of {device}',
             icon: 'move-horizontal',
             effect: { field: 'swingHorizontal', value: true },
             args: { on: true },
           },
           {
             id: 'climate.swingHorizontalOff',
-            label: t('Horizontal swing off', 'Oscillazione orizzontale spenta'),
-            phrase: t(
-              'Stop the horizontal swing of {device}',
-              'Ferma l’oscillazione orizzontale di {device}',
-            ),
+            label: 'Horizontal swing off',
+            phrase: 'Stop the horizontal swing of {device}',
             icon: 'move-horizontal',
             effect: { field: 'swingHorizontal', value: false },
             args: { on: false },
@@ -523,57 +500,57 @@ export const climateControlCapability = {
     },
   },
   vocabulary: {
-    noun: t('Climate', 'Clima'),
+    noun: 'Climate',
     order: 1070,
     state: [
       {
         kind: 'enum',
         field: 'mode',
-        label: t('Mode', 'Modalità'),
+        label: 'Mode',
         values: [
           {
             value: 'off',
-            label: t('Off', 'Spento'),
-            phrase: t('When {device} turns off', 'Quando {device} si spegne'),
+            label: 'Off',
+            phrase: 'When {device} turns off',
           },
           {
             value: 'heat',
-            label: t('Heat', 'Riscaldamento'),
-            phrase: t('When {device} starts heating', 'Quando {device} passa al riscaldamento'),
+            label: 'Heat',
+            phrase: 'When {device} starts heating',
           },
           {
             value: 'cool',
-            label: t('Cool', 'Raffrescamento'),
-            phrase: t('When {device} starts cooling', 'Quando {device} passa al raffrescamento'),
+            label: 'Cool',
+            phrase: 'When {device} starts cooling',
           },
-          { value: 'auto', label: t('Automatic', 'Automatico') },
-          { value: 'heat_cool', label: t('Heat and cool', 'Caldo e freddo') },
-          { value: 'fan_only', label: t('Fan only', 'Solo ventilazione') },
-          { value: 'dry', label: t('Dry', 'Deumidificazione') },
+          { value: 'auto', label: 'Automatic' },
+          { value: 'heat_cool', label: 'Heat and cool' },
+          { value: 'fan_only', label: 'Fan only' },
+          { value: 'dry', label: 'Dry' },
         ],
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'currentTemp',
-        quantity: t('the temperature', 'la temperatura'),
-        label: t('Temperature', 'Temperatura'),
+        quantity: 'the temperature',
+        label: 'Temperature',
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'currentHumidity',
-        quantity: t('the humidity', 'l’umidità'),
-        label: t('Humidity', 'Umidità'),
+        quantity: 'the humidity',
+        label: 'Humidity',
         unit: '%',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'target',
-        quantity: t('the set temperature', 'la temperatura impostata'),
-        label: t('Set temperature', 'Temperatura impostata'),
+        quantity: 'the set temperature',
+        label: 'Set temperature',
         unit: '°C',
         icon: 'thermometer',
       },

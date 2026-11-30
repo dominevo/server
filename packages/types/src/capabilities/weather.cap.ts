@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Weather provider cap. Models HA `weather.*` entities — a read-only
  * snapshot of the CURRENT conditions a weather integration reports.
@@ -83,48 +81,45 @@ export const weatherCapability = {
     },
   },
   vocabulary: {
-    noun: t('Weather', 'Meteo'),
+    noun: 'Weather',
     order: 5230,
     state: [
       {
         kind: 'value',
         field: 'condition',
-        label: t('Conditions', 'Condizioni'),
-        phrase: t(
-          'When the weather at {device} turns {value}',
-          'Quando il meteo di {device} diventa {value}',
-        ),
+        label: 'Conditions',
+        phrase: 'When the weather at {device} turns {value}',
         icon: 'cloud-sun',
       },
       {
         kind: 'numeric',
         field: 'temperature',
-        quantity: t('the outdoor temperature', 'la temperatura esterna'),
-        label: t('Temperature', 'Temperatura'),
+        quantity: 'the outdoor temperature',
+        label: 'Temperature',
         unit: '°C',
         icon: 'thermometer',
       },
       {
         kind: 'numeric',
         field: 'humidity',
-        quantity: t('the outdoor humidity', 'l’umidità esterna'),
-        label: t('Humidity', 'Umidità'),
+        quantity: 'the outdoor humidity',
+        label: 'Humidity',
         unit: '%',
         icon: 'droplets',
       },
       {
         kind: 'numeric',
         field: 'windSpeed',
-        quantity: t('the wind speed', 'la velocità del vento'),
-        label: t('Wind', 'Vento'),
+        quantity: 'the wind speed',
+        label: 'Wind',
         unit: 'm/s',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'pressure',
-        quantity: t('the air pressure', 'la pressione atmosferica'),
-        label: t('Pressure', 'Pressione'),
+        quantity: 'the air pressure',
+        label: 'Pressure',
         unit: 'hPa',
         icon: 'gauge',
       },

@@ -6,7 +6,6 @@ import {
   type InferProvider,
 } from './capability-definition.js'
 import { DeviceType, DeviceRole } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { SWITCH_SETTABLE_GATE } from './switch-settable.js'
 
 /**
@@ -70,8 +69,8 @@ export const switchCapability = {
       actions: [
         {
           id: 'switch.on',
-          label: t('Turn on', 'Accendi'),
-          phrase: t('Turn on {device}', 'Accendi {device}'),
+          label: 'Turn on',
+          phrase: 'Turn on {device}',
           icon: 'power',
           effect: { field: 'on', value: true },
           args: { on: true },
@@ -79,8 +78,8 @@ export const switchCapability = {
         },
         {
           id: 'switch.off',
-          label: t('Turn off', 'Spegni'),
-          phrase: t('Turn off {device}', 'Spegni {device}'),
+          label: 'Turn off',
+          phrase: 'Turn off {device}',
           icon: 'power-off',
           effect: { field: 'on', value: false },
           args: { on: false },
@@ -116,8 +115,8 @@ export const switchCapability = {
           id: 'switch.toggle',
           // A toggle leads to the opposite of what the person saw (D1061).
           sideEffects: [{ field: 'on', negate: true }],
-          label: t('Toggle', 'Commuta'),
-          phrase: t('Toggle {device}', 'Commuta {device}'),
+          label: 'Toggle',
+          phrase: 'Toggle {device}',
           icon: 'toggle-right',
           offeredWhen: SWITCH_SETTABLE_GATE,
         },
@@ -181,15 +180,15 @@ export const switchCapability = {
     ],
   },
   vocabulary: {
-    noun: t('Switch', 'Interruttore'),
+    noun: 'Switch',
     order: 1000,
     state: [
       {
         kind: 'boolean',
         field: 'on',
-        label: t('On', 'Acceso'),
-        whenTrue: t('When {device} turns on', 'Quando {device} si accende'),
-        whenFalse: t('When {device} turns off', 'Quando {device} si spegne'),
+        label: 'On',
+        whenTrue: 'When {device} turns on',
+        whenFalse: 'When {device} turns off',
         icon: 'power',
       },
     ],
@@ -198,21 +197,21 @@ export const switchCapability = {
         [DeviceType.Siren]: {
           actions: {
             'switch.on': {
-              label: t('Sound', 'Fai suonare'),
-              phrase: t('Sound {device}', 'Fai suonare {device}'),
+              label: 'Sound',
+              phrase: 'Sound {device}',
               icon: 'siren',
             },
             'switch.off': {
-              label: t('Silence', 'Zittisci'),
-              phrase: t('Silence {device}', 'Zittisci {device}'),
+              label: 'Silence',
+              phrase: 'Silence {device}',
               icon: 'volume-x',
             },
           },
           state: {
             on: {
-              label: t('Sounding', 'In funzione'),
-              whenTrue: t('When {device} starts sounding', 'Quando {device} inizia a suonare'),
-              whenFalse: t('When {device} falls silent', 'Quando {device} smette di suonare'),
+              label: 'Sounding',
+              whenTrue: 'When {device} starts sounding',
+              whenFalse: 'When {device} falls silent',
               icon: 'siren',
             },
           },
@@ -229,21 +228,21 @@ export const switchCapability = {
         [DeviceRole.Siren]: {
           actions: {
             'switch.on': {
-              label: t('Sound', 'Fai suonare'),
-              phrase: t('Sound {device}', 'Fai suonare {device}'),
+              label: 'Sound',
+              phrase: 'Sound {device}',
               icon: 'siren',
             },
             'switch.off': {
-              label: t('Silence', 'Zittisci'),
-              phrase: t('Silence {device}', 'Zittisci {device}'),
+              label: 'Silence',
+              phrase: 'Silence {device}',
               icon: 'volume-x',
             },
           },
           state: {
             on: {
-              label: t('Sounding', 'In funzione'),
-              whenTrue: t('When {device} starts sounding', 'Quando {device} inizia a suonare'),
-              whenFalse: t('When {device} falls silent', 'Quando {device} smette di suonare'),
+              label: 'Sounding',
+              whenTrue: 'When {device} starts sounding',
+              whenFalse: 'When {device} falls silent',
               icon: 'siren',
             },
           },
@@ -272,13 +271,13 @@ export const switchCapability = {
         [DeviceRole.Chime]: {
           actions: {
             'switch.on': {
-              label: t('Enable chime', 'Attiva il campanello'),
-              phrase: t('Enable the chime {device}', 'Attiva il campanello {device}'),
+              label: 'Enable chime',
+              phrase: 'Enable the chime {device}',
               icon: 'bell',
             },
             'switch.off': {
-              label: t('Mute chime', 'Silenzia il campanello'),
-              phrase: t('Mute the chime {device}', 'Silenzia il campanello {device}'),
+              label: 'Mute chime',
+              phrase: 'Mute the chime {device}',
               icon: 'bell-off',
             },
           },
@@ -286,13 +285,13 @@ export const switchCapability = {
         [DeviceRole.PirSensor]: {
           actions: {
             'switch.on': {
-              label: t('Arm PIR', 'Attiva il PIR'),
-              phrase: t('Arm the PIR sensor {device}', 'Attiva il sensore PIR {device}'),
+              label: 'Arm PIR',
+              phrase: 'Arm the PIR sensor {device}',
               icon: 'radar',
             },
             'switch.off': {
-              label: t('Disarm PIR', 'Disattiva il PIR'),
-              phrase: t('Disarm the PIR sensor {device}', 'Disattiva il sensore PIR {device}'),
+              label: 'Disarm PIR',
+              phrase: 'Disarm the PIR sensor {device}',
               icon: 'radar',
             },
           },
@@ -300,19 +299,13 @@ export const switchCapability = {
         [DeviceRole.Nightvision]: {
           actions: {
             'switch.on': {
-              label: t('Night vision on', 'Visione notturna attiva'),
-              phrase: t(
-                'Turn on night vision on {device}',
-                'Attiva la visione notturna di {device}',
-              ),
+              label: 'Night vision on',
+              phrase: 'Turn on night vision on {device}',
               icon: 'moon',
             },
             'switch.off': {
-              label: t('Night vision off', 'Visione notturna spenta'),
-              phrase: t(
-                'Turn off night vision on {device}',
-                'Disattiva la visione notturna di {device}',
-              ),
+              label: 'Night vision off',
+              phrase: 'Turn off night vision on {device}',
               icon: 'sun',
             },
           },
@@ -320,13 +313,13 @@ export const switchCapability = {
         [DeviceRole.PrivacyMask]: {
           actions: {
             'switch.on': {
-              label: t('Privacy on', 'Privacy attiva'),
-              phrase: t('Turn on privacy on {device}', 'Attiva la privacy su {device}'),
+              label: 'Privacy on',
+              phrase: 'Turn on privacy on {device}',
               icon: 'eye-off',
             },
             'switch.off': {
-              label: t('Privacy off', 'Privacy disattiva'),
-              phrase: t('Turn off privacy on {device}', 'Disattiva la privacy su {device}'),
+              label: 'Privacy off',
+              phrase: 'Turn off privacy on {device}',
               icon: 'eye',
             },
           },
@@ -334,13 +327,13 @@ export const switchCapability = {
         [DeviceRole.Autotrack]: {
           actions: {
             'switch.on': {
-              label: t('Autotrack on', 'Inseguimento attivo'),
-              phrase: t('Start autotracking on {device}', 'Attiva l’inseguimento su {device}'),
+              label: 'Autotrack on',
+              phrase: 'Start autotracking on {device}',
               icon: 'crosshair',
             },
             'switch.off': {
-              label: t('Autotrack off', 'Inseguimento spento'),
-              phrase: t('Stop autotracking on {device}', 'Disattiva l’inseguimento su {device}'),
+              label: 'Autotrack off',
+              phrase: 'Stop autotracking on {device}',
               icon: 'crosshair',
             },
           },
@@ -355,21 +348,21 @@ export const switchCapability = {
         [DeviceRole.PoePort]: {
           actions: {
             'switch.on': {
-              label: t('Power on', 'Alimenta'),
-              phrase: t('Power on {device}', 'Alimenta {device}'),
+              label: 'Power on',
+              phrase: 'Power on {device}',
               icon: 'plug-zap',
             },
             'switch.off': {
-              label: t('Power off', 'Togli alimentazione'),
-              phrase: t('Power off {device}', 'Togli alimentazione a {device}'),
+              label: 'Power off',
+              phrase: 'Power off {device}',
               icon: 'unplug',
             },
           },
           state: {
             on: {
-              label: t('Powered', 'Alimentata'),
-              whenTrue: t('When {device} is powered', 'Quando {device} viene alimentata'),
-              whenFalse: t('When {device} loses power', 'Quando {device} perde l’alimentazione'),
+              label: 'Powered',
+              whenTrue: 'When {device} is powered',
+              whenFalse: 'When {device} loses power',
               icon: 'plug-zap',
             },
           },

@@ -11,8 +11,6 @@ import {
   MaskRectShapeSchema,
   MaskShapeKindSchema,
 } from './mask-shape.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * PRIVACY — what the camera deliberately does not capture. Two planes:
  *
@@ -152,15 +150,15 @@ export const privacyMaskCapability = {
       actions: [
         {
           id: 'privacy.maskOn',
-          label: t('Privacy mask on', 'Maschera privacy attiva'),
-          phrase: t('Cover the privacy zones of {device}', 'Oscura le zone private di {device}'),
+          label: 'Privacy mask on',
+          phrase: 'Cover the privacy zones of {device}',
           icon: 'eye-off',
           args: { patch: { enabled: true } },
         },
         {
           id: 'privacy.maskOff',
-          label: t('Privacy mask off', 'Maschera privacy spenta'),
-          phrase: t('Uncover the privacy zones of {device}', 'Scopri le zone private di {device}'),
+          label: 'Privacy mask off',
+          phrase: 'Uncover the privacy zones of {device}',
           icon: 'eye',
           args: { patch: { enabled: false } },
         },
@@ -186,15 +184,15 @@ export const privacyMaskCapability = {
       actions: [
         {
           id: 'privacy.micOn',
-          label: t('Microphone on', 'Microfono attivo'),
-          phrase: t('Turn on the microphone of {device}', 'Attiva il microfono di {device}'),
+          label: 'Microphone on',
+          phrase: 'Turn on the microphone of {device}',
           icon: 'mic',
           args: { enabled: true },
         },
         {
           id: 'privacy.micOff',
-          label: t('Microphone off', 'Microfono spento'),
-          phrase: t('Turn off the microphone of {device}', 'Disattiva il microfono di {device}'),
+          label: 'Microphone off',
+          phrase: 'Turn off the microphone of {device}',
           icon: 'mic-off',
           args: { enabled: false },
         },
@@ -219,35 +217,23 @@ export const privacyMaskCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Privacy', 'Privacy'),
+    noun: 'Privacy',
     order: 3210,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Privacy mask', 'Maschera privacy'),
-        whenTrue: t(
-          'When the privacy mask of {device} is turned on',
-          'Quando si attiva la maschera privacy di {device}',
-        ),
-        whenFalse: t(
-          'When the privacy mask of {device} is turned off',
-          'Quando si disattiva la maschera privacy di {device}',
-        ),
+        label: 'Privacy mask',
+        whenTrue: 'When the privacy mask of {device} is turned on',
+        whenFalse: 'When the privacy mask of {device} is turned off',
         icon: 'eye-off',
       },
       {
         kind: 'boolean',
         field: 'audioEnabled',
-        label: t('Microphone', 'Microfono'),
-        whenTrue: t(
-          'When the microphone of {device} is turned on',
-          'Quando si attiva il microfono di {device}',
-        ),
-        whenFalse: t(
-          'When the microphone of {device} is turned off',
-          'Quando si disattiva il microfono di {device}',
-        ),
+        label: 'Microphone',
+        whenTrue: 'When the microphone of {device} is turned on',
+        whenFalse: 'When the microphone of {device} is turned off',
         icon: 'mic',
       },
     ],

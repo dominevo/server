@@ -7,8 +7,6 @@ import {
 import type { CapabilityCustomizeSpec, ScalarCustomizeTarget } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Fan-control cap. Models HA `fan.*` entity-specific surfaces:
  * speed percentage, preset modes, ceiling-fan direction, and
@@ -299,16 +297,16 @@ export const fanControlCapability = {
         actions: [
           {
             id: 'fan.off',
-            label: t('Fan off', 'Ventilatore spento'),
-            phrase: t('Stop {device}', 'Ferma {device}'),
+            label: 'Fan off',
+            phrase: 'Stop {device}',
             icon: 'power-off',
             effect: { field: 'speed', value: 0 },
             args: { speed: 0 },
           },
           {
             id: 'fan.full',
-            label: t('Fan full', 'Ventilatore al massimo'),
-            phrase: t('Run {device} at full speed', 'Porta {device} alla massima velocità'),
+            label: 'Fan full',
+            phrase: 'Run {device} at full speed',
             icon: 'fan',
             effect: { field: 'speed', value: 100 },
             args: { speed: 100 },
@@ -317,11 +315,8 @@ export const fanControlCapability = {
           },
           {
             id: 'fan.speed',
-            label: t('Set speed', 'Imposta la velocità'),
-            phrase: t(
-              'Set the speed of {device} to {speed}',
-              'Imposta la velocità di {device} al {speed}',
-            ),
+            label: 'Set speed',
+            phrase: 'Set the speed of {device} to {speed}',
             icon: 'fan',
             effect: { field: 'speed', fromArg: 'speed' },
             // A speed set while a preset runs leaves the preset (D1061).
@@ -329,7 +324,7 @@ export const fanControlCapability = {
             openArgs: [
               {
                 key: 'speed',
-                label: t('Speed', 'Velocità'),
+                label: 'Speed',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -350,14 +345,14 @@ export const fanControlCapability = {
         actions: [
           {
             id: 'fan.preset',
-            label: t('Set preset', 'Imposta il preset'),
-            phrase: t('Set {device} to preset {preset}', 'Imposta {device} sul preset {preset}'),
+            label: 'Set preset',
+            phrase: 'Set {device} to preset {preset}',
             icon: 'list',
             effect: { field: 'preset', fromArg: 'preset' },
             openArgs: [
               {
                 key: 'preset',
-                label: t('Preset', 'Preset'),
+                label: 'Preset',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -382,16 +377,16 @@ export const fanControlCapability = {
         actions: [
           {
             id: 'fan.forward',
-            label: t('Spin forward', 'Rotazione avanti'),
-            phrase: t('Spin {device} forward', 'Fai girare {device} in avanti'),
+            label: 'Spin forward',
+            phrase: 'Spin {device} forward',
             icon: 'refresh-cw',
             effect: { field: 'direction', value: 'forward' },
             args: { direction: 'forward' },
           },
           {
             id: 'fan.reverse',
-            label: t('Spin in reverse', 'Rotazione inversa'),
-            phrase: t('Spin {device} in reverse', 'Fai girare {device} al contrario'),
+            label: 'Spin in reverse',
+            phrase: 'Spin {device} in reverse',
             icon: 'rotate-ccw',
             effect: { field: 'direction', value: 'reverse' },
             args: { direction: 'reverse' },
@@ -412,16 +407,16 @@ export const fanControlCapability = {
         actions: [
           {
             id: 'fan.oscillateOn',
-            label: t('Oscillate', 'Oscillazione attiva'),
-            phrase: t('Make {device} oscillate', 'Fai oscillare {device}'),
+            label: 'Oscillate',
+            phrase: 'Make {device} oscillate',
             icon: 'move-horizontal',
             effect: { field: 'oscillating', value: true },
             args: { oscillating: true },
           },
           {
             id: 'fan.oscillateOff',
-            label: t('Stop oscillating', 'Oscillazione spenta'),
-            phrase: t('Stop {device} oscillating', 'Ferma l’oscillazione di {device}'),
+            label: 'Stop oscillating',
+            phrase: 'Stop {device} oscillating',
             icon: 'move-horizontal',
             effect: { field: 'oscillating', value: false },
             args: { oscillating: false },
@@ -446,142 +441,112 @@ export const fanControlCapability = {
         actions: [
           {
             id: 'fan.horizontalOscillateOn',
-            label: t('Horizontal oscillation on', 'Oscillazione orizzontale attiva'),
-            phrase: t(
-              'Start the horizontal oscillation of {device}',
-              'Attiva l’oscillazione orizzontale di {device}',
-            ),
+            label: 'Horizontal oscillation on',
+            phrase: 'Start the horizontal oscillation of {device}',
             icon: 'move-horizontal',
             args: { axis: 'horizontal', oscillating: true },
           },
           {
             id: 'fan.horizontalOscillateOff',
-            label: t('Horizontal oscillation off', 'Oscillazione orizzontale spenta'),
-            phrase: t(
-              'Stop the horizontal oscillation of {device}',
-              'Ferma l’oscillazione orizzontale di {device}',
-            ),
+            label: 'Horizontal oscillation off',
+            phrase: 'Stop the horizontal oscillation of {device}',
             icon: 'move-horizontal',
             args: { axis: 'horizontal', oscillating: false },
           },
           {
             id: 'fan.verticalOscillateOn',
-            label: t('Vertical oscillation on', 'Oscillazione verticale attiva'),
-            phrase: t(
-              'Start the vertical oscillation of {device}',
-              'Attiva l’oscillazione verticale di {device}',
-            ),
+            label: 'Vertical oscillation on',
+            phrase: 'Start the vertical oscillation of {device}',
             icon: 'move-vertical',
             args: { axis: 'vertical', oscillating: true },
           },
           {
             id: 'fan.verticalOscillateOff',
-            label: t('Vertical oscillation off', 'Oscillazione verticale spenta'),
-            phrase: t(
-              'Stop the vertical oscillation of {device}',
-              'Ferma l’oscillazione verticale di {device}',
-            ),
+            label: 'Vertical oscillation off',
+            phrase: 'Stop the vertical oscillation of {device}',
             icon: 'move-vertical',
             args: { axis: 'vertical', oscillating: false },
           },
           {
             id: 'fan.horizontalAngle',
-            label: t('Horizontal fixed angle', 'Angolo fisso orizzontale'),
-            phrase: t(
-              'Point the horizontal angle of {device} at {angle} degrees',
-              'Porta l’angolo orizzontale di {device} a {angle} gradi',
-            ),
+            label: 'Horizontal fixed angle',
+            phrase: 'Point the horizontal angle of {device} at {angle} degrees',
             icon: 'move-horizontal',
             args: { axis: 'horizontal' },
             openArgs: [
               {
                 key: 'angle',
-                label: t('Fixed angle (degrees)', 'Angolo fisso (gradi)'),
+                label: 'Fixed angle (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
           },
           {
             id: 'fan.horizontalSweepFrom',
-            label: t('Horizontal sweep start', 'Inizio oscillazione orizzontale'),
-            phrase: t(
-              'Start the horizontal sweep of {device} at {sweepFrom} degrees',
-              'Inizia l’oscillazione orizzontale di {device} a {sweepFrom} gradi',
-            ),
+            label: 'Horizontal sweep start',
+            phrase: 'Start the horizontal sweep of {device} at {sweepFrom} degrees',
             icon: 'move-horizontal',
             args: { axis: 'horizontal' },
             openArgs: [
               {
                 key: 'sweepFrom',
-                label: t('Sweep start (degrees)', 'Inizio oscillazione (gradi)'),
+                label: 'Sweep start (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
           },
           {
             id: 'fan.horizontalSweepTo',
-            label: t('Horizontal sweep end', 'Fine oscillazione orizzontale'),
-            phrase: t(
-              'End the horizontal sweep of {device} at {sweepTo} degrees',
-              'Termina l’oscillazione orizzontale di {device} a {sweepTo} gradi',
-            ),
+            label: 'Horizontal sweep end',
+            phrase: 'End the horizontal sweep of {device} at {sweepTo} degrees',
             icon: 'move-horizontal',
             args: { axis: 'horizontal' },
             openArgs: [
               {
                 key: 'sweepTo',
-                label: t('Sweep end (degrees)', 'Fine oscillazione (gradi)'),
+                label: 'Sweep end (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
           },
           {
             id: 'fan.verticalAngle',
-            label: t('Vertical fixed angle', 'Angolo fisso verticale'),
-            phrase: t(
-              'Point the vertical angle of {device} at {angle} degrees',
-              'Porta l’angolo verticale di {device} a {angle} gradi',
-            ),
+            label: 'Vertical fixed angle',
+            phrase: 'Point the vertical angle of {device} at {angle} degrees',
             icon: 'move-vertical',
             args: { axis: 'vertical' },
             openArgs: [
               {
                 key: 'angle',
-                label: t('Fixed angle (degrees)', 'Angolo fisso (gradi)'),
+                label: 'Fixed angle (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
           },
           {
             id: 'fan.verticalSweepFrom',
-            label: t('Vertical sweep start', 'Inizio oscillazione verticale'),
-            phrase: t(
-              'Start the vertical sweep of {device} at {sweepFrom} degrees',
-              'Inizia l’oscillazione verticale di {device} a {sweepFrom} gradi',
-            ),
+            label: 'Vertical sweep start',
+            phrase: 'Start the vertical sweep of {device} at {sweepFrom} degrees',
             icon: 'move-vertical',
             args: { axis: 'vertical' },
             openArgs: [
               {
                 key: 'sweepFrom',
-                label: t('Sweep start (degrees)', 'Inizio oscillazione (gradi)'),
+                label: 'Sweep start (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
           },
           {
             id: 'fan.verticalSweepTo',
-            label: t('Vertical sweep end', 'Fine oscillazione verticale'),
-            phrase: t(
-              'End the vertical sweep of {device} at {sweepTo} degrees',
-              'Termina l’oscillazione verticale di {device} a {sweepTo} gradi',
-            ),
+            label: 'Vertical sweep end',
+            phrase: 'End the vertical sweep of {device} at {sweepTo} degrees',
             icon: 'move-vertical',
             args: { axis: 'vertical' },
             openArgs: [
               {
                 key: 'sweepTo',
-                label: t('Sweep end (degrees)', 'Fine oscillazione (gradi)'),
+                label: 'Sweep end (degrees)',
                 offer: { kind: 'number', min: -90, max: 90, step: 5, unit: '°' },
               },
             ],
@@ -618,23 +583,23 @@ export const fanControlCapability = {
     },
   },
   vocabulary: {
-    noun: t('Fan', 'Ventilatore'),
+    noun: 'Fan',
     order: 1080,
     state: [
       {
         kind: 'numeric',
         field: 'speed',
-        quantity: t('the speed', 'la velocità'),
-        label: t('Speed', 'Velocità'),
+        quantity: 'the speed',
+        label: 'Speed',
         unit: '%',
         icon: 'fan',
       },
       {
         kind: 'boolean',
         field: 'oscillating',
-        label: t('Oscillating', 'Oscillazione'),
-        whenTrue: t('When {device} starts oscillating', 'Quando {device} inizia a oscillare'),
-        whenFalse: t('When {device} stops oscillating', 'Quando {device} smette di oscillare'),
+        label: 'Oscillating',
+        whenTrue: 'When {device} starts oscillating',
+        whenFalse: 'When {device} stops oscillating',
         icon: 'move-horizontal',
       },
     ],

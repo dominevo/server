@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Notification delivery cap. Models HA `notify.<service>` plus future
  * native targets (Telegram / Discord / ntfy / SMTP, …). Designed at
@@ -120,31 +118,31 @@ export const notifierCapability = {
       actions: [
         {
           id: 'notifier.send',
-          label: t('Send a notification', 'Invia una notifica'),
-          phrase: t('Send “{body}” through {device}', 'Invia «{body}» tramite {device}'),
+          label: 'Send a notification',
+          phrase: 'Send “{body}” through {device}',
           icon: 'send',
           openArgs: [
             {
               key: 'title',
-              label: t('Title', 'Titolo'),
+              label: 'Title',
               offer: { kind: 'text' },
               optional: true,
             },
             {
               key: 'body',
-              label: t('Message', 'Messaggio'),
+              label: 'Message',
               offer: { kind: 'text' },
             },
             {
               key: 'priority',
-              label: t('Priority', 'Priorità'),
+              label: 'Priority',
               offer: {
                 kind: 'enum',
                 values: [
-                  { value: 'min', label: t('Minimal', 'Minima') },
-                  { value: 'low', label: t('Low', 'Bassa') },
-                  { value: 'normal', label: t('Normal', 'Normale') },
-                  { value: 'high', label: t('High', 'Alta') },
+                  { value: 'min', label: 'Minimal' },
+                  { value: 'low', label: 'Low' },
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'high', label: 'High' },
                 ],
               },
               optional: true,
@@ -203,7 +201,7 @@ export const notifierCapability = {
    * History (D850): none — `queueDepth` is outbox operational state, not a device trend.
    */
   history: 'none',
-  vocabulary: { noun: t('Notifier', 'Notificatore'), order: 2110 },
+  vocabulary: { noun: 'Notifier', order: 2110 },
 } as const satisfies CapabilityDefinition
 
 export type INotifierProvider = InferProvider<typeof notifierCapability>

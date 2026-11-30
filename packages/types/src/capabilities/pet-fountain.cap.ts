@@ -3,8 +3,6 @@ import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import type { ConsumableItem } from './consumables.cap.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Pet water-fountain cap. Models the telemetry and the control surface of a
  * circulating drinking fountain: how much water is in the tank, how much the
@@ -91,16 +89,16 @@ export const petFountainCapability = {
         {
           id: 'petFountain.pumpOn',
           effect: { field: 'pumpRunning', value: true },
-          label: t('Pump on', 'Pompa accesa'),
-          phrase: t('Start the pump of {device}', 'Avvia la pompa di {device}'),
+          label: 'Pump on',
+          phrase: 'Start the pump of {device}',
           icon: 'play',
           args: { on: true },
         },
         {
           id: 'petFountain.pumpOff',
           effect: { field: 'pumpRunning', value: false },
-          label: t('Pump off', 'Pompa spenta'),
-          phrase: t('Stop the pump of {device}', 'Ferma la pompa di {device}'),
+          label: 'Pump off',
+          phrase: 'Stop the pump of {device}',
           icon: 'square',
           args: { on: false },
         },
@@ -130,28 +128,22 @@ export const petFountainCapability = {
     },
   },
   vocabulary: {
-    noun: t('Pet fountain', 'Fontana per animali'),
+    noun: 'Pet fountain',
     order: 2040,
     state: [
       {
         kind: 'boolean',
         field: 'empty',
-        label: t('Tank empty', 'Serbatoio vuoto'),
-        whenTrue: t(
-          'When the tank of {device} is empty',
-          'Quando il serbatoio di {device} è vuoto',
-        ),
-        whenFalse: t(
-          'When the tank of {device} is refilled',
-          'Quando il serbatoio di {device} viene riempito',
-        ),
+        label: 'Tank empty',
+        whenTrue: 'When the tank of {device} is empty',
+        whenFalse: 'When the tank of {device} is refilled',
         icon: 'droplet',
       },
       {
         kind: 'numeric',
         field: 'waterLevel',
-        quantity: t('the water level', 'il livello dell’acqua'),
-        label: t('Water level', 'Livello dell’acqua'),
+        quantity: 'the water level',
+        label: 'Water level',
         unit: '%',
         icon: 'droplets',
       },

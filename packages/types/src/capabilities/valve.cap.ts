@@ -7,8 +7,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Pipe / water / gas valve cap. Models HA `valve.*` entities — anything
  * that moves between an open and a closed state with optional
@@ -56,8 +54,8 @@ export const valveCapability = {
       actions: [
         {
           id: 'valve.open',
-          label: t('Open valve', 'Apri la valvola'),
-          phrase: t('Open {device}', 'Apri {device}'),
+          label: 'Open valve',
+          phrase: 'Open {device}',
           icon: 'droplets',
           effect: { field: 'state', value: 'open' },
         },
@@ -70,8 +68,8 @@ export const valveCapability = {
       actions: [
         {
           id: 'valve.close',
-          label: t('Close valve', 'Chiudi la valvola'),
-          phrase: t('Close {device}', 'Chiudi {device}'),
+          label: 'Close valve',
+          phrase: 'Close {device}',
           icon: 'droplet-off',
           effect: { field: 'state', value: 'closed' },
         },
@@ -84,8 +82,8 @@ export const valveCapability = {
       actions: [
         {
           id: 'valve.stop',
-          label: t('Stop valve', 'Ferma la valvola'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop valve',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -103,14 +101,14 @@ export const valveCapability = {
         actions: [
           {
             id: 'valve.position',
-            label: t('Set opening', 'Imposta l’apertura'),
-            phrase: t('Open {device} to {position}', 'Apri {device} al {position}'),
+            label: 'Set opening',
+            phrase: 'Open {device} to {position}',
             icon: 'droplets',
             effect: { field: 'position', fromArg: 'position' },
             openArgs: [
               {
                 key: 'position',
-                label: t('Opening', 'Apertura'),
+                label: 'Opening',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -145,38 +143,38 @@ export const valveCapability = {
     },
   },
   vocabulary: {
-    noun: t('Valve', 'Valvola'),
+    noun: 'Valve',
     order: 1040,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('State', 'Stato'),
+        label: 'State',
         values: [
           {
             value: 'open',
-            label: t('Open', 'Aperto'),
-            phrase: t('When {device} is fully open', 'Quando {device} è tutto aperto'),
+            label: 'Open',
+            phrase: 'When {device} is fully open',
           },
           {
             value: 'opening',
-            label: t('Opening', 'In apertura'),
-            phrase: t('When {device} starts opening', 'Quando {device} inizia ad aprirsi'),
+            label: 'Opening',
+            phrase: 'When {device} starts opening',
           },
           {
             value: 'closing',
-            label: t('Closing', 'In chiusura'),
-            phrase: t('When {device} starts closing', 'Quando {device} inizia a chiudersi'),
+            label: 'Closing',
+            phrase: 'When {device} starts closing',
           },
           {
             value: 'closed',
-            label: t('Closed', 'Chiuso'),
-            phrase: t('When {device} is fully closed', 'Quando {device} è tutto chiuso'),
+            label: 'Closed',
+            phrase: 'When {device} is fully closed',
           },
           {
             value: 'stopped',
-            label: t('Stopped', 'Fermo'),
-            phrase: t('When {device} stops part-way', 'Quando {device} si ferma a metà'),
+            label: 'Stopped',
+            phrase: 'When {device} stops part-way',
           },
         ],
         icon: 'droplets',
@@ -184,8 +182,8 @@ export const valveCapability = {
       {
         kind: 'numeric',
         field: 'position',
-        quantity: t('the opening', 'l’apertura'),
-        label: t('Opening', 'Apertura'),
+        quantity: 'the opening',
+        label: 'Opening',
         unit: '%',
         icon: 'droplets',
       },

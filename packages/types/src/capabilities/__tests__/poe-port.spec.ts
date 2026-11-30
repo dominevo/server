@@ -10,6 +10,11 @@ import { deviceIconKey } from '../../device/device-icon.js'
 import { NetworkLinkStatusSchema } from '../network-link.cap.js'
 import { PowerMeterStatusSchema } from '../power-meter.cap.js'
 import { switchCapability } from '../switch.cap.js'
+import { frameworkCatalogLookup } from '../../i18n/framework-catalogs-node.js'
+
+const lookupIt = frameworkCatalogLookup('it')
+const capsIt = (key: string): string | undefined => lookupIt('caps', key)
+const PORT = 'switch.overrides.byRole.poe-port'
 
 describe('the poe-port role', () => {
   it('is a role of the switch type, drawn as an ethernet port', () => {
@@ -19,17 +24,16 @@ describe('the poe-port role', () => {
 
   it('words the switch as powering the port, in both languages', () => {
     const port = switchCapability.vocabulary.overrides.byRole[DeviceRole.PoePort]
-    expect(port.actions['switch.on'].label).toEqual({ en: 'Power on', it: 'Alimenta' })
-    expect(port.actions['switch.off'].label).toEqual({
-      en: 'Power off',
-      it: 'Togli alimentazione',
-    })
-    expect(port.actions['switch.on'].phrase.en).toContain('{device}')
-    expect(port.actions['switch.on'].phrase.it).toContain('{device}')
-    expect(port.actions['switch.off'].phrase.en).toContain('{device}')
-    expect(port.actions['switch.off'].phrase.it).toContain('{device}')
+    expect(port.actions['switch.on'].label).toBe('Power on')
+    expect(capsIt(`${PORT}.actions.switch.on.label`)).toBe('Alimenta')
+    expect(port.actions['switch.off'].label).toBe('Power off')
+    expect(capsIt(`${PORT}.actions.switch.off.label`)).toBe('Togli alimentazione')
+    expect(port.actions['switch.on'].phrase).toContain('{device}')
+    expect(capsIt(`${PORT}.actions.switch.on.phrase`)).toContain('{device}')
+    expect(port.actions['switch.off'].phrase).toContain('{device}')
+    expect(capsIt(`${PORT}.actions.switch.off.phrase`)).toContain('{device}')
     expect(port.actions['switch.on'].icon).toBe('plug-zap')
-    expect(port.state.on.whenTrue.it).toContain('{device}')
+    expect(capsIt(`${PORT}.state.on.whenTrue`)).toContain('{device}')
   })
 })
 

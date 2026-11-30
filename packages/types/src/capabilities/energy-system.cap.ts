@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
@@ -259,7 +258,7 @@ export const energySystemCapability = {
   },
   volatileStateFields: ['lastFetchedAt'],
   customize: energySystemCustomize,
-  vocabulary: { noun: t('Energy system', 'Sistema energetico'), order: 4020 },
+  vocabulary: { noun: 'Energy system', order: 4020 },
 } as const satisfies CapabilityDefinition
 
 export type IEnergySystemProvider = InferProvider<typeof energySystemCapability>

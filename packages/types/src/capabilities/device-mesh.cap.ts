@@ -1,7 +1,5 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * device-mesh — the radio / IP mesh a family of IoT devices lives on (a Matter
  * fabric over Thread or Wi-Fi today, a Zigbee network later).
@@ -430,7 +428,7 @@ export const deviceMeshCapability = {
       notOperatorFacing: 'a progress feed for the mesh page; nothing an automation reacts to',
     },
   },
-  vocabulary: { noun: t('Device mesh', 'Mesh dei dispositivi'), order: 3248 },
+  vocabulary: { noun: 'Device mesh', order: 3248 },
 } as const satisfies CapabilityDefinition
 
 export type IDeviceMeshProvider = InferProvider<typeof deviceMeshCapability>

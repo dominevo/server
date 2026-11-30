@@ -7,8 +7,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import type { AudioAnalysisSettings } from '../types/io.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * audio-analysis — device-scoped facade over the system `audio-analyzer`.
  *
@@ -58,7 +56,7 @@ export const audioAnalysisCapability = {
       },
     ),
   },
-  vocabulary: { noun: t('Audio analysis', 'Analisi audio'), order: 3010 },
+  vocabulary: { noun: 'Audio analysis', order: 3010 },
 } as const satisfies CapabilityDefinition
 
 export type IAudioAnalysisProvider = InferProvider<typeof audioAnalysisCapability>

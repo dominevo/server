@@ -23,6 +23,11 @@ export {
 export type { Phrase } from './i18n/phrase.js'
 export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
 export { sourceHash } from './i18n/source-hash.js'
+export {
+  clearFrameworkStore,
+  frameworkStoreLookup,
+  installFrameworkCatalog,
+} from './i18n/framework-store.js'
 // The one place a secret-bearing file is restricted to its owner on every OS:
 // chmod 0600 on POSIX, an owner+SYSTEM icacls ACL on Windows.
 export type { OwnerOnlyDeps } from './util/owner-only-file.js'

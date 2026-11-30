@@ -40,6 +40,7 @@ import {
   type ViewerLinkBase,
   vocabTextFor,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
@@ -4175,7 +4176,12 @@ function commandActionLabel(
   const vocab = findVocabAction(actionId)
   return vocab === undefined
     ? {}
-    : { actionLabel: vocabTextFor(texts.language).text(vocab.action.label) }
+    : {
+        // A forked addon cannot reach the hub's registry: it reads the catalog files itself.
+        actionLabel: vocabTextFor(texts.language, frameworkCatalogLookup(texts.language)).text(
+          vocab.action.label,
+        ),
+      }
 }
 
 /**

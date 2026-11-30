@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * `ptz-autotrack` — sibling cap of `ptz` that exposes the on-camera
  * smart-tracking subsystem (subject-following). Modeled separately
@@ -158,21 +156,15 @@ export const ptzAutotrackCapability = {
       actions: [
         {
           id: 'ptz.autotrackOn',
-          label: t('Autotrack on', 'Inseguimento attivo'),
-          phrase: t(
-            'Start autotracking on {device}',
-            'Attiva l’inseguimento automatico su {device}',
-          ),
+          label: 'Autotrack on',
+          phrase: 'Start autotracking on {device}',
           icon: 'crosshair',
           args: { enabled: true },
         },
         {
           id: 'ptz.autotrackOff',
-          label: t('Autotrack off', 'Inseguimento spento'),
-          phrase: t(
-            'Stop autotracking on {device}',
-            'Disattiva l’inseguimento automatico su {device}',
-          ),
+          label: 'Autotrack off',
+          phrase: 'Stop autotracking on {device}',
           icon: 'crosshair',
           args: { enabled: false },
         },
@@ -242,21 +234,15 @@ export const ptzAutotrackCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Autotracking', 'Inseguimento automatico'),
+    noun: 'Autotracking',
     order: 3230,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Autotracking', 'Inseguimento automatico'),
-        whenTrue: t(
-          'When autotracking is turned on for {device}',
-          'Quando si attiva l’inseguimento automatico di {device}',
-        ),
-        whenFalse: t(
-          'When autotracking is turned off for {device}',
-          'Quando si disattiva l’inseguimento automatico di {device}',
-        ),
+        label: 'Autotracking',
+        whenTrue: 'When autotracking is turned on for {device}',
+        whenFalse: 'When autotracking is turned off for {device}',
         icon: 'crosshair',
       },
     ],

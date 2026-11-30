@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dates, times and numbers now follow the page language instead of the browser's
 - Groundwork: the admin loads the capability and vocabulary translation catalogs of the active language before it shows (no visible change yet).
 - Vocabulary texts are read through the VocabText reader (no visible change)
+- The framework catalog loader finds the catalog files by relative path
 
 ## [0.1.22] - 2026-11-30
 

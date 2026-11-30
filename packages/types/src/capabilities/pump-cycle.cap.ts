@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * The on/off duty cycle of a pet fountain's pump. Some models run the pump
  * continuously and have nothing to configure; others can alternate a run time
@@ -49,22 +47,16 @@ export const pumpCycleCapability = {
         {
           id: 'pumpCycle.on',
           effect: { field: 'enabled', value: true },
-          label: t('Pump cycle on', 'Ciclo pompa attivo'),
-          phrase: t(
-            'Run the pump of {device} on its on/off cycle',
-            'Fai lavorare la pompa di {device} a ciclo acceso/spento',
-          ),
+          label: 'Pump cycle on',
+          phrase: 'Run the pump of {device} on its on/off cycle',
           icon: 'timer',
           args: { on: true },
         },
         {
           id: 'pumpCycle.off',
           effect: { field: 'enabled', value: false },
-          label: t('Pump cycle off', 'Ciclo pompa spento'),
-          phrase: t(
-            'Run the pump of {device} continuously',
-            'Fai lavorare la pompa di {device} in continuo',
-          ),
+          label: 'Pump cycle off',
+          phrase: 'Run the pump of {device} continuously',
           icon: 'timer-off',
           args: { on: false },
         },
@@ -77,18 +69,15 @@ export const pumpCycleCapability = {
       actions: [
         {
           id: 'pumpCycle.onMinutes',
-          label: t('Set pump run time', 'Imposta il tempo di lavoro della pompa'),
-          phrase: t(
-            'Set the pump of {device} to run {minutes} minutes per cycle',
-            'Imposta la pompa di {device} a lavorare {minutes} minuti per ciclo',
-          ),
+          label: 'Set pump run time',
+          phrase: 'Set the pump of {device} to run {minutes} minutes per cycle',
           icon: 'timer',
           // The arg is in minutes, the slice in seconds.
           effect: { field: 'onTime', fromArg: 'minutes', scale: 60 },
           openArgs: [
             {
               key: 'minutes',
-              label: t('Minutes', 'Minuti'),
+              label: 'Minutes',
               offer: { kind: 'number', min: 0, step: 1, unit: 'min' },
             },
           ],
@@ -105,18 +94,15 @@ export const pumpCycleCapability = {
         actions: [
           {
             id: 'pumpCycle.offMinutes',
-            label: t('Set pump rest time', 'Imposta il tempo di riposo della pompa'),
-            phrase: t(
-              'Set the pump of {device} to rest {minutes} minutes per cycle',
-              'Imposta la pompa di {device} a riposare {minutes} minuti per ciclo',
-            ),
+            label: 'Set pump rest time',
+            phrase: 'Set the pump of {device} to rest {minutes} minutes per cycle',
             icon: 'timer-off',
             // The arg is in minutes, the slice in seconds.
             effect: { field: 'offTime', fromArg: 'minutes', scale: 60 },
             openArgs: [
               {
                 key: 'minutes',
-                label: t('Minutes', 'Minuti'),
+                label: 'Minutes',
                 offer: { kind: 'number', min: 0, step: 1, unit: 'min' },
               },
             ],
@@ -142,21 +128,15 @@ export const pumpCycleCapability = {
   /** History (D850): a duty-cycle setting is not a series worth recording. */
   history: 'none',
   vocabulary: {
-    noun: t('Pump cycle', 'Ciclo della pompa'),
+    noun: 'Pump cycle',
     order: 2050,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('Pump cycle', 'Ciclo pompa'),
-        whenTrue: t(
-          'When {device} starts running its pump on a cycle',
-          'Quando {device} inizia a far lavorare la pompa a ciclo',
-        ),
-        whenFalse: t(
-          'When {device} runs its pump continuously',
-          'Quando {device} fa lavorare la pompa in continuo',
-        ),
+        label: 'Pump cycle',
+        whenTrue: 'When {device} starts running its pump on a cycle',
+        whenFalse: 'When {device} runs its pump continuously',
         icon: 'timer',
       },
     ],

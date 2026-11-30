@@ -6,8 +6,6 @@ import {
   method,
 } from './capability-definition.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /** One of the camera's stream profiles. */
 export const StreamProfileSchema = z.enum(['main', 'sub', 'ext'])
 
@@ -165,7 +163,7 @@ export const streamParamsCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Stream parameters', 'Parametri dei flussi'),
+    noun: 'Stream parameters',
     order: 3310,
   },
 } as const satisfies CapabilityDefinition

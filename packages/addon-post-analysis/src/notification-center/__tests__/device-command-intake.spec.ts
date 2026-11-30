@@ -13,7 +13,9 @@ import {
   systemEventFamilyProblems,
   type NcSystemEventCondition,
   type SystemEvent,
+  vocabTextFor,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
 import type { NcDeviceLookup } from '../device-directory.js'
 import { incomingFromSystemEvent } from '../event-intake.js'
@@ -142,7 +144,9 @@ describe('D1022 - device-command', () => {
     }
     const en = buildTemplateVars(new NcTextCatalog({ language: 'en' }), entry, 'Velux', [], 'UTC')
     const it_ = buildTemplateVars(new NcTextCatalog({ language: 'it' }), entry, 'Velux', [], 'UTC')
-    const italianLabel = findVocabAction('powerSource.forceRestart')?.action.label.it
+    const label = findVocabAction('powerSource.forceRestart')?.action.label
+    const italianLabel =
+      label === undefined ? undefined : vocabTextFor('it', frameworkCatalogLookup('it')).text(label)
     expect(en['actionLabel']).toBe('Force restart')
     expect(italianLabel).not.toBe('Force restart')
     expect(it_['actionLabel']).toBe(italianLabel)

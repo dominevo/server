@@ -9,7 +9,6 @@ import {
   RUNNING_POWER_STOP_DELAY_MS,
   RUNNING_POWER_THRESHOLD_WATTS,
 } from '../running-state/defaults.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 export const RunningStateSourceSchema = z.enum(['native', 'assigned'])
@@ -123,8 +122,8 @@ export const runningStateCapability = {
       data: RunningFlipEventDataSchema,
       trigger: {
         category: EventCategory.RunningStarted,
-        label: t('Started running', 'Ha iniziato a funzionare'),
-        phrase: t('When {device} starts running', 'Quando {device} inizia a funzionare'),
+        label: 'Started running',
+        phrase: 'When {device} starts running',
         icon: 'play',
       },
     },
@@ -132,8 +131,8 @@ export const runningStateCapability = {
       data: RunningFlipEventDataSchema,
       trigger: {
         category: EventCategory.RunningFinished,
-        label: t('Finished', 'Ha finito'),
-        phrase: t('When {device} finishes', 'Quando {device} finisce'),
+        label: 'Finished',
+        phrase: 'When {device} finishes',
         icon: 'square',
       },
     },
@@ -152,15 +151,15 @@ export const runningStateCapability = {
   volatileStateFields: ['lastFetchedAt'],
   customize: runningCustomize,
   vocabulary: {
-    noun: t('Running', 'In funzione'),
+    noun: 'Running',
     order: 2120,
     state: [
       {
         kind: 'boolean',
         field: 'running',
-        label: t('Running', 'In funzione'),
-        whenTrue: t('When {device} starts', 'Quando {device} inizia'),
-        whenFalse: t('When {device} finishes', 'Quando {device} finisce'),
+        label: 'Running',
+        whenTrue: 'When {device} starts',
+        whenFalse: 'When {device} finishes',
         icon: 'play',
       },
     ],
@@ -169,51 +168,48 @@ export const runningStateCapability = {
         [DeviceType.Washer]: {
           state: {
             running: {
-              whenTrue: t('When the washing machine starts', 'Quando la lavatrice inizia'),
-              whenFalse: t(
-                'When the washing machine has finished',
-                'Quando la lavatrice ha finito',
-              ),
+              whenTrue: 'When the washing machine starts',
+              whenFalse: 'When the washing machine has finished',
             },
           },
           events: {
             onStarted: {
-              phrase: t('When the washing machine starts', 'Quando la lavatrice inizia'),
+              phrase: 'When the washing machine starts',
             },
             onFinished: {
-              phrase: t('When the washing machine has finished', 'Quando la lavatrice ha finito'),
+              phrase: 'When the washing machine has finished',
             },
           },
         },
         [DeviceType.Dryer]: {
           state: {
             running: {
-              whenTrue: t('When the dryer starts', "Quando l'asciugatrice inizia"),
-              whenFalse: t('When the dryer has finished', "Quando l'asciugatrice ha finito"),
+              whenTrue: 'When the dryer starts',
+              whenFalse: 'When the dryer has finished',
             },
           },
           events: {
             onStarted: {
-              phrase: t('When the dryer starts', "Quando l'asciugatrice inizia"),
+              phrase: 'When the dryer starts',
             },
             onFinished: {
-              phrase: t('When the dryer has finished', "Quando l'asciugatrice ha finito"),
+              phrase: 'When the dryer has finished',
             },
           },
         },
         [DeviceType.Dishwasher]: {
           state: {
             running: {
-              whenTrue: t('When the dishwasher starts', 'Quando la lavastoviglie inizia'),
-              whenFalse: t('When the dishwasher has finished', 'Quando la lavastoviglie ha finito'),
+              whenTrue: 'When the dishwasher starts',
+              whenFalse: 'When the dishwasher has finished',
             },
           },
           events: {
             onStarted: {
-              phrase: t('When the dishwasher starts', 'Quando la lavastoviglie inizia'),
+              phrase: 'When the dishwasher starts',
             },
             onFinished: {
-              phrase: t('When the dishwasher has finished', 'Quando la lavastoviglie ha finito'),
+              phrase: 'When the dishwasher has finished',
             },
           },
         },

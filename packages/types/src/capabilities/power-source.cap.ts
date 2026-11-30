@@ -6,8 +6,6 @@ import {
 } from './capability-definition.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * power-source — a device that hangs is powered by a smart switch, and the
  * operator picks that switch in the device's Customize. The device then offers
@@ -197,8 +195,8 @@ export const powerSourceCapability = {
       actions: [
         {
           id: 'powerSource.on',
-          label: t('Power on', 'Dai corrente'),
-          phrase: t('Power on {device}', 'Dai corrente a {device}'),
+          label: 'Power on',
+          phrase: 'Power on {device}',
           icon: 'power',
           offeredWhen: POWER_SOURCE_SETTABLE_GATE,
         },
@@ -211,8 +209,8 @@ export const powerSourceCapability = {
       actions: [
         {
           id: 'powerSource.off',
-          label: t('Power off', 'Togli corrente'),
-          phrase: t('Cut the power of {device}', 'Togli la corrente a {device}'),
+          label: 'Power off',
+          phrase: 'Cut the power of {device}',
           icon: 'power-off',
           offeredWhen: POWER_SOURCE_SETTABLE_GATE,
         },
@@ -225,11 +223,8 @@ export const powerSourceCapability = {
       actions: [
         {
           id: 'powerSource.forceRestart',
-          label: t('Force restart', 'Riavvio forzato'),
-          phrase: t(
-            'Force restart {device} by cutting its power',
-            'Riavvia {device} togliendo la corrente',
-          ),
+          label: 'Force restart',
+          phrase: 'Force restart {device} by cutting its power',
           icon: 'refresh-cw',
         },
       ],
@@ -247,15 +242,15 @@ export const powerSourceCapability = {
   durability: 'session',
   history: 'none',
   vocabulary: {
-    noun: t('Power source', 'Alimentazione'),
+    noun: 'Power source',
     order: 1050,
     state: [
       {
         kind: 'boolean',
         field: 'switchOn',
-        label: t('Power switch on', 'Presa accesa'),
-        whenTrue: t('When the power of {device} comes on', 'Quando arriva la corrente a {device}'),
-        whenFalse: t('When the power of {device} is cut', 'Quando manca la corrente a {device}'),
+        label: 'Power switch on',
+        whenTrue: 'When the power of {device} comes on',
+        whenFalse: 'When the power of {device} is cut',
         icon: 'power',
       },
     ],

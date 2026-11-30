@@ -4,8 +4,6 @@ import { DeviceType } from '../device/device-type.js'
 import { IrTimingsSchema, TransmitSettingsSchema } from '../ir/ir-timings.js'
 import { IrNativeCodeSchema, IrNativeFormatSchema } from '../ir/native.js'
 import { readErrorI18n } from '../i18n/dominevo-error.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /** The setting keys a transmitter may declare as settable (`getInfo.settable`). */
 export const TransmitSettingKeySchema = z.enum([
   'carrierHz',
@@ -213,7 +211,7 @@ export const irTransmitterCapability = {
   /** Clock field: written, but not on its own worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('IR / RF transmitter', 'Trasmettitore IR / RF'),
+    noun: 'IR / RF transmitter',
     order: 1140,
   },
 } as const satisfies CapabilityDefinition

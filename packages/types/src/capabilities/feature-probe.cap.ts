@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Per-device feature/identity probe slice. Holds the runtime-resolved
  * truth about what a device CAN do — which the kernel uses to:
@@ -97,7 +95,7 @@ export const featureProbeCapability = {
    * History (D850): none — static identity and capability probe.
    */
   history: 'none',
-  vocabulary: { noun: t('Feature probe', 'Rilevamento funzioni'), order: 3120 },
+  vocabulary: { noun: 'Feature probe', order: 3120 },
 } as const satisfies CapabilityDefinition
 
 export type IFeatureProbeProvider = InferProvider<typeof featureProbeCapability>

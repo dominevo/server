@@ -6,8 +6,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Vendor-neutral day/night (IR-cut) control — the per-camera config cap
  * shared by reolink / hikvision / amcrest. Models the common firmware
@@ -103,25 +101,22 @@ export const dayNightCapability = {
         actions: [
           {
             id: 'dayNight.auto',
-            label: t('Day/night auto', 'Giorno/notte automatico'),
-            phrase: t(
-              'Let {device} switch day and night by itself',
-              'Fai passare {device} da giorno a notte in automatico',
-            ),
+            label: 'Day/night auto',
+            phrase: 'Let {device} switch day and night by itself',
             icon: 'sun-moon',
             args: { settings: { mode: 'auto' } },
           },
           {
             id: 'dayNight.day',
-            label: t('Day mode', 'Modalità giorno'),
-            phrase: t('Force {device} into day mode', 'Forza {device} in modalità giorno'),
+            label: 'Day mode',
+            phrase: 'Force {device} into day mode',
             icon: 'sun',
             args: { settings: { mode: 'day' } },
           },
           {
             id: 'dayNight.night',
-            label: t('Night mode', 'Modalità notte'),
-            phrase: t('Force {device} into night mode', 'Forza {device} in modalità notte'),
+            label: 'Night mode',
+            phrase: 'Force {device} into night mode',
             icon: 'moon',
             args: { settings: { mode: 'night' } },
           },
@@ -150,32 +145,26 @@ export const dayNightCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Day/night', 'Giorno/notte'),
+    noun: 'Day/night',
     order: 3070,
     state: [
       {
         kind: 'enum',
         field: 'mode',
-        label: t('Day/night mode', 'Modalità giorno/notte'),
+        label: 'Day/night mode',
         values: [
-          { value: 'auto', label: t('Automatic', 'Automatica') },
+          { value: 'auto', label: 'Automatic' },
           {
             value: 'day',
-            label: t('Day', 'Giorno'),
-            phrase: t(
-              'When {device} switches to day mode',
-              'Quando {device} passa in modalità giorno',
-            ),
+            label: 'Day',
+            phrase: 'When {device} switches to day mode',
           },
           {
             value: 'night',
-            label: t('Night', 'Notte'),
-            phrase: t(
-              'When {device} switches to night mode',
-              'Quando {device} passa in modalità notte',
-            ),
+            label: 'Night',
+            phrase: 'When {device} switches to night mode',
           },
-          { value: 'schedule', label: t('Scheduled', 'Programmata') },
+          { value: 'schedule', label: 'Scheduled' },
         ],
         icon: 'sun-moon',
       },

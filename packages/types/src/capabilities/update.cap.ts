@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Firmware/software update entity. Installed on a `DeviceType.Update` device.
  * Surfaces current vs available version, whether an update is available, the
@@ -41,11 +39,8 @@ export const updateCapability = {
       actions: [
         {
           id: 'update.install',
-          label: t('Install update', 'Installa l’aggiornamento'),
-          phrase: t(
-            'Install the available update on {device}',
-            'Installa l’aggiornamento disponibile su {device}',
-          ),
+          label: 'Install update',
+          phrase: 'Install the available update on {device}',
           icon: 'download',
         },
       ],
@@ -66,26 +61,23 @@ export const updateCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Firmware update', 'Aggiornamento firmware'),
+    noun: 'Firmware update',
     order: 2170,
     state: [
       {
         kind: 'boolean',
         field: 'updatable',
-        label: t('Update available', 'Aggiornamento disponibile'),
-        whenTrue: t(
-          'When an update is available for {device}',
-          'Quando è disponibile un aggiornamento per {device}',
-        ),
-        whenFalse: t('When {device} is up to date', 'Quando {device} è aggiornato'),
+        label: 'Update available',
+        whenTrue: 'When an update is available for {device}',
+        whenFalse: 'When {device} is up to date',
         icon: 'download',
       },
       {
         kind: 'boolean',
         field: 'inProgress',
-        label: t('Updating', 'In aggiornamento'),
-        whenTrue: t('When {device} starts updating', 'Quando {device} inizia ad aggiornarsi'),
-        whenFalse: t('When {device} finishes updating', 'Quando {device} finisce di aggiornarsi'),
+        label: 'Updating',
+        whenTrue: 'When {device} starts updating',
+        whenFalse: 'When {device} finishes updating',
         icon: 'loader',
       },
     ],

@@ -14,7 +14,7 @@ import { registerFrameworkCatalog } from '@dominevo/ui-library'
 import i18n from './index'
 
 const CATALOG_LOADERS = import.meta.glob(
-  ['@dominevo/types/i18n/{caps,vocab}/*.json', '!@dominevo/types/i18n/*/en.json'],
+  ['../../../types/i18n/{caps,vocab}/*.json', '!../../../types/i18n/*/en.json'],
   { import: 'default' },
 )
 

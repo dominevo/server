@@ -6,7 +6,6 @@ import {
   method,
 } from './capability-definition.js'
 import { MaskRectShapeSchema } from './mask-shape.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -402,16 +401,13 @@ export const sceneMonitorCapability = {
       actions: [
         {
           id: 'sceneMonitor.recheck',
-          label: t('Re-check a scene', 'Ricontrolla una scena'),
-          phrase: t(
-            'Re-check {monitorId} on {device} now',
-            'Ricontrolla subito {monitorId} su {device}',
-          ),
+          label: 'Re-check a scene',
+          phrase: 'Re-check {monitorId} on {device} now',
           icon: 'scan-search',
           openArgs: [
             {
               key: 'monitorId',
-              label: t('Scene', 'Scena'),
+              label: 'Scene',
               offer: {
                 kind: 'dynamic',
                 from: 'status',
@@ -461,16 +457,13 @@ export const sceneMonitorCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Scene watch', 'Controllo della scena'),
+    noun: 'Scene watch',
     order: 3280,
     extraEvents: [
       {
         category: EventCategory.EnrichmentSceneStateChanged,
-        label: t('Scene changed', 'Scena cambiata'),
-        phrase: t(
-          'When a watched scene on {device} changes',
-          'Quando cambia una scena controllata su {device}',
-        ),
+        label: 'Scene changed',
+        phrase: 'When a watched scene on {device} changes',
         icon: 'scan-search',
       },
     ],

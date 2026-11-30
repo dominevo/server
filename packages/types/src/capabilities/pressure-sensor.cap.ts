@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Atmospheric pressure reading in hectopascals. Drives Home Assistant
  * `sensor` entries with `device_class: pressure`.
@@ -56,14 +54,14 @@ export const pressureSensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Pressure', 'Pressione'),
+    noun: 'Pressure',
     order: 5180,
     state: [
       {
         kind: 'numeric',
         field: 'pressure',
-        quantity: t('the pressure', 'la pressione'),
-        label: t('Pressure', 'Pressione'),
+        quantity: 'the pressure',
+        label: 'Pressure',
         unit: 'hPa',
         icon: 'gauge',
       },

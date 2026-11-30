@@ -1,7 +1,5 @@
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * detection-pipeline — device-scoped facade over the system
  * `pipeline-executor`.
@@ -34,7 +32,7 @@ export const detectionPipelineCapability = {
   exposesDeviceSettings: true,
   methods: {},
   vocabulary: {
-    noun: t('Detection pipeline', 'Pipeline di rilevamento'),
+    noun: 'Detection pipeline',
     order: 3080,
   },
 } as const satisfies CapabilityDefinition

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Upstream-system connectivity sensor — distinct from `device-status`,
  * which is the kernel-managed online/offline flag for the device's
@@ -50,15 +48,15 @@ export const connectivityCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Connectivity', 'Connettività'),
+    noun: 'Connectivity',
     order: 5040,
     state: [
       {
         kind: 'boolean',
         field: 'connected',
-        label: t('Connected', 'Connesso'),
-        whenTrue: t('When {device} connects', 'Quando {device} si connette'),
-        whenFalse: t('When {device} disconnects', 'Quando {device} si disconnette'),
+        label: 'Connected',
+        whenTrue: 'When {device} connects',
+        whenFalse: 'When {device} disconnects',
         icon: 'wifi',
       },
     ],

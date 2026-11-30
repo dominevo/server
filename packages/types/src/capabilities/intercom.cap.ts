@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Two-way audio / talk-back cap. Clients open a WebRTC audio-only
  * session (server-initiated offer pattern, identical to the main
@@ -251,21 +249,15 @@ export const intercomCapability = {
    */
   history: { fields: { talking: { kind: 'boolean' } } },
   vocabulary: {
-    noun: t('Intercom', 'Citofono'),
+    noun: 'Intercom',
     order: 3150,
     state: [
       {
         kind: 'boolean',
         field: 'talking',
-        label: t('Talking', 'In conversazione'),
-        whenTrue: t(
-          'When someone starts talking through {device}',
-          'Quando qualcuno inizia a parlare tramite {device}',
-        ),
-        whenFalse: t(
-          'When the conversation on {device} ends',
-          'Quando la conversazione su {device} finisce',
-        ),
+        label: 'Talking',
+        whenTrue: 'When someone starts talking through {device}',
+        whenFalse: 'When the conversation on {device} ends',
         icon: 'mic',
       },
     ],

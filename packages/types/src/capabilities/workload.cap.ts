@@ -7,7 +7,6 @@ import {
 } from './capability-definition.js'
 import { DeviceRole, DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -321,8 +320,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.start',
-          label: t('Start', 'Avvia'),
-          phrase: t('Start {device}', 'Avvia {device}'),
+          label: 'Start',
+          phrase: 'Start {device}',
           icon: 'play',
           effect: { field: 'state', value: 'running' },
         },
@@ -335,8 +334,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.stop',
-          label: t('Stop', 'Arresta'),
-          phrase: t('Stop {device}', 'Arresta {device}'),
+          label: 'Stop',
+          phrase: 'Stop {device}',
           icon: 'square',
           effect: { field: 'state', value: 'stopped' },
         },
@@ -350,8 +349,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.restart',
-          label: t('Restart', 'Riavvia'),
-          phrase: t('Restart {device}', 'Riavvia {device}'),
+          label: 'Restart',
+          phrase: 'Restart {device}',
           icon: 'rotate-ccw',
         },
       ],
@@ -363,8 +362,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.pause',
-          label: t('Pause', 'Metti in pausa'),
-          phrase: t('Pause {device}', 'Metti in pausa {device}'),
+          label: 'Pause',
+          phrase: 'Pause {device}',
           icon: 'pause',
           effect: { field: 'state', value: 'paused' },
         },
@@ -377,8 +376,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.resume',
-          label: t('Resume', 'Riprendi'),
-          phrase: t('Resume {device}', 'Riprendi {device}'),
+          label: 'Resume',
+          phrase: 'Resume {device}',
           icon: 'circle-play',
           effect: { field: 'state', value: 'running' },
         },
@@ -392,8 +391,8 @@ export const workloadCapability = {
       actions: [
         {
           id: 'workload.forceStop',
-          label: t('Force stop', 'Arresto forzato'),
-          phrase: t('Force {device} to stop', 'Forza l’arresto di {device}'),
+          label: 'Force stop',
+          phrase: 'Force {device} to stop',
           icon: 'octagon-x',
           effect: { field: 'state', value: 'stopped' },
         },
@@ -409,8 +408,8 @@ export const workloadCapability = {
       data: WorkloadTransitionEventDataSchema,
       trigger: {
         category: EventCategory.WorkloadStarted,
-        label: t('Started', 'Avviato'),
-        phrase: t('When {device} starts', 'Quando {device} si avvia'),
+        label: 'Started',
+        phrase: 'When {device} starts',
         icon: 'play',
       },
     },
@@ -418,8 +417,8 @@ export const workloadCapability = {
       data: WorkloadTransitionEventDataSchema,
       trigger: {
         category: EventCategory.WorkloadStopped,
-        label: t('Stopped', 'Arrestato'),
-        phrase: t('When {device} stops', 'Quando {device} si arresta'),
+        label: 'Stopped',
+        phrase: 'When {device} stops',
         icon: 'square',
       },
     },
@@ -427,11 +426,8 @@ export const workloadCapability = {
       data: WorkloadTransitionEventDataSchema,
       trigger: {
         category: EventCategory.WorkloadCrashed,
-        label: t('Crashed', 'Arrestato in modo anomalo'),
-        phrase: t(
-          'When {device} stops without being asked',
-          'Quando {device} si arresta senza che sia stato richiesto',
-        ),
+        label: 'Crashed',
+        phrase: 'When {device} stops without being asked',
         icon: 'triangle-alert',
       },
     },
@@ -439,11 +435,8 @@ export const workloadCapability = {
       data: WorkloadTransitionEventDataSchema,
       trigger: {
         category: EventCategory.WorkloadRecovered,
-        label: t('Recovered', 'Ripristinato'),
-        phrase: t(
-          'When {device} runs again after a crash',
-          'Quando {device} riparte dopo un arresto anomalo',
-        ),
+        label: 'Recovered',
+        phrase: 'When {device} runs again after a crash',
         icon: 'heart-pulse',
       },
     },
@@ -507,31 +500,31 @@ export const workloadCapability = {
   },
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Workload', 'Carico di lavoro'),
+    noun: 'Workload',
     order: 2400,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('State', 'Stato'),
+        label: 'State',
         values: [
           {
             value: 'running',
-            label: t('Running', 'In esecuzione'),
-            phrase: t('When {device} is running', 'Quando {device} è in esecuzione'),
+            label: 'Running',
+            phrase: 'When {device} is running',
           },
-          { value: 'paused', label: t('Paused', 'In pausa') },
+          { value: 'paused', label: 'Paused' },
           {
             value: 'stopped',
-            label: t('Stopped', 'Arrestato'),
-            phrase: t('When {device} is stopped', 'Quando {device} è arrestato'),
+            label: 'Stopped',
+            phrase: 'When {device} is stopped',
           },
-          { value: 'starting', label: t('Starting', 'In avvio') },
-          { value: 'stopping', label: t('Stopping', 'In arresto') },
+          { value: 'starting', label: 'Starting' },
+          { value: 'stopping', label: 'Stopping' },
           {
             value: 'crashed',
-            label: t('Crashed', 'Arrestato in modo anomalo'),
-            phrase: t('When {device} has crashed', 'Quando {device} è arrestato in modo anomalo'),
+            label: 'Crashed',
+            phrase: 'When {device} has crashed',
           },
         ],
         icon: 'activity',
@@ -540,24 +533,24 @@ export const workloadCapability = {
       {
         kind: 'numeric',
         field: 'resources.cpuPercent',
-        quantity: t('the CPU use', "l'uso della CPU"),
-        label: t('CPU', 'CPU'),
+        quantity: 'the CPU use',
+        label: 'CPU',
         unit: '%',
         icon: 'cpu',
       },
       {
         kind: 'numeric',
         field: 'resources.memoryPercent',
-        quantity: t('the memory use', "l'uso della memoria"),
-        label: t('Memory', 'Memoria'),
+        quantity: 'the memory use',
+        label: 'Memory',
         unit: '%',
         icon: 'memory-stick',
       },
       {
         kind: 'numeric',
         field: 'resources.temperature',
-        quantity: t('the temperature', 'la temperatura'),
-        label: t('Temperature', 'Temperatura'),
+        quantity: 'the temperature',
+        label: 'Temperature',
         unit: '°C',
         icon: 'thermometer',
       },
@@ -583,49 +576,43 @@ export const workloadCapability = {
         [DeviceRole.Host]: {
           actions: {
             'workload.start': {
-              label: t('Power on', 'Accendi'),
-              phrase: t('Power on {device}', 'Accendi {device}'),
+              label: 'Power on',
+              phrase: 'Power on {device}',
               icon: 'power',
             },
             'workload.stop': {
-              label: t('Shut down', 'Spegni'),
-              phrase: t('Shut down {device}', 'Spegni {device}'),
+              label: 'Shut down',
+              phrase: 'Shut down {device}',
               icon: 'power-off',
             },
             'workload.restart': {
-              label: t('Reboot', 'Riavvia'),
-              phrase: t('Reboot {device}', 'Riavvia {device}'),
+              label: 'Reboot',
+              phrase: 'Reboot {device}',
               icon: 'refresh-cw',
             },
           },
           state: { state: { icon: 'server' } },
           events: {
             onStarted: {
-              label: t('Came online', 'Tornato in linea'),
-              phrase: t('When {device} comes online', 'Quando {device} torna in linea'),
+              label: 'Came online',
+              phrase: 'When {device} comes online',
               icon: 'server',
             },
             onStopped: {
-              label: t('Shut down', 'Spento'),
-              phrase: t('When {device} shuts down', 'Quando {device} si spegne'),
+              label: 'Shut down',
+              phrase: 'When {device} shuts down',
               icon: 'server-off',
             },
             onCrashed: {
-              label: t('Went down', 'Caduto'),
-              phrase: t(
-                'When {device} goes down unexpectedly',
-                'Quando {device} cade inaspettatamente',
-              ),
+              label: 'Went down',
+              phrase: 'When {device} goes down unexpectedly',
               icon: 'server-crash',
             },
             // A host that stopped answering its poll is `crashed`; answering again is a
             // recovery, worded as the host coming back rather than a process restarting.
             onRecovered: {
-              label: t('Came online', 'Tornato in linea'),
-              phrase: t(
-                'When {device} comes back online after going down',
-                'Quando {device} torna in linea dopo essere caduto',
-              ),
+              label: 'Came online',
+              phrase: 'When {device} comes back online after going down',
               icon: 'server',
             },
           },

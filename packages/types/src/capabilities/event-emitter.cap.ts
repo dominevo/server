@@ -3,7 +3,6 @@ import { type CapabilityDefinition, type InferProvider } from './capability-defi
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
 import { EventVocabularyEntrySchema } from './event-vocabulary.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -55,8 +54,8 @@ export const eventEmitterCapability = {
       data: EventFireSchema,
       trigger: {
         category: EventCategory.EventEmitted,
-        label: t('Fired an event', 'Ha generato un evento'),
-        phrase: t('When {device} fires an event', 'Quando {device} genera un evento'),
+        label: 'Fired an event',
+        phrase: 'When {device} fires an event',
         icon: 'zap',
       },
     },
@@ -81,7 +80,7 @@ export const eventEmitterCapability = {
    * History (D850): none — `eventCountSinceStart` resets with the addon; events live in ledgers.
    */
   history: 'none',
-  vocabulary: { noun: t('Event source', 'Sorgente di eventi'), order: 5280 },
+  vocabulary: { noun: 'Event source', order: 5280 },
 } as const satisfies CapabilityDefinition
 
 export type IEventEmitterProvider = InferProvider<typeof eventEmitterCapability>

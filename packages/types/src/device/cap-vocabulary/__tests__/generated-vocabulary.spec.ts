@@ -9,6 +9,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
 import { CAP_VOCABULARY } from '../vocabulary.js'
 
 type JsonRecord = Readonly<Record<string, unknown>>
@@ -25,8 +26,21 @@ function readFixture(): JsonRecord {
   return raw
 }
 
+const IT = frameworkCatalogLookup('it')
+
+/** A catalog phrase read back as the `{ en, it }` pair the fixture was written with. */
+function asPair(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asPair)
+  if (!isRecord(value)) return value
+  const key = value['key']
+  const en = value['en']
+  if (typeof key === 'string' && typeof en === 'string')
+    return { en, it: IT('caps', key.replace(/^caps:/, '')) ?? en }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, asPair(v)]))
+}
+
 function asJson(value: unknown): JsonRecord {
-  const raw: unknown = JSON.parse(JSON.stringify(value))
+  const raw: unknown = asPair(JSON.parse(JSON.stringify(value)))
   if (!isRecord(raw)) throw new Error('not a cap-keyed map')
   return raw
 }

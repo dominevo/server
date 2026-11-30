@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Multi-metric air-quality slice. Covers CO₂, total VOCs, particulate
  * matter at PM2.5 / PM10, and a derived AQI index — all optional so
@@ -66,46 +64,46 @@ export const airQualitySensorCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('Air quality', 'Qualità dell’aria'),
+    noun: 'Air quality',
     order: 5000,
     state: [
       {
         kind: 'numeric',
         field: 'co2',
-        quantity: t('the CO₂', 'la CO₂'),
-        label: t('CO₂', 'CO₂'),
+        quantity: 'the CO₂',
+        label: 'CO₂',
         unit: 'ppm',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'voc',
-        quantity: t('the VOC level', 'il livello di COV'),
-        label: t('VOC', 'COV'),
+        quantity: 'the VOC level',
+        label: 'VOC',
         unit: 'ppb',
         icon: 'wind',
       },
       {
         kind: 'numeric',
         field: 'pm25',
-        quantity: t('the PM2.5', 'il PM2,5'),
-        label: t('PM2.5', 'PM2,5'),
+        quantity: 'the PM2.5',
+        label: 'PM2.5',
         unit: 'µg/m³',
         icon: 'cloud-fog',
       },
       {
         kind: 'numeric',
         field: 'pm10',
-        quantity: t('the PM10', 'il PM10'),
-        label: t('PM10', 'PM10'),
+        quantity: 'the PM10',
+        label: 'PM10',
         unit: 'µg/m³',
         icon: 'cloud-fog',
       },
       {
         kind: 'numeric',
         field: 'aqi',
-        quantity: t('the air quality index', 'l’indice di qualità dell’aria'),
-        label: t('AQI', 'IQA'),
+        quantity: 'the air quality index',
+        label: 'AQI',
         icon: 'wind',
       },
     ],

@@ -8,8 +8,6 @@ import {
 import { DeviceType } from '../device/device-type.js'
 import { REMOTE_SOURCE_KINDS } from '../remote/remote-sources.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Media-player cap. Models HA `media_player.*` (Sonos, Chromecast,
  * Apple TV, Spotify, Roku, generic OTT receivers, …) on
@@ -168,8 +166,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.turnOn',
-          label: t('Turn on', 'Accendi'),
-          phrase: t('Turn on {device}', 'Accendi {device}'),
+          label: 'Turn on',
+          phrase: 'Turn on {device}',
           icon: 'power',
         },
       ],
@@ -181,8 +179,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.turnOff',
-          label: t('Turn off', 'Spegni'),
-          phrase: t('Turn off {device}', 'Spegni {device}'),
+          label: 'Turn off',
+          phrase: 'Turn off {device}',
           icon: 'power',
         },
       ],
@@ -194,8 +192,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.volumeUp',
-          label: t('Volume up', 'Alza il volume'),
-          phrase: t('Raise the volume of {device}', 'Alza il volume di {device}'),
+          label: 'Volume up',
+          phrase: 'Raise the volume of {device}',
           icon: 'volume-2',
         },
       ],
@@ -207,8 +205,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.volumeDown',
-          label: t('Volume down', 'Abbassa il volume'),
-          phrase: t('Lower the volume of {device}', 'Abbassa il volume di {device}'),
+          label: 'Volume down',
+          phrase: 'Lower the volume of {device}',
           icon: 'volume-2',
         },
       ],
@@ -220,8 +218,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.channelUp',
-          label: t('Channel up', 'Canale successivo'),
-          phrase: t('Go to the next channel on {device}', 'Passa al canale successivo su {device}'),
+          label: 'Channel up',
+          phrase: 'Go to the next channel on {device}',
           icon: 'skip-forward',
         },
       ],
@@ -233,11 +231,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.channelDown',
-          label: t('Channel down', 'Canale precedente'),
-          phrase: t(
-            'Go to the previous channel on {device}',
-            'Torna al canale precedente su {device}',
-          ),
+          label: 'Channel down',
+          phrase: 'Go to the previous channel on {device}',
           icon: 'skip-back',
         },
       ],
@@ -250,8 +245,8 @@ export const mediaPlayerCapability = {
         {
           id: 'media.play',
           effect: { field: 'state', value: 'playing' },
-          label: t('Play', 'Riproduci'),
-          phrase: t('Play on {device}', 'Avvia la riproduzione su {device}'),
+          label: 'Play',
+          phrase: 'Play on {device}',
           icon: 'play',
         },
       ],
@@ -264,8 +259,8 @@ export const mediaPlayerCapability = {
         {
           id: 'media.pause',
           effect: { field: 'state', value: 'paused' },
-          label: t('Pause media', 'Metti in pausa'),
-          phrase: t('Pause {device}', 'Metti in pausa {device}'),
+          label: 'Pause media',
+          phrase: 'Pause {device}',
           icon: 'pause',
         },
       ],
@@ -277,8 +272,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.stop',
-          label: t('Stop media', 'Ferma la riproduzione'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop media',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -290,8 +285,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.next',
-          label: t('Next track', 'Brano successivo'),
-          phrase: t('Skip to the next track on {device}', 'Passa al brano successivo su {device}'),
+          label: 'Next track',
+          phrase: 'Skip to the next track on {device}',
           icon: 'skip-forward',
         },
       ],
@@ -303,11 +298,8 @@ export const mediaPlayerCapability = {
       actions: [
         {
           id: 'media.previous',
-          label: t('Previous track', 'Brano precedente'),
-          phrase: t(
-            'Go back to the previous track on {device}',
-            'Torna al brano precedente su {device}',
-          ),
+          label: 'Previous track',
+          phrase: 'Go back to the previous track on {device}',
           icon: 'skip-back',
         },
       ],
@@ -326,16 +318,13 @@ export const mediaPlayerCapability = {
           {
             id: 'media.volume',
             effect: { field: 'volumeLevel', fromArg: 'volumeLevel' },
-            label: t('Set volume', 'Imposta il volume'),
-            phrase: t(
-              'Set the volume of {device} to {volumeLevel}',
-              'Imposta il volume di {device} al {volumeLevel}',
-            ),
+            label: 'Set volume',
+            phrase: 'Set the volume of {device} to {volumeLevel}',
             icon: 'volume-2',
             openArgs: [
               {
                 key: 'volumeLevel',
-                label: t('Volume', 'Volume'),
+                label: 'Volume',
                 offer: { kind: 'number', min: 0, max: 100, step: 1, unit: '%' },
               },
             ],
@@ -357,16 +346,16 @@ export const mediaPlayerCapability = {
           {
             id: 'media.mute',
             effect: { field: 'isMuted', value: true },
-            label: t('Mute', 'Silenzia'),
-            phrase: t('Mute {device}', 'Silenzia {device}'),
+            label: 'Mute',
+            phrase: 'Mute {device}',
             icon: 'volume-x',
             args: { muted: true },
           },
           {
             id: 'media.unmute',
             effect: { field: 'isMuted', value: false },
-            label: t('Unmute', 'Riattiva l’audio'),
-            phrase: t('Unmute {device}', 'Riattiva l’audio di {device}'),
+            label: 'Unmute',
+            phrase: 'Unmute {device}',
             icon: 'volume-2',
             args: { muted: false },
           },
@@ -387,19 +376,16 @@ export const mediaPlayerCapability = {
           {
             id: 'media.shuffleOn',
             effect: { field: 'shuffle', value: true },
-            label: t('Shuffle on', 'Riproduzione casuale attiva'),
-            phrase: t('Turn on shuffle on {device}', 'Attiva la riproduzione casuale su {device}'),
+            label: 'Shuffle on',
+            phrase: 'Turn on shuffle on {device}',
             icon: 'shuffle',
             args: { shuffle: true },
           },
           {
             id: 'media.shuffleOff',
             effect: { field: 'shuffle', value: false },
-            label: t('Shuffle off', 'Riproduzione casuale spenta'),
-            phrase: t(
-              'Turn off shuffle on {device}',
-              'Disattiva la riproduzione casuale su {device}',
-            ),
+            label: 'Shuffle off',
+            phrase: 'Turn off shuffle on {device}',
             icon: 'shuffle',
             args: { shuffle: false },
           },
@@ -420,22 +406,19 @@ export const mediaPlayerCapability = {
           {
             id: 'media.repeat',
             effect: { field: 'repeat', fromArg: 'repeat' },
-            label: t('Set repeat', 'Imposta la ripetizione'),
-            phrase: t(
-              'Set repeat on {device} to {repeat}',
-              'Imposta la ripetizione di {device} su {repeat}',
-            ),
+            label: 'Set repeat',
+            phrase: 'Set repeat on {device} to {repeat}',
             icon: 'repeat',
             openArgs: [
               {
                 key: 'repeat',
-                label: t('Repeat', 'Ripetizione'),
+                label: 'Repeat',
                 offer: {
                   kind: 'enum',
                   values: [
-                    { value: 'off', label: t('Off', 'Disattivata') },
-                    { value: 'all', label: t('All', 'Tutti i brani') },
-                    { value: 'one', label: t('One track', 'Un brano') },
+                    { value: 'off', label: 'Off' },
+                    { value: 'all', label: 'All' },
+                    { value: 'one', label: 'One track' },
                   ],
                 },
               },
@@ -458,13 +441,13 @@ export const mediaPlayerCapability = {
           {
             id: 'media.source',
             effect: { field: 'source', fromArg: 'source' },
-            label: t('Select source', 'Scegli la sorgente'),
-            phrase: t('Switch {device} to {source}', 'Passa {device} alla sorgente {source}'),
+            label: 'Select source',
+            phrase: 'Switch {device} to {source}',
             icon: 'cast',
             openArgs: [
               {
                 key: 'source',
-                label: t('Source', 'Sorgente'),
+                label: 'Source',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -489,13 +472,13 @@ export const mediaPlayerCapability = {
         actions: [
           {
             id: 'media.seek',
-            label: t('Seek', 'Vai al punto'),
-            phrase: t('Move {device} to {position}', 'Porta {device} al punto {position}'),
+            label: 'Seek',
+            phrase: 'Move {device} to {position}',
             icon: 'fast-forward',
             openArgs: [
               {
                 key: 'position',
-                label: t('Position', 'Posizione'),
+                label: 'Position',
                 offer: { kind: 'number', min: 0, step: 1000, unit: 'ms' },
               },
             ],
@@ -520,18 +503,18 @@ export const mediaPlayerCapability = {
         actions: [
           {
             id: 'media.playMedia',
-            label: t('Play media', 'Riproduci un contenuto'),
-            phrase: t('Play {mediaId} on {device}', 'Riproduci {mediaId} su {device}'),
+            label: 'Play media',
+            phrase: 'Play {mediaId} on {device}',
             icon: 'music',
             openArgs: [
               {
                 key: 'mediaId',
-                label: t('Media', 'Contenuto'),
+                label: 'Media',
                 offer: { kind: 'text' },
               },
               {
                 key: 'mediaType',
-                label: t('Media type', 'Tipo di contenuto'),
+                label: 'Media type',
                 offer: { kind: 'text' },
               },
             ],
@@ -571,60 +554,60 @@ export const mediaPlayerCapability = {
     },
   },
   vocabulary: {
-    noun: t('Media player', 'Lettore multimediale'),
+    noun: 'Media player',
     order: 2060,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('Playback', 'Riproduzione'),
+        label: 'Playback',
         values: [
           {
             value: 'off',
-            label: t('Off', 'Spento'),
-            phrase: t('When {device} turns off', 'Quando {device} si spegne'),
+            label: 'Off',
+            phrase: 'When {device} turns off',
           },
           {
             value: 'on',
-            label: t('On', 'Acceso'),
-            phrase: t('When {device} turns on', 'Quando {device} si accende'),
+            label: 'On',
+            phrase: 'When {device} turns on',
           },
-          { value: 'idle', label: t('Idle', 'Inattivo') },
+          { value: 'idle', label: 'Idle' },
           {
             value: 'playing',
-            label: t('Playing', 'In riproduzione'),
-            phrase: t('When {device} starts playing', 'Quando {device} inizia a riprodurre'),
+            label: 'Playing',
+            phrase: 'When {device} starts playing',
           },
           {
             value: 'paused',
-            label: t('Paused', 'In pausa'),
-            phrase: t('When {device} is paused', 'Quando {device} va in pausa'),
+            label: 'Paused',
+            phrase: 'When {device} is paused',
           },
-          { value: 'buffering', label: t('Buffering', 'In caricamento') },
-          { value: 'standby', label: t('Standby', 'In standby') },
+          { value: 'buffering', label: 'Buffering' },
+          { value: 'standby', label: 'Standby' },
         ],
         icon: 'music',
       },
       {
         kind: 'numeric',
         field: 'volumeLevel',
-        quantity: t('the volume', 'il volume'),
-        label: t('Volume', 'Volume'),
+        quantity: 'the volume',
+        label: 'Volume',
         unit: '%',
         icon: 'volume-2',
       },
       {
         kind: 'boolean',
         field: 'isMuted',
-        label: t('Muted', 'Silenziato'),
-        whenTrue: t('When {device} is muted', 'Quando {device} viene silenziato'),
-        whenFalse: t('When {device} is unmuted', 'Quando l’audio di {device} torna attivo'),
+        label: 'Muted',
+        whenTrue: 'When {device} is muted',
+        whenFalse: 'When {device} is unmuted',
         icon: 'volume-x',
       },
       {
         kind: 'value',
         field: 'source',
-        label: t('Source', 'Sorgente'),
+        label: 'Source',
         offer: { kind: 'dynamic', from: 'status', field: 'availableSources' },
         icon: 'cast',
       },

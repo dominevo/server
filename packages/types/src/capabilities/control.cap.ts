@@ -7,8 +7,6 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Unified user-settable input cap. Models HA's `number` /
  * `input_number` / `select` / `input_select` / `text` / `input_text`
@@ -135,16 +133,13 @@ export const controlCapability = {
       actions: [
         {
           id: 'select.next',
-          label: t('Next option', 'Opzione successiva'),
-          phrase: t(
-            'Select the next option on {device}',
-            'Seleziona l’opzione successiva su {device}',
-          ),
+          label: 'Next option',
+          phrase: 'Select the next option on {device}',
           icon: 'skip-forward',
           openArgs: [
             {
               key: 'cycle',
-              label: t('Wrap to the first option', 'Ricomincia dalla prima opzione'),
+              label: 'Wrap to the first option',
               offer: { kind: 'boolean' },
             },
           ],
@@ -158,16 +153,13 @@ export const controlCapability = {
       actions: [
         {
           id: 'select.previous',
-          label: t('Previous option', 'Opzione precedente'),
-          phrase: t(
-            'Select the previous option on {device}',
-            'Seleziona l’opzione precedente su {device}',
-          ),
+          label: 'Previous option',
+          phrase: 'Select the previous option on {device}',
           icon: 'skip-back',
           openArgs: [
             {
               key: 'cycle',
-              label: t('Wrap to the last option', 'Ricomincia dall’ultima opzione'),
+              label: 'Wrap to the last option',
               offer: { kind: 'boolean' },
             },
           ],
@@ -181,11 +173,8 @@ export const controlCapability = {
       actions: [
         {
           id: 'select.first',
-          label: t('First option', 'Prima opzione'),
-          phrase: t(
-            'Select the first option on {device}',
-            'Seleziona la prima opzione su {device}',
-          ),
+          label: 'First option',
+          phrase: 'Select the first option on {device}',
           icon: 'chevron-first',
         },
       ],
@@ -197,8 +186,8 @@ export const controlCapability = {
       actions: [
         {
           id: 'select.last',
-          label: t('Last option', 'Ultima opzione'),
-          phrase: t('Select the last option on {device}', 'Seleziona l’ultima opzione su {device}'),
+          label: 'Last option',
+          phrase: 'Select the last option on {device}',
           icon: 'chevron-last',
         },
       ],
@@ -227,13 +216,13 @@ export const controlCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Control', 'Controllo'),
+    noun: 'Control',
     order: 1150,
     state: [
       {
         kind: 'value',
         field: 'value',
-        label: t('Value', 'Valore'),
+        label: 'Value',
         offer: { kind: 'dynamic', from: 'status', field: 'options' },
         icon: 'sliders-horizontal',
       },

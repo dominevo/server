@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * How many members of a helper group answered (D944). Counts are integers,
  * not measurements: zero included is a real count, never a stand-in reading.
@@ -68,28 +66,28 @@ export const groupStatusCapability = {
   durability: 'session',
   history: 'none',
   vocabulary: {
-    noun: t('Group', 'Gruppo'),
+    noun: 'Group',
     order: 5110,
     state: [
       {
         kind: 'numeric',
         field: 'included',
-        quantity: t('the members reporting', 'i membri che rispondono'),
-        label: t('Reporting', 'Rispondono'),
+        quantity: 'the members reporting',
+        label: 'Reporting',
         icon: 'users',
       },
       {
         kind: 'numeric',
         field: 'excluded',
-        quantity: t('the members left out', 'i membri esclusi'),
-        label: t('Excluded', 'Esclusi'),
+        quantity: 'the members left out',
+        label: 'Excluded',
         icon: 'users',
       },
       {
         kind: 'numeric',
         field: 'total',
-        quantity: t('the member count', 'il numero di membri'),
-        label: t('Members', 'Membri'),
+        quantity: 'the member count',
+        label: 'Members',
         icon: 'sigma',
       },
     ],

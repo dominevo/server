@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { EventCategory } from '../enums/event-category.js'
 
 /**
@@ -143,21 +142,15 @@ export const nativeObjectDetectionCapability = {
       actions: [
         {
           id: 'nativeDetection.on',
-          label: t('On-camera detection on', 'Rilevamento a bordo attivo'),
-          phrase: t(
-            'Turn on the on-camera detection of {device}',
-            'Attiva il rilevamento a bordo di {device}',
-          ),
+          label: 'On-camera detection on',
+          phrase: 'Turn on the on-camera detection of {device}',
           icon: 'scan-eye',
           args: { enabled: true },
         },
         {
           id: 'nativeDetection.off',
-          label: t('On-camera detection off', 'Rilevamento a bordo spento'),
-          phrase: t(
-            'Turn off the on-camera detection of {device}',
-            'Disattiva il rilevamento a bordo di {device}',
-          ),
+          label: 'On-camera detection off',
+          phrase: 'Turn off the on-camera detection of {device}',
           icon: 'scan-eye',
           args: { enabled: false },
         },
@@ -172,11 +165,8 @@ export const nativeObjectDetectionCapability = {
       }),
       trigger: {
         category: EventCategory.DetectionCameraNative,
-        label: t('Camera spotted something', 'La telecamera ha rilevato qualcosa'),
-        phrase: t(
-          'When {device} spots something with its own detector',
-          'Quando {device} rileva qualcosa con il proprio rilevatore',
-        ),
+        label: 'Camera spotted something',
+        phrase: 'When {device} spots something with its own detector',
         icon: 'scan-eye',
       },
     },
@@ -202,21 +192,15 @@ export const nativeObjectDetectionCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('On-camera detection', 'Rilevamento a bordo'),
+    noun: 'On-camera detection',
     order: 3180,
     state: [
       {
         kind: 'boolean',
         field: 'enabled',
-        label: t('On-camera detection', 'Rilevamento a bordo'),
-        whenTrue: t(
-          'When the on-camera detection of {device} is turned on',
-          'Quando si attiva il rilevamento a bordo di {device}',
-        ),
-        whenFalse: t(
-          'When the on-camera detection of {device} is turned off',
-          'Quando si disattiva il rilevamento a bordo di {device}',
-        ),
+        label: 'On-camera detection',
+        whenTrue: 'When the on-camera detection of {device} is turned on',
+        whenFalse: 'When the on-camera detection of {device} is turned off',
         icon: 'scan-eye',
       },
     ],

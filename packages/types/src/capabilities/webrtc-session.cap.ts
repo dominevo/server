@@ -3,8 +3,6 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 import { DeviceType } from '../device/device-type.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 import { BrokerConsumerAttributionSchema } from './stream-broker.cap.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Optional client-side hints sent at session creation to help the provider
  * pick the best native source. All fields optional — a viewer that knows
@@ -633,7 +631,7 @@ export const webrtcSessionCapability = {
   },
   /** BIG PLAN 2: declarative mount hint — read by `@dominevo/server/system` `buildCapRouters`. */
   mount: { kind: 'server-provided' },
-  vocabulary: { noun: t('Live session', 'Sessione live'), order: 3340 },
+  vocabulary: { noun: 'Live session', order: 3340 },
 } as const satisfies CapabilityDefinition
 
 export type IWebrtcSessionProvider = InferProvider<typeof webrtcSessionCapability>

@@ -50,14 +50,18 @@ holds.
   phrase falls back to English.
 - Italian is no longer visible in a cap's diff. The parity guard is the only
   thing that keeps it complete, so it has to be strict for Italian.
-- The migration is one mechanical pass over 223 files plus the generator; until
-  it lands the caps keep `t(en, it)` and the `{ en; it }` shapes stay pinned in
-  `scripts/i18n/baselines/check-locale-registry.json`.
+- The migration was one mechanical pass over the cap files plus the generator.
+  The Italian was moved by a tool (`scripts/i18n/codemods/caps-to-catalog.ts`),
+  never retyped, and `scripts/i18n/prove-caps-migration.ts` shows no key, English
+  or Italian text changed. The dictionaries that still hold `t(en, it)` or an
+  `{ en; it }` shape stay pinned in `scripts/i18n/baselines/`.
 
 ## Enforcement
 
-Not built yet. The migration lands with key and source-hash parity for the
-`caps` namespace, and a guard that refuses a new `t(en, it)` call or
-`{ en, it }` literal outside the files allowed to hold them. Until then
-`scripts/check-cap-vocabulary.ts` keeps checking the bilingual map as D1050
-describes.
+Key and source-hash parity for the `caps` and `vocab` namespaces is enforced by
+`check-catalogs` (strict for Italian). `scripts/check-cap-vocabulary.ts` checks
+the map as D1050 describes, except that a text is judged by its catalog key and
+its English: Italian completeness is the parity guard's. The guard that refuses a
+new `t(en, it)` call or `{ en, it }` literal outside the files allowed to hold
+them is not built yet; the pins in `scripts/i18n/baselines/` hold the count
+meanwhile.

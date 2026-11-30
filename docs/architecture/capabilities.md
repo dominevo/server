@@ -132,8 +132,8 @@ inside an admin-only one, fails the build until the classification is updated.
 7. **Spec it** in `server/backend/src/__tests__/cap-routers/`.
 8. **Phrase it** in the cap itself
    ([D1050](../decisions/adr-1050-a-caps-vocabulary-is-declared-on-the-cap-and-generated.md)):
-   an operate method lists its `actions` (en/it label and phrase, icon, fixed and
-   open args) or says why not with `notOperatorFacing`; an event carries its
+   an operate method lists its `actions` (English label and phrase, icon, fixed and
+   open args; Italian is the `caps` catalog's, [D1112](../decisions/adr-1112-a-caps-vocabulary-keeps-english-on-the-cap-other-languages-are-catalog-data-under-generated-keys.md)) or says why not with `notOperatorFacing`; an event carries its
    `trigger` or its reason; the cap's `vocabulary` block holds the noun, picker
    `order`, state triggers and overrides — for a system cap, only why it is not a
    device's vocabulary. `npm run codegen` generates the map

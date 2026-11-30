@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
 import { ONE_SHOT_HOLD_MS } from '../device/cap-vocabulary/hold-limits.js'
 
 /**
@@ -54,8 +53,8 @@ export const scriptRunnerCapability = {
         actions: [
           {
             id: 'script.run',
-            label: t('Run script', 'Esegui lo script'),
-            phrase: t('Run {device}', 'Esegui {device}'),
+            label: 'Run script',
+            phrase: 'Run {device}',
             icon: 'scroll-text',
             hold: { effects: [{ field: 'isRunning', value: true }], holdMs: ONE_SHOT_HOLD_MS },
           },
@@ -71,8 +70,8 @@ export const scriptRunnerCapability = {
         {
           id: 'script.stop',
           effect: { field: 'isRunning', value: false },
-          label: t('Stop script', 'Ferma lo script'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop script',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -101,15 +100,15 @@ export const scriptRunnerCapability = {
    */
   history: 'none',
   vocabulary: {
-    noun: t('Script', 'Script'),
+    noun: 'Script',
     order: 2090,
     state: [
       {
         kind: 'boolean',
         field: 'isRunning',
-        label: t('Running', 'In esecuzione'),
-        whenTrue: t('When {device} starts running', 'Quando {device} parte'),
-        whenFalse: t('When {device} finishes', 'Quando {device} termina'),
+        label: 'Running',
+        whenTrue: 'When {device} starts running',
+        whenFalse: 'When {device} finishes',
         icon: 'scroll-text',
       },
     ],

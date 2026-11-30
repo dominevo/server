@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * What a preset id DOES on this camera.
  *
@@ -230,11 +228,8 @@ export const ptzCapability = {
       actions: [
         {
           id: 'ptz.goHome',
-          label: t('PTZ go home', 'Torna alla posizione iniziale'),
-          phrase: t(
-            'Send {device} to its home position',
-            'Riporta {device} alla posizione iniziale',
-          ),
+          label: 'PTZ go home',
+          phrase: 'Send {device} to its home position',
           icon: 'house',
         },
       ],
@@ -247,13 +242,13 @@ export const ptzCapability = {
       actions: [
         {
           id: 'ptz.goToPreset',
-          label: t('PTZ go to preset', 'Vai a un preset'),
-          phrase: t('Move {device} to {presetId}', 'Sposta {device} su {presetId}'),
+          label: 'PTZ go to preset',
+          phrase: 'Move {device} to {presetId}',
           icon: 'move',
           openArgs: [
             {
               key: 'presetId',
-              label: t('Preset', 'Preset'),
+              label: 'Preset',
               offer: {
                 kind: 'dynamic',
                 from: 'method',
@@ -280,16 +275,13 @@ export const ptzCapability = {
         actions: [
           {
             id: 'ptz.savePreset',
-            label: t('Save PTZ preset here', 'Salva qui un preset'),
-            phrase: t(
-              'Save where {device} points now as preset {presetId} ({name})',
-              'Salva la posizione attuale di {device} come preset {presetId} ({name})',
-            ),
+            label: 'Save PTZ preset here',
+            phrase: 'Save where {device} points now as preset {presetId} ({name})',
             icon: 'bookmark-plus',
             openArgs: [
               {
                 key: 'presetId',
-                label: t('Preset', 'Preset'),
+                label: 'Preset',
                 offer: {
                   kind: 'dynamic',
                   from: 'method',
@@ -298,7 +290,7 @@ export const ptzCapability = {
                   labelKey: 'name',
                 },
               },
-              { key: 'name', label: t('Name', 'Nome'), offer: { kind: 'text' } },
+              { key: 'name', label: 'Name', offer: { kind: 'text' } },
             ],
           },
         ],
@@ -317,8 +309,8 @@ export const ptzCapability = {
       actions: [
         {
           id: 'ptz.stop',
-          label: t('Stop moving', 'Ferma il movimento'),
-          phrase: t('Stop {device} moving', 'Ferma il movimento di {device}'),
+          label: 'Stop moving',
+          phrase: 'Stop {device} moving',
           icon: 'square',
         },
       ],
@@ -338,16 +330,13 @@ export const ptzCapability = {
         actions: [
           {
             id: 'ptz.setHomePreset',
-            label: t('Set PTZ home preset', 'Imposta il preset iniziale'),
-            phrase: t(
-              'Make {presetId} the home position of {device}',
-              'Rendi {presetId} la posizione iniziale di {device}',
-            ),
+            label: 'Set PTZ home preset',
+            phrase: 'Make {presetId} the home position of {device}',
             icon: 'house',
             openArgs: [
               {
                 key: 'presetId',
-                label: t('Preset', 'Preset'),
+                label: 'Preset',
                 offer: {
                   kind: 'dynamic',
                   from: 'method',
@@ -386,11 +375,8 @@ export const ptzCapability = {
       actions: [
         {
           id: 'ptz.captureHomeHere',
-          label: t('Set PTZ home here', 'Imposta qui la posizione iniziale'),
-          phrase: t(
-            'Make where {device} points now its home position',
-            'Rendi la posizione attuale di {device} la sua posizione iniziale',
-          ),
+          label: 'Set PTZ home here',
+          phrase: 'Make where {device} points now its home position',
           icon: 'map-pin',
         },
       ],
@@ -425,21 +411,18 @@ export const ptzCapability = {
         actions: [
           {
             id: 'ptz.setHomeReturn',
-            label: t('Set PTZ return home', 'Imposta il ritorno alla posizione iniziale'),
-            phrase: t(
-              'Set {device} to return home when idle ({enabled}) after {seconds} s',
-              'Imposta {device} per tornare alla posizione iniziale da fermo ({enabled}) dopo {seconds} s',
-            ),
+            label: 'Set PTZ return home',
+            phrase: 'Set {device} to return home when idle ({enabled}) after {seconds} s',
             icon: 'undo-2',
             openArgs: [
               {
                 key: 'enabled',
-                label: t('Return home', 'Torna alla posizione iniziale'),
+                label: 'Return home',
                 offer: { kind: 'boolean' },
               },
               {
                 key: 'seconds',
-                label: t('Idle seconds', 'Secondi da fermo'),
+                label: 'Idle seconds',
                 offer: { kind: 'number', min: 0, max: 3600, step: 1, unit: 's' },
               },
             ],
@@ -461,15 +444,15 @@ export const ptzCapability = {
       actions: [
         {
           id: 'ptz.autofocusOn',
-          label: t('Autofocus on', 'Autofocus attivo'),
-          phrase: t('Turn on autofocus on {device}', 'Attiva l’autofocus su {device}'),
+          label: 'Autofocus on',
+          phrase: 'Turn on autofocus on {device}',
           icon: 'focus',
           args: { enabled: true },
         },
         {
           id: 'ptz.autofocusOff',
-          label: t('Autofocus off', 'Autofocus spento'),
-          phrase: t('Turn off autofocus on {device}', 'Disattiva l’autofocus su {device}'),
+          label: 'Autofocus off',
+          phrase: 'Turn off autofocus on {device}',
           icon: 'focus',
           args: { enabled: false },
         },
@@ -480,7 +463,7 @@ export const ptzCapability = {
     schema: PtzStatusSchema,
     kind: 'command-driven',
   },
-  vocabulary: { noun: t('Pan / tilt / zoom', 'Brandeggio'), order: 3220 },
+  vocabulary: { noun: 'Pan / tilt / zoom', order: 3220 },
 } as const satisfies CapabilityDefinition
 
 export type IPtzProvider = InferProvider<typeof ptzCapability>

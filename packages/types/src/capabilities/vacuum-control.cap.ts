@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Robot-vacuum cap. Models HA `vacuum.*` entities — anything with a
  * cleaning lifecycle plus a return-to-base / locate surface and an
@@ -73,8 +71,8 @@ export const vacuumControlCapability = {
       actions: [
         {
           id: 'vacuum.start',
-          label: t('Start cleaning', 'Avvia la pulizia'),
-          phrase: t('Start {device} cleaning', 'Fai partire la pulizia di {device}'),
+          label: 'Start cleaning',
+          phrase: 'Start {device} cleaning',
           icon: 'play',
         },
       ],
@@ -86,8 +84,8 @@ export const vacuumControlCapability = {
       actions: [
         {
           id: 'vacuum.pause',
-          label: t('Pause', 'Metti in pausa'),
-          phrase: t('Pause {device}', 'Metti in pausa {device}'),
+          label: 'Pause',
+          phrase: 'Pause {device}',
           icon: 'pause',
         },
       ],
@@ -99,8 +97,8 @@ export const vacuumControlCapability = {
       actions: [
         {
           id: 'vacuum.stop',
-          label: t('Stop', 'Ferma'),
-          phrase: t('Stop {device}', 'Ferma {device}'),
+          label: 'Stop',
+          phrase: 'Stop {device}',
           icon: 'square',
         },
       ],
@@ -112,8 +110,8 @@ export const vacuumControlCapability = {
       actions: [
         {
           id: 'vacuum.dock',
-          label: t('Return to base', 'Torna alla base'),
-          phrase: t('Send {device} back to its base', 'Rimanda {device} alla base'),
+          label: 'Return to base',
+          phrase: 'Send {device} back to its base',
           icon: 'house',
         },
       ],
@@ -125,8 +123,8 @@ export const vacuumControlCapability = {
       actions: [
         {
           id: 'vacuum.locate',
-          label: t('Locate', 'Trova'),
-          phrase: t('Make {device} beep so you can find it', 'Fai suonare {device} per trovarlo'),
+          label: 'Locate',
+          phrase: 'Make {device} beep so you can find it',
           icon: 'map-pin',
         },
       ],
@@ -144,16 +142,13 @@ export const vacuumControlCapability = {
         actions: [
           {
             id: 'vacuum.fanSpeed',
-            label: t('Set suction', 'Imposta l’aspirazione'),
-            phrase: t(
-              'Set the suction of {device} to {speed}',
-              'Imposta l’aspirazione di {device} su {speed}',
-            ),
+            label: 'Set suction',
+            phrase: 'Set the suction of {device} to {speed}',
             icon: 'fan',
             openArgs: [
               {
                 key: 'speed',
-                label: t('Suction', 'Aspirazione'),
+                label: 'Suction',
                 offer: {
                   kind: 'dynamic',
                   from: 'status',
@@ -194,36 +189,36 @@ export const vacuumControlCapability = {
     },
   },
   vocabulary: {
-    noun: t('Robot vacuum', 'Robot aspirapolvere'),
+    noun: 'Robot vacuum',
     order: 2000,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('Activity', 'Attività'),
+        label: 'Activity',
         values: [
-          { value: 'idle', label: t('Idle', 'Inattivo') },
+          { value: 'idle', label: 'Idle' },
           {
             value: 'cleaning',
-            label: t('Cleaning', 'In pulizia'),
-            phrase: t('When {device} starts cleaning', 'Quando {device} inizia a pulire'),
+            label: 'Cleaning',
+            phrase: 'When {device} starts cleaning',
           },
-          { value: 'paused', label: t('Paused', 'In pausa') },
+          { value: 'paused', label: 'Paused' },
           {
             value: 'returning',
-            label: t('Returning', 'In rientro'),
-            phrase: t('When {device} heads back to its base', 'Quando {device} torna alla base'),
+            label: 'Returning',
+            phrase: 'When {device} heads back to its base',
           },
           {
             value: 'docked',
-            label: t('Docked', 'Alla base'),
-            phrase: t('When {device} docks', 'Quando {device} arriva alla base'),
+            label: 'Docked',
+            phrase: 'When {device} docks',
           },
-          { value: 'drying', label: t('Drying', 'In asciugatura') },
+          { value: 'drying', label: 'Drying' },
           {
             value: 'error',
-            label: t('Error', 'Errore'),
-            phrase: t('When {device} reports an error', 'Quando {device} segnala un errore'),
+            label: 'Error',
+            phrase: 'When {device} reports an error',
           },
         ],
         icon: 'bot',
@@ -231,8 +226,8 @@ export const vacuumControlCapability = {
       {
         kind: 'numeric',
         field: 'batteryLevel',
-        quantity: t('the battery level', 'il livello della batteria'),
-        label: t('Battery', 'Batteria'),
+        quantity: 'the battery level',
+        label: 'Battery',
         unit: '%',
         icon: 'battery',
       },

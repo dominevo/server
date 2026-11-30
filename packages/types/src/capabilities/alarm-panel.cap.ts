@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Alarm-panel cap. Models HA `alarm_control_panel.*` on
  * `DeviceType.AlarmPanel`. State follows HA's canonical lifecycle
@@ -86,8 +84,8 @@ export const alarmPanelCapability = {
       actions: [
         {
           id: 'alarm.trigger',
-          label: t('Trigger alarm', 'Fai scattare l’allarme'),
-          phrase: t('Trigger the alarm on {device}', 'Fai scattare l’allarme su {device}'),
+          label: 'Trigger alarm',
+          phrase: 'Trigger the alarm on {device}',
           icon: 'siren',
         },
       ],
@@ -105,8 +103,8 @@ export const alarmPanelCapability = {
         actions: [
           {
             id: 'alarm.disarm',
-            label: t('Disarm', 'Disinserisci'),
-            phrase: t('Disarm {device}', 'Disinserisci {device}'),
+            label: 'Disarm',
+            phrase: 'Disarm {device}',
             icon: 'shield-off',
             effect: { field: 'state', value: 'disarmed' },
             hold: {
@@ -121,7 +119,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -146,8 +144,8 @@ export const alarmPanelCapability = {
         actions: [
           {
             id: 'alarm.arm.home',
-            label: t('Arm home', 'Inserisci in casa'),
-            phrase: t('Arm {device} for home', 'Inserisci {device} in modalità casa'),
+            label: 'Arm home',
+            phrase: 'Arm {device} for home',
             icon: 'house',
             effect: { field: 'state', value: 'armed_home' },
             hold: {
@@ -163,7 +161,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -171,8 +169,8 @@ export const alarmPanelCapability = {
           },
           {
             id: 'alarm.arm.away',
-            label: t('Arm away', 'Inserisci fuori casa'),
-            phrase: t('Arm {device} for away', 'Inserisci {device} in modalità fuori casa'),
+            label: 'Arm away',
+            phrase: 'Arm {device} for away',
             icon: 'shield-check',
             effect: { field: 'state', value: 'armed_away' },
             hold: {
@@ -188,7 +186,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -196,8 +194,8 @@ export const alarmPanelCapability = {
           },
           {
             id: 'alarm.arm.night',
-            label: t('Arm night', 'Inserisci notte'),
-            phrase: t('Arm {device} for the night', 'Inserisci {device} in modalità notte'),
+            label: 'Arm night',
+            phrase: 'Arm {device} for the night',
             icon: 'moon',
             effect: { field: 'state', value: 'armed_night' },
             hold: {
@@ -213,7 +211,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -221,8 +219,8 @@ export const alarmPanelCapability = {
           },
           {
             id: 'alarm.arm.vacation',
-            label: t('Arm vacation', 'Inserisci vacanza'),
-            phrase: t('Arm {device} for vacation', 'Inserisci {device} in modalità vacanza'),
+            label: 'Arm vacation',
+            phrase: 'Arm {device} for vacation',
             icon: 'plane',
             effect: { field: 'state', value: 'armed_vacation' },
             hold: {
@@ -238,7 +236,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -246,11 +244,8 @@ export const alarmPanelCapability = {
           },
           {
             id: 'alarm.arm.custom_bypass',
-            label: t('Arm custom bypass', 'Inserisci con esclusioni'),
-            phrase: t(
-              'Arm {device} with its custom bypass',
-              'Inserisci {device} con le zone escluse',
-            ),
+            label: 'Arm custom bypass',
+            phrase: 'Arm {device} with its custom bypass',
             icon: 'shield-half',
             effect: { field: 'state', value: 'armed_custom_bypass' },
             hold: {
@@ -266,7 +261,7 @@ export const alarmPanelCapability = {
             openArgs: [
               {
                 key: 'code',
-                label: t('PIN code', 'Codice PIN'),
+                label: 'PIN code',
                 offer: { kind: 'text', secret: true },
                 optional: true,
               },
@@ -311,58 +306,49 @@ export const alarmPanelCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastChangedAt'],
   vocabulary: {
-    noun: t('Alarm panel', 'Centrale d’allarme'),
+    noun: 'Alarm panel',
     order: 1120,
     state: [
       {
         kind: 'enum',
         field: 'state',
-        label: t('Alarm state', 'Stato dell’allarme'),
+        label: 'Alarm state',
         values: [
           {
             value: 'disarmed',
-            label: t('Disarmed', 'Disinserito'),
-            phrase: t('When {device} is disarmed', 'Quando {device} viene disinserito'),
+            label: 'Disarmed',
+            phrase: 'When {device} is disarmed',
           },
           {
             value: 'armed_home',
-            label: t('Armed home', 'Inserito in casa'),
-            phrase: t(
-              'When {device} is armed for home',
-              'Quando {device} viene inserito in modalità casa',
-            ),
+            label: 'Armed home',
+            phrase: 'When {device} is armed for home',
           },
           {
             value: 'armed_away',
-            label: t('Armed away', 'Inserito fuori casa'),
-            phrase: t(
-              'When {device} is armed for away',
-              'Quando {device} viene inserito in modalità fuori casa',
-            ),
+            label: 'Armed away',
+            phrase: 'When {device} is armed for away',
           },
           {
             value: 'armed_night',
-            label: t('Armed night', 'Inserito notte'),
-            phrase: t(
-              'When {device} is armed for the night',
-              'Quando {device} viene inserito in modalità notte',
-            ),
+            label: 'Armed night',
+            phrase: 'When {device} is armed for the night',
           },
           {
             value: 'armed_vacation',
-            label: t('Armed vacation', 'Inserito vacanza'),
+            label: 'Armed vacation',
           },
           {
             value: 'armed_custom_bypass',
-            label: t('Armed with bypass', 'Inserito con esclusioni'),
+            label: 'Armed with bypass',
           },
-          { value: 'arming', label: t('Arming', 'In inserimento') },
-          { value: 'disarming', label: t('Disarming', 'In disinserimento') },
-          { value: 'pending', label: t('Entry delay', 'Ritardo d’ingresso') },
+          { value: 'arming', label: 'Arming' },
+          { value: 'disarming', label: 'Disarming' },
+          { value: 'pending', label: 'Entry delay' },
           {
             value: 'triggered',
-            label: t('Triggered', 'In allarme'),
-            phrase: t('When {device} goes off', 'Quando {device} scatta'),
+            label: 'Triggered',
+            phrase: 'When {device} goes off',
           },
         ],
         icon: 'shield',

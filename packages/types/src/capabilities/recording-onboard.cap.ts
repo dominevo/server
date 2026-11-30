@@ -6,8 +6,6 @@ import {
   type InferNativeProvider,
   method,
 } from './capability-definition.js'
-import { t } from '../device/cap-vocabulary/l10n.js'
-
 /**
  * Vendor-neutral **onboard** recording + storage cap — what the CAMERA
  * writes to the CAMERA's own card, on the camera's own schedule.
@@ -382,21 +380,15 @@ export const recordingOnboardCapability = {
         actions: [
           {
             id: 'recordingOnboard.on',
-            label: t('On-camera recording on', 'Registrazione a bordo attiva'),
-            phrase: t(
-              'Turn on recording to the card of {device}',
-              'Attiva la registrazione sulla scheda di {device}',
-            ),
+            label: 'On-camera recording on',
+            phrase: 'Turn on recording to the card of {device}',
             icon: 'hard-drive',
             args: { settings: { enabled: true } },
           },
           {
             id: 'recordingOnboard.off',
-            label: t('On-camera recording off', 'Registrazione a bordo spenta'),
-            phrase: t(
-              'Turn off recording to the card of {device}',
-              'Disattiva la registrazione sulla scheda di {device}',
-            ),
+            label: 'On-camera recording off',
+            phrase: 'Turn off recording to the card of {device}',
             icon: 'hard-drive',
             args: { settings: { enabled: false } },
           },
@@ -427,21 +419,15 @@ export const recordingOnboardCapability = {
    *  whether persisting is worth a SQLite commit. */
   volatileStateFields: ['lastFetchedAt'],
   vocabulary: {
-    noun: t('On-camera recording', 'Registrazione a bordo'),
+    noun: 'On-camera recording',
     order: 3260,
     state: [
       {
         kind: 'boolean',
         field: 'recordingToNowhere',
-        label: t('Recording to nowhere', 'Registra nel vuoto'),
-        whenTrue: t(
-          'When {device} is recording with no card to write to',
-          'Quando {device} registra senza una scheda su cui scrivere',
-        ),
-        whenFalse: t(
-          'When {device} has a card to record to again',
-          'Quando {device} ha di nuovo una scheda su cui registrare',
-        ),
+        label: 'Recording to nowhere',
+        whenTrue: 'When {device} is recording with no card to write to',
+        whenFalse: 'When {device} has a card to record to again',
         icon: 'hard-drive',
       },
     ],
