@@ -10,6 +10,15 @@ const ep = (prefix: string): AddonDataPlaneEndpoint => ({
 })
 
 describe('DataPlaneRegistry', () => {
+  it('refuses a dot-segment sub-path (`/pub/../admin` is not under `pub`)', () => {
+    const reg = new DataPlaneRegistry()
+    reg.registerAddon('a', [ep('pub')])
+    expect(reg.match('a', 'pub/../admin')).toBeNull()
+    expect(reg.match('a', '/pub/./x')).toBeNull()
+    expect(reg.match('a', 'pub/%2e%2e/admin')).toBeNull()
+    expect(reg.match('a', 'pub/..x/y')?.rest).toBe('/..x/y')
+  })
+
   it('matches a request under a registered prefix and returns the remaining path', () => {
     const reg = new DataPlaneRegistry()
     reg.registerAddon('recorder', [ep('playback')])

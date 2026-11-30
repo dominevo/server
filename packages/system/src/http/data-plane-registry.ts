@@ -22,6 +22,22 @@ function trimSlashes(s: string): string {
   return s.replace(/^\/+/, '').replace(/\/+$/, '')
 }
 
+/** A `.` / `..` segment, raw or percent-encoded once. Defence in depth: the hub
+ *  canonicalises (or refuses) before it asks, but `match` is the judge of
+ *  `access`, so it never matches a path that could resolve outside its prefix. */
+function hasDotSegment(path: string): boolean {
+  for (const segment of path.split('/')) {
+    let decoded = segment
+    try {
+      decoded = decodeURIComponent(segment)
+    } catch {
+      /* malformed escape: judged raw */
+    }
+    if (decoded === '.' || decoded === '..' || segment === '.' || segment === '..') return true
+  }
+  return false
+}
+
 export class DataPlaneRegistry {
   private readonly byAddon = new Map<string, readonly AddonDataPlaneEndpoint[]>()
 
@@ -52,6 +68,7 @@ export class DataPlaneRegistry {
   match(addonId: string, subPath: string): DataPlaneMatch | null {
     const endpoints = this.byAddon.get(addonId)
     if (!endpoints) return null
+    if (hasDotSegment(subPath)) return null
     const normalized = `/${trimSlashes(subPath)}`
     let best: { endpoint: AddonDataPlaneEndpoint; rest: string; len: number } | null = null
     for (const endpoint of endpoints) {

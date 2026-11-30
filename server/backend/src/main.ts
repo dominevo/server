@@ -78,6 +78,7 @@ import { RunnerBootCheckService } from './core/runner-health/runner-boot-check'
 import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url'
 import { buildModelDistributorProvider } from './api/model-distributor.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
+import { canonicalizeDataPlanePath, rawAddonSubPath } from './api/data-plane/canonical-path.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
@@ -1348,8 +1349,25 @@ async function bootstrap() {
       Body: unknown
     }>('/addon/:addonId/*', { compress: false }, async (request, reply) => {
       const { addonId } = request.params
-      const subPath = request.params['*'] ?? ''
+      let subPath = request.params['*'] ?? ''
+      let forwardSubPath = subPath
       const method = request.method
+      // A data-plane path is judged AND forwarded in ONE canonical form: a
+      // path that could resolve elsewhere (`pub/../admin`, `%2e%2e`, `%2f`, a backslash,
+      // NUL) is refused, never normalised — else the public endpoint's `access`
+      // would cover whatever the addon resolves it to.
+      if (dataPlaneRegistry.has(addonId)) {
+        const canonical = canonicalizeDataPlanePath(rawAddonSubPath(request.url))
+        if (!canonical.ok) {
+          addonGateLogger.warn('data-plane request refused: non-canonical path', {
+            tags: { addonId },
+            meta: { reason: canonical.reason },
+          })
+          return reply.status(400).send({ error: 'invalid-path', reason: canonical.reason })
+        }
+        subPath = canonical.subPath
+        forwardSubPath = canonical.forwardPath
+      }
       const fullPath = `/addon/${addonId}/${subPath}`
       const query: Record<string, string> = request.query ?? {}
       const headers: Record<string, string> = {}
@@ -1399,7 +1417,7 @@ async function bootstrap() {
         // Forward the FULL sub-path INCLUDING the prefix — the addon's facility
         // multiplexes by prefix, so it strips the prefix itself. (`dpMatch.rest`
         // is only used to pick the endpoint, not to rewrite the path.)
-        const upstreamPath = `/${subPath}${queryString}`
+        const upstreamPath = `/${forwardSubPath}${queryString}`
         // The share headers are the HUB's to write: drop whatever the client
         // sent under those names, then set the validated scope, if any.
         for (const name of Object.keys(request.raw.headers)) {
