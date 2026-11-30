@@ -8,6 +8,7 @@
   "globalSettings.s_mode.localHost.label": "Indirizzo locale",
   "globalSettings.s_mode.localHost.description": "L'indirizzo locale a cui cloudflared inoltra il traffico. «Automatico» segue l'interfaccia di rete locale preferita: fissa un indirizzo specifico solo con più schede di rete o con sidecar Docker.",
   "globalSettings.s_custom.title": "Configurazione del dominio personalizzato",
+  "globalSettings.s_origin.title": "Origine locale",
   "globalSettings.s_custom.customHelp.label": "Come ottenere un token API",
   "globalSettings.s_custom.customApiToken.label": "Token API Cloudflare",
   "globalSettings.s_custom.customApiToken.description": "Serve a creare e gestire il tunnel.",

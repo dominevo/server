@@ -138,6 +138,21 @@ describe('check-catalogs', () => {
     ])
   })
 
+  it('reports two different English texts on one key', () => {
+    const sources: readonly CatalogSource[] = [
+      {
+        rel: 'packages/addon-demo/src/schema.ts',
+        source:
+          "const a = { key: 'host', label: 'Host', labelKey: 'demo:conn.host.label' }\n" +
+          "const b = {\n  key: 'host',\n  label: 'Server ' + 'name',\n  labelKey: 'demo:conn.host.label',\n}\n" +
+          "const c = { key: 'host', label: computed, labelKey: 'demo:conn.host.label' }\n",
+      },
+    ]
+    expect(kinds({ sources })).toEqual([
+      'text-differs:demo:conn.host.label: the source says "Server name", the catalog "Host"',
+    ])
+  })
+
   it('reports an error code the server catalog does not have', () => {
     const sources: readonly CatalogSource[] = [
       {

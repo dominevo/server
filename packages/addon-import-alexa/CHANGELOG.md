@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Italian text of the Amazon account section matches the current English one (sign in, no cookie or token to paste).
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

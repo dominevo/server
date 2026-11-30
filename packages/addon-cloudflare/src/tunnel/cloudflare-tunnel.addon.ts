@@ -1125,7 +1125,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         {
           id: 'origin',
           title: 'Local origin',
-          titleKey: 'cloudflare:globalSettings.s_custom.title',
+          titleKey: 'cloudflare:globalSettings.s_origin.title',
           fields: [
             {
               type: 'addon-action-select' as const,

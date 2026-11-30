@@ -25,8 +25,8 @@ package's short name", the registry's header says "its addon id"; a third-party
 `@acme/dominevo-foo` got a namespace by accident). A third language was a
 34-file change plus a framework release, and a list that was missed kept
 answering in two languages with no error. The parity spec D863 names as its
-enforcement lives in `scripts/i18n/__tests__/`, a directory the script test lane
-does not collect, so nothing ran it on a push.
+enforcement lived in a directory under `scripts/i18n/` that the script test lane
+did not collect, so nothing ran it on a push.
 
 Four shapes were considered and refused as the general answer:
 

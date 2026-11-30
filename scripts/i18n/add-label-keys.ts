@@ -69,21 +69,36 @@ function stringProp(obj: ts.ObjectLiteralExpression, name: string): string | nul
   return p === null ? null : literalText(p.initializer)
 }
 
+function declarationTag(name: string): string | null {
+  const stripped = name.replace(/^(build|get|make|create)/, '').replace(/(FormSchema|Schema)$/, '')
+  return stripped.length > 0 ? stripped.charAt(0).toLowerCase() + stripped.slice(1) : null
+}
+
+function classTag(node: ts.Node): string | null {
+  if (!ts.isClassLike(node) || node.name === undefined) return null
+  const stripped = node.name.text.replace(/Step$/, '')
+  return stripped.length > 0 ? stripped.charAt(0).toLowerCase() + stripped.slice(1) : null
+}
+
 function enclosingTag(node: ts.Node, fallback: string): string {
   for (let cur: ts.Node | undefined = node; cur !== undefined; cur = cur.parent) {
     let name: string | undefined
     if (ts.isFunctionDeclaration(cur) && cur.name !== undefined) name = cur.name.text
     else if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name)) name = cur.name.text
-    else if (ts.isMethodDeclaration(cur) && ts.isIdentifier(cur.name)) name = cur.name.text
+    else if (ts.isMethodDeclaration(cur) && ts.isIdentifier(cur.name)) {
+      // A method name alone (`getConfigSchema`) is shared by every class of a
+      // file, so two classes declaring the same field key would write one key
+      // with two English texts. The class is the first segment.
+      const owner = classTag(cur.parent)
+      const own = declarationTag(cur.name.text)
+      return owner === null ? (own ?? fallback) : own === null ? owner : `${owner}.${own}`
+    }
     if (name !== undefined) {
       if (/^[A-Z0-9_]+$/.test(name)) {
         const lowered = name.replace(/_?(CONFIG_)?SCHEMA$/, '').toLowerCase()
         return lowered.length > 0 ? lowered : fallback
       }
-      const stripped = name
-        .replace(/^(build|get|make|create)/, '')
-        .replace(/(FormSchema|Schema)$/, '')
-      return stripped.length > 0 ? stripped.charAt(0).toLowerCase() + stripped.slice(1) : fallback
+      return declarationTag(name) ?? fallback
     }
   }
   return fallback
@@ -142,6 +157,11 @@ export function addLabelKeys(
     const sep = multiline ? `,\n${indentOf(target)}` : ', '
     const lastPropEnd = target.end
     insertions.push({ pos: lastPropEnd, text: `${sep}${keyProp}: '${ref.replace(/'/g, "\\'")}'` })
+    // One key, one English text: a second literal on the same key means the key
+    // was derived from too little context, and the run stops rather than keep one.
+    if (added[id] !== undefined && added[id] !== text) {
+      throw new Error(`key collision in ${fileName}: ${id} would hold two English texts`)
+    }
     added[id] = text
   }
 

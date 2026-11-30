@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Local origin section of the tunnel's node settings shows its own title in Italian instead of the custom-domain one.
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed

@@ -8,7 +8,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-const ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
+const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const CLI = path.join(ROOT, 'scripts', 'i18n', 'add-label-keys.ts')
 
 describe('add-label-keys --catalog-dir', () => {

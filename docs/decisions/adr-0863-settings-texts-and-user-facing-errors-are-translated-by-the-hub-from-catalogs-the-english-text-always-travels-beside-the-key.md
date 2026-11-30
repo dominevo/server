@@ -76,7 +76,7 @@ data into a response, and **the English text always travels beside the key**.
 
 ## Enforcement
 
-`scripts/i18n/__tests__/catalog-parity.spec.ts`: `en.json` / `it.json` key and
+`scripts/check-catalogs.ts`: `en.json` / `it.json` key and
 `{placeholder}` parity per namespace, every `ns:key` reference in source exists,
 every `userError` code exists in the `server` catalog.
 `scripts/i18n/census-server-i18n.ts` reports what is still untranslated.

@@ -8,6 +8,7 @@
   "globalSettings.s_mode.localHost.label": "Local Address",
   "globalSettings.s_mode.localHost.description": "Which local host address cloudflared should forward traffic to. \"Auto\" follows the local-network preferred interface — pin a specific address only when running multi-NIC or Docker sidecar setups.",
   "globalSettings.s_custom.title": "Custom Domain Setup",
+  "globalSettings.s_origin.title": "Local origin",
   "globalSettings.s_custom.customHelp.label": "How to get an API token",
   "globalSettings.s_custom.customApiToken.label": "Cloudflare API Token",
   "globalSettings.s_custom.customApiToken.description": "Used to provision + manage the tunnel.",

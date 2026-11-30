@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The detection engine, detection steps, motion, pipeline runner, decode limits and stream broker settings are shown in Italian when the hub language is Italian (110 texts).
+- The animal classifier's Species filter and the audio classifier's confidence text no longer show the vehicle classifier's wording.
 
 ## [0.1.2] - 2026-11-30
 

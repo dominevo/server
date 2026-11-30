@@ -3,6 +3,7 @@
  * translation catalogs (D863, D1110), as pure functions over what the guard
  * read from disk, so a spec can plant one violation of each kind.
  */
+import ts from 'typescript'
 import { z } from 'zod'
 
 const FlatCatalogSchema = z.record(z.string().min(1), z.string())
@@ -35,6 +36,7 @@ export type CatalogProblemKind =
   | 'placeholder-mismatch'
   | 'empty-value'
   | 'unknown-reference'
+  | 'text-differs'
   | 'unknown-error-code'
   | 'not-published'
   | 'namespace-collision'
@@ -210,6 +212,83 @@ function checkReferences(
   }
 }
 
+const TEXT_OF_KEY: ReadonlyMap<string, string> = new Map([
+  ['labelKey', 'label'],
+  ['descriptionKey', 'description'],
+  ['titleKey', 'title'],
+  ['contentKey', 'content'],
+])
+
+function literalOf(node: ts.Expression): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  if (ts.isParenthesizedExpression(node)) return literalOf(node.expression)
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = literalOf(node.left)
+    const right = literalOf(node.right)
+    return left !== null && right !== null ? left + right : null
+  }
+  return null
+}
+
+function literalProps(obj: ts.ObjectLiteralExpression): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const p of obj.properties) {
+    if (!ts.isPropertyAssignment(p)) continue
+    if (!ts.isIdentifier(p.name) && !ts.isStringLiteral(p.name)) continue
+    const text = literalOf(p.initializer)
+    if (text !== null) out.set(p.name.text, text)
+  }
+  return out
+}
+
+/**
+ * The English literal beside a key IS the catalog's English text. A key derived
+ * from too little context (two steps both declaring `enabledClasses`) carries
+ * two different literals, and the catalog can hold only one of them: every other
+ * site would be shown, and translated as, a text it never wrote.
+ */
+function checkTexts(
+  input: CatalogCheckInput,
+  parsed: readonly ParsedPackage[],
+  problems: CatalogProblem[],
+): void {
+  const base = input.locales[0]
+  if (base === undefined) return
+  const byNamespace = new Map<string, FlatCatalog>()
+  for (const p of parsed) {
+    const en = p.catalogs.get(base)
+    if (en !== undefined && !byNamespace.has(p.pkg.namespace)) byNamespace.set(p.pkg.namespace, en)
+  }
+  for (const { rel, source } of input.sources) {
+    if (!/\b(?:label|description|title|content)Key\b/.test(source)) continue
+    const sf = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true)
+    const visit = (node: ts.Node): void => {
+      if (ts.isObjectLiteralExpression(node)) {
+        const props = literalProps(node)
+        for (const [keyProp, textProp] of TEXT_OF_KEY) {
+          const ref = props.get(keyProp)
+          const text = props.get(textProp)
+          if (ref === undefined || text === undefined) continue
+          const cut = ref.indexOf(':')
+          if (cut < 0) continue
+          const catalogued = byNamespace.get(ref.slice(0, cut))?.[ref.slice(cut + 1)]
+          // An empty catalog text is already reported as `empty-value`.
+          if (catalogued !== undefined && catalogued.trim() !== '' && catalogued !== text) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+            problems.push({
+              kind: 'text-differs',
+              where: `${rel}:${line}`,
+              detail: `${ref}: the source says ${JSON.stringify(text)}, the catalog ${JSON.stringify(catalogued)}`,
+            })
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+}
+
 /** Everything that is wrong, in a stable order. An empty list is the pass. */
 export function checkCatalogs(input: CatalogCheckInput): readonly CatalogProblem[] {
   const problems: CatalogProblem[] = []
@@ -217,6 +296,7 @@ export function checkCatalogs(input: CatalogCheckInput): readonly CatalogProblem
   checkNamespaces(input, problems)
   for (const p of parsed) checkParity(p, input.locales, problems)
   checkReferences(input, parsed, problems)
+  checkTexts(input, parsed, problems)
   return problems
 }
 

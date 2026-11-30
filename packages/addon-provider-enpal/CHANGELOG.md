@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Italian labels of the InfluxDB token and the battery power sign match the current English ones.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

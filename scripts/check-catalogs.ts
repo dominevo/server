@@ -4,7 +4,7 @@
  *
  * A catalog is `i18n/<lang>.json` in a package (`packages/system/src/i18n/` for
  * the core `server` namespace): a flat map of key to text. This was a spec in
- * `scripts/i18n/__tests__/`, a directory the script test lane never collected,
+ * a directory under `scripts/i18n/` the script test lane never collected,
  * so a bulk migration that forgot the Italian half failed nowhere.
  *
  * Refused outright:
@@ -16,6 +16,9 @@
  *  - an empty text;
  *  - a `labelKey` / `descriptionKey` / `titleKey` / `contentKey` in source that
  *    points at a `namespace:key` no catalog has;
+ *  - an English literal beside such a key that is not the catalog's English
+ *    text: two different literals on one key is how a key derived from too
+ *    little context shows, and translates, a text the site never wrote;
  *  - a `userError` / `trpcUserError` code the `server` catalog does not have;
  *  - two packages deriving the same namespace, or a package taking a
  *    namespace reserved for the framework;

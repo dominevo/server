@@ -8,14 +8,14 @@
   "connection.s_source.source.o_blazor.label": "Box web channel only (firmware 8.51 and later)",
   "connection.s_source.source.o_influx.label": "InfluxDB only",
   "connection.s_source.source.o_page.label": "Device page only",
-  "connection.s_source.token.label": "InfluxDB access token",
+  "connection.s_source.token.label": "InfluxDB token",
   "connection.s_source.org.label": "InfluxDB organisation",
   "connection.s_source.bucket.label": "InfluxDB bucket",
   "connection.s_source.influxPort.label": "InfluxDB port",
   "connection.s_source.pagePort.label": "Device page port",
   "connection.s_polling.title": "Polling",
   "connection.s_polling.pollIntervalMs.label": "Poll interval (ms)",
-  "connection.s_polling.invertBatteryPower.label": "Invert battery power sign",
+  "connection.s_polling.invertBatteryPower.label": "Battery power is positive while discharging",
   "catalog.house.name": "House consumption",
   "catalog.heatpump.name": "Heat pump consumption"
 }

@@ -1,6 +1,6 @@
 {
   "connection.s_alexa-account.title": "Amazon Alexa account",
-  "connection.s_alexa-account.description": "Link an Amazon account via the unofficial Alexa client. Supply a captured cookie OR a refresh token. NOTE: this is an unofficial integration — Amazon can change or break it without notice, and it may violate Amazon ToS. State is polled, not pushed.",
+  "connection.s_alexa-account.description": "Sign in with your Amazon account to link it. This is an unofficial integration: Amazon can change or break it without notice, and it may violate Amazon ToS. State is polled, not pushed.",
   "connection.s_alexa-account.amazonDomain.label": "Amazon domain (region)",
   "connection.s_alexa-account.cookie.label": "Cookie blob (from proxy login)",
   "connection.s_alexa-account.refreshToken.label": "Refresh token (alternative to cookie)",

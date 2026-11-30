@@ -14,8 +14,8 @@ import {
   resolveCatalogDir,
   setKey,
   splitKey,
-} from '../catalog.ts'
-import { runCatalog } from '../cli.ts'
+} from '../i18n/catalog.ts'
+import { runCatalog } from '../i18n/cli.ts'
 
 interface JsonObject {
   readonly [key: string]: unknown

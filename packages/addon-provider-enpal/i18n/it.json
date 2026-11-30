@@ -8,14 +8,14 @@
   "connection.s_source.source.o_blazor.label": "Solo canale web della centralina (firmware 8.51 e successivi)",
   "connection.s_source.source.o_influx.label": "Solo InfluxDB",
   "connection.s_source.source.o_page.label": "Solo pagina del dispositivo",
-  "connection.s_source.token.label": "Token di accesso InfluxDB",
+  "connection.s_source.token.label": "Token InfluxDB",
   "connection.s_source.org.label": "Organizzazione InfluxDB",
   "connection.s_source.bucket.label": "Bucket InfluxDB",
   "connection.s_source.influxPort.label": "Porta InfluxDB",
   "connection.s_source.pagePort.label": "Porta pagina dispositivo",
   "connection.s_polling.title": "Polling",
   "connection.s_polling.pollIntervalMs.label": "Intervallo di polling (ms)",
-  "connection.s_polling.invertBatteryPower.label": "Inverti il segno della potenza batteria",
+  "connection.s_polling.invertBatteryPower.label": "La potenza della batteria è positiva in scarica",
   "catalog.house.name": "Consumo casa",
   "catalog.heatpump.name": "Consumo pompa di calore"
 }
