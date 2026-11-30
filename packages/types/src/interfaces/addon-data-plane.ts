@@ -45,7 +45,39 @@ export interface AddonDataPlane {
    * listener down and deregisters it.
    */
   serve(options: AddonDataPlaneServeOptions): Promise<AddonDataPlaneHandle>
+  /**
+   * Host a data-plane that is a streaming reverse-proxy to an operator-configured
+   * upstream (a user's own backend). Same hub-side auth as `serve`. The framework
+   * owns the whole policy: hostname resolved and every address judged (loopback
+   * refused unless `allowLoopback`; link-local, metadata, unspecified and
+   * multicast always refused), the connection pinned to the judged address,
+   * hop-by-hop headers and every hub credential stripped, bodies and SSE
+   * streamed. Failures answer a typed JSON body: `backend-not-configured`,
+   * `backend-timeout`, `backend-unreachable`, `backend-refused-target`.
+   */
+  proxy(options: AddonDataPlaneProxyOptions): Promise<AddonDataPlaneHandle>
 }
+
+export interface AddonDataPlaneProxyOptions {
+  /** URL namespace under `/addon/<addonId>/`, as in `serve`. */
+  readonly prefix: string
+  /** Hub-side auth requirement enforced BEFORE proxying. */
+  readonly access: RouteAccess
+  /** The upstream base URL (`http(s)://host[:port][/base]`), read on EVERY
+   *  request so a settings change applies at once; `null` = not configured. */
+  readonly target: () => string | null
+  /** Permit a loopback upstream. Default `false`: the addon runs on the hub's
+   *  host, and loopback there is the hub's own services. */
+  readonly allowLoopback?: boolean
+  /** Close an upstream connection that moves no bytes for this long. Default 120 s. */
+  readonly idleTimeoutMs?: number
+}
+
+export type UpstreamProxyErrorCode =
+  | 'backend-not-configured'
+  | 'backend-timeout'
+  | 'backend-unreachable'
+  | 'backend-refused-target'
 
 /** A data-plane request handler — the REAL Node http req/res. The addon streams
  *  directly (`res.writeHead(...)`, `stream.pipe(res)`); the framework owns only

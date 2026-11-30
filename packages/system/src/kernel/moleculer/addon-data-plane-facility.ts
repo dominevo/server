@@ -14,6 +14,7 @@
  */
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { createUpstreamProxyHandler } from '../../http/upstream-proxy.js'
 import { DATAPLANE_SECRET_HEADER } from '@dominevo/types/addon'
 import type {
   AddonDataPlane,
@@ -119,6 +120,18 @@ export function createAddonDataPlaneFacility(args: {
   }
 
   const dataPlane: AddonDataPlane = {
+    proxy: (options) =>
+      dataPlane.serve({
+        prefix: options.prefix,
+        access: options.access,
+        handler: createUpstreamProxyHandler({
+          addonId: args.addonId,
+          logger: args.logger,
+          target: options.target,
+          allowLoopback: options.allowLoopback === true,
+          ...(options.idleTimeoutMs !== undefined ? { idleTimeoutMs: options.idleTimeoutMs } : {}),
+        }),
+      }),
     serve: async (options) => {
       const prefix = trimSlashes(options.prefix)
       if (prefix.length === 0) throw new Error('dataPlane.serve: a non-empty prefix is required')

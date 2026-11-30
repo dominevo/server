@@ -82,6 +82,9 @@ describe('Z2mImageCache.handler', () => {
     const { c } = setup()
     const seen: AddonDataPlaneServeOptions[] = []
     const plane: AddonDataPlane = {
+      proxy: async () => {
+        throw new Error('not used')
+      },
       serve: async (o) => {
         seen.push(o)
         return {

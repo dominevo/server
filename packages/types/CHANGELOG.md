@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- AddonDataPlane gains proxy() and AddonDataPlaneProxyOptions
+
 ## [0.1.16] - 2026-11-30
 
 ### Added

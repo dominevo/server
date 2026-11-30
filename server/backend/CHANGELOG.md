@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub logs one warn per rejected bearer token naming why (expired, bad signature, session ended, token not live) instead of a bare anonymous principal
 - Security: the hub now refuses an addon data-plane path with a dot-segment, an encoded slash or backslash, or a NUL (400), so a public prefix can no longer be used to reach a non-public path of the same addon
+- Addons gain ctx.dataPlane.proxy: a streaming proxy to a user-configured backend that resolves and judges the target address (loopback only on opt-in; link-local, metadata, multicast never) and strips hub credentials
 
 ## [0.1.26] - 2026-11-30
 

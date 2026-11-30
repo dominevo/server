@@ -648,6 +648,25 @@ transport at all, so the dial is the restream precedent
 by shape: compressed bytes, one TCP stream, the backlog bounded at the file
 path's ceiling and the socket paused above it (D447 on the consuming hop).
 
+## An addon fronting the user's own backend: `ctx.dataPlane.proxy`
+
+`ctx.dataPlane.proxy({ prefix, access, target: () => url | null, allowLoopback?, idleTimeoutMs? })`
+serves a prefix whose handler is a streaming reverse-proxy to an
+operator-configured upstream ([D1115](../decisions/adr-1115-an-addon-reaches-a-users-own-backend-through-ctx-dataplane-proxy-the-framework-judges-and-pins-the-target-address.md)).
+`target` is read on every request. The framework resolves the hostname, judges
+every address (loopback only with `allowLoopback: true`; link-local, unspecified,
+metadata and multicast never; private LAN allowed) and connects to the pinned
+address with the original `Host`/SNI. Hub credentials and hop-by-hop headers
+never reach the upstream; bodies and SSE stream. Errors are typed JSON
+(`backend-not-configured` 503, `backend-timeout` 504, `backend-unreachable` 502,
+`backend-refused-target` 403). Code: `packages/system/src/http/upstream-proxy.ts`
+and `upstream-target-policy.ts`.
+
+The hub also refuses a non-canonical data-plane sub-path (a `.`/`..` segment,
+encoded or not, an encoded `/` or `\`, a backslash, a NUL) with 400 before it
+judges `access`, and forwards the canonical path
+(`server/backend/src/api/data-plane/canonical-path.ts`).
+
 ## Addon → addon bytes: `ctx.peerBytes`
 
 Three planes carry media, and until 2026-09-23 only two of them existed for an
