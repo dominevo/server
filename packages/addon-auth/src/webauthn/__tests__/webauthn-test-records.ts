@@ -30,6 +30,7 @@ export async function seedTestPasskey(
     label: 'MacBook Touch ID',
     createdAt: 1_000,
     lastUsedAt: null,
+    rpId: null,
   }
   await passkeyStoreFor(records).insert({ ...base, ...overrides })
 }

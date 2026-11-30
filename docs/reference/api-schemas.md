@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1176 shared schemas.**
+**1178 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5754,6 +5754,10 @@ Enum: `"handle-gone" \| "encode-failed"`
 - `origin`: `string \| null`
 - `app?`: `{ kind: "native" } \| { kind: "browser"; startPath: string } \| null`
 
+### `PasskeyStatusSchema`
+
+Enum: `"current" \| "orphaned" \| "unknown"`
+
 ### `PasskeySummarySchema`
 
 - `credentialId`: `string`
@@ -5761,6 +5765,8 @@ Enum: `"handle-gone" \| "encode-failed"`
 - `createdAt`: `number`
 - `lastUsedAt`: `number \| null`
 - `transports?`: `string[] = []`
+- `rpId`: `string \| null`
+- `status`: `PasskeyStatusSchema`
 
 ### `PcmSampleFormatSchema`
 
@@ -6930,6 +6936,11 @@ Enum: `"none" \| "staging" \| "trained"`
 ### `RetrainVerdictValueSchema`
 
 Enum: `"correct" \| "wrong" \| "wrong-label"`
+
+### `RpIdChangePreviewSchema`
+
+- `candidateRpId`: `string`
+- `users`: `({ userId: string; orphaned: number; unknown: number })[]`
 
 ### `RtpSourceSchema`
 

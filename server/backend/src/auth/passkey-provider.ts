@@ -5,7 +5,11 @@
  * (D782 — every primary login owes the same second factors).
  */
 import type { CapabilityRegistry } from '@dominevo/server/system'
-import { type IUserPasskeysProvider, PasskeySummarySchema } from '@dominevo/types'
+import {
+  type IUserPasskeysProvider,
+  PasskeySummarySchema,
+  RpIdChangePreviewSchema,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { MoleculerService } from '../core/moleculer/moleculer.service.js'
 
@@ -61,6 +65,8 @@ function proxyPasskeyProvider(proxy: CapProxy): IUserPasskeysProvider {
       ),
     listPasskeys: async (input) =>
       z.array(PasskeySummarySchema).parse(await call('listPasskeys', input)),
+    previewRpIdChange: async (input) =>
+      RpIdChangePreviewSchema.parse(await call('previewRpIdChange', input)),
     removePasskey: async (input) => RemovePasskeySchema.parse(await call('removePasskey', input)),
     getSecondFactorPreference: async (input) =>
       SecondFactorPreferenceSchema.parse(await call('getSecondFactorPreference', input)),
