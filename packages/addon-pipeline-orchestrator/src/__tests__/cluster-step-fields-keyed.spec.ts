@@ -18,9 +18,12 @@ describe('cluster step setting sliders', () => {
       const built = section?.fields.find(
         (f) => f.key === clusterStepSettingKey(declared.stepId, declared.key),
       )
-      expect(built?.labelKey).toBe(declared.labelKey)
-      expect(built?.descriptionKey).toBe(declared.descriptionKey)
-      expect(built?.labelKey?.startsWith('server:')).toBe(true)
+      const labelKey = built !== undefined && 'labelKey' in built ? built.labelKey : undefined
+      const descriptionKey =
+        built !== undefined && 'descriptionKey' in built ? built.descriptionKey : undefined
+      expect(labelKey).toBe(declared.labelKey)
+      expect(descriptionKey).toBe(declared.descriptionKey)
+      expect(labelKey?.startsWith('server:')).toBe(true)
     }
   })
 })
