@@ -16,7 +16,11 @@ export type MdnsRecord =
       readonly port: number
       readonly target: string
     }
-  | { readonly kind: 'txt'; readonly name: string; readonly entries: readonly string[] }
+  | {
+      readonly kind: 'txt'
+      readonly name: string
+      readonly entries: readonly string[]
+    }
   | { readonly kind: 'a'; readonly name: string; readonly address: string }
 
 /** One response packet: its records and the sender's address. */
@@ -40,6 +44,10 @@ export interface MdnsHub {
   /** The hub's announced identity (`hub-<16 hex>`, #494); absent when it announces none. */
   readonly hubId?: string
   readonly version: string | null
+  /** The LAN http twin (`httpUrl`), absent when the hub announces none. */
+  readonly httpUrl?: string
+  /** Public origins: `publicUrl` first, then `publicUrls`, deduped. Absent when none. */
+  readonly publicUrls?: readonly string[]
 }
 
 export interface BrowseOptions {
@@ -61,10 +69,19 @@ export function createRealMdnsSocket(): MdnsSocket {
           if (a.type === 'PTR') records.push({ kind: 'ptr', name: a.name, target: a.data })
           else if (a.type === 'A') records.push({ kind: 'a', name: a.name, address: a.data })
           else if (a.type === 'SRV')
-            records.push({ kind: 'srv', name: a.name, port: a.data.port, target: a.data.target })
+            records.push({
+              kind: 'srv',
+              name: a.name,
+              port: a.data.port,
+              target: a.data.target,
+            })
           else if (a.type === 'TXT') {
             const raw = Array.isArray(a.data) ? a.data : [a.data]
-            records.push({ kind: 'txt', name: a.name, entries: raw.map((e) => e.toString()) })
+            records.push({
+              kind: 'txt',
+              name: a.name,
+              entries: raw.map((e) => e.toString()),
+            })
           }
         }
         listener({ records, from: rinfo.address })
@@ -97,6 +114,41 @@ function originOf(value: string | undefined): string | null {
   }
 }
 
+function anyOriginOf(value: string): string | null {
+  try {
+    const u = new URL(value)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : null
+  } catch {
+    return null
+  }
+}
+
+/** `publicUrl` then the `publicUrls` list, as origins, deduped. */
+function publicOriginsOf(txt: ReadonlyMap<string, string>): readonly string[] {
+  const raw = [
+    txt.get(HUB_MDNS_TXT_KEYS.publicUrl) ?? '',
+    ...(txt.get(HUB_MDNS_TXT_KEYS.publicUrls) ?? '').split(','),
+  ]
+  const out: string[] = []
+  for (const r of raw) {
+    const o = r === '' ? null : anyOriginOf(r.trim())
+    if (o !== null && !out.includes(o)) out.push(o)
+  }
+  return out
+}
+
+function httpUrlOf(value: string | undefined): { readonly httpUrl?: string } {
+  const o = value === undefined ? null : anyOriginOf(value)
+  return o !== null && o.startsWith('http:') ? { httpUrl: o } : {}
+}
+
+function publicUrlsOf(txt: ReadonlyMap<string, string>): {
+  readonly publicUrls?: readonly string[]
+} {
+  const list = publicOriginsOf(txt)
+  return list.length > 0 ? { publicUrls: list } : {}
+}
+
 /** `{ hubId }` when the TXT names a real hub id, else nothing (a forged `hub` is dropped). */
 function hubIdOf(value: string | undefined): { readonly hubId?: string } {
   return isHubId(value) ? { hubId: value } : {}
@@ -126,6 +178,8 @@ export function hubsFromResponses(responses: readonly MdnsResponse[]): readonly 
         nodeId: txt.get(HUB_MDNS_TXT_KEYS.nodeId) ?? null,
         ...hubIdOf(txt.get(HUB_MDNS_TXT_KEYS.hubId)),
         version: txt.get(HUB_MDNS_TXT_KEYS.version) ?? null,
+        ...httpUrlOf(txt.get(HUB_MDNS_TXT_KEYS.httpUrl)),
+        ...publicUrlsOf(txt),
       })
     }
   }

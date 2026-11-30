@@ -8,9 +8,10 @@
  * version, the role and the address URL — finding a hub grants nothing, every client still signs
  * in.
  *
- * The advertised address is NOT ranked here. It is the `internal` role of the
- * address book (the address flagged for LAN clients, else the automatic LAN
- * pick) — this module only reads the answer `local-network` already gives.
+ * The advertised addresses are NOT ranked here. `url` is the `internal` role of the
+ * address book; `httpUrl`, `publicUrl` and `publicUrls` are the `appConnections` and
+ * `publicEndpoint` roles' answers, only sorted into kinds — an app tries local https,
+ * local http, then public.
  *
  * The responder is injected so the logic is tested with a fake; the real one
  * wraps `@homebridge/ciao`.
@@ -18,7 +19,12 @@
 import { isIP } from 'node:net'
 
 import type { HubAddressBook, IScopedLogger } from '@dominevo/types'
-import { HUB_MDNS_ROLE, HUB_MDNS_SERVICE_TYPE, HUB_MDNS_TXT_KEYS } from '@dominevo/types'
+import {
+  HUB_MDNS_ROLE,
+  HUB_MDNS_SERVICE_TYPE,
+  HUB_MDNS_TXT_KEYS,
+  HUB_MDNS_TXT_STRING_MAX,
+} from '@dominevo/types'
 import { isAnnouncedHubId } from '../../kernel/hub-identity.js'
 
 /** What one published service says. Every value is public. */
@@ -49,6 +55,67 @@ export interface HubMdnsInputs {
   readonly version: string | null
   /** `getAddresses().roles.internal.resolved` — an https base URL or null. */
   readonly internalUrl: string | null
+  /** `getAddresses().roles.appConnections.resolved`. */
+  readonly appConnections?: readonly string[]
+  /** `getAddresses().roles.publicEndpoint.resolved`. */
+  readonly publicEndpoint?: string | null
+}
+
+/** What `readRoles` hands the advertiser: the roles' answers, unranked. */
+export interface HubMdnsRoles {
+  readonly internalUrl: string | null
+  readonly appConnections: readonly string[]
+  readonly publicEndpoint: string | null
+}
+
+function originOfUrl(value: string): URL | null {
+  try {
+    const u = new URL(value)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u : null
+  } catch {
+    return null
+  }
+}
+
+/** A name that only resolves on the LAN: an IP literal, `.local`, or a single label. */
+function isLanHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '')
+  return isIP(host) !== 0 || host.endsWith('.local') || !host.includes('.')
+}
+
+function fits(key: string, value: string): boolean {
+  return Buffer.byteLength(`${key}=${value}`, 'utf8') <= HUB_MDNS_TXT_STRING_MAX
+}
+
+/** The extra TXT keys: LAN http twin and the public endpoint(s). Absent kinds are omitted. */
+export function connectionTxt(
+  inputs: HubMdnsInputs,
+  internalOrigin: string,
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  const internalHost = new URL(internalOrigin).hostname
+  const urls = (inputs.appConnections ?? []).map(originOfUrl).filter((u): u is URL => u !== null)
+  const http =
+    urls.find((u) => u.protocol === 'http:' && u.hostname === internalHost) ??
+    urls.find((u) => u.protocol === 'http:' && isLanHost(u.hostname))
+  if (http !== undefined && fits(HUB_MDNS_TXT_KEYS.httpUrl, http.origin)) {
+    out[HUB_MDNS_TXT_KEYS.httpUrl] = http.origin
+  }
+  const pub = inputs.publicEndpoint != null ? originOfUrl(inputs.publicEndpoint) : null
+  const publicOrigin =
+    pub !== null && pub.origin !== internalOrigin && !isLanHost(pub.hostname) ? pub.origin : null
+  if (publicOrigin !== null && fits(HUB_MDNS_TXT_KEYS.publicUrl, publicOrigin)) {
+    out[HUB_MDNS_TXT_KEYS.publicUrl] = publicOrigin
+  }
+  const others: string[] = []
+  for (const u of urls) {
+    if (isLanHost(u.hostname) || u.origin === internalOrigin || u.origin === publicOrigin) continue
+    if (others.includes(u.origin)) continue
+    if (!fits(HUB_MDNS_TXT_KEYS.publicUrls, [...others, u.origin].join(','))) continue
+    others.push(u.origin)
+  }
+  if (others.length > 0) out[HUB_MDNS_TXT_KEYS.publicUrls] = others.join(',')
+  return out
 }
 
 /** The announcement for the current address, or null when nothing qualifies. */
@@ -68,6 +135,7 @@ export function buildHubAnnouncement(inputs: HubMdnsInputs): HubMdnsAnnouncement
     [HUB_MDNS_TXT_KEYS.nodeId]: inputs.nodeId,
     [HUB_MDNS_TXT_KEYS.role]: HUB_MDNS_ROLE,
     [HUB_MDNS_TXT_KEYS.url]: url.origin,
+    ...connectionTxt(inputs, url.origin),
   }
   if (inputs.version !== null) txt[HUB_MDNS_TXT_KEYS.version] = inputs.version
   const hubId = isAnnouncedHubId(inputs.hubId) ? inputs.hubId : null
@@ -93,8 +161,8 @@ export interface HubMdnsAdvertiserOptions {
   /** The hub's announced identity; `null` when it could not be read. */
   readonly hubId?: string | null
   readonly version: string | null
-  /** Reads the `internal` role from the address book; may throw. */
-  readonly readInternalUrl: () => Promise<string | null>
+  /** Reads the roles from the address book; may throw. */
+  readonly readRoles: () => Promise<HubMdnsRoles>
 }
 
 /**
@@ -103,7 +171,10 @@ export interface HubMdnsAdvertiserOptions {
  * logged and the boot goes on.
  */
 export class HubMdnsAdvertiser {
-  private current: { readonly key: string; readonly handle: HubMdnsHandle } | null = null
+  private current: {
+    readonly key: string
+    readonly handle: HubMdnsHandle
+  } | null = null
   private running = false
   private chain: Promise<void> = Promise.resolve()
 
@@ -129,12 +200,12 @@ export class HubMdnsAdvertiser {
     if (!this.running) return
     const { logger } = this.options
     try {
-      const internalUrl = await this.options.readInternalUrl()
+      const roles = await this.options.readRoles()
       const next = buildHubAnnouncement({
         nodeId: this.options.nodeId,
         hubId: this.options.hubId ?? null,
         version: this.options.version,
-        internalUrl,
+        ...roles,
       })
       if (next === null) {
         if (this.current !== null) {
@@ -152,6 +223,9 @@ export class HubMdnsAdvertiser {
         meta: {
           url: next.txt[HUB_MDNS_TXT_KEYS.url],
           port: next.port,
+          httpUrl: next.txt[HUB_MDNS_TXT_KEYS.httpUrl] ?? null,
+          publicUrl: next.txt[HUB_MDNS_TXT_KEYS.publicUrl] ?? null,
+          publicUrls: next.txt[HUB_MDNS_TXT_KEYS.publicUrls] ?? null,
           hubId: next.txt[HUB_MDNS_TXT_KEYS.hubId] ?? null,
         },
       })
@@ -182,4 +256,13 @@ export class HubMdnsAdvertiser {
  */
 export function internalUrlOf(book: Pick<HubAddressBook, 'roles'>): string | null {
   return book.roles.internal.resolved
+}
+
+/** The roles the advertisement is built from, read straight from the address book (D729). */
+export function mdnsRolesOf(book: Pick<HubAddressBook, 'roles'>): HubMdnsRoles {
+  return {
+    internalUrl: book.roles.internal.resolved,
+    appConnections: book.roles.appConnections.resolved,
+    publicEndpoint: book.roles.publicEndpoint.resolved,
+  }
 }

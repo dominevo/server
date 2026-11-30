@@ -109,3 +109,14 @@ counterpart for tunnel / mesh / loopback / custom or when LAN HTTP is off),
 never synthesises one; a twin that never answers ends the race one grace after
 the first answer; https wins the tie; one `secure-twin-failed` line per
 session). Each was disarmed (guard removed, spec red, restored).
+
+## Amendment: the mDNS advertisement carries the whole set
+
+The hub's `_dominevo._tcp` TXT keeps `url` (the https `internal` address) and
+now adds `httpUrl` (the LAN http twin, `:4480`), `publicUrl` (the
+`publicEndpoint` role, omitted when it is the LAN address) and `publicUrls`
+(the other public `appConnections`, origins joined by `,`). All are read from
+`local-network.getAddresses().roles`, never ranked again; each TXT string stays
+within 255 bytes (whole entries are dropped, never cut), absent kinds omit the
+key, and the advert is re-announced on tunnel and mesh changes. An app tries
+local https, then local http, then public.

@@ -23,6 +23,10 @@ export interface HubCandidate {
   /** The hub's announced identity (#494); absent when no source named one. */
   readonly hubId?: string
   readonly version: string | null
+  /** The hub's LAN http twin, from mDNS `httpUrl`; absent when none was announced. */
+  readonly httpUrl?: string
+  /** Public origins the hub announced (`publicUrl`, `publicUrls`); absent when none. */
+  readonly publicUrls?: readonly string[]
   /** Human labels: "LAN (mDNS)", "saved session admin", "DOMINEVO_HUB_URL"… */
   readonly sources: readonly string[]
 }
@@ -34,6 +38,8 @@ export interface RawCandidate {
   readonly nodeId?: string | null
   readonly hubId?: string
   readonly version?: string | null
+  readonly httpUrl?: string
+  readonly publicUrls?: readonly string[]
 }
 
 export interface DiscoverHubsDeps {
@@ -67,6 +73,19 @@ function hubIdField(hubId: string | undefined): { readonly hubId?: string } {
   return hubId !== undefined ? { hubId } : {}
 }
 
+function httpUrlField(httpUrl: string | undefined): {
+  readonly httpUrl?: string
+} {
+  return httpUrl !== undefined ? { httpUrl } : {}
+}
+
+function publicUrlsField(all: readonly string[]): {
+  readonly publicUrls?: readonly string[]
+} {
+  const unique = [...new Set(all)]
+  return unique.length > 0 ? { publicUrls: unique } : {}
+}
+
 /** Merge raw candidates by host:port, keeping every source and any identity. */
 export function mergeCandidates(raw: readonly RawCandidate[]): readonly HubCandidate[] {
   const merged = new Map<string, HubCandidate>()
@@ -82,6 +101,8 @@ export function mergeCandidates(raw: readonly RawCandidate[]): readonly HubCandi
       nodeId: prev?.nodeId ?? r.nodeId ?? null,
       ...hubIdField(prev?.hubId ?? r.hubId),
       version: prev?.version ?? r.version ?? null,
+      ...httpUrlField(prev?.httpUrl ?? r.httpUrl),
+      ...publicUrlsField([...(prev?.publicUrls ?? []), ...(r.publicUrls ?? [])]),
       sources: prev?.sources.includes(r.source)
         ? prev.sources
         : [...(prev?.sources ?? []), r.source],
@@ -105,6 +126,8 @@ export async function discoverHubs(deps: DiscoverHubsDeps = {}): Promise<readonl
       nodeId: h.nodeId,
       ...hubIdField(h.hubId),
       version: h.version,
+      ...httpUrlField(h.httpUrl),
+      ...(h.publicUrls !== undefined ? { publicUrls: h.publicUrls } : {}),
     })),
     ...(deps.known ?? []),
   ]

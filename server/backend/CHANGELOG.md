@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An integration instance call without addonId (enable, disable, edit, delete, read) now reaches the addon that owns the instance, and says why when it cannot
+- The hub's mDNS advertisement now also carries its LAN http address and its public endpoint(s), so apps can try local https, local http, then public
 
 ## [0.1.19] - 2026-11-30
 

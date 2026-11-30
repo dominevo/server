@@ -423,7 +423,21 @@ export const HUB_MDNS_TXT_KEYS = {
   url: 'url',
   /** The hub's announced identity (`hub-<16 hex>`), see {@link isHubId}. */
   hubId: 'hubId',
+  /**
+   * The hub's LAN http origin (the `:4480` twin the https `url` is the secure counterpart of,
+   * D859), taken from the `appConnections` role. Omitted when LAN HTTP is off.
+   */
+  httpUrl: 'httpUrl',
+  /** The `publicEndpoint` role's origin, when it is not the LAN address already in `url`. */
+  publicUrl: 'publicUrl',
+  /**
+   * Every OTHER public app connection (tunnel names, custom hostnames), origins joined by `,`;
+   * whole entries only, so the string never passes {@link HUB_MDNS_TXT_STRING_MAX}.
+   */
+  publicUrls: 'publicUrls',
 } as const
+/** DNS-SD: one TXT string (`key=value`) is at most 255 bytes. */
+export const HUB_MDNS_TXT_STRING_MAX = 255
 export const HUB_MDNS_ROLE = 'hub'
 
 /**

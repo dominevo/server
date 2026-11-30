@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { discoverHubs, mergeCandidates, normalizeHubUrl } from '../hub-candidates.js'
 import type { MdnsHub } from '../mdns-browse.js'
 
-const mdnsHub = (url: string): MdnsHub => ({ url, nodeId: 'hub', version: '1.2.3' })
+const mdnsHub = (url: string): MdnsHub => ({
+  url,
+  nodeId: 'hub',
+  version: '1.2.3',
+})
 const reachable =
   (...ok: string[]) =>
   async (host: string, port: number) =>
@@ -22,13 +26,41 @@ describe('normalizeHubUrl', () => {
 describe('mergeCandidates', () => {
   it('dedupes by host:port, keeps every source once and the first identity', () => {
     const merged = mergeCandidates([
-      { url: 'https://192.0.2.10:4443', source: 'LAN (mDNS)', nodeId: 'hub', version: '1' },
+      {
+        url: 'https://192.0.2.10:4443',
+        source: 'LAN (mDNS)',
+        nodeId: 'hub',
+        version: '1',
+      },
       { url: 'http://192.0.2.10:4443', source: 'configured' },
       { url: 'https://192.0.2.10:4443', source: 'configured' },
     ])
     expect(merged).toHaveLength(1)
     expect(merged[0]?.sources).toEqual(['LAN (mDNS)', 'configured'])
     expect(merged[0]?.nodeId).toBe('hub')
+  })
+})
+
+describe('mergeCandidates connection addresses', () => {
+  it('carries the LAN http twin and the public origins an mDNS hub announced', async () => {
+    const hubs = await discoverHubs({
+      browse: async () => [
+        {
+          ...mdnsHub('https://192.0.2.10:4443'),
+          httpUrl: 'http://192.0.2.10:4480',
+          publicUrls: ['https://hub.example-tunnel.test'],
+        },
+      ],
+      probe: reachable('192.0.2.10:4443'),
+    })
+    expect(hubs[0]?.httpUrl).toBe('http://192.0.2.10:4480')
+    expect(hubs[0]?.publicUrls).toEqual(['https://hub.example-tunnel.test'])
+  })
+
+  it('leaves both absent for a hub that announced neither', () => {
+    const [c] = mergeCandidates([{ url: 'https://192.0.2.10:4443', source: 'configured' }])
+    expect(c).not.toHaveProperty('httpUrl')
+    expect(c).not.toHaveProperty('publicUrls')
   })
 })
 

@@ -37,6 +37,23 @@ describe('mDNS browse', () => {
     expect(forged).not.toHaveProperty('hubId')
   })
 
+  it('reads the LAN http twin and the public endpoints, and skips what is not a URL', () => {
+    const [h] = hubsFromResponses([
+      response([
+        'role=hub',
+        'url=https://192.0.2.10:4443',
+        'httpUrl=http://192.0.2.10:4480',
+        'publicUrl=https://hub.example-tunnel.test',
+        'publicUrls=https://alt.example.test,https://hub.example-tunnel.test,not a url',
+      ]),
+    ])
+    expect(h?.httpUrl).toBe('http://192.0.2.10:4480')
+    expect(h?.publicUrls).toEqual(['https://hub.example-tunnel.test', 'https://alt.example.test'])
+    const [bare] = hubsFromResponses([response(['role=hub', 'httpUrl=https://x.test'])])
+    expect(bare).not.toHaveProperty('httpUrl')
+    expect(bare).not.toHaveProperty('publicUrls')
+  })
+
   it('lists only hubs: a service whose role is not hub is skipped', () => {
     expect(hubsFromResponses([response(['role=agent'])])).toEqual([])
   })

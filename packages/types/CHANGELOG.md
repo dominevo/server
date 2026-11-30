@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- mDNS hub advertisement keys for the LAN http and public addresses
+
 ## [0.1.11] - 2026-11-30
 
 ### Changed

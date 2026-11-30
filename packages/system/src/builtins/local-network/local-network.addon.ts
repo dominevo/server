@@ -85,7 +85,7 @@ import {
   withRoleAutomatic,
   withRoleFlag,
 } from './address-book.js'
-import { HubMdnsAdvertiser, internalUrlOf } from './hub-mdns.js'
+import { HubMdnsAdvertiser, mdnsRolesOf } from './hub-mdns.js'
 import { loadOrCreateHubId } from '../../kernel/hub-identity.js'
 import { createCiaoPublisher } from './hub-mdns-ciao.js'
 import {
@@ -812,6 +812,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       const host = typeof data.host === 'string' ? data.host : ''
       const port = typeof data.port === 'number' ? data.port : 0
       this.setMeshEndpoint(host && port > 0 ? { host, port } : null)
+      void this.mdns?.sync()
     })
 
     this.ctx.logger.info('local-network initialized', {
@@ -994,7 +995,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         nodeId: this.ctx.kernel.localNodeId ?? 'hub',
         hubId: identity.hubId,
         version: null,
-        readInternalUrl: async () => internalUrlOf(await this.addressBook('https')),
+        readRoles: async () => mdnsRolesOf(await this.addressBook('https')),
       })
     }
     await this.mdns.start()
@@ -1035,6 +1036,8 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     this.ctx.logger.info('local-network: public hostname updated', {
       meta: { hostname: hostname || '(cleared)', stable },
     })
+    // The advert carries the public endpoint: a tunnel start / stop re-announces it.
+    void this.mdns?.sync()
   }
 
   /**

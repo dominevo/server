@@ -55,13 +55,21 @@ class FakePublisher implements HubMdnsPublisher {
 function setup(initial: string | null) {
   const publisher = new FakePublisher()
   const logs: Logged[] = []
-  const state = { url: initial }
+  const state: {
+    url: string | null
+    appConnections: readonly string[]
+    publicEndpoint: string | null
+  } = { url: initial, appConnections: [], publicEndpoint: null }
   const advertiser = new HubMdnsAdvertiser({
     publisher,
     logger: makeLogger(logs),
     nodeId: 'hub',
     version: '1.2.3',
-    readInternalUrl: async () => state.url,
+    readRoles: async () => ({
+      internalUrl: state.url,
+      appConnections: state.appConnections,
+      publicEndpoint: state.publicEndpoint,
+    }),
   })
   return { publisher, logs, state, advertiser }
 }
@@ -87,7 +95,11 @@ function book(
 
 describe('hub mDNS announcement', () => {
   it('advertises the internal-role address, its port, and a TXT with no secret', () => {
-    const a = buildHubAnnouncement({ nodeId: 'hub', version: '1.2.3', internalUrl: SIGN_IN_LAN })
+    const a = buildHubAnnouncement({
+      nodeId: 'hub',
+      version: '1.2.3',
+      internalUrl: SIGN_IN_LAN,
+    })
     expect(a).toEqual({
       name: 'dominevo-hub',
       type: 'dominevo',
@@ -149,6 +161,77 @@ describe('hub mDNS announcement', () => {
   })
 })
 
+describe('hub mDNS connection addresses', () => {
+  const LAN_HTTP = 'http://192.0.2.10:4480'
+  const TUNNEL = 'https://hub.example-tunnel.test'
+  const base = {
+    nodeId: 'hub',
+    version: null,
+    internalUrl: SIGN_IN_LAN,
+  } as const
+
+  it('carries local https (url), local http and the public endpoint', () => {
+    const a = buildHubAnnouncement({
+      ...base,
+      appConnections: [LAN_HTTP, SIGN_IN_LAN, TUNNEL],
+      publicEndpoint: TUNNEL,
+    })
+    expect(a?.txt['url']).toBe(SIGN_IN_LAN)
+    expect(a?.txt['httpUrl']).toBe(LAN_HTTP)
+    expect(a?.txt['publicUrl']).toBe(TUNNEL)
+    expect(a?.txt).not.toHaveProperty('publicUrls')
+  })
+
+  it('omits the keys of a kind that is absent', () => {
+    const a = buildHubAnnouncement({
+      ...base,
+      appConnections: [SIGN_IN_LAN],
+      publicEndpoint: SIGN_IN_LAN,
+    })
+    expect(Object.keys(a?.txt ?? {}).toSorted()).toEqual(['nodeId', 'role', 'url'])
+  })
+
+  it('lists the other public app connections in publicUrls, never a LAN address', () => {
+    const a = buildHubAnnouncement({
+      ...base,
+      appConnections: [LAN_HTTP, 'https://hub.local:4443', TUNNEL, 'https://alt.example.test'],
+      publicEndpoint: TUNNEL,
+    })
+    expect(a?.txt['publicUrls']).toBe('https://alt.example.test')
+  })
+
+  it('keeps every TXT string within 255 bytes, dropping whole entries', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `https://host-${i}.${'x'.repeat(30)}.test`)
+    const a = buildHubAnnouncement({
+      ...base,
+      appConnections: [LAN_HTTP, ...many],
+      publicEndpoint: `https://${'y'.repeat(300)}.test`,
+    })
+    for (const [k, v] of Object.entries(a?.txt ?? {})) {
+      expect(Buffer.byteLength(`${k}=${v}`)).toBeLessThanOrEqual(255)
+    }
+    expect(a?.txt).not.toHaveProperty('publicUrl')
+    const list = a?.txt['publicUrls']?.split(',') ?? []
+    expect(list.length).toBeGreaterThan(0)
+    expect(list.length).toBeLessThan(20)
+    expect(list.every((u) => many.includes(u))).toBe(true)
+  })
+
+  it('re-announces when the public endpoint appears or goes', async () => {
+    const { publisher, state, advertiser } = setup(SIGN_IN_LAN)
+    await advertiser.start()
+    state.publicEndpoint = TUNNEL
+    await advertiser.sync()
+    state.publicEndpoint = null
+    await advertiser.sync()
+    expect(publisher.published.map((p) => p.txt['publicUrl'])).toEqual([
+      undefined,
+      TUNNEL,
+      undefined,
+    ])
+  })
+})
+
 describe('HubMdnsAdvertiser', () => {
   it('publishes once at start and not again while the address is unchanged', async () => {
     const { publisher, advertiser } = setup(SIGN_IN_LAN)
@@ -202,7 +285,7 @@ describe('HubMdnsAdvertiser', () => {
       logger: makeLogger([]),
       nodeId: 'hub',
       version: null,
-      readInternalUrl: async () => {
+      readRoles: async () => {
         throw new Error('address book down')
       },
     })
