@@ -4,7 +4,7 @@
  */
 import { type ActionTarget, DeviceType } from '@dominevo/types'
 import { useUiText } from '../../contexts/ui-text'
-import { nounSpecFor } from '../device-name/device-name-nouns'
+import { activeShortNoun, nounSpecFor } from '../device-name/device-name-nouns'
 import { useDeviceNameIndex } from '../device-name/device-fleet'
 import { useDeviceLabelsByIds } from '../device-name/use-device-label'
 
@@ -15,7 +15,7 @@ export function useDeviceTypeNoun(): (type: string) => string {
   const t = useUiText()
   return (type) => {
     const spec = nounSpecFor(null, type)
-    return t(spec.key, spec.shortEn)
+    return t(spec.key, activeShortNoun(spec))
   }
 }
 

@@ -14,7 +14,9 @@ export {
   DEVICE_ROLE_NOUNS,
   DEVICE_TYPE_NOUNS,
   deviceNameNouns,
+  activeShortNoun,
   isDeviceNameStock,
+  shortNounText,
   nounSpecFor,
 } from './device-name-nouns'
 export type {

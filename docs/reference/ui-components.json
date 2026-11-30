@@ -800,6 +800,13 @@
       "summary": "\"NPU\", \"ANE\", \"Coral\", \"CPU\" — chips and tabs."
     },
     {
+      "name": "activeShortNoun",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
+      "summary": "The short noun in the language the host loaded: the Italian catalog when the host installed it (it loads only the active language), else English."
+    },
+    {
       "name": "ActuationHistory",
       "kind": "component",
       "area": "composites",
@@ -11997,7 +12004,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
-      "summary": "Short nouns and the stock words they replace."
+      "summary": "`italian` is where the Italian side of the stock words is read (default: the framework store)."
     },
     {
       "name": "isDividerFrame",
@@ -18346,6 +18353,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-history/history-model.ts",
       "summary": "Shift every point by `shiftMs` (a previous period laid over the current one)."
+    },
+    {
+      "name": "shortNounText",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
+      "summary": "The short noun of a spec in the language `lookup` serves."
     },
     {
       "name": "shouldCommit",

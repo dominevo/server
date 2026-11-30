@@ -6,6 +6,11 @@
  * `check-catalogs` (parity and source hash). Pure — the generator and its spec
  * share it.
  */
+import {
+  DEVICE_ROLE_NOUNS,
+  DEVICE_TYPE_NOUNS,
+  FALLBACK_NOUN,
+} from '../../packages/ui-library/src/composites/device-name/device-name-nouns.ts'
 import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
 import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
 import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
@@ -31,6 +36,12 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
     Object.entries(NC_SENSOR_TRANSITION_MEANINGS).flatMap(([kind, meaning]) => [
       [`${kind}.starts`, meaning.starts],
       [`${kind}.finishes`, meaning.finishes],
+    ]),
+  ),
+  Object.fromEntries(
+    [...DEVICE_ROLE_NOUNS, ...DEVICE_TYPE_NOUNS, FALLBACK_NOUN].flatMap((spec) => [
+      [`${spec.key}.label`, spec.label],
+      [`${spec.key}.short`, spec.short],
     ]),
   ),
 ]

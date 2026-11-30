@@ -3,6 +3,7 @@
  * A wrong short noun ("Sensore di movimento" beside a container already
  * called "Sensore movimento") fails here.
  */
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
 import { deviceNameNouns } from '../device-name-nouns'
 import {
@@ -367,7 +368,7 @@ function label(bound: Bound, form: DeviceNameForm, locale: 'en' | 'it'): string 
     bound.device,
     form,
     { parent: bound.parent, siblings: bound.siblings },
-    deviceNameNouns(locale),
+    deviceNameNouns(locale, frameworkCatalogLookup(locale), frameworkCatalogLookup('it')),
   )
 }
 
@@ -392,7 +393,7 @@ describe('formatDeviceName — hub examples', () => {
   })
 
   it('a top-level camera keeps its stored name in every form', () => {
-    const nouns = deviceNameNouns('it')
+    const nouns = deviceNameNouns('it', frameworkCatalogLookup('it'))
     const context = { parent: null, siblings: [] }
     for (const form of ['compact', 'full', 'nested', 'with-location'] as const) {
       expect(formatDeviceName(porchCamera, form, context, nouns)).toBe('Porch camera')
@@ -401,7 +402,7 @@ describe('formatDeviceName — hub examples', () => {
 
   it('an operator caption wins over the stock noun', () => {
     const captioned = { ...motion, display: { label: 'Hall' } }
-    const nouns = deviceNameNouns('it')
+    const nouns = deviceNameNouns('it', frameworkCatalogLookup('it'))
     expect(
       formatDeviceName(
         captioned,
@@ -422,7 +423,7 @@ describe('formatDeviceName — hub examples', () => {
         named,
         'nested',
         { parent: motionParent, siblings: motionFamily },
-        deviceNameNouns('it'),
+        deviceNameNouns('it', frameworkCatalogLookup('it')),
       ),
     ).toBe('Motion')
   })
@@ -459,7 +460,7 @@ describe('a heat pump does not lend its name to a climate circuit', () => {
   })
 
   it("keeps the circuit noun and still collapses a container's only child", () => {
-    const nouns = deviceNameNouns('en')
+    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'), frameworkCatalogLookup('it'))
     expect(formatDeviceName(circuit, 'compact', { parent: pump, siblings: [circuit] }, nouns)).toBe(
       'Heat pump · Circuit 1',
     )
@@ -514,9 +515,9 @@ describe('a container that declared which child stands for it', () => {
   })
 
   it('names the declared PV child as the container', () => {
-    const nouns = deviceNameNouns('en')
-    expect(
-      formatDeviceName(pv, 'compact', { parent: system, siblings: [status, pv] }, nouns),
-    ).toBe('System')
+    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'), frameworkCatalogLookup('it'))
+    expect(formatDeviceName(pv, 'compact', { parent: system, siblings: [status, pv] }, nouns)).toBe(
+      'System',
+    )
   })
 })

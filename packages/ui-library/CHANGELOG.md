@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Dates and times keep the browser's region (24-hour clock, day-first) when its language is the page language; decimals in sizes, rates and positions follow the page language.
 - Capability and vocabulary texts are read from the framework translation catalogs.
+- Device name nouns (short and long, both languages) are read from the vocab catalog instead of inline pairs
 
 ## [0.1.11] - 2026-11-30
 
@@ -310,7 +311,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device card footer trend now shows its scale: min and max with the unit, the time span (start to now) and the latest value
 ### Changed
-
 
 ## [1.2.489] - 2026-11-21
 
