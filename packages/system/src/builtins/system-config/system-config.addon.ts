@@ -559,8 +559,8 @@ export class SystemConfigAddon extends BaseAddon {
                 "A page served from a listed origin may read this hub's responses with the " +
                 'bearer token of whoever is signed in there. An http:// origin other than ' +
                 'localhost or 127.0.0.1 sends that token in clear over the network — prefer ' +
-                "https://. The hub's own address, the hosted viewer and the native app need " +
-                'no entry.',
+                "https://. The hub's own addresses (every address on the Network page), the " +
+                'hosted viewer and the native app need no entry.',
             },
             {
               type: 'tags',

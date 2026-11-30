@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Creating, deleting or updating an integration instance now announces integration.instances-changed so the admin UI refreshes at once
+- The allowed browser origins setting says every address on the Network page needs no entry
 
 ### Fixed
 
