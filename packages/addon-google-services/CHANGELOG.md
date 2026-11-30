@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
 ### Changed
 
 - A Google account that needs a new sign-in keeps its Sign in again alert raised, also after a restart or a missed alert, instead of alerting only once

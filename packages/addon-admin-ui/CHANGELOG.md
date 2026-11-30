@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-11-30
+
 ### Changed
 
 - Device pages refresh the camera assignment by event instead of a 10 second poll; instance panels and camera metrics also refresh at once on events
