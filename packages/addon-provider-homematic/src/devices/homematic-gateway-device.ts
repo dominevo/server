@@ -1,4 +1,5 @@
 import {
+  type AcknowledgeFaultResult,
   BaseDevice,
   buildDeviceAdminUrl,
   type DeviceContext,
@@ -9,10 +10,12 @@ import {
   type ErrorStatus,
   type InferNativeProvider,
 } from '@dominevo/types'
+import { clearWatchdogVariable } from '../ccu/ccu-fault-writes.js'
 import { homematicGatewayDeviceSchema } from '../config.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
   gatewayFaultTypes,
+  isWatchdogKey,
   mergeFaultReadings,
   RADIO_SILENT_FAULT,
   RADIO_UNREACHABLE_FAULT,
@@ -108,6 +111,39 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     })
     this.inFlight = run
     await run
+  }
+
+  /**
+   * `error.acknowledgeFault`: a WatchDog alarm is cleared by writing its system
+   * variable (the same write the CCU page's reset does); a fault derived from
+   * radio behaviour has nothing on the CCU to clear, so it is `unsupported`.
+   * An alarm that is not on right now is `not-active`, and nothing is written.
+   */
+  protected override async acknowledgeFault(faultCode: string): Promise<AcknowledgeFaultResult> {
+    if (!isWatchdogKey(faultCode)) return { outcome: 'unsupported' }
+    const facade = homematicFacades.get(this.integrationId)
+    if (!this.sessionUp() || facade === null) {
+      throw new Error(`Homematic CCU not connected (integration ${this.integrationId})`)
+    }
+    const current = watchdogFaultReading(facade.systemVariables(), Date.now())
+    if (!(current.faults ?? []).some((fault) => fault.code === faultCode)) {
+      return { outcome: 'not-active' }
+    }
+    try {
+      const variable = await clearWatchdogVariable(facade, faultCode)
+      this.ctx.logger.info('Homematic gateway: WatchDog alarm acknowledged', {
+        tags: { deviceId: this.id },
+        meta: { variable },
+      })
+    } catch (err: unknown) {
+      this.ctx.logger.warn('Homematic gateway: WatchDog alarm could not be acknowledged', {
+        tags: { deviceId: this.id },
+        meta: { faultCode, error: errMsg(err) },
+      })
+      throw err
+    }
+    await this.refreshAfterWrite()
+    return { outcome: 'acknowledged' }
   }
 
   override async removeDevice(): Promise<void> {

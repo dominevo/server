@@ -17,6 +17,7 @@ const ADDRESS = '00315F298E5A18'
 interface Rig {
   readonly ctx: DeviceContext
   readonly declared: string[]
+  readonly providers: Map<string, unknown>
   readonly logger: RecordingLogger
   readonly slice: () => unknown
 }
@@ -24,6 +25,7 @@ interface Rig {
 function rig(): Rig {
   let runtime: IDeviceRuntimeState | null = null
   const declared: string[] = []
+  const providers = new Map<string, unknown>()
   const logger = new RecordingLogger()
   // A DeviceContext is the kernel's own object; the spec supplies only what the container reads.
   const ctx = {
@@ -48,8 +50,9 @@ function rig(): Rig {
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
     },
-    registerNativeCap: (cap: { name: string; runtimeState?: unknown }) => {
+    registerNativeCap: (cap: { name: string; runtimeState?: unknown }, provider: unknown) => {
       declared.push(cap.name)
+      providers.set(cap.name, provider)
       if (cap.runtimeState && runtime) {
         runtime.installCapSchema(
           cap.name,
@@ -60,7 +63,7 @@ function rig(): Rig {
     api: { deviceManager: {}, alerts: undefined },
     logger,
   } as unknown as DeviceContext
-  return { ctx, declared, logger, slice: () => runtime?.getCapState('error') }
+  return { ctx, declared, providers, logger, slice: () => runtime?.getCapState('error') }
 }
 
 type Handler = (event: ValueChangedEvent) => void
@@ -164,5 +167,73 @@ describe('HmContainerDevice error cap', () => {
     const r = rig()
     new HmContainerDevice(r.ctx)
     expect(r.declared).not.toContain('error')
+  })
+})
+
+describe('HmContainerDevice error.acknowledgeFault', () => {
+  interface Message {
+    id: string
+    address: string
+    type: string
+    acknowledgeable: boolean
+  }
+
+  function setup(flags: Record<string, boolean | null>, messages: Message[]) {
+    publishDevice(maintenance(flags))
+    const acked: string[] = []
+    const refreshed = vi.fn(async () => {})
+    const stub = {
+      devices: () => [maintenance(flags)],
+      customEntities: () => [],
+      on: () => () => undefined,
+      serviceMessages: async () => messages,
+      acknowledgeServiceMessage: async (id: string) => {
+        acked.push(id)
+      },
+      refreshHub: refreshed,
+    }
+    homematicFacades.set(INT, stub as unknown as Homematic)
+    const r = rig()
+    new HmContainerDevice(r.ctx)
+    const ack = async (faultCode: string): Promise<unknown> => {
+      const fn: unknown = Reflect.get(r.providers.get('error') ?? {}, 'acknowledgeFault')
+      if (typeof fn !== 'function') throw new Error('no error.acknowledgeFault registered')
+      return fn({ deviceId: 9, faultCode })
+    }
+    return { r, acked, refreshed, ack }
+  }
+
+  const msg = (id: string, type: string, address = ADDRESS, acknowledgeable = true): Message => ({
+    id,
+    address: `${address}:0`,
+    type,
+    acknowledgeable,
+  })
+
+  it("acknowledges this device's service messages of that code, and no other", async () => {
+    const { r, acked, refreshed, ack } = setup({ UNREACH: false, LOW_BAT: true }, [
+      msg('1', 'LOW_BAT'),
+      msg('2', 'LOW_BAT', '00000000000001'),
+      msg('3', 'UNREACH'),
+      msg('4', 'LOW_BAT', ADDRESS, false),
+    ])
+    expect(await ack('LOW_BAT')).toEqual({ outcome: 'acknowledged' })
+    expect(acked).toEqual(['1'])
+    expect(refreshed).toHaveBeenCalled()
+    expect(
+      r.logger.lines.some((l) => /acknowledged/.test(l.message) && l.tags['deviceId'] === 9),
+    ).toBe(true)
+  })
+
+  it('a fault that is not on is not-active and acknowledges nothing', async () => {
+    const { acked, ack } = setup({ UNREACH: false, LOW_BAT: false }, [msg('1', 'LOW_BAT')])
+    expect(await ack('LOW_BAT')).toEqual({ outcome: 'not-active' })
+    expect(acked).toEqual([])
+  })
+
+  it('a fault with no acknowledgeable service message on the CCU is unsupported', async () => {
+    const { acked, ack } = setup({ UNREACH: false, LOW_BAT: true }, [])
+    expect(await ack('LOW_BAT')).toEqual({ outcome: 'unsupported' })
+    expect(acked).toEqual([])
   })
 })

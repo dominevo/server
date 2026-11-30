@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A CCU service message or WatchDog alarm can be confirmed from its notification; the CCU page and the notification button share one write.
+
 ### Changed
 
 - The addon name and description are translated; Italian included

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  type AcknowledgeFaultResult,
   BaseDevice,
   DeviceFeature,
   DeviceType,
@@ -11,6 +12,7 @@ import {
   resyncThroughAdoption,
 } from '@dominevo/types'
 import type { Homematic, HmDevice, HmValue, ValueChangedEvent } from 'nodehomematic'
+import { acknowledgeDeviceMessages } from '../ccu/ccu-fault-writes.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import { hmName } from './hm-name.js'
 import { buttonEventsSection } from './hm-button-events-section.js'
@@ -153,6 +155,42 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     this.declareFaultTypes(maintenanceFaultTypes())
     this.registerErrorCap()
     this.publishFaults()
+  }
+
+  /**
+   * `error.acknowledgeFault`: acknowledge the CCU's acknowledgeable service
+   * messages of THIS device whose type is the fault code (the write the CCU
+   * page's acknowledge does). A fault that is not on is `not-active`; one the
+   * CCU raised no acknowledgeable message for has nothing to confirm from here
+   * and is `unsupported`.
+   */
+  protected override async acknowledgeFault(faultCode: string): Promise<AcknowledgeFaultResult> {
+    const facade = this.facade
+    if (facade === null) {
+      throw new Error(`Homematic CCU not connected (integration ${this.integrationId})`)
+    }
+    const now = Date.now()
+    const active = maintenanceFaultReading(this.maintenanceValues, now).faults ?? []
+    if (!active.some((fault) => fault.code === faultCode)) return { outcome: 'not-active' }
+    const result = await acknowledgeDeviceMessages(facade, this.address, faultCode, errMsg)
+    for (const failure of result.failures) {
+      this.ctx.logger.warn('HmContainerDevice: service message not acknowledged', {
+        tags: { deviceId: this.id },
+        meta: { address: this.address, faultCode, messageId: failure.id, error: failure.error },
+      })
+    }
+    if (result.matched === 0) return { outcome: 'unsupported' }
+    if (result.acknowledged === 0) {
+      throw new Error(`The CCU refused to acknowledge ${faultCode} on ${this.address}`)
+    }
+    this.ctx.logger.info('HmContainerDevice: fault acknowledged', {
+      tags: { deviceId: this.id },
+      meta: { address: this.address, faultCode, acknowledged: result.acknowledged },
+    })
+    // An acknowledgement does not touch the library's local snapshot.
+    await facade.refreshHub()
+    await homematicFacades.refreshGateway(this.integrationId)
+    return { outcome: 'acknowledged' }
   }
 
   private onMaintenanceEvent(event: ValueChangedEvent): void {

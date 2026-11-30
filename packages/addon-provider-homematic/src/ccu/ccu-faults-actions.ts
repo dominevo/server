@@ -1,11 +1,7 @@
 import type { LogTags } from '@dominevo/types'
 import type { HmDevice, HmValue } from 'nodehomematic'
-import {
-  WATCHDOG_CLEAR_VALUE,
-  isWatchdogKey,
-  maintenanceFaultReading,
-  watchdogVariableName,
-} from '../homematic-fault-mapping.js'
+import { maintenanceFaultReading } from '../homematic-fault-mapping.js'
+import { clearWatchdogVariable } from './ccu-fault-writes.js'
 import type { CcuActionDeps, CcuFacade } from './ccu-facade.js'
 import { errorText, requireConfirmed, requireFacade } from './ccu-facade.js'
 import { maintenanceChannel } from './ccu-device-rows.js'
@@ -183,19 +179,13 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
       requireConfirmed(input.confirmed)
       const facade = requireFacade(deps, input.integrationId)
       const tags = gatewayTags(deps, input.integrationId)
-      if (!isWatchdogKey(input.key)) {
-        throw new Error(`${input.key} is not a WatchDog alarm; only WatchDog alarms can be reset`)
-      }
-      const name = watchdogVariableName(facade.systemVariables(), input.key)
-      if (name === null) {
-        throw new Error(`The CCU has no system variable for the WatchDog alarm ${input.key}`)
-      }
+      let name: string
       try {
-        await facade.setSystemVariable(name, WATCHDOG_CLEAR_VALUE)
+        name = await clearWatchdogVariable(facade, input.key)
       } catch (error: unknown) {
         deps.logger.warn('Homematic: WatchDog alarm reset failed', {
           tags,
-          meta: { integrationId: input.integrationId, variable: name, error: errorText(error) },
+          meta: { integrationId: input.integrationId, key: input.key, error: errorText(error) },
         })
         throw error
       }

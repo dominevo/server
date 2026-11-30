@@ -287,6 +287,56 @@ describe('HomematicGatewayDevice error cap', () => {
     expect(r.errorSlice()).toMatchObject({ active: false, code: null, faults: [] })
   })
 
+  describe('error.acknowledgeFault', () => {
+    async function ackRig(vars: HmSysVar[]) {
+      const r = rig(gatewayConfig)
+      const device = new HomematicGatewayDevice(r.ctx)
+      publish({ host: '192.168.10.40', tls: false })
+      const written: [string, HmValue][] = []
+      const hub = hubWith(vars)
+      const stub = {
+        refreshHub: async (): Promise<void> => {
+          hub.refreshes += 1
+        },
+        systemVariables: (): HmSysVar[] => hub.vars,
+        setSystemVariable: async (name: string, value: HmValue): Promise<void> => {
+          written.push([name, value])
+          hub.vars = hub.vars.map((v) => (v.name === name ? { ...v, value } : v))
+        },
+      }
+      homematicFacades.set(INT, stub as unknown as Homematic)
+      await device.pollFaults()
+      const ack = (faultCode: string): Promise<unknown> =>
+        callCap(r.providers, 'error', 'acknowledgeFault', { deviceId: 7, faultCode })
+      return { r, written, ack }
+    }
+
+    it('clears the WatchDog variable of an active alarm and republishes the cleared state', async () => {
+      const { r, written, ack } = await ackRig([watchdog('hb-rf-eth-connection', true)])
+      expect(await ack('hb-rf-eth-connection')).toEqual({ outcome: 'acknowledged' })
+      expect(written).toEqual([['SV WatchDog: hb-rf-eth-connection', false]])
+      expect(r.errorSlice()).toMatchObject({ active: false })
+      expect(
+        r.logger.lines.some((l) => /acknowledged/.test(l.message) && l.tags['deviceId'] === 7),
+      ).toBe(true)
+    })
+
+    it('an alarm that is not on is not-active and writes nothing', async () => {
+      const { written, ack } = await ackRig([
+        watchdog('hb-rf-eth-connection', true),
+        watchdog('low-voltage', false),
+      ])
+      expect(await ack('low-voltage')).toEqual({ outcome: 'not-active' })
+      expect(written).toEqual([])
+    })
+
+    it('a fault derived from radio behaviour cannot be confirmed from here', async () => {
+      const { written, ack } = await ackRig([watchdog('hb-rf-eth-connection', true)])
+      expect(await ack('radio-silent')).toEqual({ outcome: 'unsupported' })
+      expect(written).toEqual([])
+    })
+  })
+
   it('a failed read changes nothing and says so on the device', async () => {
     const r = rig(gatewayConfig)
     const device = new HomematicGatewayDevice(r.ctx)
