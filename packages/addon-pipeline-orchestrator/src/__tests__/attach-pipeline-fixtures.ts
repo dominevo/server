@@ -138,7 +138,13 @@ export function makeRealStore(catalog: PipelineSchema = CORAL_GPU_CATALOG): Real
     deviceManager: {
       getBindings: {
         query: async (): Promise<unknown> => ({
-          entries: [{ capName: 'detection-pipeline', kind: 'wrapped' }],
+          entries: [
+            {
+              capName: 'detection-pipeline',
+              providerAddonId: 'detection-pipeline',
+              nativeAddonId: '',
+            },
+          ],
         }),
       },
     },

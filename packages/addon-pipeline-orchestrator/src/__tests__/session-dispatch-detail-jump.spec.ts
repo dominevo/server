@@ -154,7 +154,13 @@ function makeStore(): PipelineSettingsStore {
     deviceManager: {
       getBindings: {
         query: async (): Promise<unknown> => ({
-          entries: [{ capName: 'detection-pipeline', kind: 'wrapped' }],
+          entries: [
+            {
+              capName: 'detection-pipeline',
+              providerAddonId: 'detection-pipeline',
+              nativeAddonId: '',
+            },
+          ],
         }),
       },
     },
