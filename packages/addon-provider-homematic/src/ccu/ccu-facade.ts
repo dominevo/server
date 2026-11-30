@@ -51,6 +51,8 @@ export type CcuFacade = Pick<
   | 'addChannelToRoom'
   | 'removeChannelFromRoom'
   | 'setValue'
+  | 'systemVariables'
+  | 'setSystemVariable'
 >
 
 /** What every CCU action handler is built from. */
@@ -71,6 +73,8 @@ export interface CcuActionDeps {
    * they show (a key's central link, a name).
    */
   readonly ccuChanged: (integrationId: string) => void
+  /** The Dominevo device id of this integration's gateway device, or null when none is adopted. */
+  readonly gatewayDeviceId?: (integrationId: string) => Promise<number | null>
   /** The faults the gateway device last published for this integration (its box and radio). */
   readonly gatewayFaults?: (integrationId: string) => readonly CcuFault[] | null
 }

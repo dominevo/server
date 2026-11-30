@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import {
   Badge,
+  Button,
   DataTable,
   EmptyState,
   ErrorBox,
@@ -8,13 +9,20 @@ import {
   type AddonPageProps,
   type DataColumn,
 } from '@dominevo/ui-library'
-import { CcuFaultsResultSchema, type CcuFault, type CcuFaultRow } from '../ccu/ccu-schemas.js'
+import { isWatchdogKey } from '../homematic-fault-mapping.js'
+import {
+  CcuFaultsResultSchema,
+  OkResultSchema,
+  type CcuFault,
+  type CcuFaultRow,
+} from '../ccu/ccu-schemas.js'
 import { useT } from '../i18n/index.js'
 import type { CcuTrpc } from './ccu-client.js'
 import { deviceDetailPath } from './device-route.js'
 import { dateTimeOrDash } from './format.js'
 import { TableBlock } from './TableBlock.js'
 import { useCcuData } from './use-ccu-data.js'
+import { useCcuWrite } from './use-ccu-write.js'
 
 /** Errors above warnings: the table's default order. */
 export function severityRank(severity: CcuFaultRow['severity']): number {
@@ -35,6 +43,18 @@ export function ActiveFaults(props: {
   const { t } = useT()
   const input = useMemo(() => ({ integrationId }), [integrationId])
   const faults = useCcuData(trpc, 'listCcuFaults', input, CcuFaultsResultSchema)
+  const write = useCcuWrite(trpc)
+  const resetWatchdog = async (fault: CcuFault): Promise<void> => {
+    const done = await write({
+      action: 'resetWatchdogFault',
+      input: { integrationId, key: fault.code },
+      schema: OkResultSchema,
+      title: t('overview.resetTitle'),
+      message: t('overview.resetMessage', { label: fault.label }),
+      confirmLabel: t('overview.resetConfirm'),
+    })
+    if (done !== null) faults.reload()
+  }
 
   const columns: readonly DataColumn<CcuFaultRow>[] = [
     {
@@ -105,7 +125,7 @@ export function ActiveFaults(props: {
         <Skeleton className="h-16 w-full" />
       ) : faults.data.faults.length === 0 ? (
         <>
-          <GatewayFaultList faults={faults.data.gatewayFaults} />
+          <GatewayFaultList faults={faults.data.gatewayFaults} onReset={resetWatchdog} />
           {faults.data.gatewayFaults !== null && faults.data.gatewayFaults.length === 0 && (
             <EmptyState title={t('overview.noFaults')} />
           )}
@@ -113,7 +133,7 @@ export function ActiveFaults(props: {
         </>
       ) : (
         <>
-          <GatewayFaultList faults={faults.data.gatewayFaults} />
+          <GatewayFaultList faults={faults.data.gatewayFaults} onReset={resetWatchdog} />
           <DataTable
             columns={columns}
             rows={faults.data.faults}
@@ -133,7 +153,10 @@ export function ActiveFaults(props: {
  * silence): not tied to one device. `null` is unknown (never read, or no source
  * answered) and is said so, never shown as healthy.
  */
-function GatewayFaultList(props: { readonly faults: readonly CcuFault[] | null }): ReactNode {
+function GatewayFaultList(props: {
+  readonly faults: readonly CcuFault[] | null
+  readonly onReset: (fault: CcuFault) => Promise<void>
+}): ReactNode {
   const { t } = useT()
   if (props.faults === null) {
     return <p className="text-sm text-foreground-subtle">{t('overview.gatewayUnknown')}</p>
@@ -149,6 +172,16 @@ function GatewayFaultList(props: { readonly faults: readonly CcuFault[] | null }
           <span className="text-foreground">{t('overview.gatewayLabel')}</span>
           <span className="text-foreground">{fault.label}</span>
           <span className="text-xs text-foreground-subtle">{fault.code}</span>
+          {isWatchdogKey(fault.code) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void props.onReset(fault)}
+            >
+              {t('overview.reset')}
+            </Button>
+          )}
         </li>
       ))}
     </ul>

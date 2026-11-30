@@ -90,6 +90,26 @@ export const AcknowledgeInputSchema = IntegrationRefSchema.extend({
   confirmed: ConfirmedSchema,
 })
 
+export const AcknowledgeAllInputSchema = IntegrationRefSchema.extend({
+  confirmed: ConfirmedSchema,
+})
+
+/** One message the CCU refused to acknowledge: named, never swallowed. */
+export const AcknowledgeFailureSchema = z.object({ id: z.string(), error: z.string() })
+
+/** Acknowledge-all answer: how many were acknowledged, which ones failed and why. */
+export const AcknowledgeAllResultSchema = z.object({
+  acknowledged: z.number().int(),
+  failures: z.array(AcknowledgeFailureSchema),
+})
+export type AcknowledgeAllResult = z.infer<typeof AcknowledgeAllResultSchema>
+
+/** `key` is the gateway fault code of a WatchDog alarm (`CcuFault.code`). */
+export const ResetWatchdogInputSchema = IntegrationRefSchema.extend({
+  key: z.string().min(1),
+  confirmed: ConfirmedSchema,
+})
+
 export const OkResultSchema = z.object({ ok: z.literal(true) })
 
 export const SetButtonEventsInputSchema = IntegrationRefSchema.extend({

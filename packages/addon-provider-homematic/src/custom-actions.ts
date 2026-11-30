@@ -2,7 +2,10 @@ import { customAction, defineCustomActions } from '@dominevo/types'
 import type { HmKeyEventDiagnosis } from 'nodehomematic'
 import { z } from 'zod'
 import {
+  AcknowledgeAllInputSchema,
+  AcknowledgeAllResultSchema,
   AcknowledgeInputSchema,
+  ResetWatchdogInputSchema,
   CcuDeviceStateSchema,
   CcuFaultsResultSchema,
   CcuDevicesResultSchema,
@@ -124,6 +127,15 @@ export const homematicActions = defineCustomActions({
     auth: 'admin',
   }),
   acknowledgeServiceMessage: customAction(AcknowledgeInputSchema, OkResultSchema, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
+  acknowledgeAllServiceMessages: customAction(
+    AcknowledgeAllInputSchema,
+    AcknowledgeAllResultSchema,
+    { kind: 'mutation', auth: 'admin' },
+  ),
+  resetWatchdogFault: customAction(ResetWatchdogInputSchema, OkResultSchema, {
     kind: 'mutation',
     auth: 'admin',
   }),

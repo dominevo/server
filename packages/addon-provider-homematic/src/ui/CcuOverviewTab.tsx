@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
 } from '@dominevo/ui-library'
 import { Radio } from 'lucide-react'
 import {
+  AcknowledgeAllResultSchema,
   CcuOverviewSchema,
   OkResultSchema,
   ServiceMessagesResultSchema,
@@ -62,6 +63,24 @@ export function CcuOverviewTab(props: {
     })
     if (done !== null) messages.reload()
   }
+
+  const [ackFailures, setAckFailures] = useState<readonly string[]>([])
+  const acknowledgeAll = async (): Promise<void> => {
+    const done = await write({
+      action: 'acknowledgeAllServiceMessages',
+      input: { integrationId },
+      schema: AcknowledgeAllResultSchema,
+      title: t('overview.ackAllTitle'),
+      message: t('overview.ackAllMessage'),
+      confirmLabel: t('overview.ackAllConfirm'),
+    })
+    if (done === null) return
+    setAckFailures(done.failures.map((failure) => `${failure.id}: ${failure.error}`))
+    messages.reload()
+  }
+  const acknowledgeableCount = (messages.data?.messages ?? []).filter(
+    (message) => message.acknowledgeable,
+  ).length
 
   const interfaceColumns: readonly DataColumn<InterfaceRow>[] = [
     {
@@ -197,7 +216,24 @@ export function CcuOverviewTab(props: {
           />
         )}
       </TableBlock>
-      <TableBlock headingId="hm-ccu-messages" title={t('overview.messagesTitle')}>
+      <TableBlock
+        headingId="hm-ccu-messages"
+        title={t('overview.messagesTitle')}
+        actions={
+          acknowledgeableCount > 0 ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => void acknowledgeAll()}>
+              {t('overview.ackAll', { count: acknowledgeableCount })}
+            </Button>
+          ) : undefined
+        }
+      >
+        {ackFailures.length > 0 && (
+          <ErrorBox
+            variant="warning"
+            title={t('overview.ackAllFailed')}
+            message={ackFailures.join('\n')}
+          />
+        )}
         {messages.data?.error ? (
           <ErrorBox
             variant="warning"

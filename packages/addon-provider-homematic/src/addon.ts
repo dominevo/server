@@ -249,6 +249,20 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     return connected === true ? homematicFacades.get(integrationId) : null
   }
 
+  /** The adopted gateway device of an integration: the device with no CCU address and no entity key. */
+  private async gatewayDeviceId(integrationId: string): Promise<number | null> {
+    const reg = this.ctx.kernel.deviceRegistry
+    const devices = this.ctx.kernel.devices
+    if (!reg || !devices) return null
+    for (const device of reg.getAllForAddon(this.addonId)) {
+      const config = await devices.loadConfig(device.id).catch((): Record<string, unknown> => ({}))
+      if (config['integrationId'] !== integrationId) continue
+      if (typeof config['hmAddress'] === 'string' || typeof config['address'] === 'string') continue
+      return device.id
+    }
+    return null
+  }
+
   /** CCU address → Dominevo device id for containers adopted from one integration. */
   private async adoptedCcuAddresses(integrationId: string): Promise<ReadonlyMap<string, number>> {
     const found = await this.adoptedContainers(integrationId)
@@ -306,6 +320,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
       adoptedAddresses: (integrationId) => this.adoptedCcuAddresses(integrationId),
       adoptedNames: (integrationId) => this.adoptedCcuNames(integrationId),
       ccuChanged: (integrationId) => homematicFacades.emitSnapshot(integrationId),
+      gatewayDeviceId: (integrationId) => this.gatewayDeviceId(integrationId),
       gatewayFaults: (integrationId) => homematicFacades.gatewayFaults(integrationId),
     }
   }

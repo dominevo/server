@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Homematic CCU page: acknowledge all service messages at once, and reset a WatchDog alarm from the gateway faults.
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed
