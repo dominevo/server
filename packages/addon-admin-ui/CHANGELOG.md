@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-11-30
+
 ### Changed
 
 - The admin sidebar is wider on large screens (a step at 1280 px and another at 1536 px); the collapsed bar and the phone drawer are unchanged.
