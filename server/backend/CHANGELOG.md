@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- A provider default no longer overwrites a device name the operator set (Matter devices lost their names); a failed meta read no longer counts as a first spawn.
+## [0.1.24] - 2026-11-30
 
 ### Changed
 
 - The hub announces itself on the local network again when its internal address is the HTTP one
 - A signed-in user who did not use a passkey is now told which of their passkeys are bound to a domain the hub no longer uses, and the Network page can preview which users a new public endpoint would orphan.
+
+### Fixed
+
+- A provider default no longer overwrites a device name the operator set (Matter devices lost their names); a failed meta read no longer counts as a first spawn.
 
 ## [0.1.23] - 2026-11-30
 
