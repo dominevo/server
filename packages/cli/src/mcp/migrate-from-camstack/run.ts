@@ -25,6 +25,7 @@ import {
 } from './files.js'
 import { applyMarkers, planMarkers, type MarkerApplyResult, type MarkerPlan } from './markers.js'
 import { verifyBackup, type BackupVerdict, type ProcessProbe } from './probe.js'
+import { addonsWithOldImports } from './stale-addons.js'
 
 export const MigrateArgsShape = {
   stage: z.enum(['inventory', 'apply', 'checklist']),
@@ -353,6 +354,8 @@ export interface InventoryResult {
   readonly staleCoreBlockPackages?: readonly string[]
   /** Core-block packages with an old import but no row: left alone. */
   readonly coreBlockPackagesWithoutRow?: readonly string[]
+  /** Installed addons whose compiled dist still imports the old scope: replace each copy after apply. */
+  readonly addonsToRedeploy?: readonly string[]
   /** What apply would refuse on with these same arguments (it also wants backupPath and confirm). */
   readonly applyWouldRefuse?: readonly Refusal[]
   readonly error?: Refusal
@@ -374,6 +377,7 @@ export async function inventory(args: MigrateArgs, deps: MigrateDeps): Promise<I
     ...(facts.markers === null ? {} : { storageRoots: facts.markers }),
     staleCoreBlockPackages: facts.materialised.stale,
     coreBlockPackagesWithoutRow: facts.materialised.noRow,
+    addonsToRedeploy: addonsWithOldImports(facts.root),
     applyWouldRefuse: facts.refusals,
   }
 }
@@ -397,6 +401,8 @@ export interface ApplyReport {
     readonly oldNamedLeftAsIs: readonly string[]
     readonly placesNamedInTheDatabase: DbPlan['placeCells']
     readonly mqtt: DbPlan['mqtt'] | null
+    /** Addon copies whose dist still imports the old scope: the node is not migrated until each is replaced. */
+    readonly addonsToRedeploy: readonly string[]
     /** Roots to fix by hand: mount them, then copy .camstack-location to .dominevo-location. */
     readonly storageRoots: { readonly unreachable: MarkerPlan['unreachable'] }
     /** Block rows that could not be read, and packages with no row: left as they are. */
@@ -414,6 +420,8 @@ export interface ApplyResult {
   readonly error?: string
   readonly reportPath?: string
   readonly report?: ApplyReport
+  /** With nothing-to-do: the addon copies still to replace (empty when the node is fully migrated). */
+  readonly addonsToRedeploy?: readonly string[]
   /** On a failed file step or report write: what was done and what remains, inline. */
   readonly files?: FileApplyResult
 }
@@ -444,7 +452,12 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
     (facts.dbPlan?.hasWork ?? false) ||
     (facts.markers?.toCopy.length ?? 0) > 0 ||
     facts.materialised.stale.length > 0
-  if (!hasWork) return { status: 'nothing-to-do', stage: 'apply' }
+  if (!hasWork)
+    return {
+      status: 'nothing-to-do',
+      stage: 'apply',
+      addonsToRedeploy: addonsWithOldImports(facts.root),
+    }
   const keys = loadKeys(facts.root, args, [])
   let database: DbApplyResult | null = null
   try {
@@ -484,6 +497,8 @@ export async function apply(args: MigrateArgs, deps: MigrateDeps): Promise<Apply
         .map((r) => r.path),
       placesNamedInTheDatabase: facts.dbPlan?.placeCells ?? [],
       mqtt: facts.dbPlan?.mqtt ?? null,
+      // Read after the file step: the scope directory may have been renamed by it.
+      addonsToRedeploy: addonsWithOldImports(facts.root),
       coreBlocks: {
         unreadable: facts.dbPlan?.coreBlocksUnreadable ?? [],
         packagesWithoutRow: facts.materialised.noRow,

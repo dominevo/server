@@ -3,7 +3,7 @@
  *
  * This folder is a one-shot migration tool: it is the only code in the product
  * that names the old identifiers, it carries no compatibility logic for the
- * server, and it is deleted a week after the last node has migrated. Keep it
+ * server, and it stays in the CLI so any install can still migrate. Keep it
  * self-contained: nothing outside `packages/cli/src/mcp/migrate-from-camstack/`
  * imports from here except the one registration line in `mcp/server.ts`.
  *

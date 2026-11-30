@@ -26,7 +26,17 @@ export const CHECKLIST: readonly ChecklistItem[] = [
   {
     area: 'data directory name',
     action:
-      'If the data directory itself is named with the old name (for example ./camstack-data or /opt/camstack-hub), apply never renames it because it may be a bind mount. Rename or remount it yourself once the node is stopped and the report is written; the inventory lists it.',
+      'If the data directory itself is named with the old name (for example ./camstack-data, /opt/camstack-hub, a host bind path such as /opt/camstack or an appdata/camstack share, or the CLI home ~/.camstack), apply never renames it because it may be a bind mount. Rename or remount it yourself once the node is stopped and the report is written; the inventory lists it. Move it on the same filesystem (a rename, never copy then delete) and update EVERY bind mount that names it, including a settings database mounted on its own (…/addons-data/sqlite-settings) and the media and recordings roots.',
+  },
+  {
+    area: 'host backup jobs',
+    action:
+      'Any backup job on the host that names the old container or the old data path (an appdata backup plugin, a cron, a snapshot script) keeps pointing at what no longer exists: rename the container and the paths in every backup job, then run it once and check it wrote something.',
+  },
+  {
+    area: 'desktop app',
+    action:
+      'The desktop app has a new application id, so it is a new app with a new userData directory. Quit the old app, run apply on the old userData directory (pass it as path), move it to the place the new app reads, install the new app, and delete the old one. The old app never updates itself into the new one.',
   },
   {
     area: 'Alexa Lambda',
@@ -86,7 +96,7 @@ export const CHECKLIST: readonly ChecklistItem[] = [
   {
     area: 'addons installed on the node',
     action:
-      'apply renames addons/@camstack to addons/@dominevo and rewrites package.json, but the compiled dist/ of those copies still imports @camstack/*. EVERY addon must be redeployed after apply (dominevo deploy <addon> for each, or let the node reinstall them from the registry) before the node is considered migrated.',
+      'apply renames addons/@camstack to addons/@dominevo and rewrites package.json, but the compiled dist/ of those copies still imports @camstack/*. EVERY addon must be redeployed after apply (dominevo deploy <addon> for each, or let the node reinstall them from the registry) before the node is considered migrated. The inventory and the apply report name them (addonsToRedeploy), and so does every later run: an agent reinstalls only the addons it loads and keeps the others broken, so run apply once more at the end and expect an empty list. A copy the node no longer uses can be moved aside instead.',
   },
   {
     area: 'old backups',

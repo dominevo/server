@@ -1,7 +1,7 @@
 /**
  * `migrate_from_camstack`: the one-shot, manual, AI-driven migration of a
  * node's persisted state from the old product name (planning#757, step 3).
- * Self-contained and temporary: deleted a week after the last node migrates.
+ * Self-contained; kept in the CLI so any install can still migrate.
  * See `names.ts` for the old -> new table.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'

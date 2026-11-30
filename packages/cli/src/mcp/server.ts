@@ -38,7 +38,7 @@ function registerToolsets(
   refreshPreflight: (() => Promise<VersionProbe>) | undefined,
 ): void {
   if (toolsets.includes('setup')) registerSetupTools(server, context)
-  if (toolsets.includes('setup')) registerMigrateFromCamstack(server) // one-shot, deleted after the last node migrates
+  if (toolsets.includes('setup')) registerMigrateFromCamstack(server) // one-shot per install; kept so any install can still migrate
   if (toolsets.includes('ops')) registerOpsTools(server, context, refreshPreflight)
   if (toolsets.includes('configure')) registerConfigureTools(server, context)
   if (toolsets.includes('support')) registerSupportTools(server, context)

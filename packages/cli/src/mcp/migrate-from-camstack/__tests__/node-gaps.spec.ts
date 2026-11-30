@@ -370,3 +370,88 @@ describe('storage-location markers outside the data dir', () => {
     expect(list).toContain('.dominevo-location')
   })
 })
+
+/**
+ * Found on 2026-11-30: apply renames an addon copy and its package.json, but
+ * its compiled dist keeps the old imports. An agent reinstalled the addons it
+ * runs and kept six others broken, and a rerun answered nothing-to-do.
+ */
+describe('addon copies whose dist still imports the old scope', () => {
+  function node() {
+    const base = mkdtempSync(path.join(tmpdir(), 'mfc-addons-'))
+    const root = path.join(base, 'data')
+    put(path.join(root, '.camstack-seed-version'), 'abc')
+    put(
+      path.join(root, 'addons/@camstack/addon-stale/package.json'),
+      '{"name":"@camstack/addon-stale"}',
+    )
+    put(
+      path.join(root, 'addons/@camstack/addon-stale/dist/chunks/a.mjs'),
+      'import { x } from "@camstack/types"\nexport { x }\n',
+    )
+    put(
+      path.join(root, 'addons/@camstack/addon-clean/package.json'),
+      '{"name":"@camstack/addon-clean"}',
+    )
+    put(path.join(root, 'addons/@camstack/addon-clean/dist/index.js'), 'export {}\n')
+    // A rollback copy and a dependency are not what the node loads.
+    put(
+      path.join(root, 'addons/.backups/@camstack/addon-clean/t/dist/index.js'),
+      'require("@camstack/types")',
+    )
+    put(
+      path.join(root, 'addons/@camstack/addon-clean/node_modules/dep/index.js'),
+      'require("@camstack/types")',
+    )
+    const backup = path.join(base, 'backup')
+    put(path.join(backup, 'addons/manifest.json'), '{}')
+    return { root, backup }
+  }
+  const List = z.object({ addonsToRedeploy: z.array(z.string()) })
+  const Report = z.object({ report: z.object({ notices: List }) })
+
+  it('inventory names them by their new id', async () => {
+    const fx = node()
+    const out = await migrateFromCamstack(
+      { stage: 'inventory', path: fx.root, nodeStopped: true },
+      deps,
+    )
+    expect(List.parse(out).addonsToRedeploy).toEqual(['@dominevo/addon-stale'])
+  })
+
+  it('apply reports them, and a rerun keeps naming them until the copy is replaced', async () => {
+    const fx = node()
+    const first = await migrateFromCamstack(applyArgs(fx), deps)
+    expect(first).toMatchObject({ status: 'applied' })
+    expect(Report.parse(first).report.notices.addonsToRedeploy).toEqual(['@dominevo/addon-stale'])
+
+    const again = await migrateFromCamstack(applyArgs(fx), deps)
+    expect(again).toMatchObject({ status: 'nothing-to-do' })
+    expect(List.parse(again).addonsToRedeploy).toEqual(['@dominevo/addon-stale'])
+
+    // The reinstall: a dist built against the new scope.
+    put(
+      path.join(fx.root, 'addons/@dominevo/addon-stale/dist/chunks/a.mjs'),
+      'import { x } from "@dominevo/types"\nexport { x }\n',
+    )
+    const clean = await migrateFromCamstack(applyArgs(fx), deps)
+    expect(clean).toMatchObject({ status: 'nothing-to-do' })
+    expect(List.parse(clean).addonsToRedeploy).toEqual([])
+  })
+})
+
+describe('the checklist names the host-level steps done by hand on real nodes', () => {
+  it('backup jobs, host bind paths, the desktop app and the report list of addons', async () => {
+    const out = JSON.stringify(await migrateFromCamstack({ stage: 'checklist' }, deps))
+    for (const needle of [
+      'backup job',
+      '/opt/camstack',
+      'addons-data/sqlite-settings',
+      'desktop app',
+      'addonsToRedeploy',
+      '~/.camstack',
+    ]) {
+      expect(out).toContain(needle)
+    }
+  })
+})
