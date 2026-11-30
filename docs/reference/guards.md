@@ -4,12 +4,12 @@
 
 # Guards
 
-266 repository guards: 261 in `scripts/`,
+267 repository guards: 262 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (254)
+## Enforced by CI checks (255)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -120,6 +120,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-keychain-backed-rows.ts` | A secret that lives in a business row is written to the keychain by its owner and nowhere else (D878). |
 | `scripts/check-label-link-vocabulary.ts` | Label-link vocabulary guard (D715, D730). |
 | `scripts/check-llm-library-boundary.ts` | The LLM library may be imported from ONE directory, and a model is never a bare string. |
+| `scripts/check-locale-registry.ts` | The set of languages is declared in ONE place: `packages/types/src/i18n/locales.ts`. |
 | `scripts/check-log-channel-gated.ts` | Log-channel gating guard (D62) — every channel an addon DECLARES must be CONSULTED by a real gate, or be listed as a dated, reasoned exception. |
 | `scripts/check-log-channel-single-declaration.ts` | A built addon entry must declare each log channel EXACTLY ONCE. |
 | `scripts/check-mem-heartbeat-has-a-destination.ts` | A `[mem]` heartbeat that nobody can read is not telemetry. |

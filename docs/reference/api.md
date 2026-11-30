@@ -4831,7 +4831,7 @@
 
 ### `sso-bridge` → `ssoBridge.*`
 
-- **Source:** `packages/types/src/capabilities/sso-bridge.cap.ts:105`
+- **Source:** `packages/types/src/capabilities/sso-bridge.cap.ts:106`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ISsoBridgeProvider`
