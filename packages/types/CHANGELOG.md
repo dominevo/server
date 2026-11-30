@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - AddonDataPlane gains proxy() and AddonDataPlaneProxyOptions
+- Capability wording is English on the capability and its other languages are catalog data (caps and vocab catalogs shipped with the package); a translation whose English source changed reads English until it is redone.
 
 ## [0.1.16] - 2026-11-30
 
@@ -36,9 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added isWrapperBinding and the collectionSource field on device binding entries
 - The pipeline runner, stream parameter, cluster step and instance-link settings carry catalog keys, with Italian
 - The cluster model steps declare catalog keys for their label and description.
-- Groundwork: capability and vocabulary wording can be translated from catalogs shipped with the package (no visible change yet).
-- Vocabulary texts are read through one VocabText reader (no visible change)
-- Capability vocabulary texts are English on the cap and Italian is read from the framework catalogs; a text is a catalog phrase instead of an inline pair
 
 ## [0.1.14] - 2026-11-30
 

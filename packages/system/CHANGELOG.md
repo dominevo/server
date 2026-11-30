@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Core-block migrations now read a stored block whose target names a retired device type, instead of skipping it as unreadable
-
 - The device-template renderer understands now, the time filter, and the camera alias for a caller-supplied device, and reports which devices and whether the clock a text reads.
 - The hub announces a stable random hub id on the LAN and signs it into the pairing offer; a pairing without an address the agent can dial is refused with the reason
 - A step's 'only if' can use a time-of-day window, and a scheduler follows a time-of-day condition at the moment the window opens or closes.
@@ -158,8 +157,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device history, notifier group and storage location settings carry catalog keys, with Italian
 - The storage location, system configuration and cluster model forms are available in Italian.
 - Error texts of the API have catalog entries with Italian; unused translation entries removed
-- Groundwork: the hub loads the capability and vocabulary translation catalogs and refuses a stale translation (no visible change yet).
-- The hub installs the framework catalogs into the process-wide store when it builds its catalog registry
+- The hub registers the capability and vocabulary catalogs and drops translations whose English source changed.
 
 ### Removed
 

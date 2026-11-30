@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Italian texts for the remaining admin literals (hotkey and tab labels, run trace causes, notification preview sample); byte sizes and positions use the decimal comma.
+- The admin loads the capability and vocabulary catalogs for the chosen language before switching, and never shows a translation whose English source changed.
 
 ## [0.1.24] - 2026-11-30
 
@@ -28,9 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bindings tab derives native vs wrapped from the binding's provider, as device bindings no longer carry a kind
 - The settings schemas carry catalog keys, so the forms show in Italian
 - Dates, times and numbers now follow the page language instead of the browser's
-- Groundwork: the admin loads the capability and vocabulary translation catalogs of the active language before it shows, and before a language switch takes effect; a translation made from older English is not shown (no visible change yet).
-- Vocabulary texts are read through the VocabText reader (no visible change)
-- The framework catalog loader finds the catalog files by relative path
 
 ## [0.1.22] - 2026-11-30
 
