@@ -4,8 +4,10 @@
  */
 import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
-import { UiTextProvider, type UiTextFn } from '../../../contexts/ui-text'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { clearFrameworkStore, installFrameworkCatalog } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DeviceFleetProvider } from '../device-fleet'
 import { DeviceName } from '../DeviceName'
 import type { DeviceNameFields } from '../format-device-name'
@@ -36,18 +38,8 @@ const battery: DeviceNameFields = {
   stableId: 'b203',
 }
 
-const italian: UiTextFn = (key, fallback) => {
-  if (key === 'uiLibrary.deviceMeta.noun.role.motionSensor') return 'Movimento'
-  if (key === 'uiLibrary.deviceMeta.noun.role.batterySensor') return 'Batteria'
-  return typeof fallback === 'string' ? fallback : fallback.other
-}
-
 function paint(node: ReactNode, devices: readonly DeviceNameFields[] | null): void {
-  render(
-    <UiTextProvider t={italian}>
-      <DeviceFleetProvider devices={devices}>{node}</DeviceFleetProvider>
-    </UiTextProvider>,
-  )
+  render(<DeviceFleetProvider devices={devices}>{node}</DeviceFleetProvider>)
 }
 
 function ById({ id }: { readonly id: number }): ReactNode {
@@ -56,6 +48,17 @@ function ById({ id }: { readonly id: number }): ReactNode {
 }
 
 describe('DeviceName', () => {
+  beforeEach(() => {
+    const file = path.resolve(process.cwd(), '../types/i18n/vocab/it.json')
+    installFrameworkCatalog('vocab', 'it', JSON.parse(readFileSync(file, 'utf8')))
+    document.documentElement.lang = 'it'
+  })
+
+  afterEach(() => {
+    clearFrameworkStore()
+    document.documentElement.lang = ''
+  })
+
   it('renders the stored name while the fleet has not answered', () => {
     paint(<DeviceName device={motion} form="compact" />, null)
     expect(screen.getByText('Motion')).toBeTruthy()

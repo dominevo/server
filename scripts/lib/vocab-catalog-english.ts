@@ -46,11 +46,13 @@ export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
   Object.fromEntries(
     Object.entries(EVENT_CATEGORY_CATALOG).map(([id, entry]) => [id, entry.label]),
   ),
-  Object.fromEntries(
-    [...DEVICE_ROLE_NOUNS, ...DEVICE_TYPE_NOUNS, FALLBACK_NOUN].flatMap((spec) => [
-      [`${spec.key}.label`, spec.label],
-      [`${spec.key}.short`, spec.short],
-    ]),
+  ...[DEVICE_ROLE_NOUNS, DEVICE_TYPE_NOUNS, [FALLBACK_NOUN]].map((specs) =>
+    Object.fromEntries(
+      specs.flatMap((spec) => [
+        [`${spec.id}.label`, spec.label],
+        [`${spec.id}.short`, spec.short],
+      ]),
+    ),
   ),
 ]
 

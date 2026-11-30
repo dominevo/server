@@ -804,7 +804,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
-      "summary": "The short noun in the language the host loaded: the Italian catalog when the host installed it (it loads only the active language), else English."
+      "summary": "The short noun in the ACTIVE UI language, read from the `vocab` catalog."
     },
     {
       "name": "ActuationHistory",
@@ -12004,7 +12004,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
-      "summary": "`italian` is where the Italian side of the stock words is read (default: the framework store)."
+      "summary": "Whether a stored name is the stock word of its role or type. It reads the generated table of every locale, never the installed catalog: a name stored in one language stays stock whatever language the UI shows."
     },
     {
       "name": "isDividerFrame",

@@ -14,6 +14,7 @@
  *
  * Run manually: npx tsx scripts/generate-cap-vocabulary.ts
  */
+import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { CapabilityDefinition } from '../packages/types/src/capabilities/capability-definition.ts'
@@ -23,11 +24,31 @@ import { projectCapVocabularies } from './lib/cap-vocabulary-project.ts'
 import { vocabEnglish } from './lib/vocab-catalog-english.ts'
 import { quote, vocabLiteralBlock } from './lib/cap-vocabulary-literal.ts'
 import { parseAllCaps } from './lib/parse-cap.ts'
+import {
+  nounStockWords,
+  stockWordsSource,
+  type LocaleCatalogs,
+} from './lib/device-name-stock-words.ts'
+import { SUPPORTED_LOCALES } from '../packages/types/src/i18n/locales.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const CAPS_DIR = path.join(ROOT, 'packages/types/src/capabilities')
 const OUTPUT = path.join(ROOT, 'packages/types/src/generated/cap-vocabulary.ts')
 const CATALOG_DIR = path.join(ROOT, 'packages/types/i18n')
+const STOCK_WORDS_OUTPUT = path.join(
+  ROOT,
+  'packages/ui-library/src/composites/device-name/device-name-stock-words.generated.ts',
+)
+
+function readVocabCatalogs(english: Readonly<Record<string, string>>): LocaleCatalogs {
+  const out: Record<string, Readonly<Record<string, string>>> = { en: english }
+  for (const locale of SUPPORTED_LOCALES) {
+    if (locale === 'en') continue
+    const file = path.join(CATALOG_DIR, 'vocab', `${locale}.json`)
+    out[locale] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  }
+  return out
+}
 
 function isCapabilityDefinition(value: unknown): value is CapabilityDefinition {
   return (
@@ -86,7 +107,9 @@ ${body}
 `
   writeIfChanged(OUTPUT, out)
   writeIfChanged(path.join(CATALOG_DIR, 'caps', 'en.json'), catalogJson(phrased.english))
-  writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(vocabEnglish()))
+  const vocabEn = vocabEnglish()
+  writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(vocabEn))
+  writeIfChanged(STOCK_WORDS_OUTPUT, stockWordsSource(nounStockWords(readVocabCatalogs(vocabEn))))
   // eslint-disable-next-line no-console
   console.log(`cap vocabulary → ${path.relative(ROOT, OUTPUT)} (${projected.length} caps)`)
 }

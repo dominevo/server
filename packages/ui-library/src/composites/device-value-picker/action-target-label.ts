@@ -12,11 +12,7 @@ const NO_IDS: readonly number[] = []
 
 /** The type's plural-neutral short noun in the active locale ("Light"). */
 export function useDeviceTypeNoun(): (type: string) => string {
-  const t = useUiText()
-  return (type) => {
-    const spec = nounSpecFor(null, type)
-    return t(spec.key, activeShortNoun(spec))
-  }
+  return (type) => activeShortNoun(nounSpecFor(null, type))
 }
 
 export function useActionTargetLabel(target: ActionTarget): string {

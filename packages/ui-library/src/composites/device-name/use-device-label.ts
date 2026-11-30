@@ -3,7 +3,6 @@
  * labels, confirm copy and search titles call it instead of painting
  * `device.name`.
  */
-import { useUiText } from '../../contexts/ui-text'
 import { activeShortNoun, isDeviceNameStock, nounSpecFor } from './device-name-nouns'
 import type { DeviceNameIndex } from './device-fleet'
 import { useDeviceNameIndex } from './device-fleet'
@@ -21,11 +20,9 @@ export interface DeviceNameScope {
 }
 
 export function useDeviceNameNouns(): DeviceNameNouns {
-  const t = useUiText()
   return {
     shortNoun(role, type) {
-      const spec = nounSpecFor(role, type)
-      return t(spec.key, activeShortNoun(spec))
+      return activeShortNoun(nounSpecFor(role, type))
     },
     isStockPhrase(text, role, type) {
       return isDeviceNameStock(text, role, type)

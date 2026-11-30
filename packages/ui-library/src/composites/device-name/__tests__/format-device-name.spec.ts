@@ -368,7 +368,7 @@ function label(bound: Bound, form: DeviceNameForm, locale: 'en' | 'it'): string 
     bound.device,
     form,
     { parent: bound.parent, siblings: bound.siblings },
-    deviceNameNouns(locale, frameworkCatalogLookup(locale), frameworkCatalogLookup('it')),
+    deviceNameNouns(locale, frameworkCatalogLookup(locale)),
   )
 }
 
@@ -423,7 +423,7 @@ describe('formatDeviceName — hub examples', () => {
         named,
         'nested',
         { parent: motionParent, siblings: motionFamily },
-        deviceNameNouns('it', frameworkCatalogLookup('it')),
+        deviceNameNouns('it'),
       ),
     ).toBe('Motion')
   })
@@ -460,7 +460,7 @@ describe('a heat pump does not lend its name to a climate circuit', () => {
   })
 
   it("keeps the circuit noun and still collapses a container's only child", () => {
-    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'), frameworkCatalogLookup('it'))
+    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'))
     expect(formatDeviceName(circuit, 'compact', { parent: pump, siblings: [circuit] }, nouns)).toBe(
       'Heat pump · Circuit 1',
     )
@@ -515,7 +515,7 @@ describe('a container that declared which child stands for it', () => {
   })
 
   it('names the declared PV child as the container', () => {
-    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'), frameworkCatalogLookup('it'))
+    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'))
     expect(formatDeviceName(pv, 'compact', { parent: system, siblings: [status, pv] }, nouns)).toBe(
       'System',
     )
