@@ -1,9 +1,10 @@
 /**
  * The events after which `addons.listCapabilityProviders` / `addons.list` can
  * answer differently: an addon came, went, crashed or was stopped, its runner
- * died (terminally, or to be respawned) or its node went away, or a
- * capability was bound to another provider. The hooks that list the instances
- * of a capability follow these instead of polling the provider lists.
+ * died (terminally, or to be respawned) or its node went away or came back, or a
+ * capability was bound to another provider. They only make the provider lists
+ * faster than their 5 s poll: a capability registering with the hub
+ * (`registerNode`) announces nothing on the bus, so the poll stays.
  */
 import { EventCategory } from '@dominevo/types'
 
@@ -20,6 +21,7 @@ export const CAPABILITY_PROVIDER_EVENTS: readonly EventCategory[] = [
   EventCategory.AddonLoadRecovered,
   EventCategory.ProcessCrashed,
   EventCategory.WorkerOffline,
+  EventCategory.WorkerOnline,
   EventCategory.CapabilityBindingChanged,
   EventCategory.SystemAddonsReady,
 ]

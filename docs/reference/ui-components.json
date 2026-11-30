@@ -2774,7 +2774,7 @@
       "kind": "constant",
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/capability-provider-events.ts",
-      "summary": "The events after which `addons.listCapabilityProviders` / `addons.list` can answer differently: an addon came, went, crashed or was stopped, its runner died (terminally, or to be respawned) or its node went away, or a…"
+      "summary": "The events after which `addons.listCapabilityProviders` / `addons.list` can answer differently: an addon came, went, crashed or was stopped, its runner died (terminally, or to be respawned) or its node went away or ca…"
     },
     {
       "name": "capabilityPresenceOnNode",

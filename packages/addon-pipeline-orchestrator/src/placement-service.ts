@@ -689,7 +689,7 @@ export class PlacementService {
     // if/else) and fires `PipelineCameraUnassigned` iff `current` existed
     // (mirrors the former conditional `emitUnassigned(current, 'unassigned')`
     // call inside the `if (current)` branch above).
-    this.deps.ledger.dropAssignment(input.deviceId)
+    this.deps.ledger.dropAssignment(input.deviceId, 'unassigned')
     this.deps.ledger.deleteConfig(input.deviceId)
     this.deps.ledger.clearPendingReason(input.deviceId)
     this.deps.watchdog()?.unregister(input.deviceId)
@@ -930,7 +930,7 @@ export class PlacementService {
     // fires `PipelineCameraUnassigned` iff `current` existed (mirrors the
     // former conditional `emitUnassigned(current, 'unassigned')` inside the
     // `if (current)` branch above).
-    this.deps.ledger.dropAssignment(input.deviceId)
+    this.deps.ledger.dropAssignment(input.deviceId, 'unassigned')
     // Keep `cameraConfigs` so the next `dispatchCamera` / runner reconnect
     // cycle can re-attach without waiting for a fresh DeviceStreamsRegistered.
 

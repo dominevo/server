@@ -8,9 +8,10 @@
  * - `getPipelineAssignment`: every write goes through the placement ledger,
  *   which announces an assignment, an update and (since the silent drops were
  *   closed) every unassignment;
- * - `getCameraMetrics`: the runner emits a snapshot on change and on a
- *   heartbeat, and the ways it goes silent are announced: an unassignment, a
- *   runner or its node going away.
+ *
+ * `getCameraMetrics` keeps its poll: a runner that hangs (rather than
+ * crashes) announces nothing. The runner's snapshot, an unassignment and a
+ * runner or node going away only make it faster.
  *
  * `getDeviceAggregate` keeps its poll: it composes what every provider
  * contributes (recorder, audio, motion, snapshot, exports), and none of those
@@ -142,8 +143,8 @@ export function useCameraAssignmentLiveRefresh(
 }
 
 /**
- * Keeps `pipelineRunner.getCameraMetrics({ deviceId })` fresh with no poll,
- * off {@link CAMERA_METRICS_EVENTS}, and the safety net for a dropped one.
+ * Refreshes `pipelineRunner.getCameraMetrics({ deviceId })` the moment one of
+ * {@link CAMERA_METRICS_EVENTS} arrives; the caller's own poll stays.
  */
 export function useCameraMetricsLiveRefresh(
   deviceId: number,
@@ -154,7 +155,6 @@ export function useCameraMetricsLiveRefresh(
     input: { deviceId },
     initial: false,
     debounceMs: CAMERA_METRICS_WINDOW_MS,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
     enabled: options?.enabled,
   })
 }

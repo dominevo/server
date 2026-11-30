@@ -274,12 +274,13 @@ is declared and never emitted (`device.updated`).
 A field the operator sees must not get staler than its old poll, so:
 
 - every change announced → events + the safety net, no poll
-  (`getDevice`: `useDeviceRecordLiveRefresh`; `getPipelineAssignment` and the
-  camera metrics: every ledger drop announces `PipelineCameraUnassigned`, plus
-  runner death and node events; instance provider lists: addon lifecycle,
-  runner death and `IntegrationInstancesChanged`);
+  (`getDevice`: `useDeviceRecordLiveRefresh`; `getPipelineAssignment`: every
+  ledger drop announces `PipelineCameraUnassigned`, `'unassigned'` for the
+  operator and `'released'` for an internal drop);
 - some change silent → keep the poll, and add the scoped events only to be
-  faster than it (`getDeviceAggregate`; bindings in
+  faster than it (`getDeviceAggregate`; `getCameraMetrics`, because a hung runner
+  announces nothing; the provider lists, because a capability registering
+  announces nothing; bindings in
   `packages/addon-admin-ui/src/hooks/use-device-live-refresh.ts`).
 
 Never subscribe unscoped to a fleet-wide tick to refresh one device's query:

@@ -146,9 +146,11 @@ export class PlacementLedger {
 
   /**
    * Drop an assignment. Always deletes the map entry; fires
-   * `PipelineCameraUnassigned` ONLY when an assignment existed to drop.
+   * `PipelineCameraUnassigned` ONLY when an assignment existed to drop. The
+   * event says why: `'unassigned'` is the operator's, `'released'` (the
+   * default) an internal drop, so the events panel can tell them apart.
    */
-  dropAssignment(deviceId: number): void {
+  dropAssignment(deviceId: number, reason: 'unassigned' | 'released' = 'released'): void {
     const assignment = this.assignments.get(deviceId)
     this.assignments.delete(deviceId)
     if (!assignment) return
@@ -156,7 +158,7 @@ export class PlacementLedger {
       deviceId: assignment.deviceId,
       agentNodeId: assignment.agentNodeId,
       pinned: assignment.pinned,
-      reason: 'unassigned',
+      reason,
     }
     this.deps.eventBus.emit(
       createEvent(

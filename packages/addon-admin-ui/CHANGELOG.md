@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device page refreshes its header on events for the device shown instead of every 5 seconds, and its live info no longer reloads once a second for every camera in the system
-- Device pages and instance panels refresh on events, no 3 to 10 second polls for assignment, metrics and provider lists
+- Device pages refresh the camera assignment by event instead of a 10 second poll; instance panels and camera metrics also refresh at once on events
 
 ## [0.1.14] - 2026-11-29
 

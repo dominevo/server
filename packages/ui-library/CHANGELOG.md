@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A query kept fresh by events can be scoped to one device, given a slow fallback refresh and paused, and fetches nothing while the tab is hidden
-- Provider lists follow addon and runner events instead of polling every 5 seconds
+- Instance and provider lists also refresh at once on addon, runner, node and instance events
 
 ## [0.1.4] - 2026-11-29
 

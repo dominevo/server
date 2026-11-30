@@ -9,7 +9,6 @@
  */
 
 import type {
-  AddonApi,
   CamStreamDescriptor,
   EventFilter,
   IEventBus,
@@ -33,7 +32,7 @@ function makeLogger(): IScopedLogger {
 }
 
 function stubRtsp(manager: StreamBrokerManager): void {
-  ;(manager as unknown as { rtspProvider: unknown }).rtspProvider = {
+  Reflect.set(manager, 'rtspProvider', {
     getEntry: vi.fn((brokerId: string) => ({
       brokerId,
       url: `rtsp://host/${brokerId}`,
@@ -54,15 +53,15 @@ function stubRtsp(manager: StreamBrokerManager): void {
     regenerateToken: vi.fn(),
     getRtspPort: vi.fn(() => 8554),
     persistTokens: vi.fn(),
-  }
-  ;(manager as unknown as { rtspServer: unknown }).rtspServer = {
+  })
+  Reflect.set(manager, 'rtspServer', {
     registerRestreamer: vi.fn(),
     unregisterRestreamer: vi.fn(),
     start: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     getPort: vi.fn(() => 8554),
     loadEnabled: vi.fn(),
-  }
+  })
 }
 
 function makeManager(): StreamBrokerManager {
@@ -83,8 +82,13 @@ function makeRecordingEventBus(): { bus: IEventBus; emitted: SystemEvent[] } {
   return { bus, emitted }
 }
 
-function makeApi(descriptors: readonly CamStreamDescriptor[]): AddonApi {
-  return {
+/**
+ * The two procedures the broker's catalog reconcile calls. The manager's `api`
+ * field is the whole tRPC client; a stub of two procedures is put in the field
+ * itself rather than typed as the client.
+ */
+function useApi(manager: StreamBrokerManager, descriptors: readonly CamStreamDescriptor[]): void {
+  Reflect.set(manager, 'api', {
     deviceManager: {
       listAll: {
         query: vi.fn(async () => [{ id: 7, type: 'camera', isCamera: true, disabled: false }]),
@@ -93,7 +97,7 @@ function makeApi(descriptors: readonly CamStreamDescriptor[]): AddonApi {
     streamCatalog: {
       getCatalog: { query: vi.fn(async () => descriptors) },
     },
-  } as unknown as AddonApi
+  })
 }
 
 const DEVICE_ID = 7
@@ -131,7 +135,7 @@ describe('device.streams-registered', () => {
   it('is emitted for the device when its catalog is published', async () => {
     const { bus, emitted } = makeRecordingEventBus()
     manager.setEventBus(bus)
-    manager.setApiAccess(makeApi([MAIN, SUB]))
+    useApi(manager, [MAIN, SUB])
 
     await manager.reconcileDeviceCatalog(DEVICE_ID)
 
@@ -143,7 +147,7 @@ describe('device.streams-registered', () => {
   it('is emitted again when a stream is retracted', async () => {
     const { bus, emitted } = makeRecordingEventBus()
     manager.setEventBus(bus)
-    manager.setApiAccess(makeApi([MAIN, SUB]))
+    useApi(manager, [MAIN, SUB])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
     const before = streamsRegisteredFor(emitted, DEVICE_ID).length
 
@@ -155,7 +159,7 @@ describe('device.streams-registered', () => {
   it('is not emitted for another device', async () => {
     const { bus, emitted } = makeRecordingEventBus()
     manager.setEventBus(bus)
-    manager.setApiAccess(makeApi([MAIN]))
+    useApi(manager, [MAIN])
 
     await manager.reconcileDeviceCatalog(DEVICE_ID)
 

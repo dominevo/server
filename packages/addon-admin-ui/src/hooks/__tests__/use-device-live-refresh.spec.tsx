@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The device page no longer polls `getDevice`, the camera's assignment or its
- * metrics: each binding refetches on the events that change it, for THIS device
+ * The device page no longer polls `getDevice` or the camera's assignment, and
+ * follows the camera's metrics by event on top of their poll: each binding refetches on the events that change it, for THIS device
  * only. The aggregate keeps its poll and is only made faster by events.
  * Asserted on real cached queries keyed the way tRPC keys them, so a binding
  * that names the wrong procedure, the wrong event or the wrong device fails.
@@ -234,9 +234,9 @@ describe('useCameraMetricsLiveRefresh', () => {
     expect(stale(METRICS_KEY)).toBe(false)
   })
 
-  it('a safety net covers a dropped event', () => {
+  it('adds no timer of its own: the caller kept its poll', () => {
     renderHook(() => useCameraMetricsLiveRefresh(DEVICE), { wrapper: h.wrapper })
     advance(LIVE_REFRESH_SAFETY_NET_MS)
-    expect(stale(METRICS_KEY)).toBe(true)
+    expect(stale(METRICS_KEY)).toBe(false)
   })
 })

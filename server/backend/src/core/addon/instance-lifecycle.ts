@@ -26,7 +26,13 @@ import type {
   IntegrationTestConnectionStatus,
   IScopedLogger,
 } from '@dominevo/types'
-import { bareAddonId, EventCategory, errMsg, SERVICE_INSTANCE_INFO_KEY } from '@dominevo/types'
+import {
+  bareAddonId,
+  createEvent,
+  EventCategory,
+  errMsg,
+  SERVICE_INSTANCE_INFO_KEY,
+} from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { planDeleteTimeStamps } from '../../boot/integration-id-backfill'
 import { bringsDevices, describedRoleOf } from '../../api/core/integration-role'
@@ -514,22 +520,22 @@ export function cachedDescription(
   return DESCRIPTIONS.get(provider) ?? null
 }
 
-/** `integration.enabled` / `integration.disabled`, only when the switch actually moved. */
 /** Tell the views that list an addon's instances that the list moved (telemetry). */
 function announceInstancesChanged(
   deps: Pick<InstanceLifecycleDeps, 'eventBus'>,
   addonId: string,
   instanceId: string,
 ): void {
-  deps.eventBus.emit({
-    id: `integration-instances-changed-${addonId}-${instanceId}-${Date.now()}`,
-    timestamp: new Date(),
-    source: { type: 'integration', id: instanceId },
-    category: EventCategory.IntegrationInstancesChanged,
-    data: { addonId, instanceId },
-  })
+  deps.eventBus.emit(
+    createEvent(
+      EventCategory.IntegrationInstancesChanged,
+      { type: 'integration', id: instanceId },
+      { addonId, instanceId },
+    ),
+  )
 }
 
+/** `integration.enabled` / `integration.disabled`, only when the switch actually moved. */
 async function emitSwitchEvent(
   deps: Pick<InstanceLifecycleDeps, 'eventBus' | 'logger'>,
   integration: Integration,

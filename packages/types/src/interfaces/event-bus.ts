@@ -570,6 +570,11 @@ export interface PipelineCameraAssignmentPayload {
   readonly agentNodeId: string
   /** True when the assignment was set manually (preferredAgent setting), false when chosen by the load balancer. */
   readonly pinned: boolean
+  /**
+   * Why the camera sits on this node. On `PipelineCameraUnassigned`: `'unassigned'`
+   * is an operator's unassign, `'released'` an internal drop (failover cleanup,
+   * a node going away, a session teardown).
+   */
   readonly reason:
     | 'manual'
     | 'capacity'
@@ -577,6 +582,7 @@ export interface PipelineCameraAssignmentPayload {
     | 'failover'
     | 'rebalance'
     | 'unassigned'
+    | 'released'
   readonly [key: string]: unknown
 }
 

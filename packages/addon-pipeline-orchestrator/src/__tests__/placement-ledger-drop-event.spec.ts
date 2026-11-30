@@ -45,6 +45,17 @@ describe('PlacementLedger.dropAssignment', () => {
     expect(ledger.getAssignment(5)).toBeNull()
   })
 
+  it('an internal drop says released, an operator unassign says unassigned', () => {
+    const { ledger, emitted } = makeLedger()
+    ledger.recordAssignment(5, 'agent-a', 'capacity', false)
+    ledger.dropAssignment(5)
+    ledger.recordAssignment(6, 'agent-a', 'capacity', false)
+    ledger.dropAssignment(6, 'unassigned')
+
+    const reasons = unassigned(emitted).map((e) => e.data['reason'])
+    expect(reasons).toEqual(['released', 'unassigned'])
+  })
+
   it('announces nothing when there was no assignment', () => {
     const { ledger, emitted } = makeLedger()
 

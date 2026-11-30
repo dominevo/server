@@ -18,7 +18,7 @@ import {
   INSTANCE_LIST_EVENTS,
   LIST_CAPABILITY_PROVIDERS_PATH,
 } from './capability-provider-events'
-import { LIVE_REFRESH_SAFETY_NET_MS, useEventInvalidation } from './use-event-invalidation'
+import { useEventInvalidation } from './use-event-invalidation'
 
 const POLL_INTERVAL_MS = 5_000
 
@@ -113,17 +113,16 @@ export function useInstancesOfCap(
   const enabled = opts.enabled ?? true
   const capProviders = useAddonsListCapabilityProviders(
     { capName: filter.functionCap },
-    { enabled },
+    { refetchInterval: POLL_INTERVAL_MS, enabled },
   )
   const holders = useAddonsListCapabilityProviders(
     { capName: 'integration-instances' },
-    { enabled },
+    { refetchInterval: POLL_INTERVAL_MS, enabled },
   )
-  // Who provides a capability changes only when an addon comes, goes, dies or
-  // is rebound, and each of those is announced: followed by event, not polled.
+  // Who provides a capability: the poll stays (a capability registering with
+  // the hub announces nothing), the events only make it faster.
   useEventInvalidation(LIST_CAPABILITY_PROVIDERS_PATH, CAPABILITY_PROVIDER_EVENTS, {
     initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
     enabled,
   })
   // The holders' own lists keep their poll (an instance's `status` follows the

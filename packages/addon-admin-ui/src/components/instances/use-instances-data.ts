@@ -9,7 +9,6 @@ import {
   CAPABILITY_PROVIDER_EVENTS,
   INSTANCE_LIST_EVENTS,
   LIST_CAPABILITY_PROVIDERS_PATH,
-  LIVE_REFRESH_SAFETY_NET_MS,
   useAddonsList,
   useAddonsListCapabilityProviders,
   useEventInvalidation,
@@ -48,19 +47,23 @@ export interface InstancesData {
 
 export function useInstancesData(functionCap: string): InstancesData {
   const system = useSystem()
-  const functionQuery = useAddonsListCapabilityProviders({ capName: functionCap })
-  const holdersQuery = useAddonsListCapabilityProviders({ capName: HOLDER_CAP })
-  const addonsQuery = useAddonsList()
-  // Who provides the capability, and the addon list behind the names (running
-  // or not), change only when an addon comes, goes, dies or is rebound, and
-  // each of those is announced: followed by event, not polled.
+  const functionQuery = useAddonsListCapabilityProviders(
+    { capName: functionCap },
+    { refetchInterval: POLL_INTERVAL_MS },
+  )
+  const holdersQuery = useAddonsListCapabilityProviders(
+    { capName: HOLDER_CAP },
+    { refetchInterval: POLL_INTERVAL_MS },
+  )
+  const addonsQuery = useAddonsList(undefined, { refetchInterval: POLL_INTERVAL_MS })
+  // Who provides the capability, and the addon list behind the names: the poll
+  // stays (a capability registering with the hub announces nothing on the bus),
+  // the events only make it faster.
   useEventInvalidation(LIST_CAPABILITY_PROVIDERS_PATH, CAPABILITY_PROVIDER_EVENTS, {
     initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
   })
   useEventInvalidation(ADDONS_LIST_PATH, CAPABILITY_PROVIDER_EVENTS, {
     initial: false,
-    safetyNetMs: LIVE_REFRESH_SAFETY_NET_MS,
   })
   // The per-holder instance lists below keep their poll (an instance's
   // `status` follows the addon's probes, which announce nothing); an announced

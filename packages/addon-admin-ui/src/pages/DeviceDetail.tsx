@@ -764,12 +764,14 @@ export function DeviceDetailPage() {
     },
     {
       enabled: isValidDeviceId && isCamera,
+      // Kept: a runner that hangs (not crashes) announces nothing, so silence
+      // is not proof of "no change". The events below only make it faster.
+      refetchInterval: 3_000,
       retry: false,
     },
   )
-  // The runner's snapshot (on change and on a heartbeat), the camera leaving
-  // its runner, the runner or its node dying: no poll, no request for a
-  // camera nobody analyses.
+  // The runner's snapshot, the camera leaving its runner, the runner or its
+  // node dying: shown at once instead of at the next tick.
   useCameraMetricsLiveRefresh(deviceId, { enabled: isValidDeviceId && isCamera })
 
   // Live audio level for the header strip. Polled: the audio analyser emits
