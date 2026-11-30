@@ -1612,7 +1612,7 @@
 
 ### `accessories` → `accessories.*`
 
-- **Source:** `packages/types/src/capabilities/accessories.cap.ts:39`
+- **Source:** `packages/types/src/capabilities/accessories.cap.ts:37`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, switch, light, sensor, climate, cover, lock, fan, media-player, alarm-panel, generic, vehicle`
 - **Archetypes:** status(command-driven)
 - **Provider interface:** `IAccessoriesProvider`
@@ -1788,7 +1788,7 @@
 
 ### `air-quality-sensor` → `airQualitySensor.*`
 
-- **Source:** `packages/types/src/capabilities/air-quality-sensor.cap.ts:33`
+- **Source:** `packages/types/src/capabilities/air-quality-sensor.cap.ts:31`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IAirQualitySensorProvider`
@@ -1800,7 +1800,7 @@
 
 ### `alarm-panel` → `alarmPanel.*`
 
-- **Source:** `packages/types/src/capabilities/alarm-panel.cap.ts:69`
+- **Source:** `packages/types/src/capabilities/alarm-panel.cap.ts:67`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `alarm-panel`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IAlarmPanelProvider`
@@ -1832,7 +1832,7 @@
 
 ### `ambient-light-sensor` → `ambientLightSensor.*`
 
-- **Source:** `packages/types/src/capabilities/ambient-light-sensor.cap.ts:24`
+- **Source:** `packages/types/src/capabilities/ambient-light-sensor.cap.ts:22`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IAmbientLightSensorProvider`
@@ -1867,7 +1867,7 @@
 
 ### `audio-analysis` → `audioAnalysis.*`
 
-- **Source:** `packages/types/src/capabilities/audio-analysis.cap.ts:28`
+- **Source:** `packages/types/src/capabilities/audio-analysis.cap.ts:26`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IAudioAnalysisProvider`
@@ -1920,7 +1920,7 @@
 
 ### `audio-metrics` → `audioMetrics.*`
 
-- **Source:** `packages/types/src/capabilities/audio-metrics.cap.ts:110`
+- **Source:** `packages/types/src/capabilities/audio-metrics.cap.ts:108`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IAudioMetricsProvider`
@@ -1947,7 +1947,7 @@
 
 ### `automation-control` → `automationControl.*`
 
-- **Source:** `packages/types/src/capabilities/automation-control.cap.ts:35`
+- **Source:** `packages/types/src/capabilities/automation-control.cap.ts:33`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `automation`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IAutomationControlProvider`
@@ -1992,7 +1992,7 @@
 
 ### `battery` → `battery.*`
 
-- **Source:** `packages/types/src/capabilities/battery.cap.ts:204`
+- **Source:** `packages/types/src/capabilities/battery.cap.ts:203`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, button, switch, pet-feeder, container, climate, event-emitter`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IBatteryProvider`
@@ -2005,7 +2005,7 @@
 
 ### `binary` → `binary.*`
 
-- **Source:** `packages/types/src/capabilities/binary.cap.ts:25`
+- **Source:** `packages/types/src/capabilities/binary.cap.ts:23`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IBinaryProvider`
@@ -2030,7 +2030,7 @@
 
 ### `brightness` → `brightness.*`
 
-- **Source:** `packages/types/src/capabilities/brightness.cap.ts:28`
+- **Source:** `packages/types/src/capabilities/brightness.cap.ts:26`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `light`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IBrightnessProvider`
@@ -2060,7 +2060,7 @@
 
 ### `button` → `button.*`
 
-- **Source:** `packages/types/src/capabilities/button.cap.ts:16`
+- **Source:** `packages/types/src/capabilities/button.cap.ts:14`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `button`
 - **Archetypes:** —
 - **Provider interface:** `IButtonProvider`
@@ -2097,7 +2097,7 @@
 
 ### `camera-credentials` → `cameraCredentials.*`
 
-- **Source:** `packages/types/src/capabilities/camera-credentials.cap.ts:77`
+- **Source:** `packages/types/src/capabilities/camera-credentials.cap.ts:75`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(command-driven)
 - **Provider interface:** `ICameraCredentialsProvider`
@@ -2109,7 +2109,7 @@
 
 ### `camera-grid-layout` → `cameraGridLayout.*`
 
-- **Source:** `packages/types/src/capabilities/camera-grid-layout.cap.ts:152`
+- **Source:** `packages/types/src/capabilities/camera-grid-layout.cap.ts:150`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `ICameraGridLayoutProvider`
@@ -2124,7 +2124,7 @@
 
 ### `camera-pipeline-config` → `cameraPipelineConfig.*`
 
-- **Source:** `packages/types/src/capabilities/camera-pipeline-config.cap.ts:34`
+- **Source:** `packages/types/src/capabilities/camera-pipeline-config.cap.ts:32`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `ICameraPipelineConfigProvider`
@@ -2137,7 +2137,7 @@
 
 ### `camera-streams` → `cameraStreams.*`
 
-- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:211`
+- **Source:** `packages/types/src/capabilities/camera-streams.cap.ts:209`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** runtimeState · wrapper(defaultActive)
 - **Provider interface:** `ICameraStreamsProvider`
@@ -2154,7 +2154,7 @@
 
 ### `carbon-monoxide` → `carbonMonoxide.*`
 
-- **Source:** `packages/types/src/capabilities/carbon-monoxide.cap.ts:18`
+- **Source:** `packages/types/src/capabilities/carbon-monoxide.cap.ts:16`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ICarbonMonoxideProvider`
@@ -2166,7 +2166,7 @@
 
 ### `climate-control` → `climateControl.*`
 
-- **Source:** `packages/types/src/capabilities/climate-control.cap.ts:162`
+- **Source:** `packages/types/src/capabilities/climate-control.cap.ts:160`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IClimateControlProvider`
@@ -2199,7 +2199,7 @@
 
 ### `color` → `color.*`
 
-- **Source:** `packages/types/src/capabilities/color.cap.ts:80`
+- **Source:** `packages/types/src/capabilities/color.cap.ts:78`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `light`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IColorProvider`
@@ -2225,7 +2225,7 @@
 
 ### `connectivity` → `connectivity.*`
 
-- **Source:** `packages/types/src/capabilities/connectivity.cap.ts:23`
+- **Source:** `packages/types/src/capabilities/connectivity.cap.ts:21`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IConnectivityProvider`
@@ -2237,7 +2237,7 @@
 
 ### `consumables` → `consumables.*`
 
-- **Source:** `packages/types/src/capabilities/consumables.cap.ts:250`
+- **Source:** `packages/types/src/capabilities/consumables.cap.ts:248`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, container, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, energy-system, workload`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IConsumablesProvider`
@@ -2250,7 +2250,7 @@
 
 ### `contact` → `contact.*`
 
-- **Source:** `packages/types/src/capabilities/contact.cap.ts:27`
+- **Source:** `packages/types/src/capabilities/contact.cap.ts:25`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IContactProvider`
@@ -2262,7 +2262,7 @@
 
 ### `control` → `control.*`
 
-- **Source:** `packages/types/src/capabilities/control.cap.ts:104`
+- **Source:** `packages/types/src/capabilities/control.cap.ts:102`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `control`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IControlProvider`
@@ -2315,7 +2315,7 @@
 
 ### `cover` → `cover.*`
 
-- **Source:** `packages/types/src/capabilities/cover.cap.ts:52`
+- **Source:** `packages/types/src/capabilities/cover.cap.ts:50`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `cover`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ICoverProvider`
@@ -2384,7 +2384,7 @@
 
 ### `day-night` → `dayNight.*`
 
-- **Source:** `packages/types/src/capabilities/day-night.cap.ts:84`
+- **Source:** `packages/types/src/capabilities/day-night.cap.ts:82`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IDayNightProvider`
@@ -2423,7 +2423,7 @@
 
 ### `detection-pipeline` → `detectionPipeline.*`
 
-- **Source:** `packages/types/src/capabilities/detection-pipeline.cap.ts:27`
+- **Source:** `packages/types/src/capabilities/detection-pipeline.cap.ts:25`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IDetectionPipelineProvider`
@@ -2436,7 +2436,7 @@
 
 ### `device-admin-link` → `deviceAdminLink.*`
 
-- **Source:** `packages/types/src/capabilities/device-admin-link.cap.ts:108`
+- **Source:** `packages/types/src/capabilities/device-admin-link.cap.ts:106`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceAdminLinkProvider`
@@ -2507,7 +2507,7 @@
 
 ### `device-extension` → `deviceExtension.*`
 
-- **Source:** `packages/types/src/capabilities/device-extension.cap.ts:204`
+- **Source:** `packages/types/src/capabilities/device-extension.cap.ts:202`
 - **Meta:** scope: `device` · mode: `collection` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** deviceConfig(widget) · wrapper(defaultActive)
 - **Provider interface:** `IDeviceExtensionProvider`
@@ -2673,7 +2673,7 @@
 
 ### `device-mesh` → `deviceMesh.*`
 
-- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:362`
+- **Source:** `packages/types/src/capabilities/device-mesh.cap.ts:360`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** deviceConfig(widget)
 - **Provider interface:** `IDeviceMeshProvider`
@@ -2692,7 +2692,7 @@
 
 ### `device-ops` → `deviceOps.*`
 
-- **Source:** `packages/types/src/capabilities/device-ops.cap.ts:49`
+- **Source:** `packages/types/src/capabilities/device-ops.cap.ts:47`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceOpsProvider`
@@ -2747,7 +2747,7 @@
 
 ### `device-runs` → `deviceRuns.*`
 
-- **Source:** `packages/types/src/capabilities/device-runs.cap.ts:105`
+- **Source:** `packages/types/src/capabilities/device-runs.cap.ts:103`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `washer, dryer, dishwasher`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IDeviceRunsProvider`
@@ -2780,7 +2780,7 @@
 
 ### `device-state-refresh` → `deviceStateRefresh.*`
 
-- **Source:** `packages/types/src/capabilities/device-state-refresh.cap.ts:35`
+- **Source:** `packages/types/src/capabilities/device-state-refresh.cap.ts:34`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceStateRefreshProvider`
@@ -2792,7 +2792,7 @@
 
 ### `device-status` → `deviceStatus.*`
 
-- **Source:** `packages/types/src/capabilities/device-status.cap.ts:44`
+- **Source:** `packages/types/src/capabilities/device-status.cap.ts:43`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IDeviceStatusProvider`
@@ -2805,7 +2805,7 @@
 
 ### `device-transitions` → `deviceTransitions.*`
 
-- **Source:** `packages/types/src/capabilities/device-transitions.cap.ts:64`
+- **Source:** `packages/types/src/capabilities/device-transitions.cap.ts:62`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, energy-system, workload`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IDeviceTransitionsProvider`
@@ -2820,7 +2820,7 @@
 
 ### `dishwasher` → `dishwasher.*`
 
-- **Source:** `packages/types/src/capabilities/dishwasher.cap.ts:191`
+- **Source:** `packages/types/src/capabilities/dishwasher.cap.ts:189`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `dishwasher`
 - **Archetypes:** status(poll) · runtimeState
 - **Provider interface:** `IDishwasherProvider`
@@ -2859,7 +2859,7 @@
 
 ### `do-not-disturb` → `doNotDisturb.*`
 
-- **Source:** `packages/types/src/capabilities/do-not-disturb.cap.ts:23`
+- **Source:** `packages/types/src/capabilities/do-not-disturb.cap.ts:21`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `media-player`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IDoNotDisturbProvider`
@@ -2872,7 +2872,7 @@
 
 ### `doorbell` → `doorbell.*`
 
-- **Source:** `packages/types/src/capabilities/doorbell.cap.ts:74`
+- **Source:** `packages/types/src/capabilities/doorbell.cap.ts:73`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `button, camera`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IDoorbellProvider`
@@ -2899,7 +2899,7 @@
 
 ### `energy-system` → `energySystem.*`
 
-- **Source:** `packages/types/src/capabilities/energy-system.cap.ts:136`
+- **Source:** `packages/types/src/capabilities/energy-system.cap.ts:135`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `energy-system`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IEnergySystemProvider`
@@ -2911,7 +2911,7 @@
 
 ### `enum-sensor` → `enumSensor.*`
 
-- **Source:** `packages/types/src/capabilities/enum-sensor.cap.ts:34`
+- **Source:** `packages/types/src/capabilities/enum-sensor.cap.ts:32`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IEnumSensorProvider`
@@ -2923,7 +2923,7 @@
 
 ### `error` → `error.*`
 
-- **Source:** `packages/types/src/capabilities/error.cap.ts:96`
+- **Source:** `packages/types/src/capabilities/error.cap.ts:94`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IErrorProvider`
@@ -2937,7 +2937,7 @@
 
 ### `event-emitter` → `eventEmitter.*`
 
-- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:46`
+- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:45`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `event-emitter`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IEventEmitterProvider`
@@ -2988,7 +2988,7 @@
 
 ### `fan-control` → `fanControl.*`
 
-- **Source:** `packages/types/src/capabilities/fan-control.cap.ts:282`
+- **Source:** `packages/types/src/capabilities/fan-control.cap.ts:280`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `fan`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IFanControlProvider`
@@ -3019,7 +3019,7 @@
 
 ### `feature-probe` → `featureProbe.*`
 
-- **Source:** `packages/types/src/capabilities/feature-probe.cap.ts:66`
+- **Source:** `packages/types/src/capabilities/feature-probe.cap.ts:64`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IFeatureProbeProvider`
@@ -3045,7 +3045,7 @@
 
 ### `flood` → `flood.*`
 
-- **Source:** `packages/types/src/capabilities/flood.cap.ts:23`
+- **Source:** `packages/types/src/capabilities/flood.cap.ts:21`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IFloodProvider`
@@ -3057,7 +3057,7 @@
 
 ### `gas` → `gas.*`
 
-- **Source:** `packages/types/src/capabilities/gas.cap.ts:19`
+- **Source:** `packages/types/src/capabilities/gas.cap.ts:17`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IGasProvider`
@@ -3069,7 +3069,7 @@
 
 ### `group-active` → `groupActive.*`
 
-- **Source:** `packages/types/src/capabilities/group-active.cap.ts:25`
+- **Source:** `packages/types/src/capabilities/group-active.cap.ts:23`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `cover, valve, lock, media-player, climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IGroupActiveProvider`
@@ -3081,7 +3081,7 @@
 
 ### `group-commands` → `groupCommands.*`
 
-- **Source:** `packages/types/src/capabilities/group-commands.cap.ts:38`
+- **Source:** `packages/types/src/capabilities/group-commands.cap.ts:36`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `switch, light, fan, cover, valve, lock, media-player, climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IGroupCommandsProvider`
@@ -3093,7 +3093,7 @@
 
 ### `group-status` → `groupStatus.*`
 
-- **Source:** `packages/types/src/capabilities/group-status.cap.ts:39`
+- **Source:** `packages/types/src/capabilities/group-status.cap.ts:37`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor, switch, light, fan, cover, valve, lock, media-player, climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IGroupStatusProvider`
@@ -3105,7 +3105,7 @@
 
 ### `heat-pump-control` → `heatPumpControl.*`
 
-- **Source:** `packages/types/src/capabilities/heat-pump-control.cap.ts:56`
+- **Source:** `packages/types/src/capabilities/heat-pump-control.cap.ts:54`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `heat-pump`
 - **Archetypes:** —
 - **Provider interface:** `IHeatPumpControlProvider`
@@ -3132,7 +3132,7 @@
 
 ### `heat-pump-status` → `heatPumpStatus.*`
 
-- **Source:** `packages/types/src/capabilities/heat-pump-status.cap.ts:329`
+- **Source:** `packages/types/src/capabilities/heat-pump-status.cap.ts:327`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `heat-pump`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IHeatPumpStatusProvider`
@@ -3144,7 +3144,7 @@
 
 ### `heating-valve` → `heatingValve.*`
 
-- **Source:** `packages/types/src/capabilities/heating-valve.cap.ts:16`
+- **Source:** `packages/types/src/capabilities/heating-valve.cap.ts:14`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IHeatingValveProvider`
@@ -3169,7 +3169,7 @@
 
 ### `humidifier` → `humidifier.*`
 
-- **Source:** `packages/types/src/capabilities/humidifier.cap.ts:48`
+- **Source:** `packages/types/src/capabilities/humidifier.cap.ts:46`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `humidifier`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IHumidifierProvider`
@@ -3184,7 +3184,7 @@
 
 ### `humidity-sensor` → `humiditySensor.*`
 
-- **Source:** `packages/types/src/capabilities/humidity-sensor.cap.ts:29`
+- **Source:** `packages/types/src/capabilities/humidity-sensor.cap.ts:27`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor, climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IHumiditySensorProvider`
@@ -3196,7 +3196,7 @@
 
 ### `image` → `image.*`
 
-- **Source:** `packages/types/src/capabilities/image.cap.ts:31`
+- **Source:** `packages/types/src/capabilities/image.cap.ts:29`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `image`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IImageProvider`
@@ -3208,7 +3208,7 @@
 
 ### `image-settings` → `imageSettings.*`
 
-- **Source:** `packages/types/src/capabilities/image-settings.cap.ts:140`
+- **Source:** `packages/types/src/capabilities/image-settings.cap.ts:138`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IImageSettingsProvider`
@@ -3259,7 +3259,7 @@
 
 ### `intercom` → `intercom.*`
 
-- **Source:** `packages/types/src/capabilities/intercom.cap.ts:65`
+- **Source:** `packages/types/src/capabilities/intercom.cap.ts:63`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IIntercomProvider`
@@ -3278,7 +3278,7 @@
 
 ### `ir-transmitter` → `irTransmitter.*`
 
-- **Source:** `packages/types/src/capabilities/ir-transmitter.cap.ts:141`
+- **Source:** `packages/types/src/capabilities/ir-transmitter.cap.ts:139`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `generic`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IIrTransmitterProvider`
@@ -3363,7 +3363,7 @@
 
 ### `lawn-mower-control` → `lawnMowerControl.*`
 
-- **Source:** `packages/types/src/capabilities/lawn-mower-control.cap.ts:49`
+- **Source:** `packages/types/src/capabilities/lawn-mower-control.cap.ts:47`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `lawn-mower`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ILawnMowerControlProvider`
@@ -3471,7 +3471,7 @@
 
 ### `location` → `location.*`
 
-- **Source:** `packages/types/src/capabilities/location.cap.ts:119`
+- **Source:** `packages/types/src/capabilities/location.cap.ts:118`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, container, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, energy-system, workload`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ILocationProvider`
@@ -3483,7 +3483,7 @@
 
 ### `lock-control` → `lockControl.*`
 
-- **Source:** `packages/types/src/capabilities/lock-control.cap.ts:92`
+- **Source:** `packages/types/src/capabilities/lock-control.cap.ts:90`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `lock`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ILockControlProvider`
@@ -3535,7 +3535,7 @@
 
 ### `low-power-sleep` → `lowPowerSleep.*`
 
-- **Source:** `packages/types/src/capabilities/low-power-sleep.cap.ts:41`
+- **Source:** `packages/types/src/capabilities/low-power-sleep.cap.ts:40`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ILowPowerSleepProvider`
@@ -3548,7 +3548,7 @@
 
 ### `media-player` → `mediaPlayer.*`
 
-- **Source:** `packages/types/src/capabilities/media-player.cap.ts:150`
+- **Source:** `packages/types/src/capabilities/media-player.cap.ts:148`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `media-player`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IMediaPlayerProvider`
@@ -3594,7 +3594,7 @@
 
 ### `meter` → `meter.*`
 
-- **Source:** `packages/types/src/capabilities/meter.cap.ts:22`
+- **Source:** `packages/types/src/capabilities/meter.cap.ts:20`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IMeterProvider`
@@ -3672,7 +3672,7 @@
 
 ### `motion` → `motion.*`
 
-- **Source:** `packages/types/src/capabilities/motion.cap.ts:146`
+- **Source:** `packages/types/src/capabilities/motion.cap.ts:144`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IMotionProvider`
@@ -3686,7 +3686,7 @@
 
 ### `motion-detection` → `motionDetection.*`
 
-- **Source:** `packages/types/src/capabilities/motion-detection.cap.ts:26`
+- **Source:** `packages/types/src/capabilities/motion-detection.cap.ts:24`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IMotionDetectionProvider`
@@ -3703,7 +3703,7 @@
 
 ### `motion-trigger` → `motionTrigger.*`
 
-- **Source:** `packages/types/src/capabilities/motion-trigger.cap.ts:50`
+- **Source:** `packages/types/src/capabilities/motion-trigger.cap.ts:48`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `light, siren, switch`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `IMotionTriggerProvider`
@@ -3717,7 +3717,7 @@
 
 ### `motion-zones` → `motionZones.*`
 
-- **Source:** `packages/types/src/capabilities/motion-zones.cap.ts:57`
+- **Source:** `packages/types/src/capabilities/motion-zones.cap.ts:55`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(widget)
 - **Provider interface:** `IMotionZonesProvider`
@@ -3748,7 +3748,7 @@
 
 ### `native-object-detection` → `nativeObjectDetection.*`
 
-- **Source:** `packages/types/src/capabilities/native-object-detection.cap.ts:114`
+- **Source:** `packages/types/src/capabilities/native-object-detection.cap.ts:113`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `INativeObjectDetectionProvider`
@@ -3764,7 +3764,7 @@
 
 ### `navigation` → `navigation.*`
 
-- **Source:** `packages/types/src/capabilities/navigation.cap.ts:359`
+- **Source:** `packages/types/src/capabilities/navigation.cap.ts:357`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(push) · runtimeState · deviceConfig(widget)
 - **Provider interface:** `INavigationProvider`
@@ -3802,7 +3802,7 @@
 
 ### `network-link` → `networkLink.*`
 
-- **Source:** `packages/types/src/capabilities/network-link.cap.ts:92`
+- **Source:** `packages/types/src/capabilities/network-link.cap.ts:90`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, button, switch, light, lock, siren`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `INetworkLinkProvider`
@@ -3935,7 +3935,7 @@
 
 ### `notifier` → `notifier.*`
 
-- **Source:** `packages/types/src/capabilities/notifier.cap.ts:109`
+- **Source:** `packages/types/src/capabilities/notifier.cap.ts:107`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `notifier`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `INotifierProvider`
@@ -3950,7 +3950,7 @@
 
 ### `numeric-sensor` → `numericSensor.*`
 
-- **Source:** `packages/types/src/capabilities/numeric-sensor.cap.ts:31`
+- **Source:** `packages/types/src/capabilities/numeric-sensor.cap.ts:29`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `INumericSensorProvider`
@@ -3973,7 +3973,7 @@
 
 ### `osd` → `osd.*`
 
-- **Source:** `packages/types/src/capabilities/osd.cap.ts:68`
+- **Source:** `packages/types/src/capabilities/osd.cap.ts:66`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(command-driven) · settings(1 binding(s))
 - **Provider interface:** `IOsdProvider`
@@ -4008,7 +4008,7 @@
 
 ### `pet-feeder` → `petFeeder.*`
 
-- **Source:** `packages/types/src/capabilities/pet-feeder.cap.ts:139`
+- **Source:** `packages/types/src/capabilities/pet-feeder.cap.ts:138`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `pet-feeder`
 - **Archetypes:** status(poll) · runtimeState
 - **Provider interface:** `IPetFeederProvider`
@@ -4030,7 +4030,7 @@
 
 ### `pet-fountain` → `petFountain.*`
 
-- **Source:** `packages/types/src/capabilities/pet-fountain.cap.ts:78`
+- **Source:** `packages/types/src/capabilities/pet-fountain.cap.ts:76`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `pet-fountain`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IPetFountainProvider`
@@ -4043,7 +4043,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2762`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2761`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -4337,7 +4337,7 @@
 
 ### `power-meter` → `powerMeter.*`
 
-- **Source:** `packages/types/src/capabilities/power-meter.cap.ts:152`
+- **Source:** `packages/types/src/capabilities/power-meter.cap.ts:151`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor, switch, light, fan, climate, humidifier, water-heater, media-player, washer, dryer, dishwasher, vacuum, lawn-mower, pet-feeder, workload`
 - **Archetypes:** status(push) · runtimeState · deviceConfig(widget)
 - **Provider interface:** `IPowerMeterProvider`
@@ -4349,7 +4349,7 @@
 
 ### `power-source` → `powerSource.*`
 
-- **Source:** `packages/types/src/capabilities/power-source.cap.ts:183`
+- **Source:** `packages/types/src/capabilities/power-source.cap.ts:181`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `gateway, camera, sensor, media-player, vacuum, generic, washer, dryer, dishwasher, pet-fountain, fan, humidifier, climate, water-heater, light, switch`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IPowerSourceProvider`
@@ -4364,7 +4364,7 @@
 
 ### `presence` → `presence.*`
 
-- **Source:** `packages/types/src/capabilities/presence.cap.ts:48`
+- **Source:** `packages/types/src/capabilities/presence.cap.ts:46`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `presence`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IPresenceProvider`
@@ -4376,7 +4376,7 @@
 
 ### `pressure-sensor` → `pressureSensor.*`
 
-- **Source:** `packages/types/src/capabilities/pressure-sensor.cap.ts:27`
+- **Source:** `packages/types/src/capabilities/pressure-sensor.cap.ts:25`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IPressureSensorProvider`
@@ -4388,7 +4388,7 @@
 
 ### `privacy-mask` → `privacyMask.*`
 
-- **Source:** `packages/types/src/capabilities/privacy-mask.cap.ts:131`
+- **Source:** `packages/types/src/capabilities/privacy-mask.cap.ts:129`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(widget)
 - **Provider interface:** `IPrivacyMaskProvider`
@@ -4403,7 +4403,7 @@
 
 ### `ptz` → `ptz.*`
 
-- **Source:** `packages/types/src/capabilities/ptz.cap.ts:196`
+- **Source:** `packages/types/src/capabilities/ptz.cap.ts:194`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(command-driven) · deviceConfig(widget)
 - **Provider interface:** `IPtzProvider`
@@ -4430,7 +4430,7 @@
 
 ### `ptz-autotrack` → `ptzAutotrack.*`
 
-- **Source:** `packages/types/src/capabilities/ptz-autotrack.cap.ts:110`
+- **Source:** `packages/types/src/capabilities/ptz-autotrack.cap.ts:108`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(command-driven) · runtimeState · deviceConfig(widget) · wrapper
 - **Provider interface:** `IPtzAutotrackProvider`
@@ -4446,7 +4446,7 @@
 
 ### `pump-cycle` → `pumpCycle.*`
 
-- **Source:** `packages/types/src/capabilities/pump-cycle.cap.ts:37`
+- **Source:** `packages/types/src/capabilities/pump-cycle.cap.ts:35`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `pet-fountain`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IPumpCycleProvider`
@@ -4461,7 +4461,7 @@
 
 ### `reboot` → `reboot.*`
 
-- **Source:** `packages/types/src/capabilities/reboot.cap.ts:20`
+- **Source:** `packages/types/src/capabilities/reboot.cap.ts:18`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, switch, gateway`
 - **Archetypes:** —
 - **Provider interface:** `IRebootProvider`
@@ -4486,7 +4486,7 @@
 
 ### `recording` → `recording.*`
 
-- **Source:** `packages/types/src/capabilities/recording.cap.ts:277`
+- **Source:** `packages/types/src/capabilities/recording.cap.ts:275`
 - **Meta:** scope: `device` · mode: `collection` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IRecordingProvider`
@@ -4562,7 +4562,7 @@
 
 ### `recording-onboard` → `recordingOnboard.*`
 
-- **Source:** `packages/types/src/capabilities/recording-onboard.cap.ts:359`
+- **Source:** `packages/types/src/capabilities/recording-onboard.cap.ts:357`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IRecordingOnboardProvider`
@@ -4576,7 +4576,7 @@
 
 ### `recording-signal` → `recordingSignal.*`
 
-- **Source:** `packages/types/src/capabilities/recording-signal.cap.ts:53`
+- **Source:** `packages/types/src/capabilities/recording-signal.cap.ts:51`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IRecordingSignalProvider`
@@ -4642,7 +4642,7 @@
 
 ### `resync` → `resync.*`
 
-- **Source:** `packages/types/src/capabilities/resync.cap.ts:24`
+- **Source:** `packages/types/src/capabilities/resync.cap.ts:23`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `container, workload, weather-station`
 - **Archetypes:** —
 - **Provider interface:** `IResyncProvider`
@@ -4664,7 +4664,7 @@
 
 ### `running-state` → `runningState.*`
 
-- **Source:** `packages/types/src/capabilities/running-state.cap.ts:114`
+- **Source:** `packages/types/src/capabilities/running-state.cap.ts:113`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, container, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, energy-system, workload`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IRunningStateProvider`
@@ -4677,7 +4677,7 @@
 
 ### `scene-monitor` → `sceneMonitor.*`
 
-- **Source:** `packages/types/src/capabilities/scene-monitor.cap.ts:301`
+- **Source:** `packages/types/src/capabilities/scene-monitor.cap.ts:300`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** status(push) · runtimeState · wrapper(defaultActive)
 - **Provider interface:** `ISceneMonitorProvider`
@@ -4718,7 +4718,7 @@
 
 ### `script-runner` → `scriptRunner.*`
 
-- **Source:** `packages/types/src/capabilities/script-runner.cap.ts:34`
+- **Source:** `packages/types/src/capabilities/script-runner.cap.ts:33`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `script`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IScriptRunnerProvider`
@@ -4777,7 +4777,7 @@
 
 ### `siren` → `siren.*`
 
-- **Source:** `packages/types/src/capabilities/siren.cap.ts:113`
+- **Source:** `packages/types/src/capabilities/siren.cap.ts:111`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `siren`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `ISirenProvider`
@@ -4794,7 +4794,7 @@
 
 ### `smoke` → `smoke.*`
 
-- **Source:** `packages/types/src/capabilities/smoke.cap.ts:23`
+- **Source:** `packages/types/src/capabilities/smoke.cap.ts:21`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ISmokeProvider`
@@ -4818,7 +4818,7 @@
 
 ### `snapshot` → `snapshot.*`
 
-- **Source:** `packages/types/src/capabilities/snapshot.cap.ts:60`
+- **Source:** `packages/types/src/capabilities/snapshot.cap.ts:58`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · exposesDeviceSettings · wrapper(defaultActive)
 
@@ -5012,7 +5012,7 @@
 
 ### `stream-catalog` → `streamCatalog.*`
 
-- **Source:** `packages/types/src/capabilities/stream-catalog.cap.ts:104`
+- **Source:** `packages/types/src/capabilities/stream-catalog.cap.ts:102`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IStreamCatalogProvider`
@@ -5024,7 +5024,7 @@
 
 ### `stream-params` → `streamParams.*`
 
-- **Source:** `packages/types/src/capabilities/stream-params.cap.ts:94`
+- **Source:** `packages/types/src/capabilities/stream-params.cap.ts:92`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IStreamParamsProvider`
@@ -5039,7 +5039,7 @@
 
 ### `stream-signals` → `streamSignals.*`
 
-- **Source:** `packages/types/src/capabilities/stream-signals.cap.ts:62`
+- **Source:** `packages/types/src/capabilities/stream-signals.cap.ts:60`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, light, siren, switch, sensor, climate, button, event-emitter, update, generic, notifier, script, automation, lock, cover, valve, humidifier, water-heater, fan, media-player, alarm-panel, control, presence, weather, weather-station, vacuum, lawn-mower, container, image, pet-feeder, pet-fountain, dishwasher, washer, dryer, gateway, heat-pump, vehicle, energy-system, workload`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IStreamSignalsProvider`
@@ -5051,7 +5051,7 @@
 
 ### `switch` → `switch.*`
 
-- **Source:** `packages/types/src/capabilities/switch.cap.ts:57`
+- **Source:** `packages/types/src/capabilities/switch.cap.ts:56`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `switch, siren, light, fan`
 - **Archetypes:** status(command-driven) · runtimeState · settings(1 binding(s))
 - **Provider interface:** `ISwitchProvider`
@@ -5112,7 +5112,7 @@
 
 ### `tamper` → `tamper.*`
 
-- **Source:** `packages/types/src/capabilities/tamper.cap.ts:20`
+- **Source:** `packages/types/src/capabilities/tamper.cap.ts:18`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ITamperProvider`
@@ -5124,7 +5124,7 @@
 
 ### `temperature-sensor` → `temperatureSensor.*`
 
-- **Source:** `packages/types/src/capabilities/temperature-sensor.cap.ts:31`
+- **Source:** `packages/types/src/capabilities/temperature-sensor.cap.ts:29`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor, climate`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `ITemperatureSensorProvider`
@@ -5169,7 +5169,7 @@
 
 ### `timed-run` → `timedRun.*`
 
-- **Source:** `packages/types/src/capabilities/timed-run.cap.ts:170`
+- **Source:** `packages/types/src/capabilities/timed-run.cap.ts:169`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `pet-fountain`
 - **Archetypes:** status(push) · runtimeState · wrapper(defaultActive)
 - **Provider interface:** `ITimedRunProvider`
@@ -5252,7 +5252,7 @@
 
 ### `update` → `update.*`
 
-- **Source:** `packages/types/src/capabilities/update.cap.ts:30`
+- **Source:** `packages/types/src/capabilities/update.cap.ts:28`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `update`
 - **Archetypes:** status(poll) · runtimeState
 - **Provider interface:** `IUpdateProvider`
@@ -5319,7 +5319,7 @@
 
 ### `vacuum-control` → `vacuumControl.*`
 
-- **Source:** `packages/types/src/capabilities/vacuum-control.cap.ts:62`
+- **Source:** `packages/types/src/capabilities/vacuum-control.cap.ts:60`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `vacuum`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IVacuumControlProvider`
@@ -5337,7 +5337,7 @@
 
 ### `valve` → `valve.*`
 
-- **Source:** `packages/types/src/capabilities/valve.cap.ts:45`
+- **Source:** `packages/types/src/capabilities/valve.cap.ts:43`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `valve`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IValveProvider`
@@ -5372,7 +5372,7 @@
 
 ### `vehicle` → `vehicle.*`
 
-- **Source:** `packages/types/src/capabilities/vehicle.cap.ts:138`
+- **Source:** `packages/types/src/capabilities/vehicle.cap.ts:137`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `vehicle`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IVehicleProvider`
@@ -5385,7 +5385,7 @@
 
 ### `vibration` → `vibration.*`
 
-- **Source:** `packages/types/src/capabilities/vibration.cap.ts:18`
+- **Source:** `packages/types/src/capabilities/vibration.cap.ts:16`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `sensor`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IVibrationProvider`
@@ -5397,7 +5397,7 @@
 
 ### `videoclips` → `videoclips.*`
 
-- **Source:** `packages/types/src/capabilities/videoclips.cap.ts:771`
+- **Source:** `packages/types/src/capabilities/videoclips.cap.ts:769`
 - **Meta:** scope: `device` · mode: `collection` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** deviceConfig(widget) · wrapper(defaultActive)
 - **Provider interface:** `IVideoclipsProvider`
@@ -5426,7 +5426,7 @@
 
 ### `water-heater` → `waterHeater.*`
 
-- **Source:** `packages/types/src/capabilities/water-heater.cap.ts:51`
+- **Source:** `packages/types/src/capabilities/water-heater.cap.ts:49`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `water-heater`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IWaterHeaterProvider`
@@ -5441,7 +5441,7 @@
 
 ### `weather` → `weather.*`
 
-- **Source:** `packages/types/src/capabilities/weather.cap.ts:48`
+- **Source:** `packages/types/src/capabilities/weather.cap.ts:46`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `weather`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IWeatherProvider`
@@ -5453,7 +5453,7 @@
 
 ### `weather-station` → `weatherStation.*`
 
-- **Source:** `packages/types/src/capabilities/weather-station.cap.ts:186`
+- **Source:** `packages/types/src/capabilities/weather-station.cap.ts:185`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `weather-station`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IWeatherStationProvider`
@@ -5465,7 +5465,7 @@
 
 ### `webrtc-session` → `webrtcSession.*`
 
-- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:284`
+- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:282`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `server-provided` · preferredProvider: `stream-broker` · deviceTypes: `camera`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IWebrtcSessionProvider`
@@ -5486,7 +5486,7 @@
 
 ### `workload` → `workload.*`
 
-- **Source:** `packages/types/src/capabilities/workload.cap.ts:296`
+- **Source:** `packages/types/src/capabilities/workload.cap.ts:295`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `workload`
 - **Archetypes:** status(poll) · runtimeState
 - **Provider interface:** `IWorkloadProvider`
@@ -5506,7 +5506,7 @@
 
 ### `zone-analytics` → `zoneAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/zone-analytics.cap.ts:203`
+- **Source:** `packages/types/src/capabilities/zone-analytics.cap.ts:202`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IZoneAnalyticsProvider`
@@ -5522,7 +5522,7 @@
 
 ### `zone-rules` → `zoneRules.*`
 
-- **Source:** `packages/types/src/capabilities/zone-rules.cap.ts:36`
+- **Source:** `packages/types/src/capabilities/zone-rules.cap.ts:34`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IZoneRulesProvider`
@@ -5535,7 +5535,7 @@
 
 ### `zones` → `zones.*`
 
-- **Source:** `packages/types/src/capabilities/zones.cap.ts:66`
+- **Source:** `packages/types/src/capabilities/zones.cap.ts:64`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `singleton` · deviceTypes: `camera`
 - **Archetypes:** runtimeState
 - **Provider interface:** `IZonesProvider`
