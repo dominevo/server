@@ -23,11 +23,7 @@ export interface RemoteRoleVocabEntry {
 }
 
 function digit(n: string): RemoteRoleVocabEntry {
-  return {
-    label: { key: `vocab:remoteRole.digit_${n}`, en: n },
-    icon: 'hash',
-    legend: n,
-  }
+  return { label: { key: `vocab:remoteRole.digit_${n}`, en: n }, icon: 'hash', legend: n }
 }
 
 /** One entry per known role: the compiler refuses a role without one. */

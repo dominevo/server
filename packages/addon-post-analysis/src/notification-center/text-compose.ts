@@ -148,17 +148,12 @@ function subjectLabelKey(kind: NcSubjectTextInput['labelKind']): string {
  */
 export function ncInZonesText(texts: NcTextCatalog, zoneLabels: readonly string[]): string {
   if (zoneLabels.length === 0) return ''
-  return texts.text({
-    key: 'detection.inZones',
-    vars: { zones: zoneLabels.join(', ') },
-  })
+  return texts.text({ key: 'detection.inZones', vars: { zones: zoneLabels.join(', ') } })
 }
 
 /** The human-readable edge polarity behind `{{op}}` and the occupancy body. */
 export function ncOccupancyOp(texts: NcTextCatalog, occupied: boolean): string {
-  return texts.text({
-    key: occupied ? 'occupancy.op.occupied' : 'occupancy.op.free',
-  })
+  return texts.text({ key: occupied ? 'occupancy.op.occupied' : 'occupancy.op.free' })
 }
 
 /**
