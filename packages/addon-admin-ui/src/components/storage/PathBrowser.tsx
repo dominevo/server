@@ -12,7 +12,7 @@
  * we then fall back to the old chips rather than showing none.
  */
 
-import { useSystem, Button, Input } from '@dominevo/ui-library'
+import { useSystem, Button, Input, formatLocaleFixed } from '@dominevo/ui-library'
 import { useCallback, useEffect, useState } from 'react'
 import { derivePathChips } from './path-chips'
 import { useTranslation } from 'react-i18next'
@@ -119,7 +119,7 @@ export function PathBrowser({ nodeId, value, onChange }: PathBrowserProps) {
     }
   }
 
-  const fmtGb = (b: number): string => `${(b / 1_000_000_000).toFixed(1)} GB` // i18n-ignore: SI unit symbol
+  const fmtGb = (b: number): string => `${formatLocaleFixed(b / 1_000_000_000, 1)} GB` // i18n-ignore: SI unit symbol
 
   return (
     <div className="space-y-2 rounded border border-border p-2">

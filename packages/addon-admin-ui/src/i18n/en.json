@@ -3945,7 +3945,8 @@
       "save": "Save custom palette",
       "preview": "Timeline marks",
       "subclasses": "Subclasses",
-      "sourceUnconfigured": "Dominevo preset (cluster default)"
+      "sourceUnconfigured": "Dominevo preset (cluster default)",
+      "noPalette": "no palette"
     },
     "stepSwitches": {
       "reason": {

@@ -27,7 +27,16 @@ import type {
   ManagedModelCatalogEntry,
   ManagedModelRef,
 } from '@dominevo/types'
-import { Badge, Button, ErrorBox, FormField, Input, Select, useSystem } from '@dominevo/ui-library'
+import {
+  Badge,
+  Button,
+  ErrorBox,
+  FormField,
+  formatLocaleFixed,
+  Input,
+  Select,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Download, Loader2, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -50,7 +59,9 @@ export interface AiModelPickerProps {
 }
 
 export function gbOf(bytes: number): string {
-  return i18n.t('system.aiModelPicker.sizeGb', { value: (bytes / 1_000_000_000).toFixed(2) })
+  return i18n.t('system.aiModelPicker.sizeGb', {
+    value: formatLocaleFixed(bytes / 1_000_000_000, 2),
+  })
 }
 
 /** `catalog:<id>` / `node:<file>` / `custom` — the dropdown's flat value space. */

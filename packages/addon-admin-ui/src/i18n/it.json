@@ -4020,7 +4020,8 @@
       "save": "Salva la tavolozza personalizzata",
       "preview": "Segni della timeline",
       "subclasses": "Sottoclassi",
-      "sourceUnconfigured": "Preimpostazione Dominevo (predefinita del cluster)"
+      "sourceUnconfigured": "Preimpostazione Dominevo (predefinita del cluster)",
+      "noPalette": "nessuna palette"
     },
     "stepSwitches": {
       "reason": {

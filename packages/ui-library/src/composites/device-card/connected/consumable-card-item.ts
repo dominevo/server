@@ -22,7 +22,11 @@ const METRES_PER_KM = 1000
 const MILES_MIN = 0.1
 
 /** A distance stored in metres, in the unit system the operator reads: km / m, or mi. */
-function formatDistance(metres: number, system: DisplayPreference, precision?: number): string {
+export function formatDistance(
+  metres: number,
+  system: DisplayPreference,
+  precision?: number,
+): string {
   const digits = (value: number): string =>
     precision === undefined
       ? Number.isInteger(value)

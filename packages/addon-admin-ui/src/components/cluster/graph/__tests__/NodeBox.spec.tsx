@@ -16,6 +16,7 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     Button: actual.Button,
+    formatLocaleFixed: actual.formatLocaleFixed,
     formatNumeric: actual.formatNumeric,
     Input: actual.Input,
     Select: actual.Select,

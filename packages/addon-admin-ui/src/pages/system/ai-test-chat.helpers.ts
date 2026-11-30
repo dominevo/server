@@ -17,7 +17,7 @@
  * rather than casts: the addon owns the schema and the client never sees it, so
  * a line this build does not understand is SKIPPED rather than half-read.
  */
-import { formatLocaleTime } from '@dominevo/ui-library'
+import { formatLocaleFixed, formatLocaleTime } from '@dominevo/ui-library'
 import i18n from '../../i18n/index'
 import { hubPath } from '../../lib/mount'
 
@@ -306,8 +306,8 @@ export function turnsFromStoredChat(chat: StoredChat): ChatTurn[] {
 export function describeAttachment(attachment: TestChatAttachment): string {
   const size =
     attachment.sizeBytes < 1024 * 1024
-      ? `${(attachment.sizeBytes / 1024).toFixed(0)} KB`
-      : `${(attachment.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+      ? `${formatLocaleFixed(attachment.sizeBytes / 1024, 0)} KB`
+      : `${formatLocaleFixed(attachment.sizeBytes / (1024 * 1024), 1)} MB`
   const parts = [attachment.kind === 'snapshot' ? 'camera snapshot' : 'track best-shot', size]
   if (attachment.mediaKind !== undefined) parts.push(attachment.mediaKind)
   if (attachment.capturedAt !== undefined) {

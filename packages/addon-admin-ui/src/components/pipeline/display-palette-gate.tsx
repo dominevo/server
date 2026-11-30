@@ -7,6 +7,7 @@
 import type { JSX, ReactNode } from 'react'
 import type { PaletteResult } from '@dominevo/types'
 import { useTranslation } from 'react-i18next'
+import i18n from '../../i18n/index'
 import {
   DisplayPaletteProvider,
   useDisplayPaletteGetPalette,
@@ -43,7 +44,10 @@ export function paletteViewOf(query: PaletteQueryState): DisplayPaletteView {
       : { status: 'ready', palette: query.data }
   }
   if (query.isPending) return { status: 'pending' }
-  return { status: 'unknown', reason: query.isError ? String(query.error) : 'no palette' } // i18n-ignore: diagnostic reason shown inside the unreadable-palette notice
+  return {
+    status: 'unknown',
+    reason: query.isError ? String(query.error) : i18n.t('pipeline.palette.noPalette'),
+  }
 }
 
 /** One line when the store cannot be read. Pending renders nothing. */

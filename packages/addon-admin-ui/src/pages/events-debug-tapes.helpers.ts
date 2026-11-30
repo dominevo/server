@@ -10,6 +10,7 @@
  * read answers `unknown`, not a guessed `off`.
  */
 import { hubPath } from '../lib/mount'
+import { formatLocaleFixed } from '@dominevo/ui-library'
 import i18n from '../i18n/index'
 
 export const TAPE_ACTIONS = {
@@ -624,8 +625,10 @@ export function parseLocalDateTime(value: string): number | null {
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024)
-    return i18n.t('helpers.eventsDebugTapes.sizeKb', { value: (bytes / 1024).toFixed(0) })
-  return i18n.t('helpers.eventsDebugTapes.sizeMb', { value: (bytes / 1024 / 1024).toFixed(1) })
+    return i18n.t('helpers.eventsDebugTapes.sizeKb', { value: formatLocaleFixed(bytes / 1024, 0) })
+  return i18n.t('helpers.eventsDebugTapes.sizeMb', {
+    value: formatLocaleFixed(bytes / 1024 / 1024, 1),
+  })
 }
 
 /** A figure that could not be measured is `unknown`, never `0` (D393). */

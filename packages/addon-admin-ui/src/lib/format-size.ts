@@ -1,3 +1,5 @@
+import { formatLocaleFixed } from '@dominevo/ui-library'
+
 /**
  * Pick the right unit for a byte count and render it with a sensible
  * number of significant digits.
@@ -26,7 +28,7 @@ export function formatBytes(bytes: number): string {
     if (value < 1024) break
     value /= 1024
   }
-  const rendered = value >= 100 ? Math.round(value).toString() : value.toFixed(1)
+  const rendered = value >= 100 ? Math.round(value).toString() : formatLocaleFixed(value, 1)
   return `${rendered} ${unit}`
 }
 

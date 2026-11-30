@@ -2,6 +2,7 @@
  * Pipeline → Cluster → Palette (D939).
  */
 import type { JSX } from 'react'
+import i18n from '../../../i18n/index'
 import {
   useDisplayPaletteGetPalette,
   useDisplayPaletteListPresets,
@@ -29,7 +30,7 @@ export function ClusterPaletteTab(): JSX.Element {
     return (
       <PaletteEditor
         status="unknown"
-        reason={palette.isError ? String(palette.error) : 'no palette'}
+        reason={palette.isError ? String(palette.error) : i18n.t('pipeline.palette.noPalette')}
         presets={presets.data ?? []}
         saving={setPalette.isPending}
         onApply={apply}

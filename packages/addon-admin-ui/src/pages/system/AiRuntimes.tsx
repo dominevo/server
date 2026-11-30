@@ -18,6 +18,7 @@ import {
   TABLE_SCROLL_MAX_H,
   useSystem,
 } from '@dominevo/ui-library'
+import { formatLocaleFixed } from '@dominevo/ui-library'
 import type { DataColumn } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Server } from 'lucide-react'
@@ -35,7 +36,7 @@ const REFETCH_MS = 5_000
 
 function gb(bytes: number): string {
   return i18n.t('system.aiRuntimes.sizeGb', {
-    value: (bytes / 1_000_000_000).toFixed(1),
+    value: formatLocaleFixed(bytes / 1_000_000_000, 1),
   })
 }
 
