@@ -29,6 +29,7 @@ import type {
 } from '@dominevo/types'
 import { makeSourceBrokerId } from '@dominevo/types'
 import {
+  Button,
   useDeviceProxy,
   useEventInvalidation,
   useEventStreamLatest,
@@ -42,14 +43,21 @@ import {
   useStreamBrokerSetDeviceAudioMute,
   useSystem,
   type WidgetProps,
-  Button,
 } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Radio, Volume2, VolumeX, X } from 'lucide-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
-import { brokerAudioWrite, resolveBrokerAudio } from './broker-audio-switch.js'
 import { useT } from '../../i18n/index.js'
+import { brokerAudioWrite, resolveBrokerAudio } from './broker-audio-switch.js'
 import { formatUa } from './format-ua.js'
+import {
+  formatBitrate,
+  formatBytes,
+  formatChannelCount,
+  formatFps,
+  formatSampleRate,
+  formatTraffic,
+} from './format-units.js'
 
 /**
  * Narrow one `streamBroker.getDeviceAudioMute` answer to the fact read here.
@@ -487,11 +495,7 @@ function UnassignedStreamRow({ deviceId, camStreamId, camStreams }: UnassignedSt
           </span>
           <span className="inline-flex whitespace-nowrap gap-1">
             <span className="text-foreground-subtle">{t('stats.bitrate')}</span>
-            <span className="text-foreground">
-              {stats.bitrateKbps >= 1000
-                ? `${(stats.bitrateKbps / 1000).toFixed(1)} Mbps`
-                : `${stats.bitrateKbps} kbps`}
-            </span>
+            <span className="text-foreground">{formatBitrate(stats.bitrateKbps)}</span>
           </span>
           <span className="inline-flex whitespace-nowrap gap-1">
             <span className="text-foreground-subtle">{t('stats.codec')}</span>
@@ -703,15 +707,11 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px]">
             <span className="inline-flex whitespace-nowrap gap-1">
               <span className="text-foreground-subtle">{t('stats.fps')}</span>
-              <span className="text-foreground">{stats.inputFps.toFixed(1)} fps</span>
+              <span className="text-foreground">{formatFps(stats.inputFps)}</span>
             </span>
             <span className="inline-flex whitespace-nowrap gap-1">
               <span className="text-foreground-subtle">{t('stats.bitrate')}</span>
-              <span className="text-foreground">
-                {stats.bitrateKbps >= 1000
-                  ? `${(stats.bitrateKbps / 1000).toFixed(1)} Mbps`
-                  : `${stats.bitrateKbps} kbps`}
-              </span>
+              <span className="text-foreground">{formatBitrate(stats.bitrateKbps)}</span>
             </span>
             <span className="inline-flex whitespace-nowrap gap-1">
               <span className="text-foreground-subtle">{t('stats.codec')}</span>
@@ -742,15 +742,11 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
               <span className="inline-flex whitespace-nowrap gap-1">
                 <span className="text-foreground-subtle">{t('stats.in')}</span>
-                <span className="text-foreground">{stats.inputFps.toFixed(1)} fps</span>
+                <span className="text-foreground">{formatFps(stats.inputFps)}</span>
               </span>
               <span className="inline-flex whitespace-nowrap gap-1">
                 <span className="text-foreground-subtle">{t('stats.bitrate')}</span>
-                <span className="text-foreground">
-                  {stats.bitrateKbps >= 1000
-                    ? `${(stats.bitrateKbps / 1000).toFixed(1)} Mbps`
-                    : `${stats.bitrateKbps} kbps`}
-                </span>
+                <span className="text-foreground">{formatBitrate(stats.bitrateKbps)}</span>
               </span>
               <span className="hidden @[480px]:inline-flex whitespace-nowrap gap-1">
                 <span className="text-foreground-subtle">{t('stats.idr')}</span>
@@ -776,11 +772,7 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
               </span>
               <span className="hidden @[640px]:inline-flex whitespace-nowrap gap-1">
                 <span className="text-foreground-subtle">{t('stats.data')}</span>
-                <span className="text-foreground">
-                  {stats.totalBytes > 1048576
-                    ? `${(stats.totalBytes / 1048576).toFixed(1)} MB`
-                    : `${(stats.totalBytes / 1024).toFixed(0)} KB`}
-                </span>
+                <span className="text-foreground">{formatTraffic(stats.totalBytes)}</span>
               </span>
               {stats.audio && (
                 <div className="basis-full flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -791,9 +783,7 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
                     <span className="text-foreground">{stats.audio.codec.toUpperCase()}</span>
                     <span className="text-foreground-subtle">·</span>
                     <span className="text-foreground">
-                      {stats.audio.sampleRate >= 1000
-                        ? `${(stats.audio.sampleRate / 1000).toFixed(stats.audio.sampleRate % 1000 === 0 ? 0 : 1)}kHz`
-                        : `${stats.audio.sampleRate}Hz`}
+                      {formatSampleRate(stats.audio.sampleRate)}
                     </span>
                     <span className="text-foreground-subtle">·</span>
                     <span className="text-foreground">
@@ -801,7 +791,7 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
                         ? t('stats.mono')
                         : stats.audio.channels === 2
                           ? t('stats.stereo')
-                          : `${stats.audio.channels}ch`}
+                          : formatChannelCount(stats.audio.channels)}
                     </span>
                   </span>
                   <span
@@ -916,13 +906,6 @@ function formatAge(ms: number): string {
   if (m < 60) return `${m}m ${s % 60}s`
   const h = Math.floor(m / 60)
   return `${h}h ${m % 60}m`
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MB`
-  return `${(bytes / 1073741824).toFixed(2)} GB`
 }
 
 interface SubscribersSectionProps {

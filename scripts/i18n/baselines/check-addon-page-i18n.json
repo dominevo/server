@@ -1,10 +1,1 @@
-{
-  "packages/addon-agent-ui": 6,
-  "packages/addon-benchmark": 4,
-  "packages/addon-model-studio": 14,
-  "packages/addon-osd-manager": 1,
-  "packages/addon-pipeline": 38,
-  "packages/addon-post-analysis": 2,
-  "packages/addon-provider-homematic": 2,
-  "packages/addon-training": 1
-}
+{}

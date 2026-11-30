@@ -2,12 +2,13 @@
  * Sources — third-party catalogs (plus catalog + plugin catalog) with Catalog-style cards.
  * Operator-supplied upload/URL lives under Custom.
  */
-import { useState } from 'react'
+
 import type { AddonPageProps } from '@dominevo/ui-library'
-import { PlusCatalogSection, type UploadPrefill } from './PlusCatalogSourceSections.js'
-import { PluginCatalogTab } from './PluginCatalogTab.js'
-import { Trans, useT } from '../i18n/index.js'
 import { Button } from '@dominevo/ui-library'
+import { useState } from 'react'
+import { Trans, useT } from '../i18n/index.js'
+import { PluginCatalogTab } from './PluginCatalogTab.js'
+import { PlusCatalogSection, type UploadPrefill } from './PlusCatalogSourceSections.js'
 
 interface SourcesTabProps {
   readonly trpc: AddonPageProps['trpc']
@@ -43,8 +44,8 @@ export function SourcesTab({ trpc, onRegistered, onPrefillUpload }: SourcesTabPr
       <div className="inline-flex rounded-md border border-border overflow-hidden">
         {(
           [
-            { value: 'frigate', label: 'plus catalog' },
-            { value: 'scrypted', label: 'plugin catalog' },
+            { value: 'frigate', label: t('plusCatalog.plus') },
+            { value: 'scrypted', label: t('pluginCatalog.plugin') },
           ] as const
         ).map((o) => (
           <Button

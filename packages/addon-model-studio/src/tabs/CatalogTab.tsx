@@ -2,21 +2,27 @@
  * Catalog — acquisition for Dominevo / plugin catalog / plus catalog (same chrome).
  * Custom lives under Import; Installed is the inventory tab.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { buildModelVariantGroups, MODEL_FORMATS, type ModelFormat } from '@dominevo/types'
 import {
+  type AddonPageProps,
   CHIP_ACTIVE,
   CHIP_BASE,
   CHIP_INACTIVE,
+  cn,
+  GroupedModelSelector,
   SectionToolbar,
   Select,
   STACK_GAP,
-  cn,
-  type AddonPageProps,
-  GroupedModelSelector,
 } from '@dominevo/ui-library'
-import { buildModelVariantGroups, type ModelFormat, MODEL_FORMATS } from '@dominevo/types'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Field } from '../components/Form.js'
+import { NodeSelector } from '../components/NodeSelector.js'
+import { useOperationModal } from '../components/OperationModalProvider.js'
+import { useT } from '../i18n/index.js'
 import { downloadPipelineModel, listPipelineCatalog } from '../ui/api.js'
 import {
+  type CatalogSeed,
   catalogFamilyCardTitle,
   catalogGroupedSeeds,
   catalogSeedAsVariantSource,
@@ -24,14 +30,9 @@ import {
   catalogStepOptions,
   catalogUngroupedSeeds,
   formatMB,
-  type CatalogSeed,
 } from '../ui/model-studio-ui.js'
-import { NodeSelector } from '../components/NodeSelector.js'
-import { Field } from '../components/Form.js'
-import { useOperationModal } from '../components/OperationModalProvider.js'
 import { PluginCatalogTab } from './PluginCatalogTab.js'
 import { PlusCatalogSection } from './PlusCatalogSourceSections.js'
-import { useT } from '../i18n/index.js'
 
 export type CatalogSource = 'dominevo' | 'scrypted' | 'frigate'
 
@@ -40,12 +41,6 @@ export function parseCatalogSource(raw: string | null): CatalogSource {
   // Legacy ?source=custom belonged to Import — Catalog defaults to Dominevo.
   return 'dominevo'
 }
-
-const SOURCE_OPTIONS: readonly { value: CatalogSource; label: string }[] = [
-  { value: 'dominevo', label: 'Dominevo' },
-  { value: 'scrypted', label: 'plugin catalog' },
-  { value: 'frigate', label: 'plus catalog' },
-]
 
 interface CatalogTabProps {
   readonly trpc: AddonPageProps['trpc']
@@ -375,6 +370,11 @@ export function CatalogTab({
 }: CatalogTabProps) {
   const { t } = useT()
   const [nodeId, setNodeId] = useState('hub')
+  const sourceOptions: readonly { value: CatalogSource; label: string }[] = [
+    { value: 'dominevo', label: 'Dominevo' }, // i18n-ignore: product name, the same in every language
+    { value: 'scrypted', label: t('pluginCatalog.plugin') },
+    { value: 'frigate', label: t('plusCatalog.plus') },
+  ]
 
   return (
     <div className={STACK_GAP} data-testid="catalog-tab">
@@ -389,7 +389,7 @@ export function CatalogTab({
             role="group"
             aria-label={t('catalog.sourceAria')}
           >
-            {SOURCE_OPTIONS.map((o) => (
+            {sourceOptions.map((o) => (
               <button // ui-check-ok: CHIP_* source pill (InstalledFilters pattern)
                 key={o.value}
                 type="button"

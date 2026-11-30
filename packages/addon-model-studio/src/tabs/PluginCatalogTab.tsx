@@ -4,39 +4,40 @@
  * Same YOLOv9 family as the pipeline picker: Standard/Test trainings, size
  * chips, formats ONNX / OpenVINO / CoreML / TFLite on one registry id per chip.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AddonPageProps } from '@dominevo/ui-library'
+
 import type { ModelFormat } from '@dominevo/types'
+import type { AddonPageProps } from '@dominevo/ui-library'
+import { Button, Select } from '@dominevo/ui-library'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  DisplayNameField,
+  importNameOf,
+  isDisplayNameInvalid,
+} from '../components/DisplayNameField.js'
+import { FormatImportRow, type FormatRowEntry } from '../components/FormatImportRow.js'
+import { useOperationModal } from '../components/OperationModalProvider.js'
+import { SourceModelBrowser } from '../components/SourceModelBrowser.js'
+import { Trans, useT } from '../i18n/index.js'
+import {
+  pluginCatalogEntriesAsVariantSources,
+  pluginCatalogVariantSourceId,
+} from '../plugin-catalog/plugin-catalog-as-variant-sources.js'
+import { pluginCatalogManifestIdForFormat } from '../plugin-catalog/plugin-catalog-canonical.js'
+import {
+  type PluginCatalogFormat,
+  pluginCatalogDriftOf,
+} from '../plugin-catalog/plugin-catalog-catalog-selectors.js'
 import {
   ensureModelFormats,
   importPluginCatalogCatalogModel,
   listAvailability,
   listCustomModels,
   listPluginCatalogCatalog,
-  tfliteSupportNodes,
   type PluginCatalogCatalogDriftView,
   type PluginCatalogCatalogEntryView,
+  tfliteSupportNodes,
 } from '../ui/api.js'
 import { entryFormats, nodePresence } from '../ui/model-studio-ui.js'
-import {
-  pluginCatalogDriftOf,
-  type PluginCatalogFormat,
-} from '../plugin-catalog/plugin-catalog-catalog-selectors.js'
-import {
-  pluginCatalogEntriesAsVariantSources,
-  pluginCatalogVariantSourceId,
-} from '../plugin-catalog/plugin-catalog-as-variant-sources.js'
-import { pluginCatalogManifestIdForFormat } from '../plugin-catalog/plugin-catalog-canonical.js'
-import { SourceModelBrowser } from '../components/SourceModelBrowser.js'
-import { FormatImportRow, type FormatRowEntry } from '../components/FormatImportRow.js'
-import { useOperationModal } from '../components/OperationModalProvider.js'
-import {
-  DisplayNameField,
-  importNameOf,
-  isDisplayNameInvalid,
-} from '../components/DisplayNameField.js'
-import { Trans, useT } from '../i18n/index.js'
-import { Button, Select } from '@dominevo/ui-library'
 
 interface PluginCatalogTabProps {
   readonly trpc: AddonPageProps['trpc']
@@ -339,7 +340,7 @@ export function PluginCatalogTab({ trpc, landNodeId, onImported }: PluginCatalog
 
       <SourceModelBrowser
         testId="plugin-catalog-browser"
-        title="YOLOv9"
+        title="YOLOv9" // i18n-ignore: model family name, the same in every language
         preSelectors={[
           {
             id: 'variant',

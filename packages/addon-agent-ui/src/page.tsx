@@ -8,13 +8,13 @@
  */
 import './index.css'
 import {
-  PageShell,
-  SectionCard,
-  SettingRow,
-  SECTION_BODY,
   Badge,
   Button,
   Card,
+  PageShell,
+  SECTION_BODY,
+  SectionCard,
+  SettingRow,
 } from '@dominevo/ui-library'
 import {
   Activity,
@@ -33,14 +33,14 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { type AgentStatus, resolveConnectionState, type AgentProcessInfo } from './agent-status'
-import { describeRelease } from './release-identity'
-import { UnauthorizedError, fetchJson, redeemUnlockTicket } from './api-client'
-import { AgentUiErrorBoundary, installGlobalErrorSurface } from './error-boundary'
 import { AddonsPanel } from './addons-panel'
+import { type AgentProcessInfo, type AgentStatus, resolveConnectionState } from './agent-status'
+import { fetchJson, redeemUnlockTicket, UnauthorizedError } from './api-client'
+import { AgentUiErrorBoundary, installGlobalErrorSurface } from './error-boundary'
 import { HubConfigPanel } from './hub-config-panel'
-import { UpdatesPanel } from './updates-panel'
 import { translate, useT } from './i18n'
+import { describeRelease } from './release-identity'
+import { UpdatesPanel } from './updates-panel'
 
 // ---------------------------------------------------------------------------
 // Electron desktop bridge (feature-detected)
@@ -249,9 +249,11 @@ function AgentProcessPanel({ info }: { readonly info?: AgentProcessInfo }) {
           {info ? formatUptime(info.uptimeSeconds) : '—'}
         </SettingRow>
         <SettingRow label={t('dashboard.process.memory')} valueClassName="font-mono">
+          {/* i18n-ignore: unit symbol, the same in every language */}
           {info ? `${info.rssMB} MB` : '—'}
         </SettingRow>
         <SettingRow label={t('dashboard.process.heap')} valueClassName="font-mono">
+          {/* i18n-ignore: unit symbol, the same in every language */}
           {info ? `${info.heapUsedMB} / ${info.heapTotalMB} MB` : '—'}
         </SettingRow>
       </div>
@@ -659,6 +661,7 @@ function AgentDashboard() {
                   {status ? formatUptime(status.uptime) : '—'}
                 </SettingRow>
                 <SettingRow label={t('dashboard.host.memory')} valueClassName="font-mono">
+                  {/* i18n-ignore: unit symbol, the same in every language */}
                   {status && memUsedMB !== null ? `${memUsedMB} / ${status.totalMemoryMB} MB` : '—'}
                 </SettingRow>
                 <SettingRow label={t('dashboard.host.ipv4')} valueClassName="font-mono">

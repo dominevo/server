@@ -14,7 +14,6 @@ import { type ReactNode, useMemo } from 'react'
 import { z } from 'zod'
 import { CcuListItemSchema } from './ccu/ccu-schemas.js'
 import { useT } from './i18n/index.js'
-import { DEVICE_PARAM } from './ui/device-route.js'
 import { CcuDevicesTab } from './ui/CcuDevicesTab.js'
 import { CcuHeatingTab } from './ui/CcuHeatingTab.js'
 import { CcuLinksTab } from './ui/CcuLinksTab.js'
@@ -23,6 +22,7 @@ import { CcuPairingTab } from './ui/CcuPairingTab.js'
 import { CcuProgramsTab } from './ui/CcuProgramsTab.js'
 import { CcuSettingsTab } from './ui/CcuSettingsTab.js'
 import type { CcuTrpc } from './ui/ccu-client.js'
+import { DEVICE_PARAM } from './ui/device-route.js'
 import { useCcuData } from './ui/use-ccu-data.js'
 
 const CcuListSchema = z.array(CcuListItemSchema)
@@ -137,5 +137,6 @@ export default function HomematicCcuPage(props: AddonPageProps) {
 }
 
 if (import.meta.env?.DEV && document.getElementById('root')) {
+  // i18n-ignore: dev-only standalone shell, never shown in the hub
   mountAddonPage(HomematicCcuPage, { title: 'Homematic CCU' })
 }

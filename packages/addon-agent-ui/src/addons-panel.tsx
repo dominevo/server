@@ -23,7 +23,7 @@ import {
 } from '@dominevo/ui-library'
 import { Package, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { UnauthorizedError, fetchJson, postJson } from './api-client'
+import { fetchJson, postJson, UnauthorizedError } from './api-client'
 import { type AgentUiT, translate, useT } from './i18n'
 
 // ── Wire types — mirror `agent-addon-runtime.ts` / `agent-update-routes.ts` ──
@@ -83,7 +83,9 @@ interface UpdateStartResult {
 // ── Pure helpers ────────────────────────────────────────────────────────────
 
 export function formatBytes(bytes: number): string {
+  // i18n-ignore: unit symbol, the same in every language
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  // i18n-ignore: unit symbol, the same in every language
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
@@ -165,6 +167,7 @@ function RunnerCell({
   return (
     <span className="flex flex-col gap-0.5">
       <span className="font-mono text-[11px]">
+        {/* i18n-ignore: pid is the process id field name, shown verbatim */}
         {runner.groupId} · pid {runner.pid}
       </span>
       {shared !== null && (

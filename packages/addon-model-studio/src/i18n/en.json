@@ -293,7 +293,8 @@
       "standard": "Standard",
       "test": "Test"
     },
-    "emptyVariant": "No plugin catalog artifacts for this variant."
+    "emptyVariant": "No plugin catalog artifacts for this variant.",
+    "plugin": "plugin catalog"
   },
   "plusCatalog": {
     "plus": "plus catalog",
@@ -321,7 +322,8 @@
     "registered": "Registered \"{{modelId}}\" ({{size}} MB).",
     "catalogImportFailed": "Catalog import failed",
     "importLand": "Import + land on {{nodeId}}",
-    "prefillCustom": "Prefill Custom"
+    "prefillCustom": "Prefill Custom",
+    "defaultPostprocessor": "default"
   },
   "plus": {
     "empty": "No models this cluster can run are visible to this account yet — train one on plus catalog.",

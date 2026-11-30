@@ -1,7 +1,7 @@
+import { Button, Checkbox, Input, Select } from '@dominevo/ui-library'
 import * as React from 'react'
 import { useState } from 'react'
 import { useT } from '../../i18n/index.js'
-import { Button, Checkbox, Input, Select } from '@dominevo/ui-library'
 
 /**
  * Pure-UI geometry/zoom helper for the derived-stream transform editor.
@@ -265,10 +265,12 @@ export function GeometryBuilder({
         </Select>
         <label className={labelTextCls + ' inline-flex items-center gap-1'}>
           <Checkbox checked={hflip} onChange={(e) => setHflip(e.target.checked)} />
+          {/* i18n-ignore: ffmpeg filter name, literal */}
           hflip
         </label>
         <label className={labelTextCls + ' inline-flex items-center gap-1'}>
           <Checkbox checked={vflip} onChange={(e) => setVflip(e.target.checked)} />
+          {/* i18n-ignore: ffmpeg filter name, literal */}
           vflip
         </label>
       </div>

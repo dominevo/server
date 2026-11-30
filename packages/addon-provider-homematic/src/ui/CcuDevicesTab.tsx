@@ -1,41 +1,41 @@
-import { useMemo, useState } from 'react'
 import {
+  type AddonPageProps,
   Badge,
   Button,
-  EmptyState,
-  Skeleton,
+  type DataColumn,
   DataTable,
   DataTableFilterBar,
+  type DataTableFilterConfig,
+  EmptyState,
   ErrorBox,
   KebabMenu,
+  type KebabMenuItem,
+  Skeleton,
   useDataTableFilter,
   useUrlQueryParam,
-  type AddonPageProps,
-  type DataColumn,
-  type DataTableFilterConfig,
-  type KebabMenuItem,
 } from '@dominevo/ui-library'
 import { ExternalLink, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import {
+  type CcuChannelRow,
+  type CcuDeviceRow,
   CcuDevicesResultSchema,
+  type CcuProgramsResult,
   CcuProgramsResultSchema,
   DeviceRenameResultSchema,
   NamedObjectSchema,
   OkResultSchema,
-  type CcuChannelRow,
-  type CcuDeviceRow,
-  type CcuProgramsResult,
 } from '../ccu/ccu-schemas.js'
 import { useT } from '../i18n/index.js'
-import type { CcuTrpc } from './ccu-client.js'
-import { percentOrDash, textOrDash } from './format.js'
-import { ChannelConfigDialog } from './ChannelConfigDialog.js'
 import { CcuDeviceDetail } from './CcuDeviceDetail.js'
-import { dominevoDevicePagePath, DEVICE_PARAM, resolveDeviceSelection } from './device-route.js'
-import { deviceKeyEventState, EVENTS_LABEL, keyEventStatuses } from './key-event-programs.js'
+import { ChannelConfigDialog } from './ChannelConfigDialog.js'
+import type { CcuTrpc } from './ccu-client.js'
 import { centralKey } from './central-key.js'
 import { DeleteDeviceDialog, type DeleteDraft } from './DeleteDeviceDialog.js'
-import { RenameDeviceDialog, type DeviceRenameDraft } from './RenameDeviceDialog.js'
+import { DEVICE_PARAM, dominevoDevicePagePath, resolveDeviceSelection } from './device-route.js'
+import { percentOrDash, textOrDash } from './format.js'
+import { deviceKeyEventState, EVENTS_LABEL, keyEventStatuses } from './key-event-programs.js'
+import { type DeviceRenameDraft, RenameDeviceDialog } from './RenameDeviceDialog.js'
 import { useCcuData } from './use-ccu-data.js'
 import { useCcuWrite } from './use-ccu-write.js'
 
@@ -59,6 +59,7 @@ const FILTER_CONFIG: DataTableFilterConfig<CcuDeviceRow> = {
 }
 
 function signalText(row: CcuDeviceRow): string {
+  // i18n-ignore: unit symbol, the same in every language
   return row.rssi === null ? '—' : `${row.rssi} dBm`
 }
 

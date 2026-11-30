@@ -12,37 +12,38 @@
  * default (SSDLite MobileDet EdgeTPU) plus an inline plus catalog API key form
  * — saved through the SAME addon setting (one authority, D62).
  */
-import { useCallback, useEffect, useState } from 'react'
-import type { AddonPageProps } from '@dominevo/ui-library'
+
 import type { ModelFormat, PostprocessorType } from '@dominevo/types'
-import {
-  plusCatalogPlusListModels,
-  plusCatalogPlusStatus,
-  plusCatalogPlusTest,
-  importPlusCatalogCatalogModel,
-  savePlusCatalogApiKey,
-  type PlusCatalogModelView,
-  type PlusCatalogStatusView,
-} from '../ui/api.js'
-import { ImportProgressModal, type ImportProgressStep } from '../components/ImportProgressModal.js'
-import {
-  appendOperationLog,
-  finishOperationSession,
-  startOperationSession,
-} from '../ui/operation-sessions.js'
-import { PLUS_CATALOG_PUBLIC_CATALOG } from '../plus-catalog/plus-catalog-catalog.js'
-import { isValidPlusApiKey } from '../plus-catalog/plus-catalog-api.js'
-import { Field } from '../components/Form.js'
-import { REGISTER_SELECT_CLASS } from '../components/register-shared.js'
-import { TfliteGateNote, useTfliteNodes } from '../components/TfliteGate.js'
+import type { AddonPageProps } from '@dominevo/ui-library'
+import { Button, Input, Select } from '@dominevo/ui-library'
+import { useCallback, useEffect, useState } from 'react'
 import {
   DisplayNameField,
   importNameOf,
   isDisplayNameInvalid,
 } from '../components/DisplayNameField.js'
-import { PlusCatalogBrowser } from './PlusCatalogBrowser.js'
+import { Field } from '../components/Form.js'
+import { ImportProgressModal, type ImportProgressStep } from '../components/ImportProgressModal.js'
+import { REGISTER_SELECT_CLASS } from '../components/register-shared.js'
+import { TfliteGateNote, useTfliteNodes } from '../components/TfliteGate.js'
 import { Trans, useT } from '../i18n/index.js'
-import { Button, Input, Select } from '@dominevo/ui-library'
+import { isValidPlusApiKey } from '../plus-catalog/plus-catalog-api.js'
+import { PLUS_CATALOG_PUBLIC_CATALOG } from '../plus-catalog/plus-catalog-catalog.js'
+import {
+  importPlusCatalogCatalogModel,
+  type PlusCatalogModelView,
+  type PlusCatalogStatusView,
+  plusCatalogPlusListModels,
+  plusCatalogPlusStatus,
+  plusCatalogPlusTest,
+  savePlusCatalogApiKey,
+} from '../ui/api.js'
+import {
+  appendOperationLog,
+  finishOperationSession,
+  startOperationSession,
+} from '../ui/operation-sessions.js'
+import { PlusCatalogBrowser } from './PlusCatalogBrowser.js'
 
 type Trpc = AddonPageProps['trpc']
 
@@ -186,7 +187,7 @@ function PlusCatalogKeyPanel({
               type="password"
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:…"
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:…" // i18n-ignore: key format sample, not prose
               autoComplete="off"
               className={REGISTER_SELECT_CLASS}
             />
@@ -409,8 +410,11 @@ function FallbackCatalogCard({
       )}
       <div className="text-xs text-foreground font-medium">{cat.label}</div>
       <div className="text-[11px] text-foreground-subtle">
+        {/* i18n-ignore: MB is a unit symbol, the same in every language */}
         {cat.notes} · {cat.sizeMB} MB · {cat.inputSize}×{cat.inputSize} ·{' '}
-        <span className="font-mono">{cat.postprocessor ?? 'default'}</span>
+        <span className="font-mono">
+          {cat.postprocessor ?? t('plusCatalog.defaultPostprocessor')}
+        </span>
       </div>
       {cat.format === 'tflite' && <TfliteGateNote nodes={tfliteNodes} />}
       {landNodeId === undefined &&

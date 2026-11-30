@@ -293,7 +293,8 @@
       "standard": "Standard",
       "test": "Test"
     },
-    "emptyVariant": "Nessun artefatto catalogo plugin per questa variante."
+    "emptyVariant": "Nessun artefatto catalogo plugin per questa variante.",
+    "plugin": "catalogo plugin"
   },
   "plusCatalog": {
     "plus": "catalogo plus",
@@ -321,7 +322,8 @@
     "registered": "Registrato \"{{modelId}}\" ({{size}} MB).",
     "catalogImportFailed": "Importazione dal catalogo non riuscita",
     "importLand": "Importa e porta su {{nodeId}}",
-    "prefillCustom": "Precompila Personalizzato"
+    "prefillCustom": "Precompila Personalizzato",
+    "defaultPostprocessor": "predefinito"
   },
   "plus": {
     "empty": "Nessun modello eseguibile da questo cluster è ancora visibile a questo account — addestrane uno su catalogo plus.",

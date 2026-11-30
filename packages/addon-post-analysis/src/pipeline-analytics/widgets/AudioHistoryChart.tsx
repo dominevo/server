@@ -15,18 +15,19 @@
  * meter did not take (`dbfs: null`) breaks the line, and a hole longer than
  * 2.5 sample spacings is shaded. Class hits are counted under the chart.
  */
-import { useId, useMemo, useState } from 'react'
-import { Activity } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
+
 import type { AudioMetricsHistory } from '@dominevo/types'
 import {
+  gapThresholdMs,
   SectionCard,
   TimeSeriesChart,
-  gapThresholdMs,
+  type TimeSeriesDef,
   useDeviceProxy,
   useSystem,
-  type TimeSeriesDef,
 } from '@dominevo/ui-library'
+import { useQuery } from '@tanstack/react-query'
+import { Activity } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
 import { useT } from '../../i18n/index.js'
 
 type WindowPreset = '5m' | '1h' | '24h'
@@ -40,6 +41,7 @@ const WINDOW_CONFIG: Record<
     readonly pollIntervalMs: number
   }
 > = {
+  // i18n-ignore: unit symbol, the same in every language
   '5m': { label: '5 min', windowSec: 5 * 60, sampleEveryMs: 1_000, pollIntervalMs: 5_000 },
   '1h': { label: '1 h', windowSec: 60 * 60, sampleEveryMs: 5_000, pollIntervalMs: 30_000 },
   '24h': { label: '24 h', windowSec: 24 * 60 * 60, sampleEveryMs: 60_000, pollIntervalMs: 300_000 },

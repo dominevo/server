@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Reads the active provider of a device binding from its addon, as bindings no longer carry a kind
 - The face suggestion-threshold readout is available in Italian.
+- Page text bypassing the translation call is now marked as non-translatable (units, flags, dev shells); no visible change
 
 ## [0.1.3] - 2026-11-30
 

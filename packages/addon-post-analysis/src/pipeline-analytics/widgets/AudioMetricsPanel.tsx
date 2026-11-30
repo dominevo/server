@@ -13,9 +13,10 @@
  *   - Currently dominant class (most recent above-threshold hit)
  *   - Per-class summary across the rolling window (default 60s)
  */
-import { Activity, Mic, MicOff } from 'lucide-react'
-import type { AudioMetricsSnapshot, AudioClassSummary, DeviceProxy } from '@dominevo/types'
+
+import type { AudioClassSummary, AudioMetricsSnapshot, DeviceProxy } from '@dominevo/types'
 import { useDeviceState, useDeviceStateSlice, useSystem } from '@dominevo/ui-library'
+import { Activity, Mic, MicOff } from 'lucide-react'
 import { useT } from '../../i18n/index.js'
 
 /**
@@ -149,6 +150,7 @@ function LevelBlock({ snapshot }: { snapshot: AudioMetricsSnapshot }) {
         <Activity className="h-3.5 w-3.5" />
         <span>{t('audioMetrics.level')}</span>
         <span className="ml-auto text-base font-semibold text-foreground tabular-nums normal-case tracking-normal">
+          {/* i18n-ignore: unit symbol, the same in every language */}
           {Number.isFinite(dbfs) ? `${dbfs.toFixed(1)} dB` : t('audioMetrics.silent')}
         </span>
       </div>

@@ -1,30 +1,31 @@
 /**
  * Custom — upload or remote URL.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AddonPageProps } from '@dominevo/ui-library'
+
 import type { ModelFormat } from '@dominevo/types'
-import { registerCustomModel, uploadModelFile, type UploadedModelFile } from '../ui/api.js'
-import { summarizeConversionOutcomes } from '../ensure-formats.js'
-import { parsePlusCatalogLabelmap } from '../plus-catalog/plus-catalog-import.js'
-import {
-  buildRegistrationDescriptor,
-  REGISTRABLE_POSTPROCESSORS,
-  registrablePostprocessor,
-  type RegistrationSource,
-} from '../plus-catalog/registration.js'
-import { Field, NumberField, TextField } from '../components/Form.js'
-import { StepSelect } from '../components/StepSelect.js'
-import { probeCustomModel } from '../ui/probe-custom-model.js'
-import { useOperationModal } from '../components/OperationModalProvider.js'
+import type { AddonPageProps } from '@dominevo/ui-library'
+import { Button, FileInput, Select, Textarea } from '@dominevo/ui-library'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DisplayNameField,
   importNameOf,
   isDisplayNameInvalid,
 } from '../components/DisplayNameField.js'
-import type { UploadPrefill } from './PlusCatalogSourceSections.js'
+import { Field, NumberField, TextField } from '../components/Form.js'
+import { useOperationModal } from '../components/OperationModalProvider.js'
+import { StepSelect } from '../components/StepSelect.js'
+import { summarizeConversionOutcomes } from '../ensure-formats.js'
 import { Trans, useT } from '../i18n/index.js'
-import { Button, FileInput, Textarea, Select } from '@dominevo/ui-library'
+import { parsePlusCatalogLabelmap } from '../plus-catalog/plus-catalog-import.js'
+import {
+  buildRegistrationDescriptor,
+  REGISTRABLE_POSTPROCESSORS,
+  type RegistrationSource,
+  registrablePostprocessor,
+} from '../plus-catalog/registration.js'
+import { registerCustomModel, type UploadedModelFile, uploadModelFile } from '../ui/api.js'
+import { probeCustomModel } from '../ui/probe-custom-model.js'
+import type { UploadPrefill } from './PlusCatalogSourceSections.js'
 
 interface CustomTabProps {
   readonly trpc: AddonPageProps['trpc']
@@ -296,6 +297,7 @@ export function CustomTab({
             </Button>
             {upload.state === 'done' && (
               <span className="text-[11px] text-success font-mono">
+                {/* i18n-ignore: MB is a unit symbol, the same in every language */}
                 {upload.file.filename} · {(upload.file.bytes / 1e6).toFixed(1)} MB ·{' '}
                 {upload.file.sha256.slice(0, 12)}…
               </span>

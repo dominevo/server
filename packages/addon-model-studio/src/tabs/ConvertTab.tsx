@@ -1,31 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AddonPageProps } from '@dominevo/ui-library'
 import type { LabelDefinition, ModelConvertMetadata, ModelOutputFormat } from '@dominevo/types'
-import {
-  convertModel,
-  recommendConvertNode,
-  subscribeConvertProgress,
-  type ConvertModelResult,
-  type LiveSubscription,
-  type NodeRecommendationView,
-} from '../ui/api.js'
-import {
-  buildConvertTargets,
-  EMPTY_TARGET_SELECTION,
-  formatMB,
-  hasAnyTarget,
-  type ConvertProgressView,
-  type ConvertState,
-  type TargetSelection,
-} from '../ui/model-studio-ui.js'
-import { CheckboxField, Field, TextField } from '../components/Form.js'
+import type { AddonPageProps } from '@dominevo/ui-library'
+import { Button, Select } from '@dominevo/ui-library'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DisplayNameField,
   importNameOf,
   isDisplayNameInvalid,
 } from '../components/DisplayNameField.js'
+import { CheckboxField, Field, TextField } from '../components/Form.js'
 import { useT } from '../i18n/index.js'
-import { Button, Select } from '@dominevo/ui-library'
+import {
+  type ConvertModelResult,
+  convertModel,
+  type LiveSubscription,
+  type NodeRecommendationView,
+  recommendConvertNode,
+  subscribeConvertProgress,
+} from '../ui/api.js'
+import {
+  buildConvertTargets,
+  type ConvertProgressView,
+  type ConvertState,
+  EMPTY_TARGET_SELECTION,
+  formatMB,
+  hasAnyTarget,
+  type TargetSelection,
+} from '../ui/model-studio-ui.js'
 
 interface ConvertTabProps {
   readonly trpc: AddonPageProps['trpc']
@@ -235,17 +235,17 @@ export function ConvertTab({ trpc, onConverted }: ConvertTabProps) {
       <Field label={t('convert.targetFormats')}>
         <div className="flex flex-wrap gap-4 pt-1">
           <CheckboxField
-            label="OpenVINO fp16"
+            label="OpenVINO fp16" // i18n-ignore: runtime format name, the same in every language
             checked={targets.openvinoFp16}
             onChange={(v) => setTargets((prev) => ({ ...prev, openvinoFp16: v }))}
           />
           <CheckboxField
-            label="OpenVINO int8"
+            label="OpenVINO int8" // i18n-ignore: runtime format name, the same in every language
             checked={targets.openvinoInt8}
             onChange={(v) => setTargets((prev) => ({ ...prev, openvinoInt8: v }))}
           />
           <CheckboxField
-            label="CoreML"
+            label="CoreML" // i18n-ignore: runtime format name, the same in every language
             checked={targets.coreml}
             onChange={(v) => setTargets((prev) => ({ ...prev, coreml: v }))}
           />

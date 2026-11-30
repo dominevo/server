@@ -56,5 +56,6 @@ export default function BenchmarkPage({ trpc }: AddonPageProps) {
 // Dev mode: auto-mount when loaded as entry point (not as imported module)
 // ---------------------------------------------------------------------------
 if (import.meta.env?.DEV && document.getElementById('root')) {
+  // i18n-ignore: dev-only standalone shell, never shown in the hub
   mountAddonPage(BenchmarkPage, { title: 'Benchmark' })
 }

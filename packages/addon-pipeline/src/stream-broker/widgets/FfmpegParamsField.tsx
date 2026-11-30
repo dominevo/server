@@ -1,20 +1,21 @@
 import { DerivedSourceRefSchema, type EncodeProfile } from '@dominevo/types'
 import type { WidgetProps } from '@dominevo/ui-library'
 import {
-  useDeviceManagerUpdateDeviceField,
-  useStreamBrokerGetBrokerStats,
-  useStreamBrokerPreviewDerivedEncode,
   Button,
   FormSaveBar,
   Input,
+  Select,
   Switch,
   Textarea,
-  Select,
+  useDeviceManagerUpdateDeviceField,
+  useStreamBrokerGetBrokerStats,
+  useStreamBrokerPreviewDerivedEncode,
 } from '@dominevo/ui-library'
 import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, Plus } from 'lucide-react'
 import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '../../i18n/index.js'
+import { EncodeResultPanel, type ResultView, type RunningView } from './EncodeResultPanel.js'
 import {
   audioCodecOf,
   changedFieldCount,
@@ -33,7 +34,6 @@ import {
   withVideoField,
   withWidth,
 } from './encode-sections.js'
-import { EncodeResultPanel, type ResultView, type RunningView } from './EncodeResultPanel.js'
 import { GeometryBuilder } from './GeometryBuilder.js'
 import { migrateHeightToWidth, resolutionLadder, type SourceSize } from './resolution-ladder.js'
 
@@ -58,6 +58,7 @@ interface FlagSuggestion {
   readonly descriptionKey?: MessageKey
 }
 
+// i18n-ignore-start: ffmpeg command-line flags are literal, the same in every language
 const INPUT_FLAG_CATALOGUE: readonly FlagSuggestion[] = [
   {
     group: 'flagGroups.demuxer',
@@ -207,6 +208,7 @@ const OUTPUT_FLAG_CATALOGUE: readonly FlagSuggestion[] = [
     descriptionKey: 'flags.muxdelay0',
   },
 ]
+// i18n-ignore-end
 
 export interface FfmpegParamsWidgetConfig {
   /** Patch key written through `deviceManager.updateDeviceField`. */
@@ -653,7 +655,7 @@ export function FfmpegParamsCore({
         value={inputArgsText}
         onChange={(e) => setInputArgsText(e.target.value)}
         onBlur={(e) => setInputArgs(e.target.value)}
-        placeholder="-thread_queue_size 1024"
+        placeholder="-thread_queue_size 1024" // i18n-ignore: ffmpeg flag sample, literal
         className={textareaCls}
       />
     </div>
@@ -679,7 +681,7 @@ export function FfmpegParamsCore({
         value={outputArgsText}
         onChange={(e) => setOutputArgsText(e.target.value)}
         onBlur={(e) => setOutputArgs(e.target.value)}
-        placeholder="-bsf:v h264_mp4toannexb"
+        placeholder="-bsf:v h264_mp4toannexb" // i18n-ignore: ffmpeg flag sample, literal
         className={textareaCls}
       />
     </div>
@@ -1042,6 +1044,7 @@ function SourceParamsChips({ profile }: SourceParamsChipsProps): React.ReactElem
           {audio.sampleRateHz !== undefined && (
             <span className={chipCls}>
               <span className="opacity-60">{t('ffmpeg.chipSampleRate')}</span>
+              {/* i18n-ignore: Hz is a unit symbol, the same in every language */}
               {audio.sampleRateHz}Hz
             </span>
           )}

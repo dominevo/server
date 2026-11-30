@@ -1,18 +1,18 @@
 /// <reference types="vite/client" />
 import './index.css'
-import { useCallback, useMemo, useState } from 'react'
 import {
+  type AddonPageProps,
   Button,
   ErrorBox,
   mountAddonPage,
   SectionedPage,
-  useUrlQueryParam,
-  type AddonPageProps,
   useDeviceManagerGetAllBindings,
   useDeviceManagerListAll,
   useOsdManagerListTemplates,
+  useUrlQueryParam,
 } from '@dominevo/ui-library'
 import { Loader2, Monitor, Plus } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { CameraOsdTable } from './components/CameraOsdTable.js'
 import { TemplatesPanel } from './components/TemplatesPanel.js'
 import { useT } from './i18n/index.js'
@@ -153,5 +153,6 @@ export default function OsdManagerPage(_props: AddonPageProps) {
 // Dev mode: auto-mount when loaded as entry point (not as imported module)
 // ---------------------------------------------------------------------------
 if (import.meta.env?.DEV && document.getElementById('root')) {
+  // i18n-ignore: dev-only standalone shell, never shown in the hub
   mountAddonPage(OsdManagerPage, { title: 'OSD Manager' })
 }

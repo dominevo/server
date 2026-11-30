@@ -7,24 +7,24 @@
  * Providers: accounts are edited on the admin instances table (`/training/providers`).
  */
 import './index.css'
-import { useCallback, useMemo, useState } from 'react'
 import {
+  type AddonPageProps,
   Button,
   mountAddonPage,
   PageShell,
   Tabs,
   TabsList,
   TabsTrigger,
-  type AddonPageProps,
 } from '@dominevo/ui-library'
 import { Plus } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { useT } from './i18n/index.js'
 import { FramesSection } from './page/frames/FramesSection.js'
 import { JobsSection } from './page/JobsSection.js'
 import { ProviderAccountsPanel } from './page/ProviderAccountsPanel.js'
 import { readTrainingTab, type TrainingTab } from './page/training-tab.js'
 import { useAsync } from './page/use-async.js'
 import { shouldPoll } from './page/view-model.js'
-import { useT } from './i18n/index.js'
 
 export const JOB_POLL_MS = 5_000
 export type { TrainingTab }
@@ -139,5 +139,6 @@ export default function TrainingPage({ trpc, navigate }: AddonPageProps) {
 }
 
 if (import.meta.env?.DEV && document.getElementById('root')) {
+  // i18n-ignore: dev-only standalone shell, never shown in the hub
   mountAddonPage(TrainingPage, { title: 'Training' })
 }

@@ -1,22 +1,22 @@
 /// <reference types="vite/client" />
 import './index.css'
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
+  type AddonPageProps,
+  mountAddonPage,
   PageShell,
   Tabs,
   TabsList,
   TabsTrigger,
-  mountAddonPage,
   useUrlQueryParam,
-  type AddonPageProps,
 } from '@dominevo/ui-library'
 import { Box } from 'lucide-react'
-import { CatalogTab, parseCatalogSource, type CatalogSource } from './tabs/CatalogTab.js'
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { OperationModalProvider } from './components/OperationModalProvider.js'
+import { useT } from './i18n/index.js'
+import { type CatalogSource, CatalogTab, parseCatalogSource } from './tabs/CatalogTab.js'
 import { ImportTab } from './tabs/ImportTab.js'
 import { InstalledTab } from './tabs/InstalledTab.js'
 import { LogsTab } from './tabs/LogsTab.js'
-import { OperationModalProvider } from './components/OperationModalProvider.js'
-import { useT } from './i18n/index.js'
 import type { UploadPrefill } from './tabs/PlusCatalogSourceSections.js'
 
 // Catalog = Dominevo/plugin catalog/plus catalog (plus catalog key lives under Catalog → plus catalog).
@@ -180,5 +180,6 @@ export default function ModelStudioPage({ trpc }: AddonPageProps) {
 }
 
 if (import.meta.env?.DEV && document.getElementById('root')) {
+  // i18n-ignore: dev-only standalone shell, never shown in the hub
   mountAddonPage(ModelStudioPage, { title: 'Model Studio' })
 }

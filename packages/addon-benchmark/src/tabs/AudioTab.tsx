@@ -5,18 +5,18 @@ import type {
   PipelineSchema,
   ScoredLabel,
 } from '@dominevo/types'
-import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { AddonPageProps } from '@dominevo/ui-library'
 import {
   AudioWaveform,
+  Button,
   ImageSelector,
   NodePicker,
   ResponseLog,
   SectionToolbar,
-  Button,
-  Slider,
   Select,
+  Slider,
 } from '@dominevo/ui-library'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildAudioRunInput, selectAudioDebug } from '../audio-payloads.js'
 import { Trans, useT } from '../i18n/index.js'
 
@@ -722,6 +722,7 @@ export function AudioTab({
                 <div className="flex items-center justify-between text-[10px]">
                   <span className="text-foreground-subtle">{t('audio.sampleRate')}</span>
                   <span className="font-mono text-foreground">
+                    {/* i18n-ignore: unit symbol, the same in every language */}
                     {audioCapabilities.sampleRate} Hz
                   </span>
                 </div>

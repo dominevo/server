@@ -4,8 +4,9 @@
  * shared this file with fanned the removed Sustained Throughput tab out per
  * device (D646) and went with it.
  */
-import { useT } from '../i18n/index.js'
+
 import { Button } from '@dominevo/ui-library'
+import { useT } from '../i18n/index.js'
 
 export interface DeviceOption {
   readonly key: string
@@ -26,6 +27,7 @@ export function friendlyDeviceName(d: {
   const backend = d.backend.toLowerCase()
   if (device === 'npu') return 'NPU'
   if (device === 'gpu' || device === 'igpu') return 'iGPU'
+  // i18n-ignore: accelerator product name, the same in every language
   if (backend === 'edgetpu' || d.format === 'tflite') return 'Coral'
   if (backend === 'cpu' || device === 'cpu') return 'CPU'
   return `${d.backend}:${d.device}`
