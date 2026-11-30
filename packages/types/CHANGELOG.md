@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A device can now confirm or clear one of its faults through the new error.acknowledgeFault method; devices that cannot answer unsupported.
+
 ### Changed
 
 - A manifest row can carry a nameKey, which the hub swaps for the translated addon name

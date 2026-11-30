@@ -37,6 +37,7 @@ import type { RawDeviceIdentifiers } from './device-identifiers.js'
 import {
   ERROR_STATUS_COLD,
   errorCapability,
+  type AcknowledgeFaultResult,
   type DeviceFaultType,
   type ErrorStatus,
 } from '../capabilities/error.cap.js'
@@ -601,11 +602,23 @@ export abstract class BaseDevice<
   protected registerErrorCap(): void {
     const provider: InferNativeProvider<typeof errorCapability> = {
       listFaultTypes: async () => ({ types: [...this.faultTypes] }),
+      acknowledgeFault: async ({ faultCode }) => this.acknowledgeFault(faultCode),
     }
     this.ctx.registerNativeCap?.(errorCapability, provider)
     if (this.runtimeState.getCapState(errorCapability.name) === undefined) {
       this.setCapSlice(errorCapability, ERROR_STATUS_COLD)
     }
+  }
+
+  /**
+   * Confirm or clear ONE fault on the device's own system (`error.acknowledgeFault`,
+   * the notification's Confirm button). The default is `unsupported`: an
+   * integration that has a real acknowledge or reset overrides it, answers
+   * `not-active` for a code the device does not report, and THROWS when its write
+   * fails — a refused write must never read as done.
+   */
+  protected async acknowledgeFault(_faultCode: string): Promise<AcknowledgeFaultResult> {
+    return { outcome: 'unsupported' }
   }
 
   /**

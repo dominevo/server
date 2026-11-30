@@ -33,6 +33,25 @@ export const FaultTypesSchema = z.object({ types: z.array(DeviceFaultTypeSchema)
 export type FaultTypes = z.infer<typeof FaultTypesSchema>
 
 /**
+ * Acknowledge or clear ONE fault of a device (a notification's Confirm button).
+ *
+ * `acknowledged`: the device's integration did what its own vocabulary calls
+ * confirming or clearing (a CCU service message acknowledged, a WatchDog alarm
+ * reset). `not-active`: the fault is not one the device reports any more, so
+ * there is nothing to confirm. `unsupported`: this integration cannot confirm
+ * that fault from here (it clears on its own, or the device has no such
+ * write). A failed write THROWS: a refusal is never an outcome that looks done.
+ */
+export const AcknowledgeFaultInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+  faultCode: z.string().min(1),
+})
+export const AcknowledgeFaultOutcomeSchema = z.enum(['acknowledged', 'not-active', 'unsupported'])
+export const AcknowledgeFaultResultSchema = z.object({ outcome: AcknowledgeFaultOutcomeSchema })
+export type AcknowledgeFaultOutcome = z.infer<typeof AcknowledgeFaultOutcomeSchema>
+export type AcknowledgeFaultResult = z.infer<typeof AcknowledgeFaultResultSchema>
+
+/**
  * The fault a device reports right now. One slice per device.
  *
  * `active` is tri-state: `null` is "the provider has not read it yet" and is
@@ -77,6 +96,11 @@ export const errorCapability = {
     listFaultTypes: method(ListFaultTypesInputSchema, FaultTypesSchema, {
       kind: 'query',
       auth: 'protected',
+    }),
+    /** Confirm or clear one fault the device reports; see {@link AcknowledgeFaultInputSchema}. */
+    acknowledgeFault: method(AcknowledgeFaultInputSchema, AcknowledgeFaultResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
     }),
   },
   status: {

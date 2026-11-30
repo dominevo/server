@@ -5951,6 +5951,15 @@ export function createCapRouter_error(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listFaultTypes(methodInput as any)
       }),
+    acknowledgeFault: adminProcedure
+      .input(errorCapability.methods.acknowledgeFault.input.loose())
+      .output(errorCapability.methods.acknowledgeFault.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('error', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.acknowledgeFault(methodInput as any)
+      }),
   })
 }
 

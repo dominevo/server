@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1580 of 1591 methods.
+ * Coverage: 1581 of 1592 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -512,6 +512,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "embeddingEncoder.resetFailedModels": "The operator's explicit clear of the failed state (one model, or all) on ONE node — pass nodeId for an agent; the result names the node it cleared. The only way out besides a model change: a crashing tower is not retried on a timer.",
   "energySystem.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "enumSensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "error.acknowledgeFault": "Confirm or clear one fault the device reports; see {@link AcknowledgeFaultInputSchema}.",
   "error.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "error.listFaultTypes": "The fault codes this device's integration can raise; [] when it declares none.",
   "eventEmitter.getStatus": "The device's current status as reported by this capability; null when unknown.",

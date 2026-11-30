@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**223 capabilities · 1591 methods.**
+**223 capabilities · 1592 methods.**
 
 ## Method index
 
@@ -521,6 +521,7 @@
 | `enumSensor.getStatus` | query | protected | enum-sensor (auto) |
 | `error.getStatus` | query | protected | error (auto) |
 | `error.listFaultTypes` | query | protected | error |
+| `error.acknowledgeFault` | mutation | admin | error |
 | `eventEmitter.getStatus` | query | protected | event-emitter (auto) |
 | `faceGallery.listIdentities` | query | protected | face-gallery |
 | `faceGallery.createIdentity` | mutation | admin | face-gallery |
@@ -2922,7 +2923,7 @@
 
 ### `error` → `error.*`
 
-- **Source:** `packages/types/src/capabilities/error.cap.ts:70`
+- **Source:** `packages/types/src/capabilities/error.cap.ts:89`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IErrorProvider`
@@ -2932,6 +2933,7 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `error.getStatus` | query | protected | `{ deviceId: number }` | `ErrorStatusSchema` |
 | listFaultTypes | `error.listFaultTypes` | query | protected | `ListFaultTypesInputSchema` | `FaultTypesSchema` |
+| acknowledgeFault | `error.acknowledgeFault` | mutation | admin | `AcknowledgeFaultInputSchema` | `AcknowledgeFaultResultSchema` |
 
 ### `event-emitter` → `eventEmitter.*`
 

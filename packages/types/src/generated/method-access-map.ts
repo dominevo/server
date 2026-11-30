@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1591 method paths across 223 capabilities.
+ * Coverage: 1592 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -528,6 +528,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'embeddingEncoder.resetFailedModels': { capName: "embedding-encoder", capScope: "system", addonId: null, access: "delete", role: "admin" } as const,
   'energySystem.getStatus': { capName: "energy-system", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'enumSensor.getStatus': { capName: "enum-sensor", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
+  'error.acknowledgeFault': { capName: "error", capScope: "device", addonId: null, access: "create", role: "admin" } as const,
   'error.getStatus': { capName: "error", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'error.listFaultTypes': { capName: "error", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'eventEmitter.getStatus': { capName: "event-emitter", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,

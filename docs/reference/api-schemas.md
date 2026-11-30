@@ -4,12 +4,25 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1178 shared schemas.**
+**1181 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
 - `childDeviceIds`: `number[]`
 - `hiddenChildIds`: `number[]`
+
+### `AcknowledgeFaultInputSchema`
+
+- `deviceId`: `number`
+- `faultCode`: `string`
+
+### `AcknowledgeFaultOutcomeSchema`
+
+Enum: `"acknowledged" \| "not-active" \| "unsupported"`
+
+### `AcknowledgeFaultResultSchema`
+
+- `outcome`: `AcknowledgeFaultOutcomeSchema`
 
 ### `ActionLinksSchema`
 

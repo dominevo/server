@@ -2285,6 +2285,11 @@ export {
   type IBatteryProvider,
 } from './battery.cap.js'
 export {
+  type AcknowledgeFaultOutcome,
+  AcknowledgeFaultInputSchema,
+  AcknowledgeFaultOutcomeSchema,
+  type AcknowledgeFaultResult,
+  AcknowledgeFaultResultSchema,
   type DeviceErrorSeverity,
   DeviceErrorSeveritySchema,
   type DeviceFault,

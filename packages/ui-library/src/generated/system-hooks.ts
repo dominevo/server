@@ -1415,6 +1415,9 @@ export const useEnumSensorGetStatus: typeof trpc.enumSensor.getStatus.useQuery =
 /** Generated alias around `trpc.error.listFaultTypes.useQuery`. */
 export const useErrorListFaultTypes: typeof trpc.error.listFaultTypes.useQuery = /*#__PURE__*/ alias(() => trpc.error.listFaultTypes.useQuery)
 
+/** Generated alias around `trpc.error.acknowledgeFault.useMutation`. */
+export const useErrorAcknowledgeFault: typeof trpc.error.acknowledgeFault.useMutation = /*#__PURE__*/ alias(() => trpc.error.acknowledgeFault.useMutation)
+
 /** Generated alias around `trpc.error.getStatus.useQuery`. */
 export const useErrorGetStatus: typeof trpc.error.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.error.getStatus.useQuery)
 

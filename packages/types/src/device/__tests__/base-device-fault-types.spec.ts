@@ -5,7 +5,7 @@ import { DeviceType } from '../device-type.js'
 import type { DeviceContext } from '../device-context.js'
 import type { IDeviceRuntimeState } from '../device-runtime-state.js'
 import type { DeviceFeature } from '../device-type.js'
-import type { DeviceFaultType } from '../../capabilities/error.cap.js'
+import type { AcknowledgeFaultResult, DeviceFaultType } from '../../capabilities/error.cap.js'
 import type {
   CapabilityDefinition,
   InferNativeProvider,
@@ -121,5 +121,36 @@ describe('buildDeviceErrorAlert metadata', () => {
       1,
     )
     expect(alert.metadata?.['faults']).toEqual([{ code: 'a', label: 'a', severity: 'error' }])
+  })
+})
+
+describe('error.acknowledgeFault (confirming one fault)', () => {
+  async function ack(providers: Map<string, unknown>, faultCode: string): Promise<unknown> {
+    const fn: unknown = Reflect.get(providers.get('error') ?? {}, 'acknowledgeFault')
+    if (typeof fn !== 'function') throw new Error('no error.acknowledgeFault registered')
+    return fn({ deviceId: 5, faultCode })
+  }
+
+  it('is unsupported unless the integration overrides it', async () => {
+    const providers = new Map<string, unknown>()
+    new FaultDevice(makeCtx(providers)).enable()
+    expect(await ack(providers, 'x')).toEqual({ outcome: 'unsupported' })
+  })
+
+  it('serves the integration override, with the code it was asked for', async () => {
+    const providers = new Map<string, unknown>()
+    class Acking extends FaultDevice {
+      readonly seen: string[] = []
+      protected override async acknowledgeFault(
+        faultCode: string,
+      ): Promise<AcknowledgeFaultResult> {
+        this.seen.push(faultCode)
+        return { outcome: 'acknowledged' }
+      }
+    }
+    const device = new Acking(makeCtx(providers))
+    device.enable()
+    expect(await ack(providers, 'low-bat')).toEqual({ outcome: 'acknowledged' })
+    expect(device.seen).toEqual(['low-bat'])
   })
 })
