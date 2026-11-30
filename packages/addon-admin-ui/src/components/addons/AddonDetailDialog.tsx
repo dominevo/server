@@ -80,9 +80,10 @@ export function AddonDetailDialog({
   const [tab, setTab] = useState<AddonDetailTab>(initialTab)
   const [pickerOpen, setPickerOpen] = useState(false)
   // The version Update installs, picked for one offered update; a new offer drops the pick.
-  const [chosen, setChosen] = useState<{ readonly offer: string; readonly version: string } | null>(
-    null,
-  )
+  const [chosen, setChosen] = useState<{
+    readonly offer: string
+    readonly version: string
+  } | null>(null)
   const addon = row.item.addon
   const isBundle = row.item.bundle !== undefined
   const manifest = addon.manifest
@@ -140,7 +141,8 @@ export function AddonDetailDialog({
               size="sm"
               variant="outline"
               aria-label={t('addons.addonCard.selectVersionToInstall', 'Select version to install')}
-              onClick={() => setPickerOpen(true)}
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((open) => !open)}
               disabled={busy}
             >
               {t('addons.versionPicker.versions', 'Versions')}
@@ -159,7 +161,9 @@ export function AddonDetailDialog({
                 ) : (
                   <Download className="h-3 w-3" aria-hidden />
                 )}
-                {t('addons.addonCard.updateTo', 'Update to {{target}}', { target })}
+                {t('addons.addonCard.updateTo', 'Update to {{target}}', {
+                  target,
+                })}
               </Button>
             )}
             {!isBundle && (
@@ -186,6 +190,31 @@ export function AddonDetailDialog({
               />
             )}
           </div>
+          {pickerOpen && (
+            <div className="pt-2">
+              <VersionPicker
+                inline
+                packageName={row.packageName}
+                currentVersion={row.version}
+                {...(installSource !== undefined ? { installSource } : {})}
+                {...(row.update !== undefined && target !== undefined
+                  ? {
+                      // Update flow: a row SELECTS the target, the Update button installs.
+                      selectedVersion: target,
+                      onSelect: (version: string) => {
+                        if (row.update !== undefined) setChosen({ offer: row.update, version })
+                        setPickerOpen(false)
+                      },
+                    }
+                  : {})}
+                onInstall={(version) => {
+                  setPickerOpen(false)
+                  install.mutate({ packageName: row.packageName, version })
+                }}
+                onClose={() => setPickerOpen(false)}
+              />
+            </div>
+          )}
           {row.blocked !== undefined && (
             <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-warning">
               <span>
@@ -276,35 +305,6 @@ export function AddonDetailDialog({
           </Tabs>
         </DialogBody>
       </DialogContent>
-      {pickerOpen && (
-        <Dialog open onOpenChange={(next) => !next && setPickerOpen(false)}>
-          <DialogContent width="sm" placement="sheet-on-mobile">
-            <DialogBody>
-              <VersionPicker
-                inline
-                packageName={row.packageName}
-                currentVersion={row.version}
-                {...(installSource !== undefined ? { installSource } : {})}
-                {...(row.update !== undefined && target !== undefined
-                  ? {
-                      // Update flow: a row SELECTS the target, the Update button installs.
-                      selectedVersion: target,
-                      onSelect: (version: string) => {
-                        if (row.update !== undefined) setChosen({ offer: row.update, version })
-                        setPickerOpen(false)
-                      },
-                    }
-                  : {})}
-                onInstall={(version) => {
-                  setPickerOpen(false)
-                  install.mutate({ packageName: row.packageName, version })
-                }}
-                onClose={() => setPickerOpen(false)}
-              />
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
-      )}
     </Dialog>
   )
 }

@@ -15,6 +15,20 @@ describe('AddonMarkdown', () => {
     expect(link.getAttribute('href')).toBe('https://example.com/readme')
   })
 
+  it('does not show HTML comment markers', () => {
+    const { container } = render(
+      <AddonMarkdown
+        markdown={
+          '<!-- readme:generated:start (derived from the manifest; edit outside this block) -->\n# Title\n\nBody <!-- inline --> text\n<!-- readme:generated:end -->'
+        }
+      />,
+    )
+    expect(container.textContent).not.toContain('<!--')
+    expect(container.textContent).not.toContain('readme:generated')
+    expect(screen.getByText('Title')).toBeTruthy()
+    expect(container.textContent).toContain('Body')
+  })
+
   it('does not turn raw HTML or a script URL into an element', () => {
     const { container } = render(
       <AddonMarkdown

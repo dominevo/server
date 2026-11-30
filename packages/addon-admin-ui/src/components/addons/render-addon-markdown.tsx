@@ -78,8 +78,13 @@ function inlineOf(text: string, keyPrefix: string): ReactNode[] {
   return nodes
 }
 
+/** HTML comments (generated-block markers) are not content: drop them, closed or not. */
+function withoutComments(body: string): string {
+  return body.replace(/<!--[\s\S]*?-->/g, '').replace(/<!--[\s\S]*$/, '')
+}
+
 function textBlocks(body: string, keyPrefix: string): ReactNode[] {
-  const lines = body.split('\n')
+  const lines = withoutComments(body).split('\n')
   const nodes: ReactNode[] = []
   let paragraph: string[] = []
   let list: string[] = []
