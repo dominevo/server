@@ -851,8 +851,12 @@ describe('getLinkedDevicesBatch', () => {
     for (const id of cams) await h.provider.getLinkedDevices({ deviceId: id })
     const perDeviceReads = fleetReads.mock.calls.length
 
-    expect(batchReads * cams.length).toBeLessThanOrEqual(perDeviceReads)
-    expect(perDeviceReads / batchReads).toBeGreaterThanOrEqual(cams.length)
+    // The batch re-reads the six rows `registerDevice` just wrote, in one
+    // statement. The per-camera path used to list the whole fleet once per
+    // camera; the owner now answers that listing from its own copy
+    // (`fleet-row-memo.ts`), so it costs the store nothing either.
+    expect(batchReads).toBe(1)
+    expect(perDeviceReads).toBe(0)
     fleetReads.mockRestore()
   })
 

@@ -14,7 +14,9 @@
 
 import type { SettingsStoreClient } from '@dominevo/types'
 import { SqliteSettingsBackend } from '../../sqlite-storage/sqlite-settings-backend.js'
+import { onTestFinished, vi } from 'vitest'
 import { DEVICE_ROWS_COLUMNS, DEVICE_ROWS_INDEXES } from '../device-row-store.js'
+import { FLEET_ROWS_REVALIDATE_MS } from '../fleet-row-memo.js'
 
 export interface FakeSettingsStore {
   /** The object a spec assigns to `ctx.api.settingsStore`. */
@@ -213,4 +215,19 @@ export async function clearDeviceRows(store: FakeSettingsStore): Promise<void> {
   for (const record of await store.backend.query({ collection: 'device-manager:devices' })) {
     await store.backend.delete({ collection: 'device-manager:devices', key: record.id })
   }
+}
+
+/**
+ * Age device-manager's copy of the fleet past its window, for the rest of the test.
+ *
+ * `seedDeviceRow` writes BEHIND the owner, exactly as a migration editing the collection in the
+ * engine does, and the owner answers a fleet question from its own copy for
+ * `FLEET_ROWS_REVALIDATE_MS`. A spec that seeds after the addon booted and then LISTS calls this
+ * so the listing asks the store, which is how production picks such a write up.
+ */
+export function ageOwnerFleetCopy(): void {
+  const spy = vi.spyOn(Date, 'now')
+  const later = Date.now() + FLEET_ROWS_REVALIDATE_MS
+  spy.mockReturnValue(later)
+  onTestFinished(() => spy.mockRestore())
 }

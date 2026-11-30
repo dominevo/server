@@ -24,7 +24,21 @@ import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/suppor
 import { BINDINGS_STORE_REVALIDATE_MS } from '../bindings-store-memo.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
 import type { FakeSettingsStore } from './settings-store-api.js'
-import { clearDeviceRows, makeSettingsStoreApi, seedDeviceRow } from './settings-store-api.js'
+import {
+  clearDeviceRows,
+  makeSettingsStoreApi,
+  ageOwnerFleetCopy,
+  seedDeviceRow as seedRowBehindOwner,
+} from './settings-store-api.js'
+
+/** Seed a row behind the owner, then age its copy of the fleet so the next listing sees the row. */
+async function seedDeviceRow(
+  store: FakeSettingsStore,
+  row: Parameters<typeof seedRowBehindOwner>[1],
+): Promise<void> {
+  await seedRowBehindOwner(store, row)
+  ageOwnerFleetCopy()
+}
 
 function makeLogger(): IScopedLogger {
   const l: IScopedLogger = {

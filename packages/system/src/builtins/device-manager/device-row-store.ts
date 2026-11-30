@@ -73,6 +73,7 @@ import type { RetiredRowStore } from '../sqlite-storage/retired-settings-keys.js
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { DeviceRowObserver } from './device-identity-index.js'
 import { FleetReadCensus } from './fleet-read-census.js'
+import { createFleetRowMemo, type FleetRowMemo, type FleetRowReader } from './fleet-row-memo.js'
 import { MigrationRefusedError } from './migration-refused.js'
 
 /**
@@ -194,6 +195,17 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
 export const DEVICE_ROWS_SLIM_COLUMNS: readonly string[] = DEVICE_ROWS_COLUMNS.map(
   (c) => c.name,
 ).filter((name) => name !== 'id' && name !== 'metadata')
+
+const SLIM_COLUMN_SET: ReadonlySet<string> = new Set(DEVICE_ROWS_SLIM_COLUMNS)
+
+/** A stored row cut to {@link DEVICE_ROWS_SLIM_COLUMNS} — the `columns` projection, in memory. */
+function slimColumnsOf(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(data)) {
+    if (SLIM_COLUMN_SET.has(name)) out[name] = value
+  }
+  return out
+}
 
 export const DEVICE_ROWS_INDEXES: readonly CollectionIndex[] = [
   { name: 'idx_dm_devices_addon_stable', columns: ['addonId', 'stableId'] },
@@ -565,10 +577,11 @@ export function encodeDeviceRowPatch(patch: DeviceRowPatch): Record<string, unkn
 // ── The store ─────────────────────────────────────────────────────────────
 
 /**
- * Row access for the device fleet. Every method is a single statement against
- * `device-manager:devices` — there is no in-memory copy of the fleet here and
- * no cache: a per-device question is a primary-key lookup, a fleet question is
- * one indexed scan.
+ * Row access for the device fleet. A per-device question is a primary-key
+ * lookup and an indexed question (owner, parent, integration, alias) is one
+ * statement against `device-manager:devices`. A FLEET question is answered from
+ * the owner's copy of its own rows (`fleet-row-memo.ts`), which every write
+ * here refreshes by id.
  */
 export class DeviceRowStore {
   private declared: Promise<void> | null = null
@@ -584,6 +597,37 @@ export class DeviceRowStore {
   /** Call-site attribution for fleet reads. Armed only by
    *  `DOMINEVO_FLEET_READ_CENSUS_MS`; see `fleet-read-census.ts`. */
   private readonly census: FleetReadCensus
+
+  /** The owner's copy of the fleet; see `fleet-row-memo.ts` for its rules. */
+  private readonly fleetMemo: FleetRowMemo
+
+  private readonly fleetReader: FleetRowReader = {
+    all: () =>
+      this.backend.query({
+        collection: DEVICE_ROWS_COLLECTION,
+        filter: {
+          orderBy: { field: 'deviceId', direction: 'asc' },
+          limit: DEVICE_ROWS_FLEET_LIMIT,
+        },
+      }),
+    byIds: (deviceIds) =>
+      this.backend.query({
+        collection: DEVICE_ROWS_COLLECTION,
+        filter: {
+          whereIn: { deviceId: [...deviceIds] },
+          orderBy: { field: 'deviceId', direction: 'asc' },
+          limit: DEVICE_ROWS_FLEET_LIMIT,
+        },
+      }),
+  }
+
+  /**
+   * Drop the held fleet: a row was written by something other than this store
+   * (a migration editing the collection in the engine).
+   */
+  invalidateFleet(): void {
+    this.fleetMemo.invalidate()
+  }
 
   /**
    * Is the fleet-read census armed right now? Exposed so a caller ABOVE this
@@ -602,7 +646,9 @@ export class DeviceRowStore {
     census?: FleetReadCensus,
     /** Told of every row write after it succeeded — the identifier index (planning#593). */
     private readonly observer?: DeviceRowObserver,
+    fleetMemo?: FleetRowMemo,
   ) {
+    this.fleetMemo = fleetMemo ?? createFleetRowMemo()
     this.census =
       census ?? new FleetReadCensus(process.env['DOMINEVO_FLEET_READ_CENSUS_MS'], Date.now())
     if (this.census.armed) {
@@ -665,14 +711,7 @@ export class DeviceRowStore {
    * `fleet-read-census.ts#siteOf`).
    */
   async listAll(callerAddonId?: string): Promise<readonly DeviceRow[]> {
-    return this.list(
-      {
-        orderBy: { field: 'deviceId', direction: 'asc' },
-        limit: DEVICE_ROWS_FLEET_LIMIT,
-      },
-      undefined,
-      callerAddonId,
-    )
+    return this.listHeldFleet({}, callerAddonId)
   }
 
   /**
@@ -701,6 +740,12 @@ export class DeviceRowStore {
     callerAddonId?: string,
   ): Promise<readonly DeviceRow[]> {
     if (opts.deviceIds !== undefined && opts.deviceIds.length === 0) return []
+    // A whole-fleet question, or a narrow one while the fleet is held: memory.
+    // A narrow question with nothing held stays the narrow statement it was —
+    // eight ids never cost a fleet read.
+    if (opts.deviceIds === undefined || this.fleetMemo.isWarm()) {
+      return this.listHeldFleet(opts, callerAddonId)
+    }
     return this.list(
       {
         ...(opts.deviceIds !== undefined
@@ -868,6 +913,36 @@ export class DeviceRowStore {
     return records.map((record) => record.data)
   }
 
+  /**
+   * A fleet question answered from the owner's copy. The id set and the slim
+   * projection are cut here, in memory, to exactly what the statement they
+   * replace would have returned.
+   */
+  private async listHeldFleet(
+    opts: {
+      readonly deviceIds?: readonly number[]
+      readonly slim?: boolean
+    },
+    callerAddonId?: string,
+  ): Promise<readonly DeviceRow[]> {
+    // Before the first `await` — see `list` for why.
+    const site = this.census.siteOf(callerAddonId)
+    await this.declare()
+    const held = await this.fleetMemo.read(this.fleetReader)
+    const wanted = opts.deviceIds === undefined ? null : new Set(opts.deviceIds)
+    const records =
+      wanted === null ? held : held.filter((record) => wanted.has(Number(record.data['deviceId'])))
+    this.census.record(site, records.length)
+    return this.decodeRecords(
+      opts.slim === true
+        ? records.map((record) => ({
+            id: record.id,
+            data: slimColumnsOf(record.data),
+          }))
+        : records,
+    )
+  }
+
   private async list(
     filter: QueryFilter,
     columns?: readonly string[],
@@ -902,6 +977,12 @@ export class DeviceRowStore {
       ...(columns === undefined ? {} : { columns }),
     })
     this.census.record(site, records.length)
+    return this.decodeRecords(records)
+  }
+
+  private decodeRecords(
+    records: readonly SettingsRecord<Record<string, unknown>>[],
+  ): readonly DeviceRow[] {
     const out: DeviceRow[] = []
     for (const record of records) {
       const decoded = decodeDeviceRow(record.data, this.names)
@@ -918,6 +999,21 @@ export class DeviceRowStore {
     return out
   }
 
+  /**
+   * Run one row write and tell the fleet copy which row it touched. Told on
+   * both sides of the statement: before, so a reader that arrives while it runs
+   * re-reads the row; after — failure included — so the reader that follows the
+   * write sees what the store ended up holding.
+   */
+  private async writing<T>(deviceId: number, write: () => Promise<T>): Promise<T> {
+    this.fleetMemo.touched(deviceId)
+    try {
+      return await write()
+    } finally {
+      this.fleetMemo.touched(deviceId)
+    }
+  }
+
   /** Insert or replace the whole identity row. */
   async upsert(
     meta: PersistedDeviceMeta,
@@ -927,11 +1023,13 @@ export class DeviceRowStore {
     } = {},
   ): Promise<void> {
     await this.declare()
-    await this.backend.set({
-      collection: DEVICE_ROWS_COLLECTION,
-      key: String(meta.id),
-      value: encodeDeviceRow(meta, extra),
-    })
+    await this.writing(meta.id, () =>
+      this.backend.set({
+        collection: DEVICE_ROWS_COLLECTION,
+        key: String(meta.id),
+        value: encodeDeviceRow(meta, extra),
+      }),
+    )
     this.observer?.rowWritten(meta)
   }
 
@@ -950,11 +1048,13 @@ export class DeviceRowStore {
     const columns = encodeDeviceRowPatch(patch)
     if (Object.keys(columns).length === 0) return
     await this.declare()
-    const { updated } = await this.backend.updateWhere({
-      collection: DEVICE_ROWS_COLLECTION,
-      filter: { where: { id: String(deviceId) } },
-      data: columns,
-    })
+    const { updated } = await this.writing(deviceId, () =>
+      this.backend.updateWhere({
+        collection: DEVICE_ROWS_COLLECTION,
+        filter: { where: { id: String(deviceId) } },
+        data: columns,
+      }),
+    )
     if (updated === 0) {
       this.logger.warn('device row patch matched no row — the device was removed under it', {
         tags: { deviceId },
@@ -971,24 +1071,26 @@ export class DeviceRowStore {
    */
   async upsertRegistration(row: DeviceRegistrationRow): Promise<void> {
     await this.declare()
-    await this.backend.set({
-      collection: DEVICE_ROWS_COLLECTION,
-      key: String(row.deviceId),
-      value: {
-        deviceId: row.deviceId,
-        addonId: row.addonId,
-        stableId: row.stableId,
-        type: row.type,
-        name: row.name,
-        userNamed: row.userNamed,
-        locationId: row.locationId,
-        disabled: row.disabled,
-        parentDeviceId: row.parentDeviceId,
-        registered: row.registered,
-        features: [...row.features],
-        exportFingerprint: row.exportFingerprint,
-      },
-    })
+    await this.writing(row.deviceId, () =>
+      this.backend.set({
+        collection: DEVICE_ROWS_COLLECTION,
+        key: String(row.deviceId),
+        value: {
+          deviceId: row.deviceId,
+          addonId: row.addonId,
+          stableId: row.stableId,
+          type: row.type,
+          name: row.name,
+          userNamed: row.userNamed,
+          locationId: row.locationId,
+          disabled: row.disabled,
+          parentDeviceId: row.parentDeviceId,
+          registered: row.registered,
+          features: [...row.features],
+          exportFingerprint: row.exportFingerprint,
+        },
+      }),
+    )
     this.observer?.registrationWritten(row)
   }
 
@@ -1127,7 +1229,12 @@ export class DeviceRowStore {
 
   async remove(deviceId: number): Promise<void> {
     await this.declare()
-    await this.backend.delete({ collection: DEVICE_ROWS_COLLECTION, key: String(deviceId) })
+    await this.writing(deviceId, () =>
+      this.backend.delete({
+        collection: DEVICE_ROWS_COLLECTION,
+        key: String(deviceId),
+      }),
+    )
     this.observer?.rowRemoved(deviceId)
   }
 

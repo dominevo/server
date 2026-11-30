@@ -43,7 +43,20 @@ import { createDoorSettingsView } from '../../../kernel/settings-door-view.js'
 import { createDataStoreDispatch } from '../../storage-orchestrator/data-store-dispatch.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
 import type { FakeSettingsStore } from './settings-store-api.js'
-import { makeSettingsStoreApi, seedDeviceRow } from './settings-store-api.js'
+import {
+  makeSettingsStoreApi,
+  ageOwnerFleetCopy,
+  seedDeviceRow as seedRowBehindOwner,
+} from './settings-store-api.js'
+
+/** Seed a row behind the owner, then age its copy of the fleet so the next listing sees the row. */
+async function seedDeviceRow(
+  store: FakeSettingsStore,
+  row: Parameters<typeof seedRowBehindOwner>[1],
+): Promise<void> {
+  await seedRowBehindOwner(store, row)
+  ageOwnerFleetCopy()
+}
 
 const DEVICE_SETTINGS = 'addon-device-settings'
 

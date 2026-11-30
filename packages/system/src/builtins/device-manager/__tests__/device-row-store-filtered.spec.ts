@@ -134,7 +134,9 @@ describe('DeviceRowStore.listFleet — the read is as narrow as the question', (
   it('the slim projection is every declared column MINUS metadata — a denylist', async () => {
     const { store, queries } = await makeStore()
 
-    await store.listFleet({ slim: true })
+    // A NAMED set with no fleet held is the statement itself; a whole-fleet
+    // slim read is cut in memory from the owner's copy (`fleet-row-memo.spec.ts`).
+    await store.listFleet({ slim: true, deviceIds: [2, 4] })
 
     const asked = queries[0]?.columns
     expect(asked).toBeDefined()

@@ -115,6 +115,13 @@ import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { DEVICE_ROWS_FLEET_LIMIT, DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
+import {
+  createDeviceManagerCallCensus,
+  DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS,
+  DEVICE_MANAGER_CALL_TOP_N,
+  formatDeviceManagerCallWindow,
+  withDeviceManagerCallCensus,
+} from './device-manager-call-census.js'
 import { createDeviceStateClaimMethods } from './device-state-claims.js'
 import { DeviceStateMirror } from './device-state-mirror.js'
 import { startCommandHolds } from './command-holds-wiring.js'
@@ -443,6 +450,10 @@ export class DeviceManagerAddon extends BaseAddon {
    * it through {@link bindingsDeps} or the `ProviderContext`.
    */
   private deviceRows: DeviceRowStore | null = null
+  /** Who called the cap, per window (`device-manager-call-census.ts`). */
+  private readonly callCensus = createDeviceManagerCallCensus()
+  /** The census's 60 s log timer; cleared in `onShutdown`. */
+  private callCensusTimer: ReturnType<typeof setInterval> | null = null
 
   /**
    * The ONE lock ordering every read-modify-write of this addon's
@@ -754,6 +765,12 @@ export class DeviceManagerAddon extends BaseAddon {
     )
     await deviceRows.declare()
     this.deviceRows = deviceRows
+    // A migration edits rows in the engine, behind this store. Its event drops
+    // the owner's copy of the fleet at once; a lost event costs at most the
+    // copy's own window (`FLEET_ROWS_REVALIDATE_MS`), never a wrong answer kept.
+    this.subscribe({ category: EventCategory.MigrationApplied }, () => {
+      deviceRows.invalidateFleet()
+    })
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('[device-manager] ctx.records is required on the hub')
@@ -1486,8 +1503,25 @@ export class DeviceManagerAddon extends BaseAddon {
     this.unsubscribeFeatureDeriver = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
     void featureDeriver.reconcileAll()
 
+    this.callCensusTimer = setInterval(() => {
+      const window = this.callCensus.drain(DEVICE_MANAGER_CALL_TOP_N)
+      if (window.totalCalls === 0) return
+      this.ctx.logger.info(formatDeviceManagerCallWindow(window), {
+        meta: {
+          totalCalls: window.totalCalls,
+          keys: window.keys,
+          overflowCalls: window.overflowCalls,
+          top: window.top,
+        },
+      })
+    }, DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS)
+    this.callCensusTimer.unref()
+
     return [
-      { capability: deviceManagerCapability, provider },
+      {
+        capability: deviceManagerCapability,
+        provider: withDeviceManagerCallCensus(provider, this.callCensus),
+      },
       { capability: deviceStateCapability, provider: deviceStateProvider },
       // The adoption engine's jobs, for the `jobs` ledger to reconcile, cancel and resolve (planning#719).
       { capability: jobSourceCapability, provider: this.adoptionJobSource() },
@@ -1571,6 +1605,8 @@ export class DeviceManagerAddon extends BaseAddon {
   }
 
   protected async onShutdown(): Promise<void> {
+    if (this.callCensusTimer !== null) clearInterval(this.callCensusTimer)
+    this.callCensusTimer = null
     this.templateActions?.dispose()
     this.templateActions = null
     await this.transitions?.stop()
