@@ -9,6 +9,7 @@ import {
   CAP_CUSTOMIZE_CATALOG,
   type Composition,
   type CompositionSourceRef,
+  type RemoteConfig,
   LINKED_TRIGGER_TEMPLATE_ID,
   linkedTriggerValues,
   type TemplateInstance,
@@ -26,6 +27,7 @@ import {
   type UsedByEntry,
   type UsedByKind,
 } from '../kinds/used-by-model'
+import { planRemoteRemoval, remoteEntries } from '../kinds/used-by-remote'
 
 const HOST: CompositionSourceRef = { addonId: 'x', stableId: 'host' }
 const SRC: CompositionSourceRef = { addonId: 'x', stableId: 'src' }
@@ -36,14 +38,19 @@ function from(source: CompositionSourceRef, cap: string, fieldPath: string) {
 }
 
 /** A stored composition in which SRC feeds exactly one usage of `kind`, beside a neighbour that must survive. */
-const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'triggered-by'>, Composition>> = {
+const COMPOSITIONS: Readonly<
+  Record<Exclude<UsedByKind, 'triggered-by' | 'config-extension'>, Composition>
+> = {
   'field-override': {
     target: { kind: 'existing', device: HOST },
     features: [
       {
         kind: 'fields',
         cap: 'battery',
-        fields: { level: from(SRC, 'battery', 'level'), mark: from(NEIGHBOUR, 'battery', 'level') },
+        fields: {
+          level: from(SRC, 'battery', 'level'),
+          mark: from(NEIGHBOUR, 'battery', 'level'),
+        },
       },
     ],
   },
@@ -56,7 +63,11 @@ const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'triggered-by'>, Composi
         customizeKind: 'power-source',
         fields: { switchOn: from(SRC, 'switch', 'on') },
       },
-      { kind: 'fields', cap: 'battery', fields: { level: from(NEIGHBOUR, 'battery', 'level') } },
+      {
+        kind: 'fields',
+        cap: 'battery',
+        fields: { level: from(NEIGHBOUR, 'battery', 'level') },
+      },
     ],
   },
   'lock-door-sensor': {
@@ -68,7 +79,11 @@ const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'triggered-by'>, Composi
         customizeKind: 'lock-door-sensor',
         fields: { doorOpen: from(SRC, 'contact', 'open') },
       },
-      { kind: 'fields', cap: 'battery', fields: { level: from(NEIGHBOUR, 'battery', 'level') } },
+      {
+        kind: 'fields',
+        cap: 'battery',
+        fields: { level: from(NEIGHBOUR, 'battery', 'level') },
+      },
     ],
   },
   'keyed-items': {
@@ -79,8 +94,14 @@ const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'triggered-by'>, Composi
         cap: 'consumables',
         fields: {},
         items: {
-          filter: { label: 'Filter', fields: { 'status.value': from(SRC, 'x', 'y') } },
-          brush: { label: 'Brush', fields: { 'status.value': from(NEIGHBOUR, 'x', 'y') } },
+          filter: {
+            label: 'Filter',
+            fields: { 'status.value': from(SRC, 'x', 'y') },
+          },
+          brush: {
+            label: 'Brush',
+            fields: { 'status.value': from(NEIGHBOUR, 'x', 'y') },
+          },
         },
       },
     ],
@@ -93,14 +114,22 @@ const COMPOSITIONS: Readonly<Record<Exclude<UsedByKind, 'triggered-by'>, Composi
         cap: 'doorbell',
         fields: { lastPressedAt: from(SRC, 'event-emitter', 'last') },
       },
-      { kind: 'fields', cap: 'battery', fields: { level: from(NEIGHBOUR, 'battery', 'level') } },
+      {
+        kind: 'fields',
+        cap: 'battery',
+        fields: { level: from(NEIGHBOUR, 'battery', 'level') },
+      },
     ],
   },
   'cap-link': {
     target: { kind: 'existing', device: HOST },
     features: [
       { kind: 'capLink', cap: 'ptz-control', linkId: 'ptz', source: SRC },
-      { kind: 'fields', cap: 'battery', fields: { level: from(NEIGHBOUR, 'battery', 'level') } },
+      {
+        kind: 'fields',
+        cap: 'battery',
+        fields: { level: from(NEIGHBOUR, 'battery', 'level') },
+      },
     ],
   },
 }
@@ -156,7 +185,8 @@ describe.each(CUSTOMIZE_KINDS)('Customize kind %s', (kind: CustomizeKind) => {
 })
 
 const COMPOSITION_KINDS = USED_BY_KINDS.flatMap(
-  (k): readonly Exclude<UsedByKind, 'triggered-by'>[] => (k === 'triggered-by' ? [] : [k]),
+  (k): readonly Exclude<UsedByKind, 'triggered-by' | 'config-extension'>[] =>
+    k === 'triggered-by' || k === 'config-extension' ? [] : [k],
 )
 
 describe.each(COMPOSITION_KINDS)('Used by: %s', (kind) => {
@@ -209,7 +239,11 @@ describe('Used by: triggered-by', () => {
   it('lists the trigger that watches the source, named after the device it commands', () => {
     const entries = triggerEntries(SOURCE_ID, [TRIGGER], (id) => `dev${String(id)}`)
     expect(entries).toEqual([
-      expect.objectContaining({ kind: 'triggered-by', blockId: 't1', ownerName: 'dev3' }),
+      expect.objectContaining({
+        kind: 'triggered-by',
+        blockId: 't1',
+        ownerName: 'dev3',
+      }),
     ])
     expect(triggerEntries(99, [TRIGGER], () => 'x')).toEqual([])
   })
@@ -231,5 +265,55 @@ describe('Used by: triggered-by', () => {
   it('a trigger that no longer watches the source is gone, never written over', () => {
     expect(planTriggerRemoval(TRIGGER, 99)).toEqual({ kind: 'gone' })
     expect(planTriggerRemoval(undefined, SOURCE_ID)).toEqual({ kind: 'gone' })
+  })
+})
+
+describe('Used by: config-extension (a remote naming the source)', () => {
+  const press = (deviceId: number): RemoteConfig['bindings'][string] => ({
+    action: { kind: 'cap', deviceId, cap: 'switch', method: 'setOn' },
+  })
+  const REMOTE: RemoteConfig = {
+    layoutTemplateId: null,
+    defaultTransmitterId: SOURCE_ID,
+    bindings: {
+      power: press(SOURCE_ID),
+      mute: press(SOURCE_ID),
+      volumeUp: press(77),
+    },
+    customButtons: [],
+    sources: [],
+    stepDelayMs: 100,
+  }
+
+  it('lists the remote whose buttons or transmitter name the source, not one that does not', () => {
+    const entries = remoteEntries(SOURCE_ID, [
+      { deviceId: 40, name: 'Living TV', config: REMOTE },
+      {
+        deviceId: 41,
+        name: 'Other',
+        config: { ...REMOTE, defaultTransmitterId: null, bindings: {} },
+      },
+    ])
+    expect(entries).toEqual([
+      expect.objectContaining({
+        kind: 'config-extension',
+        ownerName: 'Living TV',
+        ownerDeviceId: 40,
+        detail: 'power, mute, transmitter',
+      }),
+    ])
+  })
+
+  it('removal drops only what names the source; the other bindings stay', () => {
+    const plan = planRemoteRemoval(REMOTE, SOURCE_ID)
+    if (plan.kind !== 'update') throw new Error('expected an update')
+    expect(Object.keys(plan.config.bindings)).toEqual(['volumeUp'])
+    expect(plan.config.defaultTransmitterId).toBeNull()
+  })
+
+  it('a second save on the written configuration is gone, never written over', () => {
+    const plan = planRemoteRemoval(REMOTE, SOURCE_ID)
+    if (plan.kind !== 'update') throw new Error('expected an update')
+    expect(planRemoteRemoval(plan.config, SOURCE_ID)).toEqual({ kind: 'gone' })
   })
 })

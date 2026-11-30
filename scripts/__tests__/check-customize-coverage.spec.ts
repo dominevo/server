@@ -14,6 +14,7 @@ import {
 import { COMPOSITION_LINK_KINDS } from '../../packages/types/src/composition/composition-link-kinds.ts'
 import { CUSTOMIZE_KINDS } from '../../packages/types/src/capabilities/customize-kinds.ts'
 import { EXTENSION_SLOT_IDS } from '../../packages/types/src/generated/extension-slots.ts'
+import { CUSTOMIZE_REASONS } from '../../packages/addon-admin-ui/src/components/device/customize/customize-declarations.ts'
 import {
   type CoverageInput,
   customizeCoverageHits,
@@ -36,6 +37,7 @@ const base: CoverageInput = {
   linkSources: listLinkSources(repoRoot),
   customizeKinds: CUSTOMIZE_KINDS,
   kindFiles: listKindFiles(repoRoot),
+  reasons: CUSTOMIZE_REASONS,
   i18nCapTitles: { en: caps, it: caps },
   read: (file) => readRepoFile(repoRoot, file),
 }
@@ -121,34 +123,59 @@ describe('customize coverage guard', () => {
   })
 
   it('a kind with no registry entry is a hit', () => {
-    const hits = customizeCoverageHits({ ...base, customizeKinds: [...CUSTOMIZE_KINDS, 'dimmer'] })
+    const hits = customizeCoverageHits({
+      ...base,
+      customizeKinds: [...CUSTOMIZE_KINDS, 'dimmer'],
+    })
     expect(hits.map((hit) => hit.surface)).toEqual(['customize kind dimmer'])
   })
 
-  it('a kind that declares a gap is a hit, naming the kind and the piece', () => {
+  it('a gap spelled through a shared constant, an alias or several lines is a hit', () => {
     const registry = base.read(REGISTRY_FILE) ?? ''
-    const withGap = registry.replace(
-      /(  'power-source': \{[\s\S]*?)stamp: COMPOSITION_STAMP/,
-      "$1stamp: gap('stamp', 2)",
+    const spellings = [
+      // before the first kind header: the old line scan never looked there
+      registry.replace(
+        'export const CUSTOMIZE_REGISTRY',
+        "const LACK = { gap: { piece: 'stamp', phase: 2 } }\nexport const CUSTOMIZE_REGISTRY",
+      ),
+      registry.replace(
+        /(  'power-source': \{[\s\S]*?)stamp: COMPOSITION_STAMP/,
+        "$1stamp: gap(\n      'stamp',\n      2,\n    )",
+      ),
+    ]
+    for (const withGap of spellings) {
+      expect(withGap).not.toBe(registry)
+    }
+    const flagged = spellings.map((text) =>
+      customizeCoverageHits({
+        ...base,
+        read: (file) => (file === REGISTRY_FILE ? text : base.read(file)),
+      }).some((hit) => hit.message.includes('gap')),
     )
-    expect(withGap).not.toBe(registry)
-    const hits = customizeCoverageHits({
-      ...base,
-      read: (file) => (file === REGISTRY_FILE ? withGap : base.read(file)),
-    })
-    expect(hits.map((hit) => hit.surface)).toEqual(['customize kind power-source'])
-    expect(hits[0]?.message).toContain('stamp')
+    expect(flagged).toEqual([true, true])
   })
 
-  it('a kind that says "not needed" without a reason is a hit', () => {
+  it('a reason written inline in the registry, outside customize-declarations, is a hit', () => {
     const registry = base.read(REGISTRY_FILE) ?? ''
-    const bare = registry.replace(/notTogglable:\s*'a slot value[^']*'/, "notTogglable: ''")
-    expect(bare).not.toBe(registry)
+    const inline = registry.replace(
+      /notTogglable: CUSTOMIZE_REASONS\['linked-devices\.enabled'\]/,
+      "notTogglable: 'nope'",
+    )
+    expect(inline).not.toBe(registry)
     const hits = customizeCoverageHits({
       ...base,
-      read: (file) => (file === REGISTRY_FILE ? bare : base.read(file)),
+      read: (file) => (file === REGISTRY_FILE ? inline : base.read(file)),
     })
-    expect(hits.map((hit) => hit.surface)).toEqual(['customize kind linked-devices'])
+    expect(hits).toHaveLength(1)
+    expect(hits[0]?.message).toContain('CUSTOMIZE_REASONS')
+  })
+
+  it('a declared reason that is a placeholder is a hit, on the data the registry carries', () => {
+    const hits = customizeCoverageHits({
+      ...base,
+      reasons: { ...base.reasons, 'linked-devices.enabled': 'n/a' },
+    })
+    expect(hits.map((hit) => hit.surface)).toEqual(['customize reason linked-devices.enabled'])
   })
 
   it('a Checkbox or a loose device picker in a kind folder is a hit, a comment is not', () => {

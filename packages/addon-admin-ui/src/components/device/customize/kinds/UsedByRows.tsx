@@ -26,11 +26,13 @@ import {
   useCoreBlocksListTemplateInstances,
   useCoreBlocksUpdate,
   useCoreBlocksUpdateComposition,
+  useRemoteSetConfig,
 } from '@dominevo/ui-library'
 import { X } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { expandInstance } from '../../../../pages/build/templates/template-values'
+import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
 import { useConfirmRemove } from '../use-confirm-remove'
@@ -43,6 +45,7 @@ import {
   triggerEntries,
   type UsedByEntry,
 } from './used-by-model'
+import { planRemoteRemoval, remoteEntries, type StoredRemote } from './used-by-remote'
 
 export type UsedByTableLine =
   | { readonly kind: 'usedBySection' }
@@ -74,7 +77,11 @@ function messageOf(error: unknown): string {
 
 function storedOf(
   views: readonly {
-    readonly block: { readonly id: string; readonly name: string; readonly updatedAt: number }
+    readonly block: {
+      readonly id: string
+      readonly name: string
+      readonly updatedAt: number
+    }
   }[],
   composed: (index: number) => Composition | null,
 ): readonly StoredComposition[] {
@@ -102,11 +109,19 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const { t } = useTranslation()
   const utils = trpc.useUtils()
   const compositions = useCoreBlocksListCompositions({}, {})
-  const instances = useCoreBlocksListTemplateInstances({ templateId: LINKED_TRIGGER_TEMPLATE_ID })
+  const instances = useCoreBlocksListTemplateInstances({
+    templateId: LINKED_TRIGGER_TEMPLATE_ID,
+  })
   const fleet = useCandidateDevices(true)
   const updateComposition = useCoreBlocksUpdateComposition()
   const updateBlock = useCoreBlocksUpdate()
   const deleteBlock = useCoreBlocksDelete()
+  const setRemoteConfig = useRemoteSetConfig()
+  const remoteIndex = useCapIndex(['remote'], true)
+  const remoteIds = remoteIndex.kind === 'known' ? [...remoteIndex.value.keys()] : []
+  const remoteQueries = trpc.useQueries((q) =>
+    remoteIds.map((id) => q.remote.getConfig({ deviceId: id })),
+  )
   const [removed, setRemoved] = useState<ReadonlyMap<string, UsedByEntry>>(new Map())
   const [busy, setBusy] = useState(false)
   const ref = { addonId: device.addonId, stableId: device.stableId }
@@ -124,13 +139,36 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
         ) ?? blockName)
       : blockName
 
+  const remoteFailed = remoteQueries.find((q) => q.isError)
   const failed =
-    compositions.isError || instances.isError || compositions.data?.state === 'not-loaded'
+    compositions.isError ||
+    instances.isError ||
+    remoteFailed !== undefined ||
+    remoteIndex.kind === 'unknown' ||
+    compositions.data?.state === 'not-loaded'
   const reason =
     compositions.error?.message ??
     instances.error?.message ??
+    remoteFailed?.error?.message ??
+    (remoteIndex.kind === 'unknown' ? remoteIndex.reason : undefined) ??
     (compositions.data?.state === 'not-loaded' ? compositions.data.reason : '')
-  const answered = compositions.data?.state === 'loaded' && instances.data !== undefined
+  const answered =
+    compositions.data?.state === 'loaded' &&
+    instances.data !== undefined &&
+    remoteIndex.kind === 'known' &&
+    remoteQueries.every((q) => q.data !== undefined)
+  const remotes: readonly StoredRemote[] = remoteIds.flatMap((id, i): readonly StoredRemote[] => {
+    const config = remoteQueries[i]?.data
+    return config === undefined
+      ? []
+      : [
+          {
+            deviceId: id,
+            name: nameById.get(id) ?? `#${String(id)}`,
+            config,
+          },
+        ]
+  })
   const stored: readonly StoredComposition[] =
     compositions.data?.state === 'loaded'
       ? storedOf(compositions.data.views, (i) => {
@@ -147,6 +185,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
           instances.data?.instances ?? [],
           (id) => nameById.get(id) ?? `#${String(id)}`,
         ),
+        ...remoteEntries(device.id, remotes),
       ]
     : []
   const shown = all.filter((e) => !removed.has(e.key))
@@ -169,7 +208,22 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
         const entries = [...removed.values()].filter((e) => e.blockId === blockId)
         const owner = entries[0]?.ownerName ?? blockId
         try {
-          if (entries.some((e) => e.kind === 'triggered-by')) {
+          if (entries.some((e) => e.kind === 'config-extension')) {
+            const remoteId = entries[0]?.ownerDeviceId
+            if (remoteId === undefined) throw new Error(owner)
+            const config = await utils.remote.getConfig.fetch(
+              { deviceId: remoteId },
+              { staleTime: 0 },
+            )
+            const plan = planRemoteRemoval(config, device.id)
+            if (plan.kind === 'update') {
+              const result = await setRemoteConfig.mutateAsync({
+                deviceId: remoteId,
+                config: plan.config,
+              })
+              if (result.status === 'refused') throw new Error(result.detail)
+            } else failures.push(t('customize.usedBy.gone', { owner }))
+          } else if (entries.some((e) => e.kind === 'triggered-by')) {
             const instance = freshTriggers.instances.find((i) => i.blockId === blockId)
             const plan = planTriggerRemoval(instance, device.id)
             if (plan.kind === 'update' && instance !== undefined) {
@@ -181,7 +235,10 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
                 expectedUpdatedAt: instance.updatedAt,
               })
             } else if (plan.kind === 'delete' && instance !== undefined) {
-              await deleteBlock.mutateAsync({ blockId, expectedUpdatedAt: instance.updatedAt })
+              await deleteBlock.mutateAsync({
+                blockId,
+                expectedUpdatedAt: instance.updatedAt,
+              })
             } else failures.push(t('customize.usedBy.gone', { owner }))
           } else {
             if (fresh.state !== 'loaded') throw new Error(fresh.reason)
@@ -198,7 +255,10 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
                 new Set(entries.map((e) => e.key)),
               )
               if (plan.kind === 'delete') {
-                await deleteBlock.mutateAsync({ blockId, expectedUpdatedAt: view.block.updatedAt })
+                await deleteBlock.mutateAsync({
+                  blockId,
+                  expectedUpdatedAt: view.block.updatedAt,
+                })
               } else if (plan.kind === 'update') {
                 await updateComposition.mutateAsync({
                   blockId,
@@ -214,7 +274,11 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
         }
       }
       setRemoved((prev) => new Map([...prev].filter(([key]) => !written.includes(key))))
-      await Promise.all([compositions.refetch(), instances.refetch()])
+      await Promise.all([
+        compositions.refetch(),
+        instances.refetch(),
+        ...remoteQueries.map((q) => q.refetch()),
+      ])
     } catch (err: unknown) {
       return messageOf(err)
     } finally {
@@ -234,7 +298,10 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   })
 
   const problem: UsedByTableLine | null = failed
-    ? { kind: 'usedByError', message: t('customize.usedBy.unreadable', { reason }) }
+    ? {
+        kind: 'usedByError',
+        message: t('customize.usedBy.unreadable', { reason }),
+      }
     : null
   const entries: readonly UsedByTableLine[] = answered
     ? shown.map((entry) => ({ kind: 'usedByEntry' as const, entry }))
@@ -329,7 +396,10 @@ export function UsedByButtons({
   const run = async (): Promise<void> => {
     if (state.busy) return
     const accepted = await confirmRemove(
-      t('customize.usedBy.removeFrom', { owner: entry.ownerName, device: state.device.name }),
+      t('customize.usedBy.removeFrom', {
+        owner: entry.ownerName,
+        device: state.device.name,
+      }),
       false,
     )
     if (accepted) state.remove(entry)

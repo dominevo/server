@@ -20,6 +20,7 @@ import {
 import { COMPOSITION_LINK_KINDS } from '../packages/types/src/composition/composition-link-kinds.ts'
 import { EXTENSION_SLOT_IDS } from '../packages/types/src/generated/extension-slots.ts'
 import { CUSTOMIZE_KINDS } from '../packages/types/src/capabilities/customize-kinds.ts'
+import { CUSTOMIZE_REASONS } from '../packages/addon-admin-ui/src/components/device/customize/customize-declarations.ts'
 import {
   customizeCoverageHits,
   listKindFiles,
@@ -53,6 +54,7 @@ function main(): void {
     linkSources: listLinkSources(repoRoot),
     customizeKinds: CUSTOMIZE_KINDS,
     kindFiles: listKindFiles(repoRoot),
+    reasons: CUSTOMIZE_REASONS,
     i18nCapTitles: { en: capTitles('en'), it: capTitles('it') },
     read: (file) => readRepoFile(repoRoot, file),
   })

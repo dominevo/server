@@ -76,6 +76,8 @@ export interface CoverageInput {
   /** Source files (repo-relative) under the kind folders, specs excluded. */
   readonly kindFiles: readonly string[]
   readonly i18nCapTitles: Readonly<Record<string, readonly string[]>>
+  /** The reasons of `customize-declarations.ts`: what a kind says it does not need. */
+  readonly reasons: Readonly<Record<string, string>>
   /** Reads a repo-relative file; null when it does not exist. */
   readonly read: (file: string) => string | null
 }
@@ -160,7 +162,9 @@ export function customizeCoverageHits(input: CoverageInput): readonly CoverageHi
     }
   }
   if (registry !== null) {
-    for (const hit of registryDeclarationHits(registry)) miss(hit.surface, hit.message)
+    for (const hit of registryDeclarationHits(registry, input.reasons)) {
+      miss(hit.surface, hit.message)
+    }
   }
   for (const file of input.kindFiles) {
     const text = input.read(file) ?? ''
@@ -180,43 +184,60 @@ export function customizeCoverageHits(input: CoverageInput): readonly CoverageHi
 }
 
 /** A reason shorter than this is a placeholder, not an explanation. */
-const MIN_REASON_LENGTH = 12
-const KIND_HEADER = /^ {2}'?([a-z-]+)'?: \{/
-const GAP_CALL = /\bgap\(\s*'([A-Za-z]+)'/
-const REASON_KEY = /\b(notNeeded|notTogglable):\s*(?:'([^']*)'|"([^"]*)")?/
+const MIN_REASON_LENGTH = 20
 const COMMENT_LINE = /^\s*(\*|\/\/|\/\*)/
+const GAP_IDENTIFIER = /\b(gap|PieceGap)\b/
+const REASON_KEY = /\b(notNeeded|notTogglable):\s*(\S*)/
+const REASON_REF = /^CUSTOMIZE_REASONS\['([a-z-]+\.[A-Za-z]+)'\],?$/
 
 /**
- * What the registry declares per kind, read from its source (the registry
- * imports the UI and cannot load under tsx): a `gap(...)` is a piece the kind
- * lacks and is refused; a `notNeeded` / `notTogglable` must carry a reason,
- * inline or on the next line.
+ * What the registry declares, judged on DATA, not on spelling. Every
+ * `notNeeded` / `notTogglable` reason is read from `customize-declarations.ts`
+ * (`reasons`, imported by the guard because the registry itself imports the UI
+ * and cannot load under tsx): each must be long enough, and the registry may
+ * only REFERENCE one — an inline literal would be a reason the guard never saw.
+ * The whole file is scanned, comments aside: any `gap` or `PieceGap` identifier
+ * is refused, aliased or multi-line included. `customize-kind-contract.spec`
+ * is the authority on the typed registry (no gaps, a reason on every omission).
  */
-export function registryDeclarationHits(registry: string): readonly CoverageHit[] {
+export function registryDeclarationHits(
+  registry: string,
+  reasons: Readonly<Record<string, string>>,
+): readonly CoverageHit[] {
   const hits: CoverageHit[] = []
-  const lines = registry.split('\n')
-  let kind: string | null = null
-  lines.forEach((line, index) => {
-    const header = KIND_HEADER.exec(line)
-    if (header !== null) kind = header[1] ?? null
-    if (kind === null || COMMENT_LINE.test(line)) return
-    const gap = GAP_CALL.exec(line)
-    if (gap !== null) {
+  for (const [key, text] of Object.entries(reasons)) {
+    if (text.trim().length < MIN_REASON_LENGTH) {
       hits.push({
-        surface: `customize kind ${kind}`,
-        message: `declares a gap on ${gap[1]}: a kind implements every piece or says why it does not need it`,
+        surface: `customize reason ${key}`,
+        message: 'is a placeholder: say why the piece does not apply',
       })
     }
-    const reason = REASON_KEY.exec(line)
-    if (reason !== null) {
-      const next = (lines[index + 1] ?? '').trim()
-      const text = reason[2] ?? reason[3] ?? (/^['"]/.test(next) ? next : '')
-      if (text.replace(/['",]/g, '').trim().length < MIN_REASON_LENGTH) {
-        hits.push({
-          surface: `customize kind ${kind}`,
-          message: `${reason[1]} has no reason: say why the piece does not apply`,
-        })
-      }
+  }
+  const lines = registry.split('\n')
+  lines.forEach((line, index) => {
+    if (COMMENT_LINE.test(line)) return
+    const place = `${REGISTRY_FILE}:${String(index + 1)}`
+    const gap = GAP_IDENTIFIER.exec(line)
+    if (gap !== null) {
+      hits.push({
+        surface: place,
+        message: `names "${gap[1]}": a kind implements every piece or says why it does not need it`,
+      })
+    }
+    const declared = REASON_KEY.exec(line)
+    if (declared === null) return
+    const value = declared[2] === '' ? (lines[index + 1] ?? '').trim() : (declared[2] ?? '')
+    const ref = REASON_REF.exec(value)
+    if (ref === null) {
+      hits.push({
+        surface: place,
+        message: `${declared[1]} is not a CUSTOMIZE_REASONS entry: write the reason in customize-declarations.ts`,
+      })
+    } else if (!Object.keys(reasons).includes(ref[1] ?? '')) {
+      hits.push({
+        surface: place,
+        message: `${ref[1]} is not declared in customize-declarations.ts`,
+      })
     }
   })
   return hits
@@ -234,7 +255,9 @@ export function listLinkSources(repoRoot: string): readonly string[] {
 export function listKindFiles(repoRoot: string): readonly string[] {
   const out: string[] = []
   const walk = (dir: string): void => {
-    for (const entry of readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {
+    for (const entry of readdirSync(path.join(repoRoot, dir), {
+      withFileTypes: true,
+    })) {
       if (entry.isDirectory()) {
         if (entry.name !== '__tests__') walk(`${dir}/${entry.name}`)
       } else if (/\.tsx?$/.test(entry.name)) {

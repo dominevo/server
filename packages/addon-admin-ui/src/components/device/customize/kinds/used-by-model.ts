@@ -21,7 +21,7 @@ import {
 import { sourceDeviceIds, triggerRows, withoutRow } from '../triggers/linked-triggers-model'
 
 /** The kinds whose linked side is this list. */
-export type UsedByKind = CompositionUsage['kind'] | 'triggered-by'
+export type UsedByKind = CompositionUsage['kind'] | 'triggered-by' | 'config-extension'
 
 export const USED_BY_KINDS: readonly UsedByKind[] = [
   'field-override',
@@ -31,6 +31,7 @@ export const USED_BY_KINDS: readonly UsedByKind[] = [
   'event',
   'cap-link',
   'triggered-by',
+  'config-extension',
 ]
 
 /** A stored record that reads the device, as a line of the table. */
@@ -43,6 +44,8 @@ export interface UsedByEntry {
   readonly ownerName: string
   /** What the device feeds in the owner: field paths, item keys, the cap of a link. */
   readonly detail: string
+  /** The device whose own configuration holds the usage (a remote); absent for a block. */
+  readonly ownerDeviceId?: number
 }
 
 export function compositionUsageKey(usage: CompositionUsage): string {

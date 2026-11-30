@@ -3197,7 +3197,8 @@
         "keyed-items": "Items",
         "event": "Event",
         "cap-link": "Capability link",
-        "triggered-by": "Trigger"
+        "triggered-by": "Trigger",
+        "config-extension": "Remote buttons"
       },
       "unreadable": "Could not read what uses this device: {{reason}}",
       "removeFrom": "{{owner}} reading {{device}}",

@@ -3272,7 +3272,8 @@
         "keyed-items": "Voci",
         "event": "Evento",
         "cap-link": "Collegamento di capability",
-        "triggered-by": "Trigger"
+        "triggered-by": "Trigger",
+        "config-extension": "Pulsanti del telecomando"
       },
       "unreadable": "Impossibile leggere cosa usa questo dispositivo: {{reason}}",
       "removeFrom": "{{owner}} che legge {{device}}",

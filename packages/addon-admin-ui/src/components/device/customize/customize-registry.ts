@@ -1,19 +1,19 @@
 /**
  * The one registry of Customize kinds (D1098, phase 1): every kind of
  * `CUSTOMIZE_KINDS` wired to the implementation that exists today. Nothing here
- * changes behaviour. A piece a kind lacks is a typed `gap` naming the phase
- * that removes it; the type refuses any other omission.
+ * changes behaviour. A kind implements every piece or says why it does not need
+ * it: every reason is read from `customize-declarations.ts` (the guard judges
+ * that data), and `customize-kind-contract.spec` is the authority that no kind
+ * carries a gap.
  */
 import { LINKED_TRIGGER_TEMPLATE_ID } from '@dominevo/types'
 import { planCustomizationSave } from './customization-save'
+import { CUSTOMIZE_REASONS } from './customize-declarations'
 import {
   CUSTOMIZE_KINDS,
-  type CustomizeGapPhase,
   type CustomizeKind,
   type CustomizeKindSpec,
-  type CustomizePiece,
   type CustomizeRegistry,
-  type PieceGap,
 } from './customize-spec'
 import { KeyedArrayCard } from './keyed/KeyedArrayCard'
 import { KeyedArrayItemDialog } from './keyed/KeyedArrayItemDialog'
@@ -38,12 +38,9 @@ import { TriggerDialog } from './triggers/TriggerDialog'
 import { useTriggeredBy } from './triggers/useTriggeredBy'
 import { useConfirmRemove } from './use-confirm-remove'
 
-/** The gap of piece `piece`, to be removed in `phase`. */
-function gap<P extends CustomizePiece>(piece: P, phase: CustomizeGapPhase): PieceGap<P> {
-  return { gap: { piece, phase } }
+const COMPOSITION_STAMP = {
+  present: { field: 'expectedUpdatedAt', plan: planCustomizationSave },
 }
-
-const COMPOSITION_STAMP = { present: { field: 'expectedUpdatedAt', plan: planCustomizationSave } }
 /** The discriminant of a kind a fields feature stores under `customizeKind` (D1098). */
 function customizeKindDiscriminant(value: string) {
   return { present: { key: 'customizeKind', value } }
@@ -67,7 +64,10 @@ const SCALAR_DIALOG = { present: { component: ScalarOverrideDialog } }
 export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
   'field-override': {
     kind: 'field-override',
-    storage: { shape: 'composition-feature', discriminant: FIELDS_DISCRIMINANT },
+    storage: {
+      shape: 'composition-feature',
+      discriminant: FIELDS_DISCRIMINANT,
+    },
     owner: {
       row: { present: { component: OverrideFieldRow } },
       dialog: { present: { component: ScalarOverrideDialog } },
@@ -120,23 +120,24 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
     owner: {
       row: { present: { component: FollowSwitchToggle } },
       dialog: {
-        notNeeded: 'a switch with nothing to pick: ON stores nothing, OFF stores the opt-out',
+        notNeeded: CUSTOMIZE_REASONS['follow-switch.dialog'],
       },
       remove: {
-        notNeeded:
-          'turning the switch back on IS the removal: it drops the opt-out, and asks first when it discards a rule the operator wrote',
+        notNeeded: CUSTOMIZE_REASONS['follow-switch.remove'],
       },
       enabled: { present: { control: FollowSwitchToggle } },
     },
     linkedSide: {
-      notNeeded:
-        "the stored record is the opt-out flag of the device's own running row and names no other device",
+      notNeeded: CUSTOMIZE_REASONS['follow-switch.linkedSide'],
     },
     stamp: COMPOSITION_STAMP,
   },
   'keyed-items': {
     kind: 'keyed-items',
-    storage: { shape: 'composition-feature', discriminant: FIELDS_DISCRIMINANT },
+    storage: {
+      shape: 'composition-feature',
+      discriminant: FIELDS_DISCRIMINANT,
+    },
     owner: {
       row: { present: { component: KeyedArrayCard } },
       dialog: { present: { component: KeyedArrayItemDialog } },
@@ -148,7 +149,10 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
   },
   event: {
     kind: 'event',
-    storage: { shape: 'composition-feature', discriminant: FIELDS_DISCRIMINANT },
+    storage: {
+      shape: 'composition-feature',
+      discriminant: FIELDS_DISCRIMINANT,
+    },
     owner: {
       row: { present: { component: EventActionsCell } },
       dialog: { present: { component: EventPulseDialog } },
@@ -160,23 +164,23 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
   },
   'config-extension': {
     kind: 'config-extension',
-    storage: { shape: 'composition-feature', discriminant: FIELDS_DISCRIMINANT },
+    storage: {
+      shape: 'composition-feature',
+      discriminant: FIELDS_DISCRIMINANT,
+    },
     owner: {
       row: { present: { component: ConfigValueCell } },
       // The remote's modal keeps its edit in the tab's draft (config-draft); the presets card edits its list in place.
       dialog: { present: { component: RemoteEditor } },
       remove: {
-        notNeeded:
-          'a configuration is edited, never removed; a preset inside the card is deleted through a confirm',
+        notNeeded: CUSTOMIZE_REASONS['config-extension.remove'],
       },
       enabled: {
-        notTogglable:
-          'the configuration lives in the owning capability, which stores no enabled flag',
+        notTogglable: CUSTOMIZE_REASONS['config-extension.enabled'],
       },
     },
-    linkedSide: {
-      notNeeded: 'the configuration lives in the owning capability and names no other device',
-    },
+    // A remote's buttons and transmitter name other devices: the remote is the owner.
+    linkedSide: USED_BY,
     stamp: COMPOSITION_STAMP,
   },
   'cap-link': {
@@ -205,7 +209,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       row: { present: { component: LinkedDeviceItem } },
       dialog: { present: { component: SourceSelectorDevicesDialog } },
       remove: CONFIRM_REMOVE,
-      enabled: { notTogglable: 'a slot value lists linked devices and has no enabled flag' },
+      enabled: { notTogglable: CUSTOMIZE_REASONS['linked-devices.enabled'] },
     },
     // The camera side: cameras that link this device, read from their slots.
     linkedSide: { present: { view: LinkedCameraItem } },
@@ -217,19 +221,17 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
     storage: {
       shape: 'action-links',
       discriminant: {
-        notNeeded:
-          'the store is the discriminant: the links live in actions.setLinks, beside no other record',
+        notNeeded: CUSTOMIZE_REASONS['linked-actions.discriminant'],
       },
     },
     owner: {
       row: { present: { component: LinkedActionItem } },
       dialog: { present: { component: SourceSelectorActions } },
       remove: CONFIRM_REMOVE,
-      enabled: { notTogglable: 'a link to an action is present or absent; it has no enabled flag' },
+      enabled: { notTogglable: CUSTOMIZE_REASONS['linked-actions.enabled'] },
     },
     linkedSide: {
-      notNeeded:
-        "a link names actions of the SAME device (actions.setLinks), so no other device's record reads this one",
+      notNeeded: CUSTOMIZE_REASONS['linked-actions.linkedSide'],
     },
     stamp: { present: { field: 'expectedUpdatedAt', plan: LinkedActionItem } },
   },
@@ -237,7 +239,9 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
     kind: 'triggered-by',
     storage: {
       shape: 'automation',
-      discriminant: { present: { key: 'templateId', value: LINKED_TRIGGER_TEMPLATE_ID } },
+      discriminant: {
+        present: { key: 'templateId', value: LINKED_TRIGGER_TEMPLATE_ID },
+      },
     },
     owner: {
       row: { present: { component: TriggerItem } },
