@@ -186,6 +186,24 @@ describe('check-catalogs', () => {
     expect(findUnusedKeys(input())).toEqual([{ namespace: 'demo', key: 'conn.greeting' }])
   })
 
+  it('counts a manifest.<addon id> key as used when the package declares that addon', () => {
+    const manifestKeys = {
+      'manifest.demo-addon.name': 'Demo',
+      'manifest.demo-addon.description': 'A demo',
+      'manifest.other.name': 'Other',
+    }
+    const withManifest = pkg({
+      addonIds: ['demo-addon'],
+      files: new Map<string, unknown>([
+        ['en', manifestKeys],
+        ['it', manifestKeys],
+      ]),
+    })
+    expect(findUnusedKeys({ ...input(), packages: [withManifest, SERVER] })).toEqual([
+      { namespace: 'demo', key: 'manifest.other.name' },
+    ])
+  })
+
   itRealTree('the repository catalogs are whole', () => {
     const root = path.resolve(import.meta.dirname, '..', '..')
     expect(checkCatalogs(loadCatalogCheckInput(root))).toEqual([])

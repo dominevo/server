@@ -21,6 +21,12 @@ export interface CatalogPackage {
   readonly published: boolean
   /** Parsed JSON per language file found, before any validation. */
   readonly files: ReadonlyMap<string, unknown>
+  /**
+   * Ids of the `dominevo.addons[]` entries the package declares. Their
+   * `manifest.<id>.name` / `.description` keys are read by the hub from the
+   * manifest (the key is derived, never written in source), so they are used.
+   */
+  readonly addonIds?: readonly string[]
 }
 
 export interface CatalogSource {
@@ -318,7 +324,11 @@ export function findUnusedKeys(input: CatalogCheckInput): readonly UnusedKey[] {
   for (const pkg of input.packages) {
     const parsed = FlatCatalogSchema.safeParse(pkg.files.get(base))
     if (!parsed.success) continue
+    const manifestKeys = new Set(
+      (pkg.addonIds ?? []).flatMap((id) => [`manifest.${id}.name`, `manifest.${id}.description`]),
+    )
     for (const key of Object.keys(parsed.data)) {
+      if (manifestKeys.has(key)) continue
       if (corpus.includes(`${pkg.namespace}:${key}`)) continue
       if (pkg.namespace === input.errorNamespace && corpus.includes(`'${key}'`)) continue
       unused.push({ namespace: pkg.namespace, key })

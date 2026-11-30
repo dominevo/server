@@ -67,7 +67,15 @@ const RESERVED: ReadonlyMap<string, string | null> = new Map([
 const ManifestSchema = z.object({
   name: z.string(),
   files: z.array(z.string()).optional(),
+  dominevo: z.object({ addons: z.array(z.object({ id: z.string() })).optional() }).optional(),
 })
+
+function addonIdsOf(pkgDir: string): readonly string[] {
+  const manifest = ManifestSchema.parse(
+    JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')),
+  )
+  return (manifest.dominevo?.addons ?? []).map((a) => a.id)
+}
 
 /** The registry's own derivation (`catalogNamespaceOf`), restated for a package directory. */
 function namespaceOf(packageName: string): string {
@@ -108,6 +116,7 @@ export function loadCatalogPackages(root: string): readonly CatalogPackage[] {
       // Bundled into the framework build, not shipped as loose files.
       published: true,
       files: readLanguageFiles(serverDir),
+      addonIds: addonIdsOf(path.join(root, SERVER_PACKAGE)),
     })
   }
   for (const name of fs.readdirSync(path.join(root, 'packages')).toSorted()) {
@@ -123,6 +132,7 @@ export function loadCatalogPackages(root: string): readonly CatalogPackage[] {
       dir: `packages/${name}/i18n`,
       published: isPublished(manifest.files, 'i18n'),
       files: readLanguageFiles(dir),
+      addonIds: (manifest.dominevo?.addons ?? []).map((a) => a.id),
     })
   }
   return out
