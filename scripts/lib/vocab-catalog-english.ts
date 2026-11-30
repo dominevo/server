@@ -1,0 +1,44 @@
+/**
+ * The English of the `vocab` catalog (D1112): every dictionary of the framework
+ * that carries its texts as `{ key: 'vocab:…', en }` phrases is listed here, and
+ * `packages/types/i18n/vocab/en.json` is exactly their union. The other
+ * languages are hand-kept files beside it, held to this English by
+ * `check-catalogs` (parity and source hash). Pure — the generator and its spec
+ * share it.
+ */
+import { VOCAB_TEMPLATES } from '../../packages/types/src/device/cap-vocabulary/templates.ts'
+import { EVENT_KIND_LABELS } from '../../packages/types/src/i18n/event-kind-labels.ts'
+import type { Phrase } from '../../packages/types/src/i18n/phrase.ts'
+import { STATE_LABELS } from '../../packages/types/src/i18n/state-labels.ts'
+
+const VOCAB_PREFIX = 'vocab:'
+
+export type PhraseTable = Readonly<Record<string, Phrase>>
+
+/** Every table of phrases the `vocab` catalog is built from. */
+export const VOCAB_PHRASE_TABLES: readonly PhraseTable[] = [
+  VOCAB_TEMPLATES,
+  STATE_LABELS,
+  EVENT_KIND_LABELS,
+]
+
+/** key (without the namespace) to English; a key written twice with two Englishes is refused. */
+export function vocabEnglish(
+  tables: readonly PhraseTable[] = VOCAB_PHRASE_TABLES,
+): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const table of tables) {
+    for (const phrase of Object.values(table)) {
+      if (!phrase.key.startsWith(VOCAB_PREFIX)) {
+        throw new Error(`vocab phrase "${phrase.key}" is not in the vocab namespace`)
+      }
+      const key = phrase.key.slice(VOCAB_PREFIX.length)
+      const seen = out[key]
+      if (seen !== undefined && seen !== phrase.en) {
+        throw new Error(`vocab key "${key}" has two English texts: "${seen}" and "${phrase.en}"`)
+      }
+      out[key] = phrase.en
+    }
+  }
+  return out
+}

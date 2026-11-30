@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification command label is read in the delivery language from the framework catalogs.
+- Notification action labels are read through the VocabText reader (no visible change)
+- Notification captions and class nouns read the event-kind names from the delivery language's catalog
 
 ## [0.1.5] - 2026-11-30
 
@@ -175,7 +177,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification rule on a device fault can be narrowed to fault codes; the message can use {{faultCode}}, {{faultLabel}} and {{faults}}
 
 ### Changed
-
 
 ## [1.2.718] - 2026-11-19
 

@@ -21,6 +21,7 @@
  */
 
 import { eventKindLabel, isEventKindLabelKey } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { NcTextCatalog } from './text-catalog.js'
 
 /** One class and how many of it — the input `{{detectionSummary}}` joins. */
@@ -70,7 +71,11 @@ export function ncClassNoun(texts: NcTextCatalog, className: string, count: numb
   // EVENT_KIND_LABELS ships Title Case for the viewer; NC placeholders stay
   // lowercase — the body capitalises its first letter once, after render.
   if (isEventKindLabelKey(normalised)) {
-    return eventKindLabel(normalised, texts.language).toLocaleLowerCase(texts.language)
+    return eventKindLabel(
+      normalised,
+      texts.language,
+      frameworkCatalogLookup(texts.language),
+    ).toLocaleLowerCase(texts.language)
   }
   return texts.text({ key: 'class.other', count, vars: { name: className } })
 }
@@ -143,12 +148,17 @@ function subjectLabelKey(kind: NcSubjectTextInput['labelKind']): string {
  */
 export function ncInZonesText(texts: NcTextCatalog, zoneLabels: readonly string[]): string {
   if (zoneLabels.length === 0) return ''
-  return texts.text({ key: 'detection.inZones', vars: { zones: zoneLabels.join(', ') } })
+  return texts.text({
+    key: 'detection.inZones',
+    vars: { zones: zoneLabels.join(', ') },
+  })
 }
 
 /** The human-readable edge polarity behind `{{op}}` and the occupancy body. */
 export function ncOccupancyOp(texts: NcTextCatalog, occupied: boolean): string {
-  return texts.text({ key: occupied ? 'occupancy.op.occupied' : 'occupancy.op.free' })
+  return texts.text({
+    key: occupied ? 'occupancy.op.occupied' : 'occupancy.op.free',
+  })
 }
 
 /**

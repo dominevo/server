@@ -64,6 +64,7 @@ import {
   subjectPathSampleFromBox,
   subjectPathSvgPoints,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { NcOutboxEntry, NcOutboxPayload } from './outbox.js'
 import { isLinkedStillId } from './linked-stills.js'
 import { isStillShelfId } from './still-shelf.js'
@@ -234,10 +235,10 @@ function imageBoxName(input: NcImageCaption, locale: EventKindLabelLocale): stri
   const label = input.label?.trim()
   if (label !== undefined && label.length > 0) {
     const key = label.toLowerCase()
-    if (isEventKindLabelKey(key)) return eventKindLabel(key, locale)
+    if (isEventKindLabelKey(key)) return eventKindLabel(key, locale, frameworkCatalogLookup(locale))
     if (key !== input.className.trim().toLowerCase()) return label
   }
-  return eventKindLabel(input.className, locale)
+  return eventKindLabel(input.className, locale, frameworkCatalogLookup(locale))
 }
 
 /** Class vocabulary in `locale`, plus confidence — the string the overlay draws. */

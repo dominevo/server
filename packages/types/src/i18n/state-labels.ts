@@ -22,16 +22,16 @@
  */
 
 import { humanizeId } from './humanize-id.js'
+import type { Phrase } from './phrase.js'
+import type { CatalogLookup } from './translation.js'
 import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
+import type { VocabLocale } from '../device/cap-vocabulary/types.js'
 
-/** A label in every locale both editors ship. */
-export interface StateLabel {
-  readonly en: string
-  readonly it: string
-}
+/** A label: its catalog key (`vocab:state.<word>`) and its English (D1112). */
+export type StateLabel = Phrase
 
-/** The locales a {@link StateLabel} carries. */
-export type StateLabelLocale = keyof StateLabel
+/** The locales a state label can be read in. */
+export type StateLabelLocale = VocabLocale
 
 /** Every key the dictionary answers for, in a stable order. */
 export const STATE_LABEL_KEYS = [
@@ -77,36 +77,39 @@ export const STATE_LABEL_KEYS = [
 export type StateLabelKey = (typeof STATE_LABEL_KEYS)[number]
 
 export const STATE_LABELS: Readonly<Record<StateLabelKey, StateLabel>> = {
-  disarmed: { en: 'Disarmed', it: 'Disinserito' },
-  armed_home: { en: 'Armed (home)', it: 'Inserito (in casa)' },
-  armed_away: { en: 'Armed (away)', it: 'Inserito (fuori casa)' },
-  armed_night: { en: 'Armed (night)', it: 'Inserito (notte)' },
-  armed_vacation: { en: 'Armed (vacation)', it: 'Inserito (vacanza)' },
-  armed_custom_bypass: { en: 'Armed (custom)', it: 'Inserito (personalizzato)' },
-  arming: { en: 'Arming', it: 'In inserimento' },
-  disarming: { en: 'Disarming', it: 'In disinserimento' },
-  pending: { en: 'Pending (entry delay)', it: 'In attesa (ritardo ingresso)' },
-  triggered: { en: 'Triggered', it: 'In allarme' },
-  open: { en: 'Open', it: 'Aperto' },
-  opening: { en: 'Opening', it: 'In apertura' },
-  closing: { en: 'Closing', it: 'In chiusura' },
-  closed: { en: 'Closed', it: 'Chiuso' },
-  stopped: { en: 'Stopped', it: 'Fermo' },
-  locked: { en: 'Locked', it: 'Bloccata' },
-  unlocked: { en: 'Unlocked', it: 'Sbloccata' },
-  locking: { en: 'Locking', it: 'In blocco' },
-  unlocking: { en: 'Unlocking', it: 'In sblocco' },
-  jammed: { en: 'Jammed', it: 'Inceppata' },
-  'door-open': { en: 'Door open', it: 'Porta aperta' },
-  on: { en: 'On', it: 'Acceso' },
-  off: { en: 'Off', it: 'Spento' },
-  home: { en: 'Home', it: 'In casa' },
-  not_home: { en: 'Away', it: 'Fuori casa' },
-  matched: { en: 'Matched (as captured)', it: 'Corrisponde (come acquisita)' },
-  diverged: { en: 'Diverged (changed)', it: 'Diversa (cambiata)' },
-  unknown: { en: 'Cannot judge', it: 'Non valutabile' },
-  latched: { en: 'Latched', it: 'Memorizzato' },
-  live: { en: 'Live', it: 'In tempo reale' },
+  disarmed: { key: 'vocab:state.disarmed', en: 'Disarmed' },
+  armed_home: { key: 'vocab:state.armed_home', en: 'Armed (home)' },
+  armed_away: { key: 'vocab:state.armed_away', en: 'Armed (away)' },
+  armed_night: { key: 'vocab:state.armed_night', en: 'Armed (night)' },
+  armed_vacation: { key: 'vocab:state.armed_vacation', en: 'Armed (vacation)' },
+  armed_custom_bypass: {
+    key: 'vocab:state.armed_custom_bypass',
+    en: 'Armed (custom)',
+  },
+  arming: { key: 'vocab:state.arming', en: 'Arming' },
+  disarming: { key: 'vocab:state.disarming', en: 'Disarming' },
+  pending: { key: 'vocab:state.pending', en: 'Pending (entry delay)' },
+  triggered: { key: 'vocab:state.triggered', en: 'Triggered' },
+  open: { key: 'vocab:state.open', en: 'Open' },
+  opening: { key: 'vocab:state.opening', en: 'Opening' },
+  closing: { key: 'vocab:state.closing', en: 'Closing' },
+  closed: { key: 'vocab:state.closed', en: 'Closed' },
+  stopped: { key: 'vocab:state.stopped', en: 'Stopped' },
+  locked: { key: 'vocab:state.locked', en: 'Locked' },
+  unlocked: { key: 'vocab:state.unlocked', en: 'Unlocked' },
+  locking: { key: 'vocab:state.locking', en: 'Locking' },
+  unlocking: { key: 'vocab:state.unlocking', en: 'Unlocking' },
+  jammed: { key: 'vocab:state.jammed', en: 'Jammed' },
+  'door-open': { key: 'vocab:state.door-open', en: 'Door open' },
+  on: { key: 'vocab:state.on', en: 'On' },
+  off: { key: 'vocab:state.off', en: 'Off' },
+  home: { key: 'vocab:state.home', en: 'Home' },
+  not_home: { key: 'vocab:state.not_home', en: 'Away' },
+  matched: { key: 'vocab:state.matched', en: 'Matched (as captured)' },
+  diverged: { key: 'vocab:state.diverged', en: 'Diverged (changed)' },
+  unknown: { key: 'vocab:state.unknown', en: 'Cannot judge' },
+  latched: { key: 'vocab:state.latched', en: 'Latched' },
+  live: { key: 'vocab:state.live', en: 'Live' },
 }
 
 const KEY_SET: ReadonlySet<string> = new Set(STATE_LABEL_KEYS)
@@ -118,8 +121,12 @@ export function isStateLabelKey(key: string): key is StateLabelKey {
 
 /**
  * The human label of a state word in `locale`, or the word itself when the
- * dictionary does not know it. Never throws.
+ * dictionary does not know it. Never throws. `lookup` is where the `vocab`
+ * catalog comes from; a hub or forked-addon caller passes its own, the default
+ * is the process-wide framework store.
  */
-export function stateLabel(key: string, locale: StateLabelLocale): string {
-  return isStateLabelKey(key) ? vocabTextFor(locale).text(STATE_LABELS[key]) : humanizeId(key)
+export function stateLabel(key: string, locale: StateLabelLocale, lookup?: CatalogLookup): string {
+  return isStateLabelKey(key)
+    ? vocabTextFor(locale, lookup).text(STATE_LABELS[key])
+    : humanizeId(key)
 }

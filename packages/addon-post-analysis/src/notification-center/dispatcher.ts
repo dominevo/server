@@ -1143,7 +1143,11 @@ export class NcDispatcher {
     if (target === null) {
       // A target that no longer resolves in the catalog is a GENUINE misconfig
       // (deleted/renamed while a row was in flight) → permanent dead-letter.
-      return { ok: false, error: `target not found: ${entry.targetId}`, permanent: true }
+      return {
+        ok: false,
+        error: `target not found: ${entry.targetId}`,
+        permanent: true,
+      }
     }
     if (!target.enabled) {
       // The target still EXISTS but the operator flipped its own `enabled: false`
@@ -1153,7 +1157,11 @@ export class NcDispatcher {
       // Distinct path from the per-rule opt-out gate above, which short-circuits
       // before the catalog is ever fetched.
       this.deps.logger.debug('notification skipped: target globally disabled', {
-        meta: { ruleId: entry.ruleId, targetId: target.id, target: target.name },
+        meta: {
+          ruleId: entry.ruleId,
+          targetId: target.id,
+          target: target.name,
+        },
       })
       return { ok: true }
     }
@@ -1210,7 +1218,9 @@ export class NcDispatcher {
       this.deps.logger.info(
         'notification dropped: the finished appliance cycle was not a real run',
         {
-          tags: { deviceId: entry.payload.subject.applianceCycle?.deviceId ?? entry.deviceId },
+          tags: {
+            deviceId: entry.payload.subject.applianceCycle?.deviceId ?? entry.deviceId,
+          },
           meta: {
             reason: cycleFacts.notReal,
             ruleId: entry.ruleId,
@@ -1270,7 +1280,11 @@ export class NcDispatcher {
         notification,
       })
       if (!result.success) {
-        return { ok: false, error: result.error ?? 'send failed', permanent: false }
+        return {
+          ok: false,
+          error: result.error ?? 'send failed',
+          permanent: false,
+        }
       }
       const shipped = attachedKinds(notification.attachments)
       const dropped = droppedKinds(entry, shipped)
@@ -1397,7 +1411,11 @@ export class NcDispatcher {
     } catch (err) {
       this.deps.logger.warn('confirm gate threw — delivering unjudged', {
         tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, eventId: entry.recordId, error: String(err) },
+        meta: {
+          ruleId: entry.ruleId,
+          eventId: entry.recordId,
+          error: String(err),
+        },
       })
       return null
     }
@@ -1441,7 +1459,11 @@ export class NcDispatcher {
       // No tile was sought: "no raw tile landed" would be untrue of a rule that ships none.
       this.deps.logger.debug('grouped confirm: the rule ships no picture', {
         tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, rule: entry.payload.ruleName, eventId: entry.recordId },
+        meta: {
+          ruleId: entry.ruleId,
+          rule: entry.payload.ruleName,
+          eventId: entry.recordId,
+        },
       })
     } else {
       this.deps.logger.info('grouped confirm: no raw tile landed — the composite is never judged', {
@@ -1462,7 +1484,11 @@ export class NcDispatcher {
     } catch (err) {
       this.deps.logger.warn('confirm gate threw — delivering unjudged', {
         tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, eventId: entry.recordId, error: String(err) },
+        meta: {
+          ruleId: entry.ruleId,
+          eventId: entry.recordId,
+          error: String(err),
+        },
       })
       return null
     }
@@ -1501,7 +1527,13 @@ export class NcDispatcher {
     let firstNoAnswer: NcOutboxConfirmVerdict | undefined
     let firstFailedOpen: NcOutboxConfirmVerdict | undefined
     let threw = 0
-    const counts = (): NcConfirmTileCounts => ({ confirmed, rejected, noAnswer, unjudged, untried })
+    const counts = (): NcConfirmTileCounts => ({
+      confirmed,
+      rejected,
+      noAnswer,
+      unjudged,
+      untried,
+    })
     for (const [index, still] of stills.entries()) {
       const remainingMs = budgetMs - (this.now() - startedAt)
       if (remainingMs < Math.min(NC_CONFIRM_TILE_FLOOR_MS, budgetMs / 4)) {
@@ -1548,7 +1580,12 @@ export class NcDispatcher {
       }
       if (verdict.decision === 'confirmed') {
         confirmed += 1
-        return { ...verdict, latencyMs: this.now() - startedAt, at: startedAt, tiles: counts() }
+        return {
+          ...verdict,
+          latencyMs: this.now() - startedAt,
+          at: startedAt,
+          tiles: counts(),
+        }
       }
       if (verdict.decision === 'suppressed' && verdict.failOpen !== undefined) {
         // The gate got NO answer and the row asked a no-answer to suppress: it suppresses,
@@ -1567,7 +1604,12 @@ export class NcDispatcher {
     const latencyMs = this.now() - startedAt
     this.deps.logger.debug('grouped confirm judged every tile without a confirmation', {
       tags: { deviceId: entry.deviceId },
-      meta: { ruleId: entry.ruleId, eventId: entry.recordId, ...tiles, latencyMs },
+      meta: {
+        ruleId: entry.ruleId,
+        eventId: entry.recordId,
+        ...tiles,
+        latencyMs,
+      },
     })
     if (unjudged > 0) {
       // Something could not be judged and fails open: the message goes out, and the row
@@ -1696,7 +1738,11 @@ export class NcDispatcher {
     } catch (err) {
       this.deps.logger.warn('notification AI threw — delivering without its sentence', {
         tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, eventId: entry.recordId, error: String(err) },
+        meta: {
+          ruleId: entry.ruleId,
+          eventId: entry.recordId,
+          error: String(err),
+        },
       })
       return null
     }
@@ -1717,7 +1763,10 @@ export class NcDispatcher {
   ): Promise<readonly NcRuleAiFrame[]> {
     if (shape === 'detection-track') return this.trackNarrationFrames(entry)
     if (built.grouped !== null) {
-      return built.grouped.stills.map((t) => ({ bytes: t.bytes, mime: t.mime }))
+      return built.grouped.stills.map((t) => ({
+        bytes: t.bytes,
+        mime: t.mime,
+      }))
     }
     const tiles = await this.linkedAnalysisFrames(entry)
     return tiles.length > 0 ? tiles : shippedFrames(built.notification)
@@ -1830,7 +1879,11 @@ export class NcDispatcher {
       target = await this.resolveTarget(input.targetId)
     } catch (err) {
       this.deps.logger.warn('snooze digest: target catalog unreachable', {
-        meta: { snoozeId: input.snoozeId, targetId: input.targetId, error: String(err) },
+        meta: {
+          snoozeId: input.snoozeId,
+          targetId: input.targetId,
+          error: String(err),
+        },
       })
       return false
     }
@@ -1851,17 +1904,29 @@ export class NcDispatcher {
       })
       if (!result.success) {
         this.deps.logger.warn('snooze digest send failed', {
-          meta: { snoozeId: input.snoozeId, targetId: target.id, error: result.error },
+          meta: {
+            snoozeId: input.snoozeId,
+            targetId: target.id,
+            error: result.error,
+          },
         })
         return false
       }
       this.deps.logger.info('snooze digest delivered', {
-        meta: { snoozeId: input.snoozeId, target: target.name, hidden: input.total },
+        meta: {
+          snoozeId: input.snoozeId,
+          target: target.name,
+          hidden: input.total,
+        },
       })
       return true
     } catch (err) {
       this.deps.logger.warn('snooze digest send threw', {
-        meta: { snoozeId: input.snoozeId, targetId: target.id, error: String(err) },
+        meta: {
+          snoozeId: input.snoozeId,
+          targetId: target.id,
+          error: String(err),
+        },
       })
       return false
     }
@@ -1883,7 +1948,11 @@ export class NcDispatcher {
     } catch (err) {
       this.deps.logger.warn('announcement: target catalog unreachable', {
         ...(tags !== undefined ? { tags } : {}),
-        meta: { reason: input.reason, targetId: input.targetId, error: String(err) },
+        meta: {
+          reason: input.reason,
+          targetId: input.targetId,
+          error: String(err),
+        },
       })
       return false
     }
@@ -1911,7 +1980,11 @@ export class NcDispatcher {
       if (!result.success) {
         this.deps.logger.warn('announcement send failed', {
           ...(tags !== undefined ? { tags } : {}),
-          meta: { reason: input.reason, targetId: target.id, error: result.error },
+          meta: {
+            reason: input.reason,
+            targetId: target.id,
+            error: result.error,
+          },
         })
         return false
       }
@@ -1974,7 +2047,9 @@ export class NcDispatcher {
     try {
       targets = await this.deps.listTargets()
     } catch (err) {
-      this.deps.logger.warn('target catalog refresh failed', { meta: { error: String(err) } })
+      this.deps.logger.warn('target catalog refresh failed', {
+        meta: { error: String(err) },
+      })
       // Catalog unreachable is TRANSIENT — surface as unknown-but-retryable
       // by throwing (the outbox treats a thrown deliver as transient).
       throw err instanceof Error ? err : new Error(String(err))
@@ -2096,7 +2171,11 @@ export class NcDispatcher {
     } catch (err) {
       this.deps.logger.warn('notification buttons could not be minted — sending without them', {
         tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, targetId: target.id, error: String(err) },
+        meta: {
+          ruleId: entry.ruleId,
+          targetId: target.id,
+          error: String(err),
+        },
       })
       return []
     }
@@ -2187,7 +2266,10 @@ export class NcDispatcher {
     this.deprecatedVarWarned.add(entry.ruleId)
     this.deps.logger.warn(
       'rule template uses a renamed variable — it still renders, edit it to the new name',
-      { tags: { ruleId: entry.ruleId }, meta: { variables: used, replacement: 'device' } },
+      {
+        tags: { ruleId: entry.ruleId },
+        meta: { variables: used, replacement: 'device' },
+      },
     )
   }
 
@@ -2226,7 +2308,10 @@ export class NcDispatcher {
     const deviceId = subject.applianceCycle?.deviceId
     if (resolve === undefined || deviceId === undefined) return NC_UNKNOWN_CYCLE_FACTS
     try {
-      const facts = await resolve({ deviceId, finishedAtMs: subject.timestamp })
+      const facts = await resolve({
+        deviceId,
+        finishedAtMs: subject.timestamp,
+      })
       if (facts.durationMs === null || facts.energyKwh === null) {
         this.deps.logger.debug('appliance cycle part omitted — unknown', {
           tags: { deviceId },
@@ -2340,7 +2425,11 @@ export class NcDispatcher {
         entry.payload.synthetic === true
           ? // `frozen` is the un-marked body: a catalog that cannot resolve the
             // key must cost the marker, never the notification.
-            this.renderText({ key: 'test.prefix', vars: { body: rendered }, frozen: rendered })
+            this.renderText({
+              key: 'test.prefix',
+              vars: { body: rendered },
+              frozen: rendered,
+            })
           : rendered
       // Capitalise the first letter of the finished body only — catalogs and
       // placeholders stay lowercase. After AI append so a leading AI line
@@ -2452,7 +2541,10 @@ export class NcDispatcher {
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
-      withAiText: (aiText) => ({ ...notification, body: withLinks(renderBody(aiText)) }),
+      withAiText: (aiText) => ({
+        ...notification,
+        body: withLinks(renderBody(aiText)),
+      }),
     }
   }
 
@@ -3196,7 +3288,11 @@ export class NcDispatcher {
         // behind the same wedged recorder. Dropped footage, named per camera.
         this.deps.logger.info('recorded footage: none — the recorder is busy', {
           tags,
-          meta: { ...common, reason: 'recorder-busy', busyUntil: outcome.busyUntil },
+          meta: {
+            ...common,
+            reason: 'recorder-busy',
+            busyUntil: outcome.busyUntil,
+          },
         })
         return
     }
@@ -3300,7 +3396,12 @@ export class NcDispatcher {
       }
     }
     if (wanted.includes('video')) {
-      out.push({ mediaType: 'video', bytes: copyBytes(mp4), mime: 'video/mp4', name: 'event.mp4' })
+      out.push({
+        mediaType: 'video',
+        bytes: copyBytes(mp4),
+        mime: 'video/mp4',
+        name: 'event.mp4',
+      })
     }
     return out
   }
@@ -3321,9 +3422,10 @@ export class NcDispatcher {
    * Bounded and then abandoned — a text-only notification about a person at the
    * door beats a punctual one nobody received.
    */
-  private async waitForStill(
-    entry: NcOutboxEntry,
-  ): Promise<{ readonly still: NcResolvedAttachment | null; readonly waitedMs: number }> {
+  private async waitForStill(entry: NcOutboxEntry): Promise<{
+    readonly still: NcResolvedAttachment | null
+    readonly waitedMs: number
+  }> {
     const subject = entry.payload.subject
     // An aged row does not POLL — its media either exists already or never
     // will — but it still resolves. Returning null here would have been a
@@ -3484,7 +3586,12 @@ export class NcDispatcher {
       const bytes = new Uint8Array(result.jpeg.byteLength)
       bytes.set(result.jpeg)
       return {
-        attachment: { mediaType: 'image', bytes, mime: 'image/jpeg', name: 'mosaic.jpg' },
+        attachment: {
+          mediaType: 'image',
+          bytes,
+          mime: 'image/jpeg',
+          name: 'mosaic.jpg',
+        },
         stills: composed,
       }
     } catch (err) {
@@ -3963,7 +4070,9 @@ export function buildTemplateVars(
     class: detection?.className ?? (systemEvent !== undefined ? '' : subject.className),
     classLabel: (() => {
       const wire = detection?.className ?? (systemEvent !== undefined ? '' : subject.className)
-      return wire.length === 0 ? '' : eventKindLabel(wire, locale).toLocaleLowerCase(locale)
+      return wire.length === 0
+        ? ''
+        : eventKindLabel(wire, locale, frameworkCatalogLookup(locale)).toLocaleLowerCase(locale)
     })(),
     label: detection?.label ?? subject.label ?? '',
     zones: zonesLower.join(', '),
@@ -4050,7 +4159,11 @@ export function buildTemplateVars(
               className: subject.className,
               ...(subject.label !== undefined ? { label: subject.label } : {}),
               ...(group !== undefined && group.members.length > 1
-                ? { groupSubject: ncGroupSubjectText(texts, { members: group.members }) }
+                ? {
+                    groupSubject: ncGroupSubjectText(texts, {
+                      members: group.members,
+                    }),
+                  }
                 : {}),
               systemEvent: false,
             }),
@@ -4106,7 +4219,9 @@ export function buildTemplateVars(
     // held row drains. Absent on every row enqueued before this deploy, and on
     // every row that is not a system event.
     ...(systemEvent?.alarmSource !== undefined
-      ? { changes: alarmChangesText(texts, systemEvent.alarmSource, systemEvent.alarmFollowers) }
+      ? {
+          changes: alarmChangesText(texts, systemEvent.alarmSource, systemEvent.alarmFollowers),
+        }
       : {}),
     ...systemEventParamsForTemplate(systemEvent?.textParams),
     ...localizedConsumableItem(texts, systemEvent?.textParams),
@@ -4441,7 +4556,12 @@ interface RecognizedParams {
 
 function pickParams(params: Readonly<Record<string, unknown>> | undefined): RecognizedParams {
   if (params === undefined) return {}
-  const out: { level?: string; sound?: string; clickUrl?: string; ttl?: number } = {}
+  const out: {
+    level?: string
+    sound?: string
+    clickUrl?: string
+    ttl?: number
+  } = {}
   if (typeof params['level'] === 'string') out.level = params['level']
   if (typeof params['sound'] === 'string') out.sound = params['sound']
   if (typeof params['clickUrl'] === 'string') out.clickUrl = params['clickUrl']

@@ -20,7 +20,7 @@ import type { CapabilityDefinition } from '../packages/types/src/capabilities/ca
 import { writeIfChanged } from './codegen-write.ts'
 import { phraseVocabulary } from './lib/cap-vocabulary-catalog.ts'
 import { projectCapVocabularies } from './lib/cap-vocabulary-project.ts'
-import { VOCAB_TEMPLATES } from '../packages/types/src/device/cap-vocabulary/templates.ts'
+import { vocabEnglish } from './lib/vocab-catalog-english.ts'
 import { quote, vocabLiteralBlock } from './lib/cap-vocabulary-literal.ts'
 import { parseAllCaps } from './lib/parse-cap.ts'
 
@@ -57,13 +57,6 @@ function catalogJson(texts: Readonly<Record<string, string>>): string {
   return `${JSON.stringify(sorted, null, 2)}\n`
 }
 
-/** The sentence frames' English, keyed without the `vocab:` namespace. */
-function frameEnglish(): Readonly<Record<string, string>> {
-  return Object.fromEntries(
-    Object.values(VOCAB_TEMPLATES).map((frame) => [frame.key.replace(/^vocab:/, ''), frame.en]),
-  )
-}
-
 async function main(): Promise<void> {
   const projected = projectCapVocabularies(await loadDefinitions())
   const phrased = phraseVocabulary(projected)
@@ -93,7 +86,7 @@ ${body}
 `
   writeIfChanged(OUTPUT, out)
   writeIfChanged(path.join(CATALOG_DIR, 'caps', 'en.json'), catalogJson(phrased.english))
-  writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(frameEnglish()))
+  writeIfChanged(path.join(CATALOG_DIR, 'vocab', 'en.json'), catalogJson(vocabEnglish()))
   // eslint-disable-next-line no-console
   console.log(`cap vocabulary → ${path.relative(ROOT, OUTPUT)} (${projected.length} caps)`)
 }

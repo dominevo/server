@@ -8,13 +8,17 @@ import {
   eventKindLabel,
   isEventKindLabelKey,
 } from '../event-kind-labels.js'
+import { frameworkCatalogLookup } from '../framework-catalogs-node.js'
+
+const lookupIt = frameworkCatalogLookup('it')
 
 describe('EVENT_KIND_LABELS', () => {
   it('has an English AND an Italian label for every key, never empty', () => {
     for (const key of EVENT_KIND_LABEL_KEYS) {
       const entry = EVENT_KIND_LABELS[key]
       expect(entry.en.length, `${key}.en`).toBeGreaterThan(0)
-      expect(entry.it.length, `${key}.it`).toBeGreaterThan(0)
+      expect(eventKindLabel(key, 'it', lookupIt).length, `${key}.it`).toBeGreaterThan(0)
+      expect(entry.key, key).toBe(`vocab:eventKind.${key}`)
     }
   })
 
@@ -51,20 +55,22 @@ describe('EVENT_KIND_LABELS', () => {
 describe('eventKindLabel', () => {
   it('answers in the asked locale', () => {
     expect(eventKindLabel('cat', 'en')).toBe('Cat')
-    expect(eventKindLabel('cat', 'it')).toBe('Gatto')
-    expect(eventKindLabel('animal', 'it')).toBe('Animale')
-    expect(eventKindLabel('audio-dog', 'it')).toBe('Cane')
+    expect(eventKindLabel('cat', 'it', lookupIt)).toBe('Gatto')
+    expect(eventKindLabel('animal', 'it', lookupIt)).toBe('Animale')
+    expect(eventKindLabel('audio-glass_breaking', 'it', lookupIt)).toBe('Vetro rotto')
+    expect(eventKindLabel('carbon-monoxide', 'it', lookupIt)).toBe('Monossido di carbonio')
+    expect(eventKindLabel('audio-dog', 'it', lookupIt)).toBe('Cane')
   })
 
   it('normalises case before lookup', () => {
-    expect(eventKindLabel('  Cat ', 'it')).toBe('Gatto')
+    expect(eventKindLabel('  Cat ', 'it', lookupIt)).toBe('Gatto')
   })
 
   it('humanizes the id of an unknown kind instead of inventing a translation', () => {
     expect(eventKindLabel('forklift', 'en')).toBe('Forklift')
-    expect(eventKindLabel('delivery_truck', 'it')).toBe('Delivery truck')
+    expect(eventKindLabel('delivery_truck', 'it', lookupIt)).toBe('Delivery truck')
     expect(eventKindLabel('open-door', 'en')).toBe('Open door')
-    expect(eventKindLabel('', 'it')).toBe('')
+    expect(eventKindLabel('', 'it', lookupIt)).toBe('')
   })
 
   it('never resolves Object.prototype names', () => {

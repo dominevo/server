@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - AddonDataPlane gains proxy() and AddonDataPlaneProxyOptions
 - Capability wording is English on the capability and its other languages are catalog data (caps and vocab catalogs shipped with the package); a translation whose English source changed reads English until it is redone.
+- Groundwork: capability and vocabulary wording can be translated from catalogs shipped with the package (no visible change yet).
+- Vocabulary texts are read through one VocabText reader (no visible change)
+- Capability vocabulary texts are English on the cap and Italian is read from the framework catalogs; a text is a catalog phrase instead of an inline pair
+- State words and event-kind names now read from the vocab catalog; stateLabel and eventKindLabel take an optional catalog lookup
 
 ## [0.1.16] - 2026-11-30
 
@@ -363,9 +367,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export panels report an Alexa link whose proactive updates are paused as linked, with a push status that can be unknown
 ### Added
 
-
 ### Changed
-
 
 ## [1.2.617] - 2026-11-21
 
@@ -393,7 +395,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifier group schema: per-member policy (when, fields, templates, priority, throttle) and the group target kind
 
 ### Changed
-
 
 ## [1.2.614] - 2026-11-20
 

@@ -4,14 +4,18 @@ import { CoverStateSchema } from '../../capabilities/cover.cap.js'
 import { LockStateSchema } from '../../capabilities/lock-control.cap.js'
 import { SceneVerdictSchema } from '../../capabilities/scene-monitor.cap.js'
 import { DEVICE_STATE_READERS } from '../../catalogs/device-state-vocabulary.js'
+import { frameworkCatalogLookup } from '../framework-catalogs-node.js'
 import { STATE_LABEL_KEYS, STATE_LABELS, isStateLabelKey, stateLabel } from '../state-labels.js'
+
+const lookupIt = frameworkCatalogLookup('it')
 
 describe('STATE_LABELS — the shared dictionary of state words (R7)', () => {
   it('has an English AND an Italian label for every key, never empty', () => {
     for (const key of STATE_LABEL_KEYS) {
       const entry = STATE_LABELS[key]
       expect(entry.en.trim().length, `${key}.en`).toBeGreaterThan(0)
-      expect(entry.it.trim().length, `${key}.it`).toBeGreaterThan(0)
+      expect(stateLabel(key, 'it', lookupIt).trim().length, `${key}.it`).toBeGreaterThan(0)
+      expect(entry.key, key).toBe(`vocab:state.${key}`)
     }
   })
 
@@ -46,15 +50,17 @@ describe('STATE_LABELS — the shared dictionary of state words (R7)', () => {
 describe('stateLabel', () => {
   it('answers in the asked locale', () => {
     expect(stateLabel('armed_away', 'en')).toBe('Armed (away)')
-    expect(stateLabel('armed_away', 'it')).toBe('Inserito (fuori casa)')
-    expect(stateLabel('not_home', 'it')).toBe('Fuori casa')
+    expect(stateLabel('armed_away', 'it', lookupIt)).toBe('Inserito (fuori casa)')
+    expect(stateLabel('not_home', 'it', lookupIt)).toBe('Fuori casa')
+    expect(stateLabel('door-open', 'it', lookupIt)).toBe('Porta aperta')
+    expect(stateLabel('live', 'it', lookupIt)).toBe('In tempo reale')
   })
 
   it('humanizes a word it does not know — never throws', () => {
     expect(stateLabel('garden', 'en')).toBe('Garden')
-    expect(stateLabel('delivery_truck', 'it')).toBe('Delivery truck')
+    expect(stateLabel('delivery_truck', 'it', lookupIt)).toBe('Delivery truck')
     expect(stateLabel('open-door', 'en')).toBe('Open door')
-    expect(stateLabel('', 'it')).toBe('')
+    expect(stateLabel('', 'it', lookupIt)).toBe('')
   })
 
   it('does not answer for inherited object keys', () => {

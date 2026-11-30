@@ -9,8 +9,6 @@
   "packages/types/src/device/hero/hero-contributions-heat-pump.ts": 1,
   "packages/types/src/device/hero/hero-contributions.ts": 2,
   "packages/types/src/enums/event-category-catalog.ts": 2,
-  "packages/types/src/i18n/event-kind-labels.ts": 1,
-  "packages/types/src/i18n/state-labels.ts": 1,
   "packages/types/src/notification/sensor-transition-meanings.ts": 1,
   "packages/ui-library/src/composites/device-name/device-name-nouns.ts": 1
 }

@@ -12,16 +12,16 @@
  */
 
 import { humanizeId } from './humanize-id.js'
+import type { Phrase } from './phrase.js'
+import type { CatalogLookup } from './translation.js'
 import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
+import type { VocabLocale } from '../device/cap-vocabulary/types.js'
 
-/** A label in every locale both editors and the hub ship. */
-export interface EventKindLabel {
-  readonly en: string
-  readonly it: string
-}
+/** A label: its catalog key (`vocab:eventKind.<kind>`) and its English (D1112). */
+export type EventKindLabel = Phrase
 
-/** The locales a {@link EventKindLabel} carries. */
-export type EventKindLabelLocale = keyof EventKindLabel
+/** The locales an event-kind label can be read in. */
+export type EventKindLabelLocale = VocabLocale
 
 /**
  * Every kind the dictionary answers for. Order is stable; the set is held to
@@ -111,78 +111,111 @@ export const EVENT_KIND_LABEL_KEYS = [
 export type EventKindLabelKey = (typeof EVENT_KIND_LABEL_KEYS)[number]
 
 export const EVENT_KIND_LABELS: Readonly<Record<EventKindLabelKey, EventKindLabel>> = {
-  motion: { en: 'Motion', it: 'Movimento' },
-  audio: { en: 'Audio', it: 'Audio' },
-  person: { en: 'Person', it: 'Persona' },
-  vehicle: { en: 'Vehicle', it: 'Veicolo' },
-  animal: { en: 'Animal', it: 'Animale' },
-  package: { en: 'Package', it: 'Pacco' },
-  sensor: { en: 'Sensor', it: 'Sensore' },
-  control: { en: 'Control', it: 'Controllo' },
-  car: { en: 'Car', it: 'Auto' },
-  truck: { en: 'Truck', it: 'Camion' },
-  bus: { en: 'Bus', it: 'Autobus' },
-  motorcycle: { en: 'Motorcycle', it: 'Motocicletta' },
-  bicycle: { en: 'Bicycle', it: 'Bicicletta' },
-  airplane: { en: 'Airplane', it: 'Aereo' },
-  boat: { en: 'Boat', it: 'Barca' },
-  train: { en: 'Train', it: 'Treno' },
-  bird: { en: 'Bird', it: 'Uccello' },
-  cat: { en: 'Cat', it: 'Gatto' },
-  dog: { en: 'Dog', it: 'Cane' },
-  horse: { en: 'Horse', it: 'Cavallo' },
-  sheep: { en: 'Sheep', it: 'Pecora' },
-  cow: { en: 'Cow', it: 'Mucca' },
-  elephant: { en: 'Elephant', it: 'Elefante' },
-  bear: { en: 'Bear', it: 'Orso' },
-  zebra: { en: 'Zebra', it: 'Zebra' },
-  giraffe: { en: 'Giraffe', it: 'Giraffa' },
-  'package-delivered': { en: 'Package delivered', it: 'Pacco consegnato' },
-  'package-picked-up': { en: 'Package picked up', it: 'Pacco ritirato' },
-  contact: { en: 'Contact', it: 'Contatto' },
-  'motion-sensor': { en: 'Motion sensor', it: 'Sensore movimento' },
-  smoke: { en: 'Smoke', it: 'Fumo' },
-  flood: { en: 'Water leak', it: 'Allagamento' },
-  gas: { en: 'Gas', it: 'Gas' },
-  'carbon-monoxide': { en: 'Carbon monoxide', it: 'Monossido di carbonio' },
-  vibration: { en: 'Vibration', it: 'Vibrazione' },
-  tamper: { en: 'Tamper', it: 'Manomissione' },
-  presence: { en: 'Presence', it: 'Presenza' },
-  'enum-sensor': { en: 'Sensor state', it: 'Stato sensore' },
-  'device-event': { en: 'Device event', it: 'Evento dispositivo' },
-  lock: { en: 'Lock', it: 'Serratura' },
-  cover: { en: 'Cover', it: 'Tapparella' },
-  switch: { en: 'Switch', it: 'Interruttore' },
-  siren: { en: 'Siren', it: 'Sirena' },
-  button: { en: 'Button', it: 'Pulsante' },
-  doorbell: { en: 'Doorbell', it: 'Campanello' },
-  'appliance-cycle': { en: 'Appliance cycle', it: 'Ciclo elettrodomestico' },
+  motion: { key: 'vocab:eventKind.motion', en: 'Motion' },
+  audio: { key: 'vocab:eventKind.audio', en: 'Audio' },
+  person: { key: 'vocab:eventKind.person', en: 'Person' },
+  vehicle: { key: 'vocab:eventKind.vehicle', en: 'Vehicle' },
+  animal: { key: 'vocab:eventKind.animal', en: 'Animal' },
+  package: { key: 'vocab:eventKind.package', en: 'Package' },
+  sensor: { key: 'vocab:eventKind.sensor', en: 'Sensor' },
+  control: { key: 'vocab:eventKind.control', en: 'Control' },
+  car: { key: 'vocab:eventKind.car', en: 'Car' },
+  truck: { key: 'vocab:eventKind.truck', en: 'Truck' },
+  bus: { key: 'vocab:eventKind.bus', en: 'Bus' },
+  motorcycle: { key: 'vocab:eventKind.motorcycle', en: 'Motorcycle' },
+  bicycle: { key: 'vocab:eventKind.bicycle', en: 'Bicycle' },
+  airplane: { key: 'vocab:eventKind.airplane', en: 'Airplane' },
+  boat: { key: 'vocab:eventKind.boat', en: 'Boat' },
+  train: { key: 'vocab:eventKind.train', en: 'Train' },
+  bird: { key: 'vocab:eventKind.bird', en: 'Bird' },
+  cat: { key: 'vocab:eventKind.cat', en: 'Cat' },
+  dog: { key: 'vocab:eventKind.dog', en: 'Dog' },
+  horse: { key: 'vocab:eventKind.horse', en: 'Horse' },
+  sheep: { key: 'vocab:eventKind.sheep', en: 'Sheep' },
+  cow: { key: 'vocab:eventKind.cow', en: 'Cow' },
+  elephant: { key: 'vocab:eventKind.elephant', en: 'Elephant' },
+  bear: { key: 'vocab:eventKind.bear', en: 'Bear' },
+  zebra: { key: 'vocab:eventKind.zebra', en: 'Zebra' },
+  giraffe: { key: 'vocab:eventKind.giraffe', en: 'Giraffe' },
+  'package-delivered': {
+    key: 'vocab:eventKind.package-delivered',
+    en: 'Package delivered',
+  },
+  'package-picked-up': {
+    key: 'vocab:eventKind.package-picked-up',
+    en: 'Package picked up',
+  },
+  contact: { key: 'vocab:eventKind.contact', en: 'Contact' },
+  'motion-sensor': {
+    key: 'vocab:eventKind.motion-sensor',
+    en: 'Motion sensor',
+  },
+  smoke: { key: 'vocab:eventKind.smoke', en: 'Smoke' },
+  flood: { key: 'vocab:eventKind.flood', en: 'Water leak' },
+  gas: { key: 'vocab:eventKind.gas', en: 'Gas' },
+  'carbon-monoxide': {
+    key: 'vocab:eventKind.carbon-monoxide',
+    en: 'Carbon monoxide',
+  },
+  vibration: { key: 'vocab:eventKind.vibration', en: 'Vibration' },
+  tamper: { key: 'vocab:eventKind.tamper', en: 'Tamper' },
+  presence: { key: 'vocab:eventKind.presence', en: 'Presence' },
+  'enum-sensor': { key: 'vocab:eventKind.enum-sensor', en: 'Sensor state' },
+  'device-event': { key: 'vocab:eventKind.device-event', en: 'Device event' },
+  lock: { key: 'vocab:eventKind.lock', en: 'Lock' },
+  cover: { key: 'vocab:eventKind.cover', en: 'Cover' },
+  switch: { key: 'vocab:eventKind.switch', en: 'Switch' },
+  siren: { key: 'vocab:eventKind.siren', en: 'Siren' },
+  button: { key: 'vocab:eventKind.button', en: 'Button' },
+  doorbell: { key: 'vocab:eventKind.doorbell', en: 'Doorbell' },
+  'appliance-cycle': {
+    key: 'vocab:eventKind.appliance-cycle',
+    en: 'Appliance cycle',
+  },
   // EN matches AUDIO_MACRO_LABELS.name (and therefore EVENT_TAXONOMY.label).
-  'audio-speech': { en: 'Speech', it: 'Voce' },
-  'audio-scream': { en: 'Scream / Shout', it: 'Urlo' },
-  'audio-crying': { en: 'Crying / Baby', it: 'Pianto / Neonato' },
-  'audio-laughter': { en: 'Laughter', it: 'Risata' },
-  'audio-music': { en: 'Music', it: 'Musica' },
-  'audio-dog': { en: 'Dog', it: 'Cane' },
-  'audio-cat': { en: 'Cat', it: 'Gatto' },
-  'audio-bird': { en: 'Bird', it: 'Uccello' },
-  'audio-animal': { en: 'Animal (other)', it: 'Animale (altro)' },
-  'audio-alarm': { en: 'Alarm / Siren', it: 'Allarme' },
-  'audio-doorbell': { en: 'Doorbell / Knock', it: 'Campanello' },
-  'audio-glass_breaking': { en: 'Glass Breaking', it: 'Vetro rotto' },
-  'audio-gunshot': { en: 'Gunshot / Explosion', it: 'Sparo / Esplosione' },
-  'audio-vehicle': { en: 'Vehicle', it: 'Veicolo' },
-  'audio-siren': { en: 'Emergency Siren', it: 'Sirena' },
-  'audio-fire': { en: 'Fire / Smoke', it: 'Fuoco / Fumo' },
-  'audio-water': { en: 'Water', it: 'Acqua' },
-  'audio-wind': { en: 'Wind / Weather', it: 'Vento / Maltempo' },
-  'audio-door': { en: 'Door', it: 'Porta' },
-  'audio-footsteps': { en: 'Footsteps', it: 'Passi' },
-  'audio-crowd': { en: 'Crowd / Chatter', it: 'Folla / Chiacchiericcio' },
-  'audio-telephone': { en: 'Telephone', it: 'Telefono' },
-  'audio-engine': { en: 'Engine / Motor', it: 'Motore' },
-  'audio-tools': { en: 'Tools / Construction', it: 'Utensili / Lavori' },
-  'audio-silence': { en: 'Silence', it: 'Silenzio' },
+  'audio-speech': { key: 'vocab:eventKind.audio-speech', en: 'Speech' },
+  'audio-scream': { key: 'vocab:eventKind.audio-scream', en: 'Scream / Shout' },
+  'audio-crying': { key: 'vocab:eventKind.audio-crying', en: 'Crying / Baby' },
+  'audio-laughter': { key: 'vocab:eventKind.audio-laughter', en: 'Laughter' },
+  'audio-music': { key: 'vocab:eventKind.audio-music', en: 'Music' },
+  'audio-dog': { key: 'vocab:eventKind.audio-dog', en: 'Dog' },
+  'audio-cat': { key: 'vocab:eventKind.audio-cat', en: 'Cat' },
+  'audio-bird': { key: 'vocab:eventKind.audio-bird', en: 'Bird' },
+  'audio-animal': { key: 'vocab:eventKind.audio-animal', en: 'Animal (other)' },
+  'audio-alarm': { key: 'vocab:eventKind.audio-alarm', en: 'Alarm / Siren' },
+  'audio-doorbell': {
+    key: 'vocab:eventKind.audio-doorbell',
+    en: 'Doorbell / Knock',
+  },
+  'audio-glass_breaking': {
+    key: 'vocab:eventKind.audio-glass_breaking',
+    en: 'Glass Breaking',
+  },
+  'audio-gunshot': {
+    key: 'vocab:eventKind.audio-gunshot',
+    en: 'Gunshot / Explosion',
+  },
+  'audio-vehicle': { key: 'vocab:eventKind.audio-vehicle', en: 'Vehicle' },
+  'audio-siren': { key: 'vocab:eventKind.audio-siren', en: 'Emergency Siren' },
+  'audio-fire': { key: 'vocab:eventKind.audio-fire', en: 'Fire / Smoke' },
+  'audio-water': { key: 'vocab:eventKind.audio-water', en: 'Water' },
+  'audio-wind': { key: 'vocab:eventKind.audio-wind', en: 'Wind / Weather' },
+  'audio-door': { key: 'vocab:eventKind.audio-door', en: 'Door' },
+  'audio-footsteps': {
+    key: 'vocab:eventKind.audio-footsteps',
+    en: 'Footsteps',
+  },
+  'audio-crowd': { key: 'vocab:eventKind.audio-crowd', en: 'Crowd / Chatter' },
+  'audio-telephone': {
+    key: 'vocab:eventKind.audio-telephone',
+    en: 'Telephone',
+  },
+  'audio-engine': { key: 'vocab:eventKind.audio-engine', en: 'Engine / Motor' },
+  'audio-tools': {
+    key: 'vocab:eventKind.audio-tools',
+    en: 'Tools / Construction',
+  },
+  'audio-silence': { key: 'vocab:eventKind.audio-silence', en: 'Silence' },
 }
 
 const KEY_SET: ReadonlySet<string> = new Set(EVENT_KIND_LABEL_KEYS)
@@ -195,11 +228,17 @@ export function isEventKindLabelKey(key: string): key is EventKindLabelKey {
 /**
  * The human label of an event kind in `locale`, or the word itself when the
  * dictionary does not know it. Never throws. Case/whitespace normalised so a
- * pipeline that emitted `Cat` still finds `cat`.
+ * pipeline that emitted `Cat` still finds `cat`. `lookup` is where the `vocab`
+ * catalog comes from: the hub and a forked addon pass the delivery language's
+ * (`frameworkCatalogLookup(lang)`), the default is the process-wide framework store.
  */
-export function eventKindLabel(kind: string, locale: EventKindLabelLocale): string {
+export function eventKindLabel(
+  kind: string,
+  locale: EventKindLabelLocale,
+  lookup?: CatalogLookup,
+): string {
   const key = kind.trim().toLowerCase()
   return isEventKindLabelKey(key)
-    ? vocabTextFor(locale).text(EVENT_KIND_LABELS[key])
+    ? vocabTextFor(locale, lookup).text(EVENT_KIND_LABELS[key])
     : humanizeId(kind)
 }

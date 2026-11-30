@@ -47,6 +47,7 @@
  */
 
 import { eventKindLabel, type EventKindLabelLocale, type IScopedLogger } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import sharp from 'sharp'
 
 /** Widest mosaic produced. 1920 keeps a 3×3 grid at 640 px a tile — readable
@@ -329,7 +330,10 @@ export function fitLine(text: string, usablePx: number, basePx: number, minPx: n
   }
   if (fits(flat, fontPx)) return { text: flat, fontPx }
   const budget = Math.max(1, Math.floor(usablePx / (fontPx * GLYPH_ADVANCE)))
-  return { text: `${flat.slice(0, Math.max(1, budget - 1)).trimEnd()}…`, fontPx }
+  return {
+    text: `${flat.slice(0, Math.max(1, budget - 1)).trimEnd()}…`,
+    fontPx,
+  }
 }
 
 /**
@@ -342,7 +346,7 @@ export function summaryTileCaption(
   className: string,
   locale: EventKindLabelLocale,
 ): string {
-  return `${camera} · ${clock} · ${eventKindLabel(className, locale)}`
+  return `${camera} · ${clock} · ${eventKindLabel(className, locale, frameworkCatalogLookup(locale))}`
 }
 
 /** The label strip drawn across the bottom of one tile. */
@@ -497,5 +501,10 @@ export async function renderMosaic(
     .jpeg({ quality: MOSAIC_QUALITY })
     .toBuffer()
 
-  return { jpeg, layout, droppedTiles, composedSourceIds: usable.map((t) => t.sourceId) }
+  return {
+    jpeg,
+    layout,
+    droppedTiles,
+    composedSourceIds: usable.map((t) => t.sourceId),
+  }
 }
