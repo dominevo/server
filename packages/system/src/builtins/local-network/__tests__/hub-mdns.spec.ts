@@ -11,6 +11,7 @@ import {
   type HubMdnsAnnouncement,
   type HubMdnsPublisher,
   internalUrlOf,
+  mdnsRolesOf,
 } from '../hub-mdns.js'
 
 const SIGN_IN_LAN = 'https://192.0.2.10:4443'
@@ -298,5 +299,130 @@ describe('HubMdnsAdvertiser', () => {
     await advertiser.stop()
     await advertiser.sync()
     expect(publisher.published).toHaveLength(0)
+  })
+})
+
+describe('hub mDNS with an http internal address (planning#818)', () => {
+  const HTTP_INTERNAL = 'http://192.0.2.10:4480'
+
+  function bookWithRows(internal: string, withTwin: boolean) {
+    const row = (baseUrl: string, priority: number) => ({
+      baseUrl,
+      priority,
+      label: 'LAN',
+      kind: 'lan-ipv4' as const,
+      detected: true,
+      custom: false,
+      flags: [],
+      inUse: [],
+      eligible: ['internal' as const],
+    })
+    return {
+      ...book(internal, null),
+      rows: [row(HTTP_INTERNAL, 0), ...(withTwin ? [row('https://192.0.2.10:4443', 0.5)] : [])],
+    }
+  }
+
+  it('advertises the https twin of the same host and leaves the role alone', () => {
+    const roles = mdnsRolesOf(bookWithRows(HTTP_INTERNAL, true))
+    expect(roles.internalUrl).toBe(HTTP_INTERNAL)
+    const a = buildHubAnnouncement({ nodeId: 'hub', version: null, ...roles })
+    expect(a?.port).toBe(4443)
+    expect(a?.txt['url']).toBe('https://192.0.2.10:4443')
+  })
+
+  it('picks the lowest-priority https row, skipping other hosts and rows not eligible for internal', () => {
+    const base = bookWithRows(HTTP_INTERNAL, false)
+    const mk = (
+      baseUrl: string,
+      priority: number,
+      eligible: readonly ('internal' | 'appConnections')[],
+    ) => ({
+      ...base.rows[0]!,
+      baseUrl,
+      priority,
+      eligible,
+    })
+    const rows = [
+      base.rows[0]!,
+      mk('https://192.0.2.10:9000', 0.9, ['internal']),
+      mk('https://192.0.2.10:4443', 0.5, ['internal']),
+      mk('https://192.0.2.10:7000', 0.1, ['appConnections']),
+      mk('https://192.0.2.99:4400', 0.2, ['internal']),
+    ]
+    expect(mdnsRolesOf({ ...base, rows }).internalHttpsTwin).toBe('https://192.0.2.10:4443')
+  })
+
+  it('matches a bracketed IPv6 host', () => {
+    const base = bookWithRows('http://[2001:db8::1]:4480', false)
+    const rows = [
+      {
+        ...base.rows[0]!,
+        baseUrl: 'https://[2001:db8::1]:4443',
+        eligible: ['internal' as const],
+      },
+    ]
+    const roles = mdnsRolesOf({ ...base, rows })
+    expect(roles.internalHttpsTwin).toBe('https://[2001:db8::1]:4443')
+    expect(buildHubAnnouncement({ nodeId: 'hub', version: null, ...roles })?.port).toBe(4443)
+  })
+
+  it('names an unusable https url as its own withdraw reason', async () => {
+    const publisher = new FakePublisher()
+    const sink: { message: string; meta: unknown }[] = []
+    const logger: IScopedLogger = {
+      debug: () => undefined,
+      info: (message, extra) => void sink.push({ message, meta: extra?.meta }),
+      warn: () => undefined,
+      error: () => undefined,
+      child: () => logger,
+      withTags: () => logger,
+    }
+    let current = SIGN_IN_LAN
+    const advertiser = new HubMdnsAdvertiser({
+      publisher,
+      logger,
+      nodeId: 'hub',
+      version: null,
+      readRoles: async () => ({
+        internalUrl: current,
+        appConnections: [],
+        publicEndpoint: null,
+      }),
+    })
+    await advertiser.start()
+    current = 'https://192.0.2.10:0'
+    await advertiser.sync()
+    const last = sink[sink.length - 1]
+    expect(last?.message).toContain('not a usable https url')
+    expect(last?.meta).toEqual({ url: 'https://192.0.2.10:0' })
+  })
+
+  it('withdraws, naming the missing https twin and the url, when there is none', async () => {
+    const publisher = new FakePublisher()
+    const sink: { message: string; meta: unknown }[] = []
+    const logger: IScopedLogger = {
+      debug: () => undefined,
+      info: (message, extra) => void sink.push({ message, meta: extra?.meta }),
+      warn: () => undefined,
+      error: () => undefined,
+      child: () => logger,
+      withTags: () => logger,
+    }
+    let current = SIGN_IN_LAN
+    const advertiser = new HubMdnsAdvertiser({
+      publisher,
+      logger,
+      nodeId: 'hub',
+      version: null,
+      readRoles: async () => mdnsRolesOf(bookWithRows(current, false)),
+    })
+    await advertiser.start()
+    current = HTTP_INTERNAL
+    await advertiser.sync()
+    const last = sink[sink.length - 1]
+    expect(last?.message).toContain('not https and has no https twin')
+    expect(last?.meta).toEqual({ url: HTTP_INTERNAL })
+    expect(publisher.stops).toBe(1)
   })
 })
