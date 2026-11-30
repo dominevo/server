@@ -33,6 +33,24 @@ export class HmFacadeResolver {
   /** The faults the gateway device last published, for the CCU page's overview. */
   readonly #gatewayFaults: Map<string, readonly DeviceFault[] | null> = new Map()
 
+  /** Per-integration post-write re-read of the gateway's faults, registered by the gateway device. */
+  readonly #gatewayRefreshers: Map<string, () => Promise<void>> = new Map()
+
+  /** The gateway device offers its fault re-read; returns the unregister fn. */
+  setGatewayRefresher(integrationId: string, refresh: () => Promise<void>): () => void {
+    this.#gatewayRefreshers.set(integrationId, refresh)
+    return () => {
+      if (this.#gatewayRefreshers.get(integrationId) === refresh) {
+        this.#gatewayRefreshers.delete(integrationId)
+      }
+    }
+  }
+
+  /** Re-read the gateway's faults and resolve when published; a no-op when no gateway is adopted. */
+  async refreshGateway(integrationId: string): Promise<void> {
+    await this.#gatewayRefreshers.get(integrationId)?.()
+  }
+
   /** Publish the radio-event tracker of an integration (a fresh one per facade). */
   setRadioActivity(integrationId: string, tracker: RadioActivityTracker | null): void {
     if (tracker === null) this.#radioActivity.delete(integrationId)
@@ -119,6 +137,7 @@ export class HmFacadeResolver {
     this.#facades.clear()
     this.#radioActivity.clear()
     this.#gatewayFaults.clear()
+    this.#gatewayRefreshers.clear()
     this.#sessions.clear()
     this.#snapshotSubs.clear()
     clearStoredKeyLinkStates()

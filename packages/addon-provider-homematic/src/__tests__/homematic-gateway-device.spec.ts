@@ -392,6 +392,39 @@ describe('HomematicGatewayDevice state refresh (D1062)', () => {
     expect(hub.refreshes).toBe(1)
   })
 
+  it('a post-write refresh awaits the read in flight and then reads again (never skipped)', async () => {
+    const r = rig(gatewayConfig)
+    const device = new HomematicGatewayDevice(r.ctx)
+    publish({ host: '192.168.10.40', tls: false })
+    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(true)] }
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // like the library: a refresh fetches the CCU's state when it STARTS and
+    // installs it when it finishes, so a read begun before the write is stale
+    let snapshot: HmSysVar[] = []
+    const stub = {
+      refreshHub: async (): Promise<void> => {
+        hub.refreshes += 1
+        const fetched = hub.vars
+        if (hub.refreshes === 1) await gate
+        snapshot = fetched
+      },
+      systemVariables: (): HmSysVar[] => snapshot,
+    }
+    homematicFacades.set(INT, stub as unknown as Homematic)
+    const inFlight = device.pollFaults()
+    // the operator's write lands while that read is still running: the CCU now says "no fault"
+    hub.vars = [faultVar(false)]
+    const after = device.refreshAfterWrite()
+    release()
+    await after
+    await inFlight
+    expect(hub.refreshes).toBe(2)
+    expect(r.errorSlice()).toMatchObject({ active: false })
+  })
+
   it('owns no timer: nothing is read while time passes', async () => {
     vi.useFakeTimers()
     try {

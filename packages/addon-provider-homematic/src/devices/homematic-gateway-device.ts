@@ -51,6 +51,9 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   /** The last metadata written, so a state change that altered nothing writes nothing. */
   private lastMetadataKey = ''
   private polling = false
+  /** The read holding `polling`, so a post-write refresh can wait for it instead of skipping. */
+  private inFlight: Promise<void> | null = null
+  private refresherUnsub: (() => void) | null = null
   private warnedReadFailure = false
   private readonly warnedSources = new Set<string>()
   private readonly seenUnmatchedWatchdog = new Set<string>()
@@ -77,13 +80,41 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
       void this.sync()
       if (this.sessionUp()) void this.pollFaults()
     })
+    this.refresherUnsub = homematicFacades.setGatewayRefresher(this.integrationId, () =>
+      this.refreshAfterWrite(),
+    )
     await this.sync()
     await this.pollFaults()
+  }
+
+  /**
+   * A CCU write changed a fault source: wait for any read already in flight (it
+   * may predate the write), then read again, so the caller's next read of the
+   * published faults sees the write. Never skipped by the `polling` guard.
+   */
+  async refreshAfterWrite(): Promise<void> {
+    while (this.inFlight !== null) {
+      await this.inFlight.catch(() => undefined)
+    }
+    await this.pollFaults()
+  }
+
+  /** Run one read as THE read in flight. */
+  private async guarded(read: () => Promise<void>): Promise<void> {
+    this.polling = true
+    const run = read().finally(() => {
+      this.polling = false
+      this.inFlight = null
+    })
+    this.inFlight = run
+    await run
   }
 
   override async removeDevice(): Promise<void> {
     this.snapshotUnsub?.()
     this.snapshotUnsub = null
+    this.refresherUnsub?.()
+    this.refresherUnsub = null
     await super.removeDevice()
   }
 
@@ -104,12 +135,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     if (!this.sessionUp() || facade === null) {
       throw new Error(`Homematic CCU not connected (integration ${this.integrationId})`)
     }
-    this.polling = true
-    try {
-      await this.readFaultsFrom(facade)
-    } finally {
-      this.polling = false
-    }
+    await this.guarded(() => this.readFaultsFrom(facade))
   }
 
   private async readFaultsFrom(
@@ -203,23 +229,22 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
       })
       return
     }
-    this.polling = true
-    try {
-      await this.readFaultsFrom(facade)
-    } catch (err) {
-      const log = this.warnedReadFailure ? this.ctx.logger.debug : this.ctx.logger.warn
-      this.warnedReadFailure = true
-      log.call(
-        this.ctx.logger,
-        'Homematic gateway: fault read failed, the previous reading stands',
-        {
-          tags,
-          meta: { error: errMsg(err) },
-        },
-      )
-    } finally {
-      this.polling = false
-    }
+    await this.guarded(async () => {
+      try {
+        await this.readFaultsFrom(facade)
+      } catch (err) {
+        const log = this.warnedReadFailure ? this.ctx.logger.debug : this.ctx.logger.warn
+        this.warnedReadFailure = true
+        log.call(
+          this.ctx.logger,
+          'Homematic gateway: fault read failed, the previous reading stands',
+          {
+            tags,
+            meta: { error: errMsg(err) },
+          },
+        )
+      }
+    })
   }
 
   /** Follow the session: online state, and the box's host as device metadata. */

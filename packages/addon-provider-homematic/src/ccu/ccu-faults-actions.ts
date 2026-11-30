@@ -1,3 +1,4 @@
+import type { LogTags } from '@dominevo/types'
 import type { HmDevice, HmValue } from 'nodehomematic'
 import {
   WATCHDOG_CLEAR_VALUE,
@@ -5,7 +6,7 @@ import {
   maintenanceFaultReading,
   watchdogVariableName,
 } from '../homematic-fault-mapping.js'
-import type { CcuActionDeps } from './ccu-facade.js'
+import type { CcuActionDeps, CcuFacade } from './ccu-facade.js'
 import { errorText, requireConfirmed, requireFacade } from './ccu-facade.js'
 import { maintenanceChannel } from './ccu-device-rows.js'
 import type {
@@ -24,13 +25,30 @@ interface ResetWatchdogInput extends AckAllInput {
   readonly key: string
 }
 
-/** Log tags of a write: the gateway device when one is adopted (a line without it cannot be grouped). */
-async function gatewayTags(
+/**
+ * Log tags of a write: the gateway device when one is adopted. A CCU whose
+ * gateway was never adopted has no device id to give, so its lines carry the
+ * integration id instead and can still be grouped per CCU.
+ */
+function gatewayTags(deps: CcuActionDeps, integrationId: string): LogTags {
+  const deviceId = deps.gatewayDeviceId?.(integrationId) ?? null
+  return deviceId === null ? { integrationId } : { deviceId, integrationId }
+}
+
+/** What the CCU page shows for a write: the fresh hub state, then the gateway's re-read faults. */
+async function publishAfterWrite(
   deps: CcuActionDeps,
+  facade: CcuFacade,
   integrationId: string,
-): Promise<{ readonly deviceId?: number }> {
-  const deviceId = (await deps.gatewayDeviceId?.(integrationId)) ?? null
-  return deviceId === null ? {} : { deviceId }
+): Promise<void> {
+  // `setSystemVariable` / an acknowledgement do not touch the library's local snapshot.
+  await facade.refreshHub()
+  await deps.refreshGateway?.(integrationId)
+}
+
+/** The text an operator recognises a service message by. */
+function messageLabel(message: ServiceMessage): string {
+  return [message.type, message.name ?? message.address].filter((part) => part !== null).join(' · ')
 }
 
 /** A device's MAINTENANCE channel as the parameter map the fault mapping reads. */
@@ -74,10 +92,8 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
       const adopted = await deps.adoptedAddresses(input.integrationId)
       const messages = await facade.serviceMessages().catch((error: unknown) => {
         deps.logger.warn('listCcuFaults: service messages unreadable, fault start times omitted', {
-          meta: {
-            integrationId: input.integrationId,
-            error: error instanceof Error ? error.message : String(error),
-          },
+          tags: gatewayTags(deps, input.integrationId),
+          meta: { integrationId: input.integrationId, error: errorText(error) },
         })
         return []
       })
@@ -125,36 +141,48 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
     acknowledgeAllServiceMessages: async (input: AckAllInput): Promise<AcknowledgeAllResult> => {
       requireConfirmed(input.confirmed)
       const facade = requireFacade(deps, input.integrationId)
-      const tags = await gatewayTags(deps, input.integrationId)
-      const pending = (await facade.serviceMessages()).filter((message) => message.acknowledgeable)
+      const tags = gatewayTags(deps, input.integrationId)
+      const all = await facade.serviceMessages().catch((error: unknown) => {
+        deps.logger.warn('Homematic: service messages unreadable, nothing acknowledged', {
+          tags,
+          meta: { integrationId: input.integrationId, error: errorText(error) },
+        })
+        throw error
+      })
+      const pending = all.filter((message) => message.acknowledgeable)
       let acknowledged = 0
-      const failures: { id: string; error: string }[] = []
+      const failures: { id: string; label: string; error: string }[] = []
       for (const message of pending) {
         try {
           await facade.acknowledgeServiceMessage(message.id)
           acknowledged += 1
         } catch (error: unknown) {
-          failures.push({ id: message.id, error: errorText(error) })
+          failures.push({ id: message.id, label: messageLabel(message), error: errorText(error) })
         }
       }
       for (const failure of failures) {
         deps.logger.warn('Homematic: service message not acknowledged', {
           tags,
-          meta: { integrationId: input.integrationId, messageId: failure.id, error: failure.error },
+          meta: {
+            integrationId: input.integrationId,
+            messageId: failure.id,
+            message: failure.label,
+            error: failure.error,
+          },
         })
       }
       deps.logger.info('Homematic: acknowledged all acknowledgeable service messages', {
         tags,
         meta: { integrationId: input.integrationId, acknowledged, failed: failures.length },
       })
-      if (acknowledged > 0) deps.ccuChanged(input.integrationId)
+      if (acknowledged > 0) await publishAfterWrite(deps, facade, input.integrationId)
       return { acknowledged, failures }
     },
 
     resetWatchdogFault: async (input: ResetWatchdogInput): Promise<{ ok: true }> => {
       requireConfirmed(input.confirmed)
       const facade = requireFacade(deps, input.integrationId)
-      const tags = await gatewayTags(deps, input.integrationId)
+      const tags = gatewayTags(deps, input.integrationId)
       if (!isWatchdogKey(input.key)) {
         throw new Error(`${input.key} is not a WatchDog alarm; only WatchDog alarms can be reset`)
       }
@@ -175,7 +203,7 @@ export function buildCcuFaultHandlers(deps: CcuActionDeps) {
         tags,
         meta: { integrationId: input.integrationId, variable: name },
       })
-      deps.ccuChanged(input.integrationId)
+      await publishAfterWrite(deps, facade, input.integrationId)
       return { ok: true }
     },
   }

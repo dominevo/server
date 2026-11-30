@@ -74,7 +74,13 @@ export interface CcuActionDeps {
    */
   readonly ccuChanged: (integrationId: string) => void
   /** The Dominevo device id of this integration's gateway device, or null when none is adopted. */
-  readonly gatewayDeviceId?: (integrationId: string) => Promise<number | null>
+  readonly gatewayDeviceId?: (integrationId: string) => number | null
+  /**
+   * Re-read the gateway device's faults and resolve once the new reading is
+   * published, awaiting a read already in flight and then reading again. A
+   * write that changes a fault source awaits this before it answers.
+   */
+  readonly refreshGateway?: (integrationId: string) => Promise<void>
   /** The faults the gateway device last published for this integration (its box and radio). */
   readonly gatewayFaults?: (integrationId: string) => readonly CcuFault[] | null
 }

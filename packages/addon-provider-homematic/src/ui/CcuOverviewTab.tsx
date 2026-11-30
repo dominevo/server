@@ -75,7 +75,7 @@ export function CcuOverviewTab(props: {
       confirmLabel: t('overview.ackAllConfirm'),
     })
     if (done === null) return
-    setAckFailures(done.failures.map((failure) => `${failure.id}: ${failure.error}`))
+    setAckFailures(done.failures.map((failure) => `${failure.label}: ${failure.error}`))
     messages.reload()
   }
   const acknowledgeableCount = (messages.data?.messages ?? []).filter(

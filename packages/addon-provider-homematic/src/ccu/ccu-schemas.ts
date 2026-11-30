@@ -94,8 +94,12 @@ export const AcknowledgeAllInputSchema = IntegrationRefSchema.extend({
   confirmed: ConfirmedSchema,
 })
 
-/** One message the CCU refused to acknowledge: named, never swallowed. */
-export const AcknowledgeFailureSchema = z.object({ id: z.string(), error: z.string() })
+/** One message the CCU refused to acknowledge: its readable text and the reason, never swallowed. */
+export const AcknowledgeFailureSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  error: z.string(),
+})
 
 /** Acknowledge-all answer: how many were acknowledged, which ones failed and why. */
 export const AcknowledgeAllResultSchema = z.object({

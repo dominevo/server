@@ -249,18 +249,15 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     return connected === true ? homematicFacades.get(integrationId) : null
   }
 
-  /** The adopted gateway device of an integration: the device with no CCU address and no entity key. */
-  private async gatewayDeviceId(integrationId: string): Promise<number | null> {
+  /** The adopted gateway device of an integration: a `DeviceType.Gateway` with the stable id `hm:<integration>:gateway`. */
+  private gatewayDeviceId(integrationId: string): number | null {
     const reg = this.ctx.kernel.deviceRegistry
-    const devices = this.ctx.kernel.devices
-    if (!reg || !devices) return null
-    for (const device of reg.getAllForAddon(this.addonId)) {
-      const config = await devices.loadConfig(device.id).catch((): Record<string, unknown> => ({}))
-      if (config['integrationId'] !== integrationId) continue
-      if (typeof config['hmAddress'] === 'string' || typeof config['address'] === 'string') continue
-      return device.id
-    }
-    return null
+    if (!reg) return null
+    const stableId = `hm:${integrationId}:gateway`
+    const found = reg
+      .getAllForAddon(this.addonId)
+      .find((device) => device.type === DeviceType.Gateway && device.stableId === stableId)
+    return found?.id ?? null
   }
 
   /** CCU address → Dominevo device id for containers adopted from one integration. */
@@ -321,6 +318,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
       adoptedNames: (integrationId) => this.adoptedCcuNames(integrationId),
       ccuChanged: (integrationId) => homematicFacades.emitSnapshot(integrationId),
       gatewayDeviceId: (integrationId) => this.gatewayDeviceId(integrationId),
+      refreshGateway: (integrationId) => homematicFacades.refreshGateway(integrationId),
       gatewayFaults: (integrationId) => homematicFacades.gatewayFaults(integrationId),
     }
   }

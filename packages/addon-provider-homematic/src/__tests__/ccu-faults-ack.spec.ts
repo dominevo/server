@@ -21,10 +21,11 @@ function sysVar(name: string, value: boolean): HmSysVar {
 }
 
 function setup(facade: Parameters<typeof fakeDeps>[0]) {
-  const { deps, logger } = fakeDeps(facade)
-  const ccuChanged = vi.fn()
-  const withGateway = { ...deps, ccuChanged, gatewayDeviceId: async () => 77 }
-  return { handlers: buildCcuFaultHandlers(withGateway), logger, ccuChanged }
+  const refreshHub = vi.fn().mockResolvedValue(undefined)
+  const { deps, logger } = fakeDeps(facade === null ? null : { refreshHub, ...facade })
+  const ccuChanged = vi.fn().mockResolvedValue(undefined)
+  const withGateway = { ...deps, refreshGateway: ccuChanged, gatewayDeviceId: () => 77 }
+  return { handlers: buildCcuFaultHandlers(withGateway), logger, ccuChanged, refreshHub }
 }
 
 describe('WatchDog reset value', () => {
@@ -65,7 +66,10 @@ describe('acknowledgeAllServiceMessages', () => {
       integrationId: 'hm_1',
       confirmed: true,
     })
-    expect(out).toEqual({ acknowledged: 1, failures: [{ id: '1', error: 'denied' }] })
+    expect(out).toEqual({
+      acknowledged: 1,
+      failures: [{ id: '1', label: 'STICKY_UNREACH · ABC', error: 'denied' }],
+    })
   })
 
   it('refuses without the confirmation', async () => {
@@ -117,5 +121,70 @@ describe('resetWatchdogFault', () => {
     ).rejects.toThrow(/read-only/)
     expect(ccuChanged).not.toHaveBeenCalled()
     expect(logger.lines.some((l) => l.level === 'warn' && l.tags['deviceId'] === 77)).toBe(true)
+  })
+})
+
+describe('the fresh state is published before the action answers', () => {
+  it('reset: refreshes the hub, then awaits the gateway re-read, before resolving', async () => {
+    const order: string[] = []
+    let gatewayDone = false
+    const { deps } = fakeDeps({
+      systemVariables: () => [sysVar('WatchDog: low-voltage', true)],
+      setSystemVariable: async () => {
+        order.push('write')
+      },
+      refreshHub: async () => {
+        order.push('refreshHub')
+      },
+    })
+    const handlers = buildCcuFaultHandlers({
+      ...deps,
+      refreshGateway: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        gatewayDone = true
+        order.push('gateway')
+      },
+    })
+    await handlers.resetWatchdogFault({
+      integrationId: 'hm_1',
+      key: 'low-voltage',
+      confirmed: true,
+    })
+    expect(gatewayDone).toBe(true)
+    expect(order).toEqual(['write', 'refreshHub', 'gateway'])
+  })
+
+  it('ack-all: the same, and nothing is refreshed when nothing was acknowledged', async () => {
+    const { handlers, ccuChanged, refreshHub } = setup({
+      serviceMessages: async () => [message('2', false)],
+      acknowledgeServiceMessage: vi.fn(),
+    })
+    await handlers.acknowledgeAllServiceMessages({ integrationId: 'hm_1', confirmed: true })
+    expect(refreshHub).not.toHaveBeenCalled()
+    expect(ccuChanged).not.toHaveBeenCalled()
+    const acked = setup({
+      serviceMessages: async () => [message('1', true)],
+      acknowledgeServiceMessage: vi.fn().mockResolvedValue(undefined),
+    })
+    await acked.handlers.acknowledgeAllServiceMessages({ integrationId: 'hm_1', confirmed: true })
+    expect(acked.refreshHub).toHaveBeenCalledTimes(1)
+    expect(acked.ccuChanged).toHaveBeenCalledWith('hm_1')
+  })
+
+  it('tags the integration when no gateway is adopted, and logs an unreadable message list', async () => {
+    const { deps, logger } = fakeDeps({
+      serviceMessages: async () => {
+        throw new Error('no credentials')
+      },
+    })
+    await expect(
+      buildCcuFaultHandlers(deps).acknowledgeAllServiceMessages({
+        integrationId: 'hm_1',
+        confirmed: true,
+      }),
+    ).rejects.toThrow(/no credentials/)
+    expect(logger.lines.some((l) => l.level === 'warn' && l.tags['integrationId'] === 'hm_1')).toBe(
+      true,
+    )
   })
 })
