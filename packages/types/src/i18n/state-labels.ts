@@ -22,6 +22,7 @@
  */
 
 import { humanizeId } from './humanize-id.js'
+import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
 
 /** A label in every locale both editors ship. */
 export interface StateLabel {
@@ -120,5 +121,5 @@ export function isStateLabelKey(key: string): key is StateLabelKey {
  * dictionary does not know it. Never throws.
  */
 export function stateLabel(key: string, locale: StateLabelLocale): string {
-  return isStateLabelKey(key) ? STATE_LABELS[key][locale] : humanizeId(key)
+  return isStateLabelKey(key) ? vocabTextFor(locale).text(STATE_LABELS[key]) : humanizeId(key)
 }

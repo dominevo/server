@@ -49,10 +49,10 @@
  */
 
 import type {
+  ActionStep,
   NcConditionDescriptor,
   NcConditions,
   NcDelivery,
-  ActionStep,
   NcRuleActions,
   NcRuleKind,
   NcSchedule,
@@ -68,6 +68,7 @@ import {
   sensorTransitionMeaning,
   sensorTransitionNeverFires,
   systemFamilyOfKind,
+  vocabTextFor,
 } from '@dominevo/types'
 import {
   DurationInput,
@@ -76,12 +77,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@dominevo/ui-library'
-import { Info } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { Info } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RuleCameraOption } from './notification-condition-fields'
 import type { DeviceFleetView } from './device-fleet-view'
+import { ClassScopeField } from './notification-class-scope-field'
+import type { RuleCameraOption } from './notification-condition-fields'
 import {
   isAudioKey,
   isCrossingSelectKey,
@@ -100,6 +102,7 @@ import {
   readNumber,
   readStringList,
 } from './notification-condition-fields'
+import { layoutConditionGroups } from './notification-condition-layout'
 import {
   AudioField,
   CrossingSelectField,
@@ -117,8 +120,6 @@ import {
   TagListField,
   TaxonomyPickerField,
 } from './notification-condition-widgets'
-import { layoutConditionGroups } from './notification-condition-layout'
-import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
 import {
   conditionSupportedByRule,
   descriptorOptions,
@@ -127,8 +128,8 @@ import {
   NC_SOURCE_OPTIONS,
   parseSensorTransition,
 } from './notification-rules.helpers'
-import { ClassScopeField } from './notification-class-scope-field'
 import { ScheduleField } from './notification-schedule-field'
+import { IdentityScopeField, LabelScopeField, ZoneScopeField } from './notification-scope-fields'
 import { MixedSystemEventNote, SystemEventField } from './notification-system-event-field'
 import type { RuleDeviceOption } from './rule-device-filter'
 import type { RuleScopeDraft } from './rule-scope-model'
@@ -355,8 +356,8 @@ function SensorTransitionInfo({ kinds }: { readonly kinds: readonly string[] }) 
           '{{kind}}: starts = {{starts}} · finishes = {{finishes}}',
           {
             kind: eventKindLabel(kind, locale),
-            starts: meaning.starts[locale],
-            finishes: meaning.finishes[locale],
+            starts: vocabTextFor(locale).text(meaning.starts),
+            finishes: vocabTextFor(locale).text(meaning.finishes),
             interpolation: { escapeValue: false },
           },
         ),

@@ -1,4 +1,4 @@
-import { NOT_REPORTED } from '@dominevo/types'
+import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { AmbientFx } from '../../illustrations/AmbientFx'
@@ -7,8 +7,8 @@ import { useTimerSince } from '../../parts/SwitchTimer'
 import { rowTimer } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
-import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import { ScenePower } from '../../shell/ScenePower'
+import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import type { HeaterCardActions, HeaterCardModel } from './model'
 
 export interface HeaterCardProps {
@@ -32,7 +32,7 @@ export function HeaterCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? NOT_REPORTED.en
+      ? englishVocabText.text(NOT_REPORTED)
       : on
         ? t('uiLibrary.deviceCard.heater.heating', 'Heating')
         : t('uiLibrary.deviceCard.heater.off', 'Off')

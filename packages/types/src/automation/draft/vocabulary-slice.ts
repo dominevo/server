@@ -9,6 +9,7 @@
  * slice, ties broken by device id.
  */
 import { CAP_VOCABULARY_BY_NAME } from '../../device/cap-vocabulary/vocabulary.js'
+import { englishVocabText, vocabTextFor } from '../../device/cap-vocabulary/vocab-text.js'
 import type {
   LooseVocabAction,
   LooseVocabStateTrigger,
@@ -33,18 +34,18 @@ const FALLBACK_DEVICES = 14
 function fieldOf(trigger: LooseVocabStateTrigger): SliceField {
   switch (trigger.kind) {
     case 'boolean':
-      return { path: trigger.field, kind: 'boolean', label: trigger.label.en }
+      return { path: trigger.field, kind: 'boolean', label: englishVocabText.text(trigger.label) }
     case 'numeric':
-      return { path: trigger.field, kind: 'number', label: trigger.label.en }
+      return { path: trigger.field, kind: 'number', label: englishVocabText.text(trigger.label) }
     case 'enum':
       return {
         path: trigger.field,
         kind: 'enum',
-        label: trigger.label.en,
+        label: englishVocabText.text(trigger.label),
         values: trigger.values.map((v) => v.value),
       }
     case 'value':
-      return { path: trigger.field, kind: 'value', label: trigger.label.en }
+      return { path: trigger.field, kind: 'value', label: englishVocabText.text(trigger.label) }
   }
 }
 
@@ -87,7 +88,7 @@ export function sliceCapOf(cap: string): SliceCap | null {
     id: a.id,
     cap,
     method: a.method,
-    phrase: a.phrase.en,
+    phrase: englishVocabText.text(a.phrase),
     args: a.args ?? {},
     openArgs: (a.openArgs ?? []).map(openArgOf),
   }))
@@ -99,7 +100,7 @@ export function sliceCapOf(cap: string): SliceCap | null {
   ]
   return {
     cap,
-    noun: entry.noun?.en ?? cap,
+    noun: entry.noun === undefined ? cap : englishVocabText.text(entry.noun),
     fields: (entry.state ?? []).map(fieldOf),
     actions,
     categories: categories.map((c) => String(c)),
@@ -110,9 +111,18 @@ function capWords(
   slice: SliceCap,
   entry: NonNullable<(typeof CAP_VOCABULARY_BY_NAME)[string]>,
 ): string {
-  const labels = (entry.state ?? []).flatMap((s) => [s.label.en, s.label.it])
-  const actions = (entry.actions ?? []).flatMap((a) => [a.label.en, a.label.it, a.phrase.it])
-  return [slice.cap, slice.noun, entry.noun?.it ?? '', ...labels, ...actions].join(' ')
+  const labels = (entry.state ?? []).flatMap((s) => englishVocabText.all(s.label))
+  const actions = (entry.actions ?? []).flatMap((a) => [
+    ...englishVocabText.all(a.label),
+    vocabTextFor('it').text(a.phrase),
+  ])
+  return [
+    slice.cap,
+    slice.noun,
+    entry.noun === undefined ? '' : vocabTextFor('it').text(entry.noun),
+    ...labels,
+    ...actions,
+  ].join(' ')
 }
 
 function scoreDevice(device: DraftSiteDevice, words: readonly string[]): number {

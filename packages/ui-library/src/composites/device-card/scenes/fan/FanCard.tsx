@@ -1,15 +1,14 @@
-import { NOT_REPORTED } from '@dominevo/types'
+import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
+import { useUiText } from '../../../../contexts/ui-text'
 import { Checkbox } from '../../../../primitives/checkbox'
 import { AngleRangeArc } from '../../../angle-range-arc'
-import { useUiText } from '../../../../contexts/ui-text'
 import { AmbientFx } from '../../illustrations/AmbientFx'
 import { type FanAxisDrawing, FanIllustration } from '../../illustrations/FanIllustration'
 import { MenuButton } from '../../parts/MenuButton'
 import { PopoverButton } from '../../parts/PopoverButton'
-import { HorizontalSlider } from '../../parts/sliders'
 import { useTimerSince } from '../../parts/SwitchTimer'
-import { columnButton, columnSlider } from '../../shell/column-items'
+import { HorizontalSlider } from '../../parts/sliders'
 import {
   type BottomRow,
   rowButtons,
@@ -18,6 +17,7 @@ import {
   rowTimer,
   rowTrend,
 } from '../../shell/bottom-rows'
+import { columnButton, columnSlider } from '../../shell/column-items'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -194,7 +194,7 @@ export function FanCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? NOT_REPORTED.en
+      ? englishVocabText.text(NOT_REPORTED)
       : on
         ? t('uiLibrary.deviceCard.fan.on', 'On')
         : t('uiLibrary.deviceCard.fan.off', 'Off')

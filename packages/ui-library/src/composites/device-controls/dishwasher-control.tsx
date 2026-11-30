@@ -13,10 +13,16 @@
  * box or a zero. It also does not echo a command before the appliance confirms it: the
  * slice moves when the appliance says so.
  */
-import { useUiText, defaultUiText, type UiTextFn } from '../../contexts/ui-text'
-import type { ReactNode } from 'react'
+
+import {
+  type DishwasherOperationState,
+  type DishwasherStatus,
+  englishVocabText,
+  NOT_REPORTED,
+} from '@dominevo/types'
 import { DoorOpen, Pause, Play, Timer } from 'lucide-react'
-import { type DishwasherOperationState, type DishwasherStatus, NOT_REPORTED } from '@dominevo/types'
+import type { ReactNode } from 'react'
+import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { cn } from '../../lib/cn'
 import type { DeviceControlProps } from './control-registry'
@@ -94,7 +100,7 @@ export function dishwasherOperationMeta(
       }
     case null:
       return {
-        label: NOT_REPORTED.en,
+        label: englishVocabText.text(NOT_REPORTED),
         tone: 'text-foreground-subtle',
       }
   }

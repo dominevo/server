@@ -16,32 +16,34 @@
  * a small internal switch over the known HA condition set with a neutral
  * default.
  */
-import { useId, type ReactNode } from 'react'
+
 import {
-  Sun,
-  Moon,
-  Cloud,
-  CloudSun,
-  CloudRain,
-  CloudSnow,
-  CloudLightning,
-  CloudFog,
-  Wind,
-  Droplets,
-  Gauge,
-  Navigation,
-} from 'lucide-react'
-import {
-  NOT_REPORTED,
+  englishVocabText,
   formatReading,
+  NOT_REPORTED,
   type ReadingQuantity,
   type WeatherStatus,
 } from '@dominevo/types'
+import {
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  Droplets,
+  Gauge,
+  Moon,
+  Navigation,
+  Sun,
+  Wind,
+} from 'lucide-react'
+import { type ReactNode, useId } from 'react'
+import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useUnitPreferences } from '../../contexts/unit-preferences'
-import { preferenceForQuantity, type UnitPreferences } from '../../lib/unit-preferences'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
-import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
+import { preferenceForQuantity, type UnitPreferences } from '../../lib/unit-preferences'
 import type { DeviceControlProps } from './control-registry'
 
 /** Which sky glyph a condition maps to. Drives both the inline icon and
@@ -122,7 +124,7 @@ export function weatherConditionMeta(
     case 'exceptional':
       return { label: t('uiLibrary.weatherControl.exceptional', 'Exceptional'), glyph: 'cloudy' }
     case null:
-      return { label: NOT_REPORTED.en, glyph: 'cloudy' }
+      return { label: englishVocabText.text(NOT_REPORTED), glyph: 'cloudy' }
     default:
       return { label: condition, glyph: 'cloudy' }
   }

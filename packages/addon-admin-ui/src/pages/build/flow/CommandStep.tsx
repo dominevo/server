@@ -10,6 +10,7 @@
  */
 
 import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
+import { vocabTextFor } from '@dominevo/types'
 import { Button, ItemFormDialog } from '@dominevo/ui-library'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,8 +28,8 @@ import {
   defaultArgValues,
   firstArgIssue,
   matchCommand,
-  singleDeviceOf,
   type StepArgValues,
+  singleDeviceOf,
   vocabLocale,
 } from './command-vocab'
 import { DynamicArgField } from './DynamicArgField'
@@ -247,7 +248,7 @@ export function CommandArgs({
         const set = (next: typeof value): void => onChange({ ...values, [arg.key]: next })
         return (
           <label key={arg.key} className="flex flex-col gap-1 text-[11px] text-foreground">
-            {arg.label[locale]}
+            {vocabTextFor(locale).text(arg.label)}
             {deviceId === null ? (
               <ArgField
                 arg={arg}

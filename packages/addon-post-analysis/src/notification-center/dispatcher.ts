@@ -25,9 +25,6 @@
  * transport/backend errors ⇒ transient (retried with backoff).
  */
 
-import type { NcVerdictSourceMedia } from './action-token.js'
-import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import {
   type DeliveryParam,
   type DeliveryParamValue,
@@ -41,20 +38,43 @@ import {
   type NotificationField,
   resolveDeliveryParams,
   type ViewerLinkBase,
+  vocabTextFor,
 } from '@dominevo/types'
-import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
+import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
+import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
+import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
+import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
 // The gate's OWN input shape, defined where the gate is. Two copies of a shape
 // that must agree is the defect this repo keeps paying for; re-exported here so
 // a wiring importing the dispatcher does not have to know which file it is in.
 export type { NcConfirmGateInput } from './confirm-gate.js'
 
+import { ALERT_OPEN_BUTTON_ID } from './alert-action-buttons.js'
+import {
+  NC_EMPTY_CYCLE_VARS,
+  NC_UNKNOWN_CYCLE_FACTS,
+  type NcApplianceCycleFacts,
+  type NcResolveApplianceCycleFacts,
+  ncApplianceCycleVars,
+} from './appliance-cycle.js'
 import { artifactKindForMediaType, type NcArtifactPublishMeta } from './artifact-index.js'
 import { ncClockText } from './clock-text.js'
 import { NC_CONFIRM_FALLBACK_TIMEOUT_MS, type NcConfirmGateInput } from './confirm-gate.js'
-import { ALERT_OPEN_BUTTON_ID } from './alert-action-buttons.js'
+import { contentMetadataOf } from './content-metadata.js'
 import { defaultTapUrl } from './default-tap-url.js'
+import {
+  deviceDisplayLabel,
+  frozenDeviceLabel,
+  genericDeviceName,
+  type NcDeviceIdentity,
+  resolveDeviceDisplayName,
+} from './device-directory.js'
+import {
+  type NcRenderDeviceTemplates,
+  renderAuthoredDeviceTemplates,
+} from './device-template-pass.js'
 import { footageSourceFor } from './footage-source.js'
 import {
   groupedTileEntry,
@@ -76,6 +96,11 @@ import {
   type NcMediaAnchor,
   selfDatingKindOf,
 } from './media-anchor.js'
+import {
+  NcNotificationImageStage,
+  type NcTrackAtInstant,
+  primaryImageCamera,
+} from './notification-image.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -84,7 +109,6 @@ import type {
   NcOutboxEntry,
   NcOutboxPayload,
 } from './outbox.js'
-import { contentMetadataOf } from './content-metadata.js'
 import { eventMediaScopeOf, type NcEventMediaScope } from './outbox-key.js'
 import type {
   NcRecordedClipRefusal,
@@ -99,10 +123,6 @@ import {
   recordedCutKey,
 } from './recorded-cut-memo.js'
 import type { NcRecordedGifRequest, NcRecordedGifResult } from './recorded-gif.js'
-import {
-  type NcRenderDeviceTemplates,
-  renderAuthoredDeviceTemplates,
-} from './device-template-pass.js'
 import { deprecatedPlaceholders, renderTemplate, templatePlaceholders } from './render-template.js'
 import { NC_RULE_AI_TRACK_FRAMES, pickTrackNarrationFrames, ruleAiWordCap } from './rule-ai.js'
 import type {
@@ -112,46 +132,27 @@ import type {
   NcRuleAiStats,
 } from './rule-ai-analyst.js'
 import {
-  type NcTrackAtInstant,
-  NcNotificationImageStage,
-  primaryImageCamera,
-} from './notification-image.js'
-import {
   cleanSourcePreference,
   isAnnotatedSceneKind,
   type NcRuleFireRef,
   type NcSystemEventSubject,
 } from './rule-engine.js'
-import {
-  deviceDisplayLabel,
-  frozenDeviceLabel,
-  genericDeviceName,
-  resolveDeviceDisplayName,
-  type NcDeviceIdentity,
-} from './device-directory.js'
+import { localizedSensorState, sensorStateToken } from './sensor-state-label.js'
 import {
   type MosaicRenderRequest,
   type MosaicRenderResult,
   renderMosaic,
 } from './summary/mosaic-renderer.js'
-import {
-  NC_EMPTY_CYCLE_VARS,
-  NC_UNKNOWN_CYCLE_FACTS,
-  ncApplianceCycleVars,
-  type NcApplianceCycleFacts,
-  type NcResolveApplianceCycleFacts,
-} from './appliance-cycle.js'
-import { localizedSensorState, sensorStateToken } from './sensor-state-label.js'
-import { NcTextCatalog, type NcLanguage } from './text-catalog.js'
+import { type NcLanguage, NcTextCatalog } from './text-catalog.js'
 import {
   ncDetectionSummary,
+  ncEventHeadline,
   ncInZonesText,
   ncOccupancyOp,
-  ncEventHeadline,
   ncSentenceCaseBody,
+  ncSubjectText,
   ncTitleNoun,
   ncTitlePlace,
-  ncSubjectText,
 } from './text-compose.js'
 import {
   type NcSubjectTrailPoint,
@@ -4172,7 +4173,9 @@ function commandActionLabel(
 ): Record<string, string> {
   if (actionId === undefined) return {}
   const vocab = findVocabAction(actionId)
-  return vocab === undefined ? {} : { actionLabel: vocab.action.label[texts.language] }
+  return vocab === undefined
+    ? {}
+    : { actionLabel: vocabTextFor(texts.language).text(vocab.action.label) }
 }
 
 /**

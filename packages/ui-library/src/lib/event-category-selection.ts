@@ -6,10 +6,11 @@
 import {
   EVENT_CATEGORY_CATALOG,
   EVENT_CATEGORY_GROUPS,
-  offerableEventCategories,
   type EventCategory,
   type EventCategoryEntry,
   type EventCategoryGroup,
+  offerableEventCategories,
+  vocabTextFor,
 } from '@dominevo/types'
 
 const CATEGORY_PATTERN = /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*(\.\*)?$/i
@@ -40,7 +41,7 @@ export function matchesCategorySelection(selection: Iterable<string>, category: 
 
 /** The catalogue label in the admin language; any language but Italian reads English. */
 export function eventCategoryLabel(entry: EventCategoryEntry, lang: string): string {
-  return lang.toLowerCase().startsWith('it') ? entry.label.it : entry.label.en
+  return vocabTextFor(lang.toLowerCase().startsWith('it') ? 'it' : 'en').text(entry.label)
 }
 
 export interface EventCategoryOption {

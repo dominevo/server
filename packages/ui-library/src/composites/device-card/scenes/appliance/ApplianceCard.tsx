@@ -1,15 +1,15 @@
-import { NOT_REPORTED } from '@dominevo/types'
+import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { ApplianceIllustration } from '../../illustrations/ApplianceIllustration'
 import { CardButton } from '../../parts/CardButton'
+import { type BottomRow, rowButtons, rowLines, rowText, rowTimer } from '../../shell/bottom-rows'
 import {
   type ColumnItem,
   columnArmedButton,
   columnButton,
   columnStep,
 } from '../../shell/column-items'
-import { type BottomRow, rowButtons, rowLines, rowText, rowTimer } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -59,7 +59,7 @@ export function appliancePhaseLabel(model: ApplianceCardModel, t: UiTextFn): str
     case 'error':
       return model.errorLabel ?? t('uiLibrary.deviceCard.appliance.error', 'Error')
     case 'unknown':
-      return NOT_REPORTED.en
+      return englishVocabText.text(NOT_REPORTED)
   }
 }
 

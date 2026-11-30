@@ -4,7 +4,7 @@
  * state and action pickers use. The raw `EventCategory` enum is never the list.
  */
 import type { ResolvedVocabTrigger, VocabLocale } from '@dominevo/types'
-import { CAP_VOCABULARY_BY_NAME, vocabularyTriggersForDevice } from '@dominevo/types'
+import { CAP_VOCABULARY_BY_NAME, vocabTextFor, vocabularyTriggersForDevice } from '@dominevo/types'
 
 export interface EventOption {
   /** The `EventCategory` a stored trigger carries. */
@@ -19,7 +19,10 @@ function eventOptionsOf(
   const byCategory = new Map<string, EventOption>()
   for (const trigger of triggers) {
     if (trigger.kind !== 'event' || byCategory.has(trigger.category)) continue
-    byCategory.set(trigger.category, { value: trigger.category, label: trigger.label[locale] })
+    byCategory.set(trigger.category, {
+      value: trigger.category,
+      label: vocabTextFor(locale).text(trigger.label),
+    })
   }
   return [...byCategory.values()].sort((a, b) => a.label.localeCompare(b.label))
 }

@@ -12,6 +12,7 @@
  */
 
 import { humanizeId } from './humanize-id.js'
+import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
 
 /** A label in every locale both editors and the hub ship. */
 export interface EventKindLabel {
@@ -198,5 +199,7 @@ export function isEventKindLabelKey(key: string): key is EventKindLabelKey {
  */
 export function eventKindLabel(kind: string, locale: EventKindLabelLocale): string {
   const key = kind.trim().toLowerCase()
-  return isEventKindLabelKey(key) ? EVENT_KIND_LABELS[key][locale] : humanizeId(kind)
+  return isEventKindLabelKey(key)
+    ? vocabTextFor(locale).text(EVENT_KIND_LABELS[key])
+    : humanizeId(kind)
 }

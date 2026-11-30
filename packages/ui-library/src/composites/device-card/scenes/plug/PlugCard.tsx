@@ -1,4 +1,4 @@
-import { NOT_REPORTED } from '@dominevo/types'
+import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { PlugIllustration } from '../../illustrations/PlugIllustration'
@@ -7,8 +7,8 @@ import { rowTimer } from '../../shell/bottom-rows'
 import { columnArmedButton } from '../../shell/column-items'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
-import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import { ScenePower } from '../../shell/ScenePower'
+import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import type { PlugCardActions, PlugCardModel } from './model'
 
 export interface PlugCardProps {
@@ -33,7 +33,7 @@ export function PlugCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? NOT_REPORTED.en
+      ? englishVocabText.text(NOT_REPORTED)
       : on
         ? t('uiLibrary.deviceCard.plug.on', 'On')
         : t('uiLibrary.deviceCard.plug.off', 'Off')

@@ -7,8 +7,14 @@
  * caps (`getBindingsBatch`) — through the cap vocabulary (D920). A device
  * offers an action when one of its bindings provides the action's cap.
  */
-import { deviceOffersActions, REPEAT_ITEM_VAR, vocabularyActionsForDevice } from '@dominevo/types'
+
 import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
+import {
+  deviceOffersActions,
+  REPEAT_ITEM_VAR,
+  vocabTextFor,
+  vocabularyActionsForDevice,
+} from '@dominevo/types'
 
 /** The variable a run binds to the device that triggered it. */
 export const TRIGGER_DEVICE_VAR = 'deviceId'
@@ -131,7 +137,8 @@ export function matchesActionQuery(
 ): boolean {
   const q = fold(query.trim())
   if (q === '') return true
-  return [action.label[locale], action.phrase[locale], capTitle, action.id].some((text) =>
+  const read = vocabTextFor(locale)
+  return [read.text(action.label), read.text(action.phrase), capTitle, action.id].some((text) =>
     fold(text).includes(q),
   )
 }

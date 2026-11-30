@@ -1,11 +1,11 @@
-import { NOT_REPORTED } from '@dominevo/types'
+import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { LightIllustration, rgbCss } from '../../illustrations/LightIllustration'
 import { CardButton } from '../../parts/CardButton'
 import { HorizontalSlider } from '../../parts/sliders'
-import { columnButton, columnPopover, columnSlider } from '../../shell/column-items'
 import { rowTimer } from '../../shell/bottom-rows'
+import { columnButton, columnPopover, columnSlider } from '../../shell/column-items'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -56,7 +56,7 @@ export function LightCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? NOT_REPORTED.en
+      ? englishVocabText.text(NOT_REPORTED)
       : on
         ? t('uiLibrary.deviceCard.light.on', 'On')
         : t('uiLibrary.deviceCard.light.off', 'Off')

@@ -4,14 +4,15 @@
  */
 import {
   HERO_CAP_COVERAGE,
-  LATER_PHASE,
   type HeroFact,
   type HeroModel,
-  type Locale,
   type HeroSideTile,
   type HeroState,
   type HeroText,
   type HeroTone,
+  LATER_PHASE,
+  type Locale,
+  vocabTextFor,
 } from '@dominevo/types'
 import type { BadgeVariant } from '../../primitives/badge'
 import type { HeroSceneParams, SceneTile } from '../hero-scene'
@@ -23,7 +24,7 @@ export function heroLang(language: string): HeroLang {
 }
 
 export function pickText(text: HeroText, lang: HeroLang): string {
-  return text[lang]
+  return vocabTextFor(lang).text(text)
 }
 
 /** A state in which nothing moves: the scene is drawn dim. */

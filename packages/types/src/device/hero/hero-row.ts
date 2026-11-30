@@ -34,6 +34,7 @@
  */
 import { z } from 'zod'
 import { DeviceType } from '../device-type.js'
+import { englishVocabText } from '../cap-vocabulary/vocab-text.js'
 import {
   REMOTE_OPEN_ACTION_ID,
   HeroControlSchema,
@@ -125,7 +126,13 @@ function trailingOf(model: HeroModel): HeroFact | null {
     const found = model.facts.find((f) => f.id === id)
     if (found !== undefined) return found
   }
-  return model.facts.find((f) => READING_FACT_IDS.has(f.id) && f.text.en === model.title.en) ?? null
+  return (
+    model.facts.find(
+      (f) =>
+        READING_FACT_IDS.has(f.id) &&
+        englishVocabText.text(f.text) === englishVocabText.text(model.title),
+    ) ?? null
+  )
 }
 
 /**

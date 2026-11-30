@@ -14,18 +14,25 @@
  * `coverHighlight` — the valve state enum is identical to the cover one.
  * Buttons are gated on `available`.
  */
-import { CommandSlider } from '../command-slider'
-import { Slider } from '../../primitives/slider'
-import { useUiText, defaultUiText, type UiTextFn } from '../../contexts/ui-text'
-import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ChevronUp, ChevronDown, Square } from 'lucide-react'
-import { type ValveStatus, type ValveState, DeviceFeature, NOT_REPORTED } from '@dominevo/types'
+
+import {
+  DeviceFeature,
+  englishVocabText,
+  NOT_REPORTED,
+  type ValveState,
+  type ValveStatus,
+} from '@dominevo/types'
+import { ChevronDown, ChevronUp, Square } from 'lucide-react'
+import { type ReactNode, type PointerEvent as ReactPointerEvent, useRef } from 'react'
+import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { useDragValue } from '../../hooks/use-drag-value'
 import { cn } from '../../lib/cn'
+import { Slider } from '../../primitives/slider'
+import { CommandSlider } from '../command-slider'
 import type { DeviceControlProps } from './control-registry'
-import { coverHighlight, type CoverHighlightVariant } from './cover-inline'
+import { type CoverHighlightVariant, coverHighlight } from './cover-inline'
 
 /** The mutations the `valve` cap exposes (deviceId injected by the proxy). */
 interface ValveCap {
@@ -78,7 +85,7 @@ export function valveStateMeta(
       }
     case undefined:
       return {
-        label: NOT_REPORTED.en,
+        label: englishVocabText.text(NOT_REPORTED),
         tone: 'text-foreground-subtle',
       }
   }

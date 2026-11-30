@@ -8,6 +8,7 @@
  * then offers nothing rather than claiming the devices can do nothing (D315).
  */
 import type { ActionTarget, AutomationCommandStep } from '@dominevo/types'
+import { vocabTextFor } from '@dominevo/types'
 import {
   type DeviceActionEditorProps,
   type DeviceActionEntryLabel,
@@ -17,13 +18,13 @@ import {
   useDeviceNameIndex,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { useDevicesBoundCaps } from '../../../components/device-do-action/use-device-bound-caps'
 import {
   type ActionFleetDevice,
   fleetActions,
   hasDynamicArg,
   targetActions,
 } from '../../../components/device-do-action/action-picker-model'
+import { useDevicesBoundCaps } from '../../../components/device-do-action/use-device-bound-caps'
 import type { AutomationDevice } from '../automation/automation-data'
 import { CommandArgs } from '../flow/CommandStep'
 import {
@@ -135,7 +136,7 @@ export function ActionEditor({
         onChange={(e) => store(e.target.value, null)}
         options={[
           ...(picked === undefined ? [unpicked] : []),
-          ...actions.map((a) => ({ value: a.id, label: a.label[locale] })),
+          ...actions.map((a) => ({ value: a.id, label: vocabTextFor(locale).text(a.label) })),
         ]}
       />
       {picked !== undefined && picked.openArgs.length > 0 && (
@@ -172,7 +173,7 @@ export function TemplateActionPicker({ devices, ...props }: TemplateActionPicker
     const { known, actions } = useOfferedActions(step.target, devices)
     const offered = actions.find((a) => a.id === step.actionId)
     return {
-      label: `${offered?.label[locale] ?? step.actionId} · ${where}`,
+      label: `${offered === undefined ? step.actionId : vocabTextFor(locale).text(offered.label)} · ${where}`,
       warning: known && offered === undefined,
     }
   }

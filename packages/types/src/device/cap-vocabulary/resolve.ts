@@ -31,6 +31,7 @@ import type {
   VocabStateWording,
 } from './types.js'
 import { CAP_VOCABULARY_BY_NAME } from './vocabulary.js'
+import { englishVocabText, vocabTextFor } from './vocab-text.js'
 
 /** A device's caps, however the caller holds them. */
 export type VocabBindingsInput = DeviceBinding | readonly DeviceBindingEntry[] | readonly string[]
@@ -121,15 +122,13 @@ export type ResolvedVocabTrigger =
   | ResolvedValueTrigger
   | ResolvedEventTrigger
 
-const PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g
-
 /** Fill `{name}` placeholders from `values`; an unknown one stays visible. */
 export function renderVocabPhrase(
   phrase: L10n,
   locale: VocabLocale,
   values: Readonly<Record<string, string>>,
 ): string {
-  return phrase[locale].replace(PLACEHOLDER_RE, (whole, name: string) => values[name] ?? whole)
+  return vocabTextFor(locale).render(phrase, values)
 }
 
 function fill(
@@ -144,8 +143,8 @@ function fill(
 
 function heldFor(trigger: L10n): L10n {
   return fill(HELD_FOR, {
-    en: { trigger: trigger.en },
-    it: { trigger: trigger.it },
+    en: { trigger: englishVocabText.text(trigger) },
+    it: { trigger: vocabTextFor('it').text(trigger) },
   })
 }
 

@@ -10,6 +10,7 @@ import {
   type TransitionActor,
   type TransitionRowOutcome,
   type TransitionValue,
+  vocabTextFor,
 } from '@dominevo/types'
 
 /** How many transitions one page of the card asks for. */
@@ -109,7 +110,7 @@ function stateOf(cap: string, field: string) {
 export function actuationFieldLabel(cap: string, field: string, locale: string): string {
   const state = stateOf(cap, field)
   if (state === undefined) return field
-  return state.label[vocabLang(locale)]
+  return vocabTextFor(vocabLang(locale)).text(state.label)
 }
 
 function formatNumber(value: number, unit: string | undefined): string {
@@ -136,7 +137,7 @@ function formatSide(
   if (typeof value === 'string') {
     if (state?.kind === 'enum') {
       const match = state.values.find((entry) => entry.value === value)
-      if (match !== undefined) return match.label[vocabLang(locale)]
+      if (match !== undefined) return vocabTextFor(vocabLang(locale)).text(match.label)
     }
     return value
   }

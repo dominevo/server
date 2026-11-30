@@ -3,10 +3,21 @@
  * action's vocabulary phrase with `{device}` and every open arg filled in —
  * "Open Kitchen blind to 40 %".
  */
-import { findVocabAction, REPEAT_ITEM_VAR, vocabularyActionsForDevice } from '@dominevo/types'
+
 import type { ActionTarget, Locale, LooseVocabOpenArg, ResolvedVocabAction } from '@dominevo/types'
-import { type CommandStep, matchCommand, splitPhrase, type StepArgValue } from './command-vocab'
-import { TRIGGER_DEVICE_VAR } from './command-vocab'
+import {
+  findVocabAction,
+  REPEAT_ITEM_VAR,
+  vocabTextFor,
+  vocabularyActionsForDevice,
+} from '@dominevo/types'
+import {
+  type CommandStep,
+  matchCommand,
+  type StepArgValue,
+  splitPhrase,
+  TRIGGER_DEVICE_VAR,
+} from './command-vocab'
 
 /** How a target is named in a sentence. */
 export interface TargetWords {
@@ -45,7 +56,7 @@ function argText(arg: LooseVocabOpenArg, value: StepArgValue, locale: Locale): s
   const offer = arg.offer
   if (offer.kind === 'enum') {
     const choice = offer.values.find((v) => v.value === value.value)
-    return choice === undefined ? String(value.value) : choice.label[locale]
+    return choice === undefined ? String(value.value) : vocabTextFor(locale).text(choice.label)
   }
   return String(value.value)
 }
@@ -62,7 +73,7 @@ export function describeCommandStep(
   if (action === undefined) return null
   const match = matchCommand([action], step)
   const name = targetName(step.target, words)
-  return splitPhrase(action.phrase[locale])
+  return splitPhrase(vocabTextFor(locale).text(action.phrase))
     .map((token) => {
       if (token.kind === 'text') return token.text
       if (token.key === 'device') return name

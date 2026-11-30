@@ -7,24 +7,22 @@
  */
 
 import type { LooseVocabOpenArg, VocabLocale } from '@dominevo/types'
+import { vocabTextFor } from '@dominevo/types'
 import {
-  QuantityValueInput,
-  formatNumeric,
   boundsInPicked,
-  typedToStored,
   DeviceTemplateField,
   Dropdown,
   DropdownContent,
   DropdownItem,
   DropdownTrigger,
+  formatNumeric,
   Input,
+  QuantityValueInput,
   SelectedChip,
+  typedToStored,
 } from '@dominevo/ui-library'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DraftNumberInput } from './DraftNumberInput'
-import { type DynamicChoices, isDynamicOffer } from './dynamic-offer'
-import { FixedSelect } from './FixedSelect'
 import {
   type ArgIssue,
   argIssue,
@@ -32,6 +30,9 @@ import {
   quantityOffer,
   type StepArgValue,
 } from './command-vocab'
+import { DraftNumberInput } from './DraftNumberInput'
+import { type DynamicChoices, isDynamicOffer } from './dynamic-offer'
+import { FixedSelect } from './FixedSelect'
 
 /** A value an argument may name instead of a typed one. */
 export interface ScopeVariable {
@@ -57,7 +58,7 @@ function fixedText(value: StepArgValue): string {
 export function ArgField({ arg, locale, variables, value, onChange, choices }: ArgFieldProps) {
   const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
-  const label = arg.label[locale]
+  const label = vocabTextFor(locale).text(arg.label)
   const issue = argIssue(arg, value)
 
   const field =
@@ -113,7 +114,7 @@ interface FixedInputProps {
 function FixedInput({ arg, locale, value, onChange, onBrace, choices }: FixedInputProps) {
   const { t } = useTranslation()
   const offer = arg.offer
-  const label = arg.label[locale]
+  const label = vocabTextFor(locale).text(arg.label)
   if (isDynamicOffer(offer) && choices?.state === 'ready') {
     const known = choices.choices.some((c) => c.value === value.value)
     return (
@@ -155,7 +156,7 @@ function FixedInput({ arg, locale, value, onChange, onBrace, choices }: FixedInp
         }}
         options={offer.values.map((v) => ({
           value: String(v.value),
-          label: v.label[locale],
+          label: vocabTextFor(locale).text(v.label),
         }))}
       />
     )

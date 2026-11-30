@@ -157,7 +157,8 @@ export {
 } from './index.js'
 export type { ContainerPrimaryChildPreference } from './index.js'
 export type { PaletteReady, PaletteResult, PaletteEntryId, PalettePresetId } from './index.js'
-export type { RemoteRoleVocabEntry, VocabLocale } from './index.js'
+export type { RemoteRoleVocabEntry, VocabLocale, VocabText } from './index.js'
+export { englishVocabText, vocabTextFor } from './index.js'
 export type { DeviceIconKey } from './index.js'
 // Vocabulary phrases (D1112) — pure, no node:fs.
 export type { Phrase } from './i18n/phrase.js'

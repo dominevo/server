@@ -11,12 +11,13 @@
  * decides when Confirm is allowed. Controlled: the value is the draft target
  * and action id; the output step is `{ target, actionId, args }`.
  */
-import { offeredActionsWith, REPEAT_ITEM_VAR } from '@dominevo/types'
+
 import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
+import { offeredActionsWith, REPEAT_ITEM_VAR, vocabTextFor } from '@dominevo/types'
 import {
   type DeviceListState,
-  DeviceValueGroupList,
   type DeviceValueGroup,
+  DeviceValueGroupList,
   DeviceValuePanel,
   Input,
   type PickedValue,
@@ -27,14 +28,18 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useDevicesBoundCaps } from './use-device-bound-caps'
 import {
   useActionGateAnswers,
   useDynamicOfferAnswers,
 } from '../../pages/build/flow/use-dynamic-choices'
 import { type PickerDevice, toPickerDevices } from '../device/customize/source-picker-model'
-import { vocabularyCapTitle } from '../device/customize/vocabulary-field-label'
 import { SourceSelectorColumns } from '../device/customize/source-selector/source-selector-columns'
+import {
+  type SourceSelectorStep,
+  stepAfterBack,
+  stepAfterDone,
+} from '../device/customize/source-selector/source-selector-steps'
+import { vocabularyCapTitle } from '../device/customize/vocabulary-field-label'
 import {
   type ActionFleetDevice,
   type ActionPickMode,
@@ -47,11 +52,7 @@ import {
   targetActions,
   targetDeviceIds,
 } from './action-picker-model'
-import {
-  type SourceSelectorStep,
-  stepAfterBack,
-  stepAfterDone,
-} from '../device/customize/source-selector/source-selector-steps'
+import { useDevicesBoundCaps } from './use-device-bound-caps'
 
 /** What the operator has picked so far. */
 export interface ActionPickDraft {
@@ -128,7 +129,7 @@ function actionGroups(
     rows: group.actions.map((action) => ({
       cap: action.cap,
       path: action.id,
-      label: action.label[locale],
+      label: vocabTextFor(locale).text(action.label),
       valueText: '',
     })),
   }))

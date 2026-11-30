@@ -97,6 +97,8 @@ export type {
   VocabStateTrigger,
 } from './types.js'
 export { CAP_VOCABULARY, CAP_VOCABULARY_BY_NAME } from './vocabulary.js'
+export type { VocabText } from './vocab-text.js'
+export { englishVocabText, vocabTextFor } from './vocab-text.js'
 export type {
   CapVocabularyDecl,
   DeviceCapVocabularyDecl,

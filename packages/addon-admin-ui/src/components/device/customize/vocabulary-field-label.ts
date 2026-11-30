@@ -3,7 +3,7 @@
  * A path with no vocabulary row and no clock phrase keeps the path, so an
  * unnamed leaf is still identifiable.
  */
-import { CAP_VOCABULARY_BY_NAME } from '@dominevo/types'
+import { CAP_VOCABULARY_BY_NAME, vocabTextFor } from '@dominevo/types'
 
 interface L10nPair {
   readonly en: string
@@ -20,7 +20,7 @@ const CLOCK_FIELD_LABELS: Readonly<Record<string, L10nPair>> = {
 }
 
 function pick(pair: L10nPair, language: string): string {
-  return language.startsWith('it') ? pair.it : pair.en
+  return vocabTextFor(language.startsWith('it') ? 'it' : 'en').text(pair)
 }
 
 function displayUnit(row: object): string | undefined {

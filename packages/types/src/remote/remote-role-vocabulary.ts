@@ -10,6 +10,7 @@
  * to `icon`.
  */
 import { t } from '../device/cap-vocabulary/l10n.js'
+import { vocabTextFor } from '../device/cap-vocabulary/vocab-text.js'
 import type { L10n, VocabIcon, VocabLocale } from '../device/cap-vocabulary/types.js'
 import { customKeyOfRole, REMOTE_KNOWN_ROLES, type RemoteKnownRole } from './remote-roles.js'
 
@@ -90,5 +91,7 @@ export function remoteRoleLegend(role: string): string | undefined {
 
 /** The name of any role in `locale`; a custom role is named by its key. */
 export function remoteRoleLabel(role: string, locale: VocabLocale): string {
-  return isKnown(role) ? REMOTE_ROLE_VOCABULARY[role].label[locale] : humanKey(role)
+  return isKnown(role)
+    ? vocabTextFor(locale).text(REMOTE_ROLE_VOCABULARY[role].label)
+    : humanKey(role)
 }
