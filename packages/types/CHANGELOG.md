@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Customize kind registry types (kinds, pieces, gaps, spec shapes) now live in @dominevo/types
+
+### Added
+
 - A device can now confirm or clear one of its faults through the new error.acknowledgeFault method; devices that cannot answer unsupported.
 - A fault type can declare itself acknowledgeable; a device fault notification offers Confirm only for those.
 

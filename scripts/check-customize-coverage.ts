@@ -19,7 +19,7 @@ import {
 } from '../packages/types/src/capabilities/customize-spec.ts'
 import { COMPOSITION_LINK_KINDS } from '../packages/types/src/composition/composition-link-kinds.ts'
 import { EXTENSION_SLOT_IDS } from '../packages/types/src/generated/extension-slots.ts'
-import { CUSTOMIZE_KINDS } from '../packages/addon-admin-ui/src/components/device/customize/customize-spec.ts'
+import { CUSTOMIZE_KINDS } from '../packages/types/src/capabilities/customize-kinds.ts'
 import {
   customizeCoverageHits,
   listKindFiles,
