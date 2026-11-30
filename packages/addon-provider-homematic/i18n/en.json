@@ -30,5 +30,7 @@
   "device.buttonEvents.keys.links": "Direct links",
   "device.panel.title": "Homematic",
   "manifest.provider-homematic.name": "Homematic",
-  "manifest.provider-homematic.description": "Adopt a Homematic CCU3 / RaspberryMatic (as a Gateway device) and its switches, covers, lights, locks, thermostats and sensors, from an integration over the local network"
+  "manifest.provider-homematic.description": "Adopt a Homematic CCU3 / RaspberryMatic (as a Gateway device) and its switches, covers, lights, locks, thermostats and sensors, from an integration over the local network",
+  "device.buttonEvents.program.label": "Key event program",
+  "device.buttonEvents.keys.program": "Program"
 }

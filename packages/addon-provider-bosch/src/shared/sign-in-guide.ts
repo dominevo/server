@@ -7,9 +7,20 @@ import type { ConfigInfoField } from '@dominevo/types'
  * is copied back by hand. This builds the explanation shown above the sign-in button.
  */
 
+/** The ids of the guide steps, in the order they are shown. */
+export type SignInGuideStepId =
+  | 'open'
+  | 'login'
+  | 'redirect'
+  | 'chrome'
+  | 'firefox'
+  | 'safari'
+  | 'phone'
+  | 'paste'
+
 export interface SignInGuideInput {
-  /** Form key prefix and i18n key prefix, e.g. `homecom.s_account`. */
-  readonly i18nPrefix: string
+  /** The catalog key of each step's text, written out whole so the catalog guard can see it. */
+  readonly labelKeys: Readonly<Record<SignInGuideStepId, string>>
   /** Prefix of the field keys, e.g. `__homecom`. */
   readonly keyPrefix: string
   readonly providerName: string
@@ -18,7 +29,7 @@ export interface SignInGuideInput {
 }
 
 export interface SignInGuideStep {
-  readonly id: string
+  readonly id: SignInGuideStepId
   readonly text: (input: SignInGuideInput) => string
 }
 
@@ -71,7 +82,7 @@ export function buildSignInGuideFields(input: SignInGuideInput): ConfigInfoField
     type: 'info' as const,
     key: `${input.keyPrefix}-guide-${step.id}`,
     label: step.text(input),
-    labelKey: `provider-bosch:${input.i18nPrefix}.${input.keyPrefix}-guide-${step.id}.label`,
+    labelKey: input.labelKeys[step.id],
     content: '',
   }))
 }

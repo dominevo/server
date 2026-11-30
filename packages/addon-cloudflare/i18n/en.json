@@ -46,8 +46,6 @@
   "globalSettings.s_credentials.accountId.description": "Token ID of the Realtime TURN app (NOT your Cloudflare Account ID — it's a separate hex id generated when you create the TURN app).",
   "globalSettings.s_credentials.apiToken.label": "API Token",
   "globalSettings.s_credentials.apiToken.description": "The API Token shown alongside the Token ID when you created the TURN app. App-scoped — separate from any Cloudflare global API token.",
-  "globalSettings.s_credentials.testCredentials.label": "Test credentials",
-  "globalSettings.s_credentials.testCredentials.description": "Hit the Cloudflare TURN API with the current Key ID + API Token. On success shows the URL count + whether credentials came back; on failure shows the raw response with an operator hint.",
   "globalSettings.s_credentials.usageHelp.label": "Usage & free quota",
   "manifest.cloudflare-tunnel.name": "Cloudflare Tunnel",
   "manifest.cloudflare-turn.name": "Cloudflare TURN"

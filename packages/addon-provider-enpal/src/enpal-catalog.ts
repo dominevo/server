@@ -77,8 +77,8 @@ export type EnpalSpec = PowerMeterSpec | BatterySpec | MeterSpec | NumericSpec |
 
 /**
  * The two meters the box both called "Consumption". English is the device
- * name (one string, like every other catalog entry); Italian is the addon
- * catalogue key `catalog.<id>.name`.
+ * name (one string, like every other catalog entry); Italian is kept here
+ * until device names are localised.
  */
 export const ENPAL_CONSUMPTION_NAMES = {
   house: { en: 'House consumption', it: 'Consumo casa' },

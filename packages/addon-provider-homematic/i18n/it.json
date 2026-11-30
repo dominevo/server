@@ -30,5 +30,7 @@
   "device.buttonEvents.keys.links": "Collegamenti diretti",
   "device.panel.title": "Homematic",
   "manifest.provider-homematic.name": "Homematic",
-  "manifest.provider-homematic.description": "Adotta una CCU3 / RaspberryMatic Homematic (come dispositivo Gateway) con i suoi interruttori, tapparelle, luci, serrature, termostati e sensori, da un'integrazione sulla rete locale"
+  "manifest.provider-homematic.description": "Adotta una CCU3 / RaspberryMatic Homematic (come dispositivo Gateway) con i suoi interruttori, tapparelle, luci, serrature, termostati e sensori, da un'integrazione sulla rete locale",
+  "device.buttonEvents.program.label": "Programma degli eventi tasto",
+  "device.buttonEvents.keys.program": "Programma"
 }

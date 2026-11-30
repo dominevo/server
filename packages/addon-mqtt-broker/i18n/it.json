@@ -1,8 +1,4 @@
 {
-  "fullSettings.brokers.label": "Broker esterni",
-  "fullSettings.brokers.id.label": "ID",
-  "fullSettings.brokers.id.description": "Generato automaticamente; lascia vuoto quando aggiungi una riga.",
-  "fullSettings.brokers.name.label": "Nome visualizzato",
   "fullSettings.brokers.url.label": "URL del broker",
   "fullSettings.brokers.url.description": "mqtt://, mqtts://, ws://, wss://",
   "fullSettings.brokers.username.label": "Nome utente",

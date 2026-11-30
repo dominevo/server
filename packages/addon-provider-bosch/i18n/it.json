@@ -1,7 +1,4 @@
 {
-  "bosch-shc.name": "Bosch Smart Home",
-  "bosch-home-connect.name": "Bosch Home Connect",
-  "bosch-homecom.name": "Bosch HomeCom",
   "homecom.s_account.title": "Account HomeCom",
   "homecom.s_account.description": "Accedi con il tuo SingleKey ID nel tuo browser, poi incolla l'indirizzo su cui il browser si ferma.",
   "homecom.s_account.__homecom-sign-in.label": "HomeCom",

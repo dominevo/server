@@ -2,8 +2,6 @@
   "connection.s_alexa-account.title": "Account Amazon Alexa",
   "connection.s_alexa-account.description": "Accedi con il tuo account Amazon per collegarlo. È un'integrazione non ufficiale: Amazon può modificarla o interromperla senza preavviso, e potrebbe violare i termini di servizio Amazon. Lo stato viene interrogato, non inviato.",
   "connection.s_alexa-account.amazonDomain.label": "Dominio Amazon (regione)",
-  "connection.s_alexa-account.cookie.label": "Blocco cookie (dal proxy di accesso)",
-  "connection.s_alexa-account.refreshToken.label": "Refresh token (alternativa al cookie)",
   "connection.s_alexa-account.pollIntervalMs.label": "Intervallo di interrogazione dello stato (ms)",
   "echoTarget.s_echo.title": "Echo",
   "echoTarget.s_echo.brokerId.label": "Account Amazon",

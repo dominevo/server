@@ -2,7 +2,6 @@ import type { ConfigFieldWithValue, ConfigSectionWithValues } from '@dominevo/ty
 import type { KeyDirectLink } from '../ccu/ccu-schemas.js'
 
 const ADDON_ID = 'provider-homematic'
-const NS = 'provider-homematic:device.buttonEvents'
 
 /** What the device knows about one of its key channels, read from the CCU. */
 export interface HmKeyLinkState {
@@ -84,9 +83,9 @@ export function buttonEventsSection(
       type: 'info',
       key: 'buttonEventsHint',
       label: 'Button events',
-      labelKey: `${NS}.hint.label`,
+      labelKey: 'provider-homematic:device.buttonEvents.hint.label',
       content: 'The CCU does not send some of these presses — turn them on below',
-      contentKey: `${NS}.hint.content`,
+      contentKey: 'provider-homematic:device.buttonEvents.hint.content',
       variant: 'warning',
     })
   }
@@ -99,7 +98,7 @@ export function buttonEventsSection(
       type: 'info',
       key: 'buttonEventsProgram',
       label: 'Key event program',
-      labelKey: `${NS}.program.label`,
+      labelKey: 'provider-homematic:device.buttonEvents.program.label',
       content: programNames
         .map((name) => `<a href="${escapeHtml(href)}">${escapeHtml(name)}</a>`)
         .join('<br>'),
@@ -110,12 +109,25 @@ export function buttonEventsSection(
     type: 'object-array',
     key: 'buttonEventsKeys',
     label: 'Keys',
-    labelKey: `${NS}.keys.label`,
+    labelKey: 'provider-homematic:device.buttonEvents.keys.label',
     columns: [
-      { key: 'key', label: 'Key', labelKey: `${NS}.keys.key` },
-      { key: 'central', label: 'Sent to Dominevo', labelKey: `${NS}.keys.central`, kind: 'status' },
-      { key: 'program', label: 'Program', labelKey: `${NS}.keys.program` },
-      { key: 'links', label: 'Direct links', labelKey: `${NS}.keys.links` },
+      { key: 'key', label: 'Key', labelKey: 'provider-homematic:device.buttonEvents.keys.key' },
+      {
+        key: 'central',
+        label: 'Sent to Dominevo',
+        labelKey: 'provider-homematic:device.buttonEvents.keys.central',
+        kind: 'status',
+      },
+      {
+        key: 'program',
+        label: 'Program',
+        labelKey: 'provider-homematic:device.buttonEvents.keys.program',
+      },
+      {
+        key: 'links',
+        label: 'Direct links',
+        labelKey: 'provider-homematic:device.buttonEvents.keys.links',
+      },
     ],
     value: keys.map((key) => ({
       key: keyLabel(key),
@@ -131,7 +143,7 @@ export function buttonEventsSection(
     {
       id: 'button-events',
       title: 'Button events',
-      titleKey: `${NS}.title`,
+      titleKey: 'provider-homematic:device.buttonEvents.title',
       columns: 1,
       fields,
     },

@@ -19,46 +19,155 @@ export const vesyncCountryCodeSchema = z
   )
   .describe('VeSync account country (ISO 3166 alpha-2)')
 
-/** The countries the Country code select offers: ISO alpha-2 code and English name. */
-const VESYNC_COUNTRIES: readonly { readonly code: string; readonly name: string }[] = [
-  { code: 'AT', name: 'Austria' },
-  { code: 'BE', name: 'Belgium' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'CZ', name: 'Czechia' },
-  { code: 'DK', name: 'Denmark' },
-  { code: 'FI', name: 'Finland' },
-  { code: 'FR', name: 'France' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'GR', name: 'Greece' },
-  { code: 'HU', name: 'Hungary' },
-  { code: 'IE', name: 'Ireland' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'JP', name: 'Japan' },
-  { code: 'LU', name: 'Luxembourg' },
-  { code: 'MX', name: 'Mexico' },
-  { code: 'NL', name: 'Netherlands' },
-  { code: 'NO', name: 'Norway' },
-  { code: 'PL', name: 'Poland' },
-  { code: 'PT', name: 'Portugal' },
-  { code: 'RO', name: 'Romania' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'SE', name: 'Sweden' },
-  { code: 'CH', name: 'Switzerland' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'US', name: 'United States' },
-]
+/** One country the Country code select offers: ISO alpha-2 code, English name and its catalog key. */
+interface VesyncCountry {
+  readonly code: string
+  readonly name: string
+  readonly labelKey: string
+}
 
-const COUNTRY_CODE_KEY = 'provider-vesync:connection.s_connection.countryCode'
+/** The countries the Country code select offers. */
+const VESYNC_COUNTRIES: readonly VesyncCountry[] = [
+  {
+    code: 'AT',
+    name: 'Austria',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_AT.label',
+  },
+  {
+    code: 'BE',
+    name: 'Belgium',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_BE.label',
+  },
+  {
+    code: 'CA',
+    name: 'Canada',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_CA.label',
+  },
+  {
+    code: 'CZ',
+    name: 'Czechia',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_CZ.label',
+  },
+  {
+    code: 'DK',
+    name: 'Denmark',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_DK.label',
+  },
+  {
+    code: 'FI',
+    name: 'Finland',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_FI.label',
+  },
+  {
+    code: 'FR',
+    name: 'France',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_FR.label',
+  },
+  {
+    code: 'DE',
+    name: 'Germany',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_DE.label',
+  },
+  {
+    code: 'GR',
+    name: 'Greece',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_GR.label',
+  },
+  {
+    code: 'HU',
+    name: 'Hungary',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_HU.label',
+  },
+  {
+    code: 'IE',
+    name: 'Ireland',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_IE.label',
+  },
+  {
+    code: 'IT',
+    name: 'Italy',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_IT.label',
+  },
+  {
+    code: 'JP',
+    name: 'Japan',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_JP.label',
+  },
+  {
+    code: 'LU',
+    name: 'Luxembourg',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_LU.label',
+  },
+  {
+    code: 'MX',
+    name: 'Mexico',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_MX.label',
+  },
+  {
+    code: 'NL',
+    name: 'Netherlands',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_NL.label',
+  },
+  {
+    code: 'NO',
+    name: 'Norway',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_NO.label',
+  },
+  {
+    code: 'PL',
+    name: 'Poland',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_PL.label',
+  },
+  {
+    code: 'PT',
+    name: 'Portugal',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_PT.label',
+  },
+  {
+    code: 'RO',
+    name: 'Romania',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_RO.label',
+  },
+  {
+    code: 'ES',
+    name: 'Spain',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_ES.label',
+  },
+  {
+    code: 'SE',
+    name: 'Sweden',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_SE.label',
+  },
+  {
+    code: 'CH',
+    name: 'Switzerland',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_CH.label',
+  },
+  {
+    code: 'GB',
+    name: 'United Kingdom',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_GB.label',
+  },
+  {
+    code: 'US',
+    name: 'United States',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_US.label',
+  },
+]
 
 /**
  * The Country code select: "Not set" (empty value, which `vesyncCountryCodeSchema` reads as not
  * set) first, then the countries by English name. A stored code outside this list still parses.
  */
 const COUNTRY_CODE_OPTIONS: readonly ConfigOption[] = [
-  { label: 'Not set', labelKey: `${COUNTRY_CODE_KEY}.o_none.label`, value: '' },
+  {
+    label: 'Not set',
+    labelKey: 'provider-vesync:connection.s_connection.countryCode.o_none.label',
+    value: '',
+  },
   ...VESYNC_COUNTRIES.map((country) => ({
     label: country.name,
-    labelKey: `${COUNTRY_CODE_KEY}.o_${country.code}.label`,
+    labelKey: country.labelKey,
     value: country.code,
   })),
 ]

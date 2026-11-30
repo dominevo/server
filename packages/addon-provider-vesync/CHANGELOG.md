@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The addon name and description are translated; Italian included
+- The VeSync country list now shows Italian country names.
 
 ## [0.1.1] - 2026-11-28
 

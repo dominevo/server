@@ -7,42 +7,42 @@
 import { type ConfigUISchema, linkFieldDescriptor } from '@dominevo/types'
 import { HA_CONNECTION_LINK, MIN_RECONCILE_INTERVAL_SEC } from './target-records.js'
 
-const NS = 'provider-homeassistant:globalSettings'
-
 export function buildTargetForm(): ConfigUISchema {
   return {
     sections: [
       {
         id: 'ha-export-target',
         title: 'Home Assistant target',
-        titleKey: `${NS}.s_ha-export-target.title`,
+        titleKey: 'provider-homeassistant:globalSettings.s_ha-export-target.title',
         description:
           'Where the export pushes devices. A target with no existing connection pushes nothing and keeps its devices. Export needs the Dominevo custom component installed in Home Assistant (HACS).',
-        descriptionKey: `${NS}.s_ha-export-target.description`,
+        descriptionKey: 'provider-homeassistant:globalSettings.s_ha-export-target.description',
         columns: 1,
         fields: [
           {
             type: 'text',
             key: 'name',
             label: 'Name',
-            labelKey: `${NS}.s_ha-export-target.name.label`,
+            labelKey: 'provider-homeassistant:globalSettings.s_ha-export-target.name.label',
           },
           {
             ...linkFieldDescriptor('connectionId', HA_CONNECTION_LINK, {
               label: 'Home Assistant connection',
               description: 'The Home Assistant instance this target pushes to.',
             }),
-            labelKey: `${NS}.s_ha-export-target.connectionId.label`,
-            descriptionKey: `${NS}.s_ha-export-target.connectionId.description`,
+            labelKey: 'provider-homeassistant:globalSettings.s_ha-export-target.connectionId.label',
+            descriptionKey:
+              'provider-homeassistant:globalSettings.s_ha-export-target.connectionId.description',
           },
           {
             type: 'select',
             key: 'mediaRole',
             label: 'Image links',
-            labelKey: `${NS}.s_ha-export-target.mediaRole.label`,
+            labelKey: 'provider-homeassistant:globalSettings.s_ha-export-target.mediaRole.label',
             description:
               'The hub address this Home Assistant fetches image links from. Public endpoint is the default, so notifications show images away from home; when none is set the internal address is used.',
-            descriptionKey: `${NS}.s_ha-export-target.mediaRole.description`,
+            descriptionKey:
+              'provider-homeassistant:globalSettings.s_ha-export-target.mediaRole.description',
             options: [
               {
                 value: 'internal',
@@ -65,7 +65,7 @@ export function buildTargetForm(): ConfigUISchema {
       {
         id: 'ha-export-advanced',
         title: 'Advanced',
-        titleKey: `${NS}.s_ha-export-advanced.title`,
+        titleKey: 'provider-homeassistant:globalSettings.s_ha-export-advanced.title',
         style: 'accordion',
         defaultCollapsed: true,
         columns: 1,
@@ -74,9 +74,11 @@ export function buildTargetForm(): ConfigUISchema {
             type: 'number',
             key: 'reconcileIntervalSec',
             label: 'Reconcile interval (s)',
-            labelKey: `${NS}.s_ha-export-advanced.reconcileIntervalSec.label`,
+            labelKey:
+              'provider-homeassistant:globalSettings.s_ha-export-advanced.reconcileIntervalSec.label',
             description: `Full re-announce and re-push cadence; at least ${MIN_RECONCILE_INTERVAL_SEC} s.`,
-            descriptionKey: `${NS}.s_ha-export-advanced.reconcileIntervalSec.description`,
+            descriptionKey:
+              'provider-homeassistant:globalSettings.s_ha-export-advanced.reconcileIntervalSec.description',
             default: 300,
           },
         ],

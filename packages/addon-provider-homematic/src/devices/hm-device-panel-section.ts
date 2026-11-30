@@ -3,8 +3,6 @@ import type { ConfigSectionWithValues } from '@dominevo/types'
 /** `<addonId>/<stableId>` of the device panel in this addon's widget bundle. */
 export const HM_DEVICE_PANEL_WIDGET_ID = 'provider-homematic/device-panel'
 
-const NS = 'provider-homematic:device.panel'
-
 /**
  * The device page section of one CCU device: the Homematic panel widget
  * (values, diagnostics, manual actuation, MASTER configuration). The widget
@@ -18,7 +16,7 @@ export function devicePanelSection(
   return {
     id: 'homematic-device',
     title: 'Homematic',
-    titleKey: `${NS}.title`,
+    titleKey: 'provider-homematic:device.panel.title',
     tab: 'general',
     order: 5,
     columns: 1,

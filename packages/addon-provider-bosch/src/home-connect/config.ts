@@ -331,7 +331,16 @@ export function sameHomeConnectConnection(
 export const HOME_CONNECT_PAIRED_ONLY = '__paired_only__'
 
 export const HOME_CONNECT_SIGN_IN_GUIDE: SignInGuideInput = {
-  i18nPrefix: 'home-connect.s_gateway',
+  labelKeys: {
+    open: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-open.label',
+    login: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-login.label',
+    redirect: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-redirect.label',
+    chrome: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-chrome.label',
+    firefox: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-firefox.label',
+    safari: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-safari.label',
+    phone: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-phone.label',
+    paste: 'provider-bosch:home-connect.s_gateway.__home-connect-guide-paste.label',
+  },
   keyPrefix: '__home-connect',
   providerName: 'Home Connect',
   redirectStart: `${HOME_CONNECT_REDIRECT_URI}?code=`,

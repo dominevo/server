@@ -66,7 +66,16 @@ export function homeComApiBase(_region: HomeComConfig['region']): string {
 const HIDDEN_UNTIL_ADVANCED = { field: '__hidden__', equals: 'yes' } as const
 
 export const HOMECOM_SIGN_IN_GUIDE: SignInGuideInput = {
-  i18nPrefix: 'homecom.s_account',
+  labelKeys: {
+    open: 'provider-bosch:homecom.s_account.__homecom-guide-open.label',
+    login: 'provider-bosch:homecom.s_account.__homecom-guide-login.label',
+    redirect: 'provider-bosch:homecom.s_account.__homecom-guide-redirect.label',
+    chrome: 'provider-bosch:homecom.s_account.__homecom-guide-chrome.label',
+    firefox: 'provider-bosch:homecom.s_account.__homecom-guide-firefox.label',
+    safari: 'provider-bosch:homecom.s_account.__homecom-guide-safari.label',
+    phone: 'provider-bosch:homecom.s_account.__homecom-guide-phone.label',
+    paste: 'provider-bosch:homecom.s_account.__homecom-guide-paste.label',
+  },
   keyPrefix: '__homecom',
   providerName: 'SingleKey ID',
   redirectStart: `${HOMECOM_REDIRECT_URI}?code=`,

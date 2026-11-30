@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The addon name and description are translated; Italian included
+- The HomeCom and Home Connect sign-in instructions now show their Italian translation.
 
 ## [0.1.2] - 2026-11-30
 
