@@ -10,13 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Bindings tab derives native vs wrapped from the binding's provider, as device bindings no longer carry a kind
+- The settings schemas carry catalog keys, so the forms show in Italian
 
 ## [0.1.22] - 2026-11-30
 
 ### Changed
 
 - The Admin app declares its own image icon in the app switcher
-- The settings schemas carry catalog keys, so the forms show in Italian
 
 ## [0.1.21] - 2026-11-30
 
