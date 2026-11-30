@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1175 shared schemas.**
+**1176 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -224,7 +224,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 
 - `id`: `string`
 - `label`: `AppLabelSchema`
-- `icon`: `string`
+- `icon`: `AppIconSchema`
 - `order?`: `number`
 - `entry`: `AppEntrySchema`
 - `reach`: `AppReachSchema`
@@ -239,6 +239,11 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `{ kind: "native"; route: string }`
 - `{ kind: "web"; path: string; auth: "session-cookie" \| "handoff" }`
 - `{ kind: "addon-page"; pageId: string }`
+
+### `AppIconSchema`
+
+- `{ kind: "glyph"; name: string }`
+- `{ kind: "image"; asset: string; darkAsset?: string }`
 
 ### `AppInfoSchema`
 

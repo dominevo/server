@@ -6,7 +6,7 @@ function makeApp(id: string, over: Partial<AppDeclaration> = {}): AppDeclaration
   return {
     id,
     label: { key: `apps.${id}`, fallback: id },
-    icon: 'box',
+    icon: { kind: 'glyph', name: 'box' },
     entry: { kind: 'native', route: `/${id}` },
     reach: { kind: 'hub' },
     adminOnly: false,
@@ -112,16 +112,24 @@ describe('aggregateApps', () => {
   it('lists the same app once when several nodes report it, keeping the first provider', async () => {
     const out = await aggregateApps(
       [
-        { id: 'admin', listApps: () => Promise.resolve([makeApp('admin', { icon: 'hub' })]) },
-        { id: 'admin', listApps: () => Promise.resolve([makeApp('admin', { icon: 'agent' })]) },
+        {
+          id: 'admin',
+          listApps: () =>
+            Promise.resolve([makeApp('admin', { icon: { kind: 'glyph', name: 'hub' } })]),
+        },
+        {
+          id: 'admin',
+          listApps: () =>
+            Promise.resolve([makeApp('admin', { icon: { kind: 'image', asset: 'assets/a.svg' } })]),
+        },
         source('other', [makeApp('admin')]),
       ],
       { isAdmin: true },
       makeLogger(),
     )
     expect(out.map((i) => [i.addonId, i.app.icon])).toEqual([
-      ['admin', 'hub'],
-      ['other', 'box'],
+      ['admin', { kind: 'glyph', name: 'hub' }],
+      ['other', { kind: 'glyph', name: 'box' }],
     ])
   })
 

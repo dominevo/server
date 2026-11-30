@@ -41,6 +41,7 @@ export const PIPELINE_OWNER_CAPABILITY_NAMES: readonly string[] = [
 export type {
   AppDeclaration,
   AppEntry,
+  AppIcon,
   AppLabel,
   AppNavItem,
   AppNavSection,
@@ -51,6 +52,7 @@ export type {
 export {
   AppDeclarationSchema,
   AppEntrySchema,
+  AppIconSchema,
   AppLabelSchema,
   AppNavItemSchema,
   AppNavSectionSchema,

@@ -34,7 +34,7 @@ describe('AppDeclarationSchema', () => {
   const base = {
     id: 'admin',
     label,
-    icon: 'settings',
+    icon: { kind: 'glyph', name: 'settings' },
     entry: { kind: 'web', path: '/admin', auth: 'session-cookie' },
     reach: { kind: 'hub' },
     adminOnly: true,
@@ -45,6 +45,12 @@ describe('AppDeclarationSchema', () => {
   it('accepts a full declaration and a null settings', () => {
     expect(AppDeclarationSchema.safeParse(base).success).toBe(true)
     expect(AppDeclarationSchema.safeParse({ ...base, settings: null }).success).toBe(true)
+  })
+  it('accepts a glyph and an image icon (with a dark variant) and rejects the old string form', () => {
+    const image = { kind: 'image', asset: 'assets/icon.svg', darkAsset: 'assets/icon-dark.svg' }
+    expect(AppDeclarationSchema.safeParse({ ...base, icon: image }).success).toBe(true)
+    expect(AppDeclarationSchema.safeParse({ ...base, icon: 'settings' }).success).toBe(false)
+    expect(AppDeclarationSchema.safeParse({ ...base, icon: { kind: 'image' } }).success).toBe(false)
   })
   it('rejects a label without a key', () => {
     expect(

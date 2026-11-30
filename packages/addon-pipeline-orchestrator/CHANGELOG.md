@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Viewer app declares its own image icon in the app switcher
+
 ## [0.1.8] - 2026-11-30
 
 ### Changed
