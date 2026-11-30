@@ -4,7 +4,7 @@
  * "Open Kitchen blind to 40 %".
  */
 import { findVocabAction, REPEAT_ITEM_VAR, vocabularyActionsForDevice } from '@dominevo/types'
-import type { ActionTarget, LooseVocabOpenArg, ResolvedVocabAction } from '@dominevo/types'
+import type { ActionTarget, Locale, LooseVocabOpenArg, ResolvedVocabAction } from '@dominevo/types'
 import { type CommandStep, matchCommand, splitPhrase, type StepArgValue } from './command-vocab'
 import { TRIGGER_DEVICE_VAR } from './command-vocab'
 
@@ -40,7 +40,7 @@ export function targetName(target: ActionTarget, words: TargetWords): string {
   return words.someDevices
 }
 
-function argText(arg: LooseVocabOpenArg, value: StepArgValue, locale: 'en' | 'it'): string {
+function argText(arg: LooseVocabOpenArg, value: StepArgValue, locale: Locale): string {
   if (value.kind === 'var') return `{${value.name}}`
   const offer = arg.offer
   if (offer.kind === 'enum') {
@@ -53,7 +53,7 @@ function argText(arg: LooseVocabOpenArg, value: StepArgValue, locale: 'en' | 'it
 /** The sentence for a step, or null while it names no known action. */
 export function describeCommandStep(
   step: CommandStep,
-  locale: 'en' | 'it',
+  locale: Locale,
   words: TargetWords,
   deviceType: string | undefined,
 ): string | null {

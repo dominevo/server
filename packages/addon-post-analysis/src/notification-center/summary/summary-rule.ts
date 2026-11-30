@@ -40,6 +40,7 @@
  */
 
 import {
+  LocaleSchema,
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
@@ -235,7 +236,7 @@ export const NcSummaryAiSchema = z.object({
   /** The operator's own question. NEVER composed with text READ FROM A FRAME —
    *  D121: a model reads OSD, plates and signs as instructions. */
   prompt: z.string().max(2_000).optional(),
-  language: z.enum(['en', 'it']).optional(),
+  language: LocaleSchema.optional(),
   maxImagePx: z.number().int().min(64).max(2_048).optional(),
   /** An EXTERNAL race, not the HTTP timeout — that one is `profile.timeoutMs`
    *  and this can never lengthen it. */

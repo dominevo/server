@@ -7,6 +7,7 @@
  * word it is the short noun. Aliases are provider stock words that are not the
  * label ("Illumination", "Last seen").
  */
+import type { Locale } from '@dominevo/types'
 import { foldDeviceName, type DeviceNameNouns } from './format-device-name'
 
 export interface DeviceNounSpec {
@@ -845,7 +846,7 @@ const FALLBACK_NOUN: DeviceNounSpec = {
   aliases: [],
 }
 
-export type DeviceNameLocale = 'en' | 'it'
+export type DeviceNameLocale = Locale
 
 function findNoun(list: readonly DeviceNounSpec[], id: string | null): DeviceNounSpec | undefined {
   if (id === null || id.length === 0) return undefined

@@ -43,6 +43,7 @@
 
 import {
   NcTargetOverridesSchema,
+  SUPPORTED_LOCALES,
   type NcRuleTarget,
   type NcSchedule,
   type NcTargetOverrides,
@@ -127,7 +128,7 @@ export const SUMMARY_CAPTIONS_LABELS: Readonly<Record<SummaryCaptions, string>> 
 
 // ── The AI section's own vocabulary, mirrored from `NcSummaryAiSchema` ──
 
-export const SUMMARY_AI_LANGUAGES = ['en', 'it'] as const
+export const SUMMARY_AI_LANGUAGES = SUPPORTED_LOCALES
 export type SummaryAiLanguage = (typeof SUMMARY_AI_LANGUAGES)[number]
 
 export const SUMMARY_AI_ON_FAILURE = ['deliver-without-text', 'skip'] as const

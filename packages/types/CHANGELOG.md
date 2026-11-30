@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The list of languages is read from one registry instead of being repeated; no behaviour change.
 - mDNS hub advertisement keys for the LAN http and public addresses
 
 ## [0.1.11] - 2026-11-30

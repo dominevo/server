@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The list of languages is read from one registry instead of being repeated; no behaviour change.
 - Settings forms and cards (System Settings, Nodes, Retention, Certificates) use the available window width instead of a narrow left column
 
 ## [0.1.17] - 2026-11-30

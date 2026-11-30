@@ -9,7 +9,7 @@
  * round", with the commands EVERY device of the loop has.
  */
 
-import type { ActionTarget, ResolvedVocabAction } from '@dominevo/types'
+import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 import { Button, ItemFormDialog } from '@dominevo/ui-library'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -225,7 +225,7 @@ export interface CommandArgsProps {
   /** The one device the command goes to, when it is one: a `dynamic` list is read from it. */
   readonly deviceId: number | null
   readonly values: StepArgValues
-  readonly locale: 'en' | 'it'
+  readonly locale: Locale
   readonly variables: readonly ScopeVariable[]
   readonly onChange: (values: StepArgValues) => void
 }

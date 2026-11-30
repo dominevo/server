@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 // Deep imports, not the barrel: the types sources are CommonJS under tsx, and an
 // ES module cannot see the names a CommonJS `export *` re-exports.
+import { LocaleSchema, type Locale } from '../../../packages/types/src/i18n/locales.ts'
 import { compareDraft } from '../../../packages/types/src/automation/draft/compare-draft.ts'
 import {
   buildDraftPrompt,
@@ -42,7 +43,7 @@ const HUB_SCRIPT = path.join(REPO_ROOT, 'scripts', 'hub', 'hub.mjs')
 
 const CaseSchema = z.object({
   id: z.string(),
-  lang: z.enum(['it', 'en']),
+  lang: LocaleSchema,
   description: z.string(),
   entity: z.unknown(),
   mustHave: z.array(z.string()).default([]),
@@ -288,7 +289,7 @@ export function dryRunBackend(): Backend {
 export interface CaseResult {
   readonly id: string
   readonly kind: DraftKind
-  readonly lang: 'it' | 'en'
+  readonly lang: Locale
   readonly validFirstTry: boolean
   readonly validAfterRetry: boolean
   readonly repairRounds: number

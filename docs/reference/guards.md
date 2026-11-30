@@ -4,7 +4,7 @@
 
 # Guards
 
-267 repository guards: 262 in `scripts/`,
+274 repository guards: 269 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
@@ -286,17 +286,24 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (7)
+## Available but not wired into CI (14)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
 
 | Guard | Refuses |
 | --- | --- |
+| `scripts/check-addon-page-i18n.ts` | An addon page speaks the operator's language (D863, D1110). |
 | `scripts/check-addon-types-reachability.ts` | Types-reachability guard on the BUILT addon dists (D1074, amends D28). |
+| `scripts/check-admin-date-locale.ts` | A date or a number is formatted in the profile language (D1110). |
 | `scripts/check-capability-activation-single-authority.ts` | Capability activation has ONE authority: the addon manifest's `autoActivate`. |
+| `scripts/check-catalogs.ts` | The hub-side translation catalogs are whole (D863, D1110). |
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
+| `scripts/check-manifest-text-keyed.ts` | An addon's name and description travel with a catalog key (D863, D1110). |
+| `scripts/check-no-inline-l10n.ts` | A second language is catalog data, not source (D1110, D1111). |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
+| `scripts/check-schema-text-keyed.ts` | Settings-schema text travels with a catalog key (D863, D1110). |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
+| `scripts/check-user-error-coded.ts` | An error a person reads carries a code the hub can translate (D863, D1110). |

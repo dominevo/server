@@ -8,7 +8,7 @@
  * offers an action when one of its bindings provides the action's cap.
  */
 import { deviceOffersActions, REPEAT_ITEM_VAR, vocabularyActionsForDevice } from '@dominevo/types'
-import type { ActionTarget, ResolvedVocabAction } from '@dominevo/types'
+import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 
 /** The variable a run binds to the device that triggered it. */
 export const TRIGGER_DEVICE_VAR = 'deviceId'
@@ -125,7 +125,7 @@ export function groupActionsByCap(
 /** Case- and accent-insensitive match of a query against a command's label or phrase. */
 export function matchesActionQuery(
   action: ResolvedVocabAction,
-  locale: 'en' | 'it',
+  locale: Locale,
   capTitle: string,
   query: string,
 ): boolean {

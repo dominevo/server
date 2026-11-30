@@ -7,6 +7,7 @@
  * (a `MessageEvent` with no source window — what the WebView's `postMessage`
  * dispatches) or from the same-origin parent frame.
  */
+import { LocaleSchema } from '@dominevo/types'
 import { z } from 'zod'
 import { replaceAccessToken } from '../lib/admin-session'
 
@@ -21,7 +22,7 @@ export const embedHostMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('show-device'),
     deviceId: z.number().int().positive(),
     theme: z.enum(['light', 'dark']),
-    lang: z.enum(['en', 'it']),
+    lang: LocaleSchema,
   }),
   z.object({
     type: z.literal('set-token'),

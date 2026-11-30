@@ -12,7 +12,7 @@
  * and action id; the output step is `{ target, actionId, args }`.
  */
 import { offeredActionsWith, REPEAT_ITEM_VAR } from '@dominevo/types'
-import type { ActionTarget, ResolvedVocabAction } from '@dominevo/types'
+import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 import {
   type DeviceListState,
   DeviceValueGroupList,
@@ -75,7 +75,7 @@ export interface ActionPickerProps {
   readonly fillHeight?: boolean
 }
 
-type VocabLocaleKey = 'en' | 'it'
+type VocabLocaleKey = Locale
 
 function localeOf(language: string): VocabLocaleKey {
   return language.toLowerCase().startsWith('it') ? 'it' : 'en'

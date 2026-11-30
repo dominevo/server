@@ -49,11 +49,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { NC_TEMPLATE_VARS } from '../packages/types/src/notification/template-vars.js'
+import { SUPPORTED_LOCALES } from '../packages/types/src/i18n/locales.js'
 
 const TEXTS_DIR = join(process.cwd(), 'packages/addon-post-analysis/src/notification-center/texts')
 
-/** Must mirror `NC_LANGUAGES` — a locale added there and not here is unchecked. */
-const LANGUAGES = ['en', 'it'] as const
+/** The shipped locales, from the one registry (the same list `NC_LANGUAGES` is). */
+const LANGUAGES = SUPPORTED_LOCALES
 type Language = (typeof LANGUAGES)[number]
 
 /** The reference locale: the last link of the catalog's fallback chain. */

@@ -9,6 +9,7 @@
  * (D453), and sends the derived caps to the worker. The worker does not import it.
  */
 import { z } from 'zod'
+import type { Locale } from './i18n/locales.js'
 import { unitDimension, unitsForDimension } from './units/convert.js'
 import { UNIT_TABLE, type UnitDimension } from './units/unit-table.js'
 
@@ -507,10 +508,7 @@ export function deviceTemplateSignature(item: DeviceTemplateCatalogueEntry): str
 }
 
 /** The operator-facing English (or Italian) sentence for a catalogue key. */
-export function deviceTemplateCatalogueSentence(
-  key: string,
-  language: 'en' | 'it',
-): string | undefined {
+export function deviceTemplateCatalogueSentence(key: string, language: Locale): string | undefined {
   return DEVICE_TEMPLATE_CATALOGUE_TEXT[key]?.[language]
 }
 

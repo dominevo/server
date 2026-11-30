@@ -6,6 +6,7 @@
 import {
   CAP_VOCABULARY_BY_NAME,
   type DeviceTransition,
+  type Locale,
   type TransitionActor,
   type TransitionRowOutcome,
   type TransitionValue,
@@ -94,7 +95,7 @@ export type ActuationSectionView =
   | { readonly kind: 'empty' }
   | { readonly kind: 'list'; readonly nextCursor: string | null }
 
-type VocabLang = 'en' | 'it'
+type VocabLang = Locale
 
 function vocabLang(locale: string): VocabLang {
   return locale.toLowerCase().startsWith('it') ? 'it' : 'en'

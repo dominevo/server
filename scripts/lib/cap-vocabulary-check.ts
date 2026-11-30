@@ -28,6 +28,7 @@ import type {
   CapabilityMethodAccess,
 } from '../../packages/types/src/capabilities/capability-definition.ts'
 import { resolveMethodAuth } from '../../packages/types/src/capabilities/cap-router-predicates.ts'
+import { SUPPORTED_LOCALES } from '../../packages/types/src/i18n/locales.ts'
 import type {
   L10n,
   LooseCapVocabularyEntry,
@@ -205,7 +206,7 @@ function checkPhrase(
   problems: string[],
 ): void {
   if (phrase === undefined) return
-  for (const lang of ['en', 'it'] as const) {
+  for (const lang of SUPPORTED_LOCALES) {
     for (const ph of placeholders(phrase[lang])) {
       if (!allowed.has(ph)) {
         problems.push(`${where} (${lang}): placeholder {${ph}} has no arg to fill it`)

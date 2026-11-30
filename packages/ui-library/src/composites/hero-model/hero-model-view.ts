@@ -7,6 +7,7 @@ import {
   LATER_PHASE,
   type HeroFact,
   type HeroModel,
+  type Locale,
   type HeroSideTile,
   type HeroState,
   type HeroText,
@@ -15,7 +16,7 @@ import {
 import type { BadgeVariant } from '../../primitives/badge'
 import type { HeroSceneParams, SceneTile } from '../hero-scene'
 
-export type HeroLang = 'en' | 'it'
+export type HeroLang = Locale
 
 export function heroLang(language: string): HeroLang {
   return language.toLowerCase().startsWith('it') ? 'it' : 'en'

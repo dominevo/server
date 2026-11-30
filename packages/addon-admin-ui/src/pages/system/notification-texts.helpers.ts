@@ -23,6 +23,7 @@
  * where an operator cannot tell what he has actually changed.
  */
 
+import { SUPPORTED_LOCALES } from '@dominevo/types'
 import type { NcTemplateVarDescriptor } from '@dominevo/types'
 import i18n from '../../i18n/index'
 
@@ -32,8 +33,8 @@ export const NC_GET_TEXTS_ACTION = 'nc.getTexts'
 export const NC_SET_LANGUAGE_ACTION = 'nc.setLanguage'
 export const NC_SET_TEXT_OVERRIDES_ACTION = 'nc.setTextOverrides'
 
-/** Mirrors `NC_LANGUAGES` in the addon. Two shipped locales today. */
-export const TEXT_LANGUAGES = ['en', 'it'] as const
+/** The shipped locales, from the one registry. */
+export const TEXT_LANGUAGES = SUPPORTED_LOCALES
 export type TextLanguage = (typeof TEXT_LANGUAGES)[number]
 
 export const TEXT_LANGUAGE_LABELS: Readonly<Record<TextLanguage, string>> = {

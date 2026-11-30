@@ -48,13 +48,14 @@
  * like `{{device}}` is printed, not substituted.
  */
 
+import { SUPPORTED_LOCALES } from '@dominevo/types'
 import { z } from 'zod'
 import { renderTemplate } from './render-template.js'
 import enBundle from './texts/en.json' with { type: 'json' }
 import itBundle from './texts/it.json' with { type: 'json' }
 
 /** The languages the hub ships texts for. */
-export const NC_LANGUAGES = ['en', 'it'] as const
+export const NC_LANGUAGES = SUPPORTED_LOCALES
 
 export type NcLanguage = (typeof NC_LANGUAGES)[number]
 

@@ -5,10 +5,11 @@
  * so this process does not load the admin UI. A type the catalog does not name
  * returns null — the sentence keeps the bare name.
  */
+import type { Locale } from '@dominevo/types'
 import labels from './device-type-labels.json' with { type: 'json' }
 
 /** The languages both the notification catalog and the admin UI ship. */
-export type DeviceLabelLanguage = 'en' | 'it'
+export type DeviceLabelLanguage = Locale
 
 /** Translated device-type name, or null when this catalog has no such type. */
 export function deviceTypePhrase(type: string, language: DeviceLabelLanguage): string | null {

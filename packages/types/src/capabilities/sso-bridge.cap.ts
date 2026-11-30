@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LocaleSchema } from '../i18n/locales.js'
 import { TokenScopeSchema } from '../schemas/auth-records.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
@@ -97,7 +98,7 @@ const SsoBridgeClaimsSchema = z.object({
       purpose: z.enum(['new-session', 'step-up']),
       redirect: z.string(),
       /** The page language the app asked for (D858); the confirm page speaks it. */
-      lang: z.enum(['en', 'it']).optional(),
+      lang: LocaleSchema.optional(),
     })
     .optional(),
 })

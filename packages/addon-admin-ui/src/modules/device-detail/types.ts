@@ -1,9 +1,10 @@
 import type { SystemTrpcClient } from '@dominevo/ui-library'
 import type { QueryClient } from '@tanstack/react-query'
+import type { Locale } from '@dominevo/types'
 import type { ReactNode } from 'react'
 
 export type DeviceModuleTheme = 'light' | 'dark'
-export type DeviceModuleLocale = 'en' | 'it'
+export type DeviceModuleLocale = Locale
 
 /** What the module asks its host to do when the operator leaves the card. */
 export interface DeviceModuleNavigation {

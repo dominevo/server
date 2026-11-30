@@ -392,6 +392,7 @@ jobs:
             scripts/check-specs-are-typechecked.ts \
             scripts/check-src-imports-stay-in-package.ts \
             scripts/check-admin-i18n.ts \
+            scripts/check-locale-registry.ts \
           | xargs -P2 -n1 sh -c '
               out=$(npx tsx "$1" 2>&1); rc=$?
               printf "── %s (exit %s)\n%s\n" "$1" "$rc" "$out"

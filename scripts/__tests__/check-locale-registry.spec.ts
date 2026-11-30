@@ -1,0 +1,113 @@
+/**
+ * `check-locale-registry` and the shrink-only baseline it runs on: one planted
+ * violation of each kind is found, the registry and comments are not, and the
+ * baseline refuses growth AND slack.
+ */
+import { describe, expect, it } from 'vitest'
+import { findLocaleDeclarations, scanRepository } from '../check-locale-registry.ts'
+import {
+  compareToBaseline,
+  countByBucket,
+  readBaseline,
+  serialiseBaseline,
+} from '../i18n/lib/ratchet.ts'
+import { stripComments } from '../lib/walk-sources.ts'
+import { itRealTree } from './lib/real-tree.ts'
+import * as path from 'node:path'
+
+function scan(rel: string, source: string): readonly string[] {
+  return findLocaleDeclarations([{ rel, code: stripComments(source) }]).map(
+    (f) => `${f.kind}@${f.line}`,
+  )
+}
+
+describe('check-locale-registry', () => {
+  it('finds a spelled union, in either order', () => {
+    expect(scan('packages/a/src/x.ts', "type L = 'en' | 'it'\n")).toEqual(['union@1'])
+    expect(scan('packages/a/src/x.ts', "\nfunction f(l: 'it' | 'en') {}\n")).toEqual(['union@2'])
+  })
+
+  it('finds a spelled list, a z.enum of it included', () => {
+    expect(scan('packages/a/src/x.ts', "const L = ['en', 'it'] as const\n")).toEqual(['list@1'])
+    expect(scan('packages/a/src/x.ts', 'const S = z.enum(["en", "it"])\n')).toEqual(['list@1'])
+  })
+
+  it('finds a two-member en/it object type, on one line or two', () => {
+    expect(scan('packages/a/src/x.ts', 'type T = { en: string; it: string }\n')).toEqual([
+      'shape@1',
+    ])
+    expect(
+      scan(
+        'packages/a/src/x.ts',
+        'interface T {\n  readonly en: string\n  readonly it: string\n}\n',
+      ),
+    ).toEqual(['shape@2'])
+  })
+
+  it('does not judge comments, the registry, generated code or fixtures', () => {
+    expect(scan('packages/a/src/x.ts', "// was 'en' | 'it'\n/* ['en', 'it'] */\n")).toEqual([])
+    expect(scan('packages/types/src/i18n/locales.ts', "const L = ['en', 'it'] as const\n")).toEqual(
+      [],
+    )
+    expect(scan('packages/a/src/generated/x.ts', "type L = 'en' | 'it'\n")).toEqual([])
+    expect(scan('scripts/ui/shots/fixtures/x.ts', "const l = ['en', 'it']\n")).toEqual([])
+  })
+
+  it('leaves the registry types alone', () => {
+    expect(
+      scan(
+        'packages/a/src/x.ts',
+        "import type { Locale } from '@dominevo/types'\ntype L = Locale\n",
+      ),
+    ).toEqual([])
+  })
+
+  itRealTree('the tree matches its baseline exactly', () => {
+    const root = path.resolve(import.meta.dirname, '..', '..')
+    const counts = countByBucket(scanRepository(root).map((f) => f.file))
+    const verdict = compareToBaseline(counts, readBaseline('check-locale-registry'))
+    expect(verdict.grown).toEqual([])
+    expect(verdict.shrunk).toEqual([])
+  })
+})
+
+describe('the shrink-only baseline', () => {
+  const counts = new Map([
+    ['a.ts', 2],
+    ['b.ts', 1],
+  ])
+
+  it('passes when the tree equals the pin', () => {
+    expect(compareToBaseline(counts, { 'a.ts': 2, 'b.ts': 1 })).toEqual({
+      grown: [],
+      shrunk: [],
+      total: 3,
+    })
+  })
+
+  it('reports a bucket above its pin and a bucket the pin does not name', () => {
+    expect(compareToBaseline(counts, { 'a.ts': 1 }).grown).toEqual([
+      { bucket: 'a.ts', pinned: 1, actual: 2 },
+      { bucket: 'b.ts', pinned: 0, actual: 1 },
+    ])
+  })
+
+  it('reports slack: a pin above the tree, a pinned bucket that is gone', () => {
+    expect(compareToBaseline(counts, { 'a.ts': 3, 'b.ts': 1, 'c.ts': 4 }).shrunk).toEqual([
+      { bucket: 'a.ts', pinned: 3, actual: 2 },
+      { bucket: 'c.ts', pinned: 4, actual: 0 },
+    ])
+  })
+
+  it('writes sorted buckets and drops the empty ones', () => {
+    expect(
+      serialiseBaseline(
+        new Map([
+          ['b.ts', 1],
+          ['a.ts', 2],
+          ['z.ts', 0],
+        ]),
+      ),
+    ).toBe('{\n  "a.ts": 2,\n  "b.ts": 1\n}\n')
+  })
+})
