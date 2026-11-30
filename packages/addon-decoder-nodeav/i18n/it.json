@@ -5,5 +5,5 @@
   "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.label": "Migliore rilevato",
   "decoderNodeAvAddon.nodeSettings.s_hwaccel.probedBestHwaccel.description": "Il miglior backend di decodifica rilevato automaticamente su questo host. Clicca l'icona di aggiornamento per rieseguire il rilevamento.",
   "manifest.decoder-nodeav.name": "Decodificatore video",
-  "manifest.decoder-nodeav.description": "Il rilevamento dell'accelerazione hardware di decodifica del nodo (cap decoder: getInfo / reprobeHwaccel) e il codec audio node-av (codifica/decodifica e ricampionamento) per la cap audio-codec."
+  "manifest.decoder-nodeav.description": "L'individuazione dell'accelerazione hardware di decodifica del nodo (cap decoder: getInfo / reprobeHwaccel) e il codec audio node-av (codifica/decodifica e ricampionamento) per la cap audio-codec."
 }
