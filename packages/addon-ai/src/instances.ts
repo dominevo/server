@@ -121,6 +121,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'temperature',
         label: 'Temperature',
+        labelKey: 'ai:commonFieldDefs.temperature.label',
         min: 0,
         max: 2,
         step: 0.1,
@@ -131,25 +132,63 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'topP',
         label: 'Top P',
+        labelKey: 'ai:commonFieldDefs.topP.label',
         min: 0,
         max: 1,
         step: 0.05,
       },
     ],
-    topK: [{ type: 'number', key: 'topK', label: 'Top K', min: 1 }],
-    maxTokens: [{ type: 'number', key: 'maxTokens', label: 'Max output tokens', min: 1 }],
+    topK: [
+      {
+        type: 'number',
+        key: 'topK',
+        label: 'Top K',
+        labelKey: 'ai:commonFieldDefs.topK.label',
+        min: 1,
+      },
+    ],
+    maxTokens: [
+      {
+        type: 'number',
+        key: 'maxTokens',
+        label: 'Max output tokens',
+        labelKey: 'ai:commonFieldDefs.maxTokens.label',
+        min: 1,
+      },
+    ],
     reasoningEffort: [
       {
         type: 'select',
         key: 'reasoningEffort',
         label: 'Reasoning effort',
+        labelKey: 'ai:commonFieldDefs.reasoningEffort.label',
         default: 'default',
         options: [
-          { value: 'default', label: 'Model default' },
-          { value: 'off', label: 'Off' },
-          { value: 'low', label: 'Low' },
-          { value: 'medium', label: 'Medium' },
-          { value: 'high', label: 'High' },
+          {
+            value: 'default',
+            label: 'Model default',
+            labelKey: 'ai:commonFieldDefs.reasoningEffort.o_default.label',
+          },
+          {
+            value: 'off',
+            label: 'Off',
+            labelKey: 'ai:commonFieldDefs.reasoningEffort.o_off.label',
+          },
+          {
+            value: 'low',
+            label: 'Low',
+            labelKey: 'ai:commonFieldDefs.reasoningEffort.o_low.label',
+          },
+          {
+            value: 'medium',
+            label: 'Medium',
+            labelKey: 'ai:commonFieldDefs.reasoningEffort.o_medium.label',
+          },
+          {
+            value: 'high',
+            label: 'High',
+            labelKey: 'ai:commonFieldDefs.reasoningEffort.o_high.label',
+          },
         ],
       },
     ],
@@ -158,6 +197,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'contextLength',
         label: 'Context length',
+        labelKey: 'ai:commonFieldDefs.contextLength.label',
         min: 512,
         unit: 'tokens',
       },
@@ -167,6 +207,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'textarea',
         key: 'systemPrompt',
         label: 'System prompt',
+        labelKey: 'ai:commonFieldDefs.systemPrompt.label',
         rows: 4,
         maxLength: 4000,
         span: 2,
@@ -177,6 +218,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'timeoutMs',
         label: 'Total timeout',
+        labelKey: 'ai:commonFieldDefs.timeoutMs.label',
         min: 1000,
         default: LlmTimeoutDefaults.totalMs,
         unit: 'ms',
@@ -187,6 +229,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'connectTimeoutMs',
         label: 'Connect timeout',
+        labelKey: 'ai:commonFieldDefs.connectTimeoutMs.label',
         min: 500,
         default: LlmTimeoutDefaults.connectMs,
         unit: 'ms',
@@ -197,6 +240,7 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'firstTokenTimeoutMs',
         label: 'First-token timeout',
+        labelKey: 'ai:commonFieldDefs.firstTokenTimeoutMs.label',
         min: 1000,
         default: LlmTimeoutDefaults.firstTokenMs,
         unit: 'ms',
@@ -207,24 +251,38 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
         type: 'number',
         key: 'idleTimeoutMs',
         label: 'Idle timeout',
+        labelKey: 'ai:commonFieldDefs.idleTimeoutMs.label',
         min: 1000,
         default: LlmTimeoutDefaults.idleMs,
         unit: 'ms',
       },
     ],
     retry: [
-      { type: 'boolean', key: 'retryEnabled', label: 'Retry a failed call' },
+      {
+        type: 'boolean',
+        key: 'retryEnabled',
+        label: 'Retry a failed call',
+        labelKey: 'ai:commonFieldDefs.retryEnabled.label',
+      },
       {
         type: 'number',
         key: 'retryMaxAttempts',
         label: 'Attempts',
+        labelKey: 'ai:commonFieldDefs.retryMaxAttempts.label',
         min: 1,
         max: 5,
         default: 1,
         showWhen: { field: 'retryEnabled', equals: true },
       },
     ],
-    toolsEnabled: [{ type: 'boolean', key: 'toolsEnabled', label: 'Allow tools' }],
+    toolsEnabled: [
+      {
+        type: 'boolean',
+        key: 'toolsEnabled',
+        label: 'Allow tools',
+        labelKey: 'ai:commonFieldDefs.toolsEnabled.label',
+      },
+    ],
   }
 }
 
@@ -232,22 +290,43 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
 export function formSchemaOf(descriptor: KindDescriptor): ConfigUISchema {
   const defs = commonFieldDefs()
   const general: ConfigField[] = [
-    { type: 'text', key: 'name', label: 'Name', required: true },
-    { type: 'text', key: 'model', label: 'Model', required: false },
+    { type: 'text', key: 'name', label: 'Name', labelKey: 'ai:general.name.label', required: true },
+    {
+      type: 'text',
+      key: 'model',
+      label: 'Model',
+      labelKey: 'ai:general.model.label',
+      required: false,
+    },
   ]
   if (descriptor.visionEditable) {
     general.push({
       type: 'boolean',
       key: 'supportsVision',
       label: 'Understands images',
+      labelKey: 'ai:formSchemaOf.supportsVision.label',
     })
   }
   const common = descriptor.profileFields.flatMap((field) => defs[field])
   return {
     sections: [
-      { id: 'general', title: 'Profile', fields: general },
+      {
+        id: 'general',
+        title: 'Profile',
+        titleKey: 'ai:formSchemaOf.s_general.title',
+        fields: general,
+      },
       ...descriptor.connectionSchema.sections,
-      ...(common.length > 0 ? [{ id: 'parameters', title: 'Parameters', fields: common }] : []),
+      ...(common.length > 0
+        ? [
+            {
+              id: 'parameters',
+              title: 'Parameters',
+              titleKey: 'ai:formSchemaOf.s_parameters.title',
+              fields: common,
+            },
+          ]
+        : []),
       ...(descriptor.advancedSchema?.sections ?? []),
     ],
   }

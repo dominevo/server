@@ -98,12 +98,16 @@ export class AiAddon extends BaseAddon<AiConfig> {
         {
           id: 'chats',
           title: 'Persistent chats',
+          titleKey: 'ai:aiAddon.clusterSettings.s_chats.title',
           fields: [
             this.field({
               type: 'number',
               key: 'chatRetentionMaxAgeDays',
               label: 'Chat retention (days)',
+              labelKey: 'ai:aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.label',
               description: 'Drop persisted chats older than this. 0 keeps them forever.',
+              descriptionKey:
+                'ai:aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.description',
               min: 0,
               step: 1,
               default: 30,
@@ -112,7 +116,10 @@ export class AiAddon extends BaseAddon<AiConfig> {
               type: 'number',
               key: 'chatRetentionMaxCount',
               label: 'Max chats per user',
+              labelKey: 'ai:aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.label',
               description: 'Keep only the newest N conversations per user. 0 means no cap.',
+              descriptionKey:
+                'ai:aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.description',
               min: 0,
               step: 1,
               default: 50,
