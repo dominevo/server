@@ -29,15 +29,19 @@ translation, with two guards for one property.
 ## Decision
 
 A capability declares its vocabulary where D1050 put it, in English only. The
-generator gives every phrase a key from its position (cap, then method, action,
-event or state, then field) and writes the English into the `caps` namespace
+generator gives every phrase a key from its path under the cap; an array element
+is named by its identity (the first of `id`, `key`, `field`, `value`, `category`),
+never by its position, and a duplicate or an unnamed element holding text is
+refused. It writes the English into the `caps` namespace
 catalog. Every other language, Italian included, is a JSON file of that
 namespace. The generated map carries the key beside the English text, so a
 consumer that has no catalog still shows a sentence.
 
 A translation records the hash of the English text it was written against.
 When the English on the cap changes, the translation is stale and the guard
-says so; it is not served as if it were current.
+says so. No reader serves it: the hub registry and the Node loader, and the
+browser loader of the admin UI, all filter through `freshTranslations`, so a
+stale or unsourced translation reads as the phrase's English.
 
 What D1050 decided about where a method's actions, an event's trigger and the
 cap's `vocabulary` block are declared, and that the map is generated, still
@@ -51,9 +55,10 @@ holds.
 - Italian is no longer visible in a cap's diff. The parity guard is the only
   thing that keeps it complete, so it has to be strict for Italian.
 - The migration was one mechanical pass over the cap files plus the generator.
-  The Italian was moved by a tool (`scripts/i18n/codemods/caps-to-catalog.ts`),
-  never retyped, and `scripts/i18n/prove-caps-migration.ts` shows no key, English
-  or Italian text changed. The dictionaries that still hold `t(en, it)` or an
+  The Italian was moved by a tool, never retyped, and it was proven before the
+  tool was removed: 1277 leaves and 986 distinct Italian texts before and after,
+  no key, English or Italian text changed, and the rendered text identical in
+  1956 resolver combinations. The dictionaries that still hold `t(en, it)` or an
   `{ en; it }` shape stay pinned in `scripts/i18n/baselines/`.
 
 ## Enforcement
@@ -61,7 +66,7 @@ holds.
 Key and source-hash parity for the `caps` and `vocab` namespaces is enforced by
 `check-catalogs` (strict for Italian). `scripts/check-cap-vocabulary.ts` checks
 the map as D1050 describes, except that a text is judged by its catalog key and
-its English: Italian completeness is the parity guard's. The guard that refuses a
-new `t(en, it)` call or `{ en, it }` literal outside the files allowed to hold
-them is not built yet; the pins in `scripts/i18n/baselines/` hold the count
-meanwhile.
+its English: Italian completeness is the parity guard's. A new
+`t(en, it)` call or `{ en, it }` literal outside the files allowed to hold them is
+refused by `check-no-inline-l10n`, whose pin (168 after the caps migration)
+holds the dictionaries that remain until they move.

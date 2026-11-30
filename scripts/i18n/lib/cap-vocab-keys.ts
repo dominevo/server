@@ -4,34 +4,11 @@
  * A key is the path of the leaf inside its projected entry: `<cap>.<prop>…<leaf>`.
  * An object property keeps its name (`byType` / `byRole` keep the enum value);
  * an array element is named by its first identity field. One walk serves the
- * generator, the codemod that moved the Italian and the proof script, so the
- * three agree on every key by construction.
+ * generator and the guard, so they agree on every key by construction.
  */
-
-import type { Locale } from '../../../packages/types/src/i18n/locales.ts'
 
 /** The fields that name an array element, in order of preference. */
 export const IDENTITY_FIELDS = ['id', 'key', 'field', 'value', 'category'] as const
-
-export interface BilingualLeaf extends Readonly<Record<Locale, string>> {
-  readonly key: string
-}
-
-/** A pair of strings, one per supported locale. */
-type LocalePair = Readonly<Record<Locale, string>>
-
-/** A `{ en, it }` pair of strings. */
-export function isBilingual(value: unknown): value is LocalePair {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const keys = Object.keys(value)
-  return (
-    keys.length === 2 &&
-    keys.includes('en') &&
-    keys.includes('it') &&
-    typeof Reflect.get(value, 'en') === 'string' &&
-    typeof Reflect.get(value, 'it') === 'string'
-  )
-}
 
 /** The name of an array element, or undefined when it has no identity field. */
 export function elementName(element: unknown): string | undefined {
@@ -103,18 +80,6 @@ export function mapVocabLeaves(
     )
   }
   return value
-}
-
-const BILINGUAL: LeafTest = (value) => isBilingual(value)
-
-/** Every `{ en, it }` leaf of one entry, with its key. Refuses a duplicate key. */
-export function bilingualLeaves(cap: string, entry: unknown): readonly BilingualLeaf[] {
-  const out: BilingualLeaf[] = []
-  mapVocabLeaves(cap, entry, BILINGUAL, (key, leaf) => {
-    if (isBilingual(leaf)) out.push({ key, en: leaf.en, it: leaf.it })
-    return leaf
-  })
-  return out
 }
 
 /** The property names whose string value is a text in a declared (English-only) entry. */

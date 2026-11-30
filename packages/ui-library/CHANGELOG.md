@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device feature icons derive native vs enhanced from the binding's provider, as device bindings no longer carry a kind
 - Dates, times and numbers in the admin UI now follow the page language instead of the browser's
-- Groundwork: a shared store and hook for the capability and vocabulary translation catalogs (no visible change yet).
+- Groundwork: a shared store for the capability and vocabulary translation catalogs (no visible change yet).
 - Vocabulary texts are read through the VocabText reader (no visible change)
 - The framework catalog store also fills the types store, so the vocabulary reader answers in the page language
 

@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -43,7 +44,11 @@ describe('@dominevo/types publishes the framework catalogs', () => {
     }
   })
 
-  it('puts every catalog file in the pack list (npm pack --dry-run, offline)', () => {
+  // `npm pack` is a child process: a loaded machine takes several seconds, so the
+  // default 5 s test timeout is the wrong bound for it.
+  it('puts every catalog file in the pack list (npm pack --dry-run, offline)', {
+    timeout: 60_000,
+  }, () => {
     const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--offline'], {
       cwd: PACKAGE_DIR,
       encoding: 'utf8',
@@ -52,4 +57,19 @@ describe('@dominevo/types publishes the framework catalogs', () => {
     const packed = PackSchema.parse(JSON.parse(out)).flatMap((p) => p.files.map((f) => f.path))
     for (const rel of CATALOG_FILES) expect(packed, rel).toContain(rel)
   })
+
+  // The package is also built as CommonJS (`dist/node.js`): its `import.meta.url` is rewritten
+  // by the bundler, and a miss would make every Node reader serve English without a sound.
+  // Only checkable once the package is built, so it does not run on a bare checkout.
+  const builtNode = path.join(PACKAGE_DIR, 'dist', 'node.js')
+  it.skipIf(!fs.existsSync(builtNode))(
+    'reads Italian through the BUILT CommonJS entry (require, not source)',
+    () => {
+      // `require` answers `any`: typing the binding by the source entry is the contract check.
+      const built: typeof import('../../node.js') = createRequire(import.meta.url)(builtNode)
+      const italian = built.frameworkCatalogLookup('it')('caps', 'switch.noun')
+      expect(italian).toBeTypeOf('string')
+      expect(italian).not.toBe('Switch')
+    },
+  )
 })

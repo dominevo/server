@@ -9,6 +9,7 @@ import type { Locale } from '@dominevo/types'
 import { trpc } from '@dominevo/ui-library'
 
 import i18n from '../i18n'
+import { switchUiLanguage } from '../i18n/framework-catalogs'
 import { browserLanguage, resolveUiLanguage } from '../lib/ui-language'
 
 export interface OwnLanguageState {
@@ -42,6 +43,6 @@ export function useApplyUiLanguage(): void {
   useEffect(() => {
     if (language === undefined) return
     const target = resolveUiLanguage({ profile: language, browser: browserLanguage() })
-    if (i18n.language !== target) void i18n.changeLanguage(target)
+    if (i18n.language !== target) void switchUiLanguage(target)
   }, [language])
 }

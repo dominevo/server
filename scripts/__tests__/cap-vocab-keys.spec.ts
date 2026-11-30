@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CapVocabKeyError, bilingualLeaves } from '../i18n/lib/cap-vocab-keys.ts'
+import { CapVocabKeyError } from '../i18n/lib/cap-vocab-keys.ts'
 import { phraseVocabulary } from '../lib/cap-vocabulary-catalog.ts'
 
 const ENTRY = {
@@ -46,12 +46,5 @@ describe('the cap vocabulary key grammar', () => {
     expect(() => phraseVocabulary([{ cap: 'x', order: null, entry: unnamed }])).toThrow(
       CapVocabKeyError,
     )
-  })
-
-  it('reads the same keys off a bilingual entry, which is how the Italian moved', () => {
-    const old = { noun: { en: 'Switch', it: 'Interruttore' } }
-    expect(bilingualLeaves('switch', old)).toEqual([
-      { key: 'switch.noun', en: 'Switch', it: 'Interruttore' },
-    ])
   })
 })

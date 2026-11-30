@@ -1,58 +1,126 @@
 /**
- * Loads the framework catalogs (`caps`, `vocab`; D1112) of the active language
- * into the ui-library store, before the app mounts and again on a language
- * switch, so a phrase never flashes in English.
+ * Loads the framework catalogs (`caps`, `vocab`; D1112) of a language into the
+ * store the vocabulary readers use, before the app mounts and BEFORE a language
+ * switch resolves, so a phrase never renders in the wrong language.
  *
- * This is the ONLY place that names the catalog files. Each language is a lazy
- * chunk (`import.meta.glob`, no `eager`), fetched only when that language is
- * shown; English has no file to fetch because a `Phrase` carries it. Addon
- * pages (Module Federation remotes) read the store through `useCatalogLookup`
- * and never import the JSON themselves.
+ * This is the ONLY place that names the catalog files. A language is a set of
+ * lazy chunks (`import.meta.glob`, no `eager`), fetched only when it is shown.
+ * Besides the translations, the English catalog and the hashes the translations
+ * were made from are fetched, because a translation whose English moved on is
+ * never served (`freshTranslations`, the same filter the hub applies): the
+ * browser falls back to the phrase's English instead. Addon pages (Module
+ * Federation remotes) never import the JSON; they call `vocabTextFor`.
  */
-import { CatalogFileSchema, DEFAULT_LOCALE } from '@dominevo/types'
+import {
+  CatalogFileSchema,
+  DEFAULT_LOCALE,
+  freshTranslations,
+  type CatalogFile,
+} from '@dominevo/types'
 import { registerFrameworkCatalog } from '@dominevo/ui-library'
 import i18n from './index'
 
-const CATALOG_LOADERS = import.meta.glob(
-  ['../../../types/i18n/{caps,vocab}/*.json', '!../../../types/i18n/*/en.json'],
+/** The catalog files by path, each fetched on demand. */
+export type CatalogLoaders = Readonly<Record<string, () => Promise<unknown>>>
+
+const CATALOG_LOADERS: CatalogLoaders = import.meta.glob(
+  '../../../types/i18n/{caps,vocab}/{*.json,sources/*.json}',
   { import: 'default' },
 )
 
-const CATALOG_PATH = /\/i18n\/(caps|vocab)\/([A-Za-z-]+)\.json$/
+const CATALOG_PATH = /\/i18n\/(caps|vocab)\/(sources\/)?([A-Za-z-]+)\.json$/
 
-/** Fetches and registers every framework namespace of `lang`. English has nothing to fetch. */
-export async function loadFrameworkCatalogs(lang: string): Promise<void> {
-  const language = lang.split(/[-_]/)[0]?.toLowerCase() ?? DEFAULT_LOCALE
-  if (language === DEFAULT_LOCALE) return
-  const loads = Object.entries(CATALOG_LOADERS).flatMap(([file, load]) => {
+/** There is no browser-side logger in the admin UI; a catalog problem is reported here, once, on the console. */
+function reportCatalogProblem(message: string): void {
+  console.warn(`framework catalogs: ${message}`)
+}
+
+interface CatalogFileRef {
+  readonly ns: string
+  readonly kind: 'text' | 'sources'
+  readonly language: string
+  readonly load: () => Promise<unknown>
+}
+
+function catalogRefs(loaders: CatalogLoaders): readonly CatalogFileRef[] {
+  return Object.entries(loaders).flatMap(([file, load]) => {
     const match = CATALOG_PATH.exec(file)
-    if (match === null || match[2] !== language) return []
-    const ns = match[1] ?? ''
+    if (match === null) return []
     return [
-      load().then((raw) => {
-        const parsed = CatalogFileSchema.safeParse(raw)
-        if (parsed.success) registerFrameworkCatalog(ns, language, parsed.data)
-        else console.warn(`framework catalog ${ns}/${language} ignored: not a flat map of text`)
-      }),
+      {
+        ns: match[1] ?? '',
+        kind: match[2] === undefined ? ('text' as const) : ('sources' as const),
+        language: match[3] ?? '',
+        load,
+      },
     ]
   })
-  await Promise.all(loads)
+}
+
+async function readCatalog(ref: CatalogFileRef | undefined): Promise<CatalogFile> {
+  if (ref === undefined) return {}
+  const parsed = CatalogFileSchema.safeParse(await ref.load())
+  if (parsed.success) return parsed.data
+  reportCatalogProblem(`${ref.ns}/${ref.language} ignored: not a flat map of text`)
+  return {}
+}
+
+async function loadNamespace(
+  ns: string,
+  language: string,
+  refs: readonly CatalogFileRef[],
+): Promise<void> {
+  const own = refs.filter((ref) => ref.ns === ns)
+  const pick = (kind: CatalogFileRef['kind'], lang: string): CatalogFileRef | undefined =>
+    own.find((ref) => ref.kind === kind && ref.language === lang)
+  const [english, translated, sources] = await Promise.all([
+    readCatalog(pick('text', DEFAULT_LOCALE)),
+    readCatalog(pick('text', language)),
+    readCatalog(pick('sources', language)),
+  ])
+  const { kept, dropped } = freshTranslations(english, translated, sources)
+  if (dropped.length > 0) {
+    reportCatalogProblem(
+      `${ns}/${language}: ${dropped.length} translation(s) not served (stale or unsourced)`,
+    )
+  }
+  registerFrameworkCatalog(ns, language, kept)
+}
+
+/** Fetches, filters and registers every framework namespace of `lang`. English has nothing to fetch. */
+export async function loadFrameworkCatalogs(
+  lang: string,
+  loaders: CatalogLoaders = CATALOG_LOADERS,
+): Promise<void> {
+  const language = lang.split(/[-_]/)[0]?.toLowerCase() ?? DEFAULT_LOCALE
+  if (language === DEFAULT_LOCALE) return
+  const refs = catalogRefs(loaders)
+  const namespaces = [
+    ...new Set(refs.filter((ref) => ref.language === language).map((ref) => ref.ns)),
+  ]
+  await Promise.all(namespaces.map((ns) => loadNamespace(ns, language, refs)))
 }
 
 /**
- * Loads the language the app starts in and follows every later switch. The
- * returned promise settles when the first load has; a failed load leaves the
- * English text, which is what a phrase falls back to.
+ * Switches the UI language: the catalogs of the new language are installed
+ * first, then i18next announces it, so the render that follows already finds
+ * every phrase translated. The only caller of `i18n.changeLanguage`.
  */
+export async function switchUiLanguage(lang: string): Promise<void> {
+  try {
+    await loadFrameworkCatalogs(lang)
+  } catch (err: unknown) {
+    // A failed load leaves the English text, which is what a phrase falls back to.
+    reportCatalogProblem(`${lang} not loaded: ${String(err)}`)
+  }
+  await i18n.changeLanguage(lang)
+}
+
+/** Loads the language the app starts in; the promise settles when it has. */
 export async function bootFrameworkCatalogs(): Promise<void> {
-  i18n.on('languageChanged', (lng: string) => {
-    void loadFrameworkCatalogs(lng).catch((err: unknown) => {
-      console.warn(`framework catalogs for ${lng} not loaded: ${String(err)}`)
-    })
-  })
   try {
     await loadFrameworkCatalogs(i18n.language)
   } catch (err: unknown) {
-    console.warn(`framework catalogs for ${i18n.language} not loaded: ${String(err)}`)
+    reportCatalogProblem(`${i18n.language} not loaded: ${String(err)}`)
   }
 }

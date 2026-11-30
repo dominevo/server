@@ -1,9 +1,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
-import { frameworkCatalogSnapshot } from '@dominevo/ui-library'
-import { loadFrameworkCatalogs } from '../framework-catalogs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { clearFrameworkStore, sourceHash, vocabTextFor, type Phrase } from '@dominevo/types'
+import i18n from '../index'
+import { loadFrameworkCatalogs, switchUiLanguage, type CatalogLoaders } from '../framework-catalogs'
 
 const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 
@@ -18,22 +19,70 @@ function productSources(dir: string, out: string[] = []): string[] {
   return out
 }
 
+const FRESH: Phrase = { key: 'caps:switch.on', en: 'Turn on' }
+const STALE: Phrase = { key: 'caps:switch.off', en: 'Turn off' }
+const UNSOURCED: Phrase = { key: 'caps:switch.toggle', en: 'Toggle' }
+
+/** Three Italian texts: one made from today's English, one from an older English, one with no record. */
+function fakeFiles(): CatalogLoaders {
+  const file = (value: Record<string, string>) => () => Promise.resolve(value)
+  return {
+    '../../../types/i18n/caps/en.json': file({
+      'switch.on': FRESH.en,
+      'switch.off': STALE.en,
+      'switch.toggle': UNSOURCED.en,
+    }),
+    '../../../types/i18n/caps/it.json': file({
+      'switch.on': 'Accendi',
+      'switch.off': 'Spegni (vecchio)',
+      'switch.toggle': 'Alterna',
+    }),
+    '../../../types/i18n/caps/sources/it.json': file({
+      'switch.on': sourceHash(FRESH.en),
+      'switch.off': sourceHash('Turn it off'),
+    }),
+  }
+}
+
+afterEach(async () => {
+  clearFrameworkStore()
+  await i18n.changeLanguage('en')
+})
+
 describe('admin framework catalog loader', () => {
-  it('registers the catalogs of the active language into the shared store', async () => {
-    const before = frameworkCatalogSnapshot()
-    await loadFrameworkCatalogs('it')
-    expect(frameworkCatalogSnapshot()).not.toBe(before)
+  it('serves a translation made from the current English', async () => {
+    await loadFrameworkCatalogs('it', fakeFiles())
+    expect(vocabTextFor('it').text(FRESH)).toBe('Accendi')
+  })
+
+  it('falls back to English for a stale translation and for one with no source record', async () => {
+    await loadFrameworkCatalogs('it', fakeFiles())
+    expect(vocabTextFor('it').text(STALE)).toBe('Turn off')
+    expect(vocabTextFor('it').text(UNSOURCED)).toBe('Toggle')
   })
 
   it('loads nothing for English: the phrase carries it', async () => {
-    const before = frameworkCatalogSnapshot()
-    await loadFrameworkCatalogs('en')
-    expect(frameworkCatalogSnapshot()).toBe(before)
+    await loadFrameworkCatalogs('en', fakeFiles())
+    expect(vocabTextFor('it').text(FRESH)).toBe('Turn on')
+  })
+
+  it('reads the real catalogs of the package', async () => {
+    await loadFrameworkCatalogs('it')
+    const italian = vocabTextFor('it').text({ key: 'caps:switch.noun', en: 'Switch' })
+    expect(italian).not.toBe('Switch')
+  })
+
+  it('has the new language painted before the switch resolves', async () => {
+    await i18n.changeLanguage('en')
+    expect(vocabTextFor('it').text({ key: 'caps:switch.noun', en: 'Switch' })).toBe('Switch')
+    await switchUiLanguage('it')
+    expect(i18n.language).toBe('it')
+    expect(vocabTextFor('it').text({ key: 'caps:switch.noun', en: 'Switch' })).not.toBe('Switch')
   })
 
   it('is the only file of any package that imports the framework catalog JSON', () => {
     // A Module Federation remote that imported the JSON itself would bundle its own copy
-    // and miss the host's language switch; it reads the ui-library store instead.
+    // and miss the host's language switch; it reads the types store instead.
     const importers = fs
       .readdirSync(PACKAGES_DIR)
       .flatMap((pkg) => {

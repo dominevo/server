@@ -6,6 +6,10 @@
  * and phrase with arguments, an event trigger, an enum state value, a numeric
  * frame (above / below / changes by), a held-for frame, and a type / role
  * override. Italian is the catalog's, English the phrase's own.
+ *
+ * `render-before-catalog.json` is a one-time capture of those 13 cases from
+ * before the move, not a golden file to keep refreshing. It goes, with this
+ * spec, when the legacy inline dictionaries go (slices C/F/D).
  */
 import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
