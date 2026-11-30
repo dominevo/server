@@ -54,6 +54,7 @@ import { SecondFactorSchema } from '../../auth/second-factors.js'
 import { readSessionCookieFromHeader } from '../../auth/session-cookie.js'
 import { userManagementInternal } from '../../auth/hub-sessions.js'
 import { createFactorsOwed } from '../../auth/second-factors-owed.js'
+import { OrphanedPasskeySchema, orphanedPasskeysOf } from '../../auth/orphaned-passkeys.js'
 import { profileLanguageOf } from '../../i18n/profile-language.js'
 import {
   createSessionMinter,
@@ -371,6 +372,11 @@ const MeSchema = z
     scope: EffectiveScopeSchema.optional(),
     /** The profile language; absent = the person has not chosen one. */
     language: LocaleSchema.optional(),
+    /**
+     * Passkeys bound to a domain the hub no longer uses, listed after a sign-in
+     * that did not use a passkey. Absent = nothing to report.
+     */
+    orphanedPasskeys: z.array(OrphanedPasskeySchema).optional(),
   })
   .nullable()
 
@@ -1115,7 +1121,19 @@ export function createAuthRouter(
           registry === null
             ? undefined
             : await profileLanguageOf(() => registry, ctx.user.id, options.logger)
-        return { ...ctx.user, scope, ...(language !== undefined ? { language } : {}) }
+        const orphanedPasskeys = await orphanedPasskeysOf({
+          registry,
+          moleculer,
+          userId: ctx.user.id,
+          sessionId: ctx.user.sessionId,
+          logger: options.logger ?? null,
+        })
+        return {
+          ...ctx.user,
+          scope,
+          ...(language !== undefined ? { language } : {}),
+          ...(orphanedPasskeys.length > 0 ? { orphanedPasskeys } : {}),
+        }
       }),
 
     /**

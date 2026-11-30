@@ -14,6 +14,8 @@ export const PasskeyBodySchema = z.object({
   label: z.string(),
   createdAt: z.number(),
   lastUsedAt: z.number().nullish(),
+  /** The RP ID the credential was registered on / last verified against; absent = unknown. */
+  rpId: z.string().nullish(),
 })
 
 export type PasskeyBody = z.infer<typeof PasskeyBodySchema>
@@ -30,7 +32,7 @@ export const authWebauthnRecordKinds = defineRecordKinds({
     schema: PasskeyBodySchema,
     class: 'config',
     writeTrigger:
-      'finishRegistration persists one credential; updateCounter on every successful assertion',
+      'finishRegistration persists one credential; recordAssertion (counter + rpId) on every successful assertion',
     device: 'none',
     at: 'none',
     indexes: [

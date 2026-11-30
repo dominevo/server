@@ -95,6 +95,8 @@ const ENROLLED_PASSKEY = {
   createdAt: 1,
   lastUsedAt: null,
   transports: [],
+  rpId: 'hub.example.com',
+  status: 'current' as const,
 }
 
 function makeConfig(overrides: Record<string, unknown> = {}): {

@@ -21,11 +21,13 @@ describe('PasskeyStore — records path', () => {
       label: 'Yubi',
       createdAt: 1,
       lastUsedAt: null,
+      rpId: null,
     })
     const found = await store.findByCredentialId('cred-1')
     expect(found?.userId).toBe('u1')
-    await store.updateCounter('cred-1', 3)
+    await store.recordAssertion('cred-1', 3, 'hub.example.com')
     expect((await store.findByCredentialId('cred-1'))?.counter).toBe(3)
+    expect((await store.findByCredentialId('cred-1'))?.rpId).toBe('hub.example.com')
     await store.setSecondFactorPreference('u1', true)
     expect(await store.getSecondFactorPreference('u1')).toBe(true)
   })

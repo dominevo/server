@@ -1407,6 +1407,7 @@
   "userPasskeys.finishRegistration": "admin",
   "userPasskeys.getSecondFactorPreference": "admin",
   "userPasskeys.listPasskeys": "admin",
+  "userPasskeys.previewRpIdChange": "admin",
   "userPasskeys.removePasskey": "admin",
   "userPasskeys.setSecondFactorPreference": "admin",
   "vacuumControl.locate": "protected",

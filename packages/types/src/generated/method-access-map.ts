@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1590 method paths across 223 capabilities.
+ * Coverage: 1591 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -1541,6 +1541,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'userPasskeys.finishRegistration': { capName: "user-passkeys", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'userPasskeys.getSecondFactorPreference': { capName: "user-passkeys", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'userPasskeys.listPasskeys': { capName: "user-passkeys", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'userPasskeys.previewRpIdChange': { capName: "user-passkeys", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'userPasskeys.removePasskey': { capName: "user-passkeys", capScope: "system", addonId: null, access: "delete", role: "admin" } as const,
   'userPasskeys.setSecondFactorPreference': { capName: "user-passkeys", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'vacuumControl.getStatus': { capName: "vacuum-control", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,

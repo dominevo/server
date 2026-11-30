@@ -2048,8 +2048,19 @@ export {
 } from './terminal-session.cap.js'
 export type { ITurnProvider } from './turn-provider.cap.js'
 export { TurnServerSchema, turnProviderCapability } from './turn-provider.cap.js'
-export type { IUserPasskeysProvider, PasskeySummary } from './user-passkeys.cap.js'
-export { PasskeySummarySchema, userPasskeysCapability } from './user-passkeys.cap.js'
+export type {
+  IUserPasskeysProvider,
+  PasskeyStatus,
+  PasskeySummary,
+  RpIdChangePreview,
+  RpIdChangeUserImpact,
+} from './user-passkeys.cap.js'
+export {
+  PasskeyStatusSchema,
+  PasskeySummarySchema,
+  RpIdChangePreviewSchema,
+  userPasskeysCapability,
+} from './user-passkeys.cap.js'
 export type { IVectorStoreProvider } from './vector-store.cap.js'
 export {
   isVectorIndexDimConflict,

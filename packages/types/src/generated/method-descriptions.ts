@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1579 of 1590 methods.
+ * Coverage: 1580 of 1591 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1517,6 +1517,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "userPasskeys.finishRegistration": "Verify the browser's registration response and store the new passkey under a label.",
   "userPasskeys.getSecondFactorPreference": "Whether a user requires a second factor at sign-in.",
   "userPasskeys.listPasskeys": "List the passkeys enrolled by a user.",
+  "userPasskeys.previewRpIdChange": "Which users' passkeys would stop working if the public endpoint became publicEndpoint (a URL or a bare host) — read BEFORE saving it on the Network page. Counts per user, no credential data.",
   "userPasskeys.removePasskey": "Remove one enrolled passkey from a user.",
   "userPasskeys.setSecondFactorPreference": "Turn the second-factor requirement on or off for a user.",
   "vacuumControl.getStatus": "The device's current status as reported by this capability; null when unknown.",

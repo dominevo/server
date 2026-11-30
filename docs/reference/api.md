@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**223 capabilities · 1590 methods.**
+**223 capabilities · 1591 methods.**
 
 ## Method index
 
@@ -1531,6 +1531,7 @@
 | `userPasskeys.beginDiscoverableAuthentication` | mutation | admin | user-passkeys |
 | `userPasskeys.finishDiscoverableAuthentication` | mutation | admin | user-passkeys |
 | `userPasskeys.listPasskeys` | query | admin | user-passkeys |
+| `userPasskeys.previewRpIdChange` | query | admin | user-passkeys |
 | `userPasskeys.removePasskey` | mutation | admin | user-passkeys |
 | `userPasskeys.getSecondFactorPreference` | query | admin | user-passkeys |
 | `userPasskeys.setSecondFactorPreference` | mutation | admin | user-passkeys |
@@ -5295,7 +5296,7 @@
 
 ### `user-passkeys` → `userPasskeys.*`
 
-- **Source:** `packages/types/src/capabilities/user-passkeys.cap.ts:69`
+- **Source:** `packages/types/src/capabilities/user-passkeys.cap.ts:98`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IUserPasskeysProvider`
@@ -5309,6 +5310,7 @@
 | beginDiscoverableAuthentication | `userPasskeys.beginDiscoverableAuthentication` | mutation | admin | `{}` | `{ optionsJSON: Record<string, unknown> }` |
 | finishDiscoverableAuthentication | `userPasskeys.finishDiscoverableAuthentication` | mutation | admin | `{ response: Record<string, unknown> }` | `{ verified: boolean; userId: string \| null }` |
 | listPasskeys | `userPasskeys.listPasskeys` | query | admin | `{ userId: string }` | `PasskeySummarySchema[]` |
+| previewRpIdChange | `userPasskeys.previewRpIdChange` | query | admin | `{ publicEndpoint: string }` | `RpIdChangePreviewSchema` |
 | removePasskey | `userPasskeys.removePasskey` | mutation | admin | `{ userId: string; credentialId: string }` | `{ success: true }` |
 | getSecondFactorPreference | `userPasskeys.getSecondFactorPreference` | query | admin | `{ userId: string }` | `{ enabled: boolean }` |
 | setSecondFactorPreference | `userPasskeys.setSecondFactorPreference` | mutation | admin | `{ userId: string; enabled: boolean }` | `{ success: true }` |

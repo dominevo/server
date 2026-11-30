@@ -42,6 +42,7 @@ import {
   type IUserPasskeysProvider,
   loginMethodCapability,
   type PasskeySummary,
+  type RpIdChangePreview,
   type ProviderRegistration,
   userPasskeysCapability,
 } from '@dominevo/types'
@@ -58,6 +59,7 @@ import type {
 import { hubBrowserOrigin } from '../hub-browser-origin.js'
 import { authWebauthnRecordKinds } from './record-kinds.js'
 import { PasskeyStore, type StoredPasskey } from './passkey-store.js'
+import { passkeyStatus } from './passkey-status.js'
 import { authWebauthnWidgets, buildAuthWebauthnLoginMethods } from './widget-catalog.js'
 
 interface WebauthnConfig {
@@ -131,6 +133,7 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
       finishDiscoverableAuthentication: async ({ response }) =>
         this.finishDiscoverableAuthentication(response),
       listPasskeys: async ({ userId }) => this.listPasskeys(userId),
+      previewRpIdChange: async ({ publicEndpoint }) => this.previewRpIdChange(publicEndpoint),
       removePasskey: async ({ userId, credentialId }) => this.removePasskey(userId, credentialId),
       getSecondFactorPreference: async ({ userId }) => this.getSecondFactorPreference(userId),
       setSecondFactorPreference: async ({ userId, enabled }) =>
@@ -352,10 +355,11 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     }
     this.pending.delete(challenge)
 
+    const rpId = await this.resolveRpID()
     const verification = await verifyRegistrationResponse({
       response: response as never,
       expectedChallenge: challenge,
-      expectedRPID: await this.resolveRpID(),
+      expectedRPID: rpId,
       expectedOrigin: await this.resolveOrigin(),
     })
 
@@ -376,6 +380,7 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
       label: label.trim() || 'Unnamed device',
       createdAt: Date.now(),
       lastUsedAt: null,
+      rpId,
     }
     await this.store.insert(stored)
     return { success: true as const, credentialId }
@@ -427,12 +432,13 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (!stored) return { verified: false }
     if (stored.userId !== userId) return { verified: false }
 
+    const rpId = await this.resolveRpID()
     let verification: { verified: boolean; authenticationInfo?: { newCounter: number } }
     try {
       verification = await verifyAuthenticationResponse({
         response: response as never,
         expectedChallenge: challenge,
-        expectedRPID: await this.resolveRpID(),
+        expectedRPID: rpId,
         expectedOrigin: await this.resolveOrigin(),
         credential: {
           id: stored.credentialId,
@@ -451,7 +457,7 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (!verification.verified || !verification.authenticationInfo) {
       return { verified: false }
     }
-    await this.store.updateCounter(credentialId, verification.authenticationInfo.newCounter)
+    await this.store.recordAssertion(credentialId, verification.authenticationInfo.newCounter, rpId)
     this.ctx.logger.info('passkey login verified', {
       meta: { userId, credentialId, transports: stored.transports },
     })
@@ -521,12 +527,13 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     const stored = await this.store.findByCredentialId(credentialId)
     if (!stored) return { verified: false, userId: null }
 
+    const rpId = await this.resolveRpID()
     let verification: { verified: boolean; authenticationInfo?: { newCounter: number } }
     try {
       verification = await verifyAuthenticationResponse({
         response: response as never,
         expectedChallenge: challenge,
-        expectedRPID: await this.resolveRpID(),
+        expectedRPID: rpId,
         expectedOrigin: await this.resolveOrigin(),
         // The passkey is the sole factor — a non-UV assertion (counter
         // regression aside) must not mint a session.
@@ -550,7 +557,7 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     if (!verification.verified || !verification.authenticationInfo) {
       return { verified: false, userId: null }
     }
-    await this.store.updateCounter(credentialId, verification.authenticationInfo.newCounter)
+    await this.store.recordAssertion(credentialId, verification.authenticationInfo.newCounter, rpId)
     this.ctx.logger.info('passkey login verified', {
       meta: { userId: stored.userId, credentialId, transports: stored.transports },
     })
@@ -560,13 +567,47 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
   private async listPasskeys(userId: string): Promise<PasskeySummary[]> {
     if (!this.store) return []
     const rows = await this.store.findByUserId(userId)
+    const current = await this.resolveRpID()
     return rows.map((r) => ({
       credentialId: r.credentialId,
       label: r.label,
       createdAt: r.createdAt,
       lastUsedAt: r.lastUsedAt,
       transports: [...r.transports],
+      rpId: r.rpId,
+      status: passkeyStatus(r.rpId, current),
     }))
+  }
+
+  /**
+   * Who would lose passkeys if the public endpoint became `publicEndpoint`.
+   * A pinned RP ID does not follow the endpoint, so it is the candidate then.
+   * Counts only: nothing of a credential leaves here.
+   */
+  private async previewRpIdChange(publicEndpoint: string): Promise<RpIdChangePreview> {
+    if (!this.store) return { candidateRpId: publicEndpoint, users: [] }
+    const candidateRpId = this.config.rpID?.trim() || rpIdOfEndpoint(publicEndpoint)
+    const perUser = new Map<string, { orphaned: number; unknown: number }>()
+    for (const pk of await this.store.listAll()) {
+      const status = passkeyStatus(pk.rpId, candidateRpId)
+      if (status === 'current') continue
+      const counts = perUser.get(pk.userId) ?? { orphaned: 0, unknown: 0 }
+      perUser.set(pk.userId, {
+        orphaned: counts.orphaned + (status === 'orphaned' ? 1 : 0),
+        unknown: counts.unknown + (status === 'unknown' ? 1 : 0),
+      })
+    }
+    const users = [...perUser.entries()]
+      .map(([userId, counts]) => ({ userId, ...counts }))
+      .toSorted((a, b) => a.userId.localeCompare(b.userId))
+    this.ctx.logger.info('passkey RP ID change previewed', {
+      meta: {
+        candidateRpId,
+        affectedUsers: users.length,
+        orphaned: users.reduce((n, u) => n + u.orphaned, 0),
+      },
+    })
+    return { candidateRpId, users }
   }
 
   /**
@@ -613,6 +654,16 @@ export class AuthWebauthnAddon extends BaseAddon<WebauthnConfig> {
     } catch {
       return null
     }
+  }
+}
+
+/** The RP ID a public endpoint (a URL, or a bare host) would yield: its hostname. */
+function rpIdOfEndpoint(endpoint: string): string {
+  const raw = endpoint.trim()
+  try {
+    return new URL(raw.includes('://') ? raw : `https://${raw}`).hostname
+  } catch {
+    return raw
   }
 }
 

@@ -19,6 +19,8 @@ export interface StoredPasskey {
   label: string
   createdAt: number
   lastUsedAt: number | null
+  /** The RP ID the credential belongs to; `null` = unknown (row predates the field). */
+  rpId: string | null
 }
 
 export interface PasskeyRecordsDeps {
@@ -35,6 +37,7 @@ function parseRow(data: Record<string, unknown>): StoredPasskey {
   const label = data['label']
   const createdAt = data['createdAt']
   const lastUsedAt = data['lastUsedAt']
+  const rpId = data['rpId']
   if (typeof credentialId !== 'string') throw new Error('passkey row: missing credentialId')
   if (typeof userId !== 'string') throw new Error('passkey row: missing userId')
   if (typeof publicKey !== 'string') throw new Error('passkey row: missing publicKey')
@@ -50,6 +53,7 @@ function parseRow(data: Record<string, unknown>): StoredPasskey {
     label,
     createdAt,
     lastUsedAt: typeof lastUsedAt === 'number' ? lastUsedAt : null,
+    rpId: typeof rpId === 'string' && rpId !== '' ? rpId : null,
   }
 }
 
@@ -63,6 +67,7 @@ function pkToBody(pk: StoredPasskey): PasskeyBody {
     label: pk.label,
     createdAt: pk.createdAt,
     lastUsedAt: pk.lastUsedAt,
+    rpId: pk.rpId,
   }
 }
 
@@ -98,10 +103,26 @@ export class PasskeyStore {
     return page.records.map((row) => rowToPasskey(row.id, row.data))
   }
 
-  async updateCounter(credentialId: string, counter: number): Promise<void> {
+  /** Every passkey of every user, paged. */
+  async listAll(): Promise<readonly StoredPasskey[]> {
+    const out: StoredPasskey[] = []
+    let cursor: string | undefined
+    do {
+      const page = await this.passkeysKind.query({
+        limit: 500,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      for (const row of page.records) out.push(rowToPasskey(row.id, row.data))
+      cursor = page.nextCursor ?? undefined
+    } while (cursor !== undefined)
+    return out
+  }
+
+  /** A verified assertion: bump the counter and (re)bind the credential to the RP ID it verified against. */
+  async recordAssertion(credentialId: string, counter: number, rpId: string): Promise<void> {
     const existing = await this.findByCredentialId(credentialId)
     if (!existing) return
-    const next: StoredPasskey = { ...existing, counter, lastUsedAt: Date.now() }
+    const next: StoredPasskey = { ...existing, counter, lastUsedAt: Date.now(), rpId }
     const parsed = authWebauthnRecordKinds.passkeys.schema.safeParse(pkToBody(next))
     if (!parsed.success) return
     await this.passkeysKind.put({ id: credentialId, data: parsed.data })

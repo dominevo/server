@@ -16547,6 +16547,15 @@ export function createCapRouter_userPasskeys(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listPasskeys(methodInput as any)
       }),
+    previewRpIdChange: adminProcedure
+      .input(userPasskeysCapability.methods.previewRpIdChange.input.loose())
+      .output(userPasskeysCapability.methods.previewRpIdChange.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('user-passkeys', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewRpIdChange(methodInput as any)
+      }),
     removePasskey: adminProcedure
       .input(userPasskeysCapability.methods.removePasskey.input.loose())
       .output(userPasskeysCapability.methods.removePasskey.output)

@@ -56,13 +56,42 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * the cap to non-admins.
  */
 
+/**
+ * A passkey against the hub's CURRENT relying-party id: `current` (bound to
+ * it), `orphaned` (bound to another one, so the browser will not offer it),
+ * `unknown` (the row predates the recorded RP ID and has not verified since).
+ */
+export const PasskeyStatusSchema = z.enum(['current', 'orphaned', 'unknown'])
+export type PasskeyStatus = z.infer<typeof PasskeyStatusSchema>
+
 const PasskeySummarySchema = z.object({
   credentialId: z.string(),
   label: z.string(),
   createdAt: z.number(),
   lastUsedAt: z.number().nullable(),
   transports: z.array(z.string()).default([]),
+  /** The RP ID the passkey is bound to; `null` = unknown. */
+  rpId: z.string().nullable(),
+  status: PasskeyStatusSchema,
 })
+
+/** What a candidate public endpoint would do to ONE user's passkeys (counts only). */
+export const RpIdChangeUserImpactSchema = z.object({
+  userId: z.string(),
+  /** Passkeys bound to a different RP ID than the candidate one: they would stop working. */
+  orphaned: z.number().int(),
+  /** Passkeys whose RP ID is unknown: they may stop working. */
+  unknown: z.number().int(),
+})
+export type RpIdChangeUserImpact = z.infer<typeof RpIdChangeUserImpactSchema>
+
+export const RpIdChangePreviewSchema = z.object({
+  /** The RP ID the candidate endpoint would yield (a pinned RP ID wins over it). */
+  candidateRpId: z.string(),
+  /** Only users with at least one orphaned or unknown passkey. */
+  users: z.array(RpIdChangeUserImpactSchema),
+})
+export type RpIdChangePreview = z.infer<typeof RpIdChangePreviewSchema>
 
 export type PasskeySummary = z.infer<typeof PasskeySummarySchema>
 
@@ -155,6 +184,16 @@ export const userPasskeysCapability = {
     listPasskeys: method(z.object({ userId: z.string() }), z.array(PasskeySummarySchema), {
       auth: 'admin',
     }),
+    /**
+     * Which users' passkeys would stop working if the public endpoint became
+     * `publicEndpoint` (a URL or a bare host) — read BEFORE saving it on the
+     * Network page. Counts per user, no credential data.
+     */
+    previewRpIdChange: method(
+      z.object({ publicEndpoint: z.string().min(1) }),
+      RpIdChangePreviewSchema,
+      { auth: 'admin' },
+    ),
     /** Remove one enrolled passkey from a user. */
     removePasskey: method(
       z.object({ userId: z.string(), credentialId: z.string() }),
