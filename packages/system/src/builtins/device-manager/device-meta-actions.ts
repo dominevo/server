@@ -1780,15 +1780,25 @@ export async function applyInitialMeta(
       : await resolveRoomId(pctx, input)
   const tagIds =
     tags === undefined && input.tagIds === undefined ? undefined : await resolveTagIds(pctx, input)
+  let seedName = false
   await pctx.metaStore.withMetaWriteLock(async () => {
     const persisted = await pctx.metaStore.resolvePersistedById(deviceId)
     if (!persisted)
       throw new Error(`[device-manager] applyInitialMeta: unknown device id=${deviceId}`)
+    // A provider default never overwrites a name the operator set.
+    const keepName = name !== undefined && persisted.meta.userNamed === true
+    if (keepName) {
+      pctx.host.ctx.logger.info('applyInitialMeta keeps the name the operator gave the device', {
+        tags: { deviceId },
+        meta: { name: persisted.meta.name, requested: name },
+      })
+    }
+    seedName = name !== undefined && !keepName
     // ONE row write naming only the columns the caller supplied — an omitted
     // field is not in the `SET` list, so it keeps its persisted value (mirrors
     // the per-field setters' single-field merge).
     await pctx.metaStore.rows.patch(deviceId, {
-      ...(name !== undefined ? { name } : {}),
+      ...(seedName ? { name } : {}),
       ...(locationId !== undefined ? { locationId } : {}),
       ...(tagIds !== undefined ? { tagIds } : {}),
       ...(type !== undefined ? { type } : {}),
@@ -1809,7 +1819,7 @@ export async function applyInitialMeta(
       data: { deviceId, field, value },
     })
   }
-  if (name !== undefined) emitMetaChanged('name', name)
+  if (seedName && name !== undefined) emitMetaChanged('name', name)
   if (locationId !== undefined) emitMetaChanged('location', pctx.rooms.nameOf(locationId))
   if (tagIds !== undefined) {
     emitMetaChanged('tags', tagNamesOf(pctx, tagIds) ?? [])

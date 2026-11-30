@@ -665,6 +665,54 @@ describe('createBrokerDeviceManagerApi (worker-side)', () => {
     })
   })
 
+  it('create() pre-seeds the provider name with stampUserNamed:false (a provider default is not the operator)', async () => {
+    const deviceApi = createBrokerDeviceManagerApi({
+      api,
+      addonId: 'provider-ha',
+      nodeId: 'worker-ha-1',
+      logger: makeFakeLogger(),
+      eventBus: bus,
+      registry,
+      capabilityRegistry,
+    })
+    const Ctor = class {
+      id: number
+      stableId: string
+      name: string
+      type = 'cover'
+      features: readonly string[] = []
+      config = {
+        values: {} as Record<string, unknown>,
+        get: () => undefined,
+        set: async () => {},
+        setAll: async () => {},
+      }
+      online = true
+      parentDeviceId: number | null = null
+      constructor(ctx: { id: number; stableId: string }) {
+        this.id = ctx.id
+        this.stableId = ctx.stableId
+        this.name = ctx.stableId
+      }
+      async removeDevice(): Promise<void> {}
+      getSettingsUISchema() {
+        return { sections: [] }
+      }
+      async applySettingsPatch(_patch: Record<string, unknown>): Promise<void> {}
+    } as unknown as import('@dominevo/types').DeviceConstructor<IDevice>
+    calls.length = 0
+    await deviceApi.create('matter-1', Ctor, {}, null, {
+      type: 'cover' as import('@dominevo/types').DeviceType,
+      name: 'Provider Default',
+    })
+    expect(calls).toContainEqual(
+      expect.objectContaining({
+        method: 'setName',
+        input: expect.objectContaining({ name: 'Provider Default', stampUserNamed: false }),
+      }),
+    )
+  })
+
   it('create() records setType call when initialMeta.type is set (pre-construct ordering)', async () => {
     const deviceApi = createBrokerDeviceManagerApi({
       api,

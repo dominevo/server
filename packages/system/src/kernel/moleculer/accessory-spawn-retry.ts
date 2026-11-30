@@ -31,6 +31,7 @@ import { DEVICE_RESTORE_RETRY_DELAYS_MS } from '@dominevo/types/addon'
 /** The spawn step that failed — named in every log line. */
 export type AccessorySpawnStep =
   | 'allocateDeviceId'
+  | 'loadMeta'
   | 'applyInitialMeta'
   | 'loadRuntimeState'
   | 'register'
