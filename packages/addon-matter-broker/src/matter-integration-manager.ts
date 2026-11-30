@@ -50,9 +50,11 @@ function diffStructure(
   before: MatterNodeSnapshot | null,
   after: MatterNodeSnapshot,
 ): ReinterviewResult {
-  const known = new Set((before?.endpoints ?? []).map(endpointKey))
+  // No baseline (a cold gateway) means nothing to compare with: report no change, never every endpoint.
+  if (before === null) return { changed: false, rebuiltChildren: 0 }
+  const known = new Set(before.endpoints.map(endpointKey))
   const rebuiltChildren = after.endpoints.filter((ep) => !known.has(endpointKey(ep))).length
-  const removed = (before?.endpoints.length ?? 0) - (after.endpoints.length - rebuiltChildren)
+  const removed = before.endpoints.length - (after.endpoints.length - rebuiltChildren)
   return { changed: rebuiltChildren > 0 || removed > 0, rebuiltChildren }
 }
 
@@ -92,6 +94,8 @@ export interface MatterIntegrationManagerOptions {
   readonly isNodeAdopted?: (brokerId: string, nodeId: string) => Promise<boolean>
   /** Factory seam for testing. */
   readonly makeController?: MatterControllerFactory
+  /** Bound on one node's withdrawal when the fabric is removed (default {@link LEAVE_FABRIC_TIMEOUT_MS}). */
+  readonly leaveTimeoutMs?: number
 }
 
 /**
@@ -117,6 +121,7 @@ export class MatterIntegrationManager {
   readonly #onNodeCommissioned: (brokerId: string, node: MatterNodeSnapshot) => Promise<void>
   readonly #isNodeAdopted: (brokerId: string, nodeId: string) => Promise<boolean>
   readonly #makeController: MatterControllerFactory
+  readonly #leaveTimeoutMs: number
 
   #controller: MatterController | null = null
   #reportUnsub: Unsubscribe | null = null
@@ -141,6 +146,7 @@ export class MatterIntegrationManager {
     this.#onAttributeReport = options.onAttributeReport
     this.#onNodeCommissioned = options.onNodeCommissioned ?? (async () => undefined)
     this.#isNodeAdopted = options.isNodeAdopted ?? (async () => true)
+    this.#leaveTimeoutMs = options.leaveTimeoutMs ?? LEAVE_FABRIC_TIMEOUT_MS
     this.#makeController =
       options.makeController ??
       ((opts) =>
@@ -547,10 +553,10 @@ export class MatterIntegrationManager {
       timer = setTimeout(() => {
         this.#logger.warn('MatterIntegrationManager: node did not answer the fabric removal', {
           tags: this.#tagsFor(nodeId),
-          meta: { nodeId, timeoutMs: LEAVE_FABRIC_TIMEOUT_MS },
+          meta: { nodeId, timeoutMs: this.#leaveTimeoutMs },
         })
         resolve({ fabricLeftOnDevice: true })
-      }, LEAVE_FABRIC_TIMEOUT_MS)
+      }, this.#leaveTimeoutMs)
     })
     try {
       return await Promise.race([withdrawing, timeout])

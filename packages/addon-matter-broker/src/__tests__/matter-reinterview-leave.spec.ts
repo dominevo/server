@@ -5,7 +5,7 @@ import { MatterBrokerRegistry } from '../matter-broker-registry.js'
 import { matterNodes } from '../matter-gateway.js'
 import type { MatterController, MatterNodeSnapshot } from '../matter-controller.js'
 import type { MatterConnection } from '../config.js'
-import { LEAVE_FABRIC_TIMEOUT_MS, MatterIntegrationManager } from '../matter-integration-manager.js'
+import { MatterIntegrationManager } from '../matter-integration-manager.js'
 
 function silentLogger(): IScopedLogger {
   const logger: IScopedLogger = {
@@ -25,6 +25,8 @@ const CONNECTION: MatterConnection = {
   wifiPassword: '',
   reconcileIntervalMs: 300_000,
 }
+
+const LEAVE_BOUND_MS = 50
 
 const BEFORE: MatterNodeSnapshot = {
   nodeId: '7',
@@ -117,6 +119,22 @@ describe('resync is a real re-interview', () => {
     expect(matterNodes.getNodes('matter_001')[0]?.endpoints).toHaveLength(2)
   })
 
+  it('a node the gateway never held cannot be said to have changed', async () => {
+    const controller = fake(
+      () => [BEFORE],
+      async () => ({ fabricLeftOnDevice: false }),
+      () => AFTER,
+    )
+    const registry = new MatterBrokerRegistry(silentLogger(), {
+      dataDir: '/tmp/matter-test',
+      makeController: () => controller,
+    })
+    await registry.createEntry('Fabric', CONNECTION, { id: 'matter_001' })
+    matterNodes.clear()
+    const result = await registry.reinterviewNode('matter_001', '7')
+    expect(result).toEqual({ changed: false, rebuiltChildren: 0 })
+  })
+
   it('an unchanged node reports no change', async () => {
     const controller = fake(
       () => [BEFORE],
@@ -193,22 +211,23 @@ describe('a node that never answers the removal', () => {
           : Promise.resolve({ fabricLeftOnDevice: false }),
       () => null,
     )
-    const warns: { message: string; tags: unknown }[] = []
+    const warns: { message: string; tags: unknown; meta: unknown }[] = []
     const logger = silentLogger()
     logger.warn = (message, ctx) => {
-      warns.push({ message, tags: ctx?.tags })
+      warns.push({ message, tags: ctx?.tags, meta: ctx?.meta })
     }
     matterNodes.bindDevice('7', 4242)
     const registry = new MatterBrokerRegistry(logger, {
       dataDir: '/tmp/matter-test',
       makeController: () => controller,
+      leaveTimeoutMs: LEAVE_BOUND_MS,
     })
     await registry.createEntry('Fabric', CONNECTION, { id: 'matter_001' })
     const pending = registry.leaveFabric('matter_001')
-    await vi.advanceTimersByTimeAsync(LEAVE_FABRIC_TIMEOUT_MS + 100)
-    expect(warns.find((w) => w.message.includes('the fabric removal'))?.tags).toEqual({
-      deviceId: 4242,
-    })
+    await vi.advanceTimersByTimeAsync(LEAVE_BOUND_MS + 1)
+    const timeoutWarn = warns.find((w) => w.message.includes('the fabric removal'))
+    expect(timeoutWarn?.tags).toEqual({ deviceId: 4242 })
+    expect(timeoutWarn?.meta).toMatchObject({ timeoutMs: LEAVE_BOUND_MS })
     expect(await pending).toEqual([
       { nodeId: '7', fabricLeftOnDevice: true },
       { nodeId: '8', fabricLeftOnDevice: false },

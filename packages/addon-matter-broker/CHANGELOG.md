@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A Matter node removed while it waits to be subscribed is no longer contacted, and removing a fabric logs every device it could not leave.
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed

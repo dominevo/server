@@ -29,6 +29,7 @@ import type { MatterAddonConfig } from './config.js'
 import { CommissionFailureCode, MatterAdoptionRefusal } from './matter-commission-progress.js'
 import { MatterBrokerRegistry } from './matter-broker-registry.js'
 import { sameConnection } from './matter-integration-manager.js'
+import { logFabricLeave, type AdoptedNodeRef } from './matter-fabric-leave-log.js'
 import { buildMatterBrokerProvider } from './matter-broker-provider.js'
 import { buildMatterAdoptionProvider } from './matter-adoption-provider.js'
 import { cascadeRemoveDevicesForBroker } from './matter-broker-device-cascade.js'
@@ -241,7 +242,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     const entry = await this.requireBrokerStore().getById(id)
     this.activeBrokers = await this.loadPersistedBrokers()
     if (entry === null) {
-      // The record is gone: leave the fabric on every node first, so no device keeps a dead slot.
+      // The record is gone: ask every node to leave the fabric first; one that cannot is logged.
       await this.leaveFabricBeforeRemoval(reg, id)
       await reg.removeEntry(id)
       await this.cascadeRemoveDevicesForBroker(id)
@@ -269,25 +270,28 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     }
   }
 
+  /**
+   * Best effort, before the record goes: ask every node of the fabric to drop our slot and log,
+   * per node, whether it did. A fabric that is not running cannot reach its devices, so each
+   * adopted device of it is logged as NOT left (its slot stays on the device).
+   */
   private async leaveFabricBeforeRemoval(reg: MatterBrokerRegistry, id: string): Promise<void> {
     try {
-      for (const node of await reg.leaveFabric(id)) {
-        const message = node.fabricLeftOnDevice
-          ? 'Matter: node still holds the fabric slot after removal (remove it in the other controller)'
-          : 'Matter: node left the fabric'
-        const log = node.fabricLeftOnDevice ? this.ctx.logger.warn : this.ctx.logger.info
-        log.call(this.ctx.logger, message, {
-          tags:
-            matterNodes.deviceIdFor(node.nodeId) !== null
-              ? { deviceId: matterNodes.deviceIdFor(node.nodeId) ?? 0 }
-              : { brokerId: id },
-          meta: {
-            brokerId: id,
-            nodeId: node.nodeId,
-            fabricLeftOnDevice: node.fabricLeftOnDevice,
-          },
-        })
+      const leaves = await reg.leaveFabric(id)
+      const adopted: AdoptedNodeRef[] = []
+      for (const device of await this.listAdoptedMatter()) {
+        const nodeId = device.config['nodeId']
+        if (device.config['brokerId'] === id && typeof nodeId === 'string') {
+          adopted.push({ deviceId: device.id, nodeId })
+        }
       }
+      logFabricLeave({
+        logger: this.ctx.logger,
+        brokerId: id,
+        leaves,
+        adopted,
+        deviceIdFor: (nodeId) => matterNodes.deviceIdFor(nodeId),
+      })
     } catch (err) {
       this.ctx.logger.warn('Matter: leaving the fabric before removal failed', {
         tags: { brokerId: id },

@@ -115,6 +115,8 @@ export class MatterSubscriptionSupervisor {
   readonly #closeTimeoutMs: number
   /** Peers whose boot attempt is scheduled or running: never two (single flight). */
   readonly #booting: Set<string> = new Set()
+  /** The peers of the latest `sync`: a staggered boot dials only a peer still in it. */
+  #wanted: ReadonlySet<string> = new Set()
   /** A boot waiting out its stagger: the timer and the resolver that releases the wait. */
   readonly #bootWaits: Set<{ timer: ReturnType<typeof setTimeout>; release: () => void }> =
     new Set()
@@ -154,6 +156,7 @@ export class MatterSubscriptionSupervisor {
   async sync(peers: readonly MatterSubscribablePeer[]): Promise<void> {
     if (this.#stopped) return
     const live = new Set<string>()
+    this.#wanted = live
     let firstBoot: Promise<void> | null = null
     let bootIndex = 0
     for (const peer of peers) {
@@ -196,6 +199,8 @@ export class MatterSubscriptionSupervisor {
     this.#booting.add(peer.nodeId)
     try {
       if (delayMs > 0) await this.#waitStagger(delayMs)
+      // A sync during the wait may have removed the node: it has no slot to prune, so check here.
+      if (!this.#wanted.has(peer.nodeId)) return
       await this.#open(peer, 'boot')
     } catch (err: unknown) {
       this.#logger.warn('Matter subscription: boot attempt failed', {

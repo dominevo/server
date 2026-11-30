@@ -65,6 +65,8 @@ export interface MatterBrokerRegistryDeps {
   readonly makeManager?: ManagerFactory
   /** Controller factory passed through to each manager (tests inject a fake). */
   readonly makeController?: MatterControllerFactory
+  /** Per-node bound when a fabric is removed (tests shorten it). */
+  readonly leaveTimeoutMs?: number
 }
 
 export type MatterBrokerListItem = MatterBrokerInfo
@@ -115,6 +117,7 @@ export class MatterBrokerRegistry {
           onNodeCommissioned: opts.onNodeCommissioned,
           isNodeAdopted: opts.isNodeAdopted,
           ...(deps.makeController !== undefined ? { makeController: deps.makeController } : {}),
+          ...(deps.leaveTimeoutMs !== undefined ? { leaveTimeoutMs: deps.leaveTimeoutMs } : {}),
         }))
   }
 
