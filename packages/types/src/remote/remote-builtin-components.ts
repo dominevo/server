@@ -14,6 +14,7 @@
  * by {@link localizedBuiltinRemoteComponents} in the language of each catalog.
  */
 import { phraseText, type Phrase } from '../i18n/phrase.js'
+import type { Locale } from '../i18n/locales.js'
 import type { CatalogLookup } from '../i18n/translation.js'
 import type { RemoteComponentButton, RemoteLayoutComponent } from './remote-components.js'
 
@@ -244,15 +245,13 @@ export const BUILTIN_REMOTE_COMPONENT_NAMES: Readonly<Record<string, Phrase>> = 
   ]),
 )
 
-/** Where each wire language of `nameI18n` is read from. */
-export interface RemoteComponentNameLookups {
-  readonly en: CatalogLookup
-  readonly it: CatalogLookup
-}
+/** Where a language of `nameI18n` is read from: the catalog of that locale. */
+export type RemoteComponentNameLookups = (locale: Locale) => CatalogLookup
 
 /**
  * The palette as the `remote-layout-components` cap serves it: every built-in
- * with its name in both wire languages, read from the catalogs `lookups` name.
+ * with its name in both wire languages (the wire stays `{ en, it }`), each read
+ * from the catalog `lookups` returns for that locale.
  * The hub passes `frameworkCatalogLookup(lang)`, never a default store.
  */
 export function localizedBuiltinRemoteComponents(
@@ -266,8 +265,8 @@ export function localizedBuiltinRemoteComponents(
       id,
       name,
       nameI18n: {
-        en: phraseText(phrase, lookups.en),
-        it: phraseText(phrase, lookups.it),
+        en: phraseText(phrase, lookups('en')),
+        it: phraseText(phrase, lookups('it')),
       },
       ...rest,
     }

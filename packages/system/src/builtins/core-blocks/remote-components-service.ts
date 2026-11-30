@@ -14,9 +14,6 @@ import { frameworkCatalogLookup } from '@dominevo/types/node'
 export class RemoteComponentsService implements IRemoteLayoutComponentsProvider {
   async listComponents(): Promise<RemoteLayoutComponent[]> {
     // Served over the wire in both languages, so each is read from its own catalog.
-    return localizedBuiltinRemoteComponents({
-      en: frameworkCatalogLookup('en'),
-      it: frameworkCatalogLookup('it'),
-    })
+    return localizedBuiltinRemoteComponents(frameworkCatalogLookup)
   }
 }

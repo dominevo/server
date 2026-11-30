@@ -110,10 +110,9 @@ describe('component palette helpers', () => {
 
   it('names a component in the UI language, falling back to its name', () => {
     // The wire form: names in both languages, read from the real catalogs.
-    const served = localizedBuiltinRemoteComponents({
-      en: englishLookup,
-      it: frameworkStoreLookup('it'),
-    })
+    const served = localizedBuiltinRemoteComponents((locale) =>
+      locale === 'en' ? englishLookup : frameworkStoreLookup(locale),
+    )
     const dpad = served.find((c) => c.id === 'core:dpad') ?? builtinRemoteComponent('core:dpad')
     expect(componentName(dpad, 'it-IT')).toBe('Croce direzionale con OK')
     expect(componentName(dpad, 'en')).toBe('D-pad with OK')
