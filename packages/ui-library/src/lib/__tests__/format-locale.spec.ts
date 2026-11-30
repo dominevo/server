@@ -10,6 +10,7 @@ import {
   formatLocaleNumber,
   formatLocaleTime,
   pageLocale,
+  resolvePageLocale,
 } from '../format-locale.js'
 
 const INSTANT = Date.UTC(2026, 9, 24, 15, 30, 0)
@@ -62,5 +63,22 @@ describe('format-locale', () => {
 
   it('reports the browser time zone without asking for a locale', () => {
     expect(browserTimeZone().length).toBeGreaterThan(0)
+  })
+})
+
+describe('resolvePageLocale', () => {
+  it('keeps the browser region when the language matches the page', () => {
+    expect(resolvePageLocale('en', 'en-GB')).toBe('en-GB')
+    expect(resolvePageLocale('it', 'it-CH')).toBe('it-CH')
+  })
+
+  it('returns the bare page language when the browser language differs', () => {
+    expect(resolvePageLocale('it', 'en-US')).toBe('it')
+  })
+
+  it('returns the bare page language for an unparsable, empty or missing browser tag', () => {
+    expect(resolvePageLocale('en', 'not a locale!!')).toBe('en')
+    expect(resolvePageLocale('en', '')).toBe('en')
+    expect(resolvePageLocale('en', undefined)).toBe('en')
   })
 })

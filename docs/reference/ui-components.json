@@ -9755,7 +9755,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/charts/chart-data.ts",
-      "summary": "Data shaping for the chart family — pure, no DOM, no uPlot."
+      "summary": "A wall-clock label at the precision the window's length justifies: seconds under ten minutes, `HH:MM` within two days, the date past that, month + year past ~4 months."
     },
     {
       "name": "formatTrackTime",
@@ -14328,7 +14328,7 @@
       "kind": "function",
       "area": "lib",
       "file": "packages/ui-library/src/lib/format-locale.ts",
-      "summary": "The locale every formatter uses: the page language (`it-IT` -> `it`)."
+      "summary": "The locale every formatter uses: the page language, with the browser's region when it speaks that language."
     },
     {
       "name": "pageRows",

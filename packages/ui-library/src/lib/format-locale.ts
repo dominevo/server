@@ -17,9 +17,26 @@ function toDate(value: FormatInstant): Date {
   return value instanceof Date ? value : new Date(value)
 }
 
-/** The locale every formatter uses: the page language (`it-IT` -> `it`). */
+/**
+ * The locale from the page language and the browser's locale tag: the browser
+ * tag when its language part equals the page language (page `en` + `en-GB`
+ * -> `en-GB`, so region choices such as 24-hour time survive), the bare page
+ * language otherwise (page `it` + `en-US` -> `it`).
+ */
+export function resolvePageLocale(pageLanguage: string, browserLocale: string | undefined): string {
+  if (browserLocale === undefined || browserLocale.trim() === '') return pageLanguage
+  try {
+    const parsed = new Intl.Locale(browserLocale.trim())
+    return parsed.language === pageLanguage ? parsed.toString() : pageLanguage
+  } catch {
+    return pageLanguage
+  }
+}
+
+/** The locale every formatter uses: the page language, with the browser's region when it speaks that language. */
 export function pageLocale(): string {
-  return currentAddonLanguage()
+  const browser = typeof navigator !== 'undefined' ? navigator.language : undefined
+  return resolvePageLocale(currentAddonLanguage(), browser)
 }
 
 /** Date only (`toLocaleDateString`). */
