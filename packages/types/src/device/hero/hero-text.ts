@@ -12,7 +12,11 @@ import { LocaleSchema, SUPPORTED_LOCALES, type Locale } from '../../i18n/locales
 export const HeroTextSchema = z.record(LocaleSchema, z.string())
 export type HeroText = z.infer<typeof HeroTextSchema>
 
-/** A wire text in one language; a language the sender did not ship reads as English. */
+/**
+ * A wire text in one language. A locale missing from the wire (a sender older
+ * than a shipped language) reads English; an empty string is a text and is
+ * returned as it is.
+ */
 export function heroTextIn(text: HeroText, locale: Locale): string {
   return text[locale] ?? text.en
 }
