@@ -1,6 +1,7 @@
 /**
- * AppLayout inside the viewer shell (D1096): the admin's own sidebar and mobile
- * top bar are gone once the shell has said `hello`, and present until then.
+ * AppLayout inside the viewer shell: the admin keeps its own sidebar and phone top
+ * bar, but once the shell has said `hello` the footer (account, theme, language,
+ * release), the server name and the phone drawer footer are the shell's.
  * Only the layout's collaborators that fetch or portal are stubbed; the layout,
  * the app-shell hook and the bridge rules are the real ones.
  */
@@ -48,11 +49,19 @@ vi.mock('../../components/system/PasskeyEnrollmentPrompt', () => ({
   PasskeyEnrollmentPrompt: () => null,
 }))
 vi.mock('../../components/system/ServerNamePrompt', () => ({ ServerNamePrompt: () => null }))
-vi.mock('../../components/users/LanguageMenu', () => ({ LanguageMenu: () => null }))
-vi.mock('../../components/users/ThemeMenu', () => ({ ThemeMenu: () => null }))
+vi.mock('../../components/users/LanguageMenu', () => ({
+  LanguageMenu: () => <div data-testid="language-menu" />,
+}))
+vi.mock('../../components/users/ThemeMenu', () => ({
+  ThemeMenu: () => <div data-testid="theme-menu" />,
+}))
 vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
-vi.mock('../../components/ui/AlertBell', () => ({ AlertBell: () => null }))
-vi.mock('../../components/activity/ActivityButton', () => ({ ActivityButton: () => null }))
+vi.mock('../../components/ui/AlertBell', () => ({
+  AlertBell: () => <div data-testid="alert-bell" />,
+}))
+vi.mock('../../components/activity/ActivityButton', () => ({
+  ActivityButton: () => <div data-testid="activity-button" />,
+}))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
   CriticalAlertsOnLoadPanel: () => null,
 }))
@@ -65,7 +74,9 @@ vi.mock('../../components/PageRequiresCapability', () => ({
 vi.mock('../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { isAdmin: true, username: 'admin' }, logout: () => undefined }),
 }))
-vi.mock('../../hooks/use-server-name', () => ({ useServerName: () => ({ info: null }) }))
+vi.mock('../../hooks/use-server-name', () => ({
+  useServerName: () => ({ info: { name: 'Home hub' } }),
+}))
 vi.mock('../../hooks/useConnectionHealth', () => ({ useConnectionHealth: () => null }))
 vi.mock('../../lib/connection-health', () => ({ describeConnectionHealth: () => null }))
 vi.mock('../AddonPageLoader', () => ({ flattenPages: () => [] }))
@@ -105,20 +116,35 @@ afterEach(() => {
 })
 
 describe('AppLayout chrome in the viewer shell', () => {
-  it('desktop: the sidebar stays until hello, then goes', () => {
+  it('desktop: the sidebar footer and server name go on hello, the sidebar stays', () => {
     const { container } = mount()
-    expect(container.querySelector('aside')).not.toBeNull()
+    expect(screen.getByTestId('theme-menu')).not.toBeNull()
+    expect(screen.getByTestId('language-menu')).not.toBeNull()
+    expect(screen.getByTestId('sidebar-server-name')).not.toBeNull()
     sayHello(window.parent)
-    expect(container.querySelector('aside')).toBeNull()
-    expect(screen.queryByTestId('nav-devices')).toBeNull()
+    expect(container.querySelector('aside')).not.toBeNull()
+    expect(screen.getByTestId('nav-devices')).not.toBeNull()
+    expect(screen.queryByTestId('theme-menu')).toBeNull()
+    expect(screen.queryByTestId('language-menu')).toBeNull()
+    expect(screen.queryByTestId('sidebar-server-name')).toBeNull()
   })
 
-  it('phone: the top bar and its menu stay until hello, then go', () => {
+  it('desktop: activity and alerts move to the sidebar header on hello', () => {
+    const { container } = mount()
+    const header = (): Element | null => container.querySelector('aside > div')
+    expect(header()?.querySelector('[data-testid="alert-bell"]')).toBeNull()
+    sayHello(window.parent)
+    expect(header()?.querySelector('[data-testid="alert-bell"]')).not.toBeNull()
+    expect(header()?.querySelector('[data-testid="activity-button"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-testid="alert-bell"]')).toHaveLength(1)
+  })
+
+  it('phone: the top bar stays, the drawer footer goes on hello', () => {
     viewport.mobile = true
     const { container } = mount()
-    expect(container.querySelector('header[data-debug-header]')).not.toBeNull()
     sayHello(window.parent)
-    expect(container.querySelector('header[data-debug-header]')).toBeNull()
+    expect(container.querySelector('header[data-debug-header]')).not.toBeNull()
+    expect(screen.queryByTestId('theme-menu')).toBeNull()
   })
 
   it('a hello from another origin leaves the chrome', () => {
@@ -131,7 +157,7 @@ describe('AppLayout chrome in the viewer shell', () => {
     expect(container.querySelector('aside')).not.toBeNull()
   })
 
-  it('chromeless: the shell search reaches the floating search box; standalone has none', () => {
+  it('framed: the shell search reaches the floating search box; standalone has none', () => {
     mount()
     expect(screen.queryByTestId('floating-search')).toBeNull()
     sayHello(window.parent)

@@ -1,5 +1,5 @@
 /**
- * useAppShell — the admin UI is chromeless only after the shell's `hello`, routes
+ * useAppShell — the admin UI is framed only after the shell's `hello`, routes
  * the shell's `navigate`, reports its path back, and ignores a message that does
  * not come from the shell (D1096).
  */
@@ -21,11 +21,11 @@ interface FakeParent {
 const HELLO = { dominevo: 'app-bridge', v: 1, type: 'hello' } as const
 
 function Probe() {
-  const { chromeless, search } = useAppShell()
+  const { framed, search } = useAppShell()
   const location = useLocation()
   return (
     <div>
-      <span data-testid="chromeless">{chromeless ? 'yes' : 'no'}</span>
+      <span data-testid="framed">{framed ? 'yes' : 'no'}</span>
       <span data-testid="search">{search === null ? '-' : `${search.id}:${search.query}`}</span>
       <span data-testid="path">{location.pathname}</span>
     </div>
@@ -65,13 +65,13 @@ afterEach(() => {
 describe('useAppShell', () => {
   it('stays with its chrome until the shell says hello', () => {
     mount()
-    expect(screen.getByTestId('chromeless').textContent).toBe('no')
+    expect(screen.getByTestId('framed').textContent).toBe('no')
   })
 
-  it('goes chromeless on hello from the framing shell', () => {
+  it('goes framed on hello from the framing shell', () => {
     mount()
     deliver(HELLO, { source: shell, origin: window.location.origin })
-    expect(screen.getByTestId('chromeless').textContent).toBe('yes')
+    expect(screen.getByTestId('framed').textContent).toBe('yes')
   })
 
   it('routes a navigate message', () => {
@@ -87,7 +87,7 @@ describe('useAppShell', () => {
     mount()
     deliver(HELLO, { source: shell, origin: 'https://other.example.com' })
     deliver(HELLO, { source: {}, origin: window.location.origin })
-    expect(screen.getByTestId('chromeless').textContent).toBe('no')
+    expect(screen.getByTestId('framed').textContent).toBe('no')
   })
 
   it('ignores a navigate from another origin', () => {
@@ -115,7 +115,7 @@ describe('useAppShell', () => {
   it('accepts the native shell injection (no source, no origin) only inside the native webview', () => {
     mount()
     deliver(HELLO, { source: null, origin: '' })
-    expect(screen.getByTestId('chromeless').textContent).toBe('no')
+    expect(screen.getByTestId('framed').textContent).toBe('no')
   })
 })
 
@@ -128,7 +128,7 @@ describe('useAppShell inside the native webview', () => {
     })
     mount()
     deliver(JSON.stringify(HELLO), { source: null, origin: '' })
-    expect(screen.getByTestId('chromeless').textContent).toBe('yes')
+    expect(screen.getByTestId('framed').textContent).toBe('yes')
     expect(post).toHaveBeenCalledWith(expect.stringContaining('"type":"ready"'))
   })
 })

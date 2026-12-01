@@ -245,8 +245,9 @@ export function AppLayout() {
   // lib/nav-items.ts. A page added here shows up in the sidebar AND is
   // searchable; there is no separate hand-written list to fall out of sync.
   const embeddedByViewer = useMemo(() => isEmbeddedByViewer(), [])
-  // Chromeless only after the shell's `hello` (D1096): its drawer is then the only navigation.
-  const { chromeless, search: shellSearch } = useAppShell()
+  // Framed only after the shell's `hello`: the admin keeps its own navigation, and the shell owns
+  // the account, theme, language and release (so the sidebar footer and server name are hidden).
+  const { framed, search: shellSearch } = useAppShell()
   const navSections = useMemo(
     () => buildNavSections({ t, isAdmin, embeddedByViewer }),
     [t, isAdmin, embeddedByViewer],
@@ -417,6 +418,13 @@ export function AppLayout() {
             className="h-9 flex-1 min-w-0"
           />
         )}
+        {/* Framed: the footer is the shell's, so activity and alerts sit beside the logo. */}
+        {framed && !isMobile && !compact && (
+          <>
+            <ActivityButton variant="icon" panelAlign="start" />
+            <AlertBell variant="icon" />
+          </>
+        )}
         {!isMobile && (
           <Button
             variant="unstyled"
@@ -442,7 +450,14 @@ export function AppLayout() {
         )}
       </div>
 
-      {!compact && serverName !== null && (
+      {framed && !isMobile && compact && (
+        <div className="space-y-0.5 border-b border-border p-1.5">
+          <ActivityButton variant="sidebar" compact />
+          <AlertBell variant="sidebar" compact />
+        </div>
+      )}
+
+      {!framed && !compact && serverName !== null && (
         <div
           data-testid="sidebar-server-name"
           title={serverName.name}
@@ -527,60 +542,68 @@ export function AppLayout() {
         )}
       </nav>
 
-      {/* Footer: one quick-actions row (theme, activity, alerts, my access),
-          then the signed-in user with sign out, then the release id. Folded,
-          the same four actions stack as icons so each stays reachable. */}
-      <div className={`border-t border-border ${compact ? 'p-1.5 space-y-0.5' : 'p-2 space-y-1'}`}>
-        {compact ? (
-          <>
-            <ThemeMenu triggerClassName={navButtonCls(false)} />
-            <ActivityButton variant="sidebar" compact />
-            <AlertBell variant="sidebar" compact />
-            <LanguageMenu triggerClassName={navButtonCls(false)} />
+      {!framed && (
+        <>
+          {/* Footer: one quick-actions row (theme, activity, alerts, my access),
+            then the signed-in user with sign out, then the release id. Folded,
+            the same four actions stack as icons so each stays reachable. */}
+          <div
+            className={`border-t border-border ${compact ? 'p-1.5 space-y-0.5' : 'p-2 space-y-1'}`}
+          >
+            {compact ? (
+              <>
+                <ThemeMenu triggerClassName={navButtonCls(false)} />
+                <ActivityButton variant="sidebar" compact />
+                <AlertBell variant="sidebar" compact />
+                <LanguageMenu triggerClassName={navButtonCls(false)} />
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  onClick={() => navigate('/system/my-access')}
+                  className={navButtonCls(isActive('/system/my-access'))}
+                  title={myAccessLabel}
+                  aria-label={myAccessLabel}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                </Button>
+              </>
+            ) : (
+              <div className="flex items-center justify-between px-1">
+                <ThemeMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
+                <ActivityButton variant="icon" panelAlign="start" />
+                <AlertBell variant="icon" />
+                <LanguageMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
+                <IconButton
+                  variant="ghost"
+                  icon={ShieldCheck}
+                  onClick={() => navigate('/system/my-access')}
+                  title={myAccessLabel}
+                  aria-label={myAccessLabel}
+                  className={isActive('/system/my-access') ? 'text-primary' : undefined}
+                />
+              </div>
+            )}
+
             <Button
               variant="unstyled"
-              type="button"
-              onClick={() => navigate('/system/my-access')}
-              className={navButtonCls(isActive('/system/my-access'))}
-              title={myAccessLabel}
-              aria-label={myAccessLabel}
+              onClick={handleLogout}
+              className={navButtonCls(false).replace('hover:text-foreground', 'hover:text-danger')}
+              title={
+                compact ? (user?.username ?? t('layouts.appLayout.logout', 'Logout')) : undefined
+              }
             >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              {!compact && (
+                <span className="truncate">
+                  {user?.username ?? t('layouts.appLayout.user', 'User')}
+                </span>
+              )}
             </Button>
-          </>
-        ) : (
-          <div className="flex items-center justify-between px-1">
-            <ThemeMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
-            <ActivityButton variant="icon" panelAlign="start" />
-            <AlertBell variant="icon" />
-            <LanguageMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
-            <IconButton
-              variant="ghost"
-              icon={ShieldCheck}
-              onClick={() => navigate('/system/my-access')}
-              title={myAccessLabel}
-              aria-label={myAccessLabel}
-              className={isActive('/system/my-access') ? 'text-primary' : undefined}
-            />
+
+            <ReleaseIdentityFooter placement="sidebar" compact={compact} />
           </div>
-        )}
-
-        <Button
-          variant="unstyled"
-          onClick={handleLogout}
-          className={navButtonCls(false).replace('hover:text-foreground', 'hover:text-danger')}
-          title={compact ? (user?.username ?? t('layouts.appLayout.logout', 'Logout')) : undefined}
-        >
-          <LogOut className="h-3.5 w-3.5 shrink-0" />
-          {!compact && (
-            <span className="truncate">
-              {user?.username ?? t('layouts.appLayout.user', 'User')}
-            </span>
-          )}
-        </Button>
-
-        <ReleaseIdentityFooter placement="sidebar" compact={compact} />
-      </div>
+        </>
+      )}
     </>
   )
 
@@ -598,7 +621,7 @@ export function AppLayout() {
       <div aria-hidden="true" className="h-[env(safe-area-inset-top)] shrink-0 bg-primary" />
       <div className="flex min-h-0 flex-1">
         {/* Desktop sidebar — collapses to icons-only when `compact` */}
-        {!chromeless && !isMobile && (
+        {!isMobile && (
           <aside
             className={`flex flex-col border-r border-border bg-surface shrink-0 transition-[width] duration-150 ease-out ${
               compact ? 'w-12' : 'w-48 xl:w-56 2xl:w-64'
@@ -609,7 +632,7 @@ export function AppLayout() {
         )}
 
         {/* Mobile drawer */}
-        {!chromeless && isMobile && (
+        {isMobile && (
           <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} width="w-64">
             {sidebarContent}
           </MobileDrawer>
@@ -661,7 +684,7 @@ export function AppLayout() {
           {/* Post-login passkey adoption nudge — renders only for users
             with ZERO enrolled passkeys (and an installed user-passkeys
             provider); dismissal persists ~30 days per user. */}
-          {chromeless && (
+          {framed && (
             <GlobalSearch
               floating
               compact={false}
@@ -676,7 +699,7 @@ export function AppLayout() {
           <CriticalAlertsOnLoadPanel />
 
           {/* Mobile top bar */}
-          {!chromeless && isMobile && (
+          {isMobile && (
             <header
               data-debug-header=""
               className="flex items-center h-12 border-b border-border px-3 shrink-0 bg-surface"

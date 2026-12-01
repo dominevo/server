@@ -1,5 +1,5 @@
 /**
- * GlobalSearch asked by the shell (D1096): while chromeless the box floats and is
+ * GlobalSearch asked by the shell (D1096): while framed the box floats and is
  * absent until a `search` request arrives, which opens it with the shell's text.
  */
 import { describe, expect, it, vi } from 'vitest'

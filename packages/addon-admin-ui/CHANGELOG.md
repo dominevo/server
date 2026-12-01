@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the strings of the shared network page
 
+### Changed
+
+- Inside the app, the admin keeps its own sidebar; account, theme and language move to the app's shell.
+
 ## [0.1.33] - 2026-12-01
 
 ### Changed

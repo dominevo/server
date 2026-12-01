@@ -1,7 +1,7 @@
 /**
  * app-shell-bridge — the admin UI's end of the `app-bridge` envelope (D1096).
  *
- * The admin UI is chromeless only once the shell has said `hello`. Everything the
+ * The admin UI is framed (hides what the shell owns) only once the shell has said `hello`. Everything the
  * shell sends is accepted only from the shell itself:
  *  - in a same-origin frame, from `window.parent` and from this page's own
  *    origin (the hub refuses every other ancestor, `frame-ancestors 'self'`);
