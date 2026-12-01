@@ -360,10 +360,8 @@
     "one": "Aggiorna {{count}} addon su {{nodeId}}",
     "other": "Aggiorna {{count}} addon su {{nodeId}}"
   },
-  "button.device-fault.ack": {
-    "one": "Conferma",
-    "other": "Conferma {{code}}"
-  },
+  "button.device-fault.ack": "Conferma",
+  "button.device-fault.ack-code": "Conferma {{code}}",
   "action.addon-update.title": "Aggiornamento addon",
   "action.addon-update.started": {
     "one": "Aggiornamento di {{count}} addon su {{nodeId}}…",

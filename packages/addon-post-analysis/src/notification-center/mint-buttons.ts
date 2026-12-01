@@ -233,12 +233,14 @@ export async function mintButtons(
       : buildDeviceFaultButtons({
           subject: faultSubject,
           recipient: faultRecipient,
+          // One fault reads "Confirm"; several name the fault each button clears.
           label: ({ faultCode, count }) =>
-            host.texts.text({
-              key: 'button.device-fault.ack',
-              vars: { code: faultCode },
-              count,
-            }),
+            count === 1
+              ? host.texts.text({ key: 'button.device-fault.ack' })
+              : host.texts.text({
+                  key: 'button.device-fault.ack-code',
+                  vars: { code: faultCode },
+                }),
           mintUrl: ({ actionId, faultCode }) => {
             const id = randomUUID()
             drafts.push({
@@ -287,7 +289,11 @@ export async function mintButtons(
     // would otherwise report as "the buttons are missing".
     host.logger.info('detection notification carries no verdict buttons', {
       tags: { deviceId: input.deviceId },
-      meta: { ruleId: input.ruleId, reason: verdictRefusal, targetId: input.targetId },
+      meta: {
+        ruleId: input.ruleId,
+        reason: verdictRefusal,
+        targetId: input.targetId,
+      },
     })
   }
   const verdictTrackId = input.trackId
@@ -443,7 +449,10 @@ export async function mintButtons(
           panel:
             panel === null
               ? null
-              : { deviceId: panel.deviceId, availableModes: panel.availableModes() },
+              : {
+                  deviceId: panel.deviceId,
+                  availableModes: panel.availableModes(),
+                },
           ...(refusalId !== undefined ? { refusalId } : {}),
           ...(bypassable !== undefined ? { bypassable } : {}),
           labels: {
@@ -478,7 +487,12 @@ export async function mintButtons(
                       expiresAt,
                     }
                   case 'arm':
-                    return { ...common, action: 'arm', mode: button.mode, expiresAt }
+                    return {
+                      ...common,
+                      action: 'arm',
+                      mode: button.mode,
+                      expiresAt,
+                    }
                   case 'disarm':
                     return { ...common, action: 'disarm', expiresAt }
                   // The (rule, input) pair the ROW reports and nothing else.
