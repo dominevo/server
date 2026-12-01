@@ -7,91 +7,26 @@
  * this file and goes only into the login form: never argv, env, a log, a
  * report or a screenshot (the login page is never shot).
  */
-import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
-import * as net from 'node:net'
-import * as os from 'node:os'
 import * as path from 'node:path'
-import * as tls from 'node:tls'
 import type { Browser } from 'playwright'
 import type { Theme, Viewport } from './args.js'
 import type { HubShotsArgs } from './hub-args.js'
+import { loginAs, readPassword, redact, TEST_USER, trustedSpkiList } from './hub-trust.js'
 import { measureInPage, scrollForSticky, stickyProbe, summarizeMeasure } from './measure.js'
-import { imageName, renderReport, type ShotRecord, type ShotsReport } from './report.js'
+import {
+  imageName,
+  parseShotsReport,
+  renderReport,
+  type ShotRecord,
+  type ShotsReport,
+} from './report.js'
 import { INSTALL_HINT, type RunResult } from './run.js'
 import { buildSheets } from './sheets.js'
 
-const TEST_USER = 'agent-admin'
 const THEME_KEY = 'dominevo-theme-mode'
 const LOGIN_TIMEOUT_MS = 30_000
 const STICKY_SETTLE_MS = 250
-const TLS_PROBE_TIMEOUT_MS = 10_000
-
-function dominevoFile(hubKey: string, suffix: string): string {
-  return path.join(os.homedir(), '.dominevo', `${hubKey}.${suffix}`)
-}
-
-/** SHA-256 of a certificate's public key, base64: Chromium's `spki-list` format. */
-export function spkiHash(cert: crypto.X509Certificate): string {
-  const der = cert.publicKey.export({ type: 'spki', format: 'der' })
-  return crypto.createHash('sha256').update(der).digest('base64')
-}
-
-/**
- * Trust the hub's CA without turning verification off: Node verifies the hub's
- * leaf against the CA file first, then Chromium is told to accept exactly the
- * keys of that verified chain (`--ignore-certificate-errors-spki-list`).
- */
-async function trustedSpkiList(args: HubShotsArgs): Promise<string[]> {
-  const caFile = dominevoFile(args.hubKey, 'ca.pem')
-  if (!fs.existsSync(caFile)) {
-    throw new Error(`no CA for this hub: ${caFile} is missing (https hubs need it)`)
-  }
-  const caPem = fs.readFileSync(caFile)
-  const hashes = [spkiHash(new crypto.X509Certificate(caPem))]
-  const port = Number(args.hub.port !== '' ? args.hub.port : 443)
-  await new Promise<void>((resolve, reject) => {
-    const socket = tls.connect(
-      {
-        host: args.hub.hostname,
-        port,
-        ca: caPem,
-        ...(net.isIP(args.hub.hostname) === 0 ? { servername: args.hub.hostname } : {}),
-        checkServerIdentity: () => undefined,
-      },
-      () => {
-        if (!socket.authorized) {
-          reject(
-            new Error(
-              `the hub certificate does not chain to ${caFile}: ${String(socket.authorizationError)}`,
-            ),
-          )
-        } else {
-          const leaf = socket.getPeerX509Certificate()
-          if (leaf !== undefined) hashes.push(spkiHash(leaf))
-          resolve()
-        }
-        socket.end()
-      },
-    )
-    socket.setTimeout(TLS_PROBE_TIMEOUT_MS, () => {
-      socket.destroy()
-      reject(new Error('timed out reaching the hub for the certificate check'))
-    })
-    socket.on('error', reject)
-  })
-  return hashes
-}
-
-function readPassword(hubKey: string): string {
-  const file = dominevoFile(hubKey, `${TEST_USER}.pw`)
-  if (!fs.existsSync(file)) {
-    throw new Error(
-      `no ${TEST_USER} password file for this hub: create ${file} (a dev hub test user only)`,
-    )
-  }
-  return fs.readFileSync(file, 'utf8').trim()
-}
 
 async function shoot(
   browser: Browser,
@@ -122,18 +57,22 @@ async function shoot(
     )
     const page = await ctx.newPage()
     const pageErrors: string[] = []
-    page.on('pageerror', (e) => pageErrors.push(e.message.split('\n')[0] ?? e.message))
+    page.on('pageerror', (e) =>
+      pageErrors.push(redact(e.message.split('\n')[0] ?? e.message, password)),
+    )
     const origin = args.hub.origin
     await page.goto(`${origin}/`)
-    await page.getByPlaceholder('Username').fill(TEST_USER)
-    await page.getByPlaceholder('Password').fill(password)
-    await page.getByRole('button', { name: 'Log in' }).click()
-    await page
-      .getByPlaceholder('Username')
-      .waitFor({ state: 'detached', timeout: LOGIN_TIMEOUT_MS })
-      .catch(() => {
-        throw new Error(`login as ${TEST_USER} failed on ${origin} (the form is still showing)`)
-      })
+    const username = page.getByPlaceholder('Username')
+    await loginAs(
+      {
+        fillUsername: (v) => username.fill(v),
+        fillPassword: (v) => page.getByPlaceholder('Password').fill(v),
+        submit: () => page.getByRole('button', { name: 'Log in' }).click(),
+        formGone: () => username.waitFor({ state: 'detached', timeout: LOGIN_TIMEOUT_MS }),
+      },
+      TEST_USER,
+      password,
+    )
     await page.goto(`${origin}${route}`)
     await page
       .waitForSelector('main', { timeout: LOGIN_TIMEOUT_MS })
@@ -166,7 +105,7 @@ async function shoot(
 function readBefore(dir: string): ShotsReport {
   const file = path.join(dir, 'report.json')
   if (!fs.existsSync(file)) throw new Error(`--compare: no report.json in ${dir}`)
-  return JSON.parse(fs.readFileSync(file, 'utf8')) as ShotsReport
+  return parseShotsReport(fs.readFileSync(file, 'utf8'))
 }
 
 export async function runHubShots(
@@ -179,10 +118,12 @@ export async function runHubShots(
   const { chromium } = await import('playwright')
   if (!fs.existsSync(chromium.executablePath())) throw new Error(INSTALL_HINT)
   log(`hub: ${args.hub.origin} (user ${TEST_USER}; read-only: navigate and screenshot only)`)
-  const password = readPassword(args.hubKey)
+  const password = readPassword(args.hubKey, log)
   const launchArgs =
     args.hub.protocol === 'https:'
-      ? [`--ignore-certificate-errors-spki-list=${(await trustedSpkiList(args)).join(',')}`]
+      ? [
+          `--ignore-certificate-errors-spki-list=${(await trustedSpkiList(args.hub, args.hubKey)).join(',')}`,
+        ]
       : []
   const browser = await chromium.launch({ args: launchArgs })
   fs.mkdirSync(args.out, { recursive: true })
@@ -196,7 +137,12 @@ export async function runHubShots(
     for (const route of args.routes) {
       for (const viewport of args.viewports) {
         for (const theme of args.themes) {
-          const s = await shoot(browser, args, password, route, viewport, theme)
+          const s = await shoot(browser, args, password, route, viewport, theme).catch(
+            (err: unknown) => {
+              // Whatever a failed step says, the password never leaves this function.
+              throw new Error(redact(err instanceof Error ? err.message : String(err), password))
+            },
+          )
           const m = s.measurement
           log(
             `  ${route} ${viewport.name} ${theme}: overflow doc=${m.overflowDoc} main=${m.overflowMain ?? '—'} wide=${m.wide.length} sticky=${m.sticky.measured ? `${m.sticky.pinned}/${m.sticky.total}` : 'n/a'}${s.pageErrors.length > 0 ? ` errors=${s.pageErrors.length}` : ''}`,

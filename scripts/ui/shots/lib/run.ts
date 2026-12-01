@@ -8,7 +8,13 @@ import * as path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import type { ShotsArgs, Theme, Viewport } from './args.js'
 import { measureInPage, scrollForSticky, stickyProbe, summarizeMeasure } from './measure.js'
-import { imageName, renderReport, type ShotRecord, type ShotsReport } from './report.js'
+import {
+  imageName,
+  parseShotsReport,
+  renderReport,
+  type ShotRecord,
+  type ShotsReport,
+} from './report.js'
 
 const HARNESS = path.resolve(import.meta.dirname, '..', 'harness')
 /** One minute after the fixtures' NOW (`fixtures/_time.ts`). */
@@ -193,7 +199,7 @@ function clearRun(dir: string): void {
 function readBefore(dir: string): ShotsReport {
   const file = path.join(dir, 'report.json')
   if (!fs.existsSync(file)) throw new Error(`--compare: no report.json in ${dir}`)
-  return JSON.parse(fs.readFileSync(file, 'utf8')) as ShotsReport
+  return parseShotsReport(fs.readFileSync(file, 'utf8'))
 }
 
 export async function runShots(

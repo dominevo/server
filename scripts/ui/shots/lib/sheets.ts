@@ -94,8 +94,14 @@ export function buildSheets(
   }
   const written: string[] = []
   for (const plan of planSheets(shots, outDir)) {
-    execFileSync('ffmpeg', sheetArgs(plan), { stdio: 'ignore' })
-    written.push(plan.output)
+    try {
+      execFileSync('ffmpeg', sheetArgs(plan), { stdio: 'ignore' })
+      written.push(plan.output)
+    } catch (err: unknown) {
+      log(
+        `  note: ffmpeg failed for ${path.basename(plan.output)}: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    }
   }
   return written
 }

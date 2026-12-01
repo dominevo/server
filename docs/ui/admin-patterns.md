@@ -1093,9 +1093,18 @@ npm run ui:shots -- --hub https://192.168.1.50:4443 --route /addon/<id>/<page> [
   password is read inside the script from `~/.dominevo/<host>_<port>.agent-admin.pw`
   and never printed, put in argv, env, a file, a report or a shot; a missing file
   stops the run. Session files are not read.
-- TLS: the hub's CA at `~/.dominevo/<host>_<port>.ca.pem` is checked by Node, and
-  Chromium accepts only the keys of that verified chain. Verification is never
-  switched off.
+- TLS: an `http:` hub is refused (the login would travel in clear text), with no
+  override. For `https:`, Node connects with `~/.dominevo/<host>_<port>.ca.pem` as
+  the only trust anchor and the normal host-name check, so the hub certificate must
+  chain to that CA and list the address you passed in its SAN; otherwise the run
+  stops and names the SAN it found. Chromium is then told to accept that ONE leaf
+  certificate (its key hash, never the CA's), so nothing else the CA signed is
+  trusted. Verification is never switched off.
+- Failures never echo the password: a login failure is a fixed message
+  (`login failed at the password field`), the Playwright call log is dropped, and
+  page errors are scrubbed. The password file must be non-empty; a mode wider than
+  0600 is warned about. A contact-sheet (ffmpeg) failure is logged and the report is
+  still written.
 - **Read-only habit:** the backend is real. The tool only navigates and
   screenshots and has no click steps; do not script writes against a live hub.
 - Contact sheets (ffmpeg, skipped with a note when it is missing), one per state:

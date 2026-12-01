@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { isHubMode, parseHubArgs } from '../ui/shots/lib/hub-args.js'
+import type { Measurement } from '../ui/shots/lib/measure.js'
 import type { ShotRecord } from '../ui/shots/lib/report.js'
 import { planSheets, sheetArgs } from '../ui/shots/lib/sheets.js'
 
@@ -43,11 +44,23 @@ describe('hub mode arguments', () => {
     expect(r.themes).toEqual(['light', 'dark'])
   })
 
+  it('refuses an http hub: the login would cross the network in clear text', () => {
+    const r = parseHubArgs(['--hub', 'http://192.168.1.50:4443', '--route', '/addon/a'], ROOT)
+    expect('error' in r && r.error).toContain('https')
+  })
+
   it('refuses a flag fixture mode owns', () => {
     const r = parseHubArgs(['--hub', HUB, '--route', '/addon/a', '--fixtures', 'x'], ROOT)
     expect('error' in r).toBe(true)
   })
 })
+
+const MEASUREMENT: Measurement = {
+  overflowDoc: 0,
+  overflowMain: 0,
+  wide: [],
+  sticky: { measured: false, total: 0, pinned: 0, unpinned: [], checked: [] },
+}
 
 describe('contact sheets', () => {
   const vp = (name: string, width: number) => ({ name, width, height: 800 })
@@ -56,7 +69,7 @@ describe('contact sheets', () => {
     theme,
     viewport: vp(name, width),
     image: `${name}-${theme}.png`,
-    measurement: {} as ShotRecord['measurement'],
+    measurement: MEASUREMENT,
     missingFixtures: [],
     pageErrors: [],
   })

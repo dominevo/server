@@ -86,9 +86,12 @@ export function parseHubArgs(
       error: `--hub must be a URL like https://192.168.1.50:4443: ${hubArg}`,
     }
   }
-  if (hub.protocol !== 'https:' && hub.protocol !== 'http:') {
-    return { error: `--hub must be http(s): ${hubArg}` }
+  if (hub.protocol === 'http:') {
+    return {
+      error: `--hub must be https: the login would cross the network in clear text over ${hubArg}`,
+    }
   }
+  if (hub.protocol !== 'https:') return { error: `--hub must be an https URL: ${hubArg}` }
 
   const routes = all('route')
   if (routes.length === 0) return { error: '--hub needs at least one --route' }

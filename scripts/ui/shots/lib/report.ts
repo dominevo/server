@@ -219,3 +219,26 @@ export function renderReport(report: ShotsReport, compare?: CompareInput): strin
   }
   return `${lines.join('\n')}\n`
 }
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null
+}
+
+/** The fields `--compare` and the renderer read; a report written by this tool has them all. */
+function isShotsReport(v: unknown): v is ShotsReport {
+  if (!isRecord(v) || typeof v['label'] !== 'string' || !Array.isArray(v['shots'])) return false
+  return v['shots'].every(
+    (s: unknown) =>
+      isRecord(s) &&
+      typeof s['route'] === 'string' &&
+      isRecord(s['measurement']) &&
+      isRecord(s['viewport']),
+  )
+}
+
+/** A `report.json` read back by `--compare`. */
+export function parseShotsReport(text: string): ShotsReport {
+  const v: unknown = JSON.parse(text)
+  if (!isShotsReport(v)) throw new Error('--compare: report.json is not a ui:shots report')
+  return v
+}
