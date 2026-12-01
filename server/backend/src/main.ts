@@ -55,6 +55,7 @@ import { WebSocketServer } from 'ws'
 import { registerAddonUploadRoute } from './api/addon-upload'
 import { registerMeshMembershipRoutes } from './api/mesh-membership-routes'
 import { registerAuthWhoamiRoute } from './api/auth-whoami'
+import { remainingSeconds, verifyPersonSession } from './auth/person-session.js'
 import { registerBackupDownloadRoute } from './api/backup-download.js'
 import { registerLogsExportRoute } from './api/logs-export-route.js'
 import { buildSettingsStoreGateway } from './api/core/cap-providers'
@@ -138,7 +139,6 @@ import { ExternalLinkIntents } from './auth/external-link-intents.js'
 import {
   buildSessionCookie,
   clearSessionCookie,
-  isSessionGradeJwtPayload,
   loginRedirectUrl,
   SESSION_COOKIE,
   sessionCookieIsSecure,
@@ -923,12 +923,18 @@ async function bootstrap() {
       // Read the live flag at request time — flips to true once the tRPC
       // router finishes registering (see `trpcRegistered = true` below).
       isReady: () => trpcRegistered,
-      verifyToken: (token) => app.get(AuthService).verifyToken(token),
+      verifier: hubCredentialVerifier({
+        authService: app.get(AuthService),
+        addonRegistry: app.get(AddonRegistryService),
+      }),
       runnerBootCheck: () => app.get(RunnerBootCheckService).current(),
     })
     console.log(`[bootstrap] Health routes registered (hub v${hubVersion})`)
     registerAdaptiveProbeRoute(fastify, {
-      verifyToken: (token) => app.get(AuthService).verifyToken(token),
+      verifier: hubCredentialVerifier({
+        authService: app.get(AuthService),
+        addonRegistry: app.get(AddonRegistryService),
+      }),
       limiter: createRateLimiter({
         windowMs: 60_000,
         max: ADAPTIVE_PROBE_PER_IP_PER_MINUTE,
@@ -1270,8 +1276,9 @@ async function bootstrap() {
     // Streams an archive through the storage cap's chunked-download
     // protocol at the pace the client reads it (D447). The route, its
     // auth chain and the drain-respecting pump live in `api/backup-download*`.
+    const hubVerifier = hubCredentialVerifier({ authService, addonRegistry })
     registerBackupDownloadRoute(fastify, {
-      verifier: app.get(AuthService),
+      verifier: hubVerifier,
       capabilities: capabilityRegistry,
       logger: app.get(LoggingService).createLogger('backup-download'),
     })
@@ -1280,7 +1287,7 @@ async function bootstrap() {
     // (#570): components and/or devices over a time range, streamed at the
     // pace the client reads (D447). Selection lives in core/logging/log-export.
     registerLogsExportRoute(fastify, {
-      verifier: app.get(AuthService),
+      verifier: hubVerifier,
       registry: capabilityRegistry,
       tail: app.get(LoggingService),
       logger: app.get(LoggingService).createLogger('logs-export'),
@@ -1290,21 +1297,13 @@ async function bootstrap() {
     fastify.post<{ Body: { token?: string } }>('/api/auth/session', async (request, reply) => {
       const token = request.body?.token
       if (!token) return reply.status(400).send({ error: 'token required' })
-      let ttlSec: number
-      try {
-        const payload = authService.verifyToken(token) // throws on invalid/expired
-        // SESSION-grade JWTs only: challenge/bridge tokens (`kind`-tagged,
-        // e.g. the totp-challenge from login leg 1) verify under the same
-        // secret — accepting one here handed out a cookie that bypassed
-        // the second factor on every cookie-gated surface.
-        if (!isSessionGradeJwtPayload(payload)) {
-          return reply.status(401).send({ error: 'invalid token' })
-        }
-        const expSec = typeof payload.exp === 'number' ? payload.exp : 0
-        ttlSec = Math.max(0, expSec - Math.floor(Date.now() / 1000))
-      } catch {
-        return reply.status(401).send({ error: 'invalid token' })
-      }
+      // A person's LOGIN session only (challenge / bridge tokens, minted tokens
+      // and account links are refused by the verifier or by `interactive`):
+      // accepting one here handed out a cookie that bypassed the second factor
+      // on every cookie-gated surface.
+      const session = await verifyPersonSession(hubVerifier, token)
+      if (session === null) return reply.status(401).send({ error: 'invalid token' })
+      const ttlSec = remainingSeconds(session)
       const c = buildSessionCookie(token, ttlSec, {
         secure: sessionCookieIsSecure(request.protocol, request.headers, FORWARDED_PREFIX_HEADER),
       })
@@ -1324,7 +1323,7 @@ async function bootstrap() {
     // GET /api/embed-auth — a person's login session becomes the embed's
     // cookie (`auth/embed-auth-route.ts`); nothing else this hub signed does.
     registerEmbedAuthRoute(fastify, {
-      verifyToken: (token) => authService.verifyToken(token),
+      verifier: hubVerifier,
       isLiveUser: liveUserCheck(capabilityRegistry),
     })
 
@@ -1542,7 +1541,7 @@ async function bootstrap() {
     // request time (safe even if called before ready()).
     registerOauth2Routes(fastify, {
       getRegistry: () => capabilityRegistry,
-      verifyToken: (t) => authService.verifyToken(t),
+      verifier: hubVerifier,
       isLiveUser: liveUserCheck(capabilityRegistry),
       // The hub's public endpoint from the `local-network` cap (the flagged
       // address, else tunnel, then mesh, then LAN). `localhost` only when the

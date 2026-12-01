@@ -6,6 +6,12 @@
  * route wires the pump to the storage cap, closes the download handle on
  * every exit, and SAYS what happened.
  */
+import {
+  adminSession,
+  fakeVerifier,
+  mintedToken,
+  personSession,
+} from '../../auth/__tests__/fake-credential-verifier.js'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -16,6 +22,7 @@ import {
 
 const ADMIN = 'admin-jwt'
 const VIEWER = 'viewer-jwt'
+const MINTED_ADMIN = 'minted-admin-token'
 
 interface LoggedLine {
   readonly level: 'info' | 'warn'
@@ -84,13 +91,11 @@ describe('GET /api/backup/download', () => {
     storage = storageOf(payload, calls)
     backup = { listArchives: async () => [ARCHIVE] }
     registerBackupDownloadRoute(app, {
-      verifier: {
-        verifyToken: (token) => {
-          if (token === ADMIN) return { isAdmin: true }
-          if (token === VIEWER) return { isAdmin: false }
-          throw new Error('bad token')
-        },
-      },
+      verifier: fakeVerifier({
+        [ADMIN]: adminSession(),
+        [MINTED_ADMIN]: mintedToken(['*']),
+        [VIEWER]: personSession([{ type: 'viewer', allow: '*', block: [], features: [] }]),
+      }),
       capabilities: {
         getSingleton: <T>(name: string): T | null =>
           (name === 'backup' ? backup : name === 'storage' ? storage : null) as T | null,
@@ -118,6 +123,15 @@ describe('GET /api/backup/download', () => {
         .statusCode,
     ).toBe(403)
     expect(calls.begun).toBe(0)
+  })
+
+  it('accepts a minted admin credential — the same verifier as every other route', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url,
+      headers: { authorization: `Bearer ${MINTED_ADMIN}` },
+    })
+    expect(res.statusCode).toBe(200)
   })
 
   it('404s an archive the orchestrator does not list, 503s a missing cap', async () => {

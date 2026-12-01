@@ -13,6 +13,7 @@
  *     still fails the session grade (it has a `kind`), so remove both to see
  *     the original attack succeed.
  */
+import { hubCredentialVerifier } from '../../api/trpc/trpc.context.js'
 import cookie from '@fastify/cookie'
 import { staticJwtSigningKey } from '@dominevo/server/system'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -46,7 +47,10 @@ async function embedAuth(bearer: string) {
   const fastify = Fastify()
   await fastify.register(cookie)
   registerEmbedAuthRoute(fastify, {
-    verifyToken: (token) => auth.verifyToken(token),
+    verifier: hubCredentialVerifier({
+      authService: auth,
+      addonRegistry: { getCapabilityRegistry: () => ({ getSingleton: () => undefined }) },
+    }),
     isLiveUser: async (userId) => userId === 'u-root',
   })
   app = fastify

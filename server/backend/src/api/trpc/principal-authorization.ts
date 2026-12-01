@@ -29,6 +29,7 @@ import {
   viewerScopeOf,
 } from '@dominevo/types'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from '../../auth/addon-route-share-gate.js'
+import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
 import { checkScopeAccess, type DeviceScopeLookup } from './scope-access.js'
 import { checkShareViewAccess } from './share-view-access.js'
 
@@ -44,10 +45,11 @@ export type ProcedureVerdict =
 /**
  * May a principal holding `scopes` call the tRPC procedure at `path`?
  *
- * A hand-written core route (`auth.me`, `system.info`) has no cap entry: the
- * authentication already passed, and an explicit `adminProcedure` on top of it
- * gates what is destructive. A share-view principal never reaches that
- * pass-through — its allowlist is enumerated.
+ * A hand-written core route (`auth.me`, `live.onEvent`) has no cap entry, so
+ * its tier is pinned in `CORE_ROUTE_TIERS` by path. A route in neither table
+ * is refused: authentication alone is never a tier (planning#857). A
+ * share-view principal never reaches the core table — its allowlist is
+ * enumerated.
  */
 export function authorizeProcedure(
   scopes: readonly CredentialScope[],
@@ -65,8 +67,50 @@ export function authorizeProcedure(
   if (path in METHOD_ACCESS_MAP) {
     const result = checkScopeAccess(capability, path, rawInput, lookup)
     if (!result.ok) return { ok: false, reason: result.reason }
+  } else {
+    // The hub mounts every procedure under a namespace (`auth.me`); a path with
+    // no dot is a router exercised on its own (a spec), never a hub route —
+    // `core-route-tiers.spec.ts` proves the real router has none.
+    if (path.includes('.')) {
+      const tier = CORE_ROUTE_TIERS.get(path)
+      if (tier === undefined) return { ok: false, reason: `no tier is pinned for ${path}` }
+      if (tier === 'admin') return { ok: false, reason: 'Admin required' }
+    }
   }
   return { ok: true, mode: 'scoped', scopes: capability }
+}
+
+/**
+ * Does a principal holding `scopes` pass the ADMIN tier of the method at
+ * `path`? The admin scope does; a viewer does only on a cap method whose role
+ * is a feature it was granted ({@link viewerPassesAdminTier}). The one answer
+ * `adminProcedure` and the API catalog share.
+ */
+export function passesAdminTier(scopes: readonly CredentialScope[], path: string): boolean {
+  return scopesGrantAdmin(scopes) || viewerPassesAdminTier(scopes, path)
+}
+
+/**
+ * May a principal holding `scopes` call a hub-served HTTP route that is
+ * admin-only (a backup download, a log export)? A share-view grant is
+ * restricted to its perimeter and never reaches one; otherwise the admin
+ * scope decides.
+ */
+export function authorizeHubAdminRoute(scopes: readonly CredentialScope[]): boolean {
+  if (shareViewGrantOf(scopes) !== null) return false
+  return scopesGrantAdmin(scopes)
+}
+
+/** The tier a custom action declares (`addons.custom`). */
+export type CustomActionLevel = 'public' | 'protected' | 'admin'
+
+/** May a principal holding `scopes` run a custom action declared at `level`? */
+export function authorizeCustomAction(
+  scopes: readonly CredentialScope[],
+  level: CustomActionLevel,
+): boolean {
+  if (level === 'public' || level === 'protected') return true
+  return scopesGrantAdmin(scopes)
 }
 
 /**

@@ -198,4 +198,34 @@ describe('owner-only categories never leave the hub (D224)', () => {
     const first = (await firstAfterBoth(iter, handlers)) as SystemEvent
     expect(first.category).toBe(EventCategory.DeviceStateChanged)
   })
+
+  // planning#857: the per-device stream is decided by the viewer row, through
+  // the one matcher — not by the legacy `permissions.allowedDevices`.
+  it('live.onDeviceEvent — a viewer row that does not hold the device is refused', async () => {
+    const { eb } = fakeBus()
+    const caller = createLiveEventsRouter(asService(eb), fakeRegistry()).createCaller(
+      makeCtx('user', {
+        interactive: true,
+        scopes: [{ type: 'viewer', allow: [5], block: [], features: [] }],
+        // The legacy grant would have admitted it; the viewer row decides now.
+        permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: { '*': ['*'] } },
+      }),
+    )
+    const iter = await caller.onDeviceEvent({ deviceId: 7 })
+    await expect(iter[Symbol.asyncIterator]().next()).rejects.toThrow('Access denied')
+  })
+
+  it('live.onDeviceEvent — a viewer row that holds the device is served', async () => {
+    const { eb, handlers } = fakeBus()
+    const iter = await createLiveEventsRouter(asService(eb), fakeRegistry())
+      .createCaller(
+        makeCtx('user', {
+          interactive: true,
+          scopes: [{ type: 'viewer', allow: [7], block: [], features: [] }],
+        }),
+      )
+      .onDeviceEvent({ deviceId: 7 })
+    const first = (await firstAfterBoth(iter, handlers)) as SystemEvent
+    expect(first.category).toBe(EventCategory.DeviceStateChanged)
+  })
 })

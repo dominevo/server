@@ -4,6 +4,7 @@
  * admit) is sent to the Dominevo completion page with a reason CODE, not left
  * on a bare JSON body. A machine caller keeps the JSON it always got.
  */
+import { adminSession } from '../../../auth/__tests__/fake-credential-verifier.js'
 import cookie from '@fastify/cookie'
 import type { IScopedLogger } from '@dominevo/types'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -55,7 +56,10 @@ async function build(registry: unknown): Promise<FastifyInstance> {
   registerOauth2Routes(fastify, {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test double for the registry surface the route reads
     getRegistry: () => registry as never,
-    verifyToken: () => ({ userId: 'u1', username: 'admin', isAdmin: true }),
+    verifier: {
+      verify: async (bearer) =>
+        bearer ? adminSession({ subjectId: 'u1', username: 'admin' }) : null,
+    },
     isLiveUser: async () => true,
     publicHubUrl: async () => 'https://hub.example',
     logger: logger(),

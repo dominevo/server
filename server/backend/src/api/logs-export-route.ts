@@ -33,6 +33,8 @@ import {
   waitForDrain,
 } from './backup-download-pump.js'
 import { hubLocalDestinations, type LogDestinationRegistry } from './core/logs.router.js'
+import type { CredentialVerifier } from '../auth/credential-verifier.js'
+import { authorizeHubAdminBearer } from './hub-admin-route-auth.js'
 import { extractClientIp } from './trpc/client-ip.js'
 
 export const LOGS_EXPORT_PATH = '/api/logs/export'
@@ -42,17 +44,13 @@ export interface LogsExportLogger {
   warn(message: string, context?: { readonly meta?: Record<string, unknown> }): void
 }
 
-export interface LogsExportTokenVerifier {
-  verifyToken(token: string): { readonly isAdmin: boolean }
-}
-
 /** `LoggingService.query` — the hub's in-memory tail, newest first. */
 export interface LogsExportTail {
   query(filter: Record<string, never>): LogEntry[]
 }
 
 export interface LogsExportRouteOptions {
-  readonly verifier: LogsExportTokenVerifier
+  readonly verifier: CredentialVerifier
   readonly registry: LogDestinationRegistry | null
   readonly tail: LogsExportTail
   readonly logger: LogsExportLogger
@@ -154,14 +152,8 @@ export function registerLogsExportRoute(
   const now = options.now ?? ((): number => Date.now())
 
   fastify.get(LOGS_EXPORT_PATH, async (request, reply) => {
-    const authHeader = request.headers.authorization
-    if (!authHeader) return reply.status(401).send({ error: 'Unauthorized' })
-    try {
-      const payload = verifier.verifyToken(authHeader.replace('Bearer ', ''))
-      if (!payload.isAdmin) return reply.status(403).send({ error: 'Admin required' })
-    } catch {
-      return reply.status(401).send({ error: 'Invalid token' })
-    }
+    const gate = await authorizeHubAdminBearer(verifier, request.headers.authorization)
+    if (!gate.ok) return reply.status(gate.status).send({ error: gate.error })
 
     const parsed = parseLogExportRequest(request.query, now())
     if (!parsed.ok) return reply.status(400).send({ error: parsed.error })

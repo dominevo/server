@@ -22,7 +22,7 @@ import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { z } from 'zod'
 import type { AuthenticatedAgent } from '../trpc/trpc.context.js'
 import { enforcedScopesOf } from '../trpc/device-access.js'
-import { authorizeProcedure, viewerPassesAdminTier } from '../trpc/principal-authorization.js'
+import { authorizeProcedure, passesAdminTier } from '../trpc/principal-authorization.js'
 import { adminProcedure, procedureTierOf, trpcRouter } from '../trpc/trpc.middleware.js'
 import { trpcUserError } from '../trpc/user-error.js'
 import { buildApiCatalog, inputSchemaOf, procedureShapeOf } from './api-catalog.js'
@@ -57,13 +57,7 @@ export function callableBy(user: AuthenticatedAgent, entry: ApiCatalogEntry): Ap
       ? 'per-device'
       : 'no'
   if (pathLevel === 'no') return 'no'
-  if (
-    entry.tier === 'admin' &&
-    !user.isAdmin &&
-    !viewerPassesAdminTier(user.scopes ?? [], entry.path)
-  ) {
-    return 'no'
-  }
+  if (entry.tier === 'admin' && !passesAdminTier(user.scopes ?? [], entry.path)) return 'no'
   return pathLevel
 }
 

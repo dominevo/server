@@ -23,6 +23,7 @@
 import { randomBytes } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { isAuthorizedHealthRequest } from './health.routes.js'
+import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
 import { clientKeyFromRequest, type RateLimiter } from '../../auth/auth-rate-limit.js'
 
@@ -45,8 +46,8 @@ export const ADAPTIVE_PROBE_PER_IP_PER_MINUTE = 12
 const BODY = randomBytes(ADAPTIVE_PROBE_BYTES)
 
 export interface AdaptiveProbeRouteDeps {
-  /** `AuthService.verifyToken` — throws on an invalid/expired token. */
-  readonly verifyToken: (token: string) => unknown
+  /** The hub's one credential verifier. */
+  readonly verifier: CredentialVerifier
   readonly limiter: RateLimiter
   /** Real client address behind a trusted proxy; default trusts loopback only. */
   readonly network?: AuthNetworkPolicy
@@ -58,14 +59,14 @@ export function registerAdaptiveProbeRoute(
 ): void {
   fastify.get('/adaptive-probe', { compress: false }, async (req, reply) => {
     reply.header('cache-control', 'no-store')
-    const authorized = isAuthorizedHealthRequest(
+    const authorized = await isAuthorizedHealthRequest(
       {
         ...(typeof req.headers.authorization === 'string'
           ? { authorization: req.headers.authorization }
           : {}),
         ...(typeof req.headers.cookie === 'string' ? { cookie: req.headers.cookie } : {}),
       },
-      deps.verifyToken,
+      deps.verifier,
     )
     if (!authorized) return reply.status(401).send({ ok: false, error: 'unauthorized' })
     const key = clientKeyFromRequest(req, deps.network)

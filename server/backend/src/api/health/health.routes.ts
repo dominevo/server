@@ -31,7 +31,9 @@ import type {
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { releaseIdentityFrom } from '../../core/release-identity.js'
 import { isRunnerBootCheckDegraded } from '../../core/runner-health/runner-boot-check.js'
-import { isSessionGradeJwtPayload, readSessionCookieFromHeader } from '../../auth/session-cookie.js'
+import type { CredentialVerifier } from '../../auth/credential-verifier.js'
+import { verifyPersonSession } from '../../auth/person-session.js'
+import { readSessionCookieFromHeader } from '../../auth/session-cookie.js'
 
 /**
  * Narrow structural view of `AgentRegistryService` — only what the health
@@ -77,9 +79,8 @@ interface HealthRoutesDeps {
    * crash that left tRPC unregistered).
    */
   readonly isReady: () => boolean
-  /** Bearer/cookie JWT verifier (AuthService.verifyToken) — gates the
-   *  detailed health surfaces; throws on invalid/expired. */
-  readonly verifyToken: (token: string) => unknown
+  /** The hub's one credential verifier — gates the detailed health surfaces. */
+  readonly verifier: CredentialVerifier
   /** The runner boot check (D877) - surfaced as `runners` on `/health`; `ok` is not touched. */
   readonly runnerBootCheck?: () => RunnerBootCheck | undefined
 }
@@ -176,27 +177,24 @@ async function fetchAgentHealth(
  * (agent ids, versions, pids) — public probes get only `{ok}`.
  * Pure over (headers, verifier) so the spec exercises it directly.
  */
-export function isAuthorizedHealthRequest(
+export async function isAuthorizedHealthRequest(
   headers: { readonly authorization?: string; readonly cookie?: string },
-  verifyToken: (token: string) => unknown,
-): boolean {
+  verifier: CredentialVerifier,
+): Promise<boolean> {
   const bearer = headers.authorization?.startsWith('Bearer ')
     ? headers.authorization.slice('Bearer '.length)
     : null
   const cookieToken = readSessionCookieFromHeader(headers.cookie)
   for (const token of [bearer, cookieToken]) {
     if (!token) continue
-    try {
-      if (isSessionGradeJwtPayload(verifyToken(token))) return true
-    } catch {
-      /* invalid/expired — try the next credential */
-    }
+    // A person's login session only: a minted token or a link never reads topology.
+    if ((await verifyPersonSession(verifier, token)) !== null) return true
   }
   return false
 }
 
 export function registerHealthRoutes(fastify: FastifyInstance, deps: HealthRoutesDeps): void {
-  const authorized = (req: { headers: Record<string, unknown> }): boolean =>
+  const authorized = (req: { headers: Record<string, unknown> }): Promise<boolean> =>
     isAuthorizedHealthRequest(
       {
         ...(typeof req.headers.authorization === 'string'
@@ -204,7 +202,7 @@ export function registerHealthRoutes(fastify: FastifyInstance, deps: HealthRoute
           : {}),
         ...(typeof req.headers.cookie === 'string' ? { cookie: req.headers.cookie } : {}),
       },
-      deps.verifyToken,
+      deps.verifier,
     )
 
   // PUBLIC versions only — the login footer and the sidebar. Not topology:
@@ -227,14 +225,16 @@ export function registerHealthRoutes(fastify: FastifyInstance, deps: HealthRoute
 
   // AUTHENTICATED detailed health — the payload /health used to return.
   fastify.get('/health/details', async (req, reply: FastifyReply): Promise<HubHealth | void> => {
-    if (!authorized(req)) return reply.status(401).send({ ok: false, error: 'unauthorized' })
+    if (!(await authorized(req)))
+      return reply.status(401).send({ ok: false, error: 'unauthorized' })
     const health = await buildHubHealth(deps)
     if (!health.ok) reply.status(503)
     return health
   })
 
   fastify.get('/health/agents', async (req, reply: FastifyReply) => {
-    if (!authorized(req)) return reply.status(401).send({ ok: false, error: 'unauthorized' })
+    if (!(await authorized(req)))
+      return reply.status(401).send({ ok: false, error: 'unauthorized' })
     const nodes = deps.agentRegistry.listNodeLiveness()
     return { agents: nodes.filter((n) => !n.isHub && n.isOnline).map((n) => n.id) }
   })
@@ -242,7 +242,8 @@ export function registerHealthRoutes(fastify: FastifyInstance, deps: HealthRoute
   fastify.get<{ Params: { nodeId: string } }>(
     '/health/agents/:nodeId',
     async (req, reply: FastifyReply) => {
-      if (!authorized(req)) return reply.status(401).send({ ok: false, error: 'unauthorized' })
+      if (!(await authorized(req)))
+        return reply.status(401).send({ ok: false, error: 'unauthorized' })
       const { nodeId } = req.params
       if (!nodeId) {
         return reply.status(400).send({ ok: false, error: 'nodeId required' })
@@ -258,7 +259,8 @@ export function registerHealthRoutes(fastify: FastifyInstance, deps: HealthRoute
   fastify.get(
     '/health/cluster',
     async (req, reply: FastifyReply): Promise<ClusterHealth | void> => {
-      if (!authorized(req)) return reply.status(401).send({ ok: false, error: 'unauthorized' })
+      if (!(await authorized(req)))
+        return reply.status(401).send({ ok: false, error: 'unauthorized' })
       const hub = await buildHubHealth(deps)
       // Enumeration only (fan-out-free); the $agent.health fan-out below is intentional.
       const nodes = deps.agentRegistry.listNodeLiveness()

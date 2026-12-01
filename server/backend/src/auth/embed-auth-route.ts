@@ -16,35 +16,25 @@
  */
 import type { FastifyInstance } from 'fastify'
 import { FORWARDED_PREFIX_HEADER } from '../api/static/spa-mount.js'
+import type { CredentialVerifier } from './credential-verifier.js'
+import { remainingSeconds, verifyPersonSession } from './person-session.js'
 import {
   buildSessionCookie,
   isEmbedRedirectTarget,
-  isSessionGradeJwtPayload,
   sessionCookieIsSecure,
 } from './session-cookie.js'
 
 export interface EmbedAuthRouteDeps {
-  /** The hub's raw session-family verify (refuses a minted token, D895). Throws when invalid. */
-  readonly verifyToken: (token: string) => unknown
+  /** The hub's one credential verifier; only a person's login session passes. */
+  readonly verifier: CredentialVerifier
   readonly isLiveUser: (userId: string) => Promise<boolean>
 }
 
-/** Seconds the cookie may live for `payload`, or `null` when it is not a live person's session. */
+/** Seconds the cookie may live for `token`, or `null` when it is not a live person's session. */
 async function sessionCookieTtl(deps: EmbedAuthRouteDeps, token: string): Promise<number | null> {
-  let payload: unknown
-  try {
-    payload = deps.verifyToken(token)
-  } catch {
-    return null
-  }
-  if (typeof payload !== 'object' || payload === null || !isSessionGradeJwtPayload(payload)) {
-    return null
-  }
-  const userId: unknown = Reflect.get(payload, 'userId')
-  if (typeof userId !== 'string' || !(await deps.isLiveUser(userId))) return null
-  const exp: unknown = Reflect.get(payload, 'exp')
-  const expSec = typeof exp === 'number' ? exp : 0
-  return Math.max(0, expSec - Math.floor(Date.now() / 1000))
+  const session = await verifyPersonSession(deps.verifier, token)
+  if (session === null || !(await deps.isLiveUser(session.principal.subjectId))) return null
+  return remainingSeconds(session)
 }
 
 export function registerEmbedAuthRoute(fastify: FastifyInstance, deps: EmbedAuthRouteDeps): void {

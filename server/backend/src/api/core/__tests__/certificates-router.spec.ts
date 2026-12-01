@@ -474,6 +474,7 @@ describe('certificates router - mesh', () => {
       user: {
         ...admin,
         isAdmin: false,
+        scopes: [],
         permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
       },
     })

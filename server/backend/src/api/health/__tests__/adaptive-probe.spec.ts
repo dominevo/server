@@ -7,6 +7,7 @@
  * left the hub as a few hundred gzipped bytes: the client "measured" a round
  * trip, not a transfer.
  */
+import { fakeVerifier, personSession } from '../../../auth/__tests__/fake-credential-verifier.js'
 import { gzipSync } from 'node:zlib'
 import Fastify from 'fastify'
 import fastifyCompress from '@fastify/compress'
@@ -18,18 +19,15 @@ import {
   type AdaptiveProbeRouteDeps,
 } from '../adaptive-probe.routes.js'
 
-/** Session-grade for "Bearer good"; anything else is rejected, as `AuthService` would. */
-const verifyToken = (token: string): unknown => {
-  if (token === 'good') return { userId: 'u1', isAdmin: false }
-  throw new Error('invalid token')
-}
+/** A person's session for "Bearer good"; anything else authenticates nobody. */
+const verifier = fakeVerifier({ good: personSession() })
 
 async function app(deps: Partial<AdaptiveProbeRouteDeps> = {}) {
   const f = Fastify()
   // The production registration (main.ts).
   await f.register(fastifyCompress, { global: true, threshold: 1024 })
   registerAdaptiveProbeRoute(f, {
-    verifyToken,
+    verifier,
     limiter: createRateLimiter({ windowMs: 60_000, max: 1_000 }),
     ...deps,
   })

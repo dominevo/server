@@ -9,8 +9,8 @@ import type {
 } from '@dominevo/types'
 import { isAddonInstanceId, oauthLandingUrl } from '@dominevo/types'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import {
-  isSessionGradeJwtPayload,
   loginRedirectUrl,
   SESSION_COOKIE,
   shouldRedirectToLogin,
@@ -412,8 +412,8 @@ export function summariseScopes(scopes: readonly TokenScope[]): string {
 
 export interface Oauth2Deps {
   getRegistry: () => CapabilityRegistry | null
-  /** The hub's raw session-family verify (it refuses a minted token, D895). Throws when invalid. */
-  verifyToken: (token: string) => unknown
+  /** The hub's one credential verifier. Consent needs a person's login session: a minted token is refused. */
+  verifier: CredentialVerifier
   /** Is `userId` a user that exists right now? */
   isLiveUser: (userId: string) => Promise<boolean>
   publicHubUrl: () => Promise<string>
@@ -527,22 +527,17 @@ type SessionCookieVerdict =
  * fleet-wide device grant for `userId: ''`).
  */
 async function consentingUserOf(deps: Oauth2Deps, cookie: string): Promise<SessionCookieVerdict> {
-  let payload: unknown
-  try {
-    payload = deps.verifyToken(cookie)
-  } catch {
-    return { ok: false, reason: 'session-invalid' }
-  }
-  if (typeof payload !== 'object' || payload === null || !isSessionGradeJwtPayload(payload)) {
-    return { ok: false, reason: 'not-a-login-session' }
-  }
-  const userId: unknown = Reflect.get(payload, 'userId')
-  const username: unknown = Reflect.get(payload, 'username')
-  if (typeof userId !== 'string' || userId === '') {
+  const principal = await deps.verifier.verify(cookie)
+  if (principal === null) return { ok: false, reason: 'session-invalid' }
+  // Consent is a person's act: a minted token, an account link or a share link
+  // verifies as a principal too, and is not `interactive`.
+  const userId = principal.subjectId
+  const username = principal.username
+  if (!principal.interactive || userId === '' || userId === 'unknown') {
     return { ok: false, reason: 'not-a-login-session' }
   }
   if (!(await deps.isLiveUser(userId))) return { ok: false, reason: 'user-gone' }
-  return { ok: true, user: { userId, username: typeof username === 'string' ? username : '' } }
+  return { ok: true, user: { userId, username } }
 }
 
 /**

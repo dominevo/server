@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A backup download and a log export accept any admin credential (a minted admin token too), and an admin demoted since login loses admin at the next request instead of when the session expires; core routes with no pinned tier are refused.
+
 ## [0.1.36] - 2026-12-01
 
 ### Added

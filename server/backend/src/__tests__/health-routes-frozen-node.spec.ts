@@ -11,6 +11,7 @@
  * require a session-grade credential too.
  */
 
+import { adminSession, fakeVerifier } from '../auth/__tests__/fake-credential-verifier.js'
 import type { NodeLiveness } from '@dominevo/types'
 import Fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
@@ -40,10 +41,7 @@ function buildApp(brokerCall: HealthBrokerCaller['broker']['call']) {
     agentRegistry,
     hubVersion: '0.0.0-test',
     isReady: () => true,
-    verifyToken: (token: string) => {
-      if (token !== SESSION_TOKEN) throw new Error('invalid token')
-      return { userId: 'u-1', isAdmin: true }
-    },
+    verifier: fakeVerifier({ [SESSION_TOKEN]: adminSession() }),
   })
   return app
 }

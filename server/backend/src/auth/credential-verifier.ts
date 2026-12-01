@@ -78,6 +78,8 @@ export interface Principal {
   readonly userDelegated: boolean
   /** The login session (`sid`) behind a session JWT. */
   readonly sessionId?: string
+  /** When a session JWT expires, in epoch seconds (`exp`). A cookie minted from it must not outlive it. */
+  readonly expiresAt?: number
   /** The OAuth session behind an account-link token. Diagnostics only. */
   readonly oauthSessionId?: string
   /** The `provider` claim of an account-link token, e.g. `oauth-access`. Diagnostics only. */
@@ -149,6 +151,7 @@ export interface VerifierTokenRows {
 export interface VerifiedJwtClaims extends BearerPayloadShape {
   readonly username?: unknown
   readonly sid?: unknown
+  readonly exp?: unknown
 }
 
 function stringClaim(value: unknown): string | undefined {
@@ -442,6 +445,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       }
     }
     const sessionId = stringClaim(payload.sid)
+    const expiresAt = typeof payload.exp === 'number' ? payload.exp : undefined
     const base = {
       subjectId: userId,
       username,
@@ -450,11 +454,16 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       interactive: true,
       userDelegated: true,
       ...(sessionId !== undefined ? { sessionId } : {}),
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
     }
     if (sessionId !== undefined) noteUse('login-session', sessionId, userId, facts)
     // A person's session always reaches its OWN account preferences (D894);
     // `'*'` does not imply that grant, so the admin session names it too.
-    if (payload.isAdmin) {
+    // The `isAdmin` claim is a snapshot from login: an admin demoted since then
+    // is re-read from the user directory and carries the viewer scopes below.
+    // Unreadable or unknown subject keeps the claim (a hiccup locks nobody out).
+    const stillAdmin = payload.isAdmin ? (await subjectFacts(userId))?.isAdmin !== false : false
+    if (stillAdmin) {
       return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }
     }
     const fresh = await liveScopes(userId)

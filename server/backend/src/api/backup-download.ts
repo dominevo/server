@@ -20,17 +20,14 @@ import {
   pumpDownload,
   type PumpResult,
 } from './backup-download-pump.js'
+import type { CredentialVerifier } from '../auth/credential-verifier.js'
+import { authorizeHubAdminBearer } from './hub-admin-route-auth.js'
 import { extractClientIp } from './trpc/client-ip.js'
 
 /** The two methods this route needs off `IScopedLogger`. */
 export interface BackupDownloadLogger {
   info(message: string, context?: { readonly meta?: Record<string, unknown> }): void
   warn(message: string, context?: { readonly meta?: Record<string, unknown> }): void
-}
-
-/** `AuthService.verifyToken` — throws on an invalid token. */
-export interface BackupDownloadTokenVerifier {
-  verifyToken(token: string): { readonly isAdmin: boolean }
 }
 
 /** `CapabilityRegistry.getSingleton`, narrowed to what this route asks for. */
@@ -59,7 +56,7 @@ interface StorageDownloadCapability {
 }
 
 export interface BackupDownloadRouteOptions {
-  readonly verifier: BackupDownloadTokenVerifier
+  readonly verifier: CredentialVerifier
   readonly capabilities: BackupDownloadCapabilities
   readonly logger: BackupDownloadLogger
   /** Spec overrides; production takes the pump's defaults. */
@@ -88,18 +85,8 @@ export function registerBackupDownloadRoute(
   fastify.get<{ Params: DownloadParams }>(
     '/api/backup/download/:locationId/:archiveId',
     async (request, reply) => {
-      const authHeader = request.headers.authorization
-      if (!authHeader) {
-        return reply.status(401).send({ error: 'Unauthorized' })
-      }
-      try {
-        const payload = verifier.verifyToken(authHeader.replace('Bearer ', ''))
-        if (!payload.isAdmin) {
-          return reply.status(403).send({ error: 'Admin required' })
-        }
-      } catch {
-        return reply.status(401).send({ error: 'Invalid token' })
-      }
+      const gate = await authorizeHubAdminBearer(verifier, request.headers.authorization)
+      if (!gate.ok) return reply.status(gate.status).send({ error: gate.error })
 
       const { locationId, archiveId } = request.params
       const backup = capabilities.getSingleton<BackupCapability>('backup')

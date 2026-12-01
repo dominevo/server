@@ -16,7 +16,7 @@ import {
 } from './device-config-secret-redaction.js'
 import { projectListAllForPrincipal } from './principal-visibility.js'
 import { LOCALIZED_SCHEMA_PATHS } from './localized-schema-paths.js'
-import { authorizeProcedure, viewerPassesAdminTier } from './principal-authorization.js'
+import { authorizeProcedure, passesAdminTier } from './principal-authorization.js'
 import { DEVICE_ENUMERATION_METHODS } from './scope-access.js'
 import {
   projectListAllForShareScope,
@@ -230,7 +230,7 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next, path }) => {
   // A viewer passes the admin tier only on a method of a feature it was
   // granted (D921); the matcher in `protectedProcedure` already checked the
   // feature and every device the call names.
-  if (!ctx.user.isAdmin && !viewerPassesAdminTier(ctx.user.scopes ?? [], path)) {
+  if (!passesAdminTier(ctx.user.scopes ?? [], path)) {
     throw trpcUserError('FORBIDDEN', 'auth.admin-required', undefined, 'Admin required')
   }
   return next({ ctx })

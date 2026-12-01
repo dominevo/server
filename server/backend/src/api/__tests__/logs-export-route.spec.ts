@@ -4,6 +4,12 @@
  * deviceId kept, a cap that says it capped, and one log line per export.
  */
 
+import {
+  adminSession,
+  fakeVerifier,
+  mintedToken,
+  personSession,
+} from '../../auth/__tests__/fake-credential-verifier.js'
 import * as zlib from 'node:zlib'
 import type { ILogDestination, LogReadEntry, LogReadQuery } from '@dominevo/types'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -18,6 +24,7 @@ import {
 
 const ADMIN = 'admin-jwt'
 const VIEWER = 'viewer-jwt'
+const MINTED_ADMIN = 'minted-admin-token'
 const NOW = Date.parse('2026-11-15T12:00:00.000Z')
 const MIN = 60_000
 
@@ -86,13 +93,11 @@ describe('GET /api/logs/export', () => {
     }
     const dest = destination(reads)
     registerLogsExportRoute(app, {
-      verifier: {
-        verifyToken: (token) => {
-          if (token === ADMIN) return { isAdmin: true }
-          if (token === VIEWER) return { isAdmin: false }
-          throw new Error('bad token')
-        },
-      },
+      verifier: fakeVerifier({
+        [ADMIN]: adminSession(),
+        [MINTED_ADMIN]: mintedToken(['*']),
+        [VIEWER]: personSession([{ type: 'viewer', allow: '*', block: [], features: [] }]),
+      }),
       registry: { getCollectionEntries: () => [['winston-logging', dest]] },
       tail: { query: () => [] },
       logger,
@@ -113,6 +118,14 @@ describe('GET /api/logs/export', () => {
     })
     expect(viewer.statusCode).toBe(403)
     expect(reads).toHaveLength(0)
+  })
+
+  it('accepts a minted admin credential — the same verifier as every other route', async () => {
+    const res = await app.inject({
+      url: LOGS_EXPORT_PATH,
+      headers: { authorization: `Bearer ${MINTED_ADMIN}` },
+    })
+    expect(res.statusCode).toBe(200)
   })
 
   it('refuses a bad device id before reading anything', async () => {

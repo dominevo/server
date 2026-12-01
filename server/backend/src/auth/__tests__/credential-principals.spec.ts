@@ -33,7 +33,7 @@ const router = trpcRouter({
   /** An admin-only hand-written procedure. */
   admin: trpcRouter({ only: adminProcedure.query(() => 'ok') }),
   /** A hand-written core route (no cap entry): authentication only. */
-  auth: trpcRouter({ listOwnThings: protectedProcedure.query(() => 'ok') }),
+  auth: trpcRouter({ listTokens: protectedProcedure.query(() => 'ok') }),
   /** A system-scope cap method (`user-management`, view). */
   userManagement: trpcRouter({ listUsers: protectedProcedure.query(() => 'ok') }),
   /** A device-scope cap method, on the grid-view share allowlist. */
@@ -159,7 +159,7 @@ async function outcome(run: () => Promise<unknown>): Promise<Outcome> {
   }
 }
 
-/** [admin.only, auth.listOwnThings, userManagement.listUsers, snapshot(5), snapshot(9)] */
+/** [admin.only, auth.listTokens, userManagement.listUsers, snapshot(5), snapshot(9)] */
 type Row = readonly [Outcome, Outcome, Outcome, Outcome, Outcome]
 
 const ALL: Row = ['ok', 'ok', 'ok', 'ok', 'ok']
@@ -200,7 +200,7 @@ describe('every credential reaches tRPC through one verifier and one scope match
     const caller = await callerFor(bearer)
     const got: Row = [
       await outcome(() => caller.admin.only()),
-      await outcome(() => caller.auth.listOwnThings()),
+      await outcome(() => caller.auth.listTokens()),
       await outcome(() => caller.userManagement.listUsers()),
       await outcome(() => caller.snapshot.getSnapshot({ deviceId: 5 })),
       await outcome(() => caller.snapshot.getSnapshot({ deviceId: 9 })),

@@ -1,3 +1,4 @@
+import { fakeVerifier } from '../../../auth/__tests__/fake-credential-verifier.js'
 import Fastify from 'fastify'
 import { describe, expect, it } from 'vitest'
 import { registerHealthRoutes } from '../health.routes'
@@ -17,9 +18,7 @@ describe('GET /api/release-identity', () => {
       hubVersion: '1.2.621',
       productVersion: '0.1.0',
       isReady: () => true,
-      verifyToken: () => {
-        throw new Error('unauthenticated')
-      },
+      verifier: fakeVerifier({}),
     })
     const res = await app.inject({ method: 'GET', url: '/api/release-identity' })
     expect(res.statusCode).toBe(200)

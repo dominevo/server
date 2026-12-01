@@ -10,6 +10,7 @@ import type { EventBusService } from '../../core/events/event-bus.service.js'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service.js'
 import { trpcRouter, protectedProcedure, iterableSubscription } from '../trpc/trpc.middleware.js'
 import { liveEventInShareScope } from '../trpc/share-view-access.js'
+import { deviceAccessOf } from '../trpc/device-access.js'
 import { scopedEventVisibility } from '../trpc/principal-visibility.js'
 import { isPublicEvent, publicRecent } from './public-event-filter.js'
 import { shareViewGrantOf, userError } from '@dominevo/types'
@@ -95,20 +96,11 @@ export function createLiveEventsRouter(eb: EventBusService, ar: AddonRegistrySer
               { id: input.deviceId },
               `Device id=${input.deviceId} not found`,
             )
-          // Permission check — new IDevice has no providerId; admin bypass only
-          if (!ctx.user.isAdmin) {
-            const ad = ctx.user.permissions?.allowedDevices
-            if (!ad) throw userError('auth.access-denied', undefined, 'Access denied')
-            // Find which addon owns this device to determine the provider key
-            const ownerAddonId = deviceRegistry.getAddonId(input.deviceId)
-            if (!ownerAddonId) throw userError('auth.access-denied', undefined, 'Access denied')
-            const pd = ad[ownerAddonId]
-            // Permission lists are still keyed by stableId — that's the
-            // external admin-facing identifier. Resolve the device's
-            // stableId for the membership check.
-            if (!pd || (pd !== '*' && !pd.includes(device.stableId))) {
-              throw userError('auth.access-denied', undefined, 'Access denied')
-            }
+          // The viewer row / token scopes decide, through the one matcher
+          // (`deviceAccessOf`), with the device's ancestors: a camera granted
+          // to the caller admits its accessories.
+          if (!deviceAccessOf(ctx.user, input.deviceId, ctx.deviceScopeLookup).view) {
+            throw userError('auth.access-denied', undefined, 'Access denied')
           }
           return eb.subscribe({ source: { type: 'device', id: input.deviceId } }, (evt) => {
             if (isPublicEvent(evt)) push(evt)

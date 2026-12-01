@@ -20,6 +20,7 @@
  *   - drop the audience refusal in `AuthManager.verifyToken` and the session
  *     grade check together → the share link consents (the original attack).
  */
+import { hubCredentialVerifier } from '../../trpc/trpc.context.js'
 import cookie from '@fastify/cookie'
 import { staticJwtSigningKey } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
@@ -97,7 +98,10 @@ async function build(): Promise<FastifyInstance> {
   registerOauth2Routes(fastify, {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test double for the registry surface the route reads
     getRegistry: () => registry as never,
-    verifyToken: (token) => auth.verifyToken(token),
+    verifier: hubCredentialVerifier({
+      authService: auth,
+      addonRegistry: { getCapabilityRegistry: () => ({ getSingleton: () => userManagement }) },
+    }),
     isLiveUser: liveUserCheck(registry),
     publicHubUrl: async () => 'https://hub.example',
     logger: logger(),

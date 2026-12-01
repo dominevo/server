@@ -209,3 +209,30 @@ describe('the subject checks read the user list once per window', () => {
     expect(h.reads()).toBe(1)
   })
 })
+
+describe('a login session never outlives its admin role (planning#857)', () => {
+  const sessionFor = (h: Awaited<ReturnType<typeof setup>>, userId: string) =>
+    h.auth.signToken({
+      userId,
+      username: userId,
+      isAdmin: true,
+      allowedProviders: '*',
+      allowedDevices: {},
+    })
+
+  it('SECURITY: an admin demoted since login is a viewer at the next verify, not at token expiry', async () => {
+    const demoted: DirectoryUser = { id: 'u-demoted', isAdmin: false, scopes: [VIEW_USERS] }
+    const h = await setup([demoted])
+    const principal = await h.principalFor(sessionFor(h, 'u-demoted'))
+    expect(principal?.isAdmin).toBe(false)
+    expect(principal?.scopes).not.toContain('*')
+  })
+
+  it('a still-admin session stays admin', async () => {
+    const root: DirectoryUser = { id: 'u-still', isAdmin: true, scopes: [] }
+    const h = await setup([root])
+    const principal = await h.principalFor(sessionFor(h, 'u-still'))
+    expect(principal?.isAdmin).toBe(true)
+    expect(principal?.scopes).toContain('*')
+  })
+})

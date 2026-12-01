@@ -11,6 +11,7 @@
 // payloads can be base64url-decoded and inspected (case 5).
 //
 
+import { adminSession, fakeVerifier } from '../auth/__tests__/fake-credential-verifier.js'
 import * as crypto from 'node:crypto'
 import type {
   IOauthIntegrationProvider,
@@ -314,12 +315,12 @@ function buildApp(
   registerOauth2Routes(fastify, {
     getRegistry: () => fakeRegistry as any,
     isLiveUser: async () => true,
-    verifyToken: (token: string) => {
-      if (token === VALID_SESSION_TOKEN) {
-        return { userId: OPERATOR_USER_ID, username: OPERATOR_USERNAME, isAdmin: true }
-      }
-      throw new Error('invalid token')
-    },
+    verifier: fakeVerifier({
+      [VALID_SESSION_TOKEN]: adminSession({
+        subjectId: OPERATOR_USER_ID,
+        username: OPERATOR_USERNAME,
+      }),
+    }),
     publicHubUrl: async () => 'https://hub.example.com',
     logger: capturingLogger(),
   })
@@ -1045,11 +1046,12 @@ describe('integration-driven hubUrl claim (Phase A public-origin bridge)', () =>
     registerOauth2Routes(fastify, {
       getRegistry: () => reg as any,
       isLiveUser: async () => true,
-      verifyToken: (token: string) => {
-        if (token === VALID_SESSION_TOKEN)
-          return { userId: OPERATOR_USER_ID, username: OPERATOR_USERNAME, isAdmin: true }
-        throw new Error('invalid token')
-      },
+      verifier: fakeVerifier({
+        [VALID_SESSION_TOKEN]: adminSession({
+          subjectId: OPERATOR_USER_ID,
+          username: OPERATOR_USERNAME,
+        }),
+      }),
       publicHubUrl: async () => GLOBAL_FALLBACK,
       logger: capturingLogger(),
     })
@@ -1587,12 +1589,12 @@ describe('Alexa and Home Assistant declare through identical primitives', () => 
     registerOauth2Routes(fastify, {
       getRegistry: () => reg as any,
       isLiveUser: async () => true,
-      verifyToken: (token: string) => {
-        if (token === VALID_SESSION_TOKEN) {
-          return { userId: OPERATOR_USER_ID, username: OPERATOR_USERNAME, isAdmin: true }
-        }
-        throw new Error('invalid token')
-      },
+      verifier: fakeVerifier({
+        [VALID_SESSION_TOKEN]: adminSession({
+          subjectId: OPERATOR_USER_ID,
+          username: OPERATOR_USERNAME,
+        }),
+      }),
       publicHubUrl: async () => 'https://hub.example.com',
       logger: capturingLogger(),
     })
