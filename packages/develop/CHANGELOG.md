@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-01
+
 ### Changed
 
 - validate checks a page's utilitiesCss exists after the build and holds only Tailwind utilities (no preflight, theme or token declarations)

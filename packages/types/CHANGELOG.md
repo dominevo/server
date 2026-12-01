@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-01
+
 ### Changed
 
 - AddonPageDeclaration gains an optional utilitiesCss, and the page list carries its versioned utilitiesCssUrl

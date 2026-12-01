@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/mcp-develop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired.",
   "keywords": [
     "dominevo",

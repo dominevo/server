@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.29",
+  "version": "0.1.30",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,8 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.27",
-        "@dominevo/addon-pipeline-orchestrator": ">=0.1.13",
-        "@dominevo/addon-post-analysis": ">=0.1.8"
+        "@dominevo/addon-admin-ui": ">=0.1.28",
+        "@dominevo/addon-agent-ui": ">=0.1.13"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
