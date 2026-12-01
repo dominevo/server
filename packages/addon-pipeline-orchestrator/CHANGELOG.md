@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The hub now serves signed native viewer updates at /viewer/dominevo/_updates/manifest when a viewer release carries them.
+
 ## [0.1.14] - 2026-12-01
 
 ### Changed

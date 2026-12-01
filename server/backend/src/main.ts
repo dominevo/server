@@ -5,6 +5,7 @@ import { createLazyUiServing, type StaticUiProvider } from './ui-serving/lazy-ui
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { Server as TlsServer } from 'node:tls'
 // Boot-time capability declaration runs over the auto-generated
 // `ALL_CAPABILITY_DEFINITIONS` array — every `*.cap.ts` file that ships
@@ -91,6 +92,11 @@ import {
   resolvePrecompressedAsset,
   warmPrecompressedAssets,
 } from './api/static/precompressed-asset.js'
+import {
+  IMMUTABLE_ASSET_CACHE,
+  answerManifest,
+  resolveNativeAsset,
+} from './api/static/expo-updates-response'
 import { FORWARDED_PREFIX_HEADER, parseForwardedPrefix, sendSpaShell } from './api/static/spa-mount'
 import {
   addonBundleCacheControl,
@@ -1813,6 +1819,53 @@ async function bootstrap() {
     if (!fs.existsSync(webrtcTestPath)) return reply.callNotFound()
     return reply.type('text/html').send(fs.createReadStream(webrtcTestPath))
   })
+  // Expo Updates protocol v1 for the native viewer (planning#821). PUBLIC on
+  // purpose, like the web viewer bundle beside it: the bytes are the same
+  // release artefact, and the manifest is PRE-SIGNED by the viewer CI (the hub
+  // holds no key), so a client rejects anything the CI did not sign. Registered
+  // before `/viewer/*`, which would otherwise answer the SPA shell.
+  const nativeUpdatesRoot = async (): Promise<string | null> => {
+    const served = await viewerUi.get()
+    return served ? path.join(path.dirname(served.staticDir), 'viewer-native') : null
+  }
+  fastify.get(`${VIEWER_MOUNT}/_updates/manifest`, async (request, reply) => {
+    const root = await nativeUpdatesRoot()
+    if (root === null) {
+      console.warn('[viewer-ota] manifest refused: viewer UI is not served, no native bundle root')
+      return reply.status(204).send()
+    }
+    const outcome = answerManifest(
+      root,
+      {
+        platformHeader: request.headers['expo-platform'],
+        runtimeHeader: request.headers['expo-runtime-version'],
+      },
+      `dominevo-${randomBytes(8).toString('hex')}`,
+    )
+    if (outcome.kind === 'refusal') {
+      console.warn(`[viewer-ota] manifest ${outcome.status}: ${outcome.reason}`)
+      return reply.status(outcome.status).send()
+    }
+    reply.headers(outcome.headers)
+    return reply.status(200).send(outcome.body)
+  })
+  fastify.get<{ Params: { key: string } }>(
+    `${VIEWER_MOUNT}/_updates/assets/:key`,
+    async (request, reply) => {
+      const root = await nativeUpdatesRoot()
+      const { key } = request.params
+      const outcome = root === null ? null : resolveNativeAsset(root, key)
+      if (outcome === null || outcome.kind === 'refusal') {
+        console.warn(
+          `[viewer-ota] asset 404: ${outcome === null ? 'viewer UI is not served' : outcome.reason}`,
+        )
+        return reply.callNotFound()
+      }
+      reply.header('cache-control', IMMUTABLE_ASSET_CACHE)
+      reply.type(outcome.contentType)
+      return reply.send(fs.createReadStream(outcome.absPath))
+    },
+  )
   fastify.get('/viewer/*', async (request, reply) => {
     const served = await viewerUi.get()
     if (!served) {

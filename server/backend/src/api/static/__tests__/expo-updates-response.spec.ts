@@ -1,0 +1,96 @@
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { answerManifest, expoSignatureHeader, resolveNativeAsset } from '../expo-updates-response'
+
+const BOUNDARY = 'bTEST'
+
+function stage(root: string, platform: string, runtime: string, sig: string, key: string): string {
+  const dir = path.join(root, platform)
+  fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
+  // Deliberately odd spacing: the bytes must come back untouched.
+  const manifest = `{ "id":"${platform}-id","runtimeVersion":"${runtime}",
+  "launchAsset":{"key":"${key}","contentType":"application/javascript","hash":"h"},
+  "assets":[{"key":"img-${platform}","contentType":"image/png"}] }`
+  fs.writeFileSync(path.join(dir, 'manifest.json'), manifest)
+  fs.writeFileSync(path.join(dir, 'manifest.sig'), `${sig}\n`)
+  fs.writeFileSync(path.join(dir, 'assets', key), `bundle-${platform}`)
+  fs.writeFileSync(path.join(dir, 'assets', `img-${platform}`), 'png')
+  return manifest
+}
+
+describe('expo updates response', () => {
+  let root: string
+  let iosManifest: string
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'native-'))
+    iosManifest = stage(root, 'ios', '0.1.11', 'SIG-IOS==', 'launch-ios')
+    stage(root, 'android', '0.1.11', 'SIG-ANDROID==', 'launch-android')
+  })
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+  it('serves a multipart manifest part: verbatim bytes + the pre-signed signature', () => {
+    const out = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    if (out.kind !== 'update') throw new Error('expected an update')
+    expect(out.headers['content-type']).toBe(`multipart/mixed; boundary=${BOUNDARY}`)
+    expect(out.headers['expo-protocol-version']).toBe('1')
+    expect(out.headers['expo-sfv-version']).toBe('0')
+    expect(out.headers['cache-control']).toBe('private, max-age=0')
+    const text = out.body.toString('utf8')
+    expect(text.startsWith(`--${BOUNDARY}\r\n`)).toBe(true)
+    expect(text.endsWith(`\r\n--${BOUNDARY}--\r\n`)).toBe(true)
+    expect(text).toContain('content-disposition: form-data; name="manifest"')
+    expect(text).toContain('expo-signature: sig="SIG-IOS==", keyid="main", alg="rsa-v1_5-sha256"')
+    expect(text).toContain(`\r\n\r\n${iosManifest}\r\n--${BOUNDARY}--`)
+    expect(expoSignatureHeader('x')).toBe('sig="x", keyid="main", alg="rsa-v1_5-sha256"')
+  })
+
+  it('picks the bundle of the requested platform', () => {
+    const out = answerManifest(
+      root,
+      { platformHeader: 'android', runtimeHeader: '0.1.11' },
+      BOUNDARY,
+    )
+    if (out.kind !== 'update') throw new Error('expected an update')
+    const text = out.body.toString('utf8')
+    expect(text).toContain('SIG-ANDROID==')
+    expect(text).toContain('android-id')
+    expect(text).not.toContain('SIG-IOS==')
+  })
+
+  it('answers no update (204) for another runtime, with the reason', () => {
+    const out = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.7' }, BOUNDARY)
+    expect(out).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(out.kind === 'refusal' && out.reason).toContain('runtime mismatch')
+  })
+
+  it('answers 204 when no bundle is staged and 400 for a bad platform', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-'))
+    const none = answerManifest(empty, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    expect(none).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(none.kind === 'refusal' && none.reason).toContain('no-bundle')
+    fs.rmSync(empty, { recursive: true })
+    expect(
+      answerManifest(root, { platformHeader: 'web', runtimeHeader: '0.1.11' }, BOUNDARY),
+    ).toMatchObject({ kind: 'refusal', status: 400 })
+  })
+
+  it('serves a named asset with the manifest content type', () => {
+    expect(resolveNativeAsset(root, 'launch-android')).toEqual({
+      kind: 'asset',
+      absPath: path.join(root, 'android', 'assets', 'launch-android'),
+      contentType: 'application/javascript',
+    })
+    expect(resolveNativeAsset(root, 'img-ios')).toMatchObject({
+      contentType: 'image/png',
+    })
+  })
+
+  it('refuses traversal and unknown assets', () => {
+    fs.writeFileSync(path.join(root, 'secret.txt'), 's')
+    for (const key of ['../secret.txt', '..', 'a/b', '%2e%2e', 'nope']) {
+      expect(resolveNativeAsset(root, key).kind).toBe('refusal')
+    }
+  })
+})
