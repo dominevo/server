@@ -40,6 +40,24 @@ export function errorLines(output: string): readonly string[] {
   return output.split('\n').filter((l) => /\berror TS\d+/.test(l))
 }
 
+/** Type-check `<root>/src` with the repo strictness; the tsgo error lines. */
+export function typecheckRoot(root: string): readonly string[] {
+  const tsgo = resolveTsgoBinary(REPO)
+  if (tsgo === null) throw new Error('no tsgo binary in this checkout (npm install)')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-root-'))
+  const config = path.join(dir, 'tsconfig.json')
+  fs.writeFileSync(config, externalTsconfig(root))
+  try {
+    const r = spawnSync(tsgo, ['--noEmit', '-p', config], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    return errorLines(`${r.stdout}${r.stderr}`)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 function main(): void {
   let root: string | undefined
   try {
@@ -54,26 +72,10 @@ function main(): void {
     console.error('usage: npm run typecheck:root -- <addon dir>   (the dir holds package.json)')
     process.exit(2)
   }
-  const tsgo = resolveTsgoBinary(REPO)
-  if (tsgo === null) {
-    console.error('typecheck:root — no tsgo binary in this checkout (npm install)')
-    process.exit(2)
-  }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-root-'))
-  const config = path.join(dir, 'tsconfig.json')
-  fs.writeFileSync(config, externalTsconfig(root))
-  try {
-    const r = spawnSync(tsgo, ['--noEmit', '-p', config], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    })
-    const errors = errorLines(`${r.stdout}${r.stderr}`)
-    for (const line of errors) console.log(line)
-    console.log(`typecheck:root — ${errors.length} error(s) in ${root}`)
-    if (errors.length > 0) process.exit(1)
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
+  const errors = typecheckRoot(root)
+  for (const line of errors) console.log(line)
+  console.log(`typecheck:root — ${errors.length} error(s) in ${root}`)
+  if (errors.length > 0) process.exit(1)
 }
 
 if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) main()

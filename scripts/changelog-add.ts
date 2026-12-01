@@ -26,7 +26,7 @@ interface Parsed {
   readonly type: ChangeType
 }
 
-function parseArgs(argv: readonly string[]): Parsed | string {
+function parseArgs(argv: readonly string[], rooted = false): Parsed | string {
   const positional: string[] = []
   let type: ChangeType = 'changed'
   for (let i = 0; i < argv.length; i += 1) {
@@ -40,7 +40,10 @@ function parseArgs(argv: readonly string[]): Parsed | string {
       positional.push(arg)
     }
   }
-  const [pkg, ...words] = positional
+  if (rooted && positional.length > 1) {
+    return 'with --root there is no package argument: pass the line as ONE quoted argument'
+  }
+  const [pkg, ...words] = rooted ? ['-', ...positional] : positional
   const line = words.join(' ').trim()
   if (pkg === undefined || line.length === 0) {
     return 'usage: npm run changelog:add -- <package> "<line>" [--type added|changed|fixed|removed]'
@@ -56,7 +59,7 @@ try {
   process.exit(2)
 }
 // With --root there is no package argument: every positional word is the line.
-const parsed = parseArgs(rootFlag.root === undefined ? rootFlag.rest : ['-', ...rootFlag.rest])
+const parsed = parseArgs(rootFlag.rest, rootFlag.root !== undefined)
 if (typeof parsed === 'string') {
   console.error(parsed)
   process.exit(2)

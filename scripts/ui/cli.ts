@@ -229,6 +229,10 @@ function check(catalogue: UiCatalogue, rawArgs: readonly string[]): void {
     process.exit(2)
   }
   const args = rootFlag.rest
+  if (rootFlag.root !== undefined && args.includes('--staged')) {
+    out("ui:check — --staged lists this checkout's files and cannot be combined with --root")
+    process.exit(2)
+  }
   const base = rootFlag.root ?? ROOT
   const warn = args.includes('--warn')
   const summary = args.includes('--summary')

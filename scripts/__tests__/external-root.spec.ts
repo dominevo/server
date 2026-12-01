@@ -9,9 +9,13 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { discoverExternalEntries } from '../check-addon-dist-footprint.ts'
-import { errorLines, externalTsconfig } from '../typecheck-external.ts'
-import { runCatalog } from '../i18n/cli.ts'
+import {
+  budgetsFileFor,
+  discoverExternalEntries,
+  entriesFor,
+} from '../check-addon-dist-footprint.ts'
+import { errorLines, externalTsconfig, typecheckRoot } from '../typecheck-external.ts'
+import { parseCatalogArgs, runCatalog } from '../i18n/cli.ts'
 import { parseRootFlag } from '../lib/root-flag.ts'
 
 const REPO = path.resolve(import.meta.dirname, '..', '..')
@@ -130,9 +134,75 @@ describe('footprint --root', () => {
 describe('typecheck:root', () => {
   it('extends the repo strictness and includes only the root src', () => {
     const root = externalRoot()
-    const cfg = JSON.parse(externalTsconfig(root))
+    const cfg: { extends: string; include: string[] } = JSON.parse(externalTsconfig(root))
     expect(cfg.extends).toBe(path.join(REPO, 'tsconfig.base.json'))
     expect(cfg.include).toEqual([path.join(root, 'src')])
     expect(errorLines('a.ts(1,1): error TS2322: x\nFound 1 error')).toHaveLength(1)
+  })
+})
+
+describe('footprint --root selection', () => {
+  it('uses the root budgets file and measures zero workspace addons', () => {
+    const root = externalRoot()
+    expect(budgetsFileFor(root)).toBe(path.join(root, 'addon-dist-footprint-budgets.json'))
+    expect(budgetsFileFor(undefined)).toBe(
+      path.join(REPO, 'scripts/addon-dist-footprint-budgets.json'),
+    )
+    const keys = entriesFor(root).map((e) => e.key)
+    expect(keys).toEqual([`${path.basename(root)}:x`])
+    expect(keys.some((k) => k.startsWith('addon-'))).toBe(false)
+  })
+})
+
+describe('typecheck:root on a rooted project', () => {
+  it('reports the error of the external src and nothing of the workspace', () => {
+    const root = externalRoot()
+    write(path.join(root, 'src/bad.ts'), 'export const a: number = "s"\n')
+    const errors = typecheckRoot(root)
+    expect(errors.some((e) => e.includes('bad.ts') && e.includes('TS2322'))).toBe(true)
+    expect(errors.every((e) => e.includes('bad.ts') || e.includes('Page'))).toBe(true)
+  })
+})
+
+describe('parseRootFlag forms', () => {
+  it('resolves a relative path, tolerates a trailing slash, refuses a missing value', () => {
+    const root = externalRoot()
+    const rel = path.relative(process.cwd(), root)
+    expect(parseRootFlag(['--root', rel]).root).toBe(root)
+    expect(parseRootFlag(['--root', `${root}/`]).root).toBe(root)
+    expect(parseRootFlag([`--root=${root}`, 'x']).rest).toEqual(['x'])
+    expect(() => parseRootFlag(['--root'])).toThrow(/missing --root value/)
+    expect(() => parseRootFlag(['--root', '--force'])).toThrow(/missing --root value/)
+  })
+})
+
+describe('refusals', () => {
+  it('i18n: --root with --pkg is refused, a bad root gets the shared error', () => {
+    const root = externalRoot()
+    expect(() => parseCatalogArgs(['get', 'a', '--root', root, '--pkg', 'x'])).toThrow(
+      /cannot be combined/,
+    )
+    expect(() => parseCatalogArgs(['get', 'a', '--root', `${root}/missing`])).toThrow(
+      /no package.json/,
+    )
+  })
+
+  it('ui:check: --staged with --root is refused', () => {
+    const root = externalRoot()
+    const r = uiCheck(['--staged', '--root', root])
+    expect(r.status).toBe(2)
+    expect(r.text).toContain('cannot be combined')
+  })
+
+  it('changelog:add: a leftover package positional is refused, not folded into the line', () => {
+    const root = externalRoot()
+    const r = spawnSync(
+      path.join(REPO, 'node_modules/.bin/tsx'),
+      [path.join(REPO, 'scripts/changelog-add.ts'), '--root', root, 'addon-x', 'a line'],
+      { encoding: 'utf8', cwd: REPO },
+    )
+    expect(r.status).toBe(2)
+    expect(r.stderr).toContain('ONE quoted argument')
+    expect(fs.existsSync(path.join(root, 'CHANGELOG.md'))).toBe(false)
   })
 })

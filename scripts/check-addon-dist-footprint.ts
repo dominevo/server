@@ -48,6 +48,7 @@
 
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { z } from 'zod'
 import { fileURLToPath } from 'node:url'
 import { closureReachability, MAX_UNREACHABLE_TYPES_KB } from './check-addon-types-reachability.js'
 import { parseRootFlag, RootFlagError } from './lib/root-flag.js'
@@ -112,13 +113,19 @@ export function filesNamingForbidden(files: readonly string[]): readonly string[
   return files.filter((f) => pattern.test(stripJsComments(fs.readFileSync(f, 'utf-8'))))
 }
 
-interface ManifestShape {
-  readonly dominevo?: {
-    readonly addons?: readonly {
-      readonly id?: string
-      readonly entry?: string
-    }[]
-  }
+const manifestSchema = z.object({
+  dominevo: z
+    .object({
+      addons: z
+        .array(z.object({ id: z.string().optional(), entry: z.string().optional() }))
+        .optional(),
+    })
+    .optional(),
+})
+type ManifestShape = z.infer<typeof manifestSchema>
+
+function readManifest(file: string): ManifestShape {
+  return manifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf-8')))
 }
 
 /** Every `<package>:<addon id>` with a server entry, from the workspace manifests. */
@@ -128,7 +135,7 @@ export function discoverAddonEntries(root: string): readonly AddonEntry[] {
   for (const pkg of fs.readdirSync(packagesDir).sort()) {
     const manifestPath = path.join(packagesDir, pkg, 'package.json')
     if (IN_HUB_PACKAGES.has(pkg) || !fs.existsSync(manifestPath)) continue
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as ManifestShape
+    const manifest = readManifest(manifestPath)
     for (const addon of manifest.dominevo?.addons ?? []) {
       if (addon.id === undefined || addon.entry === undefined) continue
       out.push({
@@ -216,9 +223,7 @@ function loadBudgets(file: string = BUDGETS_FILE): Budgets {
 
 /** The addons of ONE external package root, keyed `<dir name>:<id>`. */
 export function discoverExternalEntries(root: string): readonly AddonEntry[] {
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(root, 'package.json'), 'utf-8'),
-  ) as ManifestShape
+  const manifest = readManifest(path.join(root, 'package.json'))
   const out: AddonEntry[] = []
   for (const addon of manifest.dominevo?.addons ?? []) {
     if (addon.id === undefined || addon.entry === undefined) continue
@@ -228,6 +233,18 @@ export function discoverExternalEntries(root: string): readonly AddonEntry[] {
 }
 
 export const EXTERNAL_BUDGETS_FILE = 'addon-dist-footprint-budgets.json'
+
+/** The budgets file in force: the root's own with `--root`, the workspace's otherwise. */
+export function budgetsFileFor(externalRoot: string | undefined): string {
+  return externalRoot === undefined ? BUDGETS_FILE : path.join(externalRoot, EXTERNAL_BUDGETS_FILE)
+}
+
+/** The addons to consider: ONLY the root's with `--root`, the workspace's otherwise. */
+export function entriesFor(externalRoot: string | undefined): readonly AddonEntry[] {
+  return externalRoot === undefined
+    ? discoverAddonEntries(ROOT)
+    : discoverExternalEntries(externalRoot)
+}
 
 function main(): void {
   if (!fs.existsSync(RUNNER)) {
@@ -247,8 +264,7 @@ function main(): void {
     console.error(`✗ ${err.message}`)
     process.exit(2)
   }
-  const allEntries =
-    externalRoot === undefined ? discoverAddonEntries(ROOT) : discoverExternalEntries(externalRoot)
+  const allEntries = entriesFor(externalRoot)
   const filter = parseAddonsFilter(argv)
   const entries = selectEntries(allEntries, filter)
   if (filter !== undefined && entries.length === 0) {
@@ -258,9 +274,8 @@ function main(): void {
     )
     return
   }
-  const budgets = loadBudgets(
-    externalRoot === undefined ? BUDGETS_FILE : path.join(externalRoot, EXTERNAL_BUDGETS_FILE),
-  )
+  const budgetsFile = budgetsFileFor(externalRoot)
+  const budgets = loadBudgets(budgetsFile)
   const failures: string[] = [...validateBudgets(budgets, new Set(allEntries.map((e) => e.key)))]
   const notes: string[] = []
   const baseline = probeClosure(RUNNER, [RUNNER])
@@ -323,7 +338,7 @@ function main(): void {
         `  An addon must not import ALL_CAPABILITY_DEFINITIONS or a barrel value that builds the cap schema graph\n` +
         `  (+~100 MB per runner): add the fact to scripts/generate-addon-cap-facts.ts and read it from\n` +
         `  '@dominevo/types/addon'. A legitimately heavy addon is listed with a reason in\n` +
-        `  scripts/addon-dist-footprint-budgets.json (reason + a dated "expires"). See docs/decisions/adr-0028.md.\n`,
+        `  ${path.relative(process.cwd(), budgetsFile) || budgetsFile} (reason + a dated "expires"). See docs/decisions/adr-0028.md.\n`,
     )
     for (const f of failures) {
       // eslint-disable-next-line no-console

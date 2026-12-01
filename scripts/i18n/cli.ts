@@ -11,6 +11,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { parseRootFlag } from '../lib/root-flag.ts'
 import {
   CatalogCliError,
   getString,
@@ -40,34 +41,35 @@ function isCommand(value: string): value is CatalogCommand {
 }
 
 export function parseCatalogArgs(argv: readonly string[]): ParsedCatalogArgs {
+  let flag: ReturnType<typeof parseRootFlag>
+  try {
+    flag = parseRootFlag(argv)
+  } catch (err) {
+    throw new CatalogCliError(err instanceof Error ? err.message : 'invalid --root')
+  }
+  const root = flag.root
   const positionals: string[] = []
   let force = false
   let pkg: string | undefined
-  let root: string | undefined
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] ?? ''
+  for (let i = 0; i < flag.rest.length; i++) {
+    const arg = flag.rest[i] ?? ''
     if (arg === '--force') {
       force = true
       continue
     }
     if (arg === '--pkg') {
-      const value = argv[i + 1]
+      const value = flag.rest[i + 1]
       if (value === undefined || value.startsWith('--'))
         throw new CatalogCliError('missing --pkg value')
       pkg = value
       i += 1
       continue
     }
-    if (arg === '--root') {
-      const value = argv[i + 1]
-      if (value === undefined || value.startsWith('--'))
-        throw new CatalogCliError('missing --root value')
-      root = path.resolve(value)
-      i += 1
-      continue
-    }
     if (arg.startsWith('--')) throw new CatalogCliError(`unknown flag ${arg}`)
     positionals.push(arg)
+  }
+  if (root !== undefined && pkg !== undefined) {
+    throw new CatalogCliError('--root and --pkg cannot be combined: --root names the catalog owner')
   }
   const command = positionals[0]
   if (command === undefined || !isCommand(command)) {

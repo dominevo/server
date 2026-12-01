@@ -1,7 +1,7 @@
 ---
 title: Develop an addon outside the repo
 last-verified: 2026-12-01
-covers:
+applies-to:
   - scripts/lib/root-flag.ts
   - scripts/ui/lib/external-root.ts
   - scripts/typecheck-external.ts
@@ -29,7 +29,7 @@ addon's own package root, the folder with its `package.json`.
 | Changelog line | `npm run changelog:add -- --root ../addon-x "what changed for the operator" --type added` |
 | Footprint | `npx tsx scripts/check-addon-dist-footprint.ts --root ../addon-x` |
 | Typecheck | `npm run typecheck:root -- ../addon-x` |
-| Format | `npx biome format --config-path . ../addon-x/src` (biome, with this repo's `biome.json`) |
+| Format | `npx biome format --config-path . ../addon-x/src` (biome, this repo's `biome.json`; this CHECKS only — add `--write` to fix) |
 
 - **`ui:check --root`**: paths resolve against the root; only
   `src/**/*.tsx|ts|css` are checked. A path it does not check is named in the
