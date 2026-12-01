@@ -29,6 +29,7 @@ import {
   useInstancesOfCap,
   useItemFormUrl,
   useSystem,
+  pushToast,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link2, Link2Off, Loader2, type LucideIcon, Pencil, Play, Plus, Trash2 } from 'lucide-react'
@@ -51,7 +52,6 @@ import {
   toTestVerdict,
 } from '../integrations/connection-test-verdict'
 import { IntegrationWizard } from '../integrations/IntegrationWizard'
-import { pushToast } from '../ui/toast-bus'
 import { FixedRowSettingsDialog } from './FixedRowSettingsDialog'
 import { InstanceEditorDialog } from './InstanceEditorDialog'
 import { type InstanceInstallLink, InstanceProviderPills } from './InstanceProviderPills'

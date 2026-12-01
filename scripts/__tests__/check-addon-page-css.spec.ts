@@ -13,9 +13,12 @@ import {
   coverageProblems,
   declaresAddonPage,
   expectedBlock,
+  expectedScannedModule,
   HOST_CSS,
   pageOnlyClassDefinitions,
   pagePackages,
+  SCANNED_MODULE,
+  utilitiesCssProblems,
 } from '../check-addon-page-css.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
@@ -72,5 +75,41 @@ describe('page-only class definitions', () => {
         { file: 'c.css', css: '@import "tailwindcss";\n:root { color-scheme: dark; }' },
       ]),
     ).toEqual(['a.css', 'b.css'])
+  })
+})
+
+describe('utilitiesCss (D1116)', () => {
+  const pkg = {
+    dominevo: { addons: [{ pages: [{ id: 'main', utilitiesCss: 'dist/page.utilities.css' }] }] },
+  }
+
+  it('refuses a scanned package that declares utilitiesCss', () => {
+    expect(utilitiesCssProblems('addon-a', pkg, ['addon-a'])).toEqual([
+      'addon-a page "main" declares utilitiesCss but the package is scanned by the host build (D747): drop it',
+    ])
+  })
+
+  it('accepts the declaration in a package the host does not scan', () => {
+    expect(utilitiesCssProblems('addon-standalone', pkg, ['addon-a'])).toEqual([])
+  })
+
+  it('accepts a scanned package that declares none', () => {
+    const plain = { dominevo: { addons: [{ pages: [{ id: 'main' }] }] } }
+    expect(utilitiesCssProblems('addon-a', plain, ['addon-a'])).toEqual([])
+  })
+
+  it('no page package in this repo declares one', () => {
+    for (const name of pagePackages()) {
+      const pkgJson = JSON.parse(
+        fs.readFileSync(path.join(ROOT, 'packages', name, 'package.json'), 'utf8'),
+      )
+      expect(utilitiesCssProblems(name, pkgJson, pagePackages())).toEqual([])
+    }
+  })
+
+  it('the generated scanned-set module is current', () => {
+    expect(fs.readFileSync(path.join(ROOT, SCANNED_MODULE), 'utf8')).toBe(
+      expectedScannedModule(pagePackages()),
+    )
   })
 })

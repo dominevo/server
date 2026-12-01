@@ -24,6 +24,7 @@ import {
   useTemplateCreate,
   TaggedDataTable,
   type DataColumn,
+  pushToast,
 } from '@dominevo/ui-library'
 import { blockSearchText, blockTags } from './tag-accessors'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -47,7 +48,6 @@ import {
 import { EMPTY_RECIPE } from './automation/recipe-parts'
 import { freshest, sortBlocksForDisplay, summariseBlocks } from './core-block-status'
 import { useTranslation } from 'react-i18next'
-import { pushToast } from '../../components/ui/toast-bus'
 import { templateEditPath } from '../../components/remote/EditTemplateButton'
 import { NewAutomationChooser } from './templates/NewAutomationChooser'
 import { QuickEditDialog, type QuickEditValues } from './shared/QuickEditDialog'

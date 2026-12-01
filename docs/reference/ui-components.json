@@ -15644,6 +15644,40 @@
       "summary": "Programs from a `getOptions` answer. Anything else is an empty catalogue."
     },
     {
+      "name": "Progress",
+      "kind": "component",
+      "area": "primitives",
+      "file": "packages/ui-library/src/primitives/progress.tsx",
+      "summary": "A bar for work whose amount done is known (`value`) or not (`null`).",
+      "propsExtends": ["Omit<HTMLAttributes<HTMLDivElement>, 'children'>"],
+      "props": [
+        {
+          "name": "value",
+          "type": "number | null",
+          "optional": true,
+          "doc": "0..100, clamped. `null` (or omitted) is indeterminate: the amount is not known."
+        },
+        {
+          "name": "label",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "Text above the bar."
+        },
+        {
+          "name": "showValue",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Show the rounded percentage next to the label (determinate only)."
+        },
+        {
+          "name": "tone",
+          "type": "ProgressTone",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "ProviderBadge",
       "kind": "component",
       "area": "composites",
@@ -21262,6 +21296,52 @@
       ]
     },
     {
+      "name": "Toast",
+      "kind": "component",
+      "area": "primitives",
+      "file": "packages/ui-library/src/primitives/toast.tsx",
+      "summary": "One toast card. Placement, stacking and timing belong to `ToastContainer`.",
+      "props": [
+        {
+          "name": "title",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "message",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "severity",
+          "type": "ToastSeverity",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onDismiss",
+          "type": "() => void",
+          "optional": true,
+          "doc": "Absent: no dismiss control."
+        },
+        {
+          "name": "dismissLabel",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "ToastContainer",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/toast-container.tsx",
+      "summary": "Mount ONCE at the app root. Shows the server's `toast.onToast` stream and everything sent through `useToast().push` / `pushToast`, bottom-right."
+    },
+    {
       "name": "ToggleChipRow",
       "kind": "component",
       "area": "composites",
@@ -22535,6 +22615,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/SwitchTimer.tsx",
       "summary": "The state corner's \"since\" while a timed run is counting down (\"off in 24:59\"); otherwise the given one. The fan and the heater say when they stop."
+    },
+    {
+      "name": "useToast",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/toast-container.tsx",
+      "summary": "The way into the container from a component: `const { push } = useToast()`."
     },
     {
       "name": "useTrpcClient",

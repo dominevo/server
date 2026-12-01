@@ -1173,6 +1173,15 @@ export interface AddonPageDeclaration {
   readonly section?: string
   /** Display label for a CUSTOM `section` id (ignored for well-known ids). */
   readonly sectionLabel?: string
+  /**
+   * A utilities-only stylesheet, path relative to the package root (e.g.
+   * `dist/page.utilities.css`). For a page built OUTSIDE this repository, whose
+   * classes the admin-ui Tailwind build cannot scan: the host loads it before
+   * mounting the page. It carries Tailwind utilities only: no preflight, no
+   * `@theme`, no token declarations. Ignored for a page package the admin-ui
+   * build scans (D747); `check-addon-page-css` refuses that combination.
+   */
+  readonly utilitiesCss?: string
 }
 
 /** Provider interface for addons that expose UI pages */

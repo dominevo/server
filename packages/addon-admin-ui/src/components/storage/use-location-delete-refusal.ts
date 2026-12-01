@@ -4,13 +4,12 @@
  * (D49). Returns `true` when the refusal was handled here, `false` for an error the generic
  * delete failure toast must report.
  */
-import { useAddonsCustom, useConfirm } from '@dominevo/ui-library'
+import { useAddonsCustom, useConfirm, pushToast } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HOLDER_QUERY_KEY } from '../instances/use-instances-data'
 import type { InstanceRow } from '../instances/instances-model'
-import { pushToast } from '../ui/toast-bus'
 import { classifyDeleteRefusal } from './location-delete-refusal'
 
 export const FORCE_DELETE_ACTION = 'forceDeleteLocation'

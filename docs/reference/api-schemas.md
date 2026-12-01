@@ -68,12 +68,14 @@ Enum: `"off" \| "latest" \| "beta" \| "inherit"`
 - `bundle`: `string`
 - `section?`: `string`
 - `sectionLabel?`: `string`
+- `utilitiesCss?`: `string`
 
 ### `AddonPageInfoSchema`
 
 - `addonId`: `string`
-- `page`: `{ id: string; label: string; icon: string; path: string; remoteName: string; bundle: string; section?: string; sectionLabel?: string }`
+- `page`: `{ id: string; label: string; icon: string; path: string; remoteName: string; bundle: string; section?: string; sectionLabel?: string; utilitiesCss?: string }`
 - `bundleUrl`: `string`
+- `utilitiesCssUrl?`: `string`
 
 ### `AddRetrainFrameFromRecordingResultSchema`
 

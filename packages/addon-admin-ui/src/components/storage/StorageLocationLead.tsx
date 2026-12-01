@@ -5,13 +5,12 @@
  * leftover discard. A state change is saved on its own, not with the form: it is a decision about
  * what the disk does now, not a field of its config.
  */
-import { useConfirm, useIntegrationInstancesUpdateInstance } from '@dominevo/ui-library'
+import { useConfirm, useIntegrationInstancesUpdateInstance, pushToast } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HOLDER_QUERY_KEY } from '../instances/use-instances-data'
 import type { InstanceRow } from '../instances/instances-model'
-import { pushToast } from '../ui/toast-bus'
 import { DrainProgressLine } from './DrainProgressLine'
 import { LocationCapacityBar } from './LocationCapacityBar'
 import { LocationDiscardControl } from './LocationDiscardControl'

@@ -46,6 +46,8 @@ const AddonPageDeclarationSchema = z.object({
   section: z.string().optional(),
   /** Display label for a CUSTOM `section` id (ignored for well-known ids). */
   sectionLabel: z.string().optional(),
+  /** Utilities-only stylesheet of a page from a standalone repository; see `AddonPageDeclaration`. */
+  utilitiesCss: z.string().optional(),
 })
 
 export const addonPagesSourceCapability = {

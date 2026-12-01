@@ -31,7 +31,9 @@ standalone with `mountAddonPage`.
 `dist/*.css`; its classes exist only if the admin-ui Tailwind build scans the
 package. `packages/addon-admin-ui/src/index.css` carries a generated `@source`
 line per page package — a NEW page package needs
-`npx tsx scripts/check-addon-page-css.ts --write`. No `@theme` / `@utility` /
+`npx tsx scripts/check-addon-page-css.ts --write`. A page from a
+STANDALONE repository declares `utilitiesCss` instead (a utilities-only file the
+host loads, D1116; entry in `docs/architecture/ui.md` → "An addon page's styles"). No `@theme` / `@utility` /
 `@custom-variant` in a page's CSS. Symptom when forgotten: the page looks
 right on its own dev server and broken in the hub.
 

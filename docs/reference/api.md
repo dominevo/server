@@ -1660,7 +1660,7 @@
 
 ### `addon-pages` → `addonPages.*`
 
-- **Source:** `packages/types/src/capabilities/addon-pages.cap.ts:40`
+- **Source:** `packages/types/src/capabilities/addon-pages.cap.ts:42`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAddonPagesAggregatorProvider`
@@ -1671,7 +1671,7 @@
 
 ### `addon-pages-source` → `addonPagesSource.*`
 
-- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:51`
+- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:53`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonPagesSourceProvider`

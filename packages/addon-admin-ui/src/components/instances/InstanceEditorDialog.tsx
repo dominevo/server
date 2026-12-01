@@ -25,6 +25,7 @@ import {
   ItemFormDialog,
   pickedValues,
   useSystem,
+  pushToast,
 } from '@dominevo/ui-library'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link2, Loader2 } from 'lucide-react'
@@ -47,7 +48,6 @@ import {
   toTestVerdict,
   type TestVerdict,
 } from '../integrations/connection-test-verdict'
-import { pushToast } from '../ui/toast-bus'
 import { kindWidget, withoutFields } from './kind-widgets'
 import { ManyPickLabels } from './ManyPickLabels'
 import { manyCreateItems, pickManyField, withMultiplePick } from './pick-many'

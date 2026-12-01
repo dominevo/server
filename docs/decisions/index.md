@@ -4,7 +4,7 @@
 
 # Decisions
 
-1081 architecture decision records. One file per decision, never
+1082 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1095,6 +1095,7 @@ that rots.
 | D1113 | [A notification is rendered in the language of its delivery, not of the hub](adr-1113-a-notification-is-rendered-in-the-language-of-its-delivery-not-of-the-hub.md) | ✅ accepted | 2026-11-30 |
 | D1114 | [A web viewer on a foreign origin signs in on the hub origin and gets a handoff code back](adr-1114-a-web-viewer-signs-in-on-the-hub-origin-and-returns-a-handoff-code.md) | ✅ accepted | 2026-11-30 |
 | D1115 | [An addon reaches a user's own backend through `ctx.dataPlane.proxy`; the framework judges every resolved address and connects to the pinned one](adr-1115-an-addon-reaches-a-users-own-backend-through-ctx-dataplane-proxy-the-framework-judges-and-pins-the-target-address.md) | ✅ accepted | 2026-11-30 |
+| D1116 | [An addon page from a standalone repository ships a utilities-only stylesheet the host loads](adr-1116-an-addon-page-from-a-standalone-repository-ships-a-utilities-only-stylesheet-the-host-loads.md) | ✅ accepted | 2026-12-01 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

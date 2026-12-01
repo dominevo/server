@@ -54,7 +54,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-11-30
+last-verified: 2026-12-01
 ---
 
 # Admin UI
@@ -104,6 +104,38 @@ on bytes: the module-federation chunk is not deterministic between builds of one
 tree. A page that imports a subpath that is not shared (`@dominevo/types/addon`,
 as `addon-osd-manager` does for `CAP_STATE_LEAVES`) still bundles that module
 and republishes with it.
+
+## An addon page's styles: scanned by the host, or a utilities-only file ([D747](../decisions/adr-0747-every-addon-page-package-is-scanned-by-the-admin-ui-tailwind-build.md), [D1116](../decisions/adr-1116-an-addon-page-from-a-standalone-repository-ships-a-utilities-only-stylesheet-the-host-loads.md))
+
+An addon page is a Module Federation remote and ships no CSS of its own into the
+hub. Two cases, decided by where the package lives:
+
+- **A page package of this repository** is scanned by the admin-ui Tailwind
+  build: `index.css` carries a generated `@source` per page package
+  (`npx tsx scripts/check-addon-page-css.ts --write`). Nothing to declare.
+- **A page from a standalone repository** cannot be scanned. It declares
+  `utilitiesCss` (a path under `dist/`, e.g. `dist/page.utilities.css`) on its
+  page in `dominevo.addons[].pages[]`. The aggregator stamps a versioned
+  `utilitiesCssUrl` next to `bundleUrl`; `AddonPageLoader` injects one
+  `<link rel="stylesheet">` per package and mounts the page after it loaded (or
+  failed, or 8 s passed: it is logged and the page mounts anyway). A page whose
+  package is in the scanned set
+  (`layouts/scanned-addon-page-packages.generated.ts`, generated) loads nothing.
+
+The stylesheet is Tailwind utilities only: no preflight, no `@theme`, no
+`:root` token declaration, no `@custom-variant`. Its tokens come from the host
+through `@reference`, which compiles `bg-surface` to
+`var(--color-surface, …)` without emitting the declaration. The CSS entry:
+
+```css
+@layer theme, base, components, utilities;
+@import "tailwindcss/utilities.css" layer(utilities);
+@reference "@dominevo/ui-library/theme-reference.css";
+```
+
+`dominevo develop validate <addon>` checks the file exists after the build and
+is utilities-only; `check-addon-page-css.ts` refuses a scanned package that
+declares `utilitiesCss`.
 
 ## An addon page's strings: JSON bundles, one helper, the host's language
 

@@ -29,12 +29,14 @@ const AddonPageDeclarationSchema = z.object({
   // Sidebar docking — see addon-pages-source.cap.ts for the contract.
   section: z.string().optional(),
   sectionLabel: z.string().optional(),
+  utilitiesCss: z.string().optional(),
 })
 
 const AddonPageInfoSchema = z.object({
   addonId: z.string(),
   page: AddonPageDeclarationSchema,
   bundleUrl: z.string(),
+  utilitiesCssUrl: z.string().optional(),
 })
 
 export const addonPagesCapability = {

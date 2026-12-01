@@ -35,6 +35,7 @@ import {
 } from '@dominevo/types'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { dedupePages } from './dedupe-pages.js'
+import { distRelativePath } from './page-asset-path.js'
 
 interface ResolvedPaths {
   readonly addonsDir: string
@@ -130,11 +131,7 @@ export class AddonPagesAggregatorAddon extends BaseAddon {
     for (const [sourceId, result] of settled) {
       seenIds.add(sourceId)
       if (result.ok) {
-        const enriched: AddonPageInfo[] = result.value.map((page) => ({
-          addonId: sourceId,
-          page,
-          bundleUrl: this.makeBundleUrl(sourceId, page.bundle),
-        }))
+        const enriched = this.enrich(sourceId, result.value)
         for (const item of enriched) out.push(item)
         // Cache successful snapshot — used as fallback on next failure.
         this.lastGood.set(sourceId, enriched)
@@ -203,11 +200,7 @@ export class AddonPagesAggregatorAddon extends BaseAddon {
 
     try {
       const pages = await Promise.resolve(source.listPages())
-      const enriched: AddonPageInfo[] = pages.map((page) => ({
-        addonId: source.id,
-        page,
-        bundleUrl: this.makeBundleUrl(source.id, page.bundle),
-      }))
+      const enriched = this.enrich(source.id, pages)
       this.lastGood.set(source.id, enriched)
       this.ctx.logger.info('addon-pages-source recovered after retry', {
         meta: { sourceId, attempt: attempt + 1, pages: enriched.length },
@@ -229,6 +222,25 @@ export class AddonPagesAggregatorAddon extends BaseAddon {
   }
 
   // ── Bundle URL stamping ──────────────────────────────────────────
+
+  /** One source's declarations with their versioned bundle (and utilities CSS) URLs. */
+  private enrich(addonId: string, pages: readonly AddonPageInfo['page'][]): AddonPageInfo[] {
+    return pages.map((page) => {
+      const cssInDist = page.utilitiesCss === undefined ? null : distRelativePath(page.utilitiesCss)
+      if (page.utilitiesCss !== undefined && cssInDist === null) {
+        this.ctx.logger.warn('page utilitiesCss is not a path under dist/ — not served', {
+          tags: { addonId },
+          meta: { pageId: page.id, utilitiesCss: page.utilitiesCss },
+        })
+      }
+      return {
+        addonId,
+        page,
+        bundleUrl: this.makeBundleUrl(addonId, page.bundle),
+        ...(cssInDist !== null ? { utilitiesCssUrl: this.makeBundleUrl(addonId, cssInDist) } : {}),
+      }
+    })
+  }
 
   /**
    * Build `/api/addon-pages/<addonId>/<bundle>?v=<contentHash>`. A CONTENT

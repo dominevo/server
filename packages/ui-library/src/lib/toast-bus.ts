@@ -2,10 +2,15 @@
  * A local way into the ONE `ToastContainer`: the server's `toast.onToast`
  * subscription is not the only thing that has something to say. A page that
  * just finished an operation calls `pushToast` and the same container shows it.
+ * The library is shared with every addon page, so the bus is too.
  */
-import type { Toast } from '@dominevo/types'
+import type { ToastSeverity } from '../primitives/toast'
 
-export type LocalToast = Pick<Toast, 'title' | 'message' | 'severity'> & {
+export interface LocalToast {
+  readonly title: string
+  readonly message: string
+  readonly severity: ToastSeverity
+  /** ms before it goes away; `0` or less keeps it until dismissed. Default 5000. */
   readonly duration?: number
 }
 

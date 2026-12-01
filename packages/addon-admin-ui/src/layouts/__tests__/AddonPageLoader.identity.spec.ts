@@ -12,14 +12,14 @@ import { describe, expect, it } from 'vitest'
 const src = readFileSync(join(__dirname, '..', 'AddonPageLoader.tsx'), 'utf-8')
 
 describe('AddonPageLoader remote identity', () => {
-  it('reloads only when remoteName / bundleUrl change, not page object identity', () => {
-    expect(src).toContain('[remoteName, bundleUrl]')
+  it('reloads only when remoteName / bundleUrl / stylesheet change, not page object identity', () => {
+    expect(src).toContain('[remoteName, bundleUrl, addonId, stylesheetUrl]')
     expect(src).not.toMatch(/\}, \[page\]\)/)
     // Clearing the mounted component is gated on a cache miss for that remote
     expect(src).toContain('pageComponentCache.get(remoteName)')
     const effectBody = src.slice(
       src.indexOf('useEffect(() => {'),
-      src.indexOf('[remoteName, bundleUrl]'),
+      src.indexOf('[remoteName, bundleUrl, addonId, stylesheetUrl]'),
     )
     expect(effectBody).toContain('setPageComponent(null)')
     // nulling must not run unconditionally before the cache check

@@ -34,6 +34,7 @@
       "types": "./src/testing/select-option.ts",
       "import": "./src/testing/select-option.ts"
     },
+    "./theme-reference.css": "./src/tailwind/theme-reference.css",
     "./tailwind/*": "./src/tailwind/*"
   },
   "dominevo": {

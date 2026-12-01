@@ -46,6 +46,7 @@ export { findExample, listExamples } from './examples/find.js'
 
 export { checkAddonEntries } from './validate/entries.js'
 export { validateAddon } from './validate/addon.js'
+export { checkUtilitiesCss, utilitiesCssViolations } from './validate/utilities-css.js'
 
 export { scaffoldAddon } from './scaffold/addon.js'
 export { scaffoldCapStub } from './scaffold/cap-stub.js'

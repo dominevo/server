@@ -32,6 +32,11 @@ import {
   uiLibraryRequirementProblem,
   type UiLibraryRequirementProblem,
 } from './page-ui-library-requirement'
+import {
+  ensureUtilitiesCss,
+  utilitiesCssToLoad,
+  type PageCssLogger,
+} from './addon-page-utilities-css'
 import { AddonPageBoundary, AddonPageError, AddonPageLoading } from './AddonPageFrame'
 
 /**
@@ -107,9 +112,21 @@ function throwIfHostTooOld(remoteName: string): void {
   throw new HostTooOldError(problem)
 }
 
+/** Where a page's stylesheet problems go: the browser console, like the page frame's. */
+const pageCssLogger: PageCssLogger = {
+  warn: (message, extras) => console.warn(`[addon-page] ${message}`, extras?.meta),
+}
+
+/** The stylesheet a page needs before it mounts, when its package is not scanned by the host (D1116). */
+interface PageStylesheet {
+  readonly addonId: string
+  readonly url: string
+}
+
 async function loadRemotePage(
   remoteName: string,
   entryUrl: string,
+  stylesheet?: PageStylesheet,
 ): Promise<ComponentType<AddonPageRenderProps>> {
   const cached = pageComponentCache.get(remoteName)
   if (cached) return cached
@@ -126,7 +143,13 @@ async function loadRemotePage(
     registeredRemotes.add(remoteName)
   }
 
-  const promise = loadRemote<unknown>(`${remoteName}/page`)
+  // Settles on load, error or timeout and never rejects: the page mounts either way.
+  const stylesheetReady =
+    stylesheet === undefined
+      ? Promise.resolve()
+      : ensureUtilitiesCss(stylesheet.addonId, hubPath(stylesheet.url), pageCssLogger)
+  const promise = stylesheetReady
+    .then(() => loadRemote<unknown>(`${remoteName}/page`))
     .then((mod): ComponentType<AddonPageRenderProps> => {
       throwIfHostTooOld(remoteName)
       if (!isRemotePageModule(mod)) {
@@ -172,6 +195,9 @@ export function AddonPageLoader() {
   // when remoteName + bundleUrl were unchanged.
   const remoteName = page?.remoteName
   const bundleUrl = page?.bundleUrl
+  const addonId = page?.addonId
+  const stylesheetUrl =
+    addonId === undefined ? undefined : utilitiesCssToLoad(addonId, page?.utilitiesCssUrl)
   const [PageComponent, setPageComponent] = useState<ComponentType<AddonPageRenderProps> | null>(
     null,
   )
@@ -190,7 +216,11 @@ export function AddonPageLoader() {
     setPageComponent(null)
 
     let cancelled = false
-    loadRemotePage(remoteName, bundleUrl)
+    const stylesheet =
+      addonId !== undefined && stylesheetUrl !== undefined
+        ? { addonId, url: stylesheetUrl }
+        : undefined
+    loadRemotePage(remoteName, bundleUrl, stylesheet)
       .then((Component) => {
         if (cancelled) return
         setPageComponent(() => Component)
@@ -213,7 +243,7 @@ export function AddonPageLoader() {
     return () => {
       cancelled = true
     }
-  }, [remoteName, bundleUrl])
+  }, [remoteName, bundleUrl, addonId, stylesheetUrl])
 
   const listStalled = useDeadlinePassed(!pages && !pagesFailed, ADDON_PAGE_LOAD_TIMEOUT_MS)
   const remoteStalled = useDeadlinePassed(

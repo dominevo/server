@@ -12,6 +12,7 @@ import {
   SystemProvider,
   ThemeProvider,
   WidgetRegistryProvider,
+  ToastContainer,
 } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement, ReactNode } from 'react'
@@ -25,7 +26,6 @@ import { RedirectKeepingQuery } from './components/RedirectKeepingQuery'
 import { KeychainRevealHost } from './components/system/KeychainRevealHost'
 import { ReconnectOverlay } from './components/system/ReconnectOverlay'
 import { SecretsTabRedirect, SystemTabRedirect } from './components/system/SystemTabRedirect'
-import { ToastContainer } from './components/ui/ToastContainer'
 import { AddonIconsProvider } from './contexts/addon-icons-context'
 import { AuthProvider, useAuth } from './contexts/auth-context'
 import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'

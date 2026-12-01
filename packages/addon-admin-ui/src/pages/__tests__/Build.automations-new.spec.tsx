@@ -58,8 +58,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   }
 })
 
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
-import { subscribeToasts, type LocalToast } from '../../components/ui/toast-bus'
+import { ConfirmDialogProvider, subscribeToasts, type LocalToast } from '@dominevo/ui-library'
 import { BuildPage } from '../Build'
 
 function renderBuild(path: string): void {

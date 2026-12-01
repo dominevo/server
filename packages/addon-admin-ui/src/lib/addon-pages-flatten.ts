@@ -9,6 +9,8 @@ export interface AddonPageInfo {
   readonly remoteName: string
   readonly bundle: string
   readonly bundleUrl: string
+  /** Versioned URL of the page's utilities-only stylesheet, when it declares one. */
+  readonly utilitiesCssUrl?: string
   /** Sidebar docking (see addon-pages-source cap): well-known or custom section id. */
   readonly section?: string
   /** Label for a custom `section` id. */
@@ -55,6 +57,7 @@ export function flattenPages(raw: readonly ServerAddonPageInfo[]): readonly Addo
       remoteName: item.page.remoteName,
       bundle: item.page.bundle,
       bundleUrl: item.bundleUrl,
+      ...(item.utilitiesCssUrl !== undefined ? { utilitiesCssUrl: item.utilitiesCssUrl } : {}),
       ...(item.page.section !== undefined ? { section: item.page.section } : {}),
       ...(item.page.sectionLabel !== undefined ? { sectionLabel: item.page.sectionLabel } : {}),
     })

@@ -1,0 +1,14 @@
+/* The host's tokens, for an addon page built OUTSIDE this repository (D1116).
+ *
+ * Meant for `@reference`, never `@import`: it lets the page's Tailwind build
+ * COMPILE `bg-surface`, `text-foreground`, `gap-x-8`, `sm:w-auto` … without
+ * EMITTING any token declaration, preflight or `@theme`. Each compiled rule
+ * reads the host's variable (`var(--color-surface, …)`), so the page follows
+ * the host's dark / light theme. The page's utilities stylesheet is written as:
+ *
+ *   @layer theme, base, components, utilities;
+ *   @import "tailwindcss/utilities.css" layer(utilities);
+ *   @reference "@dominevo/ui-library/theme-reference.css";
+ */
+@import "tailwindcss/theme.css";
+@import "./dominevo-theme.css";

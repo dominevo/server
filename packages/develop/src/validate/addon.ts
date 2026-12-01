@@ -4,6 +4,7 @@ import { findAddonPackage } from '../catalogue/addons.js'
 import { listCapabilities } from '../catalogue/capabilities.js'
 import { asRecord, readJsonFile } from '../workspace.js'
 import { checkAddonEntries } from './entries.js'
+import { checkUtilitiesCss } from './utilities-css.js'
 import type { ValidationFinding, ValidationResult } from '../types.js'
 
 /**
@@ -36,6 +37,7 @@ export function validateAddon(workspaceRoot: string, query?: string): Validation
   findings.push(...checkManifestShape(pkg.packageDir, pkg.packageName))
   findings.push(...checkDeclaredCapsExist(workspaceRoot, pkg.packageDir, pkg.packageName))
   findings.push(...checkAddonEntries(workspaceRoot, pkg.packageDir).findings)
+  findings.push(...checkUtilitiesCss(pkg.packageDir, pkg.packageName))
 
   return {
     ok: findings.every((f) => f.level !== 'error'),

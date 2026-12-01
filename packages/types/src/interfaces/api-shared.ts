@@ -66,6 +66,8 @@ export interface AddonPageInfo {
   readonly addonId: string
   readonly page: AddonPageDeclaration
   readonly bundleUrl: string
+  /** Versioned URL of the page's `utilitiesCss`, when it declares one. */
+  readonly utilitiesCssUrl?: string
 }
 
 // Benchmark types (BenchmarkPhase / BenchmarkProgress / BenchmarkResult /
