@@ -46,6 +46,7 @@ import { TerminalCameraRelay } from './terminal-camera-relay.js'
 import { createTerminalDataPlaneHandler } from './terminal-data-plane.js'
 import {
   isTerminalBodyConfigured,
+  instanceSpawnFields,
   instancesOnAbsentNodes,
   rawInstanceOfRecord,
   readTerminalInstances,
@@ -816,11 +817,7 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
     // Empty spawn fields take the profile's own, as a new Terminal always did.
     return {
       profileLabel: profile.label,
-      executable: body.executable.trim() || profile.executable || '',
-      args: body.args.length > 0 ? body.args : [...(profile.args ?? [])],
-      cwd: body.cwd.trim() || profile.cwd || '',
-      environment:
-        body.environment.length > 0 ? body.environment : [...(profile.environment ?? [])],
+      ...instanceSpawnFields(body, profile),
       profileSettings: sanitizeProfileSettings(body.profileId, body.profileSettings),
     }
   }

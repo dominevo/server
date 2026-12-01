@@ -81,6 +81,33 @@ export function rawInstanceOfRecord(id: string, body: TerminalBody): Record<stri
   }
 }
 
+/** The profile defaults a Terminal write may copy into the record. */
+export interface TerminalProfileDefaults {
+  /** The node's resolved path. Present on a listed profile and deliberately never copied. */
+  readonly executable?: string
+  readonly args?: readonly string[]
+  readonly cwd?: string
+  readonly environment?: readonly string[]
+}
+
+/**
+ * The spawn fields a saved Terminal keeps. Empty arguments, directory and
+ * environment take the profile's; the executable is NEVER copied — an empty
+ * field stays empty so the node resolves its own profile path at spawn (a
+ * snapshot froze a path the node later moved).
+ */
+export function instanceSpawnFields(
+  body: TerminalBody,
+  profile: TerminalProfileDefaults,
+): Pick<TerminalBody, 'executable' | 'args' | 'cwd' | 'environment'> {
+  return {
+    executable: body.executable.trim(),
+    args: body.args.length > 0 ? body.args : [...(profile.args ?? [])],
+    cwd: body.cwd.trim() || profile.cwd || '',
+    environment: body.environment.length > 0 ? body.environment : [...(profile.environment ?? [])],
+  }
+}
+
 /** A record that names a node and a profile can work; a fresh row waiting for its form cannot. */
 export function isTerminalBodyConfigured(body: TerminalBody): boolean {
   return body.nodeId.length > 0 && body.profileId.length > 0

@@ -317,7 +317,24 @@ export class TerminalSessionManager implements ITerminalSessionProvider {
     const rows = clampDimension(input.rows, MAX_ROWS)
     const sessionId = this.mintId()
 
-    const file = locked ? profile.file : input.executable?.trim() || profile.file
+    const override = locked ? '' : (input.executable?.trim() ?? '')
+    // A stored override that points at nothing (a moved or renamed install) must
+    // not wedge the profile: the node resolves the profile's own path instead.
+    const staleOverride = override !== '' && this.resolveBinary(override) === null
+    if (staleOverride) {
+      this.opts.logger.warn(
+        `terminal: executable override '${override}' does not exist on this node; using the profile's own`,
+        {
+          meta: {
+            profileId: profile.profileId,
+            nodeId: this.opts.nodeId,
+            executable: override,
+          },
+        },
+      )
+    }
+    const effectiveOverride = staleOverride ? '' : override
+    const file = effectiveOverride || profile.file
     const args = locked
       ? [...profile.args]
       : input.args !== undefined
@@ -342,7 +359,7 @@ export class TerminalSessionManager implements ITerminalSessionProvider {
     // with the UI showing a blank terminal and no reason.
     const executableCandidates = [
       { file, args },
-      ...(locked || input.executable?.trim() ? [] : (profile.fallbacks ?? [])),
+      ...(locked || effectiveOverride ? [] : (profile.fallbacks ?? [])),
     ]
     const executable = executableCandidates
       .map((candidate) => ({

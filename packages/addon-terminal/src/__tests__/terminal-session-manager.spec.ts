@@ -414,6 +414,41 @@ describe('TerminalSessionManager', () => {
     expect(ptys[0]!.spawnOptions.file).toBe('/usr/local/bin/btm')
   })
 
+  it('a stored executable override that no longer exists falls back to the profile, with a warning', async () => {
+    const warn = vi.fn()
+    const stale = '/old/@camstack/desktop/data/deps/python/bin/python3'
+    const live = '/new/@dominevo/desktop/data/deps/python/bin/python3'
+    const { manager, ptys } = makeManager({
+      glancesEnabled: true,
+      glancesPythonPath: live,
+      logger: { ...silentLogger, warn },
+      resolveBinary: (file) => (file === stale ? null : file),
+    })
+    await manager.openSession({
+      profileId: 'glances',
+      cols: 80,
+      rows: 24,
+      executable: stale,
+    })
+    expect(ptys[0]!.spawnOptions.file).toBe(live)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(stale), expect.anything())
+  })
+
+  it('an executable override that exists is still honoured', async () => {
+    const { manager, ptys } = makeManager({
+      glancesEnabled: true,
+      glancesPythonPath: '/live/python3',
+      resolveBinary: (file) => file,
+    })
+    await manager.openSession({
+      profileId: 'glances',
+      cols: 80,
+      rows: 24,
+      executable: '/custom/python3',
+    })
+    expect(ptys[0]!.spawnOptions.file).toBe('/custom/python3')
+  })
+
   it('a throwing sink does not break sibling sinks', async () => {
     const { manager, ptys } = makeManager()
     const info = await manager.openSession({ profileId: 'monitor', cols: 80, rows: 24 })

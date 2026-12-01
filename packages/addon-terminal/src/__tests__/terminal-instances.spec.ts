@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { TerminalBody } from '../terminal-record-kinds.js'
 import {
+  instanceSpawnFields,
   instancesOnAbsentNodes,
   readTerminalInstances,
   TerminalInstanceMutationQueue,
@@ -167,5 +169,35 @@ describe('instancesOnAbsentNodes', () => {
     const back = instancesOnAbsentNodes(instances, new Set(['hub', 'hub-test']), new Set([B]))
     expect(back.confirmed).toEqual([])
     expect(back.absentNow.size).toBe(0)
+  })
+})
+
+describe('instanceSpawnFields', () => {
+  const profile = { args: ['-m', 'glances'], cwd: '/p', environment: ['A=1'] }
+  const makeBody = (executable: string): TerminalBody => ({
+    name: 'Glances',
+    nodeId: 'n',
+    profileId: 'glances',
+    profileLabel: 'Glances',
+    executable,
+    args: [],
+    cwd: '',
+    environment: [],
+    profileSettings: {},
+  })
+
+  it('never snapshots the profile executable: an empty field stays empty', () => {
+    const fields = instanceSpawnFields(makeBody(''), {
+      ...profile,
+      executable: '/managed/data/deps/python/bin/python3',
+    })
+    expect(fields.executable).toBe('')
+    expect(fields.args).toEqual(['-m', 'glances'])
+  })
+
+  it('keeps an executable the operator typed, trimmed', () => {
+    expect(instanceSpawnFields(makeBody('  /custom/python3 '), profile).executable).toBe(
+      '/custom/python3',
+    )
   })
 })
