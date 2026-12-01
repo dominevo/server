@@ -36,6 +36,7 @@ import {
   deriveRequires,
   floorsOf,
   judgeRequiresServer,
+  unreadableRanges,
   npmRegistryReader,
   type RegistryReader,
 } from './lib/addon-requires.ts'
@@ -201,7 +202,10 @@ async function requiresCheck(root: string, deps: GateDeps): Promise<GateLine> {
       details: [`registry unreadable, so requires.server is unverified: ${String(err)}`],
     }
   }
-  const verdict = judgeRequiresServer(declared, deriveRequires(floorsOf(manifest), releases))
+  const verdict = judgeRequiresServer(
+    declared,
+    deriveRequires(floorsOf(manifest), releases, unreadableRanges(manifest)),
+  )
   if (verdict.status === 'skip') return skip(name, verdict.lines.join('; '))
   return { name, status: verdict.status === 'pass' ? 'pass' : 'FAIL', details: verdict.lines }
 }

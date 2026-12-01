@@ -22,7 +22,9 @@ import {
   floorOfRange,
   floorsOf,
   judgeRequiresServer,
+  npmRegistryReader,
   parseNpmView,
+  unreadableRanges,
   type ServerPins,
 } from '../lib/addon-requires.ts'
 
@@ -129,7 +131,65 @@ describe('requires derived from what the addon uses', () => {
     const floors = floorsOf({ devDependencies: { '@dominevo/types': '^9.0.0' } })
     const derived = deriveRequires(floors, TABLE)
     expect(derived.lowestServer).toBeNull()
-    expect(judgeRequiresServer('>=0.1.25', derived).lines.join('\n')).toContain('unverifiable')
+    const verdict = judgeRequiresServer('>=0.1.25', derived)
+    expect(verdict.status).toBe('fail')
+    expect(verdict.lines.join('\n')).toContain(
+      'no published @dominevo/server ships @dominevo/types >=9.0.0',
+    )
+  })
+
+  it('one unshipped floor beside a verifiable one is a FAIL, never a pass', () => {
+    const floors = floorsOf({
+      peerDependencies: { '@dominevo/types': '>=0.1.19', '@dominevo/ui-library': '>=9.0.0' },
+    })
+    const derived = deriveRequires(floors, TABLE)
+    expect(derived.lowestServer).not.toBeNull()
+    const verdict = judgeRequiresServer(`>=${derived.lowestServer}`, derived)
+    expect(verdict.status).toBe('fail')
+    expect(verdict.lines.join('\n')).toContain('@dominevo/ui-library >=9.0.0 yet')
+  })
+
+  it('the peer range is the floor; a devDependency only when the peer names no version', () => {
+    const peer = floorsOf({
+      peerDependencies: { '@dominevo/ui-library': '>=0.1.5' },
+      devDependencies: { '@dominevo/ui-library': '^0.1.30' },
+    })
+    expect(peer.map((f) => `${f.version}:${f.source}`)).toEqual(['0.1.5:peerDependencies'])
+    const star = floorsOf({
+      peerDependencies: { '@dominevo/ui-library': '*' },
+      dependencies: { '@dominevo/ui-library': '^0.1.7' },
+      devDependencies: { '@dominevo/ui-library': '^0.1.30' },
+    })
+    expect(star.map((f) => `${f.version}:${f.source}`)).toEqual(['0.1.7:dependencies'])
+  })
+
+  it('a prerelease floor stays a prerelease, and a range with no version is named, not dropped', () => {
+    expect(floorOfRange('^0.1.11-rc.1')).toBe('0.1.11-rc.1')
+    expect(floorsOf({ peerDependencies: { '@dominevo/types': '>=0.1.19-rc.1' } })[0]?.version).toBe(
+      '0.1.19-rc.1',
+    )
+    const manifest = {
+      peerDependencies: { '@dominevo/ui-library': '^0.1', '@dominevo/types': '*' },
+    }
+    const notes = unreadableRanges(manifest)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toContain('@dominevo/ui-library "^0.1"')
+    const derived = deriveRequires(floorsOf(manifest), TABLE, notes)
+    expect(judgeRequiresServer('>=0.1.1', derived).lines.join('\n')).toContain('"^0.1"')
+  })
+
+  it('a registry read that times out reaches the FAIL path', async () => {
+    const reader = npmRegistryReader(() => ({
+      status: null,
+      stdout: '',
+      stderr: '',
+      error: new Error('spawnSync npm ETIMEDOUT'),
+    }))
+    await expect(reader.serverReleases()).rejects.toThrow('ETIMEDOUT')
+    const gate = await runGate(fixture(), undefined, deps({ registry: reader }))
+    const l = line(gate, 'requires.server covers')
+    expect(l.status).toBe('FAIL')
+    expect(l.details.join()).toContain('ETIMEDOUT')
   })
 
   it('a missing requires.server fails; an addon with no framework floor skips', () => {

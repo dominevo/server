@@ -30,6 +30,9 @@ import {
 import { createReviewHubProvider } from './track-review/config.js'
 import { registerTrackReviewTools } from './track-review/register.js'
 
+/** The whole gate (registry read, biome, ui:check) in one call: three minutes, then it is cut. */
+const ADDON_GATE_TIMEOUT_MS = 180_000
+
 function text(value: unknown): { content: { type: 'text'; text: string }[] } {
   return {
     content: [
@@ -155,7 +158,11 @@ export function registerDevelopTools(
         cwd: checkout,
         encoding: 'utf8',
         maxBuffer: 16 * 1024 * 1024,
+        timeout: ADDON_GATE_TIMEOUT_MS,
       })
+      if (r.error !== undefined) {
+        return text({ error: `addon:gate did not finish (${r.error.message})` })
+      }
       return text(
         `${r.stdout}${r.stderr}`.trim() || `addon:gate exited ${r.status ?? 'abnormally'}`,
       )

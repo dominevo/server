@@ -48,10 +48,15 @@ addon's own package root, the folder with its `package.json`.
   `<root>/addon-dist-footprint-budgets.json` (same shape, with `reason` and
   `expires`, keyed `<dir name>:<addon id>`). It prints the `heapUsed` delta and
   the limit.
-- **Typecheck**: tsgo with this repo's `tsconfig.base.json` strictness over
-  `<root>/src`, modules resolved from the addon's own `node_modules`; prints
-  errors only. Without it a formatter run on an addon with no shared config
-  reformats whole files: pass the repo config as above.
+- **Typecheck** (`npm run typecheck:root -- --root <dir>`): tsgo over
+  `<root>/src` with a throwaway tsconfig that EXTENDS the addon's own
+  `tsconfig.json` and resolves modules from the addon's own `node_modules`; when
+  the addon has no tsconfig it falls back to this repo's `tsconfig.base.json`.
+  The repo's stricter flags (`noUncheckedIndexedAccess`, `noUnused*`) therefore
+  apply only if the addon sets them. It prints errors only. The addon gate does
+  NOT run it: it needs the addon's dependencies installed and takes minutes, so
+  it stays a separate command the author runs. A formatter run on an addon with
+  no shared config reformats whole files: pass the repo config as above.
 
 ## Shots against a live hub
 
@@ -92,7 +97,14 @@ shells out to the script of the server checkout used as workspace.
 The lowest honest `requires.server` is the first stable `@dominevo/server`
 release whose pinned framework packages (`@dominevo/types`,
 `@dominevo/ui-library`, `@dominevo/addon-admin-ui`) reach every floor the addon
-declares (peer, dependency, devDependency, `requires.addons`; highest wins).
+declares. A package's floor is its peer range when that names a version (a
+`*` peer names none), else its `dependencies` range, else `devDependencies`
+(a devDependency is a build-time version, so it never outranks a peer); the
+higher of that and the floor in `requires.addons` wins. A floor no published
+server ships is a FAIL (it cannot be verified), a prerelease floor stays a
+prerelease, and a `@dominevo` range with no full `X.Y.Z` (`^0.1`) is named in
+the output, never dropped. The registry read has a 60 s timeout; a timeout is a
+FAIL.
 It is read from the registry, one `npm view`. Why: an agent once lowered
 `requires.server` to `>=0.1.11` because the dev hub ran ui-library 0.1.11, a
 UI-library version read as a server version, while the first server pinning

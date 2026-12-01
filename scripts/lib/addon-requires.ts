@@ -46,9 +46,9 @@ export interface Floor {
   readonly source: FloorSource
 }
 
-const FIRST_VERSION = /\d+\.\d+\.\d+/
+const FIRST_VERSION = /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/
 
-/** The lowest version a range names (`^0.1.11`, `>=0.1.14`, `0.1.3`); null for `*`, `latest`, `workspace:`. */
+/** The lowest version a range names, a prerelease tag kept (`^0.1.11`, `>=0.1.14`, `0.1.11-rc.1`); null for `*`, `latest`, `workspace:`, `^0.1`. */
 export function floorOfRange(range: string): string | null {
   return FIRST_VERSION.exec(range)?.[0] ?? null
 }
@@ -65,10 +65,11 @@ const ManifestSchema = z.object({
 })
 
 /**
- * What the addon needs of each framework package: its peer floor when that names
- * a version, else the range it installs and builds against (`dependencies`, then
- * `devDependencies`), plus the admin UI floor it declares in `requires.addons`.
- * One floor per package: the highest of those it declares.
+ * What the addon needs of each framework package. The floor is its PEER range when
+ * that names a version (a `*` peer names none); `dependencies`, then
+ * `devDependencies`, only as the fallback, since a devDependency is a build-time
+ * version. The admin UI floor the addon declares in `requires.addons` is a floor of
+ * its own: the higher of the two wins.
  */
 export function floorsOf(manifest: unknown): readonly Floor[] {
   const parsed = ManifestSchema.safeParse(manifest)
@@ -77,22 +78,65 @@ export function floorsOf(manifest: unknown): readonly Floor[] {
   const out: Floor[] = []
   for (const packageName of FLOOR_PACKAGES) {
     const candidates: Floor[] = []
-    const sources: readonly [FloorSource, Readonly<Record<string, string>> | undefined][] = [
-      ['peerDependencies', m.peerDependencies],
-      ['dependencies', m.dependencies],
-      ['devDependencies', m.devDependencies],
-      ['requires.addons', m.dominevo?.requires?.addons],
-    ]
-    for (const [source, deps] of sources) {
+    for (const [source, deps] of installSources(m)) {
       const range = deps?.[packageName]
       const version = range === undefined ? null : floorOfRange(range)
-      if (version !== null) candidates.push({ packageName, version, source })
+      if (version !== null) {
+        candidates.push({ packageName, version, source })
+        break
+      }
+    }
+    const declared = m.dominevo?.requires?.addons?.[packageName]
+    const declaredVersion = declared === undefined ? null : floorOfRange(declared)
+    if (declaredVersion !== null) {
+      candidates.push({ packageName, version: declaredVersion, source: 'requires.addons' })
     }
     const highest = candidates.reduce<Floor | null>(
       (best, c) => (best === null || compareVersions(c.version, best.version) > 0 ? c : best),
       null,
     )
     if (highest !== null) out.push(highest)
+  }
+  return out
+}
+
+type Manifest = z.infer<typeof ManifestSchema>
+
+function installSources(
+  m: Manifest,
+): readonly (readonly [FloorSource, Readonly<Record<string, string>> | undefined])[] {
+  return [
+    ['peerDependencies', m.peerDependencies],
+    ['dependencies', m.dependencies],
+    ['devDependencies', m.devDependencies],
+  ]
+}
+
+const NO_VERSION_ON_PURPOSE = /^(?:\*|latest|next|x|workspace:.*|file:.*|link:.*)?$/
+
+/**
+ * A `@dominevo` range that names digits but no full version (`^0.1`): it cannot be
+ * a floor, and silently dropping it would hide a floor. One note per range.
+ */
+export function unreadableRanges(manifest: unknown): readonly string[] {
+  const parsed = ManifestSchema.safeParse(manifest)
+  if (!parsed.success) return []
+  const m = parsed.data
+  const sources: readonly (readonly [string, Readonly<Record<string, string>> | undefined])[] = [
+    ...installSources(m),
+    ['requires.addons', m.dominevo?.requires?.addons],
+  ]
+  const out: string[] = []
+  for (const [source, deps] of sources) {
+    for (const packageName of FLOOR_PACKAGES) {
+      const range = deps?.[packageName]
+      if (range === undefined || NO_VERSION_ON_PURPOSE.test(range.trim())) continue
+      if (floorOfRange(range) === null) {
+        out.push(
+          `${packageName} "${range}" (${source}) names no full X.Y.Z version — not read as a floor`,
+        )
+      }
+    }
   }
   return out
 }
@@ -124,11 +168,14 @@ export interface RequiresDerivation {
   readonly lowestServer: string | null
   /** The floor that sets {@link lowestServer}. */
   readonly binding: FloorVerdict | null
+  /** Ranges that could not be read as a floor, named (see {@link unreadableRanges}). */
+  readonly notes: readonly string[]
 }
 
 export function deriveRequires(
   floors: readonly Floor[],
   releases: readonly ServerPins[],
+  notes: readonly string[] = [],
 ): RequiresDerivation {
   const verdicts = floors.map((floor) => ({
     floor,
@@ -141,7 +188,7 @@ export function deriveRequires(
       binding = v
     }
   }
-  return { verdicts, lowestServer: binding?.firstServer ?? null, binding }
+  return { verdicts, lowestServer: binding?.firstServer ?? null, binding, notes }
 }
 
 export interface RequiresCheck {
@@ -156,35 +203,33 @@ export function judgeRequiresServer(
 ): RequiresCheck {
   const min = declared === undefined ? null : minimumOf(declared)
   if (min === null) return { status: 'fail', lines: ['dominevo.requires.server is missing'] }
-  const lines: string[] = []
-  for (const v of derivation.verdicts) {
-    if (v.firstServer === null) {
-      lines.push(
-        `${v.floor.packageName} >=${v.floor.version} (${v.floor.source}) is shipped by no published @dominevo/server — unverifiable, left out`,
-      )
-    }
-  }
+  const unshipped = derivation.verdicts
+    .filter((v) => v.firstServer === null)
+    .map(
+      (v) =>
+        `no published @dominevo/server ships ${v.floor.packageName} >=${v.floor.version} yet (${v.floor.source}) — requires.server cannot be verified`,
+    )
+  const notes = derivation.notes
   const { binding, lowestServer } = derivation
-  if (binding === null || lowestServer === null) {
+  if (derivation.verdicts.length === 0) {
     return {
-      status: derivation.verdicts.length === 0 ? 'skip' : 'fail',
-      lines:
-        derivation.verdicts.length === 0
-          ? ['the addon declares no @dominevo framework floor']
-          : lines,
+      status: 'skip',
+      lines: ['the addon declares no @dominevo framework floor', ...notes],
     }
   }
-  if (compareVersions(min, lowestServer) < 0) {
+  if (binding !== null && lowestServer !== null && compareVersions(min, lowestServer) < 0) {
     return {
       status: 'fail',
       lines: [
         `requires.server ${declared} is lower than the addon needs: ${binding.floor.packageName} >=${binding.floor.version} (${binding.floor.source}) first ships in @dominevo/server ${lowestServer}`,
         `fix: set dominevo.requires.server to ">=${lowestServer}" (a hub's ui-library version is not a server version)`,
-        ...lines,
+        ...unshipped,
+        ...notes,
       ],
     }
   }
-  return { status: 'pass', lines }
+  if (unshipped.length > 0) return { status: 'fail', lines: [...unshipped, ...notes] }
+  return { status: 'pass', lines: [...notes] }
 }
 
 const NpmViewSchema = z.union([
@@ -210,20 +255,41 @@ export function parseNpmView(raw: string): readonly ServerPins[] {
   return out
 }
 
+/** What one `npm` run answered; `error` is set when it could not finish (spawn failure, timeout). */
+export interface NpmRun {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+  readonly error?: Error
+}
+
+export type NpmRunner = (args: readonly string[], timeoutMs: number) => NpmRun
+
+export const NPM_VIEW_TIMEOUT_MS = 60_000
+
+function spawnNpm(args: readonly string[], timeoutMs: number): NpmRun {
+  const r = spawnSync('npm', [...args], {
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+    timeout: timeoutMs,
+  })
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error }
+}
+
 /** The real registry, one `npm view` per run (cached by the caller holding the reader). */
-export function npmRegistryReader(): RegistryReader {
+export function npmRegistryReader(run: NpmRunner = spawnNpm): RegistryReader {
   let cached: Promise<readonly ServerPins[]> | null = null
   return {
     serverReleases() {
       cached ??= new Promise((resolve, reject) => {
         const fields = FLOOR_PACKAGES.map((n) => `dependencies.${n}`)
-        const r = spawnSync(
-          'npm',
+        const r = run(
           ['view', '@dominevo/server@>=0.1.0', 'version', ...fields, '--json'],
-          { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+          NPM_VIEW_TIMEOUT_MS,
         )
-        if (r.status !== 0) {
-          reject(new Error(`npm view @dominevo/server failed: ${r.stderr.trim().slice(0, 200)}`))
+        if (r.error !== undefined || r.status !== 0) {
+          const why = r.error?.message ?? r.stderr.trim().slice(0, 200)
+          reject(new Error(`npm view @dominevo/server failed: ${why}`))
           return
         }
         try {
