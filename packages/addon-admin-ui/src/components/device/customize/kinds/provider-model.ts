@@ -39,6 +39,21 @@ export interface ProviderWrite {
 /** The draft: capName to the choice id the operator picked. */
 export type ProviderDraft = Readonly<Record<string, string>>
 
+/** A pick and the provider it was made against. */
+export interface ProviderPick {
+  readonly choiceId: string
+  readonly base: string
+}
+export type ProviderPicks = Readonly<Record<string, ProviderPick>>
+
+/** The picks still made against the provider each row serves now; the rest were overtaken. */
+export function settledPicks(rows: readonly ProviderRow[], picks: ProviderPicks): ProviderPicks {
+  const activeByCap = new Map(rows.map((row) => [row.capName, row.activeId] as const))
+  return Object.fromEntries(
+    Object.entries(picks).filter(([cap, pick]) => activeByCap.get(cap) === pick.base),
+  )
+}
+
 export function providerRows(
   entries: readonly DeviceBindingEntry[],
   bindable: readonly BindableCap[],

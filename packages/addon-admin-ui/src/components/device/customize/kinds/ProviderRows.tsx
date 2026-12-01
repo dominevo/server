@@ -16,15 +16,17 @@ import {
   useDeviceManagerSetWrapperActive,
   useEventInvalidation,
 } from '@dominevo/ui-library'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDraftSection } from '../customize-draft'
 import {
   NO_WRAPPER,
   planProviderWrites,
   type ProviderDraft,
+  type ProviderPicks,
   type ProviderRow,
   providerRows,
+  settledPicks,
 } from './provider-model'
 
 export interface ProvidersState {
@@ -75,11 +77,23 @@ export function useProviders(device: DeviceInfo): ProvidersState {
   // Bindings change on an operator's switch or a re-evaluation: the bus says so, no polling.
   useEventInvalidation(['deviceManager', 'getBindings'], ['capability.binding-changed'])
   const bindings = useDeviceManagerGetBindings({ deviceId })
-  const bindable = useDeviceManagerListBindableCapsForDeviceType({ deviceType: device.type })
+  const bindable = useDeviceManagerListBindableCapsForDeviceType({
+    deviceType: device.type,
+  })
   const write = useDeviceManagerSetWrapperActive()
-  const [draft, setDraft] = useState<ProviderDraft>({})
+  const [picks, setPicks] = useState<ProviderPicks>({})
   const ready = bindings.data !== undefined && bindable.data !== undefined
   const rows = providerRows(bindings.data?.entries ?? [], bindable.data ?? [])
+  // A pick belongs to the provider it was made against: when the binding moves underneath
+  // (another tab, another operator, a re-evaluation) the pick is dropped, the server wins.
+  const live = ready ? settledPicks(rows, picks) : picks
+  const draft: ProviderDraft = Object.fromEntries(
+    Object.entries(live).map(([cap, pick]) => [cap, pick.choiceId]),
+  )
+  const stale = Object.keys(live).length !== Object.keys(picks).length
+  useEffect(() => {
+    if (stale) setPicks(live)
+  }, [stale, live])
   const writes = planProviderWrites(rows, draft)
   const failure = bindings.error ?? bindable.error
   const error =
@@ -87,29 +101,40 @@ export function useProviders(device: DeviceInfo): ProvidersState {
       ? null
       : t('customize.providers.unreadable', { reason: failure.message })
   const commit = async (): Promise<string | null> => {
-    try {
-      for (const one of writes) await write.mutateAsync({ deviceId, ...one })
-      await bindings.refetch()
-      setDraft({})
-      return null
-    } catch (err: unknown) {
-      // What was written is read back; the rest of the pick stays in the draft.
-      await bindings.refetch()
-      return err instanceof Error ? err.message : String(err)
+    const failures: string[] = []
+    for (const one of writes) {
+      try {
+        await write.mutateAsync({ deviceId, ...one })
+      } catch (err: unknown) {
+        failures.push(`${one.capName}: ${err instanceof Error ? err.message : String(err)}`)
+      }
     }
+    // What was written is read back; a pick whose write failed is still against the same
+    // provider, so it stays in the draft. A pick that landed is settled and drops out.
+    await bindings.refetch()
+    if (failures.length === 0) {
+      setPicks({})
+      return null
+    }
+    return t('customize.providers.someFailed', {
+      failures: failures.join('; '),
+    })
   }
   useDraftSection('providers', {
     label: t('customize.providers.title'),
     pendingCount: writes.length,
     save: commit,
-    discard: () => setDraft({}),
+    discard: () => setPicks({}),
   })
   return {
     ready,
     rows,
     error,
     draft,
-    pick: (capName, choiceId) => setDraft((prev) => ({ ...prev, [capName]: choiceId })),
+    pick: (capName, choiceId) => {
+      const base = rows.find((row) => row.capName === capName)?.activeId ?? NO_WRAPPER
+      setPicks((prev) => ({ ...prev, [capName]: { choiceId, base } }))
+    },
   }
 }
 
@@ -158,7 +183,9 @@ export function ProviderValue({ line }: { readonly line: ProviderTableLine }): R
       {row.providerNodeId !== '' && (
         <Badge
           variant="default"
-          title={t('customize.providers.nodeAria', { node: row.providerNodeId })}
+          title={t('customize.providers.nodeAria', {
+            node: row.providerNodeId,
+          })}
         >
           {row.providerNodeId}
         </Badge>
@@ -178,7 +205,9 @@ function optionsOf(
         ? choice.id
         : row.nativeAddonId === ''
           ? label('customize.providers.off')
-          : label('customize.providers.nativeOption', { addon: row.nativeAddonId }),
+          : label('customize.providers.nativeOption', {
+              addon: row.nativeAddonId,
+            }),
   }))
 }
 

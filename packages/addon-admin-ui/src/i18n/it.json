@@ -3292,7 +3292,8 @@
       "nativeOption": "Nativo ({{addon}})",
       "pickAria": "Provider di {{cap}}",
       "nodeAria": "Gira sul nodo {{node}}",
-      "hint": "Quale provider serve una capability di questo dispositivo: quello nativo, o un addon wrapper."
+      "hint": "Quale provider serve una capability di questo dispositivo: quello nativo, o un addon wrapper.",
+      "someFailed": "Alcuni provider non sono stati cambiati: {{failures}}"
     }
   },
   "compositionEditor": {

@@ -3217,7 +3217,8 @@
       "nativeOption": "Native ({{addon}})",
       "pickAria": "Provider of {{cap}}",
       "nodeAria": "Runs on node {{node}}",
-      "hint": "Which provider serves a capability of this device: its own native one, or a wrapper addon."
+      "hint": "Which provider serves a capability of this device: its own native one, or a wrapper addon.",
+      "someFailed": "Some providers were not switched: {{failures}}"
     }
   },
   "compositionEditor": {
