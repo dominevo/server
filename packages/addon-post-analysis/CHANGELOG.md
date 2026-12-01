@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Notifications word provider faults and consumables in your language, and the members of a grouped online/offline notification keep their own title and body in history
+## [0.1.10] - 2026-12-01
 
 ### Added
 
 - Notification rules can fire on an event an addon declared (system event kind addon-event), with its payload in the text
+
+### Changed
+
+- Notifications word provider faults and consumables in your language, and the members of a grouped online/offline notification keep their own title and body in history
 
 ## [0.1.9] - 2026-12-01
 

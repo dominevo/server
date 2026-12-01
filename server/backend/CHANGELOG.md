@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-01
+
 ### Added
 
 - The hub lists the event kinds addons declare (nodes.listAddonEventKinds); the kernel gates what an addon emits against its declaration
