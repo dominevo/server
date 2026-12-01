@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-01
+
 ### Changed
 
 - dominevo login now sends a passkey-only account to browser approval, defaults the username to the saved session's, and names the refusal and attempt on every password re-prompt (:user changes the username)
