@@ -1,1 +1,4 @@
-{}
+{
+  "packages/addon-export-alexa/lambda-template/authorize-page.js": 1,
+  "packages/addon-post-analysis/src/notification-center/rule-ai-analyst.ts": 2
+}

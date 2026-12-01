@@ -4,7 +4,11 @@
  * baseline refuses growth AND slack.
  */
 import { describe, expect, it } from 'vitest'
-import { findLocaleDeclarations, scanRepository } from '../check-locale-registry.ts'
+import {
+  findLocaleDeclarations,
+  LOCALE_TABLE_ALLOWED,
+  scanRepository,
+} from '../check-locale-registry.ts'
 import {
   compareToBaseline,
   countByBucket,
@@ -54,6 +58,54 @@ describe('check-locale-registry', () => {
     expect(scan('packages/a/src/x.ts', 'const T = { en: pick(a, b), it: pick(c, d) }\n')).toEqual([
       'table@1',
     ])
+  })
+
+  it.each([
+    ['reversed order', "const T = { it: 'Aperto', en: 'Open' }\n"],
+    ['quoted keys', "const T = { 'en': 'Open', \"it\": 'Aperto' }\n"],
+    ['computed keys', "const T = { ['en']: 'Open', ['it']: 'Aperto' }\n"],
+    ['nested object values', "const T = { en: { title: 'Open' }, it: { title: 'Aperto' } }\n"],
+    ['template values with ${}', 'const T = { en: `Open ${a}`, it: `Aperto ${a}` }\n'],
+    ['a value containing ;', "const T = { en: 'Open; now', it: 'Aperto; ora' }\n"],
+    ['a value over 200 characters', `const T = { en: '${'x'.repeat(300)}', it: 'y' }\n`],
+    ['a shorthand pair', 'const T = { en, it }\n'],
+    ['a function per language', 'const T = { en: (n) => `${n} cams`, it: (n) => `${n} camere` }\n'],
+    ['a value spread over lines', "const T = {\n  en:\n    'Open',\n  it:\n    'Aperto',\n}\n"],
+  ])('finds a per-language table with %s', (_label, source) => {
+    expect(scan('packages/a/src/x.ts', source)).toEqual([expect.stringMatching(/^table@/)])
+  })
+
+  it('leaves catalog FILES assembled per language, schemas and types alone', () => {
+    const files = "import en from './en.json'\nimport it from './it.json'\n"
+    expect(scan('packages/a/src/x.ts', `${files}const B = { en, it }\n`)).toEqual([])
+    expect(scan('packages/a/src/x.ts', `${files}const B = { en: en, it: it }\n`)).toEqual([])
+    expect(
+      scan(
+        'packages/a/src/x.ts',
+        `${files}const R = { en: { translation: en }, it: { translation: it } }\n`,
+      ),
+    ).toEqual([])
+    // the same shape over names that are NOT json imports is a table
+    expect(scan('packages/a/src/x.ts', "import en from './en.ts'\nconst B = { en, it }\n")).toEqual(
+      [expect.stringMatching(/^table@/)],
+    )
+    expect(
+      scan('packages/a/src/x.ts', 'const S = z.object({ it: z.string(), en: z.string() })\n'),
+    ).toEqual([])
+    expect(
+      scan('packages/a/src/x.ts', 'type T = { en: { a: string }; it: { a: string } }\n'),
+    ).toEqual([])
+  })
+
+  it('honours each allow-list entry, and refuses the same content anywhere else', () => {
+    const source = "const nameI18n = { en: 'Open', it: 'Aperto' }\n"
+    expect(LOCALE_TABLE_ALLOWED.size).toBeGreaterThan(0)
+    for (const rel of LOCALE_TABLE_ALLOWED) {
+      expect(scan(rel, source), rel).toEqual([])
+      expect(scan(`${rel}.copy.ts`, source), `${rel} elsewhere`).toEqual([
+        expect.stringMatching(/^table@/),
+      ])
+    }
   })
 
   it('leaves the wire schemas, types and the explicit allow-list alone', () => {
