@@ -34,7 +34,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The registry itself. */
 const REGISTRY = 'packages/types/src/i18n/locales.ts'
 
-export type LocaleDeclarationKind = 'union' | 'list' | 'shape'
+export type LocaleDeclarationKind = 'union' | 'list' | 'shape' | 'table'
 
 export interface LocaleDeclarationFinding {
   readonly file: string
@@ -70,10 +70,49 @@ const PATTERNS: readonly LocalePattern[] = [
     kind: 'shape',
     re: /\b(?:readonly\s+)?en\??:\s*string\s*[;,]?\s*(?:readonly\s+)?it\??:\s*string\b/g,
   },
+  {
+    // A VALUE written per language, `{ en: …, it: … }`: a bilingual table. The
+    // second language belongs in a catalog. A type position (`en: string`) is
+    // the `shape` rule's. The two wire shapes are allowed in WIRE_SHAPE_FILES.
+    kind: 'table',
+    re: /\ben[ \t\n]*:[ \t\n]*(?=\S)(?!string\b|z\.)[^;{}]{1,200}?,[ \t\n]*it[ \t\n]*:[ \t\n]*(?=\S)(?!string\b|z\.)/g,
+  },
 ]
 
+/**
+ * Where a per-language VALUE `{ en: …, it: … }` is allowed, each with its reason.
+ *
+ * The two WIRE shapes (they cross a process boundary to the viewer, which reads
+ * `{ en, it }` strings):
+ *  - `nameI18n` of a remote layout component (`remote-builtin-components.ts`
+ *    spells the two members; the schema is a type, which the `shape` rule judges);
+ *  - the hero text wire is built per registry locale in `hero-resolve.ts` and
+ *    spells no literal, so it needs no entry.
+ *
+ * Two TOOLS that hold the English and Italian catalog FILES, not texts:
+ *  - `scripts/i18n/catalog.ts` reads and writes the `en.json` / `it.json` pair.
+ *
+ * KNOWN DEBT, not a design: per-language bundles that predate the catalogs and
+ * were invisible to the old guard because their values are identifiers.
+ *  - the notification centre's `NC_TEXT_BUNDLES` (static imports of its shipped files);
+ *  - the hub's app landing pages (`app-page-strings.ts`, D858): an English and an
+ *    Italian dictionary of the page words, to move to a catalog of its own.
+ */
+const WIRE_SHAPE_FILES: ReadonlySet<string> = new Set([
+  'packages/types/src/remote/remote-builtin-components.ts',
+  'scripts/i18n/catalog.ts',
+  'packages/addon-post-analysis/src/notification-center/text-catalog.ts',
+  'server/backend/src/auth/app-page-strings.ts',
+])
+
 function isOutOfScope(rel: string): boolean {
-  return rel === REGISTRY || rel.includes('/generated/') || rel.includes('/fixtures/')
+  return (
+    rel === REGISTRY ||
+    WIRE_SHAPE_FILES.has(rel) ||
+    rel.includes('/generated/') ||
+    rel.includes('/fixtures/') ||
+    rel.includes('/__fixtures__/')
+  )
 }
 
 function lineOf(code: string, index: number): number {

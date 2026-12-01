@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SUPPORTED_LOCALES } from '../packages/types/src/i18n/locales.ts'
 import { CAP_CUSTOMIZE_CATALOG } from '../packages/types/src/generated/customize-catalog.ts'
 import {
   CUSTOMIZE_APPLY_AUTHORITY_KINDS,
@@ -55,7 +56,9 @@ function main(): void {
     customizeKinds: CUSTOMIZE_KINDS,
     kindFiles: listKindFiles(repoRoot),
     reasons: CUSTOMIZE_REASONS,
-    i18nCapTitles: { en: capTitles('en'), it: capTitles('it') },
+    i18nCapTitles: Object.fromEntries(
+      SUPPORTED_LOCALES.map((locale) => [locale, capTitles(locale)]),
+    ),
     read: (file) => readRepoFile(repoRoot, file),
   })
   if (hits.length === 0) {

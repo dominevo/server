@@ -117,18 +117,26 @@ export function findUncodedErrors(
 
 const STRING = String.raw`(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|` + '`[^`]*`)'
 const INLINE_PAIR = new RegExp(String.raw`\ben:\s*${STRING}\s*,\s*it:\s*['"` + '`]', 'g')
-const VOCABULARY_CALL = new RegExp(String.raw`\bt\(\s*${STRING}\s*,\s*['"` + '`]', 'g')
-const VOCABULARY_ROOT = /^packages\/types\/src\//
+// `t('English', 'Italiano')` and its hero twin `heroText('English', 'Italiano')`: a
+// two-language call is refused anywhere. `t('door.open', 'Open')` (a catalog key
+// and its English default) and `t('door.open', { n })` are not: a first literal
+// shaped like a dotted key is the key. `(?<![\w.$])` keeps `format(` etc. out.
+const KEY_SHAPED = /['"`][A-Za-z][\w${}-]*(?:\.[\w${}-]+)+['"`]/.source
+const TWO_LANGUAGE_CALL = new RegExp(
+  String.raw`(?<![\w.$])(?:heroText\(\s*|t\(\s*(?!${KEY_SHAPED}))${STRING}\s*,\s*['"` + '`]',
+  'g',
+)
 
 /**
  * A text written in source in both languages: an `{ en: '…', it: '…' }`
- * literal, or a vocabulary `t('English', 'Italiano')` call in the types
- * package. The second language belongs in a catalog (D1111, D1112).
+ * literal, or a `t('English', 'Italiano')` / `heroText('English', 'Italiano')`
+ * call, anywhere in product source. The second language belongs in a catalog
+ * (D1111, D1112).
  */
 export function findInlineL10n(files: readonly FenceSource[]): readonly FenceFinding[] {
   return files.flatMap((file) => [
     ...matchesIn(file, INLINE_PAIR, 'inline pair'),
-    ...(VOCABULARY_ROOT.test(file.rel) ? matchesIn(file, VOCABULARY_CALL, 't(en, it)') : []),
+    ...matchesIn(file, TWO_LANGUAGE_CALL, 'two-language call'),
   ])
 }
 

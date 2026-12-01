@@ -44,6 +44,35 @@ describe('check-locale-registry', () => {
     ).toEqual(['shape@2'])
   })
 
+  it('finds a per-language VALUE table, whatever its values are', () => {
+    expect(scan('packages/a/src/x.ts', "const T = { en: 'Open', it: 'Aperto' }\n")).toEqual([
+      'table@1',
+    ])
+    expect(scan('packages/a/src/x.ts', 'const T = {\n  en: enText,\n  it: itText,\n}\n')).toEqual([
+      'table@2',
+    ])
+    expect(scan('packages/a/src/x.ts', 'const T = { en: pick(a, b), it: pick(c, d) }\n')).toEqual([
+      'table@1',
+    ])
+  })
+
+  it('leaves the wire schemas, types and the explicit allow-list alone', () => {
+    expect(
+      scan(
+        'packages/a/src/x.ts',
+        'const S = z.object({ en: z.string().min(1), it: z.string() })\n',
+      ),
+    ).toEqual([])
+    expect(scan('packages/a/src/x.ts', 'const x = { en: 1 }\nconst y = { it: 2 }\n')).toEqual([])
+    expect(
+      scan(
+        'packages/types/src/remote/remote-builtin-components.ts',
+        "const nameI18n = { en: 'Open', it: 'Aperto' }\n",
+      ),
+    ).toEqual([])
+    expect(scan('packages/a/src/__fixtures__/x.ts', "const T = { en: 'a', it: 'b' }\n")).toEqual([])
+  })
+
   it('does not judge comments, the registry, generated code or fixtures', () => {
     expect(scan('packages/a/src/x.ts', "// was 'en' | 'it'\n/* ['en', 'it'] */\n")).toEqual([])
     expect(scan('packages/types/src/i18n/locales.ts', "const L = ['en', 'it'] as const\n")).toEqual(

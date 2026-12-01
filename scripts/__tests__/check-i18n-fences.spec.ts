@@ -87,7 +87,7 @@ describe('translation fences', () => {
     expect(findUncodedErrors([file('server/backend/src/api/trpc/x.router.ts', src)])).toEqual([])
   })
 
-  it('inline pair: finds two languages in one literal, and the vocabulary call in types only', () => {
+  it('inline pair: finds two languages in one literal, and a two-language call anywhere', () => {
     const pair =
       'const L = {\n  en: \'Open\',\n  it: \'Aperto\',\n}\nconst M = { en: "On", it: "Acceso" }\n'
     expect(lines(findInlineL10n([file('packages/ui-library/src/x.ts', pair)]))).toEqual([
@@ -98,7 +98,22 @@ describe('translation fences', () => {
     expect(lines(findInlineL10n([file('packages/types/src/capabilities/x.cap.ts', call)]))).toEqual(
       ['packages/types@1'],
     )
-    expect(findInlineL10n([file('packages/addon-admin-ui/src/x.tsx', call)])).toEqual([])
+    expect(lines(findInlineL10n([file('packages/addon-admin-ui/src/x.tsx', call)]))).toEqual([
+      'packages/addon-admin-ui@1',
+    ])
+  })
+
+  it('two-language call: refuses t() and heroText() with two literals, lets a key with its default pass', () => {
+    const refused =
+      "const a = heroText('Open', 'Aperto')\nconst b = t(`Open`, `Aperto`)\nconst c = t(\"Open\", 'Aperto')\n"
+    expect(lines(findInlineL10n([file('server/backend/src/x.ts', refused)]))).toEqual([
+      'server/backend@1',
+      'server/backend@2',
+      'server/backend@3',
+    ])
+    const passes =
+      "const a = t('door.open', 'Open')\nconst b = t(`door.${g}.open`, 'Open')\nconst c = t('door.open', { n })\nconst d = format('Open', 'Aperto')\nconst e = obj.t('Open', 'Aperto')\n"
+    expect(findInlineL10n([file('packages/ui-library/src/x.ts', passes)])).toEqual([])
   })
 
   it('inline pair: leaves English alone, and a type', () => {
