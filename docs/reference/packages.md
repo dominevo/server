@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.34 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.35 | the update itself | — |
 
 ## Framework (4)
 
@@ -33,7 +33,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.30 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.31 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
 | `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.13 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.3 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.5 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
@@ -82,7 +82,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-smtp-nodemailer` | `packages/addon-smtp-nodemailer` | 0.1.3 | addons dir | SMTP email provider addon for Dominevo — wraps `nodemailer` and registers a `smtp-provider` cap collection entry. Used by notifier addons. |
 | `@dominevo/addon-static-turn` | `packages/addon-static-turn` | 0.1.2 | addons dir | Static / self-hosted (coturn) TURN provider for Dominevo |
 | `@dominevo/addon-tailscale` | `packages/addon-tailscale` | 0.1.3 | addons dir | Tailscale bundle for Dominevo — joins the host to a tailnet (client) and exposes the hub via Serve/Funnel (ingress). Multi-entry npm package shipping 2 addons under a single bundle. |
-| `@dominevo/addon-terminal` | `packages/addon-terminal` | 0.1.3 | addons dir | Interactive terminal sessions (pty + xterm) as a Dominevo addon |
+| `@dominevo/addon-terminal` | `packages/addon-terminal` | 0.1.4 | addons dir | Interactive terminal sessions (pty + xterm) as a Dominevo addon |
 | `@dominevo/addon-training` | `packages/addon-training` | 0.1.3 | addons dir | Cloud training for Dominevo: fine-tune the root detector on your own frames, on your own GPU-cloud account |
 | `@dominevo/addon-waste-collections` | `packages/addon-waste-collections` | 0.1.3 | addons dir | Waste collection schedules via the vendored HACS waste_collection_schedule Python core — full source catalog as calendar-source. |
 | `@dominevo/server-framework` | `packages/system` | _private_ | addons dir | Source of the kernel + builtins. Private workspace: its built dist ships inside the @dominevo/server tarball as @dominevo/server/system. |

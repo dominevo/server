@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-01
+
 ### Changed
 
 - A Terminal no longer freezes the profile's executable path when saved, and an executable override that no longer exists on the node falls back to the profile's own.
