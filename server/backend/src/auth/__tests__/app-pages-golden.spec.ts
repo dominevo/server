@@ -69,10 +69,12 @@ function render(): Record<string, string> {
 describe('the app landing pages, byte for byte', () => {
   it('render exactly the captured golden in English and Italian', () => {
     const rendered = render()
-    if (process.env['UPDATE_APP_PAGES_GOLDEN'] === '1' || !existsSync(GOLDEN)) {
+    if (process.env['UPDATE_APP_PAGES_GOLDEN'] === '1') {
       mkdirSync(path.dirname(GOLDEN), { recursive: true })
       writeFileSync(GOLDEN, `${JSON.stringify(rendered, null, 2)}\n`)
     }
+    // A missing fixture is a failure, never a silent re-capture of whatever renders now.
+    expect(existsSync(GOLDEN), `missing fixture ${GOLDEN}`).toBe(true)
     const golden: Record<string, string> = JSON.parse(readFileSync(GOLDEN, 'utf8'))
     expect(Object.keys(rendered).sort()).toEqual(Object.keys(golden).sort())
     for (const [name, html] of Object.entries(rendered)) expect(html, name).toBe(golden[name])
