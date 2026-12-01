@@ -1824,6 +1824,7 @@ async function bootstrap() {
   // release artefact, and the manifest is PRE-SIGNED by the viewer CI (the hub
   // holds no key), so a client rejects anything the CI did not sign. Registered
   // before `/viewer/*`, which would otherwise answer the SPA shell.
+  const viewerOtaLogger = loggingService.createLogger('viewer-ota')
   const nativeUpdatesRoot = async (): Promise<string | null> => {
     const served = await viewerUi.get()
     return served ? path.join(path.dirname(served.staticDir), 'viewer-native') : null
@@ -1831,7 +1832,7 @@ async function bootstrap() {
   fastify.get(`${VIEWER_MOUNT}/_updates/manifest`, async (request, reply) => {
     const root = await nativeUpdatesRoot()
     if (root === null) {
-      console.warn('[viewer-ota] manifest refused: viewer UI is not served, no native bundle root')
+      viewerOtaLogger.debug('manifest 204: viewer UI is not served, no native bundle root')
       return reply.status(204).send()
     }
     const outcome = answerManifest(
@@ -1843,7 +1844,8 @@ async function bootstrap() {
       `dominevo-${randomBytes(8).toString('hex')}`,
     )
     if (outcome.kind === 'refusal') {
-      console.warn(`[viewer-ota] manifest ${outcome.status}: ${outcome.reason}`)
+      if (outcome.status === 204) viewerOtaLogger.debug(`manifest 204: ${outcome.reason}`)
+      else viewerOtaLogger.warn(`manifest ${outcome.status}: ${outcome.reason}`)
       return reply.status(outcome.status).send()
     }
     reply.headers(outcome.headers)
@@ -1856,8 +1858,8 @@ async function bootstrap() {
       const { key } = request.params
       const outcome = root === null ? null : resolveNativeAsset(root, key)
       if (outcome === null || outcome.kind === 'refusal') {
-        console.warn(
-          `[viewer-ota] asset 404: ${outcome === null ? 'viewer UI is not served' : outcome.reason}`,
+        viewerOtaLogger.warn(
+          `asset 404: ${outcome === null ? 'viewer UI is not served' : outcome.reason}`,
         )
         return reply.callNotFound()
       }

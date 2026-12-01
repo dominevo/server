@@ -56,18 +56,32 @@ export function parsePlatform(value: unknown): NativePlatform | null {
   return NATIVE_PLATFORMS.find((p) => p === value) ?? null
 }
 
+interface CachedBundle {
+  readonly stamp: string
+  readonly bundle: NativeBundle
+}
+
+/** Parsed bundles per directory, valid while both files keep their mtime. */
+const bundleCache = new Map<string, CachedBundle>()
+
 /** Load `<nativeRoot>/<platform>`; never throws. */
 export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): BundleLoad {
   const dir = path.join(nativeRoot, platform)
   const manifestPath = path.join(dir, 'manifest.json')
   const sigPath = path.join(dir, 'manifest.sig')
-  if (!fs.existsSync(manifestPath) || !fs.existsSync(sigPath)) {
+  let stamp: string
+  try {
+    stamp = `${fs.statSync(manifestPath).mtimeMs}:${fs.statSync(sigPath).mtimeMs}`
+  } catch {
+    bundleCache.delete(dir)
     return {
       ok: false,
       reason: 'no-bundle',
       detail: `no manifest.json + manifest.sig in ${dir}`,
     }
   }
+  const cached = bundleCache.get(dir)
+  if (cached !== undefined && cached.stamp === stamp) return { ok: true, bundle: cached.bundle }
   try {
     const manifestBytes = fs.readFileSync(manifestPath)
     const signature = fs.readFileSync(sigPath, 'utf8').trim()
@@ -77,18 +91,18 @@ export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): 
     for (const asset of [manifest.launchAsset, ...manifest.assets]) {
       contentTypeByKey.set(asset.key, asset.contentType)
     }
-    return {
-      ok: true,
-      bundle: {
-        platform,
-        dir,
-        manifestBytes,
-        signature,
-        runtimeVersion: manifest.runtimeVersion,
-        contentTypeByKey,
-      },
+    const bundle: NativeBundle = {
+      platform,
+      dir,
+      manifestBytes,
+      signature,
+      runtimeVersion: manifest.runtimeVersion,
+      contentTypeByKey,
     }
+    bundleCache.set(dir, { stamp, bundle })
+    return { ok: true, bundle }
   } catch (error) {
+    bundleCache.delete(dir)
     const detail = error instanceof Error ? error.message : String(error)
     return { ok: false, reason: 'unreadable-bundle', detail }
   }

@@ -93,4 +93,39 @@ describe('expo updates response', () => {
       expect(resolveNativeAsset(root, key).kind).toBe('refusal')
     }
   })
+
+  it('an unreadable bundle is 204 with a reason, never a throw', () => {
+    fs.writeFileSync(path.join(root, 'ios', 'manifest.json'), '{ not json')
+    const bad = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    expect(bad).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(bad.kind === 'refusal' && bad.reason).toContain('unreadable-bundle')
+    fs.writeFileSync(path.join(root, 'android', 'manifest.sig'), '\n')
+    const empty = answerManifest(
+      root,
+      { platformHeader: 'android', runtimeHeader: '0.1.11' },
+      BOUNDARY,
+    )
+    expect(empty).toMatchObject({ kind: 'refusal', status: 204 })
+    expect(empty.kind === 'refusal' && empty.reason).toContain('empty manifest.sig')
+  })
+
+  it('a key the manifest names whose file is missing is refused', () => {
+    fs.rmSync(path.join(root, 'ios', 'assets', 'img-ios'))
+    const out = resolveNativeAsset(root, 'img-ios')
+    expect(out).toEqual({ kind: 'refusal', reason: 'unknown asset img-ios' })
+  })
+
+  it('re-reads a bundle whose manifest changed on disk', () => {
+    const first = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    expect(first.kind).toBe('update')
+    const file = path.join(root, 'ios', 'manifest.json')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('0.1.11', '0.2.0'))
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000))
+    const second = answerManifest(
+      root,
+      { platformHeader: 'ios', runtimeHeader: '0.1.11' },
+      BOUNDARY,
+    )
+    expect(second).toMatchObject({ kind: 'refusal', status: 204 })
+  })
 })
