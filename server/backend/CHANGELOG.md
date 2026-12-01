@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A provider refusal from an agent now reaches the caller as the provider's own message instead of 'not routable ... transport-failed'.
+
 ## [0.1.34] - 2026-12-01
 
 ### Changed

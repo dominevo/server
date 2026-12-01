@@ -23,7 +23,7 @@ import type {
 } from '../../transport/cap-route-resolver.js'
 import type { ServiceDiscoveryBroker } from '../../moleculer/resilient-cap-call.js'
 import { CapRouteError } from '../../transport/cap-route.js'
-import { PeerAnsweredError } from '../../transport/peer-answered-error.js'
+import { PEER_ANSWERED_WIRE_TYPE, PeerAnsweredError } from '../../transport/peer-answered-error.js'
 import type { InProcessProviderRef } from '../../transport/cap-route.js'
 
 // ---------------------------------------------------------------------------
@@ -572,6 +572,71 @@ describe('CapRouteResolver – agent-child-forward dispatch', () => {
     ]
     expect(action).toBe(AGENT_CAP_FWD_ACTION)
     expect(opts.timeout).toBe(LONG_TIMEOUT_MS)
+  })
+
+  it('passes an agent-side PROVIDER refusal through as the provider answer, not transport-failed', async () => {
+    const broker = makeFakeBroker()
+    // What Moleculer hands the hub for the agent's forward action rejecting with a typed answer.
+    const wireRefusal = Object.assign(new Error("Terminal profile 'glances' cannot start"), {
+      type: PEER_ANSWERED_WIRE_TYPE,
+      code: 422,
+    })
+    broker.callSpy.mockRejectedValue(wireRefusal)
+    const nodeCaps = new Map<string, FakeNodeSpec>([
+      [
+        'dev-agent-0',
+        {
+          capName: 'terminal-session',
+          addonId: 'addon-terminal',
+          isAgent: true,
+          agentChildId: 'addon-terminal',
+        },
+      ],
+    ])
+    const resolver = new CapRouteResolver({
+      hubNodeId: HUB_NODE_ID,
+      broker,
+      hubLocalRegistry: makeFakeHubLocalRegistry(new Map()),
+      nodeAuthority: makeFakeNodeAuthority(nodeCaps, new Set(['dev-agent-0'])),
+      inProcessProviders: makeFakeInProcessProviders(new Map()),
+    })
+    const route = resolver.resolveCapRoute('terminal-session', {
+      nodeId: 'dev-agent-0',
+    })
+
+    const thrown = await resolver.dispatch(route, 'openSession', {}).catch((err: unknown) => err)
+
+    expect(thrown).not.toBeInstanceOf(CapRouteError)
+    expect(thrown).toBeInstanceOf(PeerAnsweredError)
+    expect((thrown as Error).message).toBe("Terminal profile 'glances' cannot start")
+  })
+
+  it('still wraps a genuine broker failure from an agent as transport-failed', async () => {
+    const broker = makeFakeBroker()
+    broker.callSpy.mockRejectedValue(new Error('Request is timed out'))
+    const nodeCaps = new Map<string, FakeNodeSpec>([
+      [
+        'dev-agent-0',
+        {
+          capName: 'terminal-session',
+          addonId: 'a',
+          isAgent: true,
+          agentChildId: 'a',
+        },
+      ],
+    ])
+    const resolver = new CapRouteResolver({
+      hubNodeId: HUB_NODE_ID,
+      broker,
+      hubLocalRegistry: makeFakeHubLocalRegistry(new Map()),
+      nodeAuthority: makeFakeNodeAuthority(nodeCaps, new Set(['dev-agent-0'])),
+      inProcessProviders: makeFakeInProcessProviders(new Map()),
+    })
+    const route = resolver.resolveCapRoute('terminal-session', {
+      nodeId: 'dev-agent-0',
+    })
+    const thrown = await resolver.dispatch(route, 'openSession', {}).catch((err: unknown) => err)
+    expect(thrown).toBeInstanceOf(CapRouteError)
   })
 
   it('constants match expected literal wire values (drift guard for Task 6)', () => {

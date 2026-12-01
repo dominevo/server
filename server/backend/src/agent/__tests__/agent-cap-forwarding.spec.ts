@@ -18,7 +18,12 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ServiceBroker } from 'moleculer'
-import { AGENT_CAP_FWD_SERVICE, AGENT_CAP_FWD_ACTION } from '@dominevo/server/system'
+import {
+  AGENT_CAP_FWD_SERVICE,
+  AGENT_CAP_FWD_ACTION,
+  PeerAnsweredError,
+  peerAnswerFromWire,
+} from '@dominevo/server/system'
 import type {
   CapCallInput,
   InProcessProviderLookup,
@@ -124,6 +129,30 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
         method: 'getStatus',
       }),
     )
+  })
+
+  it('(3b) a child refusal leaves the agent marked as an ANSWER, message intact', async () => {
+    const registry = makeRegistryDouble('terminal-child', undefined)
+    registry.callCapOnChild.mockRejectedValue(
+      new PeerAnsweredError("Terminal profile 'glances' cannot start"),
+    )
+    b = new ServiceBroker({
+      nodeID: agentNodeId,
+      transporter: 'Fake',
+      logger: false,
+    })
+    b.createService(createAgentCapDispatchService(agentNodeId, registry))
+    await b.start()
+
+    const thrown = await b
+      .call(AGENT_CAP_FWD_ACTION, {
+        capName: 'terminal-session',
+        method: 'openSession',
+        args: {},
+      })
+      .catch((err: unknown) => err)
+
+    expect(peerAnswerFromWire(thrown)?.message).toBe("Terminal profile 'glances' cannot start")
   })
 
   // -------------------------------------------------------------------------

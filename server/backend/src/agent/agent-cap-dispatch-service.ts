@@ -17,7 +17,7 @@ import type {
   InProcessProviderLookup,
   LocalChildRegistryLogger,
 } from '@dominevo/server/system'
-import { AGENT_CAP_FWD_SERVICE } from '@dominevo/server/system'
+import { AGENT_CAP_FWD_SERVICE, PeerAnsweredError, peerAnswerToWire } from '@dominevo/server/system'
 
 // ---------------------------------------------------------------------------
 // ctx.params narrowing helpers
@@ -121,7 +121,14 @@ function createAgentCapDispatchService(
             ...(addonId !== undefined ? { addonId } : {}),
           }
 
-          return agentUdsRegistry.callCapOnChild(childId, input)
+          try {
+            return await agentUdsRegistry.callCapOnChild(childId, input)
+          } catch (err) {
+            // The child ANSWERED (a provider refusal): mark it so the hub does not
+            // read it as a routing failure of this very hop.
+            if (err instanceof PeerAnsweredError) throw peerAnswerToWire(err)
+            throw err
+          }
         },
       },
     },

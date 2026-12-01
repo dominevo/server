@@ -42,7 +42,7 @@ import type {
 } from './cap-route.js'
 import { CapRouteError, classifyCapRoute } from './cap-route.js'
 import type { CapCallInput } from './child-cap-protocol.js'
-import { PeerAnsweredError } from './peer-answered-error.js'
+import { PeerAnsweredError, peerAnswerFromWire } from './peer-answered-error.js'
 
 // ---------------------------------------------------------------------------
 // HubLocalChildDispatcher — minimal interface for UDS child dispatch
@@ -390,6 +390,9 @@ export class CapRouteResolver {
       // its own sentence, never "not routable … transport-failed". In-process
       // there is no transport at all; over UDS the channel marks an answer.
       if (route.kind === 'hub-in-process' || err instanceof PeerAnsweredError) throw err
+      // The agent forwarded a child's refusal over Moleculer: same answer, marked on the wire.
+      const answered = peerAnswerFromWire(err)
+      if (answered !== null) throw answered
 
       // Everything else is a real transport failure: wrapped, with the cause.
       const nodeId = this.routeNodeId(route)
