@@ -3154,6 +3154,7 @@ export {
   type NetworkLinkType,
   networkLinkCapability,
   signalPercentFromBars,
+  sameNetworkLink,
   signalPercentFromLqi,
   signalPercentFromRssi,
 } from './network-link.cap.js'

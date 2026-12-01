@@ -27,6 +27,23 @@ import { decodeNodeMeshFacts, type MeshAttr, type NodeMeshFacts } from './matter
 import { networkLinkOfNode } from './matter-network-link.js'
 import { buildTopology, rloc16Map, type MeshNodeInput } from './matter-mesh-topology.js'
 
+/** The clusters whose reports can change a node's link (media diagnostics + the address table). */
+const LINK_CLUSTERS: ReadonlySet<number> = new Set([
+  MatterClusterId.GeneralDiagnostics,
+  MatterClusterId.ThreadNetworkDiagnostics,
+  MatterClusterId.WiFiNetworkDiagnostics,
+  MatterClusterId.EthernetNetworkDiagnostics,
+])
+
+/** Receives a node's freshly derived `network-link` slice. */
+export type NetworkLinkSink = (status: NetworkLinkStatus) => void
+
+interface LinkSinkEntry {
+  readonly brokerId: string
+  readonly nodeId: string
+  readonly sink: NetworkLinkSink
+}
+
 /** Period of the mains-only background refresh. */
 export const MESH_REFRESH_INTERVAL_MS = 15 * 60_000
 
@@ -58,7 +75,13 @@ export type MeshRemover = (brokerId: string, nodeId: string) => Promise<void>
 
 export type MeshNodeSource = Pick<
   MatterNodeResolver,
-  'getNodes' | 'getNode' | 'deviceIdFor' | 'cachedAttributesOf' | 'recordAttribute' | 'brokerIds'
+  | 'getNodes'
+  | 'getNode'
+  | 'deviceIdFor'
+  | 'cachedAttributesOf'
+  | 'recordAttribute'
+  | 'brokerIds'
+  | 'onAttributeReport'
 >
 
 export class MatterMeshService {
@@ -69,6 +92,9 @@ export class MatterMeshService {
   #timer: ReturnType<typeof setInterval> | null = null
   /** When the pass now running started (ms), or `null` when none is in flight. */
   #passStartedAt: number | null = null
+  readonly #linkSinks = new Map<string, LinkSinkEntry>()
+  readonly #pendingBrokers = new Set<string>()
+  #reportUnsub: (() => void) | null = null
 
   constructor(nodes: MeshNodeSource) {
     this.#nodes = nodes
@@ -123,6 +149,9 @@ export class MatterMeshService {
 
   /** Drop both (addon shutdown): a later read answers "controller not available". */
   detach(): void {
+    this.#linkSinks.clear()
+    this.#pendingBrokers.clear()
+    this.#stopListeningForLinks()
     this.stopPeriodic()
     this.#reader = null
     this.#remover = null
@@ -145,6 +174,50 @@ export class MatterMeshService {
 
   topology(brokerId: string): MeshTopology {
     return buildTopology(this.#inputs(brokerId), `matter:${brokerId}`)
+  }
+
+  /**
+   * Push a node's `network-link` slice to `sink` whenever the fabric's diagnostics move. ONE
+   * listener serves every bound node: a burst of reports is coalesced per tick and per broker,
+   * the fabric is decoded once, and each bound node of that broker gets its slice from it.
+   * Returns the unbind.
+   */
+  bindLinkSink(brokerId: string, nodeId: string, sink: NetworkLinkSink): () => void {
+    const key = `${brokerId}\0${nodeId}`
+    this.#linkSinks.set(key, { brokerId, nodeId, sink })
+    this.#listenForLinks()
+    return () => {
+      this.#linkSinks.delete(key)
+      if (this.#linkSinks.size === 0) this.#stopListeningForLinks()
+    }
+  }
+
+  #listenForLinks(): void {
+    if (this.#reportUnsub !== null) return
+    this.#reportUnsub = this.#nodes.onAttributeReport((brokerId, report) => {
+      if (!LINK_CLUSTERS.has(report.clusterId) || this.#pendingBrokers.has(brokerId)) return
+      this.#pendingBrokers.add(brokerId)
+      queueMicrotask(() => {
+        this.#pendingBrokers.delete(brokerId)
+        this.#pushLinks(brokerId)
+      })
+    })
+  }
+
+  #stopListeningForLinks(): void {
+    this.#reportUnsub?.()
+    this.#reportUnsub = null
+  }
+
+  #pushLinks(brokerId: string): void {
+    const sinks = [...this.#linkSinks.values()].filter((s) => s.brokerId === brokerId)
+    if (sinks.length === 0) return
+    const inputs = this.#inputs(brokerId)
+    const now = Date.now()
+    for (const { nodeId, sink } of sinks) {
+      const status = networkLinkOfNode(inputs, nodeId, now)
+      if (status !== null) sink(status)
+    }
   }
 
   /** One node's `network-link` slice from the cached facts; `null` when the node is not held. */

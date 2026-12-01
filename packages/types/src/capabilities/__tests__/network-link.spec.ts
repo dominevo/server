@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   NETWORK_LINK_UNKNOWN,
   NetworkLinkStatusSchema,
+  sameNetworkLink,
   signalPercentFromBars,
   signalPercentFromLqi,
   signalPercentFromRssi,
@@ -114,5 +115,15 @@ describe('network-link — mesh link fields', () => {
         lastUpdated: 1,
       }),
     ).toThrow()
+  })
+})
+
+describe('sameNetworkLink', () => {
+  const base = { type: 'zigbee', signal: 50, lqi: 128, parentDeviceId: 7, lastUpdated: 1 } as const
+  it('ignores the clock, sees every other field, and never equals nothing', () => {
+    expect(sameNetworkLink({ ...base, lastUpdated: 99 }, base)).toBe(true)
+    expect(sameNetworkLink({ ...base, parentDeviceId: null }, base)).toBe(false)
+    expect(sameNetworkLink(null, base)).toBe(false)
+    expect(sameNetworkLink(undefined, base)).toBe(false)
   })
 })

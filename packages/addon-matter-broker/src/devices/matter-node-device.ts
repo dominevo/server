@@ -12,6 +12,8 @@ import {
   deviceMeshCapability,
   networkLinkCapability,
   NETWORK_LINK_UNKNOWN,
+  sameNetworkLink,
+  type NetworkLinkStatus,
   type INetworkLinkProvider,
   type IDeviceMeshProvider,
   type MeshFeatures,
@@ -21,13 +23,8 @@ import {
 } from '@dominevo/types'
 import { matterNodes } from '../matter-gateway.js'
 import { matterMesh } from '../matter-mesh.js'
-import { sameNetworkLink } from '../matter-network-link.js'
 import { endpointsEqual, mappableEndpoints } from '../matter-node-reconcile.js'
-import {
-  endpointLabel,
-  MatterClusterId,
-  mapMatterEndpointToDominevo,
-} from '../matter-cluster-mapping.js'
+import { endpointLabel, mapMatterEndpointToDominevo } from '../matter-cluster-mapping.js'
 import { MatterEndpointDevice } from './matter-endpoint-device.js'
 
 /** One endpoint entry persisted on the node container — drives a child spawn. */
@@ -82,14 +79,6 @@ const MATTER_MESH_FEATURES: MeshFeatures = {
   maxJoinDurationS: null,
 }
 
-/** The clusters whose reports can change a node's link (media diagnostics + the address table). */
-const LINK_CLUSTERS: ReadonlySet<number> = new Set([
-  MatterClusterId.GeneralDiagnostics,
-  MatterClusterId.ThreadNetworkDiagnostics,
-  MatterClusterId.WiFiNetworkDiagnostics,
-  MatterClusterId.EthernetNetworkDiagnostics,
-])
-
 export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
 
@@ -97,8 +86,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   private readonly nodeId: string
   private readonly integrationId: string | undefined
   private presenceUnsub: (() => void) | null = null
-  private reportUnsub: (() => void) | null = null
-  private linkDirty = false
+  private linkSinkUnsub: (() => void) | null = null
 
   constructor(ctx: DeviceContext) {
     const cfg = matterNodeSchema.parse(ctx.persistedConfig ?? {})
@@ -153,17 +141,11 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
 
   override async onActivate(): Promise<void> {
     await super.onActivate()
-    // A report of a diagnostics cluster of ANY node of the fabric can move this node's link
-    // (its parent's address arrives with the parent's own report); coalesced per tick.
-    this.reportUnsub = matterNodes.onAttributeReport((brokerId, report) => {
-      if (brokerId !== this.brokerId || !LINK_CLUSTERS.has(report.clusterId)) return
-      if (this.linkDirty) return
-      this.linkDirty = true
-      queueMicrotask(() => {
-        this.linkDirty = false
-        this.refreshNetworkLink()
-      })
-    })
+    // ONE broker-level listener in the mesh service decodes the fabric once per tick and
+    // pushes this node's slice here (a parent's report can move it too).
+    this.linkSinkUnsub = matterMesh.bindLinkSink(this.brokerId, this.nodeId, (next) =>
+      this.applyNetworkLink(next),
+    )
     this.refreshNetworkLink()
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
@@ -175,8 +157,8 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   override async removeDevice(): Promise<void> {
     this.presenceUnsub?.()
     this.presenceUnsub = null
-    this.reportUnsub?.()
-    this.reportUnsub = null
+    this.linkSinkUnsub?.()
+    this.linkSinkUnsub = null
     matterNodes.unbindDevice(this.nodeId)
     await super.removeDevice()
   }
@@ -184,9 +166,11 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   /** Rewrite the `network-link` slice from the cached facts when they say something new. */
   private refreshNetworkLink(): void {
     const next = matterMesh.networkLinkOf(this.brokerId, this.nodeId, Date.now())
-    if (next === null) return
-    const current = this.getCapSlice(networkLinkCapability)
-    if (sameNetworkLink(current, next)) return
+    if (next !== null) this.applyNetworkLink(next)
+  }
+
+  private applyNetworkLink(next: NetworkLinkStatus): void {
+    if (sameNetworkLink(this.getCapSlice(networkLinkCapability), next)) return
     this.setCapSlice(networkLinkCapability, next)
   }
 

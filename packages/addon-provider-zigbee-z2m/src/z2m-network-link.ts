@@ -17,7 +17,8 @@ import { endpointsOf, linkQualityOf, type MeshInputs } from './z2m-mesh.js'
 
 interface ParentCandidate {
   readonly ieee: string
-  readonly lqi: number
+  /** `null` = the link reported no quality: it never outranks a measured one (D393). */
+  readonly lqi: number | null
 }
 
 function parentIeeeOf(ieee: string, input: Pick<MeshInputs, 'held'>): string | null {
@@ -25,12 +26,14 @@ function parentIeeeOf(ieee: string, input: Pick<MeshInputs, 'held'>): string | n
   for (const link of input.held?.map.value.links ?? []) {
     const ends = endpointsOf(link)
     if (ends === null) continue
-    const lqi = link.linkquality ?? link.lqi ?? 0
+    const lqi = link.linkquality ?? link.lqi ?? null
     let candidate: string | null = null
     if (link.relationship === 1 && ends.from === ieee) candidate = ends.to
     else if (link.relationship === 0 && ends.to === ieee) candidate = ends.from
     if (candidate === null || candidate === ieee) continue
-    if (best === null || lqi > best.lqi) best = { ieee: candidate, lqi }
+    if (best === null || (lqi !== null && (best.lqi === null || lqi > best.lqi))) {
+      best = { ieee: candidate, lqi }
+    }
   }
   return best?.ieee ?? null
 }
@@ -53,10 +56,4 @@ export function networkLinkOfZigbee(
     parentDeviceId: parent === null ? null : input.deviceIdOf(parent),
     lastUpdated: now,
   }
-}
-
-/** Two slices say the same thing (the clock aside). */
-export function sameNetworkLink(a: NetworkLinkStatus | null, b: NetworkLinkStatus): boolean {
-  if (a === null) return false
-  return JSON.stringify({ ...a, lastUpdated: 0 }) === JSON.stringify({ ...b, lastUpdated: 0 })
 }

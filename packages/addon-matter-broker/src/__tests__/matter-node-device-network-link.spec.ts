@@ -1,9 +1,10 @@
 /** A Matter node device serves `network-link` from what the fabric already cached (planning#856). */
 import type { DeviceContext, IDeviceRuntimeState, NetworkLinkStatus } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MatterNodeDevice } from '../devices/matter-node-device.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
 import { matterNodes } from '../matter-gateway.js'
+import { matterMesh } from '../matter-mesh.js'
 
 const BROKER = 'b1'
 const THREAD = MatterClusterId.ThreadNetworkDiagnostics
@@ -138,6 +139,7 @@ describe('MatterNodeDevice network-link', () => {
     put('wifi', WIFI, 4, -75)
   })
   afterEach(() => {
+    matterMesh.detach()
     matterNodes.clear()
   })
 
@@ -192,5 +194,20 @@ describe('MatterNodeDevice network-link', () => {
     await Promise.resolve()
     const slice = h.device.runtimeState.getCapState<NetworkLinkStatus>('network-link')
     expect(slice).toMatchObject({ type: 'wifi', rssi: -55, signal: 90 })
+  })
+
+  it('a burst of reports decodes the fabric ONCE for every bound node, not once per node', async () => {
+    const a = build(CHILD_DEVICE_ID, 'child')
+    const b = build(PARENT_DEVICE_ID, 'parent')
+    const c = build(WIFI_DEVICE_ID, 'wifi')
+    await Promise.all([a.device.onActivate(), b.device.onActivate(), c.device.onActivate()])
+    const decodes = vi.spyOn(matterNodes, 'cachedAttributesOf')
+    put('wifi', WIFI, 4, -55)
+    put('parent', THREAD, 1, 5)
+    put('child', THREAD, 1, 2)
+    await Promise.resolve()
+    // One pass over the three nodes of the fabric = three cache reads, however many nodes listen.
+    expect(decodes).toHaveBeenCalledTimes(3)
+    expect(c.device.runtimeState.getCapState('network-link')).toMatchObject({ rssi: -55 })
   })
 })

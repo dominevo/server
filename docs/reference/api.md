@@ -3804,7 +3804,7 @@
 
 ### `network-link` → `networkLink.*`
 
-- **Source:** `packages/types/src/capabilities/network-link.cap.ts:121`
+- **Source:** `packages/types/src/capabilities/network-link.cap.ts:130`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, button, switch, light, lock, siren, container, climate, cover, event-emitter`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `INetworkLinkProvider`

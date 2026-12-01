@@ -85,9 +85,3 @@ export function networkLinkOfNode(
   }
   return { type: 'unknown', signal: null, lastUpdated: now }
 }
-
-/** Two slices say the same thing (the clock aside). */
-export function sameNetworkLink(a: NetworkLinkStatus | null, b: NetworkLinkStatus): boolean {
-  if (a === null) return false
-  return JSON.stringify({ ...a, lastUpdated: 0 }) === JSON.stringify({ ...b, lastUpdated: 0 })
-}

@@ -296,7 +296,7 @@ describe('ZigbeeDevice network-link', () => {
     links: readonly {
       sourceIeeeAddr: string
       targetIeeeAddr: string
-      linkquality: number
+      linkquality?: number
       relationship: number
     }[],
   ) {
@@ -351,6 +351,26 @@ describe('ZigbeeDevice network-link', () => {
       ]),
     )
     expect(h.slice('network-link')).toMatchObject({ parentDeviceId: GATEWAY_DEVICE_ID })
+  })
+
+  it('a parent link with no reported quality never outranks a measured one, whatever the order', async () => {
+    const h = await door()
+    z2mHub.holdMap(
+      INTEGRATION,
+      heldMap([
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, relationship: 1 },
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 0, relationship: 1 },
+      ]),
+    )
+    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: ROUTER_DEVICE_ID })
+    z2mHub.holdMap(
+      INTEGRATION,
+      heldMap([
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 0, relationship: 1 },
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, relationship: 1 },
+      ]),
+    )
+    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: ROUTER_DEVICE_ID })
   })
 
   it('a map that names no parent leaves it unknown (null, never 0) and lqi stays null until reported', async () => {

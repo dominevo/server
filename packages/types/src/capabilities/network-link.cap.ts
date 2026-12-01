@@ -118,6 +118,15 @@ export function signalPercentFromLqi(lqi: number | null | undefined): number | n
   return Math.round((lqi / 255) * 100)
 }
 
+/** Two slices say the same thing (the clock aside): a provider skips the write when so. */
+export function sameNetworkLink(
+  a: NetworkLinkStatus | null | undefined,
+  b: NetworkLinkStatus,
+): boolean {
+  if (a === null || a === undefined) return false
+  return JSON.stringify({ ...a, lastUpdated: 0 }) === JSON.stringify({ ...b, lastUpdated: 0 })
+}
+
 export const networkLinkCapability = {
   name: 'network-link',
   scope: 'device',

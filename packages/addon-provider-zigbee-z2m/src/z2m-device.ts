@@ -49,9 +49,10 @@ import {
   type HvacMode,
   type LockState,
   networkLinkCapability,
+  sameNetworkLink,
   NETWORK_LINK_UNKNOWN,
 } from '@dominevo/types'
-import { networkLinkOfZigbee, sameNetworkLink } from './z2m-network-link.js'
+import { networkLinkOfZigbee } from './z2m-network-link.js'
 import { zigbeeDeviceSchema, type ZigbeeDeviceConfig } from './z2m-device-config.js'
 import { type Z2mCap, type Z2mPlan, planZ2mDevice, roleForPrimaryCap } from './z2m-exposes.js'
 import { type Z2mConnection } from './z2m-client.js'
