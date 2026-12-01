@@ -6,6 +6,8 @@
  * `check-catalogs` (parity and source hash). Pure — the generator and its spec
  * share it.
  */
+import * as path from 'node:path'
+import { heroEnglishOfDir } from './hero-phrase-english.ts'
 import { CLOCK_FIELD_LABELS } from '../../packages/addon-admin-ui/src/components/device/customize/vocabulary-field-label.ts'
 import {
   DEVICE_ROLE_NOUNS,
@@ -73,6 +75,27 @@ export function vocabEnglish(
       }
       out[key] = phrase.en
     }
+  }
+  return out
+}
+
+/**
+ * Everything `vocab/en.json` holds: the dictionaries' phrases ({@link vocabEnglish})
+ * and the hero texts, whose English is read from the `heroPhrase('key', 'en')`
+ * literals under `packages/types/src/device/hero`. One key with two English
+ * texts is refused, so neither source can erase the other's keys.
+ */
+export function vocabCatalogEnglish(root: string): Readonly<Record<string, string>> {
+  const { english, refused } = heroEnglishOfDir(path.join(root, 'packages/types/src/device/hero'))
+  if (refused.length > 0)
+    throw new Error(`hero phrase without a literal key or English: ${refused.join(', ')}`)
+  const out: Record<string, string> = { ...vocabEnglish() }
+  for (const [key, en] of Object.entries(english)) {
+    const seen = out[key]
+    if (seen !== undefined && seen !== en) {
+      throw new Error(`vocab key "${key}" has two English texts: "${seen}" and "${en}"`)
+    }
+    out[key] = en
   }
   return out
 }
