@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-01
+
 ### Changed
 
 - The addon entry exports the capability definitions an addon registers providers for, so an addon outside the repo no longer imports the full barrel.
