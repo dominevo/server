@@ -62,11 +62,10 @@ export interface SearchResultGroup {
 
 /** Fixed render order — devices first (the everyday "find my camera" case),
  *  then pages (the case the operator asked for by name), then the Build
- *  elements, then integrations. */
+ *  elements, then integrations, then settings. */
 const DOMAIN_ORDER: readonly SearchDomain[] = [
   'device',
   'page',
-  'setting',
   'automation',
   'script',
   'scheduler',
@@ -74,6 +73,9 @@ const DOMAIN_ORDER: readonly SearchDomain[] = [
   'template',
   'customDevice',
   'integration',
+  // Last: a settings index holds hundreds of entries, and under the shared cap a broad query
+  // must not push automations, scripts, schedulers or integrations out of the results.
+  'setting',
 ]
 
 /** Worse than every `searchRank` value (0..7): a hit found only in `secondary` text. */

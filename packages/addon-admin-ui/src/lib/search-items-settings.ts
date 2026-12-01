@@ -11,11 +11,29 @@ import { resolveSettingsSurface, withSettingsTarget, type SettingsPage } from '.
 
 export type SettingsPageLabels = Readonly<Record<SettingsPage, string>>
 
+/**
+ * The Addons dialog draws one merged form per addon and shows a section id ONCE - from the first
+ * (cap, scope) that declares it (`selectDeclarations`). A later (cap, scope) with the same section
+ * id has nothing of its own on that page, and a link to it would land on the other cap's section.
+ * Those entries are left out rather than pointed at the wrong place.
+ */
+function onlySectionOwners(entries: readonly SettingsIndexEntry[]): readonly SettingsIndexEntry[] {
+  const owners = new Map<string, string>()
+  return entries.filter((entry) => {
+    if (resolveSettingsSurface(entry).page !== 'addons') return true
+    const section = `${entry.addonId}/${entry.sectionId}`
+    const origin = `${entry.cap}/${entry.scope}`
+    const owner = owners.get(section)
+    if (owner === undefined) owners.set(section, origin)
+    return owner === undefined || owner === origin
+  })
+}
+
 export function buildSettingsSearchItems(
   entries: readonly SettingsIndexEntry[],
   labels: SettingsPageLabels,
 ): readonly SearchItem[] {
-  return entries.map((entry): SearchItem => {
+  return onlySectionOwners(entries).map((entry): SearchItem => {
     const surface = resolveSettingsSurface(entry)
     // The Addons fallback names the addon, so two addons' "General" sections tell apart.
     const page = surface.fallback

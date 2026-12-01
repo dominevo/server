@@ -70,6 +70,8 @@ interface GlobalSearchProps {
   readonly floating?: boolean
   /** A search the shell asked for: opens the panel with this text; a new `id` re-opens it. */
   readonly request?: { readonly id: number; readonly query: string } | null
+  /** Search system and addon settings too: the index is an admin call, so only an admin shell asks. */
+  readonly includeSettings?: boolean
 }
 
 export function GlobalSearch({
@@ -79,6 +81,7 @@ export function GlobalSearch({
   onNavigated,
   floating = false,
   request = null,
+  includeSettings = false,
 }: GlobalSearchProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -132,7 +135,7 @@ export function GlobalSearch({
   // localises it for the request language.
   const settingsQ = useAddonSettingsListSettingsIndex(
     {},
-    { enabled: panelOpen, staleTime: SETTINGS_INDEX_STALE_MS },
+    { enabled: panelOpen && includeSettings, staleTime: SETTINGS_INDEX_STALE_MS },
   )
   const buildPending =
     buildEnabled &&

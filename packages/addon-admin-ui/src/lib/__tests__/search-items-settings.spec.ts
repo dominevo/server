@@ -1,6 +1,6 @@
 import type { SettingsIndexEntry } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { filterSearchItems } from '../global-search'
+import { filterSearchItems, type SearchItem } from '../global-search'
 import { buildSettingsSearchItems, type SettingsPageLabels } from '../search-items-settings'
 import { resolveSettingsSurface } from '../settings-surface'
 
@@ -68,6 +68,46 @@ describe('buildSettingsSearchItems', () => {
     )
     expect(item?.subtitle).toBe('System settings › Server')
     expect(item?.path).toBe('/system/settings?section=server&field=server.name')
+  })
+})
+
+describe('settings in the shared result cap', () => {
+  it('never push other domains out: settings come last under the cap', () => {
+    const others: SearchItem[] = ['automation', 'script', 'scheduler', 'integration'].map(
+      (domain) => ({
+        key: `o:${domain}`,
+        domain: domain as SearchItem['domain'],
+        label: `door ${domain}`,
+        path: '/x',
+      }),
+    )
+    const settings = buildSettingsSearchItems(
+      Array.from({ length: 10 }, (_, i) =>
+        entry({ fieldKey: `f${i}`, label: `door setting ${i}` }),
+      ),
+      LABELS,
+    )
+    const { groups } = filterSearchItems([...settings, ...others], 'door', 4)
+    expect(groups.flatMap((g) => g.items.map((i) => i.domain)).sort()).toEqual([
+      'automation',
+      'integration',
+      'scheduler',
+      'script',
+    ])
+  })
+})
+
+describe('section ownership on the addon fallback', () => {
+  it('drops a second cap that repeats a section id the dialog shows once', () => {
+    const items = buildSettingsSearchItems(
+      [
+        entry({ addonId: 'x', cap: 'one', scope: 'cluster', fieldKey: 'a', label: 'Alpha' }),
+        entry({ addonId: 'x', cap: 'two', scope: 'cluster', fieldKey: 'b', label: 'Beta' }),
+        entry({ addonId: 'x', cap: 'one', scope: 'cluster', fieldKey: 'c', label: 'Gamma' }),
+      ],
+      LABELS,
+    )
+    expect(items.map((i) => i.label)).toEqual(['Alpha', 'Gamma'])
   })
 })
 

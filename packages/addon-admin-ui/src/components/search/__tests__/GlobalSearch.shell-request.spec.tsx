@@ -7,6 +7,10 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { GlobalSearch } from '../GlobalSearch'
 
+const settingsIndexSpy = vi.hoisted(() =>
+  vi.fn<(input: unknown, opts?: { enabled?: boolean }) => void>(),
+)
+
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   const idle = () => ({ data: undefined, isLoading: false })
@@ -15,7 +19,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceManagerListAll: idle,
     useIntegrationsList: idle,
     useActionsList: idle,
-    useAddonSettingsListSettingsIndex: idle,
+    useAddonSettingsListSettingsIndex: (input: unknown, opts?: { enabled?: boolean }) => {
+      settingsIndexSpy(input, opts)
+      return { data: undefined, isLoading: false, isError: false }
+    },
     useCoreBlocksList: idle,
     useCoreBlocksListCompositions: idle,
     useSchedulersList: idle,
@@ -24,10 +31,17 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   }
 })
 
-function mount(request: { id: number; query: string } | null) {
+function mount(request: { id: number; query: string } | null, includeSettings = false) {
   return render(
     <MemoryRouter>
-      <GlobalSearch floating compact={false} navSections={[]} addonPages={[]} request={request} />
+      <GlobalSearch
+        floating
+        compact={false}
+        navSections={[]}
+        addonPages={[]}
+        request={request}
+        includeSettings={includeSettings}
+      />
     </MemoryRouter>,
   )
 }
@@ -41,5 +55,14 @@ describe('GlobalSearch floating for the shell', () => {
   it('opens with the requested text', () => {
     mount({ id: 1, query: 'garage' })
     expect(screen.getByPlaceholderText(/search/i)).toHaveProperty('value', 'garage')
+  })
+
+  it('asks the settings index only for an admin shell', () => {
+    settingsIndexSpy.mockClear()
+    mount({ id: 1, query: 'garage' }, false)
+    expect(settingsIndexSpy.mock.calls.every(([, opts]) => opts?.enabled === false)).toBe(true)
+    settingsIndexSpy.mockClear()
+    mount({ id: 2, query: 'garage' }, true)
+    expect(settingsIndexSpy.mock.calls.some(([, opts]) => opts?.enabled === true)).toBe(true)
   })
 })

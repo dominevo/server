@@ -740,8 +740,8 @@ back into the admin UI.
 Settings are schema-driven and fetched per page, so the search cannot read them from a cache.
 `addonSettings.listSettingsIndex` (`server/backend/src/core/addon/settings-index.ts`) walks the
 system-config bootstrap form and every loaded (addon, cap, scope) schema and returns flat section
-and field entries plus an `errors` list: a source that threw or did not answer is NAMED there, never
-dropped. Texts travel as `label`/`labelKey` pairs, so the hub localises the answer per request
+and field entries plus an `errors` list: a source that threw is NAMED there and warned about once on the hub, never
+dropped; an addon that serves no scoped settings declares nothing and is not an error. Texts travel as `label`/`labelKey` pairs, so the hub localises the answer per request
 language like any schema (`localized-schema-paths.ts`). Device settings are not indexed.
 
 `GlobalSearch` asks once when the panel opens (`useAddonSettingsListSettingsIndex`, `staleTime`
@@ -750,7 +750,10 @@ it: the bootstrap form to System -> Settings or Identity -> Authentication, a cl
 the page `lib/cluster-settings-claims.ts` claims it for, `local-network` to Network -> Local
 access, and everything else to the addon's detail window on the Addons page (`?addon=<id>`).
 `lib/search-items-settings.ts` builds the items: the setting's name is the label, its description
-is `secondary` text ranked below every name hit.
+is `secondary` text ranked below every name hit. Settings render last in the result groups, so a
+broad query cannot push automations, scripts, schedulers or integrations out of the shared cap;
+only an admin shell asks for the index (`includeSettings`); on the Addons fallback a section id
+the dialog shows once (first cap wins) is not offered twice.
 
 A link is `?section=<id>&field=<key>`. The shell mounts `SettingsDeepLink` once, which calls
 `useScrollToSetting` (`hooks/use-scroll-to-setting.ts`): it waits for the section

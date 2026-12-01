@@ -461,6 +461,7 @@ export function AppLayout() {
           addonPages={addonPages}
           compact={compact}
           onNavigated={() => setDrawerOpen(false)}
+          includeSettings={isAdmin}
         />
       </div>
 
@@ -667,6 +668,7 @@ export function AppLayout() {
               request={shellSearch}
               navSections={navSections}
               addonPages={addonPages}
+              includeSettings={isAdmin}
             />
           )}
           <PasskeyEnrollmentPrompt />
