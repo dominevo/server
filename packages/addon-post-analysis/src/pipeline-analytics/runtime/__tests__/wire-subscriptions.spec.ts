@@ -93,6 +93,8 @@ describe('the system-event subscription topology', () => {
     // notification kind that can never fire.
     expect([...NC_SYSTEM_EVENT_CATEGORIES].toSorted()).toEqual(
       [
+        // An event an addon declared itself (planning#855) — the addon-event kind.
+        EventCategory.AddonEvent,
         EventCategory.AgentOffline,
         EventCategory.AgentOnline,
         // The alert centre's episode announcements (alert-critical, alert-error,

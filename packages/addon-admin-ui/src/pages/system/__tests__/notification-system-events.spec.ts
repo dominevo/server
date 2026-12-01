@@ -13,7 +13,7 @@ import {
   NC_SYSTEM_EVENT_FAMILIES,
   NC_SYSTEM_EVENT_KIND_GROUP_SPECS,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import i18n from '../../../i18n'
 import {
@@ -41,6 +41,7 @@ describe('D637 — the field authors ONE family', () => {
     expect(systemEventKindGroupsFor('system').map((g) => g.id)).toEqual([
       'nodes',
       'addons',
+      'addon-events',
       'addon-updates',
       'updates',
       'backups-exports',
@@ -88,6 +89,7 @@ describe('D637 — the field authors ONE family', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     expect(systemEventFilterVisibilityFor('device-events', ['device-offline']).nodes).toBe(false)
     expect(systemEventFilterVisibilityFor('device-events', ['device-offline'])).toEqual({
@@ -102,6 +104,7 @@ describe('D637 — the field authors ONE family', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
   })
 
@@ -174,6 +177,11 @@ describe('the kind vocabulary', () => {
     expect(new Set(grouped).size).toBe(grouped.length)
   })
 
+  // A failed assertion must not leave the catalog in Italian for the specs after it.
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   it('labels match the viewer word for word, in both languages', async () => {
     await i18n.changeLanguage('en')
     expect(systemEventKindLabel('alarm-triggered')).toBe('Alarm triggered')
@@ -229,6 +237,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     // Only the command kind can be narrowed by what was commanded, how it settled and who asked.
     expect(systemEventFilterVisibility(['device-command'])).toMatchObject({
@@ -255,6 +264,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     expect(systemEventFilterVisibility(['node-offline'])).toEqual({
       devices: false,
@@ -267,6 +277,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     // An addon update is reported per node AND per package.
     expect(systemEventFilterVisibility(['addon-update-available'])).toEqual({
@@ -280,6 +291,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     expect(systemEventFilterVisibility(['server-update-available'])).toEqual({
       devices: false,
@@ -292,6 +304,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     expect(systemEventFilterVisibility(['export-completed'])).toEqual({
       devices: false,
@@ -304,6 +317,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
     expect(systemEventFilterVisibility(['addon-updated'])).toEqual({
       devices: false,
@@ -316,7 +330,13 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
+  })
+
+  it('offers the addon-event kind picker only with the addon-event kind (planning#855)', () => {
+    expect(systemEventFilterVisibility(['addon-event']).addonEvents).toBe(true)
+    expect(systemEventFilterVisibility(['addon-updated']).addonEvents).toBe(false)
   })
 
   it('is the union across kinds', () => {
@@ -331,6 +351,7 @@ describe('systemEventFilterVisibility', () => {
       commandActorKinds: false,
       faultCodes: false,
       faultSeverities: false,
+      addonEvents: false,
     })
   })
 })
