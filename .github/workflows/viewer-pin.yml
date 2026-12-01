@@ -107,13 +107,27 @@ jobs:
           set -euo pipefail
           DEST="$ORCHESTRATOR/assets/viewer-native"
           TMP="$(mktemp -d)"
-          if ! gh release download "$TAG" --repo dominevo/viewer \
-               --pattern "ota-${VERSION}-ios.tar.gz" --pattern "ota-${VERSION}-android.tar.gz" \
-               --dir "$TMP" 2>/dev/null \
-             || [ ! -f "$TMP/ota-${VERSION}-ios.tar.gz" ] || [ ! -f "$TMP/ota-${VERSION}-android.tar.gz" ]; then
-            echo "::notice::release $TAG has no native OTA tarballs - viewer-native left as it was"
-            exit 0
+          # Only "no such release / no such asset" skips; any other gh failure
+          # (auth, network, rate limit) fails the job, with gh's own message.
+          ERR="$TMP/gh.err"
+          if ! NAMES=$(gh release view "$TAG" --repo dominevo/viewer --json assets --jq '.assets[].name' 2>"$ERR"); then
+            if grep -qi "release not found" "$ERR"; then
+              echo "::notice::viewer release $TAG does not exist - viewer-native left as it was"
+              exit 0
+            fi
+            cat "$ERR" >&2
+            echo "::error::could not read viewer release $TAG"
+            exit 1
           fi
+          for platform in ios android; do
+            if ! printf '%s\n' "$NAMES" | grep -qx "ota-${VERSION}-${platform}.tar.gz"; then
+              echo "::notice::release $TAG has no ota-${VERSION}-${platform}.tar.gz - viewer-native left as it was"
+              exit 0
+            fi
+          done
+          gh release download "$TAG" --repo dominevo/viewer \
+            --pattern "ota-${VERSION}-ios.tar.gz" --pattern "ota-${VERSION}-android.tar.gz" \
+            --dir "$TMP"
           rm -rf "$DEST"
           for platform in ios android; do
             mkdir -p "$DEST/$platform"
