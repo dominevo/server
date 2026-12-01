@@ -863,5 +863,6 @@ export class TimelineSession {
   dispose(): void {
     this.feeder?.dispose()
     this.feeder = null
+    this.deps.session.setRecordedFeederProbe?.(null)
   }
 }

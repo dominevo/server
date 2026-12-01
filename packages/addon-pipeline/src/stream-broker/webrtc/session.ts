@@ -12,7 +12,7 @@ import type { FrameSource, Logger, VideoCodec, AudioCodec } from './types.js'
 import { audioCodecForPayloadType, clientOfferAudioDirection } from './talkback-bridge.js'
 import { splitAnnexBToNals } from './nal-utils.js'
 import { convertH264ToAnnexB, isH264IdrAccessUnit } from './h264-utils.js'
-import { convertH265ToAnnexB, isH265IrapAccessUnit } from './h265-utils.js'
+import { convertH265ToAnnexB, isH265Irap, isH265IrapAccessUnit } from './h265-utils.js'
 import { resolveMdnsCandidatesInSdp } from './mdns-resolve.js'
 import { networkInterfaces } from 'node:os'
 import { createRequire } from 'node:module'
@@ -3851,8 +3851,11 @@ export class AdaptiveSession {
     this.lastWireVideoRtpTs = null
     this.writeVideoNals(nals, rtpTs90k, codec)
     this.recordedWireVideoRtpTs = this.lastWireVideoRtpTs
-    const au = Buffer.from(annexB)
-    if (codec === 'H264' ? isH264IdrAccessUnit(au) : isH265IrapAccessUnit(au)) {
+    // Classified from the NALs already split above — a header-byte read per
+    // NAL, no second copy of the access unit and no scan of its payload.
+    if (
+      nals.some((n) => (codec === 'H264' ? (n[0]! & 0x1f) === 5 : isH265Irap((n[0]! >> 1) & 0x3f)))
+    ) {
       this.lastRecordedKeyframePushAt = Date.now()
       this.recordedPliFollowUp.onKeyframePushed()
     }

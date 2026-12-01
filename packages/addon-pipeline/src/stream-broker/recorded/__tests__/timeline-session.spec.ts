@@ -39,6 +39,20 @@ describe('TimelineSession', () => {
     ts.dispose()
   })
 
+  it('hands the session a probe of its live feeder, and takes it back on dispose', async () => {
+    const s = { ...makeSession(), setRecordedFeederProbe: vi.fn() }
+    const snapshot = { pointer: 'paced', state: 'playing', parked: false, pendingAcks: 0 } as const
+    const feeder = { ...fakeFeeder(), probe: vi.fn(() => snapshot) }
+    const ts = new TimelineSession({ session: s, deviceId: 99, makeFeeder: () => feeder })
+    const probe = s.setRecordedFeederProbe.mock.calls[0]?.[0]
+    if (probe === null || probe === undefined) throw new Error('no probe handed over')
+    expect(probe()).toBeNull() // no feeder yet: still live
+    await ts.handleControl({ t: 'playRecorded', deviceId: 99, epoch: 6000, profile: 'mid' })
+    expect(probe()).toEqual(snapshot)
+    ts.dispose()
+    expect(s.setRecordedFeederProbe).toHaveBeenLastCalledWith(null)
+  })
+
   it('playRecorded gates the live feed and seeks the feeder', async () => {
     const s = makeSession()
     const feeder = fakeFeeder()
