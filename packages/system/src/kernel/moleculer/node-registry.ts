@@ -9,7 +9,7 @@ import {
   parseAddonEventKinds,
   qualifyAddonEventKind,
   type ListedAddonEventKind,
-} from '@dominevo/types'
+} from '@dominevo/types/addon'
 
 /**
  * A capability call function — routes a method call to a remote cap provider

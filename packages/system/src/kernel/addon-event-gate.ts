@@ -8,16 +8,16 @@
  * payload can never name another addon. A refusal is logged once per kind and
  * reason (D391: a branch that drops work says so), never thrown.
  */
-import {
-  EventCategory,
-  type DefinedAddonEvent,
-  type EventFilter,
-  type IEventBus,
-  type IScopedLogger,
-  type KnownEventCategory,
-  type SystemEvent,
-  type TypedEventFilter,
-  type TypedSystemEvent,
+import { EventCategory } from '@dominevo/types/addon'
+import type {
+  DefinedAddonEvent,
+  EventFilter,
+  IEventBus,
+  IScopedLogger,
+  KnownEventCategory,
+  SystemEvent,
+  TypedEventFilter,
+  TypedSystemEvent,
 } from '@dominevo/types'
 
 export interface AddonEventGateOptions {

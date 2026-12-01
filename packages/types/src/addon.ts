@@ -200,3 +200,7 @@ export { createDebugEmitter } from './logging/debug-watch.js'
 export { describeNvidia } from './inference/runtime-capabilities.js'
 // D1066 - the hub-connect hook tells an unread registry apart by name; plain function, no schema graph (D28).
 export { isInstanceSwitchesUnreadError } from './addon/instance-switches-unread-error.js'
+
+// Addon-declared event kinds (planning#855): the runner gates and the hub
+// registry parse them, so they live on the runner-safe surface (D28).
+export * from './events/addon-event-kinds.js'
