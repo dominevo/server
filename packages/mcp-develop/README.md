@@ -15,6 +15,10 @@ Operate on the local Dominevo workspace only (no hub): `list_addons`,
 `list_examples`, `find_example`, `validate_addon`, `scaffold_addon`,
 `scaffold_cap_stub`, `extend_addon`, `list_skills`, `get_skill`.
 
+`addon_gate` runs the repo gate on an addon in its own repository (`root`), and
+with `hub` also reads that hub's server version through the saved login session
+(read-only on both).
+
 ## Track review tools
 
 Find tracks whose class is wrong and curate them into the re-training set. The

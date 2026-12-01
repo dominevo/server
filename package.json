@@ -64,6 +64,7 @@
     "typecheck": "tsx scripts/check-ci-baselines.ts typecheck typecheck-specs",
     "typecheck:tsgo": "tsx scripts/typecheck-tsgo.ts",
     "typecheck:root": "tsx scripts/typecheck-external.ts",
+    "addon:gate": "tsx scripts/addon-gate.ts",
     "typecheck:pkg": "tsx scripts/typecheck-tsgo.ts",
     "test": "npx nx run-many -t test",
     "test:affected": "npx nx affected -t test",

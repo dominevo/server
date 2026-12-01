@@ -2,6 +2,9 @@
  * The `develop` toolset: workspace tools plus `track_review_*`. Registered
  * both by the `dominevo-mcp-develop` bin and by `dominevo mcp --toolsets develop`.
  */
+import { spawnSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
@@ -132,6 +135,31 @@ export function registerDevelopTools(
     'Validate manifest + vite entries (+ known caps; refuses the legacy `camstack` manifest key; checks utilitiesCss of a standalone page). Query: addon id, name or an absolute package path. Omit for whole workspace.',
     { query: z.string().optional() },
     async ({ query }) => text(validateAddon(root(), query)),
+  )
+
+  reg(
+    'addon_gate',
+    "Run the repo gate (`npm run addon:gate`) on an addon in its OWN repository: secret fields, casts, console, device log tags, barrel imports, ui:check, format, i18n parity, changelog, footprint, and dominevo.requires.server derived from the addon's framework floors against the npm registry. `root` is the addon directory; `hub` (optional) also checks that hub's server version against requires.server through the saved `dominevo login` session. Needs a checkout of the server repo as the workspace. Read-only on the addon.",
+    { root: z.string(), hub: z.string().optional() },
+    async ({ root: addonRoot, hub }) => {
+      const checkout = root()
+      const script = path.join(checkout, 'scripts', 'addon-gate.ts')
+      const tsx = path.join(checkout, 'node_modules', '.bin', 'tsx')
+      if (!fs.existsSync(script) || !fs.existsSync(tsx)) {
+        return text({
+          error: `${checkout} has no scripts/addon-gate.ts (a server checkout is the workspace)`,
+        })
+      }
+      const args = [script, '--root', addonRoot, ...(hub === undefined ? [] : ['--hub', hub])]
+      const r = spawnSync(tsx, args, {
+        cwd: checkout,
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+      })
+      return text(
+        `${r.stdout}${r.stderr}`.trim() || `addon:gate exited ${r.status ?? 'abnormally'}`,
+      )
+    },
   )
 
   reg(

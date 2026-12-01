@@ -5,6 +5,7 @@ applies-to:
   - scripts/lib/root-flag.ts
   - scripts/ui/lib/external-root.ts
   - scripts/typecheck-external.ts
+  - scripts/addon-gate.ts
 ---
 
 # Develop an addon outside the repo
@@ -54,12 +55,46 @@ addon's own package root, the folder with its `package.json`.
 
 ## Shots against a live hub
 
-Screenshots of an addon page need a running dev hub (`ui:shots` against a hub
-is not wired yet, planning#842 phase 2). Whoever takes them by hand opens
-dialogs and cancels: shots are read-only, they never save.
+`npm run ui:shots -- --hub <url> ...` shoots an addon page on a running dev
+hub (planning#842 phase 2); see `docs/ui/admin-patterns.md`. Shots are
+read-only: they open dialogs and cancel, they never save.
 
-## Not covered yet
+## The gate: `npm run addon:gate -- --root <dir> [--hub <url>] [--json]`
 
-An addon gate (secret fields, casts, `console.*`, `tags.deviceId`, i18n parity,
-`requires` read from the target hub) and `ui:shots --hub` are phase 2 and 3 of
-planning#842.
+One command, one line per check (pass, `FAIL` with `file:line`, or skip with
+the reason); exit 1 on any FAIL. Order:
+
+1. **Links**: nothing under this checkout's `packages/` may resolve into the
+   root (a symlinked addon is built and typechecked as if it were in-repo).
+2. **Manifest**: the `dominevo` key (not the legacy one) and
+   `dominevo.requires` declared.
+3. **Secrets**: undeclared credential fields, raw secret reads, client
+   secrets (the in-repo guards' own functions).
+4. **Source**: no `as any` / `as never` / `as unknown as`, no `console.*`, no
+   device log line without `tags: { deviceId }` (conservative: only a logger
+   call spelling `deviceId`), no value import of `BaseAddon` or a capability
+   definition from the `@dominevo/types` barrel (use `@dominevo/types/addon`).
+5. **ui:check** on `src` (includes the `icon-only-name` rule: an icon-only
+   button or trigger needs `aria-label` or `title`), **format** (biome with
+   this repo's config), **i18n parity**, **changelog** (`[Unreleased]` needs
+   an entry once `src` changed since the last tag), **dist footprint**.
+6. **`requires.server`**, derived (below).
+7. **`--hub`**: the running server version of the hub, read through the
+   `dominevo login` session (never a token on argv or in the environment),
+   must satisfy `requires.server`. No session: the check says so; the gate
+   never logs in.
+
+The same gate is the `addon_gate` MCP tool of `@dominevo/mcp-develop`; it
+shells out to the script of the server checkout used as workspace.
+
+### The `requires.server` rule
+
+The lowest honest `requires.server` is the first stable `@dominevo/server`
+release whose pinned framework packages (`@dominevo/types`,
+`@dominevo/ui-library`, `@dominevo/addon-admin-ui`) reach every floor the addon
+declares (peer, dependency, devDependency, `requires.addons`; highest wins).
+It is read from the registry, one `npm view`. Why: an agent once lowered
+`requires.server` to `>=0.1.11` because the dev hub ran ui-library 0.1.11, a
+UI-library version read as a server version, while the first server pinning
+that ui-library is 0.1.25. A hub's component version is never a server version.
+

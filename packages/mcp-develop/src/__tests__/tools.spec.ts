@@ -37,7 +37,7 @@ describe('registerDevelopTools options', () => {
     const [a, b] = InMemoryTransport.createLinkedPair()
     await Promise.all([server.connect(a), client.connect(b)])
     const { tools } = await client.listTools()
-    return tools.map((t) => t.name).sort()
+    return tools.map((t) => t.name).toSorted()
   }
 
   it('registers only the named tools, and no track review, when `only` is given', async () => {
@@ -50,6 +50,7 @@ describe('registerDevelopTools options', () => {
   it('registers everything, track review included, with no options', async () => {
     const all = await toolNames()
     expect(all).toContain('scaffold_cap_stub')
+    expect(all).toContain('addon_gate')
     expect(all.some((n) => n.startsWith('track_review_'))).toBe(true)
   })
 })

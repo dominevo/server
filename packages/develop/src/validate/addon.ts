@@ -59,7 +59,7 @@ function isInsideWorkspace(workspaceRoot: string, pkgDir: string): boolean {
 }
 
 /** The manifest key is `dominevo`; a package still on the old key is refused, not skipped. */
-function legacyKeyFindings(pkgDir: string, label: string): readonly ValidationFinding[] {
+export function legacyKeyFindings(pkgDir: string, label: string): readonly ValidationFinding[] {
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   if (!pkg || pkg['camstack'] === undefined) return []
   return [
