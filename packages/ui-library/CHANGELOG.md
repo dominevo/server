@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-01
+
 ### Changed
 
 - Device name nouns (short and long, both languages) are read from the vocab catalog instead of inline pairs

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-01
+
 ### Changed
 
 - The sign-in and consent pages take their texts from the translation catalog; nothing changes on screen.

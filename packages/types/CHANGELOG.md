@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-01
+
 ### Changed
 
 - Groundwork: capability and vocabulary wording can be translated from catalogs shipped with the package (no visible change yet).

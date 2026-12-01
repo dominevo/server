@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-01
+
 ### Changed
 
 - Notification action labels are read through the VocabText reader (no visible change)
