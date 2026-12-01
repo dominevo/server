@@ -4,7 +4,8 @@ name: Viewer Pin
 # (dominevo/viewer, the `viewer/` submodule) sends `repository_dispatch`
 # `viewer-released` with client_payload { tag, version, sha } once its own CI
 # has shipped (OTA or native beta). This workflow moves the submodule pin to
-# that tag, rebuilds the web bundle the orchestrator serves, records a changelog
+# that tag, rebuilds the web bundle and stages the pre-signed native OTA bundles the
+# orchestrator serves, records a changelog
 # line, pushes to main and dispatches Publish Packages with scope=forced for the
 # orchestrator only. Idempotent: a pin already at the tag exits green.
 
@@ -91,6 +92,37 @@ jobs:
           npm ci
           npm run build:orchestrator
 
+      # The native OTA bundles (planning#821): the viewer CI attaches one
+      # PRE-SIGNED tarball per platform to the viewer release `ota-<version>`
+      # (manifest.json, manifest.sig, assets/<key>). The hub serves them as they
+      # are and never holds the signing key. A release without them (a beta tag,
+      # an older ota) skips cleanly and leaves whatever was staged.
+      - name: Stage the native OTA bundles for the orchestrator
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pin.outputs.tag }}
+          VERSION: ${{ steps.pin.outputs.version }}
+        run: |
+          set -euo pipefail
+          DEST="$ORCHESTRATOR/assets/viewer-native"
+          TMP="$(mktemp -d)"
+          if ! gh release download "$TAG" --repo dominevo/viewer \
+               --pattern "ota-${VERSION}-ios.tar.gz" --pattern "ota-${VERSION}-android.tar.gz" \
+               --dir "$TMP" 2>/dev/null \
+             || [ ! -f "$TMP/ota-${VERSION}-ios.tar.gz" ] || [ ! -f "$TMP/ota-${VERSION}-android.tar.gz" ]; then
+            echo "::notice::release $TAG has no native OTA tarballs - viewer-native left as it was"
+            exit 0
+          fi
+          rm -rf "$DEST"
+          for platform in ios android; do
+            mkdir -p "$DEST/$platform"
+            tar -xzf "$TMP/ota-${VERSION}-${platform}.tar.gz" -C "$DEST/$platform"
+            test -f "$DEST/$platform/manifest.json" && test -f "$DEST/$platform/manifest.sig" \
+              || { echo "::error::$platform tarball lacks manifest.json or manifest.sig"; exit 1; }
+          done
+          du -sh "$DEST"/* | sed 's/^/native bundle: /'
+
       # changelog-add.ts imports only node built-ins, so tsx alone runs it; a
       # root `npm ci` of the whole workspace is not needed for one line.
       - name: Record the changelog line
@@ -109,6 +141,7 @@ jobs:
           git config user.name "GitHub Actions"
           git config user.email "actions@github.com"
           git add viewer "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/CHANGELOG.md"
+          if [ -d "$ORCHESTRATOR/assets/viewer-native" ]; then git add "$ORCHESTRATOR/assets/viewer-native"; fi
           git commit -m "chore: viewer v${VERSION} (${SHORT})"
           for i in 1 2 3; do
             git pull --rebase origin main || { git rebase --abort || true; }
