@@ -1,0 +1,20 @@
+{
+  "title": "Dominevo · Collega il tuo hub",
+  "heading": "Collega Dominevo ad Alexa",
+  "intro": "Inserisci l’indirizzo HTTPS pubblico del tuo hub Dominevo. Alexa chiederà poi a quell’hub di autorizzare questo Echo.",
+  "label": "Indirizzo dell’hub",
+  "placeholder": "https://dominevo.example.com",
+  "hint": "L’indirizzo mostrato in Dominevo sotto Connettività → Alexa. Deve essere raggiungibile da internet (un tunnel, un reverse proxy o un indirizzo pubblico).",
+  "submit": "Continua",
+  "code": "Codice: ",
+  "reasons": {
+    "invalid_url": "Non è un indirizzo web. Inseriscilo per intero, ad esempio https://dominevo.example.com.",
+    "not_https": "L’indirizzo deve iniziare con https://. Alexa parla con gli hub solo via HTTPS.",
+    "local_address": "Quell’indirizzo è raggiungibile solo dentro la tua rete. Alexa si collega da internet: usa l’indirizzo pubblico dell’hub.",
+    "unreachable": "Impossibile raggiungere quell’indirizzo da internet. Controlla l’indirizzo e che l’hub sia acceso e pubblicato.",
+    "tls_error": "L’hub ha risposto, ma il suo certificato HTTPS non è attendibile. Usa un indirizzo con un certificato di un’autorità pubblica.",
+    "not_dominevo": "Quell’indirizzo risponde, ma non è un hub Dominevo (oppure l’hub è troppo vecchio).",
+    "integration_missing": "Questo hub non offre il collegamento ad Alexa. Installa e abilita l’export Alexa, poi riprova.",
+    "hub_starting": "L’hub si sta ancora avviando. Attendi un momento e riprova."
+  }
+}

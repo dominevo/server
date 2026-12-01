@@ -97,6 +97,20 @@ describe('check-locale-registry', () => {
     ).toEqual([])
   })
 
+  it('leaves catalog FILES a CommonJS file loads by name with require', () => {
+    const files = "const en = require('./page.en.json')\nconst it = require('./page.it.json')\n"
+    expect(scan('packages/a/lambda/x.js', `${files}const B = { en, it }\n`)).toEqual([])
+    expect(scan('packages/a/lambda/x.js', `${files}const B = { en: en, it: it }\n`)).toEqual([])
+    // a require of a module that is not a json file is not a catalog file
+    expect(
+      scan('packages/a/lambda/x.js', "const en = require('./en.js')\nconst B = { en, it }\n"),
+    ).toEqual([expect.stringMatching(/^table@/)])
+    // and a literal table next to the requires is still a table
+    expect(
+      scan('packages/a/lambda/x.js', `${files}const B = { en: { a: 'x' }, it: { a: 'y' } }\n`),
+    ).toEqual([expect.stringMatching(/^table@/)])
+  })
+
   it('honours each allow-list entry, and refuses the same content anywhere else', () => {
     const source = "const nameI18n = { en: 'Open', it: 'Aperto' }\n"
     expect(LOCALE_TABLE_ALLOWED.size).toBeGreaterThan(0)

@@ -85,11 +85,11 @@ re-link, and lapses after 180 days without a refresh (DynamoDB TTL).
 ## Files
 
 `index.js` (handler), `broker.js`, `secrets.js`, `token-store.js`, `util.js`,
-`http.js`, `aws.js`. No `node_modules`: AWS SDK v3 ships with the nodejs22.x
+`http.js`, `aws.js`, plus the page texts `authorize-page.en.json` and `authorize-page.it.json` (the zip must carry them: `authorize-page.js` loads them by name). No `node_modules`: AWS SDK v3 ships with the nodejs22.x
 runtime. Build:
 
 ```bash
-cd lambda-template && rm -f ../dominevo-alexa-lambda.zip && zip -j ../dominevo-alexa-lambda.zip *.js   # includes authorize-page.js and the generated page-style.js
+cd lambda-template && rm -f ../dominevo-alexa-lambda.zip && zip -j ../dominevo-alexa-lambda.zip *.js *.json   # includes authorize-page.js, its two .json text files and the generated page-style.js
 ```
 
 ## Deployment

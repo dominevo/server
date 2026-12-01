@@ -91,7 +91,7 @@ const PATTERNS: readonly LocalePattern[] = [
  *    of a catalog, files and not texts;
  *
  * Not on the list, and not judged: a table whose every locale value is a JSON
- * catalog FILE imported by name (`import en from './en.json'`, then `{ en, it }`
+ * catalog FILE imported by name (`import en from './en.json'` or `const en = require('./en.json')`, then `{ en, it }`
  * or `en: enBundle`). That is catalog data assembled per language, and a new
  * language is one more import: the addons' `i18n/index.ts` bundles and the
  * notification centre's `NC_TEXT_BUNDLES` (`check-nc-text-catalog` judges its files).
@@ -143,10 +143,26 @@ function isLocaleName(name: string | undefined): boolean {
   return name !== undefined && SUPPORTED_LOCALES.some((l) => l === name)
 }
 
-/** The names a file binds to a `.json` module (`import en from './en.json'`): catalog files, not texts. */
+/** `require('./en.json')`: how a CommonJS file loads a catalog file by name. */
+function isJsonRequire(node: ts.Expression | undefined): boolean {
+  if (node === undefined || !ts.isCallExpression(node)) return false
+  if (!ts.isIdentifier(node.expression) || node.expression.text !== 'require') return false
+  const [argument] = node.arguments
+  return argument !== undefined && ts.isStringLiteral(argument) && argument.text.endsWith('.json')
+}
+
+/** The names a file binds to a `.json` module (`import en from './en.json'`, `const en = require('./en.json')`): catalog files, not texts. */
 function jsonBindings(sf: ts.SourceFile): ReadonlySet<string> {
   const names = new Set<string>()
   for (const statement of sf.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && isJsonRequire(declaration.initializer)) {
+          names.add(declaration.name.text)
+        }
+      }
+      continue
+    }
     if (!ts.isImportDeclaration(statement)) continue
     if (!ts.isStringLiteral(statement.moduleSpecifier)) continue
     if (!statement.moduleSpecifier.text.endsWith('.json')) continue

@@ -1,0 +1,20 @@
+{
+  "title": "Dominevo · Link your hub",
+  "heading": "Link Dominevo to Alexa",
+  "intro": "Enter the public HTTPS address of your Dominevo hub. Alexa will then ask that hub to authorise this Echo.",
+  "label": "Hub address",
+  "placeholder": "https://dominevo.example.com",
+  "hint": "The address shown in Dominevo under Connectivity → Alexa. It must be reachable from the internet (a tunnel, a reverse proxy or a public address).",
+  "submit": "Continue",
+  "code": "Code: ",
+  "reasons": {
+    "invalid_url": "That is not a web address. Enter it in full, for example https://dominevo.example.com.",
+    "not_https": "The address must start with https://. Alexa only talks to hubs over HTTPS.",
+    "local_address": "That address is only reachable inside your network. Alexa connects from the internet, so use the hub’s public address.",
+    "unreachable": "Could not reach that address from the internet. Check the address, and that the hub is running and published.",
+    "tls_error": "The hub answered, but its HTTPS certificate is not trusted. Use an address with a certificate from a public authority.",
+    "not_dominevo": "That address answers, but it is not a Dominevo hub (or the hub is too old).",
+    "integration_missing": "This hub does not offer Alexa linking. Install and enable the Alexa export on it, then try again.",
+    "hub_starting": "The hub is still starting up. Wait a moment and try again."
+  }
+}
