@@ -22,6 +22,8 @@ export interface ShotsReport {
   readonly createdAt: string
   readonly commit: string
   readonly fixtures: readonly string[] | 'all'
+  /** Set for a `--hub` run: the live hub the page was shot on (no fixtures). */
+  readonly hub?: string
   readonly shots: readonly ShotRecord[]
 }
 
@@ -175,7 +177,7 @@ export function renderReport(report: ShotsReport, compare?: CompareInput): strin
   const lines: string[] = [
     `# UI shots — ${report.label}`,
     '',
-    `Commit \`${report.commit}\` · ${report.createdAt} · fixtures: ${report.fixtures === 'all' ? 'all' : report.fixtures.join(', ')}`,
+    `Commit \`${report.commit}\` · ${report.createdAt} · ${report.hub !== undefined ? `live hub: ${report.hub}` : `fixtures: ${report.fixtures === 'all' ? 'all' : report.fixtures.join(', ')}`}`,
     '',
     'Overflow = `scrollWidth - clientWidth` in px (0 = no horizontal scroll). Past viewport = outermost visible elements crossing the viewport edge, outside any scroll container. Sticky = sticky/fixed elements still on screen after scrolling a screen (n/a = nothing scrolls). Tallest row = the tallest table data row in px; on a phone more than 64 px, or a table wider than its container, is flagged.',
     '',

@@ -8,15 +8,30 @@
  * horizontal overflow, elements past the viewport and sticky pinning, and
  * writes `report.md` + `report.json` into `scratchpad/ui-shots/<label>/`
  * (gitignored — never commit the shots). Full options: `lib/args.ts`.
- * Fixtures: `scripts/ui/shots/fixtures/` (contract in `_define.ts`).
+ * Live hub (an addon page, read-only): `--hub <url> --route /addon/<id>/<page> [--audit]`
+ * (`lib/hub-args.ts`). Fixtures: `scripts/ui/shots/fixtures/` (contract in `_define.ts`).
  */
 import * as path from 'node:path'
 import { parseShotsArgs, USAGE } from './lib/args.js'
-import { runShots } from './lib/run.js'
+import { HUB_USAGE, isHubMode, parseHubArgs } from './lib/hub-args.js'
+import { runHubShots } from './lib/hub-run.js'
+import { commitOf, runShots } from './lib/run.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 
+async function mainHub(argv: readonly string[]): Promise<void> {
+  const args = parseHubArgs(argv, ROOT)
+  if ('error' in args) {
+    console.error(`ui:shots: ${args.error}\n${HUB_USAGE}`)
+    process.exit(2)
+  }
+  console.log(`ui:shots → ${path.relative(ROOT, args.out)}`)
+  const { markdownPath } = await runHubShots(args, ROOT, commitOf(ROOT), (l) => console.log(l))
+  console.log(`\nreport: ${path.relative(ROOT, markdownPath)}`)
+}
+
 async function main(): Promise<void> {
+  if (isHubMode(process.argv.slice(2))) return mainHub(process.argv.slice(2))
   const args = parseShotsArgs(process.argv.slice(2), ROOT)
   if ('error' in args) {
     console.error(`ui:shots: ${args.error}\n${USAGE}`)

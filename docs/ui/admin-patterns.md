@@ -1072,3 +1072,32 @@ structural spec (`__tests__/scenes.spec.tsx`, `__tests__/wave-a-scenes.spec.tsx`
 `illustrations/` and `parts/`, and a timer inside `scenes/`.
 
 The summary tile used by lists is `DeviceSummaryCard` (formerly `DeviceCard`).
+
+## Shooting an addon page on a live dev hub
+
+An addon page from an external repo cannot run in the fixture harness. Shoot it
+on a dev hub instead:
+
+```bash
+npm run ui:shots -- --hub https://192.168.1.50:4443 --route /addon/<id>/<page> [--label <name>] [--audit]
+```
+
+- Same `report.md` / `report.json` and measurements as fixture mode (document and
+  `<main>` overflow, elements past the viewport, sticky pinning). Desktop 1440×900
+  and phone 390×844, light and dark; `--audit` adds 360 and 320 phones. A route
+  outside `/addon/` needs `--any-route`.
+- A fresh browser context per shot, service workers blocked (a stale PWA once served
+  an old remote), theme set through `localStorage` `dominevo-theme-mode` before
+  navigation.
+- Login is `agent-admin` only, on the one hub you passed (it is printed). The
+  password is read inside the script from `~/.dominevo/<host>_<port>.agent-admin.pw`
+  and never printed, put in argv, env, a file, a report or a shot; a missing file
+  stops the run. Session files are not read.
+- TLS: the hub's CA at `~/.dominevo/<host>_<port>.ca.pem` is checked by Node, and
+  Chromium accepts only the keys of that verified chain. Verification is never
+  switched off.
+- **Read-only habit:** the backend is real. The tool only navigates and
+  screenshots and has no click steps; do not script writes against a live hub.
+- Contact sheets (ffmpeg, skipped with a note when it is missing), one per state:
+  `<route>--sheet-phone.png` (light|dark at 390, plus 360 with `--audit`) and
+  `<route>--sheet-desktop.png`.

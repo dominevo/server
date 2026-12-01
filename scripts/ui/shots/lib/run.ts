@@ -25,7 +25,7 @@ export interface RunResult {
   readonly markdownPath: string
 }
 
-function commitOf(root: string): string {
+export function commitOf(root: string): string {
   try {
     const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
       cwd: root,
