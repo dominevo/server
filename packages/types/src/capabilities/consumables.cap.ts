@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
+import { KeyedLabelShape } from '../i18n/keyed-label.js'
 import { readingMeta } from '../units/quantity.js'
 /**
  * Generic device-consumables capability — the ONE place a device reports what
@@ -102,8 +103,9 @@ export type ConsumableRemaining = z.infer<typeof ConsumableRemainingSchema>
 export const ConsumableItemSchema = z.object({
   /** Stable id, e.g. 'main-brush'. */
   key: z.string().min(1),
-  /** Display name. */
+  /** Display name, in English; `labelKey` names the catalog text a notification renders it from. */
   label: z.string().min(1),
+  ...KeyedLabelShape,
   /** Remaining life % (`wear`) or fill % (`supply`, `waste`) when known (0..100). */
   level: z.number().min(0).max(100).nullable().meta(readingMeta('percentage')),
   /** The provider's discrete verdict when known (binary mode). */

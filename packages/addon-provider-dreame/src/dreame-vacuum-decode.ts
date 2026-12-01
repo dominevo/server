@@ -1,11 +1,12 @@
 import { MiotError, MiotState, SuctionLevel } from '@apocaliss92/nodedreame'
 import type { ConsumableReading, MiotProp, VacuumCapabilities } from '@apocaliss92/nodedreame'
-import { ERROR_STATUS_COLD } from '@dominevo/types'
+import { ERROR_STATUS_COLD, keyedLabel, PROVIDER_LABELS } from '@dominevo/types'
 import type {
   ConsumableForm,
   ConsumableItem,
   ConsumableKind,
   ErrorStatus,
+  Phrase,
   VacuumControlStatus,
   VacuumState,
 } from '@dominevo/types'
@@ -335,14 +336,14 @@ export function decodeVacuumTanks(
 /** How each tank is named and what it is, in the order the panel lists them. */
 const TANK_ITEMS: ReadonlyArray<{
   readonly key: keyof VacuumTanks
-  readonly label: string
+  readonly phrase: Phrase
   readonly kind: ConsumableKind
   readonly form: ConsumableForm
 }> = [
-  { key: 'cleanWater', label: 'Clean water tank', kind: 'supply', form: 'tank' },
-  { key: 'dirtyWater', label: 'Dirty water tank', kind: 'waste', form: 'tank' },
-  { key: 'detergent', label: 'Detergent', kind: 'supply', form: 'product' },
-  { key: 'dustBin', label: 'Dust bin', kind: 'waste', form: 'bin' },
+  { key: 'cleanWater', phrase: PROVIDER_LABELS.dreameCleanWater, kind: 'supply', form: 'tank' },
+  { key: 'dirtyWater', phrase: PROVIDER_LABELS.dreameDirtyWater, kind: 'waste', form: 'tank' },
+  { key: 'detergent', phrase: PROVIDER_LABELS.dreameDetergent, kind: 'supply', form: 'product' },
+  { key: 'dustBin', phrase: PROVIDER_LABELS.dreameDustBin, kind: 'waste', form: 'bin' },
 ]
 
 /**
@@ -354,13 +355,13 @@ const TANK_ITEMS: ReadonlyArray<{
  * resettable: emptying or refilling it is the reset. Pure.
  */
 export function vacuumTankItems(tanks: VacuumTanks): ConsumableItem[] {
-  return TANK_ITEMS.flatMap(({ key, label, kind, form }) => {
+  return TANK_ITEMS.flatMap(({ key, phrase, kind, form }) => {
     const tank = tanks[key]
     if (tank === null) return []
     return [
       {
         key,
-        label,
+        ...keyedLabel(phrase),
         level: tank.level,
         status: tank.status,
         kind,

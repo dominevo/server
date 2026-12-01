@@ -4,11 +4,21 @@
  * Every item is a consumable reading: wear parts judged at the rule's threshold,
  * supply and waste judged on the provider's verdict (held like a float switch).
  */
-import { consumableFormOf, type ConsumableForm, type ConsumableKind } from '@dominevo/types'
+import {
+  consumableFormOf,
+  type ConsumableForm,
+  type ConsumableKind,
+  KeyedLabelShape,
+  type KeyedLabel,
+} from '@dominevo/types'
+import { z } from 'zod'
+import { labelRefOf } from '../keyed-label-params.js'
 import type { NcConsumableItemReading } from '../event-intake.js'
 
+const KeyedLabelFieldsSchema = z.object(KeyedLabelShape)
+
 /** One item as the slice carries it, before parsing. */
-export interface NcRawConsumableItem {
+export interface NcRawConsumableItem extends KeyedLabel {
   readonly key: string
   readonly label: string
   readonly level: number | null
@@ -18,7 +28,7 @@ export interface NcRawConsumableItem {
 }
 
 /** One parsed item — every form shares the same alert family. */
-export interface NcConsumableSliceItem {
+export interface NcConsumableSliceItem extends KeyedLabel {
   readonly key: string
   readonly label: string
   readonly level: number | null
@@ -73,11 +83,21 @@ export function parseConsumableSliceItem(raw: NcRawConsumableItem): NcConsumable
     ? {
         key: raw.key,
         label: raw.label,
+        ...labelRefOf(raw),
         level: raw.level,
         status: wearStatus(status),
       }
     : null
-  return { key: raw.key, label: raw.label, level: raw.level, status, kind, form, wear }
+  return {
+    key: raw.key,
+    label: raw.label,
+    ...labelRefOf(raw),
+    level: raw.level,
+    status,
+    kind,
+    form,
+    wear,
+  }
 }
 
 /** The slice event as this reader needs it — a `SystemEvent` satisfies it. */
@@ -119,6 +139,7 @@ export function consumablesSliceOf(event: NcSliceEvent): NcConsumablesSlice | nu
     const status = entry['status']
     const kind = entry['kind']
     const form = entry['form']
+    const labelRef = KeyedLabelFieldsSchema.safeParse(entry)
     items.push(
       parseConsumableSliceItem({
         key,
@@ -127,6 +148,7 @@ export function consumablesSliceOf(event: NcSliceEvent): NcConsumablesSlice | nu
         status: typeof status === 'string' ? status : null,
         kind: typeof kind === 'string' ? kind : undefined,
         form: typeof form === 'string' ? form : undefined,
+        ...(labelRef.success ? labelRefOf(labelRef.data) : {}),
       }),
     )
   }
@@ -143,7 +165,13 @@ export function routeConsumableItem(raw: NcRawConsumableItem): {
   if (parsed.wear === null) {
     return {
       family: 'consumable',
-      item: { key: parsed.key, label: parsed.label, level: parsed.level, status: null },
+      item: {
+        key: parsed.key,
+        label: parsed.label,
+        ...labelRefOf(parsed),
+        level: parsed.level,
+        status: null,
+      },
     }
   }
   return { family: 'consumable', item: parsed.wear }

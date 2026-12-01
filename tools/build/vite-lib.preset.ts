@@ -28,9 +28,8 @@
  *   - **UI externals** (react, react-dom, @tanstack/*): added when the
  *     package ships React components consumed by admin-ui.
  */
-import * as fs from 'node:fs'
-import * as path from 'node:path'
-import type { LibraryFormats, Plugin, UserConfig } from 'vite'
+import type { LibraryFormats, UserConfig } from 'vite'
+import { bundledFrameworkCatalogs } from './framework-catalogs-plugin.js'
 
 export type ExternalsMode = 'framework' | 'framework+ui' | 'self-contained' | 'self-contained+ui'
 
@@ -406,40 +405,6 @@ export function buildLibPreset(opts: ViteLibPresetOptions): UserConfig {
       // makes everything external by default — opposite of what we
       // want for self-contained addons).
       noExternal: true,
-    },
-  }
-}
-
-/**
- * A self-contained addon inlines `@dominevo/types/node`, whose catalog lookup
- * walks up from the module to the `@dominevo/types` package dir. On a node the
- * addon lives under `<dataDir>/addons/`, with no such ancestor, so every
- * translated noun fell back to English with no warning (planning#851). When the
- * bundle carries that lookup (it holds the `BUNDLED_CATALOG_DIR_NAME` literal),
- * copy the catalogs of the SAME `@dominevo/types` the code was bundled from into
- * `<outDir>/framework-catalogs`, where the walk finds them. An addon that does
- * not use the lookup gets nothing.
- */
-const BUNDLED_CATALOG_MARKER = /['"]framework-catalogs['"]/
-
-function bundledFrameworkCatalogs(outDir: string): Plugin {
-  let needed = false
-  return {
-    name: 'dominevo-bundled-framework-catalogs',
-    generateBundle(_options, bundle) {
-      for (const chunk of Object.values(bundle)) {
-        if (chunk.type === 'chunk' && BUNDLED_CATALOG_MARKER.test(chunk.code)) needed = true
-      }
-    },
-    closeBundle() {
-      if (!needed) return
-      const source = path.resolve(process.cwd(), '../types/i18n')
-      if (!fs.existsSync(path.join(source, 'caps', 'en.json'))) {
-        throw new Error(`framework catalogs not found at ${source} (build packages/types first)`)
-      }
-      fs.cpSync(source, path.resolve(process.cwd(), outDir, 'framework-catalogs'), {
-        recursive: true,
-      })
     },
   }
 }

@@ -1,4 +1,10 @@
-import { type DeviceFault, ERROR_STATUS_COLD, type ErrorStatus } from '@dominevo/types'
+import {
+  type DeviceFault,
+  ERROR_STATUS_COLD,
+  type ErrorStatus,
+  keyedLabel,
+  PROVIDER_LABELS,
+} from '@dominevo/types'
 import type { VeluxNodeSource } from './velux-node-resolver.js'
 
 /** How long the gateway must stay unreachable before it is a fault of its own (below it: `connection-lost`). */
@@ -12,17 +18,17 @@ export const VELUX_FAULT_CONNECTION_LOST = 'connection-lost'
 export const VELUX_GATEWAY_FAULT_TYPES: readonly DeviceFault[] = [
   {
     code: VELUX_FAULT_UNREACHABLE,
-    label: 'Gateway unreachable',
+    ...keyedLabel(PROVIDER_LABELS.veluxUnreachable),
     severity: 'error',
   },
   {
     code: VELUX_FAULT_AUTH_FAILED,
-    label: 'Gateway login refused',
+    ...keyedLabel(PROVIDER_LABELS.veluxAuthFailed),
     severity: 'error',
   },
   {
     code: VELUX_FAULT_CONNECTION_LOST,
-    label: 'Gateway session down',
+    ...keyedLabel(PROVIDER_LABELS.veluxConnectionLost),
     severity: 'warning',
   },
 ]

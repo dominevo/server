@@ -74,4 +74,14 @@ describe('the Velux gateway fault catalog', () => {
       expect(reading.faults).toEqual([entry])
     }
   })
+
+  it('every fault names its English words and the catalog key a notification words it from', () => {
+    expect(
+      VELUX_GATEWAY_FAULT_TYPES.map(({ code, label, labelKey }) => [code, label, labelKey]),
+    ).toEqual([
+      [VELUX_FAULT_UNREACHABLE, 'Gateway unreachable', 'vocab:fault.velux.unreachable'],
+      [VELUX_FAULT_AUTH_FAILED, 'Gateway login refused', 'vocab:fault.velux.authFailed'],
+      [VELUX_FAULT_CONNECTION_LOST, 'Gateway session down', 'vocab:fault.velux.connectionLost'],
+    ])
+  })
 })

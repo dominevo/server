@@ -1366,6 +1366,7 @@ export class NotificationCenter implements NcEventConsumer {
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
       summaryEntries: (rule, subject, targetId) => this.summaryEntries(rule, subject, targetId),
       deliverReady: () => this.deliverGroupWindow(),
+      renderMember: (entry) => this.dispatcher.renderMemberTexts(entry),
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
       ensureNames: () => this.warmDeviceNames(),
     })

@@ -1428,6 +1428,8 @@ Enum: `"part" \| "tank" \| "product" \| "bin"`
 
 - `key`: `string`
 - `label`: `string`
+- `labelKey?`: `string`
+- `labelParams?`: `Record<string, string>`
 - `level`: `number \| null`
 - `status`: `ConsumableStatusSchema \| null`
 - `kind?`: `ConsumableKindSchema`
@@ -1793,12 +1795,16 @@ Enum: `"warning" \| "error"`
 
 - `code`: `string`
 - `label`: `string`
+- `labelKey?`: `string`
+- `labelParams?`: `Record<string, string>`
 - `severity`: `DeviceErrorSeveritySchema`
 
 ### `DeviceFaultTypeSchema`
 
 - `code`: `string`
 - `label`: `string`
+- `labelKey?`: `string`
+- `labelParams?`: `Record<string, string>`
 - `severity`: `DeviceErrorSeveritySchema`
 - `acknowledgeable?`: `boolean`
 

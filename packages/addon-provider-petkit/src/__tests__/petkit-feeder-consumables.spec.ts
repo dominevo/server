@@ -92,4 +92,16 @@ describe('buildFeederConsumableItems', () => {
       ),
     ).toEqual([])
   })
+
+  it('names every item by its English words and the catalog key a notification words it from', () => {
+    const items = buildFeederConsumableItems(slice())
+    expect(items.map(({ key, label, labelKey }) => ({ key, label, labelKey }))).toEqual([
+      {
+        key: 'foodTank',
+        label: 'Food in the tank',
+        labelKey: 'vocab:consumable.petkit.foodTank',
+      },
+      { key: 'desiccant', label: 'Desiccant', labelKey: 'vocab:consumable.petkit.desiccant' },
+    ])
+  })
 })

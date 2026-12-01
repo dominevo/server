@@ -534,6 +534,7 @@ describe('vacuumTankItems — the tanks as consumables items (D915)', () => {
       {
         key: 'cleanWater',
         label: 'Clean water tank',
+        labelKey: 'vocab:consumable.dreame.cleanWater',
         level: null,
         status: 'low',
         kind: 'supply',
@@ -544,6 +545,7 @@ describe('vacuumTankItems — the tanks as consumables items (D915)', () => {
       {
         key: 'dirtyWater',
         label: 'Dirty water tank',
+        labelKey: 'vocab:consumable.dreame.dirtyWater',
         level: null,
         status: 'ok',
         kind: 'waste',
@@ -554,6 +556,7 @@ describe('vacuumTankItems — the tanks as consumables items (D915)', () => {
       {
         key: 'dustBin',
         label: 'Dust bin',
+        labelKey: 'vocab:consumable.dreame.dustBin',
         level: 40,
         status: null,
         kind: 'waste',

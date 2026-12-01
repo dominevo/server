@@ -253,6 +253,31 @@ describe('a system rule groups deliveries that arrive within a few seconds', () 
     expect(new Set(folded.map((entry) => entry.groupedInto)).size).toBe(4)
   })
 
+  it('a row folded into a summary keeps its own title and body in history', async () => {
+    const box = await start()
+    const ruleId = await systemRule(box.center)
+    await seedOnline(box)
+    box.clock.now = BASE
+    box.center.onSystemEvent(liveness(3395, false))
+    box.center.onSystemEvent(liveness(3502, false))
+    await untilDevices(box.world, [3395, 3502])
+    box.clock.now = BASE + 5_000
+    await box.center.runDrainTickForTest()
+    expect(box.sent).toHaveLength(1)
+
+    const history = await box.center.buildProvider().getHistory({ filter: { ruleId, limit: 50 } })
+    const folded = history.entries.filter((entry) => entry.groupedInto !== undefined)
+    expect(folded).toHaveLength(2)
+    for (const entry of folded) {
+      expect(entry.title ?? '').not.toBe('')
+      expect(entry.body ?? '').not.toBe('')
+    }
+    expect(folded.map((entry) => entry.title).toSorted()).toEqual([
+      'Cam 3395 offline',
+      'Cam 3502 offline',
+    ])
+  })
+
   it('one delivery in the window keeps its own words and only waits', async () => {
     const box = await start()
     await systemRule(box.center)

@@ -1,5 +1,8 @@
 import {
+  keyedLabel,
   locationFix,
+  PROVIDER_LABELS,
+  type Phrase,
   type ClimateControlStatus,
   type ConsumableItem,
   type ConsumablesStatus,
@@ -84,11 +87,11 @@ function levelOfFlag(flag: LowFlag): ConsumableItem['status'] {
   return flag ? 'low' : 'ok'
 }
 
-function warningItem(key: string, label: string, flag: LowFlag): ConsumableItem | null {
+function warningItem(key: string, phrase: Phrase, flag: LowFlag): ConsumableItem | null {
   if (flag === null) return null
   return {
     key,
-    label,
+    ...keyedLabel(phrase),
     level: null,
     status: levelOfFlag(flag),
     kind: 'supply',
@@ -107,7 +110,7 @@ export function consumablesStatusOf(
   if (state.fuelLevelPct !== null || state.fuelLow !== null) {
     items.push({
       key: 'fuel',
-      label: 'Fuel',
+      ...keyedLabel(PROVIDER_LABELS.kiaFuel),
       level: state.fuelLevelPct,
       status: levelOfFlag(state.fuelLow),
       kind: 'supply',
@@ -119,7 +122,7 @@ export function consumablesStatusOf(
   if (state.nextServiceM !== null) {
     items.push({
       key: 'service',
-      label: 'Next service',
+      ...keyedLabel(PROVIDER_LABELS.kiaService),
       level: null,
       status: null,
       kind: 'wear',
@@ -130,15 +133,15 @@ export function consumablesStatusOf(
     })
   }
   for (const item of [
-    warningItem('washer-fluid', 'Washer fluid', state.washerFluidLow),
-    warningItem('brake-fluid', 'Brake fluid', state.brakeFluidLow),
+    warningItem('washer-fluid', PROVIDER_LABELS.kiaWasherFluid, state.washerFluidLow),
+    warningItem('brake-fluid', PROVIDER_LABELS.kiaBrakeFluid, state.brakeFluidLow),
   ]) {
     if (item !== null) items.push(item)
   }
   if (state.smartKeyBatteryLow !== null) {
     items.push({
       key: 'key-fob-battery',
-      label: 'Key fob battery',
+      ...keyedLabel(PROVIDER_LABELS.kiaKeyFobBattery),
       level: null,
       status: levelOfFlag(state.smartKeyBatteryLow),
       kind: 'wear',

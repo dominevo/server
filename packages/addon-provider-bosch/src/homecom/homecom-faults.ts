@@ -1,4 +1,10 @@
-import { ERROR_STATUS_COLD, type DeviceFault, type ErrorStatus } from '@dominevo/types'
+import {
+  ERROR_STATUS_COLD,
+  keyedLabel,
+  PROVIDER_LABELS,
+  type DeviceFault,
+  type ErrorStatus,
+} from '@dominevo/types'
 import type { HomeComBridgeFault } from './homecom-bridge.js'
 
 /**
@@ -9,7 +15,7 @@ import type { HomeComBridgeFault } from './homecom-bridge.js'
 function faultOf(fault: HomeComBridgeFault): DeviceFault {
   return {
     code: fault.code,
-    label: `HomeCom fault ${fault.code}`,
+    ...keyedLabel(PROVIDER_LABELS.homecomFault, { code: fault.code }),
     severity: fault.severity,
   }
 }

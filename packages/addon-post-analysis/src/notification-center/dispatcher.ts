@@ -41,6 +41,11 @@ import {
   vocabTextFor,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
+import {
+  KEYED_LABEL_RESERVED_PARAMS,
+  localizedFaultParams,
+  localizedItemParam,
+} from './keyed-label-params.js'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
@@ -265,6 +270,17 @@ export interface NcBuiltNotification {
   /** The SAME notification with the model's sentence placed in its body. `''`
    *  reproduces the body byte-for-byte. */
   readonly withAiText: (aiText: string) => NcNotificationInput
+}
+
+/** The worded part of a row: what {@link NcDispatcher.rowTexts} resolves before any media or button. */
+interface NcRowTexts {
+  readonly entry: NcOutboxEntry
+  readonly subject: NcOutboxEntry['payload']['subject']
+  readonly systemEvent: NcOutboxEntry['payload']['subject']['systemEvent']
+  readonly deviceName: string
+  readonly title: string
+  readonly body: string
+  readonly renderBody: (aiText: string) => string
 }
 
 /**
@@ -2247,16 +2263,14 @@ export class NcDispatcher {
   }
 
   /**
-   * Builds the notification AND returns the artefact ids its media resolve
-   * indexed — see {@link withArtifactUrls}. A tuple rather than a field on
-   * `NcNotificationInput`: the ids are internal (outbox provenance), never
-   * part of what `notification-output` sends to a backend.
+   * The words of one row, title and body, in the recipient's language. The one
+   * recipe both a delivery and a row folded into a group summary are worded by,
+   * with no side effect beyond name lookups (no media, no minted buttons).
    */
-  private async buildNotification(
+  private async rowTexts(
     authored: NcOutboxEntry,
-    target: NcTargetRef,
     cycleFacts: NcApplianceCycleFacts,
-  ): Promise<NcBuiltNotification> {
+  ): Promise<NcRowTexts> {
     const entry = await this.withDeviceTemplates(authored)
     const subject = entry.payload.subject
     const systemEvent = subject.systemEvent
@@ -2296,8 +2310,6 @@ export class NcDispatcher {
       cycleFacts,
       deviceLabel,
     )
-    this.warnDeprecatedVars(entry)
-    this.warnCycleSummaryDropped(entry)
     // The count a system sentence pluralises on, frozen at intake — "3 cameras
     // armed" is one row's fact, and re-counting anything at delivery would let
     // a row held overnight report this morning's number.
@@ -2348,6 +2360,32 @@ export class NcDispatcher {
       return ncSentenceCaseBody(composeRuleAiBody({ aiText, body: marked, templateNamesAi }))
     }
     const body = renderBody('')
+    return { entry, subject, systemEvent, deviceName, title, body, renderBody }
+  }
+
+  /** The title and body a folded member row would have been sent with. */
+  async renderMemberTexts(
+    entry: NcOutboxEntry,
+  ): Promise<{ readonly title: string; readonly body: string }> {
+    const { title, body } = await this.rowTexts(entry, NC_UNKNOWN_CYCLE_FACTS)
+    return { title, body }
+  }
+
+  /**
+   * Builds the notification AND returns the artefact ids its media resolve
+   * indexed — see {@link withArtifactUrls}. A tuple rather than a field on
+   * `NcNotificationInput`: the ids are internal (outbox provenance), never
+   * part of what `notification-output` sends to a backend.
+   */
+  private async buildNotification(
+    authored: NcOutboxEntry,
+    target: NcTargetRef,
+    cycleFacts: NcApplianceCycleFacts,
+  ): Promise<NcBuiltNotification> {
+    const texts = await this.rowTexts(authored, cycleFacts)
+    const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
+    this.warnDeprecatedVars(entry)
+    this.warnCycleSummaryDropped(entry)
     const resolved = await this.resolveAttachments(entry)
     const resolvedMedia = await this.withArtifactUrls(entry, resolved.attachments)
     const attachments: readonly NcNotificationAttachment[] = [
@@ -3914,7 +3952,9 @@ function systemEventParamsForTemplate(
     itemKey: _itemKey,
     ...rest
   } = params
-  return rest
+  return Object.fromEntries(
+    Object.entries(rest).filter(([name]) => !KEYED_LABEL_RESERVED_PARAMS.includes(name)),
+  )
 }
 
 export function buildTemplateVars(
@@ -4112,6 +4152,9 @@ export function buildTemplateVars(
       : {}),
     ...systemEventParamsForTemplate(systemEvent?.textParams),
     ...localizedConsumableItem(texts, systemEvent?.textParams),
+    // The provider's own words, from the framework catalog in the recipient's language.
+    ...localizedItemParam(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
+    ...localizedFaultParams(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
     ...commandActionLabel(texts, systemEvent?.textParams?.['actionId']),
     ...(deviceLabel !== undefined ? { deviceLabel } : {}),
     // After the frozen params: the type word follows the language the catalog

@@ -1,8 +1,10 @@
-import type {
-  ConsumableItem,
-  consumablesCapability,
-  InferRuntimeState,
-  PetFeederStatus,
+import {
+  keyedLabel,
+  PROVIDER_LABELS,
+  type ConsumableItem,
+  type consumablesCapability,
+  type InferRuntimeState,
+  type PetFeederStatus,
 } from '@dominevo/types'
 
 /**
@@ -32,7 +34,7 @@ function tankItem(status: PetFeederStatus): ConsumableItem {
   const verdict = status.foodLevel === null ? null : status.lowFood ? 'empty' : 'ok'
   return {
     key: FEEDER_TANK_KEY,
-    label: 'Food in the tank',
+    ...keyedLabel(PROVIDER_LABELS.petkitFoodTank),
     level: null,
     status: verdict,
     kind: 'supply',
@@ -46,7 +48,7 @@ function tankItem(status: PetFeederStatus): ConsumableItem {
 function desiccantItem(remainingSeconds: number): ConsumableItem {
   return {
     key: FEEDER_DESICCANT_KEY,
-    label: 'Desiccant',
+    ...keyedLabel(PROVIDER_LABELS.petkitDesiccant),
     level: null,
     status: remainingSeconds <= 0 ? 'replace' : 'ok',
     kind: 'wear',

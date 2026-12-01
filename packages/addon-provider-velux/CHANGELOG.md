@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Gateway fault labels can be translated in notifications
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed

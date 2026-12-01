@@ -37,6 +37,7 @@ import {
   type AlertEpisodeAction,
   type AlertEpisodePayload,
   type DeviceErrorSeverity,
+  type KeyedLabel,
   type TransitionActor,
   type AudioEvent,
   type ConsumableForm,
@@ -62,6 +63,7 @@ import {
   type NcDeviceIdentity,
   type NcDeviceLookup,
 } from './device-directory.js'
+import { faultRefsTextParams, itemLabelTextParams } from './keyed-label-params.js'
 import type { OccupancyEdge } from './occupancy-watcher.js'
 import {
   NC_SYSTEM_DEVICE_ID,
@@ -1015,7 +1017,7 @@ export function incomingFromUnmeasuredBattery(input: NcUnmeasuredBatteryInput): 
 }
 
 /** One consumable item, as the notification needs to word it. */
-export interface NcConsumableItemReading {
+export interface NcConsumableItemReading extends KeyedLabel {
   readonly key: string
   readonly label: string
   readonly level: number | null
@@ -1065,6 +1067,7 @@ export function incomingFromConsumableBand(input: NcConsumableBandSubjectInput):
     textParams: {
       ...deviceTextParams(input.deviceId, input.identity),
       item: input.item.label,
+      ...itemLabelTextParams(input.item),
       itemKey: input.item.key,
       form: 'part',
       ...(percentage !== null ? { percentage: String(percentage) } : {}),
@@ -1078,12 +1081,19 @@ export function incomingFromConsumableBand(input: NcConsumableBandSubjectInput):
 /** Provider verdict wording — low/empty vs full (D934). */
 export type NcProviderConsumableAttention = 'low' | 'full'
 
+/** The supply / waste item a provider-verdict episode is worded from. */
+export interface NcProviderConsumableItem extends KeyedLabel {
+  readonly key: string
+  readonly label: string
+  readonly form: ConsumableForm
+}
+
 /** What {@link incomingFromProviderConsumableBand} needs. */
 export interface NcProviderConsumableBandSubjectInput {
   readonly facts: NcSystemEventFacts
   readonly deviceId: number
   readonly band: 'low' | 'normal'
-  readonly item: { readonly key: string; readonly label: string; readonly form: ConsumableForm }
+  readonly item: NcProviderConsumableItem
   readonly attention: NcProviderConsumableAttention
   readonly identity: NcDeviceIdentity | undefined
 }
@@ -1151,6 +1161,7 @@ export function incomingFromProviderConsumableBand(
     textParams: {
       ...deviceTextParams(input.deviceId, input.identity),
       item: input.item.label,
+      ...itemLabelTextParams(input.item),
       itemKey: input.item.key,
       form: input.item.form,
       attention: input.attention,
@@ -1716,6 +1727,7 @@ function faultTextParams(faults: AlertEpisodePayload['faults']): Record<string, 
     return { faultCode: '', faultLabel: '', faults: '', faultsDetail: '' }
   }
   return {
+    ...faultRefsTextParams(faults),
     faultCode: principal.code,
     faultLabel: principal.label,
     faults: (faults ?? []).map((f) => f.label).join(', '),

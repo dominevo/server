@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications word provider faults and consumables in your language, and the members of a grouped online/offline notification keep their own title and body in history
+
 ## [0.1.9] - 2026-12-01
 
 ### Changed

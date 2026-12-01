@@ -2604,6 +2604,13 @@ export {
 // Vocabulary phrases (D1112): a catalog key beside its English text.
 export type { Phrase, FrameworkCatalogNamespace } from './i18n/phrase.js'
 export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
+export {
+  KeyedLabelShape,
+  keyedLabel,
+  keyedLabelText,
+  type KeyedLabel,
+} from './i18n/keyed-label.js'
+export { MOWER_CONSUMABLE_PHRASES, PROVIDER_LABELS } from './i18n/provider-labels.js'
 export { sourceHash } from './i18n/source-hash.js'
 export {
   clearFrameworkStore,

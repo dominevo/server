@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { KeyedLabelShape } from '../i18n/keyed-label.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 /**
  * How loudly a fault wants the operator. An `error` raises the attention event;
@@ -11,8 +12,9 @@ export type DeviceErrorSeverity = z.infer<typeof DeviceErrorSeveritySchema>
 export const DeviceFaultSchema = z.object({
   /** The device's own code, as the vendor names it. */
   code: z.string(),
-  /** Already translated by the provider (it owns the vendor vocabulary). */
+  /** The provider's English words (it owns the vendor vocabulary); `labelKey` names the catalog text. */
   label: z.string(),
+  ...KeyedLabelShape,
   severity: DeviceErrorSeveritySchema,
 })
 export type DeviceFault = z.infer<typeof DeviceFaultSchema>

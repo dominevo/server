@@ -923,6 +923,7 @@ export class NcOutbox {
   async commitGrouped(
     summaries: readonly NcOutboxEnqueueInput[],
     heldIds: readonly string[],
+    rendered: ReadonlyMap<string, NcRenderedMemberText> = new Map(),
   ): Promise<string | null> {
     const first = summaries[0]
     if (first === undefined) return null
@@ -942,7 +943,7 @@ export class NcOutbox {
     for (const id of heldIds) {
       const entry = this.pending.get(id)
       if (entry === undefined) continue
-      settled.push(foldedInto(entry, summaryId, now))
+      settled.push(foldedInto(entry, summaryId, now, rendered.get(id)))
     }
     const writes = [...toInsert, ...settled]
     if (writes.length > 0) await this.rows.putMany(writes.map((entry) => outboxPut(entry)))
@@ -973,10 +974,14 @@ export class NcOutbox {
    * The window folded this row into `summaryId`. It is history (sent) and it
    * was not handed to a notifier. The summary row is the notification.
    */
-  async settleGrouped(id: string, summaryId: string): Promise<void> {
+  async settleGrouped(
+    id: string,
+    summaryId: string,
+    rendered?: NcRenderedMemberText,
+  ): Promise<void> {
     const entry = this.pending.get(id)
     if (entry === undefined) return
-    const sent = foldedInto(entry, summaryId, this.now())
+    const sent = foldedInto(entry, summaryId, this.now(), rendered)
     this.pending.delete(id)
     await this.mutate(sent)
   }
@@ -1528,8 +1533,22 @@ function pendingFrom(input: NcOutboxEnqueueInput, now: number): NcOutboxEntry {
   }
 }
 
+/**
+ * The words a folded row would have been sent with. History reads the frozen
+ * title and body, so a member without them is a blank line.
+ */
+export interface NcRenderedMemberText {
+  readonly title: string
+  readonly body: string
+}
+
 /** A held row marked sent, pointing at the summary. The hold is gone. */
-function foldedInto(entry: NcOutboxEntry, summaryId: string, now: number): NcOutboxEntry {
+function foldedInto(
+  entry: NcOutboxEntry,
+  summaryId: string,
+  now: number,
+  rendered?: NcRenderedMemberText,
+): NcOutboxEntry {
   const { groupHold: _held, ...payload } = entry.payload
   const systemEvent = payload.subject.systemEvent
   return {
@@ -1539,6 +1558,12 @@ function foldedInto(entry: NcOutboxEntry, summaryId: string, now: number): NcOut
     payload: {
       ...payload,
       groupedInto: summaryId,
+      ...(rendered !== undefined && rendered.title.length > 0
+        ? { renderedTitle: rendered.title }
+        : {}),
+      ...(rendered !== undefined && rendered.body.length > 0
+        ? { renderedBody: rendered.body }
+        : {}),
       subject: {
         ...payload.subject,
         ...(systemEvent !== undefined

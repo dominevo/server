@@ -6,7 +6,12 @@ import {
   MowerStatus,
   mowerFaultSeverity,
 } from '@apocaliss92/nodedreame'
-import { ERROR_STATUS_COLD } from '@dominevo/types'
+import {
+  ERROR_STATUS_COLD,
+  keyedLabel,
+  MOWER_CONSUMABLE_PHRASES,
+  PROVIDER_LABELS,
+} from '@dominevo/types'
 import type { ConsumableItem, DeviceFault, ErrorStatus, LawnMowerActivity } from '@dominevo/types'
 
 /**
@@ -67,7 +72,7 @@ export interface MowerErrorInput {
  */
 const LOW_TEMPERATURE_CHARGE_PAUSE: DeviceFault = {
   code: `charging-${MowerChargingStatus.ChargingPausedLowTemperature}`,
-  label: 'Charging paused: battery too cold',
+  ...keyedLabel(PROVIDER_LABELS.mowerChargingPausedCold),
   severity: 'warning',
 }
 
@@ -124,13 +129,6 @@ export function clampPercent(value: number | null): number | null {
   return Math.max(0, Math.min(100, value))
 }
 
-/** Human label per CMS consumable key (the cap renders this verbatim). */
-const MOWER_CONSUMABLE_LABEL: Record<MowerConsumableReading['key'], string> = {
-  blade: 'Blade',
-  brush: 'Brush',
-  maintenance: 'Maintenance',
-}
-
 /** Narrow a cap-supplied reset key to a canonical CMS consumable key. The mower
  *  only ever exposes these three (see {@link buildMowerConsumables}). */
 export function isMowerConsumableKey(key: string): key is MowerConsumableKey {
@@ -151,7 +149,7 @@ export function buildMowerConsumables(
 ): readonly ConsumableItem[] {
   return readings.map((r) => ({
     key: r.key,
-    label: MOWER_CONSUMABLE_LABEL[r.key],
+    ...keyedLabel(MOWER_CONSUMABLE_PHRASES[r.key]),
     level: r.remainingPercent,
     status: null,
     lastResetAt: null,

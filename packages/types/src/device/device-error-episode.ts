@@ -114,7 +114,7 @@ export function deviceErrorAlertId(deviceId: number): string {
 /** Every active fault, the principal first; a status that lists none still names its principal. */
 function activeFaults(status: ErrorStatus): DeviceFault[] {
   if (status.faults !== undefined && status.faults.length > 0) {
-    return status.faults.map(({ code, label, severity }) => ({ code, label, severity }))
+    return status.faults.map((fault) => ({ ...fault }))
   }
   if (status.code === null) return []
   return [{ code: status.code, label: status.label ?? status.code, severity: status.severity }]

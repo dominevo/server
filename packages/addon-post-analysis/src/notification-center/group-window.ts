@@ -23,7 +23,12 @@ import {
   groupWindowSubject,
 } from './group-window-summary.js'
 import type { NcDeviceNameResolver } from './device-directory.js'
-import type { NcOutbox, NcOutboxEnqueueInput, NcOutboxEntry } from './outbox.js'
+import type {
+  NcOutbox,
+  NcOutboxEnqueueInput,
+  NcOutboxEntry,
+  NcRenderedMemberText,
+} from './outbox.js'
 import { outboxEntryId } from './outbox-key.js'
 import { NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from './rule-engine.js'
 import type { NcRuleStore } from './rule-store.js'
@@ -53,6 +58,11 @@ export interface NcDeliveryGroupWindowDeps {
   readonly resolveName?: NcDeviceNameResolver
   /** Warm the directory (bounded) before a window is worded; never throws. */
   readonly ensureNames?: () => Promise<void>
+  /**
+   * The title and body a folded row would have been sent with, frozen on the
+   * row so history shows what it was about. Absent = the row keeps none.
+   */
+  readonly renderMember?: (entry: NcOutboxEntry) => Promise<NcRenderedMemberText>
   /** Load snoozes and drain. Used when a timer flushes between drain ticks. */
   readonly deliverReady: () => Promise<void>
 }
@@ -263,6 +273,7 @@ export class NcDeliveryGroupWindow {
     const summaryId = await this.deps.outbox.commitGrouped(
       inputs,
       entries.map((entry) => entry.id),
+      await this.renderMembers(entries),
     )
     if (summaryId === null) {
       for (const entry of entries) await this.releaseOne(entry, key)
@@ -297,8 +308,40 @@ export class NcDeliveryGroupWindow {
           },
         },
       )
-      await this.deps.outbox.settleGrouped(entry.id, summaryId)
+      await this.deps.outbox.settleGrouped(
+        entry.id,
+        summaryId,
+        (await this.renderMembers([entry])).get(entry.id),
+      )
     }
+  }
+
+  /**
+   * Each member's own words, so history does not show a blank line for a row
+   * the summary replaced. A row that cannot be worded keeps none and is logged:
+   * the summary is the notification, and it never waits on a member's text.
+   */
+  private async renderMembers(
+    entries: readonly NcOutboxEntry[],
+  ): Promise<ReadonlyMap<string, NcRenderedMemberText>> {
+    const out = new Map<string, NcRenderedMemberText>()
+    const render = this.deps.renderMember
+    if (render === undefined) return out
+    for (const entry of entries) {
+      try {
+        out.set(entry.id, await render(entry))
+      } catch (err) {
+        this.deps.logger.warn('group window could not word a folded delivery', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            recordId: entry.recordId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+      }
+    }
+    return out
   }
 }
 

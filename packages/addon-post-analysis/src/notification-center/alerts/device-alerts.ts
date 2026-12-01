@@ -45,6 +45,7 @@
 import { deriveConsumableBand } from './consumable-band.js'
 import { EventCategory, type IScopedLogger } from '@dominevo/types'
 import type { NcDeviceIdentity } from '../device-directory.js'
+import { labelRefOf } from '../keyed-label-params.js'
 import {
   isProviderVerdictDetail,
   type NcOpenAlert,
@@ -357,7 +358,12 @@ export class NcDeviceAlerts {
           facts,
           deviceId,
           band: alerting ? 'low' : 'normal',
-          item: { key: sliceItem.key, label: sliceItem.label, form: sliceItem.form },
+          item: {
+            key: sliceItem.key,
+            label: sliceItem.label,
+            ...labelRefOf(sliceItem),
+            form: sliceItem.form,
+          },
           attention,
           identity: this.deps.lookup(deviceId),
         }),
@@ -717,6 +723,7 @@ export class NcDeviceAlerts {
             item: {
               key: provider.item.key,
               label: provider.item.label,
+              ...labelRefOf(provider.item),
               form: provider.item.form,
             },
             attention: provider.attention,
