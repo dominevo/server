@@ -509,5 +509,7 @@
   "consumable.item.rinseAid": "brillantante",
   "consumable.item.cleanWater": "acqua pulita",
   "consumable.item.dirtyWater": "acqua sporca",
-  "consumable.item.detergent": "detersivo"
+  "consumable.item.detergent": "detersivo",
+  "ruleAi.occupancy.confirmed": "Confermato dalla telecamera: {{count}}.",
+  "ruleAi.occupancy.refuted": "NON confermato — la telecamera mostra {{seen}}, non {{claimed}}."
 }

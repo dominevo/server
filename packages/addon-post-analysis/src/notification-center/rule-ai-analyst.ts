@@ -49,6 +49,7 @@ import {
   type VisionJudgeDeps,
 } from '../shared/llm-vision/vision-judge.js'
 import type { NcOutboxAiPolicy } from './outbox.js'
+import { NcTextCatalog } from './text-catalog.js'
 import {
   NC_RULE_AI_FALLBACK_MAX_IMAGE_PX,
   NC_RULE_AI_FALLBACK_TIMEOUT_MS,
@@ -377,16 +378,18 @@ function isGroupedInput(input: NcRuleAiInput): boolean {
  * the only one that can DISAGREE with the notification, and the renderer must
  * not be able to forget that.
  */
+export interface NcRuleAiOccupancyAnswer {
+  readonly shape: 'occupancy'
+  readonly confirmed: boolean
+  /** What the model counted. */
+  readonly count: number
+  /** What the notification claims. */
+  readonly claimed: number
+  readonly reason: string
+}
+
 export type NcRuleAiAnswer =
-  | {
-      readonly shape: 'occupancy'
-      readonly confirmed: boolean
-      /** What the model counted. */
-      readonly count: number
-      /** What the notification claims. */
-      readonly claimed: number
-      readonly reason: string
-    }
+  | NcRuleAiOccupancyAnswer
   | { readonly shape: 'detection-immediate'; readonly description: string }
   | { readonly shape: 'detection-track'; readonly narrative: string }
 
@@ -442,18 +445,30 @@ export function capWords(text: string, maxWords: number): string {
  * prose follows it as the justification, and is the only part the word cap
  * trims: a refutation must survive at any cap.
  */
-const OCCUPANCY_AGREED: Readonly<Record<NcRuleAiLanguage, (count: number) => string>> = {
-  en: (count) => `Confirmed by the camera: ${String(count)}.`,
-  it: (count) => `Confermato dalla telecamera: ${String(count)}.`,
+const RULE_AI_TEXT_CATALOGS = new Map<NcRuleAiLanguage, NcTextCatalog>()
+
+/** The shipped catalog for one language, without hub overrides: the verdict
+ *  is worded in the rule's language, not in the hub's. */
+function ruleAiCatalog(language: NcRuleAiLanguage): NcTextCatalog {
+  const held = RULE_AI_TEXT_CATALOGS.get(language)
+  if (held !== undefined) return held
+  const made = new NcTextCatalog({ language })
+  RULE_AI_TEXT_CATALOGS.set(language, made)
+  return made
 }
 
-const OCCUPANCY_REFUTED: Readonly<
-  Record<NcRuleAiLanguage, (seen: number, claimed: number) => string>
-> = {
-  en: (seen, claimed) =>
-    `NOT confirmed — the camera shows ${String(seen)}, not ${String(claimed)}.`,
-  it: (seen, claimed) =>
-    `NON confermato — la telecamera mostra ${String(seen)}, non ${String(claimed)}.`,
+function occupancyVerdict(answer: NcRuleAiOccupancyAnswer, language: NcRuleAiLanguage): string {
+  const texts = ruleAiCatalog(language)
+  if (answer.confirmed) {
+    return texts.text({
+      key: 'ruleAi.occupancy.confirmed',
+      vars: { count: String(answer.count) },
+    })
+  }
+  return texts.text({
+    key: 'ruleAi.occupancy.refuted',
+    vars: { seen: String(answer.count), claimed: String(answer.claimed) },
+  })
 }
 
 /**
@@ -473,9 +488,7 @@ export function renderRuleAiText(
   if (answer.shape === 'detection-track') {
     return capWords(answer.narrative, maxWords).slice(0, NC_RULE_AI_MAX_TEXT)
   }
-  const verdict = answer.confirmed
-    ? OCCUPANCY_AGREED[language](answer.count)
-    : OCCUPANCY_REFUTED[language](answer.count, answer.claimed)
+  const verdict = occupancyVerdict(answer, language)
   const reason = capWords(answer.reason, maxWords)
   return (reason.length > 0 ? `${verdict} ${reason}` : verdict).slice(0, NC_RULE_AI_MAX_TEXT)
 }
