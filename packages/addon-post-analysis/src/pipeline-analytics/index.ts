@@ -808,6 +808,7 @@ const DEFAULT_ASSIST_MIN_SCORE = 0.3
 const RETRAIN_EXPORT_MAX = 20_000
 
 import { AnalyticsLtsSeriesSchema, defineAddonMigrations } from '@dominevo/types'
+import { frameworkCatalogUnavailable } from '@dominevo/types/node'
 import { ncRecordKinds } from '../notification-center/record-kinds.js'
 import {
   ADDON_MIGRATIONS,
@@ -3341,6 +3342,18 @@ export default class PipelineAnalyticsAddon
     // 5m13s on a live hub, and an inert (non-post-processing) node that freezes
     // is still a finding. Follows `detection-pipeline` and `recorder` exactly.
     this.stopStallMonitor = startEventLoopStallMonitor(this.ctx.logger)
+
+    // Silence here is the bug: with no catalog every notification noun reads in
+    // English (planning#851).
+    const catalogsUnavailable = frameworkCatalogUnavailable()
+    if (catalogsUnavailable !== null) {
+      this.ctx.logger.warn('framework catalogs unavailable', {
+        meta: {
+          searchedFrom: catalogsUnavailable.searchedFrom,
+          reason: catalogsUnavailable.reason,
+        },
+      })
+    }
 
     // Censused at the API object, not at the ~40 `api.settingsStore` reads
     // below: an instrument installed per call site is one that stops seeing the

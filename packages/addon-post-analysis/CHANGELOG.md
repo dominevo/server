@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification class nouns (Dog, Cat) are translated again: the addon ships the framework catalogs and warns at boot when they are missing
+
 ## [0.1.8] - 2026-12-01
 
 ### Fixed

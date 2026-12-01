@@ -14,10 +14,16 @@ export {
 export { ensureFfmpeg } from './deps/ffmpeg-downloader.js'
 // The framework catalogs (`caps`, `vocab`; D1112) as files of this package, hash-filtered.
 // Node-only (`node:fs`). Phrases themselves are on the root and client entries.
-export type { LoadedFrameworkCatalog } from './i18n/framework-catalogs-node.js'
+export type {
+  FrameworkCatalogUnavailable,
+  LoadedFrameworkCatalog,
+} from './i18n/framework-catalogs-node.js'
 export {
+  BUNDLED_CATALOG_DIR_NAME,
+  findFrameworkCatalogDir,
   frameworkCatalogDir,
   frameworkCatalogDropped,
+  frameworkCatalogUnavailable,
   frameworkCatalogLookup,
   loadFrameworkCatalog,
 } from './i18n/framework-catalogs-node.js'

@@ -38,21 +38,58 @@ function isTypesPackageDir(dir: string): boolean {
 }
 
 /**
- * `<this package>/i18n`, found by walking up from this module (the same from
- * `src/`, `dist/` and `dist/esm/`), or `null` when the package is not on disk.
+ * The directory a self-contained addon build copies the catalogs into, beside
+ * its entries (`tools/build/vite-lib.preset.ts` looks for this literal in the
+ * bundle). A bundled addon has no `@dominevo/types` ancestor on the node, so
+ * the walk finds this copy instead; it is made from the same package version
+ * the bundled code was built with, so text and catalog always agree.
+ */
+export const BUNDLED_CATALOG_DIR_NAME = 'framework-catalogs'
+
+/**
+ * `<this package>/i18n`, or the `framework-catalogs/` copy a bundled addon
+ * carries in its dist, found by walking up from this module (the same from
+ * `src/`, `dist/` and `dist/esm/`); `null` when neither is on disk.
  */
 export function frameworkCatalogDir(): string | null {
-  if (resolvedDir === undefined) resolvedDir = findCatalogDir()
+  if (resolvedDir === undefined) resolvedDir = findFrameworkCatalogDir(moduleDir())
   return resolvedDir
+}
+
+/** The typed reason the catalogs are unreachable; the process that owns a logger reports it once. */
+export interface FrameworkCatalogUnavailable {
+  readonly searchedFrom: string
+  readonly reason: string
+}
+
+/** `null` when the catalogs resolve, else why not — silence here reads as English text. */
+export function frameworkCatalogUnavailable(): FrameworkCatalogUnavailable | null {
+  if (frameworkCatalogDir() !== null) return null
+  const searchedFrom = moduleDir()
+  return {
+    searchedFrom,
+    reason: `no @dominevo/types package and no ${BUNDLED_CATALOG_DIR_NAME}/ directory above ${searchedFrom}; texts fall back to English`,
+  }
 }
 
 /** Resolved once: the walk reads files, and a hot path asks for the directory per text. */
 let resolvedDir: string | null | undefined
 
-function findCatalogDir(): string | null {
-  let dir = path.dirname(fileURLToPath(import.meta.url))
+function moduleDir(): string {
+  return path.dirname(fileURLToPath(import.meta.url))
+}
+
+function isBundledCatalogDir(dir: string): boolean {
+  return fs.existsSync(path.join(dir, 'caps', `${DEFAULT_CATALOG_LANG}.json`))
+}
+
+/** The catalog directory found walking up from `startDir`; exported for the bundled-addon spec. */
+export function findFrameworkCatalogDir(startDir: string): string | null {
+  let dir = startDir
   for (;;) {
     if (isTypesPackageDir(dir)) return path.join(dir, 'i18n')
+    const bundled = path.join(dir, BUNDLED_CATALOG_DIR_NAME)
+    if (isBundledCatalogDir(bundled)) return bundled
     const parent = path.dirname(dir)
     if (parent === dir) return null
     dir = parent
