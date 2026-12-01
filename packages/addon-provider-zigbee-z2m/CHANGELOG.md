@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Each Zigbee device now reports its network link: link quality and the router or coordinator it hangs off
+
 ## [0.1.6] - 2026-11-30
 
 ### Changed

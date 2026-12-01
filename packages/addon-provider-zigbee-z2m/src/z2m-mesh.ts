@@ -67,7 +67,7 @@ export function lastSeenOf(value: unknown): number | null {
   return Number.isNaN(at) ? null : at
 }
 
-function linkQualityOf(state: Z2mState | null): number | null {
+export function linkQualityOf(state: Z2mState | null): number | null {
   const value = state?.['linkquality']
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -87,12 +87,12 @@ function roleOf(type: string, power: MeshPower): MeshRole {
   return 'unknown'
 }
 
-interface Endpoints {
+export interface Endpoints {
   readonly from: string
   readonly to: string
 }
 
-function endpointsOf(link: Z2mNetworkMap['value']['links'][number]): Endpoints | null {
+export function endpointsOf(link: Z2mNetworkMap['value']['links'][number]): Endpoints | null {
   const from = link.sourceIeeeAddr ?? link.source?.ieeeAddr
   const to = link.targetIeeeAddr ?? link.target?.ieeeAddr
   return from !== undefined && to !== undefined ? { from, to } : null

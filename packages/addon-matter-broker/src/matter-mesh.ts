@@ -18,11 +18,13 @@ import {
   type MeshReadNowResult,
   type MeshRefreshResult,
   type MeshTopology,
+  type NetworkLinkStatus,
 } from '@dominevo/types'
 import type { MatterAttributeReport, MatterReadRequest } from './matter-controller.js'
 import { matterNodes, type MatterNodeResolver } from './matter-gateway.js'
 import { MatterClusterId } from './matter-cluster-mapping.js'
 import { decodeNodeMeshFacts, type MeshAttr, type NodeMeshFacts } from './matter-mesh-decode.js'
+import { networkLinkOfNode } from './matter-network-link.js'
 import { buildTopology, rloc16Map, type MeshNodeInput } from './matter-mesh-topology.js'
 
 /** Period of the mains-only background refresh. */
@@ -143,6 +145,11 @@ export class MatterMeshService {
 
   topology(brokerId: string): MeshTopology {
     return buildTopology(this.#inputs(brokerId), `matter:${brokerId}`)
+  }
+
+  /** One node's `network-link` slice from the cached facts; `null` when the node is not held. */
+  networkLinkOf(brokerId: string, nodeId: string, now: number): NetworkLinkStatus | null {
+    return networkLinkOfNode(this.#inputs(brokerId), nodeId, now)
   }
 
   diagnostics(brokerId: string, deviceId: number): MeshNodeDiagnostics {

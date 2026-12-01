@@ -285,3 +285,81 @@ describe('ZigbeeDevice buttons', () => {
     expect(presses(h)).toHaveLength(1)
   })
 })
+
+describe('ZigbeeDevice network-link', () => {
+  const ROUTER = '0x00124b0000000001'
+  const COORDINATOR = '0x00124b0000000000'
+  const ROUTER_DEVICE_ID = 33
+  const GATEWAY_DEVICE_ID = 5
+
+  function heldMap(
+    links: readonly {
+      sourceIeeeAddr: string
+      targetIeeeAddr: string
+      linkquality: number
+      relationship: number
+    }[],
+  ) {
+    return {
+      readAt: 1,
+      map: {
+        type: 'raw' as const,
+        value: {
+          nodes: [
+            { ieeeAddr: COORDINATOR, friendlyName: 'Coordinator', type: 'Coordinator' },
+            { ieeeAddr: ROUTER, friendlyName: 'router', type: 'Router' },
+            { ieeeAddr: DOOR, friendlyName: 'door', type: 'EndDevice' },
+          ],
+          links: [...links],
+        },
+      },
+    }
+  }
+
+  async function door(): Promise<Harness> {
+    z2mHub.bindDevice(INTEGRATION, ROUTER, ROUTER_DEVICE_ID)
+    z2mHub.bindDevice(INTEGRATION, COORDINATOR, GATEWAY_DEVICE_ID)
+    // The hub is a singleton: start every test from a map that names no parent.
+    z2mHub.holdMap(INTEGRATION, heldMap([]))
+    return setup(DeviceType.Sensor, DOOR, 'door', contactSensorExposes)
+  }
+
+  it('carries type, lqi, signal from the device linkquality and names the parent router DEVICE', async () => {
+    const h = await door()
+    z2mHub.holdMap(
+      INTEGRATION,
+      heldMap([
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 200, relationship: 1 },
+        { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, linkquality: 90, relationship: 2 },
+      ]),
+    )
+    h.net.last.push('door', { linkquality: 153, contact: true })
+    expect(h.slice('network-link')).toMatchObject({
+      type: 'zigbee',
+      lqi: 153,
+      signal: 60,
+      parentDeviceId: ROUTER_DEVICE_ID,
+    })
+  })
+
+  it('a node under the coordinator names the Gateway device', async () => {
+    const h = await door()
+    z2mHub.holdMap(
+      INTEGRATION,
+      heldMap([
+        { sourceIeeeAddr: COORDINATOR, targetIeeeAddr: DOOR, linkquality: 120, relationship: 0 },
+      ]),
+    )
+    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: GATEWAY_DEVICE_ID })
+  })
+
+  it('a map that names no parent leaves it unknown (null, never 0) and lqi stays null until reported', async () => {
+    const h = await door()
+    expect(h.slice('network-link')).toMatchObject({
+      type: 'zigbee',
+      lqi: null,
+      signal: null,
+      parentDeviceId: null,
+    })
+  })
+})

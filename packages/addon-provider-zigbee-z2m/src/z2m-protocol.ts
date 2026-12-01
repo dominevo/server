@@ -153,6 +153,8 @@ export const Z2mNetworkLinkSchema = z.object({
   linkquality: z.number().optional(),
   lqi: z.number().optional(),
   depth: z.number().optional(),
+  /** The neighbour's relation to the node that listed it: 0 parent, 1 child, 2 sibling. */
+  relationship: z.number().optional(),
   routes: z.array(z.unknown()).optional(),
 })
 

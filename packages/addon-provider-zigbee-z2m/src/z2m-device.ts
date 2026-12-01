@@ -48,7 +48,10 @@ import {
   type CoverState,
   type HvacMode,
   type LockState,
+  networkLinkCapability,
+  NETWORK_LINK_UNKNOWN,
 } from '@dominevo/types'
+import { networkLinkOfZigbee, sameNetworkLink } from './z2m-network-link.js'
 import { zigbeeDeviceSchema, type ZigbeeDeviceConfig } from './z2m-device-config.js'
 import { type Z2mCap, type Z2mPlan, planZ2mDevice, roleForPrimaryCap } from './z2m-exposes.js'
 import { type Z2mConnection } from './z2m-client.js'
@@ -164,6 +167,11 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     const { integrationId, equipment } = this.persisted
     z2mHub.bindDevice(integrationId, equipment, this.id)
     this.ctx.registerNativeCap(deviceMeshCapability, meshProviderFor(z2mHub, integrationId))
+    this.ctx.registerNativeCap(networkLinkCapability, {
+      getStatus: async () => this.getCapSlice(networkLinkCapability) ?? NETWORK_LINK_UNKNOWN,
+    })
+    this.refreshNetworkLink()
+    const unsubMap = z2mHub.subscribeMap(integrationId, () => this.refreshNetworkLink())
     const unsubLink = z2mHub.subscribeLink(integrationId, {
       connection: (state) => this.onConnection(state),
       bridge: (_info, online) => {
@@ -180,7 +188,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
         this.syncOnline()
       },
     })
-    this.unsubs = [unsubLink, unsubDevice]
+    this.unsubs = [unsubLink, unsubDevice, unsubMap]
   }
 
   /** The device is removed or unregistered: drop its subscriptions, its binding and what it held. */
@@ -239,6 +247,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.lastState = state
     this.fireAction(delta)
     this.refresh()
+    this.refreshNetworkLink()
   }
 
   /**
@@ -311,6 +320,29 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     if (sameScalar(value, values.on)) return true
     if (sameScalar(value, values.off)) return false
     return null
+  }
+
+  /**
+   * The device's link: its own last `linkquality` and the parent the held map names (planning#856).
+   * Written only when it says something new; nothing is read from the radio.
+   */
+  private refreshNetworkLink(): void {
+    const { integrationId, equipment } = this.persisted
+    const next = networkLinkOfZigbee(
+      equipment,
+      {
+        held: z2mHub.heldMap(integrationId),
+        stateOf: (ieee) =>
+          ieee === equipment
+            ? this.lastState
+            : (z2mHub.session(integrationId)?.stateOf(ieee) ?? null),
+        deviceIdOf: (ieee) => z2mHub.deviceIdOf(integrationId, ieee),
+      },
+      Date.now(),
+    )
+    const current = this.getCapSlice(networkLinkCapability)
+    if (sameNetworkLink(current, next)) return
+    this.setCapSlice(networkLinkCapability, next)
   }
 
   private refresh(): void {

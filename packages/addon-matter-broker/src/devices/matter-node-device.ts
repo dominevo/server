@@ -10,6 +10,9 @@ import {
   type DeviceContext,
   type FeatureProbeStatus,
   deviceMeshCapability,
+  networkLinkCapability,
+  NETWORK_LINK_UNKNOWN,
+  type INetworkLinkProvider,
   type IDeviceMeshProvider,
   type MeshFeatures,
   type IDevice,
@@ -18,8 +21,13 @@ import {
 } from '@dominevo/types'
 import { matterNodes } from '../matter-gateway.js'
 import { matterMesh } from '../matter-mesh.js'
+import { sameNetworkLink } from '../matter-network-link.js'
 import { endpointsEqual, mappableEndpoints } from '../matter-node-reconcile.js'
-import { endpointLabel, mapMatterEndpointToDominevo } from '../matter-cluster-mapping.js'
+import {
+  endpointLabel,
+  MatterClusterId,
+  mapMatterEndpointToDominevo,
+} from '../matter-cluster-mapping.js'
 import { MatterEndpointDevice } from './matter-endpoint-device.js'
 
 /** One endpoint entry persisted on the node container — drives a child spawn. */
@@ -74,6 +82,14 @@ const MATTER_MESH_FEATURES: MeshFeatures = {
   maxJoinDurationS: null,
 }
 
+/** The clusters whose reports can change a node's link (media diagnostics + the address table). */
+const LINK_CLUSTERS: ReadonlySet<number> = new Set([
+  MatterClusterId.GeneralDiagnostics,
+  MatterClusterId.ThreadNetworkDiagnostics,
+  MatterClusterId.WiFiNetworkDiagnostics,
+  MatterClusterId.EthernetNetworkDiagnostics,
+])
+
 export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
 
@@ -81,6 +97,8 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   private readonly nodeId: string
   private readonly integrationId: string | undefined
   private presenceUnsub: (() => void) | null = null
+  private reportUnsub: (() => void) | null = null
+  private linkDirty = false
 
   constructor(ctx: DeviceContext) {
     const cfg = matterNodeSchema.parse(ctx.persistedConfig ?? {})
@@ -118,16 +136,35 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
         }),
     }
     this.ctx.registerNativeCap(deviceMeshCapability, mesh)
+    // The same facts as a per-device signal + parent, for every consumer of `network-link`
+    // (planning#856). Served from the slice; refreshed from the cache, never by a read.
+    const networkLink: INetworkLinkProvider = {
+      getStatus: async () => this.getCapSlice(networkLinkCapability) ?? NETWORK_LINK_UNKNOWN,
+    }
+    this.ctx.registerNativeCap(networkLinkCapability, networkLink)
     // Boot presence is the base `device-status` PRESUMPTION (`unknown: true`) until the first
     // contact attempt ended: a node the controller has not tried yet is not offline (D393).
     const bootOnline = matterNodes.getNode(this.brokerId, this.nodeId)?.online
     if (typeof bootOnline === 'boolean') this.online = bootOnline
     matterNodes.bindDevice(this.nodeId, this.id)
+    this.refreshNetworkLink()
     void this.updateSourceInfo({ id: this.nodeId, system: 'matter' })
   }
 
   override async onActivate(): Promise<void> {
     await super.onActivate()
+    // A report of a diagnostics cluster of ANY node of the fabric can move this node's link
+    // (its parent's address arrives with the parent's own report); coalesced per tick.
+    this.reportUnsub = matterNodes.onAttributeReport((brokerId, report) => {
+      if (brokerId !== this.brokerId || !LINK_CLUSTERS.has(report.clusterId)) return
+      if (this.linkDirty) return
+      this.linkDirty = true
+      queueMicrotask(() => {
+        this.linkDirty = false
+        this.refreshNetworkLink()
+      })
+    })
+    this.refreshNetworkLink()
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
       if (online === null) return
@@ -138,8 +175,19 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   override async removeDevice(): Promise<void> {
     this.presenceUnsub?.()
     this.presenceUnsub = null
+    this.reportUnsub?.()
+    this.reportUnsub = null
     matterNodes.unbindDevice(this.nodeId)
     await super.removeDevice()
+  }
+
+  /** Rewrite the `network-link` slice from the cached facts when they say something new. */
+  private refreshNetworkLink(): void {
+    const next = matterMesh.networkLinkOf(this.brokerId, this.nodeId, Date.now())
+    if (next === null) return
+    const current = this.getCapSlice(networkLinkCapability)
+    if (sameNetworkLink(current, next)) return
+    this.setCapSlice(networkLinkCapability, next)
   }
 
   /**

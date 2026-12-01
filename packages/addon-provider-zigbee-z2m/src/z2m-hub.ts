@@ -50,6 +50,7 @@ export class Z2mHub {
 
   private readonly bound = new Map<string, number>()
   private readonly held = new Map<string, HeldMap>()
+  private readonly mapListeners = new Map<string, Set<() => void>>()
   private readonly joinListeners = new Map<string, Set<Z2mJoinListener>>()
   /** The router a join window is bound to (Dominevo device id), by integration; absent = any router. */
   private readonly joinVia = new Map<string, number>()
@@ -139,8 +140,20 @@ export class Z2mHub {
     return this.held.get(integrationId) ?? null
   }
 
+  /** Told whenever a map is held (a scan landed): a node's parent may have moved. */
+  subscribeMap(integrationId: string, listener: () => void): () => void {
+    const set = this.mapListeners.get(integrationId) ?? new Set<() => void>()
+    set.add(listener)
+    this.mapListeners.set(integrationId, set)
+    return () => {
+      set.delete(listener)
+      if (set.size === 0) this.mapListeners.delete(integrationId)
+    }
+  }
+
   holdMap(integrationId: string, map: HeldMap): void {
     this.held.set(integrationId, map)
+    for (const listener of this.mapListeners.get(integrationId) ?? []) listener()
     void this.mapStore?.save(integrationId, map).catch((err: unknown) => {
       this.mapStoreFailed?.(integrationId, err)
     })

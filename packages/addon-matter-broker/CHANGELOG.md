@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Each Matter node now reports its network link: Wi-Fi signal, or Thread link quality and the router it hangs off
+
 ## [0.1.8] - 2026-11-30
 
 ### Changed
