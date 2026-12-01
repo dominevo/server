@@ -19,20 +19,40 @@ interface FakeResponse {
 type FetchFn = (url: string) => Promise<FakeResponse>
 interface PageDeps {
   readonly fetch?: FetchFn
-  readonly log: { warn(message: string, fields?: Record<string, unknown>): void }
+  readonly log: {
+    warn(message: string, fields?: Record<string, unknown>): void
+  }
   readonly env: Record<string, string>
 }
 interface PageResult {
   readonly statusCode: number
   readonly body: string
 }
-const page = require('../../lambda-template/authorize-page.js') as {
+interface PageModule {
   handleAuthorizePage(
     event: { rawQueryString: string; headers: Record<string, string> },
     deps: PageDeps,
   ): Promise<PageResult>
-  STRINGS: unknown
+  readonly STRINGS: unknown
 }
+
+function isPageModule(value: unknown): value is PageModule {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'handleAuthorizePage' in value &&
+    typeof value.handleAuthorizePage === 'function' &&
+    'STRINGS' in value
+  )
+}
+
+function loadPage(): PageModule {
+  const loaded: unknown = require('../../lambda-template/authorize-page.js')
+  if (!isPageModule(loaded)) throw new Error('authorize-page.js does not export the page API')
+  return loaded
+}
+
+const page = loadPage()
 
 function reply(body: unknown): FakeResponse {
   const text = typeof body === 'string' ? body : JSON.stringify(body)
@@ -61,7 +81,10 @@ const CASES: Readonly<Record<string, Case>> = {
       throw Object.assign(new Error('x'), { code: 'CERT_HAS_EXPIRED' })
     },
   },
-  not_dominevo: { hubUrl: 'https://hub.example.test', fetch: async () => reply('plain') },
+  not_dominevo: {
+    hubUrl: 'https://hub.example.test',
+    fetch: async () => reply('plain'),
+  },
   integration_missing: {
     hubUrl: 'https://hub.example.test',
     fetch: async () => reply({ integrations: [], complete: true }),
@@ -103,7 +126,11 @@ describe('the /authorize page is byte-identical', () => {
     const found = name === undefined ? undefined : CASES[name]
     expect(found).toBeDefined()
     if (lang === undefined || found === undefined) return
-    const query = new URLSearchParams({ lang, state: 'st<tag>', hubUrl: found.hubUrl })
+    const query = new URLSearchParams({
+      lang,
+      state: 'st<tag>',
+      hubUrl: found.hubUrl,
+    })
     const result = await page.handleAuthorizePage(
       { rawQueryString: query.toString(), headers: {} },
       { fetch: found.fetch, log: { warn: () => undefined }, env: {} },
