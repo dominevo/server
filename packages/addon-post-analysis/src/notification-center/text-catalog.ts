@@ -302,3 +302,18 @@ export class NcTextCatalog {
     return made
   }
 }
+
+const SHIPPED_CATALOGS = new Map<NcLanguage, NcTextCatalog>()
+
+/**
+ * The shipped catalog for one language, without hub overrides: for a sentence
+ * worded in a language the CALLER chose (a rule's, a device label's), not the
+ * hub's. One per language, built on first use.
+ */
+export function shippedNcTextCatalog(language: NcLanguage): NcTextCatalog {
+  const held = SHIPPED_CATALOGS.get(language)
+  if (held !== undefined) return held
+  const made = new NcTextCatalog({ language })
+  SHIPPED_CATALOGS.set(language, made)
+  return made
+}

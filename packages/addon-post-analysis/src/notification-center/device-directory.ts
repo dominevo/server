@@ -33,6 +33,7 @@
 
 import { DeviceType, type IScopedLogger } from '@dominevo/types'
 import { deviceTypePhrase, type DeviceLabelLanguage } from './device-type-label.js'
+import { shippedNcTextCatalog } from './text-catalog.js'
 
 /** One device, as the notification path needs to know it. */
 export interface NcDeviceIdentity {
@@ -275,7 +276,7 @@ export type NcDeviceNameResolver = (deviceId: number) => string | undefined
 
 /** What a notification calls a device whose name could not be resolved: never its id. */
 export function genericDeviceName(language: DeviceLabelLanguage): string {
-  return language === 'it' ? '(senza nome)' : '(unnamed)'
+  return shippedNcTextCatalog(language).text({ key: 'device.unnamedGeneric' })
 }
 
 /**

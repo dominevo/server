@@ -511,5 +511,7 @@
   "consumable.item.dirtyWater": "dirty water",
   "consumable.item.detergent": "detergent",
   "ruleAi.occupancy.confirmed": "Confirmed by the camera: {{count}}.",
-  "ruleAi.occupancy.refuted": "NOT confirmed — the camera shows {{seen}}, not {{claimed}}."
+  "ruleAi.occupancy.refuted": "NOT confirmed — the camera shows {{seen}}, not {{claimed}}.",
+  "device.unnamedGeneric": "(unnamed)",
+  "ruleAi.languageClause": "Write it in English."
 }

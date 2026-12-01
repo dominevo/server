@@ -511,5 +511,7 @@
   "consumable.item.dirtyWater": "acqua sporca",
   "consumable.item.detergent": "detersivo",
   "ruleAi.occupancy.confirmed": "Confermato dalla telecamera: {{count}}.",
-  "ruleAi.occupancy.refuted": "NON confermato — la telecamera mostra {{seen}}, non {{claimed}}."
+  "ruleAi.occupancy.refuted": "NON confermato — la telecamera mostra {{seen}}, non {{claimed}}.",
+  "device.unnamedGeneric": "(senza nome)",
+  "ruleAi.languageClause": "Write it in ITALIANO (Italian)."
 }

@@ -157,6 +157,37 @@ describe('check-locale-registry', () => {
     ).toEqual([])
   })
 
+  it('finds a two-language choice written as code', () => {
+    const f = 'packages/a/src/x.ts'
+    expect(scan(f, "const t = lang === 'it' ? 'Ciao' : 'Hello'\n")).toEqual(['choice@1'])
+    expect(scan(f, "const t = locale !== 'en' ? `Ciao ${n}` : 'Hello'\n")).toEqual(['choice@1'])
+    expect(
+      scan(f, "function f(l: string) {\n  if (l === 'it') return 'Ciao'\n  return 'Hello'\n}\n"),
+    ).toEqual(['choice@2'])
+    expect(
+      scan(
+        f,
+        "function f(l: string) {\n  switch (l) {\n    case 'en':\n      return 'Hello'\n    case 'it':\n      return 'Ciao'\n  }\n}\n",
+      ),
+    ).toEqual(['choice@2'])
+    expect(scan(f, "const m = Object.fromEntries([['en', 'Hello'], ['it', 'Ciao']])\n")).toEqual([
+      'choice@1',
+    ])
+    expect(scan(f, "const m = new Map([['en', 'Hello'], ['it', 'Ciao']])\n")).toEqual(['choice@1'])
+  })
+
+  it('counts a chain of ternaries once, and leaves non-text branches alone', () => {
+    const f = 'packages/a/src/x.ts'
+    expect(scan(f, "const t = l === 'it' ? 'Ciao' : l === 'en' ? 'Hello' : 'Hi'\n")).toEqual([
+      'choice@1',
+    ])
+    expect(scan(f, "const tag = lang === 'it' ? 'it-IT' : 'en-US'\n")).toEqual([])
+    expect(scan(f, "const n = lang === 'it' ? 1 : 2\n")).toEqual([])
+    expect(scan(f, "const pick = lang === 'it' ? itCatalog : enCatalog\n")).toEqual([])
+    expect(scan(f, "if (lang === 'it') {\n  load()\n}\n")).toEqual([])
+    expect(scan(f, "const x = lang === 'fr' ? 'Bonjour' : 'Hello'\n")).toEqual([])
+  })
+
   itRealTree('the tree matches its baseline exactly', () => {
     const root = path.resolve(import.meta.dirname, '..', '..')
     const counts = countByBucket(scanRepository(root).map((f) => f.file))

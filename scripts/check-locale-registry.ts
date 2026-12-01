@@ -23,6 +23,14 @@
  *             `${}` in it cannot hide one. A `z.` schema value is a wire shape
  *             and is skipped, and so is a type position (not a literal).
  *
+ *  - `choice`: a two-language choice written as CODE instead of a table: a ternary,
+ *             an `if` or a `switch` on a locale literal that yields string literals
+ *             (`lang === 'it' ? 'Ciao' : 'Hello'`), or `Object.fromEntries` /
+ *             `new Map` over `[['en', ...], ['it', ...]]` pairs. A branch on a locale
+ *             for a non-text reason (a BCP-47 tag, a number format, a rule) is not
+ *             a text and is not counted. Pinned per file like `shape`; it leaves as
+ *             its texts move into catalogs, and the pin only shrinks.
+ *
  * Scope: `packages/<pkg>/src`, `server/backend/src` and `scripts`, without
  * specs, fixtures and generated code. The viewer app is a separate repository
  * with its own checks.
@@ -42,7 +50,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The registry itself. */
 const REGISTRY = 'packages/types/src/i18n/locales.ts'
 
-export type LocaleDeclarationKind = 'union' | 'list' | 'shape' | 'table'
+export type LocaleDeclarationKind = 'union' | 'list' | 'shape' | 'table' | 'choice'
 
 export interface LocaleDeclarationFinding {
   readonly file: string
@@ -214,6 +222,121 @@ function findTables(rel: string, code: string): readonly LocaleDeclarationFindin
   return found
 }
 
+/** `'it'`, `"en"` or `` `it` ``: a registry locale written as a literal. */
+function localeLiteral(node: ts.Node): boolean {
+  return (
+    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+    isLocaleName(node.text)
+  )
+}
+
+/** An `===` / `!==` / `==` / `!=` with a registry locale literal on one side. */
+function comparesToLocale(node: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(node)) return comparesToLocale(node.expression)
+  if (!ts.isBinaryExpression(node)) return false
+  const op = node.operatorToken.kind
+  const equality =
+    op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+    op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+    op === ts.SyntaxKind.EqualsEqualsToken ||
+    op === ts.SyntaxKind.ExclamationEqualsToken
+  if (equality) return localeLiteral(node.left) || localeLiteral(node.right)
+  const logical = op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken
+  return logical && (comparesToLocale(node.left) || comparesToLocale(node.right))
+}
+
+/** A locale tag or a format name (`it-IT`, `en`): data for an API, not a sentence. */
+const TAG_LIKE = /^[a-z]{2,3}([-_][A-Za-z]{2,4})?$/
+
+/** A string literal (or template) that is TEXT: not a bare locale tag. */
+function textLiteral(node: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(node)) return textLiteral(node.expression)
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return !TAG_LIKE.test(node.text)
+  }
+  return ts.isTemplateExpression(node)
+}
+
+/** A `return 'text'` anywhere in `node`, nested functions aside. */
+function returnsText(node: ts.Node): boolean {
+  let found = false
+  const visit = (n: ts.Node): void => {
+    if (found || ts.isFunctionLike(n)) return
+    if (ts.isReturnStatement(n) && n.expression !== undefined && textLiteral(n.expression)) {
+      found = true
+      return
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(node)
+  return found
+}
+
+/** `[['en', a], ['it', b]]`: pairs keyed by registry locales. */
+function localePairs(node: ts.Expression | undefined): boolean {
+  if (node === undefined || !ts.isArrayLiteralExpression(node)) return false
+  const keyed = node.elements.filter((e) => {
+    if (!ts.isArrayLiteralExpression(e)) return false
+    const [key] = e.elements
+    return key !== undefined && localeLiteral(key)
+  })
+  return keyed.length >= 2
+}
+
+function isFromEntries(call: ts.CallExpression): boolean {
+  const callee = call.expression
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === 'fromEntries' &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === 'Object'
+  )
+}
+
+/** A two-language choice written as code (see the `choice` rule). */
+function findChoices(rel: string, code: string): readonly LocaleDeclarationFinding[] {
+  if (!/['"`](?:en|it)['"`]/.test(code)) return []
+  const sf = ts.createSourceFile(rel, code, ts.ScriptTarget.Latest, false)
+  const found: LocaleDeclarationFinding[] = []
+  const report = (node: ts.Node): void => {
+    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+    found.push({ file: rel, line: line + 1, kind: 'choice' })
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isConditionalExpression(node) && comparesToLocale(node.condition)) {
+      if (textLiteral(node.whenTrue) || textLiteral(node.whenFalse)) {
+        report(node)
+        return // a chain of ternaries is one choice
+      }
+    } else if (ts.isIfStatement(node) && comparesToLocale(node.expression)) {
+      if (returnsText(node.thenStatement)) {
+        report(node)
+        return // `else if` chains are one choice
+      }
+    } else if (ts.isSwitchStatement(node)) {
+      const cases = node.caseBlock.clauses.filter(
+        (c) => ts.isCaseClause(c) && localeLiteral(c.expression),
+      )
+      if (cases.length >= 2 && cases.some((c) => c.statements.some((s) => returnsText(s)))) {
+        report(node)
+        return
+      }
+    } else if (ts.isCallExpression(node) && isFromEntries(node) && localePairs(node.arguments[0])) {
+      report(node)
+    } else if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'Map' &&
+      localePairs(node.arguments?.[0])
+    ) {
+      report(node)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return found
+}
+
 function lineOf(code: string, index: number): number {
   let line = 1
   for (let i = 0; i < index; i++) if (code[i] === '\n') line++
@@ -232,6 +355,7 @@ export function findLocaleDeclarations(
       }
     }
     if (!LOCALE_TABLE_ALLOWED.has(rel)) findings.push(...findTables(rel, code))
+    findings.push(...findChoices(rel, code))
   }
   return findings
 }
