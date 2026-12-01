@@ -41,6 +41,14 @@ fails otherwise). Surfaces that used to accept any session-grade JWT now accept
 exactly the principals marked interactive; a minted token is refused there, as
 before.
 
+A minted admin token (`*`, non-interactive) now reaches the backup download, the
+log export and admin custom actions; the old `isAdmin` claim check refused it.
+That is intended: a new capability for those doors, decided by the credential's
+scopes like every other route. `live.onDeviceEvent` now admits a viewer whose
+row grants the camera (it used to read the legacy `allowedDevices`). A directory
+that cannot be read keeps the signed admin claim (fail-open, to avoid locking
+admins out); a subject the directory no longer lists is demoted.
+
 ## Enforcement
 
 `scripts/check-auth-single-verifier.ts` (no `verifyToken(` / JWT verify / JWT

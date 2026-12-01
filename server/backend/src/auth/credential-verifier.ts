@@ -461,7 +461,10 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // `'*'` does not imply that grant, so the admin session names it too.
     // The `isAdmin` claim is a snapshot from login: an admin demoted since then
     // is re-read from the user directory and carries the viewer scopes below.
-    // Unreadable or unknown subject keeps the claim (a hiccup locks nobody out).
+    // A subject the directory no longer lists is demoted too (`exists: false`).
+    // Only an UNREADABLE directory (null) keeps the claim, on purpose: the JWT is
+    // signed, unexpired and its login session is live, and failing closed would
+    // lock every admin out of the UI needed to repair the directory.
     const stillAdmin = payload.isAdmin ? (await subjectFacts(userId))?.isAdmin !== false : false
     if (stillAdmin) {
       return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }

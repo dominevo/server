@@ -49,7 +49,7 @@ interface DirectoryUser {
   scopes: TokenScope[]
 }
 
-async function setup(users: DirectoryUser[]) {
+async function setup(users: DirectoryUser[], unreadable = false) {
   const auth = new AuthService(
     { get: () => undefined, update: () => undefined } as never,
     undefined,
@@ -66,6 +66,7 @@ async function setup(users: DirectoryUser[]) {
     {
       listUsers: async () => {
         reads += 1
+        if (unreadable) throw new Error('directory unavailable')
         return users
       },
     },
@@ -226,6 +227,19 @@ describe('a login session never outlives its admin role (planning#857)', () => {
     const principal = await h.principalFor(sessionFor(h, 'u-demoted'))
     expect(principal?.isAdmin).toBe(false)
     expect(principal?.scopes).not.toContain('*')
+  })
+
+  it('SECURITY: an admin deleted since login is no admin at the next verify', async () => {
+    const h = await setup([{ id: 'u-other', isAdmin: true, scopes: [] }])
+    const principal = await h.principalFor(sessionFor(h, 'u-gone'))
+    expect(principal?.isAdmin ?? false).toBe(false)
+    expect(principal?.scopes ?? []).not.toContain('*')
+  })
+
+  it('an unreadable directory keeps the signed claim on purpose (fail-open: a hiccup must not lock every admin out of the UI that repairs it)', async () => {
+    const h = await setup([], true)
+    const principal = await h.principalFor(sessionFor(h, 'u-any'))
+    expect(principal?.isAdmin).toBe(true)
   })
 
   it('a still-admin session stays admin', async () => {
