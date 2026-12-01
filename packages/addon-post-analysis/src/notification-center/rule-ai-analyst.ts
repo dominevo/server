@@ -437,14 +437,7 @@ export function capWords(text: string, maxWords: number): string {
   return `${words.slice(0, maxWords).join(' ')}…`
 }
 
-/**
- * How an occupancy verdict is WORDED, per language.
- *
- * The structured half is a sentence this file writes, never the model's — that
- * is the whole difference between a verdict and a caption. The model's own
- * prose follows it as the justification, and is the only part the word cap
- * trims: a refutation must survive at any cap.
- */
+/** One text catalog per language, built on first use and then reused. */
 const RULE_AI_TEXT_CATALOGS = new Map<NcRuleAiLanguage, NcTextCatalog>()
 
 /** The shipped catalog for one language, without hub overrides: the verdict
@@ -457,6 +450,14 @@ function ruleAiCatalog(language: NcRuleAiLanguage): NcTextCatalog {
   return made
 }
 
+/**
+ * How an occupancy verdict is WORDED, in the rule's language.
+ *
+ * The structured half is a sentence this file writes, never the model's — that
+ * is the whole difference between a verdict and a caption. The model's own
+ * prose follows it as the justification, and is the only part the word cap
+ * trims: a refutation must survive at any cap.
+ */
 function occupancyVerdict(answer: NcRuleAiOccupancyAnswer, language: NcRuleAiLanguage): string {
   const texts = ruleAiCatalog(language)
   if (answer.confirmed) {
