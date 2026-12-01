@@ -2,7 +2,10 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { eventKindLabel } from '../event-kind-labels.js'
 import {
+  BUNDLED_CATALOG_DIR_NAME,
+  findFrameworkCatalogDir,
   frameworkCatalogDir,
   frameworkCatalogDropped,
   frameworkCatalogLookup,
@@ -93,5 +96,27 @@ describe('framework catalogs (Node loader)', () => {
     frameworkCatalogDir()
     frameworkCatalogLookup('it')
     expect(read).not.toHaveBeenCalled()
+  })
+})
+
+describe('a bundled, self-contained addon (planning#851)', () => {
+  it('finds the catalogs copied into its dist when no @dominevo/types is above it', () => {
+    const real = frameworkCatalogDir()
+    expect(real).not.toBeNull()
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bundled-addon-'))
+    dirs.push(root)
+    fs.cpSync(real ?? '', path.join(root, 'dist', BUNDLED_CATALOG_DIR_NAME), { recursive: true })
+    const entryDir = path.join(root, 'dist', 'pipeline-analytics')
+    fs.mkdirSync(entryDir, { recursive: true })
+
+    const dir = findFrameworkCatalogDir(entryDir)
+    expect(dir).toBe(path.join(root, 'dist', BUNDLED_CATALOG_DIR_NAME))
+    expect(eventKindLabel('dog', 'it', frameworkCatalogLookup('it', dir))).toBe('Cane')
+  })
+
+  it('answers null when nothing is above the entry, which the owner reports', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'bundled-addon-empty-'))
+    dirs.push(empty)
+    expect(findFrameworkCatalogDir(empty)).toBeNull()
   })
 })

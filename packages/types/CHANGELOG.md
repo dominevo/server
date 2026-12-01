@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A bundled addon now finds the framework translation catalogs next to its own build, so notification nouns stay translated
+
 ## [0.1.21] - 2026-12-01
 
 ### Changed
