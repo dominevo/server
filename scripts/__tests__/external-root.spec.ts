@@ -164,6 +164,54 @@ describe('typecheck:root on a rooted project', () => {
   })
 })
 
+describe('typecheck:root honours the addon tsconfig and its node_modules', () => {
+  it('lib DOM, jsx and a package of the addon own node_modules resolve; the fallback base is not imposed', () => {
+    const root = externalRoot()
+    write(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'ESNext',
+          moduleResolution: 'bundler',
+          jsx: 'react-jsx',
+          lib: ['ES2023', 'DOM'],
+          strict: true,
+          noEmit: true,
+          skipLibCheck: true,
+        },
+        include: ['src/**/*'],
+      }),
+    )
+    const pkg = path.join(root, 'node_modules/@dominevo/ui-library')
+    write(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({ name: '@dominevo/ui-library', types: 'dist/index.d.ts' }),
+    )
+    write(path.join(pkg, 'dist/index.d.ts'), 'export declare function FixtureWidget(): null\n')
+    write(path.join(root, 'src/Page.tsx'), "export const c = '#123abc'\n")
+    write(
+      path.join(root, 'src/ok.tsx'),
+      [
+        "import { FixtureWidget } from '@dominevo/ui-library'",
+        'export const el = document.createElement("div")',
+        'export const w = FixtureWidget()',
+        'export const f = (x: number) => <b>{x}</b>',
+        '',
+      ].join('\n'),
+    )
+    write(path.join(root, 'node_modules/@types/react/index.d.ts'), 'export {}\n')
+    write(
+      path.join(root, 'node_modules/react/jsx-runtime.d.ts'),
+      'export declare const jsx: unknown\nexport declare const jsxs: unknown\nexport declare namespace JSX { interface IntrinsicElements { [k: string]: unknown } }\n',
+    )
+    const cfg: { extends: string } = JSON.parse(externalTsconfig(root))
+    expect(cfg.extends).toBe(path.join(root, 'tsconfig.json'))
+    const errors = typecheckRoot(root).filter((e) => e.includes('ok.tsx'))
+    expect(errors).toEqual([])
+  })
+})
+
 describe('parseRootFlag forms', () => {
   it('resolves a relative path, tolerates a trailing slash, refuses a missing value', () => {
     const root = externalRoot()

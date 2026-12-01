@@ -1,12 +1,9 @@
 #!/usr/bin/env tsx
 /**
  * `npm run typecheck:root -- <addon dir>` (or `--root <dir>`) — tsgo on an
- * addon developed in its OWN repository, with this repo's strictness
- * (`tsconfig.base.json`: strict, noUncheckedIndexedAccess, noUnused*).
- *
- * The addon's own `tsconfig.json` is not used: a throwaway config in the OS
- * temp dir extends the repo base and includes `<dir>/src`, resolving modules and
- * `@types` from the addon's own `node_modules`. Prints the errors only; exit 1
+ * addon developed in its OWN repository, using the addon's OWN
+ * `tsconfig.json` (the repo base is only the fallback for an addon without one);
+ * packages resolve from the addon's own `node_modules`. Prints the errors only; exit 1
  * when there are any (a pre-existing debt is not pinned for an external addon).
  */
 import { spawnSync } from 'node:child_process'
@@ -18,15 +15,23 @@ import { parseRootFlag, RootFlagError } from './lib/root-flag.ts'
 
 const REPO = path.resolve(import.meta.dirname, '..')
 
+/**
+ * The throwaway config. An addon with its own `tsconfig.json` is checked with
+ * THAT config (lib, jsx, moduleResolution, include): the throwaway only extends
+ * it and turns emit off. The workspace base is the fallback for an addon with
+ * none. `typeRoots` is pinned to the addon's node_modules because the default
+ * walk starts at the throwaway's own directory.
+ */
 export function externalTsconfig(root: string): string {
+  const own = path.join(root, 'tsconfig.json')
+  const typeRoots = [path.join(root, 'node_modules', '@types')]
+  if (fs.existsSync(own)) {
+    return JSON.stringify({ extends: own, compilerOptions: { noEmit: true, typeRoots } }, null, 2)
+  }
   return JSON.stringify(
     {
       extends: path.join(REPO, 'tsconfig.base.json'),
-      compilerOptions: {
-        noEmit: true,
-        jsx: 'react-jsx',
-        typeRoots: [path.join(root, 'node_modules', '@types')],
-      },
+      compilerOptions: { noEmit: true, jsx: 'react-jsx', typeRoots },
       include: [path.join(root, 'src')],
       exclude: [path.join(root, 'node_modules'), path.join(root, 'dist')],
     },
