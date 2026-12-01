@@ -20,6 +20,7 @@ import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { H265Repacketizer, type H265CodecInfo } from './h265-repacketizer.js'
 import { H264Repacketizer } from './h264-repacketizer.js'
+import { RecordedPliFollowUp, type RecordedFeederProbe } from './recorded-pli-followup.js'
 import { PacedRtpReplay, type PacedReplayTuning } from '../paced-rtp-replay.js'
 import {
   BackingTally,
@@ -961,6 +962,19 @@ export class AdaptiveSession {
   private static readonly RECORDED_PLI_LOG_INTERVAL_MS = 10_000
   private lastRecordedPliLogAt = 0
   private recordedPliRefusedSinceLog = 0
+  /** Reads the timeline's live feeder; set by the TimelineSession that owns this track. */
+  private recordedFeederProbe: RecordedFeederProbe | null = null
+  /** Wall time of the newest recorded keyframe access unit written to the wire. */
+  private lastRecordedKeyframePushAt: number | null = null
+  private readonly recordedPliFollowUp = new RecordedPliFollowUp({
+    now: () => Date.now(),
+    describe: () => this.describeRecordedFeeder(),
+    emit: (level, message, fields) =>
+      this.logger[level](message, {
+        tags: { deviceId: this.deviceId },
+        meta: { phase: 'session', sessionId: this.sessionId, deviceId: this.deviceId, ...fields },
+      }),
+  })
   /** Cumulative PLI/FIR accounting, read by the recorded feeder to say whether
    *  a freeze after a land was ever answered (`pliReading`). */
   private pliReceivedTotal = 0
@@ -2301,6 +2315,7 @@ export class AdaptiveSession {
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
+    this.recordedPliFollowUp.dispose()
     this.state = 'closed'
     this.logger.info('Closing', { meta: { phase: 'session', sessionId: this.sessionId } })
     if (this.inboundStun !== null) {
@@ -2737,7 +2752,28 @@ export class AdaptiveSession {
     }
   }
 
+  /** The feeder's state next to the last keyframe push — read at the moment of a refused PLI. */
+  private describeRecordedFeeder(): Record<string, unknown> {
+    const feeder = this.recordedFeederProbe?.() ?? null
+    return {
+      feederPointer: feeder?.pointer ?? null,
+      feederState: feeder?.state ?? null,
+      feederParked: feeder?.parked ?? null,
+      pendingAcks: feeder?.pendingAcks ?? null,
+      lastKeyframePushAgoMs:
+        this.lastRecordedKeyframePushAt === null
+          ? null
+          : Date.now() - this.lastRecordedKeyframePushAt,
+    }
+  }
+
+  /** The timeline session hands over how to read its feeder (null when it lets go). */
+  setRecordedFeederProbe(probe: RecordedFeederProbe | null): void {
+    this.recordedFeederProbe = probe
+  }
+
   private logRecordedPliRefusal(now: number): void {
+    this.recordedPliFollowUp.onRefused()
     this.recordedPliRefusedSinceLog += 1
     if (now - this.lastRecordedPliLogAt < AdaptiveSession.RECORDED_PLI_LOG_INTERVAL_MS) return
     this.lastRecordedPliLogAt = now
@@ -2753,6 +2789,7 @@ export class AdaptiveSession {
           deviceId: this.deviceId,
           refused,
           windowMs: AdaptiveSession.RECORDED_PLI_LOG_INTERVAL_MS,
+          ...this.describeRecordedFeeder(),
         },
       },
     )
@@ -3814,6 +3851,11 @@ export class AdaptiveSession {
     this.lastWireVideoRtpTs = null
     this.writeVideoNals(nals, rtpTs90k, codec)
     this.recordedWireVideoRtpTs = this.lastWireVideoRtpTs
+    const au = Buffer.from(annexB)
+    if (codec === 'H264' ? isH264IdrAccessUnit(au) : isH265IrapAccessUnit(au)) {
+      this.lastRecordedKeyframePushAt = Date.now()
+      this.recordedPliFollowUp.onKeyframePushed()
+    }
   }
 
   /**

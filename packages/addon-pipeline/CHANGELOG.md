@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Diagnostics: a viewer PLI refused during recorded playback now logs the recorded feeder state, and whether a keyframe followed
+
 ## [0.1.6] - 2026-12-01
 
 ### Changed

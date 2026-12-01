@@ -2,6 +2,10 @@ import type { CamProfile, ClipWake } from '@dominevo/types'
 import type { ClipAudioReport, ClipIncompleteReport } from './clip-stream-feeder.js'
 import { serializeServerMessage, type ControlMessage } from './control-protocol'
 import type { FeederState, LocateResult, ScrubMapHint, ScrubTierMiss } from './recorded-feeder'
+import type {
+  RecordedFeederProbe,
+  RecordedFeederSnapshot,
+} from '../webrtc/recorded-pli-followup.js'
 import { gapReachable, profileSearchOrder } from './playback-profile-fallback.js'
 
 /** Options forwarded to the feeder's seek — see `SeekOptions` on the feeder. */
@@ -28,6 +32,8 @@ export interface TimelineSessionFeeder {
   /** Feeder-scrub receiver credit: the viewer received a pushed frame. `seq`
    *  names the push it settles (see the control protocol). */
   scrubAck(seq?: number): void
+  /** What the feeder is doing right now — read when a PLI is refused (planning#852). */
+  probe?(): RecordedFeederSnapshot
   dispose(): void
 }
 
@@ -36,6 +42,8 @@ const VIDEO_RTP_HZ = 90000
 
 export interface TimelineSessionHost {
   setLiveFeedGate(gated: boolean): void
+  /** Lets the host read the feeder's state when it refuses a PLI. */
+  setRecordedFeederProbe?(probe: RecordedFeederProbe | null): void
   pushRecordedAccessUnit(annexB: Uint8Array, rtpTs90k: number, codec: 'H264' | 'H265'): void
   requestKeyframe(): void
   /** Wire RTP timestamp of the newest recorded video frame pushed since the
@@ -208,6 +216,7 @@ export class TimelineSession {
 
   constructor(private readonly deps: TimelineSessionDeps) {
     deps.session.setLiveFeedGate(false)
+    deps.session.setRecordedFeederProbe?.(() => this.feeder?.probe?.() ?? null)
   }
 
   /**

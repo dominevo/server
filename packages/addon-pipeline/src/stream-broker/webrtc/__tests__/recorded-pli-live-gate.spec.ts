@@ -17,6 +17,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { AdaptiveSession } from '../session.js'
+import { RecordedPliFollowUp, type RecordedFeederSnapshot } from '../recorded-pli-followup.js'
 
 interface PliState {
   liveFeedGated: boolean
@@ -33,7 +34,7 @@ interface Harness {
   readonly state: PliState
   readonly bootstrapReads: { count: number }
   readonly replays: string[]
-  readonly logger: { info: ReturnType<typeof vi.fn> }
+  readonly logger: { info: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn> }
 }
 
 function pliSession(): Harness {
@@ -56,6 +57,10 @@ function pliSession(): Harness {
     pliReceivedTotal: 0,
     pliSuppressedTotal: 0,
     pliRefusedTotal: 0,
+    recordedFeederProbe: null,
+    lastRecordedKeyframePushAt: null,
+    recordedWireVideoRtpTs: null,
+    lastWireVideoRtpTs: null,
     activeRtpReplay: null,
     lastKeyframeNals: [Buffer.from('live-idr')],
     rtpRebasePending: false,
@@ -72,6 +77,16 @@ function pliSession(): Harness {
       replays.push('cached-keyframe')
     },
     sendRtpTimestamp: () => 0,
+  })
+  // Field initialisers do not run on an `Object.create` instance: seed the
+  // follow-up the constructor would have built, bound to the same session.
+  Object.assign(session, {
+    recordedPliFollowUp: new RecordedPliFollowUp({
+      now: () => Date.now(),
+      describe: () => instance.describeRecordedFeeder(),
+      emit: (level: 'info' | 'warn', message: string, fields: Record<string, unknown>) =>
+        logger[level](message, { tags: { deviceId: 103 }, meta: fields }),
+    }),
   })
   return { session, state, bootstrapReads, replays, logger }
 }
@@ -165,5 +180,93 @@ describe('AdaptiveSession.setLiveFeedGate', () => {
     session.setLiveFeedGate(false)
     expect(abort).not.toHaveBeenCalled()
     expect(state.activeRtpReplay).toBe(replay)
+  })
+})
+
+const PARKED: RecordedFeederSnapshot = {
+  pointer: 'scrubbing',
+  state: 'playing',
+  parked: true,
+  pendingAcks: 2,
+}
+/** An H.264 IDR slice (NAL type 5) behind a start code. */
+const IDR_AU = new Uint8Array([0, 0, 0, 1, 0x65, 0x88, 0x84])
+const P_AU = new Uint8Array([0, 0, 0, 1, 0x41, 0x9a, 0x00])
+
+describe('AdaptiveSession refused PLI follow-up (planning#852)', () => {
+  it('the refusal line carries the feeder state and the last keyframe push', () => {
+    const { session, logger } = pliSession()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(3_000_000)
+      session.setLiveFeedGate(true)
+      session.setRecordedFeederProbe(() => PARKED)
+      session.pushRecordedAccessUnit(IDR_AU, 0, 'H264')
+      vi.advanceTimersByTime(1_200)
+      firePli(session)
+      const line = logger.info.mock.calls.find(([m]) =>
+        String(m).startsWith('PLI during recorded playback'),
+      )
+      if (line === undefined) throw new Error('no refusal line')
+      const opts = line[1] as { tags: { deviceId: number }; meta: Record<string, unknown> }
+      expect(opts.tags.deviceId).toBe(103)
+      expect(opts.meta).toMatchObject({
+        feederPointer: 'scrubbing',
+        feederState: 'playing',
+        feederParked: true,
+        pendingAcks: 2,
+        lastKeyframePushAgoMs: 1_200,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('logs the next keyframe pushed after a refused PLI, and not a P frame', () => {
+    const { session, logger } = pliSession()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(4_000_000)
+      session.setLiveFeedGate(true)
+      firePli(session)
+      vi.advanceTimersByTime(800)
+      session.pushRecordedAccessUnit(P_AU, 0, 'H264')
+      expect(logger.info.mock.calls.some(([m]) => String(m).includes('keyframe pushed'))).toBe(
+        false,
+      )
+      vi.advanceTimersByTime(700)
+      session.pushRecordedAccessUnit(IDR_AU, 0, 'H264')
+      const line = logger.info.mock.calls.find(([m]) => String(m).includes('keyframe pushed'))
+      if (line === undefined) throw new Error('no follow-up line')
+      expect((line[1] as { meta: { afterMs: number } }).meta.afterMs).toBe(1_500)
+      vi.advanceTimersByTime(10_000)
+      expect(logger.warn).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says so when no keyframe came within the window', () => {
+    const { session, logger } = pliSession()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(5_000_000)
+      session.setLiveFeedGate(true)
+      session.setRecordedFeederProbe(() => PARKED)
+      firePli(session)
+      vi.advanceTimersByTime(5_000)
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      const [message, opts] = logger.warn.mock.calls[0] ?? []
+      expect(message).toBe('no recorded keyframe pushed after a refused PLI')
+      expect(
+        (opts as { tags: { deviceId: number }; meta: Record<string, unknown> }).meta,
+      ).toMatchObject({
+        waitedMs: 5_000,
+        feederParked: true,
+        lastKeyframePushAgoMs: null,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

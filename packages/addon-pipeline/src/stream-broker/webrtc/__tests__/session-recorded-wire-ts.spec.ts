@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { AdaptiveSession } from '../session'
+import { RecordedPliFollowUp } from '../recorded-pli-followup.js'
 
 /**
  * `AdaptiveSession` cannot load werift under vitest (its dynamic-import shim is
@@ -12,6 +13,12 @@ function makeSession(wireOffset: number, writes: boolean): AdaptiveSession {
   const session: AdaptiveSession = Object.create(AdaptiveSession.prototype)
   Reflect.set(session, 'lastWireVideoRtpTs', null)
   Reflect.set(session, 'recordedWireVideoRtpTs', null)
+  Reflect.set(session, 'lastRecordedKeyframePushAt', null)
+  Reflect.set(
+    session,
+    'recordedPliFollowUp',
+    new RecordedPliFollowUp({ now: () => Date.now(), describe: () => ({}), emit: () => undefined }),
+  )
   Reflect.set(session, 'writeVideoNals', (_nals: Buffer[], rtpTs: number) => {
     if (writes) Reflect.set(session, 'lastWireVideoRtpTs', (rtpTs + wireOffset) >>> 0)
   })

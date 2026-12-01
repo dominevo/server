@@ -13,6 +13,7 @@ import {
 } from './scrub-read-budget'
 import type { AccessUnit } from './segment-demux'
 import { repairSegmentPts } from './segment-pts-repair.js'
+import type { RecordedFeederSnapshot } from '../webrtc/recorded-pli-followup.js'
 
 /**
  * recorded-feeder — orchestrates a playback cursor for one (deviceId, profile).
@@ -4036,6 +4037,25 @@ export class RecordedFeeder {
       dragId: this.scrubDragId,
       ...stats.toLogFields(performance.now() - this.scrubStartedAtMs, demux),
     })
+  }
+
+  /**
+   * What the feeder is doing right now, for the line that refuses a viewer PLI
+   * (planning#852). `parked` is the credit gate's own condition: a target is
+   * waiting and no tick is scheduled because every push is still unsettled.
+   */
+  probe(): RecordedFeederSnapshot {
+    const scrubbing = this.scrubbing
+    return {
+      pointer: scrubbing ? 'scrubbing' : this.lastAnnouncedState === 'playing' ? 'paced' : 'idle',
+      state: this.lastAnnouncedState,
+      parked:
+        scrubbing &&
+        this.scrubPendingEpochMs !== null &&
+        this.scrubTimer === null &&
+        this.scrubCredit <= 0,
+      pendingAcks: this.scrubOutstanding.length,
+    }
   }
 
   /** Stop everything: invalidate in-flight work and tear down the position timer. */
