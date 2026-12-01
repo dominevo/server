@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The MCP notification-rule builder no longer offers the addon-event kind, which needs declared addon event kinds it cannot ask for
+
 ## [0.1.10] - 2026-12-01
 
 ### Changed
