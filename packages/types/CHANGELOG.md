@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- AddonPageDeclaration gains an optional utilitiesCss, and the page list carries its versioned utilitiesCssUrl
+
 ## [0.1.19] - 2026-12-01
 
 ### Changed
 
 - Customize kinds gain a provider kind and a stamp that may say it is not needed.
-- AddonPageDeclaration gains an optional utilitiesCss, and the page list carries its versioned utilitiesCssUrl
 
 ## [0.1.18] - 2026-12-01
 
