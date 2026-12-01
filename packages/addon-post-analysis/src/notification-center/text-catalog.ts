@@ -151,7 +151,11 @@ function flatMapsEqual(
   return true
 }
 
-/** The shipped files, keyed by language. Data, never mutated. */
+/**
+ * The shipped files, keyed by language. Data, never mutated: the two JSON catalog
+ * files assembled per language (a new language is one more import), which
+ * `check-locale-registry` does not count as a text table and `check-nc-text-catalog` judges.
+ */
 export const NC_TEXT_BUNDLES: Readonly<Record<NcLanguage, NcTextBundle>> = {
   en: enBundle,
   it: itBundle,
