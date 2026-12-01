@@ -4,12 +4,12 @@
 
 # Guards
 
-275 repository guards: 270 in `scripts/`,
+276 repository guards: 271 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (262)
+## Enforced by CI checks (263)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -21,6 +21,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-addon-calls-super.ts` | Every concrete addon class calls `super(...)` from its own constructor. |
 | `scripts/check-addon-dist-footprint.ts` | Addon-footprint guard on the BUILT output (D28) — the addon twin of `check-runner-dist-barrel-free.ts`. |
 | `scripts/check-addon-entries.ts` | Addon-entry guard — every `dominevo.addons[].entry` must actually be BUILT. |
+| `scripts/check-addon-event-payload-secrets.ts` | Addon event payload guard (planning#855). |
 | `scripts/check-addon-icons-shipped.ts` | Every addon icon a manifest declares must exist in its package AND ship in its tarball. |
 | `scripts/check-addon-id-comparison.ts` | Addon-id guard — `ctx.id` is never compared to, or published as, a registry/store addon id without being normalised first. |
 | `scripts/check-addon-install-links.ts` | Addon install-link guard (D860) — **every "install an addon for X" offer must name a capability a published addon package actually declares.** ## The failure this catches An "Add destination" button on the Logging page linked to the addo… |

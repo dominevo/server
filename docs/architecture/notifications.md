@@ -4876,3 +4876,14 @@ engine (`unit: 'candidates'`, result link to the integration page).
   marked `failed / interrupted` only after two reads agree.
 - Retention: `jobsRetentionDays` (30) and `jobsMaxPerOwner` (200), listed on the
   retention page; running jobs are never pruned.
+
+## An addon declares its own event kinds ([D1117](../decisions/adr-1117-an-addon-declares-its-own-event-kinds-and-they-ride-the-existing-handshake.md), 2026-12-01)
+
+An addon lists kinds through `defineAddonEvents` and emits them with
+`emitAddonEvent(ctx.eventBus, events.kind, payload)`. The kernel gate checks the
+declaration and the payload schema, stamps the source and drops (logging once) what
+does not hold. The declaration travels in the same `registerNode` as the addon's
+capabilities; read it through `nodes.listAddonEventKinds`. A rule uses the system
+kind `addon-event` and names qualified ids (`<addonId>/<kind>`) in
+`addonEventKinds`; it fails closed without one. Templates get `{{eventLabel}}`,
+`{{addonId}}` and `{{payload_<key>}}`. See [addon events](addon-events.md).

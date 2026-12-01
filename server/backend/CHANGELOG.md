@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The hub lists the event kinds addons declare (nodes.listAddonEventKinds); the kernel gates what an addon emits against its declaration
+
 ## [0.1.35] - 2026-12-01
 
 ### Changed
@@ -554,6 +558,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ### Changed
 
 
@@ -968,6 +973,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ### Changed
 
 ## [1.2.866] - 2026-11-14
@@ -1042,6 +1048,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ### Changed
 
 ## [1.2.855] - 2026-11-13
@@ -1097,6 +1104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A kind that declares its own role (an Alexa Echo target) is no longer treated as bringing devices because the addon's manifest says so; creating Echo targets works again
 - A remote sends a stored native IR code verbatim to a transmitter that replays its format
+
 ### Changed
 
 ## [1.2.847] - 2026-11-12
@@ -1296,6 +1304,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ### Changed
 
 ## [1.2.818] - 2026-11-09
@@ -1303,6 +1312,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+
 ### Changed
 
 ### Removed

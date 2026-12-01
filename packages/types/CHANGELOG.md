@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The network-link capability now covers Thread and Zigbee links, with the raw link quality (lqi) and the device the node reaches the network through (parentDeviceId)
 - Provider fault and consumable words carry a catalog key, so a notification words them in the recipient's language
 
+### Added
+
+- An addon can declare its own event kinds (defineAddonEvents, emitAddonEvent); a declared kind can trigger a notification rule
+
 ## [0.1.22] - 2026-12-01
 
 ### Changed
@@ -408,6 +412,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Addon bundles now carry only the part of the types package they reach: the types build is tree-shakable (one ESM file per module, pure-marked initializers), which cuts addon heap by 35-75 MB and BaseDevice.state reads a schema-free cap-name table
 - Export panels report an Alexa link whose proactive updates are paused as linked, with a push status that can be unknown
+
 ### Added
 
 ### Changed
@@ -773,6 +778,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - terminal-session reports whether a node's server shell is enabled, and why it is refused.
+
 ### Added
 
 - Notification templates can use {{sensorState}}, the sensor, button or lock state in the notification language.

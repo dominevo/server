@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Addons declare event kinds through eventKinds and emit them with emitAddonEvent
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed
