@@ -28,8 +28,32 @@ export interface PackageVersions {
   readonly uiLibrary: string
 }
 
+/**
+ * The first release that carries D1116 (`AddonPageDeclaration.utilitiesCss`,
+ * `theme-reference.css`, Toast). A checkout's version is not a published floor:
+ * a page scaffolded from an older checkout must still ask for a host that has these.
+ */
+export const TYPES_FLOOR = '0.1.20'
+export const UI_LIBRARY_FLOOR = '0.1.14'
+
+function parts3(version: string): readonly number[] {
+  return version.split('.').map((part) => Number.parseInt(part, 10) || 0)
+}
+
+/** max(version, floor); an unknown version (`*`) is the floor. */
+export function atLeast(version: string, floor: string): string {
+  if (version === '*') return floor
+  const a = parts3(version)
+  const b = parts3(floor)
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0)
+    if (diff !== 0) return diff > 0 ? version : floor
+  }
+  return version
+}
+
 function caret(version: string): string {
-  return version === '*' ? '*' : `^${version}`
+  return `^${version}`
 }
 
 /** Indent every line after the first, so a JSON block drops into a template. */

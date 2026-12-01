@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { findAddonPackage } from '../catalogue/addons.js'
 import { listCapabilities } from '../catalogue/capabilities.js'
-import { asRecord, readJsonFile } from '../workspace.js'
+import { asRecord, readJsonFile, resolveWorkspacePaths } from '../workspace.js'
 import { checkAddonEntries } from './entries.js'
 import { checkUtilitiesCss, checkUtilitiesCssDeclared } from './utilities-css.js'
 import type { ValidationFinding, ValidationResult } from '../types.js'
@@ -127,9 +127,9 @@ function checkDeclaredCapsExist(
   pkgDir: string,
   pkgName: string,
 ): readonly ValidationFinding[] {
+  // No capabilities directory (a package validated from outside a checkout): nothing to compare with.
+  if (!fs.existsSync(resolveWorkspacePaths(workspaceRoot).capsDir)) return []
   const known = new Set(listCapabilities(workspaceRoot).map((c) => c.name))
-  // No capability sources at all (a package validated from outside a checkout): nothing to compare with.
-  if (known.size === 0) return []
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   const dominevo = asRecord(pkg?.['dominevo'])
   const addons = dominevo?.['addons']

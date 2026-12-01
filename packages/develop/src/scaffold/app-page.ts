@@ -31,7 +31,7 @@ export const BACKEND_PREFIX = 'backend'
 export const PAGES: readonly AddonPageDeclaration[] = [
   {
     id: '<%= fileName %>',
-    label: '<%= displayName %>',
+    label: '<%= displayNameTs %>',
     icon: 'layout-dashboard',
     path: '/addon/<%= fileName %>',
     remoteName: '<%= remoteName %>',
@@ -66,7 +66,7 @@ export class <%= className %>Addon extends BaseAddon<<%= className %>Config> {
       },
     })
 
-    this.ctx.logger.info('<%= displayName %> addon initialized')
+    this.ctx.logger.info('<%= displayNameTs %> addon initialized')
     return [
       { capability: addonPagesSourceCapability, provider: pages },
       { capability: appSourceCapability, provider: apps },
@@ -88,7 +88,7 @@ export const APP_ID = '<%= fileName %>'
 export function buildApp(): AppDeclaration {
   return {
     id: APP_ID,
-    label: { key: 'apps.<%= fileName %>', fallback: '<%= displayName %>' },
+    label: { key: 'apps.<%= fileName %>', fallback: '<%= displayNameTs %>' },
     icon: { kind: 'glyph', name: 'layout-dashboard' },
     entry: { kind: 'addon-page', pageId: APP_ID },
     reach: { kind: 'hub' },
@@ -100,7 +100,7 @@ export function buildApp(): AppDeclaration {
         items: [
           {
             id: APP_ID,
-            label: { key: 'apps.<%= fileName %>', fallback: '<%= displayName %>' },
+            label: { key: 'apps.<%= fileName %>', fallback: '<%= displayNameTs %>' },
             icon: 'layout-dashboard',
             path: '/addon/<%= fileName %>',
           },
@@ -132,7 +132,7 @@ export default function <%= className %>Page(_props: AddonPageProps) {
 
 if (import.meta.env?.DEV && document.getElementById('root')) {
   // i18n-ignore: dev-only standalone shell, never shown in the hub
-  mountAddonPage(<%= className %>Page, { title: '<%= displayName %>' })
+  mountAddonPage(<%= className %>Page, { title: '<%= displayNameTs %>' })
 }
 `
 
@@ -146,7 +146,7 @@ export const { useT, Trans, translate } = createAddonI18n('<%= fileName %>', { e
 
 export const PAGE_EN_JSON = `{
   "page": {
-    "title": "<%= displayName %>",
+    "title": "<%= displayNameJson %>",
     "hint": "Replace this page with your own."
   }
 }
@@ -154,23 +154,23 @@ export const PAGE_EN_JSON = `{
 
 export const PAGE_IT_JSON = `{
   "page": {
-    "title": "<%= displayName %>",
+    "title": "<%= displayNameJson %>",
     "hint": "Sostituisci questa pagina con la tua."
   }
 }
 `
 
 export const MANIFEST_EN_JSON = `{
-  "manifest.<%= fileName %>.name": "<%= displayName %>",
-  "manifest.<%= fileName %>.description": "<%= description %>",
-  "apps.<%= fileName %>": "<%= displayName %>"
+  "manifest.<%= fileName %>.name": "<%= displayNameJson %>",
+  "manifest.<%= fileName %>.description": "<%= descriptionJson %>",
+  "apps.<%= fileName %>": "<%= displayNameJson %>"
 }
 `
 
 export const MANIFEST_IT_JSON = `{
-  "manifest.<%= fileName %>.name": "<%= displayName %>",
-  "manifest.<%= fileName %>.description": "<%= description %>",
-  "apps.<%= fileName %>": "<%= displayName %>"
+  "manifest.<%= fileName %>.name": "<%= displayNameJson %>",
+  "manifest.<%= fileName %>.description": "<%= descriptionJson %>",
+  "apps.<%= fileName %>": "<%= displayNameJson %>"
 }
 `
 
@@ -179,7 +179,7 @@ export const PAGE_INDEX_HTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= displayName %> — Dev</title>
+  <title><%= displayNameHtml %> — Dev</title>
   <script type="module" src="/src/page.tsx"></script>
 </head>
 <body>

@@ -33,12 +33,15 @@ import {
   STANDALONE_TSCONFIG,
   STANDALONE_VITE_CONFIG,
   WORKSPACE_PAGE_TSCONFIG,
+  TYPES_FLOOR,
+  UI_LIBRARY_FLOOR,
+  atLeast,
   packageJsonParts,
   readVitePreset,
   remoteNameOf,
   workspacePackageVersion,
 } from './standalone.js'
-import { renderTemplate } from './templates.js'
+import { htmlText, jsonText, plainText, renderTemplate, tsText } from './templates.js'
 
 const KIND_EXAMPLE: Record<NonNullable<ScaffoldAddonOptions['kind']>, string | null> = {
   empty: null,
@@ -170,8 +173,11 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
   }
 
   const versions = {
-    types: standalone ? workspacePackageVersion(options.workspaceRoot, 'types') : '*',
-    uiLibrary: standalone ? workspacePackageVersion(options.workspaceRoot, 'ui-library') : '*',
+    types: atLeast(workspacePackageVersion(options.workspaceRoot, 'types'), TYPES_FLOOR),
+    uiLibrary: atLeast(
+      workspacePackageVersion(options.workspaceRoot, 'ui-library'),
+      UI_LIBRARY_FLOOR,
+    ),
   }
   const parts = packageJsonParts({
     fileName,
@@ -185,8 +191,12 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
   const vars: Record<string, string> = {
     fileName,
     className,
-    displayName,
-    description,
+    displayName: plainText(displayName),
+    description: plainText(description),
+    displayNameJson: jsonText(displayName),
+    descriptionJson: jsonText(description),
+    displayNameTs: tsText(displayName),
+    displayNameHtml: htmlText(displayName),
     projectRoot: path.relative(baseRoot, projectRoot).replace(/\\/g, '/'),
     packageName: parts.packageName,
     scripts: parts.scripts,
@@ -196,12 +206,12 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
     filesList: parts.files,
     pagesField: parts.pagesField,
     remoteName,
-    uiLibraryVersion: versions.uiLibrary === '*' ? '0.0.0' : versions.uiLibrary,
+    uiLibraryVersion: versions.uiLibrary,
     utilitiesCssField: standalone ? "\n    utilitiesCss: 'dist/page.utilities.css'," : '',
     cssImport: standalone ? '' : "import './index.css'\n",
     tailwindImport: standalone ? '' : "import tailwindcss from '@tailwindcss/vite'\n",
     tailwindPlugin: standalone ? '' : '    tailwindcss(),\n',
-    cssNote: ' + dist/page.utilities.css',
+    cssNote: page ? ' + dist/page.utilities.css' : '',
   }
 
   const plan = integrationPlan(kind, fileName)
@@ -381,7 +391,7 @@ function appPageFiles(
 const PACKAGE_JSON = `{
   "name": "<%= packageName %>",
   "version": "0.1.0",
-  "description": "<%= description %>",
+  "description": "<%= descriptionJson %>",
   "keywords": [
     "dominevo",
     "addon",
@@ -399,12 +409,12 @@ const PACKAGE_JSON = `{
     "./package.json": "./package.json"
   },
   "dominevo": {
-    "displayName": "<%= displayName %>",
+    "displayName": "<%= displayNameJson %>",
     "addons": [
       {
         "id": "<%= fileName %>",<%= extraFields %><%= categoryField %>
-        "name": "<%= displayName %>",
-        "description": "<%= description %>",
+        "name": "<%= displayNameJson %>",
+        "description": "<%= descriptionJson %>",
         "entry": "./dist/<%= fileName %>.addon.js",
         "execution": {
           "placement": "hub-only"
@@ -511,7 +521,7 @@ export class <%= className %>Addon extends BaseAddon<<%= className %>Config> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    this.ctx.logger.info('<%= displayName %> addon initialized')
+    this.ctx.logger.info('<%= displayNameTs %> addon initialized')
     return []
   }
 }
