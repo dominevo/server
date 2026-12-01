@@ -41,12 +41,12 @@ export {
 } from './cap-action-census.js'
 export { localEndpointPath } from './local-endpoint-path.js'
 export { SocketChannel } from './socket-channel.js'
+export { PeerAnsweredError } from './peer-answered-error.js'
 export {
   PEER_ANSWERED_WIRE_TYPE,
-  PeerAnsweredError,
   peerAnswerFromWire,
   peerAnswerToWire,
-} from './peer-answered-error.js'
+} from './peer-answered-wire.js'
 export { UdsLocalTransportServer, UdsLocalTransportClient } from './uds-local-transport.js'
 export { createLocalTransport } from './create-local-transport.js'
 export type {

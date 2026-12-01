@@ -23,7 +23,8 @@ import type {
 } from '../../transport/cap-route-resolver.js'
 import type { ServiceDiscoveryBroker } from '../../moleculer/resilient-cap-call.js'
 import { CapRouteError } from '../../transport/cap-route.js'
-import { PEER_ANSWERED_WIRE_TYPE, PeerAnsweredError } from '../../transport/peer-answered-error.js'
+import { PeerAnsweredError } from '../../transport/peer-answered-error.js'
+import { PEER_ANSWERED_WIRE_TYPE } from '../../transport/peer-answered-wire.js'
 import type { InProcessProviderRef } from '../../transport/cap-route.js'
 
 // ---------------------------------------------------------------------------

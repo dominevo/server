@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { PeerAnsweredError } from '../../transport/peer-answered-error.js'
 import {
   PEER_ANSWERED_WIRE_TYPE,
-  PeerAnsweredError,
   peerAnswerFromWire,
   peerAnswerToWire,
-} from '../../transport/peer-answered-error.js'
+} from '../../transport/peer-answered-wire.js'
 
 describe('peer answer on the Moleculer wire', () => {
   it('round-trips a provider refusal with its message and i18n payload', () => {

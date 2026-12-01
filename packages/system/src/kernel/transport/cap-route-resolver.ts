@@ -42,7 +42,8 @@ import type {
 } from './cap-route.js'
 import { CapRouteError, classifyCapRoute } from './cap-route.js'
 import type { CapCallInput } from './child-cap-protocol.js'
-import { PeerAnsweredError, peerAnswerFromWire } from './peer-answered-error.js'
+import { PeerAnsweredError } from './peer-answered-error.js'
+import { peerAnswerFromWire } from './peer-answered-wire.js'
 
 // ---------------------------------------------------------------------------
 // HubLocalChildDispatcher — minimal interface for UDS child dispatch
