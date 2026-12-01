@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-01
+
 ### Fixed
 
 - A device fault notification's Confirm button reads the same in every language, with the fault code when several faults are listed.
