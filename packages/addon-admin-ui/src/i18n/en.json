@@ -3218,7 +3218,8 @@
       "pickAria": "Provider of {{cap}}",
       "nodeAria": "Runs on node {{node}}",
       "hint": "Which provider serves a capability of this device: its own native one, or a wrapper addon.",
-      "someFailed": "Some providers were not switched: {{failures}}"
+      "someFailed": "Some providers were not switched: {{failures}}",
+      "refreshFailed": "The providers were switched, but the list could not be refreshed: {{reason}}"
     }
   },
   "compositionEditor": {

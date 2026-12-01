@@ -111,14 +111,20 @@ export function useProviders(device: DeviceInfo): ProvidersState {
     }
     // What was written is read back; a pick whose write failed is still against the same
     // provider, so it stays in the draft. A pick that landed is settled and drops out.
-    await bindings.refetch()
-    if (failures.length === 0) {
-      setPicks({})
-      return null
+    const readBack = await bindings.refetch()
+    if (failures.length > 0) {
+      return t('customize.providers.someFailed', {
+        failures: failures.join('; '),
+      })
     }
-    return t('customize.providers.someFailed', {
-      failures: failures.join('; '),
-    })
+    setPicks({})
+    // react-query resolves a failed refetch: the list on screen is then not what was written.
+    if (readBack.isError) {
+      return t('customize.providers.refreshFailed', {
+        reason: readBack.error.message,
+      })
+    }
+    return null
   }
   useDraftSection('providers', {
     label: t('customize.providers.title'),

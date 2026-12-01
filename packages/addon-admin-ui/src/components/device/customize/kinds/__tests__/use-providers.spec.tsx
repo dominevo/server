@@ -5,7 +5,7 @@
  * drops the pick made against the old provider; a device with no wrapper to
  * choose lists nothing.
  */
-import type { DeviceInfo } from '@dominevo/types'
+import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
@@ -27,6 +27,7 @@ const store = vi.hoisted(
     calls: Record<string, unknown>[]
     refetches: number
     reject: Set<string>
+    refetchError: Error | null
     section: {
       pendingCount: number
       save: () => Promise<string | null>
@@ -38,6 +39,7 @@ const store = vi.hoisted(
     calls: [],
     refetches: 0,
     reject: new Set(),
+    refetchError: null,
     section: null,
   }),
 )
@@ -52,6 +54,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       error: null,
       refetch: async () => {
         store.refetches += 1
+        // react-query resolves a failed refetch instead of throwing
+        return store.refetchError === null
+          ? { isError: false as const, error: null }
+          : { isError: true as const, error: store.refetchError }
       },
     }),
     useDeviceManagerListBindableCapsForDeviceType: () => ({
@@ -77,8 +83,25 @@ vi.mock('../../customize-draft', () => ({
 
 import { useProviders } from '../ProviderRows'
 
-const camera = { id: 7, type: 'camera' } as unknown as DeviceInfo
-const sensor = { id: 8, type: 'sensor' } as unknown as DeviceInfo
+function deviceOf(id: number, type: DeviceType): DeviceInfo {
+  return {
+    id,
+    name: `device ${id}`,
+    stableId: `d${id}`,
+    addonId: 'test',
+    type,
+    location: null,
+    disabled: false,
+    parentDeviceId: null,
+    online: true,
+    features: [],
+    isCamera: type === DeviceType.Camera,
+    config: {},
+    integrationId: 'int_test',
+  }
+}
+const camera = deviceOf(7, DeviceType.Camera)
+const sensor = deviceOf(8, DeviceType.Sensor)
 const native = (capName: string): Entry => ({
   capName,
   providerAddonId: 'native-a',
@@ -95,6 +118,7 @@ beforeEach(() => {
   store.calls = []
   store.refetches = 0
   store.reject = new Set()
+  store.refetchError = null
   store.section = null
 })
 
@@ -105,7 +129,7 @@ function pickBoth(result: { current: ReturnType<typeof useProviders> }): void {
 
 describe('useProviders', () => {
   it('Save sends one setWrapperActive per picked row, refetches, then clears the draft', async () => {
-    const { result } = renderHook(() => useProviders(camera))
+    const { result, rerender } = renderHook(() => useProviders(camera))
     pickBoth(result)
     expect(store.section?.pendingCount).toBe(2)
     let reason: string | null = 'unset'
@@ -128,8 +152,24 @@ describe('useProviders', () => {
       },
     ])
     expect(store.refetches).toBe(1)
+    rerender() // the refetch answered: the rows show the wrapper
+    expect(result.current.rows.map((r) => r.activeId)).toEqual(['stream-broker', 'stream-broker'])
     expect(result.current.draft).toEqual({})
     expect(store.section?.pendingCount).toBe(0)
+  })
+
+  it('a Save whose read-back failed says the providers were switched but the list is stale', async () => {
+    store.refetchError = new Error('hub unreachable')
+    const { result } = renderHook(() => useProviders(camera))
+    act(() => result.current.pick('snapshot', 'stream-broker'))
+    let reason: string | null = null
+    await act(async () => {
+      reason = (await store.section?.save()) ?? null
+    })
+    expect(store.calls).toHaveLength(1)
+    expect(reason).toContain('switched')
+    expect(reason).toContain('hub unreachable')
+    expect(result.current.draft).toEqual({})
   })
 
   it('a rejected row keeps its pick and is named; the others landed and settle', async () => {

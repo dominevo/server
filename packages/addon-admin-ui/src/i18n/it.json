@@ -3293,7 +3293,8 @@
       "pickAria": "Provider di {{cap}}",
       "nodeAria": "Gira sul nodo {{node}}",
       "hint": "Quale provider serve una capability di questo dispositivo: quello nativo, o un addon wrapper.",
-      "someFailed": "Alcuni provider non sono stati cambiati: {{failures}}"
+      "someFailed": "Alcuni provider non sono stati cambiati: {{failures}}",
+      "refreshFailed": "I provider sono stati cambiati, ma non è stato possibile aggiornare l'elenco: {{reason}}"
     }
   },
   "compositionEditor": {
