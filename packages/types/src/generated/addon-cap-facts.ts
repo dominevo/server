@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 91 caps with 521 state leaves, 16 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 91 caps with 523 state leaves, 16 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -305,7 +305,7 @@ export const CAP_STATE_LEAVES: Readonly<Record<string, readonly CapStateLeaf[]>>
   "mqtt-broker": [{"path":"brokerCount","valueType":"number"}, {"path":"embeddedRunning","valueType":"boolean"}],
   "native-object-detection": [{"path":"enabled","valueType":"boolean"}],
   "navigation": [{"path":"mode","valueType":"enum","enumValues":["idle","cleaning","spot","following","goto","returning","paused","unknown"]}, {"path":"following","valueType":"boolean"}, {"path":"flash","valueType":"boolean"}, {"path":"lightMode","valueType":"enum","enumValues":["auto","manual"]}, {"path":"lightLevel","valueType":"number"}],
-  "network-link": [{"path":"type","valueType":"enum","enumValues":["wifi","ethernet","cellular","unknown"]}, {"path":"signal","valueType":"number"}, {"path":"rssi","valueType":"number"}, {"path":"ssid","valueType":"string"}, {"path":"speedKbps","valueType":"number"}, {"path":"linkUp","valueType":"boolean"}, {"path":"lastUpdated","valueType":"number"}],
+  "network-link": [{"path":"type","valueType":"enum","enumValues":["wifi","ethernet","cellular","thread","zigbee","unknown"]}, {"path":"signal","valueType":"number"}, {"path":"rssi","valueType":"number"}, {"path":"ssid","valueType":"string"}, {"path":"speedKbps","valueType":"number"}, {"path":"linkUp","valueType":"boolean"}, {"path":"parentDeviceId","valueType":"number"}, {"path":"lqi","valueType":"number"}, {"path":"lastUpdated","valueType":"number"}],
   "notifier": [{"path":"lastSentAt","valueType":"number"}, {"path":"lastError","valueType":"string"}, {"path":"queueDepth","valueType":"number"}, {"path":"supports.image","valueType":"boolean"}, {"path":"supports.priority","valueType":"boolean"}, {"path":"supports.data","valueType":"boolean"}, {"path":"supports.actions","valueType":"boolean"}, {"path":"supports.recipients","valueType":"boolean"}],
   "numeric-sensor": [{"path":"value","valueType":"number"}],
   "pet-feeder": [{"path":"foodLevel","valueType":"number"}, {"path":"bowlFood","valueType":"number"}, {"path":"eating","valueType":"boolean"}, {"path":"supportsMarkRefilled","valueType":"boolean"}, {"path":"food1","valueType":"number"}, {"path":"food2","valueType":"number"}, {"path":"lowFood","valueType":"boolean"}, {"path":"batteryPower","valueType":"number"}, {"path":"powerSource","valueType":"enum","enumValues":["mains","battery"]}, {"path":"desiccantLeftDays","valueType":"number"}, {"path":"feeding","valueType":"boolean"}, {"path":"status","valueType":"enum","enumValues":["normal","offline","on_batteries"]}, {"path":"error","valueType":"string"}, {"path":"errorCode","valueType":"number"}, {"path":"isDualHopper","valueType":"boolean"}, {"path":"childLock","valueType":"boolean"}, {"path":"indicatorLight","valueType":"boolean"}, {"path":"feedSound","valueType":"boolean"}, {"path":"volume","valueType":"number"}, {"path":"lastFeedGrams","valueType":"number"}, {"path":"lastFeedHopper1","valueType":"number"}, {"path":"lastFeedHopper2","valueType":"number"}],
@@ -403,7 +403,7 @@ export const CAP_STATE_FIELD_PRESENCE: Readonly<
   "motion-zones": { "enabled": "required", "lastFetchedAt": "required", "regions": "required", "sensitivity": "required" },
   "native-object-detection": { "enabled": "required", "lastByClass": "required", "lastFetchedAt": "required", "supportedClasses": "required" },
   "navigation": { "flash": "required", "following": "required", "lastChangedAt": "required", "lastFetchedAt": "required", "lightLevel": "required", "lightMode": "required", "mode": "required" },
-  "network-link": { "lastUpdated": "required", "linkUp": "optional", "rssi": "optional", "signal": "required", "speedKbps": "optional", "ssid": "optional", "type": "required" },
+  "network-link": { "lastUpdated": "required", "linkUp": "optional", "lqi": "optional", "parentDeviceId": "optional", "rssi": "optional", "signal": "required", "speedKbps": "optional", "ssid": "optional", "type": "required" },
   "notifier": { "lastError": "required", "lastSentAt": "required", "queueDepth": "required", "supports": "required" },
   "numeric-sensor": { "lastFetchedAt": "required", "value": "required" },
   "pet-feeder": { "batteryPower": "required", "bowlFood": "required", "childLock": "required", "desiccantLeftDays": "required", "eating": "required", "error": "required", "errorCode": "required", "feeding": "required", "feedSound": "required", "food1": "required", "food2": "required", "foodLevel": "required", "indicatorLight": "required", "isDualHopper": "required", "lastFeedGrams": "required", "lastFeedHopper1": "required", "lastFeedHopper2": "required", "lastFetchedAt": "required", "lowFood": "required", "powerSource": "required", "status": "required", "supportsMarkRefilled": "required", "volume": "required" },

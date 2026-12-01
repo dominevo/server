@@ -2,7 +2,7 @@
  * NetworkLinkBadge — compact link indicator for device rows and headers.
  *
  * A wire glyph for ethernet, a wifi glyph with the signal for wireless, an
- * antenna for cellular. Renders nothing for an `unknown` link — that is the
+ * antenna for cellular, Thread and Zigbee. Renders nothing for an `unknown` link — that is the
  * absence of a read, not a link — and shows no percentage when the signal is
  * `null` (a wire has none; a wireless link not yet read must not sit at 0 %).
  *
@@ -15,7 +15,7 @@ import { useUiText } from '../contexts/ui-text'
 import { type JSX } from 'react'
 
 export interface NetworkLinkStatusLike {
-  readonly type: 'wifi' | 'ethernet' | 'cellular' | 'unknown'
+  readonly type: 'wifi' | 'ethernet' | 'cellular' | 'thread' | 'zigbee' | 'unknown'
   readonly signal: number | null
   readonly ssid?: string
 }
@@ -62,7 +62,10 @@ export function NetworkLinkBadge({ status, className }: NetworkLinkBadgeProps): 
   // A missing or non-finite reading (null, undefined, NaN) is "not read", never a percentage.
   const reading =
     typeof status.signal === 'number' && Number.isFinite(status.signal) ? status.signal : null
-  const Icon = status.type === 'cellular' ? RadioTower : pickWifiIcon(reading)
+  const Icon =
+    status.type === 'cellular' || status.type === 'thread' || status.type === 'zigbee'
+      ? RadioTower
+      : pickWifiIcon(reading)
   const signal = reading === null ? null : Math.round(reading)
   const networkText = status.ssid
     ? t('uiLibrary.networkLinkBadge.typeSsid', 'Network: {{type}} ({{ssid}})', {

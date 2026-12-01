@@ -11,12 +11,19 @@ import { readingMeta } from '../units/quantity.js'
  * medium it is on and the signal it sees — the way `battery` is the device's
  * own charge.
  *
- * `'wifi'`, `'ethernet'` and `'cellular'` are links the firmware actually
+ * `'wifi'`, `'ethernet'`, `'cellular'`, `'thread'` and `'zigbee'` are links the firmware actually
  * reported. `'unknown'` is the ABSENCE of an answer — the provider has
  * registered the capability but has not read the link yet (D315: unknown is
  * not empty). Consumers skip it rather than draw a wire or a bar.
  */
-export const NETWORK_LINK_TYPES = ['wifi', 'ethernet', 'cellular', 'unknown'] as const
+export const NETWORK_LINK_TYPES = [
+  'wifi',
+  'ethernet',
+  'cellular',
+  'thread',
+  'zigbee',
+  'unknown',
+] as const
 export type NetworkLinkType = (typeof NETWORK_LINK_TYPES)[number]
 
 /**
@@ -53,6 +60,20 @@ export const NetworkLinkStatusSchema = z.object({
    * absent = the provider never reports it.
    */
   linkUp: z.boolean().nullable().optional(),
+  /**
+   * The Dominevo device id of the node this device reaches the network THROUGH
+   * (Zigbee: its parent router or the coordinator's gateway device; Thread:
+   * its parent router). `null` = not known (the parent is not a device we
+   * hold, or no report yet — never 0, D393); absent = the provider never
+   * reports it.
+   */
+  parentDeviceId: z.number().int().nullable().optional(),
+  /**
+   * Raw link quality indicator 0..255 of a Zigbee or Thread link, like `rssi`
+   * is the raw dBm; `signal` is its normalised 0..100. `null` = not known;
+   * absent = the provider never reports it.
+   */
+  lqi: z.number().int().min(0).max(255).nullable().optional(),
   /** Ms epoch of the last observation. Lets consumers reason about freshness. */
   lastUpdated: z.number().meta(readingMeta('none')),
 })
@@ -87,6 +108,16 @@ export function signalPercentFromRssi(rssi: number | undefined): number | null {
   return Math.round((clamped + 100) * 2)
 }
 
+/**
+ * Normalise a raw LQI (0..255, Zigbee / Thread) to 0..100, linear. Out-of-range,
+ * non-integer-free or non-finite input is not a reading: `null`.
+ */
+export function signalPercentFromLqi(lqi: number | null | undefined): number | null {
+  if (lqi === undefined || lqi === null || !Number.isFinite(lqi)) return null
+  if (lqi < 0 || lqi > 255) return null
+  return Math.round((lqi / 255) * 100)
+}
+
 export const networkLinkCapability = {
   name: 'network-link',
   scope: 'device',
@@ -100,6 +131,10 @@ export const networkLinkCapability = {
     DeviceType.Light,
     DeviceType.Lock,
     DeviceType.Siren,
+    DeviceType.Container,
+    DeviceType.Climate,
+    DeviceType.Cover,
+    DeviceType.EventEmitter,
   ],
   methods: {},
   events: {
@@ -169,6 +204,8 @@ export const networkLinkCapability = {
           { value: 'wifi', label: 'Wi-Fi' },
           { value: 'ethernet', label: 'Ethernet' },
           { value: 'cellular', label: 'Cellular' },
+          { value: 'thread', label: 'Thread' },
+          { value: 'zigbee', label: 'Zigbee' },
           { value: 'unknown', label: 'Unknown' },
         ],
         icon: 'network',

@@ -5434,12 +5434,14 @@ Enum: `"shared" \| "per-class"`
 
 ### `NetworkLinkStatusSchema`
 
-- `type`: `"wifi" \| "ethernet" \| "cellular" \| "unknown"`
+- `type`: `"wifi" \| "ethernet" \| "cellular" \| "thread" \| "zigbee" \| "unknown"`
 - `signal`: `number \| null`
 - `rssi?`: `number`
 - `ssid?`: `string`
 - `speedKbps?`: `number \| null`
 - `linkUp?`: `boolean \| null`
+- `parentDeviceId?`: `number \| null`
+- `lqi?`: `number \| null`
 - `lastUpdated`: `number`
 
 ### `NodeDirectoryEntrySchema`

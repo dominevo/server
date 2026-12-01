@@ -7527,6 +7527,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
             label: { key: 'caps:network-link.state.type.values.cellular.label', en: 'Cellular' },
           },
           {
+            value: 'thread',
+            label: { key: 'caps:network-link.state.type.values.thread.label', en: 'Thread' },
+          },
+          {
+            value: 'zigbee',
+            label: { key: 'caps:network-link.state.type.values.zigbee.label', en: 'Zigbee' },
+          },
+          {
             value: 'unknown',
             label: { key: 'caps:network-link.state.type.values.unknown.label', en: 'Unknown' },
           },

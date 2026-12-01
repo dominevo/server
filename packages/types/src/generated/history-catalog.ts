@@ -163,7 +163,7 @@ export const HISTORY_CATALOG: Readonly<Record<string, Readonly<Record<string, Ca
     'mode': { kind: 'enum', values: ['idle', 'cleaning', 'spot', 'following', 'goto', 'returning', 'paused', 'unknown'] },
   },
   'network-link': {
-    'type': { kind: 'enum', values: ['wifi', 'ethernet', 'cellular', 'unknown'] },
+    'type': { kind: 'enum', values: ['wifi', 'ethernet', 'cellular', 'thread', 'zigbee', 'unknown'] },
     'signal': { kind: 'gauge', unit: '%', deadband: 3, minIntervalMs: 60000 },
     'rssi': { kind: 'gauge', unit: 'dBm', deadband: 2, minIntervalMs: 60000 },
   },

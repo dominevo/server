@@ -3,6 +3,7 @@ import {
   NETWORK_LINK_UNKNOWN,
   NetworkLinkStatusSchema,
   signalPercentFromBars,
+  signalPercentFromLqi,
   signalPercentFromRssi,
 } from '../network-link.cap.js'
 
@@ -17,7 +18,11 @@ describe('network-link — the seed is unknown, not a wire', () => {
 
   it('refuses a signal outside 0..100 — a provider must normalise, never pass through', () => {
     expect(() =>
-      NetworkLinkStatusSchema.parse({ type: 'wifi', signal: 250, lastUpdated: 1 }),
+      NetworkLinkStatusSchema.parse({
+        type: 'wifi',
+        signal: 250,
+        lastUpdated: 1,
+      }),
     ).toThrow()
   })
 })
@@ -52,5 +57,62 @@ describe('signalPercentFromRssi', () => {
     expect(signalPercentFromRssi(undefined)).toBeNull()
     expect(signalPercentFromRssi(Number.POSITIVE_INFINITY)).toBeNull()
     expect(signalPercentFromRssi(12)).toBeNull()
+  })
+})
+
+describe('signalPercentFromLqi', () => {
+  it('maps 0..255 linearly to 0..100', () => {
+    expect(signalPercentFromLqi(0)).toBe(0)
+    expect(signalPercentFromLqi(255)).toBe(100)
+    expect(signalPercentFromLqi(128)).toBe(50)
+  })
+
+  it('is null for an absent, null, non-finite or out-of-range value', () => {
+    expect(signalPercentFromLqi(undefined)).toBeNull()
+    expect(signalPercentFromLqi(null)).toBeNull()
+    expect(signalPercentFromLqi(Number.NaN)).toBeNull()
+    expect(signalPercentFromLqi(256)).toBeNull()
+    expect(signalPercentFromLqi(-1)).toBeNull()
+  })
+})
+
+describe('network-link — mesh link fields', () => {
+  it('accepts a zigbee/thread link with lqi and a parent device, null parent = unknown', () => {
+    const z = NetworkLinkStatusSchema.parse({
+      type: 'zigbee',
+      signal: 50,
+      lqi: 128,
+      parentDeviceId: 7,
+      lastUpdated: 1,
+    })
+    expect(z.parentDeviceId).toBe(7)
+    expect(
+      NetworkLinkStatusSchema.parse({
+        type: 'thread',
+        signal: null,
+        lqi: null,
+        parentDeviceId: null,
+        lastUpdated: 1,
+      }).parentDeviceId,
+    ).toBeNull()
+  })
+
+  it('refuses an lqi outside 0..255 and a fractional parent id', () => {
+    expect(() =>
+      NetworkLinkStatusSchema.parse({
+        type: 'zigbee',
+        signal: 1,
+        lqi: 300,
+        lastUpdated: 1,
+      }),
+    ).toThrow()
+    expect(() =>
+      NetworkLinkStatusSchema.parse({
+        type: 'zigbee',
+        signal: 1,
+        parentDeviceId: 1.5,
+        lastUpdated: 1,
+      }),
+    ).toThrow()
   })
 })

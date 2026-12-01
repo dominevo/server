@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The network-link capability now covers Thread and Zigbee links, with the raw link quality (lqi) and the device the node reaches the network through (parentDeviceId)
+
 ## [0.1.22] - 2026-12-01
 
 ### Changed
