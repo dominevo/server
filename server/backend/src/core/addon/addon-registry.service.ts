@@ -640,7 +640,9 @@ export class AddonRegistryService {
   ) {
     this.logger = this.loggingService.createLogger('AddonRegistry')
     // The one catalog registry (addon catalogs, pre-auth pages) warns through the hub's logger.
-    setCatalogWarnSink((message) => this.logger.warn(message))
+    setCatalogWarnSink((message, ns) =>
+      ns === undefined ? this.logger.warn(message) : this.logger.warn(message, { meta: { ns } }),
+    )
     this.addonLoader = new AddonLoader(this.loggingService.createLogger('AddonLoader'))
     this.deviceMirror = new DeviceMetaMirror(
       async (deviceIds) =>

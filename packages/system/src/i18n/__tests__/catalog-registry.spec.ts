@@ -7,7 +7,11 @@ import {
   catalogNamespaceOf,
   CatalogRegistry,
   createCoreCatalogRegistry,
+  getCatalogRegistry,
+  MAX_PENDING_CATALOG_WARNINGS,
+  resetCatalogRegistryForTests,
   SERVER_NAMESPACE,
+  setCatalogWarnSink,
 } from '../catalog-registry.js'
 
 const dirs: string[] = []
@@ -145,5 +149,37 @@ describe('core server catalog', () => {
     expect(reg.lookup('it', SERVER_NAMESPACE, 'auth.invalid-credentials')).toBe(
       'Credenziali non valide',
     )
+  })
+})
+
+describe('catalog warnings name the namespace they are about', () => {
+  afterEach(() => resetCatalogRegistryForTests())
+
+  it('an invalid, a broken-JSON and a missing-text warning each carry the addon namespace', () => {
+    const seen: Array<{ message: string; ns: string | undefined }> = []
+    const reg = new CatalogRegistry((message, ns) => seen.push({ message, ns }))
+    reg.set('demo', 'it', { nested: { a: 'b' } }, 'bad.json')
+    reg.loadAddonDir('other', addonDir({ 'en.json': '{ not json' }))
+    reg.textOrEnglish('it', 'third', 'k')
+    expect(seen.map((w) => w.ns)).toEqual(['demo', 'other', 'third'])
+  })
+
+  it('keeps the shared registry warning namespace through the hub sink', () => {
+    const seen: Array<string | undefined> = []
+    setCatalogWarnSink((_message, ns) => seen.push(ns))
+    getCatalogRegistry().set('demo', 'it', { nested: { a: 'b' } }, 'bad.json')
+    expect(seen).toEqual(['demo'])
+  })
+
+  it('bounds the warnings kept before a sink exists and says how many it dropped', () => {
+    const extra = 5
+    const registry = getCatalogRegistry()
+    for (let i = 0; i < MAX_PENDING_CATALOG_WARNINGS + extra; i++)
+      registry.set(`ns${i}`, 'it', { nested: { a: 'b' } }, `f${i}.json`)
+    const seen: Array<{ message: string; ns: string | undefined }> = []
+    setCatalogWarnSink((message, ns) => seen.push({ message, ns }))
+    expect(seen).toHaveLength(MAX_PENDING_CATALOG_WARNINGS + 1)
+    expect(seen[0]?.ns).toBe('ns0')
+    expect(seen[MAX_PENDING_CATALOG_WARNINGS]?.message).toContain(`${extra}`)
   })
 })

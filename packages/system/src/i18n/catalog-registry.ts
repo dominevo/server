@@ -37,7 +37,8 @@ export function catalogNamespaceOf(packageName: string): string {
   return packageName.replace(/^@dominevo\//, '').replace(/^addon-/, '')
 }
 
-export type CatalogWarn = (message: string) => void
+/** A catalog warning; `ns` names the namespace (addon) it is about, when there is one. */
+export type CatalogWarn = (message: string, ns?: string) => void
 
 export class CatalogRegistry {
   private readonly namespaces = new Map<string, Map<CatalogLang, CatalogFile>>()
@@ -49,7 +50,10 @@ export class CatalogRegistry {
   set(ns: string, lang: CatalogLang, raw: unknown, origin: string): boolean {
     const parsed = CatalogFileSchema.safeParse(raw)
     if (!parsed.success) {
-      this.warn(`i18n catalog ignored (${origin}): ${parsed.error.issues[0]?.message ?? 'invalid'}`)
+      this.warn(
+        `i18n catalog ignored (${origin}): ${parsed.error.issues[0]?.message ?? 'invalid'}`,
+        ns,
+      )
       return false
     }
     const langs = this.namespaces.get(ns) ?? new Map<CatalogLang, CatalogFile>()
@@ -73,6 +77,7 @@ export class CatalogRegistry {
       } catch (err: unknown) {
         this.warn(
           `i18n catalog ignored (${file}): ${err instanceof Error ? err.message : 'bad JSON'}`,
+          ns,
         )
       }
     }
@@ -107,6 +112,7 @@ export class CatalogRegistry {
         english === undefined
           ? `i18n ${ns}:${key} has no text in ${lang} or English`
           : `i18n ${ns}:${key} has no ${lang} text, English is shown`,
+        ns,
       )
     }
     return english
@@ -151,12 +157,24 @@ let shared: CatalogRegistry | null = null
 
 /** Where the hub's registry sends its warnings: set once by the hub's logger. */
 let warnSink: CatalogWarn | null = null
-/** Warnings raised before a sink existed; flushed when it is set, never dropped. */
-const pendingWarnings: string[] = []
+/** Warnings raised before a sink existed; flushed when it is set; past the bound only a count is kept. */
+const pendingWarnings: PendingCatalogWarning[] = []
+/** How many pre-sink warnings the bound refused to keep. */
+let droppedPendingWarnings = 0
 
-function warnThroughSink(message: string): void {
-  if (warnSink === null) pendingWarnings.push(message)
-  else warnSink(message)
+/** Pre-sink warnings kept; past it only a count survives (a non-hub process never sets a sink). */
+export const MAX_PENDING_CATALOG_WARNINGS = 100
+
+interface PendingCatalogWarning {
+  readonly message: string
+  readonly ns: string | undefined
+}
+
+function warnThroughSink(message: string, ns?: string): void {
+  if (warnSink !== null) warnSink(message, ns)
+  else if (pendingWarnings.length < MAX_PENDING_CATALOG_WARNINGS)
+    pendingWarnings.push({ message, ns })
+  else droppedPendingWarnings += 1
 }
 
 /**
@@ -167,7 +185,12 @@ function warnThroughSink(message: string): void {
  */
 export function setCatalogWarnSink(warn: CatalogWarn): void {
   warnSink = warn
-  for (const message of pendingWarnings.splice(0)) warn(message)
+  for (const pending of pendingWarnings.splice(0)) warn(pending.message, pending.ns)
+  if (droppedPendingWarnings > 0)
+    warn(
+      `i18n: ${droppedPendingWarnings} more catalog warning(s) raised before the logger existed were dropped`,
+    )
+  droppedPendingWarnings = 0
 }
 
 /**
@@ -193,7 +216,7 @@ function registerFrameworkCatalogs(
       if (installInStore) installFrameworkCatalog(ns, lang, texts)
       if (dropped.length > 0) {
         const keys = dropped.map((d) => `${d.key} (${d.reason})`).join(', ')
-        warn(`i18n ${ns}/${lang}: ${dropped.length} translation(s) dropped, not fresh: ${keys}`)
+        warn(`i18n ${ns}/${lang}: ${dropped.length} translation(s) dropped, not fresh: ${keys}`, ns)
       }
     }
   }
@@ -228,4 +251,5 @@ export function resetCatalogRegistryForTests(): void {
   shared = null
   warnSink = null
   pendingWarnings.length = 0
+  droppedPendingWarnings = 0
 }
