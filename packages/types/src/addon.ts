@@ -82,6 +82,21 @@ export type { PipelineStepInputOutput } from './capabilities/pipeline-step-input
 export { defineRecordKinds } from './records/record-kind.js'
 export { addonPagesSourceCapability } from './capabilities/addon-pages-source.cap.js'
 export { appSourceCapability } from './capabilities/app-source.cap.js'
+// The capability definitions an addon registers providers for (planning#833 part B):
+// an addon outside the repo must not reach for the root barrel to register one. Each
+// from its own `.cap` module; none imports `generated/capability-router-map` (D28).
+export { integrationInstancesCapability } from './capabilities/integration-instances.cap.js'
+export { logDestinationCapability } from './capabilities/log-destination.cap.js'
+export { deviceExportCapability } from './capabilities/device-export.cap.js'
+export { deviceAdoptionCapability } from './capabilities/device-adoption.cap.js'
+export { deviceRemovalHookCapability } from './capabilities/device-removal-hook.cap.js'
+export { deviceProviderCapability } from './capabilities/device-provider.cap.js'
+export { notifierCapability } from './capabilities/notifier.cap.js'
+export { storageProviderCapability } from './capabilities/storage-provider.cap.js'
+// The record-backed `integration-instances` provider; its imports are type-only or
+// records/keychain modules this entry already carries.
+export { RecordIntegrationInstances } from './addon/record-integration-instances.js'
+export type { RecordIntegrationInstancesHooks } from './addon/record-integration-instances.js'
 // Schema-free list the transport uses to strip spoofable caller stamps (D28).
 export {
   CALLER_STAMPED_CAPABILITIES,
