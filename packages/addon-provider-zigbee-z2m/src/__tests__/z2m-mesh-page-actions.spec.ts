@@ -10,7 +10,7 @@ const COORD = '0x00124b0000000000'
 const DOOR = '0x00158d0001a2b3c4'
 const NOW = 1_000_000
 
-function harness() {
+function harness(options: { readonly configured?: readonly string[] } = {}) {
   const net = new FakeNet()
   const hub = new Z2mHub()
   hub.connect(
@@ -29,7 +29,8 @@ function harness() {
   hub.bindDevice('z2m-1', DOOR, 2)
   const handlers = buildZ2mMeshPageHandlers({
     hub,
-    integrations: async () => [{ id: 'z2m-1', name: 'Home Zigbee' }],
+    integrations: async () =>
+      (options.configured ?? ['z2m-1']).map((id) => ({ id, name: `Zigbee ${id}` })),
     scans: new MeshScanTracker(() => NOW),
     now: () => NOW,
   })
@@ -57,7 +58,7 @@ describe('Zigbee2MQTT mesh page actions', () => {
     const h = harness()
     const { networks } = await h.handlers.meshNetworks({})
     expect(networks).toHaveLength(1)
-    expect(networks[0]).toMatchObject({ id: 'z2m-1', name: 'Home Zigbee' })
+    expect(networks[0]).toMatchObject({ id: 'z2m-1', name: 'Zigbee z2m-1' })
   })
 
   it('meshSnapshot answers from the device table with no scan sent and no map yet', async () => {
@@ -117,6 +118,7 @@ describe('Zigbee2MQTT mesh page actions', () => {
   it('meshOpenJoin sends the window capped at the server maximum and answers when it closes', async () => {
     const h = harness()
     const opened = h.handlers.meshOpenJoin({ networkId: 'z2m-1', durationS: 900 })
+    await vi.waitFor(() => expect(h.sent('permit_join')).toHaveLength(1))
     expect(h.sent('permit_join')[0]?.payload).toMatchObject({ time: 254 })
     h.answer('permit_join', 'ok')
     expect(await opened).toMatchObject({ open: true, closesAt: NOW + 254_000 })
@@ -130,6 +132,7 @@ describe('Zigbee2MQTT mesh page actions', () => {
       force: true,
       block: true,
     })
+    await vi.waitFor(() => expect(h.sent('device/remove')).toHaveLength(1))
     expect(h.sent('device/remove')[0]?.payload).toMatchObject({
       id: DOOR,
       force: true,
@@ -146,7 +149,52 @@ describe('Zigbee2MQTT mesh page actions', () => {
     expect(h.sent('device/remove')).toHaveLength(0)
   })
 
-  it('every action refuses a network with no open session', async () => {
+  it('meshOpenJoin carries the router and the install code to the server, in that order', async () => {
+    const h = harness()
+    const opened = h.handlers.meshOpenJoin({
+      networkId: 'z2m-1',
+      durationS: 60,
+      viaDeviceId: 2,
+      credential: { kind: 'install-code', value: 'SECRET-CODE' },
+    })
+    await vi.waitFor(() => expect(h.sent('install_code/add')).toHaveLength(1))
+    expect(h.sent('install_code/add')[0]?.payload).toMatchObject({ value: 'SECRET-CODE' })
+    h.answer('install_code/add', 'ok')
+    await vi.waitFor(() => expect(h.sent('permit_join')).toHaveLength(1))
+    expect(h.sent('permit_join')[0]?.payload).toMatchObject({ time: 60, device: 'door_front' })
+    h.answer('permit_join', 'ok')
+    expect(await opened).toMatchObject({ open: true, via: 2 })
+  })
+
+  it('meshOpenJoin refuses a router that is not a node of the network', async () => {
+    const h = harness()
+    await expect(
+      h.handlers.meshOpenJoin({ networkId: 'z2m-1', durationS: 60, viaDeviceId: 99 }),
+    ).rejects.toThrow(/not a Zigbee2MQTT node/)
+    expect(h.sent('permit_join')).toHaveLength(0)
+  })
+
+  it('a configured integration with no open session reads as offline and empty', async () => {
+    const h = harness({ configured: ['z2m-1', 'z2m-idle'] })
+    const snapshot = await h.handlers.meshSnapshot({ networkId: 'z2m-idle' })
+    expect(snapshot.topology.nodes).toEqual([])
+    expect(snapshot.join.open).toBe(false)
+    expect(snapshot.scan.running).toBe(false)
+    const { networks } = await h.handlers.meshNetworks({})
+    expect(networks.find((n) => n.id === 'z2m-idle')).toMatchObject({ connected: false })
+  })
+
+  it('a scan of an integration with no open session fails in the state, not in the request', async () => {
+    const h = harness({ configured: ['z2m-1', 'z2m-idle'] })
+    const started = await h.handlers.meshScanStart({ networkId: 'z2m-idle' })
+    expect(started.scan.running).toBe(true)
+    await vi.waitFor(async () => {
+      const { scan } = await h.handlers.meshSnapshot({ networkId: 'z2m-idle' })
+      expect(scan).toMatchObject({ running: false, error: expect.stringContaining('not open') })
+    })
+  })
+
+  it('an integration the addon does not hold is still unknown', async () => {
     const h = harness()
     await expect(h.handlers.meshSnapshot({ networkId: 'nope' })).rejects.toBeInstanceOf(
       MeshNetworkNotFoundError,

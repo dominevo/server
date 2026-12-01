@@ -11896,7 +11896,10 @@
       "removeMessage": "Il nodo esce dalla rete. Va associato di nuovo per tornare.",
       "removeNode": "Rimuovi nodo",
       "removeRefused": "La rete ha rifiutato.",
-      "removeTitle": "Rimuovere {{label}}?"
+      "removeTitle": "Rimuovere {{label}}?",
+      "joinAnyRouter": "Qualsiasi router",
+      "joinVia": "Unisci tramite",
+      "joinInstallCode": "Codice di installazione (facoltativo)"
     },
     "angleArc": {
       "from": "Da",

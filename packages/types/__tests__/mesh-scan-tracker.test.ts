@@ -6,6 +6,7 @@ import {
   meshPageActions,
   MeshScanTracker,
 } from '../src/capabilities/mesh-page-actions.js'
+import type { MeshPageJoinRequest } from '../src/capabilities/mesh-page-actions.js'
 import type { MeshRefreshResult } from '../src/capabilities/device-mesh.cap.js'
 
 const COUNTS: MeshRefreshResult = { readNodes: 4, failedNodes: 0, skippedNodes: 1 }
@@ -102,7 +103,8 @@ describe('buildMeshPageHandlers', () => {
     maxJoinDurationS: null,
   }
 
-  function fixture(scan: () => Promise<MeshRefreshResult>) {
+  function fixture(scan: () => Promise<MeshRefreshResult>, supportsJoin = false) {
+    const openJoin = vi.fn(async (_request: MeshPageJoinRequest) => closed)
     const remove = vi.fn(async () => ({ removed: true }))
     const handlers = buildMeshPageHandlers(
       {
@@ -112,20 +114,20 @@ describe('buildMeshPageHandlers', () => {
             ? null
             : {
                 topology: () => topology,
-                features: () => features,
+                features: () => ({ ...features, supportsJoin }),
                 joinState: () => closed,
                 diagnostics: () => {
                   throw new Error('not listed')
                 },
                 scan,
-                openJoin: async () => closed,
+                openJoin,
                 remove,
               },
       },
       new MeshScanTracker(),
       () => 777,
     )
-    return { handlers, remove }
+    return { handlers, remove, openJoin }
   }
 
   it('meshScanStart answers while the scan is pending, and the snapshot polls it to done', async () => {
@@ -160,6 +162,21 @@ describe('buildMeshPageHandlers', () => {
     await expect(handlers.meshOpenJoin({ networkId: 'n1', durationS: 60 })).rejects.toBeInstanceOf(
       MeshJoinUnsupportedError,
     )
+  })
+
+  it('open join hands the router and the credential to the network, and not the network id', async () => {
+    const { handlers, openJoin } = fixture(async () => COUNTS, true)
+    await handlers.meshOpenJoin({
+      networkId: 'n1',
+      durationS: 60,
+      viaDeviceId: 4,
+      credential: { kind: 'install-code', value: 'abc' },
+    })
+    expect(openJoin).toHaveBeenCalledWith({
+      durationS: 60,
+      viaDeviceId: 4,
+      credential: { kind: 'install-code', value: 'abc' },
+    })
   })
 
   it('remove passes force and block as explicit booleans', async () => {

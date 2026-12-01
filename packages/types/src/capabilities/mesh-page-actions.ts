@@ -11,6 +11,7 @@ import type {
 } from './device-mesh.cap.js'
 import {
   MeshFeaturesSchema,
+  MeshJoinCredentialSchema,
   MeshJoinStateSchema,
   MeshNodeDiagnosticsSchema,
   MeshRefreshResultSchema,
@@ -78,7 +79,15 @@ export const MeshPageNodeInputSchema = MeshPageNetworkRefSchema.extend({
 export const MeshPageOpenJoinInputSchema = MeshPageNetworkRefSchema.extend({
   /** Seconds the network accepts new nodes; `0` closes it. */
   durationS: z.number().int().nonnegative(),
+  /** Let the node join through this router (only when the network `supportsRouterJoin`). */
+  viaDeviceId: z.number().int().nonnegative().optional(),
+  /** A secret the joining device is paired with (only a kind the network lists in `credentialKinds`). */
+  credential: MeshJoinCredentialSchema.optional(),
 })
+export type MeshPageOpenJoinInput = z.infer<typeof MeshPageOpenJoinInputSchema>
+
+/** What a network is asked to open: the page input without the network id. */
+export type MeshPageJoinRequest = Omit<MeshPageOpenJoinInput, 'networkId'>
 
 export const MeshPageRemoveNodeInputSchema = MeshPageNodeInputSchema.extend({
   force: z.boolean().optional(),
@@ -210,14 +219,14 @@ export interface MeshPageNetworkSource {
   diagnostics(nodeKey: string): MeshNodeDiagnostics
   /** The scan itself; the page action never awaits it (see {@link MeshScanTracker}). */
   scan(): Promise<MeshRefreshResult>
-  openJoin(durationS: number): Promise<MeshJoinState>
+  openJoin(request: MeshPageJoinRequest): Promise<MeshJoinState>
   remove(nodeKey: string, force: boolean, block: boolean): Promise<MeshRemoveNodeResult>
 }
 
 export interface MeshPageSource {
   networks(): Promise<readonly MeshPageNetwork[]>
   /** `null` = the addon holds no such network. */
-  network(networkId: string): MeshPageNetworkSource | null
+  network(networkId: string): MeshPageNetworkSource | null | Promise<MeshPageNetworkSource | null>
 }
 
 export type MeshPageHandlers = NonNullable<AddonInitResult<MeshPageActions>['actionHandlers']>
@@ -232,15 +241,15 @@ export function buildMeshPageHandlers(
   scans: MeshScanTracker,
   now: () => number = Date.now,
 ): MeshPageHandlers {
-  const need = (networkId: string): MeshPageNetworkSource => {
-    const network = source.network(networkId)
+  const need = async (networkId: string): Promise<MeshPageNetworkSource> => {
+    const network = await source.network(networkId)
     if (network === null) throw new MeshNetworkNotFoundError(networkId)
     return network
   }
   return {
     meshNetworks: async () => ({ networks: [...(await source.networks())] }),
     meshSnapshot: async ({ networkId }) => {
-      const network = need(networkId)
+      const network = await need(networkId)
       return {
         topology: network.topology(),
         features: network.features(),
@@ -250,18 +259,19 @@ export function buildMeshPageHandlers(
       }
     },
     meshScanStart: async ({ networkId }) => {
-      const network = need(networkId)
+      const network = await need(networkId)
       return { scan: scans.start(networkId, () => network.scan()) }
     },
-    meshNodeDiagnostics: async ({ networkId, nodeKey }) => need(networkId).diagnostics(nodeKey),
-    meshOpenJoin: async ({ networkId, durationS }) => {
-      const network = need(networkId)
+    meshNodeDiagnostics: async ({ networkId, nodeKey }) =>
+      (await need(networkId)).diagnostics(nodeKey),
+    meshOpenJoin: async ({ networkId, ...request }) => {
+      const network = await need(networkId)
       if (!network.features().supportsJoin) {
         throw new MeshJoinUnsupportedError('this network has no join window')
       }
-      return network.openJoin(durationS)
+      return network.openJoin(request)
     },
     meshRemoveNode: async ({ networkId, nodeKey, force, block }) =>
-      need(networkId).remove(nodeKey, force === true, block === true),
+      (await need(networkId)).remove(nodeKey, force === true, block === true),
   }
 }

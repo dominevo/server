@@ -202,7 +202,22 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
             name: entry.name,
             connected: this.registry?.get(entry.id)?.status === 'connected',
           })),
-        scans: new MeshScanTracker(),
+        scans: new MeshScanTracker(Date.now, (networkId, scan) => {
+          // A scan nobody polls must not fail silently.
+          if (scan.error === null) {
+            this.ctx.logger.info('Matter: network scan finished', {
+              meta: {
+                networkId,
+                readNodes: scan.result?.readNodes ?? null,
+                failedNodes: scan.result?.failedNodes ?? null,
+              },
+            })
+          } else {
+            this.ctx.logger.warn('Matter: network scan failed', {
+              meta: { networkId, error: scan.error },
+            })
+          }
+        }),
       }),
     }
   }

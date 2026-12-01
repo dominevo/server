@@ -5,7 +5,7 @@
  * Nothing here blocks on a scan: it is started, then the snapshot is polled.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { MeshNode } from '@dominevo/types'
+import type { MeshNode, MeshPageJoinRequest } from '@dominevo/types'
 import { Map as MapIcon, Radar, UserPlus } from 'lucide-react'
 import { useUiText } from '../../contexts/ui-text'
 import { useIsPhone } from '../../hooks/use-is-mobile'
@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../primitives/dialog'
+import { Input } from '../../primitives/input'
 import { Select } from '../../primitives/select'
 import { Skeleton } from '../../primitives/skeleton'
 import { type DataColumn, DataTable, TABLE_SCROLL_MAX_H } from '../data-table'
@@ -29,7 +30,13 @@ import { ErrorBox } from '../error-box'
 import { PageShell } from '../page-shell'
 import { StatCard } from '../stat-card'
 import { StatusBadge } from '../status-badge'
-import { LQI_TONE_TEXT, lqiTone, meshStats, parentRouterOf } from './device-mesh-model'
+import {
+  isRoutingRole,
+  LQI_TONE_TEXT,
+  lqiTone,
+  meshStats,
+  parentRouterOf,
+} from './device-mesh-model'
 import { useMeshNetworkTitle, useMeshRoleLabel, useMeshTransportLabel } from './mesh-labels'
 import { MeshPageNodeDialog } from './MeshPageNodeDialog'
 import {
@@ -259,6 +266,16 @@ function NetworkPanel({ api, networkId, networkName }: NetworkPanelProps): React
           api={api}
           networkId={networkId}
           maxS={features.maxJoinDurationS}
+          routers={
+            features.supportsRouterJoin
+              ? topology.nodes.flatMap((node) =>
+                  node.deviceId !== null && isRoutingRole(node.role)
+                    ? [{ value: String(node.deviceId), label: node.label }]
+                    : [],
+                )
+              : null
+          }
+          takesInstallCode={features.credentialKinds.includes('install-code')}
           open={join.open}
           closesAt={join.closesAt}
           clockOffsetMs={clockOffsetMs}
@@ -422,6 +439,9 @@ interface JoinPanelProps {
   readonly api: MeshPageApi
   readonly networkId: string
   readonly maxS: number | null
+  /** The routers a node may join through; `null` = the network does not offer the choice. */
+  readonly routers: readonly { readonly value: string; readonly label: string }[] | null
+  readonly takesInstallCode: boolean
   readonly open: boolean
   readonly closesAt: number | null
   readonly clockOffsetMs: number
@@ -432,6 +452,8 @@ function JoinPanel({
   api,
   networkId,
   maxS,
+  routers,
+  takesInstallCode,
   open,
   closesAt,
   clockOffsetMs,
@@ -441,6 +463,8 @@ function JoinPanel({
   const [seconds, setSeconds] = useState(
     maxS === null ? DEFAULT_JOIN_S : Math.min(DEFAULT_JOIN_S, maxS),
   )
+  const [via, setVia] = useState('')
+  const [installCode, setInstallCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(() => Date.now())
@@ -455,8 +479,16 @@ function JoinPanel({
   const send = (durationS: number): void => {
     setBusy(true)
     setError(null)
-    api.openJoin(networkId, durationS).then(
+    const request: MeshPageJoinRequest = {
+      durationS,
+      ...(durationS > 0 && routers !== null && via !== '' ? { viaDeviceId: Number(via) } : {}),
+      ...(durationS > 0 && takesInstallCode && installCode.trim() !== ''
+        ? { credential: { kind: 'install-code', value: installCode.trim() } }
+        : {}),
+    }
+    api.openJoin(networkId, request).then(
       () => {
+        setInstallCode('')
         setBusy(false)
         onChanged()
       },
@@ -505,6 +537,33 @@ function JoinPanel({
           </>
         )}
       </div>
+      {!open && (routers !== null || takesInstallCode) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {routers !== null && (
+            <Select
+              value={via}
+              options={[
+                { value: '', label: t('uiLibrary.deviceMesh.joinAnyRouter', 'Any router') },
+                ...routers,
+              ]}
+              onChange={(e) => setVia(e.target.value)}
+              disabled={busy}
+              aria-label={t('uiLibrary.deviceMesh.joinVia', 'Join through')}
+            />
+          )}
+          {takesInstallCode && (
+            <Input
+              type="password"
+              autoComplete="off"
+              value={installCode}
+              onChange={(e) => setInstallCode(e.target.value)}
+              disabled={busy}
+              placeholder={t('uiLibrary.deviceMesh.joinInstallCode', 'Install code (optional)')}
+              aria-label={t('uiLibrary.deviceMesh.joinInstallCode', 'Install code (optional)')}
+            />
+          )}
+        </div>
+      )}
       {error !== null && <ErrorBox message={error} />}
     </div>
   )

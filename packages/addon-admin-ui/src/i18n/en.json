@@ -11874,7 +11874,10 @@
       "removeMessage": "The node leaves the network. It has to be paired again to come back.",
       "removeNode": "Remove node",
       "removeRefused": "The network refused.",
-      "removeTitle": "Remove {{label}}?"
+      "removeTitle": "Remove {{label}}?",
+      "joinAnyRouter": "Any router",
+      "joinVia": "Join through",
+      "joinInstallCode": "Install code (optional)"
     },
     "angleArc": {
       "from": "From",

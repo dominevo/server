@@ -161,4 +161,36 @@ describe('AddonMeshPage', () => {
     expect(await screen.findByText(/Closes in (89|90) s/)).toBeTruthy()
     await act(async () => {})
   })
+
+  it('shows no router or install-code field when the features do not offer them', async () => {
+    const { trpc } = fakeTrpc({ snapshot: () => snapshot() })
+    mount(trpc)
+    await screen.findByText('Permit join')
+    expect(screen.queryByLabelText('Join through')).toBeNull()
+    expect(screen.queryByLabelText('Install code (optional)')).toBeNull()
+  })
+
+  it('sends the install code with the join request when the network takes one', async () => {
+    const base = snapshot()
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () => ({
+        ...base,
+        features: { ...base.features, supportsRouterJoin: true, credentialKinds: ['install-code'] },
+      }),
+      other: () => ({ open: true, closesAt: NOW + 60_000, via: null, supportsRouterJoin: true }),
+    })
+    mount(trpc)
+    await screen.findByLabelText('Join through')
+    fireEvent.change(screen.getByLabelText('Install code (optional)'), {
+      target: { value: ' ABC-123 ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Open network/ }))
+    await waitFor(() => expect(calls.some((c) => c.action === 'meshOpenJoin')).toBe(true))
+    const sent = calls.find((c) => c.action === 'meshOpenJoin')
+    expect(sent?.input).toEqual({
+      networkId: 'z2m-1',
+      durationS: 120,
+      credential: { kind: 'install-code', value: 'ABC-123' },
+    })
+  })
 })

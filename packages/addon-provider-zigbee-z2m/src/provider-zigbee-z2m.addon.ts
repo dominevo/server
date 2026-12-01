@@ -198,7 +198,26 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           hub: z2mHub,
           integrations: async () =>
             (await instances.listResolved()).map((read) => ({ id: read.id, name: read.body.name })),
-          scans: new MeshScanTracker(),
+          scans: new MeshScanTracker(Date.now, (integrationId, scan) => {
+            // A scan nobody polls must not fail silently.
+            const tags = z2mHub.tagsFor(integrationId, null)
+            const meta = { integrationId, error: scan.error }
+            if (scan.error === null) {
+              this.ctx.logger.info('zigbee2mqtt: network scan finished', {
+                tags: tags ?? undefined,
+                meta: {
+                  ...meta,
+                  readNodes: scan.result?.readNodes ?? null,
+                  failedNodes: scan.result?.failedNodes ?? null,
+                },
+              })
+            } else {
+              this.ctx.logger.warn('zigbee2mqtt: network scan failed', {
+                tags: tags ?? undefined,
+                meta,
+              })
+            }
+          }),
         }),
         permitJoin: async (input) => management.permitJoin(input),
         renameDevice: async (input) => management.renameDevice(input),

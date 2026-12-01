@@ -36,9 +36,11 @@ export function buildZ2mMeshPageHandlers(deps: Z2mMeshPageDeps): MeshPageHandler
       name: integration.name,
       connected: deps.hub.session(integration.id)?.connection === 'online',
     }))
-  const networkOf = (networkId: string): MeshPageNetworkSource | null => {
-    // A network with no open session (disabled, or no host) is not one this addon can read.
-    if (deps.hub.session(networkId) === null) return null
+  const networkOf = async (networkId: string): Promise<MeshPageNetworkSource | null> => {
+    // An integration with no open session (disabled, no host, not connected yet) is still a
+    // network of this addon: it reads as offline and empty, never as unknown.
+    if (!(await deps.integrations()).some((integration) => integration.id === networkId))
+      return null
     const source = meshSourceFor(deps.hub, networkId, now)
     return {
       topology: () => buildTopology(source.inputs()),
@@ -49,10 +51,19 @@ export function buildZ2mMeshPageHandlers(deps: Z2mMeshPageDeps): MeshPageHandler
         return buildDiagnostics(nodeKey, inputs.deviceIdOf(nodeKey), inputs)
       },
       scan: async () => scanCounts((await source.scan()).map),
-      openJoin: async (durationS) => {
+      openJoin: async (request) => {
         const session = deps.hub.session(networkId)
         if (session === null) throw new Error('the Zigbee2MQTT session is not open')
-        return requestPermitJoin(deps.hub, session, { seconds: durationS }, now)
+        return requestPermitJoin(
+          deps.hub,
+          session,
+          {
+            seconds: request.durationS,
+            ...(request.viaDeviceId === undefined ? {} : { viaDeviceId: request.viaDeviceId }),
+            ...(request.credential === undefined ? {} : { credential: request.credential }),
+          },
+          now,
+        )
       },
       remove: async (nodeKey, force, block) =>
         (await source.remove(nodeKey, force, block)) ?? {

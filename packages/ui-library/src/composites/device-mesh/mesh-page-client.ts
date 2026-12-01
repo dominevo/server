@@ -14,6 +14,7 @@ import {
   MeshScanStateSchema,
   type MeshJoinState,
   type MeshNodeDiagnostics,
+  type MeshPageJoinRequest,
   type MeshPageNetwork,
   type MeshPageSnapshot,
   type MeshRemoveNodeResult,
@@ -51,7 +52,7 @@ export interface MeshPageApi {
   /** Starts a scan and returns at once; the snapshot says when it is done. */
   readonly scanStart: (networkId: string) => Promise<MeshScanState>
   readonly diagnostics: (networkId: string, nodeKey: string) => Promise<MeshNodeDiagnostics>
-  readonly openJoin: (networkId: string, durationS: number) => Promise<MeshJoinState>
+  readonly openJoin: (networkId: string, request: MeshPageJoinRequest) => Promise<MeshJoinState>
   readonly removeNode: (
     networkId: string,
     nodeKey: string,
@@ -69,8 +70,8 @@ export function meshPageApi(trpc: MeshPageTrpc, addonId: string): MeshPageApi {
       (await call('meshScanStart', { networkId }, ScanStartAnswerSchema)).scan,
     diagnostics: (networkId, nodeKey) =>
       call('meshNodeDiagnostics', { networkId, nodeKey }, MeshNodeDiagnosticsSchema),
-    openJoin: (networkId, durationS) =>
-      call('meshOpenJoin', { networkId, durationS }, MeshJoinStateSchema),
+    openJoin: (networkId, request) =>
+      call('meshOpenJoin', { networkId, ...request }, MeshJoinStateSchema),
     removeNode: (networkId, nodeKey, options) =>
       call('meshRemoveNode', { networkId, nodeKey, ...options }, MeshPageRemoveNodeResultSchema),
   }
