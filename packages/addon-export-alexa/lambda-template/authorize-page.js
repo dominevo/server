@@ -43,10 +43,58 @@ const REASONS = [
   'hub_starting',
 ]
 
-/** The page texts, one JSON file per language beside this file (they travel in the bundle). */
-const en = require('./authorize-page.en.json')
-const it = require('./authorize-page.it.json')
-const STRINGS = { en, it }
+/** What was refused while loading the texts; reported once, by the first request. */
+const TEXT_LOAD_FAILURES = []
+
+/**
+ * One language's texts, from the JSON file beside this file (it travels in the
+ * bundle). A bundle built without it must not take the skill and broker routes
+ * down at cold start: the page degrades, the rest of the Lambda keeps serving.
+ */
+function loadTexts(file, load) {
+  try {
+    return load()
+  } catch (err) {
+    TEXT_LOAD_FAILURES.push({
+      file,
+      cause: err && err.message ? err.message : String(err),
+    })
+    return undefined
+  }
+}
+
+const STRINGS = {}
+const EN_TEXTS = loadTexts('./authorize-page.en.json', () => require('./authorize-page.en.json'))
+const IT_TEXTS = loadTexts('./authorize-page.it.json', () => require('./authorize-page.it.json'))
+if (EN_TEXTS !== undefined) STRINGS.en = EN_TEXTS
+if (IT_TEXTS !== undefined) STRINGS.it = IT_TEXTS
+
+let textFailuresReported = false
+
+/** Logs the load failures with the request's logger, the first time only. */
+function reportTextFailures(log) {
+  if (textFailuresReported || TEXT_LOAD_FAILURES.length === 0) return
+  textFailuresReported = true
+  log.error(
+    'authorize page texts missing from the bundle: rebuild it with `npm run build:lambda`',
+    {
+      failures: TEXT_LOAD_FAILURES,
+    },
+  )
+}
+
+/** The page when not even the English texts are there. */
+function renderTextsMissing() {
+  return {
+    statusCode: 503,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+    body: 'The Dominevo link page is temporarily unavailable: this Lambda bundle is incomplete. Ask the operator to rebuild and upload it.',
+  }
+}
 
 function pickLang(params, headers) {
   const asked = (params.get('lang') || '').slice(0, 2).toLowerCase()
@@ -161,11 +209,15 @@ async function probeHub(base, deps) {
   if (!body || !Array.isArray(body.integrations)) return { ok: false, reason: 'not_dominevo' }
   const serves = body.integrations.some((i) => i && i.integrationId === INTEGRATION_ID)
   if (serves) return { ok: true }
-  return { ok: false, reason: body.complete === false ? 'hub_starting' : 'integration_missing' }
+  return {
+    ok: false,
+    reason: body.complete === false ? 'hub_starting' : 'integration_missing',
+  }
 }
 
 function renderForm(lang, forwarded, hubUrl, reason) {
-  const t = STRINGS[lang]
+  const shown = STRINGS[lang] ? lang : 'en'
+  const t = STRINGS[shown]
   const hidden = forwarded
     .map(([k, v]) => `<input type="hidden" name="${escapeHtml(k)}" value="${escapeHtml(v)}">`)
     .join('')
@@ -179,7 +231,7 @@ function renderForm(lang, forwarded, hubUrl, reason) {
     `<input id="hubUrl" name="hubUrl" type="url" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" required placeholder="${escapeHtml(t.placeholder)}" value="${escapeHtml(hubUrl)}"></div>` +
     `<p class="hint">${escapeHtml(t.hint)}</p>${error}` +
     `<button class="btn" type="submit">${escapeHtml(t.submit)}</button></form>`
-  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer"><title>${escapeHtml(t.title)}</title><style>${STYLE}</style></head><body><main><div class="brand">${LOGO_DARK}${LOGO_LIGHT}</div><div class="card"><h1>${escapeHtml(t.heading)}</h1>${body}</div></main></body></html>`
+  const html = `<!doctype html><html lang="${shown}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer"><title>${escapeHtml(t.title)}</title><style>${STYLE}</style></head><body><main><div class="brand">${LOGO_DARK}${LOGO_LIGHT}</div><div class="card"><h1>${escapeHtml(t.heading)}</h1>${body}</div></main></body></html>`
   return {
     statusCode: 200,
     headers: {
@@ -194,6 +246,8 @@ function renderForm(lang, forwarded, hubUrl, reason) {
 }
 
 async function handleAuthorizePage(event, deps) {
+  reportTextFailures(deps.log)
+  if (STRINGS.en === undefined) return renderTextsMissing()
   const params = new URLSearchParams(event.rawQueryString || '')
   const lang = pickLang(params, event.headers)
   const hubUrl = params.get('hubUrl') || ''

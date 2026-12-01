@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Alexa skill Lambda's account-link page now reads its en/it texts from two JSON files in lambda-template; zip them with the code (*.js *.json), page output is unchanged.
+- The Alexa Lambda bundle is now built with npm run build:lambda (it must carry the new page-text JSON files); rebuild the zip before the next upload. A bundle missing the texts now degrades only the link page.
 
 ## [0.1.6] - 2026-11-30
 

@@ -89,8 +89,10 @@ re-link, and lapses after 180 days without a refresh (DynamoDB TTL).
 runtime. Build:
 
 ```bash
-cd lambda-template && rm -f ../dominevo-alexa-lambda.zip && zip -j ../dominevo-alexa-lambda.zip *.js *.json   # includes authorize-page.js, its two .json text files and the generated page-style.js
+npm run build:lambda -w packages/addon-export-alexa   # writes packages/addon-export-alexa/dominevo-alexa-lambda.zip
 ```
+
+The bundle now contains JSON files: a zip made of `*.js` alone leaves the authorize page without its texts (it answers a plain error page).
 
 ## Deployment
 

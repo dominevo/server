@@ -73,6 +73,7 @@
   "scripts": {
     "build": "vite build",
     "build:lib": "vite build",
+    "build:lambda": "node scripts/build-lambda-zip.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
     "test:watch": "vitest"
