@@ -33,6 +33,23 @@ describe('CatalogRegistry', () => {
     expect(reg.t('it', 'nope', 'a.label', undefined, 'Hello')).toBe('Hello')
   })
 
+  it('textOrEnglish: the translation, else the catalog English, else undefined, each miss warned once', () => {
+    const warnings: string[] = []
+    const reg = new CatalogRegistry((m) => warnings.push(m))
+    reg.set('demo', 'en', { a: 'Hello', b: 'Only English' }, 'test')
+    reg.set('demo', 'it', { a: 'Ciao' }, 'test')
+    expect(reg.textOrEnglish('it', 'demo', 'a')).toBe('Ciao')
+    expect(reg.textOrEnglish('en', 'demo', 'a')).toBe('Hello')
+    expect(warnings).toEqual([])
+    expect(reg.textOrEnglish('it', 'demo', 'b')).toBe('Only English')
+    expect(reg.textOrEnglish('it', 'demo', 'b')).toBe('Only English')
+    expect(warnings).toHaveLength(1)
+    expect(reg.textOrEnglish('it', 'demo', 'nope')).toBeUndefined()
+    expect(reg.textOrEnglish('it', 'demo', 'nope')).toBeUndefined()
+    expect(warnings).toHaveLength(2)
+    expect(new CatalogRegistry().textOrEnglish('en', 'demo', 'a')).toBeUndefined()
+  })
+
   it('loads an addon directory and ignores a broken file with a warning', () => {
     const warnings: string[] = []
     const reg = new CatalogRegistry((m) => warnings.push(m))

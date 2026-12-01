@@ -1,23 +1,23 @@
 /**
- * Every word the hub's app landing pages show (D858), in both languages, and
- * the one rule that picks the language.
+ * Every word the hub's app landing pages show (D858) and the one rule that
+ * picks the language.
  *
- * The pages (`app-confirm-page.ts`, `app-passkey-page.ts`, `app-refused-route.ts`,
- * the OAuth2 consent page) hold NO prose of their own: they ask {@link appStrings}.
- * A key present in one locale and not the other is a compile error AND a spec
- * failure; a page that renders an English literal is a spec failure
- * (`app-page-strings.spec.ts`).
+ * The words are catalog data: the `app.*` keys of the core `server` catalog
+ * (`packages/system/src/i18n/<lang>.json`, D1111). That catalog is bundled into
+ * the system package, so the pages, served before anyone is signed in, never
+ * wait on a disk read. The pages (`app-confirm-page.ts`, `app-passkey-page.ts`,
+ * `app-refused-route.ts`, the OAuth2 consent page) hold NO prose of their own:
+ * they ask {@link appStrings}. A translation a catalog lacks shows the English;
+ * a key neither has shows the key, and both are warned once. A page that
+ * renders an English literal is a spec failure (`app-page-strings.spec.ts`),
+ * and the pages are pinned byte for byte by `app-pages-golden.spec.ts`.
  *
  * Language choice ({@link resolveAppPageLang}): the `lang` the app sent
  * (allow-listed) wins; else the first supported tag of `Accept-Language`
  * (`it*` -> `it`); else English. Neither input is ever reflected into a page.
  */
-import {
-  APP_START_REFUSAL_MESSAGES,
-  type AppPageLang,
-  type AppStartRefusal,
-  parseAppPageLang,
-} from '@dominevo/types'
+import { getCatalogRegistry, SERVER_NAMESPACE } from '@dominevo/server/system'
+import { type AppPageLang, type AppStartRefusal, parseAppPageLang } from '@dominevo/types'
 
 export type { AppPageLang }
 
@@ -95,155 +95,88 @@ export interface AppPageStrings {
   readonly script: AppPageScriptStrings
 }
 
-const EN: AppPageStrings = {
-  confirm: {
-    title: 'Sign in the Dominevo app',
-    heading: 'Sign in the Dominevo app?',
-    signedInAsBefore: 'The Dominevo app on this device will be signed in as ',
-    signedInAsAfter: '.',
-    hint: 'Continue only if you just started this from the Dominevo app.',
-    continueLabel: 'Continue',
-    cancel: 'Cancel',
-    noscript: 'JavaScript is required to continue.',
-  },
-  confirmExpired: {
-    title: 'Confirmation expired',
-    body: 'This sign-in confirmation is no longer valid.',
-    hint: 'Close this window and start the sign-in again from the app.',
-  },
-  passkey: {
-    title: 'Sign in with a passkey',
-    heading: 'Sign in to Dominevo',
-    body: 'Use a passkey saved on this device to sign in to the Dominevo app.',
-    button: 'Sign in with a passkey',
-    cancel: 'Cancel',
-    noscript: 'JavaScript is required to use a passkey.',
-  },
-  signin: {
-    title: 'Sign in to Dominevo',
-    heading: 'Sign in to Dominevo',
-    body: 'Sign in here to continue in the viewer you came from.',
-    usernameLabel: 'Username',
-    passwordLabel: 'Password',
-    submit: 'Sign in',
-    passkeyButton: 'Sign in with a passkey',
-    ssoPrefix: 'Continue with ',
-    factorHeading: 'Second step',
-    codeLabel: 'Authentication code',
-    codeSubmit: 'Verify',
-    factorPasskeyButton: 'Use a passkey',
-    cancel: 'Cancel',
-    noscript: 'JavaScript is required to sign in.',
-  },
-  refused: {
-    title: 'Sign-in request refused',
-    hint: 'Close this window and try again from the app.',
-    generic: 'The sign-in request was refused.',
-    reasons: APP_START_REFUSAL_MESSAGES,
-  },
-  consent: {
-    titlePrefix: 'Dominevo · Authorize ',
-    headingPrefix: 'Authorize ',
-    signedInAs: 'Signed in as ',
-    grantPrefix: 'This will grant: ',
-    sendingTo: 'Sending the authorization to ',
-    allow: 'Allow',
-    deny: 'Deny',
-  },
-  script: {
-    confirmExpired: 'This confirmation expired. Start the sign-in again from the app.',
-    passkeyUnsupported: 'This browser cannot use passkeys.',
-    passkeyUnavailable: 'Passkeys are not available.',
-    passkeyCancelled: 'The passkey request was cancelled.',
-    signInFailed: 'Sign-in failed. Try again.',
-    invalidCredentials: 'Wrong username or password.',
-    invalidCode: 'That code is not valid.',
-    tooManyAttempts: 'Too many attempts. Wait a moment and try again.',
-    passkeyFailed: 'The passkey was not accepted.',
-  },
+/** The text of `key` in the `server` catalog; a key no catalog has shows as itself and is warned once (never a blank page). */
+function textOf(lang: AppPageLang, key: string): string {
+  return getCatalogRegistry().textOrEnglish(lang, SERVER_NAMESPACE, key) ?? key
 }
 
-const IT: AppPageStrings = {
-  confirm: {
-    title: "Accedi all'app Dominevo",
-    heading: "Accedere all'app Dominevo?",
-    signedInAsBefore: "L'app Dominevo su questo dispositivo accederà come ",
-    signedInAsAfter: '.',
-    hint: "Continua solo se hai appena avviato l'operazione dall'app Dominevo.",
-    continueLabel: 'Continua',
-    cancel: 'Annulla',
-    noscript: 'Per continuare serve JavaScript.',
-  },
-  confirmExpired: {
-    title: 'Conferma scaduta',
-    body: 'Questa conferma di accesso non è più valida.',
-    hint: "Chiudi questa finestra e riavvia l'accesso dall'app.",
-  },
-  passkey: {
-    title: 'Accedi con una passkey',
-    heading: 'Accedi a Dominevo',
-    body: "Usa una passkey salvata su questo dispositivo per accedere all'app Dominevo.",
-    button: 'Accedi con una passkey',
-    cancel: 'Annulla',
-    noscript: 'Per usare una passkey serve JavaScript.',
-  },
-  signin: {
-    title: 'Accedi a Dominevo',
-    heading: 'Accedi a Dominevo',
-    body: 'Accedi qui per continuare nel viewer da cui arrivi.',
-    usernameLabel: 'Nome utente',
-    passwordLabel: 'Parola d’accesso',
-    submit: 'Accedi',
-    passkeyButton: 'Accedi con una passkey',
-    ssoPrefix: 'Continua con ',
-    factorHeading: 'Secondo passaggio',
-    codeLabel: 'Codice di autenticazione',
-    codeSubmit: 'Verifica',
-    factorPasskeyButton: 'Usa una passkey',
-    cancel: 'Annulla',
-    noscript: 'Per accedere serve JavaScript.',
-  },
-  refused: {
-    title: 'Richiesta di accesso rifiutata',
-    hint: "Chiudi questa finestra e riprova dall'app.",
-    generic: 'La richiesta di accesso è stata rifiutata.',
-    reasons: {
-      'bad-challenge': 'La richiesta di accesso non ha una sfida PKCE valida (S256).',
-      'bad-challenge-method': 'È supportato solo il metodo PKCE S256.',
-      'bad-state': 'La richiesta di accesso non ha uno state valido.',
-      'bad-purpose': 'La richiesta di accesso indica uno scopo sconosciuto.',
-      'bad-redirect':
-        'La richiesta di accesso indica un indirizzo di ritorno che questo hub non accetta.',
-      'combined-flow':
-        "L'accesso dell'app non può essere combinato con il collegamento o con un popup.",
-    },
-  },
-  consent: {
-    titlePrefix: 'Dominevo · Autorizza ',
-    headingPrefix: 'Autorizza ',
-    signedInAs: 'Accesso eseguito come ',
-    grantPrefix: 'Concederà: ',
-    sendingTo: "Invio dell'autorizzazione a ",
-    allow: 'Consenti',
-    deny: 'Nega',
-  },
-  script: {
-    confirmExpired: "Questa conferma è scaduta. Riavvia l'accesso dall'app.",
-    passkeyUnsupported: 'Questo browser non supporta le passkey.',
-    passkeyUnavailable: 'Le passkey non sono disponibili.',
-    passkeyCancelled: 'La richiesta della passkey è stata annullata.',
-    signInFailed: 'Accesso non riuscito. Riprova.',
-    invalidCredentials: 'Nome utente o password errati.',
-    invalidCode: 'Il codice non è valido.',
-    tooManyAttempts: 'Troppi tentativi. Attendi un momento e riprova.',
-    passkeyFailed: 'La passkey non è stata accettata.',
-  },
-}
-
-export const APP_PAGE_STRINGS: Readonly<Record<AppPageLang, AppPageStrings>> = { en: EN, it: IT }
-
+/** Every word of the app landing pages, read from the `server` catalog (`app.*`) in `lang`, else English. */
 export function appStrings(lang: AppPageLang): AppPageStrings {
-  return APP_PAGE_STRINGS[lang]
+  const t = (key: string): string => textOf(lang, key)
+  return {
+    confirm: {
+      title: t('app.confirm.title'),
+      heading: t('app.confirm.heading'),
+      signedInAsBefore: t('app.confirm.signedInAsBefore'),
+      signedInAsAfter: t('app.confirm.signedInAsAfter'),
+      hint: t('app.confirm.hint'),
+      continueLabel: t('app.confirm.continueLabel'),
+      cancel: t('app.confirm.cancel'),
+      noscript: t('app.confirm.noscript'),
+    },
+    confirmExpired: {
+      title: t('app.confirmExpired.title'),
+      body: t('app.confirmExpired.body'),
+      hint: t('app.confirmExpired.hint'),
+    },
+    passkey: {
+      title: t('app.passkey.title'),
+      heading: t('app.passkey.heading'),
+      body: t('app.passkey.body'),
+      button: t('app.passkey.button'),
+      cancel: t('app.passkey.cancel'),
+      noscript: t('app.passkey.noscript'),
+    },
+    signin: {
+      title: t('app.signin.title'),
+      heading: t('app.signin.heading'),
+      body: t('app.signin.body'),
+      usernameLabel: t('app.signin.usernameLabel'),
+      passwordLabel: t('app.signin.passwordLabel'),
+      submit: t('app.signin.submit'),
+      passkeyButton: t('app.signin.passkeyButton'),
+      ssoPrefix: t('app.signin.ssoPrefix'),
+      factorHeading: t('app.signin.factorHeading'),
+      codeLabel: t('app.signin.codeLabel'),
+      codeSubmit: t('app.signin.codeSubmit'),
+      factorPasskeyButton: t('app.signin.factorPasskeyButton'),
+      cancel: t('app.signin.cancel'),
+      noscript: t('app.signin.noscript'),
+    },
+    refused: {
+      title: t('app.refused.title'),
+      hint: t('app.refused.hint'),
+      generic: t('app.refused.generic'),
+      reasons: {
+        'bad-challenge': t('app.refused.reason.bad-challenge'),
+        'bad-challenge-method': t('app.refused.reason.bad-challenge-method'),
+        'bad-state': t('app.refused.reason.bad-state'),
+        'bad-purpose': t('app.refused.reason.bad-purpose'),
+        'bad-redirect': t('app.refused.reason.bad-redirect'),
+        'combined-flow': t('app.refused.reason.combined-flow'),
+      },
+    },
+    consent: {
+      titlePrefix: t('app.consent.titlePrefix'),
+      headingPrefix: t('app.consent.headingPrefix'),
+      signedInAs: t('app.consent.signedInAs'),
+      grantPrefix: t('app.consent.grantPrefix'),
+      sendingTo: t('app.consent.sendingTo'),
+      allow: t('app.consent.allow'),
+      deny: t('app.consent.deny'),
+    },
+    script: {
+      confirmExpired: t('app.script.confirmExpired'),
+      passkeyUnsupported: t('app.script.passkeyUnsupported'),
+      passkeyUnavailable: t('app.script.passkeyUnavailable'),
+      passkeyCancelled: t('app.script.passkeyCancelled'),
+      signInFailed: t('app.script.signInFailed'),
+      invalidCredentials: t('app.script.invalidCredentials'),
+      invalidCode: t('app.script.invalidCode'),
+      tooManyAttempts: t('app.script.tooManyAttempts'),
+      passkeyFailed: t('app.script.passkeyFailed'),
+    },
+  }
 }
 
 /** The first supported language of an `Accept-Language` value (by q, then order), or `undefined`. */

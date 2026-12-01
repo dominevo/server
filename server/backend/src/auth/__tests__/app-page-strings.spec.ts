@@ -9,18 +9,15 @@ import { appConfirmPage, appConfirmRefusalPage } from '../app-confirm-page.js'
 import { registerAppConfirmRoutes } from '../app-confirm-routes.js'
 import { AppConfirmations } from '../app-confirmations.js'
 import { APP_PAGE_STYLE } from '../app-page-shell.js'
-import {
-  APP_PAGE_STRINGS,
-  langFromAcceptLanguage,
-  resolveAppPageLang,
-} from '../app-page-strings.js'
+import { appStrings, langFromAcceptLanguage, resolveAppPageLang } from '../app-page-strings.js'
 import { appPasskeyPage } from '../app-passkey-page.js'
 import { registerAppPasskeyRoutes } from '../app-passkey-routes.js'
 import { registerAppRefusedRoute } from '../app-refused-route.js'
 import { DEFAULT_AUTH_NETWORK_POLICY } from '../auth-network-policy.js'
 import { createRateLimiter } from '../auth-rate-limit.js'
 
-/** The app landing pages speak English and Italian (D858). */
+/** The app landing pages speak English and Italian (D858); their words are the `server` catalog's `app.*` keys. */
+const APP_PAGE_STRINGS = { en: appStrings('en'), it: appStrings('it') }
 
 const hash = (text: string): string =>
   `'sha256-${createHash('sha256').update(text).digest('base64')}'`

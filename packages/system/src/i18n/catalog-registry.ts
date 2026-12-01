@@ -41,6 +41,7 @@ export type CatalogWarn = (message: string) => void
 
 export class CatalogRegistry {
   private readonly namespaces = new Map<string, Map<CatalogLang, CatalogFile>>()
+  private readonly warnedMissing = new Set<string>()
 
   constructor(private readonly warn: CatalogWarn = () => undefined) {}
 
@@ -85,6 +86,30 @@ export class CatalogRegistry {
   /** The text for `ns:key` in `lang`, or `undefined`. Never falls back across languages. */
   lookup(lang: CatalogLang, ns: string, key: string): string | undefined {
     return this.namespaces.get(ns)?.get(lang)?.[key]
+  }
+
+  /**
+   * The text of a page the hub renders before anyone is signed in: `lang`'s
+   * translation, else the catalog's English, else `undefined`. There is no
+   * English literal beside the key to fall back on, so a key neither language
+   * has is warned ONCE (a missing translation is warned once too) and the
+   * caller decides what to show; a page is never blank for it.
+   */
+  textOrEnglish(lang: CatalogLang, ns: string, key: string): string | undefined {
+    const text = this.lookup(lang, ns, key)
+    if (text !== undefined) return text
+    const english =
+      lang === DEFAULT_CATALOG_LANG ? undefined : this.lookup(DEFAULT_CATALOG_LANG, ns, key)
+    const id = `${lang}:${ns}:${key}`
+    if (!this.warnedMissing.has(id)) {
+      this.warnedMissing.add(id)
+      this.warn(
+        english === undefined
+          ? `i18n ${ns}:${key} has no text in ${lang} or English`
+          : `i18n ${ns}:${key} has no ${lang} text, English is shown`,
+      )
+    }
+    return english
   }
 
   /**

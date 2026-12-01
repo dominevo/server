@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security: the hub now refuses an addon data-plane path with a dot-segment, an encoded slash or backslash, or a NUL (400), so a public prefix can no longer be used to reach a non-public path of the same addon
 - Addons gain ctx.dataPlane.proxy: a streaming proxy to a user-configured backend that resolves and judges the target address (loopback only on opt-in; link-local, metadata, multicast never) and strips hub credentials
 - ctx.dataPlane.proxy ends the client response when the upstream drops mid-stream, drops upstream Set-Cookie and Clear-Site-Data, and judges NAT64 and v4-compatible addresses by their embedded IPv4
+- The sign-in and consent pages take their texts from the translation catalog; nothing changes on screen.
 
 ## [0.1.26] - 2026-11-30
 

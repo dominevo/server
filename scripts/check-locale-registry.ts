@@ -95,14 +95,11 @@ const PATTERNS: readonly LocalePattern[] = [
  * KNOWN DEBT, not a design: per-language bundles that predate the catalogs and
  * were invisible to the old guard because their values are identifiers.
  *  - the notification centre's `NC_TEXT_BUNDLES` (static imports of its shipped files);
- *  - the hub's app landing pages (`app-page-strings.ts`, D858): an English and an
- *    Italian dictionary of the page words, to move to a catalog of its own.
  */
 const WIRE_SHAPE_FILES: ReadonlySet<string> = new Set([
   'packages/types/src/remote/remote-builtin-components.ts',
   'scripts/i18n/catalog.ts',
   'packages/addon-post-analysis/src/notification-center/text-catalog.ts',
-  'server/backend/src/auth/app-page-strings.ts',
 ])
 
 function isOutOfScope(rel: string): boolean {
