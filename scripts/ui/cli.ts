@@ -245,9 +245,22 @@ function check(catalogue: UiCatalogue, rawArgs: readonly string[]): void {
   if (rootFlag.root !== undefined) {
     for (const t of targets) {
       if (!fs.existsSync(path.resolve(base, t)))
-        out(`ui:check — dropped ${t}: not found under ${base}`)
+        out(
+          /\s/.test(t)
+            ? `ui:check — dropped ${t}: not found, and the argument contains spaces (unsplit list?)`
+            : `ui:check — dropped ${t}: not found under ${base}`,
+        )
     }
-    for (const f of candidates.filter((c) => !files.includes(c))) {
+    // A directory is expanded silently: only a file the operator NAMED is explained when dropped.
+    const named = new Set(
+      targets
+        .filter(
+          (t) =>
+            fs.existsSync(path.resolve(base, t)) && fs.statSync(path.resolve(base, t)).isFile(),
+        )
+        .map((t) => path.relative(base, path.resolve(base, t)).split(path.sep).join('/')),
+    )
+    for (const f of candidates.filter((c) => !files.includes(c) && named.has(c))) {
       out(
         `ui:check — dropped ${f}: not a checked UI file (only src/**/*.tsx|ts|css under the root)`,
       )

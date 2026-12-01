@@ -72,6 +72,18 @@ describe('ui:check --root', () => {
     expect(r.text).toContain('dropped scripts/tool.tsx')
   })
 
+  it('a directory expands silently; a named file and an unsplit list are explained', () => {
+    const root = externalRoot()
+    write(path.join(root, 'src/a.spec.ts'), 'export {}\n')
+    write(path.join(root, 'src/notes.md'), 'x\n')
+    const dir = uiCheck(['src', '--root', root])
+    expect(dir.text).not.toContain('dropped')
+    const named = uiCheck(['scripts/tool.tsx', '--root', root])
+    expect(named.text).toContain('dropped scripts/tool.tsx')
+    const list = uiCheck(['src/Page.tsx src/b.tsx', '--root', root])
+    expect(list.text).toContain('contains spaces')
+  })
+
   it('falls back to the workspace catalogue with a printed note', () => {
     const root = externalRoot()
     fs.rmSync(path.join(root, 'node_modules'), { recursive: true })
