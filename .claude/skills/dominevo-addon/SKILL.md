@@ -35,3 +35,7 @@ crashes:    <per node: boot check N/N, docker logs clean, perNode caps>
 proved:     <the call / log line / behaviour observed on the node>
 docs:       dominevo-docs gate — <files | none needed: reason>
 ```
+
+## Repo notes — language
+
+Addon text is English in code and in the manifest (`name`, `description`) and translated through the addon's catalogs (`i18n/<lang>.json`, manifest keys `manifest.<id>.name`); the framework dictionaries (state words, device nouns, event kinds, remote palette) live in the `vocab` catalog of `@dominevo/types`. Never write a bilingual pair (`t(en, it)`, `{ en, it }`, an `(en, it)` signature): `check-no-inline-l10n` and `check-locale-registry` refuse it with an empty baseline. Add the key with `npm run i18n:set -- <key> "<en>" "<it>"`, then `npx tsx scripts/check-catalogs.ts`.

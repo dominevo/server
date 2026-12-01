@@ -58,15 +58,21 @@ holds.
   The Italian was moved by a tool, never retyped, and it was proven before the
   tool was removed: 1277 leaves and 986 distinct Italian texts before and after,
   no key, English or Italian text changed, and the rendered text identical in
-  1956 resolver combinations. The dictionaries that still hold `t(en, it)` or an
-  `{ en; it }` shape stay pinned in `scripts/i18n/baselines/`.
+  1956 resolver combinations. The other bilingual dictionaries (state words,
+  device nouns, event kinds, the remote palette, the hero texts) moved the same
+  way, and both bilingual-pair baselines are empty.
 
 ## Enforcement
 
-Key and source-hash parity for the `caps` and `vocab` namespaces is enforced by
-`check-catalogs` (strict for Italian). `scripts/check-cap-vocabulary.ts` checks
-the map as D1050 describes, except that a text is judged by its catalog key and
-its English: Italian completeness is the parity guard's. A new
-`t(en, it)` call or `{ en, it }` literal outside the files allowed to hold them is
-refused by `check-no-inline-l10n`, whose pin (168 after the caps migration)
-holds the dictionaries that remain until they move.
+`scripts/check-catalogs.ts` holds `caps` and `vocab` (owner `packages/types`) at
+key, placeholder and source-hash parity, strict for Italian: a missing, stale or
+orphan translation is refused. The registry also drops a stale entry at load.
+`scripts/check-no-inline-l10n.ts` and `scripts/check-locale-registry.ts` run with
+empty baselines, so a `t(en, it)` or `heroText(en, it)` call, an `{ en, it }`
+literal or an `(en, it)` signature anywhere in product source is refused. The
+locale-registry guard also refuses a value table `{ en: …, it: … }`, whatever its
+values are; the only files allowed to spell one are listed, with their reason, in
+`WIRE_SHAPE_FILES` (the `nameI18n` wire and the tools that read the English and
+Italian catalog files), plus two bundles recorded there as known debt.
+`scripts/check-cap-vocabulary.ts` checks that every phrase has a key and English
+text, and the placeholders against the English.

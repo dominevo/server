@@ -80,3 +80,6 @@ generated file, and a `vocabulary.ts` that does not read the generated map.
 `generated-vocabulary.spec.ts` proves the generated map is the last
 hand-written one, cap by cap and in picker order, apart from an explicit list
 of actions added on purpose. Codegen drift is caught by `codegen:check`.
+A text is no longer required to carry both languages in source: since
+[D1112](adr-1112-a-caps-vocabulary-keeps-english-on-the-cap-other-languages-are-catalog-data-under-generated-keys.md)
+the English is on the cap and the other languages are catalog data.
