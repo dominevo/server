@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The admin favicon and installed-app icons no longer show a background.
+
 ## [0.1.30] - 2026-12-01
 
 ### Changed

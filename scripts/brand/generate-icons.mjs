@@ -8,7 +8,10 @@
  * has a dark variant (Home Assistant dark_icon, the favicon media query).
  *
  * The admin app is the same mark plus a gear badge (adminSvg); `--admin-only`
- * rewrites just its files.
+ * rewrites just its files, `--web-only` the viewer and admin files.
+ *
+ * Favicons and PWA `purpose: any` icons are transparent (kind 'bare'); the
+ * maskable, apple-touch and native icons keep the tile background.
  *
  * Run: node scripts/brand/generate-icons.mjs   (writes into this repo, the
  * viewer submodule and the sibling docs / homeassistant-component /
@@ -26,6 +29,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 // without the submodule points BRAND_VIEWER_DIR at a checkout that has it.
 const VIEWER_DIR = process.env.BRAND_VIEWER_DIR ?? path.join(ROOT, 'viewer');
 const ADMIN_ONLY = process.argv.includes('--admin-only');
+// Viewer + admin only: leaves the desktop, Alexa and sibling-repo outputs alone.
+const WEB_ONLY = process.argv.includes('--web-only');
 const require = createRequire(path.join(VIEWER_DIR, 'package.json'));
 const sharp = require('sharp');
 
@@ -52,10 +57,10 @@ function svgOf(variant, scale, kind) {
 function adaptiveSvg(scale, kind) {
   const light = svgOf('light', scale, kind).replace(/stroke="#57534e"/g, 'class="o" stroke="#57534e"');
   const rx = kind === 'rounded' ? ' rx="14.5"' : '';
-  return light.replace(
-    RECT,
-    `<style>.b{fill:#e7e5e4}.o{stroke:#57534e}@media (prefers-color-scheme:dark){.b{fill:#292524}.o{stroke:#a8a29e}}</style><rect class="b" width="64" height="64"${rx}/>`,
-  );
+  const style = '<style>.b{fill:#e7e5e4}.o{stroke:#57534e}@media (prefers-color-scheme:dark){.b{fill:#292524}.o{stroke:#a8a29e}}</style>';
+  // A bare SVG has no background rect to carry the style: put it right after the root tag.
+  if (kind === 'bare') return light.replace(/(<svg\b[^>]*>)/, `$1${style}`);
+  return light.replace(RECT, `${style}<rect class="b" width="64" height="64"${rx}/>`);
 }
 
 
@@ -147,6 +152,7 @@ async function monochromePng(size) {
 
 const light = (scale) => svgOf('light', scale, 'tile');
 const squareTile = light(SQUARE);
+const squareBare = svgOf('light', SQUARE, 'bare');
 const circleTile = light(CIRCLE);
 const roundedTile = svgOf('light', SQUARE, 'rounded');
 
@@ -155,9 +161,11 @@ const MASKABLE_INSET = 0.69;
 async function writeViewer(viewer) {
   // Viewer: launcher / web / PWA
   await emit(path.join(viewer, 'assets/images/icon.png'), squareTile, 1024);
-  await emit(path.join(viewer, 'assets/images/favicon.png'), squareTile, 192);
-  await emit(path.join(viewer, 'public/favicon.png'), squareTile, 192);
-  await write(path.join(viewer, 'public/favicon.svg'), adaptiveSvg(SQUARE, 'tile'));
+  await emit(path.join(viewer, 'assets/images/favicon.png'), squareBare, 192);
+  await emit(path.join(viewer, 'public/favicon.png'), squareBare, 192);
+  await write(path.join(viewer, 'public/favicon.svg'), adaptiveSvg(SQUARE, 'bare'));
+  // iOS fills transparency with black, so the Home Screen icon keeps its tile.
+  await emit(path.join(viewer, 'public/apple-touch-icon.png'), squareTile, 180);
   await write(
     path.join(viewer, 'assets/images/android-icon-background.png'),
     await sharp({ create: { width: 1024, height: 1024, channels: 4, background: LIGHT_BG } }).png().toBuffer(),
@@ -165,25 +173,27 @@ async function writeViewer(viewer) {
   const adaptiveFg = svgOf('light', CIRCLE, 'bare');
   await emit(path.join(viewer, 'assets/images/android-icon-foreground.png'), adaptiveFg, 1024);
   await write(path.join(viewer, 'assets/images/android-icon-monochrome.png'), await monochromePng(1024));
-  for (const s of [72, 96, 128, 144, 152, 192, 384, 512]) await emit(path.join(viewer, `public/icon-${s}.png`), squareTile, s);
+  for (const s of [72, 96, 128, 144, 152, 192, 384, 512]) await emit(path.join(viewer, `public/icon-${s}.png`), squareBare, s);
   await emit(path.join(viewer, 'public/icon-512-maskable.png'), circleTile, 512);
 }
 
 async function writeAdmin() {
   // Admin UI (PWA, favicon): the mark with a gear badge
   const admin = path.join(ROOT, 'packages/addon-admin-ui/public');
+  // The badge ring stays in the tile colour: it separates the gear from the mark on a transparent icon too.
   const adminTile = adminSvg({});
+  const adminBare = adminSvg({ kind: 'bare' });
   await emit(path.join(admin, 'icons/apple-touch-icon.png'), adminTile, 180);
-  await emit(path.join(admin, 'icons/icon-192.png'), adminTile, 192);
-  await emit(path.join(admin, 'icons/icon-512.png'), adminTile, 512);
+  await emit(path.join(admin, 'icons/icon-192.png'), adminBare, 192);
+  await emit(path.join(admin, 'icons/icon-512.png'), adminBare, 512);
   await emit(path.join(admin, 'icons/icon-512-maskable.png'), adminSvg({ inset: MASKABLE_INSET }), 512);
-  await write(path.join(admin, 'favicon.svg'), adminSvg({ adaptive: true }));
+  await write(path.join(admin, 'favicon.svg'), adminSvg({ adaptive: true, kind: 'bare' }));
 }
 
 async function main() {
   if (!ADMIN_ONLY) await writeViewer(VIEWER_DIR);
   await writeAdmin();
-  if (ADMIN_ONLY) return;
+  if (ADMIN_ONLY || WEB_ONLY) return;
   await writeRest();
 }
 
