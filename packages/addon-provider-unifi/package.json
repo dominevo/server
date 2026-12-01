@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-unifi",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "UniFi Network controller device-provider addon for Dominevo — local-controller infra switches/APs (as containers) + network-client presence. No cameras.",
   "keywords": [
     "dominevo",
@@ -66,7 +66,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.27"
     }
   },
   "files": [

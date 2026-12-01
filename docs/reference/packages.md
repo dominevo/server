@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.26 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.27 | the update itself | — |
 
 ## Framework (4)
 
@@ -24,8 +24,8 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | --- | --- | --- | --- | --- |
 | `@dominevo/develop` | `packages/develop` | 0.1.4 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
 | `@dominevo/sdk` | `packages/sdk` | 0.1.1 | `@dominevo/server` closure | — |
-| `@dominevo/types` | `packages/types` | 0.1.16 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
-| `@dominevo/ui-library` | `packages/ui-library` | 0.1.11 | `@dominevo/server` closure | — |
+| `@dominevo/types` | `packages/types` | 0.1.17 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
+| `@dominevo/ui-library` | `packages/ui-library` | 0.1.12 | `@dominevo/server` closure | — |
 
 ## Addons (53)
 
@@ -33,8 +33,8 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.24 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
-| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.10 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.25 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.11 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.3 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.5 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.3 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
@@ -52,7 +52,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-osd-manager` | `packages/addon-osd-manager` | 0.1.3 | addons dir | Binds camera on-screen-display slots to live state and recognitions |
 | `@dominevo/addon-pipeline` | `packages/addon-pipeline` | 0.1.5 | addons dir (image-seeded) | Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle. |
 | `@dominevo/addon-pipeline-orchestrator` | `packages/addon-pipeline-orchestrator` | 0.1.12 | addons dir (image-seeded) | Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance |
-| `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.5 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
+| `@dominevo/addon-post-analysis` | `packages/addon-post-analysis` | 0.1.6 | addons dir (image-seeded) | Post-Analysis bundle — enrichment, embedding-encoder, pipeline-analytics. Multi-entry npm package shipping addons that consume pipeline output. |
 | `@dominevo/addon-provider-amcrest` | `packages/addon-provider-amcrest` | 0.1.2 | addons dir | Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config) |
 | `@dominevo/addon-provider-bosch` | `packages/addon-provider-bosch` | 0.1.3 | addons dir | Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold) |
 | `@dominevo/addon-provider-dreame` | `packages/addon-provider-dreame` | 0.1.2 | addons dir | Dreame robot-vacuum / lawn-mower device-provider addon for Dominevo — wraps the @apocaliss92/nodedreame Dreamehome cloud client |
@@ -72,7 +72,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.3 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |
 | `@dominevo/addon-provider-rtsp` | `packages/addon-provider-rtsp` | 0.1.2 | addons dir | Generic RTSP camera device provider addon for Dominevo |
 | `@dominevo/addon-provider-tuya` | `packages/addon-provider-tuya` | 0.1.2 | addons dir | Tuya / Smart Life device-provider addon for Dominevo — account-onboarded (Tuya IoT cloud fetch of device localKeys) + LOCAL DP control via the @apocaliss92/nodetuya encrypted-LAN client, exposing switch / water-heater-family kettle entities |
-| `@dominevo/addon-provider-unifi` | `packages/addon-provider-unifi` | 0.1.2 | addons dir | UniFi Network controller device-provider addon for Dominevo — local-controller infra switches/APs (as containers) + network-client presence. No cameras. |
+| `@dominevo/addon-provider-unifi` | `packages/addon-provider-unifi` | 0.1.3 | addons dir | UniFi Network controller device-provider addon for Dominevo — local-controller infra switches/APs (as containers) + network-client presence. No cameras. |
 | `@dominevo/addon-provider-unraid` | `packages/addon-provider-unraid` | 0.1.2 | addons dir | Unraid device-provider addon for Dominevo — an adoption creates the server as its workload Host (WebGUI link, identifiers, array, disk and notification entities), and one workload device per Docker container and VM |
 | `@dominevo/addon-provider-velux` | `packages/addon-provider-velux` | 0.1.2 | addons dir | Velux KLF-200 integration for Dominevo — the gateway, local-gateway windows (with rain sensor) and shutter covers (positional, no tilt) |
 | `@dominevo/addon-provider-vesync` | `packages/addon-provider-vesync` | 0.1.2 | addons dir | VeSync cloud-account device-provider addon for Dominevo — Levoit / Cosori air purifiers as Fan devices (power, speed, preset, child-lock, display, air-quality + filter-life sensors) |

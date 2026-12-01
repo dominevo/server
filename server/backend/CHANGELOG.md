@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-01
+
 ### Changed
 
 - The hub logs one warn per rejected bearer token naming why (expired, bad signature, session ended, token not live) instead of a bare anonymous principal

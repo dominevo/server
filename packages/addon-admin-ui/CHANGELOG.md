@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-01
+
 ### Changed
 
 - Italian texts for the remaining admin literals (hotkey and tab labels, run trace causes, notification preview sample); byte sizes and positions use the decimal comma.

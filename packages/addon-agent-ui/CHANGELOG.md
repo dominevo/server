@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-01
+
 ### Changed
 
 - The addons panel prints sizes and CPU load with the page language's decimal separator.

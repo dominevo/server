@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-01
+
 ### Changed
 
 - Dates and times keep the browser's region (24-hour clock, day-first) when its language is the page language; decimals in sizes, rates and positions follow the page language.
