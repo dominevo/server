@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The hub serves signed app updates to the native viewer when the hidden 'Updates from the hub' option is on.
+
 ## [0.1.31] - 2026-12-01
 
 ### Changed
