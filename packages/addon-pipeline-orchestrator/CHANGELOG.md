@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- No behaviour change: a settings note now points to the Customize provider rows instead of the removed Bindings tab.
+
 ## [0.1.12] - 2026-12-01
 
 ### Changed
