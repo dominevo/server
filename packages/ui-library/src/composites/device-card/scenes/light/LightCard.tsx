@@ -1,4 +1,4 @@
-import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
+import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { LightIllustration, rgbCss } from '../../illustrations/LightIllustration'
@@ -56,7 +56,7 @@ export function LightCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? englishVocabText.text(NOT_REPORTED)
+      ? heroTextIn(NOT_REPORTED, 'en')
       : on
         ? t('uiLibrary.deviceCard.light.on', 'On')
         : t('uiLibrary.deviceCard.light.off', 'Off')

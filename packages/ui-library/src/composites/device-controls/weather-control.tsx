@@ -18,11 +18,11 @@
  */
 
 import {
-  englishVocabText,
-  formatReading,
   NOT_REPORTED,
   type ReadingQuantity,
   type WeatherStatus,
+  formatReading,
+  heroTextIn,
 } from '@dominevo/types'
 import {
   Cloud,
@@ -124,7 +124,7 @@ export function weatherConditionMeta(
     case 'exceptional':
       return { label: t('uiLibrary.weatherControl.exceptional', 'Exceptional'), glyph: 'cloudy' }
     case null:
-      return { label: englishVocabText.text(NOT_REPORTED), glyph: 'cloudy' }
+      return { label: heroTextIn(NOT_REPORTED, 'en'), glyph: 'cloudy' }
     default:
       return { label: condition, glyph: 'cloudy' }
   }

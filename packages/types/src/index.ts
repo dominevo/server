@@ -1381,7 +1381,6 @@ export { isDoPickerDeviceType } from './device/device-do-actions.js'
 export type {
   CapVocabularyEntry,
   CapVocabularyMap,
-  L10n as VocabL10n,
   ActionEffect,
   CommandEffect,
   CommandSlice,

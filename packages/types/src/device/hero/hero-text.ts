@@ -6,11 +6,16 @@
  * leaves it. The shape `{ en, it }` is what the viewer parses, so it stays.
  */
 import { z } from 'zod'
-import { LocaleSchema, SUPPORTED_LOCALES } from '../../i18n/locales.js'
+import { LocaleSchema, SUPPORTED_LOCALES, type Locale } from '../../i18n/locales.js'
 
 /** One string per shipped locale, built from the registry: a new language is one more key here. */
 export const HeroTextSchema = z.record(LocaleSchema, z.string())
 export type HeroText = z.infer<typeof HeroTextSchema>
+
+/** A wire text in one language; a language the sender did not ship reads as English. */
+export function heroTextIn(text: HeroText, locale: Locale): string {
+  return text[locale] ?? text.en
+}
 
 /** The same text in every shipped language (a number, a unit, a name). */
 export function sameInEveryLocale(text: string): HeroText {

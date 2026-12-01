@@ -113,6 +113,7 @@ export {
 export {
   NOT_REPORTED,
   isNotReported,
+  heroTextIn,
   sameInEveryLocale,
   HeroTextSchema,
   type HeroText,

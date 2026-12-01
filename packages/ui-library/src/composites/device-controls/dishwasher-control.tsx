@@ -17,8 +17,8 @@
 import {
   type DishwasherOperationState,
   type DishwasherStatus,
-  englishVocabText,
   NOT_REPORTED,
+  heroTextIn,
 } from '@dominevo/types'
 import { DoorOpen, Pause, Play, Timer } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -100,7 +100,7 @@ export function dishwasherOperationMeta(
       }
     case null:
       return {
-        label: englishVocabText.text(NOT_REPORTED),
+        label: heroTextIn(NOT_REPORTED, 'en'),
         tone: 'text-foreground-subtle',
       }
   }

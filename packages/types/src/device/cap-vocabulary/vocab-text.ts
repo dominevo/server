@@ -4,19 +4,18 @@
  * A consumer never writes `label[locale]`, `.en` or `.it` on a vocabulary value:
  * it asks a {@link VocabText}, bound to a language and to the catalogs that
  * language is served from. A {@link Phrase} reads as its catalog entry, else its
- * English; the dictionaries that still carry an inline `{ en, it }` pair
- * ({@link L10n}) read as the pair's member until they move (slices C and F).
+ * English.
  */
 import { englishLookup, phraseText, type Phrase } from '../../i18n/phrase.js'
 import { frameworkStoreLookup } from '../../i18n/framework-store.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
-import type { L10n, VocabLocale } from './types.js'
+import type { Locale } from '../../i18n/locales.js'
 
 /** `{name}` placeholders in a vocabulary phrase. */
 export const VOCAB_PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g
 
-/** A text the reader can read: a catalog phrase or a legacy inline pair. */
-export type VocabEntryText = Phrase | L10n
+/** A text the reader can read. */
+export type VocabEntryText = Phrase
 
 export interface VocabText {
   /** The text in the reader's language. */
@@ -27,28 +26,19 @@ export interface VocabText {
   readonly all: (p: VocabEntryText) => readonly string[]
 }
 
-function isPhrase(p: VocabEntryText): p is Phrase {
-  return 'key' in p
-}
-
 /**
  * A reader bound to one language. `lookup` is where its catalogs come from; the
  * default is the process-wide framework store, which the host that loaded the
  * catalogs installed them in (an unloaded language reads as English).
  */
 export function vocabTextFor(
-  locale: VocabLocale,
+  locale: Locale,
   lookup: CatalogLookup = frameworkStoreLookup(locale),
 ): VocabText {
-  const text = (p: VocabEntryText): string => (isPhrase(p) ? phraseText(p, lookup) : p[locale])
   return {
-    text,
-    render: (p, values) =>
-      isPhrase(p)
-        ? phraseText(p, lookup, values)
-        : p[locale].replace(VOCAB_PLACEHOLDER_RE, (whole, name: string) => values[name] ?? whole),
-    all: (p) =>
-      isPhrase(p) ? [phraseText(p, englishLookup), phraseText(p, lookup)] : [p.en, p.it],
+    text: (p) => phraseText(p, lookup),
+    render: (p, values) => phraseText(p, lookup, values),
+    all: (p) => [phraseText(p, englishLookup), phraseText(p, lookup)],
   }
 }
 

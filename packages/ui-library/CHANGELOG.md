@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device name nouns (short and long, both languages) are read from the vocab catalog instead of inline pairs
 - Device names: a stored stock name (Temperatura, Temperature) stays stock in every UI language, and the short noun follows the active language
 - A row's fallback label is read through the vocabulary reader instead of an inline English/Italian pair
+- Device card and control labels read hero wire texts through heroTextIn instead of the removed bilingual-pair reader
 
 ## [0.1.11] - 2026-11-30
 

@@ -5,6 +5,7 @@ import { EventCategory } from '../../../enums/event-category.js'
 import { actionsForDevice, renderVocabPhrase, triggersForDevice } from '../resolve.js'
 import { vocabTextFor, type VocabEntryText } from '../vocab-text.js'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+import { clearFrameworkStore, installFrameworkCatalog } from '../../../i18n/framework-store.js'
 
 const enReader = vocabTextFor('en', frameworkCatalogLookup('en'))
 const itReader = vocabTextFor('it', frameworkCatalogLookup('it'))
@@ -247,21 +248,19 @@ describe('triggersForDevice', () => {
 
 describe('renderVocabPhrase', () => {
   it('fills placeholders in the chosen language and leaves unknown ones visible', () => {
-    expect(
-      renderVocabPhrase(
-        {
-          en: 'Move {device} to {presetId}',
-          it: 'Sposta {device} su {presetId}',
-        },
-        'it',
-        {
+    installFrameworkCatalog('vocab', 'it', { 'spec.move': 'Sposta {device} su {presetId}' })
+    try {
+      expect(
+        renderVocabPhrase({ key: 'vocab:spec.move', en: 'Move {device} to {presetId}' }, 'it', {
           device: 'Garden',
           presetId: 'Cancello',
-        },
-      ),
-    ).toBe('Sposta Garden su Cancello')
+        }),
+      ).toBe('Sposta Garden su Cancello')
+    } finally {
+      clearFrameworkStore()
+    }
     expect(
-      renderVocabPhrase({ en: 'Turn on {device} at {when}', it: '' }, 'en', {
+      renderVocabPhrase({ key: 'vocab:spec.turnOn', en: 'Turn on {device} at {when}' }, 'en', {
         device: 'Lamp',
       }),
     ).toBe('Turn on Lamp at {when}')

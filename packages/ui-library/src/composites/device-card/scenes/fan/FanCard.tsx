@@ -1,4 +1,4 @@
-import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
+import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { Checkbox } from '../../../../primitives/checkbox'
@@ -194,7 +194,7 @@ export function FanCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? englishVocabText.text(NOT_REPORTED)
+      ? heroTextIn(NOT_REPORTED, 'en')
       : on
         ? t('uiLibrary.deviceCard.fan.on', 'On')
         : t('uiLibrary.deviceCard.fan.off', 'Off')

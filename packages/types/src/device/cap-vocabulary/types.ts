@@ -23,22 +23,16 @@ import type { ICON_KEYS } from '../icon-catalog.generated.js'
 import type { DeviceRole, DeviceType } from '../device-type.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
 import type { Phrase } from '../../i18n/phrase.js'
+import type { Locale } from '../../i18n/locales.js'
 
 /** One catalog icon key (lucide id) — the same vocabulary as `IconKey`. */
 export type VocabIcon = (typeof ICON_KEYS)[number]
 
 /**
- * A human string in every language the framework dictionaries still carry
- * inline (state, event-kind and role labels, hero texts). The cap vocabulary
- * no longer uses it: it holds {@link Phrase}s.
+ * A language the vocabulary is read in.
+ * @deprecated Use `Locale` from the locale registry; kept so the viewer's import still resolves.
  */
-export interface L10n {
-  readonly en: string
-  readonly it: string
-}
-
-/** A language the vocabulary is written in. */
-export type VocabLocale = keyof L10n
+export type VocabLocale = Locale
 
 // ── Key types derived from the cap registry ────────────────────────────
 

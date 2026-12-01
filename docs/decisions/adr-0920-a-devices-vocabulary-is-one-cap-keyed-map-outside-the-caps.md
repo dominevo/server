@@ -60,8 +60,8 @@ vocabulary by walking its bindings by cap NAME (never binding kind, D13) —
   event.
 - Wording, translation and device-type nuance change without touching a cap,
   and ship with `@dominevo/types` like any other framework data.
-- A third language means a third key on `L10n`, and the guard then demands it
-  everywhere.
+- A third language means a third catalog file (`caps/<lang>.json`, `vocab/<lang>.json`),
+  and the parity guard then demands every key in it (D1112 replaced the `L10n` pair).
 - The recipe trigger schema (`device-state`) compares by equality only; the
   numeric "rises above / falls below / changes by" phrases describe triggers
   the automation runtime cannot yet express — the rework that consumes this

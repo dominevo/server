@@ -17,10 +17,10 @@
 
 import {
   DeviceFeature,
-  englishVocabText,
   NOT_REPORTED,
   type ValveState,
   type ValveStatus,
+  heroTextIn,
 } from '@dominevo/types'
 import { ChevronDown, ChevronUp, Square } from 'lucide-react'
 import { type ReactNode, type PointerEvent as ReactPointerEvent, useRef } from 'react'
@@ -85,7 +85,7 @@ export function valveStateMeta(
       }
     case undefined:
       return {
-        label: englishVocabText.text(NOT_REPORTED),
+        label: heroTextIn(NOT_REPORTED, 'en'),
         tone: 'text-foreground-subtle',
       }
   }

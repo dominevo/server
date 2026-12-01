@@ -10,6 +10,7 @@ import {
   type HeroState,
   type HeroPhrase,
   type HeroText,
+  heroTextIn,
   type HeroTone,
   LATER_PHASE,
   type Locale,
@@ -25,7 +26,7 @@ export function heroLang(language: string): HeroLang {
 }
 
 export function pickText(text: HeroText | HeroPhrase, lang: HeroLang): string {
-  return vocabTextFor(lang).text(text)
+  return 'key' in text ? vocabTextFor(lang).text(text) : heroTextIn(text, lang)
 }
 
 /** A state in which nothing moves: the scene is drawn dim. */

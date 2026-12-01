@@ -68,7 +68,6 @@ export type {
   DynamicOffer,
   EnumOffer,
   EnumStateValue,
-  L10n,
   LooseCapVocabularyEntry,
   LooseDynamicOffer,
   LooseVocabAction,

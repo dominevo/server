@@ -1,4 +1,4 @@
-import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
+import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { ApplianceIllustration } from '../../illustrations/ApplianceIllustration'
@@ -59,7 +59,7 @@ export function appliancePhaseLabel(model: ApplianceCardModel, t: UiTextFn): str
     case 'error':
       return model.errorLabel ?? t('uiLibrary.deviceCard.appliance.error', 'Error')
     case 'unknown':
-      return englishVocabText.text(NOT_REPORTED)
+      return heroTextIn(NOT_REPORTED, 'en')
   }
 }
 

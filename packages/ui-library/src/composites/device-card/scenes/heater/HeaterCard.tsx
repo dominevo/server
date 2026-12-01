@@ -1,4 +1,4 @@
-import { englishVocabText, NOT_REPORTED } from '@dominevo/types'
+import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { AmbientFx } from '../../illustrations/AmbientFx'
@@ -32,7 +32,7 @@ export function HeaterCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? englishVocabText.text(NOT_REPORTED)
+      ? heroTextIn(NOT_REPORTED, 'en')
       : on
         ? t('uiLibrary.deviceCard.heater.heating', 'Heating')
         : t('uiLibrary.deviceCard.heater.off', 'Off')
