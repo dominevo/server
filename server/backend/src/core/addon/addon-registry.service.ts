@@ -810,6 +810,7 @@ export class AddonRegistryService {
       },
       gateway: this.addonCallGateway,
       listAddonIds: () => [...this.addonEntries.keys()],
+      logger: this.logger,
       readBootstrapForm: async () => {
         const entry = this.customActionRegistry.resolve('system-config', 'getBootstrapForm')
         if (entry === null) throw new Error('the system-config form is not registered')

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New addonSettings.listSettingsIndex method: the searchable index of system and addon settings, localised per request language
+- The settings index no longer reports an addon without scoped settings as failed, and warns once per source that did fail
 
 ## [0.1.29] - 2026-12-01
 

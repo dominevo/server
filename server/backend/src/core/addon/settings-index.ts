@@ -10,6 +10,7 @@
 import type {
   ConfigUISchema,
   ConfigUISchemaWithValues,
+  IScopedLogger,
   ScopedSettingsScope,
   SettingsIndex,
   SettingsIndexEntry,
@@ -43,7 +44,10 @@ export interface SettingsIndexSources {
   readonly readBootstrapForm: () => Promise<ConfigUISchema>
   /** Ids of the addons that may serve scoped settings. */
   readonly listAddonIds: () => readonly string[]
-  /** `null`: the addon did not answer (not running / unknown). */
+  /**
+   * `null`: the addon serves no scoped settings (it has no such method, or the forked dispatch
+   * is not offered) - "declares nothing", not a failure. A throw is a failure.
+   */
   readonly listScoped: (addonId: string) => Promise<readonly ScopedDeclaration[] | null>
   /** `null`: the capability declares nothing for the scope. */
   readonly getScoped: (
@@ -155,9 +159,7 @@ async function indexAddon(addonId: string, sources: SettingsIndexSources): Promi
   } catch (err: unknown) {
     return { entries, errors: [{ source: addonId, reason: reasonOf(err) }] }
   }
-  if (declared === null) {
-    return { entries, errors: [{ source: addonId, reason: 'did not answer' }] }
-  }
+  if (declared === null) return { entries, errors }
   const schemas = await Promise.all(
     declared.map(async (decl) => {
       const source = `${addonId}/${decl.cap}/${decl.scope}`
@@ -178,7 +180,10 @@ async function indexAddon(addonId: string, sources: SettingsIndexSources): Promi
   return { entries, errors }
 }
 
-export async function buildSettingsIndex(sources: SettingsIndexSources): Promise<SettingsIndex> {
+export async function buildSettingsIndex(
+  sources: SettingsIndexSources,
+  logger: IScopedLogger,
+): Promise<SettingsIndex> {
   const entries: SettingsIndexEntry[] = []
   const errors: SettingsIndexError[] = []
 
@@ -197,6 +202,10 @@ export async function buildSettingsIndex(sources: SettingsIndexSources): Promise
   for (const result of perAddon) {
     entries.push(...result.entries)
     errors.push(...result.errors)
+  }
+  // One line per failed source on the hub: the operator sees a count, the log says which.
+  for (const { source, reason } of errors) {
+    logger.warn(`settings index: ${source} failed: ${reason}`, { meta: { source, reason } })
   }
   return { entries, errors }
 }

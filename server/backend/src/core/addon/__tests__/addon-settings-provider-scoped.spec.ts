@@ -3,10 +3,19 @@
  * `(scope, cap, …)`; a forked one is routed through the gateway's `settings` target with the
  * same arguments.
  */
-import type { IDominevoAddon } from '@dominevo/types'
+import type { IDominevoAddon, IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { AddonCallGateway } from '../addon-call-gateway.js'
 import { createAddonSettingsProvider } from '../addon-settings-provider.js'
+
+const silentLogger: IScopedLogger = {
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  child: () => silentLogger,
+  withTags: () => silentLogger,
+}
 
 const form = {
   sections: [
@@ -24,6 +33,7 @@ function build(addon: Partial<IDominevoAddon>, forked = vi.fn()) {
     gateway,
     listAddonIds: () => [],
     readBootstrapForm: async () => ({ sections: [] }),
+    logger: silentLogger,
   })
 }
 const forkedMode = { on: false }
@@ -57,6 +67,16 @@ describe('scoped settings provider methods', () => {
     await expect(p.updateScopedSettings({ ...input, patch: {} })).rejects.toThrow(
       /does not implement updateScopedSettings/,
     )
+  })
+
+  it('answers null for a forked answer that is not a settings form', async () => {
+    forkedMode.on = true
+    const p = build(
+      {},
+      vi.fn(async () => 'not a form'),
+    )
+    const input = { addonId: 'a', cap: 'c', scope: 'cluster' as const }
+    expect(await p.getScopedSettings(input)).toBeNull()
   })
 
   it('routes a forked addon through the gateway settings target', async () => {

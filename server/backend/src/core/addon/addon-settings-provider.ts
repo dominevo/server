@@ -14,12 +14,13 @@ import type {
   IDominevoAddon,
   ConfigUISchema,
   ConfigUISchemaWithValues,
+  IScopedLogger,
   ScopedSettingsScope,
 } from '@dominevo/types'
 import type { IAddonSettingsProvider } from '@dominevo/types'
 import type { AddonSettingsMethod } from '@dominevo/server/system'
 import type { AddonCallGateway } from './addon-call-gateway.js'
-import { buildSettingsIndex } from './settings-index.js'
+import { buildSettingsIndex, isSettingsForm } from './settings-index.js'
 
 // ── Dependency interfaces ────────────────────────────────────────────
 
@@ -154,10 +155,12 @@ interface AddonSettingsProviderDeps {
   readonly listAddonIds: () => readonly string[]
   /** The system-config bootstrap form; throws when it cannot be read. */
   readonly readBootstrapForm: () => Promise<ConfigUISchemaWithValues>
+  /** Where a failed settings-index source is reported. */
+  readonly logger: IScopedLogger
 }
 
 function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSettingsProvider {
-  const { getAddon, gateway, listAddonIds, readBootstrapForm } = deps
+  const { getAddon, gateway, listAddonIds, readBootstrapForm, logger } = deps
 
   // Forked READ — route through the shared gateway (UDS hub-local-child OR
   // Moleculer remote agent). Degrades to null when the forked addon can't
@@ -211,7 +214,7 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
         },
         input.nodeId,
       )
-      return result ? (result as ConfigUISchemaWithValues) : null
+      return isSettingsForm(result) ? result : null
     } catch (err) {
       if (isServiceNotFoundError(err)) return null
       throw err
@@ -227,12 +230,15 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
     },
 
     async listSettingsIndex() {
-      return buildSettingsIndex({
-        readBootstrapForm,
-        listAddonIds,
-        listScoped: (addonId) => provider.listScopedSettings({ addonId }),
-        getScoped: (addonId, cap, scope) => readScoped({ addonId, cap, scope }),
-      })
+      return buildSettingsIndex(
+        {
+          readBootstrapForm,
+          listAddonIds,
+          listScoped: (addonId) => provider.listScopedSettings({ addonId }),
+          getScoped: (addonId, cap, scope) => readScoped({ addonId, cap, scope }),
+        },
+        logger,
+      )
     },
 
     async listScopedSettings(input: AddonNodeInput) {
