@@ -5,6 +5,8 @@
  *
  * `--pkg <dir>` selects the package (or its i18n folder). Default: admin-ui
  * (`packages/addon-admin-ui/src/i18n`). `--force` replaces an existing key.
+ * `--root <dir>` works on an addon in its own repo: `<dir>/i18n` (or `<dir>/src/i18n`, or
+ * `<dir>` itself), the same places the in-repo addons keep `en.json` / `it.json`.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -28,6 +30,7 @@ export interface ParsedCatalogArgs {
   readonly itText: string | undefined
   readonly force: boolean
   readonly pkg: string | undefined
+  readonly root: string | undefined
 }
 
 const COMMANDS: readonly CatalogCommand[] = ['set', 'get', 'keys']
@@ -40,6 +43,7 @@ export function parseCatalogArgs(argv: readonly string[]): ParsedCatalogArgs {
   const positionals: string[] = []
   let force = false
   let pkg: string | undefined
+  let root: string | undefined
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? ''
     if (arg === '--force') {
@@ -51,6 +55,14 @@ export function parseCatalogArgs(argv: readonly string[]): ParsedCatalogArgs {
       if (value === undefined || value.startsWith('--'))
         throw new CatalogCliError('missing --pkg value')
       pkg = value
+      i += 1
+      continue
+    }
+    if (arg === '--root') {
+      const value = argv[i + 1]
+      if (value === undefined || value.startsWith('--'))
+        throw new CatalogCliError('missing --root value')
+      root = path.resolve(value)
       i += 1
       continue
     }
@@ -72,11 +84,11 @@ export function parseCatalogArgs(argv: readonly string[]): ParsedCatalogArgs {
       throw new CatalogCliError('usage: i18n set <dotted.key> "<en>" "<it>" [--force] [--pkg dir]')
     }
     if (positionals.length > 4) throw new CatalogCliError('too many arguments')
-    return { command, key, enText, itText, force, pkg }
+    return { command, key, enText, itText, force, pkg, root }
   }
   if (positionals.length > 2) throw new CatalogCliError('too many arguments')
   if (force) throw new CatalogCliError('--force applies only to set')
-  return { command, key, enText: undefined, itText: undefined, force: false, pkg }
+  return { command, key, enText: undefined, itText: undefined, force: false, pkg, root }
 }
 
 function repoRoot(): string {
@@ -90,7 +102,10 @@ function requireText(value: string | undefined, label: string): string {
 
 export function runCatalog(argv: readonly string[], root: string): string {
   const args = parseCatalogArgs(argv)
-  const dir = resolveCatalogDir(root, args.pkg)
+  const dir =
+    args.root === undefined
+      ? resolveCatalogDir(root, args.pkg)
+      : resolveCatalogDir(args.root, args.root)
   const pair = readPair(dir)
   if (args.command === 'keys') {
     const keys = listKeys(pair.en, args.key)

@@ -35,6 +35,12 @@
  *    or fix the addon. A "follow-up" exception must not outlive the schema graph.
  *
  * Run: npx tsx scripts/check-addon-dist-footprint.ts [--addons a,b]
+ *      npx tsx scripts/check-addon-dist-footprint.ts --root <addon dir>
+ * `--root` measures ONE built addon from its own repository (never linked into this
+ * checkout) against the same budget: its entries come from `<dir>/package.json`
+ * (`dominevo.addons[]`, keyed `<dir name>:<id>`), its own budget from
+ * `<dir>/addon-dist-footprint-budgets.json` (same shape, same `expires` rule, keyed
+ * by that key); the runner is this workspace's. It prints the heapUsed delta and the limit.
  * `--addons` takes package dirs (`addon-benchmark`) or full keys
  * (`addon-benchmark:benchmark`); only those addons are measured. `verify:push`
  * uses it to check just the addons a change touched.
@@ -44,6 +50,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { closureReachability, MAX_UNREACHABLE_TYPES_KB } from './check-addon-types-reachability.js'
+import { parseRootFlag, RootFlagError } from './lib/root-flag.js'
 import { distClosure, probeClosure } from './check-runner-dist-barrel-free.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -202,10 +209,25 @@ export function allowedGrowthMb(key: string, budgets: Budgets): number {
   return budgets[key]?.maxGrowthMb ?? DEFAULT_MAX_GROWTH_MB
 }
 
-function loadBudgets(): Budgets {
-  if (!fs.existsSync(BUDGETS_FILE)) return {}
-  return JSON.parse(fs.readFileSync(BUDGETS_FILE, 'utf-8')) as Budgets
+function loadBudgets(file: string = BUDGETS_FILE): Budgets {
+  if (!fs.existsSync(file)) return {}
+  return JSON.parse(fs.readFileSync(file, 'utf-8')) as Budgets
 }
+
+/** The addons of ONE external package root, keyed `<dir name>:<id>`. */
+export function discoverExternalEntries(root: string): readonly AddonEntry[] {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(root, 'package.json'), 'utf-8'),
+  ) as ManifestShape
+  const out: AddonEntry[] = []
+  for (const addon of manifest.dominevo?.addons ?? []) {
+    if (addon.id === undefined || addon.entry === undefined) continue
+    out.push({ key: `${path.basename(root)}:${addon.id}`, entry: path.resolve(root, addon.entry) })
+  }
+  return out
+}
+
+export const EXTERNAL_BUDGETS_FILE = 'addon-dist-footprint-budgets.json'
 
 function main(): void {
   if (!fs.existsSync(RUNNER)) {
@@ -213,8 +235,21 @@ function main(): void {
     console.error(`✗ ${path.relative(ROOT, RUNNER)} is missing — build packages/system first`)
     process.exit(2)
   }
-  const allEntries = discoverAddonEntries(ROOT)
-  const filter = parseAddonsFilter(process.argv.slice(2))
+  let externalRoot: string | undefined
+  let argv: readonly string[] = process.argv.slice(2)
+  try {
+    const flag = parseRootFlag(argv)
+    externalRoot = flag.root
+    argv = flag.rest
+  } catch (err) {
+    if (!(err instanceof RootFlagError)) throw err
+    // eslint-disable-next-line no-console
+    console.error(`✗ ${err.message}`)
+    process.exit(2)
+  }
+  const allEntries =
+    externalRoot === undefined ? discoverAddonEntries(ROOT) : discoverExternalEntries(externalRoot)
+  const filter = parseAddonsFilter(argv)
   const entries = selectEntries(allEntries, filter)
   if (filter !== undefined && entries.length === 0) {
     // eslint-disable-next-line no-console
@@ -223,7 +258,9 @@ function main(): void {
     )
     return
   }
-  const budgets = loadBudgets()
+  const budgets = loadBudgets(
+    externalRoot === undefined ? BUDGETS_FILE : path.join(externalRoot, EXTERNAL_BUDGETS_FILE),
+  )
   const failures: string[] = [...validateBudgets(budgets, new Set(allEntries.map((e) => e.key)))]
   const notes: string[] = []
   const baseline = probeClosure(RUNNER, [RUNNER])

@@ -26,6 +26,8 @@ import {
   type UiFinding,
 } from './lib/ui-check.js'
 import { rankEntries, rankNeeds } from './lib/ui-search.js'
+import { parseRootFlag, RootFlagError } from '../lib/root-flag.js'
+import { isExternalUiPath, loadInstalledLibrary } from './lib/external-root.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const VIEWER_TOKENS = 'viewer/src/theme/tokens.ts'
@@ -181,10 +183,10 @@ function tokens(catalogue: UiCatalogue, which: string): void {
   }
 }
 
-function expand(target: string): string[] {
-  const abs = path.resolve(ROOT, target)
+function expand(target: string, base: string = ROOT): string[] {
+  const abs = path.resolve(base, target)
   if (!fs.existsSync(abs)) return []
-  if (fs.statSync(abs).isFile()) return [path.relative(ROOT, abs)]
+  if (fs.statSync(abs).isFile()) return [path.relative(base, abs)]
   const files: string[] = []
   const walk = (dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -192,7 +194,7 @@ function expand(target: string): string[] {
         continue
       const p = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(p)
-      else files.push(path.relative(ROOT, p))
+      else files.push(path.relative(base, p))
     }
   }
   walk(abs)
@@ -217,16 +219,61 @@ export function isUiPath(file: string): boolean {
   return /^packages\/(addon-admin-ui|ui-library)\/src\/.*\.ts$/.test(file)
 }
 
-function check(catalogue: UiCatalogue, args: readonly string[]): void {
+function check(catalogue: UiCatalogue, rawArgs: readonly string[]): void {
+  let rootFlag: ReturnType<typeof parseRootFlag>
+  try {
+    rootFlag = parseRootFlag(rawArgs)
+  } catch (err) {
+    if (!(err instanceof RootFlagError)) throw err
+    out(`ui:check — ${err.message}`)
+    process.exit(2)
+  }
+  const args = rootFlag.rest
+  const base = rootFlag.root ?? ROOT
   const warn = args.includes('--warn')
   const summary = args.includes('--summary')
   const targets = args.filter((a) => !a.startsWith('--'))
-  const files = (args.includes('--staged') ? stagedFiles() : targets.flatMap(expand))
-    .map((f) => f.split(path.sep).join('/'))
-    .filter((f) => isCheckedFile(f) && isUiPath(f))
+  const candidates = (
+    args.includes('--staged') ? stagedFiles() : targets.flatMap((t) => expand(t, base))
+  ).map((f) => f.split(path.sep).join('/'))
+  const accepts = rootFlag.root === undefined ? isUiPath : isExternalUiPath
+  const files = candidates.filter((f) => isCheckedFile(f) && accepts(f))
+  if (rootFlag.root !== undefined) {
+    for (const t of targets) {
+      if (!fs.existsSync(path.resolve(base, t)))
+        out(`ui:check — dropped ${t}: not found under ${base}`)
+    }
+    for (const f of candidates.filter((c) => !files.includes(c))) {
+      out(
+        `ui:check — dropped ${f}: not a checked UI file (only src/**/*.tsx|ts|css under the root)`,
+      )
+    }
+  }
+  if (rootFlag.root !== undefined) {
+    const installed = loadInstalledLibrary(rootFlag.root)
+    if (installed === null) {
+      out(
+        `ui:check — note: ${rootFlag.root} has no installed @dominevo/ui-library (node_modules/@dominevo/ui-library/dist + src/tailwind); using the workspace catalogue`,
+      )
+    } else {
+      catalogue = {
+        ...catalogue,
+        colors: installed.colors,
+        entries: [...installed.components].map((name) => ({
+          name,
+          kind: 'component' as const,
+          area: 'installed',
+          file: 'node_modules/@dominevo/ui-library',
+          summary: '',
+        })),
+      }
+    }
+  }
   if (files.length === 0) {
     if (!args.includes('--staged')) {
-      out('usage: npm run ui:check -- <files|dirs…> [--summary] [--warn]   (or --staged)')
+      out(
+        'usage: npm run ui:check -- <files|dirs…> [--summary] [--warn] [--root <addon dir>]   (or --staged)',
+      )
       process.exit(2)
     }
     return
@@ -244,7 +291,7 @@ function check(catalogue: UiCatalogue, args: readonly string[]): void {
   const declaredColors = new Set(catalogue.colors.map((c) => c.name))
   const findings: UiFinding[] = []
   for (const f of files) {
-    const abs = path.join(ROOT, f)
+    const abs = path.join(base, f)
     if (!fs.existsSync(abs)) continue
     findings.push(
       ...checkUiSource(

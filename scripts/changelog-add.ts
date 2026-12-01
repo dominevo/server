@@ -3,6 +3,8 @@
  * Add one line under `## [Unreleased]` of a package's CHANGELOG.md.
  *
  *   npm run changelog:add -- <package> "<line>" [--type added|changed|fixed|removed]
+ *   npm run changelog:add -- --root <addon dir> "<line>"   (an addon in its own repo: writes
+ *       <dir>/CHANGELOG.md, header created when missing)
  *
  * `<package>` is the directory name (`addon-ai`), the npm name
  * (`@dominevo/addon-ai`) or a repo path. Write what changed for the OPERATOR,
@@ -13,6 +15,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { CHANGE_TYPES, addEntry, isChangeType, type ChangeType } from './lib/changelog'
+import { parseRootFlag, RootFlagError } from './lib/root-flag'
 import { readWorkspacePackages, resolvePackage } from './lib/workspace-packages'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -45,17 +48,31 @@ function parseArgs(argv: readonly string[]): Parsed | string {
   return { pkg, line, type }
 }
 
-const parsed = parseArgs(process.argv.slice(2))
+let rootFlag: ReturnType<typeof parseRootFlag>
+try {
+  rootFlag = parseRootFlag(process.argv.slice(2))
+} catch (err) {
+  console.error(err instanceof RootFlagError ? err.message : String(err))
+  process.exit(2)
+}
+// With --root there is no package argument: every positional word is the line.
+const parsed = parseArgs(rootFlag.root === undefined ? rootFlag.rest : ['-', ...rootFlag.rest])
 if (typeof parsed === 'string') {
   console.error(parsed)
   process.exit(2)
 }
-const target = resolvePackage(readWorkspacePackages(ROOT), parsed.pkg)
-if (target === null) {
+const target =
+  rootFlag.root === undefined ? resolvePackage(readWorkspacePackages(ROOT), parsed.pkg) : null
+if (rootFlag.root === undefined && target === null) {
   console.error(`changelog:add: no workspace package matches "${parsed.pkg}"`)
   process.exit(2)
 }
-const file = path.join(ROOT, target.dir, 'CHANGELOG.md')
+const file =
+  rootFlag.root !== undefined
+    ? path.join(rootFlag.root, 'CHANGELOG.md')
+    : path.join(ROOT, target?.dir ?? '', 'CHANGELOG.md')
 const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 fs.writeFileSync(file, addEntry(current, parsed.line, parsed.type))
-console.log(`changelog:add: ${target.dir}/CHANGELOG.md [Unreleased] ${parsed.type}: ${parsed.line}`)
+console.log(
+  `changelog:add: ${rootFlag.root !== undefined ? file : `${target?.dir}/CHANGELOG.md`} [Unreleased] ${parsed.type}: ${parsed.line}`,
+)

@@ -9,6 +9,8 @@ The canonical PUBLIC text of this skill is `packages/develop/skills/dominevo-add
 
 ## Repo workflow
 
+**An addon in its own repo is never linked or symlinked into this checkout** (npm workspaces pick it up and break `ship`): use `--root <dir>` on `ui:check`, `i18n:*`, `changelog:add`, the footprint guard and `typecheck:root` — `docs/architecture/addon-outside-the-repo.md`.
+
 1. Decide where it lives and write it (pack §1–§2) — a UI surface also loads
    `dominevo-ui`; a new or changed `*.cap.ts` is the `dominevo-capability`
    skill first; a credential field is `dominevo-secrets`.
