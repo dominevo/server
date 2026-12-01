@@ -6,7 +6,8 @@ import { createKiaBridge, KiaBridgeError, type KiaBridge } from '../kia-bridge.j
 import { sportageState } from './kia-fixtures.js'
 
 const PASSWORD = 'pw-secret-1234'
-const PIN = '9876'
+// Distinctive on purpose: a bare 4-digit PIN can occur by chance in a CI runner's environment and read as a leak.
+const PIN = 'pin-7351-test'
 
 /**
  * A Node script stands in for `python kia_worker.py`: it speaks the worker's line protocol, so
