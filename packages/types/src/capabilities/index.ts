@@ -362,6 +362,7 @@ export {
   TemplateInstanceSchema,
 } from './core-blocks.cap.js'
 export * from './custom-actions.js'
+export * from './mesh-page-actions.js'
 export type {
   CustomModelDescriptor,
   ICustomModelRegistryProvider,

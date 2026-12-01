@@ -1,6 +1,11 @@
 import {
+  addonPagesSourceCapability,
   BaseDeviceProvider,
   brokerCapability,
+  MeshScanTracker,
+  meshPageActions,
+  type AddonInitResult,
+  type IAddonPageProvider,
   createEvent,
   defineAddonMigrations,
   deviceAdoptionCapability,
@@ -21,7 +26,6 @@ import {
   type IBrokerProvider,
   type IDevice,
   type IDeviceAdoptionProvider,
-  type ProviderRegistration,
   type RecordIntegrationInstances,
   isInstanceOn,
 } from '@dominevo/types'
@@ -41,6 +45,8 @@ import {
 } from './matter-persisted-devices.js'
 import { matterCommands, matterNodes } from './matter-gateway.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
+import { buildMatterMeshPageHandlers } from './matter-mesh-page-actions.js'
+import { MATTER_PAGES } from './mesh-page.js'
 import type { MatterAttributeReport, MatterNodeSnapshot } from './matter-controller.js'
 import {
   mappableEndpoints,
@@ -101,7 +107,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     super({ ...DEFAULTS })
   }
 
-  protected override async onInitialize(): Promise<ProviderRegistration[]> {
+  protected override async onInitialize(): Promise<AddonInitResult<typeof meshPageActions>> {
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     const records = this.ctx.records
@@ -173,18 +179,37 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       meta: { brokerCount: this.activeBrokers.length },
     })
 
-    return [
-      ...regs,
-      { capability: brokerCapability, provider: this.buildBrokerProvider() },
-      {
-        capability: integrationInstancesCapability,
-        provider: this.buildInstancesProvider(),
-      },
-      {
-        capability: deviceAdoptionCapability,
-        provider: this.buildAdoptionProvider(),
-      },
-    ]
+    return {
+      providers: [
+        ...regs,
+        { capability: brokerCapability, provider: this.buildBrokerProvider() },
+        {
+          capability: integrationInstancesCapability,
+          provider: this.buildInstancesProvider(),
+        },
+        {
+          capability: deviceAdoptionCapability,
+          provider: this.buildAdoptionProvider(),
+        },
+        { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
+      ],
+      customActions: meshPageActions,
+      actionHandlers: buildMatterMeshPageHandlers({
+        mesh: matterMesh,
+        networks: () =>
+          this.activeBrokers.map((entry) => ({
+            id: entry.id,
+            name: entry.name,
+            connected: this.registry?.get(entry.id)?.status === 'connected',
+          })),
+        scans: new MeshScanTracker(),
+      }),
+    }
+  }
+
+  /** The Matter network page, mirroring the manifest `pages[]` entry. */
+  private buildPagesProvider(): IAddonPageProvider {
+    return { id: this.addonId, listPages: () => MATTER_PAGES }
   }
 
   private async loadPersistedBrokers(): Promise<readonly MatterBrokerEntry[]> {

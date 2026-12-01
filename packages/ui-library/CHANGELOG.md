@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the shared network page (AddonMeshPage) with an SVG topology map, permit join, scan and node removal for addons that own a radio network
+
 ## [0.1.15] - 2026-12-01
 
 ### Changed

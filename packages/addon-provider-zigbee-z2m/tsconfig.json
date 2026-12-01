@@ -1,11 +1,25 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "./src",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "ignoreDeprecations": "6.0",
+    "paths": {
+      "@dominevo/types": [
+        "../types/src/index.ts"
+      ],
+      "@dominevo/ui-library": [
+        "../ui-library/src/index.ts"
+      ]
+    }
   },
   "include": [
     "src/**/*"

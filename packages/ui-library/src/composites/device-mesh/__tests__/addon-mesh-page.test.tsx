@@ -1,0 +1,164 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MeshPageSnapshot } from '@dominevo/types'
+import { AddonMeshPage, joinSecondsLeft } from '../AddonMeshPage'
+import { ConfirmDialogProvider } from '../../confirm-dialog'
+import type { MeshPageTrpc } from '../mesh-page-client'
+
+const NOW = 1_000_000
+
+function snapshot(overrides: Partial<MeshPageSnapshot> = {}): MeshPageSnapshot {
+  return {
+    topology: {
+      network: { id: 'n1', name: null, technology: 'zigbee', channel: 15, panId: 6754 },
+      readAt: null,
+      nodes: [
+        {
+          deviceId: 1,
+          nodeKey: '0x01',
+          label: 'Coordinator',
+          transport: 'zigbee',
+          role: 'coordinator',
+          power: 'mains',
+          online: true,
+          rssi: null,
+          lqi: null,
+          lastReadAt: null,
+        },
+        {
+          deviceId: 2,
+          nodeKey: '0x02',
+          label: 'Door sensor',
+          transport: 'zigbee',
+          role: 'end-device',
+          power: 'battery',
+          online: false,
+          rssi: null,
+          lqi: 80,
+          lastReadAt: null,
+        },
+      ],
+      links: [],
+    },
+    features: {
+      supportsJoin: true,
+      supportsRouterJoin: false,
+      credentialKinds: [],
+      supportsRemove: true,
+      supportsForceRemove: true,
+      supportsBlock: true,
+      maxJoinDurationS: 254,
+    },
+    join: { open: false, closesAt: null, via: null, supportsRouterJoin: false },
+    scan: { running: false, startedAt: null, finishedAt: null, result: null, error: null },
+    serverNow: NOW,
+    ...overrides,
+  }
+}
+
+interface Call {
+  readonly action: string
+  readonly input: unknown
+}
+
+function fakeTrpc(answers: { snapshot: () => MeshPageSnapshot; other?: (call: Call) => unknown }): {
+  trpc: MeshPageTrpc
+  calls: Call[]
+} {
+  const calls: Call[] = []
+  const trpc: MeshPageTrpc = {
+    addons: {
+      custom: {
+        mutate: async ({ action, input }) => {
+          calls.push({ action, input })
+          if (action === 'meshNetworks') {
+            return { networks: [{ id: 'z2m-1', name: 'Home Zigbee', connected: true }] }
+          }
+          if (action === 'meshSnapshot') return answers.snapshot()
+          return answers.other?.({ action, input })
+        },
+      },
+    },
+  }
+  return { trpc, calls }
+}
+
+function mount(trpc: MeshPageTrpc) {
+  return render(
+    <ConfirmDialogProvider>
+      <AddonMeshPage trpc={trpc} addonId="provider-zigbee-z2m" title="Zigbee network" />
+    </ConfirmDialogProvider>,
+  )
+}
+
+afterEach(() => vi.useRealTimers())
+
+describe('joinSecondsLeft', () => {
+  it('counts down on the given clock and never goes negative', () => {
+    expect(joinSecondsLeft(NOW + 30_000, NOW)).toBe(30)
+    expect(joinSecondsLeft(NOW - 5_000, NOW)).toBe(0)
+    expect(joinSecondsLeft(null, NOW)).toBeNull()
+  })
+})
+
+describe('AddonMeshPage', () => {
+  it('shows the network header and its nodes', async () => {
+    const { trpc } = fakeTrpc({ snapshot: () => snapshot() })
+    mount(trpc)
+    expect(await screen.findByText('Door sensor')).toBeTruthy()
+    expect(screen.getByText(/Channel 15/)).toBeTruthy()
+  })
+
+  it('starting a scan sends meshScanStart and does not wait for the scan', async () => {
+    let running = false
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () =>
+        snapshot({
+          scan: {
+            running,
+            startedAt: running ? NOW : null,
+            finishedAt: null,
+            result: null,
+            error: null,
+          },
+        }),
+      other: ({ action }) => {
+        if (action !== 'meshScanStart') return undefined
+        running = true
+        return {
+          scan: { running: true, startedAt: NOW, finishedAt: null, result: null, error: null },
+        }
+      },
+    })
+    mount(trpc)
+    fireEvent.click(await screen.findByRole('button', { name: /Scan network/ }))
+    await waitFor(() => expect(calls.filter((c) => c.action === 'meshScanStart')).toHaveLength(1))
+    // The page re-reads the snapshot and shows the scan as still running; the button is disabled.
+    const busy = await screen.findByRole('button', { name: /Scanning/ })
+    expect((busy as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('offers no join control on a network without a join window', async () => {
+    const base = snapshot()
+    const { trpc } = fakeTrpc({
+      snapshot: () => ({ ...base, features: { ...base.features, supportsJoin: false } }),
+    })
+    mount(trpc)
+    await screen.findByText('Door sensor')
+    expect(screen.queryByText('Permit join')).toBeNull()
+  })
+
+  it('an open join window counts down from the server clock', async () => {
+    const { trpc } = fakeTrpc({
+      snapshot: () =>
+        snapshot({
+          join: { open: true, closesAt: NOW + 90_000, via: null, supportsRouterJoin: false },
+        }),
+    })
+    mount(trpc)
+    await screen.findByText('Permit join')
+    // serverNow is long before the browser's clock; the countdown must still read from the server's.
+    expect(await screen.findByText(/Closes in (89|90) s/)).toBeTruthy()
+    await act(async () => {})
+  })
+})

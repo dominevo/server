@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1185 shared schemas.**
+**1186 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4377,6 +4377,11 @@ Enum: `"install-code" \| "pairing-code" \| "aes-key" \| "pskd"`
 - `manufacturer?`: `string \| null`
 - `firmware?`: `string \| null`
 - `imageRef?`: `string \| null`
+
+### `MeshPageRemoveNodeResultSchema`
+
+- `removed`: `boolean`
+- `error?`: `string`
 
 ### `MeshPeerSchema`
 

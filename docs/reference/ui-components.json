@@ -829,6 +829,33 @@
       "summary": "A new 1×1 button on the first free cell; refused as `outside` when the grid is full."
     },
     {
+      "name": "AddonMeshPage",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/AddonMeshPage.tsx",
+      "summary": "The network page of an addon that owns its own radio network (a Matter fabric, a Zigbee2MQTT server). It speaks one protocol, `meshPageActions` of `@dominevo/types`, so the addon page is a three-line wrapper: header f…",
+      "props": [
+        {
+          "name": "trpc",
+          "type": "MeshPageTrpc",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "addonId",
+          "type": "string",
+          "optional": false,
+          "doc": "The addon whose custom actions answer (`matter-broker`, `provider-zigbee-z2m`)."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": "Page title: the radio's own name, e.g. \"Matter network\"."
+        }
+      ]
+    },
+    {
       "name": "ADDONS_LIST_PATH",
       "kind": "constant",
       "area": "hooks",
@@ -2483,6 +2510,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-controls/button-control.tsx",
       "summary": "ButtonHeroCard — large press-actuator card for the device-detail hero area."
+    },
+    {
+      "name": "callMeshAction",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/mesh-page-client.ts",
+      "summary": "A custom action answered something the page's schema refuses: an error, never a silent empty."
     },
     {
       "name": "CameraCard",
@@ -12194,6 +12228,13 @@
       "summary": "The stored duration of the per-unit numbers, rounded to the millisecond."
     },
     {
+      "name": "joinSecondsLeft",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/AddonMeshPage.tsx",
+      "summary": "Whole seconds left until `closesAt` on the SERVER's clock; never negative."
+    },
+    {
       "name": "KebabMenu",
       "kind": "component",
       "area": "composites",
@@ -12411,6 +12452,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/display-layout.ts",
       "summary": "Which layout a remote is drawn with. A saved template wins. With none, the built-in preset that covers the most of the device's roles — the same starting layouts the layout editor offers — so a key is never a raw id."
+    },
+    {
+      "name": "layoutMesh",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/mesh-map-model.ts",
+      "summary": "Pure layout of a mesh topology for the map: backbone nodes (border routers, coordinators) in the middle, routers on a first ring, everything else on an outer ring. Deterministic, so a re-render never moves a node."
     },
     {
       "name": "layoutOf",
@@ -13383,6 +13431,13 @@
       "summary": "Merge two reads of one network. A node is the same node when it is the same Dominevo device (or the same peer key of a device-less peer); the newer per-node read wins. Node keys are provider-scoped, so an incoming key…"
     },
     {
+      "name": "meshEdges",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/mesh-map-model.ts",
+      "summary": "One edge per unordered pair, the better-known link wins; stroke is the LQI tone."
+    },
+    {
       "name": "meshNodeHref",
       "kind": "function",
       "area": "composites",
@@ -13390,11 +13445,45 @@
       "summary": "The Network section focused on one node."
     },
     {
+      "name": "meshPageApi",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/mesh-page-client.ts",
+      "summary": "How the shared network page of an addon talks to its addon: the `addons.custom` tRPC call with the answers parsed against the schemas of `@dominevo/types`, and the snapshot hook that polls while something is moving (a…"
+    },
+    {
       "name": "meshStats",
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
       "summary": "Pure model of the `device-mesh` views: link-quality tone, the KPI row, the parent router of a node, and how the networks of every provider are enumerated from the per-device `getTopology` answers."
+    },
+    {
+      "name": "MeshTopologyMap",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/MeshTopologyMap.tsx",
+      "summary": "The topology map of one mesh as a dependency-free SVG, so an addon page (a Module Federation remote, which cannot carry the admin's flow library) can draw it: nodes laid out by role, links coloured by link quality, a …",
+      "props": [
+        {
+          "name": "topology",
+          "type": "MeshTopology",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "selectedKey",
+          "type": "string | null",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onSelect",
+          "type": "(nodeKey: string) => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "metadataEntries",
@@ -22377,6 +22466,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/mesh-labels.ts",
       "summary": "Role words of a mesh node; one place so the table, the map and the widget agree."
+    },
+    {
+      "name": "useMeshSnapshot",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-mesh/mesh-page-client.ts",
+      "summary": "Polls one network's snapshot; fast while a scan runs or a join window is open."
     },
     {
       "name": "useMeshTransportLabel",

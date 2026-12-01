@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the strings of the shared network page
+
 ## [0.1.33] - 2026-12-01
 
 ### Changed

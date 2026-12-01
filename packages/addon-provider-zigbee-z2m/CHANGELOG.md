@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a Zigbee network page: topology, nodes, permit join, background scan and node removal
+
 ## [0.1.7] - 2026-12-01
 
 ### Changed

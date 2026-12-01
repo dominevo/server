@@ -84,6 +84,18 @@ export type MeshNodeSource = Pick<
   | 'onAttributeReport'
 >
 
+/** The broker holds no commissioned node under this id (a Thread peer, or a node that left). */
+export class MatterMeshNodeNotFoundError extends Error {
+  readonly code = 'node-not-found'
+  constructor(
+    readonly brokerId: string,
+    readonly nodeId: string,
+  ) {
+    super(`${nodeId} is not a commissioned node of the Matter fabric ${brokerId}`)
+    this.name = 'MatterMeshNodeNotFoundError'
+  }
+}
+
 export class MatterMeshService {
   readonly #nodes: MeshNodeSource
   #logger: IScopedLogger | null = null
@@ -114,13 +126,13 @@ export class MatterMeshService {
    */
   async removeNode(
     brokerId: string,
-    deviceId: number,
+    deviceId: number | null,
     nodeId: string,
     options: { readonly force: boolean; readonly block: boolean },
   ): Promise<{ readonly removed: true } | { readonly removed: false; readonly error: string }> {
     const refuse = (error: string): { readonly removed: false; readonly error: string } => {
       this.#logger?.warn('matter mesh: node removal refused', {
-        tags: { deviceId },
+        tags: deviceId === null ? { brokerId } : { deviceId },
         meta: { brokerId, nodeId, error },
       })
       return { removed: false, error }
@@ -141,7 +153,7 @@ export class MatterMeshService {
       return refuse(err instanceof Error ? err.message : String(err))
     }
     this.#logger?.info('matter mesh: node removed', {
-      tags: { deviceId },
+      tags: deviceId === null ? { brokerId } : { deviceId },
       meta: { brokerId, nodeId },
     })
     return { removed: true }
@@ -231,6 +243,23 @@ export class MatterMeshService {
     if (node === undefined) {
       throw new Error(`device-mesh: device ${deviceId} is not a node of broker ${brokerId}`)
     }
+    return this.#diagnosticsOf(inputs, node)
+  }
+
+  /**
+   * One commissioned node's report by its node id (the page's `nodeKey`), adopted or not. A key
+   * that is no commissioned node of the broker (a Thread peer from the topology) is a typed
+   * refusal, never an empty report.
+   */
+  diagnosticsOfNode(brokerId: string, nodeId: string): MeshNodeDiagnostics {
+    const inputs = this.#inputs(brokerId)
+    const node = inputs.find((n) => n.nodeId === nodeId)
+    if (node === undefined) throw new MatterMeshNodeNotFoundError(brokerId, nodeId)
+    return { ...this.#diagnosticsOf(inputs, node), nodeKey: node.nodeId }
+  }
+
+  #diagnosticsOf(inputs: readonly MeshNodeInput[], node: MeshNodeInput): MeshNodeDiagnostics {
+    const deviceId = node.deviceId
     const { facts } = node
     const rloc16 = rloc16Map(inputs).get(node.nodeId) ?? null
     return {

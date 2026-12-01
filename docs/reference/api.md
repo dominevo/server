@@ -2691,7 +2691,7 @@
 | getFeatures | `deviceMesh.getFeatures` | query | admin | `{ deviceId: number }` | `MeshFeaturesSchema` |
 | openJoin | `deviceMesh.openJoin` | mutation | admin | `{ deviceId: number; durationS: number; viaDeviceId?: number; credential?: MeshJoinCredentialSchema }` | `MeshJoinStateSchema` |
 | getJoinState | `deviceMesh.getJoinState` | query | admin | `{ deviceId: number }` | `MeshJoinStateSchema` |
-| removeNode | `deviceMesh.removeNode` | mutation | admin | `{ deviceId: number; nodeKey: string; force?: boolean; block?: boolean }` | `{ removed: boolean; error?: string }` |
+| removeNode | `deviceMesh.removeNode` | mutation | admin | `{ deviceId: number; nodeKey: string; force?: boolean; block?: boolean }` | `MeshPageRemoveNodeResultSchema` |
 
 ### `device-ops` → `deviceOps.*`
 

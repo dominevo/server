@@ -328,14 +328,14 @@ export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
 /** Never two scans at once for one integration: a second caller joins the one in flight. */
 const inFlight = new Map<string, Promise<HeldMap>>()
 
-/** The provider of one integration, reading through the process-wide hub. */
-export function meshProviderFor(
+/** What one integration offers, reading through the process-wide hub (the page and the provider share it). */
+export function meshSourceFor(
   hub: Z2mHub,
   integrationId: string,
   now: () => number = Date.now,
   images: Z2mImageCache = z2mImages,
-): IDeviceMeshProvider {
-  const source: MeshSource = {
+): MeshSource {
+  return {
     inputs: () => {
       const session = hub.session(integrationId)
       return {
@@ -394,5 +394,14 @@ export function meshProviderFor(
       return scan
     },
   }
-  return buildMeshProvider(source)
+}
+
+/** The provider of one integration, reading through the process-wide hub. */
+export function meshProviderFor(
+  hub: Z2mHub,
+  integrationId: string,
+  now: () => number = Date.now,
+  images: Z2mImageCache = z2mImages,
+): IDeviceMeshProvider {
+  return buildMeshProvider(meshSourceFor(hub, integrationId, now, images))
 }

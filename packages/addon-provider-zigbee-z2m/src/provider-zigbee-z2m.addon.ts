@@ -9,6 +9,7 @@
  */
 import {
   type AddonInitResult,
+  addonPagesSourceCapability,
   BaseDeviceProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -19,10 +20,13 @@ import {
   deviceRemovalHookCapability,
   errMsg,
   EventCategory,
+  type IAddonPageProvider,
   type IDevice,
   type InitialDeviceMeta,
   type IntegrationTestConnectionResult,
   integrationInstancesCapability,
+  meshPageActions,
+  MeshScanTracker,
   type RecordIntegrationInstances,
   type SystemEvent,
 } from '@dominevo/types'
@@ -43,9 +47,11 @@ import { Z2M_SYSTEM } from './z2m-device-config.js'
 import { ZigbeeDevice } from './z2m-device.js'
 import { planZ2mDevice, roleForPrimaryCap, type Z2mPlan } from './z2m-exposes.js'
 import { ZigbeeGatewayDevice } from './z2m-gateway-device.js'
-import { Z2mManagement, type ZigbeeZ2mActions, zigbeeZ2mActions } from './z2m-actions.js'
+import { Z2mManagement, zigbeeZ2mActions } from './z2m-actions.js'
 import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import { z2mHub } from './z2m-hub.js'
+import { buildZ2mMeshPageHandlers } from './z2m-mesh-page-actions.js'
+import { Z2M_PAGES } from './mesh-page.js'
 import { Z2mMapStore, z2mMapRecordKinds } from './z2m-map-store.js'
 import { probeZ2m } from './z2m-probe.js'
 import { Z2mSessionFault, z2mSessionHealth } from './z2m-session-health.js'
@@ -73,6 +79,10 @@ const ZIGBEE_TYPES = [
   DeviceType.Climate,
   DeviceType.EventEmitter,
 ] as const
+
+/** The addon's own catalog plus the network page's. */
+const z2mAddonActions = { ...zigbeeZ2mActions, ...meshPageActions }
+type Z2mAddonActions = typeof z2mAddonActions
 
 export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-zigbee-z2m'
@@ -108,7 +118,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     }
   }
 
-  protected override async onInitialize(): Promise<AddonInitResult<ZigbeeZ2mActions>> {
+  protected override async onInitialize(): Promise<AddonInitResult<Z2mAddonActions>> {
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined) {
@@ -170,6 +180,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           capability: integrationInstancesCapability,
           provider: instances.toProvider(),
         },
+        { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
         {
           capability: deviceRemovalHookCapability,
           // This addon keeps no per-device data of its own (state is held in memory and live from the
@@ -181,8 +192,14 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           },
         },
       ],
-      customActions: zigbeeZ2mActions,
+      customActions: z2mAddonActions,
       actionHandlers: {
+        ...buildZ2mMeshPageHandlers({
+          hub: z2mHub,
+          integrations: async () =>
+            (await instances.listResolved()).map((read) => ({ id: read.id, name: read.body.name })),
+          scans: new MeshScanTracker(),
+        }),
         permitJoin: async (input) => management.permitJoin(input),
         renameDevice: async (input) => management.renameDevice(input),
         removeDevice: async (input) => management.removeDevice(input),
@@ -198,6 +215,11 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         deviceUpdates: async (input) => management.deviceUpdates(input),
       },
     }
+  }
+
+  /** The Zigbee2MQTT network page, mirroring the manifest `pages[]` entry. */
+  private buildPagesProvider(): IAddonPageProvider {
+    return { id: this.addonId, listPages: () => Z2M_PAGES }
   }
 
   protected override async onShutdown(): Promise<void> {

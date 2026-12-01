@@ -2,8 +2,10 @@
 // The addon page packages the admin-ui Tailwind build scans (D747).
 export const SCANNED_ADDON_PAGE_PACKAGES: readonly string[] = [
   'addon-benchmark',
+  'addon-matter-broker',
   'addon-model-studio',
   'addon-osd-manager',
   'addon-provider-homematic',
+  'addon-provider-zigbee-z2m',
   'addon-training',
 ]
