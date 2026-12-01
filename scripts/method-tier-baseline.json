@@ -54,6 +54,7 @@
   "addonSettings.getDeviceSettings": "protected",
   "addonSettings.getScopedSettings": "protected",
   "addonSettings.listScopedSettings": "protected",
+  "addonSettings.listSettingsIndex": "protected",
   "addonSettings.readScopedValues": "protected",
   "addonSettings.unsetStoredSettingsKeys": "admin",
   "addonSettings.updateDeviceSettings": "admin",

@@ -23,6 +23,7 @@
   "addonSettings.getDeviceSettings": "admin",
   "addonSettings.getScopedSettings": "admin",
   "addonSettings.listScopedSettings": "admin",
+  "addonSettings.listSettingsIndex": "admin",
   "addonSettings.readScopedValues": "admin",
   "addonSettings.unsetStoredSettingsKeys": "admin",
   "addonSettings.updateDeviceSettings": "admin",

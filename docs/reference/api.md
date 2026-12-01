@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**223 capabilities · 1592 methods.**
+**223 capabilities · 1593 methods.**
 
 ## Method index
 
@@ -37,6 +37,7 @@
 | `addonSettings.listScopedSettings` | query | protected | addon-settings |
 | `addonSettings.updateScopedSettings` | mutation | admin | addon-settings |
 | `addonSettings.readScopedValues` | query | protected | addon-settings |
+| `addonSettings.listSettingsIndex` | query | protected | addon-settings |
 | `addonSettings.getDeclaredSettingsKeys` | query | admin | addon-settings |
 | `addonSettings.unsetStoredSettingsKeys` | mutation | admin | addon-settings |
 | `addonSettings.getDeviceSettings` | query | protected | addon-settings |
@@ -1694,7 +1695,7 @@
 
 ### `addon-settings` → `addonSettings.*`
 
-- **Source:** `packages/types/src/capabilities/addon-settings.cap.ts:87`
+- **Source:** `packages/types/src/capabilities/addon-settings.cap.ts:120`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAddonSettingsProvider`
@@ -1705,6 +1706,7 @@
 | listScopedSettings | `addonSettings.listScopedSettings` | query | protected | `{ addonId: string; nodeId?: string }` | `({ cap: string; scope: "cluster" \| "device-defaults" \| "node"; sectionIds: string[] })[] \| null` |
 | updateScopedSettings | `addonSettings.updateScopedSettings` | mutation | admin | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string; patch: SettingsPatchSchema }` | `SettingsUpdateResultSchema` |
 | readScopedValues | `addonSettings.readScopedValues` | query | protected | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `Record<string, unknown> \| null` |
+| listSettingsIndex | `addonSettings.listSettingsIndex` | query | protected | `{}` | `SettingsIndexSchema` |
 | getDeclaredSettingsKeys | `addonSettings.getDeclaredSettingsKeys` | query | admin | `{ addonId: string; nodeId?: string }` | `{ keys: string[] } \| null` |
 | unsetStoredSettingsKeys | `addonSettings.unsetStoredSettingsKeys` | mutation | admin | `{ addonId: string; nodeId?: string; keys: string[] }` | `{ removed: string[]; refused: ({ key: string; reason: string })[]; secretsCleared: number }` |
 | getDeviceSettings | `addonSettings.getDeviceSettings` | query | protected | `{ addonId: string; deviceId: number; nodeId?: string }` | `SettingsSchemaWithValuesSchema \| null` |

@@ -182,6 +182,9 @@ export const useAddonSettingsUpdateScopedSettings: typeof trpc.addonSettings.upd
 /** Generated alias around `trpc.addonSettings.readScopedValues.useQuery`. */
 export const useAddonSettingsReadScopedValues: typeof trpc.addonSettings.readScopedValues.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.readScopedValues.useQuery)
 
+/** Generated alias around `trpc.addonSettings.listSettingsIndex.useQuery`. */
+export const useAddonSettingsListSettingsIndex: typeof trpc.addonSettings.listSettingsIndex.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.listSettingsIndex.useQuery)
+
 /** Generated alias around `trpc.addonSettings.getDeclaredSettingsKeys.useQuery`. */
 export const useAddonSettingsGetDeclaredSettingsKeys: typeof trpc.addonSettings.getDeclaredSettingsKeys.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.getDeclaredSettingsKeys.useQuery)
 

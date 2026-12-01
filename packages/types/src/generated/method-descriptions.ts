@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1581 of 1592 methods.
+ * Coverage: 1582 of 1593 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -65,6 +65,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addonSettings.getDeviceSettings": "The settings form, with current values, an addon holds for one device.",
   "addonSettings.getScopedSettings": "The settings form, with current values, of one capability scope of an addon.",
   "addonSettings.listScopedSettings": "List the scoped settings an addon declares.",
+  "addonSettings.listSettingsIndex": "The searchable index of system and addon settings.",
   "addonSettings.readScopedValues": "The raw stored values of one capability scope of an addon.",
   "addonSettings.unsetStoredSettingsKeys": "Remove stored settings keys of an addon, reporting which were removed and which refused.",
   "addonSettings.updateDeviceSettings": "Apply a settings patch to one device through its addon.",

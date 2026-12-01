@@ -12,6 +12,8 @@ export const LOCALIZED_SCHEMA_PATHS: ReadonlySet<string> = new Set([
   'addonSettings.getScopedSettings',
   'integrationInstances.instanceFormSchema',
   'addonSettings.getDeviceSettings',
+  // The settings search index: label / description / section title keys (planning#810).
+  'addonSettings.listSettingsIndex',
   'deviceManager.getDeviceSettingsAggregate',
   'deviceManager.getDeviceLiveInfoAggregate',
   'deviceManager.getSettingsSchema',

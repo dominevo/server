@@ -19,7 +19,12 @@ function build(addon: Partial<IDominevoAddon>, forked = vi.fn()) {
     isInProcess: () => forked.mock.calls.length === 0 && !forkedMode.on,
     callForked: forked,
   } as unknown as AddonCallGateway
-  return createAddonSettingsProvider({ getAddon: () => addon as IDominevoAddon, gateway })
+  return createAddonSettingsProvider({
+    getAddon: () => addon as IDominevoAddon,
+    gateway,
+    listAddonIds: () => [],
+    readBootstrapForm: async () => ({ sections: [] }),
+  })
 }
 const forkedMode = { on: false }
 

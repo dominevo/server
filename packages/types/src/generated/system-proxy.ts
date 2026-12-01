@@ -87,7 +87,7 @@ export interface SystemProxy {
   readonly actionSource: Pick<InferProvider<typeof actionSourceCapability>, 'listActions' | 'runAction' | 'stopAction'>
   readonly addonPages: Pick<InferProvider<typeof addonPagesCapability>, 'listPages'>
   readonly addons: Pick<InferProvider<typeof addonsCapability>, 'list' | 'getLogs' | 'listPackages' | 'installPackage' | 'uninstallPackage' | 'listInstallations' | 'reloadPackages' | 'searchAvailable' | 'listUpdates' | 'updatePackage' | 'rollbackPackage' | 'forceRefresh' | 'restartServer' | 'getLastRestart' | 'listFrameworkPackages' | 'listCapabilityProviders' | 'setCapabilityProviderEnabled' | 'getVersions' | 'getPackageDocs' | 'restartAddon' | 'retryLoad' | 'getAutoUpdateSettings' | 'setAutoUpdateSettings' | 'getAddonAutoUpdate' | 'setAddonAutoUpdate' | 'applyAutoUpdateToAll' | 'custom' | 'startJob' | 'getJob' | 'listJobs' | 'cancelJob' | 'onAddonLogs'>
-  readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
+  readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
@@ -229,6 +229,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     listScopedSettings: (input?: unknown) => dispatch('addonSettings', 'listScopedSettings', 'query', input),
     updateScopedSettings: (input?: unknown) => dispatch('addonSettings', 'updateScopedSettings', 'mutation', input),
     readScopedValues: (input?: unknown) => dispatch('addonSettings', 'readScopedValues', 'query', input),
+    listSettingsIndex: (input?: unknown) => dispatch('addonSettings', 'listSettingsIndex', 'query', input),
     getDeclaredSettingsKeys: (input?: unknown) => dispatch('addonSettings', 'getDeclaredSettingsKeys', 'query', input),
     unsetStoredSettingsKeys: (input?: unknown) => dispatch('addonSettings', 'unsetStoredSettingsKeys', 'mutation', input),
   }

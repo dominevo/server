@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1182 shared schemas.**
+**1185 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7346,6 +7346,30 @@ Enum: `"idle" \| "checking" \| "staging" \| "pending-restart" \| "awaiting-confi
 - `angle?`: `number`
 - `sweepFrom?`: `number`
 - `sweepTo?`: `number`
+
+### `SettingsIndexEntrySchema`
+
+- `addonId`: `string`
+- `cap`: `string`
+- `scope`: `string`
+- `nodeId?`: `string`
+- `sectionId`: `string`
+- `section`: `{ title: string; titleKey?: string }`
+- `fieldKey?`: `string`
+- `label`: `string`
+- `labelKey?`: `string`
+- `description?`: `string`
+- `descriptionKey?`: `string`
+
+### `SettingsIndexErrorSchema`
+
+- `source`: `string`
+- `reason`: `string`
+
+### `SettingsIndexSchema`
+
+- `entries`: `SettingsIndexEntrySchema[]`
+- `errors`: `SettingsIndexErrorSchema[]`
 
 ### `SettingsPatchSchema`
 

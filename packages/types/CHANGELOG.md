@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - AddonPageDeclaration gains an optional utilitiesCss, and the page list carries its versioned utilitiesCssUrl
+- New addonSettings.listSettingsIndex method: the searchable index of system and addon settings
 
 ## [0.1.19] - 2026-12-01
 

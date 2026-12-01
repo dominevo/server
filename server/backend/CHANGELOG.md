@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New addonSettings.listSettingsIndex method: the searchable index of system and addon settings, localised per request language
+
 ## [0.1.29] - 2026-12-01
 
 ### Fixed

@@ -53,6 +53,39 @@ const ScopedSettingsDeclarationSchema = z.object({
   sectionIds: z.array(z.string()),
 })
 
+/**
+ * One searchable setting (planning#810): a section, or a field of one. The texts travel as
+ * `label`/`labelKey`, `description`/`descriptionKey` and `section.title`/`section.titleKey`
+ * so the hub's per-request localisation (D863) swaps them like it does for a schema.
+ */
+const SettingsIndexEntrySchema = z.object({
+  addonId: z.string(),
+  /** The capability that declared the schema; `bootstrap` for the system-config form. */
+  cap: z.string(),
+  /** The scope of the schema; `bootstrap` for the system-config form. */
+  scope: z.string(),
+  nodeId: z.string().optional(),
+  sectionId: z.string(),
+  section: z.object({ title: z.string(), titleKey: z.string().optional() }),
+  /** Absent: this entry is the section itself (its `label` is the section title). */
+  fieldKey: z.string().optional(),
+  label: z.string(),
+  labelKey: z.string().optional(),
+  description: z.string().optional(),
+  descriptionKey: z.string().optional(),
+})
+
+/** A settings source that did not answer: named, never silently empty (D393). */
+const SettingsIndexErrorSchema = z.object({
+  source: z.string(),
+  reason: z.string(),
+})
+
+const SettingsIndexSchema = z.object({
+  entries: z.array(SettingsIndexEntrySchema),
+  errors: z.array(SettingsIndexErrorSchema),
+})
+
 /** Standard success response for update operations. */
 const SettingsUpdateResultSchema = z.object({
   success: z.literal(true),
@@ -140,6 +173,12 @@ export const addonSettingsCapability = {
       z.record(z.string(), z.unknown()).nullable(),
     ),
 
+    // `listSettingsIndex` — every section and field of the system-config form and of every
+    // loaded (addon, cap, scope) schema, flat, for the admin search. What answered is returned
+    // with a per-source error list for what did not. Device settings are not in it.
+    /** The searchable index of system and addon settings. */
+    listSettingsIndex: method(z.object({}), SettingsIndexSchema),
+
     // ── Stale-data audit ──────────────────────────────────────────────
     // The addon answers in ITS OWN process which stored global-settings keys it
     // still declares; the hub keeps no copy. `null` ⇒ the addon did not answer.
@@ -191,7 +230,14 @@ export const addonSettingsCapability = {
 
 export type IAddonSettingsProvider = InferProvider<typeof addonSettingsCapability>
 
+export type SettingsIndexEntry = z.infer<typeof SettingsIndexEntrySchema>
+export type SettingsIndexError = z.infer<typeof SettingsIndexErrorSchema>
+export type SettingsIndex = z.infer<typeof SettingsIndexSchema>
+
 export {
+  SettingsIndexEntrySchema,
+  SettingsIndexErrorSchema,
+  SettingsIndexSchema,
   SettingsSchemaWithValuesSchema,
   ConfigSectionWithValuesSchema,
   ConfigTabDeclarationSchema,

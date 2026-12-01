@@ -109,6 +109,7 @@ import { StreamProbeService } from '../streaming/stream-probe.service'
 import { AddonCallGateway } from './addon-call-gateway.js'
 import { manifestTextKeys, overlayDeclaration } from './addon-row-manifest'
 import { createAddonSettingsProvider } from './addon-settings-provider.js'
+import { isSettingsForm } from './settings-index.js'
 import { DeviceMetaMirror } from './device-meta-mirror.js'
 import {
   childCatalogsFingerprint,
@@ -808,6 +809,14 @@ export class AddonRegistryService {
         return entry?.addon ?? null
       },
       gateway: this.addonCallGateway,
+      listAddonIds: () => [...this.addonEntries.keys()],
+      readBootstrapForm: async () => {
+        const entry = this.customActionRegistry.resolve('system-config', 'getBootstrapForm')
+        if (entry === null) throw new Error('the system-config form is not registered')
+        const raw: unknown = await entry.handler({})
+        if (!isSettingsForm(raw)) throw new Error('the system-config form is malformed')
+        return raw
+      },
     })
     this.capabilityRegistry.registerProvider('addon-settings', '$hub', settingsProvider)
 

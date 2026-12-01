@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1592 method paths across 223 capabilities.
+ * Coverage: 1593 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -78,6 +78,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'addonSettings.getDeviceSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'addonSettings.getScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'addonSettings.listScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'addonSettings.listSettingsIndex': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'addonSettings.readScopedValues': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'addonSettings.unsetStoredSettingsKeys': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'addonSettings.updateDeviceSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin" } as const,

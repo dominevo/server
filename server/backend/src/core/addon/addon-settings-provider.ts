@@ -19,6 +19,7 @@ import type {
 import type { IAddonSettingsProvider } from '@dominevo/types'
 import type { AddonSettingsMethod } from '@dominevo/server/system'
 import type { AddonCallGateway } from './addon-call-gateway.js'
+import { buildSettingsIndex } from './settings-index.js'
 
 // ── Dependency interfaces ────────────────────────────────────────────
 
@@ -149,10 +150,14 @@ interface AddonSettingsProviderDeps {
   readonly getAddon: AddonLookup
   /** Shared router for forked addon-level calls (hub-local-child / remote). */
   readonly gateway: AddonCallGateway
+  /** Ids of every addon the hub loaded (in-process or forked) - what the settings index walks. */
+  readonly listAddonIds: () => readonly string[]
+  /** The system-config bootstrap form; throws when it cannot be read. */
+  readonly readBootstrapForm: () => Promise<ConfigUISchemaWithValues>
 }
 
 function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSettingsProvider {
-  const { getAddon, gateway } = deps
+  const { getAddon, gateway, listAddonIds, readBootstrapForm } = deps
 
   // Forked READ — route through the shared gateway (UDS hub-local-child OR
   // Moleculer remote agent). Degrades to null when the forked addon can't
@@ -184,26 +189,50 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
     return { success: true as const }
   }
 
-  // ── Provider implementation ──────────────────────────────────────
-
-  return {
-    async getScopedSettings(input: ScopedGetInput) {
-      if (gateway.isInProcess(input.addonId, input.nodeId)) {
-        const addon = getAddon(input.addonId)
-        if (!addon || typeof addon.getScopedSettings !== 'function') return null
-        const result = await addon.getScopedSettings(input.scope, input.cap, input.nodeId)
-        return result ? reshapeForOutput(result) : null
-      }
-      return forkedGet(
+  // The hydrated schema as served, texts and keys intact (`getScopedSettings` reshapes it for
+  // the wire; the settings index needs the `*Key` references too).
+  async function readScoped(input: ScopedGetInput): Promise<ConfigUISchemaWithValues | null> {
+    if (gateway.isInProcess(input.addonId, input.nodeId)) {
+      const addon = getAddon(input.addonId)
+      if (!addon || typeof addon.getScopedSettings !== 'function') return null
+      return (await addon.getScopedSettings(input.scope, input.cap, input.nodeId)) ?? null
+    }
+    try {
+      const result = await gateway.callForked(
         input.addonId,
-        'getScopedSettings',
         {
-          scope: input.scope,
-          cap: input.cap,
-          ...(input.nodeId ? { nodeId: input.nodeId } : {}),
+          target: 'settings',
+          method: 'getScopedSettings',
+          args: {
+            scope: input.scope,
+            cap: input.cap,
+            ...(input.nodeId ? { nodeId: input.nodeId } : {}),
+          },
         },
         input.nodeId,
       )
+      return result ? (result as ConfigUISchemaWithValues) : null
+    } catch (err) {
+      if (isServiceNotFoundError(err)) return null
+      throw err
+    }
+  }
+
+  // ── Provider implementation ──────────────────────────────────────
+
+  const provider: IAddonSettingsProvider = {
+    async getScopedSettings(input: ScopedGetInput) {
+      const raw = await readScoped(input)
+      return raw ? reshapeForOutput(raw) : null
+    },
+
+    async listSettingsIndex() {
+      return buildSettingsIndex({
+        readBootstrapForm,
+        listAddonIds,
+        listScoped: (addonId) => provider.listScopedSettings({ addonId }),
+        getScoped: (addonId, cap, scope) => readScoped({ addonId, cap, scope }),
+      })
     },
 
     async listScopedSettings(input: AddonNodeInput) {
@@ -352,6 +381,7 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
       )
     },
   }
+  return provider
 }
 
 export { createAddonSettingsProvider }
