@@ -40,8 +40,12 @@ export function utilitiesCssToLoad(
 }
 
 const LINK_ATTRIBUTE = 'data-addon-page-css'
-/** One load per package, shared by every page and visit. */
-const inflight = new Map<string, Promise<void>>()
+/** One load per package, shared by every page and visit, keyed by the URL it loaded. */
+interface InflightLoad {
+  readonly url: string
+  readonly promise: Promise<void>
+}
+const inflight = new Map<string, InflightLoad>()
 
 /**
  * Inject `<link rel="stylesheet" href=url>` once per package and resolve when it
@@ -54,7 +58,14 @@ export function ensureUtilitiesCss(
   timeoutMs: number = UTILITIES_CSS_TIMEOUT_MS,
 ): Promise<void> {
   const shared = inflight.get(addonId)
-  if (shared) return shared
+  if (shared?.url === url) return shared.promise
+  // A redeploy changed the stylesheet hash: drop the old link, load the new one.
+  if (shared) {
+    for (const old of document.head.querySelectorAll(`link[${LINK_ATTRIBUTE}]`)) {
+      if (old.getAttribute(LINK_ATTRIBUTE) === addonId) old.remove()
+    }
+    inflight.delete(addonId)
+  }
 
   const promise = new Promise<void>((resolve) => {
     const link = document.createElement('link')
@@ -73,7 +84,7 @@ export function ensureUtilitiesCss(
         })
         // A later visit may find it healthy: drop the failed link and the memo.
         link.remove()
-        inflight.delete(addonId)
+        if (inflight.get(addonId)?.url === url) inflight.delete(addonId)
       }
       resolve()
     }
@@ -82,7 +93,7 @@ export function ensureUtilitiesCss(
     timer = setTimeout(() => settle('did not load in time'), timeoutMs)
     document.head.appendChild(link)
   })
-  inflight.set(addonId, promise)
+  inflight.set(addonId, { url, promise })
   return promise
 }
 
