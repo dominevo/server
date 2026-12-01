@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The remote template editor reads a component's name from the language it was served in
+- Language names come from the locale registry and source clock-field labels from the vocab catalog
+
 ## [0.1.25] - 2026-12-01
 
 ### Changed
 
 - Italian texts for the remaining admin literals (hotkey and tab labels, run trace causes, notification preview sample); byte sizes and positions use the decimal comma.
 - The admin loads the capability and vocabulary catalogs for the chosen language before switching, and never shows a translation whose English source changed.
-- The remote template editor reads a component's name from the language it was served in
-- Language names come from the locale registry and source clock-field labels from the vocab catalog
 
 ## [0.1.24] - 2026-11-30
 

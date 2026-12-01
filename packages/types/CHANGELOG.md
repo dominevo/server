@@ -7,12 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.17] - 2026-12-01
-
 ### Changed
 
-- AddonDataPlane gains proxy() and AddonDataPlaneProxyOptions
-- Capability wording is English on the capability and its other languages are catalog data (caps and vocab catalogs shipped with the package); a translation whose English source changed reads English until it is redone.
 - Groundwork: capability and vocabulary wording can be translated from catalogs shipped with the package (no visible change yet).
 - Vocabulary texts are read through one VocabText reader (no visible change)
 - Capability vocabulary texts are English on the cap and Italian is read from the framework catalogs; a text is a catalog phrase instead of an inline pair
@@ -25,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hero texts (device card and row labels, actions, states) are now read from the vocabulary catalog per language; the wire the apps receive is unchanged
 - Framework catalogs are located once per process instead of on every text, and a stale translation can be listed (frameworkCatalogDropped); a doorbell with one ring reads 'squillo' in Italian
 - The bilingual pair type (VocabL10n) and the t(en, it) helper are gone: every vocabulary text is English plus catalog data, and VocabLocale is now an alias of Locale
+
+## [0.1.17] - 2026-12-01
+
+### Changed
+
+- AddonDataPlane gains proxy() and AddonDataPlaneProxyOptions
+- Capability wording is English on the capability and its other languages are catalog data (caps and vocab catalogs shipped with the package); a translation whose English source changed reads English until it is redone.
 
 ## [0.1.16] - 2026-11-30
 
