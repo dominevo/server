@@ -163,12 +163,41 @@ function stateOf(entry: unknown): readonly JsonRecord[] {
   return Array.isArray(state) ? state.filter(isRecord) : []
 }
 
+/**
+ * Choice values added to an existing state field after the snapshot, by cap
+ * and field. The comparison leaves them out; a spec requires each to be present.
+ */
+const ADDED_STATE_OPTIONS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  // Thread and Zigbee links, with the parent device (planning#856, 2026-12-01).
+  'network-link': { type: ['thread', 'zigbee'] },
+}
+
+function optionValuesOf(state: JsonRecord): readonly string[] {
+  const options = state['values']
+  return Array.isArray(options) ? options.filter(isRecord).map((o) => String(o['value'])) : []
+}
+
+/** A state entry with the listed added choice values taken out. */
+function withoutAddedOptions(cap: string, state: JsonRecord): JsonRecord {
+  const values = ADDED_STATE_OPTIONS[cap]?.[String(state['field'])]
+  const options = state['values']
+  if (values === undefined || !Array.isArray(options)) return state
+  return {
+    ...state,
+    values: options.filter((o) => !(isRecord(o) && values.includes(String(o['value'])))),
+  }
+}
+
 function withoutAddedState(cap: string, entry: unknown): unknown {
-  const fields = ADDED_STATE_FIELDS[cap]
-  if (fields === undefined || !isRecord(entry)) return entry
+  const fields = ADDED_STATE_FIELDS[cap] ?? []
+  if (!isRecord(entry) || (fields.length === 0 && ADDED_STATE_OPTIONS[cap] === undefined)) {
+    return entry
+  }
   return {
     ...entry,
-    state: stateOf(entry).filter((s) => !fields.includes(String(s['field']))),
+    state: stateOf(entry)
+      .filter((s) => !fields.includes(String(s['field'])))
+      .map((s) => withoutAddedOptions(cap, s)),
   }
 }
 
@@ -330,6 +359,22 @@ describe('the generated cap vocabulary', () => {
         cap,
         entry: before[cap],
       })
+    }
+  })
+
+  it('carries every listed added choice value', () => {
+    for (const [cap, byField] of Object.entries(ADDED_STATE_OPTIONS)) {
+      for (const [field, values] of Object.entries(byField)) {
+        const state = stateOf(now[cap]).find((s) => String(s['field']) === field)
+        const present = state === undefined ? [] : optionValuesOf(state)
+        for (const value of values)
+          expect({ cap, field, value, present: present.includes(value) }).toEqual({
+            cap,
+            field,
+            value,
+            present: true,
+          })
+      }
     }
   })
 
