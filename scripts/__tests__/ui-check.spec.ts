@@ -299,3 +299,27 @@ describe('the MUST-use shapes (#662, #675)', () => {
     ).toEqual([])
   })
 })
+
+describe('an icon-only control needs an accessible name', () => {
+  it('flags an IconButton and an icon-only trigger without aria-label or title', () => {
+    expect(rules(ADMIN, '<IconButton icon={Trash} onClick={go} />\n')).toEqual(['icon-only-name'])
+    expect(
+      rules(ADMIN, '<PopoverTrigger><MoreVertical className="h-4" /></PopoverTrigger>\n'),
+    ).toEqual(['icon-only-name'])
+    expect(rules(ADMIN, '<KebabMenu items={items} title="" />\n')).toEqual(['icon-only-name'])
+  })
+
+  it('accepts aria-label OR title, a spread, a labelled trigger, the KebabMenu default and an escape', () => {
+    expect(rules(ADMIN, '<IconButton icon={Trash} aria-label="Delete" />\n')).toEqual([])
+    expect(rules(ADMIN, '<IconButton icon={Trash} title="Delete" />\n')).toEqual([])
+    expect(rules(ADMIN, '<IconButton icon={Trash} {...rest} />\n')).toEqual([])
+    expect(rules(ADMIN, '<PopoverTrigger><Cog /> Settings</PopoverTrigger>\n')).toEqual([])
+    expect(rules(ADMIN, '<PopoverTrigger aria-label="More"><Cog /></PopoverTrigger>\n')).toEqual([])
+    expect(rules(ADMIN, '<PopoverTrigger><Face item={item} /></PopoverTrigger>\n')).toEqual([])
+    expect(rules(ADMIN, '<KebabMenu items={items} title={label} />\n')).toEqual([])
+    expect(rules(ADMIN, '<KebabMenu items={items} />\n')).toEqual([])
+    expect(rules(ADMIN, '// ui-check-ok: named by its parent\n<IconButton icon={X} />\n')).toEqual(
+      [],
+    )
+  })
+})

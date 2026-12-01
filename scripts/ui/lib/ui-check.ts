@@ -31,6 +31,7 @@ export type UiRule =
   | 'raw-password-input'
   | 'shadows-library'
   | 'icon-title'
+  | 'icon-only-name'
   | 'duration-number-input'
   | 'commit-on-blur'
   | 'device-select-lookalike'
@@ -304,6 +305,57 @@ export function iconTitleFindings(file: string, source: string): UiFinding[] {
   return findings
 }
 
+const ICON_ONLY_NAME_MESSAGE =
+  'an icon-only control with no accessible name → add `aria-label="…"` (or `title`); a screen reader and a keyboard user otherwise meet an unnamed button'
+const TRIGGER_TAG = /^(?:Popover|DropdownMenu|Menu|Dialog|Sheet)Trigger$/
+
+/** A trigger body that is only self-closing icons: no text, no expression. */
+function iconOnlyBody(body: string): boolean {
+  // An icon is a self-closing component given only presentational props; any other prop
+  // (`item={…}`) makes it a component that may carry text.
+  const ICON =
+    /<[A-Z]\w*(?:\s+(?:className|size|strokeWidth|aria-hidden|color)\s*=\s*(?:"[^"]*"|\{[^{}]*\}))*\s*\/>/g
+  const rest = body.replace(ICON, '').trim()
+  return rest === '' && ICON.test(body)
+}
+
+/**
+ * `IconButton`, a menu trigger holding only an icon, and a `KebabMenu` whose
+ * default tooltip was blanked, each without `aria-label` or `title`. A JSX
+ * spread is assumed to carry the name.
+ */
+export function iconOnlyNameFindings(file: string, source: string): UiFinding[] {
+  if (!file.endsWith('.tsx')) return []
+  const findings: UiFinding[] = []
+  for (const match of source.matchAll(/<(IconButton|KebabMenu|[A-Z]\w*Trigger)\b/g)) {
+    const index = match.index
+    if (index === undefined || suppressedAt(source, index)) continue
+    const tag = match[1] ?? ''
+    if (tag !== 'IconButton' && tag !== 'KebabMenu' && !TRIGGER_TAG.test(tag)) continue
+    const end = openingTagEnd(source, index)
+    const open = source.slice(index, end)
+    if (/\{\.\.\./.test(open)) continue
+    const named =
+      /\b(?:aria-label|aria-labelledby)\s*=/.test(open) ||
+      /\btitle\s*=\s*(?:["'`][^"'`]|\{(?!\s*(?:""|''|``)\s*\}))/.test(open)
+    if (named) continue
+    if (tag === 'KebabMenu' && !/\btitle\s*=/.test(open)) continue
+    if (tag !== 'IconButton' && tag !== 'KebabMenu') {
+      if (open.endsWith('/')) continue
+      const close = source.indexOf(`</${tag}>`, end)
+      if (close === -1 || !iconOnlyBody(source.slice(end + 1, close))) continue
+    }
+    findings.push({
+      file,
+      line: lineNumberAt(source, index),
+      rule: 'icon-only-name',
+      match: `<${tag}`,
+      message: ICON_ONLY_NAME_MESSAGE,
+    })
+  }
+  return findings
+}
+
 const DURATION_NUMBER_MESSAGE =
   'a number <input> for a duration → `DurationInput` (hours / minutes / seconds / ms, the stored unit named by the caller), never a bare number whose unit the operator must guess'
 const COMMIT_ON_BLUR_MESSAGE =
@@ -505,6 +557,7 @@ export function checkUiSource(
   }
   if (isTsx) {
     for (const finding of iconTitleFindings(file, source)) findings.push(finding)
+    for (const finding of iconOnlyNameFindings(file, source)) findings.push(finding)
     for (const finding of semanticFindings(file, source)) findings.push(finding)
   }
   if (isTsx && !file.startsWith('packages/ui-library/')) {
