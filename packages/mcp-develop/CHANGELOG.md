@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- new addon_gate tool runs the addon gate (links, manifest, secrets, casts, ui, format, i18n, changelog, requires.server) on an addon in its own repository
+
 ## [0.1.2] - 2026-12-01
 
 ### Changed
 
 - scaffold_addon accepts target standalone and kind app-page
-- new addon_gate tool runs the addon gate (links, manifest, secrets, casts, ui, format, i18n, changelog, requires.server) on an addon in its own repository
 
 ## [0.1.1] - 2026-11-28
 

@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- addon validation exports legacyKeyFindings so the addon gate reuses the legacy manifest key check
+
 ## [0.1.5] - 2026-12-01
 
 ### Changed
 
 - validate checks a page's utilitiesCss exists after the build and holds only Tailwind utilities (no preflight, theme or token declarations)
 - scaffold_addon: target standalone (a self-contained repository), kind app-page (page remote, pages[], app-source, i18n, proxy stub), absolute directories honoured; validate refuses the legacy camstack manifest key and checks a standalone page's utilitiesCss
-- addon validation exports legacyKeyFindings so the addon gate reuses the legacy manifest key check
 
 ## [0.1.4] - 2026-11-30
 
