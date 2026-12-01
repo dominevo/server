@@ -16,6 +16,19 @@ import { Errors } from 'moleculer'
  * operator pressing PTZ Home was told the node was "not routable" when the
  * node had answered (2026-09-25, device 3836).
  */
+export class PeerAnsweredError extends Error {
+  /** The far end's stable error code (D863), carried so the hub can translate it. */
+  readonly i18nCode: string | undefined
+  readonly i18nParams: TranslationParams | undefined
+
+  constructor(message: string, i18n?: ErrorI18nPayload) {
+    super(message)
+    this.name = 'PeerAnsweredError'
+    this.i18nCode = i18n?.code
+    this.i18nParams = i18n?.params
+  }
+}
+
 /**
  * The `type` a Moleculer error carries when the agent forwarded a child's
  * ANSWER (a provider refusal) rather than failing to deliver. Moleculer
@@ -46,17 +59,4 @@ export function peerAnswerFromWire(err: unknown): PeerAnsweredError | null {
   const raw = typeof data === 'object' && data !== null && 'i18n' in data ? data.i18n : undefined
   const parsed = ErrorI18nPayloadSchema.safeParse(raw)
   return new PeerAnsweredError(err.message, parsed.success ? parsed.data : undefined)
-}
-
-export class PeerAnsweredError extends Error {
-  /** The far end's stable error code (D863), carried so the hub can translate it. */
-  readonly i18nCode: string | undefined
-  readonly i18nParams: TranslationParams | undefined
-
-  constructor(message: string, i18n?: ErrorI18nPayload) {
-    super(message)
-    this.name = 'PeerAnsweredError'
-    this.i18nCode = i18n?.code
-    this.i18nParams = i18n?.params
-  }
 }

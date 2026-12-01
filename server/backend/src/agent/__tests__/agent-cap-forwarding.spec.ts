@@ -21,6 +21,7 @@ import { ServiceBroker } from 'moleculer'
 import {
   AGENT_CAP_FWD_SERVICE,
   AGENT_CAP_FWD_ACTION,
+  PEER_ANSWERED_WIRE_TYPE,
   PeerAnsweredError,
   peerAnswerFromWire,
 } from '@dominevo/server/system'
@@ -134,7 +135,9 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
   it('(3b) a child refusal leaves the agent marked as an ANSWER, message intact', async () => {
     const registry = makeRegistryDouble('terminal-child', undefined)
     registry.callCapOnChild.mockRejectedValue(
-      new PeerAnsweredError("Terminal profile 'glances' cannot start"),
+      new PeerAnsweredError("Terminal profile 'glances' cannot start", {
+        code: 'terminal.cannot-start',
+      }),
     )
     b = new ServiceBroker({
       nodeID: agentNodeId,
@@ -152,7 +155,15 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
       })
       .catch((err: unknown) => err)
 
-    expect(peerAnswerFromWire(thrown)?.message).toBe("Terminal profile 'glances' cannot start")
+    // The WIRE shape, not the original object: it is what survives the hop to the hub.
+    expect(thrown).not.toBeInstanceOf(PeerAnsweredError)
+    expect(thrown).toMatchObject({
+      message: "Terminal profile 'glances' cannot start",
+      type: PEER_ANSWERED_WIRE_TYPE,
+      code: 422,
+      data: { i18n: { code: 'terminal.cannot-start' } },
+    })
+    expect(peerAnswerFromWire(thrown)?.i18nCode).toBe('terminal.cannot-start')
   })
 
   // -------------------------------------------------------------------------
