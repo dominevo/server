@@ -1821,7 +1821,9 @@ export {
 // Addon-declared event kinds (planning#855)
 export {
   ADDON_EVENT_KIND_PATTERN,
-  ADDON_EVENT_SECRET_KEY_PATTERN,
+  ADDON_EVENT_SECRET_SEGMENT_PATTERN,
+  isSecretPayloadKey,
+  payloadKeySegments,
   AddonEventDeclarationError,
   AddonEventKindSchema,
   addonEventDeclarations,

@@ -26,11 +26,30 @@ export const MAX_ADDON_EVENT_KINDS = 64
 /** At most this many bytes of JSON Schema per kind. */
 export const MAX_ADDON_EVENT_SCHEMA_BYTES = 8192
 /**
- * A declared payload key that matches this names a credential. An event reaches
- * the event ring, a notification text and the history, so a secret never belongs
- * in one; `scripts/check-addon-event-payload-secrets.ts` enforces it.
+ * A declared payload key naming a credential. An event reaches the event ring, a
+ * notification text and the history, so a secret never belongs in one. The match
+ * is on whole camelCase / snake_case SEGMENTS (`apiKey`, `auth_token`), never on a
+ * fragment of a word (`keyframe`, `passenger`, `monkey`). `parseAddonEventKinds`
+ * refuses such a kind on the hub and `scripts/check-addon-event-payload-secrets.ts`
+ * refuses it at commit time.
  */
-export const ADDON_EVENT_SECRET_KEY_PATTERN = /pass|secret|token|key|cookie/i
+export const ADDON_EVENT_SECRET_SEGMENT_PATTERN =
+  /^(pass|passwd|password|passphrase|secret|secrets|token|tokens|key|keys|cookie|cookies|apikey|privatekey)$/
+
+/** The lowercase segments of a payload key. */
+export function payloadKeySegments(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((segment) => segment.length > 0)
+    .map((segment) => segment.toLowerCase())
+}
+
+/** True when a payload key has a segment that names a credential. */
+export function isSecretPayloadKey(key: string): boolean {
+  return payloadKeySegments(key).some((segment) => ADDON_EVENT_SECRET_SEGMENT_PATTERN.test(segment))
+}
 
 const PhraseSchema = z.object({
   key: z.string().min(1).max(200),
@@ -200,6 +219,11 @@ export function parseAddonEventKinds(raw: unknown): {
         typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'kind') : undefined
       const name = typeof named === 'string' ? named : '(no kind)'
       refused.push(`${name}: ${parsed.error.issues[0]?.message ?? 'invalid'}`)
+      continue
+    }
+    const secretKey = Object.keys(parsed.data.payload.properties).find(isSecretPayloadKey)
+    if (secretKey !== undefined) {
+      refused.push(`${parsed.data.kind}: payload key "${secretKey}" names a secret`)
       continue
     }
     if (seen.has(parsed.data.kind)) {

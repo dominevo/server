@@ -214,7 +214,9 @@ async function interviewSystemRule(
 ): Promise<NcRuleInterview> {
   const questions: Question[] = []
   const problems: Problem[] = []
-  const offered = systemEventKindsOfFamily('system')
+  // `addon-event` needs a declared kind id (`addonEventKinds`) this builder cannot
+  // ask for, so a rule it built would be refused: it is not offered (planning#855).
+  const offered = systemEventKindsOfFamily('system').filter((kind) => kind !== 'addon-event')
   if ((answers.systemEvents ?? []).length === 0) {
     questions.push({
       field: 'systemEvents',

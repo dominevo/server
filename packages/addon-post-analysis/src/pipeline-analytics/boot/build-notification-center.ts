@@ -239,13 +239,29 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       batteryCapCensus: batteryCapCensusOver((deviceId) =>
         api.deviceManager.getBindings.query({ deviceId }),
       ),
-      listAddonEventKinds: async () => {
-        try {
-          return await api.nodes.listAddonEventKinds.query()
-        } catch {
-          return null
+      listAddonEventKinds: (() => {
+        // A hub whose read always fails must be visible: warn on the first failure
+        // after a good read, say so once it recovers. A failed read changes nothing (D49).
+        let failing = false
+        return async () => {
+          try {
+            const kinds = await api.nodes.listAddonEventKinds.query()
+            if (failing) {
+              failing = false
+              logger.info('addon event kinds readable again')
+            }
+            return kinds
+          } catch (err) {
+            if (!failing) {
+              failing = true
+              logger.warn('addon event kinds could not be read; keeping the last answer', {
+                meta: { error: err instanceof Error ? err.message : String(err) },
+              })
+            }
+            return null
+          }
         }
-      },
+      })(),
       listDeviceIdentities: async () => {
         const all = await api.deviceManager.listAll.query({
           projection: 'slim',

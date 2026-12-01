@@ -5,18 +5,19 @@
  * An addon-declared event kind (`defineAddonEvents`) carries a payload that is
  * frozen into notification text, stored in the event ring and shown in the events
  * view. A payload key that names a secret would leak it to every one of those, so
- * a declared payload may not have a key matching the secret pattern
- * (`ADDON_EVENT_SECRET_KEY_PATTERN`: pass, secret, token, key, cookie).
+ * a declared payload may not have a key with a segment naming a secret
+ * (`isSecretPayloadKey`: whole camelCase / snake_case segments pass, secret, token,
+ * key, cookie; `keyframe` is fine, `apiKey` is not).
  *
- * The runtime check (`parseAddonEventKinds`) refuses such a kind on the hub; this
- * guard refuses it at commit time, where the author can still see why.
+ * `parseAddonEventKinds` applies the same check on the hub; this guard refuses it
+ * at commit time, where the author can still see why.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
+import { isSecretPayloadKey } from '../packages/types/src/events/addon-event-kinds.ts'
 
 const ROOT = join(import.meta.dirname, '..')
-const SECRET_KEY = /pass|secret|token|key|cookie/i
 const SKIP = new Set(['node_modules', 'dist', '.git', '.claude', 'viewer'])
 
 function* sourceFiles(dir: string): Generator<string> {
@@ -67,7 +68,7 @@ export function violationsIn(file: string, text: string): PayloadKeyViolation[] 
             if (!ts.isPropertyAssignment(field) || propertyName(field.name) !== 'payload') continue
             const keys: string[] = []
             keysWithin(field.initializer, keys)
-            for (const key of keys) if (SECRET_KEY.test(key)) found.push({ file, kind, key })
+            for (const key of keys) if (isSecretPayloadKey(key)) found.push({ file, kind, key })
           }
         }
       }

@@ -342,11 +342,11 @@ describe('templateVarsFor', () => {
 
 describe('payload_<key> of an addon-declared event (planning#855, D629 parity)', () => {
   const ctx = {
-    family: 'rule',
-    field: 'body',
-    kind: 'system',
-    systemEventKinds: ['addon-event'],
-  } as const
+    family: 'rule' as const,
+    field: 'body' as const,
+    kind: 'system' as const,
+    systemEventKinds: ['addon-event' as const],
+  }
 
   it('is a dynamic family offered for the addon-event kind and no other', () => {
     expect(isKnownTemplateVar('payload_reason', ctx)).toBe(true)
