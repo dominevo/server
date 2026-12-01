@@ -19,6 +19,8 @@ import {
   requireWorkspaceRoot,
   scaffoldAddon,
   scaffoldCapStub,
+  isScaffoldTarget,
+  SCAFFOLD_TARGETS,
   SCAFFOLD_KINDS,
   validateAddon,
   whoProvides,
@@ -37,8 +39,9 @@ Scaffold / extend:
   scaffold addon <name> [options]   New packages/addon-<name>/
     --display-name <str>
     --description <str>
-    --kind empty|provider|notifier|osd|post-analysis
-    --directory <dir>               Default: packages
+    --kind empty|provider|notifier|osd|post-analysis|app-page|...
+    --target workspace|standalone   Default: workspace (standalone = own repo)
+    --directory <dir>               Default: packages; absolute = used as given
     --dry-run
   scaffold cap <name> [options]     Stub packages/types/.../<name>.cap.ts
     --scope system|device
@@ -207,6 +210,7 @@ function cmdScaffoldAddon(args: readonly string[]): void {
       'display-name': { type: 'string' },
       description: { type: 'string' },
       kind: { type: 'string' },
+      target: { type: 'string' },
       directory: { type: 'string' },
       'dry-run': { type: 'boolean' },
     },
@@ -221,6 +225,11 @@ function cmdScaffoldAddon(args: readonly string[]): void {
     throw new Error(`--kind must be one of: ${SCAFFOLD_KINDS.join(', ')}`)
   }
 
+  const targetRaw = typeof values.target === 'string' ? values.target : 'workspace'
+  if (!isScaffoldTarget(targetRaw)) {
+    throw new Error(`--target must be one of: ${SCAFFOLD_TARGETS.join(', ')}`)
+  }
+
   const root = requireWorkspaceRoot()
   const result = scaffoldAddon({
     workspaceRoot: root,
@@ -228,6 +237,7 @@ function cmdScaffoldAddon(args: readonly string[]): void {
     ...(typeof values['display-name'] === 'string' ? { displayName: values['display-name'] } : {}),
     ...(typeof values.description === 'string' ? { description: values.description } : {}),
     kind: kindRaw,
+    target: targetRaw,
     ...(typeof values.directory === 'string' ? { directory: values.directory } : {}),
     dryRun: values['dry-run'] === true,
   })

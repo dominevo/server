@@ -4,7 +4,7 @@ import { findAddonPackage } from '../catalogue/addons.js'
 import { listCapabilities } from '../catalogue/capabilities.js'
 import { asRecord, readJsonFile } from '../workspace.js'
 import { checkAddonEntries } from './entries.js'
-import { checkUtilitiesCss } from './utilities-css.js'
+import { checkUtilitiesCss, checkUtilitiesCssDeclared } from './utilities-css.js'
 import type { ValidationFinding, ValidationResult } from '../types.js'
 
 /**
@@ -22,6 +22,8 @@ export function validateAddon(workspaceRoot: string, query?: string): Validation
 
   const pkg = findAddonPackage(workspaceRoot, query)
   if (!pkg) {
+    const legacy = legacyKeyFindings(path.resolve(workspaceRoot, query), query)
+    if (legacy.length > 0) return { ok: false, findings: legacy }
     return {
       ok: false,
       findings: [
@@ -38,6 +40,9 @@ export function validateAddon(workspaceRoot: string, query?: string): Validation
   findings.push(...checkDeclaredCapsExist(workspaceRoot, pkg.packageDir, pkg.packageName))
   findings.push(...checkAddonEntries(workspaceRoot, pkg.packageDir).findings)
   findings.push(...checkUtilitiesCss(pkg.packageDir, pkg.packageName))
+  if (!isInsideWorkspace(workspaceRoot, pkg.packageDir)) {
+    findings.push(...checkUtilitiesCssDeclared(pkg.packageDir, pkg.packageName))
+  }
 
   return {
     ok: findings.every((f) => f.level !== 'error'),
@@ -45,7 +50,31 @@ export function validateAddon(workspaceRoot: string, query?: string): Validation
   }
 }
 
+/** A package outside `packages/` and `server/` is a standalone repository: the host build cannot scan it. */
+function isInsideWorkspace(workspaceRoot: string, pkgDir: string): boolean {
+  return ['packages', 'server'].some((dir) => {
+    const rel = path.relative(path.join(workspaceRoot, dir), pkgDir)
+    return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
+  })
+}
+
+/** The manifest key is `dominevo`; a package still on the old key is refused, not skipped. */
+function legacyKeyFindings(pkgDir: string, label: string): readonly ValidationFinding[] {
+  const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
+  if (!pkg || pkg['camstack'] === undefined) return []
+  return [
+    {
+      level: 'error',
+      code: 'legacy-manifest-key',
+      message: `${label}: package.json uses the legacy \`camstack\` manifest key — rename it to \`dominevo\` (and the keyword to \`dominevo-addon\`)`,
+      path: path.join(pkgDir, 'package.json'),
+    },
+  ]
+}
+
 function checkManifestShape(pkgDir: string, pkgName: string): readonly ValidationFinding[] {
+  const legacy = legacyKeyFindings(pkgDir, pkgName)
+  if (legacy.length > 0) return legacy
   const findings: ValidationFinding[] = []
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   if (!pkg) {
@@ -99,6 +128,8 @@ function checkDeclaredCapsExist(
   pkgName: string,
 ): readonly ValidationFinding[] {
   const known = new Set(listCapabilities(workspaceRoot).map((c) => c.name))
+  // No capability sources at all (a package validated from outside a checkout): nothing to compare with.
+  if (known.size === 0) return []
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   const dominevo = asRecord(pkg?.['dominevo'])
   const addons = dominevo?.['addons']

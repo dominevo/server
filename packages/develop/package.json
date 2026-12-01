@@ -37,6 +37,7 @@
   },
   "files": [
     "dist",
+    "templates",
     "skills",
     "README.md",
     "CHANGELOG.md"

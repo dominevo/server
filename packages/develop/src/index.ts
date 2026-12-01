@@ -12,6 +12,7 @@ export type {
   ScaffoldAddonOptions,
   ScaffoldAddonResult,
   ScaffoldKind,
+  ScaffoldTarget,
   ScaffoldCapOptions,
   ScaffoldCapResult,
   SkillInfo,
@@ -19,7 +20,12 @@ export type {
   ValidationResult,
   WorkspacePaths,
 } from './types.js'
-export { SCAFFOLD_KINDS, isScaffoldKind } from './types.js'
+export {
+  SCAFFOLD_KINDS,
+  SCAFFOLD_TARGETS,
+  isScaffoldKind,
+  isScaffoldTarget,
+} from './types.js'
 
 export {
   findWorkspaceRoot,
@@ -46,7 +52,10 @@ export { findExample, listExamples } from './examples/find.js'
 
 export { checkAddonEntries } from './validate/entries.js'
 export { validateAddon } from './validate/addon.js'
-export { checkUtilitiesCss, utilitiesCssViolations } from './validate/utilities-css.js'
+export {
+  checkUtilitiesCss,
+  utilitiesCssViolations,
+} from './validate/utilities-css.js'
 
 export { scaffoldAddon } from './scaffold/addon.js'
 export { scaffoldCapStub } from './scaffold/cap-stub.js'
@@ -195,7 +204,10 @@ export {
 // (ops toolset) and the private operator MCP.
 export * from './mcp/ops/wire.js'
 export * from './mcp/ops/track-findings.js'
-export { createHubDownloader, DOWNLOAD_TIMEOUT_MS } from './hub/hub-download.js'
+export {
+  createHubDownloader,
+  DOWNLOAD_TIMEOUT_MS,
+} from './hub/hub-download.js'
 export type { DownloaderOptions, HubDownloader } from './hub/hub-download.js'
 export {
   DEFAULT_LOGS_EXPORT_MAX_MB,
@@ -206,4 +218,8 @@ export {
   logsExportUrl,
   summarizeLogsExport,
 } from './hub/logs-export.js'
-export type { LogsExportArgs, LogsExportDownload, LogsExportSummary } from './hub/logs-export.js'
+export type {
+  LogsExportArgs,
+  LogsExportDownload,
+  LogsExportSummary,
+} from './hub/logs-export.js'

@@ -17,7 +17,7 @@ crashes) and `docs/architecture/addon-custom-actions.md`.
 ## Tooling (prefer this over hand-copying)
 
 ```bash
-dominevo develop scaffold addon <name> [--kind empty|provider|notifier|osd|post-analysis|device-integration|service-integration|exporter]
+dominevo develop scaffold addon <name> [--kind empty|provider|notifier|osd|post-analysis|device-integration|service-integration|exporter|app-page] [--target workspace|standalone] [--directory <dir>]
 dominevo develop extend <existing-addon> --entry <new-id>
 dominevo develop find-example <topic>
 dominevo develop validate <name-or-path>
@@ -34,6 +34,27 @@ Real implementations to study: `packages/addon-provider-enpal`,
 `packages/addon-provider-homeassistant/src/ha-export/target-instances.ts`, and
 the public `addon-examples` packages `example-device-integration`,
 `example-service-integration` and `example-exporter`.
+
+**An addon in its own repository** (`--target standalone`, MCP `scaffold_addon`
+`target: "standalone"`): the package is self-contained, with its own `tsconfig`, the vite
+lib preset copied into `tools/`, `@dominevo/types` (and, for a page,
+`@dominevo/ui-library`) as peer and dev dependencies at the versions of the
+checkout that scaffolded it, a `deploy` script (`dominevo deploy .`), a
+`.gitignore` and a README with the dev loop. An absolute `--directory` is used as
+given: the package lands in `<directory>/addon-<name>`; a relative one is under the
+workspace (default `packages`). Validate it from a checkout with
+`dominevo develop validate <absolute path>`: it refuses the legacy `camstack`
+manifest key and, for a page, requires `utilitiesCss` and checks it.
+
+**`--kind app-page`** (both targets) is a server entry that offers a page and an
+app, plus the page remote: `vite.page.config.ts` (Module Federation),
+`pages[]` in the manifest, the `app-source` declaration, an `en` + `it` catalog
+(`src/i18n/` for the page, `i18n/` for the manifest and the app label) and a
+`ctx.dataPlane.proxy` stub (D1115) at `/addon/<id>/backend/*`. Standalone also
+emits the utilities-only stylesheet entry (`src/page.utilities.css`, built by
+`npm run build:css`) and declares `utilitiesCss: "dist/page.utilities.css"`; in the
+workspace the admin-ui build scans the package (run
+`npx tsx scripts/check-addon-page-css.ts --write`).
 
 Nx equivalent (same idea): `nx g @dominevo/nx-plugin:addon <name>`.
 The develop scaffold also writes `vite.config.ts` `entries` — the miss that

@@ -112,3 +112,36 @@ export function checkUtilitiesCss(pkgDir: string, pkgName: string): readonly Val
   }
   return findings
 }
+
+/**
+ * A page of a standalone repository (outside the workspace the admin-ui build
+ * scans) must declare `utilitiesCss`: without it the page renders unstyled
+ * (planning#832, D1116).
+ */
+export function checkUtilitiesCssDeclared(
+  pkgDir: string,
+  pkgName: string,
+): readonly ValidationFinding[] {
+  const pkgFile = path.join(pkgDir, 'package.json')
+  const dominevo = asRecord(readJsonFile(pkgFile)?.['dominevo'])
+  const addons = dominevo?.['addons']
+  if (!Array.isArray(addons)) return []
+
+  const findings: ValidationFinding[] = []
+  for (const rawAddon of addons) {
+    const pages = asRecord(rawAddon)?.['pages']
+    if (!Array.isArray(pages)) continue
+    for (const rawPage of pages) {
+      const page = asRecord(rawPage)
+      if (page === null || page['utilitiesCss'] !== undefined) continue
+      const pageId = typeof page['id'] === 'string' ? page['id'] : '(unnamed)'
+      findings.push({
+        level: 'error',
+        code: 'utilities-css-undeclared',
+        message: `${pkgName} → page ${pageId}: a page of a standalone repository must declare utilitiesCss (the admin-ui build cannot scan it)`,
+        path: pkgFile,
+      })
+    }
+  }
+  return findings
+}

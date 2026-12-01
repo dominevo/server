@@ -91,6 +91,7 @@ export const SCAFFOLD_KINDS = [
   'device-integration',
   'service-integration',
   'exporter',
+  'app-page',
 ] as const
 
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number]
@@ -99,12 +100,32 @@ export function isScaffoldKind(value: string): value is ScaffoldKind {
   return SCAFFOLD_KINDS.some((kind) => kind === value)
 }
 
+/** Where the scaffolded package lives: inside this workspace, or as its own repository. */
+export const SCAFFOLD_TARGETS = ['workspace', 'standalone'] as const
+
+export type ScaffoldTarget = (typeof SCAFFOLD_TARGETS)[number]
+
+export function isScaffoldTarget(value: string): value is ScaffoldTarget {
+  return SCAFFOLD_TARGETS.some((target) => target === value)
+}
+
 export interface ScaffoldAddonOptions {
   readonly workspaceRoot: string
   readonly name: string
   readonly displayName?: string
   readonly description?: string
+  /**
+   * Relative: under the workspace root (default `packages`). Absolute: used as
+   * given, never joined under the workspace. Either way the package lands in
+   * `<directory>/addon-<name>`.
+   */
   readonly directory?: string
+  /**
+   * `workspace` (default) extends the workspace's tsconfig and vite preset.
+   * `standalone` emits a self-contained repository: own tsconfig, the vite
+   * preset copied in, `@dominevo/*` as peer/dev dependencies, a `deploy` script.
+   */
+  readonly target?: ScaffoldTarget
   /** Template flavour — empty skeleton, or a stub pointing at a core example. */
   readonly kind?: ScaffoldKind
   readonly dryRun?: boolean

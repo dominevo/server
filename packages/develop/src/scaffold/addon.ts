@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { toClassName, toFileName } from '../naming.js'
 import { CORE_EXAMPLES } from '../examples/catalogue.js'
-import type { ScaffoldAddonOptions, ScaffoldAddonResult } from '../types.js'
+import type { ScaffoldAddonOptions, ScaffoldAddonResult, ScaffoldTarget } from '../types.js'
 import {
   DEVICE_ADDON_TS,
   DEVICE_ADOPTION_TS,
@@ -11,6 +11,33 @@ import {
 } from './integration-device.js'
 import { EXPORTER_ADDON_TS, EXPORTER_INSTANCES_TS } from './integration-exporter.js'
 import { SERVICE_ADDON_TS, SERVICE_INSTANCES_TS } from './integration-service.js'
+import {
+  APP_PAGE_ADDON_TS,
+  APP_PAGE_I18N_INDEX,
+  APP_PAGE_TSX,
+  APP_SOURCE_TS,
+  MANIFEST_EN_JSON,
+  MANIFEST_IT_JSON,
+  PAGE_EN_JSON,
+  PAGE_INDEX_HTML,
+  PAGE_IT_JSON,
+  PAGE_VITE_CONFIG,
+  UTILITIES_CSS_ENTRY,
+  VITE_ENV_D_TS,
+  WORKSPACE_INDEX_CSS,
+} from './app-page.js'
+import {
+  GITIGNORE,
+  STANDALONE_PAGE_TSCONFIG,
+  STANDALONE_README,
+  STANDALONE_TSCONFIG,
+  STANDALONE_VITE_CONFIG,
+  WORKSPACE_PAGE_TSCONFIG,
+  packageJsonParts,
+  readVitePreset,
+  remoteNameOf,
+  workspacePackageVersion,
+} from './standalone.js'
 import { renderTemplate } from './templates.js'
 
 const KIND_EXAMPLE: Record<NonNullable<ScaffoldAddonOptions['kind']>, string | null> = {
@@ -24,6 +51,7 @@ const KIND_EXAMPLE: Record<NonNullable<ScaffoldAddonOptions['kind']>, string | n
   'device-integration': 'provider-enpal',
   'service-integration': 'integration-service',
   exporter: 'ha-export',
+  'app-page': 'model-studio',
 }
 
 export const INTEGRATION_NOTES: readonly string[] = [
@@ -124,29 +152,64 @@ function integrationPlan(
 export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResult {
   const fileName = toFileName(options.name)
   const className = toClassName(fileName)
-  const directory = options.directory ?? 'packages'
-  const projectRoot = path.join(options.workspaceRoot, directory, `addon-${fileName}`)
+  // An absolute directory is used as given; a relative one is under the workspace.
+  const absoluteDirectory = options.directory !== undefined && path.isAbsolute(options.directory)
+  const baseRoot =
+    absoluteDirectory && options.directory ? options.directory : options.workspaceRoot
+  const directory = absoluteDirectory ? '' : (options.directory ?? 'packages')
+  const projectRoot = path.join(baseRoot, directory, `addon-${fileName}`)
   const displayName = options.displayName ?? className
   const description = options.description ?? `${displayName} — Dominevo addon.`
   const kind = options.kind ?? 'empty'
+  const target = options.target ?? 'workspace'
+  const standalone = target === 'standalone'
+  const page = kind === 'app-page'
 
   if (fs.existsSync(projectRoot) && !options.dryRun) {
     throw new Error(`Target already exists: ${projectRoot}`)
   }
+
+  const versions = {
+    types: standalone ? workspacePackageVersion(options.workspaceRoot, 'types') : '*',
+    uiLibrary: standalone ? workspacePackageVersion(options.workspaceRoot, 'ui-library') : '*',
+  }
+  const parts = packageJsonParts({
+    fileName,
+    displayName,
+    target,
+    kind,
+    versions,
+  })
+  const remoteName = remoteNameOf(fileName)
 
   const vars: Record<string, string> = {
     fileName,
     className,
     displayName,
     description,
-    projectRoot: path.relative(options.workspaceRoot, projectRoot).replace(/\\/g, '/'),
+    projectRoot: path.relative(baseRoot, projectRoot).replace(/\\/g, '/'),
+    packageName: parts.packageName,
+    scripts: parts.scripts,
+    peerDependencies: parts.peerDependencies,
+    dependencies: parts.dependencies,
+    devDependencies: parts.devDependencies,
+    filesList: parts.files,
+    pagesField: parts.pagesField,
+    remoteName,
+    uiLibraryVersion: versions.uiLibrary === '*' ? '0.0.0' : versions.uiLibrary,
+    utilitiesCssField: standalone ? "\n    utilitiesCss: 'dist/page.utilities.css'," : '',
+    cssImport: standalone ? '' : "import './index.css'\n",
+    tailwindImport: standalone ? '' : "import tailwindcss from '@tailwindcss/vite'\n",
+    tailwindPlugin: standalone ? '' : '    tailwindcss(),\n',
+    cssNote: ' + dist/page.utilities.css',
   }
 
   const plan = integrationPlan(kind, fileName)
   vars['extraFields'] = (plan?.manifestFields ?? []).map((f) => `\n        ${f},`).join('')
   vars['categoryField'] = plan ? `\n        "category": "${plan.category}",` : ''
+  const capabilityNames = page ? ['addon-pages-source', 'app-source'] : (plan?.capabilities ?? [])
   vars['capabilities'] = JSON.stringify(
-    (plan?.capabilities ?? []).map((name) => ({ name })),
+    capabilityNames.map((name) => ({ name })),
     null,
     2,
   )
@@ -155,11 +218,24 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
 
   const files: { relative: string; content: string }[] = [
     { relative: 'package.json', content: renderTemplate(PACKAGE_JSON, vars) },
-    { relative: 'README.md', content: renderTemplate(README_MD, vars) },
+    {
+      relative: 'README.md',
+      content: renderTemplate(standalone ? STANDALONE_README : README_MD, vars),
+    },
     { relative: 'CHANGELOG.md', content: CHANGELOG_MD },
-    { relative: 'tsconfig.json', content: renderTemplate(TSCONFIG, vars) },
-    { relative: 'vite.config.ts', content: renderTemplate(VITE_CONFIG, vars) },
+    { relative: 'tsconfig.json', content: tsconfigFor(target, page) },
+    {
+      relative: 'vite.config.ts',
+      content: renderTemplate(standalone ? STANDALONE_VITE_CONFIG : VITE_CONFIG, vars),
+    },
     { relative: 'src/index.ts', content: renderTemplate(INDEX_TS, vars) },
+    ...(standalone
+      ? [
+          { relative: '.gitignore', content: GITIGNORE },
+          { relative: 'tools/vite-lib.preset.ts', content: readVitePreset() },
+        ]
+      : []),
+    ...(page ? appPageFiles(fileName, vars, standalone) : []),
     ...(plan
       ? plan.files.map((f) => ({
           relative: f.relative,
@@ -168,7 +244,7 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
       : [
           {
             relative: `src/${fileName}.addon.ts`,
-            content: renderTemplate(ADDON_TS, vars),
+            content: renderTemplate(page ? APP_PAGE_ADDON_TS : ADDON_TS, vars),
           },
         ]),
   ]
@@ -191,7 +267,9 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
         '- Never import another addon; use `ctx.api`.',
         '- Declare capabilities by name in `package.json` → `dominevo.addons[].capabilities`.',
         '- After any `*.cap.ts` change: `npm run codegen`.',
-        '- Deploy before expecting logs: `dominevo deploy packages/addon-' + fileName + '`.',
+        standalone
+          ? '- Deploy before expecting logs: `npm run deploy` (`dominevo deploy .`).'
+          : '- Deploy before expecting logs: `dominevo deploy packages/addon-' + fileName + '`.',
         '',
       ].join('\n'),
     })
@@ -203,28 +281,37 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
       const abs = path.join(projectRoot, file.relative)
       fs.mkdirSync(path.dirname(abs), { recursive: true })
       fs.writeFileSync(abs, file.content, 'utf8')
-      written.push(path.relative(options.workspaceRoot, abs))
+      written.push(path.relative(baseRoot, abs))
     }
   } else {
     for (const file of files) {
-      written.push(path.join(path.relative(options.workspaceRoot, projectRoot), file.relative))
+      written.push(path.join(path.relative(baseRoot, projectRoot), file.relative))
     }
   }
 
   return {
     packageDir: projectRoot,
-    relativeDir: path.relative(options.workspaceRoot, projectRoot),
+    relativeDir: path.relative(baseRoot, projectRoot),
     filesWritten: written,
     contents: files.map((file) => ({
-      path: path.join(path.relative(options.workspaceRoot, projectRoot), file.relative),
+      path: path.join(path.relative(baseRoot, projectRoot), file.relative),
       content: file.content,
     })),
     nextSteps: [
-      `cd ${path.relative(options.workspaceRoot, projectRoot)}`,
+      `cd ${path.relative(baseRoot, projectRoot)}`,
       'Implement providers in onInitialize and declare caps in package.json',
-      'npm run build -w @dominevo/addon-' + fileName,
-      'npx tsx scripts/check-addon-entries.ts',
-      'dominevo deploy packages/addon-' + fileName,
+      ...(standalone
+        ? [
+            'npm install && npm run build',
+            'dominevo develop validate .  (from a Dominevo checkout: pass the absolute path)',
+            'npm run deploy',
+          ]
+        : [
+            'npm run build -w @dominevo/addon-' + fileName,
+            'npx tsx scripts/check-addon-entries.ts',
+            ...(page ? ['npx tsx scripts/check-addon-page-css.ts --write'] : []),
+            'dominevo deploy packages/addon-' + fileName,
+          ]),
       ...(example
         ? [`Study example: ${example.packageDir}`]
         : [`dominevo develop find-example <topic>`]),
@@ -232,8 +319,67 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
   }
 }
 
+/** The tsconfig for each target: a standalone one extends nothing outside the package. */
+function tsconfigFor(target: ScaffoldTarget, page: boolean): string {
+  if (target === 'standalone') return page ? STANDALONE_PAGE_TSCONFIG : STANDALONE_TSCONFIG
+  return page ? WORKSPACE_PAGE_TSCONFIG : TSCONFIG
+}
+
+interface ScaffoldFile {
+  readonly relative: string
+  readonly content: string
+}
+
+/** The page remote, the app declaration, the catalogs and the dev shell of an `app-page`. */
+function appPageFiles(
+  fileName: string,
+  vars: Readonly<Record<string, string>>,
+  standalone: boolean,
+): readonly ScaffoldFile[] {
+  return [
+    {
+      relative: `src/${fileName}.addon.ts`,
+      content: renderTemplate(APP_PAGE_ADDON_TS, vars),
+    },
+    {
+      relative: 'src/app-source.ts',
+      content: renderTemplate(APP_SOURCE_TS, vars),
+    },
+    { relative: 'src/page.tsx', content: renderTemplate(APP_PAGE_TSX, vars) },
+    { relative: 'src/vite-env.d.ts', content: VITE_ENV_D_TS },
+    {
+      relative: 'src/i18n/index.ts',
+      content: renderTemplate(APP_PAGE_I18N_INDEX, vars),
+    },
+    {
+      relative: 'src/i18n/en.json',
+      content: renderTemplate(PAGE_EN_JSON, vars),
+    },
+    {
+      relative: 'src/i18n/it.json',
+      content: renderTemplate(PAGE_IT_JSON, vars),
+    },
+    {
+      relative: 'i18n/en.json',
+      content: renderTemplate(MANIFEST_EN_JSON, vars),
+    },
+    {
+      relative: 'i18n/it.json',
+      content: renderTemplate(MANIFEST_IT_JSON, vars),
+    },
+    { relative: 'index.html', content: renderTemplate(PAGE_INDEX_HTML, vars) },
+    {
+      relative: 'vite.page.config.ts',
+      content: renderTemplate(PAGE_VITE_CONFIG, vars),
+    },
+    standalone
+      ? { relative: 'src/page.utilities.css', content: UTILITIES_CSS_ENTRY }
+      : { relative: 'src/index.css', content: WORKSPACE_INDEX_CSS },
+  ]
+}
+
 const PACKAGE_JSON = `{
-  "name": "@dominevo/addon-<%= fileName %>",
+  "name": "<%= packageName %>",
   "version": "0.1.0",
   "description": "<%= description %>",
   "keywords": [
@@ -263,32 +409,15 @@ const PACKAGE_JSON = `{
         "execution": {
           "placement": "hub-only"
         },
-        "capabilities": <%= capabilities %>
+        "capabilities": <%= capabilities %><%= pagesField %>
       }
     ]
   },
-  "files": [
-    "dist",
-    "README.md",
-    "CHANGELOG.md"
-  ],
-  "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
-  },
-  "peerDependencies": {
-    "@dominevo/types": "*"
-  },
-  "dependencies": {
-    "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@dominevo/types": "*",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.11",
-    "vitest": "^3.0.0"
-  }
+  "files": <%= filesList %>,
+  "scripts": <%= scripts %>,
+  "peerDependencies": <%= peerDependencies %>,
+  "dependencies": <%= dependencies %>,
+  "devDependencies": <%= devDependencies %>
 }
 `
 

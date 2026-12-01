@@ -20,6 +20,7 @@ import {
   scaffoldAddon,
   scaffoldCapStub,
   SCAFFOLD_KINDS,
+  SCAFFOLD_TARGETS,
   validateAddon,
   whoProvides,
 } from '@dominevo/develop'
@@ -128,19 +129,20 @@ export function registerDevelopTools(
 
   reg(
     'validate_addon',
-    'Validate manifest + vite entries (+ known caps). Omit query for whole workspace.',
+    'Validate manifest + vite entries (+ known caps; refuses the legacy `camstack` manifest key; checks utilitiesCss of a standalone page). Query: addon id, name or an absolute package path. Omit for whole workspace.',
     { query: z.string().optional() },
     async ({ query }) => text(validateAddon(root(), query)),
   )
 
   reg(
     'scaffold_addon',
-    'Create packages/addon-<name>/ with BaseAddon stub + vite entries map',
+    'Create addon-<name>/ with BaseAddon stub + vite entries map. kind `app-page` adds a page remote (Module Federation), pages[] + app-source, an en/it i18n catalog and a ctx.dataPlane.proxy stub. target `workspace` (default) lives under packages/ and extends the workspace tsconfig and vite preset; target `standalone` emits a self-contained repository (own tsconfig, vite preset copied, @dominevo/types + ui-library peers, deploy script, and for app-page the utilities-only CSS entry + utilitiesCss). An absolute `directory` is used as given (the package lands in <directory>/addon-<name>); a relative one is under the workspace.',
     {
       name: z.string(),
       displayName: z.string().optional(),
       description: z.string().optional(),
       kind: z.enum(SCAFFOLD_KINDS).optional(),
+      target: z.enum(SCAFFOLD_TARGETS).optional(),
       directory: z.string().optional(),
       dryRun: z.boolean().optional(),
     },
@@ -152,6 +154,7 @@ export function registerDevelopTools(
           ...(args.displayName !== undefined ? { displayName: args.displayName } : {}),
           ...(args.description !== undefined ? { description: args.description } : {}),
           ...(args.kind !== undefined ? { kind: args.kind } : {}),
+          ...(args.target !== undefined ? { target: args.target } : {}),
           ...(args.directory !== undefined ? { directory: args.directory } : {}),
           dryRun: args.dryRun === true,
         }),
