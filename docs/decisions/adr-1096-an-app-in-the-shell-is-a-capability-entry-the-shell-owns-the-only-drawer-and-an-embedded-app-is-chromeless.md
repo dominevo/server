@@ -1,6 +1,6 @@
 ---
 id: D1096
-title: An app in the shell is a capability entry; the shell owns the only drawer, and an embedded app is chromeless and publishes its nav as data
+title: An app in the shell is a capability entry; the shell owns the only drawer, and an embedded app is framed and publishes its nav as data
 status: accepted
 date: 2026-11-24
 supersedes:
@@ -44,9 +44,10 @@ An app in the shell is a capability entry, never a name in the shell.
   app switches to it.
 - Labels are i18n keys with an English fallback (`AppLabel`); the shell
   translates through per-app bundles.
-- An embedded app goes chromeless only after the shell's `hello` bridge message,
-  so an old viewer never shows an app without navigation. Admin's chromeless
-  deploy is held until the viewer OTA that sends `hello` has shipped. The bridge
+- An embedded app is framed only after the shell's `hello` bridge message. Admin
+  then keeps its own sidebar and top bar, with no footer, no server name and
+  Activity and Alerts as header icons; the shell owns account, theme, language and
+  my access (planning#866). Without a `hello` the admin is unchanged. The bridge
   is a versioned `postMessage` envelope (`app-bridge`, `v: 1`); an unknown or
   malformed message parses to `null` and is ignored.
 - `apps.listApps` filters by the caller's role (`adminOnly`, `roles`, per-item

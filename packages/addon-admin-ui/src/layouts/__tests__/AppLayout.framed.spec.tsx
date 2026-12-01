@@ -6,7 +6,7 @@
  * the app-shell hook and the bridge rules are the real ones.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
@@ -111,6 +111,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  window.localStorage.clear()
   viewport.mobile = false
   if (originalParent !== undefined) Object.defineProperty(window, 'parent', originalParent)
 })
@@ -139,12 +140,30 @@ describe('AppLayout chrome in the viewer shell', () => {
     expect(container.querySelectorAll('[data-testid="alert-bell"]')).toHaveLength(1)
   })
 
-  it('phone: the top bar stays, the drawer footer goes on hello', () => {
+  it('desktop collapsed: the footer is present standalone, gone when framed', () => {
+    mount()
+    fireEvent.click(screen.getByLabelText('Collapse sidebar'))
+    expect(screen.getByTestId('theme-menu')).not.toBeNull()
+    expect(screen.getByTestId('language-menu')).not.toBeNull()
+    sayHello(window.parent)
+    expect(screen.queryByTestId('theme-menu')).toBeNull()
+    expect(screen.queryByTestId('language-menu')).toBeNull()
+    // Activity and alerts stay reachable in the folded header column.
+    expect(screen.getByTestId('alert-bell')).not.toBeNull()
+    expect(screen.getByTestId('activity-button')).not.toBeNull()
+  })
+
+  it('phone: the drawer footer is present standalone, gone when framed; the top bar stays', () => {
     viewport.mobile = true
     const { container } = mount()
+    fireEvent.click(screen.getByLabelText('Open menu'))
+    expect(screen.getByTestId('theme-menu')).not.toBeNull()
+    expect(screen.getByTestId('sidebar-server-name')).not.toBeNull()
     sayHello(window.parent)
     expect(container.querySelector('header[data-debug-header]')).not.toBeNull()
+    expect(screen.getByTestId('nav-devices')).not.toBeNull()
     expect(screen.queryByTestId('theme-menu')).toBeNull()
+    expect(screen.queryByTestId('sidebar-server-name')).toBeNull()
   })
 
   it('a hello from another origin leaves the chrome', () => {
@@ -155,6 +174,7 @@ describe('AppLayout chrome in the viewer shell', () => {
       window.dispatchEvent(event)
     })
     expect(container.querySelector('aside')).not.toBeNull()
+    expect(screen.getByTestId('theme-menu')).not.toBeNull()
   })
 
   it('framed: the shell search reaches the floating search box; standalone has none', () => {

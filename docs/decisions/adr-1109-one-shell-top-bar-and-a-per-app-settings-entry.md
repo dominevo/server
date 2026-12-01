@@ -68,7 +68,7 @@ launch, the network route, the version and updates, logs, cache and reset. The
 Viewer's Viewing settings.
 
 Activity is the Shell's button over the hub jobs capability. Admin's own Activity
-button stays hidden when the app is chromeless.
+button shows in the sidebar header when the app is framed (the footer is the shell's).
 
 Rejected alternatives:
 

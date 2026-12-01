@@ -64,7 +64,7 @@ interface GlobalSearchProps {
    *  drawer, mirroring every other sidebar nav action. */
   readonly onNavigated?: () => void
   /**
-   * Chromeless admin (D1096): there is no sidebar to host the box, so it floats at
+   * Framed admin: the sidebar keeps its own box, so this one is separate. It floats at
    * the top of the page and renders nothing until the shell asks for a search.
    */
   readonly floating?: boolean
@@ -384,8 +384,8 @@ export function GlobalSearch({
     </div>
   )
 
-  // Chromeless: the same input and results, floated at the top, only while a
-  // shell-requested search is open.
+  // Framed: the same input and results, floated at the top, only while a
+  // shell-requested search is open (the sidebar box is a separate instance).
   if (floating) {
     if (!panelOpen) return null
     return (

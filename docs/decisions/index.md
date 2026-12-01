@@ -1075,7 +1075,7 @@ that rots.
 | D1093 | [A migration keeps each number's secrets and location on that number](adr-1093-a-migration-keeps-secrets-and-location-on-their-own-number.md) | ✅ accepted | 2026-11-23 |
 | D1094 | [A browser handoff names its landing page, and the session it opens ends with the one that asked](adr-1094-a-browser-handoff-names-its-landing-page-and-its-session-ends-with-the-one-that-asked.md) | ✅ accepted | 2026-11-23 |
 | D1095 | [A camera dwells on its node for a minimum time before the share may move it](adr-1095-a-camera-dwells-on-its-node-before-the-share-may-move-it.md) | ✅ accepted | 2026-11-24 |
-| D1096 | [An app in the shell is a capability entry; the shell owns the only drawer, and an embedded app is chromeless and publishes its nav as data](adr-1096-an-app-in-the-shell-is-a-capability-entry-the-shell-owns-the-only-drawer-and-an-embedded-app-is-chromeless.md) | ✅ accepted | 2026-11-24 |
+| D1096 | [An app in the shell is a capability entry; the shell owns the only drawer, and an embedded app is framed and publishes its nav as data](adr-1096-an-app-in-the-shell-is-a-capability-entry-the-shell-owns-the-only-drawer-and-an-embedded-app-is-chromeless.md) | ✅ accepted | 2026-11-24 |
 | D1097 | [A timed run is offered on every device that has a switch, through the one wrapper](adr-1097-a-timed-run-is-offered-on-every-device-that-has-a-switch.md) | ✅ accepted | 2026-11-24 |
 | D1098 | [Every Customize kind is one typed spec, seen and removable from both sides](adr-1098-every-customize-kind-is-one-typed-spec-seen-from-both-sides.md) | ✅ accepted | 2026-11-24 |
 | D1099 | [A device is unknown until its integration is ready; offline is concluded only after](adr-1099-device-unknown-until-integration-ready.md) | 💭 proposed | 2026-11-24 |

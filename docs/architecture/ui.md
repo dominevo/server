@@ -1857,13 +1857,14 @@ The shell owns the one drawer (hamburger on the left of the toolbar): user and
 server, shared search, the app list, the active app's nav, settings, sign out.
 An embedded app talks to the shell over the `app-bridge` `postMessage` envelope
 (`packages/types/src/app-bridge.ts`, exported from `@dominevo/types/client`;
-`parseAppBridgeMessage` returns the typed message or `null`) and goes chromeless
+`parseAppBridgeMessage` returns the typed message or `null`) and is framed
 only after the shell's `hello`. Labels are i18n keys with an English fallback.
 
 The admin UI's end of the bridge is `useAppShell` (`packages/addon-admin-ui/src/hooks/useAppShell.ts`)
-over `lib/app-shell-bridge.ts`. `AppLayout` drops its sidebar, mobile drawer and
-top bar once `hello` arrives; framed without a hello, or standalone, the chrome
-stays. It sends `ready` on mount and `path` on every route change, routes a
+over `lib/app-shell-bridge.ts`. Once `hello` arrives `AppLayout` is framed: it keeps its own sidebar, phone top bar
+and drawer but drops the footer (theme, language, account, sign out, release, my
+access) and the server name, which the shell owns, and shows Activity and Alerts as
+icon buttons in the sidebar header. Standalone, nothing is dropped. It sends `ready` on mount and `path` on every route change, routes a
 `navigate`, and accepts a message only from its framing parent on its own origin
 (web) or from the shell's script injection (native WebView); it posts back to its
 own origin, never `*`. The nav the drawer shows is the `app-source` manifest, built

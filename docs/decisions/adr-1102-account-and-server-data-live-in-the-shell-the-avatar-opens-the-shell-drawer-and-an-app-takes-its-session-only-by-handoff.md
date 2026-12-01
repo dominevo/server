@@ -13,7 +13,7 @@ applies-to:
 
 ## Context
 
-Amends D1096 (the shell owns the only drawer; an embedded app is chromeless).
+Amends D1096 (the shell owns the only drawer; an embedded app is framed).
 D1096 kept the avatar on the right of the viewer toolbar for "account, the server
 list and open at launch", and the drawer on a hamburger on the left. That left
 account and server data inside the viewer. The viewer carried the certificate,
@@ -50,7 +50,7 @@ Rejected alternatives:
 - The avatar on the right, keeping the hamburger.
 
 This amends D1096 only where it placed the avatar and account. D1096's other
-rules stand: one drawer, capability entries for apps, and chromeless embedded
+rules stand: one drawer, capability entries for apps, and framed embedded
 apps.
 
 ## Consequences

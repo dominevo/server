@@ -542,6 +542,8 @@ export function AppLayout() {
         )}
       </nav>
 
+      {/* Framed: the footer (theme, language, account, sign out, release, "my access") is the
+          shell's; its account menu offers "my access" (planning#866). */}
       {!framed && (
         <>
           {/* Footer: one quick-actions row (theme, activity, alerts, my access),
