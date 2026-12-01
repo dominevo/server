@@ -15,6 +15,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceManagerListAll: idle,
     useIntegrationsList: idle,
     useActionsList: idle,
+    useAddonSettingsListSettingsIndex: idle,
     useCoreBlocksList: idle,
     useCoreBlocksListCompositions: idle,
     useSchedulersList: idle,

@@ -69,6 +69,10 @@ async function runStep(page: Page, step: string): Promise<void> {
     console.log(`  [js] ${JSON.stringify(value)}`)
   } else if (kind === 'click') {
     await page.locator(rest.join(':')).first().click()
+  } else if (kind === 'fill') {
+    // fill:<selector>:<text> - type into an input (the text is the last segment, no colon in it).
+    const text = rest.at(-1) ?? ''
+    await page.locator(rest.slice(0, -1).join(':')).first().fill(text)
   } else if (kind === 'mouse') {
     const fy = Number(rest.at(-1))
     const fx = Number(rest.at(-2))

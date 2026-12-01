@@ -14,6 +14,7 @@ import {
   LayoutTemplate,
   ListChecks,
   Plug,
+  Settings,
   Workflow,
   type LucideIcon,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ const DOMAIN_META: Record<SearchDomain, { readonly labelKey: string; readonly ic
   {
     device: { labelKey: 'search.resultsList.devices', icon: Camera },
     page: { labelKey: 'search.resultsList.pages', icon: Compass },
+    setting: { labelKey: 'search.resultsList.settings', icon: Settings },
     integration: { labelKey: 'search.resultsList.integrations', icon: Plug },
     automation: { labelKey: 'search.resultsList.automations', icon: Workflow },
     script: { labelKey: 'search.resultsList.scripts', icon: Code2 },
@@ -48,6 +50,8 @@ interface SearchResultsListProps {
   /** A source the search draws on has not answered yet — an empty result is
    *  then "still looking", never "no results" (not known is not none). */
   readonly pending?: boolean
+  /** A source did not answer: said under the results, never left to look like "nothing there". */
+  readonly notice?: string
   readonly onSelect: (item: SearchItem) => void
   readonly onHover: (item: SearchItem) => void
 }
@@ -59,6 +63,7 @@ export function SearchResultsList({
   totalMatched,
   truncated,
   pending = false,
+  notice,
   onSelect,
   onHover,
 }: SearchResultsListProps) {
@@ -92,6 +97,7 @@ export function SearchResultsList({
     return (
       <div className="px-3 py-4 text-center text-[12px] text-foreground-subtle">
         {t('search.resultsList.noResults', { query })}
+        {notice !== undefined && <p className="mt-1 text-[10px] text-warning">{notice}</p>}
       </div>
     )
   }
@@ -147,6 +153,14 @@ export function SearchResultsList({
           )
         })}
       </div>
+      {notice !== undefined && (
+        <div
+          role="status"
+          className="border-t border-border px-3 py-1.5 text-center text-[10px] text-warning"
+        >
+          {notice}
+        </div>
+      )}
       {truncated && (
         <div className="border-t border-border px-3 py-1.5 text-center text-[10px] text-foreground-subtle">
           {t(

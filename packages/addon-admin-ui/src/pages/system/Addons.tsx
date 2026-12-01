@@ -6,6 +6,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Puzzle } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -213,6 +214,21 @@ export function AddonsPage() {
     member === undefined
       ? openRow
       : buildRowModel({ key: member.manifest.id, addon: member } satisfies RosterItem, rowContext)
+  // `?addon=<id>` (a global-search hit on an addon's settings) opens that addon's detail window
+  // once, as soon as the roster has it.
+  const [searchParams] = useSearchParams()
+  const requestedAddon = searchParams.get('addon')
+  const handledAddon = useRef<string | null>(null)
+  useEffect(() => {
+    if (requestedAddon === null || handledAddon.current === requestedAddon) return
+    const row = rows.find((r) =>
+      rosterMembers(r.item).some((a) => a.manifest.id === requestedAddon),
+    )
+    if (row === undefined) return
+    handledAddon.current = requestedAddon
+    setOpenKey(row.key)
+    setMemberId(row.key === requestedAddon ? null : requestedAddon)
+  }, [requestedAddon, rows])
   const closeDetail = (): void => {
     setOpenKey(null)
     setMemberId(null)

@@ -33,6 +33,7 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from '
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GlobalSearch } from '../components/search/GlobalSearch'
+import { SettingsDeepLink } from '../components/settings/SettingsDeepLink'
 import { PasskeyEnrollmentPrompt } from '../components/system/PasskeyEnrollmentPrompt'
 import { ServerNamePrompt } from '../components/system/ServerNamePrompt'
 import { AlertBell } from '../components/ui/AlertBell'
@@ -704,6 +705,7 @@ export function AppLayout() {
 
           <DisplayPaletteGate>
             <DisplayPaletteNotice />
+            <SettingsDeepLink />
             <main
               className={`relative flex-1 min-h-0 overscroll-contain bg-background ${
                 ownsScroll ? 'overflow-hidden' : 'overflow-auto'

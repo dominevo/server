@@ -26,6 +26,7 @@ import {
   useActionsList,
   useCoreBlocksList,
   useCoreBlocksListCompositions,
+  useAddonSettingsListSettingsIndex,
   useDeviceManagerListAll,
   useIntegrationsList,
   useSchedulersList,
@@ -48,7 +49,11 @@ import {
   buildPageSearchItems,
 } from '../../lib/search-items'
 import { buildBuildSearchItems } from '../../lib/search-items-build'
+import { buildSettingsSearchItems } from '../../lib/search-items-settings'
 import { SearchResultsList } from './SearchResultsList'
+
+/** The settings index changes only when an addon is installed or its schema changes. */
+const SETTINGS_INDEX_STALE_MS = 60_000
 
 interface GlobalSearchProps {
   readonly navSections: readonly NavSection[]
@@ -123,9 +128,16 @@ export function GlobalSearch({
   const schedulersQ = useSchedulersList({}, buildOpts)
   const templatesQ = useTemplateList({}, buildOpts)
   const compositionsQ = useCoreBlocksListCompositions({}, buildOpts)
+  // The settings index: ONE call when the search opens, cached - never per keystroke. The hub
+  // localises it for the request language.
+  const settingsQ = useAddonSettingsListSettingsIndex(
+    {},
+    { enabled: panelOpen, staleTime: SETTINGS_INDEX_STALE_MS },
+  )
   const buildPending =
     buildEnabled &&
-    [blocksQ, actionsQ, schedulersQ, templatesQ, compositionsQ].some((q) => q.isLoading)
+    [blocksQ, actionsQ, schedulersQ, templatesQ, compositionsQ, settingsQ].some((q) => q.isLoading)
+  const settingsErrorCount = settingsQ.isError ? 1 : (settingsQ.data?.errors.length ?? 0)
 
   const items = useMemo<readonly SearchItem[]>(() => {
     const pageLabels = {
@@ -138,6 +150,17 @@ export function GlobalSearch({
       ...buildDeviceSearchItems(rawDevices ?? [], rawIntegrations ?? null),
       ...buildPageSearchItems(navSections, addonPages, pageLabels),
       ...buildIntegrationSearchItems(rawIntegrations ?? []),
+      ...buildSettingsSearchItems(settingsQ.data?.entries ?? [], {
+        system: t('search.settingsPage.system', 'System settings'),
+        authentication: t('search.settingsPage.authentication', 'Authentication'),
+        'local-access': t('search.settingsPage.localAccess', 'Local access'),
+        notifications: t('search.settingsPage.notifications', 'Notifications'),
+        history: t('search.settingsPage.history', 'History'),
+        cluster: t('search.settingsPage.cluster', 'Cluster settings'),
+        'cluster-roles': t('search.settingsPage.clusterRoles', 'Roles & nodes'),
+        nodes: t('search.settingsPage.nodes', 'Nodes'),
+        addons: t('search.settingsPage.addons', 'Addon settings'),
+      }),
       ...buildBuildSearchItems({
         blocks: blocksQ.data?.blocks,
         actions: actionsQ.data,
@@ -157,6 +180,7 @@ export function GlobalSearch({
     schedulersQ.data,
     templatesQ.data,
     compositionsQ.data,
+    settingsQ.data,
   ])
 
   const { groups, totalMatched, truncated } = useMemo(
@@ -336,6 +360,15 @@ export function GlobalSearch({
               totalMatched={totalMatched}
               truncated={truncated}
               pending={buildPending}
+              {...(settingsErrorCount > 0
+                ? {
+                    notice: t(
+                      'search.settingsPartial',
+                      'Some settings could not be searched ({{count}} sources did not answer).',
+                      { count: settingsErrorCount },
+                    ),
+                  }
+                : {})}
               onSelect={selectItem}
               onHover={(item) => {
                 const idx = flatResults.findIndex((r) => r.key === item.key)

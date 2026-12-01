@@ -6326,10 +6326,23 @@
       "actions": "Azioni",
       "templates": "Template",
       "customDevices": "Dispositivi personalizzati",
-      "searching": "Ricerca in corso…"
+      "searching": "Ricerca in corso…",
+      "settings": "Impostazioni"
     },
     "placeholder": "Cerca dispositivi, pagine, automazioni, script…",
-    "truncatedResults": "Mostrati i primi {{shown}} di {{total}} — affina la ricerca."
+    "truncatedResults": "Mostrati i primi {{shown}} di {{total}} — affina la ricerca.",
+    "settingsPage": {
+      "system": "Impostazioni di sistema",
+      "authentication": "Autenticazione",
+      "localAccess": "Accesso locale",
+      "notifications": "Notifiche",
+      "history": "Cronologia",
+      "cluster": "Impostazioni del cluster",
+      "clusterRoles": "Ruoli e nodi",
+      "nodes": "Nodi",
+      "addons": "Impostazioni degli addon"
+    },
+    "settingsPartial": "Alcune impostazioni non sono state cercate ({{count}} fonti non hanno risposto)."
   },
   "settings": {
     "nodeAddonsSettingsPanel": {

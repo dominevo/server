@@ -59,7 +59,15 @@ import {
   Wifi,
   Wrench,
 } from 'lucide-react'
-import { type JSX, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  type JSX,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useCustomFieldRenderer } from '../contexts/custom-field-renderers'
 import { useDeviceId } from '../contexts/device-context'
 import { useUiText } from '../contexts/ui-text'
@@ -161,6 +169,12 @@ const INPUT_CLASS =
 const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1 break-words'
 const DESC_CLASS = `text-[10px] text-foreground-subtle mt-0.5 break-words ${FORM_DESCRIPTION_MEASURE}`
 
+/**
+ * The key of the field being drawn, set by `FormField`: `FieldWrapper` stamps it as
+ * `data-settings-field` so a deep link (`?field=<key>`, `useScrollToSetting`) finds the control.
+ */
+const FieldKeyContext = createContext<string | undefined>(undefined)
+
 function FieldWrapper({
   label,
   description,
@@ -182,6 +196,7 @@ function FieldWrapper({
   // Span is clamped to the section's own tracks (lib/form-grid.ts), so it never
   // forces an implicit column below the grid's first tier.
   const colSpanClass = formSpanClass(span, useFormColumns())
+  const settingsFieldKey = useContext(FieldKeyContext)
 
   const resolvedLabel = resolveLabel(label, translationFn)
   const resolvedDescription = resolveLabel(description, translationFn)
@@ -198,7 +213,10 @@ function FieldWrapper({
     // `min-width: auto` (= content min-content), so a wide control or
     // a long unbreakable label overflows its `1fr` track — overlapping
     // the sibling column and starving it to a one-word-per-line sliver.
-    <div className={`${colSpanClass} min-w-0`}>
+    <div
+      className={`${colSpanClass} min-w-0 rounded-md`}
+      {...(settingsFieldKey !== undefined ? { 'data-settings-field': settingsFieldKey } : {})}
+    >
       {hasLabel && (
         <label className={LABEL_CLASS} {...(htmlFor !== undefined ? { htmlFor } : {})}>
           {resolvedLabel}
@@ -2937,7 +2955,7 @@ export function isFieldVisible(
 // Main FormField component
 // ---------------------------------------------------------------------------
 
-export function FormField({
+function FormFieldBody({
   field,
   values,
   onChange,
@@ -3362,6 +3380,14 @@ export function FormField({
       return null
     }
   }
+}
+
+export function FormField(props: FormFieldProps): JSX.Element | null {
+  return (
+    <FieldKeyContext.Provider value={props.field.key}>
+      <FormFieldBody {...props} />
+    </FieldKeyContext.Provider>
+  )
 }
 
 // Backwards-compatible alias — the admin-ui FormBuilder used to

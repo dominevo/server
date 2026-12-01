@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An addon page from a standalone repository now loads its utilities-only stylesheet before mounting; the toast stack comes from the UI library
+- The sidebar search finds system and addon settings by section title, setting name or description and opens them on the right page, scrolled to the setting
 
 ## [0.1.27] - 2026-12-01
 

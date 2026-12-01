@@ -16,6 +16,7 @@ import { normalizeSearchText, searchRank } from '@dominevo/types'
 export type SearchDomain =
   | 'device'
   | 'page'
+  | 'setting'
   | 'integration'
   | 'automation'
   | 'script'
@@ -44,6 +45,10 @@ export interface SearchItem {
    *  1 000-device fleet. Anything that SHOULD match partially (a stableId)
    *  belongs in `keywords`, not here. */
   readonly identifiers?: readonly string[]
+  /** Descriptive text matched by substring ONLY when the label (and keywords) did not match, and
+   *  ranked below every label hit: a setting found by what it says it does never outranks one
+   *  found by its name. */
+  readonly secondary?: readonly string[]
   readonly path: string
   /** Per-item icon override (built-in and addon pages carry one already).
    *  Falls back to a per-domain default icon in the results list. */
@@ -61,6 +66,7 @@ export interface SearchResultGroup {
 const DOMAIN_ORDER: readonly SearchDomain[] = [
   'device',
   'page',
+  'setting',
   'automation',
   'script',
   'scheduler',
@@ -69,6 +75,23 @@ const DOMAIN_ORDER: readonly SearchDomain[] = [
   'customDevice',
   'integration',
 ]
+
+/** Worse than every `searchRank` value (0..7): a hit found only in `secondary` text. */
+const RANK_SECONDARY_ONLY = 20
+
+/** Rank of `item` for `rawQuery`: label / keyword / identifier first, `secondary` text last. */
+function rankItem(item: SearchItem, rawQuery: string, query: string): number | null {
+  const rank = searchRank(rawQuery, {
+    label: item.label,
+    keywords: item.keywords,
+    identifiers: item.identifiers,
+  })
+  if (rank !== null) return rank
+  const inSecondary = (item.secondary ?? []).some((text) =>
+    normalizeSearchText(text).includes(query),
+  )
+  return inSecondary ? RANK_SECONDARY_ONLY : null
+}
 
 /** Safety cap on the TOTAL result count across every domain — not a
  *  per-domain cap (there is none; every exact/fuzzy match is returned and
@@ -106,11 +129,7 @@ export function filterSearchItems(
 
   const byDomain = new Map<SearchDomain, Array<{ item: SearchItem; rank: number }>>()
   for (const item of items) {
-    const rank = searchRank(rawQuery, {
-      label: item.label,
-      keywords: item.keywords,
-      identifiers: item.identifiers,
-    })
+    const rank = rankItem(item, rawQuery, query)
     if (rank === null) continue
     const bucket = byDomain.get(item.domain) ?? []
     bucket.push({ item, rank })

@@ -735,6 +735,29 @@ worth having — that is what `target` on the payload is for. And the anchor
 carries `rel="noopener"`, or the opened page keeps a live `window.opener` handle
 back into the admin UI.
 
+## The sidebar search finds settings, and a link scrolls to one (planning#810)
+
+Settings are schema-driven and fetched per page, so the search cannot read them from a cache.
+`addonSettings.listSettingsIndex` (`server/backend/src/core/addon/settings-index.ts`) walks the
+system-config bootstrap form and every loaded (addon, cap, scope) schema and returns flat section
+and field entries plus an `errors` list: a source that threw or did not answer is NAMED there, never
+dropped. Texts travel as `label`/`labelKey` pairs, so the hub localises the answer per request
+language like any schema (`localized-schema-paths.ts`). Device settings are not indexed.
+
+`GlobalSearch` asks once when the panel opens (`useAddonSettingsListSettingsIndex`, `staleTime`
+one minute), never per keystroke. `lib/settings-surface.ts` maps an entry to the page that draws
+it: the bootstrap form to System -> Settings or Identity -> Authentication, a cluster schema to
+the page `lib/cluster-settings-claims.ts` claims it for, `local-network` to Network -> Local
+access, and everything else to the addon's detail window on the Addons page (`?addon=<id>`).
+`lib/search-items-settings.ts` builds the items: the setting's name is the label, its description
+is `secondary` text ranked below every name hit.
+
+A link is `?section=<id>&field=<key>`. The shell mounts `SettingsDeepLink` once, which calls
+`useScrollToSetting` (`hooks/use-scroll-to-setting.ts`): it waits for the section
+(`data-settings-section`, drawn by both form builders and the cluster cards) and the field
+(`data-settings-field`, stamped by `FieldWrapper` from the key `FormField` provides) to render,
+scrolls and rings them for 2.5 s, and falls back to the section if the field never appears.
+
 ## Which integration a device belongs to is ONE rule
 
 A device row carries two ids. `integrationId` names the integration that

@@ -115,7 +115,10 @@ function SectionCard({
   const gridClass = formGridClassWithGap(section.columns)
 
   return (
-    <div className="@container rounded-lg border border-border bg-surface p-3">
+    <div
+      className="@container rounded-lg border border-border bg-surface p-3"
+      data-settings-section={section.id}
+    >
       {isAccordion ? (
         <button // ui-check-ok: full-width disclosure header row; Button chrome breaks the section strip
           type="button"
@@ -216,7 +219,7 @@ export function ConfigFormBuilder({
     return (
       <div className={FORM_SECTIONS_GAP}>
         {visibleSections(allFields, schema, values).map((section) => (
-          <div key={section.id} className="@container">
+          <div key={section.id} className="@container" data-settings-section={section.id}>
             <FormColumnsContext.Provider value={section.columns}>
               <div className={formGridClassWithGap(section.columns)}>
                 {section.fields.map((field) => (

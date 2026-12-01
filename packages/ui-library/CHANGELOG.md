@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Adds Toast, ToastContainer / useToast / pushToast and Progress, and theme-reference.css so an addon page built outside this repository compiles token utilities against the host theme
+- Settings forms mark each section and field (data-settings-section / data-settings-field) so a link can scroll to one
 
 ## [0.1.13] - 2026-12-01
 

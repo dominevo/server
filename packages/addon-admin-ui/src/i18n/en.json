@@ -6251,10 +6251,23 @@
       "actions": "Actions",
       "templates": "Templates",
       "customDevices": "Custom devices",
-      "searching": "Searching…"
+      "searching": "Searching…",
+      "settings": "Settings"
     },
     "placeholder": "Search devices, pages, automations, scripts…",
-    "truncatedResults": "Showing first {{shown}} of {{total}} — refine your search."
+    "truncatedResults": "Showing first {{shown}} of {{total}} — refine your search.",
+    "settingsPage": {
+      "system": "System settings",
+      "authentication": "Authentication",
+      "localAccess": "Local access",
+      "notifications": "Notifications",
+      "history": "History",
+      "cluster": "Cluster settings",
+      "clusterRoles": "Roles & nodes",
+      "nodes": "Nodes",
+      "addons": "Addon settings"
+    },
+    "settingsPartial": "Some settings could not be searched ({{count}} sources did not answer)."
   },
   "settings": {
     "nodeAddonsSettingsPanel": {

@@ -11,7 +11,7 @@
  *   --port <n>            harness dev-server port (default 3967)
  *   --wait <ms>           settle time after load (default 2500)
  *   --step <action>       an interaction before the shot (repeatable, in order):
- *                           click:<selector> | wait:<ms> | key:<Key> |
+ *                           click:<selector> | fill:<selector>:<text> | wait:<ms> | key:<Key> |
  *                           mouse:<selector>:<fx>:<fy>  (move to a fraction of the element's box) |
  *                           js:<expression>  (run in the page, print its JSON — layout assertions)
  */
