@@ -149,6 +149,27 @@ export class CatalogRegistry {
 
 let shared: CatalogRegistry | null = null
 
+/** Where the hub's registry sends its warnings: set once by the hub's logger. */
+let warnSink: CatalogWarn | null = null
+/** Warnings raised before a sink existed; flushed when it is set, never dropped. */
+const pendingWarnings: string[] = []
+
+function warnThroughSink(message: string): void {
+  if (warnSink === null) pendingWarnings.push(message)
+  else warnSink(message)
+}
+
+/**
+ * Routes the hub registry's warnings (missing translations, dropped catalogs)
+ * to the hub's injected logger. The registry is one per process, so the sink
+ * is too: whoever first serves text (a pre-auth page, an addon load) reaches
+ * the same logger.
+ */
+export function setCatalogWarnSink(warn: CatalogWarn): void {
+  warnSink = warn
+  for (const message of pendingWarnings.splice(0)) warn(message)
+}
+
 /**
  * Registers `caps` and `vocab` from the types package directory (D1112). A
  * translation whose recorded source hash is not the hash of the English text
@@ -196,12 +217,15 @@ export function createCoreCatalogRegistry(
 }
 
 /** The hub's one registry, core catalogs preloaded. */
-export function getCatalogRegistry(warn?: CatalogWarn): CatalogRegistry {
-  if (shared === null) shared = createCoreCatalogRegistry(warn, frameworkCatalogDir(), true)
+export function getCatalogRegistry(): CatalogRegistry {
+  if (shared === null)
+    shared = createCoreCatalogRegistry(warnThroughSink, frameworkCatalogDir(), true)
   return shared
 }
 
 /** Spec hook: forget the shared registry. */
 export function resetCatalogRegistryForTests(): void {
   shared = null
+  warnSink = null
+  pendingWarnings.length = 0
 }

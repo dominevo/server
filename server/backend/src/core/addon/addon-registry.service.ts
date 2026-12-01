@@ -40,6 +40,7 @@ import {
   catalogNamespaceOf,
   deviceCapResolverLink,
   getCatalogRegistry,
+  setCatalogWarnSink,
   INFRA_CAPABILITIES,
   IntegrationRegistry,
   clusterAgentRecordKinds,
@@ -638,6 +639,8 @@ export class AddonRegistryService {
     private readonly streamProbe: StreamProbeService,
   ) {
     this.logger = this.loggingService.createLogger('AddonRegistry')
+    // The one catalog registry (addon catalogs, pre-auth pages) warns through the hub's logger.
+    setCatalogWarnSink((message) => this.logger.warn(message))
     this.addonLoader = new AddonLoader(this.loggingService.createLogger('AddonLoader'))
     this.deviceMirror = new DeviceMetaMirror(
       async (deviceIds) =>
@@ -1984,7 +1987,7 @@ export class AddonRegistryService {
   private loadAddonCatalogs(packageName: string, addonDir: string | undefined): void {
     if (addonDir === undefined) return
     const ns = catalogNamespaceOf(packageName)
-    const catalogs = getCatalogRegistry((message) => this.logger.warn(message, { meta: { ns } }))
+    const catalogs = getCatalogRegistry()
     catalogs.clear(ns)
     catalogs.loadAddonDir(ns, addonDir)
   }
