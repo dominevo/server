@@ -212,7 +212,7 @@ Singleton or collection providers, addressed without a device.
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |
 | `node-removal-hook` | 1 | — | — | — | ✓ | `ai` `model-studio` `pipeline-orchestrator` `storage-orchestrator` |
-| `nodes` | 14 | — | — | — | — | — |
+| `nodes` | 15 | — | — | — | — | — |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `core-notifier` |
 | `notification-rules` | 29 | — | — | — | — | `pipeline-analytics` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |

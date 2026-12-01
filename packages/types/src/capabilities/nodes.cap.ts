@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { AddonEventKindSchema } from '../events/addon-event-kinds.js'
 
 /**
  * nodes — system-scoped singleton capability for cluster topology
@@ -15,6 +16,14 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * router. Cap conversion lets `useNodesTopology`, `useNodesRestartNode`,
  * etc. flow through the same codegen pipeline as every other cap.
  */
+
+/** One event kind an addon declared, with its owner (planning#855). */
+const ListedAddonEventKindSchema = AddonEventKindSchema.extend({
+  addonId: z.string(),
+  /** `<addonId>/<kind>` */
+  id: z.string(),
+  nodeId: z.string(),
+})
 
 // ── Topology ─────────────────────────────────────────────────────────
 
@@ -295,6 +304,14 @@ export const nodesCapability = {
       z.array(NodeAddonEntrySchema).readonly(),
       { auth: 'admin' },
     ),
+    /**
+     * Every event kind an addon declared now, from the hub's node registry (planning#855).
+     * The picker of the event views and of a notification rule reads it.
+     */
+    listAddonEventKinds: method(z.void(), z.array(ListedAddonEventKindSchema).readonly(), {
+      auth: 'protected',
+      role: 'viewer',
+    }),
     /** Change the log level of a process on a node. */
     setProcessLogLevel: method(z.object({ nodeId: z.string(), level: z.string() }), SuccessSchema, {
       kind: 'mutation',

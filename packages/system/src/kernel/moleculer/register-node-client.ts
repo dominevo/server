@@ -52,6 +52,7 @@ function buildNodeManifest(
     addons: addons.map((a) => ({
       addonId: a.addonId,
       capabilities: [...a.capabilities],
+      ...(a.eventKinds === undefined ? {} : { eventKinds: [...a.eventKinds] }),
     })),
     ...(nativeCaps === undefined
       ? {}

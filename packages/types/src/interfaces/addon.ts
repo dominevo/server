@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import type { DefinedAddonEvent } from '../events/addon-event-kinds.js'
 import type { FetchDeviceOptions } from '../device/device-context.js'
 import type { PackageRequires } from '../addon/package-requires.js'
 import type { ScopedSettingsDeclaration, ScopedSettingsScope } from '../addon/scoped-settings.js'
@@ -976,6 +977,8 @@ export interface CapabilitiesAccess {
 
 export interface IDominevoAddon {
   readonly id?: string
+  /** The event kinds the addon declares (`BaseAddon.eventKinds`); the kernel guards and advertises them. */
+  getDeclaredEventKinds?(): readonly DefinedAddonEvent[]
   /** Addon declaration — injected by the framework from package.json. Do not declare in addon class. */
   readonly manifest?: AddonDeclaration
   /**

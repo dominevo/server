@@ -922,6 +922,7 @@ async function startAgent(configPath?: string): Promise<void> {
         child.childId,
         child.caps,
         agentRunnerOfAddon.addonsOf(child.childId),
+        child.eventKinds,
       )
       subtree.registerNode(childParams)
       registration.trigger(`child ${childNodeId} connected`)

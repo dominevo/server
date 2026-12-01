@@ -310,6 +310,10 @@ export const NcSystemEventKindSchema = z.enum([
   // destinations won and how many did not, because a run where two of three
   // succeeded is not a clean success and must not read as one.
   'backup-completed',
+  // An event an ADDON declared itself (planning#855): `addon.event`, one kind
+  // for all of them. Which one is the rule's `addonEventKinds` (qualified ids,
+  // `<addonId>/<kind>`), and the payload is frozen into `{{payload_<key>}}`.
+  'addon-event',
   // ── THE ALERT CENTRE'S EPISODES ───────────────────────────────────────
   //
   // The alert centre sends nothing of its own: a critical or error alert
@@ -486,6 +490,13 @@ export const NcSystemEventConditionSchema = z.object({
   excludeDeviceIds: z.array(z.number().int()).min(1).optional(),
   nodeIds: z.array(z.string().min(1)).min(1).optional(),
   packageNames: z.array(z.string().min(1)).min(1).optional(),
+  /**
+   * `addon-event` only (planning#855): the qualified ids (`<addonId>/<kind>`)
+   * this rule speaks about. Required when the kind is selected — the hub refuses
+   * the rule otherwise. An id the registry does not declare NOW still stores: the
+   * rule keeps its words and simply fires nothing until the addon declares it.
+   */
+  addonEventKinds: z.array(z.string().min(3)).min(1).optional(),
   /**
    * `device-command` only: the vocabulary ACTION IDS (D983, `powerSource.forceRestart`)
    * this rule speaks about - the same dictionary the automation action blocks
@@ -2006,7 +2017,12 @@ export const NcTemplateVarDescriptorSchema = z.object({
    * `['summary']` marks the state-summary vocabulary (`{{summaryText}}`, ...).
    */
   systemEventDeliveries: z.array(NcSystemEventDeliveryModeSchema).optional(),
-  dynamic: z.object({ prefix: z.literal('count_'), from: z.literal('classes') }).optional(),
+  dynamic: z
+    .union([
+      z.object({ prefix: z.literal('count_'), from: z.literal('classes') }),
+      z.object({ prefix: z.literal('payload_'), from: z.literal('addonEventPayload') }),
+    ])
+    .optional(),
 })
 export type NcTemplateVarDescriptor = z.infer<typeof NcTemplateVarDescriptorSchema>
 
@@ -2019,6 +2035,11 @@ export const NcTemplateVarContextSchema = z.object({
   systemEventKinds: z.array(NcSystemEventKindSchema).optional(),
   /** The rule's system-event delivery (D647); absent = instant. */
   systemEventDelivery: NcSystemEventDeliveryModeSchema.optional(),
+  /**
+   * The payload keys of the addon event kinds the rule selected (planning#855): the editor reads
+   * them off the registry. When present, `payload_<key>` is offered per key instead of as a family.
+   */
+  addonEventPayloadKeys: z.array(z.string()).optional(),
 })
 export type NcTemplateVarContext = z.infer<typeof NcTemplateVarContextSchema>
 
@@ -2211,6 +2232,7 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
       { value: 'device-consumable-normal', label: 'Consumable replaced' },
       { value: 'export-completed', label: 'Export completed' },
       { value: 'backup-completed', label: 'Backup completed' },
+      { value: 'addon-event', label: 'Addon event' },
       { value: 'alert-critical', label: 'Critical alert raised' },
       { value: 'alert-error', label: 'Error alert raised' },
       { value: 'alert-critical-resolved', label: 'Critical alert resolved' },

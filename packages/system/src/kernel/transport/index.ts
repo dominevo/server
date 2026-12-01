@@ -50,6 +50,7 @@ export {
 export { UdsLocalTransportServer, UdsLocalTransportClient } from './uds-local-transport.js'
 export { createLocalTransport } from './create-local-transport.js'
 export type {
+  ChildAddonEventKinds,
   ChildCapDescriptor,
   RegisterMessage,
   ChildLogMessage,

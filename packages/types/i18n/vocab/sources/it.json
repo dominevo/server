@@ -101,6 +101,7 @@
   "eventCategory.actions.onRunChanged": "1d976452",
   "eventCategory.addon.crashed": "03faa34b",
   "eventCategory.addon.error": "df2bdf17",
+  "eventCategory.addon.event": "84ed1325",
   "eventCategory.addon.installed": "c7de3e1f",
   "eventCategory.addon.load-failed": "79dd4a6d",
   "eventCategory.addon.load-recovered": "2c3ede62",

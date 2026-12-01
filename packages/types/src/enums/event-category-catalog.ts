@@ -137,6 +137,7 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
   [EventCategory.SystemRunnerCheck]: e(EventCategory.SystemRunnerCheck, 'system', 'Runner check'),
   [EventCategory.AlertEpisode]: e(EventCategory.AlertEpisode, 'system', 'Alert episode'),
   [EventCategory.AddonError]: e(EventCategory.AddonError, 'addons', 'Addon error'),
+  [EventCategory.AddonEvent]: e(EventCategory.AddonEvent, 'addons', 'Addon event'),
   [EventCategory.AddonPageReady]: e(EventCategory.AddonPageReady, 'addons', 'Addon page ready'),
   [EventCategory.AddonWidgetReady]: e(
     EventCategory.AddonWidgetReady,

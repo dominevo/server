@@ -89,6 +89,8 @@ export const NC_SYSTEM_EVENT_CATEGORIES: readonly EventCategory[] = [
   // Constant motion with no subject, and its recovery (D907).
   EventCategory.PipelineMotionNoisy,
   EventCategory.PipelineMotionCalm,
+  // An addon-declared event kind (planning#855): the intake keeps it only while the registry declares it.
+  EventCategory.AddonEvent,
   // Package LLM confirm silent / answering again (D931). One edge per camera.
   EventCategory.PipelinePackageLlmSilent,
   EventCategory.PipelinePackageLlmAnswered,

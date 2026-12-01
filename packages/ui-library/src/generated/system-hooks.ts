@@ -2198,6 +2198,9 @@ export const useNodesGetCapUsageGraph: typeof trpc.nodes.getCapUsageGraph.useQue
 /** Generated alias around `trpc.nodes.getNodeAddons.useQuery`. */
 export const useNodesGetNodeAddons: typeof trpc.nodes.getNodeAddons.useQuery = /*#__PURE__*/ alias(() => trpc.nodes.getNodeAddons.useQuery)
 
+/** Generated alias around `trpc.nodes.listAddonEventKinds.useQuery`. */
+export const useNodesListAddonEventKinds: typeof trpc.nodes.listAddonEventKinds.useQuery = /*#__PURE__*/ alias(() => trpc.nodes.listAddonEventKinds.useQuery)
+
 /** Generated alias around `trpc.nodes.setProcessLogLevel.useMutation`. */
 export const useNodesSetProcessLogLevel: typeof trpc.nodes.setProcessLogLevel.useMutation = /*#__PURE__*/ alias(() => trpc.nodes.setProcessLogLevel.useMutation)
 

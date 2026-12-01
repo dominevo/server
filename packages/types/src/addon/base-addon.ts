@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod'
+import type { DefinedAddonEvent } from '../events/addon-event-kinds.js'
 import { EventCategory } from '../enums/event-category.js'
 import { errMsg } from '../utils/err-msg.js'
 import {
@@ -271,6 +272,18 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
    * (`key[<id field>]` addresses array items by id, never by index).
    */
   protected readonly secretStatePaths: readonly string[] = []
+
+  /**
+   * The event kinds this addon emits, declared with `defineAddonEvents` (planning#855).
+   * The kernel reads them with `getDeclaredEventKinds()`, guards `ctx.eventBus` with
+   * them and carries them on the addon's registration; emit one with `emitAddonEvent`.
+   */
+  protected readonly eventKinds: Readonly<Record<string, DefinedAddonEvent>> = {}
+
+  /** The declared event kinds, for the kernel. */
+  getDeclaredEventKinds(): readonly DefinedAddonEvent[] {
+    return Object.values(this.eventKinds)
+  }
 
   private _addonSecretTree: SecretTree | null = null
   /**

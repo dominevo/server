@@ -35,6 +35,22 @@ describe('buildNodeManifest', () => {
     expect(manifest).toEqual(expected)
   })
 
+  it('keeps the event kinds an addon declared when an agent re-aggregates its children (planning#855)', () => {
+    const eventKinds = [
+      {
+        kind: 'cooling-off',
+        label: { key: 'addon:events.cooling-off', en: 'Cooling off' },
+        group: 'addons' as const,
+        noise: false,
+        payload: { type: 'object' as const, properties: {} },
+      },
+    ]
+    const manifest = buildNodeManifest('agent-a', [
+      { addonId: 'matter-broker', capabilities: ['switch'], eventKinds },
+    ])
+    expect(manifest.addons[0]?.eventKinds).toEqual(eventKinds)
+  })
+
   it('omits nativeCaps when none are passed (first handshake)', () => {
     const manifest = buildNodeManifest('hub/reolink', [
       { addonId: 'reolink', capabilities: ['onvif'] },

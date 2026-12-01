@@ -747,6 +747,7 @@
   "nodes.executeQuery": "admin",
   "nodes.getCapUsageGraph": "admin",
   "nodes.getNodeAddons": "admin",
+  "nodes.listAddonEventKinds": "protected",
   "nodes.renameNode": "admin",
   "nodes.restartAddon": "admin",
   "nodes.restartNode": "admin",

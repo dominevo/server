@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link BootLifecycleHost}.
  */
 
+import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { NcAlertStore } from './alerts/alert-store.js'
 import { NcDeviceDirectory } from './device-directory.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
@@ -47,6 +48,7 @@ export interface BootLifecycleHost {
   closeGroupedWindowsOnStop(): Promise<void>
   readonly deps: NotificationCenterDeps
   readonly deviceDirectory: NcDeviceDirectory
+  readonly addonEventKinds: NcAddonEventKinds
   readonly deviceMutes: NcDeviceMuteStore
   readonly deviceStates: NcDeviceStateCache
   drainTick(): Promise<void>
@@ -300,6 +302,13 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   if (
     !(await phase('deviceDirectory', async () => {
       await host.deviceDirectory.refresh()
+    }))
+  ) {
+    return
+  }
+  if (
+    !(await phase('addonEventKinds', async () => {
+      await host.addonEventKinds.refresh()
     }))
   ) {
     return

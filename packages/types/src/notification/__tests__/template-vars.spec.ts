@@ -74,8 +74,10 @@ describe('NC_TEMPLATE_VARS', () => {
  * (`scripts/check-nc-mirrors-in-sync.ts` expires the list when it does).
  */
 describe('the SERVED template catalog holds back kinds the viewer cannot parse', () => {
-  it('holds nothing back today: the viewer OTA mirroring every kind is installed', () => {
-    expect([...NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS]).toEqual([])
+  it('holds back only addon-event, until the viewer OTA mirroring it is installed (planning#855)', () => {
+    expect([...NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS]).toEqual(['addon-event'])
+    const served = new Set(servedTemplateVars().flatMap((d) => d.systemEventKinds ?? []))
+    expect(served.has('addon-event')).toBe(false)
   })
 
   it('serves the kinds that were held back until the viewer OTA', () => {
@@ -335,6 +337,33 @@ describe('templateVarsFor', () => {
     expect(isKnownTemplateVar('nope', { family: 'rule', field: 'body', kind: 'detection' })).toBe(
       false,
     )
+  })
+})
+
+describe('payload_<key> of an addon-declared event (planning#855, D629 parity)', () => {
+  const ctx = {
+    family: 'rule',
+    field: 'body',
+    kind: 'system',
+    systemEventKinds: ['addon-event'],
+  } as const
+
+  it('is a dynamic family offered for the addon-event kind and no other', () => {
+    expect(isKnownTemplateVar('payload_reason', ctx)).toBe(true)
+    expect(
+      isKnownTemplateVar('payload_reason', { ...ctx, systemEventKinds: ['node-offline'] }),
+    ).toBe(false)
+    expect(names(templateVarsFor(ctx))).toEqual(expect.arrayContaining(['addonId', 'eventLabel']))
+  })
+
+  it('expands from the payload keys of the selected kinds when the editor knows them', () => {
+    const withKeys = { ...ctx, addonEventPayloadKeys: ['reason', 'seconds'] }
+    expect(names(templateVarsFor(withKeys)).filter((n) => n.startsWith('payload_'))).toEqual([
+      'payload_reason',
+      'payload_seconds',
+    ])
+    expect(isKnownTemplateVar('payload_reason', withKeys)).toBe(true)
+    expect(isKnownTemplateVar('payload_other', withKeys)).toBe(false)
   })
 })
 

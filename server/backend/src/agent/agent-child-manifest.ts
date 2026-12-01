@@ -1,4 +1,5 @@
 import type {
+  ChildAddonEventKinds,
   ChildCapDescriptor,
   RegisteredAddonManifest,
   RegisterNodeParams,
@@ -26,6 +27,7 @@ export function buildAgentChildUdsManifest(
   childId: string,
   caps: readonly ChildCapDescriptor[],
   hostedAddons: readonly string[] = [],
+  eventKinds: ChildAddonEventKinds = {},
 ): RegisterNodeParams {
   const capsByAddon = new Map<string, Set<string>>()
   for (const addonId of hostedAddons) capsByAddon.set(addonId, new Set<string>())
@@ -40,8 +42,18 @@ export function buildAgentChildUdsManifest(
   if (!capsByAddon.has(childId) && !caps.some((cap) => cap.deviceId === undefined)) {
     capsByAddon.set(childId, new Set<string>())
   }
+  for (const addonId of Object.keys(eventKinds)) {
+    if (!capsByAddon.has(addonId)) capsByAddon.set(addonId, new Set<string>())
+  }
   const addons: readonly RegisteredAddonManifest[] = [...capsByAddon.entries()].map(
-    ([addonId, capNames]) => ({ addonId, capabilities: [...capNames] }),
+    ([addonId, capNames]) => {
+      const kinds = eventKinds[addonId]
+      return {
+        addonId,
+        capabilities: [...capNames],
+        ...(kinds !== undefined && kinds.length > 0 ? { eventKinds: [...kinds] } : {}),
+      }
+    },
   )
   return { nodeId, addons }
 }

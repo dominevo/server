@@ -92,6 +92,14 @@ export enum EventCategory {
    */
   AlertEpisode = 'alert.episode',
   AddonError = 'addon.error',
+  /**
+   * An event an addon declared itself (planning#855). One category for every
+   * addon-declared kind: `data` is `{ kind, payload, label, noise }`, the
+   * source names the emitting addon. The kernel's event bus of the emitting
+   * process refuses a kind the addon did not declare and a payload that does
+   * not match its schema. Telemetry (D8): never gate durable state on it.
+   */
+  AddonEvent = 'addon.event',
   AddonPageReady = 'addon.page-ready',
   AddonWidgetReady = 'addon.widget-ready',
   /**

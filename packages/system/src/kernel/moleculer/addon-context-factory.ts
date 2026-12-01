@@ -32,6 +32,8 @@ import {
   scopeKey,
 } from '@dominevo/types/addon'
 import { CapabilityHandle } from '../capability-handle.js'
+import { guardAddonEvents } from '../addon-event-gate.js'
+import type { DefinedAddonEvent } from '@dominevo/types'
 import { createMigrationApiOverContext } from './migration-api-facade.js'
 import { recordsTransportOf } from './records-api-transport.js'
 import { createBrokerDeviceManagerApi } from './device-cap-proxy.js'
@@ -180,6 +182,8 @@ export function getWorkerDeviceRegistry(): DeviceRegistry {
  * pass them here so deployed addons get full capabilities.
  */
 interface AddonContextOptions {
+  /** The event kinds the addon declares (`getDeclaredEventKinds()`); they guard `ctx.eventBus`. */
+  readonly eventKinds?: readonly DefinedAddonEvent[]
   readonly storageProvider?: IStorageProvider
   readonly addonConfig?: Record<string, unknown>
   /** Custom logger factory — when set, overrides the default remote logger */
@@ -483,10 +487,17 @@ async function buildAddonContext(
     (runtime.mode === 'broker'
       ? createRemoteLogger(runtime.broker, addonId)
       : createUdsLogger(runtime.client, addonId, nodeId))
-  const scopedEventBus =
+  const transportEventBus =
     runtime.mode === 'broker'
       ? createBrokerEventBus(runtime.broker, addonId)
       : createUdsEventBus(runtime.client, addonId, { logger: scopedLogger })
+  // An addon-declared event passes the addon's own declaration before it leaves
+  // the process (planning#855); every other category goes straight through.
+  const scopedEventBus = guardAddonEvents(transportEventBus, {
+    addonId,
+    kinds: options?.eventKinds ?? [],
+    logger: scopedLogger,
+  })
   // One source for every DeviceProxy this context mints. `live.onEvent` is a
   // hub-main tRPC subscription and never reports UDS interest; the bus does.
   // Documented type boundary: AddonApi is the generated tRPC client; the

@@ -689,6 +689,7 @@ export function buildNodesProvider(
         moleculer.isNodeRegistered(nodeId),
       ),
     directory: async () => agentRegistry.listNodeDirectory(),
+    listAddonEventKinds: async () => [...moleculer.listAddonEventKinds()],
     deployAddon: async () => {
       // Placeholder — actual deployment orchestration TBD
       return { success: true }

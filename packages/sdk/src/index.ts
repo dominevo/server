@@ -153,3 +153,9 @@ export type {
   NormalisedIdentifiers,
   RawDeviceIdentifiers,
 } from '@dominevo/types'
+
+// ─── Addon event kinds (planning#855) ───────────────────────────────
+// An addon declares the kinds it emits (`eventKinds = defineAddonEvents({...})`) and
+// emits one through its own bus (`emitAddonEvent(ctx.eventBus, kinds.x, payload)`).
+export { defineAddonEvents, emitAddonEvent } from '@dominevo/types'
+export type { AddonEventKind, DefinedAddonEvent } from '@dominevo/types'

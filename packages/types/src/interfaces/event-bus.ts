@@ -1,3 +1,4 @@
+import type { AddonEventData } from '../events/addon-event-kinds.js'
 import type { BulkUpdateState } from '../capabilities/addons.cap.js'
 import type { AlertEpisodePayload } from '../notification/alert-episode.js'
 import type { MeshJoinProgress } from '../capabilities/device-mesh.cap.js'
@@ -1081,6 +1082,7 @@ export interface EventCatalog {
     refused: { runnerId: string; reason: string }[]
     missing: string[]
   }
+  'addon.event': AddonEventData
   'addon.error': {
     addonId: string
     packageName?: string

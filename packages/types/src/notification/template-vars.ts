@@ -1120,6 +1120,39 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     systemEventKinds: ['backup-completed'],
   },
   {
+    name: 'eventLabel',
+    label: 'Addon event label',
+    description: 'The label the addon declared for the event kind.',
+    example: 'Cooling off',
+    group: 'system',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['system'],
+    systemEventKinds: ['addon-event'],
+  },
+  {
+    name: 'addonId',
+    label: 'Addon that raised the event',
+    example: 'matter-broker',
+    group: 'system',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['system'],
+    systemEventKinds: ['addon-event'],
+  },
+  {
+    name: 'payload_reason',
+    label: 'A field of the event payload',
+    description: 'payload_<key>, one per field the addon declared for the event kind.',
+    example: 'overheated',
+    group: 'system',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['system'],
+    systemEventKinds: ['addon-event'],
+    dynamic: { prefix: 'payload_', from: 'addonEventPayload' },
+  },
+  {
     name: 'backupId',
     label: 'Backup id',
     example: 'bk-20260924',
@@ -1434,13 +1467,15 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
  * `NcTemplateVarKindSchema` froze the rule kinds for). The in-process catalog
  * keeps them: the producer parity and the preview render read it.
  *
- * EMPTY today: the viewer OTA that mirrors every kind (1.0.728) is installed,
- * so the hub serves them all. A kind the hub produces BEFORE the viewer
+ * Today: `addon-event` (planning#855), until the viewer OTA that mirrors it
+ * is installed. A kind the hub produces BEFORE the viewer
  * mirrors it goes back here until `scripts/check-nc-mirrors-in-sync.ts`
  * (which reads this list as the viewer's allowance and notes any held-back
  * kind the viewer already parses) says its OTA is installed.
  */
-export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = []
+export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = [
+  'addon-event',
+]
 
 /**
  * The catalog as `getTemplateCatalog` SERVES it: every descriptor, with the
@@ -1564,7 +1599,22 @@ export function templateVarsFor(ctx: NcTemplateVarContext): NcTemplateVarDescrip
       onAxis(d.deliveries, ctx.delivery) &&
       templateVarSystemEventApplies(d, ctx) &&
       templateVarDeliveryApplies(d, ctx),
-  )
+  ).flatMap((d) => expandPayloadFamily(d, ctx))
+}
+
+/**
+ * `payload_<key>` is a family; when the editor names the payload keys of the
+ * selected addon event kinds it becomes one descriptor per key, so the picker
+ * offers exactly what the kinds declare and an unknown `payload_x` is reported.
+ */
+function expandPayloadFamily(
+  d: NcTemplateVarDescriptor,
+  ctx: NcTemplateVarContext,
+): NcTemplateVarDescriptor[] {
+  const keys = ctx.addonEventPayloadKeys
+  if (d.dynamic?.from !== 'addonEventPayload' || keys === undefined) return [d]
+  const { dynamic: _family, ...rest } = d
+  return keys.map((key) => ({ ...rest, name: `${d.dynamic?.prefix ?? ''}${key}`, label: key }))
 }
 
 /** True when `name` is supplied in `ctx`, dynamic families (`count_<class>`) included. */

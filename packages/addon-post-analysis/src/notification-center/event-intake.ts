@@ -34,6 +34,9 @@ import {
   deviceAttentionSeverity,
   DeviceCommandSettledEventSchema,
   findVocabAction,
+  qualifyAddonEventKind,
+  splitAddonEventKindId,
+  type AddonEventKind,
   type AlertEpisodeAction,
   type AlertEpisodePayload,
   type DeviceErrorSeverity,
@@ -661,7 +664,20 @@ function streamHealthAccepted(category: string, reason: string | undefined): boo
 export function discardedSystemEvent(
   event: SystemEvent,
   lookup?: NcDeviceLookup,
+  addonEvents?: AddonEventLookup,
 ): NcDiscardedSystemEvent | null {
+  if (event.category === 'addon.event' && addonEvents !== undefined) {
+    const id = addonEventId(event)
+    if (id === null || addonEvents(id) === undefined) {
+      return {
+        category: event.category,
+        reason: 'addon event kind not declared',
+        tags: {},
+        meta: { kind: id ?? '(unnamed)' },
+      }
+    }
+    return null
+  }
   const accessory = discardedAccessoryLiveness(event, lookup)
   if (accessory !== null) return accessory
   if (event.category === 'device.state-changed' && isUnknownStatusSlice(event.data)) {
@@ -804,6 +820,8 @@ function systemSubject(input: {
   readonly faultCodes?: readonly string[]
   /** Set only on `device-attention-*`: the tier the episode is announced at. */
   readonly faultSeverity?: DeviceErrorSeverity
+  /** Set only on `addon-event`: the qualified id `<addonId>/<kind>` (planning#855). */
+  readonly addonEventKind?: string
   readonly command?: {
     readonly action: string
     readonly outcome: string
@@ -847,6 +865,7 @@ function systemSubject(input: {
           : {}),
         ...(input.faultCodes !== undefined ? { faultCodes: input.faultCodes } : {}),
         ...(input.faultSeverity !== undefined ? { faultSeverity: input.faultSeverity } : {}),
+        ...(input.addonEventKind !== undefined ? { addonEventKind: input.addonEventKind } : {}),
         ...(input.command !== undefined
           ? {
               commandAction: input.command.action,
@@ -1185,6 +1204,7 @@ export function incomingFromProviderConsumableBand(
 export function incomingFromSystemEvent(
   event: SystemEvent,
   lookup: NcDeviceLookup,
+  addonEvents?: AddonEventLookup,
 ): NcIncomingEvent | null {
   const data = event.data
   const facts = systemEventFacts(event)
@@ -1664,6 +1684,9 @@ export function incomingFromSystemEvent(
     case 'alert.episode': {
       return incomingFromAlertEpisode(facts, lookup)
     }
+    case 'addon.event': {
+      return incomingFromAddonEvent(facts, event, addonEvents)
+    }
     default:
       return null
   }
@@ -2139,6 +2162,56 @@ function incomingFromBackupCompleted(
       ...(sizeMB !== undefined ? { sizeMB: String(sizeMB) } : {}),
       ...(backupId !== undefined ? { backupId } : {}),
     },
+  })
+}
+
+/** Answers whether an addon declares this qualified kind NOW (the hub registry, cached off the event path). */
+export type AddonEventLookup = (qualifiedId: string) => AddonEventKind | undefined
+
+/** `<addonId>/<kind>` of an `addon.event`, from the stamped source and the kind name; null when either is missing. */
+function addonEventId(event: SystemEvent): string | null {
+  const kind = stringField(event.data, 'kind')
+  const addonId =
+    event.source.addonId ?? (typeof event.source.id === 'string' ? event.source.id : '')
+  if (kind === undefined || addonId === '') return null
+  return qualifyAddonEventKind(addonId, kind)
+}
+
+/**
+ * An addon-declared event (planning#855). It becomes a rule subject ONLY while the
+ * registry declares its kind: an undeclared one is a discard with a reason
+ * (`discardedSystemEvent`), never a silent drop, and with no registry answer at
+ * all nothing is invented. The payload is frozen into `payload_<key>` text params.
+ */
+function incomingFromAddonEvent(
+  facts: NcSystemEventFacts,
+  event: SystemEvent,
+  addonEvents: AddonEventLookup | undefined,
+): NcIncomingEvent | null {
+  if (addonEvents === undefined) return null
+  const id = addonEventId(event)
+  if (id === null) return null
+  const declared = addonEvents(id)
+  if (declared === undefined) return null
+  const addonId = splitAddonEventKindId(id)?.addonId ?? ''
+  const snapshot = recordField(event.data, 'label')
+  const snapshotEn = snapshot?.['en']
+  const label = typeof snapshotEn === 'string' ? snapshotEn : declared.label.en
+  const payload = recordField(event.data, 'payload') ?? {}
+  const payloadParams: Record<string, string> = {}
+  for (const [key, value] of Object.entries(payload)) {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      payloadParams[`payload_${key}`] = String(value)
+    }
+  }
+  return systemSubject({
+    facts,
+    kind: 'addon-event',
+    subject: `addon-event:${id}`,
+    titleKey: 'system.addon-event.title',
+    bodyKey: 'system.addon-event.body',
+    textParams: { eventLabel: label, addonId, ...payloadParams },
+    addonEventKind: id,
   })
 }
 

@@ -270,6 +270,7 @@ import {
   announceRuleHealth as runAnnounceRuleHealth,
 } from './system-events.js'
 import type { SystemEventsHost } from './system-events.js'
+import { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import {
   start as runStart,
   runBootBackfill as runRunBootBackfill,
@@ -566,6 +567,8 @@ export class NotificationCenter implements NcEventConsumer {
   /** WHO each device id is (name + type). The system-event intake reads it with
    *  no I/O; the reload tick refreshes it — see `device-directory.ts`. */
   private readonly deviceDirectory: NcDeviceDirectory
+  /** The addon event kinds the registry declares now (planning#855), mirrored off the event path. */
+  private readonly addonEventKinds: NcAddonEventKinds
   /** WHICH ZONES each camera owns, so a multi-camera rule scopes its `zones`
    *  condition per camera. Same contract as the two above: refreshed on the
    *  reload tick, read with no I/O inside the engine — see
@@ -1181,6 +1184,12 @@ export class NotificationCenter implements NcEventConsumer {
           return []
         }),
     })
+    this.addonEventKinds = new NcAddonEventKinds({
+      logger: this.logger.child('addon-event-kinds'),
+      ...(deps.listAddonEventKinds !== undefined
+        ? { listAddonEventKinds: deps.listAddonEventKinds }
+        : {}),
+    })
     this.zoneOwners = new NcZoneOwnershipCache({
       logger: this.logger.child('zone-ownership'),
       readZoneIds:
@@ -1610,6 +1619,9 @@ export class NotificationCenter implements NcEventConsumer {
       closeGroupedWindowsOnStop: () => self.closeGroupedWindowsOnStop(),
       get deps() {
         return self.deps
+      },
+      get addonEventKinds() {
+        return self.addonEventKinds
       },
       get deviceDirectory() {
         return self.deviceDirectory
@@ -2375,6 +2387,9 @@ export class NotificationCenter implements NcEventConsumer {
       deviceAlertSettings: () => self.deviceAlertSettings(),
       get deviceAlerts() {
         return self.deviceAlerts
+      },
+      get addonEventKinds() {
+        return self.addonEventKinds
       },
       get deviceDirectory() {
         return self.deviceDirectory

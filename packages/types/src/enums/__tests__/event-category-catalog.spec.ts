@@ -47,6 +47,13 @@ describe('EVENT_CATEGORY_CATALOG', () => {
     expect(vocabTextFor('en', frameworkCatalogLookup('en')).text(label)).toBe('System booted')
   })
 
+  it('catalogues addon.event under addons, with noise decided per kind and not per category (planning#855)', () => {
+    const entry = EVENT_CATEGORY_CATALOG[EventCategory.AddonEvent]
+    expect(entry.group).toBe('addons')
+    expect(entry.noise).toBe(false)
+    expect(noiseEventCategories()).not.toContain('addon.event')
+  })
+
   it('puts every category in a group the picker orders', () => {
     for (const c of all) expect(EVENT_CATEGORY_GROUPS, c).toContain(EVENT_CATEGORY_CATALOG[c].group)
     expect(new Set(EVENT_CATEGORY_GROUPS).size).toBe(EVENT_CATEGORY_GROUPS.length)

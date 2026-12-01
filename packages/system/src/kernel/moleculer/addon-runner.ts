@@ -55,6 +55,7 @@ import * as path from 'node:path'
 import type {
   AddonDeclaration,
   AddonInitResult,
+  AddonEventKind,
   ChildCustomActionCatalogs,
   IDominevoAddon,
   SecretsAccess,
@@ -410,6 +411,8 @@ async function main(): Promise<void> {
    * addon-call handler can close over it at client-construction time.
    */
   const customActionRegistry = new CustomActionRegistry()
+  /** addonId → the event kinds it declares (planning#855); sent on every register frame. */
+  const addonEventKinds: Record<string, readonly AddonEventKind[]> = {}
 
   // Set on graceful shutdown so a late device-restore `.then()` doesn't fire a
   // doomed `updateCaps` against a closing channel (replaces the old
@@ -517,11 +520,13 @@ async function main(): Promise<void> {
   // replace; the parent re-applies via `onChildRegistered`.
   const refreshChildCaps = (reason: string, customActions?: ChildCustomActionCatalogs): void => {
     const freshDescriptors = buildChildCapDescriptors(runnerManifest, getWorkerNativeCapSnapshot())
-    udsChildClient.updateCaps(freshDescriptors, customActions).catch((err: unknown) => {
-      runnerLog.warn(`UDS updateCaps failed (${reason})`, {
-        meta: { error: err instanceof Error ? err.message : String(err) },
+    udsChildClient
+      .updateCaps(freshDescriptors, customActions, addonEventKinds)
+      .catch((err: unknown) => {
+        runnerLog.warn(`UDS updateCaps failed (${reason})`, {
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
       })
-    })
   }
 
   // Re-publish the cap descriptor set whenever a device-scoped native cap is
@@ -563,7 +568,14 @@ async function main(): Promise<void> {
   }: (typeof loadedModules)[number]): Promise<void> => {
     {
       const addon = new AddonClass()
+      // The event kinds the addon declares in code (planning#855): they guard its
+      // `ctx.eventBus` and ride the post-init register frame beside the catalogs.
+      const declaredEventKinds = addon.getDeclaredEventKinds?.() ?? []
+      if (declaredEventKinds.length > 0) {
+        addonEventKinds[spec.addonId] = declaredEventKinds.map((k) => k.declaration)
+      }
       const context = await createUdsAddonContext(udsChildClient, nodeId, declaration, dataDir, {
+        eventKinds: declaredEventKinds,
         ...(storageProvider ? { storageProvider } : {}),
         // `ctx.dataPlane` publishes endpoints here so the hub can pull them
         // (`target:'data-planes'`) and reverse-proxy to this process's listener.

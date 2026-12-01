@@ -218,6 +218,8 @@
   "system.backup-completed.title": "Backup completato",
   "system.backup-completed.body": "Backup salvato su {{destinationsOk}} destinazioni su {{destinationsTotal}} ({{sizeMB}} MB)",
   "system.backup-completed.body.partial": "Backup salvato su {{destinationsOk}} destinazioni su {{destinationsTotal}} — {{destinationsFailed}} fallite",
+  "system.addon-event.title": "{{eventLabel}}",
+  "system.addon-event.body": "Da {{addonId}}",
   "system.alert-critical.title": "{{title}}",
   "system.alert-critical.body": "{{message}}",
   "system.alert-error.title": "{{title}}",

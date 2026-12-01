@@ -350,6 +350,7 @@ function systemEventSubject(
   if (kind === 'node-updating') return `node-updating:${scope.nodeId ?? 'hub'}:1.0.1`
   if (kind === 'export-completed') return `export:${scope.deviceId ?? 0}`
   if (kind === 'backup-completed') return 'backup:test'
+  if (kind === 'addon-event') return 'addon-event:test'
   if (kind.startsWith('alert-')) return 'alert:test'
   return `alarm:${scope.deviceId ?? 0}`
 }
@@ -503,6 +504,7 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
     c.systemEvent === undefined
       ? undefined
       : ([...instantKindsOf(rule)][0] ?? c.systemEvent.kinds[0])
+  const addonEventKind = c.systemEvent?.addonEventKinds?.[0]
   if (trigger === 'system-event' && systemEventKind === undefined) {
     notes.push({
       conditionId: 'systemEvent',
@@ -550,7 +552,14 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
             kind: systemEventKind,
             subject: systemEventSubject(systemEventKind, systemScope),
             ...systemEventKeys(systemEventKind),
+            // An addon event is judged by the declared kind the rule names, so the
+            // sample carries the first one (planning#855).
+            ...(systemEventKind === 'addon-event' && addonEventKind !== undefined
+              ? { addonEventKind }
+              : {}),
             textParams: {
+              eventLabel: 'Sample addon event',
+              addonId: addonEventKind?.split('/')[0] ?? 'addon',
               deviceId: String(systemScope.deviceId ?? deviceId),
               deviceName: 'Sample camera',
               // `device-command` (D1022): the dispatcher words the action id.

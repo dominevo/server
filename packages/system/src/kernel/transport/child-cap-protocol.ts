@@ -1,4 +1,5 @@
 import type {
+  AddonEventKind,
   ChildCustomActionCatalogs,
   CommandHoldOptions,
   CommandOriginClaim,
@@ -43,6 +44,9 @@ export interface ChildCapDescriptor {
   readonly stateRefresh?: StateRefreshPolicy
 }
 
+/** An addon's declared event kinds, per addon id. */
+export type ChildAddonEventKinds = Readonly<Record<string, readonly AddonEventKind[]>>
+
 /** First message a child sends after connecting — its complete cap manifest. */
 export interface RegisterMessage {
   readonly kind: 'register'
@@ -70,6 +74,13 @@ export interface RegisterMessage {
    * and from a legacy child; absent means "not described yet", never "none".
    */
   readonly customActions?: ChildCustomActionCatalogs
+  /**
+   * The event kinds the addons this child hosts declare, keyed by addon id
+   * (planning#855). They ride the same register frame as the custom actions, from
+   * the process that owns the addon, so the hub's node registry learns them in the
+   * ONE atomic registration. Absent = none declared (or a legacy child).
+   */
+  readonly eventKinds?: ChildAddonEventKinds
   /**
    * The child can RECEIVE a `cap-call` whose args ride as an opaque payload
    * beside the envelope (raw-forward), and answer with one. Declared, never
@@ -376,6 +387,8 @@ export interface RegisteredChild {
   readonly incarnation: number
   /** See {@link RegisterMessage.customActions}. Absent = not described yet. */
   readonly customActions?: ChildCustomActionCatalogs
+  /** See {@link RegisterMessage.eventKinds}. */
+  readonly eventKinds?: ChildAddonEventKinds
 }
 
 /** Arguments to route a cap method call (the `cap-call` message minus its discriminant). */

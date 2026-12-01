@@ -260,4 +260,56 @@ describe('HubNodeRegistry — rootPackage (runtime-updatable node packages)', ()
     reg.removeNode('agent-a')
     expect(reg.getNodeRootPackage('agent-a')).toBeNull()
   })
+
+  describe('addon event kinds (planning#855)', () => {
+    const kind = {
+      kind: 'cooling-off',
+      label: { key: 'addon:events.cooling-off', en: 'Cooling off' },
+      group: 'addons' as const,
+      noise: false,
+      payload: { type: 'object' as const, properties: { reason: { type: 'string' as const } } },
+    }
+    const withKinds = (nodeId: string): RegisterNodeParams => ({
+      nodeId,
+      addons: [{ addonId: 'matter-broker', capabilities: ['switch'], eventKinds: [kind] }],
+    })
+
+    it('lists the kinds a registerNode carried, qualified by the addon id and the node', () => {
+      const reg = new HubNodeRegistry()
+      reg.registerNode(withKinds('hub/matter'))
+      expect(reg.listAddonEventKinds()).toEqual([
+        {
+          ...kind,
+          addonId: 'matter-broker',
+          id: 'matter-broker/cooling-off',
+          nodeId: 'hub/matter',
+        },
+      ])
+    })
+
+    it('a re-handshake without the addon removes its kinds, and so does removeNode', () => {
+      const reg = new HubNodeRegistry()
+      reg.registerNode(withKinds('hub/matter'))
+      reg.registerNode(params('hub/matter', [['matter-broker', ['switch']]]))
+      expect(reg.listAddonEventKinds()).toEqual([])
+      reg.registerNode(withKinds('hub/matter'))
+      reg.removeNode('hub/matter')
+      expect(reg.listAddonEventKinds()).toEqual([])
+    })
+
+    it('drops an entry that is not a declaration and keeps the rest', () => {
+      const reg = new HubNodeRegistry()
+      reg.registerNode({
+        nodeId: 'hub/matter',
+        addons: [
+          {
+            addonId: 'matter-broker',
+            capabilities: [],
+            eventKinds: [kind, { kind: 'Bad Name', label: 'x' }],
+          },
+        ],
+      })
+      expect(reg.listAddonEventKinds().map((k) => k.id)).toEqual(['matter-broker/cooling-off'])
+    })
+  })
 })

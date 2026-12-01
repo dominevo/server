@@ -3,6 +3,7 @@ import { ServiceBroker, type ServiceSchema } from 'moleculer'
 import { randomUUID } from 'node:crypto'
 import type {
   CallFn,
+  ChildAddonEventKinds,
   ChildCapDescriptor,
   HubServiceDeps,
   ProviderOwnerToken,
@@ -51,7 +52,11 @@ import {
   answerDeviceCallRedirect,
   type DeviceCallRedirectHook,
 } from '@dominevo/server/system'
-import type { CapabilityDefinition, StatusOverlayAnswer } from '@dominevo/types'
+import type {
+  CapabilityDefinition,
+  ListedAddonEventKind,
+  StatusOverlayAnswer,
+} from '@dominevo/types'
 import { EventCategory, emitReadiness, errMsg, ReadinessRegistry } from '@dominevo/types'
 import {
   addonPinOf,
@@ -115,7 +120,14 @@ export class MoleculerService {
    * D3 authority: union of every node's manifest delivered via
    * `$hub.registerNode`. Populated by `onRegisterNode` in `hubDeps`.
    */
-  private readonly nodeRegistry = new HubNodeRegistry()
+  private readonly nodeRegistry = new HubNodeRegistry((nodeId, addonId, refused) =>
+    // An event kind the registry dropped is said out loud (D391); the addon's other
+    // kinds and all its capabilities were kept.
+    this.logger.warn('addon event kinds dropped from a handshake', {
+      tags: { nodeId },
+      meta: { addonId, refused },
+    }),
+  )
 
   /**
    * nodeId → the owner token of the INCARNATION whose manifest currently backs
@@ -677,7 +689,12 @@ export class MoleculerService {
             })
           }
         }
-        const params = buildChildUdsManifest(childNodeId, child.childId, child.caps)
+        const params = buildChildUdsManifest(
+          childNodeId,
+          child.childId,
+          child.caps,
+          child.eventKinds,
+        )
         // `updateCaps()` re-sends the whole register frame on the same socket,
         // so this fires far more often than a runner starts: 246 rebuilds in 30
         // minutes with zero respawns, measured live. A re-register that carries
@@ -1609,6 +1626,11 @@ export class MoleculerService {
     return this.nodeRegistry.getNodeRootPackage(nodeId)
   }
 
+  /** Every event kind an addon declares now, from the registry's handshakes (planning#855). */
+  listAddonEventKinds(): readonly ListedAddonEventKind[] {
+    return this.nodeRegistry.listAddonEventKinds()
+  }
+
   /**
    * E2: Send a `set-log-level` UDS message to a hub-local child identified by
    * `nodeId` (e.g. `hub/provider-reolink`). Extracts the `childId` from the
@@ -1717,7 +1739,14 @@ interface AppliedChildManifest {
 /** Canonical, order-insensitive text for a child manifest. */
 function childManifestFingerprint(params: RegisterNodeParams): string {
   const addons = params.addons
-    .map((addon) => `${addon.addonId}:${[...addon.capabilities].sort().join(',')}`)
+    .map(
+      (addon) =>
+        `${addon.addonId}:${[...addon.capabilities].sort().join(',')}` +
+        // A kind declared or changed is news the registry does not have (planning#855).
+        (addon.eventKinds === undefined || addon.eventKinds.length === 0
+          ? ''
+          : `#${JSON.stringify(addon.eventKinds)}`),
+    )
     .sort()
   return `${params.nodeId}|${addons.join('|')}`
 }
@@ -1813,6 +1842,7 @@ export function buildChildUdsManifest(
   nodeId: string,
   childId: string,
   caps: readonly ChildCapDescriptor[],
+  eventKinds: ChildAddonEventKinds = {},
 ): RegisterNodeParams {
   // Group unique system (non-device-scoped) cap names per hosted addon.
   // Insertion order preserves the child's registration order.
@@ -1830,8 +1860,19 @@ export function buildChildUdsManifest(
   if (capsByAddon.size === 0) {
     capsByAddon.set(childId, new Set<string>())
   }
+  // An addon that declares event kinds is in the manifest even before it has a cap.
+  for (const addonId of Object.keys(eventKinds)) {
+    if (!capsByAddon.has(addonId)) capsByAddon.set(addonId, new Set<string>())
+  }
   const addons: readonly RegisteredAddonManifest[] = [...capsByAddon.entries()].map(
-    ([addonId, capNames]) => ({ addonId, capabilities: [...capNames] }),
+    ([addonId, capNames]) => {
+      const kinds = eventKinds[addonId]
+      return {
+        addonId,
+        capabilities: [...capNames],
+        ...(kinds !== undefined && kinds.length > 0 ? { eventKinds: [...kinds] } : {}),
+      }
+    },
   )
   return { nodeId, addons }
 }

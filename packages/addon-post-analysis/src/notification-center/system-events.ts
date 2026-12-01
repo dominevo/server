@@ -11,6 +11,7 @@ import { NcDeviceAlerts } from './alerts/device-alerts.js'
 import { NcCalendarEventsProducer } from './calendar-events/calendar-events-producer.js'
 import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
 import { NcDeviceDirectory } from './device-directory.js'
+import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { NcPruneLedger } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
@@ -91,6 +92,7 @@ export const NC_ALERT_RECONCILE_LIMIT = 5_000
 
 export interface SystemEventsHost {
   activeOccupancyKeys(): ReadonlySet<string>
+  readonly addonEventKinds: NcAddonEventKinds
   readonly addonUpdates: AddonUpdateCoalescer
   admitAlertEpisode(event: SystemEvent, via: 'bus' | 'reconcile'): boolean
   readonly alertEpisodes: NcAlertEpisodeLedger
@@ -195,7 +197,7 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
     return
   }
   const lookup = host.deviceDirectory.lookup()
-  const incoming = incomingFromSystemEvent(event, lookup)
+  const incoming = incomingFromSystemEvent(event, lookup, host.addonEventKinds.lookup())
   if (incoming === null) {
     // A stream-health flip the gate deliberately refused (a lazy-dial
     // suspend, its resume, a first packet, a released broker). Stated out
@@ -205,7 +207,7 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
     // 100 devices reading offline on this hub are children of a device that
     // is itself online. Same line, because both are the intake's gate saying
     // no, and a drop nobody logs reads as an event that never happened.
-    const dropped = discardedSystemEvent(event, lookup)
+    const dropped = discardedSystemEvent(event, lookup, host.addonEventKinds.lookup())
     if (dropped !== null) {
       host.logger.debug('system event dropped by an intake gate', {
         tags: dropped.tags,
@@ -623,6 +625,9 @@ export async function reloadRules(host: SystemEventsHost): Promise<void> {
   // offline, and one that was renamed must say its new name. Bounded
   // staleness, never wrongness (D8 reconcile-over-events).
   await host.deviceDirectory.refresh()
+  // …and the addon event kinds the registry declares: the intake keeps an addon
+  // event only while its kind is declared, and a failed read keeps the last answer (D49).
+  await host.addonEventKinds.refresh()
   // …and, on the directory it just re-read, the battery episodes of devices
   // that no longer carry the `battery` cap (#522): two reads that agree close
   // one, silently (D49).

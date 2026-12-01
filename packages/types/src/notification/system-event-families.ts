@@ -65,6 +65,7 @@ export const NC_SYSTEM_EVENT_FAMILY: Readonly<
   'server-updated': 'system',
   'wrapper-update-available': 'system',
   'backup-completed': 'system',
+  'addon-event': 'system',
   'export-completed': 'system',
   'alert-critical': 'system',
   'alert-error': 'system',
@@ -124,7 +125,7 @@ export const NC_SYSTEM_EVENT_FAMILY_FILTERS: Readonly<
     'faultCodes',
     'faultSeverities',
   ],
-  system: ['nodeIds', 'packageNames'],
+  system: ['nodeIds', 'packageNames', 'addonEventKinds'],
   alarm: ['deviceIds'],
 }
 
@@ -212,6 +213,14 @@ export const NC_SYSTEM_EVENT_KIND_GROUP_SPECS: readonly NcSystemEventKindGroupSp
     family: 'system',
     label: 'Addons stopped',
     kinds: ['addon-crash-loop'],
+  },
+  // An event an addon declared itself (planning#855): which ones is the rule's
+  // `addonEventKinds`, offered from what the registry declares now.
+  {
+    id: 'addon-events',
+    family: 'system',
+    label: 'Addon events',
+    kinds: ['addon-event'],
   },
   {
     id: 'addon-updates',
@@ -318,6 +327,8 @@ export type NcSystemEventFamilyProblem =
     }
   /** A `commandActions` entry the vocabulary action index (D983) does not know. */
   | { readonly code: 'unknown-command-action'; readonly action: string }
+  /** `addon-event` is selected and the rule names no `addonEventKinds`: it could match every addon's events or none. */
+  | { readonly code: 'addon-event-kinds-missing' }
 
 /**
  * Why the hub refuses this condition on a new or updated rule. Empty = accepted.
@@ -338,6 +349,12 @@ export function systemEventFamilyProblems(
   }
   const families = NC_SYSTEM_EVENT_FAMILIES.filter((f) => present.has(f))
   if (families.length > 1) problems.push({ code: 'mixed-families', families })
+  if (
+    condition.kinds.includes('addon-event') &&
+    (condition.addonEventKinds === undefined || condition.addonEventKinds.length === 0)
+  ) {
+    problems.push({ code: 'addon-event-kinds-missing' })
+  }
   for (const action of condition.commandActions ?? []) {
     if (findVocabAction(action) === undefined)
       problems.push({ code: 'unknown-command-action', action })
@@ -365,5 +382,7 @@ export function describeSystemEventFamilyProblem(problem: NcSystemEventFamilyPro
       return `filter '${problem.filter}' is not allowed on a ${problem.family} rule`
     case 'unknown-command-action':
       return `'${problem.action}' is not a vocabulary action id`
+    case 'addon-event-kinds-missing':
+      return 'an addon-event rule needs at least one declared addon event kind'
   }
 }

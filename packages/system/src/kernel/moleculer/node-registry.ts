@@ -5,6 +5,12 @@
  * `$node.disconnected`. Pure data — no Moleculer, no timers, no scan.
  */
 
+import {
+  parseAddonEventKinds,
+  qualifyAddonEventKind,
+  type ListedAddonEventKind,
+} from '@dominevo/types'
+
 /**
  * A capability call function — routes a method call to a remote cap provider
  * via Moleculer. Moved here from `capability-bridge.ts` when that file was
@@ -16,6 +22,11 @@ type CallFn = (method: string, params: unknown, targetNodeId?: string) => Promis
 interface RegisteredAddonManifest {
   readonly addonId: string
   readonly capabilities: readonly string[]
+  /**
+   * The event kinds the addon declares (planning#855). On the wire this is
+   * untrusted; the registry keeps only the entries that parse.
+   */
+  readonly eventKinds?: readonly unknown[]
 }
 
 /**
@@ -94,6 +105,18 @@ interface NodeNativeCapEntry {
 }
 
 class HubNodeRegistry {
+  /**
+   * @param onEventKindsRefused called once per addon whose handshake carried
+   *   event kinds the registry dropped (D391: a drop is never silent).
+   */
+  constructor(
+    private readonly onEventKindsRefused?: (
+      nodeId: string,
+      addonId: string,
+      refused: readonly string[],
+    ) => void,
+  ) {}
+
   /** nodeId → its complete addon manifest (last `registerNode` wins). */
   private readonly nodes = new Map<string, readonly RegisteredAddonManifest[]>()
   /** nodeId → its device-scoped native caps (last `registerNode` wins). */
@@ -146,7 +169,7 @@ class HubNodeRegistry {
 
     this.nodes.set(
       params.nodeId,
-      params.addons.map((a) => ({ addonId: a.addonId, capabilities: [...a.capabilities] })),
+      params.addons.map((a) => this.manifestOf(params.nodeId, a)),
     )
     const caps: readonly RegisteredNativeCap[] = (params.nativeCaps ?? []).map((n) => ({
       capName: n.capName,
@@ -179,6 +202,33 @@ class HubNodeRegistry {
         else this.nativeCapsByDevice.set(deviceId, [entry])
       }
     }
+  }
+
+  private manifestOf(nodeId: string, a: RegisteredAddonManifest): RegisteredAddonManifest {
+    const base = { addonId: a.addonId, capabilities: [...a.capabilities] }
+    if (a.eventKinds === undefined) return base
+    const { kinds, refused } = parseAddonEventKinds(a.eventKinds)
+    if (refused.length > 0) this.onEventKindsRefused?.(nodeId, a.addonId, refused)
+    return kinds.length === 0 ? base : { ...base, eventKinds: kinds }
+  }
+
+  /** Every event kind an addon declares now, across the cluster (planning#855). */
+  listAddonEventKinds(): readonly ListedAddonEventKind[] {
+    const out: ListedAddonEventKind[] = []
+    for (const [nodeId, addons] of this.nodes) {
+      for (const addon of addons) {
+        const parsed = parseAddonEventKinds(addon.eventKinds)
+        for (const kind of parsed.kinds) {
+          out.push({
+            ...kind,
+            addonId: addon.addonId,
+            id: qualifyAddonEventKind(addon.addonId, kind.kind),
+            nodeId,
+          })
+        }
+      }
+    }
+    return out
   }
 
   /** Drop a node entirely — caps AND native caps — on `$node.disconnected`. */

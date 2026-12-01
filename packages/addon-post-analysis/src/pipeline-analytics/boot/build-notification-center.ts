@@ -239,6 +239,13 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       batteryCapCensus: batteryCapCensusOver((deviceId) =>
         api.deviceManager.getBindings.query({ deviceId }),
       ),
+      listAddonEventKinds: async () => {
+        try {
+          return await api.nodes.listAddonEventKinds.query()
+        } catch {
+          return null
+        }
+      },
       listDeviceIdentities: async () => {
         const all = await api.deviceManager.listAll.query({
           projection: 'slim',

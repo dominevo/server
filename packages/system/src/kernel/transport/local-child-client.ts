@@ -11,6 +11,7 @@ import type {
   CapCallInput,
   ChildCallOutInput,
   CapCallOutMessage,
+  ChildAddonEventKinds,
   ChildCapDescriptor,
   ChildEventMessage,
   ChildLogMessage,
@@ -114,6 +115,7 @@ export class LocalChildClient {
    * later re-register (native-cap change, reconnect) re-carries it unchanged.
    */
   private latestCustomActions: ChildCustomActionCatalogs | null = null
+  private latestEventKinds: ChildAddonEventKinds | null = null
 
   /** Events and logs queued while the channel is not yet open. */
   private readonly pendingEmits: PendingEmit[] = []
@@ -366,8 +368,12 @@ export class LocalChildClient {
   async updateCaps(
     caps: readonly ChildCapDescriptor[],
     customActions?: ChildCustomActionCatalogs,
+    eventKinds?: ChildAddonEventKinds,
   ): Promise<void> {
     this.latestCaps = caps
+    // Declared in code, known once the addons are constructed: remembered like the
+    // catalogs, so a native-cap re-register re-carries them (planning#855).
+    if (eventKinds !== undefined) this.latestEventKinds = eventKinds
     // The catalogs exist only after the init loop; a caller that has them
     // hands them over here so ONE post-init register carries caps and
     // catalogs together. A caller without them (native-cap change, reconnect)
@@ -395,6 +401,7 @@ export class LocalChildClient {
       caps,
       ...(this.hasDeclaredEventPatterns ? { eventPatterns: this.latestEventPatterns } : {}),
       ...(this.latestCustomActions !== null ? { customActions: this.latestCustomActions } : {}),
+      ...(this.latestEventKinds !== null ? { eventKinds: this.latestEventKinds } : {}),
       // This client can take payload-borne args on a `cap-call`; whether the
       // parent USES that is the parent's decision (its env, its ack).
       rawForward: true,

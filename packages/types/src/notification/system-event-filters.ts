@@ -53,6 +53,7 @@ export type NcSystemEventFilterKey =
   | 'deviceTypes'
   | 'nodeIds'
   | 'packageNames'
+  | 'addonEventKinds'
   | 'consumableLowPercent'
   | 'commandActions'
   | 'commandOutcomes'
@@ -74,6 +75,7 @@ export const NC_SYSTEM_EVENT_FILTER_KEYS: readonly NcSystemEventFilterKey[] = [
   'deviceTypes',
   'nodeIds',
   'packageNames',
+  'addonEventKinds',
   'consumableLowPercent',
   'commandActions',
   'commandOutcomes',
@@ -165,6 +167,9 @@ export function systemEventFilterApplies(
     // verdict, and liveness no level at all.
     case 'consumableLowPercent':
       return NC_CONSUMABLE_SYSTEM_EVENT_KINDS.includes(kind)
+    // The qualified addon event kinds speak only about the addon-event kind (planning#855).
+    case 'addonEventKinds':
+      return kind === 'addon-event'
     // The command filters speak only about the command kind (D1022).
     case 'commandActions':
     case 'commandOutcomes':

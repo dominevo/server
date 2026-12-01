@@ -818,6 +818,7 @@
   "nodes.executeQuery": "admin",
   "nodes.getCapUsageGraph": "admin",
   "nodes.getNodeAddons": "admin",
+  "nodes.listAddonEventKinds": "viewer",
   "nodes.renameNode": "admin",
   "nodes.restartAddon": "admin",
   "nodes.restartNode": "admin",

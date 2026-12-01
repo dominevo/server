@@ -2,7 +2,11 @@
  * What the notification centre is wired with, and the alarm panel port it talks to.
  * Extracted from notification-center/index.ts. The class re-exports both.
  */
-import type { AcknowledgeFaultResult, RetrainVerdictSubject } from '@dominevo/types'
+import type {
+  AcknowledgeFaultResult,
+  ListedAddonEventKind,
+  RetrainVerdictSubject,
+} from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
@@ -248,6 +252,12 @@ export interface NotificationCenterDeps {
    * camera. Fails closed on purpose: the alternative shipped sixteen "La
    * camera 2018 è offline" [Camera 2018 is offline] notifications about a smart plug.
    */
+  /**
+   * The event kinds addons declare now (`nodes.listAddonEventKinds`), for the intake
+   * of an `addon.event` (planning#855). `null` = the read failed; absent = no addon
+   * event is ever notified.
+   */
+  readonly listAddonEventKinds?: () => Promise<readonly ListedAddonEventKind[] | null>
   readonly listDeviceIdentities?: () => Promise<readonly NcDeviceIdentity[]>
   /**
    * The device's `battery` cap and native-binding count, read on the

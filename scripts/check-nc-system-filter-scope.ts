@@ -154,6 +154,7 @@ const VISIBILITY_KEY: Readonly<
   commandActorKinds: 'commandActorKinds',
   faultCodes: 'faultCodes',
   faultSeverities: 'faultSeverities',
+  addonEventKinds: 'addonEvents',
 }
 
 /** A filter's value in a probe rule: a list, or the threshold number. */
@@ -177,6 +178,7 @@ const UNSATISFIABLE: Readonly<Record<NcSystemEventFilterKey, ProbeFilterValue>> 
   faultCodes: ['a-fault-no-device-raised'],
   // The bare subject carries no tier at all.
   faultSeverities: ['error'],
+  addonEventKinds: ['an-addon/that-declares-nothing'],
 }
 
 const BASE_RULE: NcRule = {
@@ -252,6 +254,8 @@ function probeCondition(
       return { kinds: [kind], faultCodes: ['hb-rf-eth-connection'] }
     case 'faultSeverities':
       return { kinds: [kind], faultSeverities: ['error'] }
+    case 'addonEventKinds':
+      return { kinds: [kind], addonEventKinds: ['matter-broker/cooling-off'] }
   }
 }
 
@@ -268,6 +272,7 @@ const FAMILY_BOXES = [
   'commandActorKinds',
   'faultCodes',
   'faultSeverities',
+  'addonEvents',
 ] as const satisfies readonly (keyof NcSystemEventFamilyFilterVisibility)[]
 
 const FAMILY_BOX_FILTER: Readonly<
@@ -284,6 +289,7 @@ const FAMILY_BOX_FILTER: Readonly<
   commandActorKinds: 'commandActorKinds',
   faultCodes: 'faultCodes',
   faultSeverities: 'faultSeverities',
+  addonEvents: 'addonEventKinds',
 }
 
 /** The viewer family editor's boxes, and the condition field each one writes. */

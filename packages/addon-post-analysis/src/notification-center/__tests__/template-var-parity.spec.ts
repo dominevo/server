@@ -409,6 +409,36 @@ interface SystemSample {
  * sample with it.
  */
 const SYSTEM_SAMPLES: readonly SystemSample[] = [
+  {
+    // planning#855: an addon-declared kind, its payload frozen as `payload_<key>`.
+    name: 'addon.event',
+    build: () =>
+      incomingFromSystemEvent(
+        {
+          id: 'evt-addon-event',
+          timestamp: new Date(SYS_AT),
+          source: { type: 'addon', id: 'matter-broker', addonId: 'matter-broker' },
+          category: 'addon.event',
+          data: {
+            kind: 'cooling-off',
+            payload: { reason: 'overheated' },
+            label: { key: 'addon:events.cooling-off', en: 'Cooling off' },
+            noise: false,
+          },
+        },
+        lookup,
+        (id) =>
+          id === 'matter-broker/cooling-off'
+            ? {
+                kind: 'cooling-off',
+                label: { key: 'addon:events.cooling-off', en: 'Cooling off' },
+                group: 'addons',
+                noise: false,
+                payload: { type: 'object', properties: { reason: { type: 'string' } } },
+              }
+            : undefined,
+      ),
+  },
   { name: 'device.offline', build: () => fromBus('device.offline', { deviceId: 102 }) },
   { name: 'device.online', build: () => fromBus('device.online', { deviceId: 102 }) },
   {

@@ -279,6 +279,14 @@ export const RING_BUFFER_DENY_PATTERNS: readonly string[] = noiseEventCategories
  */
 export const MAX_RECENT_EVENTS = 1000
 
+/**
+ * An addon-declared kind flagged `noise` is high-frequency BY DECLARATION
+ * (planning#855): the ring never keeps it, however many it emits.
+ */
+function isNoisyAddonEvent(event: SystemEvent): boolean {
+  return event.category === 'addon.event' && Reflect.get(event.data, 'noise') === true
+}
+
 export function isHighFrequencyCategory(category: string): boolean {
   for (const pattern of RING_BUFFER_DENY_PATTERNS) {
     if (matchesPattern(pattern, category)) return true
@@ -347,7 +355,7 @@ export function crossNodeAcceptsCategory(
  * subscribers but never accumulated. `getRecent` on such a bus returns `[]`.
  */
 export function deliverShared(state: SharedBusState, event: SystemEvent): void {
-  if (state.retainRecent && !isHighFrequencyCategory(event.category)) {
+  if (state.retainRecent && !isHighFrequencyCategory(event.category) && !isNoisyAddonEvent(event)) {
     state.recent.push(event)
     if (state.recent.length > MAX_RECENT_EVENTS) {
       state.recent.splice(0, state.recent.length - MAX_RECENT_EVENTS)

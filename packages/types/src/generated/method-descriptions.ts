@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1582 of 1593 methods.
+ * Coverage: 1583 of 1594 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -817,6 +817,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.executeQuery": "Run a named query of an addon on a specific node and return its result.",
   "nodes.getCapUsageGraph": "Which capabilities call which others over the last window, as a graph of edges.",
   "nodes.getNodeAddons": "Direct per-node addon listing — calls $agent.status on the target node (or returns the hub registry for nodeId === 'hub') and surfaces the full addon roster including version + packageName. The topology cap also includes addons but strips them down to {id, capabilities, status} for the cluster diagram; this method is the one the per-node \"Addons\" tab should call.",
+  "nodes.listAddonEventKinds": "Every event kind an addon declared now, from the hub's node registry (planning#855). The picker of the event views and of a notification rule reads it.",
   "nodes.renameNode": "Change a node's display name.",
   "nodes.restartAddon": "Restart one addon on a node.",
   "nodes.restartNode": "Restart a whole node.",

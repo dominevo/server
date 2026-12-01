@@ -159,6 +159,8 @@ export interface NcSystemEventFilterVisibility {
   readonly faultCodes: boolean
   /** The fault-tier picker (warning / error) — only with a `device-attention-*` kind. */
   readonly faultSeverities: boolean
+  /** The addon-event kind picker (planning#855) — only with the `addon-event` kind. */
+  readonly addonEvents: boolean
 }
 
 /**
@@ -189,6 +191,7 @@ export function systemEventFilterVisibility(
     commandActorKinds: systemEventFilterAppliesToAnyKind(kinds, 'commandActorKinds'),
     faultCodes: systemEventFilterAppliesToAnyKind(kinds, 'faultCodes'),
     faultSeverities: systemEventFilterAppliesToAnyKind(kinds, 'faultSeverities'),
+    addonEvents: systemEventFilterAppliesToAnyKind(kinds, 'addonEventKinds'),
   }
 }
 
@@ -224,6 +227,7 @@ export function systemEventFilterVisibilityFor(
     commandActorKinds: allowed.includes('commandActorKinds') && byKind.commandActorKinds,
     faultCodes: allowed.includes('faultCodes') && byKind.faultCodes,
     faultSeverities: allowed.includes('faultSeverities') && byKind.faultSeverities,
+    addonEvents: allowed.includes('addonEventKinds') && byKind.addonEvents,
   }
 }
 

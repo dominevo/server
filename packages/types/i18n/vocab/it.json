@@ -101,6 +101,7 @@
   "eventCategory.actions.onRunChanged": "Esecuzione dell’azione cambiata",
   "eventCategory.addon.crashed": "Addon in errore fatale",
   "eventCategory.addon.error": "Errore di un addon",
+  "eventCategory.addon.event": "Evento di un addon",
   "eventCategory.addon.installed": "Addon installato",
   "eventCategory.addon.load-failed": "Caricamento addon fallito",
   "eventCategory.addon.load-recovered": "Caricamento addon ripristinato",

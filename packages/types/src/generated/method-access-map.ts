@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1593 method paths across 223 capabilities.
+ * Coverage: 1594 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -841,6 +841,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.executeQuery': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'nodes.getCapUsageGraph': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'nodes.getNodeAddons': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'nodes.listAddonEventKinds': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "viewer" } as const,
   'nodes.renameNode': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'nodes.restartAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'nodes.restartNode': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,

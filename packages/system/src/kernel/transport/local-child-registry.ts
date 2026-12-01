@@ -1305,6 +1305,7 @@ export class LocalChildRegistry {
           // yet"), so the consumer can tell a pre-init register from a child
           // that described an empty catalog.
           ...(msg.customActions !== undefined ? { customActions: msg.customActions } : {}),
+          ...(msg.eventKinds !== undefined ? { eventKinds: msg.eventKinds } : {}),
         })
         // Raw-forward IS the behaviour of this parent: every child that
         // declares it is acknowledged, and there is no switch. The only

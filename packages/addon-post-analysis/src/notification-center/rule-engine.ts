@@ -293,6 +293,12 @@ export interface NcSystemEventSubject {
    * delivery takes its priority from it (`faultTierPriority`).
    */
   readonly faultSeverity?: DeviceErrorSeverity
+  /**
+   * The qualified id (`<addonId>/<kind>`) of the addon-declared event (planning#855).
+   * Present only on an `addon-event` subject; an `addonEventKinds` filter fails
+   * CLOSED on a subject that lacks it.
+   */
+  readonly addonEventKind?: string
   readonly data: Readonly<Record<string, unknown>>
 }
 
@@ -1575,6 +1581,17 @@ function systemEventExclusion(
   if (wantedTiers !== undefined && wantedTiers.length > 0 && applies('faultSeverities')) {
     const tier = wantedTiers.find((t) => t === subject.faultSeverity)
     if (tier === undefined) return 'faultSeverities'
+  }
+  // An addon-event rule names the declared kinds it listens to: empty or absent
+  // is "any kind" (the family guard refuses the empty one on create).
+  const wantedAddonKinds = condition.addonEventKinds
+  if (wantedAddonKinds !== undefined && wantedAddonKinds.length > 0 && applies('addonEventKinds')) {
+    if (
+      subject.addonEventKind === undefined ||
+      !wantedAddonKinds.includes(subject.addonEventKind)
+    ) {
+      return 'addonEventKinds'
+    }
   }
   // THE RULE'S CONSUMABLE THRESHOLD (D642). Unlike the lists above it is in
   // force even when the rule does not state it (the default, 15): a consumable

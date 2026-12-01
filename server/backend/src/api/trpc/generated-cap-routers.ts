@@ -9728,6 +9728,14 @@ export function createCapRouter_nodes(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getNodeAddons(input as any)
       }),
+    listAddonEventKinds: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(nodesCapability.methods.listAddonEventKinds.output)
+      .query(async ({ input, ctx }) => {
+        void input
+        const p = requireCapProvider('nodes', () => getProvider(ctx))
+        return p.listAddonEventKinds()
+      }),
     setProcessLogLevel: adminProcedure
       .input(nodesCapability.methods.setProcessLogLevel.input.loose())
       .output(nodesCapability.methods.setProcessLogLevel.output)

@@ -1818,6 +1818,28 @@ export {
   redactZodSecrets,
   SECRET_META,
 } from './device/zod-secret.js'
+// Addon-declared event kinds (planning#855)
+export {
+  ADDON_EVENT_KIND_PATTERN,
+  ADDON_EVENT_SECRET_KEY_PATTERN,
+  AddonEventDeclarationError,
+  AddonEventKindSchema,
+  addonEventDeclarations,
+  defineAddonEvents,
+  emitAddonEvent,
+  MAX_ADDON_EVENT_KINDS,
+  MAX_ADDON_EVENT_SCHEMA_BYTES,
+  parseAddonEventKinds,
+  qualifyAddonEventKind,
+  splitAddonEventKindId,
+} from './events/addon-event-kinds.js'
+export type {
+  AddonEventData,
+  AddonEventKind,
+  AddonEventSpec,
+  DefinedAddonEvent,
+  ListedAddonEventKind,
+} from './events/addon-event-kinds.js'
 // Enums
 export {
   EventCategory,

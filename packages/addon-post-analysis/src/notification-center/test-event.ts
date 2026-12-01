@@ -173,6 +173,8 @@ export const NcTestEventInputSchema = z.object({
       deviceType: z.string().min(1).optional(),
       nodeId: z.string().min(1).optional(),
       packageName: z.string().min(1).optional(),
+      /** The qualified id of an `addon-event` (`<addonId>/<kind>`, planning#855). */
+      addonEventKind: z.string().min(1).optional(),
     })
     .optional(),
   /** The instant the event happened. Absent = now. Set it to test a schedule
@@ -385,6 +387,9 @@ export function buildSyntheticEvent(
             ...(input.systemEvent.nodeId !== undefined ? { nodeId: input.systemEvent.nodeId } : {}),
             ...(input.systemEvent.packageName !== undefined
               ? { packageName: input.systemEvent.packageName }
+              : {}),
+            ...(input.systemEvent.addonEventKind !== undefined
+              ? { addonEventKind: input.systemEvent.addonEventKind }
               : {}),
             data: { category: 'synthetic.test' },
           },
