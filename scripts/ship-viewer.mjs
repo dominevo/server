@@ -24,30 +24,36 @@
  *   node scripts/ship-viewer.mjs --check   # verify app, bundle and hub agree
  *   node scripts/ship-viewer.mjs           # print the release flow
  */
-import { execFileSync, execSync } from 'node:child_process'
-import * as fs from 'node:fs'
-import * as path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { execFileSync, execSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VIEWER = path.join(ROOT, 'viewer')
-const BUNDLE_DIR = path.join(ROOT, 'packages/addon-pipeline-orchestrator/assets/viewer')
-const BUNDLE_MARKER = path.join(BUNDLE_DIR, '.viewer-version')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const VIEWER = path.join(ROOT, "viewer");
+const BUNDLE_DIR = path.join(
+  ROOT,
+  "packages/addon-pipeline-orchestrator/assets/viewer",
+);
+const BUNDLE_MARKER = path.join(BUNDLE_DIR, ".viewer-version");
 // Not a secret: $DOMINEVO_HUB / $DOMINEVO_HUB_URL, else the gitignored scratchpad/.hub-url.
-const HUB_FILE = path.join(ROOT, 'scratchpad/.hub-url')
+const HUB_FILE = path.join(ROOT, "scratchpad/.hub-url");
 const HUB =
   process.env.DOMINEVO_HUB ||
   process.env.DOMINEVO_HUB_URL ||
-  (fs.existsSync(HUB_FILE) ? fs.readFileSync(HUB_FILE, 'utf8').trim() : 'https://<hub-host>:4443')
+  (fs.existsSync(HUB_FILE)
+    ? fs.readFileSync(HUB_FILE, "utf8").trim()
+    : "https://<hub-host>:4443");
 
-const CHECK_ONLY = process.argv.includes('--check')
+const CHECK_ONLY = process.argv.includes("--check");
 
 function capture(cmd, args, cwd) {
-  return execFileSync(cmd, args, { cwd, encoding: 'utf-8' }).trim()
+  return execFileSync(cmd, args, { cwd, encoding: "utf-8" }).trim();
 }
 
 function viewerVersion() {
-  return JSON.parse(fs.readFileSync(path.join(VIEWER, 'package.json'), 'utf-8')).version
+  return JSON.parse(fs.readFileSync(path.join(VIEWER, "package.json"), "utf-8"))
+    .version;
 }
 
 /**
@@ -61,52 +67,64 @@ function viewerVersion() {
  * `index.html` mean the same bundle.
  */
 function hubServesLocalBundle() {
-  const localIndex = path.join(BUNDLE_DIR, 'index.html')
-  if (!fs.existsSync(localIndex)) return false
+  const localIndex = path.join(BUNDLE_DIR, "index.html");
+  if (!fs.existsSync(localIndex)) return false;
   try {
     const served = execSync(`curl -sk --max-time 10 ${HUB}/viewer/dominevo/`, {
-      encoding: 'utf-8',
+      encoding: "utf-8",
       maxBuffer: 16 * 1024 * 1024,
-    })
-    return served.trim() === fs.readFileSync(localIndex, 'utf-8').trim()
+    });
+    return served.trim() === fs.readFileSync(localIndex, "utf-8").trim();
   } catch {
-    return false
+    return false;
   }
 }
 
 function report() {
-  const app = viewerVersion()
-  const head = capture('git', ['rev-parse', '--short', 'HEAD'], VIEWER)
+  const app = viewerVersion();
+  const head = capture("git", ["rev-parse", "HEAD"], VIEWER);
   const bundle = fs.existsSync(BUNDLE_MARKER)
-    ? fs.readFileSync(BUNDLE_MARKER, 'utf-8').trim()
-    : '(missing)'
-  const hub = hubServesLocalBundle() ? 'matches the local bundle' : 'does NOT match'
+    ? fs.readFileSync(BUNDLE_MARKER, "utf-8").trim()
+    : "(missing)";
+  const hub = hubServesLocalBundle()
+    ? "matches the local bundle"
+    : "does NOT match";
   process.stdout.write(
-    `\n  app        ${app} @ ${head}\n  bundle     ${bundle}\n  hub serve  ${hub}\n\n`,
-  )
-  return { app, head, bundle }
+    `\n  app        ${app} @ ${head.slice(0, 8)}\n  bundle     ${bundle}\n  hub serve  ${hub}\n\n`,
+  );
+  return { app, head, bundle };
 }
 
 if (!CHECK_ONLY) {
   process.stdout.write(
-    'Releasing the viewer is one entry now, CI end to end:\n\n' +
-      '  1. in viewer/:  npm run release:ota:patch   (or release:native:patch)\n' +
-      '  2. the viewer CI ships it and sends repository_dispatch `viewer-released`\n' +
-      '  3. viewer-pin.yml pins the submodule, builds the bundle, pushes, and dispatches\n' +
-      '     Publish Packages (scope=forced, orchestrator only)\n' +
-      '  4. the hub auto-updater, or addons.updatePackage, applies it\n\n' +
-      'Verify the channels agree with: node scripts/ship-viewer.mjs --check\n',
-  )
-  process.exit(0)
+    "Releasing the viewer is one entry now, CI end to end:\n\n" +
+      "  1. in viewer/:  npm run release:ota:patch   (or release:native:patch)\n" +
+      "  2. the viewer CI ships it and sends repository_dispatch `viewer-released`\n" +
+      "  3. viewer-pin.yml pins the submodule, builds the bundle, pushes, and dispatches\n" +
+      "     Publish Packages (scope=forced, orchestrator only)\n" +
+      "  4. the hub auto-updater, or addons.updatePackage, applies it\n\n" +
+      "Verify the channels agree with: node scripts/ship-viewer.mjs --check\n",
+  );
+  process.exit(0);
 }
 
-const s = report()
-const want = `${s.app}+${s.head}`
-const problems = []
-if (s.bundle !== want) problems.push(`the local bundle is ${s.bundle}, expected ${want}`)
-if (!hubServesLocalBundle()) problems.push('the hub does not serve the local bundle')
+const s = report();
+// The stamp carries an abbreviated sha whose length depends on the clone that
+// built it (7 in CI, often 8 locally), so it is compared as a prefix of HEAD.
+const [bundleVersion, bundleSha = ""] = s.bundle.split("+");
+const bundleMatches =
+  bundleVersion === s.app &&
+  bundleSha.length >= 7 &&
+  s.head.startsWith(bundleSha);
+const problems = [];
+if (!bundleMatches)
+  problems.push(
+    `the local bundle is ${s.bundle}, expected ${s.app}+${s.head.slice(0, 8)}`,
+  );
+if (!hubServesLocalBundle())
+  problems.push("the hub does not serve the local bundle");
 if (problems.length > 0) {
-  for (const p of problems) process.stderr.write(`\x1b[31m  ✘ ${p}\x1b[0m\n`)
-  process.exit(1)
+  for (const p of problems) process.stderr.write(`\x1b[31m  ✘ ${p}\x1b[0m\n`);
+  process.exit(1);
 }
-process.stdout.write('\x1b[32m  ✔ app, bundle and hub agree\x1b[0m\n')
+process.stdout.write("\x1b[32m  ✔ app, bundle and hub agree\x1b[0m\n");
