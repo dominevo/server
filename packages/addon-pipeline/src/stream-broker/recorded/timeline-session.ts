@@ -1,7 +1,7 @@
 import type { CamProfile, ClipWake } from '@dominevo/types'
 import type { ClipAudioReport, ClipIncompleteReport } from './clip-stream-feeder.js'
 import { serializeServerMessage, type ControlMessage } from './control-protocol'
-import type { FeederState, LocateResult, ScrubMapHint } from './recorded-feeder'
+import type { FeederState, LocateResult, ScrubMapHint, ScrubTierMiss } from './recorded-feeder'
 import { gapReachable, profileSearchOrder } from './playback-profile-fallback.js'
 
 /** Options forwarded to the feeder's seek — see `SeekOptions` on the feeder. */
@@ -644,6 +644,7 @@ export class TimelineSession {
     opts?: TimelineSeekOptions,
   ): Promise<void> {
     this.deps.session.takeVideoWireRtpTs?.()
+    this.lastSeekEpochMs = epochMs
     const profile = await this.resolveProfile(requestedProfile, epochMs)
     this.reportServedProfile(profile, requestedProfile)
     const profileChanged = profile !== this.profile
@@ -724,6 +725,52 @@ export class TimelineSession {
       }
     }
     return withFootage ?? requested
+  }
+
+  /** Where the last seek asked to land; the pointer before any position is shown. */
+  private lastSeekEpochMs: number | null = null
+
+  /**
+   * The recorded pointer, for a session that must be re-offered at another
+   * codec and put back where it was (planning#852). Null off the recorder's own
+   * footage: live has no pointer, and a clip is replayed by its own record.
+   */
+  recordedPointer(): { readonly epochMs: number; readonly profile: string } | null {
+    if (this.mode !== 'recorded' || this.clip) return null
+    const epochMs = this.lastPositionMs ?? this.lastSeekEpochMs
+    return epochMs === null ? null : { epochMs, profile: this.requestedProfile }
+  }
+
+  /**
+   * A scrub tick found no footage at `epochMs` on the tier the drag runs on
+   * (planning#852). Seek resolves the tier through {@link resolveProfile}; the
+   * scrub must not be the one path that does not. The same resolution runs
+   * here, and when it names another tier the feeder is rebuilt on it and the
+   * drag carries on — logged, with the device id, once per drag (the feeder
+   * calls this once per drag). A recording with no footage on ANY tier here
+   * resolves to the current one: that is a true gap and nothing changes.
+   */
+  async handleScrubTierMiss(miss: ScrubTierMiss): Promise<void> {
+    if (this.clip || this.mode !== 'recorded') return
+    const stale = this.feeder
+    const requested = this.requestedProfile
+    const served = await this.resolveProfile(requested, miss.epochMs)
+    // The drag ended, or another feeder took over, while the locate ran.
+    if (this.feeder !== stale || this.mode !== 'recorded') return
+    if (served === this.profile) return
+    this.deps.onLog?.('scrub-feeder:profile-degraded', {
+      deviceId: this.deps.deviceId,
+      dragId: miss.dragId,
+      requested,
+      served,
+      epochMs: miss.epochMs,
+      reason: 'no-footage-on-requested-tier',
+    })
+    this.reportServedProfile(served, requested)
+    this.profile = served
+    const feeder = this.enterRecorded()
+    feeder.beginScrub(miss.dragId)
+    feeder.scrubTo(miss.epochMs)
   }
 
   /** The (served, requested) pair last told to the client, or null. */

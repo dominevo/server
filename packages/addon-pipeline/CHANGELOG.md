@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The stream broker panel prints rates and sizes with the page language's decimal separator.
+- Recorded scrubbing now works on a camera that records only the high tier, and an H.265 recording on a session negotiated as H.264 re-offers at the recorded codec or is refused by name instead of playing nothing
 
 ## [0.1.5] - 2026-11-30
 

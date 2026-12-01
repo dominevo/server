@@ -34,11 +34,24 @@ export type ClipReoffer =
       /** Every codec this session id was re-offered at, this one included. */
       readonly tried: readonly ClipVideoCodec[]
     }
+  /**
+   * The recorder's own footage (seek / scrub / playback) is in a codec the
+   * session did not negotiate (planning#852). Same shape of answer as a clip:
+   * the re-offer stays a recorded session negotiated at that codec, and the
+   * server puts the pointer back where it was.
+   */
+  | {
+      readonly kind: 'recorded-codec'
+      readonly codec: ClipVideoCodec
+      readonly epochMs: number
+      readonly profile: string
+      readonly tried: readonly ClipVideoCodec[]
+    }
 
 /** Is this offer a clip-intent one? A pending re-offer record outranks the hints. */
 export function isClipIntent(hints: WebrtcClientHints, reoffer: ClipReoffer | undefined): boolean {
   if (reoffer === undefined) return hints.intent === 'clip'
-  return reoffer.kind === 'clip-codec'
+  return reoffer.kind === 'clip-codec' || reoffer.kind === 'recorded-codec'
 }
 
 /**

@@ -1549,7 +1549,10 @@ export class BrokerWebrtcServer {
       clipIntent &&
       this.locateRecordedSegment !== undefined &&
       this.readRecordedSegmentBytes !== undefined &&
-      (this.readClipBytes !== undefined || this.dialClipStream !== undefined)
+      (this.readClipBytes !== undefined ||
+        this.dialClipStream !== undefined ||
+        // The recorder's own footage needs no clip source (planning#852).
+        clipReoffer?.kind === 'recorded-codec')
     if (clipIntent || clipReoffer !== undefined) {
       sessionLogger.info(
         deferLive
@@ -1665,7 +1668,11 @@ export class BrokerWebrtcServer {
     // A clip re-offered at its own codec negotiates that codec: the broker's
     // is the camera's, which the clip session never reads.
     const sessionCodec: ClipVideoCodec =
-      clipReoffer?.kind === 'clip-codec' ? clipReoffer.codec : isHevc ? 'H265' : 'H264'
+      clipReoffer?.kind === 'clip-codec' || clipReoffer?.kind === 'recorded-codec'
+        ? clipReoffer.codec
+        : isHevc
+          ? 'H265'
+          : 'H264'
     // RTP-bearing brokers expose source RTP via `onVideoRtp` — that's
     // RTSP (pull) and `push-rtp` (provider-synthesised RTP). AnnexB-
     // only push brokers (Reolink Baichuan today)
@@ -2287,11 +2294,15 @@ export class BrokerWebrtcServer {
           meta: { sessionId, brokerId, requested: next.kind, pending: pendingReoffer, reason },
         })
       }
-      if (!deferLive) return refuse('the session is live already')
+      // A recorded-codec re-offer is asked FROM a live-started session — that
+      // is the whole point of it; only a clip re-offer needs the deferred one.
+      if (!deferLive && next.kind !== 'recorded-codec') {
+        return refuse('the session is live already')
+      }
       if (this.sessions.get(sessionId) !== entry) return refuse('the session was replaced')
       if (pendingReoffer === 'live') return refuse('a live re-offer is pending')
-      if (pendingReoffer === 'clip-codec' && next.kind === 'clip-codec') {
-        return refuse('a clip-codec re-offer is pending')
+      if (pendingReoffer === next.kind) {
+        return refuse('a ' + next.kind + ' re-offer is pending')
       }
       const superseded = pendingReoffer
       pendingReoffer = next.kind
@@ -2357,12 +2368,71 @@ export class BrokerWebrtcServer {
     // Where the client last asked the clip to start: the re-offered session
     // puts the clip back there, once it is connected (see `onConnected`).
     let lastClipOffsetMs = 0
+    // The recorder's own footage in a codec the session did not negotiate
+    // (planning#852). It used to be pushed anyway: the browser decoded nothing,
+    // never acked, and a scrub parked until its ack timeout. The same answer as
+    // a clip: re-offer ONCE at the recorded codec and put the pointer back; a
+    // codec this id was already re-offered at is refused by name, once.
+    // `recordedHooks` is bound where the timeline exists.
+    let recordedHooks: {
+      readonly pointer: () => { readonly epochMs: number; readonly profile: string } | null
+      readonly refuse: () => void
+    } | null = null
+    const recordedMismatchHandled = new Set<ClipVideoCodec>()
+    const onRecordedCodecMismatch = (recordedCodec: ClipVideoCodec): void => {
+      // One decision per run of mismatching access units, not one per frame.
+      if (recordedMismatchHandled.has(recordedCodec)) return
+      recordedMismatchHandled.add(recordedCodec)
+      const tried = clipReoffer?.kind === 'recorded-codec' ? clipReoffer.tried : []
+      const pointer = recordedHooks?.pointer() ?? null
+      if (pointer === null || tried.includes(recordedCodec)) {
+        sessionLogger.warn(
+          'recorded playback: refused — the recorded codec is not the one this session negotiated',
+          {
+            tags: { deviceId },
+            meta: {
+              sessionId,
+              recordedCodec,
+              negotiated: session.debugNegotiatedCodec,
+              tried,
+              reason: pointer === null ? 'no-pointer' : 'codec-not-negotiated',
+            },
+          },
+        )
+        recordedHooks?.refuse()
+        return
+      }
+      requestClipReoffer(
+        {
+          kind: 'recorded-codec',
+          codec: recordedCodec,
+          epochMs: pointer.epochMs,
+          profile: pointer.profile,
+          tried: [...tried, recordedCodec],
+        },
+        'recorded footage is ' +
+          recordedCodec +
+          ', session negotiated ' +
+          session.debugNegotiatedCodec,
+      )
+    }
     // A clip-intent session's clip access units are gated on the negotiated
-    // codec; every other recorded push is unchanged.
+    // codec; the recorder's own footage is gated the same way (above).
     const pushRecordedVideo = (clip: ClipPlaybackHandle | null): PushVideoAccessUnit => {
       const push: PushVideoAccessUnit = (data, ts, codec) =>
         session.pushRecordedAccessUnit(data, ts, codec)
-      if (clip === null || !deferLive) return push
+      if (clip === null) {
+        const gated = gateClipCodec(
+          push,
+          () => session.debugNegotiatedCodec,
+          onRecordedCodecMismatch,
+        )
+        return (data, ts, codec) => {
+          if (codec === session.debugNegotiatedCodec) recordedMismatchHandled.clear()
+          gated(data, ts, codec)
+        }
+      }
+      if (!deferLive) return push
       return gateClipCodec(
         push,
         () => session.debugNegotiatedCodec,
@@ -2655,6 +2725,20 @@ export class BrokerWebrtcServer {
             timeline._emitState(t.to)
           },
           onPosition: (epochMs, pushSeq) => timeline._emitPosition(epochMs, pushSeq),
+          // The scrub tick's tier has no footage: the session resolves the tier
+          // the way a seek does (planning#852). A clip has no tiers.
+          ...(clip
+            ? {}
+            : {
+                onScrubTierMiss: (miss) => {
+                  void timeline.handleScrubTierMiss(miss).catch((err: unknown) => {
+                    sessionLogger.warn('scrub-feeder: tier fallback failed', {
+                      tags: { deviceId },
+                      meta: { sessionId, epochMs: miss.epochMs, error: errMsg(err) },
+                    })
+                  })
+                },
+              }),
           // The scrub sub-mode used to be dark server-side — an incident was
           // reconstructed from an RTP-rebase side effect. The per-drag
           // aggregate, the sampled push and the pathological cases all come
@@ -2723,6 +2807,10 @@ export class BrokerWebrtcServer {
       // Expose the coordinator to the adaptive ladder so it can suspend itself
       // while the pointer is off live (see `startAdaptive`).
       entry.timeline = timeline
+      recordedHooks = {
+        pointer: () => timeline.recordedPointer(),
+        refuse: () => timeline._emitState('error'),
+      }
       entry.scrubCache = scrubCache
       sessionLogger.info('recorded: TimelineSession wired (control accessors present)', {
         meta: { sessionId, deviceId },
@@ -2761,6 +2849,25 @@ export class BrokerWebrtcServer {
               sessionLogger.warn('clip playback: replay failed', {
                 tags: { deviceId: clip.deviceId },
                 meta: { sessionId, clipId: clip.clipId, error: errMsg(err) },
+              })
+            })
+        }
+      }
+      // The recorder's own footage re-offered at its codec: the pointer goes
+      // back where the viewer had it, once the new session is connected.
+      if (deferLive && clipReoffer?.kind === 'recorded-codec') {
+        const { epochMs, profile } = clipReoffer
+        replayClip = () => {
+          sessionLogger.info('recorded playback: replaying the pointer at the recorded codec', {
+            tags: { deviceId },
+            meta: { sessionId, codec: sessionCodec, epochMs, profile },
+          })
+          void timeline
+            .handleControl({ t: 'playRecorded', deviceId, epoch: epochMs, profile })
+            .catch((err) => {
+              sessionLogger.warn('recorded playback: replay failed', {
+                tags: { deviceId },
+                meta: { sessionId, error: errMsg(err) },
               })
             })
         }

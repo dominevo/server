@@ -48,9 +48,20 @@ interface SessionHandles {
   pushed: PushedUnit[]
   /** The codec the fake clip feeder's access units carry. */
   clipCodec: Codec
+  /** When set, the client answers every offer with this codec (it cannot take the other). */
+  pinnedNegotiated: Codec | null
+  /** Every control message the server sent the viewer. */
+  control: string[]
 }
 
-const handles: SessionHandles = { controlCb: null, sessions: [], pushed: [], clipCodec: 'H264' }
+const handles: SessionHandles = {
+  controlCb: null,
+  sessions: [],
+  pushed: [],
+  clipCodec: 'H264',
+  pinnedNegotiated: null,
+  control: [],
+}
 
 vi.mock('../webrtc/session.js', () => {
   class MockAdaptiveSession {
@@ -77,7 +88,7 @@ vi.mock('../webrtc/session.js', () => {
     }
     /** The client accepts whatever the server offers. */
     get debugNegotiatedCodec(): Codec {
-      return this.sourceCodec
+      return handles.pinnedNegotiated ?? this.sourceCodec
     }
     readNominatedPair() {
       return null
@@ -99,7 +110,9 @@ vi.mock('../webrtc/session.js', () => {
     writeRecordedAudio() {}
     writeRecordedAudioOpus() {}
     requestKeyframe() {}
-    sendControl() {}
+    sendControl(raw: string) {
+      handles.control.push(raw)
+    }
     setRepacketizerMtu() {}
     resetRepacketizer() {}
     forwardSourceRtpVideo() {}
@@ -467,5 +480,93 @@ describe('a clip-intent session on a sleeping camera (#566)', () => {
     expect(demand.encoded[0]).toBe('warmup')
     expect(demand.encoded).toContain('webrtc-browser')
     expect(demand.rtp).toEqual(['webrtc-browser'])
+  })
+})
+
+describe('a recorded (timeline) push under another codec than the session negotiated (planning#852)', () => {
+  let server: BrokerWebrtcServer
+  let demand: LiveDemand
+  let logger: IScopedLogger
+
+  async function offer(): Promise<void> {
+    const answered = server.handleOffer(STREAM, 'v=0', {}, { sessionId: SESSION })
+    await vi.advanceTimersByTimeAsync(2_500)
+    await answered
+  }
+
+  function playRecorded(): void {
+    send({ t: 'playRecorded', deviceId: 3628, epoch: 1_700_000_000_000, profile: 'high' })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    handles.controlCb = null
+    handles.sessions = []
+    handles.pushed = []
+    handles.clipCodec = 'H265'
+    handles.pinnedNegotiated = null
+    handles.control = []
+    demand = { encoded: [], rtp: [] }
+    logger = makeLogger()
+    server = new BrokerWebrtcServer({
+      logger,
+      locateRecordedSegment: () => Promise.reject(new Error('no footage in this fixture')),
+      readRecordedSegmentBytes: () => Promise.reject(new Error('no footage in this fixture')),
+    })
+    server.registerBroker(STREAM, makeSleepingBroker(demand, 'h264'))
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    await server.stop()
+  })
+
+  it('re-offers at the recorded codec, replays the pointer, and never pushes the wrong codec', async () => {
+    await offer()
+    expect(lastSession().sourceCodec).toBe('H264')
+    const dialledBefore = { encoded: [...demand.encoded], rtp: [...demand.rtp] }
+
+    playRecorded()
+    await vi.advanceTimersByTimeAsync(50)
+    expect(handles.pushed).toEqual([])
+    expect(lastSession().pendingRenegotiation?.epoch).toBe(1)
+
+    await offer()
+    // The re-offered session is the recorded one: no new live consumer attaches
+    // (the `warmup` hold is the replaced session's linger, not a dial).
+    expect(demand.encoded.filter((k) => k === 'webrtc-browser')).toEqual(
+      dialledBefore.encoded.filter((k) => k === 'webrtc-browser'),
+    )
+    expect(demand.rtp).toEqual(dialledBefore.rtp)
+    lastSession().onConnected?.()
+    await vi.advanceTimersByTimeAsync(50)
+    expect(lastSession().sourceCodec).toBe('H265')
+    expect(handles.pushed).toEqual([{ sessionId: SESSION, codec: 'H265' }])
+  })
+
+  it('refuses by name, once, when the client cannot take the recorded codec', async () => {
+    handles.pinnedNegotiated = 'H264'
+    await offer()
+    playRecorded()
+    await vi.advanceTimersByTimeAsync(50)
+    await offer()
+    lastSession().onConnected?.()
+    await vi.advanceTimersByTimeAsync(50)
+    // Already re-offered at H265: refused, not looped, nothing pushed silently.
+    playRecorded()
+    playRecorded()
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(handles.pushed).toEqual([])
+    expect(lastSession().pendingRenegotiation).toBeNull()
+    const refusals = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([msg]) => String(msg).includes('recorded playback: refused'))
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]?.[1]).toMatchObject({
+      tags: { deviceId: 3628 },
+      meta: { recordedCodec: 'H265', negotiated: 'H264', reason: 'codec-not-negotiated' },
+    })
+    expect(handles.control.some((m) => m.includes('"state":"error"'))).toBe(true)
   })
 })

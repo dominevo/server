@@ -126,6 +126,12 @@ export interface ReadGopFn {
   }): Promise<{ gopStartMs: number; gopDurMs: number; bytes: Uint8Array }>
 }
 
+/** A scrub target the feeder's own tier has no footage for. */
+export interface ScrubTierMiss {
+  readonly epochMs: number
+  readonly dragId: string | undefined
+}
+
 export interface RecordedFeederDeps {
   readonly deviceId: number
   readonly profile: string
@@ -204,6 +210,13 @@ export interface RecordedFeederDeps {
    * effect. Pushes, parks and tick failures now log through here.
    */
   onLog?(msg: string, data: Record<string, unknown>): void
+  /**
+   * Optional: the scrub tick found NO footage at the target on this feeder's
+   * tier, once per drag (planning#852). The owner of the tier decision (the
+   * session) may answer by serving another tier, exactly as a seek does; the
+   * feeder itself never changes tier. Absent ⇒ the drag holds, as before.
+   */
+  onScrubTierMiss?(miss: ScrubTierMiss): void
   /**
    * Optional: the viewer session's cumulative PLI/FIR counts. Present ⇒ each
    * land is followed by one `recorded:seek-pli` line saying whether the viewer
@@ -2788,6 +2801,7 @@ export class RecordedFeeder {
                 epochMs: target,
               })
             }
+            this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
           return null
         }
@@ -2811,6 +2825,7 @@ export class RecordedFeeder {
               dragId: this.scrubDragId,
               epochMs: target,
             })
+            this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
           return null
         }
