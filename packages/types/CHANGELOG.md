@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Addons can declare their own connection kind of the hub address palette (address-role-source); the hub address book lists them with their flags.
+- devicePath is the single builder of the device page URL
 
 ## [0.1.29] - 2026-12-02
 

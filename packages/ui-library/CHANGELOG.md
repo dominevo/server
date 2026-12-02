@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated system hooks cover the new address-role and role-endpoint methods.
+- DeviceTable: one table for device lists (name link to the device page, Type/Role/Integration filters, selection over filtered rows); the export dialog uses it and shows the bridge pairing setup
 
 ## [0.1.18] - 2026-12-02
 
