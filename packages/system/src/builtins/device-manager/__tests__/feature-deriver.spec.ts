@@ -44,11 +44,12 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [entry('ptz')],
       allBindings: async () => [],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')], new Set(['ptz']))
+    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')])
   })
 
   it('collapses a burst for one device into the run already waiting', async () => {
@@ -67,6 +68,7 @@ describe('FeatureDeriver', () => {
       },
       allBindings: async () => [],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -77,7 +79,7 @@ describe('FeatureDeriver', () => {
     first.open()
     await Promise.all([running, ...burst])
     expect(apply).toHaveBeenCalledTimes(2)
-    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')], new Set(['cap-1', 'cap-2']))
+    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')])
   })
 
   it('never lets two settles of one device overlap', async () => {
@@ -93,6 +95,7 @@ describe('FeatureDeriver', () => {
         inFlight -= 1
         return false
       },
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -110,6 +113,7 @@ describe('FeatureDeriver', () => {
       },
       allBindings: async () => [],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: log,
     })
@@ -127,6 +131,7 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [],
       allBindings: async () => [{ deviceId: 8, entries: [] }],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -151,6 +156,7 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [wrapper('snapshot'), wrapper('motion-detection')],
       allBindings: async () => [{ deviceId: 8, entries: [wrapper('snapshot')] }],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -172,11 +178,12 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [wrapped, native],
       allBindings: async () => [],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: (nodeId) => nodeId === 'agent-1',
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [wrapped, native], expect.any(Set))
+    expect(apply).toHaveBeenCalledWith(7, [wrapped, native])
   })
 
   it('does not derive from a cached native whose agent is offline', async () => {
@@ -189,6 +196,7 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [native],
       allBindings: async () => [{ deviceId: 8, entries: [native] }],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => false,
       logger: logger(),
     })
@@ -212,6 +220,7 @@ describe('FeatureDeriver', () => {
       bindingsOf: async () => [wrapped],
       allBindings: async () => [],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -232,6 +241,7 @@ describe('FeatureDeriver', () => {
         { deviceId: 2, entries: [entry('ptz')] },
       ],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: log,
     })
@@ -251,6 +261,7 @@ describe('FeatureDeriver', () => {
         { deviceId: 2, entries: [entry('reboot')] },
       ],
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -266,6 +277,7 @@ describe('FeatureDeriver', () => {
         throw new Error('sqlite busy')
       },
       apply,
+      claimsKnown: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -293,6 +305,7 @@ describe('subscribeFeatureDeriver', () => {
         bindingsOf: async () => [],
         allBindings: async () => [],
         apply: async () => false,
+        claimsKnown: async () => true,
         nodeOnline: () => true,
         logger: logger(),
       }),

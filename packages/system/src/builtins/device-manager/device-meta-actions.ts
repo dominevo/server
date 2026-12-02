@@ -30,9 +30,7 @@ import {
   type DeviceBindingEntry,
   type DeviceCapDisplayOverride,
   type DeviceDisplayOverride,
-  DeviceFeature,
   DeviceType,
-  deriveFeatureProvenance,
   deviceManagerCapability,
   EventCategory,
   InferProvider,
@@ -787,29 +785,12 @@ export async function applyDerivedFeatures(
   pctx: ProviderContext,
   deviceId: number,
   entries: readonly DeviceBindingEntry[],
-  witnessedCaps: ReadonlySet<string>,
 ): Promise<boolean> {
   const outcome = await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(deviceId)
     if (row === null || !row.registered) return null
+    const settled = settleDeviceFeatures(entries, row.meta.features ?? [])
     const stored = row.meta.features ?? []
-    const derived = settleDeviceFeatures(entries, stored)
-    // Absence is not evidence (D49): a stored feature whose cap this process has
-    // never seen bound stays — its provider may simply not have registered yet.
-    const unwitnessed = new Set(
-      deriveFeatureProvenance(entries)
-        .filter(
-          (item) =>
-            !item.present &&
-            item.missing?.reason === 'cap-not-bound' &&
-            !witnessedCaps.has(item.missing.cap),
-        )
-        .map((item) => String(item.feature)),
-    )
-    const kept = stored.filter((value) => unwitnessed.has(value))
-    const settled = Object.values(DeviceFeature).filter(
-      (feature) => derived.includes(feature) || kept.includes(feature),
-    )
     if (settled.length === stored.length && settled.every((value, i) => value === stored[i])) {
       return null
     }

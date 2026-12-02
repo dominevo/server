@@ -1540,11 +1540,11 @@ export class DeviceManagerAddon extends BaseAddon {
     const featureDeriver = new FeatureDeriver({
       bindingsOf: async (deviceId) => (await getBindings(this.bindingsDeps, { deviceId })).entries,
       allBindings: () => getAllBindings(this.bindingsDeps),
-      apply: (deviceId, entries, witnessedCaps) =>
-        metaActions.applyDerivedFeatures(pctx, deviceId, entries, witnessedCaps),
+      apply: (deviceId, entries) => metaActions.applyDerivedFeatures(pctx, deviceId, entries),
       nodeOnline: (nodeId) =>
         nodeId === (this.ctx.kernel.localNodeId ?? 'hub') ||
         (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
+      claimsKnown: () => fieldClaims.load(settings),
       logger: this.ctx.logger.child('features'),
     })
     this.unsubscribeFeatureDeriver = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)

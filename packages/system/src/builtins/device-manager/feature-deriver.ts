@@ -16,22 +16,22 @@ export interface FeatureDeriverDeps {
       readonly entries: readonly DeviceBindingEntry[]
     }>
   >
-  /**
-   * Settle and persist; resolves `true` when the stored features moved.
-   * `witnessedCaps` are the caps this process has seen bound on the device: a
-   * stored feature may be dropped only for a cap in it (see the class doc).
-   */
-  readonly apply: (
-    deviceId: number,
-    entries: readonly DeviceBindingEntry[],
-    witnessedCaps: ReadonlySet<string>,
-  ) => Promise<boolean>
+  /** Settle and persist; resolves `true` when the stored features moved. */
+  readonly apply: (deviceId: number, entries: readonly DeviceBindingEntry[]) => Promise<boolean>
   /**
    * Is `nodeId` (a binding's routable `providerNodeId`) online? The cluster
    * registry's membership, the answer cap dispatch already trusts; the local
    * node is online by definition. Never a cache of its own.
    */
   readonly nodeOnline: (nodeId: string) => boolean
+  /**
+   * Does the hub know the persisted composer claims (the fact a composed cap is
+   * bound by from boot)? Tries the load when it has not succeeded yet. `false`
+   * is UNKNOWN, not "no claims" (D315, D49): a device's composed caps are then
+   * missing from its bindings only because the index could not be read, so
+   * deriving from them would strip the features the composer's claims carry.
+   */
+  readonly claimsKnown: () => Promise<boolean>
   readonly logger: IScopedLogger
 }
 
@@ -48,13 +48,11 @@ export interface FeatureDeriverDeps {
  * entries alone, or natives cached for an agent that went offline, mean
  * "unknown", never "absent" (D315, {@link nativeProviderOnline}).
  *
- * A cap that has not been seen bound since boot is not evidence of removal
- * either: a grafted provider (the composer) registers tens of seconds after the
- * hub, and shrinking the persisted set in that window rebuilt every exporter's
- * accessory twice (planning#754). So the deriver remembers, in memory, which
- * caps it has seen bound on each device; a stored feature is dropped only for
- * a cap that WAS bound in this process and is gone now (its provider
- * registered, then really unbound). Additions are never delayed.
+ * The persisted composer claims are the provider fact for a composed cap: a
+ * claim bound it from boot (a pending graft is not an absent provider), a
+ * released claim unbinds it. While the claims cannot be read at all, nothing is
+ * derived (unknown keeps the stored features, planning#754); the next settle
+ * retries the read, so the retry is driven by events, never a timer.
  *
  * Writes for one device run one after another and a burst collapses into the
  * run already waiting, so a worker registering twenty caps costs two settles.
@@ -62,8 +60,6 @@ export interface FeatureDeriverDeps {
 export class FeatureDeriver {
   private readonly tails = new Map<number, Promise<void>>()
   private readonly queued = new Set<number>()
-  /** Per device: the caps seen bound since this process started. */
-  private readonly witnessed = new Map<number, Set<string>>()
 
   constructor(private readonly deps: FeatureDeriverDeps) {}
 
@@ -94,9 +90,13 @@ export class FeatureDeriver {
       })
       return 0
     }
+    if (!(await this.deps.claimsKnown())) {
+      this.deps.logger.warn('feature reconcile deferred — the composer claims are not known yet')
+      return 0
+    }
     let moved = 0
     for (const { deviceId, entries } of all) {
-      if (await this.applyOne(deviceId, entries)) moved += 1
+      if (await this.applyOne(deviceId, entries, true)) moved += 1
     }
     this.deps.logger.info('feature reconcile done', {
       meta: { devices: all.length, moved },
@@ -115,13 +115,20 @@ export class FeatureDeriver {
       })
       return
     }
-    await this.applyOne(deviceId, entries)
+    await this.applyOne(deviceId, entries, false)
   }
 
   private async applyOne(
     deviceId: number,
     entries: readonly DeviceBindingEntry[],
+    claimsChecked: boolean,
   ): Promise<boolean> {
+    if (!claimsChecked && !(await this.deps.claimsKnown())) {
+      this.deps.logger.debug('feature derive deferred — the composer claims are not known yet', {
+        tags: { deviceId },
+      })
+      return false
+    }
     // Unknown is not absent (D315, D49). A device's bindings are never empty
     // just because its provider is missing: the `defaultActive` wrappers bind
     // with no native behind them, and `remoteNativeCaps` keeps an offline
@@ -135,11 +142,8 @@ export class FeatureDeriver {
       })
       return false
     }
-    const seen = this.witnessed.get(deviceId) ?? new Set<string>()
-    for (const entry of entries) seen.add(entry.capName)
-    this.witnessed.set(deviceId, seen)
     try {
-      return await this.deps.apply(deviceId, entries, seen)
+      return await this.deps.apply(deviceId, entries)
     } catch (err) {
       this.deps.logger.warn('feature derive failed — stored features left as they were', {
         tags: { deviceId },
