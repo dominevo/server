@@ -10,6 +10,13 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CapabilityService } from '../../capability/capability.service'
+import { ConfigService } from '../../config/config.service'
+import { EventBusService } from '../../events/event-bus.service'
+import { LoggingService } from '../../logging/logging.service'
+import { MoleculerService } from '../../moleculer/moleculer.service'
+import { StorageService } from '../../storage/storage.service'
+import { StreamProbeService } from '../../streaming/stream-probe.service'
 import { uninstallPackage, type AddonUninstallSeam } from '../addon-uninstall'
 import {
   AddonRegistryService,
@@ -17,6 +24,15 @@ import {
   diskClaimKey,
   shouldEvictMissingOnDisk,
 } from '../addon-registry.service.js'
+
+/** An instance of `ctor` carrying only `members` — the typed stand-in for a collaborator. */
+function stubOf<T extends object>(ctor: { readonly prototype: T }, members: object): T {
+  const instance: T = Object.create(ctor.prototype)
+  for (const [key, value] of Object.entries(members)) {
+    Object.defineProperty(instance, key, { value, writable: true, configurable: true })
+  }
+  return instance
+}
 
 const ID = 'series-scraper'
 const OLD_PKG = '@dominevo/addon-series-scraper'
@@ -41,24 +57,25 @@ function harness(): {
     withTags: () => sink,
   }
   const stopped: string[] = []
-  const registry = new AddonRegistryService(
-    { createLogger: () => sink } as never,
-    { emit: () => undefined, subscribe: () => () => undefined } as never,
-    { get: () => undefined } as never,
-    {} as never,
-    { setRegistry: () => undefined } as never,
-    {
-      broker: {
-        nodeID: 'hub',
-        call: async (action: string, params: { name: string }) => {
-          if (action === '$process.stop') stopped.push(params.name)
-          return {}
-        },
+  const moleculer = stubOf(MoleculerService, {
+    broker: {
+      nodeID: 'hub',
+      call: async (action: string, params: { name: string }) => {
+        if (action === '$process.stop') stopped.push(params.name)
+        return {}
       },
-      childRegistry: {},
-      setRunnerIdResolver: () => undefined,
-    } as never,
-    {} as never,
+    },
+    childRegistry: {},
+    setRunnerIdResolver: () => undefined,
+  })
+  const registry = new AddonRegistryService(
+    stubOf(LoggingService, { createLogger: () => sink }),
+    stubOf(EventBusService, { emit: () => undefined, subscribe: () => () => undefined }),
+    stubOf(ConfigService, { get: () => undefined }),
+    stubOf(StorageService, {}),
+    stubOf(CapabilityService, { setRegistry: () => undefined }),
+    moleculer,
+    stubOf(StreamProbeService, {}),
   )
   Reflect.set(registry, 'capabilityRegistry', {
     unregisterProvider: () => undefined,
@@ -139,6 +156,25 @@ describe('(a)(b) eviction is judged per package claim, not per addon id', () => 
     expect(claimWarnings).toEqual([])
   })
 
+  it('never evicts a closure builtin because an addons-dir twin declares its id', () => {
+    const claims = new Set([diskClaimKey(NEW_PKG, ID)])
+    const builtin = { source: 'installed' as const, packageName: '@dominevo/server' }
+    expect(shouldEvictMissingOnDisk(builtin, ID, claims)).toBe(false)
+  })
+
+  it('keeps the entry of the SAME package after a normal version bump (updatePackage)', async () => {
+    const h = harness()
+    cleanup.push(h.addonsRoot)
+    const dir = writePackage(h.addonsRoot, OLD_PKG)
+    const entry = oldEntry(dir)
+    h.entries.set(ID, entry)
+
+    await h.registry.loadNewAddons()
+
+    expect(h.entries.get(ID)).toBe(entry)
+    expect(h.stopped).toEqual([])
+  })
+
   it('stops the runner of the evicted forked owner', async () => {
     const h = harness()
     cleanup.push(h.addonsRoot)
@@ -151,6 +187,20 @@ describe('(a)(b) eviction is judged per package claim, not per addon id', () => 
     await h.registry.loadNewAddons()
 
     expect(h.stopped.length).toBeGreaterThan(0)
+  })
+})
+
+describe('(c) a builtin is never judged by its package dir', () => {
+  it('restartAddon does not refuse a @dominevo/server entry whose dir has no package.json', async () => {
+    const h = harness()
+    cleanup.push(h.addonsRoot)
+    const entry = oldEntry(path.join(h.addonsRoot, 'closure-system'))
+    entry['packageName'] = '@dominevo/server'
+    h.entries.set(ID, entry)
+
+    const res = await h.registry.restartAddon(ID)
+
+    expect(res.error ?? '').not.toContain(PACKAGE_DIR_MISSING_REASON)
   })
 })
 

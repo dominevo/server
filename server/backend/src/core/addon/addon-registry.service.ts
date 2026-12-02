@@ -201,8 +201,21 @@ export function diskClaimKey(packageName: string, addonId: string): string {
 /** The typed reason `restartAddon` refuses with when the package dir is gone. */
 export const PACKAGE_DIR_MISSING_REASON = 'package-dir-missing'
 
-/** Whether an entry's package directory is gone from disk (entries with no dir are builtins). */
-export function packageDirIsGone(entry: { readonly addonDir?: string }): boolean {
+/**
+ * Whether an INSTALLED addon's package directory is gone from disk. Builtins
+ * (`@dominevo/server`, loaded from the closure) and core entries are never
+ * judged by it: their dir is the closure's, and may carry no `package.json`.
+ *
+ * Honest limit: an npm update swaps the package dir (remove, then extract), so
+ * a `restartAddon` landing inside that window is refused with
+ * `package-dir-missing`. The refusal is transient and self-heals on retry.
+ */
+export function packageDirIsGone(entry: {
+  readonly source: AddonSource
+  readonly packageName: string
+  readonly addonDir?: string
+}): boolean {
+  if (entry.source !== 'installed' || entry.packageName === '@dominevo/server') return false
   return entry.addonDir !== undefined && !fs.existsSync(path.join(entry.addonDir, 'package.json'))
 }
 
@@ -2448,7 +2461,7 @@ export class AddonRegistryService {
     if (!entry) {
       return { success: false, error: `Addon "${addonId}" not found` }
     }
-    if (entry.source === 'installed' && packageDirIsGone(entry)) {
+    if (packageDirIsGone(entry)) {
       this.logger.warn('Addon restart refused: its package directory no longer exists', {
         tags: { addonId },
         meta: {
