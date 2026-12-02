@@ -30,6 +30,8 @@
  * `serverPublished: false`, never to a throw on the ring path.
  */
 
+import { describeHapControllers } from '../../hksv/controller-census.js'
+
 /** Minimal structural view of the hap-nodejs internals we read. The inputs are
  *  taken as `unknown` and narrowed by guards: `Accessory._server` is `private`
  *  in the library's types, so a declared-shape parameter would not accept a
@@ -66,6 +68,8 @@ function readConnections(accessory: unknown): Iterable<unknown> | null {
 }
 
 export interface DoorbellDeliveryReport {
+  /** Controllers paired with the accessory: 0 reads "nobody paired", not "paired but not connected". */
+  readonly pairedControllers: number
   /** Accessory instance id — null until the accessory is published. */
   readonly aid: number | null
   /** Characteristic instance id — null until services are assigned ids. */
@@ -89,10 +93,11 @@ export function describeDoorbellDelivery(
   const aid = isRecord(accessory) ? numberOrNull(accessory['aid']) : null
   const iid = isRecord(characteristic) ? numberOrNull(characteristic['iid']) : null
   const serverPublished = isRecord(accessory) && isRecord(accessory['_server'])
+  const pairedControllers = describeHapControllers(accessory).pairedControllers
   const connections = readConnections(accessory)
 
   if (connections === null) {
-    return { aid, iid, serverPublished, connectionCount: 0, subscriberCount: 0 }
+    return { aid, iid, serverPublished, pairedControllers, connectionCount: 0, subscriberCount: 0 }
   }
 
   let connectionCount = 0
@@ -104,7 +109,7 @@ export function describeDoorbellDelivery(
       subscriberCount += 1
     }
   }
-  return { aid, iid, serverPublished, connectionCount, subscriberCount }
+  return { aid, iid, serverPublished, pairedControllers, connectionCount, subscriberCount }
 }
 
 /**

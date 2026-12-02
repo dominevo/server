@@ -70,7 +70,9 @@ export async function buildDoorbell(input: DoorbellBuilderInput): Promise<Builde
         controller.ringDoorbell()
         if (ringReachedNobody(delivery)) {
           log.warn(
-            'export-hap: doorbell rang but NO HomeKit controller is subscribed — the press was dropped before it left the hub (no home hub connected, or the accessory was republished and iOS has not re-subscribed yet)',
+            delivery.pairedControllers === 0
+              ? 'export-hap: doorbell rang but NO controller is PAIRED with this accessory (pairedControllers 0) — the press was dropped before it left the hub; pair it again in Apple Home'
+              : 'export-hap: doorbell rang but NO HomeKit controller is subscribed although controllers are paired — the press was dropped before it left the hub (no home hub connected, or the accessory was republished and iOS has not re-subscribed yet)',
             { meta: { ...delivery } },
           )
           return

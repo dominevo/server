@@ -69,6 +69,7 @@ import {
   videoclipsCapability,
 } from '@dominevo/types'
 import { type ExportTargetEntry, resolveExportFingerprint } from '@dominevo/types/node'
+import { describeHapControllers } from './hksv/controller-census.js'
 import { uuid as HapUuid } from '@homebridge/hap-nodejs'
 import { z } from 'zod'
 import {
@@ -828,7 +829,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const inst = this.bridges.get(id)
     const uuids = inst?.pairingUuids() ?? []
     await this.stopInstance(id)
-    for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger)
+    for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger, `bridge ${id} removed`)
     await this.exposureHandle().delete(id)
     if (id === HAP_DEFAULT_INSTANCE_ID) await this.exportSyncState.set({})
     await this.pruneBridgeNames(id)
@@ -859,7 +860,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       const inst = this.requireBridge(instanceId)
       const uuids = inst.pairingUuids()
       await this.stopInstance(instanceId)
-      for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger)
+      for (const uuid of uuids)
+        clearPairingFiles(uuid, this.ctx.logger, `bridge ${instanceId} setup code regenerated`)
       await this.requireRecords()
         .kind(hapBridgesKind)
         .patch(instanceId, { pincode: generatePincode() })
@@ -1005,8 +1007,11 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       },
       setExposedName: async ({ instanceId, deviceId, name, dryRun }) =>
         this.setExposedName(this.requireBridge(instanceId), deviceId, name, dryRun === true),
-      unexposeDevice: async ({ instanceId, deviceId }) =>
-        this.unexposeDevice(this.requireBridge(instanceId), deviceId),
+      unexposeDevice: async ({ instanceId, deviceId, forgetPairing }) =>
+        this.unexposeDevice(this.requireBridge(instanceId), deviceId, {
+          caller: 'cap unexposeDevice',
+          clearPairing: forgetPairing === true,
+        }),
       // ── Entities beside devices (D968): actions only, as momentary switches.
       listSupportedEntityKinds: async () => ['device', 'action'],
       listExposedEntities: async ({ instanceId }) => {
@@ -1025,13 +1030,15 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       },
       exposeEntity: async ({ instanceId, entity }) => {
         const inst = this.requireBridge(instanceId)
-        if (entity.kind === 'device') return this.exposeDevice(inst, entity.deviceId)
+        if (entity.kind === 'device')
+          return this.exposeDevice(inst, entity.deviceId, undefined, undefined, 'cap exposeEntity')
         if (entity.kind === 'action') return this.requireActionExports(inst).expose(entity.actionId)
         throw new Error('export-hap: a notification target cannot be exported to HomeKit')
       },
       unexposeEntity: async ({ instanceId, entity }) => {
         const inst = this.requireBridge(instanceId)
-        if (entity.kind === 'device') return this.unexposeDevice(inst, entity.deviceId)
+        if (entity.kind === 'device')
+          return this.unexposeDevice(inst, entity.deviceId, { caller: 'cap unexposeEntity' })
         if (entity.kind === 'action')
           return this.requireActionExports(inst).unexpose(entity.actionId)
         throw new Error('export-hap: a notification target cannot be exported to HomeKit')
@@ -1165,6 +1172,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     deviceId: string,
     capabilities?: readonly string[],
     settings?: ExportDeviceSettings,
+    caller = 'cap exposeDevice',
   ): Promise<void> {
     const numericId = Number.parseInt(deviceId, 10)
     const log = this.ctx.logger.withTags({ deviceId: numericId })
@@ -1222,6 +1230,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     log.info('export-hap: exposed device', {
       meta: {
         instanceId: inst.id,
+        caller,
         displayName,
         mapperKind,
         childCount: attached.childAccessoryUuids.length,
@@ -1305,13 +1314,14 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     dryRun = false,
   ): Promise<void> {
     const changed = await this.saveExposedName(inst, deviceIdStr, raw, dryRun)
-    if (changed && inst.exposed.has(deviceIdStr)) await this.exposeDevice(inst, deviceIdStr)
+    if (changed && inst.exposed.has(deviceIdStr))
+      await this.exposeDevice(inst, deviceIdStr, undefined, undefined, 'exposed name changed')
   }
 
   private async unexposeDevice(
     inst: BridgeInstance,
     deviceId: string,
-    options: { readonly clearPairing?: boolean } = {},
+    options: { readonly caller: string; readonly clearPairing?: boolean },
   ): Promise<void> {
     const numericId = Number.parseInt(deviceId, 10)
     const log = this.ctx.logger.withTags({ deviceId: numericId })
@@ -1337,14 +1347,26 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // re-attaches the same accessory, and wiping the pairing there makes the
     // camera vanish from the Home app and demand a fresh pairing code — for
     // changing a dropdown. The operator hit exactly that.
-    if (options.clearPairing !== false) {
-      clearPairingFiles(inst.accessoryUuidOf(mapperKind, numericId), this.ctx.logger)
+    // A plain unexpose KEEPS the pairing so re-exposing brings the same paired accessory
+    // back (planning#873); only an explicit `clearPairing` wipes it, and it names its caller.
+    if (options.clearPairing === true) {
+      clearPairingFiles(
+        inst.accessoryUuidOf(mapperKind, numericId),
+        log,
+        `unexpose device ${deviceId} by ${options.caller}`,
+      )
     }
     await this.forgetFingerprint(inst, numericId)
     // The build verdict was a fact about a camera HomeKit had; it is not a
     // fact about one it does not.
     this.hksvBuilds.forget(numericId)
-    log.info('export-hap: unexposed device', { meta: { instanceId: inst.id } })
+    log.info('export-hap: unexposed device', {
+      meta: {
+        instanceId: inst.id,
+        caller: options.caller,
+        pairing: options.clearPairing === true ? 'wiped' : 'kept',
+      },
+    })
   }
 
   // ── Mapper management ───────────────────────────────────────────
@@ -1430,6 +1452,14 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         bind: this.bind,
         logger: this.ctx.logger,
       })
+      this.ctx.logger
+        .withTags({ deviceId: Number.parseInt(entry.deviceId, 10) })
+        .info('export-hap: accessory published', {
+          meta: {
+            instanceId: inst.id,
+            pairedControllers: describeHapControllers(accessory).pairedControllers,
+          },
+        })
     }
     inst.exposed.set(entry.deviceId, mapper)
   }
@@ -2500,13 +2530,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
     if (!enabledValue) {
       if (wasEnabled) {
-        await this.unexposeDevice(inst, deviceIdStr)
+        await this.unexposeDevice(inst, deviceIdStr, { caller: 'device switch turned off' })
       }
       return { success: true as const }
     }
 
     if (!wasEnabled) {
-      await this.exposeDevice(inst, deviceIdStr)
+      await this.exposeDevice(inst, deviceIdStr, undefined, undefined, 'device switch turned on')
       await this.updateEntrySettings(inst, deviceIdStr, nextSettings)
       return { success: true as const }
     }
@@ -2557,6 +2587,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         // makes an accessory advertise `sf=0` and never reappear in "Add
         // Accessory". So that one case wipes it, deliberately.
         await this.unexposeDevice(inst, deviceIdStr, {
+          caller: 'per-camera settings refresh',
           clearPairing: wasBridged !== willBridge,
         })
         // The settings travel INTO the rebuild. `unexposeDevice` has just
@@ -2570,7 +2601,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         // with it the advertised resolution list, is already built. Measured
         // 2026-09-17 — the stored value read `mid` while the advertisement
         // still said `streamPreference=auto`.
-        await this.exposeDevice(inst, deviceIdStr, undefined, nextSettings)
+        await this.exposeDevice(
+          inst,
+          deviceIdStr,
+          undefined,
+          nextSettings,
+          'per-camera settings refresh',
+        )
       } catch (err) {
         log.warn('export-hap: failed to refresh accessory after a settings change', {
           meta: { error: errMsg(err) },

@@ -88,3 +88,23 @@ describe('describeDoorbellDelivery', () => {
     expect(ringReachedNobody(report)).toBe(true)
   })
 })
+
+describe('describeDoorbellDelivery: paired controllers', () => {
+  function pairedAccessory(paired: readonly string[]) {
+    return {
+      aid: 1,
+      _accessoryInfo: {
+        pairedClients: Object.fromEntries(paired.map((name) => [name, {}])),
+        hasAdminPermissions: () => true,
+      },
+      _server: { httpServer: { connections: [] } },
+    }
+  }
+
+  it('reports 0 paired when nobody is paired, apart from "paired but not connected"', () => {
+    expect(describeDoorbellDelivery(pairedAccessory([]), { iid: 9 }).pairedControllers).toBe(0)
+    const paired = describeDoorbellDelivery(pairedAccessory(['ios-1', 'ios-2']), { iid: 9 })
+    expect(paired.pairedControllers).toBe(2)
+    expect(paired.connectionCount).toBe(0)
+  })
+})

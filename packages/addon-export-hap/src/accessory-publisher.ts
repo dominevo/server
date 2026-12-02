@@ -127,7 +127,11 @@ export function accessoryPaired(accessory: Accessory): boolean {
  * from the username; we mirror that here. Best-effort — missing files
  * silently noop.
  */
-export function clearPairingFiles(accessoryUuid: string, logger: IScopedLogger): void {
+export function clearPairingFiles(
+  accessoryUuid: string,
+  logger: IScopedLogger,
+  reason: string,
+): number {
   const username = deriveUsername(accessoryUuid)
   // Hit the SAME `HAPStorage.storage()` singleton hap-nodejs uses
   // internally — calling the static `Model.remove()` helpers from
@@ -148,6 +152,13 @@ export function clearPairingFiles(accessoryUuid: string, logger: IScopedLogger):
     `IdentifierCache.${macFlat}.json`,
     `ControllerStorage.${macFlat}.json`,
   ]
+  const droppedPairings = countStoredPairings(storage.getItemSync(keys[0] ?? ''))
+  if (droppedPairings > 0) {
+    // The one destructive act of the pairing: the operator re-pairs every controller.
+    logger.warn('export-hap: wiping a HomeKit pairing that holds paired controllers', {
+      meta: { pairedClients: droppedPairings, reason, accessoryUuid },
+    })
+  }
   for (const key of keys) {
     try {
       storage.removeItemSync(key)
@@ -158,4 +169,12 @@ export function clearPairingFiles(accessoryUuid: string, logger: IScopedLogger):
       })
     }
   }
+  return droppedPairings
+}
+
+/** The `pairedClients` count of a stored `AccessoryInfo` blob; 0 for anything else. */
+function countStoredPairings(stored: unknown): number {
+  if (typeof stored !== 'object' || stored === null || !('pairedClients' in stored)) return 0
+  const paired = stored.pairedClients
+  return typeof paired === 'object' && paired !== null ? Object.keys(paired).length : 0
 }

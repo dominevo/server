@@ -1790,6 +1790,7 @@ Enum: `"warning" \| "error"`
 
 - `instanceId`: `string`
 - `deviceId`: `string`
+- `forgetPairing?`: `boolean`
 
 ### `DeviceFaultSchema`
 

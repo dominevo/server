@@ -47,13 +47,11 @@ describe('the refresh after a settings change', () => {
       .replace(/\( /g, '(')
       .replace(/,? \)/g, ')')
       .replace(/,? \}/g, ' }')
-    const refresh = flat.slice(
-      flat.indexOf('await this.unexposeDevice(inst, deviceIdStr, { clearPairing'),
-    )
+    const refresh = flat.slice(flat.indexOf("caller: 'per-camera settings refresh', clearPairing"))
     expect(
       refresh.slice(0, 2000),
       'the re-expose does not carry nextSettings — the accessory will be rebuilt on the defaults, because the unexpose deleted the entry carryForward reads',
-    ).toContain('await this.exposeDevice(inst, deviceIdStr, undefined, nextSettings)')
+    ).toContain('await this.exposeDevice(inst, deviceIdStr, undefined, nextSettings,')
   })
 
   /**

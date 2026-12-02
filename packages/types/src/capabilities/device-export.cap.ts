@@ -192,6 +192,11 @@ export class ExportNameRefusedError extends Error {
 const UnexposeInputSchema = z.object({
   instanceId: InstanceIdSchema,
   deviceId: z.string(),
+  /**
+   * Also wipe the external system's pairing for the device. Absent or false keeps it, so
+   * exposing the device again brings back the same paired accessory.
+   */
+  forgetPairing: z.boolean().optional(),
 })
 
 /**

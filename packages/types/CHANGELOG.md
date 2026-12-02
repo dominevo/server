@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device-export unexposeDevice call takes an optional forgetPairing flag; without it an unexpose keeps the external pairing.
+
 ## [0.1.28] - 2026-12-02
 
 ### Changed
