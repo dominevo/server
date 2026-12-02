@@ -1798,7 +1798,7 @@
 
 ### `ai-actions` → `aiActions.*`
 
-- **Source:** `packages/types/src/capabilities/ai-actions.cap.ts:98`
+- **Source:** `packages/types/src/capabilities/ai-actions.cap.ts:99`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IAiActionsProvider`
@@ -1806,7 +1806,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listActions | `aiActions.listActions` | query | admin | `{}` | `AiActionDescriptorSchema[]` |
-| runAction | `aiActions.runAction` | mutation | admin | `{ actionId: string; input: AiActionInputSchema; profileId?: string }` | `AiActionResultSchema` |
+| runAction | `aiActions.runAction` | mutation | admin | `{ addonId: string; actionId: string; input: AiActionInputSchema; profileId?: string }` | `AiActionResultSchema` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`
 

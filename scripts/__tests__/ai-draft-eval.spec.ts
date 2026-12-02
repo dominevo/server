@@ -98,4 +98,12 @@ describe('runDraftEval', () => {
       semanticEqual: 0,
     })
   })
+
+  it('counts empty (token-limit) replies apart from wrong answers', async () => {
+    const empty: StageGenerate = async () => ({ ok: true, text: '', truncated: true })
+    const report = await runDraftEval('empty', context(empty), ncCases.slice(0, 2))
+    expect(report.overall.emptyReplies).toBeGreaterThan(0)
+    expect(report.results[0]?.issues.join(' ')).toContain('cut off at the token limit')
+    expect(renderMarkdown(report)).toContain('empty replies')
+  })
 })

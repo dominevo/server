@@ -52,7 +52,7 @@ export function stageGenerateOver(
       ...(profileId === undefined ? {} : { profileId }),
     })
     return result.ok
-      ? { ok: true, text: result.text }
+      ? { ok: true, text: result.text, truncated: result.truncated }
       : { ok: false, message: `[${result.code}] ${result.message}` }
   }
 }

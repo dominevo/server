@@ -9,7 +9,8 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * core-blocks owner: automations; the notification-center owner: rules). The
  * mount is a collection, like `action-source`: `listActions` returns an array,
  * so the generated mount concat-fans it across every provider, and `runAction`
- * routes to ONE provider by the `addonId` each descriptor carries.
+ * routes to ONE provider by the required `addonId` of its input (the one each
+ * descriptor carries); the router strips it before the provider is called.
  *
  * An action never saves anything. It returns a DRAFT of the entity the editor
  * that already saves that kind opens prefilled; the operator saves it there.
@@ -105,6 +106,8 @@ export const aiActionsCapability = {
     /** Run one action on a description and return a draft of the entity. Saves nothing. */
     runAction: method(
       z.object({
+        /** The owner of `actionId`: the `addonId` its descriptor carries. The collection router sends the call to THAT provider, never to the first of the fan-out. */
+        addonId: z.string().min(1),
         actionId: z.string().min(1),
         input: AiActionInputSchema,
         /** An LLM profile to use instead of the consumer's default. */

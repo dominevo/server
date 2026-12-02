@@ -51,6 +51,8 @@ export function aiActionsPortsOver(api: AddonApi): AiActionsPorts {
       llmProfileFactsOf(
         await api.integrationInstances.listInstances.query({ addonId: AI_PROFILE_ADDON_ID }),
       ),
-    generate: (input) => api.llm.generate.mutate(input),
+    // `llm` is a collection cap: the call names the provider that owns the profiles,
+    // or it fails with "provider not available".
+    generate: (input) => api.llm.generate.mutate({ addonId: AI_PROFILE_ADDON_ID, ...input }),
   }
 }

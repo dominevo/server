@@ -52,6 +52,7 @@ Read the page for what you are touching:
 | System backups, restore, backup encryption | `docs/architecture/backups.md` |
 | SQLite files, serving threads, `database` on `declareCollection` | `docs/architecture/storage-files.md` |
 | Device history, a cap `history` block, rollups, retention | `docs/architecture/device-history.md` |
+| AI actions: describe it, get a draft (automations, notification rules), the staged pipeline, the benchmark | `docs/architecture/ai-actions.md` |
 | What was already tried | sibling clone `../planning` (`sessions/<YYYY-MM>.md`) |
 
 ## Commands

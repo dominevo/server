@@ -103,10 +103,10 @@ describe('buildAiActionsProvider', () => {
       ports(async () => [], seen),
     )
     await expect(
-      provider.runAction({ actionId: 'x.draft', input: { description: 'd' } }),
+      provider.runAction({ addonId: 'owner', actionId: 'x.draft', input: { description: 'd' } }),
     ).rejects.toThrow(/unavailable/)
     await expect(
-      provider.runAction({ actionId: 'nope', input: { description: 'd' } }),
+      provider.runAction({ addonId: 'owner', actionId: 'nope', input: { description: 'd' } }),
     ).rejects.toThrow(/no action/)
     expect(seen).toHaveLength(0)
   })
@@ -118,6 +118,7 @@ describe('buildAiActionsProvider', () => {
       ports(() => Promise.reject(new Error('down')), seen),
     )
     const result = await provider.runAction({
+      addonId: 'owner',
       actionId: 'x.draft',
       input: { description: 'hello' },
       profileId: 'p1',

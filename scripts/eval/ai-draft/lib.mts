@@ -26,9 +26,10 @@ import {
   type NcRuleSite,
   runNcRuleDraft,
 } from '../../../packages/types/src/automation/draft/staged/nc-rule-stages.ts'
-import type {
-  StageGenerate,
-  StagedResult,
+import {
+  EMPTY_REPLY_ISSUE,
+  type StageGenerate,
+  type StagedResult,
 } from '../../../packages/types/src/automation/draft/staged/stage-runner.ts'
 import { LlmGenerateResultSchema } from '../../../packages/types/src/capabilities/llm-shared.ts'
 import { LocaleSchema } from '../../../packages/types/src/i18n/locales.ts'
@@ -130,6 +131,8 @@ export function loadCases(kinds: readonly DraftKindName[] = DRAFT_KIND_NAMES): r
 
 export interface HubGenerateOptions {
   readonly profileId: string
+  /** The addon that owns the profiles (`llm` is a collection cap: a call without it is refused). */
+  readonly llmAddonId?: string
   readonly server?: string
   readonly timeoutMs: number
 }
@@ -153,6 +156,7 @@ function runHub(args: readonly string[], stdin: string, timeoutMs: number): Prom
 export function hubGenerate(consumer: string, options: HubGenerateOptions): StageGenerate {
   return async (request) => {
     const input = {
+      addonId: options.llmAddonId ?? DEFAULT_LLM_ADDON,
       profileId: options.profileId,
       consumer,
       system: request.system,
@@ -172,7 +176,7 @@ export function hubGenerate(consumer: string, options: HubGenerateOptions): Stag
       )
       const result = LlmGenerateResultSchema.parse(JSON.parse(out))
       return result.ok
-        ? { ok: true, text: result.text }
+        ? { ok: true, text: result.text, truncated: result.truncated }
         : { ok: false, message: `[${result.code}] ${result.message}` }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -180,6 +184,8 @@ export function hubGenerate(consumer: string, options: HubGenerateOptions): Stag
   }
 }
 
+/** The provider of the LLM profiles (the `ai` addon). */
+export const DEFAULT_LLM_ADDON = 'ai'
 export const AUTOMATION_CONSUMER = 'bys-draft'
 export const NC_RULE_CONSUMER = 'rule-draft'
 
@@ -253,6 +259,8 @@ export interface DraftCaseResult {
   readonly validAfterRepair: boolean
   readonly semanticEqual: boolean
   readonly calls: number
+  /** Model calls that came back with no text (a reasoning model out of budget): a harness fault, not a wrong answer. */
+  readonly emptyReplies: number
   readonly latencyMs: number
   readonly issues: readonly string[]
 }
@@ -288,6 +296,7 @@ export async function runDraftCase(context: DraftEvalContext, c: DraftCase): Pro
     validAfterRepair: result.valid,
     semanticEqual: result.valid && equalsExpected(context, c, result.draft),
     calls: result.steps.length,
+    emptyReplies: result.steps.filter((st) => st.issues.some((i) => i.startsWith(EMPTY_REPLY_ISSUE))).length,
     latencyMs: Date.now() - started,
     issues: result.issues,
   }
@@ -299,6 +308,7 @@ export interface DraftMetrics {
   readonly validAfterRepair: number
   readonly semanticEqual: number
   readonly calls: number
+  readonly emptyReplies: number
 }
 
 export function metricsOf(results: readonly DraftCaseResult[]): DraftMetrics {
@@ -310,6 +320,7 @@ export function metricsOf(results: readonly DraftCaseResult[]): DraftMetrics {
     validAfterRepair: share(results.filter((r) => r.validAfterRepair).length),
     semanticEqual: share(results.filter((r) => r.semanticEqual).length),
     calls: results.reduce((s, r) => s + r.calls, 0),
+    emptyReplies: results.reduce((s, r) => s + r.emptyReplies, 0),
   }
 }
 
@@ -350,13 +361,13 @@ const pct = (v: number): string => `${(v * 100).toFixed(0)}%`
 
 export function renderMarkdown(report: DraftReport): string {
   const row = (label: string, m: DraftMetrics): string =>
-    `| ${label} | ${m.cases} | ${pct(m.validFirst)} | ${pct(m.validAfterRepair)} | ${pct(m.semanticEqual)} | ${m.calls} |`
+    `| ${label} | ${m.cases} | ${pct(m.validFirst)} | ${pct(m.validAfterRepair)} | ${pct(m.semanticEqual)} | ${m.calls} | ${m.emptyReplies} |`
   const misses = report.results.filter((r) => !r.semanticEqual)
   return `${[
     `# Staged draft benchmark — ${report.label}`,
     '',
-    '| set | cases | valid first | valid after repair | semantic equal | model calls |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| set | cases | valid first | valid after repair | semantic equal | model calls | empty replies |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...Object.entries(report.byKind).map(([k, m]) => row(k, m)),
     ...Object.entries(report.byLang).map(([k, m]) => row(`lang ${k}`, m)),
     row('**all**', report.overall),

@@ -3,7 +3,6 @@
 // dist. Deploy order is closure first, addon second. The `/addon-utils` subpath
 // and never the barrel — the barrel drags the whole kernel (~64MB of heap) into
 // a runner. See D417.
-import { buildRuleAiActions } from './boot/ai-actions-wiring.js'
 import { startEventLoopStallMonitor } from '@dominevo/server/system/addon-utils'
 import {
   createDisplayPalettePainter,
@@ -1137,6 +1136,7 @@ import { BirthCandidates } from './birth/birth-candidates.js'
 import { BirthGate } from './birth/birth-gate.js'
 import { BirthLedger } from './birth/birth-ledger.js'
 import { BirthVerdict } from './birth/birth-verdict.js'
+import { buildRuleAiActions } from './boot/ai-actions-wiring.js'
 import type {
   AnalyticsApi,
   AnalyticsCapProviders,

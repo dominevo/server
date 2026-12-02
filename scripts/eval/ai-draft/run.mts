@@ -5,7 +5,7 @@
  *
  *   npx tsx scripts/eval/ai-draft/run.mts --profile <profileId> [--server <host>]
  *
- * Options: --kinds automation,nc-rule  --limit N (per kind)  --timeout-ms 180000  --out <dir>
+ * Options: --llm-addon ai (the provider of the profiles, default ai)  --kinds automation,nc-rule  --limit N (per kind)  --timeout-ms 180000  --out <dir>
  * Writes <out>/<profile>.json and .md (default: test-output/ai-draft).
  */
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -29,6 +29,7 @@ const { values } = parseArgs({
   options: {
     profile: { type: 'string' },
     server: { type: 'string' },
+    'llm-addon': { type: 'string' },
     kinds: { type: 'string' },
     limit: { type: 'string' },
     'timeout-ms': { type: 'string' },
@@ -56,6 +57,7 @@ const cases = kinds.flatMap((kind) => loadCases([kind]).slice(0, limit))
 const hub = {
   profileId,
   timeoutMs,
+  ...(values['llm-addon'] === undefined ? {} : { llmAddonId: values['llm-addon'] }),
   ...(values.server === undefined ? {} : { server: values.server }),
 }
 const site = loadSite()

@@ -26,6 +26,14 @@ export const STAGE_SAMPLING = {
 } as const
 
 export const MAX_STAGE_REPAIRS = 2
+
+/**
+ * The trace issue of a reply with no text. Its own reason, apart from a schema
+ * or JSON failure: a reasoning model that spends its whole budget thinking
+ * returns nothing (`truncated`), and the benchmark must say so.
+ */
+export const EMPTY_REPLY_ISSUE = 'the model returned an empty reply'
+export const TRUNCATED_REPLY_ISSUE = `${EMPTY_REPLY_ISSUE} (cut off at the token limit)`
 const ANSWER_TRACE_CHARS = 400
 
 export interface StageGenerateRequest {
@@ -38,7 +46,12 @@ export interface StageGenerateRequest {
 }
 
 export type StageGenerateOutcome =
-  | { readonly ok: true; readonly text: string }
+  | {
+      readonly ok: true
+      readonly text: string
+      /** The backend stopped at the token limit. */
+      readonly truncated?: boolean
+    }
   | { readonly ok: false; readonly message: string }
 
 /** `generate(prompt, jsonSchema)`, with the sampling the runner fixes. Never throws on a model refusal. */
@@ -128,6 +141,12 @@ async function askStage<S>(
   })
   const accepted = ((): StageAccept<S> => {
     if (!reply.ok) return { ok: false, issues: [`the model call failed: ${reply.message}`] }
+    if (reply.text.trim() === '') {
+      return {
+        ok: false,
+        issues: [reply.truncated === true ? TRUNCATED_REPLY_ISSUE : EMPTY_REPLY_ISSUE],
+      }
+    }
     const parsed = parseJsonReply(reply.text)
     if (!parsed.ok) return { ok: false, issues: [parsed.issue] }
     return stage.accept(parsed.value, state)
