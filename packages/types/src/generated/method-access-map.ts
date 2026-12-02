@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1599 method paths across 223 capabilities.
+ * Coverage: 1602 method paths across 224 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -85,6 +85,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'addonSettings.updateScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'addonWidgets.listWidgets': { capName: "addon-widgets", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'addonWidgetsSource.listWidgets': { capName: "addon-widgets-source", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'addressRoleSource.listAddressRoles': { capName: "address-role-source", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'adminUi.getStaticDir': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'adminUi.getVersion': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'airQualitySensor.getStatus': { capName: "air-quality-sensor", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
@@ -691,6 +692,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'localNetwork.getHubAddresses': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'localNetwork.getNotificationEndpoint': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'localNetwork.getPreferred': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'localNetwork.getRoleEndpoints': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "viewer" } as const,
   'localNetwork.getScanSubnets': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'localNetwork.getTlsStatus': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'localNetwork.getViewerEndpoints': { capName: "local-network", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
@@ -703,6 +705,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'localNetwork.scanNetwork': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setAddressRole': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setAllowedAddresses': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'localNetwork.setDeclaredAddressRole': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setNotificationEndpoint': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setScanSubnets': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'localNetwork.setViewerEndpoints': { capName: "local-network", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
@@ -1635,6 +1638,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "addon-widgets",
   "addon-widgets-source",
   "addons",
+  "address-role-source",
   "admin-ui",
   "air-quality-sensor",
   "alarm-panel",
@@ -1979,6 +1983,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "addon-widgets",
   "addon-widgets-source",
   "addons",
+  "address-role-source",
   "admin-ui",
   "alerts",
   "app-source",

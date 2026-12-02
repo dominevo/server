@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Addons can declare their own connection kind of the hub address palette (address-role-source); the hub address book lists them with their flags.
+
 ## [0.1.29] - 2026-12-02
 
 ### Changed

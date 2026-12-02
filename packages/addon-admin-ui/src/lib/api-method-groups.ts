@@ -229,6 +229,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'viewerUi',
   ],
   system: [
+    'addressRoleSource',
     'agentPairing',
     'agents',
     'apiCatalog',

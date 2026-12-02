@@ -914,6 +914,15 @@ export {
   selectAppConnectionEndpoints,
   validateCustomAddress,
 } from './hub-address.js'
+export {
+  checkDeclaredRoleAddress,
+  type DeclaredRoleFlags,
+  followAddresses,
+  resolveDeclaredRole,
+  resolveDeclaredRoles,
+  withDeclaredRoleFlag,
+  withDeclaredRoleSet,
+} from './declared-address-roles.js'
 export { addonCatalogHref } from './addon-catalog-href.js'
 export {
   type HfModelResolution,
@@ -2444,6 +2453,18 @@ export {
   IR_LEARN_TIMEOUT_MAX_MS,
 } from './ir-transmitter.cap.js'
 export type {
+  AddressRoleCardinality,
+  AddressRoleDecl,
+  AddressRoleFollow,
+  IAddressRoleSourceProvider,
+} from './address-role-source.cap.js'
+export {
+  AddressRoleCardinalitySchema,
+  AddressRoleDeclSchema,
+  AddressRoleFollowSchema,
+  addressRoleSourceCapability,
+} from './address-role-source.cap.js'
+export type {
   IRetentionSourceProvider,
   RetentionKnob,
   RetentionScope,
@@ -2980,6 +3001,7 @@ export {
 export {
   type AdvertisedLocalPort,
   type ConnectionEndpoint,
+  type DeclaredRoleResolution,
   type HubAddressBook,
   type HubAddresses,
   HubAddressRoleSchema,
@@ -2989,6 +3011,7 @@ export {
   type LocalInterface,
   localNetworkCapability,
   type NotificationEndpoint,
+  type RoleEndpoints,
   type ScanNetworkResult,
   type ScanRequest,
   type ScanStats,
@@ -3961,6 +3984,7 @@ import type { tagsCapability } from './tags.cap.js'
 import type { remoteLayoutComponentsCapability } from './remote-layout-components.cap.js'
 import type { calendarSourceCapability } from './calendar-source.cap.js'
 import type { retentionSourceCapability } from './retention-source.cap.js'
+import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
@@ -4204,6 +4228,7 @@ type AnyCapability =
   | typeof cameraStreamsCapability
   | typeof calendarSourceCapability
   | typeof retentionSourceCapability
+  | typeof addressRoleSourceCapability
   | typeof calendarsCapability
   | typeof mediaLibraryCapability
   | typeof motionDetectionCapability

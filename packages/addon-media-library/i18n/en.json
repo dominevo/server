@@ -22,5 +22,7 @@
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label": "Folders to walk",
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description": "One absolute path per line. Files the arr apps do not know are added from here.",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Rescan every (minutes)",
-  "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scans only when asked."
+  "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scans only when asked.",
+  "addressRole.media-library.media": "Media playback",
+  "addressRole.media-library.mediaDescription": "The address the apps use to stream library media. Leave it automatic to use whichever address the app is connected to."
 }

@@ -4,7 +4,7 @@
 
 # Capabilities
 
-223 capability definitions in `packages/types/src/capabilities/`.
+224 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -138,7 +138,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (109)
+## System-scoped (110)
 
 Singleton or collection providers, addressed without a device.
 
@@ -153,6 +153,7 @@ Singleton or collection providers, addressed without a device.
 | `addon-widgets` | 1 | — | — | — | — | `addon-widgets-aggregator` |
 | `addon-widgets-source` | 1 | — | — | — | ✓ | `auth-webauthn` `stream-broker` `pipeline-orchestrator` `pipeline-analytics` `provider-homematic` |
 | `addons` | 32 | — | — | — | — | — |
+| `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `media-library` `pipeline-orchestrator` `provider-homematic` |
@@ -197,7 +198,7 @@ Singleton or collection providers, addressed without a device.
 | `llm` | 16 | — | — | — | — | `ai` |
 | `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
-| `local-network` | 25 | — | — | — | — | `local-network` |
+| `local-network` | 27 | — | — | — | — | `local-network` |
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |

@@ -33,6 +33,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "addon-widgets",
   "addon-widgets-source",
   "addons",
+  "address-role-source",
   "admin-ui",
   "air-quality-sensor",
   "alarm-panel",

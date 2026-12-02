@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1588 of 1599 methods.
+ * Coverage: 1591 of 1602 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -72,6 +72,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addonSettings.updateScopedSettings": "Apply a settings patch to one capability scope of an addon.",
   "addonWidgets.listWidgets": "List the widgets addons contribute to the UI, with versioned bundle URLs.",
   "addonWidgetsSource.listWidgets": "internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider) — this was reachable on the AppRouter by ANY authenticated session at the default auth: 'protected'. The only consumer, the addon-widgets-aggregator builtin, reads it via ctx.capabilities.getCollection('addon-widgets-source') — LOCAL-PROCESS only, never tRPC. The public, enriched listing admin-ui actually consumes is the separate addon-widgets cap (listWidgets there is gated separately, and a preAuth: true widget is surfaced through the PUBLIC auth.listLoginMethods contribution channel instead) — neither is affected by this change.",
+  "addressRoleSource.listAddressRoles": "List the address roles this addon declares.",
   "adminUi.getStaticDir": "internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider) — both methods were reachable on the AppRouter by ANY authenticated session at the default auth: 'protected', and getStaticDir leaks a hub filesystem path. The only caller is main.ts's static-file bootstrap, via capRegistry.getSingletonForNode — never tRPC — so auth: 'admin' costs it nothing. The actual admin-ui SPA assets are served as plain static files, unaffected by this gate.",
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
   "airQualitySensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
@@ -667,6 +668,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "localNetwork.getHubAddresses": "The hub's cluster and browser addresses (deprecated; use getAddresses).",
   "localNetwork.getNotificationEndpoint": "The notificationTaps role (D734): where TAPPING a notification opens. baseUrl: null means AUTO, which is the Dominevo app link (D709): taps go through https://viewer.dominevo.app/…?hub=<appLinkHub> and open the app. Any hub address the palette lists can be flagged instead; then a tap opens that address. Only the tap: action buttons, attachment / media links and admin links follow the publicEndpoint role (getAddresses().roles.publicEndpoint), never this one.",
   "localNetwork.getPreferred": "Auto-selected outbound interface. Heuristic: 1. Skip internal / link-local / 169.254.*. 2. Prefer LAN/wifi (real Ethernet) over docker/vpn. 3. IPv4 wins over IPv6 (compat with legacy consumers). 4. Tie-break on lowest CIDR mask (most-specific subnet). Returns null only when the host has zero non-loopback addresses. Honours getAllowedAddresses() — if the operator pinned an allowlist, only those addresses are candidates.",
+  "localNetwork.getRoleEndpoints": "The addresses a declared role resolves to, for ANY signed-in session (a client applies follow: 'connection' itself when endpoints is empty). An unknown role answers follow: 'connection' with no endpoints.",
   "localNetwork.getScanSubnets": "Extra subnets every scan covers besides the hub's own, as CIDR strings.",
   "localNetwork.getTlsStatus": "Live TLS material for the Network → Local access certificate card. LAN HTTP / hostname are scoped settings (the cap's own form), not a second store — this query is status, not configuration.",
   "localNetwork.getViewerEndpoints": "The appConnections role as shipped apps read it: the flagged addresses (detected or custom), or empty for AUTO — every LAN IPv4 address plus the public tunnel, never IPv6, mesh, loopback or a custom address. resolved is the set as it stands right now; the custom ones in it are also in getConnectionEndpoints, which the apps filter by it.",
@@ -679,6 +681,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "localNetwork.scanNetwork": "The LAN discovery engine. Every provider that declared discovery modes (device-provider.getDiscoveryModes) is scanned in ONE pass: a single mDNS browse for the union of service types, one WS-Discovery probe, one SSDP search per target and one sweep that visits each host once and runs every http-probe of every provider. Subnets scanned = the hub's own non-internal IPv4 /24s ∪ the saved list (getScanSubnets) ∪ subnets. A bad CIDR, or more than 4096 hosts in total, refuses the scan.",
   "localNetwork.setAddressRole": "Flag (enabled: true) or unflag an address for a role. For a single-valued role, flagging moves the flag off every other address. baseUrl: null returns the role to automatic. The address must be a row of the table (detected, custom, or the app link for notificationTaps); publicEndpoint on a plain-http address is refused unless acceptInsecureHttp, and never takes the app link.",
   "localNetwork.setAllowedAddresses": "Replace the allowlist atomically. Persisted via the addon store (kernel-managed) so it survives restarts. Pass [] to revert to auto mode.",
+  "localNetwork.setDeclaredAddressRole": "Flag (enabled: true) or unflag an address for a role an addon declared through address-role-source (D1124). Refused when no provider declares roleId now. For a single role flagging moves the flag; baseUrl: null returns the role to automatic. The address is checked like any role address (never loopback, never the app link).",
   "localNetwork.setNotificationEndpoint": "Set the base URL used in links inside notifications; null clears it.",
   "localNetwork.setScanSubnets": "Replace the saved extra subnets (a cluster setting). Each entry is IPv4 CIDR, at most a /22; the list is refused when it is invalid or its hosts would exceed the scan cap.",
   "localNetwork.setViewerEndpoints": "Set the base URLs the viewer apps reach the hub on.",

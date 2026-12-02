@@ -61,7 +61,7 @@ this column exists to stop.
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `local-network` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |
-| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `app-source` `media-library` |
+| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `media-library` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |

@@ -1832,6 +1832,12 @@ export const useLocalNetworkRemoveCustomAddress: typeof trpc.localNetwork.remove
 /** Generated alias around `trpc.localNetwork.setAddressRole.useMutation`. */
 export const useLocalNetworkSetAddressRole: typeof trpc.localNetwork.setAddressRole.useMutation = /*#__PURE__*/ alias(() => trpc.localNetwork.setAddressRole.useMutation)
 
+/** Generated alias around `trpc.localNetwork.setDeclaredAddressRole.useMutation`. */
+export const useLocalNetworkSetDeclaredAddressRole: typeof trpc.localNetwork.setDeclaredAddressRole.useMutation = /*#__PURE__*/ alias(() => trpc.localNetwork.setDeclaredAddressRole.useMutation)
+
+/** Generated alias around `trpc.localNetwork.getRoleEndpoints.useQuery`. */
+export const useLocalNetworkGetRoleEndpoints: typeof trpc.localNetwork.getRoleEndpoints.useQuery = /*#__PURE__*/ alias(() => trpc.localNetwork.getRoleEndpoints.useQuery)
+
 /** Generated alias around `trpc.localNetwork.getHubAddresses.useQuery`. */
 export const useLocalNetworkGetHubAddresses: typeof trpc.localNetwork.getHubAddresses.useQuery = /*#__PURE__*/ alias(() => trpc.localNetwork.getHubAddresses.useQuery)
 

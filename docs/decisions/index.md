@@ -4,7 +4,7 @@
 
 # Decisions
 
-1089 architecture decision records. One file per decision, never
+1090 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1103,6 +1103,7 @@ that rots.
 | D1121 | [Remux and transcode are delivered as HLS cut at keyframes from a stored index, not over WebRTC or the recorded feeder](adr-1121-remux-and-transcode-are-delivered-as-hls-cut-at-keyframes-from-a-stored-index.md) | ✅ accepted | 2026-12-02 |
 | D1122 | [Trickplay tiles are pre-rendered only for immutable library files, and camera footage keeps no server-built scrub packs](adr-1122-trickplay-tiles-are-pre-rendered-only-for-immutable-library-files.md) | ✅ accepted | 2026-12-02 |
 | D1123 | [Media requests are authenticated by the session header on the player source, with a short-lived path-scoped token as fallback](adr-1123-media-requests-are-authenticated-by-the-session-header-with-a-scoped-token-as-fallback.md) | ✅ accepted | 2026-12-02 |
+| D1124 | [An addon declares its own connection kind through address-role-source, not through a framework enum or a URL setting](adr-1124-address-role-source.md) | ✅ accepted | 2026-12-02 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

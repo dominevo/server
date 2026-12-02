@@ -24,6 +24,7 @@
  */
 import { z } from 'zod'
 import { DiscoveryHitSchema, DiscoveryModeSchema } from './device-provider.cap.js'
+import { AddressRoleDeclSchema, AddressRoleFollowSchema } from './address-role-source.cap.js'
 import { HUB_ADDRESS_ROLES } from './hub-address.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
@@ -292,7 +293,35 @@ const HubAddressRowSchema = ConnectionEndpointSchema.extend({
 })
 export type HubAddressRow = z.infer<typeof HubAddressRowSchema>
 
+/**
+ * One address role an addon declared through `address-role-source` (D1124): the
+ * declaration (null when its declarer is gone), what the operator flagged, and what the
+ * role resolves to now. A flag whose declarer is gone is KEPT and listed `orphaned`.
+ */
+const DeclaredRoleResolutionSchema = z.object({
+  decl: AddressRoleDeclSchema.nullable(),
+  roleId: z.string(),
+  /** The addresses the operator flagged; empty = automatic. */
+  flagged: z.array(z.string()).readonly(),
+  /** The addresses in use. Empty while the role follows the client's own connection. */
+  resolved: z.array(z.string()).readonly(),
+  source: z.enum(['flagged', 'default', 'none']),
+  /** A flag exists but no provider declares the role right now. */
+  orphaned: z.boolean(),
+})
+export type DeclaredRoleResolution = z.infer<typeof DeclaredRoleResolutionSchema>
+
+const RoleEndpointsSchema = z.object({
+  roleId: z.string(),
+  /** What the client does when `endpoints` is empty: `connection` = use the one it is connected to. */
+  follow: AddressRoleFollowSchema,
+  endpoints: z.array(ConnectionEndpointSchema).readonly(),
+})
+export type RoleEndpoints = z.infer<typeof RoleEndpointsSchema>
+
 const HubAddressBookSchema = z.object({
+  /** The roles addons declared (D1124). Absent on a hub older than that. */
+  declaredRoles: z.array(DeclaredRoleResolutionSchema).readonly().optional(),
   rows: z.array(HubAddressRowSchema).readonly(),
   roles: z.object({
     appConnections: HubAppConnectionsResolutionSchema,
@@ -568,6 +597,32 @@ export const localNetworkCapability = {
       HubAddressBookSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+
+    /**
+     * Flag (`enabled: true`) or unflag an address for a role an addon declared through
+     * `address-role-source` (D1124). Refused when no provider declares `roleId` now. For a
+     * `single` role flagging moves the flag; `baseUrl: null` returns the role to automatic.
+     * The address is checked like any role address (never loopback, never the app link).
+     */
+    setDeclaredAddressRole: method(
+      z.object({
+        roleId: z.string().min(1),
+        baseUrl: z.string().nullable(),
+        enabled: z.boolean(),
+      }),
+      HubAddressBookSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /**
+     * The addresses a declared role resolves to, for ANY signed-in session (a client applies
+     * `follow: 'connection'` itself when `endpoints` is empty). An unknown role answers
+     * `follow: 'connection'` with no endpoints.
+     */
+    getRoleEndpoints: method(z.object({ roleId: z.string().min(1) }), RoleEndpointsSchema, {
+      role: 'viewer',
+      auth: 'protected',
+    }),
 
     /**
      * The hub's cluster and browser addresses (deprecated; use getAddresses).
