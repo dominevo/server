@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-02
+
 ### Changed
 
 - The hub serves a new app update right after it is deployed, instead of the previous one until a restart.
