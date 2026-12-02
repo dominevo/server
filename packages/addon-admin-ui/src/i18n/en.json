@@ -9014,7 +9014,8 @@
       "instanceDisabled": "Disabled",
       "instanceDisabledHint": "This instance is switched off. Enable it to expose devices through it.",
       "linkedPushPaused": "Linked — proactive updates paused, re-link the skill in the Alexa app",
-      "statusUnknown": "Unknown"
+      "statusUnknown": "Unknown",
+      "exportNotSortable": "A toggle is not a value to order by."
     },
     "motionZones": {
       "title": "Motion Zones",
