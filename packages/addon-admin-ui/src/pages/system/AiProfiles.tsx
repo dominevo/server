@@ -39,7 +39,7 @@ import { AiTestChatPage } from './AiTestChat'
 import { AiUsagePage } from './AiUsage'
 
 const LLM_CAPABILITY = 'llm'
-const SECTION_IDS = ['profiles', 'providers', 'runtimes', 'usage', 'test'] as const
+const SECTION_IDS = ['providers', 'profiles', 'runtimes', 'usage', 'test'] as const
 type AiSectionId = (typeof SECTION_IDS)[number]
 /** The instances table's URL keys — dropped on leaving Profiles. */
 const PROFILE_EDITOR_PARAMS = ['instance', 'instance-new'] as const
@@ -66,7 +66,7 @@ export function AiProfilesPage() {
   }
 
   const rawTab = searchParams.get('tab')
-  const active: AiSectionId = isSectionId(rawTab) ? rawTab : 'profiles'
+  const active: AiSectionId = isSectionId(rawTab) ? rawTab : 'providers'
 
   const subtitles: Readonly<Record<AiSectionId, string>> = {
     profiles: t(
@@ -96,19 +96,19 @@ export function AiProfilesPage() {
       icon={chrome.icon}
       title={chrome.title}
       subtitle={subtitles[active]}
-      defaultSection="profiles"
+      defaultSection="providers"
       sectionsLabel={`${chrome.title} sections`}
       sections={[
+        {
+          id: 'providers',
+          label: t('ai.tabProviders', 'Providers'),
+          content: <AiProvidersSection />,
+        },
         {
           id: 'profiles',
           label: t('ai.tabProfiles', 'Profiles'),
           content: <AiProfilesSection />,
           ownedParams: PROFILE_EDITOR_PARAMS,
-        },
-        {
-          id: 'providers',
-          label: t('ai.tabProviders', 'Providers'),
-          content: <AiProvidersSection />,
         },
         {
           id: 'runtimes',

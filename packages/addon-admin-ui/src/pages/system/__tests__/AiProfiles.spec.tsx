@@ -142,7 +142,7 @@ function profile(
   } satisfies LinkableInstance
 }
 
-function renderPage(initialUrl = '/system/ai'): void {
+function renderPage(initialUrl = '/system/ai?tab=profiles'): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -168,6 +168,11 @@ describe('AiProfilesPage — default profiles', () => {
       }),
     ]
     mockDefaults = []
+  })
+
+  it('opens on the Providers tab when the URL names none', async () => {
+    renderPage('/system/ai')
+    expect(await screen.findByRole('tab', { name: 'Providers', selected: true })).toBeTruthy()
   })
 
   it('offers a vision default picker listing only vision-capable profiles', async () => {
