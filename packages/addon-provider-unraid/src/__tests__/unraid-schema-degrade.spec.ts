@@ -29,7 +29,7 @@ interface FakeServer {
 }
 
 /** A server whose schema lacks `missing`: validation fails (HTTP 400) when a query selects one. */
-function serverLacking(missing: readonly string[]): FakeServer {
+function serverLacking(missing: readonly string[], status = 400): FakeServer {
   const requests: string[] = []
   const fakeFetch: typeof fetch = async (_input, init) => {
     const raw = typeof init?.body === 'string' ? init.body : '{}'
@@ -41,7 +41,7 @@ function serverLacking(missing: readonly string[]): FakeServer {
       const errors = refused.map((f) => ({
         message: `Cannot query field "${f}" on type "${TYPE_OF[f] ?? 'Query'}".`,
       }))
-      return Response.json({ errors }, { status: 400 })
+      return Response.json({ errors }, { status })
     }
     const data = /UpsList/.test(query)
       ? {
@@ -103,6 +103,12 @@ describe('stripFieldFromQuery', () => {
   it('leaves a longer name that merely contains the field alone', () => {
     expect(stripFieldFromQuery('{ powerLevel power }', 'power')).toBe('{ powerLevel  }')
   })
+  it('refuses a name that occurs more than once', () => {
+    expect(stripFieldFromQuery('{ a { x } b { x } }', 'x')).toBeNull()
+  })
+  it('refuses a removal that would leave an empty selection', () => {
+    expect(stripFieldFromQuery('{ a { x } b }', 'x')).toBeNull()
+  })
 })
 
 describe('a section whose schema lacks a field still reads, the field unknown', () => {
@@ -126,6 +132,13 @@ describe('a section whose schema lacks a field still reads, the field unknown', 
   it('notifications without warningsAndAlerts: unknown (null), not zero, not a throw', async () => {
     const server = serverLacking(['warningsAndAlerts'])
     expect(await liveOn(server).notifications.active()).toBeNull()
+  })
+
+  it('a server answering the validation error with HTTP 200 degrades the same way', async () => {
+    const server = serverLacking(['nominalPower'], 200)
+    const ups = await liveOn(server).ups?.list()
+    expect(ups?.[0]?.nominalPowerW).toBeNull()
+    expect(ups?.[0]?.currentPowerW).toBe(40)
   })
 
   it('learns a gap once: the next poll sends the reduced query in one request', async () => {

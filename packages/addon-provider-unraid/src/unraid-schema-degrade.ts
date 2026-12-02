@@ -55,35 +55,41 @@ function closingBrace(text: string, open: number): number {
   return -1
 }
 
-/** Remove every selection of `field` (with its arguments and sub-selection) from a query. */
-export function stripFieldFromQuery(query: string, field: string): string {
+/** Number of empty selection sets `{ }` in a query. */
+function emptySelections(query: string): number {
+  return (query.match(/\{\s*\}/g) ?? []).length
+}
+
+/**
+ * Remove the one selection of `field` (with its arguments and sub-selection) from a query.
+ * `null` is a refusal: the name occurs more than once (it may belong to another type) or
+ * removing it would leave an empty selection, so the caller passes the error through.
+ */
+export function stripFieldFromQuery(query: string, field: string): string | null {
   const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const head = new RegExp(`(^|[\\s{,])${escaped}(?=[\\s{(},]|$)`, 'g')
-  let out = query
-  for (let guard = 0; guard < 64; guard += 1) {
-    head.lastIndex = 0
-    const match = head.exec(out)
-    if (match === null) return out
-    const start = match.index + (match[1]?.length ?? 0)
-    let end = start + field.length
-    const afterName = /^\s*/.exec(out.slice(end))?.[0].length ?? 0
-    let cursor = end + afterName
-    if (out[cursor] === '(') {
-      const close = out.indexOf(')', cursor)
-      if (close === -1) return out
-      end = close + 1
-      cursor = end + (/^\s*/.exec(out.slice(end))?.[0].length ?? 0)
-    }
-    if (out[cursor] === '{') {
-      const close = closingBrace(out, cursor)
-      if (close === -1) return out
-      end = close + 1
-    } else if (out[end] === ',') {
-      end += 1
-    }
-    out = `${out.slice(0, start)}${out.slice(end)}`
+  const matches = [...query.matchAll(head)]
+  if (matches.length !== 1) return null
+  const match = matches[0]
+  if (match === undefined) return null
+  const start = match.index + (match[1]?.length ?? 0)
+  let end = start + field.length
+  let cursor = end + (/^\s*/.exec(query.slice(end))?.[0].length ?? 0)
+  if (query[cursor] === '(') {
+    const close = query.indexOf(')', cursor)
+    if (close === -1) return null
+    end = close + 1
+    cursor = end + (/^\s*/.exec(query.slice(end))?.[0].length ?? 0)
   }
-  return out
+  if (query[cursor] === '{') {
+    const close = closingBrace(query, cursor)
+    if (close === -1) return null
+    end = close + 1
+  } else if (query[end] === ',') {
+    end += 1
+  }
+  const out = `${query.slice(0, start)}${query.slice(end)}`
+  return emptySelections(out) > emptySelections(query) ? null : out
 }
 
 interface GraphqlBody {
@@ -122,7 +128,6 @@ function operationOf(body: GraphqlBody): string | null {
 
 /** Fields a validation-error response names as missing; empty for any other answer. */
 async function missingFieldsOf(response: Response): Promise<readonly string[]> {
-  if (response.ok) return []
   try {
     const parsed: unknown = await response.clone().json()
     const errors = isRecord(parsed) ? parsed['errors'] : undefined
@@ -153,13 +158,20 @@ export function createSchemaDegradingFetch(
     const operation = body === null ? null : operationOf(body)
     if (init === undefined || body === null || operation === null) return base(input, init)
     let query = body.query
-    for (const known of gaps.fieldsOf(operation)) query = stripFieldFromQuery(query, known)
+    for (const known of gaps.fieldsOf(operation)) query = stripFieldFromQuery(query, known) ?? query
     for (let round = 0; ; round += 1) {
       const response = await base(input, withQuery(init, body, query))
       if (round >= MAX_DEGRADE_ROUNDS) return response
-      const missing = (await missingFieldsOf(response)).filter((f) => gaps.add(operation, f))
-      if (missing.length === 0) return response
-      for (const field of missing) query = stripFieldFromQuery(query, field)
+      let changed = false
+      for (const field of await missingFieldsOf(response)) {
+        const stripped = stripFieldFromQuery(query, field)
+        // A refused strip leaves the error to the caller, logged as any section failure.
+        if (stripped === null) continue
+        gaps.add(operation, field)
+        query = stripped
+        changed = true
+      }
+      if (!changed) return response
     }
   }
 }
