@@ -123,10 +123,18 @@ export interface ExposedConfigEntry {
   readonly settings?: ExportDeviceSettings
 }
 
+/** A device that is not exposed but keeps its HomeKit pairing (see `kept-pairings.ts`). */
+export interface KeptPairing {
+  readonly deviceId: string
+  readonly mapperKind: MapperKind
+}
+
 export type HapBridgeExportsBody = {
   readonly name: string
   readonly devices: readonly ExposedConfigEntry[]
   readonly actions: readonly ActionExportEntry[]
+  /** Unexposed devices whose pairing was kept: what a Regenerate or a bridge delete still wipes. */
+  readonly keptPairings?: readonly KeptPairing[]
 }
 
 const ExportDeviceSettingsSchema: z.ZodType<ExportDeviceSettings> = z.object({
@@ -150,6 +158,11 @@ export const ExposedConfigEntrySchema: z.ZodType<ExposedConfigEntry> = z.object(
   settings: ExportDeviceSettingsSchema.optional(),
 })
 
+const KeptPairingSchema: z.ZodType<KeptPairing> = z.object({
+  deviceId: z.string(),
+  mapperKind: MapperKindSchema,
+})
+
 export const ActionExportEntrySchema: z.ZodType<ActionExportEntry> = z.object({
   actionId: z.string(),
   displayName: z.string(),
@@ -160,6 +173,7 @@ export const HapBridgeExportsBodySchema: z.ZodType<HapBridgeExportsBody> = z.obj
   name: z.string().min(1),
   devices: z.array(ExposedConfigEntrySchema),
   actions: z.array(ActionExportEntrySchema),
+  keptPairings: z.array(KeptPairingSchema).optional(),
 })
 
 /** The label of every exposure record: it is the instance's, not an operator's name. */

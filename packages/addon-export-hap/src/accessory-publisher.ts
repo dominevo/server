@@ -127,6 +127,22 @@ export function accessoryPaired(accessory: Accessory): boolean {
  * from the username; we mirror that here. Best-effort — missing files
  * silently noop.
  */
+/** The three hap-nodejs storage keys that hold one accessory's pairing. */
+function pairingKeys(accessoryUuid: string): readonly string[] {
+  const macFlat = deriveUsername(accessoryUuid).replace(/:/g, '').toUpperCase()
+  return [
+    `AccessoryInfo.${macFlat}.json`,
+    `IdentifierCache.${macFlat}.json`,
+    `ControllerStorage.${macFlat}.json`,
+  ]
+}
+
+/** True when hap-nodejs holds any pairing state for the accessory. Reads only. */
+export function hasPairingState(accessoryUuid: string): boolean {
+  const storage = HAPStorage.storage()
+  return pairingKeys(accessoryUuid).some((key) => storage.getItemSync(key) !== undefined)
+}
+
 export function clearPairingFiles(
   accessoryUuid: string,
   logger: IScopedLogger,

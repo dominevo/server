@@ -58,6 +58,9 @@ import {
   type ExposedNameStore,
   exposedNameStoreOf,
   type IDeviceExportProvider,
+  armRemovalReconcile,
+  deviceRemovalHookCapability,
+  type IDeviceRemovalHookProvider,
   integrationInstancesCapability,
   memoizePinnedFfmpeg,
   pruneExposedNames,
@@ -69,7 +72,9 @@ import {
   videoclipsCapability,
 } from '@dominevo/types'
 import { type ExportTargetEntry, resolveExportFingerprint } from '@dominevo/types/node'
+import { createHapRemovalHook } from './device-removal-hook.js'
 import { describeHapControllers } from './hksv/controller-census.js'
+import { refreshWipesPairing, withKeptPairing } from './kept-pairings.js'
 import { uuid as HapUuid } from '@homebridge/hap-nodejs'
 import { z } from 'zod'
 import {
@@ -89,6 +94,7 @@ import { HAP_NAME_RULE, hapNameValidator } from './exposed-name.js'
 import {
   type ExportDeviceSettings,
   type ExposedConfigEntry,
+  type KeptPairing,
   HAP_EXPOSURE_NAME,
   type HapBridgeExportsBody,
   hapBridgeExportsKind,
@@ -645,12 +651,43 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
           capability: integrationInstancesCapability,
           provider: this.requireInstances().toProvider(),
         },
+        // A deleted device's pairing state goes with it (D865).
+        { capability: deviceRemovalHookCapability, provider: this.removalHook },
       ],
       customActions: exportHapActions,
       actionHandlers: {
         regenerateBridge: async ({ instanceId }) => this.regenerateBridge(instanceId),
       },
     }
+  }
+
+  /** The `device-removal-hook` provider (D865): told by device-manager, caught up from its tombstones. */
+  private get removalHook(): IDeviceRemovalHookProvider {
+    this.removalHookImpl ??= createHapRemovalHook({
+      logger: this.ctx.logger,
+      bridges: () => this.bridges.values(),
+      forgetKept: async (inst, deviceId) => {
+        const kept = withKeptPairing(inst.exposure.keptPairings, String(deviceId), null)
+        if (kept.length !== (inst.exposure.keptPairings ?? []).length) {
+          await this.setExposedDevices(inst, inst.exposure.devices, kept)
+        }
+      },
+    })
+    return this.removalHookImpl
+  }
+
+  private removalHookImpl: IDeviceRemovalHookProvider | null = null
+
+  /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
+  override async onHubReachable(): Promise<void> {
+    await super.onHubReachable()
+    this.ctx.addDisposer(
+      armRemovalReconcile({
+        api: this.ctx.api,
+        logger: this.ctx.logger,
+        remove: (input) => this.removalHook.onDeviceRemoved(input),
+      }),
+    )
   }
 
   // ── Bridge lifecycle ────────────────────────────────────────────
@@ -1226,7 +1263,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
     next.push(finalEntry)
-    await this.setExposedDevices(inst, next)
+    // Live again: its pairing is the live accessory's, no longer a kept leftover.
+    await this.setExposedDevices(
+      inst,
+      next,
+      withKeptPairing(inst.exposure.keptPairings, deviceId, null),
+    )
     log.info('export-hap: exposed device', {
       meta: {
         instanceId: inst.id,
@@ -1331,24 +1373,23 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const mapperKind = inst.findEntry(numericId)?.mapperKind ?? 'camera'
     await this.detachMapper(inst, deviceId)
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
-    if (next.length !== inst.exposure.devices.length) {
-      await this.setExposedDevices(inst, next)
+    const wasExposed = next.length !== inst.exposure.devices.length
+    // A plain unexpose KEEPS the pairing (planning#873): the exposed entry goes, the pairing
+    // stays on disk, and it is remembered here so a Regenerate or a bridge delete still wipes it.
+    const kept = withKeptPairing(
+      inst.exposure.keptPairings,
+      deviceId,
+      wasExposed && options.clearPairing !== true ? mapperKind : null,
+    )
+    if (wasExposed || kept.length !== (inst.exposure.keptPairings ?? []).length) {
+      await this.setExposedDevices(inst, next, kept)
     }
-    // Wipe hap-nodejs's persisted pairing for this camera. Without this,
-    // iOS's "Remove Accessory" (issued while our HAP server was down or
-    // unreachable) leaves the `pairedClients` state on disk AND inside
-    // node-persist's in-memory cache, so the next publish would advertise
-    // `sf=0` — iOS Home then refuses to show the camera in "Add
-    // Accessory". The accessory UUID is derived deterministically from
-    // the dominevo device id (see `buildCameraAccessory`), so we can
-    // recompute it here without touching the now-disposed mapper.
-    //
-    // But ONLY when the camera is genuinely being withdrawn. A settings change
-    // re-attaches the same accessory, and wiping the pairing there makes the
-    // camera vanish from the Home app and demand a fresh pairing code — for
-    // changing a dropdown. The operator hit exactly that.
-    // A plain unexpose KEEPS the pairing so re-exposing brings the same paired accessory
-    // back (planning#873); only an explicit `clearPairing` wipes it, and it names its caller.
+    // Only an explicit `clearPairing` wipes hap-nodejs's persisted pairing. The reason to wipe
+    // at all: iOS's "Remove Accessory", issued while our HAP server was down, leaves the
+    // `pairedClients` state on disk AND in node-persist's cache, so the next publish would
+    // advertise `sf=0` and never reappear in "Add Accessory". It must NOT happen on a plain
+    // unexpose or a settings change: the camera would vanish from Home and demand a new code.
+    // The accessory uuid is recomputed from the device id and the kind read before the entry went.
     if (options.clearPairing === true) {
       clearPairingFiles(
         inst.accessoryUuidOf(mapperKind, numericId),
@@ -2588,7 +2629,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         // Accessory". So that one case wipes it, deliberately.
         await this.unexposeDevice(inst, deviceIdStr, {
           caller: 'per-camera settings refresh',
-          clearPairing: wasBridged !== willBridge,
+          clearPairing: refreshWipesPairing(wasBridged, willBridge),
         })
         // The settings travel INTO the rebuild. `unexposeDevice` has just
         // deleted the stored entry, so `carryForward` inside `exposeDevice` has
@@ -2709,8 +2750,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   protected setExposedDevices(
     inst: BridgeInstance,
     devices: readonly ExposedConfigEntry[],
+    keptPairings: readonly KeptPairing[] = inst.exposure.keptPairings ?? [],
   ): Promise<void> {
-    return this.writeExposure(inst, { ...inst.exposure, devices })
+    return this.writeExposure(inst, { ...inst.exposure, devices, keptPairings })
   }
 
   private setExposedActions(

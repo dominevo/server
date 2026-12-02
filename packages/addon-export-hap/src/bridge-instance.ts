@@ -64,6 +64,16 @@ export class BridgeInstance {
    */
   pairingUuids(): readonly string[] {
     const fromDevices = [...this.exposed.values()].flatMap((m) => m.accessories.map((a) => a.UUID))
-    return [this.identity.uuid, ...fromDevices, ...(this.actionExports?.accessoryUuids() ?? [])]
+    const kept = (this.exposure.keptPairings ?? []).map((k) =>
+      this.accessoryUuidOf(k.mapperKind, Number.parseInt(k.deviceId, 10)),
+    )
+    return [
+      ...new Set([
+        this.identity.uuid,
+        ...fromDevices,
+        ...kept,
+        ...(this.actionExports?.accessoryUuids() ?? []),
+      ]),
+    ]
   }
 }

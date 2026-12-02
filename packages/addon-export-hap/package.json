@@ -50,6 +50,10 @@
           },
           {
             "name": "integration-instances"
+          },
+          {
+            "name": "device-removal-hook",
+            "optional": true
           }
         ],
         "storageLocations": [

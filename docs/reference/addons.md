@@ -49,7 +49,7 @@ this column exists to stop.
 | `embedding-encoder` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `embedding-encoder` |
 | `export-alexa` | `@dominevo/addon-export-alexa` | exports | own runner | `hub-only` | — | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
 | `export-google` | `@dominevo/addon-export-google` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
-| `export-hap` | `@dominevo/addon-export-hap` | exports | own runner | `hub-only` | — | — | `device-export` `integration-instances` `videoclips` |
+| `export-hap` | `@dominevo/addon-export-hap` | exports | own runner | `hub-only` | — | — | `device-export` `device-removal-hook` `integration-instances` `videoclips` |
 | `filesystem-storage` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `filesystem-browse` `storage-provider` |
 | `google-services` | `@dominevo/addon-google-services` | messaging | own runner | `hub-only` | — | — | `addon-routes` `broker` `calendar-source` `integration-instances` `smtp-provider` |
 | `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |

@@ -179,7 +179,7 @@ Singleton or collection providers, addressed without a device.
 | `device-history` | 14 | — | — | — | — | `device-history` |
 | `device-manager` | 118 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
-| `device-removal-hook` | 2 | — | — | — | ✓ | `stream-broker` `recorder` `pipeline-analytics` `provider-reolink` `provider-zigbee-z2m` `device-history` `core-blocks` |
+| `device-removal-hook` | 2 | — | — | — | ✓ | `export-hap` `stream-broker` `recorder` `pipeline-analytics` `provider-reolink` `provider-zigbee-z2m` `device-history` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `embedding-encoder` | 4 | — | — | — | ✓ | `embedding-encoder` |
