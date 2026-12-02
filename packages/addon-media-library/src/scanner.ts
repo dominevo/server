@@ -40,6 +40,9 @@ export interface ScanDeps {
 }
 
 /** A failed probe is retried after this long, or at once when the file changes. */
+/** The matches found are written every this many, and at the end of each source. */
+export const MATCH_FLUSH_EVERY = 20
+
 export const PROBE_RETRY_MS = 6 * 60 * 60 * 1000
 
 const ARR_SERIES = 'arr-series'
@@ -207,6 +210,16 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
 
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
   const cache = await MatchCache.load(db, deps.now)
+  const saveMatches = async (atLeast: number): Promise<void> => {
+    if (cache.pending === 0 || cache.pending < atLeast) return
+    try {
+      await cache.flush(db)
+    } catch (error) {
+      logger.warn('metadata matches could not be saved: they are asked for again next scan', {
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+    }
+  }
   for (const [index, entry] of harvests.entries()) {
     try {
       const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
@@ -214,6 +227,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         providers: deps.providers ?? [],
         cache,
         logger,
+        checkpoint: () => saveMatches(MATCH_FLUSH_EVERY),
       })
       harvests[index] = { ...entry, items }
     } catch (error) {
@@ -223,13 +237,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         meta: { sourceId: entry.sourceId, error: message },
       })
     }
-  }
-  try {
-    await cache.flush(db)
-  } catch (error) {
-    logger.warn('metadata matches could not be saved: they are asked for again next scan', {
-      meta: { error: error instanceof Error ? error.message : String(error) },
-    })
+    await saveMatches(1)
   }
 
   // Items: keep the first time the library saw one, stamp the scan that saw it now.

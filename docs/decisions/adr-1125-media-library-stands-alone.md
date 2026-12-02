@@ -56,6 +56,7 @@ there.
   and stills from ffmpeg.
 - A wrong online match is fixable per item; without the identify action it would be
   permanent, so identify ships with the provider, not later.
+- The default order is local, arr, online, so a local NFO now overrides the text an arr app gave, and series titles are sent to TVmaze (only to fill a field still empty after the earlier steps).
 - The cap gains admin methods (`searchMatches`, `identifyItem`), a framework change
   that ships in the server closure.
 - Rejected: a per-user key (TMDB does not need one, and it makes a fresh install

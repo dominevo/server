@@ -44,11 +44,15 @@ function plain(html: string | null | undefined): string | null {
   if (html === null || html === undefined) return null
   const text = html
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&amp;/g, '&')
+    .replace(/&#(\d{1,6});|&#x([0-9a-f]{1,6});/gi, (_whole, dec, hex) => {
+      const code = typeof dec === 'string' ? Number(dec) : Number.parseInt(String(hex), 16)
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
+    })
+    .replace(/&apos;/g, "'")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim()
   return text === '' ? null : text

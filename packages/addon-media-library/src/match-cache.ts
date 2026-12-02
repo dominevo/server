@@ -89,6 +89,11 @@ export class MatchCache {
     this.put(key, entry)
   }
 
+  /** How many answers are waiting to be written. */
+  get pending(): number {
+    return this.dirty.size
+  }
+
   async flush(db: LibraryDb): Promise<void> {
     const writes = [...this.dirty].flatMap((key) => {
       const row = this.rows.get(key)

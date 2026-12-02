@@ -49,12 +49,31 @@ interface Tag {
   readonly body: string
 }
 
-/** Every `<name …>body</name>` at any depth, in document order; the first one of a name is the item's own. */
+/** Every `<name …>body</name>` in document order, found by `indexOf` scans only: linear whatever the input. */
 function tagsOf(xml: string, name: string): Tag[] {
   const out: Tag[] = []
-  const pattern = new RegExp(`<${name}(\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'gi')
-  for (let match = pattern.exec(xml); match !== null; match = pattern.exec(xml)) {
-    out.push({ attrs: match[1] ?? '', body: match[2] ?? '' })
+  const lower = xml.toLowerCase()
+  const open = `<${name}`
+  const close = `</${name}>`
+  let from = 0
+  for (;;) {
+    const start = lower.indexOf(open, from)
+    if (start === -1) break
+    const after = lower.charAt(start + open.length)
+    const gt = lower.indexOf('>', start)
+    if (gt === -1) break
+    if (!(after === '>' || /\s/.test(after)) || lower.charAt(gt - 1) === '/') {
+      from = start + open.length
+      continue
+    }
+    const end = lower.indexOf(close, gt + 1)
+    // No closing tag after this opening one means none after any later opening one either.
+    if (end === -1) break
+    out.push({
+      attrs: xml.slice(start + open.length, gt),
+      body: xml.slice(gt + 1, end),
+    })
+    from = end + close.length
   }
   return out
 }
@@ -97,10 +116,25 @@ function idsOf(xml: string): Pick<NfoData, 'tvdbId' | 'tmdbId' | 'imdbId'> {
   return { tvdbId, tmdbId, imdbId }
 }
 
+/** Remove every `open…close` block (an unterminated one to the end), by `indexOf` scans: linear. */
+function stripBlocks(text: string, open: string, close: string): string {
+  const lower = text.toLowerCase()
+  let out = ''
+  let from = 0
+  for (;;) {
+    const start = lower.indexOf(open, from)
+    if (start === -1) return out + text.slice(from)
+    out += text.slice(from, start)
+    const end = lower.indexOf(close, start + open.length)
+    if (end === -1) return out
+    from = end + close.length
+  }
+}
+
 /** `null` when the text is not one of the three documents, or is over the cap. */
 export function parseNfo(source: string): NfoData | null {
   if (source.length > NFO_MAX_BYTES) return null
-  const xml = source.replace(/<!DOCTYPE[\s\S]*?>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
+  const xml = stripBlocks(stripBlocks(source, '<!--', '-->'), '<!doctype', '>')
   const root = /<(tvshow|movie|episodedetails)[\s>]/i.exec(xml)?.[1]?.toLowerCase()
   if (root !== 'tvshow' && root !== 'movie' && root !== 'episodedetails') return null
   const premiered = textOf(xml, 'premiered') ?? textOf(xml, 'aired')

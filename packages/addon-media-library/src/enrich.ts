@@ -25,6 +25,8 @@ export interface EnrichDeps {
   readonly providers: readonly MetadataProvider[]
   readonly cache: MatchCache
   readonly logger: IScopedLogger
+  /** Called after each item: the scan saves the matches found so far, so a crash keeps them. */
+  readonly checkpoint?: () => Promise<void>
 }
 
 type Fields = LocalFields
@@ -282,6 +284,7 @@ export async function enrichItems(
   ]
   for (const item of ordered) {
     resolved.set(item.id, await enricher.resolve(item, resolved, firstEpisodeFile))
+    await deps.checkpoint?.()
   }
   return items.map((item) => resolved.get(item.id) ?? item)
 }
