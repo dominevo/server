@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1190 shared schemas.**
+**1193 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -76,6 +76,25 @@ Enum: `"off" \| "latest" \| "beta" \| "inherit"`
 - `page`: `{ id: string; label: string; icon: string; path: string; remoteName: string; bundle: string; section?: string; sectionLabel?: string; utilitiesCss?: string }`
 - `bundleUrl`: `string`
 - `utilitiesCssUrl?`: `string`
+
+### `AddressRoleCardinalitySchema`
+
+Enum: `"many" \| "single"`
+
+### `AddressRoleDeclSchema`
+
+- `id`: `string`
+- `owner`: `string`
+- `labelKey`: `string`
+- `label`: `string`
+- `descriptionKey?`: `string`
+- `description?`: `string`
+- `cardinality`: `AddressRoleCardinalitySchema`
+- `default`: `{ follow: AddressRoleFollowSchema }`
+
+### `AddressRoleFollowSchema`
+
+Enum: `"connection" \| "appConnections" \| "publicEndpoint" \| "internal"`
 
 ### `AddRetrainFrameFromRecordingResultSchema`
 
