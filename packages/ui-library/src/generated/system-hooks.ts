@@ -1769,6 +1769,21 @@ export const useLlmCancel: typeof trpc.llm.cancel.useMutation = /*#__PURE__*/ al
 /** Generated alias around `trpc.llm.listModels.useMutation`. */
 export const useLlmListModels: typeof trpc.llm.listModels.useMutation = /*#__PURE__*/ alias(() => trpc.llm.listModels.useMutation)
 
+/** Generated alias around `trpc.llm.listProviderCatalog.useQuery`. */
+export const useLlmListProviderCatalog: typeof trpc.llm.listProviderCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.llm.listProviderCatalog.useQuery)
+
+/** Generated alias around `trpc.llm.listProviders.useQuery`. */
+export const useLlmListProviders: typeof trpc.llm.listProviders.useQuery = /*#__PURE__*/ alias(() => trpc.llm.listProviders.useQuery)
+
+/** Generated alias around `trpc.llm.saveProvider.useMutation`. */
+export const useLlmSaveProvider: typeof trpc.llm.saveProvider.useMutation = /*#__PURE__*/ alias(() => trpc.llm.saveProvider.useMutation)
+
+/** Generated alias around `trpc.llm.deleteProvider.useMutation`. */
+export const useLlmDeleteProvider: typeof trpc.llm.deleteProvider.useMutation = /*#__PURE__*/ alias(() => trpc.llm.deleteProvider.useMutation)
+
+/** Generated alias around `trpc.llm.testProvider.useMutation`. */
+export const useLlmTestProvider: typeof trpc.llm.testProvider.useMutation = /*#__PURE__*/ alias(() => trpc.llm.testProvider.useMutation)
+
 /** Generated alias around `trpc.llm.getDefaults.useQuery`. */
 export const useLlmGetDefaults: typeof trpc.llm.getDefaults.useQuery = /*#__PURE__*/ alias(() => trpc.llm.getDefaults.useQuery)
 

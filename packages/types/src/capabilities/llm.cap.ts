@@ -54,12 +54,32 @@ export const LlmModelFeaturesSchema = z.object({
 })
 export type LlmModelFeatures = z.infer<typeof LlmModelFeaturesSchema>
 
+/** How hard a model thinks before it answers; `off` switches thinking off where the wire can. */
+export const LlmReasoningEffortSchema = z.enum(['off', 'low', 'medium', 'high'])
+
+/**
+ * What a profile on this model starts with. Applied to a profile field only while that field is
+ * unset, so an operator's own value is never overwritten. A reasoning model on a local server
+ * defaults to `off` and a `maxTokens` that leaves room for the answer: a thinking model can spend
+ * the whole completion on reasoning and return an empty reply.
+ */
+export const LlmModelDefaultsSchema = z.object({
+  maxTokens: z.number().int().positive().optional(),
+  contextLength: z.number().int().positive().optional(),
+  reasoningEffort: LlmReasoningEffortSchema.optional(),
+  supportsVision: z.boolean().optional(),
+  toolsEnabled: z.boolean().optional(),
+})
+export type LlmModelDefaults = z.infer<typeof LlmModelDefaultsSchema>
+
 /** One model a provider offers. `features` overrides the kind's defaults, per field. */
 export const LlmModelInfoSchema = z.object({
   id: z.string(),
   label: z.string().optional(),
   contextLength: z.number().int().positive().optional(),
   features: LlmModelFeaturesSchema.partial().optional(),
+  /** The starting values of a profile on this model (see {@link LlmModelDefaultsSchema}). */
+  defaults: LlmModelDefaultsSchema.optional(),
 })
 export type LlmModelInfo = z.infer<typeof LlmModelInfoSchema>
 
@@ -131,6 +151,10 @@ export const LlmProfileSchema = z.object({
 
   /** Everything the kind's provider owns (endpoint, key, node, runtime…). */
   providerConfig: LlmProviderConfigSchema.default({}),
+  /** The provider record (account or machine) this profile was composed from. */
+  providerId: z.string().optional(),
+  /** The provider's catalog type (`anthropic`, `lmstudio`...); `kind` is its wire. */
+  providerType: z.string().optional(),
 })
 export type LlmProfile = z.infer<typeof LlmProfileSchema>
 
@@ -204,15 +228,15 @@ export type LlmProfileKindDescriptor = Omit<
 }
 
 /**
- * `listModels` input. `connection` is an UNSAVED draft of `providerConfig`
- * (the editor's form); with `profileId` too, a secret the draft leaves
- * untouched (absent or the redaction marker) is resolved server-side from the
- * stored profile — the browser never receives it.
+ * `listModels` input: the models of a SAVED provider (`providerId`) or of an unsaved draft
+ * (`providerType` + `connection`, the editor's form). With `providerId` too, a secret the draft
+ * leaves untouched (absent or the redaction marker) is resolved server-side from the stored
+ * provider; the browser never receives it.
  */
 export const LlmListModelsInputSchema = z.object({
   addonId: z.string(),
-  kind: LlmProfileKindSchema,
-  profileId: z.string().optional(),
+  providerId: z.string().optional(),
+  providerType: z.string().optional(),
   connection: LlmProviderConfigSchema.optional(),
 })
 export type LlmListModelsInput = z.infer<typeof LlmListModelsInputSchema>
@@ -231,7 +255,12 @@ export type LlmListModelsErrorCode = z.infer<typeof LlmListModelsErrorCodeSchema
 
 /** A RESULT, never a throw: "wrong key" is an answer the editor renders inline. */
 export const LlmListModelsResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), models: z.array(LlmModelInfoSchema) }),
+  z.object({
+    ok: z.literal(true),
+    models: z.array(LlmModelInfoSchema),
+    /** `live` = the endpoint's own list; `catalog` = the built-in fallback list. */
+    source: z.enum(['live', 'catalog']).optional(),
+  }),
   z.object({
     ok: z.literal(false),
     code: LlmListModelsErrorCodeSchema,
@@ -239,6 +268,79 @@ export const LlmListModelsResultSchema = z.discriminatedUnion('ok', [
   }),
 ])
 export type LlmListModelsResult = z.infer<typeof LlmListModelsResultSchema>
+
+/** What a provider type speaks. `node` = hosted by a node of this cluster, no HTTP wire. */
+export const LlmProviderWireSchema = z.enum(['openai', 'anthropic', 'google', 'node'])
+export type LlmProviderWire = z.infer<typeof LlmProviderWireSchema>
+
+/**
+ * One provider type of the built-in catalog: how to draw its form, where its icon is, what its
+ * endpoint defaults to and which models it is known to offer when the endpoint cannot list them.
+ */
+export const LlmProviderCatalogEntrySchema = z.object({
+  type: LlmProfileKindSchema,
+  label: z.string(),
+  /** Absolute path on the hub serving the brand (or neutral) mark; it draws with `currentColor`. */
+  iconUrl: z.string(),
+  wire: LlmProviderWireSchema,
+  /** The profile kind (the wire's client) a profile on this provider has. */
+  kind: LlmProfileKindSchema,
+  /** `true` = an account with a vendor; `false` = a machine the operator runs. */
+  cloud: z.boolean(),
+  defaultBaseUrl: z.string().optional(),
+  baseUrlEditable: z.boolean(),
+  keyRequired: z.boolean(),
+  nodeHosted: z.boolean(),
+  /** The provider's own fields (`name` is always asked); `password` fields are keychain-held. */
+  connectionSchema: ConfigSchemaPassthrough,
+  advancedSchema: ConfigSchemaPassthrough.optional(),
+  features: LlmModelFeaturesSchema,
+  visionEditable: z.boolean(),
+  modelCatalog: z.enum(['fetch', 'static', 'none']),
+  /** The common profile fields that mean something on this wire. */
+  profileFields: z.array(LlmProfileFieldSchema),
+  providerWidgets: z.array(LlmProviderWidgetSchema).optional(),
+  /** Known models with their per-model defaults; what `listModels` answers when it cannot ask. */
+  fallbackModels: z.array(LlmModelInfoSchema),
+})
+export type LlmProviderCatalogEntry = Omit<
+  z.infer<typeof LlmProviderCatalogEntrySchema>,
+  'connectionSchema' | 'advancedSchema'
+> & {
+  readonly connectionSchema: ConfigUISchema
+  readonly advancedSchema?: ConfigUISchema
+}
+
+/**
+ * A provider as a client sees it: an account or a machine. The key never travels: `hasKey` says
+ * whether one is stored, `keyLocked` carries why the keychain cannot serve it right now.
+ */
+export const LlmProviderSchema = z.object({
+  id: z.string(),
+  addonId: z.string(),
+  providerType: LlmProfileKindSchema,
+  name: z.string(),
+  /** The provider's non-secret fields: `baseUrl`, `extraHeaders`, `nodeId`, runtime tuning. */
+  providerConfig: LlmProviderConfigSchema,
+  hasKey: z.boolean(),
+  keyLocked: z.string().optional(),
+})
+export type LlmProvider = z.infer<typeof LlmProviderSchema>
+
+/**
+ * Create or edit a provider. Without `id` one is minted. The secret field (`apiKey`) of
+ * `providerConfig` follows the usual rule: absent, empty or the redaction marker keeps the stored
+ * key, `{ $secretClear: true }` clears it, any other string replaces it. The provider type of a
+ * saved provider never changes.
+ */
+export const LlmSaveProviderInputSchema = z.object({
+  addonId: z.string(),
+  id: z.string().optional(),
+  providerType: LlmProfileKindSchema,
+  name: z.string().min(1),
+  providerConfig: LlmProviderConfigSchema.default({}),
+})
+export type LlmSaveProviderInput = z.infer<typeof LlmSaveProviderInputSchema>
 
 export const LlmDefaultSelectorSchema = z.union([
   z.object({ consumer: z.string() }),
@@ -385,6 +487,29 @@ export const llmCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+    /** The built-in provider types: forms, icons, default endpoints and known models. */
+    listProviderCatalog: method(z.object({}), z.array(LlmProviderCatalogEntrySchema)),
+    /** The saved providers (accounts and machines); no key is ever returned. */
+    listProviders: method(z.object({}), z.array(LlmProviderSchema)),
+    /** Create or edit a provider; answers it without its key. */
+    saveProvider: method(LlmSaveProviderInputSchema, LlmProviderSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /** Delete a provider that no profile uses. A provider with profiles is refused, naming them. */
+    deleteProvider: method(z.object({ addonId: z.string(), id: z.string() }), z.void(), {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * Test the connection of a saved provider by listing its models. A RESULT, never a throw:
+     * a wrong key is an answer the editor renders inline.
+     */
+    testProvider: method(
+      z.object({ addonId: z.string(), providerId: z.string() }),
+      LlmListModelsResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
     /** The default model profile chosen for each LLM use. */
     getDefaults: method(z.object({}), z.array(LlmDefaultSchema)),
     /** Choose the default model profile for one LLM use, or clear it with null. */

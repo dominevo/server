@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**225 capabilities · 1604 methods.**
+**225 capabilities · 1609 methods.**
 
 ## Method index
 
@@ -653,6 +653,11 @@
 | `llm.generateVision` | mutation | protected | llm |
 | `llm.cancel` | mutation | protected | llm |
 | `llm.listModels` | mutation | admin | llm |
+| `llm.listProviderCatalog` | query | protected | llm |
+| `llm.listProviders` | query | protected | llm |
+| `llm.saveProvider` | mutation | admin | llm |
+| `llm.deleteProvider` | mutation | admin | llm |
+| `llm.testProvider` | mutation | admin | llm |
 | `llm.getDefaults` | query | protected | llm |
 | `llm.setDefault` | mutation | admin | llm |
 | `llm.getUsage` | query | protected | llm |
@@ -3395,7 +3400,7 @@
 
 ### `llm` → `llm.*`
 
-- **Source:** `packages/types/src/capabilities/llm.cap.ts:341`
+- **Source:** `packages/types/src/capabilities/llm.cap.ts:443`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · nodeIdMode: `data` · providerKind: `ai`
 - **Archetypes:** —
 - **Provider interface:** `ILlmProvider`
@@ -3406,6 +3411,11 @@
 | generateVision | `llm.generateVision` | mutation | protected | `{ addonId?: string; profileId?: string; consumer: string; system?: string; prompt: string; jsonSchema?: Record<string, unknown>; maxTokens?: number; temperature?: number; topP?: number; topK?: number; reasoningEffort?: "off" \| "low" \| "medium" \| "high"; timeoutMs?: number; retry?: LlmRetryPolicySchema; requestId?: string; images: LlmImageSchema[] }` | `LlmGenerateResultSchema` |
 | cancel | `llm.cancel` | mutation | protected | `{ addonId?: string; requestId: string }` | `void` |
 | listModels | `llm.listModels` | mutation | admin | `LlmListModelsInputSchema` | `LlmListModelsResultSchema` |
+| listProviderCatalog | `llm.listProviderCatalog` | query | protected | `{}` | `LlmProviderCatalogEntrySchema[]` |
+| listProviders | `llm.listProviders` | query | protected | `{}` | `LlmProviderSchema[]` |
+| saveProvider | `llm.saveProvider` | mutation | admin | `LlmSaveProviderInputSchema` | `LlmProviderSchema` |
+| deleteProvider | `llm.deleteProvider` | mutation | admin | `{ addonId: string; id: string }` | `void` |
+| testProvider | `llm.testProvider` | mutation | admin | `{ addonId: string; providerId: string }` | `LlmListModelsResultSchema` |
 | getDefaults | `llm.getDefaults` | query | protected | `{}` | `LlmDefaultSchema[]` |
 | setDefault | `llm.setDefault` | mutation | admin | `{ selector: LlmDefaultSelectorSchema; profileId: string \| null }` | `void` |
 | getUsage | `llm.getUsage` | query | protected | `{ since?: number; until?: number; consumer?: string; profileId?: string }` | `LlmUsageRollupSchema[]` |

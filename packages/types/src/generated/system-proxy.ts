@@ -119,7 +119,7 @@ export interface SystemProxy {
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'getAvailableTypes'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
-  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
+  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
   readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'listRecentlyAdded' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'rescan' | 'getScanStatus'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
@@ -613,6 +613,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     generateVision: (input?: unknown) => dispatch('llm', 'generateVision', 'mutation', input),
     cancel: (input?: unknown) => dispatch('llm', 'cancel', 'mutation', input),
     listModels: (input?: unknown) => dispatch('llm', 'listModels', 'mutation', input),
+    listProviderCatalog: (input?: unknown) => dispatch('llm', 'listProviderCatalog', 'query', input),
+    listProviders: (input?: unknown) => dispatch('llm', 'listProviders', 'query', input),
+    saveProvider: (input?: unknown) => dispatch('llm', 'saveProvider', 'mutation', input),
+    deleteProvider: (input?: unknown) => dispatch('llm', 'deleteProvider', 'mutation', input),
+    testProvider: (input?: unknown) => dispatch('llm', 'testProvider', 'mutation', input),
     getDefaults: (input?: unknown) => dispatch('llm', 'getDefaults', 'query', input),
     setDefault: (input?: unknown) => dispatch('llm', 'setDefault', 'mutation', input),
     getUsage: (input?: unknown) => dispatch('llm', 'getUsage', 'query', input),

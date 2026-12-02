@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1193 shared schemas.**
+**1202 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3883,14 +3883,29 @@ Enum: `"auth" \| "network" \| "unsupported" \| "invalid"`
 ### `LlmListModelsInputSchema`
 
 - `addonId`: `string`
-- `kind`: `string`
-- `profileId?`: `string`
+- `providerId?`: `string`
+- `providerType?`: `string`
 - `connection?`: `LlmProviderConfigSchema`
 
 ### `LlmListModelsResultSchema`
 
-- `{ ok: true; models: LlmModelInfoSchema[] }`
+- `{ ok: true; models: LlmModelInfoSchema[]; source?: "live" \| "catalog" }`
 - `{ ok: false; code: LlmListModelsErrorCodeSchema; message: string }`
+
+### `LlmModelDefaultsSchema`
+
+- `maxTokens?`: `number`
+- `contextLength?`: `number`
+- `reasoningEffort?`: `LlmReasoningEffortSchema`
+- `supportsVision?`: `boolean`
+- `toolsEnabled?`: `boolean`
+
+### `LlmModelFeaturesSchema`
+
+- `vision`: `boolean`
+- `tools`: `boolean`
+- `streaming`: `boolean`
+- `reasoning?`: `boolean \| null`
 
 ### `LlmModelInfoSchema`
 
@@ -3898,6 +3913,7 @@ Enum: `"auth" \| "network" \| "unsupported" \| "invalid"`
 - `label?`: `string`
 - `contextLength?`: `number`
 - `features?`: `{ vision?: boolean; tools?: boolean; streaming?: boolean; reasoning?: boolean \| null }`
+- `defaults?`: `LlmModelDefaultsSchema`
 
 ### `LlmNodeModelSchema`
 
@@ -3907,9 +3923,58 @@ Enum: `"auth" \| "network" \| "unsupported" \| "invalid"`
 - `installedAt?`: `number`
 - `path?`: `string`
 
+### `LlmProfileFieldSchema`
+
+Enum: `"temperature" \| "topP" \| "topK" \| "maxTokens" \| "reasoningEffort" \| "contextLength" \| "systemPrompt" \| "timeoutMs" \| "connectTimeoutMs" \| "firstTokenTimeoutMs" \| "idleTimeoutMs" \| "retry" \| "toolsEnabled"`
+
+### `LlmProviderCatalogEntrySchema`
+
+- `type`: `string`
+- `label`: `string`
+- `iconUrl`: `string`
+- `wire`: `LlmProviderWireSchema`
+- `kind`: `string`
+- `cloud`: `boolean`
+- `defaultBaseUrl?`: `string`
+- `baseUrlEditable`: `boolean`
+- `keyRequired`: `boolean`
+- `nodeHosted`: `boolean`
+- `connectionSchema`: `unknown`
+- `advancedSchema?`: `unknown`
+- `features`: `LlmModelFeaturesSchema`
+- `visionEditable`: `boolean`
+- `modelCatalog`: `"fetch" \| "static" \| "none"`
+- `profileFields`: `LlmProfileFieldSchema[]`
+- `providerWidgets?`: `LlmProviderWidgetSchema[]`
+- `fallbackModels`: `LlmModelInfoSchema[]`
+
 ### `LlmProviderConfigSchema`
 
 `Record<string, unknown>`
+
+### `LlmProviderSchema`
+
+- `id`: `string`
+- `addonId`: `string`
+- `providerType`: `string`
+- `name`: `string`
+- `providerConfig`: `LlmProviderConfigSchema`
+- `hasKey`: `boolean`
+- `keyLocked?`: `string`
+
+### `LlmProviderWidgetSchema`
+
+- `id`: `string`
+- `placement`: `"connection" \| "model"`
+- `requires?`: `string[]`
+
+### `LlmProviderWireSchema`
+
+Enum: `"openai" \| "anthropic" \| "google" \| "node"`
+
+### `LlmReasoningEffortSchema`
+
+Enum: `"off" \| "low" \| "medium" \| "high"`
 
 ### `LlmRefusalSourceSchema`
 
@@ -3990,6 +4055,14 @@ Enum: `"guardrail" \| "model"`
 - `crashesInWindow`: `number`
 - `memoryBytes?`: `number`
 - `vramBytes?`: `number`
+
+### `LlmSaveProviderInputSchema`
+
+- `addonId`: `string`
+- `id?`: `string`
+- `providerType`: `string`
+- `name`: `string`
+- `providerConfig?`: `LlmProviderConfigSchema = {}`
 
 ### `LlmUsageRollupSchema`
 
