@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Viewer updates: a republished bundle is no longer served from a stale manifest cache.
+
 ## [0.1.49] - 2026-12-02
 
 ### Added

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export dialog: labels for the per-device Pairing column.
+
 ## [0.1.43] - 2026-12-02
 
 ### Added
