@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A dropped addon event now logs why it was dropped (the kind was not declared).
+
 ## [0.1.11] - 2026-12-02
 
 ### Changed

@@ -100,7 +100,8 @@ describe('an addon-declared event as a notification', () => {
     expect(discardedSystemEvent(gone, undefined, declared)).toMatchObject({
       category: 'addon.event',
       reason: 'addon event kind not declared',
-      meta: { kind: 'matter-broker/retired-kind' },
+      // The log line spreads only `meta`, so the reason must ride there (D391).
+      meta: { kind: 'matter-broker/retired-kind', reason: 'addon-kind-not-declared' },
     })
     // And with no registry answer at all (a hub that has not listed yet) nothing is invented.
     expect(incomingFromSystemEvent(event, NO_DEVICES)).toBeNull()

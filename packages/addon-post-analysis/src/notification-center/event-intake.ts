@@ -673,7 +673,7 @@ export function discardedSystemEvent(
         category: event.category,
         reason: 'addon event kind not declared',
         tags: {},
-        meta: { kind: id ?? '(unnamed)' },
+        meta: { reason: 'addon-kind-not-declared', kind: id ?? '(unnamed)' },
       }
     }
     return null
