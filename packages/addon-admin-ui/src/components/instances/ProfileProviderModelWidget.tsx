@@ -90,9 +90,12 @@ export function ProfileProviderModelWidget({
   })
   const { mutate: listModels } = listing
   const modelWidgetId = entry?.providerWidgets?.find((w) => w.placement === 'model')?.id
+  const ModelWidget = modelWidgetId === undefined ? null : providerWidget(modelWidgetId)
+  // A provider whose model part this build lacks falls back to the model list.
+  const listsModels = entry !== undefined && ModelWidget === null
   useEffect(() => {
-    if (providerId !== '' && modelWidgetId === undefined) listModels(providerId)
-  }, [providerId, modelWidgetId, listModels])
+    if (providerId !== '' && listsModels) listModels(providerId)
+  }, [providerId, listsModels, listModels])
 
   const providerOptions = useMemo(
     () =>
@@ -137,7 +140,6 @@ export function ProfileProviderModelWidget({
     )
   }
 
-  const ModelWidget = modelWidgetId === undefined ? null : providerWidget(modelWidgetId)
   const nodeId = provider === undefined ? '' : textOf(provider.providerConfig, 'nodeId')
 
   return (
@@ -177,6 +179,16 @@ export function ProfileProviderModelWidget({
               supportsVision: next.supportsVision,
             })
           }
+        />
+      )}
+      {provider !== undefined && modelWidgetId !== undefined && ModelWidget === null && (
+        <ErrorBox
+          variant="warning"
+          message={t(
+            'ai.unknownWidget',
+            'This provider needs an editor part this build does not have ({{id}}).',
+            { id: modelWidgetId },
+          )}
         />
       )}
       {provider !== undefined && ModelWidget === null && (

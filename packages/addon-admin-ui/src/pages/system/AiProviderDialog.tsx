@@ -11,6 +11,7 @@ import type { ConfigUISchema, LlmProvider, LlmProviderCatalogEntry } from '@domi
 import {
   Button,
   ConfigFormBuilder,
+  ErrorBox,
   FormField,
   hubPath,
   Input,
@@ -60,7 +61,10 @@ function withAdvanced(entry: LlmProviderCatalogEntry, advancedTitle: string): Co
 
 function initialValues(entry: LlmProviderCatalogEntry, provider: LlmProvider | null): Values {
   const base: Values = entry.defaultBaseUrl !== undefined ? { baseUrl: entry.defaultBaseUrl } : {}
-  return { ...base, ...provider?.providerConfig }
+  // The wire carries a redaction marker where a key is stored: the field starts EMPTY (an empty key
+  // keeps the stored one), never showing the marker as if it were the key.
+  const { apiKey: _stored, ...config } = provider?.providerConfig ?? {}
+  return { ...base, ...config }
 }
 
 export function AiProviderDialog({
@@ -113,13 +117,16 @@ export function AiProviderDialog({
 
   const test = useMutation({
     mutationFn: () => {
-      if (provider === null) throw new Error('unreachable: test needs a saved provider')
+      // Only a saved provider can be tested (the button is not drawn otherwise).
+      if (provider === null) return Promise.resolve(null)
       return system.trpcClient.llm.testProvider.mutate({
         addonId: provider.addonId,
         providerId: provider.id,
       })
     },
-    onSuccess: (result) => setVerdict(verdictOfListing(result, t)),
+    onSuccess: (result) => {
+      if (result !== null) setVerdict(verdictOfListing(result, t))
+    },
   })
 
   const typeOptions = catalog.map((e) => ({
@@ -216,7 +223,17 @@ export function AiProviderDialog({
             )}
             {widgets.map(({ id }) => {
               const Widget = providerWidget(id)
-              return Widget === null ? null : (
+              return Widget === null ? (
+                <ErrorBox
+                  key={id}
+                  variant="warning"
+                  message={t(
+                    'ai.unknownWidget',
+                    'This provider needs an editor part this build does not have ({{id}}).',
+                    { id },
+                  )}
+                />
+              ) : (
                 <Widget
                   key={id}
                   providerConfig={values}
