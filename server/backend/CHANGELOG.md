@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The hub serves a new app update right after it is deployed, instead of the previous one until a restart.
+
 ## [0.1.49] - 2026-12-02
 
 ### Added
 
 - AI providers: the llm capability's provider methods are routed (providers tab and provider-based profiles).
-
-### Changed
-
-- The hub serves a new app update right after it is deployed, instead of the previous one until a restart.
 
 ## [0.1.48] - 2026-12-02
 
