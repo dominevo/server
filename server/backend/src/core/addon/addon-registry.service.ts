@@ -179,11 +179,31 @@ export interface EvictionCandidate {
 export function shouldEvictMissingOnDisk(
   entry: EvictionCandidate,
   id: string,
-  onDiskIds: ReadonlySet<string>,
+  onDiskClaims: ReadonlySet<string>,
 ): boolean {
   return (
-    entry.source === 'installed' && entry.packageName !== '@dominevo/server' && !onDiskIds.has(id)
+    entry.source === 'installed' &&
+    entry.packageName !== '@dominevo/server' &&
+    !onDiskClaims.has(diskClaimKey(entry.packageName, id))
   )
+}
+
+/**
+ * One on-disk claim: package `packageName` declares addon `addonId`. Eviction
+ * is judged per CLAIM, not per id: when an addon migrates to another npm scope
+ * under the same id, the new package's claim on the id must not keep the old,
+ * uninstalled package's entry (and runner) alive.
+ */
+export function diskClaimKey(packageName: string, addonId: string): string {
+  return `${packageName}\0${addonId}`
+}
+
+/** The typed reason `restartAddon` refuses with when the package dir is gone. */
+export const PACKAGE_DIR_MISSING_REASON = 'package-dir-missing'
+
+/** Whether an entry's package directory is gone from disk (entries with no dir are builtins). */
+export function packageDirIsGone(entry: { readonly addonDir?: string }): boolean {
+  return entry.addonDir !== undefined && !fs.existsSync(path.join(entry.addonDir, 'package.json'))
 }
 
 /**
@@ -2428,6 +2448,20 @@ export class AddonRegistryService {
     if (!entry) {
       return { success: false, error: `Addon "${addonId}" not found` }
     }
+    if (entry.source === 'installed' && packageDirIsGone(entry)) {
+      this.logger.warn('Addon restart refused: its package directory no longer exists', {
+        tags: { addonId },
+        meta: {
+          reason: PACKAGE_DIR_MISSING_REASON,
+          packageName: entry.packageName,
+          addonDir: entry.addonDir,
+        },
+      })
+      return {
+        success: false,
+        error: `${PACKAGE_DIR_MISSING_REASON}: package ${entry.packageName} of addon "${addonId}" is no longer installed`,
+      }
+    }
 
     this.logger.info('Addon restarting...', { tags: { addonId }, meta: { phase: 'lifecycle' } })
 
@@ -3042,6 +3076,8 @@ export class AddonRegistryService {
     const loaded: string[] = []
     const failed: string[] = []
 
+    await this.evictMissingOnDisk(freshLoader)
+
     for (const registered of freshLoader.listAddons()) {
       // Already-registered addon: refresh the in-memory metadata (the
       // `packageVersion`/`packageDisplayName`/`declaration`/`bundle`
@@ -3129,16 +3165,30 @@ export class AddonRegistryService {
       }
     }
 
+    return { loaded, failed }
+  }
+
+  /**
+   * Evict every entry whose OWN package no longer declares it on disk. Runs
+   * BEFORE the load pass: a package that took over an evicted entry's addon id
+   * (same-id migration across npm scopes) is then loaded in the same call
+   * instead of being skipped as "claiming a running addon id".
+   */
+  private async evictMissingOnDisk(freshLoader: AddonLoader): Promise<void> {
     // Remove addons that are no longer on disk — the uninstall path.
     // D5: every non-core addon lives in its own runner subprocess. The
     // uninstall consolidation is "stop the runner"; the runner exits and
     // re-handshakes the hub WITHOUT the removed addon (D3 machinery).
     // `@dominevo/server` builtins are excluded — see `shouldEvictMissingOnDisk`.
-    const onDiskIds = new Set(
-      freshLoader.listAddons().map((a: { declaration: { id: string } }) => a.declaration.id),
+    const onDiskClaims = new Set(
+      freshLoader
+        .listAddons()
+        .map((a: { packageName: string; declaration: { id: string } }) =>
+          diskClaimKey(a.packageName, a.declaration.id),
+        ),
     )
     for (const [id, entry] of this.addonEntries) {
-      if (shouldEvictMissingOnDisk(entry, id, onDiskIds)) {
+      if (shouldEvictMissingOnDisk(entry, id, onDiskClaims)) {
         // Unregister capabilities before stopping the addon.
         for (const cap of entry.declaredCapabilities) {
           this.capabilityRegistry.unregisterProvider(cap.name, id)
@@ -3187,8 +3237,6 @@ export class AddonRegistryService {
         this.logger.info('Removed addon (no longer on disk)', { tags: { addonId: id } })
       }
     }
-
-    return { loaded, failed }
   }
 
   async shutdownAll(): Promise<void> {

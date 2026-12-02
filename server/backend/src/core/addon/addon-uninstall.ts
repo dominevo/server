@@ -303,8 +303,10 @@ export async function uninstallPackage(
   const nodeId = request.nodeId
   if (nodeId === undefined || isHubNodeId(nodeId)) {
     // The original contract: hub-only, and a failure THROWS.
-    await seam.uninstallOnHub(packageName)
+    // Read the package's addon ids BEFORE removing it: afterwards the hub no
+    // longer lists it and the result would claim it owned no addon.
     const row = seam.listHubPackages().find((p) => p.name === packageName)
+    await seam.uninstallOnHub(packageName)
     return summarize(packageName, [
       nodeResult('hub', 'uninstalled', { addonIds: row?.addonIds ?? [] }),
     ])

@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { shouldEvictMissingOnDisk, type EvictionCandidate } from '../addon-registry.service'
+import {
+  diskClaimKey,
+  shouldEvictMissingOnDisk,
+  type EvictionCandidate,
+} from '../addon-registry.service'
 
 describe('shouldEvictMissingOnDisk', () => {
-  const onDisk = (...ids: string[]): ReadonlySet<string> => new Set(ids)
+  const onDisk = (...ids: string[]): ReadonlySet<string> =>
+    new Set(ids.map((id) => diskClaimKey('@dominevo/addon-ai', id)))
 
   it('evicts an installed addon that is no longer on disk', () => {
     const entry: EvictionCandidate = { source: 'installed', packageName: '@dominevo/addon-ai' }
