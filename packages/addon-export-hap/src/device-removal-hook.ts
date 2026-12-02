@@ -22,7 +22,7 @@ export interface HapRemovalDeps {
   readonly logger: IScopedLogger
   /** Every bridge's exposure by bridge id, running or not. */
   readonly exposures: () => Promise<ReadonlyMap<string, HapBridgeExportsBody>>
-  /** Take the device out of a bridge: detach it when it runs, drop it from the record when not. */
+  /** Take the device out of a bridge: detach it (and wipe its pairing) when it runs, drop it from the record when not. */
   readonly forgetDevice: (bridgeId: string, deviceId: number) => Promise<void>
 }
 
@@ -33,13 +33,16 @@ export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookPr
       let stores = 0
       let paired = 0
       for (const bridgeId of (await deps.exposures()).keys()) {
-        for (const kind of SUPPORTED_MAPPER_KINDS) {
-          const uuid = accessoryUuidFor(kind, input.deviceId, bridgeId)
-          if (!hasPairingState(uuid)) continue
-          stores += 1
-          paired += clearPairingFiles(uuid, log, 'device removed')
-        }
+        const held = SUPPORTED_MAPPER_KINDS.map((kind) =>
+          accessoryUuidFor(kind, input.deviceId, bridgeId),
+        ).filter(hasPairingState)
+        stores += held.length
+        // First: a running bridge wipes the pairing of a device it still carries itself, after the
+        // detach, so no live accessory rewrites the blobs. What it left is wiped here.
         await deps.forgetDevice(bridgeId, input.deviceId)
+        for (const uuid of held) {
+          if (hasPairingState(uuid)) paired += clearPairingFiles(uuid, log, 'device removed')
+        }
       }
       return { counts: { 'pairing-stores': stores, 'paired-controllers': paired } }
     },

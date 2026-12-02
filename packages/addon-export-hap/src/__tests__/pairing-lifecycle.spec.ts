@@ -7,7 +7,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BridgeInstance } from '../bridge-instance.js'
 import { ExportHapAddon } from '../hap-export.addon.js'
-import type { ExposedConfigEntry, HapBridgeExportsBody } from '../hap-export-records.js'
+import type { ResolvedInstance } from '@dominevo/types'
+import type {
+  ExposedConfigEntry,
+  HapBridgeBody,
+  HapBridgeExportsBody,
+} from '../hap-export-records.js'
 import { HAP_EXPORTABLE_DEVICE_TYPES, pickMapperKind } from '../mappers/kind.js'
 import {
   bridgeOf,
@@ -63,8 +68,28 @@ class TestAddon extends ExportHapAddon {
     return this.forgetRemovedDevice(bridgeId, deviceId)
   }
   protected override async stopInstance(): Promise<void> {}
+  realPersisted = false
+  resolvedIds: readonly string[] = []
   protected override async persistedExposures() {
-    return this.persisted
+    return this.realPersisted ? super.persistedExposures() : this.persisted
+  }
+  protected override requireInstances() {
+    return stubOf<ReturnType<ExportHapAddon['requireInstances']>>({
+      listResolved: async () =>
+        this.resolvedIds.map((id) => stubOf<ResolvedInstance<HapBridgeBody>>({ id })),
+    })
+  }
+  hook() {
+    return this.removalHook
+  }
+  queue<T>(job: () => Promise<T>) {
+    return this.enqueue(job)
+  }
+  dropBridge(id: string) {
+    return this.removeInstance(id)
+  }
+  exposures() {
+    return this.persistedExposures()
   }
   protected override async fetchDeviceSummary() {
     return this.deviceType === null ? null : { name: 'dev', type: this.deviceType }
@@ -271,5 +296,74 @@ describe('the removal catch-up', () => {
     for (const dispose of addon.disposers) dispose()
 
     expect(stored(uuid)).toEqual(GONE)
+  })
+})
+
+describe('the removal hook runs inside the lifecycle queue', () => {
+  it('waits for a start in flight, so its write cannot be lost to a stale load', async () => {
+    const addon = new TestAddon()
+    addon.persisted.set('hap-off', {
+      name: 'HomeKit exposure',
+      devices: [entry('850', 'camera')],
+      actions: [],
+    })
+    let release: () => void = () => {}
+    const start = addon.queue(() => new Promise<void>((resolve) => (release = resolve)))
+
+    const removing = addon
+      .hook()
+      .onDeviceRemoved({ deviceId: 850, deletedAt: 1, providerAddonId: 'any' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(addon.puts).toEqual([])
+
+    release()
+    await start
+    await removing
+    expect(addon.puts[0]?.data.devices).toEqual([])
+  })
+})
+
+describe('the persisted exposures', () => {
+  it('merges the stored records of every bridge, a running body winning over its record', async () => {
+    const addon = new TestAddon()
+    addon.realPersisted = true
+    addon.resolvedIds = ['hap-running', 'hap-off', 'hap-none']
+    const stale: HapBridgeExportsBody = {
+      name: 'stale',
+      devices: [entry('1', 'camera')],
+      actions: [],
+    }
+    const live: HapBridgeExportsBody = { name: 'live', devices: [], actions: [] }
+    addon.persisted.set('hap-running', stale)
+    addon.persisted.set('hap-off', stale)
+    addon.add(bridgeOf('hap-running', live))
+
+    const out = await addon.exposures()
+
+    expect(out.get('hap-running')).toEqual(live)
+    expect(out.get('hap-off')).toEqual(stale)
+    expect(out.has('hap-none')).toBe(false)
+  })
+})
+
+describe('deleting a bridge that is not running', () => {
+  it('wipes the pairings its record names, kept ones included', async () => {
+    const addon = new TestAddon()
+    const ghost = bridgeOf('hap-off')
+    const keptUuid = ghost.accessoryUuidOf('generic', 860)
+    const liveUuid = ghost.accessoryUuidOf('camera', 861)
+    seedPairing(keptUuid)
+    seedPairing(liveUuid)
+    addon.persisted.set('hap-off', {
+      name: 'HomeKit exposure',
+      devices: [entry('861', 'camera')],
+      actions: [],
+      keptPairings: [{ deviceId: '860', mapperKind: 'generic' }],
+    })
+
+    await addon.dropBridge('hap-off')
+
+    expect(stored(keptUuid)).toEqual(GONE)
+    expect(stored(liveUuid)).toEqual(GONE)
   })
 })

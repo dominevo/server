@@ -134,6 +134,7 @@ import type { HksvCameraFacts } from './hksv/videoclips-source.js'
 import { createHksvVideoclipsProvider } from './hksv/videoclips-source.js'
 import { rowsForCaps } from './mappers/builders/generic/cap-service-table.js'
 import { exportableCapsOf } from './mappers/generic-accessory.js'
+import { accessoryUuidFor } from './mappers/kind.js'
 import {
   createHapDecodeMemos,
   type HapDecodeMemos,
@@ -662,12 +663,20 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /** The `device-removal-hook` provider (D865): told by device-manager, caught up from its tombstones. */
-  private get removalHook(): IDeviceRemovalHookProvider {
-    this.removalHookImpl ??= createHapRemovalHook({
-      logger: this.ctx.logger,
-      exposures: () => this.persistedExposures(),
-      forgetDevice: (bridgeId, deviceId) => this.forgetRemovedDevice(bridgeId, deviceId),
-    })
+  protected get removalHook(): IDeviceRemovalHookProvider {
+    if (this.removalHookImpl === null) {
+      const hook = createHapRemovalHook({
+        logger: this.ctx.logger,
+        exposures: () => this.persistedExposures(),
+        forgetDevice: (bridgeId, deviceId) => this.forgetRemovedDevice(bridgeId, deviceId),
+      })
+      // One lifecycle at a time: a bridge that starts meanwhile would load the old record and a
+      // later write would put the removed device back (a lost update).
+      this.removalHookImpl = {
+        ...hook,
+        onDeviceRemoved: (input) => this.enqueue(() => hook.onDeviceRemoved(input)),
+      }
+    }
     return this.removalHookImpl
   }
 
@@ -730,7 +739,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   // ── Bridge lifecycle ────────────────────────────────────────────
 
   /** Run one start / stop / regenerate at a time: bridges share one HAP storage and one clip store. */
-  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+  protected enqueue<T>(job: () => Promise<T>): Promise<T> {
     const run = this.lifecycle.then(job)
     this.lifecycle = run.then(
       () => undefined,
@@ -901,7 +910,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    */
   protected async removeInstance(id: string): Promise<void> {
     const inst = this.bridges.get(id)
-    const uuids = inst?.pairingUuids() ?? []
+    // A bridge that is not running (disabled, keychain unavailable) still has an exposure record
+    // naming its devices and the pairings kept for unexposed ones: those files are keyed by uuid.
+    const uuids = inst?.pairingUuids() ?? (await this.persistedPairingUuids(id))
     await this.stopInstance(id)
     for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger, `bridge ${id} removed`)
     await this.exposureHandle().delete(id)
@@ -910,6 +921,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     this.ctx.logger.info('export-hap: bridge removed', {
       meta: { instanceId: id },
     })
+  }
+
+  private async persistedPairingUuids(id: string): Promise<readonly string[]> {
+    const body = (await this.exposureHandle().get(id))?.data
+    if (body === undefined) return []
+    const uuids = new Set<string>()
+    for (const e of body.devices) {
+      uuids.add(accessoryUuidFor(e.mapperKind, Number.parseInt(e.deviceId, 10), id))
+    }
+    for (const k of body.keptPairings ?? []) {
+      uuids.add(accessoryUuidFor(k.mapperKind, Number.parseInt(k.deviceId, 10), id))
+    }
+    return [...uuids]
   }
 
   /** A removed bridge's device names go too, so a bridge that reuses the id inherits none (D1049). */
@@ -1150,7 +1174,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
   // ── Identity bootstrap ─────────────────────────────────────────
 
-  private requireInstances(): RecordIntegrationInstances<HapBridgeBody> {
+  protected requireInstances(): RecordIntegrationInstances<HapBridgeBody> {
     if (this.instances === null) throw new Error('export-hap: instances are not initialised')
     return this.instances
   }
