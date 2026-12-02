@@ -6,6 +6,7 @@
 import type { LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ProviderWidgetProps } from '../../../pages/system/ai-provider-widgets'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockListModels = vi.fn((_i: { addonId: string; providerId?: string }) =>
@@ -48,7 +49,40 @@ const CATALOG: LlmProviderCatalogEntry[] = [
     fallbackModels: [],
   },
 ]
-let mockProviders = PROVIDERS
+const EXTRA_PROVIDERS: LlmProvider[] = [
+  {
+    id: 'prov-m',
+    addonId: 'ai',
+    providerType: 'managed',
+    name: 'Hub llama',
+    providerConfig: { nodeId: 'hub' },
+    hasKey: false,
+  },
+  {
+    id: 'prov-o',
+    addonId: 'ai',
+    providerType: 'odd',
+    name: 'Odd',
+    providerConfig: {},
+    hasKey: false,
+  },
+]
+const [BASE_ENTRY] = CATALOG as [LlmProviderCatalogEntry]
+CATALOG.push(
+  {
+    ...BASE_ENTRY,
+    type: 'managed',
+    label: 'Managed',
+    providerWidgets: [{ id: 'ai/managed-model', placement: 'model' }],
+  },
+  {
+    ...BASE_ENTRY,
+    type: 'odd',
+    label: 'Odd co',
+    providerWidgets: [{ id: 'ai/not-built', placement: 'model' }],
+  },
+)
+let mockProviders = [...PROVIDERS, ...EXTRA_PROVIDERS]
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -77,6 +111,34 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
+vi.mock('../../../pages/system/ai-provider-widgets', () => ({
+  providerWidget: (id: string) =>
+    id === 'ai/managed-model'
+      ? function Stub({
+          providerConfig,
+          onProviderConfigChange,
+          onModelChange,
+        }: ProviderWidgetProps) {
+          return (
+            <button
+              type="button"
+              data-testid="stub-managed"
+              data-node={String(providerConfig.nodeId ?? '')}
+              onClick={() => {
+                onProviderConfigChange({
+                  ...providerConfig,
+                  model: { kind: 'catalog', catalogId: 'c1' },
+                })
+                onModelChange({ id: 'c1-file', supportsVision: true })
+              }}
+            >
+              pick
+            </button>
+          )
+        }
+      : null,
+}))
+
 const { ProfileProviderModelWidget, profileProviderModelOwnedKeys, describeDefaults } =
   await import('../ProfileProviderModelWidget')
 
@@ -97,7 +159,7 @@ function renderWidget(values: Record<string, unknown>, onChange = vi.fn()) {
 describe('ProfileProviderModelWidget', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockProviders = PROVIDERS
+    mockProviders = [...PROVIDERS, ...EXTRA_PROVIDERS]
   })
 
   it('owns the provider and the model, and leaves the name to the dialog identity', () => {
@@ -148,5 +210,26 @@ describe('ProfileProviderModelWidget', () => {
       describeDefaults({ id: 'x', defaults: { maxTokens: 2048, reasoningEffort: 'off' } }, t),
     ).toBe('Starts from: max 2048 tokens, reasoning off')
     expect(describeDefaults({ id: 'x' }, t)).toBeNull()
+  })
+  it('lets a managed runtime draw its own model part, writing the ref and the model back', async () => {
+    const onChange = renderWidget({ providerId: 'prov-m', model: '' })
+    const stub = await screen.findByTestId('stub-managed')
+    expect(stub.getAttribute('data-node')).toBe('hub')
+    expect(mockListModels).not.toHaveBeenCalled()
+    fireEvent.click(stub)
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ modelRef: { kind: 'catalog', catalogId: 'c1' } }),
+    )
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'c1-file', supportsVision: true }),
+    )
+  })
+
+  it('says why the model part is missing when the build does not know its widget', async () => {
+    renderWidget({ providerId: 'prov-o', model: '' })
+    expect(await screen.findByText(/does not have \(ai\/not-built\)/)).toBeTruthy()
+    await waitFor(() =>
+      expect(mockListModels).toHaveBeenCalledWith({ addonId: 'ai', providerId: 'prov-o' }),
+    )
   })
 })
