@@ -116,6 +116,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   // planning#719 P1: the central jobs ledger and the per-addon source it reads.
   'jobs',
   'job-source',
+  // D1120 (planning#863): the media library a viewer browses and plays.
+  'media-library',
 ]
 
 /**
