@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-02
+
 ### Changed
 
 - The hub now accepts addon packages from any npm scope (any package that declares dominevo.addons[]), not only @dominevo; packages without it are refused.
