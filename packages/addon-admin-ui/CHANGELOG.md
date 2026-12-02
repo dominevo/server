@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-02
+
 ### Added
+
 - AI profile editor lists models through the profile's provider
 - AI: a Providers tab lists the accounts and local machines profiles run on (brand icons, test connection, add / edit / delete), and a profile is created from one — provider with its icon, a model listed by that provider or typed, temperature, the rest under Advanced.
 

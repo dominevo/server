@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-02
+
 ### Added
+
 - llm capability: provider catalog, providers (list, save, delete, test) and per-model defaults on the model listing
 
 ## [0.1.30] - 2026-12-02
