@@ -7455,7 +7455,7 @@
           "name": "onNavigate",
           "type": "(path: string) => void",
           "optional": true,
-          "doc": "The host router's navigate, called with a path. Without it only the href works."
+          "doc": "The host router's navigate, called with a path. Without it a row click follows the name link's href (a full page navigation), so a row is ne"
         },
         {
           "name": "linkNames",

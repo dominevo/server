@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device page links use the shared URL builder
+
 ## [0.1.3] - 2026-12-01
 
 ### Changed

@@ -58,8 +58,24 @@ describe('DeviceTable navigation', () => {
   it('a row click navigates to the device page', () => {
     const onNavigate = vi.fn()
     render(<Harness onNavigate={onNavigate} />)
-    fireEvent.click(screen.getByText('Door lock').closest('tr') as HTMLElement)
+    const row = screen.getByText('Door lock').closest('tr')
+    expect(row).toBeInstanceOf(HTMLElement)
+    if (row) fireEvent.click(row)
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/devices/12')
+  })
+
+  it('a row click with no onNavigate follows the device page href, never dead', () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    try {
+      render(<Harness />)
+      const row = screen.getByText('Door lock').closest('tr')
+      expect(row).toBeInstanceOf(HTMLElement)
+      if (row) fireEvent.click(row)
+      expect(assign).toHaveBeenCalledExactlyOnceWith('/devices/12')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('the name is a real link and its click fires exactly one navigation', () => {

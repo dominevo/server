@@ -8,13 +8,14 @@
  *   - a link-state status badge + exposed-device count from `getStatus`,
  *   - an optional "Setup" section (pairing QR + copyable fields) from
  *     the cap's `setup` block,
- *   - ONE unified devices overview — the shared `<DeviceList>` in its
- *     GENERIC mode (the same table `/integrations` renders), restricted
- *     to this exporter's `listSupportedDeviceKinds`.
+ *   - ONE unified devices overview — the shared `<DeviceTable>` (the same
+ *     table every device list uses: Type / Role / Integration filters,
+ *     selection over the filtered rows), restricted to this exporter's
+ *     `listSupportedDeviceKinds`.
  *
  * ── What an entry shows, and what it deliberately does not ───────────
  *
- * Three columns plus a selection box: device TYPE, NAME, EXPORT. That is
+ * A selection box plus NAME, TYPE, ROLE, INTEGRATION and EXPORT. That is
  * the whole row.
  *
  * It used to be the full device-mode row — Hardware (manufacturer ·
@@ -158,15 +159,6 @@ export interface DeviceExportPanelProps {
    * router resolves the (hub-resident) provider by `nodeId`.
    */
   readonly addonId: string
-  /**
-   * Optional callback to open a device-details page.
-   *
-   * There is no `trpc` prop. It existed to feed the device-mode list's per-row
-   * capability atoms (snapshot, switch, live control); this surface renders
-   * type + name + export and asks a device nothing, so the prop was removed
-   * rather than left as a parameter every caller still threads and nothing
-   * reads.
-   */
   /** The host router's navigate: a row click and a plain click on a name go through it (the name is a real link either way). */
   readonly onNavigate?: (path: string) => void
   /**
