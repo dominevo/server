@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-02
+
 ### Added
+
 - Option selects and selected chips draw an option icon on a light chip so single-colour brand marks stay legible in dark mode.
 
 ## [0.1.19] - 2026-12-02
