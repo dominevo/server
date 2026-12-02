@@ -11,7 +11,11 @@
 import type { AddonApi } from '../../../generated/addon-api.js'
 import type { IScopedLogger } from '../../../interfaces/logging.js'
 import type { AiActionsPorts } from './ai-actions-provider.js'
-import { aiActionsPortsOver, draftSiteReaderOver } from './draft-api-ports.js'
+import {
+  type AiActionsPortsApi,
+  aiActionsPortsOver,
+  draftSiteReaderOver,
+} from './draft-api-ports.js'
 import type { DraftSiteReader } from './draft-site-reader.js'
 
 export interface LazyAiActionsDeps {
@@ -34,6 +38,30 @@ export function requireAiActionsApi(deps: Pick<LazyAiActionsDeps, 'api'>): Addon
   return api
 }
 
+/** The ports alone, over only the calls they make. */
+export function lazyAiActionsPorts(deps: {
+  readonly api: () => AiActionsPortsApi | undefined
+  readonly logger: IScopedLogger
+}): AiActionsPorts {
+  const need = (): AiActionsPortsApi => {
+    const api = deps.api()
+    if (api === undefined) throw new Error(AI_ACTIONS_API_NOT_READY)
+    return api
+  }
+  return {
+    profiles: async () => aiActionsPortsOver(need()).profiles(),
+    generate: async (input) => {
+      const result = await aiActionsPortsOver(need()).generate(input)
+      if (!result.ok) {
+        deps.logger.warn('ai-actions: a draft stage call was refused by the model layer', {
+          meta: { consumer: input.consumer, code: result.code },
+        })
+      }
+      return result
+    },
+  }
+}
+
 export function lazyAiActionsWiring(deps: LazyAiActionsDeps): AiActionsWiring {
   const reader: DraftSiteReader = {
     clock: async () => draftSiteReaderOver(requireAiActionsApi(deps)).clock(),
@@ -43,17 +71,5 @@ export function lazyAiActionsWiring(deps: LazyAiActionsDeps): AiActionsWiring {
     zones: async (cameraId) => draftSiteReaderOver(requireAiActionsApi(deps)).zones(cameraId),
     actions: async () => draftSiteReaderOver(requireAiActionsApi(deps)).actions(),
   }
-  const ports: AiActionsPorts = {
-    profiles: async () => aiActionsPortsOver(requireAiActionsApi(deps)).profiles(),
-    generate: async (input) => {
-      const result = await aiActionsPortsOver(requireAiActionsApi(deps)).generate(input)
-      if (!result.ok) {
-        deps.logger.warn('ai-actions: a draft stage call was refused by the model layer', {
-          meta: { consumer: input.consumer, code: result.code },
-        })
-      }
-      return result
-    },
-  }
-  return { reader, ports }
+  return { reader, ports: lazyAiActionsPorts(deps) }
 }

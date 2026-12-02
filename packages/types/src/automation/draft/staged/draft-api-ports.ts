@@ -4,6 +4,7 @@
  * wherever the action is served.
  */
 import type { AddonApi } from '../../../generated/addon-api.js'
+import type { LlmGenerateBaseInput, LlmGenerateResult } from '../../../capabilities/llm-shared.js'
 import type { AiActionsPorts } from './ai-actions-provider.js'
 import type { AiProfileFacts } from './ai-availability.js'
 import {
@@ -45,7 +46,21 @@ export function draftSiteReaderOver(api: AddonApi): DraftSiteReader {
   }
 }
 
-export function aiActionsPortsOver(api: AddonApi): AiActionsPorts {
+/** The two calls the ports make — all they need of `ctx.api`, so a caller (or a test) supplies only these. */
+export interface AiActionsPortsApi {
+  readonly integrationInstances: {
+    readonly listInstances: {
+      readonly query: AddonApi['integrationInstances']['listInstances']['query']
+    }
+  }
+  readonly llm: {
+    readonly generate: {
+      mutate(input: LlmGenerateBaseInput & { readonly addonId: string }): Promise<LlmGenerateResult>
+    }
+  }
+}
+
+export function aiActionsPortsOver(api: AiActionsPortsApi): AiActionsPorts {
   return {
     profiles: async (): Promise<AiProfileFacts> =>
       llmProfileFactsOf(

@@ -8,6 +8,7 @@ import {
   type AddonApi,
   buildAiActionsProvider,
   type IAiActionsProvider,
+  type IScopedLogger,
   instanceSourceOverApi,
   type LazyAiActionsDeps,
   lazyAiActionsWiring,
@@ -22,10 +23,21 @@ export interface RuleAiActionsDeps extends LazyAiActionsDeps {
 }
 
 /** The ENABLED delivery targets, by instance id. */
-async function enabledTargets(api: AddonApi): Promise<readonly NcTargetChoice[]> {
+async function enabledTargets(
+  api: AddonApi,
+  logger: IScopedLogger,
+): Promise<readonly NcTargetChoice[]> {
   const kinds = await api.notificationOutput.listTargetKinds
     .query({})
-    .catch((): readonly NcKindBudgets[] => [])
+    .catch((error: unknown): readonly NcKindBudgets[] => {
+      logger.warn(
+        'ai-actions: the notification target kinds could not be read, drafting without their budgets',
+        {
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        },
+      )
+      return []
+    })
   const read = await readNcTargets(instanceSourceOverApi(api), kinds)
   return read.targets.filter((t) => t.enabled).map((t) => ({ id: t.id, name: t.name }))
 }
@@ -33,7 +45,12 @@ async function enabledTargets(api: AddonApi): Promise<readonly NcTargetChoice[]>
 export function buildRuleAiActions(deps: RuleAiActionsDeps): IAiActionsProvider {
   const { reader, ports } = lazyAiActionsWiring(deps)
   return buildAiActionsProvider(
-    [ncRuleDraftAction(deps.addonId, reader, () => enabledTargets(requireAiActionsApi(deps)))],
+    [
+      ncRuleDraftAction(deps.addonId, reader, () =>
+        enabledTargets(requireAiActionsApi(deps), deps.logger),
+      ),
+    ],
     ports,
+    deps.logger,
   )
 }

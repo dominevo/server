@@ -20,6 +20,7 @@ import {
   readDraftSite,
 } from '../draft-site-reader.js'
 import { STAGE_SAMPLING } from '../stage-runner.js'
+import { RecordingLogger } from './recording-logger.js'
 
 const GOOD: AiProfileFacts = [{ enabled: true, hasModel: true, supportsVision: false }]
 
@@ -75,15 +76,30 @@ describe('buildAiActionsProvider', () => {
     const provider = buildAiActionsProvider(
       [definition()],
       ports(() => Promise.reject(new Error('down')), []),
+      new RecordingLogger(),
     )
     const [listed] = await provider.listActions({})
     expect(listed?.availability).toEqual({ state: 'unknown' })
+  })
+
+  it('says in the log that the profile read failed, and why, while still answering unknown', async () => {
+    const logger = new RecordingLogger()
+    const provider = buildAiActionsProvider(
+      [definition()],
+      ports(() => Promise.reject(new Error('down')), []),
+      logger,
+    )
+    await provider.listActions({})
+    expect(logger.warnings()).toHaveLength(1)
+    expect(logger.warnings()[0]?.message).toContain('LLM profile read failed')
+    expect(logger.warnings()[0]?.extras).toEqual({ meta: { error: 'down' } })
   })
 
   it('lists unavailable with a reason when answered with no profile, available when usable', async () => {
     const none = buildAiActionsProvider(
       [definition()],
       ports(async () => [], []),
+      new RecordingLogger(),
     )
     expect((await none.listActions({}))[0]?.availability).toEqual({
       state: 'unavailable',
@@ -92,6 +108,7 @@ describe('buildAiActionsProvider', () => {
     const ok = buildAiActionsProvider(
       [definition()],
       ports(async () => GOOD, []),
+      new RecordingLogger(),
     )
     expect((await ok.listActions({}))[0]?.availability).toEqual({ state: 'available' })
   })
@@ -101,6 +118,7 @@ describe('buildAiActionsProvider', () => {
     const provider = buildAiActionsProvider(
       [definition()],
       ports(async () => [], seen),
+      new RecordingLogger(),
     )
     await expect(
       provider.runAction({ addonId: 'owner', actionId: 'x.draft', input: { description: 'd' } }),
@@ -116,6 +134,7 @@ describe('buildAiActionsProvider', () => {
     const provider = buildAiActionsProvider(
       [definition()],
       ports(() => Promise.reject(new Error('down')), seen),
+      new RecordingLogger(),
     )
     const result = await provider.runAction({
       addonId: 'owner',

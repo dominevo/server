@@ -1,33 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { AddonApi } from '../../../../generated/addon-api.js'
-import type { IScopedLogger } from '../../../../interfaces/logging.js'
-import { buildAiActionsProvider, type AiActionDefinition } from '../ai-actions-provider.js'
+import { LlmGenerateResultSchema } from '../../../../capabilities/llm-shared.js'
+import { type AiActionDefinition, buildAiActionsProvider } from '../ai-actions-provider.js'
 import {
   AI_ACTIONS_API_NOT_READY,
+  lazyAiActionsPorts,
   lazyAiActionsWiring,
   requireAiActionsApi,
 } from '../ai-actions-wiring.js'
-
-interface Warning {
-  readonly message: string
-  readonly meta: unknown
-}
-
-/** Test doubles below cross a documented type boundary: only the members the helper reads exist.
- */
-/** A logger that records `warn`; every other method is a no-op. */
-function recordingLogger(warnings: Warning[]): IScopedLogger {
-  const noop = (): void => undefined
-  return {
-    debug: noop,
-    info: noop,
-    error: noop,
-    child: () => recordingLogger(warnings),
-    warn: (message: string, extra?: { readonly meta?: unknown }) => {
-      warnings.push({ message, meta: extra?.meta })
-    },
-  } as unknown as IScopedLogger
-}
+import type { AiActionsPortsApi } from '../draft-api-ports.js'
+import { RecordingLogger } from './recording-logger.js'
 
 function definition(run?: AiActionDefinition['run']): AiActionDefinition {
   return {
@@ -47,7 +28,7 @@ function definition(run?: AiActionDefinition['run']): AiActionDefinition {
 }
 
 describe('lazyAiActionsWiring with the API not up yet', () => {
-  const wiring = lazyAiActionsWiring({ api: () => undefined, logger: recordingLogger([]) })
+  const wiring = lazyAiActionsWiring({ api: () => undefined, logger: new RecordingLogger() })
 
   it('names the reason instead of a TypeError when a port is used', async () => {
     expect(() => requireAiActionsApi({ api: () => undefined })).toThrow(AI_ACTIONS_API_NOT_READY)
@@ -56,9 +37,11 @@ describe('lazyAiActionsWiring with the API not up yet', () => {
   })
 
   it('lists the action as unknown, not unavailable, when the profile read fails', async () => {
-    const provider = buildAiActionsProvider([definition()], wiring.ports)
+    const logger = new RecordingLogger()
+    const provider = buildAiActionsProvider([definition()], wiring.ports, logger)
     const [listed] = await provider.listActions({})
     expect(listed?.availability).toEqual({ state: 'unknown' })
+    expect(logger.warnings()[0]?.extras).toEqual({ meta: { error: AI_ACTIONS_API_NOT_READY } })
   })
 
   it('fails a run with the readable reason when the action reads the site', async () => {
@@ -66,47 +49,55 @@ describe('lazyAiActionsWiring with the API not up yet', () => {
       await wiring.reader.devices()
       return { draft: null, valid: false, issues: [], steps: [] }
     })
-    const provider = buildAiActionsProvider([reading], wiring.ports)
+    const provider = buildAiActionsProvider([reading], wiring.ports, new RecordingLogger())
     await expect(
       provider.runAction({ addonId: 'owner', actionId: 'x.draft', input: { description: 'd' } }),
     ).rejects.toThrow(AI_ACTIONS_API_NOT_READY)
   })
 })
 
-describe('lazyAiActionsWiring over an API that answers', () => {
+describe('lazyAiActionsPorts over an API that answers', () => {
   it('reads the API on every call, so an API that comes up later is used', async () => {
     let up = false
-    const api = {
+    const api: AiActionsPortsApi = {
       integrationInstances: { listInstances: { query: async () => [] } },
-    } as unknown as AddonApi
-    const wiring = lazyAiActionsWiring({
+      llm: {
+        generate: {
+          mutate: async () => LlmGenerateResultSchema.parse({ ok: false, code: 'x', message: 'm' }),
+        },
+      },
+    }
+    const ports = lazyAiActionsPorts({
       api: () => (up ? api : undefined),
-      logger: recordingLogger([]),
+      logger: new RecordingLogger(),
     })
-    await expect(wiring.ports.profiles()).rejects.toThrow(AI_ACTIONS_API_NOT_READY)
+    await expect(ports.profiles()).rejects.toThrow(AI_ACTIONS_API_NOT_READY)
     up = true
-    await expect(wiring.ports.profiles()).resolves.toEqual([])
+    await expect(ports.profiles()).resolves.toEqual([])
   })
 
   it('logs a refused model call with the consumer and the code, and passes the refusal on', async () => {
-    const warnings: Warning[] = []
+    const logger = new RecordingLogger()
     const sent: unknown[] = []
-    const api = {
+    const api: AiActionsPortsApi = {
+      integrationInstances: { listInstances: { query: async () => [] } },
       llm: {
         generate: {
-          mutate: async (input: unknown) => {
+          mutate: async (input) => {
             sent.push(input)
-            return { ok: false, code: 'no-profile', message: 'none' }
+            return LlmGenerateResultSchema.parse({ ok: false, code: 'no-profile', message: 'none' })
           },
         },
       },
-    } as unknown as AddonApi
-    const wiring = lazyAiActionsWiring({ api: () => api, logger: recordingLogger(warnings) })
-    const result = await wiring.ports.generate({ consumer: 'rule-draft', prompt: 'p' })
+    }
+    const ports = lazyAiActionsPorts({ api: () => api, logger })
+    const result = await ports.generate({ consumer: 'rule-draft', prompt: 'p' })
     expect(result.ok).toBe(false)
     // `llm` is a collection cap: without the owner's addonId the hub answers "provider not available".
     expect(sent).toEqual([{ addonId: 'ai', consumer: 'rule-draft', prompt: 'p' }])
-    expect(warnings).toHaveLength(1)
-    expect(warnings[0]?.meta).toEqual({ consumer: 'rule-draft', code: 'no-profile' })
+    expect(logger.warnings()).toHaveLength(1)
+    expect(logger.warnings()[0]?.extras).toEqual({
+      meta: { consumer: 'rule-draft', code: 'no-profile' },
+    })
   })
 })

@@ -16,5 +16,5 @@ export interface AiActionsWiringDeps extends LazyAiActionsDeps {
 
 export function buildAutomationAiActions(deps: AiActionsWiringDeps): IAiActionsProvider {
   const { reader, ports } = lazyAiActionsWiring(deps)
-  return buildAiActionsProvider([automationDraftAction(deps.addonId, reader)], ports)
+  return buildAiActionsProvider([automationDraftAction(deps.addonId, reader)], ports, deps.logger)
 }

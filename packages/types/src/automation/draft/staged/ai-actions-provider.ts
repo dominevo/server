@@ -10,6 +10,7 @@ import type {
   IAiActionsProvider,
 } from '../../../capabilities/ai-actions.cap.js'
 import type { LlmGenerateBaseInput, LlmGenerateResult } from '../../../capabilities/llm-shared.js'
+import type { IScopedLogger } from '../../../interfaces/logging.js'
 import { type AiProfileFacts, aiActionAvailability } from './ai-availability.js'
 import type { StageGenerate, StagedResult } from './stage-runner.js'
 
@@ -60,10 +61,22 @@ export function stageGenerateOver(
 export function buildAiActionsProvider(
   definitions: readonly AiActionDefinition[],
   ports: AiActionsPorts,
+  logger: IScopedLogger,
 ): IAiActionsProvider {
+  /** The profile facts, or `undefined` (an `unknown` answer, D315) when the read failed — said in the log, never silent. */
+  const readProfiles = async (): Promise<AiProfileFacts> => {
+    try {
+      return await ports.profiles()
+    } catch (error) {
+      logger.warn('ai-actions: the LLM profile read failed, availability is unknown', {
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return undefined
+    }
+  }
   return {
     listActions: async () => {
-      const facts = await ports.profiles().catch((): AiProfileFacts => undefined)
+      const facts = await readProfiles()
       return definitions.map(
         (d): AiActionDescriptor => ({
           ...d.descriptor,
@@ -75,7 +88,7 @@ export function buildAiActionsProvider(
       const definition = definitions.find((d) => d.descriptor.id === actionId)
       if (definition === undefined)
         throw new Error(`ai-actions: no action "${actionId}" on this provider`)
-      const facts = await ports.profiles().catch((): AiProfileFacts => undefined)
+      const facts = await readProfiles()
       const availability = aiActionAvailability(facts, definition.descriptor.requires.llm)
       if (availability.state === 'unavailable') {
         throw new Error(`ai-actions: "${actionId}" is unavailable (${availability.reason})`)
