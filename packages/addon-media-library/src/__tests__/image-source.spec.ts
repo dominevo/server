@@ -19,6 +19,8 @@ describe('frame grab', () => {
     expect(args).toContain('scale=480:-2')
     expect(args.at(-1)).toBe('pipe:1')
     expect(frameGrabArgs('/tv/a.mkv', null)).toContain('10')
+    expect(args[args.indexOf('-i') + 1]).toBe('file:/tv/a.mkv')
+    expect(frameGrabArgs('-evil.mkv', null)).not.toContain('-evil.mkv')
   })
 
   it('accepts only an absolute https URL as remote', () => {
@@ -29,7 +31,7 @@ describe('frame grab', () => {
   })
 
   it('runs at most N tasks at once', async () => {
-    const limit = createLimiter(2)
+    const limit = createLimiter(2, 100)
     let running = 0
     let peak = 0
     const task = async (): Promise<void> => {

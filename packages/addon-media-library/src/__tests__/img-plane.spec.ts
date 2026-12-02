@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ImageSource } from '../image-source.js'
-import { coverUrl, createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from '../img-plane.js'
+import {
+  type ImagePlaneDeps,
+  coverUrl,
+  createImagePlaneHandler,
+  httpImageFetch,
+  httpRemoteFetch,
+} from '../img-plane.js'
 import type { ArrSourceSettings } from '../settings.js'
 import { recordingLogger } from './helpers.js'
 
@@ -27,60 +33,87 @@ describe('image plane', () => {
   const grabbed: { filePath: string; durationMs: number | null }[] = []
   let base = ''
   let close: () => Promise<void> = async () => {}
+  let clock = 0
+  let grabDelayMs = 0
+  let running = 0
+  let peak = 0
+
+  const makeDeps = (): ImagePlaneDeps => ({
+    source: async (id, which) => {
+      if (which !== 'poster') return []
+      const frame = (filePath: string): ImageSource => ({
+        kind: 'frame',
+        filePath,
+        durationMs: 600_000,
+      })
+      switch (id) {
+        case 'arr-series:s:1':
+          return [{ kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }]
+        case 'arr-series:e:101':
+          return [{ kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }]
+        case 'dir:e:1':
+          return [frame('/tv/a.mkv')]
+        case 'dir:e:2':
+          return [frame('/tv/bad.mkv')]
+        case 'dir:e:3':
+          return [{ kind: 'remote', url: REMOTE_OK }, frame('/tv/a.mkv')]
+        case 'dir:e:4':
+          return [{ kind: 'remote', url: REMOTE_BAD }, frame('/tv/c.mkv')]
+        default:
+          return id.startsWith('dir:e:2') && id.length > 7 ? [frame(`/tv/${id}.mkv`)] : []
+      }
+    },
+    fetchRemote: async (url) => {
+      remoteFetched.push(url)
+      if (url === REMOTE_BAD) throw new Error('HTTP 404')
+      return JPEG
+    },
+    arrSource: async (sourceId) => (sourceId === 'arr-series' ? ARR : null),
+    cacheDir: join(dir, 'cache'),
+    fetchImage: async (url, key) => {
+      fetched.push({ url, key })
+      return JPEG
+    },
+    grabFrame: async (filePath, durationMs) => {
+      grabbed.push({ filePath, durationMs })
+      running += 1
+      peak = Math.max(peak, running)
+      try {
+        if (grabDelayMs > 0) await new Promise((done) => setTimeout(done, grabDelayMs))
+        if (filePath.includes('bad')) throw new Error('no frame')
+        return FRAME
+      } finally {
+        running -= 1
+      }
+    },
+    now: () => clock,
+    logger,
+  })
+
+  const serve = async (deps: ImagePlaneDeps): Promise<string> => {
+    const handler = createImagePlaneHandler(deps)
+    const server = createServer((req, res) => void handler(req, res))
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const address = server.address()
+    const previous = close
+    close = async () => {
+      await previous()
+      await new Promise<void>((done) => server.close(() => done()))
+    }
+    return `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+  }
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-img-'))
     fetched.length = 0
     grabbed.length = 0
     remoteFetched.length = 0
-    const handler = createImagePlaneHandler({
-      source: async (id, which) => {
-        if (which !== 'poster') return []
-        const frame = (filePath: string): ImageSource => ({
-          kind: 'frame',
-          filePath,
-          durationMs: 600_000,
-        })
-        switch (id) {
-          case 'arr-series:s:1':
-            return [{ kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }]
-          case 'arr-series:e:101':
-            return [{ kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }]
-          case 'dir:e:1':
-            return [frame('/tv/a.mkv')]
-          case 'dir:e:2':
-            return [frame('/tv/bad.mkv')]
-          case 'dir:e:3':
-            return [{ kind: 'remote', url: REMOTE_OK }, frame('/tv/a.mkv')]
-          case 'dir:e:4':
-            return [{ kind: 'remote', url: REMOTE_BAD }, frame('/tv/c.mkv')]
-          default:
-            return []
-        }
-      },
-      fetchRemote: async (url) => {
-        remoteFetched.push(url)
-        if (url === REMOTE_BAD) throw new Error('HTTP 404')
-        return JPEG
-      },
-      arrSource: async (sourceId) => (sourceId === 'arr-series' ? ARR : null),
-      cacheDir: join(dir, 'cache'),
-      fetchImage: async (url, key) => {
-        fetched.push({ url, key })
-        return JPEG
-      },
-      grabFrame: async (filePath, durationMs) => {
-        grabbed.push({ filePath, durationMs })
-        if (filePath.includes('bad')) throw new Error('no frame')
-        return FRAME
-      },
-      logger,
-    })
-    const server = createServer((req, res) => void handler(req, res))
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-    const address = server.address()
-    base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
-    close = () => new Promise<void>((done) => server.close(() => done()))
+    clock = 0
+    grabDelayMs = 0
+    running = 0
+    peak = 0
+    close = async () => {}
+    base = await serve(makeDeps())
   })
   afterEach(async () => {
     await close()
@@ -119,6 +152,36 @@ describe('image plane', () => {
     expect(res.status).toBe(200)
     expect(Buffer.from(await res.arrayBuffer()).equals(FRAME)).toBe(true)
     expect(grabbed).toEqual([{ filePath: '/tv/c.mkv', durationMs: 600_000 }])
+  })
+
+  it('runs at most 2 grabs at once through the plane', async () => {
+    grabDelayMs = 30
+    const ids = ['dir:e:21', 'dir:e:22', 'dir:e:23', 'dir:e:24', 'dir:e:25']
+    const answers = await Promise.all(ids.map((id) => fetch(`${base}/${id}/poster`)))
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200, 200])
+    expect(grabbed).toHaveLength(5)
+    expect(peak).toBe(2)
+  })
+
+  it('refuses a grab at once, with a logged reason, when the queue is full', async () => {
+    grabDelayMs = 40
+    logger.lines.length = 0
+    const small = await serve({ ...makeDeps(), grabConcurrency: 1, grabQueueLimit: 1 })
+    const answers = await Promise.all(
+      ['dir:e:21', 'dir:e:22', 'dir:e:23'].map((id) => fetch(`${small}/${id}/poster`)),
+    )
+    expect(answers.map((answer) => answer.status).toSorted()).toEqual([200, 200, 404])
+    const refusal = logger.lines.find((line) => line.message === 'frame grab refused')
+    expect(refusal?.tags).toHaveProperty('itemId')
+  })
+
+  it('retries a failed grab after the memory expires, not before', async () => {
+    await fetch(`${base}/dir:e:2/poster`)
+    await fetch(`${base}/dir:e:2/poster`)
+    expect(grabbed).toHaveLength(1)
+    clock = 31 * 60_000
+    await fetch(`${base}/dir:e:2/poster`)
+    expect(grabbed).toHaveLength(2)
   })
 
   it('cuts a frame from the file once, caches it, and does not touch the arr', async () => {

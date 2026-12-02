@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { resolve } from 'node:path'
 
 /**
  * Where one image comes from. The arr hands out a cover path on its own origin; a library item
@@ -42,7 +43,7 @@ export function frameGrabArgs(filePath: string, durationMs: number | null): stri
     '-ss',
     String(seconds),
     '-i',
-    filePath,
+    `file:${resolve(filePath)}`,
     '-frames:v',
     '1',
     '-an',
@@ -59,6 +60,11 @@ export function frameGrabArgs(filePath: string, durationMs: number | null): stri
   ]
 }
 
+function grabFailureReason(error: Error & { code?: unknown; killed?: boolean }): string {
+  if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return 'frame too large'
+  return error.killed === true ? 'frame grab timed out' : error.message
+}
+
 /** The ffmpeg the probe uses, asked for one frame. A run with no picture is a failure. */
 export function createFfmpegFrameGrabber(binaryPath: string): FrameGrabber {
   return (filePath, durationMs) =>
@@ -69,7 +75,7 @@ export function createFfmpegFrameGrabber(binaryPath: string): FrameGrabber {
         { timeout: GRAB_TIMEOUT_MS, maxBuffer: FRAME_MAX_BYTES, encoding: 'buffer' },
         (error, stdout, stderr) => {
           if (error !== null) {
-            reject(new Error(error.killed === true ? 'frame grab timed out' : error.message))
+            reject(new Error(grabFailureReason(error)))
           } else if (stdout.length === 0) {
             reject(new Error(`no frame: ${stderr.toString('utf8').slice(0, 200)}`))
           } else resolve(stdout)
@@ -78,21 +84,31 @@ export function createFfmpegFrameGrabber(binaryPath: string): FrameGrabber {
     })
 }
 
-/** At most `limit` runs of `task` at once; the rest wait in order. */
-export function createLimiter(limit: number): <T>(task: () => Promise<T>) => Promise<T> {
+/** The queue behind a limiter is full: the work is refused, not delayed. */
+export class LimiterFullError extends Error {
+  constructor() {
+    super('queue full')
+  }
+}
+
+/** At most `limit` runs of `task` at once, at most `maxWaiting` queued behind them; the rest are refused. */
+export function createLimiter(
+  limit: number,
+  maxWaiting: number,
+): <T>(task: () => Promise<T>) => Promise<T> {
   let running = 0
   const waiting: Array<() => void> = []
-  const release = (): void => {
-    running -= 1
-    waiting.shift()?.()
-  }
   return async (task) => {
-    if (running >= limit) await new Promise<void>((go) => waiting.push(go))
+    if (running >= limit) {
+      if (waiting.length >= maxWaiting) throw new LimiterFullError()
+      await new Promise<void>((go) => waiting.push(go))
+    }
     running += 1
     try {
       return await task()
     } finally {
-      release()
+      running -= 1
+      waiting.shift()?.()
     }
   }
 }
