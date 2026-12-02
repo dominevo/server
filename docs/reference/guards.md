@@ -4,12 +4,12 @@
 
 # Guards
 
-277 repository guards: 272 in `scripts/`,
+278 repository guards: 273 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (264)
+## Enforced by CI checks (265)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -84,6 +84,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-device-identifiers-declared.ts` | A provider that writes a device's MAC, serial or vendor uid into its free-form metadata also DECLARES it as a typed identifier (D1059). |
 | `scripts/check-device-name-in-sync.ts` | The device-name rule has one definition. The viewer cannot import ui-library (it is a web package; the viewer is React Native) and it resolves `@dominevo/types` from an installed release, so it keeps a copy of `format-device-name.ts`. Th… |
 | `scripts/check-device-name-rendered-via-component.ts` | A device's name is painted by `DeviceName` / `useDeviceLabel`. A JSX file that interpolates `device.name` (and the sibling shapes below) is a second naming rule. |
+| `scripts/check-device-path-single-builder.ts` | Device-page URL guard — **`devicePath` (`@dominevo/types`, `packages/types/src/device/device-path.ts`) is the only place the admin device page URL, `/devices/<id>`, is assembled.** (planning#874) ## The failure this catches The device pa… |
 | `scripts/check-device-scoped-wrapper-mounts.ts` | Device-scoped wrapper mount guard — a cap that is one provider PER DEVICE must not be SERVED as one provider for the whole fleet. |
 | `scripts/check-device-selection-authority.ts` | An operator-facing activation verb must not write a store nothing reads. |
 | `scripts/check-device-selection-in-sync.ts` | The device-picker selection helper has TWO copies that cannot import each other. This makes "they are the same" checkable instead of promised. |
