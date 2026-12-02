@@ -1,0 +1,103 @@
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
+import { isRemoteUrl } from './image-source.js'
+
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+export const IMAGE_TIMEOUT_MS = 20_000
+const MAX_REDIRECTS = 3
+
+/** Read a response body, aborting as soon as it passes `cap`: the rest is never buffered. */
+export async function readCapped(response: Response, cap: number): Promise<Buffer> {
+  const declared = Number(response.headers.get('content-length') ?? '0')
+  if (declared > cap) throw new Error('image too large')
+  if (response.body === null) return Buffer.alloc(0)
+  const reader = response.body.getReader()
+  const chunks: Buffer[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > cap) {
+      await reader.cancel()
+      throw new Error('image too large')
+    }
+    chunks.push(Buffer.from(value))
+  }
+  return Buffer.concat(chunks, total)
+}
+
+function v4Private(address: string): boolean {
+  const [a = 0, b = 0] = address.split('.').map(Number)
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  )
+}
+
+/** Loopback, private, link-local, ULA, CGNAT, multicast and unspecified addresses, v4 and v6. */
+export function isPrivateAddress(address: string): boolean {
+  const kind = isIP(address)
+  if (kind === 4) return v4Private(address)
+  if (kind !== 6) return true
+  const lower = address.toLowerCase()
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower)
+  if (mapped?.[1] !== undefined) return v4Private(mapped[1])
+  if (lower === '::' || lower === '::1') return true
+  return /^(fe[89ab]|f[cd]|ff)/.test(lower)
+}
+
+export type HostResolver = (host: string) => Promise<readonly string[]>
+
+const resolveAll: HostResolver = async (host) =>
+  (await lookup(host, { all: true })).map((entry) => entry.address)
+
+export interface RemoteFetchDeps {
+  readonly fetchImpl?: typeof fetch
+  readonly resolve?: HostResolver
+}
+
+/** A remote image: no credential of any kind travels with it. */
+export type RemoteFetch = (url: string) => Promise<Buffer>
+
+/**
+ * https only, at most 3 redirects each re-validated, every address the host resolves to must be
+ * public, no credential, a bounded time and a streamed size cap.
+ * A resolver answer can differ from the one `fetch` gets (rebinding): the host check narrows, not closes, that window.
+ */
+export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
+  const doFetch = deps.fetchImpl ?? fetch
+  const resolve = deps.resolve ?? resolveAll
+  return async (start) => {
+    let url = start
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      if (!isRemoteUrl(url)) throw new Error('only an https URL is fetched')
+      const host = new URL(url).hostname.replace(/^\[|\]$/g, '')
+      const addresses = isIP(host) === 0 ? await resolve(host) : [host]
+      if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+        throw new Error('host refused: not a public address')
+      }
+      const response = await doFetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+      })
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location')
+        if (location === null) throw new Error('redirect without a location')
+        url = new URL(location, url).toString()
+        continue
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return readCapped(response, MAX_IMAGE_BYTES)
+    }
+    throw new Error('too many redirects')
+  }
+}
+
+export const httpRemoteFetch: RemoteFetch = createRemoteFetch()

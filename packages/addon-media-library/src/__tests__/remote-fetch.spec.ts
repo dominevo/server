@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { httpImageFetch } from '../img-plane.js'
+import { createRemoteFetch, isPrivateAddress, readCapped } from '../remote-fetch.js'
+
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
+const PUBLIC = async (): Promise<string[]> => ['93.184.216.34']
+
+function ok(body: Buffer): Response {
+  return new Response(new Uint8Array(body), { status: 200 })
+}
+
+/** A body that never ends: counts the chunks pulled so a spec can see the reader stopped. */
+function endless(): { response: Response; pulled: () => number } {
+  let pulls = 0
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulls += 1
+      controller.enqueue(new Uint8Array(1024 * 1024))
+    },
+  })
+  return { response: new Response(stream, { status: 200 }), pulled: () => pulls }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('remote fetch', () => {
+  it('fetches an https image with no key header and returns the bytes', async () => {
+    const seen: RequestInit[] = []
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      if (init !== undefined) seen.push(init)
+      return ok(JPEG)
+    }
+    const bytes = await createRemoteFetch({ fetchImpl, resolve: PUBLIC })(
+      'https://cdn.example.com/a.jpg',
+    )
+    expect(bytes.equals(JPEG)).toBe(true)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.headers).toBeUndefined()
+    expect(seen[0]?.redirect).toBe('manual')
+  })
+
+  it('refuses a redirect to a private host, and one to plain http', async () => {
+    const redirectTo = (location: string) =>
+      vi.fn(async () => new Response(null, { status: 302, headers: { location } }))
+    await expect(
+      createRemoteFetch({ fetchImpl: redirectTo('https://10.0.0.5/x.jpg'), resolve: PUBLIC })(
+        'https://cdn.example.com/a.jpg',
+      ),
+    ).rejects.toThrow('not a public address')
+    await expect(
+      createRemoteFetch({ fetchImpl: redirectTo('http://cdn.example.com/x.jpg'), resolve: PUBLIC })(
+        'https://cdn.example.com/a.jpg',
+      ),
+    ).rejects.toThrow('https')
+  })
+
+  it('follows a public redirect, at most 3 hops', async () => {
+    let calls = 0
+    const fetchImpl = vi.fn(async () => {
+      calls += 1
+      return calls < 3
+        ? new Response(null, { status: 301, headers: { location: '/next.jpg' } })
+        : ok(JPEG)
+    })
+    expect(
+      (await createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://cdn.example.com/a.jpg'))
+        .length,
+    ).toBe(8)
+    const loop = vi.fn(
+      async () => new Response(null, { status: 302, headers: { location: '/again' } }),
+    )
+    await expect(
+      createRemoteFetch({ fetchImpl: loop, resolve: PUBLIC })('https://cdn.example.com/a.jpg'),
+    ).rejects.toThrow('too many redirects')
+  })
+
+  it('refuses a hostname that resolves to a private address, and a literal one', async () => {
+    const fetchImpl = vi.fn(async () => ok(JPEG))
+    const toPrivate = createRemoteFetch({
+      fetchImpl,
+      resolve: async () => ['93.184.216.34', '10.1.2.3'],
+    })
+    await expect(toPrivate('https://rebind.example.com/a.jpg')).rejects.toThrow(
+      'not a public address',
+    )
+    await expect(
+      createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://127.0.0.1/a.jpg'),
+    ).rejects.toThrow('not a public address')
+    await expect(
+      createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://[::1]/a.jpg'),
+    ).rejects.toThrow('not a public address')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('classifies loopback, private, link-local, ULA and CGNAT addresses', () => {
+    for (const address of [
+      '127.0.0.1',
+      '10.0.0.1',
+      '172.16.5.5',
+      '192.168.1.1',
+      '169.254.1.1',
+      '100.64.0.1',
+      '0.0.0.0',
+      '::1',
+      'fe80::1',
+      'fd00::1',
+      '::ffff:10.0.0.1',
+    ]) {
+      expect(isPrivateAddress(address), address).toBe(true)
+    }
+    for (const address of ['93.184.216.34', '8.8.8.8', '172.32.0.1', '2606:4700::1111']) {
+      expect(isPrivateAddress(address), address).toBe(false)
+    }
+  })
+})
+
+describe('size cap', () => {
+  it('stops reading a body with no content-length once it passes the cap', async () => {
+    const { response, pulled } = endless()
+    await expect(readCapped(response, 3 * 1024 * 1024)).rejects.toThrow('too large')
+    expect(pulled()).toBeLessThan(10)
+  })
+
+  it('applies to the arr fetch too', async () => {
+    const { response, pulled } = endless()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => response),
+    )
+    await expect(httpImageFetch('http://sonarr.test/a.jpg', 'k')).rejects.toThrow('too large')
+    expect(pulled()).toBeLessThan(20)
+  })
+})

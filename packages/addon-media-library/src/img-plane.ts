@@ -2,16 +2,28 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
-import { createLimiter, type FrameGrabber, type ImageSource, isRemoteUrl } from './image-source.js'
+import {
+  createLimiter,
+  type FrameGrabber,
+  type ImageSource,
+  LimiterFullError,
+} from './image-source.js'
 import { hashKey, isItemId } from './naming.js'
+import {
+  httpRemoteFetch,
+  IMAGE_TIMEOUT_MS,
+  MAX_IMAGE_BYTES,
+  type RemoteFetch,
+  readCapped,
+} from './remote-fetch.js'
 import type { ArrSourceSettings } from './settings.js'
+
+const FAILED_GRAB_TTL_MS = 30 * 60_000
+const FAILED_GRAB_MAX = 500
 
 export type ImageFetch = (url: string, apiKey: string) => Promise<Buffer>
 
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
-const IMAGE_TIMEOUT_MS = 20_000
-
-/** The real fetch: the key travels in a header, a redirect is never followed, the body is size-capped. */
+/** The real fetch: the key travels in a header, a redirect is never followed, the body is size-capped as it streams. */
 export const httpImageFetch: ImageFetch = async (url, apiKey) => {
   const response = await fetch(url, {
     headers: { 'X-Api-Key': apiKey },
@@ -24,27 +36,10 @@ export const httpImageFetch: ImageFetch = async (url, apiKey) => {
     )
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const declared = Number(response.headers.get('content-length') ?? '0')
-  if (declared > MAX_IMAGE_BYTES) throw new Error('image too large')
-  const body = Buffer.from(await response.arrayBuffer())
-  if (body.length > MAX_IMAGE_BYTES) throw new Error('image too large')
-  return body
+  return readCapped(response, MAX_IMAGE_BYTES)
 }
 
-/** A remote image: no credential of any kind travels with it. */
-export type RemoteFetch = (url: string) => Promise<Buffer>
-
-/** The real remote fetch: https only, no headers beyond the default, a bounded time and size. */
-export const httpRemoteFetch: RemoteFetch = async (url) => {
-  if (!isRemoteUrl(url)) throw new Error('only an https URL is fetched')
-  const response = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const declared = Number(response.headers.get('content-length') ?? '0')
-  if (declared > MAX_IMAGE_BYTES) throw new Error('image too large')
-  const body = Buffer.from(await response.arrayBuffer())
-  if (body.length > MAX_IMAGE_BYTES) throw new Error('image too large')
-  return body
-}
+export { httpRemoteFetch, type RemoteFetch }
 
 export interface ImagePlaneDeps {
   /** Candidates in order of preference; the first that yields an image wins. */
@@ -56,6 +51,10 @@ export interface ImagePlaneDeps {
   readonly grabFrame: FrameGrabber
   /** How many frames are cut at once; default 2. */
   readonly grabConcurrency?: number
+  /** How many grabs may wait for a slot; beyond it a request is refused at once. Default 32. */
+  readonly grabQueueLimit?: number
+  /** The clock, for the failure memory. */
+  readonly now?: () => number
   readonly logger: IScopedLogger
 }
 
@@ -85,8 +84,25 @@ export function createImagePlaneHandler(
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const inFlight = new Map<string, Promise<Buffer | null>>()
 
-  const failedGrabs = new Set<string>()
-  const limitGrabs = createLimiter(deps.grabConcurrency ?? 2)
+  const now = deps.now ?? Date.now
+  /** key → when the failure is forgotten: a transient failure retries, and the set is bounded. */
+  const failedGrabs = new Map<string, number>()
+  const hasFailed = (key: string): boolean => {
+    const until = failedGrabs.get(key)
+    if (until === undefined) return false
+    if (until > now()) return true
+    failedGrabs.delete(key)
+    return false
+  }
+  const rememberFailure = (key: string): void => {
+    failedGrabs.delete(key)
+    failedGrabs.set(key, now() + FAILED_GRAB_TTL_MS)
+    for (const oldest of failedGrabs.keys()) {
+      if (failedGrabs.size <= FAILED_GRAB_MAX) break
+      failedGrabs.delete(oldest)
+    }
+  }
+  const limitGrabs = createLimiter(deps.grabConcurrency ?? 2, deps.grabQueueLimit ?? 32)
 
   const produce = async (
     found: ImageSource,
@@ -129,7 +145,7 @@ export function createImagePlaneHandler(
           ? found.url
           : `frame:${found.filePath}`
     const key = hashKey(`${itemId}:${which}:${origin}`)
-    if (failedGrabs.has(key)) return null
+    if (hasFailed(key)) return null
     const cached = join(deps.cacheDir, key)
     try {
       const onDisk = await readFile(cached)
@@ -151,7 +167,11 @@ export function createImagePlaneHandler(
       await rename(`${cached}.tmp`, cached)
       return bytes
     } catch (error) {
-      if (found.kind === 'frame') failedGrabs.add(key)
+      if (error instanceof LimiterFullError) {
+        deps.logger.warn('frame grab refused', { tags, meta: { reason: 'queue-full' } })
+        return null
+      }
+      if (found.kind === 'frame') rememberFailure(key)
       deps.logger.warn(found.kind === 'frame' ? 'frame grab failed' : 'image fetch failed', {
         tags,
         meta: {

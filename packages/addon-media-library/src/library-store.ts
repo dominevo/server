@@ -252,8 +252,14 @@ export class LibraryStore {
     const cover = which === 'poster' ? item.posterSource : item.fanartSource
     if (cover !== null) {
       if (isRemoteUrl(cover)) out.push({ kind: 'remote', url: cover })
-      else if (cover.startsWith('/'))
+      else if (cover.startsWith('/')) {
         out.push({ kind: 'arr', path: cover, sourceId: item.sourceId })
+      } else {
+        this.logger.warn('image skipped: no usable source', {
+          tags: { itemId },
+          meta: { reason: 'foreign-origin' },
+        })
+      }
     }
     if (which === 'poster' && item.kind !== 'series' && item.filePath !== null) {
       const [file] = await this.queryFiles({ where: { path: item.filePath }, limit: 1 })

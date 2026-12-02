@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
+import { ITEMS } from '../rows.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
@@ -202,6 +203,14 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([
       { kind: 'remote', url: 'https://artworks.example.com/e/201.jpg' },
     ])
+    const [uno] = await store.queryItems({ where: { id: 'arr-series:e:201' } })
+    if (uno === undefined) throw new Error('fixture episode missing')
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...uno, posterSource: 'http://x.test/a.jpg' }])
+    logger.lines.length = 0
+    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([])
+    expect(
+      logger.lines.find((line) => line.message === 'image skipped: no usable source')?.tags,
+    ).toEqual({ itemId: 'arr-series:e:201' })
     expect(await store.imageSource('arr-series:e:101', 'poster')).toMatchObject([
       { kind: 'arr', path: '/MediaCover/1/101-720.jpg' },
       { kind: 'frame' },
