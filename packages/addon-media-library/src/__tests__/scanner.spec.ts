@@ -29,6 +29,9 @@ describe('scanLibrary over the real SQLite store', () => {
     })
     expect(pilot?.filePath).toBe('/mnt/tv/Alpha/S01E01.mkv')
     expect(pilot?.parentId).toBe('arr-series:s:1')
+    expect(pilot?.posterSource).toBe('/MediaCover/1/101-720.jpg')
+    const [uno] = await store.queryItems({ where: { id: 'arr-series:e:201' } })
+    expect(uno?.posterSource).toBeNull()
   })
 
   it('does not probe an unchanged file again, and probes again the one whose mtime moved', async () => {

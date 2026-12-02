@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every episode and every movie without a cover now has a still: Sonarr's own screenshot when it has one, otherwise a frame cut from the file.
+
 ## [0.1.3] - 2026-12-02
 
 ### Changed

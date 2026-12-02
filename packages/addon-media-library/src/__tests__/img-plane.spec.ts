@@ -8,6 +8,7 @@ import type { ArrSourceSettings } from '../settings.js'
 import { recordingLogger } from './helpers.js'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
+const FRAME = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 9, 9, 9, 9])
 const ARR: ArrSourceSettings = {
   baseUrl: 'http://sonarr.test',
   apiKey: 'SECRET-KEY',
@@ -19,22 +20,35 @@ describe('image plane', () => {
   let dir: string
   const logger = recordingLogger()
   const fetched: { url: string; key: string }[] = []
+  const grabbed: { filePath: string; durationMs: number | null }[] = []
   let base = ''
   let close: () => Promise<void> = async () => {}
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-img-'))
     fetched.length = 0
+    grabbed.length = 0
     const handler = createImagePlaneHandler({
       source: async (id, which) =>
         id === 'arr-series:s:1' && which === 'poster'
-          ? { source: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }
-          : null,
+          ? { kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }
+          : id === 'arr-series:e:101' && which === 'poster'
+            ? { kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }
+            : id === 'dir:e:1' && which === 'poster'
+              ? { kind: 'frame', filePath: '/tv/a.mkv', durationMs: 600_000 }
+              : id === 'dir:e:2' && which === 'poster'
+                ? { kind: 'frame', filePath: '/tv/bad.mkv', durationMs: null }
+                : null,
       arrSource: async (sourceId) => (sourceId === 'arr-series' ? ARR : null),
       cacheDir: join(dir, 'cache'),
       fetchImage: async (url, key) => {
         fetched.push({ url, key })
         return JPEG
+      },
+      grabFrame: async (filePath, durationMs) => {
+        grabbed.push({ filePath, durationMs })
+        if (filePath.includes('bad')) throw new Error('no frame')
+        return FRAME
       },
       logger,
     })
@@ -60,6 +74,30 @@ describe('image plane', () => {
     expect(fetched[0]?.url).not.toContain('SECRET-KEY')
     expect(readdirSync(join(dir, 'cache'))).toHaveLength(1)
     expect(logger.lines.map((line) => line.message).join()).not.toContain('SECRET-KEY')
+  })
+
+  it('serves the Sonarr screenshot of an episode from the arr', async () => {
+    const res = await fetch(`${base}/arr-series:e:101/poster`)
+    expect(res.status).toBe(200)
+    expect(fetched[0]?.url).toBe('http://sonarr.test/MediaCover/1/101-720.jpg')
+  })
+
+  it('cuts a frame from the file once, caches it, and does not touch the arr', async () => {
+    const first = await fetch(`${base}/dir:e:1/poster`)
+    expect(first.status).toBe(200)
+    expect(Buffer.from(await first.arrayBuffer()).equals(FRAME)).toBe(true)
+    await (await fetch(`${base}/dir:e:1/poster`)).arrayBuffer()
+    expect(grabbed).toEqual([{ filePath: '/tv/a.mkv', durationMs: 600_000 }])
+    expect(fetched).toHaveLength(0)
+  })
+
+  it('remembers a failed grab: 404, one attempt, one logged refusal with the item id', async () => {
+    logger.lines.length = 0
+    expect((await fetch(`${base}/dir:e:2/poster`)).status).toBe(404)
+    expect((await fetch(`${base}/dir:e:2/poster`)).status).toBe(404)
+    expect(grabbed).toHaveLength(1)
+    const failure = logger.lines.find((line) => line.message === 'frame grab failed')
+    expect(failure?.tags).toEqual({ itemId: 'dir:e:2' })
   })
 
   it('answers 404 for an unknown item, a missing cover and a malformed request', async () => {

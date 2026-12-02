@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
+import { createLimiter, type FrameGrabber, type ImageSource } from './image-source.js'
 import { hashKey, isItemId } from './naming.js'
 import type { ArrSourceSettings } from './settings.js'
 
@@ -31,13 +32,13 @@ export const httpImageFetch: ImageFetch = async (url, apiKey) => {
 }
 
 export interface ImagePlaneDeps {
-  readonly source: (
-    itemId: string,
-    which: 'poster' | 'fanart',
-  ) => Promise<{ readonly source: string; readonly sourceId: string } | null>
+  readonly source: (itemId: string, which: 'poster' | 'fanart') => Promise<ImageSource | null>
   readonly arrSource: (sourceId: string) => Promise<ArrSourceSettings | null>
   readonly cacheDir: string
   readonly fetchImage: ImageFetch
+  readonly grabFrame: FrameGrabber
+  /** How many frames are cut at once; default 2. */
+  readonly grabConcurrency?: number
   readonly logger: IScopedLogger
 }
 
@@ -67,11 +68,35 @@ export function createImagePlaneHandler(
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const inFlight = new Map<string, Promise<Buffer | null>>()
 
+  const failedGrabs = new Set<string>()
+  const limitGrabs = createLimiter(deps.grabConcurrency ?? 2)
+
+  const produce = async (
+    found: ImageSource,
+    tags: { readonly itemId: string },
+  ): Promise<Buffer | null> => {
+    if (found.kind === 'frame') {
+      return limitGrabs(() => deps.grabFrame(found.filePath, found.durationMs))
+    }
+    const arr = await deps.arrSource(found.sourceId)
+    const url = arr === null ? null : coverUrl(arr, found.path)
+    if (arr === null || url === null) {
+      deps.logger.warn('image skipped: no usable source', {
+        tags,
+        meta: { reason: arr === null ? 'source-off' : 'foreign-origin' },
+      })
+      return null
+    }
+    return deps.fetchImage(url, arr.apiKey)
+  }
+
   const load = async (itemId: string, which: 'poster' | 'fanart'): Promise<Buffer | null> => {
     const tags = { itemId }
     const found = await deps.source(itemId, which)
     if (found === null) return null
-    const key = hashKey(`${itemId}:${which}:${found.source}`)
+    const origin = found.kind === 'arr' ? found.path : `frame:${found.filePath}`
+    const key = hashKey(`${itemId}:${which}:${origin}`)
+    if (failedGrabs.has(key)) return null
     const cached = join(deps.cacheDir, key)
     try {
       const onDisk = await readFile(cached)
@@ -84,27 +109,20 @@ export function createImagePlaneHandler(
     } catch {
       // not cached yet, or just dropped
     }
-    const arr = await deps.arrSource(found.sourceId)
-    const url = arr === null ? null : coverUrl(arr, found.source)
-    if (arr === null || url === null) {
-      deps.logger.warn('image skipped: no usable source', {
-        tags,
-        meta: { reason: arr === null ? 'source-off' : 'foreign-origin' },
-      })
-      return null
-    }
     try {
-      const bytes = await deps.fetchImage(url, arr.apiKey)
+      const bytes = await produce(found, tags)
+      if (bytes === null) return null
       if (typeOf(bytes) === null) throw new Error('not an image')
       await mkdir(deps.cacheDir, { recursive: true })
       await writeFile(`${cached}.tmp`, bytes)
       await rename(`${cached}.tmp`, cached)
       return bytes
     } catch (error) {
-      deps.logger.warn('image fetch failed', {
+      if (found.kind === 'frame') failedGrabs.add(key)
+      deps.logger.warn(found.kind === 'frame' ? 'frame grab failed' : 'image fetch failed', {
         tags,
         meta: {
-          reason: 'fetch-failed',
+          reason: found.kind === 'frame' ? 'grab-failed' : 'fetch-failed',
           error: error instanceof Error ? error.message : String(error),
         },
       })

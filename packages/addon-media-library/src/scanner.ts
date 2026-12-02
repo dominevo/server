@@ -102,6 +102,7 @@ function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): N
           sourceId: ARR_SERIES,
           topLevel: false,
           parentId: seriesKey,
+          posterSource: episode.still,
           seasonNumber: episode.seasonNumber,
           episodeNumber: episode.episodeNumber,
           filePath:

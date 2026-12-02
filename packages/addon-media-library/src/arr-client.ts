@@ -36,6 +36,7 @@ const EpisodeSchema = z.object({
   seasonNumber: z.number().int(),
   episodeNumber: z.number().int(),
   episodeFile: z.object({ path: z.string() }).nullish(),
+  images: z.array(ImageSchema).default([]),
 })
 
 export interface ArrEpisode {
@@ -44,6 +45,8 @@ export interface ArrEpisode {
   readonly seasonNumber: number
   readonly episodeNumber: number
   readonly path: string | null
+  /** The arr's own screenshot of the episode (a path on the arr's origin), or `null`. */
+  readonly still: string | null
 }
 
 export interface ArrEntry {
@@ -110,7 +113,10 @@ export async function fetchArrSeries(
     const episodes = z
       .array(EpisodeSchema)
       .parse(
-        await get(api(source, `episode?seriesId=${raw.id}&includeEpisodeFile=true`), source.apiKey),
+        await get(
+          api(source, `episode?seriesId=${raw.id}&includeEpisodeFile=true&includeImages=true`),
+          source.apiKey,
+        ),
       )
     out.push({
       ...entryOf(raw),
@@ -120,6 +126,7 @@ export async function fetchArrSeries(
         seasonNumber: episode.seasonNumber,
         episodeNumber: episode.episodeNumber,
         path: episode.episodeFile?.path ?? null,
+        still: coverOf(episode.images, 'screenshot'),
       })),
     })
   }
