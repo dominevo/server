@@ -178,13 +178,13 @@ describe('AiProfileLead', () => {
 
   it('lists models for the stored record and hands the chosen one to the dialog with its vision feature', async () => {
     kinds = [{ id: 'openai', label: 'OpenAI', functionCap: 'llm' }]
+    formValues = { model: '', supportsVision: false, providerId: 'prov-1' }
     renderLead({ ...ROW, kindId: 'openai' })
     fireEvent.click(await screen.findByText('Load models'))
     await waitFor(() =>
       expect(mockListModels).toHaveBeenCalledWith({
         addonId: 'ai',
-        kind: 'openai',
-        profileId: 'p1',
+        providerId: 'prov-1',
       }),
     )
     const select = await screen.findByLabelText('Model')
@@ -194,5 +194,13 @@ describe('AiProfileLead', () => {
       expect(mockLeadValues).toHaveBeenCalledWith({ model: 'm-vision', supportsVision: true }),
     )
     expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
+  it('with no provider chosen it asks for one instead of listing', async () => {
+    kinds = [{ id: 'openai', label: 'OpenAI', functionCap: 'llm' }]
+    renderLead({ ...ROW, kindId: 'openai' })
+    fireEvent.click(await screen.findByText('Load models'))
+    expect(await screen.findByText(/Choose the provider/)).toBeTruthy()
+    expect(mockListModels).not.toHaveBeenCalled()
   })
 })

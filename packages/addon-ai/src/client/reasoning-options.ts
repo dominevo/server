@@ -11,6 +11,7 @@
  *     switched off, so `off` sends nothing there; `gpt-5` takes `minimal`.
  *   - anthropic: `thinking` — `off` is `{ type: 'disabled' }`, an effort is an
  *     enabled block with a token budget.
+ *     A `mlx-llamacpp` provider also gets `chat_template_kwargs.enable_thinking: false`.
  *   - google: `thinkingConfig.thinkingBudget` — 0 is off.
  */
 import type { LlmProfile } from '@dominevo/types'
@@ -20,7 +21,7 @@ import { openAiReasoningOf } from './local-model-features.js'
 export type LlmReasoningEffort = NonNullable<LlmProfile['reasoningEffort']>
 
 /** A provider-options value as the library's JSON wire accepts it. */
-export type WireValue = string | number | { readonly [key: string]: WireValue }
+export type WireValue = string | number | boolean | { readonly [key: string]: WireValue }
 
 export type ProviderOptions = Record<string, Record<string, WireValue>>
 
@@ -36,6 +37,9 @@ const GOOGLE_BUDGET: Record<LlmReasoningEffort, number> = {
   medium: 8192,
   high: 24_576,
 }
+
+/** Provider types whose server reads thinking from the chat template, not from `reasoning_effort`. */
+const TEMPLATE_SWITCH_TYPES: ReadonlySet<string> = new Set(['mlx-llamacpp'])
 
 /** `openai-compatible` -> `openaiCompatible`, the provider-options key. */
 function providerOptionsKeyOf(kind: string): string {
@@ -76,6 +80,11 @@ export function reasoningProviderOptions(
       return {
         [providerOptionsKeyOf(profile.kind)]: {
           reasoningEffort: effort === 'off' ? 'none' : effort,
+          // llama.cpp and MLX servers ignore `reasoning_effort: none`; their chat template is what
+          // switches thinking off, and an unknown option reaches the body verbatim.
+          ...(effort === 'off' && TEMPLATE_SWITCH_TYPES.has(profile.providerType ?? '')
+            ? { chat_template_kwargs: { enable_thinking: false } }
+            : {}),
         },
       }
   }

@@ -12,6 +12,7 @@
  * instead of going out unauthenticated.
  */
 import {
+  type IScopedLogger,
   type LlmProfile,
   type RecordKindHandle,
   type RecordRow,
@@ -36,19 +37,37 @@ export type ProfileDraft = Omit<LlmProfileBody, 'apiKey' | 'enabled'> & {
 export class ProfileStore {
   /** profileId -> the provider its latest read was composed from. */
   private readonly providerOf = new Map<string, string>()
+  /** profileId -> the reason it was last reported dropped, so a poll does not repeat the line. */
+  private readonly reported = new Map<string, string>()
 
   constructor(
     private readonly profiles: RecordKindHandle<LlmProfileBody>,
     private readonly meta: RecordKindHandle<LlmMetaBody>,
     readonly providers: ProviderStore,
+    private readonly logger?: IScopedLogger,
   ) {}
 
-  static of(records: Pick<RecordsAccess, 'kind'>): ProfileStore {
+  static of(records: Pick<RecordsAccess, 'kind'>, logger?: IScopedLogger): ProfileStore {
     return new ProfileStore(
       records.kind(aiRecordKinds['llm-profiles']),
       records.kind(aiRecordKinds['llm-meta']),
       ProviderStore.of(records),
+      logger,
     )
+  }
+
+  /** A profile left out of the answer is said once, with why: silence reads as "never existed". */
+  private dropped(row: RecordRow<LlmProfileBody>, providerId: string): void {
+    const reason =
+      typeof providerId !== 'string' || providerId === ''
+        ? 'the profile names no provider (providerId is missing)'
+        : `its provider "${providerId}" does not exist`
+    if (this.reported.get(row.id) === reason) return
+    this.reported.set(row.id, reason)
+    this.logger?.warn('an LLM profile is not served', {
+      tags: { profileId: row.id },
+      meta: { profileId: row.id, providerId, reason },
+    })
   }
 
   /** Why this profile's provider key cannot be used right now; `null` = usable (or none). */
@@ -63,7 +82,11 @@ export class ProfileStore {
     byId: ReadonlyMap<string, ProviderRecord>,
   ): LlmProfile | null {
     const provider = byId.get(providerId)
-    if (provider === undefined) return null
+    if (provider === undefined) {
+      this.dropped(row, providerId)
+      return null
+    }
+    this.reported.delete(row.id)
     this.providerOf.set(row.id, providerId)
     return composeProfile(row.id, row.data, provider)
   }
@@ -87,7 +110,10 @@ export class ProfileStore {
     const row = await this.profiles.get(id)
     if (row === null) return null
     const provider = await this.providers.getById(row.data.providerId)
-    if (provider === null) return null
+    if (provider === null) {
+      this.dropped(row, row.data.providerId)
+      return null
+    }
     return this.compose(row, row.data.providerId, new Map([[provider.id, provider]]))
   }
 

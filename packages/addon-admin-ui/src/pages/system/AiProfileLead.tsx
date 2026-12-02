@@ -70,12 +70,14 @@ export function AiProfileLead({ row }: { readonly row: InstanceRow }): ReactElem
   }
 
   const listing = useMutation({
-    mutationFn: () =>
-      system.trpcClient.llm.listModels.mutate({
-        addonId: row.addonId,
-        kind: row.kindId ?? '',
-        profileId: row.id,
-      }),
+    mutationFn: async () => {
+      // The provider owns the endpoint and the key: list through the provider the profile runs on.
+      const providerId = textOf(values, 'providerId')
+      if (providerId === '') {
+        throw new Error(t('ai.chooseProvider', 'Choose the provider this profile runs on first.'))
+      }
+      return system.trpcClient.llm.listModels.mutate({ addonId: row.addonId, providerId })
+    },
   })
 
   if (loaded.isPending) return null
