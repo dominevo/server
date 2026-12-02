@@ -4,6 +4,7 @@
  * look like one.
  */
 import type { AutomationRunTrace } from '@dominevo/types'
+import { devicePath } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -48,7 +49,7 @@ export interface QuickFact {
 export function QuickDeviceLink({ deviceId }: { readonly deviceId: number }): ReactNode {
   const label = useDeviceLabelById(deviceId, 'compact')
   return (
-    <Link to={`/devices/${String(deviceId)}`} className="hover:underline">
+    <Link to={devicePath(deviceId)} className="hover:underline">
       {label}
     </Link>
   )

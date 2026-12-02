@@ -54,11 +54,3 @@ export function ccuInterfaceOf(type: string): string {
 export function belongsToDevice(address: string | null, deviceAddress: string): boolean {
   return address !== null && (address === deviceAddress || address.startsWith(`${deviceAddress}:`))
 }
-
-/**
- * The admin device page. Same path as `devicePath` in addon-admin-ui
- * (`lib/customization-routes.ts`); the host's `navigate` resolves the basename.
- */
-export function dominevoDevicePagePath(deviceId: number): string {
-  return `/devices/${deviceId}` // hub-path-ok: AddonPageProps.navigate, basename-aware
-}

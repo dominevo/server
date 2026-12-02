@@ -9,7 +9,7 @@
  * what `reconcileBlockDevices` declared under the Blocks integration.
  */
 
-import { coreBlockAddonId } from '@dominevo/types'
+import { coreBlockAddonId, devicePath } from '@dominevo/types'
 import { Badge, DeviceName, useDeviceManagerListAll } from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
@@ -115,7 +115,7 @@ export function ScriptDevicesPanel({ blockId }: ScriptDevicesPanelProps): ReactN
             >
               <div className="flex flex-wrap items-baseline gap-2">
                 <Link
-                  to={`/devices/${String(device.id)}`}
+                  to={devicePath(device.id)}
                   className="text-sm font-medium hover:underline"
                   title={t('build.scriptDevicesPanel.openDeviceDetail', 'Open device detail')}
                 >

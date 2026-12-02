@@ -41,6 +41,7 @@ import {
   type ViewSwitchOption,
   Button,
 } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { LayoutGrid, Plug, Plus, Radar, RefreshCw, Table2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -303,10 +304,7 @@ export function IntegrationsPage(): ReactNode {
     [parentById],
   )
 
-  const onNavigate = useCallback(
-    (deviceId: number) => navigate(`/devices/${String(deviceId)}`),
-    [navigate],
-  )
+  const onNavigate = useCallback((deviceId: number) => navigate(devicePath(deviceId)), [navigate])
 
   const renderExpanded = useCallback(
     (integration: Integration): ReactNode => (

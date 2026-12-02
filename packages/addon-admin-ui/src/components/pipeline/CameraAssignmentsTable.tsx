@@ -12,6 +12,7 @@
  * from `getCameraStatuses` when available).
  */
 import { useMemo, useState } from 'react'
+import { devicePath } from '@dominevo/types'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -184,7 +185,7 @@ export function CameraAssignmentsTable() {
       render: (row) => (
         <div className="flex w-44 min-w-0 items-center gap-1.5">
           <Link
-            to={`/devices/${String(row.deviceId)}`}
+            to={devicePath(row.deviceId)}
             className="min-w-0 truncate text-xs font-medium text-primary hover:underline"
             title={row.deviceName}
           >

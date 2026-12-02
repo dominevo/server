@@ -3,6 +3,7 @@
  * and, when the hub device is known, a link to it. An adopted row has no add action.
  */
 import { Badge } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { Check } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +27,7 @@ export function AdoptedMark({ deviceId, deviceName, onNavigate }: AdoptedMarkPro
       </Badge>
       {deviceId !== null && (
         <Link
-          to={`/devices/${String(deviceId)}`}
+          to={devicePath(deviceId)}
           onClick={onNavigate}
           className="truncate text-[11px] text-primary hover:underline"
         >

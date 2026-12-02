@@ -650,7 +650,7 @@ function SourceList({ sources }: SourceListProps) {
               {source.label}
             </span>
           ) : (
-            <Link to={`/devices/${String(source.deviceId)}`} className="hover:underline">
+            <Link to={devicePath(source.deviceId)} className="hover:underline">
               {source.label}
             </Link>
           )}

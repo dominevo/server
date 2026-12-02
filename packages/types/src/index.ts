@@ -1602,6 +1602,13 @@ export {
   deviceErrorEdge,
   planDeviceErrorAlert,
 } from './device/device-error-episode.js'
+export {
+  DEVICE_CUSTOMIZE_TAB_ID,
+  DEVICE_PAGE_TAB_PARAM,
+  customizeDevicePath,
+  devicePath,
+  type DevicePathOptions,
+} from './device/device-path.js'
 export type {
   SliceEventBus,
   SliceHandle,

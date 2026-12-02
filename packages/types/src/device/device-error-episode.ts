@@ -1,6 +1,7 @@
 import type { Alert, AlertSeverity } from '../capabilities/alerts.cap.js'
 import type { DeviceErrorSeverity, DeviceFault, ErrorStatus } from '../capabilities/error.cap.js'
 import { DEVICE_ERROR_ALERT_CATEGORY } from '../notification/alert-episode.js'
+import { devicePath } from './device-path.js'
 
 /**
  * The attention episode of a device fault.
@@ -136,7 +137,7 @@ export function buildDeviceErrorAlert(
     severity: deviceErrorAlertSeverity(status.severity),
     title: `${deviceName}: ${label}`,
     message: `${deviceName} reports a fault: ${label}.`,
-    action: { label: 'Open device', href: `/devices/${String(deviceId)}`, navigation: 'app' },
+    action: { label: 'Open device', href: devicePath(deviceId), navigation: 'app' },
     status: 'active',
     read: false,
     createdAt: now,

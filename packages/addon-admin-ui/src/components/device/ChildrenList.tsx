@@ -37,6 +37,7 @@ import {
   useDeviceManagerGetDevice,
   useSystem,
 } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useDeviceChildren } from '../../hooks/useDevice'
@@ -86,7 +87,7 @@ export function ChildrenList({ parentDeviceId }: ChildrenListProps) {
   const grouped = groupChildrenByLayout(parent?.stableId ?? '', children, parent?.childLayout)
   const ungrouped = grouped.ungrouped
 
-  const navigateToChild = (id: number) => navigate(`/devices/${String(id)}`)
+  const navigateToChild = (id: number) => navigate(devicePath(id))
 
   // Container view only: trim the redundant parent-name prefix from the child's
   // DISPLAY name (the underlying entity name stays full — exports / Alexa / the

@@ -6,7 +6,7 @@
  * where it already happens (the hooks the sidebar and the Devices /
  * Integrations pages already call) and this module only reshapes it.
  */
-import type { DeviceInfo } from '@dominevo/types'
+import { devicePath, type DeviceInfo } from '@dominevo/types'
 import {
   deviceNameNouns,
   indexDeviceNames,
@@ -129,7 +129,7 @@ export function buildDeviceSearchItems(
         parentName ?? '',
         integrationName,
       ].filter((v): v is string => v.length > 0),
-      path: `/devices/${idText}`,
+      path: devicePath(device.id),
       // The same lead icon the device's row and card draw: the operator's
       // override, else the shared type + role resolver — never a second map.
       icon: deviceLeadIcon(device),

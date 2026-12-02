@@ -5,6 +5,7 @@
  * the two never describe a device differently.
  */
 import { heroLang, useSystem, useThemeMode } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -71,8 +72,8 @@ export function DeviceHeroCard({
       showName={false}
       defaultHistoryOpen={defaultHistoryOpen}
       {...(onDrawn !== undefined ? { onDrawn } : {})}
-      onOpenDevice={(id) => go(`/devices/${String(id)}`)}
-      onOpenCamera={(id) => go(`/devices/${String(id)}`)}
+      onOpenDevice={(id) => go(devicePath(id))}
+      onOpenCamera={(id) => go(devicePath(id))}
       onNavigate={go}
       {...(legacyFallback
         ? {

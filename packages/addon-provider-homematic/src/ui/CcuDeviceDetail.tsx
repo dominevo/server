@@ -32,7 +32,8 @@ import { ButtonEventsDialog, directLinkLabel } from './ButtonEventsDialog.js'
 import { ChannelConfigDialog } from './ChannelConfigDialog.js'
 import type { CcuTrpc } from './ccu-client.js'
 import { centralKey } from './central-key.js'
-import { belongsToDevice, dominevoDevicePagePath, ccuInterfaceOf } from './device-route.js'
+import { devicePath } from '@dominevo/types'
+import { belongsToDevice, ccuInterfaceOf } from './device-route.js'
 import { dateTimeOrDash, percentOrDash, textOrDash } from './format.js'
 import { EVENTS_LABEL, keyEventStatuses, type KeyEventStatus } from './key-event-programs.js'
 import { TableBlock } from './TableBlock.js'
@@ -137,7 +138,7 @@ export function CcuDeviceDetail(props: CcuDeviceDetailProps): ReactNode {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => navigate(dominevoDevicePagePath(deviceId))}
+                      onClick={() => navigate(devicePath(deviceId))}
                     >
                       <ExternalLink className="size-4" aria-hidden="true" />
                       {t('devices.openDevicePage')}
