@@ -23,6 +23,7 @@ import {
   type ProgressRow,
 } from './rows.js'
 import { type ImageSource, isRemoteUrl } from './image-source.js'
+import { localCoverPath } from './sidecars.js'
 import { foldTitle } from './naming.js'
 
 /** A person who watched 90 % of an item has watched it. */
@@ -251,7 +252,9 @@ export class LibraryStore {
     const out: ImageSource[] = []
     const cover = which === 'poster' ? item.posterSource : item.fanartSource
     if (cover !== null) {
-      if (isRemoteUrl(cover)) out.push({ kind: 'remote', url: cover })
+      const local = localCoverPath(cover)
+      if (local !== null) out.push({ kind: 'local', path: local })
+      else if (isRemoteUrl(cover)) out.push({ kind: 'remote', url: cover })
       else if (cover.startsWith('/')) {
         out.push({ kind: 'arr', path: cover, sourceId: item.sourceId })
       } else {
@@ -262,9 +265,16 @@ export class LibraryStore {
       }
     }
     if (which === 'poster' && item.kind !== 'series' && item.filePath !== null) {
-      const [file] = await this.queryFiles({ where: { path: item.filePath }, limit: 1 })
+      const [file] = await this.queryFiles({
+        where: { path: item.filePath },
+        limit: 1,
+      })
       if (file !== undefined) {
-        out.push({ kind: 'frame', filePath: item.filePath, durationMs: file.durationMs })
+        out.push({
+          kind: 'frame',
+          filePath: item.filePath,
+          durationMs: file.durationMs,
+        })
       }
     }
     return out

@@ -8,7 +8,12 @@ import { resolve } from 'node:path'
 export type ImageSource =
   | { readonly kind: 'remote'; readonly url: string }
   | { readonly kind: 'arr'; readonly path: string; readonly sourceId: string }
-  | { readonly kind: 'frame'; readonly filePath: string; readonly durationMs: number | null }
+  | { readonly kind: 'local'; readonly path: string }
+  | {
+      readonly kind: 'frame'
+      readonly filePath: string
+      readonly durationMs: number | null
+    }
 
 /** An absolute `https` URL, which is fetched with no credential; anything else is not one. */
 export function isRemoteUrl(value: string): boolean {
@@ -68,17 +73,21 @@ function grabFailureReason(error: Error & { code?: unknown; killed?: boolean }):
 /** The ffmpeg the probe uses, asked for one frame. A run with no picture is a failure. */
 export function createFfmpegFrameGrabber(binaryPath: string): FrameGrabber {
   return (filePath, durationMs) =>
-    new Promise((resolve, reject) => {
+    new Promise((done, reject) => {
       execFile(
         binaryPath,
         frameGrabArgs(filePath, durationMs),
-        { timeout: GRAB_TIMEOUT_MS, maxBuffer: FRAME_MAX_BYTES, encoding: 'buffer' },
+        {
+          timeout: GRAB_TIMEOUT_MS,
+          maxBuffer: FRAME_MAX_BYTES,
+          encoding: 'buffer',
+        },
         (error, stdout, stderr) => {
           if (error !== null) {
             reject(new Error(grabFailureReason(error)))
           } else if (stdout.length === 0) {
             reject(new Error(`no frame: ${stderr.toString('utf8').slice(0, 200)}`))
-          } else resolve(stdout)
+          } else done(stdout)
         },
       )
     })

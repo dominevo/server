@@ -21,6 +21,7 @@ import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { walkFolder } from './folder-walker.js'
+import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
 import { FILE_PLANE_PREFIX, IMG_PLANE_PREFIX, LibraryStore } from './library-store.js'
@@ -85,6 +86,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           }
         },
         probe: createFfmpegProber(ffmpeg),
+        providers: [createTvmazeProvider({ fetch: httpRemoteFetch })],
         now: () => Date.now(),
       },
       async () => resolveSources(await this.readSettings()),
@@ -127,6 +129,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
         fetchImage: httpImageFetch,
         fetchRemote: httpRemoteFetch,
+        roots,
         grabFrame: createFfmpegFrameGrabber(ffmpeg),
         logger,
       }),

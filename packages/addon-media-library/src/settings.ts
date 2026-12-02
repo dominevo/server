@@ -29,6 +29,30 @@ const BaseUrlSchema = z.string().transform((value, ctx) => {
   return normalized
 })
 
+/** The metadata steps, in the order they answer by default: sidecar files, the arr app, then TVmaze. */
+export const METADATA_STEPS = ['local', 'arr', 'tvmaze'] as const
+export type MetadataStep = (typeof METADATA_STEPS)[number]
+export const DEFAULT_METADATA_ORDER: readonly MetadataStep[] = METADATA_STEPS
+
+function isStep(value: string): value is MetadataStep {
+  return METADATA_STEPS.some((step) => step === value)
+}
+
+/** The steps that are on, in the operator's order; a name left out of the list is off, an unknown one is ignored. */
+export function resolveMetadataSteps(settings: MediaLibrarySettings): readonly MetadataStep[] {
+  const on: Readonly<Record<MetadataStep, boolean>> = {
+    local: settings.metadataLocalEnabled,
+    arr: settings.metadataArrEnabled,
+    tvmaze: settings.metadataTvmazeEnabled,
+  }
+  const out: MetadataStep[] = []
+  for (const name of settings.metadataOrder.split(/[\s,]+/)) {
+    const step = name.toLowerCase()
+    if (isStep(step) && on[step] && !out.includes(step)) out.push(step)
+  }
+  return out
+}
+
 export const MediaLibrarySettingsSchema = z.object({
   seriesArrUrl: BaseUrlSchema.default(''),
   seriesArrKey: z.string().default(''),
@@ -42,6 +66,11 @@ export const MediaLibrarySettingsSchema = z.object({
   /** Plain folders walked for files the arr apps do not know, one absolute path per line. */
   folderRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
+  /** The order the metadata steps are asked in, comma separated; the first answer to a field wins (D1125). */
+  metadataOrder: z.string().default(DEFAULT_METADATA_ORDER.join(',')),
+  metadataLocalEnabled: z.boolean().default(true),
+  metadataArrEnabled: z.boolean().default(true),
+  metadataTvmazeEnabled: z.boolean().default(true),
 })
 export type MediaLibrarySettings = z.infer<typeof MediaLibrarySettingsSchema>
 
@@ -56,6 +85,8 @@ export interface ResolvedSources {
   readonly series: ArrSourceSettings | null
   readonly movies: ArrSourceSettings | null
   readonly folderRoots: readonly string[]
+  /** The metadata steps that are on, in order. Absent means the default order. */
+  readonly metadataSteps?: readonly MetadataStep[]
 }
 
 /** A source is on only when both its URL and key are set; a half-filled one is off, not guessed. */
@@ -86,6 +117,7 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== ''),
+    metadataSteps: resolveMetadataSteps(settings),
   }
 }
 
@@ -197,6 +229,52 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description',
           min: 0,
+        },
+      ],
+    },
+    {
+      id: 'metadata',
+      title: 'Metadata',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.title',
+      fields: [
+        {
+          type: 'text',
+          key: 'metadataOrder',
+          label: 'Metadata order',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label',
+          description:
+            'Comma separated, first answer to a field wins: local (files next to the media), arr, tvmaze. A name left out is off.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description',
+        },
+        {
+          type: 'boolean',
+          key: 'metadataLocalEnabled',
+          label: 'Read local files',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.label',
+          description: 'NFO files and posters next to the media.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description',
+        },
+        {
+          type: 'boolean',
+          key: 'metadataArrEnabled',
+          label: 'Use Sonarr and Radarr',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label',
+        },
+        {
+          type: 'boolean',
+          key: 'metadataTvmazeEnabled',
+          label: 'Look up series on TVmaze',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label',
+          description:
+            'Fills what the other steps left empty. Needs no account; sends the series title to TVmaze.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description',
         },
       ],
     },

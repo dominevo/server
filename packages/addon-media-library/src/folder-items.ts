@@ -1,0 +1,186 @@
+import { basename, dirname, relative, sep } from 'node:path'
+import { foldTitle, guessFromFilename, hashKey, itemId } from './naming.js'
+import { type NewItem, newItem } from './new-item.js'
+import { type LocalReader, seasonOfFolder } from './sidecars.js'
+
+export const FOLDER = 'folder'
+
+/** `1x02`, `E02`, `Episode 2`, a bare `02 - Title`: only read inside a season folder. */
+function loneEpisodeNumber(baseName: string): number | null {
+  const match =
+    /^(?:s\d{1,2})?[\s._-]*(?:e|ep|episode)[\s._-]*(\d{1,3})\b/i.exec(baseName) ??
+    /^(\d{1,3})(?:[\s._-]|$)/.exec(baseName)
+  return match?.[1] === undefined ? null : Number(match[1])
+}
+
+function crossFormat(baseName: string): { season: number; episode: number } | null {
+  const match = /(?:^|[\s._-])(\d{1,2})x(\d{2,3})(?:[\s._-]|$)/i.exec(baseName)
+  return match?.[1] === undefined || match[2] === undefined
+    ? null
+    : { season: Number(match[1]), episode: Number(match[2]) }
+}
+
+interface Classified {
+  readonly path: string
+  readonly kind: 'movie' | 'episode'
+  /** The folder that holds the show, or `null` when only the file name says which show it is. */
+  readonly seriesDir: string | null
+  readonly namedTitle: string
+  readonly season: number | null
+  readonly episode: number | null
+  readonly year: number | null
+}
+
+function within(root: string, dir: string): boolean {
+  const rel = relative(root, dir)
+  return rel === '' || (!rel.startsWith('..') && !rel.startsWith(sep))
+}
+
+async function tvshowDir(root: string, start: string, reader: LocalReader): Promise<string | null> {
+  for (let dir = start; within(root, dir); dir = dirname(dir)) {
+    if ((await reader.list(dir)).has('tvshow.nfo')) return dir
+    if (dir === root || dirname(dir) === dir) break
+  }
+  return null
+}
+
+async function classify(root: string, path: string, reader: LocalReader): Promise<Classified> {
+  const parent = dirname(path)
+  const file = basename(path)
+  const stem = file.replace(/\.[A-Za-z0-9]+$/, '')
+  const guess = guessFromFilename(file, '')
+  const folderSeason = seasonOfFolder(basename(parent))
+  const cross = crossFormat(stem)
+  const nfoDir = await tvshowDir(root, parent, reader)
+
+  const season = guess.seasonNumber ?? cross?.season ?? folderSeason
+  let episode = guess.episodeNumber ?? cross?.episode ?? null
+  const looksEpisodic = guess.kind === 'episode' || cross !== null
+  const inShow = folderSeason !== null || nfoDir !== null
+  if (!looksEpisodic && !inShow) {
+    return {
+      path,
+      kind: 'movie',
+      seriesDir: null,
+      namedTitle: guess.title,
+      season: null,
+      episode: null,
+      year: guess.year,
+    }
+  }
+  if (episode === null) episode = loneEpisodeNumber(stem)
+  let seriesDir: string | null = nfoDir
+  if (seriesDir === null) {
+    if (folderSeason !== null) seriesDir = dirname(parent)
+    else if (parent !== root) seriesDir = parent
+  }
+  const prefix = guess.kind === 'episode' ? guess.title : ''
+  return {
+    path,
+    kind: 'episode',
+    seriesDir,
+    namedTitle: prefix,
+    season,
+    episode,
+    year: null,
+  }
+}
+
+/** The most frequent non-empty title, ties by name: the same set of files names a show the same way every scan. */
+function commonTitle(titles: readonly string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const title of titles) if (title !== '') counts.set(title, (counts.get(title) ?? 0) + 1)
+  const ranked = [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return ranked[0]?.[0] ?? null
+}
+
+/** A year-bearing folder (`Gamma (2019)`) names a movie better than a bare file name does. */
+function movieNamed(
+  root: string,
+  entry: Classified,
+): { readonly title: string; readonly year: number | null } {
+  const folder = dirname(entry.path)
+  if (folder !== root && within(root, folder)) {
+    const named = guessFromFilename(basename(folder), '')
+    const folderHasYear = named.year !== null && named.title !== ''
+    if (folderHasYear && (entry.year === null || entry.namedTitle === '')) {
+      return { title: named.title, year: named.year }
+    }
+  }
+  return { title: entry.namedTitle, year: entry.year }
+}
+
+/**
+ * Group the video files of one folder root into series (by their show folder), seasons and
+ * movies (one per file). Ids keep the scheme of the first folder source: a movie is
+ * `folder:m:<hash of path>`, a show `folder:s:<hash of its folded title>`, an episode
+ * `folder:e:<hash of path>`.
+ */
+export async function folderItems(
+  root: string,
+  paths: readonly string[],
+  reader: LocalReader,
+): Promise<NewItem[]> {
+  const classified = await Promise.all(paths.map((path) => classify(root, path, reader)))
+  const out: NewItem[] = []
+  const groups = new Map<string, Classified[]>()
+  for (const entry of classified) {
+    if (entry.kind === 'movie') {
+      const named = movieNamed(root, entry)
+      const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
+      out.push(
+        newItem({
+          id: itemId(FOLDER, 'm', hashKey(entry.path)),
+          kind: 'movie',
+          title,
+          sourceId: FOLDER,
+          topLevel: true,
+          year: named.year,
+          filePath: entry.path,
+        }),
+      )
+      continue
+    }
+    const key = entry.seriesDir ?? `name:${foldTitle(entry.namedTitle)}`
+    const group = groups.get(key)
+    if (group === undefined) groups.set(key, [entry])
+    else group.push(entry)
+  }
+  for (const [key, members] of groups) {
+    const seriesDir = key.startsWith('name:') ? null : key
+    const folderName = seriesDir === null || seriesDir === root ? null : basename(seriesDir)
+    const folderGuess = folderName === null ? null : guessFromFilename(folderName, '')
+    const title =
+      commonTitle(members.map((entry) => entry.namedTitle)) ??
+      (folderGuess !== null && folderGuess.title !== '' ? folderGuess.title : null) ??
+      (basename(root) === '' ? 'Unknown' : basename(root))
+    const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(title)))
+    out.push(
+      newItem({
+        id: seriesId,
+        kind: 'series',
+        title,
+        sourceId: FOLDER,
+        topLevel: true,
+        year: folderGuess?.year ?? null,
+      }),
+    )
+    for (const entry of members.toSorted((a, b) => a.path.localeCompare(b.path))) {
+      out.push(
+        newItem({
+          id: itemId(FOLDER, 'e', hashKey(entry.path)),
+          kind: 'episode',
+          title: `${title} S${entry.season ?? 0}E${entry.episode ?? 0}`,
+          titlePlaceholder: true,
+          sourceId: FOLDER,
+          topLevel: false,
+          parentId: seriesId,
+          seasonNumber: entry.season,
+          episodeNumber: entry.episode,
+          filePath: entry.path,
+        }),
+      )
+    }
+  }
+  return out
+}

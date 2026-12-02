@@ -1,0 +1,287 @@
+import type { IScopedLogger } from '@dominevo/types'
+import { foldTitle, sortKey } from './naming.js'
+import type { MatchCache } from './match-cache.js'
+import type { MetadataProvider, ProviderEpisode, ProviderMatch } from './metadata.js'
+import type { NewItem } from './new-item.js'
+import {
+  localEpisode,
+  localMovie,
+  localSeries,
+  type LocalFields,
+  type LocalReader,
+  NO_LOCAL,
+  seriesDirOf,
+} from './sidecars.js'
+import type { MetadataStep } from './settings.js'
+
+/** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
+export const DEFAULT_STEPS: readonly MetadataStep[] = ['local', 'arr', 'tvmaze']
+
+/** After this many failed calls in one scan a provider is left alone until the next scan. */
+const PROVIDER_FAILURE_LIMIT = 3
+
+export interface EnrichDeps {
+  readonly reader: LocalReader
+  readonly providers: readonly MetadataProvider[]
+  readonly cache: MatchCache
+  readonly logger: IScopedLogger
+}
+
+type Fields = LocalFields
+
+function fill(into: Fields, from: Fields): Fields {
+  return {
+    title: into.title ?? from.title,
+    year: into.year ?? from.year,
+    overview: into.overview ?? from.overview,
+    tvdbId: into.tvdbId ?? from.tvdbId,
+    tmdbId: into.tmdbId ?? from.tmdbId,
+    imdbId: into.imdbId ?? from.imdbId,
+    poster: into.poster ?? from.poster,
+    fanart: into.fanart ?? from.fanart,
+    season: into.season ?? from.season,
+    episode: into.episode ?? from.episode,
+  }
+}
+
+function isArr(item: NewItem): boolean {
+  return item.sourceId.startsWith('arr-')
+}
+
+/** What the arr app said about the item; a made-up title is no answer. */
+function arrLayer(item: NewItem): Fields {
+  if (!isArr(item)) return NO_LOCAL
+  return {
+    ...NO_LOCAL,
+    title: item.titlePlaceholder ? null : item.title,
+    year: item.year,
+    overview: item.overview,
+    tvdbId: item.tvdbId,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId,
+    poster: item.posterSource,
+    fanart: item.fanartSource,
+  }
+}
+
+/** What the file name and folder said: the last step, always on. */
+function fileLayer(item: NewItem): Fields {
+  return {
+    ...NO_LOCAL,
+    title: item.title,
+    year: isArr(item) ? null : item.year,
+  }
+}
+
+class Enricher {
+  private readonly failures = new Map<string, number>()
+  private readonly seriesMatch = new Map<string, ProviderMatch | null>()
+  private readonly matches = new Map<string, Promise<ProviderMatch | null>>()
+
+  constructor(
+    private readonly steps: readonly MetadataStep[],
+    private readonly deps: EnrichDeps,
+  ) {}
+
+  private provider(id: string): MetadataProvider | null {
+    if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
+    return this.deps.providers.find((entry) => entry.id === id) ?? null
+  }
+
+  private failed(id: string, itemId: string, error: unknown): void {
+    const count = (this.failures.get(id) ?? 0) + 1
+    this.failures.set(id, count)
+    this.deps.logger.warn('metadata provider failed: the field is left to the next step', {
+      tags: { itemId },
+      meta: {
+        provider: id,
+        error: error instanceof Error ? error.message : String(error),
+        ...(count >= PROVIDER_FAILURE_LIMIT ? { pausedForThisScan: true } : {}),
+      },
+    })
+  }
+
+  private async identify(
+    provider: MetadataProvider,
+    item: NewItem,
+    title: string,
+    year: number | null,
+  ): Promise<ProviderMatch | null> {
+    const kind = item.kind === 'movie' ? 'movie' : 'series'
+    const key = `${provider.id}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
+    const known = this.deps.cache.getMatch(key)
+    if (known !== null) return known.found ? known.match : null
+    const pending = this.matches.get(key)
+    if (pending !== undefined) return pending
+    const run = (async (): Promise<ProviderMatch | null> => {
+      try {
+        const match = await provider.identify(kind, title, year)
+        this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
+        return match
+      } catch (error) {
+        this.failed(provider.id, item.id, error)
+        return null
+      }
+    })()
+    this.matches.set(key, run)
+    return run
+  }
+
+  private async episodesOf(
+    provider: MetadataProvider,
+    item: NewItem,
+    match: ProviderMatch,
+  ): Promise<readonly ProviderEpisode[]> {
+    const key = `${provider.id}:eps:${match.remoteId}`
+    const known = this.deps.cache.getEpisodes(key)
+    if (known !== null) return known.episodes
+    try {
+      const episodes = await provider.episodes(match)
+      this.deps.cache.putEpisodes(key, { episodes: [...episodes] })
+      return episodes
+    } catch (error) {
+      this.failed(provider.id, item.id, error)
+      return []
+    }
+  }
+
+  private async onlineLayer(
+    provider: MetadataProvider,
+    item: NewItem,
+    acc: Fields,
+    resolved: ReadonlyMap<string, NewItem>,
+  ): Promise<Fields> {
+    if (item.kind !== 'episode') {
+      const match = await this.identify(
+        provider,
+        item,
+        acc.title ?? item.title,
+        acc.year ?? item.year,
+      )
+      this.seriesMatch.set(`${provider.id}:${item.id}`, match)
+      if (match === null) return NO_LOCAL
+      return {
+        ...NO_LOCAL,
+        title: match.title,
+        year: match.year,
+        overview: match.overview,
+        tvdbId: match.tvdbId,
+        tmdbId: match.tmdbId,
+        imdbId: match.imdbId,
+        poster: match.poster,
+        fanart: match.fanart,
+      }
+    }
+    const parent = item.parentId === null ? undefined : resolved.get(item.parentId)
+    if (parent === undefined || item.seasonNumber === null || item.episodeNumber === null) {
+      return NO_LOCAL
+    }
+    const known = this.seriesMatch.get(`${provider.id}:${parent.id}`)
+    const match =
+      known !== undefined ? known : await this.identify(provider, parent, parent.title, parent.year)
+    if (match === null) return NO_LOCAL
+    const found = (await this.episodesOf(provider, item, match)).find(
+      (entry) => entry.season === item.seasonNumber && entry.episode === item.episodeNumber,
+    )
+    if (found === undefined) return NO_LOCAL
+    return {
+      ...NO_LOCAL,
+      title: found.title,
+      overview: found.overview,
+      poster: found.still,
+    }
+  }
+
+  private canAsk(provider: MetadataProvider, item: NewItem): boolean {
+    return provider.kinds.includes(item.kind === 'movie' ? 'movie' : 'series')
+  }
+
+  private needsOnline(item: NewItem, acc: Fields): boolean {
+    if (item.kind === 'episode') {
+      return (
+        acc.overview === null ||
+        acc.poster === null ||
+        (item.titlePlaceholder && acc.title === null)
+      )
+    }
+    return acc.overview === null || acc.poster === null
+  }
+
+  private async localLayer(
+    item: NewItem,
+    firstEpisodeFile: ReadonlyMap<string, string>,
+  ): Promise<Fields> {
+    const { reader } = this.deps
+    if (item.kind === 'series') {
+      const file = firstEpisodeFile.get(item.id)
+      return file === undefined ? NO_LOCAL : localSeries(reader, seriesDirOf(file))
+    }
+    if (item.filePath === null) return NO_LOCAL
+    return item.kind === 'movie'
+      ? localMovie(reader, item.filePath)
+      : localEpisode(reader, item.filePath)
+  }
+
+  async resolve(
+    item: NewItem,
+    resolved: ReadonlyMap<string, NewItem>,
+    firstEpisodeFile: ReadonlyMap<string, string>,
+  ): Promise<NewItem> {
+    let acc: Fields = NO_LOCAL
+    for (const step of this.steps) {
+      if (step === 'local') acc = fill(acc, await this.localLayer(item, firstEpisodeFile))
+      else if (step === 'arr') acc = fill(acc, arrLayer(item))
+      else {
+        const provider = this.provider(step)
+        if (provider !== null && this.canAsk(provider, item) && this.needsOnline(item, acc)) {
+          acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved))
+        }
+      }
+    }
+    acc = fill(acc, fileLayer(item))
+    const title = acc.title ?? item.title
+    return {
+      ...item,
+      title,
+      sortTitle: sortKey(title),
+      titleFold: foldTitle(title),
+      year: acc.year,
+      overview: acc.overview,
+      tvdbId: acc.tvdbId,
+      tmdbId: acc.tmdbId,
+      imdbId: acc.imdbId,
+      posterSource: acc.poster,
+      fanartSource: acc.fanart,
+      seasonNumber: item.seasonNumber ?? acc.season,
+      episodeNumber: item.episodeNumber ?? acc.episode,
+    }
+  }
+}
+
+/**
+ * Resolve every item's metadata per field, first answer wins, in the order of `steps`
+ * (default: sidecar files, the arr app, online providers) and the file name last (D1125).
+ * Series and movies go first so an episode finds its show already identified.
+ */
+export async function enrichItems(
+  items: readonly NewItem[],
+  steps: readonly MetadataStep[],
+  deps: EnrichDeps,
+): Promise<NewItem[]> {
+  const firstEpisodeFile = new Map<string, string>()
+  for (const item of items) {
+    if (item.kind === 'episode' && item.parentId !== null && item.filePath !== null) {
+      if (!firstEpisodeFile.has(item.parentId)) firstEpisodeFile.set(item.parentId, item.filePath)
+    }
+  }
+  const enricher = new Enricher(steps, deps)
+  const resolved = new Map<string, NewItem>()
+  const ordered = [
+    ...items.filter((item) => item.kind !== 'episode'),
+    ...items.filter((item) => item.kind === 'episode'),
+  ]
+  for (const item of ordered) {
+    resolved.set(item.id, await enricher.resolve(item, resolved, firstEpisodeFile))
+  }
+  return items.map((item) => resolved.get(item.id) ?? item)
+}

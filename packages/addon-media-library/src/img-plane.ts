@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
@@ -9,6 +9,7 @@ import {
   LimiterFullError,
 } from './image-source.js'
 import { hashKey, isItemId } from './naming.js'
+import { resolveServable } from './servable.js'
 import {
   httpRemoteFetch,
   IMAGE_TIMEOUT_MS,
@@ -45,6 +46,8 @@ export interface ImagePlaneDeps {
   /** Candidates in order of preference; the first that yields an image wins. */
   readonly source: (itemId: string, which: 'poster' | 'fanart') => Promise<readonly ImageSource[]>
   readonly fetchRemote: RemoteFetch
+  /** The folders a local image may live in; with none, no local image is served. */
+  readonly roots?: () => Promise<readonly string[]>
   readonly arrSource: (sourceId: string) => Promise<ArrSourceSettings | null>
   readonly cacheDir: string
   readonly fetchImage: ImageFetch
@@ -104,8 +107,25 @@ export function createImagePlaneHandler(
   }
   const limitGrabs = createLimiter(deps.grabConcurrency ?? 2, deps.grabQueueLimit ?? 32)
 
+  /** A sidecar image is read only from inside a configured root, symlinks resolved, and only up to the size cap. */
+  const readLocal = async (
+    path: string,
+    tags: { readonly itemId: string },
+  ): Promise<Buffer | null> => {
+    const real = await resolveServable(path, (await deps.roots?.()) ?? [])
+    if (real === null) {
+      deps.logger.warn('image refused: outside the configured folders', {
+        tags,
+        meta: { reason: 'outside-roots' },
+      })
+      return null
+    }
+    if ((await stat(real)).size > MAX_IMAGE_BYTES) throw new Error('image too large')
+    return readFile(real)
+  }
+
   const produce = async (
-    found: ImageSource,
+    found: Exclude<ImageSource, { readonly kind: 'local' }>,
     tags: { readonly itemId: string },
   ): Promise<Buffer | null> => {
     if (found.kind === 'frame') {
@@ -143,7 +163,25 @@ export function createImagePlaneHandler(
         ? found.path
         : found.kind === 'remote'
           ? found.url
-          : `frame:${found.filePath}`
+          : found.kind === 'local'
+            ? found.path
+            : `frame:${found.filePath}`
+    if (found.kind === 'local') {
+      // Already on this hub's disk: read in place every time, so a root removed from the settings stops serving it.
+      try {
+        const bytes = await readLocal(found.path, tags)
+        return bytes !== null && typeOf(bytes) !== null ? bytes : null
+      } catch (error) {
+        deps.logger.warn('image fetch failed', {
+          tags,
+          meta: {
+            reason: 'read-failed',
+            error: error instanceof Error ? error.message : String(error),
+          },
+        })
+        return null
+      }
+    }
     const key = hashKey(`${itemId}:${which}:${origin}`)
     if (hasFailed(key)) return null
     const cached = join(deps.cacheDir, key)
@@ -168,7 +206,10 @@ export function createImagePlaneHandler(
       return bytes
     } catch (error) {
       if (error instanceof LimiterFullError) {
-        deps.logger.warn('frame grab refused', { tags, meta: { reason: 'queue-full' } })
+        deps.logger.warn('frame grab refused', {
+          tags,
+          meta: { reason: 'queue-full' },
+        })
         return null
       }
       if (found.kind === 'frame') rememberFailure(key)

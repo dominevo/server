@@ -24,5 +24,13 @@
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Riscansiona ogni (minuti)",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scansiona solo su richiesta.",
   "addressRole.media-library.media": "Riproduzione media",
-  "addressRole.media-library.mediaDescription": "L'indirizzo che le app usano per riprodurre i media della libreria. Lascia automatico per usare l'indirizzo a cui l'app è connessa."
+  "addressRole.media-library.mediaDescription": "L'indirizzo che le app usano per riprodurre i media della libreria. Lascia automatico per usare l'indirizzo a cui l'app è connessa.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.title": "Metadati",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label": "Ordine dei metadati",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description": "Separati da virgola, vince la prima risposta per ogni campo: local (file accanto ai media), arr, tvmaze. Un nome omesso è disattivato.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.label": "Leggi i file locali",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description": "File NFO e locandine accanto ai media.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label": "Usa Sonarr e Radarr",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label": "Cerca le serie su TVmaze",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Riempie ciò che gli altri passaggi hanno lasciato vuoto. Non serve un account; invia il titolo della serie a TVmaze."
 }

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every episode and every movie without a cover now has a still: Sonarr's own screenshot when it has one, otherwise a frame cut from the file.
+- The media library now works with no Sonarr or Radarr: series, seasons and movies are grouped from your folders, NFO files and posters next to the media are read, and TVmaze fills in what is still missing (order and on/off per step in the settings).
 
 ## [0.1.3] - 2026-12-02
 

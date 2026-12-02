@@ -24,5 +24,13 @@
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Rescan every (minutes)",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scans only when asked.",
   "addressRole.media-library.media": "Media playback",
-  "addressRole.media-library.mediaDescription": "The address the apps use to stream library media. Leave it automatic to use whichever address the app is connected to."
+  "addressRole.media-library.mediaDescription": "The address the apps use to stream library media. Leave it automatic to use whichever address the app is connected to.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.title": "Metadata",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label": "Metadata order",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description": "Comma separated, first answer to a field wins: local (files next to the media), arr, tvmaze. A name left out is off.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.label": "Read local files",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description": "NFO files and posters next to the media.",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label": "Use Sonarr and Radarr",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label": "Look up series on TVmaze",
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Fills what the other steps left empty. Needs no account; sends the series title to TVmaze."
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { DbCollectionDeclaration } from './db.js'
+import { MATCHES_DECLARATION } from './match-cache.js'
 import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
 
 /** The collections live in the shared settings database; the closed `database` enum has no media file. */
@@ -123,6 +124,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('probeError'),
     ],
   },
+  MATCHES_DECLARATION,
   {
     collection: PROGRESS,
     primaryKey: ['userId', 'itemId'],

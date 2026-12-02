@@ -1,4 +1,3 @@
-import { basename, dirname } from 'node:path'
 import type { IScopedLogger, MediaScanStatus } from '@dominevo/types'
 import {
   type ArrFetch,
@@ -9,7 +8,13 @@ import {
 } from './arr-client.js'
 import type { DbData, LibraryDb } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
-import { foldTitle, guessFromFilename, hashKey, itemId, mapPath, sortKey } from './naming.js'
+import { DEFAULT_STEPS, enrichItems } from './enrich.js'
+import { FOLDER, folderItems } from './folder-items.js'
+import { MatchCache } from './match-cache.js'
+import type { MetadataProvider } from './metadata.js'
+import { itemId, mapPath } from './naming.js'
+import { type NewItem, newItem as row } from './new-item.js'
+import { createLocalReader, type LocalReader } from './sidecars.js'
 import type { FileProber } from './probe.js'
 import { FILES, FileRowSchema, ITEMS, ItemRowSchema, type FileRow, type ItemRow } from './rows.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
@@ -28,6 +33,10 @@ export interface ScanDeps {
   readonly stat: (path: string) => Promise<FileStat | null>
   readonly probe: FileProber
   readonly now: () => number
+  /** Reads sidecar files; the real disk by default. */
+  readonly reader?: LocalReader
+  /** The online metadata providers, by id; none by default. */
+  readonly providers?: readonly MetadataProvider[]
 }
 
 /** A failed probe is retried after this long, or at once when the file changes. */
@@ -35,11 +44,6 @@ export const PROBE_RETRY_MS = 6 * 60 * 60 * 1000
 
 const ARR_SERIES = 'arr-series'
 const ARR_MOVIES = 'arr-movies'
-const FOLDER = 'folder'
-
-type NewItem = Omit<ItemRow, 'addedAt' | 'seenAt'> & {
-  readonly addedHint: number | null
-}
 
 interface SourceHarvest {
   readonly sourceId: string
@@ -49,28 +53,6 @@ interface SourceHarvest {
 }
 
 export type ScanOutcome = MediaScanStatus
-
-function row(
-  base: Partial<NewItem> & Pick<NewItem, 'id' | 'kind' | 'title' | 'sourceId' | 'topLevel'>,
-): NewItem {
-  return {
-    parentId: null,
-    sortTitle: sortKey(base.title),
-    titleFold: foldTitle(base.title),
-    year: null,
-    seasonNumber: null,
-    episodeNumber: null,
-    overview: null,
-    tvdbId: null,
-    tmdbId: null,
-    imdbId: null,
-    posterSource: null,
-    fanartSource: null,
-    filePath: null,
-    addedHint: null,
-    ...base,
-  }
-}
 
 function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): NewItem[] {
   const out: NewItem[] = []
@@ -99,6 +81,7 @@ function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): N
           id: itemId(ARR_SERIES, 'e', episode.id),
           kind: 'episode',
           title: episode.title === '' ? `Episode ${episode.episodeNumber}` : episode.title,
+          titlePlaceholder: episode.title === '',
           sourceId: ARR_SERIES,
           topLevel: false,
           parentId: seriesKey,
@@ -149,6 +132,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
 
   const harvests: SourceHarvest[] = []
+  const reader = deps.reader ?? createLocalReader()
   const countOf = (sourceId: string): number =>
     [...existingItems.values()].filter((item) => item.sourceId === sourceId).length
 
@@ -208,13 +192,43 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
             })
           }
         }
-        for (const file of walked.files) {
-          if (claimed.has(file.path)) continue
-          found.push(...folderItems(file.path))
-        }
+        found.push(
+          ...(await folderItems(
+            root,
+            walked.files.map((file) => file.path).filter((path) => !claimed.has(path)),
+            reader,
+          )),
+        )
       }
       if (!allComplete) throw new Error('a folder root could not be read')
       return dedupe(found)
+    })
+  }
+
+  // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
+  const cache = await MatchCache.load(db, deps.now)
+  for (const [index, entry] of harvests.entries()) {
+    try {
+      const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
+        reader,
+        providers: deps.providers ?? [],
+        cache,
+        logger,
+      })
+      harvests[index] = { ...entry, items }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      errors.push(`${entry.sourceId} metadata: ${message}`)
+      logger.error('metadata step failed: the items keep what their source said', {
+        meta: { sourceId: entry.sourceId, error: message },
+      })
+    }
+  }
+  try {
+    await cache.flush(db)
+  } catch (error) {
+    logger.warn('metadata matches could not be saved: they are asked for again next scan', {
+      meta: { error: error instanceof Error ? error.message : String(error) },
     })
   }
 
@@ -232,7 +246,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       }
       seenIds.add(item.id)
       const previous = existingItems.get(item.id)
-      const { addedHint, ...fields } = item
+      const { addedHint, titlePlaceholder: _placeholder, ...fields } = item
       writes.push({
         ...fields,
         addedAt: previous?.addedAt ?? addedHint ?? startedAt,
@@ -337,44 +351,4 @@ function dedupe(items: readonly NewItem[]): NewItem[] {
   const seen = new Map<string, NewItem>()
   for (const item of items) if (!seen.has(item.id)) seen.set(item.id, item)
   return [...seen.values()]
-}
-
-/** What a file nobody catalogued becomes: a movie, or an episode under a show named from the file. */
-function folderItems(path: string): NewItem[] {
-  const guess = guessFromFilename(basename(path), basename(dirname(path)))
-  const fileKey = hashKey(path)
-  if (guess.kind === 'movie') {
-    return [
-      row({
-        id: itemId(FOLDER, 'm', fileKey),
-        kind: 'movie',
-        title: guess.title,
-        sourceId: FOLDER,
-        topLevel: true,
-        year: guess.year,
-        filePath: path,
-      }),
-    ]
-  }
-  const seriesKey = itemId(FOLDER, 's', hashKey(foldTitle(guess.title)))
-  return [
-    row({
-      id: seriesKey,
-      kind: 'series',
-      title: guess.title,
-      sourceId: FOLDER,
-      topLevel: true,
-    }),
-    row({
-      id: itemId(FOLDER, 'e', fileKey),
-      kind: 'episode',
-      title: `${guess.title} S${guess.seasonNumber ?? 0}E${guess.episodeNumber ?? 0}`,
-      sourceId: FOLDER,
-      topLevel: false,
-      parentId: seriesKey,
-      seasonNumber: guess.seasonNumber,
-      episodeNumber: guess.episodeNumber,
-      filePath: path,
-    }),
-  ]
 }
