@@ -1421,6 +1421,12 @@ export function mountAllCaps(services: MountAllCapsServices) {
       const first = providers[0]!
       return {
         ...first,
+        listProviderCatalog: concatCollection(providers, 'listProviderCatalog') as InferProvider<
+          typeof llmCapability
+        >['listProviderCatalog'],
+        listProviders: concatCollection(providers, 'listProviders') as InferProvider<
+          typeof llmCapability
+        >['listProviders'],
         getDefaults: concatCollection(providers, 'getDefaults') as InferProvider<
           typeof llmCapability
         >['getDefaults'],

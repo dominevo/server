@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1593 of 1604 methods.
+ * Coverage: 1598 of 1609 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -636,6 +636,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "lawnMowerControl.startMowing": "Start mowing.",
   "llm.cancel": "Stop a generation started with a requestId.",
   "llm.deleteModel": "Delete an installed model file from a node.",
+  "llm.deleteProvider": "Delete a provider that no profile uses. A provider with profiles is refused, naming them.",
   "llm.generate": "Run a text generation on a language model profile and return the result.",
   "llm.generateVision": "Run a generation that includes images on a vision-capable model profile.",
   "llm.getDefaults": "The default model profile chosen for each LLM use.",
@@ -645,11 +646,15 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "llm.listModelCatalog": "List the models that can be installed on a runtime node.",
   "llm.listModels": "The models a kind offers, for a SAVED profile or an unsaved draft (connection). A mutation, not a query: a draft may carry a key, and a query's input travels in the URL. Admin: it dials whatever endpoint the draft names and may resolve a stored key to do it. The answer never carries a secret — failures are a typed result, never a throw.",
   "llm.listNodeModels": "List the model files installed on one node.",
+  "llm.listProviderCatalog": "The built-in provider types: forms, icons, default endpoints and known models.",
+  "llm.listProviders": "The saved providers (accounts and machines); no key is ever returned.",
   "llm.listRuntimeNodes": "List the nodes that can host a local LLM runtime.",
   "llm.resolveModelRef": "One typed Hugging Face reference → a pinned, verified ManagedModelRef.",
+  "llm.saveProvider": "Create or edit a provider; answers it without its key.",
   "llm.setDefault": "Choose the default model profile for one LLM use, or clear it with null.",
   "llm.startRuntime": "Start the local runtime behind a profile.",
   "llm.stopRuntime": "Stop the local runtime behind a profile.",
+  "llm.testProvider": "Test the connection of a saved provider by listing its models. A RESULT, never a throw: a wrong key is an answer the editor renders inline.",
   "llmRuntime.appleAvailability": "This node's Apple Foundation Models state, answered from a mirror the node refreshes in the background — it never waits on a probe.",
   "llmRuntime.cancel": "Stop a node-side generation started with a requestId — complete or completeApple. The hub's llm.cancel forwards here with the same nodePin the generation took; before this existed a cancelled managed-local generation kept running on the node to its own timeout. Idempotent: an unknown or finished id is a no-op.",
   "llmRuntime.complete": "complete, status, listLocalModels and getDiskUsage had NO auth override — internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider), so they were reachable on the AppRouter by ANY authenticated session at the default auth: 'protected', inconsistent with the rest of this cap (already auth: 'admin') and with this file's own docblock: \"the operator reaches this only through the llm cap's methods.\" The sole caller, addon-ai's runtime-client.ts, reaches every method here via ctx.api + nodePin — never tRPC — so auth: 'admin' costs it nothing; the public llm cap (which end users and non-admin sessions legitimately call for chat/generation) is untouched.",

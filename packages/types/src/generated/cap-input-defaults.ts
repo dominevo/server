@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 36 caps, 91 methods with defaults.
+ * Coverage: 37 caps, 92 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -59,6 +59,9 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   "jobs": {
     "list": {"includeDismissed":false},
     "register": {"titleParams":{},"state":"running"},
+  },
+  "llm": {
+    "saveProvider": {"providerConfig":{}},
   },
   "llm-runtime": {
     "complete": {"runtime":{"__nested__":{"contextSize":4096,"gpuLayers":0,"parallel":1,"flashAttention":false,"mlock":false,"noMmap":false,"extraArgs":[],"autoStart":false,"idleStopMinutes":30}}},

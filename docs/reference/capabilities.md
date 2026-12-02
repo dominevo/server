@@ -196,7 +196,7 @@ Singleton or collection providers, addressed without a device.
 | `jobs` | 8 | — | — | — | — | `alert-center` |
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
-| `llm` | 16 | — | — | — | — | `ai` |
+| `llm` | 21 | — | — | — | — | `ai` |
 | `llm-runtime` | 11 | — | — | — | ✓ | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
 | `local-network` | 27 | — | — | — | — | `local-network` |

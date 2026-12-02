@@ -7630,6 +7630,46 @@ export function createCapRouter_llm(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listModels(input as any)
       }),
+    listProviderCatalog: protectedProcedure
+      .input(llmCapability.methods.listProviderCatalog.input.loose())
+      .output(llmCapability.methods.listProviderCatalog.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listProviderCatalog(input as any)
+      }),
+    listProviders: protectedProcedure
+      .input(llmCapability.methods.listProviders.input.loose())
+      .output(llmCapability.methods.listProviders.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listProviders(input as any)
+      }),
+    saveProvider: adminProcedure
+      .input(llmCapability.methods.saveProvider.input.loose())
+      .output(llmCapability.methods.saveProvider.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.saveProvider(input as any)
+      }),
+    deleteProvider: adminProcedure
+      .input(llmCapability.methods.deleteProvider.input.loose())
+      .output(llmCapability.methods.deleteProvider.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteProvider(input as any)
+      }),
+    testProvider: adminProcedure
+      .input(llmCapability.methods.testProvider.input.loose())
+      .output(llmCapability.methods.testProvider.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('llm', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.testProvider(input as any)
+      }),
     getDefaults: protectedProcedure
       .input(llmCapability.methods.getDefaults.input.loose())
       .output(llmCapability.methods.getDefaults.output)

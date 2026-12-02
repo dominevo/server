@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Addons can declare their own connection kind of the hub address palette (address-role-source); the hub address book lists them with their flags.
 - devicePath is the single builder of the device page URL
 - AI-assisted drafting: a new ai-actions capability and a staged slot-filling draft runner for automations and notification rules
+- llm capability: provider catalog, providers (list, save, delete, test) and per-model defaults on the model listing
 
 ## [0.1.29] - 2026-12-02
 
