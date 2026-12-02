@@ -31,7 +31,10 @@ import type {
   UnraidUpsInfo,
   UnraidVmInfo,
   UnraidVmState,
+  UnraidSchemaGap,
+  UnraidSnapshotSection,
 } from './unraid-client-contract.js'
+import { createSchemaDegradingFetch, UnraidSchemaGaps } from './unraid-schema-degrade.js'
 
 /** How long a live-metric subscription is sampled for one value, in ms. */
 const SAMPLE_WINDOW_MS = 2500
@@ -126,7 +129,7 @@ export interface UnraidApiSource {
     info(): Promise<{ readonly guid?: string | null; readonly lanip?: string | null } | null>
   }
   readonly notifications: {
-    warningsAndAlerts(): Promise<Notification[]>
+    warningsAndAlerts(): Promise<Notification[] | undefined>
   }
   /** The UPS devices; absent on a source without the `ups` domain. */
   readonly ups?: {
@@ -313,7 +316,11 @@ export function mapUps(ups: UpsDevice): UnraidUpsInfo {
   }
 }
 
-function mapNotifications(items: readonly Notification[]): UnraidNotificationsInfo {
+function mapNotifications(
+  items: readonly Notification[] | undefined,
+): UnraidNotificationsInfo | null {
+  // The schema has no `warningsAndAlerts` (its query was degraded): unknown, never zero.
+  if (!Array.isArray(items)) return null
   const sorted = [...items].sort(
     (a, b) => (Date.parse(b.timestamp ?? '') || 0) - (Date.parse(a.timestamp ?? '') || 0),
   )
@@ -334,11 +341,32 @@ function mapNotifications(items: readonly Notification[]): UnraidNotificationsIn
   }
 }
 
+/** The section each degradable GraphQL operation feeds. */
+const SECTION_OF_OPERATION: Readonly<Record<string, UnraidSnapshotSection>> = {
+  DockerList: 'dockers',
+  VmsList: 'vms',
+  UpsList: 'ups',
+  NotificationsWarningsAndAlerts: 'notifications',
+}
+
+function schemaGapsOf(gaps: UnraidSchemaGaps): readonly UnraidSchemaGap[] {
+  const out: UnraidSchemaGap[] = []
+  for (const operation of gaps.operations()) {
+    const section = SECTION_OF_OPERATION[operation]
+    if (section !== undefined) out.push({ section, fields: gaps.fieldsOf(operation) })
+  }
+  return out
+}
+
 /** Implement {@link UnraidClientLike} over an {@link UnraidApiSource}. Pure polling plus one-shot samples. */
-export function createLiveUnraidClient(api: UnraidApiSource): UnraidClientLike {
+export function createLiveUnraidClient(
+  api: UnraidApiSource,
+  gaps: UnraidSchemaGaps = new UnraidSchemaGaps(),
+): UnraidClientLike {
   const guard = <T>(run: () => Promise<T>): Promise<T> => guardAt(api.endpoint, run)
   const upsApi = api.ups
   return {
+    schemaGaps: () => schemaGapsOf(gaps),
     connect: () => guard(async () => void (await api.system.versions())),
     disconnect: () => guard(() => api.close()),
     array: {
@@ -438,21 +466,29 @@ export function createLiveUnraidClient(api: UnraidApiSource): UnraidClientLike {
 
 /** Production factory: a real `node-unraid` client, authenticated with the integration's API key. */
 export const makeLiveUnraidClient: UnraidClientFactory = (input: UnraidClientFactoryInput) => {
+  const gaps = new UnraidSchemaGaps()
   const base = {
     host: input.host,
     port: input.port,
     https: input.https,
     apiKey: input.apiKey,
   }
-  if (!input.allowSelfSigned) return createLiveUnraidClient(new UnraidClient(base))
+  const degrading = (inner: typeof fetch): typeof fetch => createSchemaDegradingFetch(inner, gaps)
+  if (!input.allowSelfSigned) {
+    return createLiveUnraidClient(
+      new UnraidClient({ ...base, fetch: degrading((url, init) => fetch(url, init)) }),
+      gaps,
+    )
+  }
   // Opt-in, per integration: a self-signed certificate on both the HTTP and the WS transport.
   const dispatcher = new Agent({ connect: { rejectUnauthorized: false } })
   return createLiveUnraidClient(
     new UnraidClient({
       ...base,
-      fetch: (url, init) => fetch(url, withDispatcher(init, dispatcher)),
+      fetch: degrading((url, init) => fetch(url, withDispatcher(init, dispatcher))),
       webSocketImpl: selfSignedWebSocketImpl(),
     }),
+    gaps,
   )
 }
 

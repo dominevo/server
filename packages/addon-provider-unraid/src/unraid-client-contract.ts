@@ -309,8 +309,11 @@ export interface UnraidServerDomainLike {
 
 /** Notifications domain — mirrors the real `NotificationsDomain` subset. */
 export interface UnraidNotificationsDomainLike {
-  /** Active warnings + alerts folded into a count + latest entry. */
-  active(): Promise<UnraidNotificationsInfo>
+  /**
+   * Active warnings + alerts folded into a count + latest entry; `null` when the host's API
+   * schema has no such field (unknown, never zero notifications — D393).
+   */
+  active(): Promise<UnraidNotificationsInfo | null>
 }
 
 /** UPS domain — mirrors the real `UpsDomain` subset. */
@@ -339,6 +342,17 @@ export interface UnraidClientLike {
   readonly ups?: UnraidUpsDomainLike
   /** Absent from a client that cannot read the server's identity. */
   readonly server?: UnraidServerDomainLike
+  /** The fields the host's schema lacks so far, per section; absent from a client that cannot say. */
+  schemaGaps?(): readonly UnraidSchemaGap[]
+}
+
+/** A snapshot section whose GraphQL read may lose fields on an older or newer API schema. */
+export type UnraidSnapshotSection = 'dockers' | 'vms' | 'ups' | 'notifications'
+
+/** Fields one section's query had to drop because the host's schema lacks them. */
+export interface UnraidSchemaGap {
+  readonly section: UnraidSnapshotSection
+  readonly fields: readonly string[]
 }
 
 /** Connection inputs the factory needs to build a live {@link UnraidClientLike}. */

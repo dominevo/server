@@ -5,6 +5,7 @@ import type {
   UnraidClientFactory,
   UnraidClientLike,
   UnraidServerIdentity,
+  UnraidSnapshotSection,
   UnraidSnapshot,
 } from './unraid-client-contract.js'
 
@@ -116,6 +117,8 @@ export class UnraidIntegrationManager {
     }
     this.#status = 'connecting'
     this.#error = null
+    this.#loggedSchemaMisses.clear()
+    this.#reportedGaps = ''
 
     const client = this.#makeClient({
       host: this.#connection.host,
@@ -128,6 +131,7 @@ export class UnraidIntegrationManager {
 
     await client.connect()
     this.#snapshot = await fetchSnapshot(client, this.#sectionFailed)
+    this.#reportSchemaGaps(client)
 
     this.#status = 'connected'
     this.#onConnected(this.#id)
@@ -174,6 +178,7 @@ export class UnraidIntegrationManager {
     if (client === null) return
     try {
       this.#snapshot = await fetchSnapshot(client, this.#sectionFailed)
+      this.#reportSchemaGaps(client)
       this.#error = null
     } catch (err) {
       this.#error = errMsg(err)
@@ -185,10 +190,41 @@ export class UnraidIntegrationManager {
     this.#onPolled(this.#id)
   }
 
+  readonly #loggedSchemaMisses = new Set<string>()
+  #reportedGaps = ''
+
+  /**
+   * The fields the host's schema lacks, per section: logged once per connect and again only
+   * when the set changes. The section still reads, the missing field is unknown.
+   */
+  #reportSchemaGaps(client: UnraidClientLike): void {
+    const gaps = client.schemaGaps?.() ?? []
+    const signature = JSON.stringify(gaps)
+    if (signature === this.#reportedGaps) return
+    this.#reportedGaps = signature
+    for (const gap of gaps) {
+      this.#logger.warn('UnraidIntegrationManager: API schema lacks fields — read without them', {
+        tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
+        meta: {
+          section: gap.section,
+          fields: gap.fields,
+          reason: 'schema-field-missing',
+          ...deviceIdKnownMeta(this.#id),
+        },
+      })
+    }
+  }
+
   /** A list section that failed is unknown this poll; say so, it changes what is shown. */
   readonly #sectionFailed =
     (section: UnraidSnapshotSection) =>
     (error: string): void => {
+      // A schema miss is a fact of the connection, not of the poll: said once per connect.
+      if (sectionFailureReason(error) === 'schema-field-missing') {
+        const key = `${section}\u0000${error}`
+        if (this.#loggedSchemaMisses.has(key)) return
+        this.#loggedSchemaMisses.add(key)
+      }
       this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', {
         tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
         meta: {
@@ -200,9 +236,6 @@ export class UnraidIntegrationManager {
       })
     }
 }
-
-/** A section of the snapshot that may read as unknown on its own. */
-type UnraidSnapshotSection = 'dockers' | 'vms' | 'ups' | 'notifications'
 
 /** Why a section read failed: the API schema lacks a field, or anything else. */
 export type UnraidSectionFailureReason = 'schema-field-missing' | 'read-failed'

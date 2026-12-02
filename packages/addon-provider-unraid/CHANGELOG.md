@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Unraid hosts on API 4.28 read dockers, UPS and notifications again: a field the server's schema lacks is left out of the query and shown as unknown, and the schema miss is logged once per connect instead of every poll.
+
 ## [0.1.3] - 2026-12-02
 
 ### Fixed

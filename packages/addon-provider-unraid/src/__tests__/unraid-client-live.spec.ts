@@ -248,8 +248,8 @@ describe('createLiveUnraidClient', () => {
     const client = createLiveUnraidClient(fakeApi())
     expect(await client.system.cpu()).toEqual({ percent: 33, tempC: null, powerW: null })
     const n = await client.notifications.active()
-    expect(n.activeCount).toBe(2)
-    expect(n.latest?.id).toBe('n2')
+    expect(n?.activeCount).toBe(2)
+    expect(n?.latest?.id).toBe('n2')
   })
 
   it('drives the actuators', async () => {
