@@ -9,6 +9,7 @@ import {
   DeviceContextProvider,
   useDeviceManagerGetDevice,
 } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -84,7 +85,7 @@ export function CustomDeviceQuickBody({ row }: CustomDeviceQuickBodyProps): Reac
         {deviceId !== null && (
           <p className="mt-2 text-xs">
             <Link
-              to={`/devices/${String(deviceId)}?tab=history`}
+              to={devicePath(deviceId, { tab: 'history' })}
               className="text-primary hover:underline"
               data-testid="quick-device-history"
             >

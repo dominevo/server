@@ -13,6 +13,7 @@
  * all live inside `<DeviceList>` (see Phase 2 Task 12).
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { devicePath } from '@dominevo/types'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -163,10 +164,7 @@ export function DevicesPage(): ReactNode {
     [integrations],
   )
 
-  const onNavigate = useCallback(
-    (deviceId: number) => navigate(`/devices/${String(deviceId)}`),
-    [navigate],
-  )
+  const onNavigate = useCallback((deviceId: number) => navigate(devicePath(deviceId)), [navigate])
 
   return (
     <AdminPage

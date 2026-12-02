@@ -6,6 +6,7 @@ import {
   primaryChildPreferenceOf,
   WELL_KNOWN_TAB_MAP,
   type WellKnownTab,
+  devicePath,
 } from '@dominevo/types'
 import {
   BatteryBadge,
@@ -1033,7 +1034,7 @@ export function DeviceDetailPage() {
               <Button
                 variant="unstyled"
                 type="button"
-                onClick={() => navigate(`/devices/${parentDeviceId}`)}
+                onClick={() => navigate(devicePath(parentDeviceId))}
                 className="text-[10px] text-foreground-subtle hover:text-primary transition-colors mt-0.5 inline-flex items-center gap-1"
                 title={t('deviceDetail.openParentDevice', 'Open parent device {{name}}', {
                   name: parentLabel,

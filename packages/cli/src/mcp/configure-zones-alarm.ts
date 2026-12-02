@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { AlarmArmModeSchema, ZoneKindEnum } from '@dominevo/types'
+import { AlarmArmModeSchema, ZoneKindEnum, devicePath } from '@dominevo/types'
 import { type DryRunOutcome, type GatedToolSpec, type HubClient } from '@dominevo/develop'
 import { text } from './tool-result.js'
 import { z } from 'zod'
@@ -310,7 +310,7 @@ export function alarmSetSpec(client: HubClient): GatedToolSpec<AlarmSetArgs> {
       // Unknown is refused like a PIN: a tool never drives a panel that may want
       // a secret it cannot pass, and the upstream refusal would read as a fault.
       if (status.value.codeRequired !== false) {
-        const link = await adminLink(client, `/devices/${args.deviceId}`)
+        const link = await adminLink(client, devicePath(args.deviceId))
         return {
           confirmable: false,
           describe: {

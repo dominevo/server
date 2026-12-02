@@ -19,6 +19,7 @@
  */
 
 import type { TerminalSessionInfo } from '@dominevo/types'
+import { devicePath } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -302,7 +303,7 @@ export function TerminalDevices() {
         if (camera.deviceId === null) return <span>{camera.name}</span>
         return (
           <Link
-            to={`/devices/${String(camera.deviceId)}`}
+            to={devicePath(camera.deviceId)}
             className="inline-flex items-center gap-1 text-primary hover:underline"
           >
             <Cable className="h-3 w-3" aria-hidden />

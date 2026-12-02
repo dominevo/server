@@ -12,6 +12,7 @@ import {
   type Composition,
   type CompositionFieldSource,
   type CompositionSourceRef,
+  devicePath,
 } from '@dominevo/types'
 import { draftFromComposition, type EditorDraft, newDraft } from './draft-reducer'
 
@@ -142,7 +143,7 @@ export function postCreateDestination(
   | { readonly kind: 'device'; readonly path: string }
   | { readonly kind: 'editor'; readonly path: string } {
   if (typeof deviceId === 'number' && Number.isFinite(deviceId) && deviceId > 0) {
-    return { kind: 'device', path: `/devices/${deviceId}` }
+    return { kind: 'device', path: devicePath(deviceId) }
   }
   return { kind: 'editor', path: `/build/compositions/${encodeURIComponent(blockId)}` }
 }

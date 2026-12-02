@@ -12,6 +12,7 @@ import {
   useConfirm,
   Button,
 } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   createContext,
@@ -161,10 +162,7 @@ export function QuickDetailSaveProvider({
     },
     [dirty, confirm, t, navigate, onClose],
   )
-  const openDevicePage = useCallback(
-    (): void => leaveTo(`/devices/${String(deviceId)}`),
-    [leaveTo, deviceId],
-  )
+  const openDevicePage = useCallback((): void => leaveTo(devicePath(deviceId)), [leaveTo, deviceId])
 
   const api = useMemo<QuickDetailSaveApi>(
     () => ({

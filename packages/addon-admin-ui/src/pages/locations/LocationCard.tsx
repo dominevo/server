@@ -26,6 +26,7 @@
  * search too.
  */
 import type { IconKey, SiteZone } from '@dominevo/types'
+import { devicePath } from '@dominevo/types'
 import {
   Button,
   DataTable,
@@ -351,7 +352,7 @@ function MemberCell({ row, onToggle }: MemberCellProps) {
       )}
       <DeviceTypeIcon type={device.type} role={device.role} />
       <Link
-        to={`/devices/${String(device.id)}`}
+        to={devicePath(device.id)}
         className="min-w-0 truncate text-xs text-foreground hover:underline"
       >
         <DeviceName device={siteDeviceFields(device)} form="compact" />
@@ -377,7 +378,7 @@ function AccessoryCell({ row }: AccessoryCellProps) {
         className="h-3 w-3 shrink-0 text-foreground-subtle"
       />
       <Link
-        to={`/devices/${String(device.id)}`}
+        to={devicePath(device.id)}
         className="min-w-0 truncate text-xs text-foreground-muted hover:underline"
       >
         <DeviceName

@@ -9,6 +9,7 @@
  * same slot (D356: only what the operator picked, never an automatic link).
  */
 import type { ExtensionCandidate } from '@dominevo/types'
+import { devicePath } from '@dominevo/types'
 import {
   Button,
   DataTable,
@@ -151,7 +152,7 @@ function CameraLinksBlock({ camera, byId }: CameraLinksBlockProps) {
           <span className="flex items-center gap-1.5">
             {device !== undefined && <DeviceTypeIcon type={device.type} role={device.role} />}
             <Link
-              to={`/devices/${String(row.deviceId)}`}
+              to={devicePath(row.deviceId)}
               className="min-w-0 truncate text-xs text-foreground hover:underline"
             >
               {device !== undefined ? (

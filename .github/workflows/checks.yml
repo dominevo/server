@@ -334,6 +334,7 @@ jobs:
             scripts/check-method-access-map-coverage.ts \
             scripts/check-notification-tap-targets.ts \
             scripts/check-viewer-link-builder-is-the-only-source.ts \
+            scripts/check-device-path-single-builder.ts \
             scripts/check-absent-claim-is-answered.ts \
             scripts/check-topology-is-a-diagram-not-a-lookup.ts \
             scripts/check-container-priority-in-sync.ts \

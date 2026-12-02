@@ -19,7 +19,7 @@ import {
   type MediaInfo,
   type Track,
 } from '@dominevo/develop'
-import { buildViewerLink } from '@dominevo/types'
+import { buildViewerLink, devicePath } from '@dominevo/types'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import { cap, readQuery, withHub, type NoSessionResult } from './ops-hub.js'
@@ -70,7 +70,7 @@ export interface Links {
 export function linksFor(link: LinkBase, deviceId: number, atMs?: number): Links {
   if (link.base === null) return { admin: null, viewer: null }
   return {
-    admin: `${link.base}/devices/${String(deviceId)}`,
+    admin: `${link.base}${devicePath(deviceId)}`,
     viewer: buildViewerLink({
       base: { form: 'hub', hubBaseUrl: link.base },
       destination: {

@@ -1,4 +1,4 @@
-import { defaultAddDeviceMode } from '@dominevo/types'
+import { defaultAddDeviceMode, devicePath } from '@dominevo/types'
 import {
   Breadcrumb,
   PageActions,
@@ -411,7 +411,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   // Devices / Integrations / GlobalSearch, so a warm client pays nothing.
   const integrationOf = useMemo(() => deviceIntegrationResolver(integrations), [integrations])
   const onDeviceNavigate = useCallback(
-    (deviceId: number) => navigate(`/devices/${String(deviceId)}`),
+    (deviceId: number) => navigate(devicePath(deviceId)),
     [navigate],
   )
 

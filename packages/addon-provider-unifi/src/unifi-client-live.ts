@@ -235,6 +235,7 @@ export class UnifiLiveClient implements UnifiControllerClient {
   async restartDevice(deviceId: string): Promise<void> {
     const site = this.#requireSite()
     await this.#post(`/sites/${site}/devices/${encodeURIComponent(deviceId)}/actions`, {
+      // device-path-ok: vendor REST path
       action: 'RESTART',
     })
   }
@@ -242,7 +243,7 @@ export class UnifiLiveClient implements UnifiControllerClient {
   async powerCyclePort(deviceId: string, portIdx: number): Promise<void> {
     const site = this.#requireSite()
     await this.#post(
-      `/sites/${site}/devices/${encodeURIComponent(deviceId)}/interfaces/ports/${portIdx}/actions`,
+      `/sites/${site}/devices/${encodeURIComponent(deviceId)}/interfaces/ports/${portIdx}/actions`, // device-path-ok: vendor REST path
       { action: 'POWER_CYCLE' },
     )
   }
@@ -259,13 +260,16 @@ export class UnifiLiveClient implements UnifiControllerClient {
   ): Promise<UnifiInfraSnapshot> {
     const state = mapState(device.state)
     const stats = await this.#optional(
-      `/sites/${site}/devices/${device.id}/statistics/latest`,
+      `/sites/${site}/devices/${device.id}/statistics/latest`, // device-path-ok: vendor REST path
       (v) => statsSchema.parse(v),
     )
     const hasPorts = device.features?.includes('switching') === true
     const detail = hasPorts
-      ? await this.#optional(`/sites/${site}/devices/${device.id}`, (v) =>
-          deviceDetailSchema.parse(v),
+      ? await this.#optional(
+          `/sites/${site}/devices/${device.id}`,
+          (
+            v, // device-path-ok: vendor REST path
+          ) => deviceDetailSchema.parse(v),
         )
       : null
     const ports: UnifiInfraPort[] = (detail?.interfaces?.ports ?? []).map((p) => {

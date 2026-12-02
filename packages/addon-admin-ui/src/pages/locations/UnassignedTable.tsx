@@ -36,6 +36,7 @@ import {
   type DataColumn,
   type DataTableFilterConfig,
 } from '@dominevo/ui-library'
+import { devicePath } from '@dominevo/types'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -166,7 +167,7 @@ export function UnassignedTable({
           <span className="flex items-center gap-1.5">
             <DeviceTypeIcon type={device.type} role={device.role} />
             <Link
-              to={`/devices/${String(device.id)}`}
+              to={devicePath(device.id)}
               className="truncate text-xs text-foreground hover:underline"
             >
               <DeviceName device={siteDeviceFields(device)} form="compact" />

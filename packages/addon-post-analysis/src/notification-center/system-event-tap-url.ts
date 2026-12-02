@@ -38,7 +38,7 @@
  * URL.
  */
 
-import type { NcSystemEventKind } from '@dominevo/types'
+import { devicePath, type NcSystemEventKind } from '@dominevo/types'
 
 /**
  * The facts a system-event tap reads, and nothing else.
@@ -67,7 +67,6 @@ export interface NcSystemEventTapSubject {
 /** The admin UI's own routes, as `packages/addon-admin-ui/src/App.tsx` declares them. */
 const ADMIN_ADDONS_PATH = '/system/addons'
 const ADMIN_NODES_PATH = '/system/nodes'
-const ADMIN_DEVICES_PATH = '/devices'
 
 /**
  * The query parameter naming a node.
@@ -191,7 +190,7 @@ export function systemEventTapPath(subject: NcSystemEventTapSubject): string | n
   if (DEVICE_STREAM_KINDS.has(subject.kind)) {
     const deviceId = subject.deviceId
     if (deviceId === undefined || !Number.isInteger(deviceId) || deviceId <= 0) return null
-    const devicePath = `${ADMIN_DEVICES_PATH}/${String(deviceId)}`
+    const page = devicePath(deviceId)
     // The Stream Broker tab exists on cameras. A stream event IS a camera
     // event; a device event says which type it was. An unknown type gets the
     // device page plain rather than a tab this device may not have — the page
@@ -199,7 +198,7 @@ export function systemEventTapPath(subject: NcSystemEventTapSubject): string | n
     // cannot know exists is a claim nobody checked.
     const isCamera =
       CAMERA_BY_CONSTRUCTION_KINDS.has(subject.kind) || subject.deviceType === CAMERA_DEVICE_TYPE
-    return isCamera ? withParam(devicePath, TAB_PARAM, STREAM_BROKER_TAB) : devicePath
+    return isCamera ? withParam(page, TAB_PARAM, STREAM_BROKER_TAB) : page
   }
   return null
 }

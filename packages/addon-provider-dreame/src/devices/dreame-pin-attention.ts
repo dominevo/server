@@ -1,4 +1,4 @@
-import type { Alert } from '@dominevo/types'
+import { devicePath, type Alert } from '@dominevo/types'
 
 /**
  * D911 — a robot camera that cannot open its monitor because the privacy PIN
@@ -34,7 +34,7 @@ export function buildPinAlert(deviceId: number, deviceName: string, reason: PinR
       reason === 'missing'
         ? `${deviceName} needs its camera PIN before its video can open. Enter it in the device settings.`
         : `${deviceName} refused the camera PIN that is set. Enter the correct PIN in the device settings.`,
-    action: { label: 'Enter PIN', href: `/devices/${String(deviceId)}`, navigation: 'app' },
+    action: { label: 'Enter PIN', href: devicePath(deviceId), navigation: 'app' },
     status: 'active',
     read: false,
     createdAt: now,

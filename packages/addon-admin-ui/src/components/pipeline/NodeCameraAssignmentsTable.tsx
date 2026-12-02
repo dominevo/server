@@ -13,6 +13,7 @@
  * nothing. Moving or unpinning a role is in the row's menu.
  */
 import { useMemo } from 'react'
+import { devicePath } from '@dominevo/types'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -118,7 +119,7 @@ export function NodeCameraAssignmentsTable({ nodeId }: { readonly nodeId: string
       sortValue: (row) => row.deviceName,
       render: (row) => (
         <Link
-          to={`/devices/${String(row.deviceId)}`}
+          to={devicePath(row.deviceId)}
           className="block w-44 truncate text-xs font-medium text-primary hover:underline"
           title={row.deviceName}
         >

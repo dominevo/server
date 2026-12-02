@@ -19,6 +19,7 @@ import {
   type GatedToolSpec,
   type HubClient,
 } from '@dominevo/develop'
+import { devicePath } from '@dominevo/types'
 import { text } from './tool-result.js'
 import { z } from 'zod'
 import type { McpContext, ToolTextResult } from './context.js'
@@ -494,7 +495,7 @@ export function addCameraSpec(client: HubClient): GatedToolSpec<AddCameraArgs> {
         created: true,
         deviceId: created.data.id,
         name: created.data.name,
-        adminUi: base.base === null ? null : `${base.base}/devices/${String(created.data.id)}`,
+        adminUi: base.base === null ? null : `${base.base}${devicePath(created.data.id)}`,
         incompleteUntilSecretSet: needs,
       }
     },

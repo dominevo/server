@@ -133,7 +133,7 @@ export class ShcClient {
 
   async getServiceState<T>(deviceId: string, serviceId: string): Promise<T> {
     const res = await this.#fetch(
-      `${this.restBaseUrl()}/devices/${encodeURIComponent(deviceId)}/services/${encodeURIComponent(serviceId)}/state`,
+      `${this.restBaseUrl()}/devices/${encodeURIComponent(deviceId)}/services/${encodeURIComponent(serviceId)}/state`, // device-path-ok: vendor REST path
       { method: 'GET', headers: this.headers() },
     )
     if (!res.ok) {
@@ -144,7 +144,7 @@ export class ShcClient {
 
   async putServiceState(deviceId: string, serviceId: string, body: unknown): Promise<void> {
     const res = await this.#fetch(
-      `${this.restBaseUrl()}/devices/${encodeURIComponent(deviceId)}/services/${encodeURIComponent(serviceId)}/state`,
+      `${this.restBaseUrl()}/devices/${encodeURIComponent(deviceId)}/services/${encodeURIComponent(serviceId)}/state`, // device-path-ok: vendor REST path
       {
         method: 'PUT',
         headers: { ...this.headers(), 'Content-Type': 'application/json' },
