@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-02
+
 ### Changed
 
 - Silence one payload value of an addon event from its notification history row or the rule's snooze control, and see the filter on the Silenced right now list
