@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
 ### Changed
 
 - The Media app has its own icon: the Dominevo drop with a play button in the centre.
