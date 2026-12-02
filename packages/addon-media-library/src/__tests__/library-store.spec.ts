@@ -197,9 +197,15 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     expect((await store.getItem('ann', MOVIE))?.posterPath).toBe(
       '/addon/media-library/img/arr-movies:m:7/poster',
     )
-    expect(await store.imageSource(MOVIE, 'poster')).toMatchObject({ kind: 'frame' })
-    expect(await store.imageSource(MOVIE, 'fanart')).toBeNull()
-    expect((await store.getItem('ann', 'arr-series:e:201'))?.posterPath).toBeNull()
+    expect(await store.imageSource(MOVIE, 'poster')).toMatchObject([{ kind: 'frame' }])
+    expect(await store.imageSource(MOVIE, 'fanart')).toEqual([])
+    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([
+      { kind: 'remote', url: 'https://artworks.example.com/e/201.jpg' },
+    ])
+    expect(await store.imageSource('arr-series:e:101', 'poster')).toMatchObject([
+      { kind: 'arr', path: '/MediaCover/1/101-720.jpg' },
+      { kind: 'frame' },
+    ])
     expect((await store.getItem('ann', 'arr-series:s:1'))?.posterPath).toBe(
       '/addon/media-library/img/arr-series:s:1/poster',
     )

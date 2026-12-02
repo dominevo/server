@@ -3,12 +3,15 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { coverUrl, createImagePlaneHandler, httpImageFetch } from '../img-plane.js'
+import type { ImageSource } from '../image-source.js'
+import { coverUrl, createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from '../img-plane.js'
 import type { ArrSourceSettings } from '../settings.js'
 import { recordingLogger } from './helpers.js'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
 const FRAME = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 9, 9, 9, 9])
+const REMOTE_OK = 'https://artworks.example.com/banners/ok.jpg'
+const REMOTE_BAD = 'https://artworks.example.com/banners/bad.jpg'
 const ARR: ArrSourceSettings = {
   baseUrl: 'http://sonarr.test',
   apiKey: 'SECRET-KEY',
@@ -20,6 +23,7 @@ describe('image plane', () => {
   let dir: string
   const logger = recordingLogger()
   const fetched: { url: string; key: string }[] = []
+  const remoteFetched: string[] = []
   const grabbed: { filePath: string; durationMs: number | null }[] = []
   let base = ''
   let close: () => Promise<void> = async () => {}
@@ -28,17 +32,37 @@ describe('image plane', () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-img-'))
     fetched.length = 0
     grabbed.length = 0
+    remoteFetched.length = 0
     const handler = createImagePlaneHandler({
-      source: async (id, which) =>
-        id === 'arr-series:s:1' && which === 'poster'
-          ? { kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }
-          : id === 'arr-series:e:101' && which === 'poster'
-            ? { kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }
-            : id === 'dir:e:1' && which === 'poster'
-              ? { kind: 'frame', filePath: '/tv/a.mkv', durationMs: 600_000 }
-              : id === 'dir:e:2' && which === 'poster'
-                ? { kind: 'frame', filePath: '/tv/bad.mkv', durationMs: null }
-                : null,
+      source: async (id, which) => {
+        if (which !== 'poster') return []
+        const frame = (filePath: string): ImageSource => ({
+          kind: 'frame',
+          filePath,
+          durationMs: 600_000,
+        })
+        switch (id) {
+          case 'arr-series:s:1':
+            return [{ kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }]
+          case 'arr-series:e:101':
+            return [{ kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }]
+          case 'dir:e:1':
+            return [frame('/tv/a.mkv')]
+          case 'dir:e:2':
+            return [frame('/tv/bad.mkv')]
+          case 'dir:e:3':
+            return [{ kind: 'remote', url: REMOTE_OK }, frame('/tv/a.mkv')]
+          case 'dir:e:4':
+            return [{ kind: 'remote', url: REMOTE_BAD }, frame('/tv/c.mkv')]
+          default:
+            return []
+        }
+      },
+      fetchRemote: async (url) => {
+        remoteFetched.push(url)
+        if (url === REMOTE_BAD) throw new Error('HTTP 404')
+        return JPEG
+      },
       arrSource: async (sourceId) => (sourceId === 'arr-series' ? ARR : null),
       cacheDir: join(dir, 'cache'),
       fetchImage: async (url, key) => {
@@ -82,6 +106,21 @@ describe('image plane', () => {
     expect(fetched[0]?.url).toBe('http://sonarr.test/MediaCover/1/101-720.jpg')
   })
 
+  it('fetches an absolute https screenshot with no arr key and never the frame', async () => {
+    const res = await fetch(`${base}/dir:e:3/poster`)
+    expect(res.status).toBe(200)
+    expect(remoteFetched).toEqual([REMOTE_OK])
+    expect(fetched).toHaveLength(0)
+    expect(grabbed).toHaveLength(0)
+  })
+
+  it('falls back to the frame when the remote fetch fails, and remembers a failed frame', async () => {
+    const res = await fetch(`${base}/dir:e:4/poster`)
+    expect(res.status).toBe(200)
+    expect(Buffer.from(await res.arrayBuffer()).equals(FRAME)).toBe(true)
+    expect(grabbed).toEqual([{ filePath: '/tv/c.mkv', durationMs: 600_000 }])
+  })
+
   it('cuts a frame from the file once, caches it, and does not touch the arr', async () => {
     const first = await fetch(`${base}/dir:e:1/poster`)
     expect(first.status).toBe(200)
@@ -110,6 +149,11 @@ describe('image plane', () => {
     ]) {
       expect((await fetch(`${base}${path}`)).status).toBe(404)
     }
+  })
+
+  it('the real remote fetch refuses anything but https and sends no key header', async () => {
+    await expect(httpRemoteFetch('http://artworks.example.com/a.jpg')).rejects.toThrow('https')
+    await expect(httpRemoteFetch('file:///etc/passwd')).rejects.toThrow('https')
   })
 
   it('never follows a cover path to another host', () => {

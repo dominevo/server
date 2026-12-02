@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
-import { createLimiter, type FrameGrabber, type ImageSource } from './image-source.js'
+import { createLimiter, type FrameGrabber, type ImageSource, isRemoteUrl } from './image-source.js'
 import { hashKey, isItemId } from './naming.js'
 import type { ArrSourceSettings } from './settings.js'
 
@@ -31,8 +31,25 @@ export const httpImageFetch: ImageFetch = async (url, apiKey) => {
   return body
 }
 
+/** A remote image: no credential of any kind travels with it. */
+export type RemoteFetch = (url: string) => Promise<Buffer>
+
+/** The real remote fetch: https only, no headers beyond the default, a bounded time and size. */
+export const httpRemoteFetch: RemoteFetch = async (url) => {
+  if (!isRemoteUrl(url)) throw new Error('only an https URL is fetched')
+  const response = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const declared = Number(response.headers.get('content-length') ?? '0')
+  if (declared > MAX_IMAGE_BYTES) throw new Error('image too large')
+  const body = Buffer.from(await response.arrayBuffer())
+  if (body.length > MAX_IMAGE_BYTES) throw new Error('image too large')
+  return body
+}
+
 export interface ImagePlaneDeps {
-  readonly source: (itemId: string, which: 'poster' | 'fanart') => Promise<ImageSource | null>
+  /** Candidates in order of preference; the first that yields an image wins. */
+  readonly source: (itemId: string, which: 'poster' | 'fanart') => Promise<readonly ImageSource[]>
+  readonly fetchRemote: RemoteFetch
   readonly arrSource: (sourceId: string) => Promise<ArrSourceSettings | null>
   readonly cacheDir: string
   readonly fetchImage: ImageFetch
@@ -78,6 +95,7 @@ export function createImagePlaneHandler(
     if (found.kind === 'frame') {
       return limitGrabs(() => deps.grabFrame(found.filePath, found.durationMs))
     }
+    if (found.kind === 'remote') return deps.fetchRemote(found.url)
     const arr = await deps.arrSource(found.sourceId)
     const url = arr === null ? null : coverUrl(arr, found.path)
     if (arr === null || url === null) {
@@ -91,10 +109,25 @@ export function createImagePlaneHandler(
   }
 
   const load = async (itemId: string, which: 'poster' | 'fanart'): Promise<Buffer | null> => {
+    for (const found of await deps.source(itemId, which)) {
+      const bytes = await loadOne(itemId, which, found)
+      if (bytes !== null) return bytes
+    }
+    return null
+  }
+
+  const loadOne = async (
+    itemId: string,
+    which: 'poster' | 'fanart',
+    found: ImageSource,
+  ): Promise<Buffer | null> => {
     const tags = { itemId }
-    const found = await deps.source(itemId, which)
-    if (found === null) return null
-    const origin = found.kind === 'arr' ? found.path : `frame:${found.filePath}`
+    const origin =
+      found.kind === 'arr'
+        ? found.path
+        : found.kind === 'remote'
+          ? found.url
+          : `frame:${found.filePath}`
     const key = hashKey(`${itemId}:${which}:${origin}`)
     if (failedGrabs.has(key)) return null
     const cached = join(deps.cacheDir, key)
