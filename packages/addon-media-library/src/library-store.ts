@@ -22,6 +22,7 @@ import {
   ProgressRowSchema,
   type ProgressRow,
 } from './rows.js'
+import type { ImageSource } from './image-source.js'
 import { foldTitle } from './naming.js'
 
 /** A person who watched 90 % of an item has watched it. */
@@ -243,14 +244,16 @@ export class LibraryStore {
     return file === undefined ? null : { path: item.filePath, row: file }
   }
 
-  async imageSource(
-    itemId: string,
-    which: 'poster' | 'fanart',
-  ): Promise<{ readonly source: string; readonly sourceId: string } | null> {
+  async imageSource(itemId: string, which: 'poster' | 'fanart'): Promise<ImageSource | null> {
     const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     if (item === undefined) return null
-    const source = which === 'poster' ? item.posterSource : item.fanartSource
-    return source === null ? null : { source, sourceId: item.sourceId }
+    const cover = which === 'poster' ? item.posterSource : item.fanartSource
+    if (cover !== null) return { kind: 'arr', path: cover, sourceId: item.sourceId }
+    if (which !== 'poster' || item.kind === 'series' || item.filePath === null) return null
+    const [file] = await this.queryFiles({ where: { path: item.filePath }, limit: 1 })
+    return file === undefined
+      ? null
+      : { kind: 'frame', filePath: item.filePath, durationMs: file.durationMs }
   }
 
   // ── progress ──────────────────────────────────────────────────────────
@@ -418,7 +421,10 @@ function toSummary(
     seriesId: row.kind === 'episode' ? row.parentId : null,
     seasonNumber: row.seasonNumber,
     episodeNumber: row.episodeNumber,
-    posterPath: row.posterSource === null ? null : imagePathOf(row.id, 'poster'),
+    posterPath:
+      row.posterSource === null && !(row.kind !== 'series' && file !== undefined)
+        ? null
+        : imagePathOf(row.id, 'poster'),
     addedAt: row.addedAt,
     durationMs: file?.durationMs ?? null,
     playable: row.kind !== 'series' && file !== undefined,

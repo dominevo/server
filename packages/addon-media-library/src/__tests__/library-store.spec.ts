@@ -193,6 +193,13 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
       MOVIE,
       'arr-series:s:2',
     ])
+    // a playable item without a cover still has a poster: a frame cut from its file
+    expect((await store.getItem('ann', MOVIE))?.posterPath).toBe(
+      '/addon/media-library/img/arr-movies:m:7/poster',
+    )
+    expect(await store.imageSource(MOVIE, 'poster')).toMatchObject({ kind: 'frame' })
+    expect(await store.imageSource(MOVIE, 'fanart')).toBeNull()
+    expect((await store.getItem('ann', 'arr-series:e:201'))?.posterPath).toBeNull()
     expect((await store.getItem('ann', 'arr-series:s:1'))?.posterPath).toBe(
       '/addon/media-library/img/arr-series:s:1/poster',
     )

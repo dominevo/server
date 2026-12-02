@@ -56,6 +56,7 @@ export function arrAnswers(overrides: { readonly movies?: unknown } = {}): ArrFe
           seasonNumber: 1,
           episodeNumber: 1,
           episodeFile: { path: '/tv/Alpha/S01E01.mkv' },
+          images: [{ coverType: 'screenshot', url: '/MediaCover/1/101-720.jpg' }],
         },
       ]
     }
