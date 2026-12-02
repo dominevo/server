@@ -757,6 +757,23 @@ describe('declared address roles (D1124)', () => {
     expect((await provider.getAddresses({})).declaredRoles).toBeUndefined()
   })
 
+  it('clears and unflags an orphaned role (its addon gone), but never flags an undeclared id', async () => {
+    const OTHER = 'https://192.0.2.77:4443'
+    const { provider } = await startWith([], {
+      declaredAddressRoles: { 'gone:kind': [TUNNEL, OTHER] },
+    })
+    await provider.setDeclaredAddressRole({ roleId: 'gone:kind', baseUrl: OTHER, enabled: false })
+    expect((await provider.getAddresses({})).declaredRoles?.[0]?.flagged).toEqual([TUNNEL])
+    await provider.setDeclaredAddressRole({ roleId: 'gone:kind', baseUrl: null, enabled: false })
+    expect((await provider.getAddresses({})).declaredRoles).toEqual([])
+    await expect(
+      provider.setDeclaredAddressRole({ roleId: 'gone:kind', baseUrl: TUNNEL, enabled: true }),
+    ).rejects.toThrow(/address-role-undeclared/)
+    await expect(
+      provider.setDeclaredAddressRole({ roleId: 'never:was', baseUrl: null, enabled: false }),
+    ).rejects.toThrow(/address-role-undeclared/)
+  })
+
   it('getRoleEndpoints follows a fixed role by default and answers connection for an unknown id', async () => {
     const { provider } = await startWith([SINGLE])
     const eps = await provider.getRoleEndpoints({ roleId: 'x:one' })

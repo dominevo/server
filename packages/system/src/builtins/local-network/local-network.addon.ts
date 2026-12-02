@@ -474,6 +474,19 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     baseUrl: string | null,
     enabled: boolean,
   ): Promise<void> {
+    const stored = this.storedDeclaredFlags()
+    const held = stored[roleId] ?? []
+    const clearsAll = baseUrl === null || baseUrl.trim() === ''
+    // Removing what is already stored needs no declaration: an orphaned role (its addon gone)
+    // keeps its flags until the operator clears them. Flagging an undeclared id stays refused.
+    if (held.length > 0 && (clearsAll || !enabled)) {
+      const next = clearsAll ? [] : held.filter((u) => u !== baseUrl.trim())
+      await this.saveStored({ declaredAddressRoles: withDeclaredRoleSet(stored, roleId, next) })
+      this.ctx.logger.info('local-network: declared address role flags removed', {
+        meta: { roleId, cleared: clearsAll },
+      })
+      return
+    }
     const decls = await this.readAddressRoleDecls()
     if (decls === null) {
       throw new Error(
@@ -484,8 +497,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     if (decl === undefined) {
       throw new Error(`address-role-undeclared: no addon declares the address role ${roleId}`)
     }
-    const stored = this.storedDeclaredFlags()
-    if (baseUrl === null || baseUrl.trim() === '') {
+    if (clearsAll) {
       await this.saveStored({ declaredAddressRoles: withDeclaredRoleSet(stored, roleId, []) })
       this.ctx.logger.info('local-network: declared address role set to automatic', {
         meta: { roleId },
