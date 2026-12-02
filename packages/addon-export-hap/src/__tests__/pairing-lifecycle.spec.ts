@@ -8,11 +8,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { BridgeInstance } from '../bridge-instance.js'
 import { ExportHapAddon } from '../hap-export.addon.js'
 import type { ResolvedInstance } from '@dominevo/types'
-import type {
-  ExposedConfigEntry,
-  HapBridgeBody,
-  HapBridgeExportsBody,
-} from '../hap-export-records.js'
+import type { ExposedConfigEntry, HapBridgeExportsBody } from '../hap-export-records.js'
+import type { HapBridgeBody } from '../hap-instance-kinds.js'
 import { HAP_EXPORTABLE_DEVICE_TYPES, pickMapperKind } from '../mappers/kind.js'
 import {
   bridgeOf,
