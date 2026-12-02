@@ -134,3 +134,24 @@ describe('FieldClaimsIndex.addClaimedCaps — the caps a composer graft binds fr
     expect(idx.addClaimedCaps(615)).toEqual([])
   })
 })
+
+describe('FieldClaimsIndex — a failing load is on the hot path', () => {
+  it('warns once per distinct reason, and says how many attempts a recovery took', async () => {
+    const log = logger()
+    const idx = new FieldClaimsIndex({ logger: log, withAddonStoreWriteLock: createWriteLock() })
+    let answer: AddonStoreRead = { kind: 'failed', error: 'settings store not wired' }
+    const settings = settingsWith(async () => answer)
+
+    expect(await idx.load(settings)).toBe(false)
+    expect(await idx.load(settings)).toBe(false)
+    expect(log.warn).toHaveBeenCalledTimes(1)
+
+    answer = { kind: 'failed', error: 'door timeout' }
+    expect(await idx.load(settings)).toBe(false)
+    expect(log.warn).toHaveBeenCalledTimes(2)
+
+    answer = { kind: 'missing' }
+    expect(await idx.load(settings)).toBe(true)
+    expect(log.info).toHaveBeenCalledWith('claims index loaded after 3 failed attempts')
+  })
+})

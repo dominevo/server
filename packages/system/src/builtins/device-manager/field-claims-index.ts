@@ -74,6 +74,9 @@ export class FieldClaimsIndex {
   private notLoadedReason = 'not loaded yet'
   /** Told once each time a load SUCCEEDS from the unloaded state (see {@link onLoaded}). */
   private readonly loadedListeners: Array<() => void> = []
+  /** Failed loads since the last success, and the reason last warned about. */
+  private failedAttempts = 0
+  private lastLoggedReason: string | null = null
   /** One load in flight at a time; concurrent callers join it. */
   private loading: Promise<boolean> | null = null
 
@@ -231,10 +234,9 @@ export class FieldClaimsIndex {
       read = { kind: 'failed', error: errorMessage(err) }
     }
     if (read.kind === 'failed') {
-      this.notLoadedReason = `addon store unreadable: ${read.error}`
-      this.deps.logger.warn('claims index not loaded — every seed reads its row until it is', {
-        meta: { error: read.error },
-      })
+      const reason = `addon store unreadable: ${read.error}`
+      this.notLoadedReason = reason
+      this.noteFailure(reason, { error: read.error })
       return false
     }
     const raw = read.kind === 'value' ? read.value[FIELD_CLAIMS_INDEX_KEY] : undefined
@@ -259,16 +261,32 @@ export class FieldClaimsIndex {
       )
     }
     this.install(entries)
+    if (this.failedAttempts > 0) {
+      this.deps.logger.info(`claims index loaded after ${this.failedAttempts} failed attempts`)
+      this.failedAttempts = 0
+      this.lastLoggedReason = null
+    }
     for (const listener of this.loadedListeners) listener()
     return true
+  }
+
+  /**
+   * A failed load is on the hot path (every on-demand read retries it), so the
+   * warn is said once per distinct reason, and recovery says how many it took.
+   */
+  private noteFailure(reason: string, meta: Record<string, unknown>): void {
+    this.failedAttempts += 1
+    if (reason === this.lastLoggedReason) return
+    this.lastLoggedReason = reason
+    this.deps.logger.warn('claims index not loaded — every seed reads its row until it is', {
+      meta,
+    })
   }
 
   /** Not loaded, by name: the index stays unknown and says why. */
   private refuseMalformed(reason: string): false {
     this.notLoadedReason = reason
-    this.deps.logger.warn('claims index not loaded — every seed reads its row until it is', {
-      meta: { reason },
-    })
+    this.noteFailure(reason, { reason })
     return false
   }
 }

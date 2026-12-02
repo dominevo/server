@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device keeps its composed features (such as the doorbell button) across a hub restart when the composer's claims cannot be read yet, so HomeKit accessories no longer rebuild at every boot.
-- Exporters and the bindings API report a composed capability (such as a doorbell) even when the hub could not read its claims at boot, and the feature settle re-runs as soon as the claims become readable.
+- Exporters and the bindings API report a composed capability (such as a doorbell) once the hub's claims become readable after a failed read at boot, and the feature settle re-runs at that moment.
 
 ## [0.1.45] - 2026-12-02
 
