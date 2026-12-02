@@ -17,11 +17,12 @@
  *
  * Order matters and is the restart story: the provider is written FIRST, then the profiles that use
  * it. A crash between the two leaves the profile legacy and the provider present, and the next boot
- * does the same work again onto the same deterministic provider id. A key the keychain cannot serve
+ * does the same work again onto the same deterministic provider id (a hash of type, connection and key). A key the keychain cannot serve
  * leaves its group untouched for the next boot; nothing is ever written half.
  *
  * Idempotent: a second pass finds no row without a `providerId`.
  */
+import { createHash } from 'node:crypto'
 import {
   isSecretFieldView,
   isSecretMarker,
@@ -144,6 +145,8 @@ function split(row: ProfileRowState): Split | null {
 }
 
 interface Group {
+  /** What makes two profiles one provider: type, connection and key, stably serialised. */
+  readonly identity: string
   readonly providerType: string
   readonly connection: Record<string, unknown>
   readonly key: string | undefined
@@ -161,6 +164,15 @@ function nameOf(providerType: string, connection: Readonly<Record<string, unknow
   }
   const node = typeof connection.nodeId === 'string' ? connection.nodeId : ''
   return node === '' ? label : `${label} (${node})`
+}
+
+/**
+ * A provider's id comes from what makes it that provider, not from whichever profile happened to
+ * be first: a retry that finds only some of the group's profiles still lands on the same row. The
+ * identity carries the key, so it is only ever hashed, and the digest is cut short.
+ */
+export function providerIdOf(identity: string): string {
+  return `prov-${createHash('sha256').update(identity).digest('hex').slice(0, 10)}`
 }
 
 export async function profilesToProviders(
@@ -195,6 +207,7 @@ export async function profilesToProviders(
     const found = groups.get(identity)
     if (found === undefined) {
       groups.set(identity, {
+        identity,
         providerType: parts.providerType,
         connection: parts.connection,
         key,
@@ -210,7 +223,7 @@ export async function profilesToProviders(
   for (const group of groups.values()) {
     const first = group.members[0]
     if (first === undefined) continue
-    const providerId = `prov-${first.id}`
+    const providerId = providerIdOf(group.identity)
     const base = nameOf(group.providerType, group.connection)
     const seen = (taken.get(base) ?? 0) + 1
     taken.set(base, seen)

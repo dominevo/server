@@ -84,6 +84,8 @@ function byId(profiles: readonly LlmProfile[], id: string): LlmProfile {
 
 interface Faults {
   readonly failFirstProfilePut?: boolean
+  /** Fail the first rewrite of THIS profile id. */
+  readonly failPutOf?: string
 }
 
 /** The migration bound to the world's records, the way the addon binds it. */
@@ -92,6 +94,7 @@ function runnerOver(world: World, faults: Faults = {}) {
   const providers = world.records.kind(aiRecordKinds['llm-providers'])
   const warnings: string[] = []
   let failures = faults.failFirstProfilePut === true ? 1 : 0
+  let failTarget = faults.failPutOf
   const bound = defineAddonMigrations(ADDON_MIGRATIONS, {
     listProfileRows: async () =>
       (await readAllRows(profiles)).map((row) => ({ id: row.id, data: row.data })),
@@ -100,6 +103,10 @@ function runnerOver(world: World, faults: Faults = {}) {
       await providers.put({ id, data: LlmProviderBodySchema.parse(data) })
     },
     putProfile: async (id, data) => {
+      if (failTarget === id) {
+        failTarget = undefined
+        throw new Error('the record store went away')
+      }
       if (failures > 0) {
         failures -= 1
         throw new Error('the record store went away')
@@ -270,6 +277,22 @@ describe('ai/2026-12-02-profiles-to-providers', () => {
     expect(
       (await store.list()).every((p) => rawProfile(world, p.id)?.['providerId'] !== undefined),
     ).toBe(true)
+    expect([...world.keychain.values.values()].sort()).toEqual([KEY, KEY_TWO])
+  })
+
+  it('a retry that finds only a NON-first member of a group reuses the provider the first one got', async () => {
+    const { world, store } = await seeded()
+    // 'http' (first of its group) is rewritten; its twin fails, so the retry sees the twin alone.
+    await runnerOver(world, { failPutOf: 'http-twin' }).run()
+    expect(rawProfile(world, 'http')?.['providerId']).toBeDefined()
+    expect(rawProfile(world, 'http-twin')).toHaveProperty('kind')
+    await runnerOver(world).run()
+    expect(rawProfile(world, 'http-twin')?.['providerId']).toBe(
+      rawProfile(world, 'http')?.['providerId'],
+    )
+    expect(rawProviders(world).filter((p) => p.data.providerType === 'anthropic')).toHaveLength(2)
+    expect(rawProviders(world)).toHaveLength(5)
+    expect(byId(await store.list(), 'http-twin').providerConfig.apiKey).toBe(KEY)
     expect([...world.keychain.values.values()].sort()).toEqual([KEY, KEY_TWO])
   })
 

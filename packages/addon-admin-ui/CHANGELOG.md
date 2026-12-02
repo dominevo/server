@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API method catalogue knows the address-role-source group.
 - Network addresses: roles that addons declare (such as Media playback) appear as their own column and summary line, with the same tick and Use automatic controls as the built-in roles; a role whose addon is gone is listed with a Clear flags button.
 - Device export dialog: filterable device table, select-all over the filtered rows, row opens the device page
+- AI profile editor lists models through the profile's provider
 
 ## [0.1.40] - 2026-12-02
 

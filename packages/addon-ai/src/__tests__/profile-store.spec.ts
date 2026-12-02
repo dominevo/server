@@ -2,6 +2,7 @@ import type { LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
 import { makeAiRecords } from './support/fake-records.js'
+import { createTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
 
@@ -81,5 +82,36 @@ describe('ProfileStore', () => {
     world.seed('llm-meta', { id: 'seededDefaults', data: { at: 1 } })
     await store.ensureSeeded()
     expect(await store.list()).toEqual([])
+  })
+})
+
+describe('ProfileStore drops a profile it cannot compose, and says so', () => {
+  it('warns once per dropped profile with its id and the reason', async () => {
+    const world = await makeAiRecords()
+    const { logger, entries } = createTestLogger()
+    const store = ProfileStore.of(world.records, logger)
+    world.seed('llm-profiles', {
+      id: 'orphan',
+      data: {
+        name: 'orphan',
+        addonId: 'ai',
+        model: 'm',
+        supportsVision: false,
+        providerId: 'prov-gone',
+      },
+    })
+    world.seed('llm-profiles', {
+      id: 'bare',
+      data: { name: 'bare', addonId: 'ai', model: 'm', supportsVision: false },
+    })
+    expect(await store.list()).toEqual([])
+    expect(await store.list()).toEqual([])
+    expect(await store.getById('orphan')).toBeNull()
+    const warns = entries.filter((e) => e.level === 'warn')
+    expect(warns).toHaveLength(2)
+    const metaOf = (id: string) =>
+      JSON.stringify(warns.find((w) => w.extras?.tags?.profileId === id)?.extras?.meta)
+    expect(metaOf('orphan')).toContain('prov-gone')
+    expect(metaOf('bare')).toContain('providerId')
   })
 })

@@ -27,7 +27,19 @@ function makeMockProvider(overrides: Partial<ILlmProvider> = {}): Partial<ILlmPr
   return {
     generate: async () => ({ ok: false, code: 'no-profile', message: 'none' }),
     generateVision: async () => ({ ok: false, code: 'no-profile', message: 'none' }),
-    listModels: async () => ({ ok: true, models: [{ id: 'llama3.2:3b' }] }),
+    listModels: async () => ({ ok: true, models: [{ id: 'llama3.2:3b' }], source: 'live' }),
+    listProviderCatalog: async () => [],
+    listProviders: async () => [],
+    saveProvider: async (input) => ({
+      id: input.id ?? 'prov-new',
+      addonId: input.addonId,
+      providerType: input.providerType,
+      name: input.name,
+      providerConfig: input.providerConfig,
+      hasKey: false,
+    }),
+    deleteProvider: async () => undefined,
+    testProvider: async () => ({ ok: true, models: [{ id: 'llama3.2:3b' }], source: 'live' }),
     getDefaults: async () => [],
     setDefault: async () => undefined,
     getUsage: async () => [],
@@ -64,29 +76,64 @@ describe.skipIf(!llmRouterAvailable())('llm router', () => {
     const router = buildCapRouterForTest('llm', () => makeMockProvider())
     const input = {
       addonId: 'ai',
-      kind: 'openai-compatible',
+      providerType: 'ollama',
       connection: { baseUrl: 'http://192.0.2.20:11434/v1' },
     }
     const admin = await invokeProcedure(router, 'listModels', makeCtx('admin'), input)
     expect(admin.ok).toBe(true)
-    if (admin.ok) expect(admin.value).toEqual({ ok: true, models: [{ id: 'llama3.2:3b' }] })
+    if (admin.ok) {
+      expect(admin.value).toEqual({ ok: true, models: [{ id: 'llama3.2:3b' }], source: 'live' })
+    }
     // It can dial any endpoint and resolve a stored key to do it.
     const user = await invokeProcedure(router, 'listModels', makeCtx('user'), input)
     expect(user.ok).toBe(false)
   })
 
-  it('a kind is an open id: a provider-declared one is accepted, a malformed one refused', async () => {
+  it('listModels by a stored provider id is accepted; one with no addonId is refused', async () => {
     const router = buildCapRouterForTest('llm', () => makeMockProvider())
     const ok = await invokeProcedure(router, 'listModels', makeCtx('admin'), {
-      addonId: 'third-party',
-      kind: 'acme-llm',
+      addonId: 'ai',
+      providerId: 'prov-1',
     })
     expect(ok.ok).toBe(true)
     const bad = await invokeProcedure(router, 'listModels', makeCtx('admin'), {
-      addonId: 'third-party',
-      kind: 'Not A Kind!',
+      providerId: 'prov-1',
     })
     expect(bad.ok).toBe(false)
+  })
+
+  it('saveProvider reaches the provider for an admin; a malformed type is refused, and a non-admin too', async () => {
+    const router = buildCapRouterForTest('llm', () => makeMockProvider())
+    const input = { addonId: 'ai', providerType: 'lmstudio', name: 'LAN' }
+    const saved = await invokeProcedure(router, 'saveProvider', makeCtx('admin'), input)
+    expect(saved.ok).toBe(true)
+    if (saved.ok) expect(saved.value).toMatchObject({ id: 'prov-new', providerType: 'lmstudio' })
+    const bad = await invokeProcedure(router, 'saveProvider', makeCtx('admin'), {
+      ...input,
+      providerType: 'Not A Type!',
+    })
+    expect(bad.ok).toBe(false)
+    const user = await invokeProcedure(router, 'saveProvider', makeCtx('user'), input)
+    expect(user.ok).toBe(false)
+  })
+
+  it('deleteProvider and testProvider are admin methods that dispatch to the provider', async () => {
+    const router = buildCapRouterForTest('llm', () => makeMockProvider())
+    const input = { addonId: 'ai', providerId: 'prov-1' }
+    for (const method of ['deleteProvider', 'testProvider']) {
+      const admin = await invokeProcedure(router, method, makeCtx('admin'), input)
+      expect(admin.ok).toBe(true)
+      const user = await invokeProcedure(router, method, makeCtx('user'), input)
+      expect(user.ok).toBe(false)
+    }
+  })
+
+  it('listProviderCatalog and listProviders answer an admin', async () => {
+    const router = buildCapRouterForTest('llm', () => makeMockProvider())
+    for (const method of ['listProviderCatalog', 'listProviders']) {
+      const admin = await invokeProcedure(router, method, makeCtx('admin'), {})
+      expect(admin.ok).toBe(true)
+    }
   })
 
   it('missing provider → PRECONDITION_FAILED naming the cap', async () => {

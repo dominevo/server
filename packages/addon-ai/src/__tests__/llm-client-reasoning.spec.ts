@@ -61,6 +61,23 @@ describe('reasoningEffort on the wire', () => {
     expect((await bodyFor(makeProfile({ reasoningEffort: 'off' }))).reasoning_effort).toBe('none')
   })
 
+  it('off on an MLX / llama.cpp server also switches the chat template, which those servers read', async () => {
+    const body = await bodyFor(
+      makeProfile({ reasoningEffort: 'off', providerType: 'mlx-llamacpp' }),
+    )
+    expect(body.reasoning_effort).toBe('none')
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+
+  it('the template switch is for those servers only, and only when thinking is off', async () => {
+    const lmstudio = await bodyFor(
+      makeProfile({ reasoningEffort: 'off', providerType: 'lmstudio' }),
+    )
+    expect('chat_template_kwargs' in lmstudio).toBe(false)
+    const on = await bodyFor(makeProfile({ reasoningEffort: 'high', providerType: 'mlx-llamacpp' }))
+    expect('chat_template_kwargs' in on).toBe(false)
+  })
+
   it('an effort is sent as is', async () => {
     expect((await bodyFor(makeProfile({ reasoningEffort: 'high' }))).reasoning_effort).toBe('high')
   })

@@ -89,7 +89,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const records = deps.records
   if (records === undefined) throw new Error('addon-ai (hub) needs ctx.records')
   const { UsageStore } = await import('./usage/usage-store.js')
-  const store = ProfileStore.of(records)
+  const store = ProfileStore.of(records, deps.logger.child('llm-profiles'))
   const defaults = DefaultsStore.of(records)
   const usage = UsageStore.of(records, deps.logger.child('llm-usage'))
   const chats = ChatStore.of(records, Date.now)
