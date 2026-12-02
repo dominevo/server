@@ -1,17 +1,15 @@
 /**
  * The LLM profiles as `integration-instances` (epic 440 step 6, D1013): every profile is one
- * `llm-profiles` record, the kinds are `AI_KIND_DESCRIPTORS`, and the function cap they are
- * configured for is `llm`.
+ * `llm-profiles` record, and the function cap they are configured for is `llm`.
  *
- * The record body stays the nested one the dispatch reads (common fields + `providerConfig`, the
- * key in the row's keychain slot). The FORM is flat, because `ConfigFormBuilder` addresses a field
- * by one key: `providerConfig` is spread into it, `retry` becomes `retryEnabled` /
- * `retryMaxAttempts`, and the key is the kind's one secret field, shown as a `SecretFieldView`.
- * `updateInstance` folds the flat values back through the SAME save the removed `upsertProfile` ran
- * (`validateProviderConfig`, the secret merge), so a malformed profile is refused here too.
- *
- * Secrets: a value omitted, `''`, the redaction token or the view the form was given KEEPS the
- * stored key; `{ $secretClear: true }` clears it; any other string replaces it.
+ * A profile is a provider (an account or a machine, `llm-providers`), a model and parameters
+ * (planning#880); the connection lives on the provider, so the form carries no connection field.
+ * The editor shows the name, the provider, the model and the temperature; the other parameters
+ * sit under a collapsed Advanced section. The FORM is flat, because `ConfigFormBuilder` addresses
+ * a field by one key: `retry` becomes `retryEnabled` / `retryMaxAttempts`. `updateInstance` folds
+ * the flat values back through the SAME save the removed `upsertProfile` ran (`ProfileOps.save`),
+ * so a malformed profile is refused here too, and a new or changed model starts from its catalog
+ * defaults for every field the operator did not set.
  */
 import { randomUUID } from 'node:crypto'
 import {
@@ -22,9 +20,8 @@ import {
   type IntegrationInstanceDescription,
   type IntegrationTestConnectionResult,
   isInstanceOn,
-  isSecretClear,
-  isSecretFieldView,
   type LlmGenerateResult,
+  type LlmModelDefaults,
   type LlmProfile,
   type LlmProfileField,
   LlmProfileSchema,
@@ -32,15 +29,17 @@ import {
   RecordIntegrationInstances,
   type RecordRow,
   type RecordsAccess,
-  secretViewsOf,
 } from '@dominevo/types'
-import { AI_KIND_DESCRIPTORS, descriptorOf, type KindDescriptor } from './kinds/descriptors.js'
-import { secretFieldOf, validateProviderConfig } from './kinds/provider-config.js'
 import { type AppleNodeView, withAppleVision } from './apple-profile.js'
-import { ProfileStore } from './profile-store.js'
+import { defaultsForModel } from './catalog/provider-catalog.js'
+import { providerTypeOf } from './catalog/provider-types.js'
+import { composeProfile } from './compose-profile.js'
+import { descriptorOf, type KindDescriptor } from './kinds/descriptors.js'
+import { validateProviderConfig } from './kinds/provider-config.js'
+import { type ProfileDraft, ProfileStore } from './profile-store.js'
+import type { ProviderRecord } from './provider-store.js'
 import type { ProfileOps } from './provider.js'
-import { aiRecordKinds, type LlmProfileBody } from './record-kinds.js'
-import { REDACTED_MARKER } from './secrets.js'
+import { aiRecordKinds, LlmProfileBodySchema, type LlmProfileBody } from './record-kinds.js'
 
 const ADDON_ID = 'ai'
 const LLM_FUNCTION_CAP = 'llm'
@@ -63,30 +62,6 @@ export interface LlmInstancesDeps {
   readonly records: Pick<RecordsAccess, 'kind' | 'owner'>
   readonly testBudgetMs?: number
 }
-
-/** Form keys that are not `providerConfig`: the common profile fields and the row controls. */
-const COMMON_KEYS: ReadonlySet<string> = new Set([
-  'name',
-  'model',
-  'enabled',
-  'kind',
-  'supportsVision',
-  'temperature',
-  'topP',
-  'topK',
-  'maxTokens',
-  'reasoningEffort',
-  'contextLength',
-  'systemPrompt',
-  'timeoutMs',
-  'connectTimeoutMs',
-  'firstTokenTimeoutMs',
-  'idleTimeoutMs',
-  'retryEnabled',
-  'retryMaxAttempts',
-  'toolsEnabled',
-  'modelRef',
-])
 
 const NUMBER_FIELDS = [
   'temperature',
@@ -286,114 +261,155 @@ function commonFieldDefs(): Readonly<Record<LlmProfileField, readonly ConfigFiel
   }
 }
 
-/** The create/edit form of one kind: identity, the provider's own fields, then what its wire carries. */
-export function formSchemaOf(descriptor: KindDescriptor): ConfigUISchema {
+/** What the profile form lists as a provider to pick. */
+export interface ProviderChoice {
+  readonly id: string
+  readonly name: string
+  readonly kind: string
+}
+
+/** The fields shown up front; everything else sits under "Advanced". */
+const PRIMARY_FIELDS: ReadonlySet<LlmProfileField> = new Set(['temperature'])
+
+/**
+ * The create/edit form of a profile: the operator sees a name, the provider, a model and the
+ * temperature; every other parameter is under a collapsed "Advanced" section. The provider owns
+ * the connection (endpoint, key, node), so no connection field appears here. The fields the wire
+ * of the provider's kind carries come from its descriptor.
+ */
+export function formSchemaOf(
+  descriptor: KindDescriptor,
+  providers: readonly ProviderChoice[],
+): ConfigUISchema {
   const defs = commonFieldDefs()
-  const general: ConfigField[] = [
-    { type: 'text', key: 'name', label: 'Name', labelKey: 'ai:general.name.label', required: true },
-    {
-      type: 'text',
-      key: 'model',
-      label: 'Model',
-      labelKey: 'ai:general.model.label',
-      required: false,
-    },
-  ]
+  const primary = descriptor.profileFields.filter((f) => PRIMARY_FIELDS.has(f))
+  const rest = descriptor.profileFields.filter((f) => !PRIMARY_FIELDS.has(f))
+  const advanced: ConfigField[] = rest.flatMap((field) => defs[field])
   if (descriptor.visionEditable) {
-    general.push({
+    advanced.unshift({
       type: 'boolean',
       key: 'supportsVision',
       label: 'Understands images',
       labelKey: 'ai:formSchemaOf.supportsVision.label',
     })
   }
-  const common = descriptor.profileFields.flatMap((field) => defs[field])
   return {
     sections: [
       {
         id: 'general',
         title: 'Profile',
         titleKey: 'ai:formSchemaOf.s_general.title',
-        fields: general,
+        fields: [
+          {
+            type: 'text',
+            key: 'name',
+            label: 'Name',
+            labelKey: 'ai:general.name.label',
+            required: true,
+          },
+          {
+            type: 'select',
+            key: 'providerId',
+            label: 'Provider',
+            labelKey: 'ai:general.providerId.label',
+            required: true,
+            options: providers.map((p) => ({ value: p.id, label: p.name })),
+          },
+          {
+            type: 'text',
+            key: 'model',
+            label: 'Model',
+            labelKey: 'ai:general.model.label',
+            required: false,
+          },
+          ...primary.flatMap((field) => defs[field]),
+        ],
       },
-      ...descriptor.connectionSchema.sections,
-      ...(common.length > 0
+      ...(advanced.length > 0
         ? [
             {
-              id: 'parameters',
-              title: 'Parameters',
-              titleKey: 'ai:formSchemaOf.s_parameters.title',
-              fields: common,
+              id: 'advanced',
+              title: 'Advanced',
+              titleKey: 'ai:formSchemaOf.s_advanced.title',
+              style: 'accordion' as const,
+              defaultCollapsed: true,
+              fields: advanced,
             },
           ]
         : []),
-      ...(descriptor.advancedSchema?.sections ?? []),
     ],
   }
 }
 
-/** The flat form values of one stored row; the key slot becomes a `SecretFieldView`. */
-function valuesOfRow(owner: string, row: RecordRow<LlmProfileBody>): Record<string, unknown> {
-  const shown = secretViewsOf(
-    owner,
-    'llm-profiles',
-    row.id,
-    aiRecordKinds['llm-profiles'].declaration,
-    row.data,
-  )
-  const { providerConfig, apiKey, retry, addonId: _stamp, ...common } = shown
-  const kind = typeof common.kind === 'string' ? common.kind : ''
-  const field = secretFieldOf(kind)
-  const retryBody = isRecord(retry) ? retry : {}
-  // A managed kind's `providerConfig.model` is a pinned model REFERENCE; the flat form keeps
-  // `model` for the display id, so the reference travels as `modelRef`.
-  const config = isRecord(providerConfig) ? providerConfig : {}
-  const { model: reference, ...connection } = config
+/** The flat form values of one stored row. */
+function valuesOfRow(
+  row: RecordRow<LlmProfileBody>,
+  supportsVision: boolean,
+): Record<string, unknown> {
+  const { retry, addonId: _stamp, enabled: _stored, apiKey: _slot, modelRef, ...common } = row.data
   return {
     ...common,
-    ...(isRecord(reference) ? connection : config),
-    ...(isRecord(reference) ? { modelRef: reference } : {}),
-    retryEnabled: retryBody.enabled === true,
-    retryMaxAttempts: typeof retryBody.maxAttempts === 'number' ? retryBody.maxAttempts : 1,
-    ...(field !== null && apiKey !== undefined ? { [field]: apiKey } : {}),
+    supportsVision,
+    ...(modelRef !== undefined ? { modelRef } : {}),
+    retryEnabled: retry.enabled,
+    retryMaxAttempts: retry.maxAttempts,
   }
 }
 
-function viewOf(owner: string, row: RecordRow<LlmProfileBody>): IntegrationInstance {
-  const body = row.data
-  const checked = validateProviderConfig(body.kind, body.providerConfig)
+/** The kind id the instances list reports: a profile has no kind of its own any more. */
+const PROFILE_KIND = 'llm-profile'
+
+/** A profile row seen with its provider; `null` provider = the provider is gone. */
+function viewOf(
+  row: RecordRow<LlmProfileBody>,
+  provider: ProviderRecord | null,
+  nodes: AppleNodeView | undefined,
+): IntegrationInstance {
+  const composed = provider === null ? null : composeProfile(row.id, row.data, provider)
+  const live = composed === null ? null : (withAppleVision([composed], nodes)[0] ?? composed)
+  const checked =
+    composed === null ? null : validateProviderConfig(composed.kind, composed.providerConfig)
   return {
     id: row.id,
-    name: body.name,
-    configured: checked.ok && body.model.trim().length > 0,
+    name: row.data.name,
+    configured: checked !== null && checked.ok && row.data.model.trim().length > 0,
     enabled: isInstanceOn(row.id),
-    kind: body.kind,
-    formValues: valuesOfRow(owner, row),
+    kind: PROFILE_KIND,
+    formValues: valuesOfRow(row, live?.supportsVision ?? row.data.supportsVision),
   }
 }
 
-/** The secret field's value to hand the save: the keep token, a clear, or the new string. */
-function secretValue(sent: unknown): string {
-  if (isSecretClear(sent)) return ''
-  if (
-    typeof sent === 'string' &&
-    sent !== '' &&
-    sent !== REDACTED_MARKER &&
-    !isSecretFieldView(sent)
-  ) {
-    return sent
-  }
-  return REDACTED_MARKER
+/** The starting values of a model: the catalog's row for it, or the reasoning heuristic of local servers. */
+function modelDefaultsOf(provider: ProviderRecord, model: string): LlmModelDefaults {
+  const spec = providerTypeOf(provider.providerType)
+  return spec === null || model.trim().length === 0 ? {} : defaultsForModel(spec, model)
 }
 
-/** Fold flat form values over `base` (the stored profile, or a blank one) into a profile. */
-export function profileFromValues(
-  base: LlmProfile,
+/** Did the operator set this field to something other than what the draft had? */
+function setByOperator(
+  key: string,
+  values: Readonly<Record<string, unknown>>,
+  base: Readonly<Record<string, unknown>> | null,
+): boolean {
+  const sent = values[key]
+  if (sent === undefined || sent === null || sent === '' || sent === 'default') return false
+  return base === null || base[key] !== sent
+}
+
+/**
+ * Fold flat form values over `base` (the stored profile, or a blank one) into a draft. A value the
+ * operator did not touch is left alone; when the model is new (a create, or a changed model) the
+ * fields the operator did not set take the model's starting defaults instead.
+ */
+export function draftFromValues(
+  base: ProfileDraft,
+  isNew: boolean,
   descriptor: KindDescriptor,
+  provider: ProviderRecord,
   values: Readonly<Record<string, unknown>>,
   name: string | undefined,
-): LlmProfile {
-  const next: Record<string, unknown> = { ...base }
+): ProfileDraft {
+  const next: Record<string, unknown> = { ...base, providerId: provider.id }
   if (name !== undefined) next.name = name
   else if (typeof values.name === 'string' && values.name.length > 0) next.name = values.name
   if (typeof values.model === 'string') next.model = values.model
@@ -427,29 +443,53 @@ export function profileFromValues(
       maxAttempts: typeof attempts === 'number' ? attempts : base.retry.maxAttempts,
     }
   }
-  const config: Record<string, unknown> = { ...base.providerConfig }
-  if (isRecord(values.modelRef)) config.model = values.modelRef
-  for (const [key, sent] of Object.entries(values)) {
-    if (COMMON_KEYS.has(key) || sent === undefined || key === secretFieldOf(descriptor.kind))
-      continue
-    config[key] = sent
+  if (isRecord(values.modelRef)) next.modelRef = values.modelRef
+  const modelChanged = isNew || next.model !== base.model
+  if (modelChanged && typeof next.model === 'string') {
+    const defaults = modelDefaultsOf(provider, next.model)
+    const baseFields: Readonly<Record<string, unknown>> | null = isNew ? null : { ...base }
+    if (defaults.maxTokens !== undefined && !setByOperator('maxTokens', values, baseFields)) {
+      next.maxTokens = defaults.maxTokens
+    }
+    if (
+      defaults.contextLength !== undefined &&
+      !setByOperator('contextLength', values, baseFields)
+    ) {
+      next.contextLength = defaults.contextLength
+    }
+    if (
+      defaults.reasoningEffort !== undefined &&
+      !setByOperator('reasoningEffort', values, baseFields)
+    ) {
+      next.reasoningEffort = defaults.reasoningEffort
+    }
+    if (
+      descriptor.visionEditable &&
+      defaults.supportsVision !== undefined &&
+      !setByOperator('supportsVision', values, baseFields)
+    ) {
+      next.supportsVision = defaults.supportsVision
+    }
   }
-  const field = secretFieldOf(descriptor.kind)
-  if (field !== null) config[field] = secretValue(values[field])
-  next.providerConfig = config
-  return LlmProfileSchema.parse(next)
+  const { id: _id, enabled, ...body } = next
+  const parsed = LlmProfileBodySchema.parse(body)
+  const { apiKey: _legacy, enabled: _unused, ...stored } = parsed
+  return { ...stored, id: base.id, enabled: typeof enabled === 'boolean' ? enabled : base.enabled }
 }
 
-function blankProfile(id: string, name: string, kind: string, enabled: boolean): LlmProfile {
-  return LlmProfileSchema.parse({
-    id,
+function blankDraft(id: string, name: string, providerId: string, enabled: boolean): ProfileDraft {
+  const {
+    apiKey: _slot,
+    enabled: _stored,
+    ...body
+  } = LlmProfileBodySchema.parse({
     name,
-    kind,
     addonId: ADDON_ID,
-    enabled,
     model: '',
     supportsVision: false,
+    providerId,
   })
+  return { ...body, id, enabled }
 }
 
 function testOutcome(result: LlmGenerateResult): IntegrationTestConnectionResult {
@@ -476,47 +516,24 @@ const LLM_DESCRIPTION: IntegrationInstanceDescription = {
   kind: 'llm-profile',
   canTest: true,
   mintsId: true,
-  kinds: AI_KIND_DESCRIPTORS.map((d) => ({
-    id: d.kind,
-    label: d.label,
-    functionCap: LLM_FUNCTION_CAP,
-    canTest: true,
-    ...(d.providerWidgets !== undefined && d.providerWidgets.length > 0
-      ? { widgets: d.providerWidgets.map(({ id, placement }) => ({ id, placement })) }
-      : {}),
-  })),
+  kinds: [
+    { id: PROFILE_KIND, label: 'Model profile', functionCap: LLM_FUNCTION_CAP, canTest: true },
+  ],
 }
 
 export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstancesProvider {
   const { store, profiles } = deps
-  /** `supportsVision` of an Apple row is the node's last report, never the value stored at save. */
-  const seenNow = (row: RecordRow<LlmProfileBody>): RecordRow<LlmProfileBody> => {
-    const [live] = withAppleVision(
-      [{ ...row.data, id: row.id, enabled: isInstanceOn(row.id) }],
-      deps.appleNodes,
-    )
-    return live === undefined
-      ? row
-      : { ...row, data: { ...row.data, supportsVision: live.supportsVision } }
-  }
-  const owner = deps.records.owner
   const budgetMs = deps.testBudgetMs ?? TEST_BUDGET_MS
 
   const rowSwitch = new RecordIntegrationInstances(deps.records, aiRecordKinds['llm-profiles'], {
     description: LLM_DESCRIPTION,
-    formSchema: () => formSchemaOf(requireDescriptor(DEFAULT_KIND)),
+    formSchema: () => formSchemaOf(requireDescriptor(DEFAULT_KIND), []),
     initialBody: (id) => {
       throw new Error(`profile "${id}" not found`)
     },
-    kindOf: (body) => body.kind,
-    configured: (body) => validateProviderConfig(body.kind, body.providerConfig).ok,
+    kindOf: () => PROFILE_KIND,
+    configured: (body) => body.model.trim().length > 0,
   })
-
-  async function requireProfile(id: string): Promise<LlmProfile> {
-    const profile = await store.getById(id)
-    if (profile === null) throw new Error(`profile "${id}" not found`)
-    return profile
-  }
 
   function requireDescriptor(kind: string): KindDescriptor {
     const descriptor = descriptorOf(kind)
@@ -524,53 +541,87 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
     return descriptor
   }
 
+  async function requireProvider(id: string): Promise<ProviderRecord> {
+    const provider = await store.providers.getById(id)
+    if (provider === null) throw new Error(`provider "${id}" not found`)
+    return provider
+  }
+
+  async function providerById(): Promise<Map<string, ProviderRecord>> {
+    return new Map((await store.providers.list()).map((p) => [p.id, p]))
+  }
+
+  async function row(id: string): Promise<RecordRow<LlmProfileBody>> {
+    const found = (await store.rows()).find((r) => r.id === id)
+    if (found === undefined) throw new Error(`profile "${id}" not found`)
+    return found
+  }
+
   return {
     describe: async () => LLM_DESCRIPTION,
 
-    instanceFormSchema: async ({ id, kind }) => {
-      const stored = id === null ? null : await store.getById(id)
-      const wanted = stored?.kind ?? kind ?? DEFAULT_KIND
-      return formSchemaOf(requireDescriptor(wanted))
+    instanceFormSchema: async ({ id }) => {
+      const providers = await store.providers.list()
+      const stored = id === null ? null : await row(id)
+      const current =
+        stored === null ? undefined : providers.find((p) => p.id === stored.data.providerId)
+      const descriptor = requireDescriptor(current?.kind ?? providers[0]?.kind ?? DEFAULT_KIND)
+      return formSchemaOf(
+        descriptor,
+        providers.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      )
     },
 
-    listInstances: async () => (await store.rows()).map((row) => viewOf(owner, seenNow(row))),
+    listInstances: async () => {
+      const byId = await providerById()
+      return (await store.rows()).map((r) =>
+        viewOf(r, byId.get(r.data.providerId) ?? null, deps.appleNodes),
+      )
+    },
 
     getInstance: async ({ id }) => {
-      const row = (await store.rows()).find((r) => r.id === id)
-      return row === undefined ? null : viewOf(owner, seenNow(row))
+      const found = (await store.rows()).find((r) => r.id === id)
+      if (found === undefined) return null
+      const provider = await store.providers.getById(found.data.providerId)
+      return viewOf(found, provider, deps.appleNodes)
     },
 
-    createInstance: async ({ id, name, kind, values }) => {
-      const wanted = kind ?? DEFAULT_KIND
-      const descriptor = requireDescriptor(wanted)
+    createInstance: async ({ id, name, values }) => {
       const minted = id ?? `llm-${randomUUID().slice(0, 8)}`
       if ((await store.getById(minted)) !== null) throw new Error(`profile "${minted}" exists`)
-      const supplied = values !== undefined && Object.keys(values).length > 0
-      if (!supplied) {
-        // A blank draft: unusable until the operator fills the connection in (no model).
-        await store.upsert(blankProfile(minted, name, wanted, true))
-        return { id: minted }
-      }
-      const profile = profileFromValues(
-        blankProfile(minted, name, wanted, true),
+      const providerId = typeof values?.providerId === 'string' ? values.providerId : ''
+      if (providerId === '') throw new Error('choose the provider this profile runs on')
+      const provider = await requireProvider(providerId)
+      const descriptor = requireDescriptor(provider.kind)
+      const draft = draftFromValues(
+        blankDraft(minted, name, provider.id, true),
+        true,
         descriptor,
-        values,
+        provider,
+        values ?? {},
         name,
       )
-      await profiles.save(profile)
+      await profiles.save(draft)
       return { id: minted }
     },
 
     updateInstance: async ({ id, name, values }) => {
-      const existing = await requireProfile(id)
-      const profile = profileFromValues(existing, requireDescriptor(existing.kind), values, name)
-      await profiles.save(profile)
+      const existing = await row(id)
+      const providerId =
+        typeof values.providerId === 'string' && values.providerId !== ''
+          ? values.providerId
+          : existing.data.providerId
+      const provider = await requireProvider(providerId)
+      const { apiKey: _slot, enabled: _stored, ...body } = existing.data
+      const base: ProfileDraft = { ...body, id, enabled: isInstanceOn(id) }
+      await profiles.save(
+        draftFromValues(base, false, requireDescriptor(provider.kind), provider, values, name),
+      )
       return { ok: true as const }
     },
 
     // The one switch (D1066): the registry row's, which the hub writes before it notifies this
-    // provider. The helper only mirrors it into this process; the record is never touched, so a
-    // key the keychain cannot serve right now stays as it is.
+    // provider. The helper only mirrors it into this process; the record is never touched.
     setInstanceEnabled: rowSwitch.setInstanceEnabled,
 
     deleteInstance: async ({ id }) => {

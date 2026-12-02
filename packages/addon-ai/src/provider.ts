@@ -16,6 +16,7 @@ import type {
   LlmListModelsResult,
   LlmNodeModel,
   LlmProfile,
+  LlmProvider,
   LlmProviderConfig,
   LlmRuntimeAppleCompleteInput,
   LlmRuntimeCompleteInput,
@@ -26,14 +27,17 @@ import type {
   ManagedModelRef,
   ManagedRuntimeConfig,
 } from '@dominevo/types'
-import { LlmProfileSchema } from '@dominevo/types'
+import { randomUUID } from 'node:crypto'
 import {
   isIdentityConsumer,
   type AppleNodeView,
   stampAppleProfile,
   withAppleVision,
 } from './apple-profile.js'
+import { modelInfoOfSpec, providerCatalog, withModelDefaults } from './catalog/provider-catalog.js'
+import { type ProviderTypeSpec, providerTypeOf } from './catalog/provider-types.js'
 import { listHttpModels } from './client/list-models.js'
+import { composeProfile } from './compose-profile.js'
 import type { LlmClient } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
 import { DefaultsStore } from './defaults-store.js'
@@ -44,8 +48,10 @@ import {
   managedRuntimeOf,
   secretFieldOf,
   validateProviderConfig,
+  validateProviderRecordConfig,
 } from './kinds/provider-config.js'
-import { ProfileStore } from './profile-store.js'
+import { type ProfileDraft, ProfileStore } from './profile-store.js'
+import type { ProviderRecord } from './provider-store.js'
 import { type LlmPurpose, nextFallbackProfile, resolveProfile } from './resolve-profile.js'
 import { CancelRegistry } from './runtime/cancel-registry.js'
 import { resolveHfReference } from './runtime/hf-ref.js'
@@ -138,14 +144,13 @@ function requireRuntime(runtime: RuntimeClient | undefined): RuntimeClient {
 /**
  * The connection `listModels` dials: the draft (or the stored bag), with an
  * untouched secret (absent or the redaction marker) resolved from the STORED
- * profile of the same kind. The value goes to the vendor, never back to the
+ * provider of the same type. The value goes to the vendor, never back to the
  * caller. `null` = the stored key exists but the keychain cannot serve it.
  */
 function connectionForListing(
   kind: string,
   draft: LlmProviderConfig,
-  stored: LlmProfile | null,
-  storedLocked: boolean,
+  stored: ProviderRecord | null,
 ): LlmProviderConfig | null {
   const field = secretFieldOf(kind)
   if (field === null) return draft
@@ -153,9 +158,39 @@ function connectionForListing(
   if (incoming !== undefined && incoming !== REDACTED_MARKER) return draft
   const { [field]: _untouched, ...rest } = draft
   if (stored === null) return rest
-  if (storedLocked) return null
+  if (stored.lock !== undefined) return null
   const secret = profileSecretOf(stored)
   return secret !== undefined ? { ...rest, [field]: secret } : rest
+}
+
+/** A provider as the cap serves it: the key never travels, `hasKey` and the marker say it is set. */
+function providerForWire(record: ProviderRecord, addonId: string): LlmProvider {
+  const safe = record.hasKey ? markSecretSet(record) : record
+  return {
+    id: record.id,
+    addonId,
+    providerType: record.providerType,
+    name: record.name,
+    providerConfig: redactProfileForRead(safe).providerConfig,
+    hasKey: record.hasKey,
+    ...(record.lock !== undefined ? { keyLocked: record.lock } : {}),
+  }
+}
+
+const KEY_LOCKED_MESSAGE =
+  'the stored key is in the keychain and cannot be read right now; unlock it on System -> Secrets'
+
+/** What `fetchModels` asks: a saved provider, or a draft of a type. */
+interface FetchModelsInput {
+  readonly providerId?: string | undefined
+  readonly providerType?: string | undefined
+  readonly connection?: LlmProviderConfig | undefined
+}
+
+/** The live answer, with the provider type it was asked of (`null` = the question was invalid). */
+interface FetchedModels {
+  readonly result: LlmListModelsResult
+  readonly spec: ProviderTypeSpec | null
 }
 
 /**
@@ -164,7 +199,7 @@ function connectionForListing(
  */
 export interface ProfileOps {
   /** Validate and persist one profile (the provider owns `providerConfig`); answers it redacted. */
-  readonly save: (profile: LlmProfile) => Promise<LlmProfile>
+  readonly save: (draft: ProfileDraft) => Promise<LlmProfile>
   /** One tiny REAL generation against a stored profile. */
   readonly test: (profileId: string) => Promise<LlmGenerateResult>
 }
@@ -450,24 +485,26 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
   }
 
   const profileOps: ProfileOps = {
-    save: async (profile) => {
-      if (descriptorOf(profile.kind) === null) {
-        throw new Error(`this provider serves no kind "${profile.kind}"`)
-      }
-      const existing = await deps.store.getById(profile.id)
-      // A key that is stored but cannot be read must survive a save that does
-      // not carry a new one: merging against "no key" would erase it.
-      const keepStoredKey =
-        keepsStoredSecret(profile) && deps.store.lockedReason(profile.id) !== null
-      const merged = mergeProfileSecrets(existing, { ...profile, addonId })
-      // The provider owns `providerConfig`: refuse what this kind does not accept.
-      const checked = validateProviderConfig(merged.kind, merged.providerConfig)
-      if (!checked.ok) throw new Error(`profile "${profile.name}": ${checked.message}`)
-      const parsed = LlmProfileSchema.parse({ ...merged, providerConfig: checked.config })
-      const validated =
-        parsed.kind === 'apple-foundation' ? stampAppleProfile(parsed, deps.appleNodes) : parsed
-      await deps.store.upsert(validated, { keepStoredKey })
-      return keepStoredKey ? markSecretSet(validated) : redactProfileForRead(validated)
+    save: async (draft) => {
+      const provider = await deps.store.providers.getById(draft.providerId)
+      if (provider === null) throw new Error(`provider "${draft.providerId}" not found`)
+      const composed = composeProfile(draft.id, { ...draft, addonId }, provider)
+      if (composed === null) throw new Error(`profile "${draft.name}" is not valid`)
+      // The provider owns `providerConfig`: refuse what its kind does not accept.
+      const checked = validateProviderConfig(composed.kind, composed.providerConfig)
+      if (!checked.ok) throw new Error(`profile "${draft.name}": ${checked.message}`)
+      const validated = { ...composed, providerConfig: checked.config }
+      const stamped =
+        validated.kind === 'apple-foundation'
+          ? stampAppleProfile(validated, deps.appleNodes)
+          : validated
+      await deps.store.upsert({
+        ...draft,
+        addonId,
+        model: stamped.model,
+        supportsVision: stamped.supportsVision,
+      })
+      return provider.hasKey ? markSecretSet(stamped) : redactProfileForRead(stamped)
     },
 
     test: async (profileId) => {
@@ -491,56 +528,143 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     },
   }
 
+  /**
+   * The models the endpoint of a saved provider or of a draft answers right now. Never throws;
+   * never echoes the key. Every model carries the defaults a profile on it starts from.
+   */
+  async function fetchModels(input: FetchModelsInput): Promise<FetchedModels> {
+    const stored =
+      input.providerId !== undefined ? await deps.store.providers.getById(input.providerId) : null
+    if (input.providerId !== undefined && stored === null && input.connection === undefined) {
+      return {
+        spec: null,
+        result: { ok: false, code: 'invalid', message: `provider "${input.providerId}" not found` },
+      }
+    }
+    const type = input.providerType ?? stored?.providerType
+    const spec = type === undefined ? null : providerTypeOf(type)
+    if (spec === null) {
+      return {
+        spec: null,
+        result: {
+          ok: false,
+          code: 'invalid',
+          message: `this provider serves no type "${type ?? ''}"`,
+        },
+      }
+    }
+    const kind = spec.kind
+    const descriptor = descriptorOf(kind)
+    if (descriptor === null) {
+      return {
+        spec,
+        result: { ok: false, code: 'invalid', message: `this provider serves no kind "${kind}"` },
+      }
+    }
+    if (descriptor.modelCatalog === 'static') {
+      return { spec, result: { ok: true, models: [...(descriptor.staticModels ?? [])] } }
+    }
+    if (descriptor.modelCatalog === 'none') {
+      return {
+        spec,
+        result: {
+          ok: false,
+          code: 'unsupported',
+          message: `type "${spec.type}" has no model list`,
+        },
+      }
+    }
+    // A stored provider of ANOTHER type lends nothing - least of all its key.
+    const sameType = stored !== null && stored.providerType === spec.type ? stored : null
+    const config = connectionForListing(
+      kind,
+      input.connection ?? sameType?.providerConfig ?? {},
+      sameType,
+    )
+    if (config === null) {
+      return { spec, result: { ok: false, code: 'auth', message: KEY_LOCKED_MESSAGE } }
+    }
+    const listed: LlmListModelsResult = isHttpKind(kind)
+      ? await listHttpModels(kind, httpConnectionFrom(config), {
+          timeoutMs: LIST_MODELS_TIMEOUT_MS,
+          ...(deps.listModelsFetch !== undefined ? { fetchImpl: deps.listModelsFetch } : {}),
+        })
+      : kind === 'managed-local'
+        ? await listManagedModels(config)
+        : { ok: false, code: 'unsupported', message: `type "${spec.type}" has no model list` }
+    if (!listed.ok) return { spec, result: listed }
+    return {
+      spec,
+      result: {
+        ok: true,
+        models: listed.models.map((m) => withModelDefaults(spec, m)),
+        source: 'live',
+      },
+    }
+  }
+
   const provider: ILlmProvider = {
     generate: (input) => dispatch(input, undefined),
     generateVision: ({ images, ...input }) => dispatch(input, images),
 
     /**
-     * A saved profile or an unsaved draft. The answer is models or a typed
-     * failure — never the key: a stored secret is resolved here, sent to the
-     * vendor in a header, and nothing the vendor or the network says back
-     * carries it (`list-models.ts` scrubs every message).
+     * A saved provider or an unsaved draft (`providerType` + `connection`). The answer is models
+     * or a typed failure - never the key. Every model carries the defaults a profile on it
+     * starts from; when the endpoint cannot be reached (`network`, `unsupported`) the type's own
+     * fallback list answers, marked `source: 'catalog'`. A refused key is never papered over.
      */
-    listModels: async ({ kind, profileId, connection }): Promise<LlmListModelsResult> => {
-      const descriptor = descriptorOf(kind)
-      if (descriptor === null) {
-        return { ok: false, code: 'invalid', message: `this provider serves no kind "${kind}"` }
+    listModels: async ({ providerId, providerType, connection }): Promise<LlmListModelsResult> => {
+      const { result, spec } = await fetchModels({ providerId, providerType, connection })
+      if (result.ok || spec === null || spec.models.length === 0) return result
+      if (result.code !== 'network' && result.code !== 'unsupported') return result
+      return {
+        ok: true,
+        models: spec.models.map((m) => modelInfoOfSpec(m)),
+        source: 'catalog',
       }
-      if (descriptor.modelCatalog === 'static') {
-        return { ok: true, models: [...(descriptor.staticModels ?? [])] }
-      }
-      if (descriptor.modelCatalog === 'none') {
-        return { ok: false, code: 'unsupported', message: `kind "${kind}" has no model list` }
-      }
-      const stored = profileId !== undefined ? await resolveById(profileId) : null
-      if (profileId !== undefined && stored === null && connection === undefined) {
-        return { ok: false, code: 'invalid', message: `profile "${profileId}" not found` }
-      }
-      // A stored profile of ANOTHER kind lends nothing — least of all its key.
-      const sameKind = stored !== null && stored.kind === kind ? stored : null
-      const config = connectionForListing(
-        kind,
-        connection ?? sameKind?.providerConfig ?? {},
-        sameKind,
-        sameKind !== null && deps.store.lockedReason(sameKind.id) !== null,
-      )
-      if (config === null) {
-        return {
-          ok: false,
-          code: 'auth',
-          message:
-            'the stored key is in the keychain and cannot be read right now; unlock it on System -> Secrets',
-        }
-      }
-      if (isHttpKind(kind)) {
-        return listHttpModels(kind, httpConnectionFrom(config), {
-          timeoutMs: LIST_MODELS_TIMEOUT_MS,
-          ...(deps.listModelsFetch !== undefined ? { fetchImpl: deps.listModelsFetch } : {}),
-        })
-      }
-      if (kind === 'managed-local') return listManagedModels(config)
-      return { ok: false, code: 'unsupported', message: `kind "${kind}" has no model list` }
     },
+
+    listProviderCatalog: async () => providerCatalog(),
+
+    listProviders: async () =>
+      (await deps.store.providers.list()).map((p) => providerForWire(p, addonId)),
+
+    saveProvider: async (input) => {
+      const spec = providerTypeOf(input.providerType)
+      if (spec === null) throw new Error(`this provider serves no type "${input.providerType}"`)
+      const id = input.id ?? `prov-${randomUUID().slice(0, 8)}`
+      const existing = input.id !== undefined ? await deps.store.providers.getById(id) : null
+      if (existing !== null && existing.providerType !== input.providerType) {
+        throw new Error(`provider "${id}" is a ${existing.providerType}; its type cannot change`)
+      }
+      const holder = { kind: spec.kind, providerConfig: input.providerConfig }
+      // A key that is stored but cannot be read must survive a save that does not carry a new one.
+      const keepStoredKey =
+        existing !== null && keepsStoredSecret(holder) && existing.lock !== undefined
+      const merged = mergeProfileSecrets(existing, holder)
+      const checked = validateProviderRecordConfig(input.providerType, merged.providerConfig)
+      if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
+      await deps.store.providers.upsert(
+        { id, providerType: input.providerType, name: input.name, providerConfig: checked.config },
+        { keepStoredKey },
+      )
+      const saved = await deps.store.providers.getById(id)
+      if (saved === null) throw new Error(`provider "${id}" vanished after it was saved`)
+      return providerForWire(saved, addonId)
+    },
+
+    deleteProvider: async ({ id }) => {
+      const users = await deps.store.profileIdsOf(id)
+      if (users.length > 0) {
+        throw new Error(
+          `provider "${id}" is still used by ${String(users.length)} profile(s): ${users.join(', ')}`,
+        )
+      }
+      await deps.store.providers.delete(id)
+    },
+
+    /** The connection test: the same listing, but a failure is never papered over by the fallback. */
+    testProvider: async ({ providerId }) => (await fetchModels({ providerId })).result,
 
     /**
      * Idempotent by construction and never throws, because a caller that has

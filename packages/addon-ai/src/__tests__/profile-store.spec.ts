@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ProfileStore, SEED_PROFILE_ID } from '../profile-store.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeProfile } from './support/profile.js'
+import { putProfile } from './support/put-profile.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
   return makeProfile({ id, name: `p-${id}`, ...overrides })
@@ -16,21 +17,21 @@ async function newStore() {
 describe('ProfileStore', () => {
   it('round-trips a profile through upsert/list/getById', async () => {
     const { store } = await newStore()
-    await store.upsert(profile('a', { apiKey: 'sk-secret' }))
-    expect(await store.getById('a')).toEqual(profile('a', { apiKey: 'sk-secret' }))
+    await putProfile(store, profile('a', { apiKey: 'sk-secret' }))
+    expect(await store.getById('a')).toMatchObject(profile('a', { apiKey: 'sk-secret' }))
     expect(await store.list()).toHaveLength(1)
   })
 
   it('the row body does not repeat the id (the record id is the profile id)', async () => {
     const { world, store } = await newStore()
-    await store.upsert(profile('a'))
+    await putProfile(store, profile('a'))
     expect(world.tables.get('llm-profiles')?.get('a')?.data).not.toHaveProperty('id')
   })
 
   it('upsert on an existing id updates in place', async () => {
     const { world, store } = await newStore()
-    await store.upsert(profile('a'))
-    await store.upsert(profile('a', { name: 'renamed' }))
+    await putProfile(store, profile('a'))
+    await putProfile(store, profile('a', { name: 'renamed' }))
     const rows = await store.list()
     expect(rows).toHaveLength(1)
     expect(rows[0]?.name).toBe('renamed')
@@ -39,7 +40,7 @@ describe('ProfileStore', () => {
 
   it('delete removes the row', async () => {
     const { store } = await newStore()
-    await store.upsert(profile('a'))
+    await putProfile(store, profile('a'))
     await store.delete('a')
     expect(await store.getById('a')).toBeNull()
   })

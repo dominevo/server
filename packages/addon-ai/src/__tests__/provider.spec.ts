@@ -14,6 +14,7 @@ import { REDACTED_MARKER } from '../secrets.js'
 import { makeAiRecords } from './support/fake-records.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
 import { makeProfile } from './support/profile.js'
+import { profileDraftOf, putProfile } from './support/put-profile.js'
 
 function profile(id: string, overrides: Record<string, unknown> = {}): LlmProfile {
   return makeProfile({ id, name: id, supportsVision: true, ...overrides })
@@ -68,7 +69,7 @@ async function seededStores(profiles: LlmProfile[], consumerDefault?: string) {
   const { records } = await makeAiRecords()
   const store = ProfileStore.of(records)
   const defaults = DefaultsStore.of(records)
-  for (const p of profiles) await store.upsert(p)
+  for (const p of profiles) await putProfile(store, p)
   if (consumerDefault !== undefined) await defaults.set({ consumer: 'ai-summary' }, consumerDefault)
   return { store, defaults }
 }
@@ -237,15 +238,20 @@ describe('profile save and the kind descriptors', () => {
       profile('a', { apiKey: 'sk-old', kind: 'openai' }),
     ])
     const { client } = fakeClient()
-    const { profiles } = buildLlmProvider({
+    const { provider, profiles } = buildLlmProvider({
       store,
       defaults,
       client,
       usage: new FakeUsage(),
     })
-    const returned = await profiles.save(
-      profile('a', { name: 'renamed', apiKey: REDACTED_MARKER, kind: 'openai' }),
-    )
+    await provider.saveProvider({
+      addonId: 'ai',
+      id: 'prov-a',
+      providerType: 'openai',
+      name: 'renamed provider',
+      providerConfig: { apiKey: REDACTED_MARKER },
+    })
+    const returned = await profiles.save({ ...profileDraftOf(profile('a', { name: 'renamed' })) })
     expect(returned.providerConfig.apiKey).toBe(REDACTED_MARKER)
     expect(returned.name).toBe('renamed')
     const raw = await store.getById('a')

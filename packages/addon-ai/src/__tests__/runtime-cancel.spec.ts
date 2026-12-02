@@ -28,6 +28,7 @@ import type { UsageRecorder } from '../usage/usage-port.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
+import { putProfile } from './support/put-profile.js'
 
 const CATALOG_ID = 'llm-qwen2.5-1.5b-instruct-q4'
 
@@ -159,7 +160,7 @@ async function hubWith(
   const { records } = await makeAiRecords()
   const store = ProfileStore.of(records)
   const defaults = DefaultsStore.of(records)
-  await store.upsert(makeProfile({ id: 'm', kind: 'managed-local', runtime: runtimeCfg }))
+  await putProfile(store, makeProfile({ id: 'm', kind: 'managed-local', runtime: runtimeCfg }))
   await defaults.set({ purpose: 'text' }, 'm')
   return createLlmProvider({
     store,

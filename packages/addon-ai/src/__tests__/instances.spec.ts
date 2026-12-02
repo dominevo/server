@@ -3,28 +3,18 @@
  * in-memory transport, so a key that was not routed through the keychain fails here. Every key is
  * fabricated.
  */
-import {
-  clearInstanceSwitches,
-  isInstanceOn,
-  isSecretFieldView,
-  isSecretMarker,
-  type LlmGenerateResult,
-  recordSecretRef,
-} from '@dominevo/types'
+import { clearInstanceSwitches, isInstanceOn, type LlmGenerateResult } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
-import { createLlmInstances } from '../instances.js'
-import { AI_KIND_DESCRIPTORS } from '../kinds/descriptors.js'
+import { createLlmInstances, formSchemaOf } from '../instances.js'
+import { descriptorOf } from '../kinds/descriptors.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import { resolveProfile } from '../resolve-profile.js'
-import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { makeAiRecords } from './support/fake-records.js'
 
-const KEY = 'fake-key-instances-0001'
-const NEW_KEY = 'fake-key-instances-0002'
 const URL_MARK = 'https://gw.example.com/marked-91c2/v1'
 
 const OK: LlmGenerateResult = {
@@ -68,192 +58,199 @@ async function world(
   return { w, store, instances }
 }
 
-const rawRow = (w: Awaited<ReturnType<typeof world>>['w'], id: string) =>
-  w.tables.get('llm-profiles')?.get(id)?.data
+type World = Awaited<ReturnType<typeof world>>
 
-async function createKeyed(instances: Awaited<ReturnType<typeof world>>['instances']) {
-  return instances.createInstance({
-    id: 'a',
+const rawRow = (w: World, id: string) => w.w.tables.get('llm-profiles')?.get(id)?.data
+
+async function withProviders(w: World): Promise<void> {
+  await w.store.providers.upsert({
+    id: 'prov-cloud',
+    providerType: 'anthropic',
     name: 'Cloud',
-    kind: 'anthropic',
-    values: {
-      model: 'claude-x',
-      baseUrl: URL_MARK,
-      apiKey: KEY,
-      temperature: 0.4,
-    },
+    providerConfig: { baseUrl: URL_MARK },
+  })
+  await w.store.providers.upsert({
+    id: 'prov-lan',
+    providerType: 'lmstudio',
+    name: 'LAN',
+    providerConfig: { baseUrl: 'http://mac.lan:1234/v1' },
+  })
+  await w.store.providers.upsert({
+    id: 'prov-local',
+    providerType: 'managed-local',
+    name: 'Local',
+    providerConfig: { nodeId: 'hub' },
+  })
+}
+
+async function createCloud(w: World) {
+  return w.instances.createInstance({
+    id: 'a',
+    name: 'Claude',
+    values: { providerId: 'prov-cloud', model: 'claude-x', temperature: 0.4 },
   })
 }
 
 describe('llm profiles as integration-instances', () => {
-  it('serves every descriptor kind, configured for the llm function cap', async () => {
+  it('serves one profile kind, configured for the llm function cap', async () => {
     const { instances } = await world()
     const described = await instances.describe()
-    expect(described.kinds?.map((k) => k.id)).toEqual(AI_KIND_DESCRIPTORS.map((d) => d.kind))
+    expect(described.kinds?.map((k) => k.id)).toEqual(['llm-profile'])
     expect(described.kinds?.every((k) => k.functionCap === 'llm' && k.canTest === true)).toBe(true)
-    expect(described).toMatchObject({
-      canTest: true,
-      instanceMode: 'multiple',
-      mintsId: true,
+    expect(described).toMatchObject({ canTest: true, instanceMode: 'multiple', mintsId: true })
+  })
+
+  it('the form shows name, provider, model and temperature, the rest under a collapsed Advanced', async () => {
+    const w = await world()
+    await withProviders(w)
+    const form = await w.instances.instanceFormSchema({ id: null, kind: undefined })
+    const [general, advanced] = form.sections
+    expect(general?.fields.map((f) => f.key)).toEqual([
+      'name',
+      'providerId',
+      'model',
+      'temperature',
+    ])
+    expect(advanced).toMatchObject({ id: 'advanced', style: 'accordion', defaultCollapsed: true })
+    expect(advanced?.fields.length).toBeGreaterThan(0)
+    const keys = form.sections.flatMap((s) => s.fields.map((f) => f.key))
+    for (const connection of ['baseUrl', 'apiKey', 'nodeId', 'extraHeaders']) {
+      expect(keys).not.toContain(connection)
+    }
+    const picker = general?.fields.find((f) => f.key === 'providerId')
+    expect(picker).toMatchObject({
+      type: 'select',
+      options: [
+        { value: 'prov-cloud', label: 'Cloud' },
+        { value: 'prov-lan', label: 'LAN' },
+        { value: 'prov-local', label: 'Local' },
+      ],
     })
   })
 
-  it('names the widgets a kind draws itself, and only on the kinds that have one', async () => {
-    const { instances } = await world()
-    const described = await instances.describe()
-    const widgetsOf = (id: string) => described.kinds?.find((k) => k.id === id)?.widgets
-    expect(widgetsOf('managed-local')).toEqual([{ id: 'ai/managed-model', placement: 'model' }])
-    expect(widgetsOf('apple-foundation')).toEqual([
-      { id: 'ai/apple-node', placement: 'connection' },
-    ])
-    expect(widgetsOf('openai')).toBeUndefined()
+  it('formSchemaOf puts every non-temperature parameter of the wire under Advanced', () => {
+    const descriptor = descriptorOf('anthropic')
+    if (descriptor === null) throw new Error('no anthropic descriptor')
+    const form = formSchemaOf(descriptor, [])
+    const upFront = form.sections[0]?.fields.map((f) => f.key)
+    expect(upFront).toEqual(['name', 'providerId', 'model', 'temperature'])
+  })
+
+  it('creating a profile needs a provider, and a missing one is refused by name', async () => {
+    const w = await world()
+    await withProviders(w)
+    await expect(
+      w.instances.createInstance({ id: 'x', name: 'x', values: { model: 'm' } }),
+    ).rejects.toThrow(/choose the provider/)
+    await expect(
+      w.instances.createInstance({ id: 'x', name: 'x', values: { providerId: 'ghost' } }),
+    ).rejects.toThrow(/provider "ghost" not found/)
+  })
+
+  it('lists a profile with its provider id, and no connection or key field', async () => {
+    const w = await world()
+    await withProviders(w)
+    await createCloud(w)
+    const [listed] = await w.instances.listInstances()
+    expect(listed).toMatchObject({ id: 'a', name: 'Claude', kind: 'llm-profile', enabled: true })
+    expect(listed?.formValues.providerId).toBe('prov-cloud')
+    expect(listed?.formValues.temperature).toBe(0.4)
+    expect(listed?.formValues).not.toHaveProperty('baseUrl')
+    expect(listed?.formValues).not.toHaveProperty('apiKey')
+    expect(rawRow(w, 'a')).not.toHaveProperty('providerConfig')
+  })
+
+  it('a new model takes the starting defaults of the catalog; the operator value wins', async () => {
+    const w = await world()
+    await withProviders(w)
+    await w.instances.createInstance({
+      id: 'q',
+      name: 'Qwen',
+      values: { providerId: 'prov-lan', model: 'qwen3.5-4b' },
+    })
+    expect(rawRow(w, 'q')?.['reasoningEffort']).toBe('off')
+    expect(rawRow(w, 'q')?.['maxTokens']).toBeGreaterThan(0)
+    await w.instances.createInstance({
+      id: 'q2',
+      name: 'Qwen high',
+      values: { providerId: 'prov-lan', model: 'qwen3.5-4b', reasoningEffort: 'high' },
+    })
+    expect(rawRow(w, 'q2')?.['reasoningEffort']).toBe('high')
   })
 
   it('carries a managed model reference as modelRef, apart from the display model id', async () => {
-    const { instances } = await world()
+    const w = await world()
+    await withProviders(w)
     const modelRef = { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' }
-    await instances.createInstance({
+    await w.instances.createInstance({
       id: 'm',
       name: 'Local',
-      kind: 'managed-local',
-      values: { nodeId: 'hub', model: 'Qwen 1.5B', modelRef },
+      values: { providerId: 'prov-local', model: 'Qwen 1.5B', modelRef },
     })
-    const [listed] = await instances.listInstances()
+    const [listed] = await w.instances.listInstances()
     expect(listed?.formValues.model).toBe('Qwen 1.5B')
     expect(listed?.formValues.modelRef).toEqual(modelRef)
-    await instances.updateInstance({ id: 'm', values: { model: 'Qwen renamed' } })
-    const [kept] = await instances.listInstances()
+    await w.instances.updateInstance({ id: 'm', values: { model: 'Qwen renamed' } })
+    const [kept] = await w.instances.listInstances()
     expect(kept?.formValues.modelRef).toEqual(modelRef)
   })
 
-  it('stores the key in the keychain and lists it as a view, flat beside the provider fields', async () => {
-    const { w, instances } = await world()
-    await createKeyed(instances)
-    expect(isSecretMarker(rawRow(w, 'a')?.['apiKey'])).toBe(true)
-    expect([...w.keychain.values.entries()]).toEqual([
-      [recordSecretRef('ai', 'llm-profiles', 'a', 'apiKey'), KEY],
-    ])
-    const [listed] = await instances.listInstances()
-    expect(listed).toMatchObject({
-      id: 'a',
-      name: 'Cloud',
-      kind: 'anthropic',
-      enabled: true,
+  it('an update keeps what it does not name and stays on its provider', async () => {
+    const w = await world()
+    await withProviders(w)
+    await createCloud(w)
+    await w.instances.updateInstance({ id: 'a', values: { model: 'claude-y' } })
+    expect(rawRow(w, 'a')).toMatchObject({
+      providerId: 'prov-cloud',
+      model: 'claude-y',
+      temperature: 0.4,
     })
-    expect(listed?.formValues.baseUrl).toBe(URL_MARK)
-    expect(listed?.formValues.temperature).toBe(0.4)
-    expect(isSecretFieldView(listed?.formValues.apiKey)).toBe(true)
-    expect(JSON.stringify(listed)).not.toContain(KEY)
   })
 
-  it('lists a stored key as set, never its value, while the keychain is locked', async () => {
-    const { w, instances } = await world()
-    await createKeyed(instances)
-    w.keychain.setLocked(true)
-    const [listed] = await instances.listInstances()
-    const view = listed?.formValues.apiKey
-    expect(isSecretFieldView(view)).toBe(true)
-    expect(view).toMatchObject({ set: true })
-    expect(JSON.stringify(listed)).not.toContain(KEY)
-    w.keychain.setLocked(false)
-  })
-
-  it('keeps the key when the patch omits it, sends the view back, or the redaction token', async () => {
-    const { w, instances } = await world()
-    await createKeyed(instances)
-    const [listed] = await instances.listInstances()
-    await instances.updateInstance({ id: 'a', values: { model: 'renamed-1' } })
-    await instances.updateInstance({
-      id: 'a',
-      values: { model: 'renamed-2', apiKey: '' },
-    })
-    await instances.updateInstance({
-      id: 'a',
-      values: { model: 'renamed-3', apiKey: listed?.formValues.apiKey },
-    })
-    await instances.updateInstance({
-      id: 'a',
-      values: { model: 'renamed-4', apiKey: REDACTED_MARKER },
-    })
-    expect(rawRow(w, 'a')?.['model']).toBe('renamed-4')
-    expect([...w.keychain.values.values()]).toEqual([KEY])
-  })
-
-  it('replaces the key on a new string and clears it on $secretClear', async () => {
-    const { w, store, instances } = await world()
-    await createKeyed(instances)
-    await instances.updateInstance({ id: 'a', values: { apiKey: NEW_KEY } })
-    expect([...w.keychain.values.values()]).toEqual([NEW_KEY])
-    expect((await store.getById('a'))?.providerConfig.apiKey).toBe(NEW_KEY)
-    await instances.updateInstance({
-      id: 'a',
-      values: { apiKey: { $secretClear: true } },
-    })
-    expect(w.keychain.values.size).toBe(0)
-    expect(rawRow(w, 'a')?.['apiKey']).toBeUndefined()
-  })
-
-  it('refuses a profile the kind does not accept, the way the old save did', async () => {
-    const { instances } = await world()
-    await expect(
-      instances.createInstance({
-        id: 'bad',
-        name: 'No URL',
-        kind: 'openai-compatible',
-        values: { model: 'x' },
-      }),
-    ).rejects.toThrow(/base URL/)
-  })
-
-  it('switches a profile off without touching its key, and deletes row and key together', async () => {
-    const { w, instances } = await world()
-    await createKeyed(instances)
-    await instances.setInstanceEnabled({ id: 'a', enabled: false })
+  it('switches a profile off without touching its row, and deleting it leaves the provider', async () => {
+    const w = await world()
+    await withProviders(w)
+    await createCloud(w)
+    await w.instances.setInstanceEnabled({ id: 'a', enabled: false })
     expect(rawRow(w, 'a')).not.toHaveProperty('enabled')
     expect(isInstanceOn('a')).toBe(false)
     expect(rawRow(w, 'a')?.['model']).toBe('claude-x')
-    expect([...w.keychain.values.values()]).toEqual([KEY])
-    await instances.deleteInstance({ id: 'a' })
+    await w.instances.deleteInstance({ id: 'a' })
     expect(rawRow(w, 'a')).toBeUndefined()
-    expect(w.keychain.values.size).toBe(0)
+    expect(await w.store.providers.getById('prov-cloud')).not.toBeNull()
   })
 
   it('the switch flips the field profile resolution reads, and never invents a profile', async () => {
-    const { store, instances } = await world()
-    await createKeyed(instances)
+    const w = await world()
+    await withProviders(w)
+    await createCloud(w)
     const resolve = async () =>
-      resolveProfile(await store.list(), [], { profileId: 'a', consumer: 'spec', purpose: 'text' })
+      resolveProfile(await w.store.list(), [], {
+        profileId: 'a',
+        consumer: 'spec',
+        purpose: 'text',
+      })
     expect((await resolve()).ok).toBe(true)
-    await instances.setInstanceEnabled({ id: 'a', enabled: false })
-    expect((await store.getById('a'))?.enabled).toBe(false)
+    await w.instances.setInstanceEnabled({ id: 'a', enabled: false })
+    expect((await w.store.getById('a'))?.enabled).toBe(false)
     expect((await resolve()).ok).toBe(false)
-    await instances.setInstanceEnabled({ id: 'a', enabled: true })
+    await w.instances.setInstanceEnabled({ id: 'a', enabled: true })
     expect((await resolve()).ok).toBe(true)
-    // The hub refuses a switch for an id it holds no row for; the helper never invents a record.
-    await instances.setInstanceEnabled({ id: 'ghost', enabled: true })
-    expect(await store.getById('ghost')).toBeNull()
-  })
-
-  it('a create with no values is a blank draft (no model), and the form follows the stored kind', async () => {
-    const { w, instances } = await world()
-    const { id } = await instances.createInstance({
-      name: 'Draft',
-      kind: 'apple-foundation',
-    })
-    expect(id).toMatch(/^llm-/)
-    expect(rawRow(w, id)?.['model']).toBe('')
-    const form = await instances.instanceFormSchema({ id, kind: undefined })
-    const keys = form.sections.flatMap((s) => s.fields.map((f) => f.key))
-    expect(keys).toContain('name')
-    expect(keys).not.toContain('baseUrl')
+    await w.instances.setInstanceEnabled({ id: 'ghost', enabled: true })
+    expect(await w.store.getById('ghost')).toBeNull()
   })
 })
 
 describe('testInstance', () => {
+  async function ready(w: World) {
+    await withProviders(w)
+    await createCloud(w)
+  }
+
   it('a model that answers is validated', async () => {
-    const { instances } = await world()
-    await createKeyed(instances)
-    expect(await instances.testInstance?.({ id: 'a', values: {} })).toMatchObject({
+    const w = await world()
+    await ready(w)
+    expect(await w.instances.testInstance?.({ id: 'a', values: {} })).toMatchObject({
       success: true,
       status: 'validated',
       latencyMs: 7,
@@ -261,22 +258,14 @@ describe('testInstance', () => {
   })
 
   it('a refused key is rejected, an unreachable endpoint is inconclusive', async () => {
-    const refused = await world(async () => ({
-      ok: false,
-      code: 'auth',
-      message: 'bad key',
-    }))
-    await createKeyed(refused.instances)
+    const refused = await world(async () => ({ ok: false, code: 'auth', message: 'bad key' }))
+    await ready(refused)
     expect(await refused.instances.testInstance?.({ id: 'a', values: {} })).toMatchObject({
       success: false,
       status: 'rejected',
     })
-    const down = await world(async () => ({
-      ok: false,
-      code: 'unavailable',
-      message: 'refused',
-    }))
-    await createKeyed(down.instances)
+    const down = await world(async () => ({ ok: false, code: 'unavailable', message: 'refused' }))
+    await ready(down)
     expect(await down.instances.testInstance?.({ id: 'a', values: {} })).toMatchObject({
       success: false,
       status: 'inconclusive',
@@ -285,7 +274,7 @@ describe('testInstance', () => {
 
   it('a model still loading past the budget is inconclusive, named as such', async () => {
     const slow = await world(() => new Promise<LlmGenerateResult>(() => {}), 20)
-    await createKeyed(slow.instances)
+    await ready(slow)
     expect(await slow.instances.testInstance?.({ id: 'a', values: {} })).toMatchObject({
       success: false,
       status: 'inconclusive',

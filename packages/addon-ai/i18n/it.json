@@ -56,12 +56,13 @@
   "general.model.label": "Modello",
   "formSchemaOf.supportsVision.label": "Comprende le immagini",
   "formSchemaOf.s_general.title": "Profilo",
-  "formSchemaOf.s_parameters.title": "Parametri",
   "aiAddon.clusterSettings.s_chats.title": "Chat persistenti",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.label": "Conservazione delle chat (giorni)",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxAgeDays.description": "Elimina le chat salvate più vecchie di questo valore. 0 le conserva per sempre.",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.label": "Chat massime per utente",
   "aiAddon.clusterSettings.s_chats.chatRetentionMaxCount.description": "Conserva solo le N conversazioni più recenti per utente. 0 significa nessun limite.",
+  "general.providerId.label": "Provider",
+  "formSchemaOf.s_advanced.title": "Avanzate",
   "manifest.ai.name": "IA",
   "manifest.ai.description": "Profili LLM (cloud, rete locale, modelli locali gestiti) e runtime llama.cpp gestiti per nodo"
 }

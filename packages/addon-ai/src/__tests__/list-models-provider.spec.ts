@@ -18,6 +18,7 @@ import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-p
 import { makeAiRecords } from './support/fake-records.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { makeProfile } from './support/profile.js'
+import { putProfile, saveProfile } from './support/put-profile.js'
 
 const STORED_KEY = 'fake-stored-key-0001'
 const DRAFT_KEY = 'fake-draft-key-0002'
@@ -61,7 +62,7 @@ const CATALOG: readonly ManagedModelCatalogEntry[] = [
 async function setup(rows: readonly LlmProfile[] = []) {
   const world = await makeAiRecords()
   const store = ProfileStore.of(world.records)
-  for (const row of rows) await store.upsert(row)
+  for (const row of rows) await putProfile(store, row)
   const auths: string[] = []
   const urls: string[] = []
   const listModelsFetch: typeof fetch = async (input, init) => {
@@ -96,10 +97,10 @@ describe('listModels — draft vs saved secret', () => {
     const { provider, auths } = await setup()
     const result = await provider.listModels({
       addonId: 'ai',
-      kind: 'openai',
+      providerType: 'openai',
       connection: { apiKey: DRAFT_KEY },
     })
-    expect(result).toEqual({ ok: true, models: [{ id: 'gpt-listed' }] })
+    expect(result).toEqual({ ok: true, models: [{ id: 'gpt-listed' }], source: 'live' })
     expect(auths).toEqual([`Bearer ${DRAFT_KEY}`])
   })
 
@@ -107,8 +108,8 @@ describe('listModels — draft vs saved secret', () => {
     const { provider, auths, urls } = await setup([stored])
     const result = await provider.listModels({
       addonId: 'ai',
-      kind: 'openai',
-      profileId: 'cloud',
+      providerType: 'openai',
+      providerId: 'prov-cloud',
       // What the editor sends: the redacted read, with an edited base URL.
       connection: {
         apiKey: REDACTED_MARKER,
@@ -124,8 +125,8 @@ describe('listModels — draft vs saved secret', () => {
     const { provider, auths } = await setup([stored])
     await provider.listModels({
       addonId: 'ai',
-      kind: 'openai',
-      profileId: 'cloud',
+      providerType: 'openai',
+      providerId: 'prov-cloud',
     })
     expect(auths).toEqual([`Bearer ${STORED_KEY}`])
   })
@@ -135,8 +136,8 @@ describe('listModels — draft vs saved secret', () => {
     world.keychain.setLocked(true)
     const result = await provider.listModels({
       addonId: 'ai',
-      kind: 'openai',
-      profileId: 'cloud',
+      providerType: 'openai',
+      providerId: 'prov-cloud',
       connection: { apiKey: REDACTED_MARKER },
     })
     expect(result).toMatchObject({ ok: false, code: 'auth' })
@@ -147,8 +148,8 @@ describe('listModels — draft vs saved secret', () => {
     const { provider, auths } = await setup([stored])
     await provider.listModels({
       addonId: 'ai',
-      kind: 'openai-compatible',
-      profileId: 'cloud',
+      providerType: 'openai-compatible',
+      providerId: 'prov-cloud',
       connection: {
         baseUrl: 'http://192.0.2.20:11434/v1',
         apiKey: REDACTED_MARKER,
@@ -161,11 +162,11 @@ describe('listModels — draft vs saved secret', () => {
 
   it('Apple answers its static list; an unknown kind is `invalid`', async () => {
     const { provider } = await setup()
-    expect(await provider.listModels({ addonId: 'ai', kind: 'apple-foundation' })).toEqual({
+    expect(await provider.listModels({ addonId: 'ai', providerType: 'apple-foundation' })).toEqual({
       ok: true,
       models: [{ id: 'apple-system', label: 'Apple on-device model' }],
     })
-    expect(await provider.listModels({ addonId: 'ai', kind: 'not-ours' })).toMatchObject({
+    expect(await provider.listModels({ addonId: 'ai', providerType: 'not-ours' })).toMatchObject({
       ok: false,
       code: 'invalid',
     })
@@ -173,7 +174,7 @@ describe('listModels — draft vs saved secret', () => {
 
   it('managed-local answers its catalogue, with vision from the entry', async () => {
     const { provider } = await setup()
-    expect(await provider.listModels({ addonId: 'ai', kind: 'managed-local' })).toEqual({
+    expect(await provider.listModels({ addonId: 'ai', providerType: 'managed-local' })).toEqual({
       ok: true,
       models: [
         {
@@ -181,17 +182,21 @@ describe('listModels — draft vs saved secret', () => {
           label: 'Qwen VL',
           contextLength: 8192,
           features: { vision: true },
+          defaults: { contextLength: 8192 },
         },
       ],
+      source: 'live',
     })
   })
 })
 
 describe('saving a profile — the provider owns providerConfig', () => {
   it('refuses a custom endpoint without a base URL', async () => {
-    const { profiles } = await setup()
+    const { store, profiles } = await setup()
     await expect(
-      profiles.save(
+      saveProfile(
+        store,
+        profiles,
         makeProfile({
           id: 'x',
           kind: 'openai-compatible',
@@ -201,17 +206,24 @@ describe('saving a profile — the provider owns providerConfig', () => {
     ).rejects.toThrow(/base URL/)
   })
 
-  it('refuses a kind it does not serve', async () => {
-    const { profiles } = await setup()
-    await expect(profiles.save(makeProfile({ id: 'x', kind: 'not-ours' }))).rejects.toThrow(
-      /serves no kind/,
-    )
+  it('refuses a provider type it does not serve', async () => {
+    const { provider } = await setup()
+    await expect(
+      provider.saveProvider({
+        addonId: 'ai',
+        providerType: 'not-ours',
+        name: 'x',
+        providerConfig: {},
+      }),
+    ).rejects.toThrow(/serves no type/)
   })
 
   it('refuses a managed-local profile with no model reference', async () => {
-    const { profiles } = await setup()
+    const { store, profiles } = await setup()
     await expect(
-      profiles.save(
+      saveProfile(
+        store,
+        profiles,
         makeProfile({
           id: 'x',
           kind: 'managed-local',

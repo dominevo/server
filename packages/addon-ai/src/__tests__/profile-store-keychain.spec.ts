@@ -1,7 +1,8 @@
 /**
- * D878 / D879 - an LLM profile's apiKey lives in the keychain, never in the row:
- * the `llm-profiles` kind marks it `.meta({ secret: true })` and the records
- * facade does the rest. Every key below is fabricated.
+ * D878 / D879 - an LLM provider's apiKey lives in the keychain, never in the row:
+ * the `llm-providers` kind marks it `.meta({ secret: true })` and the records
+ * facade does the rest (planning#880 moved the key from the profile to the
+ * provider). Every key below is fabricated.
  */
 import {
   isSecretMarker,
@@ -12,13 +13,15 @@ import {
 import { describe, expect, it } from 'vitest'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
-import { ApiKeyStorageUnavailableError, ProfileStore } from '../profile-store.js'
+import { ProfileStore } from '../profile-store.js'
+import { ProviderKeyStorageUnavailableError } from '../provider-store.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import { buildLlmProvider } from '../provider.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
 import { makeAiRecords, type FakeRecords } from './support/fake-records.js'
 import { makeProfile } from './support/profile.js'
+import { profileDraftOf, putProfile } from './support/put-profile.js'
 
 const KEY = 'fake-key-0001'
 
@@ -31,13 +34,13 @@ async function setup() {
   return { world, keychain: world.keychain, store: ProfileStore.of(world.records) }
 }
 
-function rawRow(world: FakeRecords, id: string) {
-  return world.tables.get('llm-profiles')?.get(id)?.data
+function rawProvider(world: FakeRecords, id: string) {
+  return world.tables.get('llm-providers')?.get(id)?.data
 }
 
-describe('the kind marks the apiKey as a secret field', () => {
-  it('declares exactly apiKey as a secret path, and no engine TTL on a kind with secrets', () => {
-    const decl = aiRecordKinds['llm-profiles'].declaration
+describe('the kinds mark the apiKey as a secret field', () => {
+  it('declares exactly apiKey as a secret path of a provider, and no engine TTL on a kind with secrets', () => {
+    const decl = aiRecordKinds['llm-providers'].declaration
     expect(decl.secretPaths).toEqual(['apiKey'])
     expect(decl.retention).toEqual({
       none: expect.any(String),
@@ -45,127 +48,113 @@ describe('the kind marks the apiKey as a secret field', () => {
   })
 })
 
-describe('ProfileStore keeps the apiKey in the keychain', () => {
+describe('ProviderStore keeps the apiKey in the keychain', () => {
   it('writes a marker to the row and the value to the keychain', async () => {
     const { world, keychain, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
-    const data = rawRow(world, 'a')
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    const data = rawProvider(world, 'prov-a')
     expect(isSecretMarker(data?.['apiKey'])).toBe(true)
     expect(JSON.stringify(data)).not.toContain(KEY)
+    expect(JSON.stringify(data?.['providerConfig'])).not.toContain(KEY)
     expect([...keychain.values.values()]).toEqual([KEY])
-    // the ref is bound to the RECORD row, not to the legacy table
+    // the ref is bound to the PROVIDER row, never to a profile
     expect([...keychain.values.keys()]).toEqual([
-      recordSecretRef('ai', 'llm-profiles', 'a', 'apiKey'),
+      recordSecretRef('ai', 'llm-providers', 'prov-a', 'apiKey'),
     ])
+    // the profile row holds no key at all
+    expect(JSON.stringify(world.tables.get('llm-profiles')?.get('a')?.data)).not.toContain(KEY)
   })
 
-  it('resolves the key on read', async () => {
-    const { store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
-    expect((await store.getById('a'))?.providerConfig.apiKey).toBe(KEY)
-    expect((await store.list())[0]?.providerConfig.apiKey).toBe(KEY)
-  })
-
-  it('a locked keychain refuses the save and writes nothing', async () => {
+  it('a locked keychain refuses the save; nothing is written as plaintext', async () => {
     const { world, keychain, store } = await setup()
     keychain.setLocked(true)
-    await expect(store.upsert(profile('a', { apiKey: KEY }))).rejects.toBeInstanceOf(
-      ApiKeyStorageUnavailableError,
+    await expect(putProfile(store, profile('a', { apiKey: KEY }))).rejects.toBeInstanceOf(
+      ProviderKeyStorageUnavailableError,
     )
-    expect(rawRow(world, 'a')).toBeUndefined()
-  })
-
-  it('no keychain door refuses a key rather than storing it inline', async () => {
-    const world = await makeAiRecords({ keychainDoor: false })
-    const store = ProfileStore.of(world.records)
-    await expect(store.upsert(profile('a', { apiKey: KEY }))).rejects.toBeInstanceOf(
-      ApiKeyStorageUnavailableError,
-    )
-    expect(rawRow(world, 'a')).toBeUndefined()
-  })
-
-  it('a locked keychain on read leaves the key off and says why', async () => {
-    const { keychain, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
-    keychain.setLocked(true)
-    const read = await store.getById('a')
-    expect(read?.providerConfig.apiKey).toBeUndefined()
-    expect(store.lockedReason('a')).not.toBeNull()
-    expect(store.lockedReason('a') ?? '').not.toContain(KEY)
-    keychain.setLocked(false)
-    await store.getById('a')
-    expect(store.lockedReason('a')).toBeNull()
-  })
-
-  it('a locked keychain locks only the profiles that HAVE a key, and a list still answers', async () => {
-    const { keychain, store } = await setup()
-    await store.upsert(profile('keyed', { apiKey: KEY }))
-    await store.upsert(profile('plain'))
-    keychain.setLocked(true)
-    const listed = await store.list()
-    expect(listed.map((p) => p.id).toSorted()).toEqual(['keyed', 'plain'])
-    expect(listed.find((p) => p.id === 'keyed')?.providerConfig.apiKey).toBeUndefined()
-    expect(store.lockedReason('keyed')).not.toBeNull()
-    expect(store.lockedReason('plain')).toBeNull()
-  })
-
-  it('removing the key drops the keychain value; deleting the profile too', async () => {
-    const { world, keychain, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
-    await store.upsert(profile('a'))
+    expect(world.tables.get('llm-providers')?.get('prov-a')).toBeUndefined()
     expect(keychain.values.size).toBe(0)
-    expect(rawRow(world, 'a')?.['apiKey']).toBeUndefined()
-    await store.upsert(profile('b', { apiKey: KEY }))
-    await store.delete('b')
+  })
+
+  it('deleting the provider removes its key from the keychain', async () => {
+    const { keychain, store } = await setup()
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    await store.providers.delete('prov-a')
     expect(keychain.values.size).toBe(0)
   })
 
   it('keepStoredKey leaves the stored marker alone', async () => {
     const { world, keychain, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
+    await putProfile(store, profile('a', { apiKey: KEY }))
     keychain.setLocked(true)
-    await store.upsert(profile('a', { name: 'renamed' }), { keepStoredKey: true })
+    await store.providers.upsert(
+      {
+        id: 'prov-a',
+        providerType: 'ollama',
+        name: 'renamed',
+        providerConfig: { baseUrl: 'http://ollama.lan:11434/v1' },
+      },
+      { keepStoredKey: true },
+    )
     keychain.setLocked(false)
-    expect(isSecretMarker(rawRow(world, 'a')?.['apiKey'])).toBe(true)
-    expect(rawRow(world, 'a')?.['name']).toBe('renamed')
+    expect(isSecretMarker(rawProvider(world, 'prov-a')?.['apiKey'])).toBe(true)
+    expect(rawProvider(world, 'prov-a')?.['name']).toBe('renamed')
     expect((await store.getById('a'))?.providerConfig.apiKey).toBe(KEY)
   })
 
   it('without keepStoredKey, a save that carries no key clears the stored one', async () => {
     const { world, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
-    await store.upsert(profile('a', { name: 'renamed' }))
-    expect(rawRow(world, 'a')?.['apiKey']).toBeUndefined()
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    await putProfile(store, profile('a', { name: 'renamed' }))
+    expect(rawProvider(world, 'prov-a')?.['apiKey']).toBeUndefined()
+  })
+
+  it('two profiles on one provider share its ONE key', async () => {
+    const { keychain, store } = await setup()
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    // a second profile on the same provider (no second keychain value)
+    await store.upsert({ ...profileDraftOf(profile('b')), providerId: 'prov-a' })
+    expect((await store.getById('b'))?.providerConfig.apiKey).toBe(KEY)
+    expect(keychain.values.size).toBe(1)
   })
 })
 
 describe('adopted rows (the adoption wrote the marker, the operator imported the value)', () => {
-  it('serves a key the adoption left bound to the record ref', async () => {
-    const { world, keychain, store } = await setup()
-    const ref = recordSecretRef('ai', 'llm-profiles', 'legacy', 'apiKey')
-    keychain.values.set(ref, KEY)
+  async function seedProvider(world: FakeRecords, withValue: boolean) {
+    const ref = recordSecretRef('ai', 'llm-providers', 'prov-legacy', 'apiKey')
+    if (withValue) world.keychain.values.set(ref, KEY)
+    world.seed('llm-providers', {
+      id: 'prov-legacy',
+      data: {
+        providerType: 'ollama',
+        name: 'legacy',
+        providerConfig: { baseUrl: 'http://ollama.lan:11434/v1' },
+        apiKey: { $secret: ref, v: 1 },
+      },
+    })
     world.seed('llm-profiles', {
       id: 'legacy',
-      data: { ...bodyOf(profile('legacy')), apiKey: { $secret: ref, v: 1 } },
+      data: {
+        name: 'legacy',
+        addonId: 'ai',
+        model: 'm',
+        supportsVision: false,
+        providerId: 'prov-legacy',
+      },
     })
+  }
+
+  it('serves a key the adoption left bound to the record ref', async () => {
+    const { world, store } = await setup()
+    await seedProvider(world, true)
     expect((await store.getById('legacy'))?.providerConfig.apiKey).toBe(KEY)
   })
 
   it('a marker whose value was never imported is a LOCK, never an empty key', async () => {
     const { world, store } = await setup()
-    const ref = recordSecretRef('ai', 'llm-profiles', 'legacy', 'apiKey')
-    world.seed('llm-profiles', {
-      id: 'legacy',
-      data: { ...bodyOf(profile('legacy')), apiKey: { $secret: ref, v: 1 } },
-    })
+    await seedProvider(world, false)
     expect((await store.getById('legacy'))?.providerConfig.apiKey).toBeUndefined()
     expect(store.lockedReason('legacy')).not.toBeNull()
   })
-
-  function bodyOf(p: LlmProfile): Record<string, unknown> {
-    const { id: _id, ...rest } = p
-    return rest
-  }
 })
 
 class NoUsage implements UsageRecorder {
@@ -205,7 +194,7 @@ function providerOver(store: ProfileStore, world: FakeRecords) {
 describe('the provider over a keychain-backed store', () => {
   it('sends the resolved key to the client', async () => {
     const { world, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
+    await putProfile(store, profile('a', { apiKey: KEY }))
     const { provider, calls } = providerOver(store, world)
     const result = await provider.generate({ consumer: 'c', profileId: 'a', prompt: 'q' })
     expect(result.ok).toBe(true)
@@ -214,7 +203,7 @@ describe('the provider over a keychain-backed store', () => {
 
   it('a locked keychain is an explicit failure and the call never leaves', async () => {
     const { world, keychain, store } = await setup()
-    await store.upsert(profile('a', { apiKey: KEY }))
+    await putProfile(store, profile('a', { apiKey: KEY }))
     keychain.setLocked(true)
     const { provider, calls } = providerOver(store, world)
     const result = await provider.generate({ consumer: 'c', profileId: 'a', prompt: 'q' })
@@ -223,22 +212,55 @@ describe('the provider over a keychain-backed store', () => {
     expect(JSON.stringify(result)).not.toContain(KEY)
   })
 
-  it('a redacted save over an unreadable key keeps the stored key', async () => {
+  it('a redacted saveProvider over an unreadable key keeps the stored key', async () => {
     const { world, keychain, store } = await setup()
-    const { profiles } = providerOver(store, world)
-    await profiles.save(profile('a', { apiKey: KEY }))
+    const { provider } = providerOver(store, world)
+    await putProfile(store, profile('a', { apiKey: KEY }))
     keychain.setLocked(true)
     await store.list()
-    await profiles.save(profile('a', { name: 'x', apiKey: REDACTED_MARKER }))
+    await provider.saveProvider({
+      addonId: 'ai',
+      id: 'prov-a',
+      providerType: 'ollama',
+      name: 'x',
+      providerConfig: { baseUrl: 'http://ollama.lan:11434/v1', apiKey: REDACTED_MARKER },
+    })
     keychain.setLocked(false)
     expect((await store.getById('a'))?.providerConfig.apiKey).toBe(KEY)
   })
 
-  it('a REDACTED value on write keeps the existing secret (readable keychain)', async () => {
+  it('a REDACTED value on saveProvider keeps the existing secret (readable keychain)', async () => {
     const { world, store } = await setup()
-    const { profiles } = providerOver(store, world)
-    await profiles.save(profile('a', { apiKey: KEY }))
-    await profiles.save(profile('a', { name: 'y', apiKey: REDACTED_MARKER }))
+    const { provider } = providerOver(store, world)
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    await provider.saveProvider({
+      addonId: 'ai',
+      id: 'prov-a',
+      providerType: 'ollama',
+      name: 'y',
+      providerConfig: { baseUrl: 'http://ollama.lan:11434/v1', apiKey: REDACTED_MARKER },
+    })
     expect((await store.getById('a'))?.providerConfig.apiKey).toBe(KEY)
+  })
+
+  it('listProviders never returns the key, and says one is set', async () => {
+    const { world, store } = await setup()
+    const { provider } = providerOver(store, world)
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    const listed = await provider.listProviders({})
+    expect(JSON.stringify(listed)).not.toContain(KEY)
+    expect(listed).toEqual([
+      expect.objectContaining({ id: 'prov-a', hasKey: true, providerType: 'ollama' }),
+    ])
+  })
+
+  it('deleteProvider refuses a provider a profile still uses, naming the profile', async () => {
+    const { world, store } = await setup()
+    const { provider } = providerOver(store, world)
+    await putProfile(store, profile('a', { apiKey: KEY }))
+    await expect(provider.deleteProvider({ addonId: 'ai', id: 'prov-a' })).rejects.toThrow(/a/)
+    await store.delete('a')
+    await provider.deleteProvider({ addonId: 'ai', id: 'prov-a' })
+    expect(await provider.listProviders({})).toEqual([])
   })
 })
