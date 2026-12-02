@@ -120,6 +120,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'job-source',
   // D1120 (planning#863): the media library a viewer browses and plays.
   'media-library',
+  // planning#375 / #747: the AI draft actions an addon offers.
+  'ai-actions',
 ]
 
 /**
