@@ -250,11 +250,11 @@ follow the same rule: the value is in the keychain, the row holds the marker.
 
 | Row | Owner | Ref | Marker stored as |
 | --- | --- | --- | --- |
-| `ai:llm-profiles` `apiKey` | `ai` | `secret://ai/row/ai:llm-profiles/<profileId>/apiKey` | JSON object in the row blob |
+| `ai:llm-providers` `apiKey` | `ai` | `secret://ai/row/ai:llm-providers/<providerId>/apiKey` | JSON object in the row blob |
 | `user_totp` `secret` | `system` | `secret://system/row/user_totp/<userId>/secret` | JSON text in the column |
 
 Reads resolve through the keychain. A key or seed the keychain cannot serve is never
-treated as absent: a profile call returns `unavailable` naming the keychain (and a save
+treated as absent: a call through that provider returns `unavailable` naming the keychain (and a save
 without a new key keeps the stored one), and TOTP `verify`/`confirm` throw, so no code is
 accepted. `backup_encryption_keys` holds public keys only (D800) and stays as it is.
 
