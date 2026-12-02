@@ -32,6 +32,7 @@ export const VIEWER_FEATURE_IDS = [
   'plate-assignment',
   'retrain',
   'scenes',
+  'media',
 ] as const
 
 export const ViewerFeatureIdSchema = z.enum(VIEWER_FEATURE_IDS)
@@ -70,6 +71,12 @@ export const VIEWER_FEATURES: readonly ViewerFeatureSpec[] = [
     label: 'Scenes',
     description: 'Create, check and reset monitored scenes.',
     viewerSections: ['scenes'],
+  },
+  {
+    id: 'media',
+    label: 'Media',
+    description: 'Browse the media library and play its series and movies.',
+    viewerSections: [],
   },
 ] as const
 

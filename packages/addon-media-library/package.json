@@ -1,0 +1,83 @@
+{
+  "name": "@dominevo/addon-media-library",
+  "version": "0.1.0",
+  "description": "The self-hosted media library: a catalogue built from the arr apps and plain folders, probed files, per-user progress, direct play with Range and a native /media app in the viewer.",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "media",
+    "library",
+    "series",
+    "movies"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/addon-media-library"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Media Library",
+    "addons": [
+      {
+        "id": "media-library",
+        "category": "system",
+        "name": "Media Library",
+        "description": "The series and movies on the hub's disks as a catalogue (from the arr apps and plain folders), with per-user progress, direct play and a native Media app in the viewer.",
+        "entry": "./dist/media-library.addon.js",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "media-library"
+          },
+          {
+            "name": "app-source"
+          }
+        ],
+        "icon": "assets/icon.svg",
+        "color": "#0e7490"
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.43"
+    }
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^4.0.0",
+    "zod": "^4.3.6"
+  }
+}

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**222 capabilities · 1586 methods.**
+**223 capabilities · 1599 methods.**
 
 ## Method index
 
@@ -713,6 +713,19 @@
 | `loginMethod.getLoginMethods` | query | admin | login-method |
 | `lowPowerSleep.getStatus` | query | protected | low-power-sleep (auto) |
 | `lowPowerSleep.wakeUp` | mutation | protected | low-power-sleep |
+| `mediaLibrary.listSeries` | query | protected | media-library |
+| `mediaLibrary.listMovies` | query | protected | media-library |
+| `mediaLibrary.listSeasons` | query | protected | media-library |
+| `mediaLibrary.listEpisodes` | query | protected | media-library |
+| `mediaLibrary.getItem` | query | protected | media-library |
+| `mediaLibrary.search` | query | protected | media-library |
+| `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
+| `mediaLibrary.getProgress` | query | protected | media-library |
+| `mediaLibrary.setProgress` | mutation | protected | media-library |
+| `mediaLibrary.markWatched` | mutation | protected | media-library |
+| `mediaLibrary.listContinue` | query | protected | media-library |
+| `mediaLibrary.rescan` | mutation | admin | media-library |
+| `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
 | `mediaPlayer.turnOn` | mutation | protected | media-player |
 | `mediaPlayer.turnOff` | mutation | protected | media-player |
@@ -3522,6 +3535,29 @@
 | getStatus _(auto)_ | `lowPowerSleep.getStatus` | query | protected | `{ deviceId: number }` | `LowPowerSleepStatusSchema` |
 | wakeUp | `lowPowerSleep.wakeUp` | mutation | protected | `{ deviceId: number; timeoutMs?: number = 8000 }` | `{ awoke: boolean; durationMs: number }` |
 
+### `media-library` → `mediaLibrary.*`
+
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:142`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMediaLibraryProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listSeries | `mediaLibrary.listSeries` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listMovies | `mediaLibrary.listMovies` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
+| listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaItemSummarySchema[]` |
+| getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string }` | `MediaItemDetailSchema \| null` |
+| search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number }` | `MediaItemSummarySchema[]` |
+| listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number }` | `MediaItemSummarySchema[]` |
+| getProgress | `mediaLibrary.getProgress` | query | protected | `{ itemId: string }` | `MediaProgressSchema \| null` |
+| setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number }` | `MediaProgressSchema` |
+| markWatched | `mediaLibrary.markWatched` | mutation | protected | `{ itemId: string; watched?: boolean; updatedAt: number }` | `MediaProgressSchema` |
+| listContinue | `mediaLibrary.listContinue` | query | protected | `{ limit?: number }` | `MediaContinueEntrySchema[]` |
+| rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
+| getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
+
 ### `media-player` → `mediaPlayer.*`
 
 - **Source:** `packages/types/src/capabilities/media-player.cap.ts:148`
@@ -5255,8 +5291,8 @@
 | updateUser | `userManagement.updateUser` | mutation | admin | `UpdateUserInputSchema` | `{ success: true }` |
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
-| setUserScopes | `userManagement.setUserScopes` | mutation | admin | `{ userId: string; scopes: ({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes")[] } \| pipe)[] }` | `{ success: true }` |
-| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes")[] } \| pipe)[] = []; totpEnabled?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
+| setUserScopes | `userManagement.setUserScopes` | mutation | admin | `{ userId: string; scopes: ({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[] }` | `{ success: true }` |
+| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[] = []; totpEnabled?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
 | setupTotp | `userManagement.setupTotp` | mutation | admin | `{ userId: string }` | `{ secret: string; otpauthUrl: string }` |
 | confirmTotp | `userManagement.confirmTotp` | mutation | admin | `{ userId: string; code: string }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |

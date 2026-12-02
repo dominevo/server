@@ -1,0 +1,150 @@
+import { z } from 'zod'
+import type { ArrSourceSettings } from './settings.js'
+
+/**
+ * `arr-source`: the catalogue half of the scan. The apps answer structure, the file path,
+ * external ids and cover paths; the key travels in the `X-Api-Key` header only, never in a URL.
+ */
+
+export type ArrFetch = (url: string, apiKey: string) => Promise<unknown>
+
+const ImageSchema = z.object({
+  coverType: z.string(),
+  url: z.string().nullish(),
+})
+
+const CommonSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  year: z.number().int().nullish(),
+  overview: z.string().nullish(),
+  tmdbId: z.number().int().nullish(),
+  imdbId: z.string().nullish(),
+  added: z.string().nullish(),
+  images: z.array(ImageSchema).default([]),
+})
+
+const SeriesSchema = CommonSchema.extend({
+  tvdbId: z.number().int().nullish(),
+})
+const MovieSchema = CommonSchema.extend({
+  movieFile: z.object({ path: z.string() }).nullish(),
+})
+const EpisodeSchema = z.object({
+  id: z.number().int(),
+  title: z.string().nullish(),
+  seasonNumber: z.number().int(),
+  episodeNumber: z.number().int(),
+  episodeFile: z.object({ path: z.string() }).nullish(),
+})
+
+export interface ArrEpisode {
+  readonly id: number
+  readonly title: string
+  readonly seasonNumber: number
+  readonly episodeNumber: number
+  readonly path: string | null
+}
+
+export interface ArrEntry {
+  readonly id: number
+  readonly title: string
+  readonly year: number | null
+  readonly overview: string | null
+  readonly tvdbId: number | null
+  readonly tmdbId: number | null
+  readonly imdbId: string | null
+  readonly addedAt: number | null
+  readonly poster: string | null
+  readonly fanart: string | null
+}
+
+export interface ArrSeries extends ArrEntry {
+  readonly episodes: readonly ArrEpisode[]
+}
+
+export interface ArrMovie extends ArrEntry {
+  readonly path: string | null
+}
+
+function coverOf(images: readonly z.infer<typeof ImageSchema>[], type: string): string | null {
+  const url = images.find((image) => image.coverType === type)?.url
+  return url === undefined || url === null || url === '' ? null : url
+}
+
+function timeOf(value: string | null | undefined): number | null {
+  if (value === undefined || value === null) return null
+  const ms = Date.parse(value)
+  return Number.isNaN(ms) ? null : ms
+}
+
+function entryOf(
+  raw: z.infer<typeof CommonSchema> & { tvdbId?: number | null | undefined },
+): ArrEntry {
+  return {
+    id: raw.id,
+    title: raw.title,
+    year: raw.year ?? null,
+    overview: raw.overview ?? null,
+    tvdbId: raw.tvdbId ?? null,
+    tmdbId: raw.tmdbId ?? null,
+    imdbId: raw.imdbId ?? null,
+    addedAt: timeOf(raw.added),
+    poster: coverOf(raw.images, 'poster'),
+    fanart: coverOf(raw.images, 'fanart'),
+  }
+}
+
+function api(source: ArrSourceSettings, path: string): string {
+  return `${source.baseUrl}/api/v3/${path}`
+}
+
+/** Every series with its episodes. Throws when the app answers badly: a failed read must never prune (D49). */
+export async function fetchArrSeries(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrSeries[]> {
+  const list = z.array(SeriesSchema).parse(await get(api(source, 'series'), source.apiKey))
+  const out: ArrSeries[] = []
+  for (const raw of list) {
+    const episodes = z
+      .array(EpisodeSchema)
+      .parse(
+        await get(api(source, `episode?seriesId=${raw.id}&includeEpisodeFile=true`), source.apiKey),
+      )
+    out.push({
+      ...entryOf(raw),
+      episodes: episodes.map((episode) => ({
+        id: episode.id,
+        title: episode.title ?? '',
+        seasonNumber: episode.seasonNumber,
+        episodeNumber: episode.episodeNumber,
+        path: episode.episodeFile?.path ?? null,
+      })),
+    })
+  }
+  return out
+}
+
+export async function fetchArrMovies(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrMovie[]> {
+  const list = z.array(MovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
+  return list.map((raw) => ({
+    ...entryOf(raw),
+    path: raw.movieFile?.path ?? null,
+  }))
+}
+
+const ARR_TIMEOUT_MS = 30_000
+
+/** The real fetch: GET, JSON, the key in a header, a bounded time. */
+export const httpArrFetch: ArrFetch = async (url, apiKey) => {
+  const response = await fetch(url, {
+    headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(ARR_TIMEOUT_MS),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}

@@ -4,7 +4,7 @@
 
 # Packages
 
-64 workspace packages. Roles are derived: `dominevo.system: true` →
+65 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.27 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.17 | `@dominevo/server` closure | — |
 
-## Addons (53)
+## Addons (54)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -46,6 +46,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-google-services` | `packages/addon-google-services` | 0.1.4 | addons dir | Google — Google brokers (OAuth2): Calendar as calendar-source, Gmail send as smtp-provider. |
 | `@dominevo/addon-import-alexa` | `packages/addon-import-alexa` | 0.1.3 | addons dir | Alexa device-import provider for Dominevo — imports the smart-home devices in a user's Alexa account via the unofficial alexa-remote2 cookie/token client (the inverse of the Alexa exporter) |
 | `@dominevo/addon-matter-broker` | `packages/addon-matter-broker` | 0.1.12 | addons dir | Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo |
+| `@dominevo/addon-media-library` | `packages/addon-media-library` | 0.1.0 | addons dir | The self-hosted media library: a catalogue built from the arr apps and plain folders, probed files, per-user progress, direct play with Range and a native /media app in the viewer. |
 | `@dominevo/addon-model-studio` | `packages/addon-model-studio` | 0.1.3 | addons dir | Custom detection model registry, conversion & distribution for Dominevo |
 | `@dominevo/addon-mqtt-broker` | `packages/addon-mqtt-broker` | 0.1.3 | addons dir | MQTT broker registry addon for Dominevo — manages external broker entries + an optional embedded aedes broker. Consumers spin up their own `mqtt.js` clients via the `mqtt-broker` cap. |
 | `@dominevo/addon-notifiers` | `packages/addon-notifiers` | 0.1.3 | addons dir (image-seeded) | System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik). |

@@ -1,0 +1,146 @@
+import { z } from 'zod'
+import type { DbCollectionDeclaration } from './db.js'
+import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
+
+/** The collections live in the shared settings database; the closed `database` enum has no media file. */
+export const ITEMS = 'media-library:items'
+export const FILES = 'media-library:files'
+export const PROGRESS = 'media-library:progress'
+
+/** Item row: one series, movie or episode of the catalogue. */
+export const ItemRowSchema = z.object({
+  id: z.string(),
+  kind: MediaItemKindSchema,
+  parentId: z.string().nullable(),
+  title: z.string(),
+  sortTitle: z.string(),
+  titleFold: z.string(),
+  year: z.number().int().nullable(),
+  seasonNumber: z.number().int().nullable(),
+  episodeNumber: z.number().int().nullable(),
+  overview: z.string().nullable(),
+  tvdbId: z.number().int().nullable(),
+  tmdbId: z.number().int().nullable(),
+  imdbId: z.string().nullable(),
+  /** Where the poster comes from: an arr-relative path, or `null`. Never handed to a client. */
+  posterSource: z.string().nullable(),
+  fanartSource: z.string().nullable(),
+  /** Which source owns the item (`arr-series`, `arr-movies`, `folder`). */
+  sourceId: z.string(),
+  filePath: z.string().nullable(),
+  /** Series and movies are listed; an episode is reached through its series. */
+  topLevel: z.boolean(),
+  addedAt: z.number().int(),
+  /** The last scan that saw it. */
+  seenAt: z.number().int(),
+})
+export type ItemRow = z.infer<typeof ItemRowSchema>
+
+/** One probed (or not yet probed) file, keyed by path. */
+export const FileRowSchema = z.object({
+  path: z.string(),
+  sizeBytes: z.number().int(),
+  mtimeMs: z.number().int(),
+  probedAt: z.number().int(),
+  probeOk: z.boolean(),
+  container: z.string().nullable(),
+  durationMs: z.number().int().nullable(),
+  streams: z.array(LibraryStreamSchema),
+  probeError: z.string().nullable(),
+})
+export type FileRow = z.infer<typeof FileRowSchema>
+
+export const ProgressRowSchema = z.object({
+  userId: z.string(),
+  itemId: z.string(),
+  positionMs: z.number().int(),
+  durationMs: z.number().int(),
+  updatedAt: z.number().int(),
+  watched: z.boolean(),
+})
+export type ProgressRow = z.infer<typeof ProgressRowSchema>
+
+const text = (name: string, notNull = false) => ({
+  name,
+  type: 'TEXT' as const,
+  notNull,
+})
+const int = (name: string, notNull = false) => ({
+  name,
+  type: 'INTEGER' as const,
+  notNull,
+})
+
+export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
+  {
+    collection: ITEMS,
+    primaryKey: ['id'],
+    columns: [
+      text('id', true),
+      text('kind', true),
+      text('parentId'),
+      text('title', true),
+      text('sortTitle', true),
+      text('titleFold', true),
+      int('year'),
+      int('seasonNumber'),
+      int('episodeNumber'),
+      text('overview'),
+      int('tvdbId'),
+      int('tmdbId'),
+      text('imdbId'),
+      text('posterSource'),
+      text('fanartSource'),
+      text('sourceId', true),
+      text('filePath'),
+      { name: 'topLevel', type: 'BOOLEAN', notNull: true },
+      int('addedAt', true),
+      int('seenAt', true),
+    ],
+    indexes: [
+      // Recently added: topLevel = 1 ORDER BY addedAt DESC LIMIT n.
+      { name: 'idx_media_items_recent', columns: ['topLevel', 'addedAt'] },
+      {
+        name: 'idx_media_items_episodes',
+        columns: ['parentId', 'seasonNumber', 'episodeNumber'],
+      },
+      { name: 'idx_media_items_list', columns: ['kind', 'sortTitle'] },
+      { name: 'idx_media_items_path', columns: ['filePath'] },
+    ],
+  },
+  {
+    collection: FILES,
+    primaryKey: ['path'],
+    columns: [
+      text('path', true),
+      int('sizeBytes', true),
+      int('mtimeMs', true),
+      int('probedAt', true),
+      { name: 'probeOk', type: 'BOOLEAN', notNull: true },
+      text('container'),
+      int('durationMs'),
+      { name: 'streams', type: 'JSON', notNull: true },
+      text('probeError'),
+    ],
+  },
+  {
+    collection: PROGRESS,
+    primaryKey: ['userId', 'itemId'],
+    withoutRowid: true,
+    columns: [
+      text('userId', true),
+      text('itemId', true),
+      int('positionMs', true),
+      int('durationMs', true),
+      int('updatedAt', true),
+      { name: 'watched', type: 'BOOLEAN', notNull: true },
+    ],
+    indexes: [
+      // Continue watching: userId = ? AND watched = 0 ORDER BY updatedAt DESC LIMIT n.
+      {
+        name: 'idx_media_progress_continue',
+        columns: ['userId', 'watched', 'updatedAt'],
+      },
+    ],
+  },
+]

@@ -1,0 +1,238 @@
+import { z } from 'zod'
+import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+
+/**
+ * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
+ * user's place in it. A hub-placed singleton owned by `addon-media-library`.
+ *
+ * The catalogue is read: series, movies, seasons, episodes, one item with its
+ * streams and a direct-play path, a title search and a recently-added row. The
+ * per-user half — progress, watched, continue watching — takes the CALLER from the
+ * session (`caller: 'required'`), so a user reads and writes only their own rows.
+ * Progress is written by RPC and never by an event: events are lossy and a lost
+ * write would rewind a person's episode (D8, D11).
+ *
+ * Every method but the two scan calls is the `media` viewer feature (D921): an
+ * admin grants it per user. A path in an answer (`playPath`, `posterPath`) is
+ * RELATIVE to the hub origin and names an item, never a file: the data plane
+ * serves by item id, and no filesystem path or arr key ever leaves the addon.
+ */
+
+/** What an item is. A series and a season are browsed; a movie and an episode are played. */
+export const MEDIA_ITEM_KINDS = ['series', 'movie', 'episode'] as const
+export const MediaItemKindSchema = z.enum(MEDIA_ITEM_KINDS)
+export type MediaItemKind = z.infer<typeof MediaItemKindSchema>
+
+/** One stream of a probed file. A fact the probe could not read is `null`, never `0` or `''` (D393). */
+export const LibraryStreamSchema = z.object({
+  index: z.number().int().nonnegative(),
+  kind: z.enum(['video', 'audio', 'subtitle']),
+  codec: z.string(),
+  profile: z.string().nullable(),
+  language: z.string().nullable(),
+  channels: z.number().int().positive().nullable(),
+  /** Video only: 8, 10, … */
+  bitDepth: z.number().int().positive().nullable(),
+  /** Video only: the dynamic-range format, `null` for SDR or unknown. */
+  hdr: z.enum(['hdr10', 'hlg', 'dolby-vision']).nullable(),
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+  isDefault: z.boolean(),
+  isForced: z.boolean(),
+})
+export type LibraryStream = z.infer<typeof LibraryStreamSchema>
+
+/** A person's place in one item. `updatedAt` is the CLIENT's clock: the later write wins. */
+export const MediaProgressSchema = z.object({
+  itemId: z.string(),
+  positionMs: z.number().int().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+  /** True from 90 % of the duration, or when the person said so. */
+  watched: z.boolean(),
+})
+export type MediaProgress = z.infer<typeof MediaProgressSchema>
+
+export const MediaItemSummarySchema = z.object({
+  id: z.string(),
+  kind: MediaItemKindSchema,
+  title: z.string(),
+  year: z.number().int().nullable(),
+  /** Episodes only: the series they belong to. */
+  seriesId: z.string().nullable(),
+  seasonNumber: z.number().int().nullable(),
+  episodeNumber: z.number().int().nullable(),
+  /** Relative hub path of the poster, or `null` when the source has none. */
+  posterPath: z.string().nullable(),
+  /** When the library first saw it, ms since epoch. */
+  addedAt: z.number().int(),
+  durationMs: z.number().int().nullable(),
+  /** False when the catalogue lists it but no playable file is on disk. */
+  playable: z.boolean(),
+  /** The caller's progress; `null` when they have none. Absent on a catalogue-only row (series). */
+  progress: MediaProgressSchema.nullable(),
+})
+export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
+
+export const MediaItemPageSchema = z.object({
+  items: z.array(MediaItemSummarySchema).readonly(),
+  /** How many the whole list holds, for paging. */
+  total: z.number().int().nonnegative(),
+})
+export type MediaItemPage = z.infer<typeof MediaItemPageSchema>
+
+export const LibraryFileInfoSchema = z.object({
+  container: z.string().nullable(),
+  sizeBytes: z.number().int().nonnegative(),
+  /** `null` when the probe could not read the duration. */
+  durationMs: z.number().int().nullable(),
+  streams: z.array(LibraryStreamSchema).readonly(),
+  /** False while the file is catalogued but not probed yet, or the probe failed. */
+  probed: z.boolean(),
+})
+export type LibraryFileInfo = z.infer<typeof LibraryFileInfoSchema>
+
+export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
+  overview: z.string().nullable(),
+  ids: z.object({
+    tvdb: z.number().int().nullable(),
+    tmdb: z.number().int().nullable(),
+    imdb: z.string().nullable(),
+  }),
+  fanartPath: z.string().nullable(),
+  /** Relative hub path that direct-plays the file, with HTTP Range. `null` when not playable. */
+  playPath: z.string().nullable(),
+  file: LibraryFileInfoSchema.nullable(),
+})
+export type MediaItemDetail = z.infer<typeof MediaItemDetailSchema>
+
+export const MediaSeasonSchema = z.object({
+  seasonNumber: z.number().int(),
+  episodeCount: z.number().int().nonnegative(),
+  /** How many of them the CALLER has watched. */
+  watchedCount: z.number().int().nonnegative(),
+})
+export type MediaSeason = z.infer<typeof MediaSeasonSchema>
+
+export const MediaContinueEntrySchema = z.object({
+  item: MediaItemSummarySchema,
+  progress: MediaProgressSchema,
+})
+export type MediaContinueEntry = z.infer<typeof MediaContinueEntrySchema>
+
+export const MediaScanStatusSchema = z.object({
+  running: z.boolean(),
+  /** When the last scan ended, ms since epoch; `null` before the first one. */
+  lastFinishedAt: z.number().int().nullable(),
+  lastError: z.string().nullable(),
+  items: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+  /** Files of the last scan that were probed, were reused unchanged, or were dropped. */
+  probed: z.number().int().nonnegative(),
+  reused: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+})
+export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
+
+const PageInputSchema = z.object({
+  limit: z.number().int().positive().max(500).optional(),
+  offset: z.number().int().nonnegative().optional(),
+})
+
+export const mediaLibraryCapability = {
+  name: 'media-library',
+  scope: 'system',
+  mode: 'singleton',
+  // Every method not labelled otherwise is the 'media' feature (D921).
+  role: { feature: 'media' },
+  methods: {
+    /** Series, sorted by title. */
+    listSeries: method(PageInputSchema, MediaItemPageSchema, {
+      caller: 'required',
+    }),
+    /** Movies, sorted by title. */
+    listMovies: method(PageInputSchema, MediaItemPageSchema, {
+      caller: 'required',
+    }),
+    /** The seasons of a series, with how many episodes the caller has watched. */
+    listSeasons: method(z.object({ seriesId: z.string().min(1) }), z.array(MediaSeasonSchema), {
+      caller: 'required',
+    }),
+    /** The episodes of one season in order, each with the caller's progress. */
+    listEpisodes: method(
+      z.object({ seriesId: z.string().min(1), seasonNumber: z.number().int() }),
+      z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /** One item with its streams and direct-play path; `null` when the id is unknown. */
+    getItem: method(z.object({ itemId: z.string().min(1) }), MediaItemDetailSchema.nullable(), {
+      caller: 'required',
+    }),
+    /** Series and movies whose title contains the query, case and accents ignored. */
+    search: method(
+      z.object({
+        query: z.string().min(1),
+        limit: z.number().int().positive().max(100).optional(),
+      }),
+      z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /** The series and movies added most recently. */
+    listRecentlyAdded: method(
+      z.object({ limit: z.number().int().positive().max(100).optional() }),
+      z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /** The caller's progress in one item; `null` when they have none. */
+    getProgress: method(z.object({ itemId: z.string().min(1) }), MediaProgressSchema.nullable(), {
+      caller: 'required',
+    }),
+    /**
+     * Record the caller's position. The write with the later `updatedAt` wins, so an
+     * offline replay can arrive late and out of order; an older write is ignored and
+     * the stored row is answered.
+     */
+    setProgress: method(
+      z.object({
+        itemId: z.string().min(1),
+        positionMs: z.number().int().nonnegative(),
+        durationMs: z.number().int().nonnegative(),
+        updatedAt: z.number().int().nonnegative(),
+      }),
+      MediaProgressSchema,
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** Mark one item watched, or unwatched (`watched: false` also rewinds it). */
+    markWatched: method(
+      z.object({
+        itemId: z.string().min(1),
+        watched: z.boolean().optional(),
+        updatedAt: z.number().int().nonnegative(),
+      }),
+      MediaProgressSchema,
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** What the caller started and did not finish, the latest first. */
+    listContinue: method(
+      z.object({ limit: z.number().int().positive().max(100).optional() }),
+      z.array(MediaContinueEntrySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /** Start a scan of every source now; answers at once, the scan runs in the background. */
+    rescan: method(z.object({}), z.object({ started: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /** Where the scan is and what the last one did. */
+    getScanStatus: method(z.object({}), MediaScanStatusSchema, {
+      auth: 'admin',
+      role: 'admin',
+    }),
+  },
+  vocabulary: {
+    notOperatorFacing: 'the media library is a viewer app surface, not a device action',
+  },
+} as const satisfies CapabilityDefinition
+
+export type IMediaLibraryProvider = InferProvider<typeof mediaLibraryCapability>

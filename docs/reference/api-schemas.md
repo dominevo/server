@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1173 shared schemas.**
+**1183 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1556,7 +1556,7 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `isAdmin?`: `boolean = false`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes")[] } \| pipe)[]`
+- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[]`
 
 ### `CustomActionInputSchema`
 
@@ -3698,6 +3698,29 @@ Enum: `"idle" \| "mowing" \| "paused" \| "docked" \| "error"`
 - `severity`: `DeviceCodeSeveritySchema`
 - `lastChangedAt`: `number`
 
+### `LibraryFileInfoSchema`
+
+- `container`: `string \| null`
+- `sizeBytes`: `number`
+- `durationMs`: `number \| null`
+- `streams`: `LibraryStreamSchema[]`
+- `probed`: `boolean`
+
+### `LibraryStreamSchema`
+
+- `index`: `number`
+- `kind`: `"video" \| "audio" \| "subtitle"`
+- `codec`: `string`
+- `profile`: `string \| null`
+- `language`: `string \| null`
+- `channels`: `number \| null`
+- `bitDepth`: `number \| null`
+- `hdr`: `"hdr10" \| "hlg" \| "dolby-vision" \| null`
+- `width`: `number \| null`
+- `height`: `number \| null`
+- `isDefault`: `boolean`
+- `isForced`: `boolean`
+
 ### `LinkedDeviceSchema`
 
 - `deviceId`: `number`
@@ -4197,6 +4220,11 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaContinueEntrySchema`
+
+- `item`: `MediaItemSummarySchema`
+- `progress`: `MediaProgressSchema`
+
 ### `MediaFileInfoSchema`
 
 - `mediaId`: `number`
@@ -4217,6 +4245,50 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `timestamp`: `number`
 - `url`: `string`
 - `base64`: `string`
+
+### `MediaItemDetailSchema`
+
+- `id`: `string`
+- `kind`: `MediaItemKindSchema`
+- `title`: `string`
+- `year`: `number \| null`
+- `seriesId`: `string \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
+- `posterPath`: `string \| null`
+- `addedAt`: `number`
+- `durationMs`: `number \| null`
+- `playable`: `boolean`
+- `progress`: `MediaProgressSchema \| null`
+- `overview`: `string \| null`
+- `ids`: `{ tvdb: number \| null; tmdb: number \| null; imdb: string \| null }`
+- `fanartPath`: `string \| null`
+- `playPath`: `string \| null`
+- `file`: `LibraryFileInfoSchema \| null`
+
+### `MediaItemKindSchema`
+
+Enum: `"series" \| "movie" \| "episode"`
+
+### `MediaItemPageSchema`
+
+- `items`: `MediaItemSummarySchema[]`
+- `total`: `number`
+
+### `MediaItemSummarySchema`
+
+- `id`: `string`
+- `kind`: `MediaItemKindSchema`
+- `title`: `string`
+- `year`: `number \| null`
+- `seriesId`: `string \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
+- `posterPath`: `string \| null`
+- `addedAt`: `number`
+- `durationMs`: `number \| null`
+- `playable`: `boolean`
+- `progress`: `MediaProgressSchema \| null`
 
 ### `MediaPlayerAssumedFieldSchema`
 
@@ -4252,6 +4324,31 @@ Enum: `"reported" \| "assumed"`
 - `repeat`: `MediaPlayerRepeatSchema \| null`
 - `positionUpdatedAt?`: `number \| null = null`
 - `lastChangedAt`: `number`
+
+### `MediaProgressSchema`
+
+- `itemId`: `string`
+- `positionMs`: `number`
+- `durationMs`: `number`
+- `updatedAt`: `number`
+- `watched`: `boolean`
+
+### `MediaScanStatusSchema`
+
+- `running`: `boolean`
+- `lastFinishedAt`: `number \| null`
+- `lastError`: `string \| null`
+- `items`: `number`
+- `files`: `number`
+- `probed`: `number`
+- `reused`: `number`
+- `skipped`: `number`
+
+### `MediaSeasonSchema`
+
+- `seasonNumber`: `number`
+- `episodeCount`: `number`
+- `watchedCount`: `number`
 
 ### `MeshLeafInfoSchema`
 
@@ -8305,7 +8402,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes")[] } \| pipe)[]`
+- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[]`
 
 ### `UserSummarySchema`
 
@@ -8314,7 +8411,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean = false`
 - `allowedProviders`: `string[] \| "*"`
 - `allowedDevices`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes")[] } \| pipe)[] = []`
+- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[] = []`
 - `totpEnabled?`: `boolean = false`
 - `createdAt`: `number`
 - `updatedAt`: `number`

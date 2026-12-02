@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1575 of 1586 methods.
+ * Coverage: 1588 of 1599 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -698,6 +698,19 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "loginMethod.getLoginMethods": "List the sign-in methods this provider offers on the login page.",
   "lowPowerSleep.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "lowPowerSleep.wakeUp": "Explicitly wake the device from low-power sleep ahead of a streaming session start. Consumers that initiate a stream against a sleeping camera (wake-on-play, the recorder, HomeKit, Alexa, snapshot wrappers) call this with a short timeout before establishing the media pipeline — the broker's own passive wake-on-dial works but adds 5–7 seconds to first-frame. Pre-waking compresses that gap.",
+  "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
+  "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
+  "mediaLibrary.getScanStatus": "Where the scan is and what the last one did.",
+  "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
+  "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
+  "mediaLibrary.listMovies": "Movies, sorted by title.",
+  "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
+  "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
+  "mediaLibrary.listSeries": "Series, sorted by title.",
+  "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
+  "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
+  "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
+  "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
   "mediaPlayer.getStatus": "The device's current status as reported by this capability; null when unknown.",

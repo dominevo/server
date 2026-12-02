@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated media-library capability hooks for the viewer's media app
+
 ## [0.1.17] - 2026-12-02
 
 ### Changed

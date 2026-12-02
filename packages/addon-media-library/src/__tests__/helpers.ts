@@ -1,0 +1,75 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { SqliteSettingsBackend } from '@dominevo/server/system'
+import type { IScopedLogger } from '@dominevo/types'
+import { createLibraryDb, withOptionalId } from '../db-adapter.js'
+import type { LibraryDb } from '../db.js'
+
+export interface LoggedLine {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly message: string
+  readonly tags: Readonly<Record<string, string | number>>
+}
+
+export type RecordingLogger = IScopedLogger & {
+  readonly lines: LoggedLine[]
+}
+
+export function recordingLogger(): RecordingLogger {
+  const lines: LoggedLine[] = []
+  const write =
+    (level: LoggedLine['level']) =>
+    (
+      message: string,
+      extras?: { readonly tags?: Readonly<Record<string, string | number>> },
+    ): void => {
+      lines.push({ level, message, tags: extras?.tags ?? {} })
+    }
+  const logger: RecordingLogger = {
+    lines,
+    debug: write('debug'),
+    info: write('info'),
+    warn: write('warn'),
+    error: write('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+export interface RealDb {
+  readonly db: LibraryDb
+  readonly backend: SqliteSettingsBackend
+  readonly dir: string
+  close(): void
+}
+
+/** The real SQLite settings backend behind the {@link LibraryDb} door. */
+export async function openRealDb(): Promise<RealDb> {
+  const dir = mkdtempSync(join(tmpdir(), 'dominevo-media-library-'))
+  const backend = new SqliteSettingsBackend(join(dir, 'dominevo.db'))
+  await backend.initialize()
+  const db = createLibraryDb({
+    declareCollection: (declaration) => backend.declareCollection(declaration),
+    query: (collection, filter) => backend.query({ collection, ...(filter ? { filter } : {}) }),
+    count: (collection, filter) => backend.count({ collection, ...(filter ? { filter } : {}) }),
+    upsertMany: async (collection, conflict, records) => {
+      await backend.upsertMany({
+        collection,
+        conflict,
+        records: records.map(withOptionalId),
+      })
+    },
+    deleteWhere: async (collection, filter) =>
+      (await backend.deleteWhere({ collection, filter })).deleted,
+  })
+  return {
+    db,
+    backend,
+    dir,
+    close: () => {
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}

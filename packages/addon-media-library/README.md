@@ -1,0 +1,33 @@
+# Media Library
+
+The self-hosted media stack's catalogue. It lists the series and movies on the hub's disks, from the series and movies apps (an `arr-source` each) and from plain folders, probes each file once with ffmpeg, keeps every user's place in every item, and serves the file with HTTP Range for direct play.
+
+## Settings
+
+- **Series source / Movies source:** the app's address and API key (the key is a password field, kept in the keychain), plus a path mapping from the app's library folder to where this hub mounts it.
+- **Folders:** plain folders walked for files the apps do not know, and how often to rescan.
+
+## Data plane
+
+- `/addon/media-library/file/<itemId>` direct-plays a catalogued file (206 and 416 are real).
+- `/addon/media-library/img/<itemId>/poster|fanart` serves a cover fetched from the app once and cached on disk. The API key never leaves the hub.
+
+Both serve by item id only; no path of the client's is ever opened.
+
+<!-- readme:generated:start (derived from the manifest; edit outside this block) -->
+
+Package `@dominevo/addon-media-library` on npm.
+
+## What it provides
+
+- **Media Library** (`media-library`): The series and movies on the hub's disks as a catalogue (from the arr apps and plain folders), with per-user progress, direct play and a native Media app in the viewer. Category: system.
+  - Capabilities: `media-library`, `app-source`.
+
+## Requirements
+
+- Placement: hub-only.
+- A Dominevo hub. An agent is used only where the placement above allows it.
+
+See [CHANGELOG.md](./CHANGELOG.md) for what changed in each version.
+
+<!-- readme:generated:end -->

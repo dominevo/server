@@ -1895,6 +1895,45 @@ export const useLowPowerSleepWakeUp: typeof trpc.lowPowerSleep.wakeUp.useMutatio
 /** Generated alias around `trpc.lowPowerSleep.getStatus.useQuery`. */
 export const useLowPowerSleepGetStatus: typeof trpc.lowPowerSleep.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.lowPowerSleep.getStatus.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.listSeries.useQuery`. */
+export const useMediaLibraryListSeries: typeof trpc.mediaLibrary.listSeries.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listSeries.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listMovies.useQuery`. */
+export const useMediaLibraryListMovies: typeof trpc.mediaLibrary.listMovies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listMovies.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listSeasons.useQuery`. */
+export const useMediaLibraryListSeasons: typeof trpc.mediaLibrary.listSeasons.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listSeasons.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listEpisodes.useQuery`. */
+export const useMediaLibraryListEpisodes: typeof trpc.mediaLibrary.listEpisodes.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listEpisodes.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.getItem.useQuery`. */
+export const useMediaLibraryGetItem: typeof trpc.mediaLibrary.getItem.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getItem.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.search.useQuery`. */
+export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.search.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listRecentlyAdded.useQuery`. */
+export const useMediaLibraryListRecentlyAdded: typeof trpc.mediaLibrary.listRecentlyAdded.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listRecentlyAdded.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.getProgress.useQuery`. */
+export const useMediaLibraryGetProgress: typeof trpc.mediaLibrary.getProgress.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getProgress.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setProgress.useMutation`. */
+export const useMediaLibrarySetProgress: typeof trpc.mediaLibrary.setProgress.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setProgress.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.markWatched.useMutation`. */
+export const useMediaLibraryMarkWatched: typeof trpc.mediaLibrary.markWatched.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.markWatched.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.listContinue.useQuery`. */
+export const useMediaLibraryListContinue: typeof trpc.mediaLibrary.listContinue.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listContinue.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.rescan.useMutation`. */
+export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescan.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.getScanStatus.useQuery`. */
+export const useMediaLibraryGetScanStatus: typeof trpc.mediaLibrary.getScanStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getScanStatus.useQuery)
+
 /** Generated alias around `trpc.mediaPlayer.turnOn.useMutation`. */
 export const useMediaPlayerTurnOn: typeof trpc.mediaPlayer.turnOn.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.turnOn.useMutation)
 

@@ -1,0 +1,137 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { join } from 'node:path'
+import type { IScopedLogger } from '@dominevo/types'
+import { hashKey, isItemId } from './naming.js'
+import type { ArrSourceSettings } from './settings.js'
+
+export type ImageFetch = (url: string, apiKey: string) => Promise<Buffer>
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const IMAGE_TIMEOUT_MS = 20_000
+
+/** The real fetch: the key travels in a header, the body is size-capped. */
+export const httpImageFetch: ImageFetch = async (url, apiKey) => {
+  const response = await fetch(url, {
+    headers: { 'X-Api-Key': apiKey },
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const declared = Number(response.headers.get('content-length') ?? '0')
+  if (declared > MAX_IMAGE_BYTES) throw new Error('image too large')
+  const body = Buffer.from(await response.arrayBuffer())
+  if (body.length > MAX_IMAGE_BYTES) throw new Error('image too large')
+  return body
+}
+
+export interface ImagePlaneDeps {
+  readonly source: (
+    itemId: string,
+    which: 'poster' | 'fanart',
+  ) => Promise<{ readonly source: string; readonly sourceId: string } | null>
+  readonly arrSource: (sourceId: string) => Promise<ArrSourceSettings | null>
+  readonly cacheDir: string
+  readonly fetchImage: ImageFetch
+  readonly logger: IScopedLogger
+}
+
+function typeOf(bytes: Buffer): string | null {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg'
+  if (bytes.length > 8 && bytes.subarray(1, 4).toString('latin1') === 'PNG') return 'image/png'
+  if (bytes.length > 12 && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
+  return null
+}
+
+/** The remote URL of an arr cover: only a path on the arr's own origin, never another host. */
+export function coverUrl(source: ArrSourceSettings, path: string): string | null {
+  if (!path.startsWith('/') || path.startsWith('//')) return null
+  const base = new URL(source.baseUrl)
+  const url = new URL(`${source.baseUrl}${path}`)
+  return url.origin === base.origin ? url.toString() : null
+}
+
+function end(res: ServerResponse, status: number): void {
+  res.writeHead(status, { 'Content-Length': 0 })
+  res.end()
+}
+
+/** The `img` plane: `GET /<itemId>/poster|fanart`, fetched from the arr once and cached on disk. */
+export function createImagePlaneHandler(
+  deps: ImagePlaneDeps,
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const inFlight = new Map<string, Promise<Buffer | null>>()
+
+  const load = async (itemId: string, which: 'poster' | 'fanart'): Promise<Buffer | null> => {
+    const tags = { itemId }
+    const found = await deps.source(itemId, which)
+    if (found === null) return null
+    const key = hashKey(`${itemId}:${which}:${found.source}`)
+    const cached = join(deps.cacheDir, key)
+    try {
+      return await readFile(cached)
+    } catch {
+      // not cached yet
+    }
+    const arr = await deps.arrSource(found.sourceId)
+    const url = arr === null ? null : coverUrl(arr, found.source)
+    if (arr === null || url === null) {
+      deps.logger.warn('image skipped: no usable source', {
+        tags,
+        meta: { reason: arr === null ? 'source-off' : 'foreign-origin' },
+      })
+      return null
+    }
+    try {
+      const bytes = await deps.fetchImage(url, arr.apiKey)
+      if (typeOf(bytes) === null) throw new Error('not an image')
+      await mkdir(deps.cacheDir, { recursive: true })
+      await writeFile(`${cached}.tmp`, bytes)
+      await rename(`${cached}.tmp`, cached)
+      return bytes
+    } catch (error) {
+      deps.logger.warn('image fetch failed', {
+        tags,
+        meta: {
+          reason: 'fetch-failed',
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
+      return null
+    }
+  }
+
+  return async (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405)
+    const parts = ((req.url ?? '/').split('?')[0] ?? '/').replace(/^\//, '').split('/')
+    const [rawId, which] = parts
+    let itemId = ''
+    try {
+      itemId = decodeURIComponent(rawId ?? '')
+    } catch {
+      return end(res, 404)
+    }
+    if (parts.length !== 2 || !isItemId(itemId) || (which !== 'poster' && which !== 'fanart')) {
+      deps.logger.warn('image request refused', {
+        meta: { reason: 'bad-request' },
+      })
+      return end(res, 404)
+    }
+    const flightKey = `${itemId}:${which}`
+    const pending = inFlight.get(flightKey) ?? load(itemId, which)
+    inFlight.set(flightKey, pending)
+    let bytes: Buffer | null
+    try {
+      bytes = await pending
+    } finally {
+      inFlight.delete(flightKey)
+    }
+    const contentType = bytes === null ? null : typeOf(bytes)
+    if (bytes === null || contentType === null) return end(res, 404)
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': bytes.length,
+      'Cache-Control': 'private, max-age=86400',
+    })
+    res.end(req.method === 'HEAD' ? undefined : bytes)
+  }
+}

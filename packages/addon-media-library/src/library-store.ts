@@ -1,0 +1,427 @@
+import type {
+  IScopedLogger,
+  LibraryFileInfo,
+  MediaContinueEntry,
+  MediaItemDetail,
+  MediaItemKind,
+  MediaItemPage,
+  MediaItemSummary,
+  MediaProgress,
+  MediaSeason,
+} from '@dominevo/types'
+import { type DbData, type DbScalar, type LibraryDb, parseRows } from './db.js'
+import {
+  COLLECTIONS,
+  FILES,
+  FileRowSchema,
+  ITEMS,
+  type FileRow,
+  ItemRowSchema,
+  type ItemRow,
+  PROGRESS,
+  ProgressRowSchema,
+  type ProgressRow,
+} from './rows.js'
+import { foldTitle } from './naming.js'
+
+/** A person who watched 90 % of an item has watched it. */
+export const WATCHED_FRACTION = 0.9
+
+export const FILE_PLANE_PREFIX = 'file'
+export const IMG_PLANE_PREFIX = 'img'
+const HUB_PLANE_BASE = '/addon/media-library'
+
+export const DEFAULT_PAGE_SIZE = 100
+const SEARCH_DEFAULT_LIMIT = 50
+const RECENT_DEFAULT_LIMIT = 20
+const CONTINUE_DEFAULT_LIMIT = 20
+/** A rewound row is not "continue", so the read asks for a few more than it will show. */
+const CONTINUE_OVERFETCH = 3
+
+export function playPathOf(itemId: string): string {
+  return `${HUB_PLANE_BASE}/${FILE_PLANE_PREFIX}/${itemId}`
+}
+
+export function imagePathOf(itemId: string, which: 'poster' | 'fanart'): string {
+  return `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
+}
+
+function isWatched(positionMs: number, durationMs: number): boolean {
+  return durationMs > 0 && positionMs / durationMs >= WATCHED_FRACTION
+}
+
+const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.map((row) => row.id)
+
+export class LibraryStore {
+  private readonly locks = new Map<string, Promise<unknown>>()
+
+  constructor(
+    readonly db: LibraryDb,
+    private readonly logger: IScopedLogger,
+  ) {}
+
+  async init(): Promise<void> {
+    for (const declaration of COLLECTIONS) await this.db.declare(declaration)
+  }
+
+  private invalid =
+    (collection: string) =>
+    (message: string): void => {
+      this.logger.warn(`dropped an unreadable ${collection} row: ${message}`)
+    }
+
+  private async items(collection: string, rows: readonly DbData[]): Promise<ItemRow[]> {
+    return parseRows(ItemRowSchema, rows, this.invalid(collection))
+  }
+
+  async queryItems(filter: Parameters<LibraryDb['query']>[1]): Promise<ItemRow[]> {
+    return this.items(ITEMS, await this.db.query(ITEMS, filter))
+  }
+
+  async queryFiles(filter: Parameters<LibraryDb['query']>[1]): Promise<FileRow[]> {
+    return parseRows(FileRowSchema, await this.db.query(FILES, filter), this.invalid(FILES))
+  }
+
+  async queryProgress(filter: Parameters<LibraryDb['query']>[1]): Promise<ProgressRow[]> {
+    return parseRows(
+      ProgressRowSchema,
+      await this.db.query(PROGRESS, filter),
+      this.invalid(PROGRESS),
+    )
+  }
+
+  // ── summaries ─────────────────────────────────────────────────────────
+
+  /** Build the wire summaries of `rows` for one caller: file facts and the caller's progress, two reads. */
+  private async summaries(rows: readonly ItemRow[], userId: string): Promise<MediaItemSummary[]> {
+    const paths = rows.flatMap((row) => (row.filePath === null ? [] : [row.filePath]))
+    const files = new Map<string, FileRow>()
+    if (paths.length > 0) {
+      for (const file of await this.queryFiles({ whereIn: { path: paths } }))
+        files.set(file.path, file)
+    }
+    const playableIds = rows.filter((row) => row.kind !== 'series').map((row) => row.id)
+    const progress = new Map<string, ProgressRow>()
+    if (playableIds.length > 0) {
+      for (const entry of await this.queryProgress({
+        where: { userId },
+        whereIn: { itemId: playableIds },
+      })) {
+        progress.set(entry.itemId, entry)
+      }
+    }
+    return rows.map((row) => {
+      const file = row.filePath === null ? undefined : files.get(row.filePath)
+      return toSummary(row, file, progress.get(row.id))
+    })
+  }
+
+  private pageOf = async (
+    kind: MediaItemKind,
+    userId: string,
+    limit?: number,
+    offset?: number,
+  ): Promise<MediaItemPage> => {
+    const rows = await this.queryItems({
+      where: { kind, topLevel: true },
+      orderBy: { field: 'sortTitle', direction: 'asc' },
+      limit: limit ?? DEFAULT_PAGE_SIZE,
+      offset: offset ?? 0,
+    })
+    const total = await this.db.count(ITEMS, {
+      where: { kind, topLevel: true },
+    })
+    return { items: await this.summaries(rows, userId), total }
+  }
+
+  listSeries(userId: string, limit?: number, offset?: number): Promise<MediaItemPage> {
+    return this.pageOf('series', userId, limit, offset)
+  }
+
+  listMovies(userId: string, limit?: number, offset?: number): Promise<MediaItemPage> {
+    return this.pageOf('movie', userId, limit, offset)
+  }
+
+  async listRecentlyAdded(userId: string, limit?: number): Promise<MediaItemSummary[]> {
+    const rows = await this.queryItems({
+      where: { topLevel: true },
+      orderBy: { field: 'addedAt', direction: 'desc' },
+      limit: limit ?? RECENT_DEFAULT_LIMIT,
+    })
+    return this.summaries(rows, userId)
+  }
+
+  async search(userId: string, query: string, limit?: number): Promise<MediaItemSummary[]> {
+    const needle = foldTitle(query)
+    if (needle === '') return []
+    const rows = await this.queryItems({
+      where: { topLevel: true },
+      orderBy: { field: 'sortTitle', direction: 'asc' },
+    })
+    const hits = rows
+      .filter((row) => row.titleFold.includes(needle))
+      .slice(0, limit ?? SEARCH_DEFAULT_LIMIT)
+    return this.summaries(hits, userId)
+  }
+
+  private episodesOf(seriesId: string): Promise<ItemRow[]> {
+    return this.queryItems({
+      where: { parentId: seriesId },
+      orderBy: { field: 'seasonNumber', direction: 'asc' },
+    })
+  }
+
+  async listSeasons(userId: string, seriesId: string): Promise<MediaSeason[]> {
+    const episodes = await this.episodesOf(seriesId)
+    if (episodes.length === 0) return []
+    const watched = new Set(
+      (
+        await this.queryProgress({
+          where: { userId, watched: true },
+          whereIn: { itemId: idList(episodes) },
+        })
+      ).map((row) => row.itemId),
+    )
+    const seasons = new Map<number, { count: number; watched: number }>()
+    for (const episode of episodes) {
+      const number = episode.seasonNumber ?? 0
+      const entry = seasons.get(number) ?? { count: 0, watched: 0 }
+      entry.count += 1
+      if (watched.has(episode.id)) entry.watched += 1
+      seasons.set(number, entry)
+    }
+    return [...seasons.entries()]
+      .toSorted(([a], [b]) => a - b)
+      .map(([seasonNumber, entry]) => ({
+        seasonNumber,
+        episodeCount: entry.count,
+        watchedCount: entry.watched,
+      }))
+  }
+
+  async listEpisodes(
+    userId: string,
+    seriesId: string,
+    seasonNumber: number,
+  ): Promise<MediaItemSummary[]> {
+    const rows = await this.queryItems({
+      where: { parentId: seriesId, seasonNumber },
+      orderBy: { field: 'episodeNumber', direction: 'asc' },
+    })
+    return this.summaries(rows, userId)
+  }
+
+  async getItem(userId: string, itemId: string): Promise<MediaItemDetail | null> {
+    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (row === undefined) return null
+    const [summary] = await this.summaries([row], userId)
+    if (summary === undefined) return null
+    const [file] =
+      row.filePath === null
+        ? []
+        : await this.queryFiles({ where: { path: row.filePath }, limit: 1 })
+    return {
+      ...summary,
+      overview: row.overview,
+      ids: { tvdb: row.tvdbId, tmdb: row.tmdbId, imdb: row.imdbId },
+      fanartPath: row.fanartSource === null ? null : imagePathOf(row.id, 'fanart'),
+      playPath: file === undefined ? null : playPathOf(row.id),
+      file: file === undefined ? null : toFileInfo(file),
+    }
+  }
+
+  /** The file a client may stream for `itemId`, or `null`: the path comes from here, never from the client. */
+  async playableFile(
+    itemId: string,
+  ): Promise<{ readonly path: string; readonly row: FileRow } | null> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (item === undefined || item.filePath === null) return null
+    const [file] = await this.queryFiles({
+      where: { path: item.filePath },
+      limit: 1,
+    })
+    return file === undefined ? null : { path: item.filePath, row: file }
+  }
+
+  async imageSource(
+    itemId: string,
+    which: 'poster' | 'fanart',
+  ): Promise<{ readonly source: string; readonly sourceId: string } | null> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (item === undefined) return null
+    const source = which === 'poster' ? item.posterSource : item.fanartSource
+    return source === null ? null : { source, sourceId: item.sourceId }
+  }
+
+  // ── progress ──────────────────────────────────────────────────────────
+
+  /** Serialise the read-compare-write of one (user, item) so two writes of one person cannot interleave. */
+  private async locked<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const previous = this.locks.get(key) ?? Promise.resolve()
+    const next = previous.then(run, run)
+    this.locks.set(key, next)
+    try {
+      return await next
+    } finally {
+      if (this.locks.get(key) === next) this.locks.delete(key)
+    }
+  }
+
+  async getProgress(userId: string, itemId: string): Promise<MediaProgress | null> {
+    const [row] = await this.queryProgress({
+      where: { userId, itemId },
+      limit: 1,
+    })
+    return row === undefined ? null : toProgress(row)
+  }
+
+  /** Write `next` unless the stored row is NEWER; answer the row that holds. Last write wins on the client clock. */
+  private writeIfNewer(userId: string, next: ProgressRow): Promise<MediaProgress> {
+    return this.locked(`${userId}\u0000${next.itemId}`, async () => {
+      const [stored] = await this.queryProgress({
+        where: { userId, itemId: next.itemId },
+        limit: 1,
+      })
+      if (stored !== undefined && stored.updatedAt >= next.updatedAt) {
+        this.logger.debug('progress write ignored: a newer one is stored', {
+          tags: { itemId: next.itemId },
+          meta: { stored: stored.updatedAt, incoming: next.updatedAt },
+        })
+        return toProgress(stored)
+      }
+      await this.db.upsertMany(PROGRESS, ['userId', 'itemId'], [{ ...next }])
+      return toProgress(next)
+    })
+  }
+
+  private async requirePlayable(itemId: string): Promise<ItemRow> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (item === undefined) throw new Error(`unknown item ${itemId}`)
+    return item
+  }
+
+  async setProgress(
+    userId: string,
+    input: {
+      itemId: string
+      positionMs: number
+      durationMs: number
+      updatedAt: number
+    },
+  ): Promise<MediaProgress> {
+    const item = await this.requirePlayable(input.itemId)
+    if (item.kind === 'series') throw new Error('progress belongs to a movie or an episode')
+    return this.writeIfNewer(userId, {
+      userId,
+      itemId: input.itemId,
+      positionMs: input.positionMs,
+      durationMs: input.durationMs,
+      updatedAt: input.updatedAt,
+      watched: isWatched(input.positionMs, input.durationMs),
+    })
+  }
+
+  async markWatched(
+    userId: string,
+    input: { itemId: string; watched?: boolean; updatedAt: number },
+  ): Promise<MediaProgress> {
+    const item = await this.requirePlayable(input.itemId)
+    const watched = input.watched ?? true
+    const targets = item.kind === 'series' ? await this.episodesOf(item.id) : [item]
+    let last: MediaProgress | null = null
+    for (const target of targets) {
+      const stored = await this.getProgress(userId, target.id)
+      const [file] =
+        target.filePath === null
+          ? []
+          : await this.queryFiles({
+              where: { path: target.filePath },
+              limit: 1,
+            })
+      const durationMs = file?.durationMs ?? stored?.durationMs ?? 0
+      last = await this.writeIfNewer(userId, {
+        userId,
+        itemId: target.id,
+        positionMs: watched ? durationMs : 0,
+        durationMs,
+        updatedAt: input.updatedAt,
+        watched,
+      })
+    }
+    return (
+      last ?? {
+        itemId: item.id,
+        positionMs: 0,
+        durationMs: 0,
+        updatedAt: input.updatedAt,
+        watched,
+      }
+    )
+  }
+
+  async listContinue(userId: string, limit?: number): Promise<MediaContinueEntry[]> {
+    const wanted = limit ?? CONTINUE_DEFAULT_LIMIT
+    const rows = (
+      await this.queryProgress({
+        where: { userId, watched: false },
+        orderBy: { field: 'updatedAt', direction: 'desc' },
+        limit: wanted * CONTINUE_OVERFETCH,
+      })
+    ).filter((row) => row.positionMs > 0)
+    if (rows.length === 0) return []
+    const items = await this.queryItems({
+      whereIn: { id: rows.map((row) => row.itemId) },
+    })
+    const summaries = new Map(
+      (await this.summaries(items, userId)).map((summary) => [summary.id, summary]),
+    )
+    const entries: MediaContinueEntry[] = []
+    for (const row of rows) {
+      const item = summaries.get(row.itemId)
+      if (item !== undefined) entries.push({ item, progress: toProgress(row) })
+      if (entries.length === wanted) break
+    }
+    return entries
+  }
+}
+
+function toProgress(row: ProgressRow): MediaProgress {
+  return {
+    itemId: row.itemId,
+    positionMs: row.positionMs,
+    durationMs: row.durationMs,
+    updatedAt: row.updatedAt,
+    watched: row.watched,
+  }
+}
+
+function toFileInfo(file: FileRow): LibraryFileInfo {
+  return {
+    container: file.container,
+    sizeBytes: file.sizeBytes,
+    durationMs: file.durationMs,
+    streams: file.streams,
+    probed: file.probeOk,
+  }
+}
+
+function toSummary(
+  row: ItemRow,
+  file: FileRow | undefined,
+  progress: ProgressRow | undefined,
+): MediaItemSummary {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    year: row.year,
+    seriesId: row.kind === 'episode' ? row.parentId : null,
+    seasonNumber: row.seasonNumber,
+    episodeNumber: row.episodeNumber,
+    posterPath: row.posterSource === null ? null : imagePathOf(row.id, 'poster'),
+    addedAt: row.addedAt,
+    durationMs: file?.durationMs ?? null,
+    playable: row.kind !== 'series' && file !== undefined,
+    progress: progress === undefined ? null : toProgress(progress),
+  }
+}

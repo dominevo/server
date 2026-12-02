@@ -40,6 +40,7 @@ import type { jobsCapability } from '../capabilities/jobs.cap.js'
 import type { keychainAdminCapability } from '../capabilities/keychain-admin.cap.js'
 import type { llmCapability } from '../capabilities/llm.cap.js'
 import type { localNetworkCapability } from '../capabilities/local-network.cap.js'
+import type { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
 import type { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
 import type { metricsProviderCapability } from '../capabilities/metrics-provider.cap.js'
 import type { mqttBrokerCapability } from '../capabilities/mqtt-broker.cap.js'
@@ -118,6 +119,7 @@ export interface SystemProxy {
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'listRecentlyAdded' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'rescan' | 'getScanStatus'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
@@ -644,6 +646,22 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getScanSubnets: (input?: unknown) => dispatch('localNetwork', 'getScanSubnets', 'query', input),
     setScanSubnets: (input?: unknown) => dispatch('localNetwork', 'setScanSubnets', 'mutation', input),
     revertToGeneratedCertificate: (input?: unknown) => dispatch('localNetwork', 'revertToGeneratedCertificate', 'mutation', input),
+  }
+
+  const mediaLibraryInterface = {
+    listSeries: (input?: unknown) => dispatch('mediaLibrary', 'listSeries', 'query', input),
+    listMovies: (input?: unknown) => dispatch('mediaLibrary', 'listMovies', 'query', input),
+    listSeasons: (input?: unknown) => dispatch('mediaLibrary', 'listSeasons', 'query', input),
+    listEpisodes: (input?: unknown) => dispatch('mediaLibrary', 'listEpisodes', 'query', input),
+    getItem: (input?: unknown) => dispatch('mediaLibrary', 'getItem', 'query', input),
+    search: (input?: unknown) => dispatch('mediaLibrary', 'search', 'query', input),
+    listRecentlyAdded: (input?: unknown) => dispatch('mediaLibrary', 'listRecentlyAdded', 'query', input),
+    getProgress: (input?: unknown) => dispatch('mediaLibrary', 'getProgress', 'query', input),
+    setProgress: (input?: unknown) => dispatch('mediaLibrary', 'setProgress', 'mutation', input),
+    markWatched: (input?: unknown) => dispatch('mediaLibrary', 'markWatched', 'mutation', input),
+    listContinue: (input?: unknown) => dispatch('mediaLibrary', 'listContinue', 'query', input),
+    rescan: (input?: unknown) => dispatch('mediaLibrary', 'rescan', 'mutation', input),
+    getScanStatus: (input?: unknown) => dispatch('mediaLibrary', 'getScanStatus', 'query', input),
   }
 
   const meshNetworkInterface = {
@@ -1175,6 +1193,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     keychainAdmin: keychainAdminInterface,
     llm: llmInterface,
     localNetwork: localNetworkInterface,
+    mediaLibrary: mediaLibraryInterface,
     meshNetwork: meshNetworkInterface,
     metricsProvider: metricsProviderInterface,
     mqttBroker: mqttBrokerInterface,

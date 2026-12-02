@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1586 method paths across 222 capabilities.
+ * Coverage: 1599 method paths across 223 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -722,6 +722,19 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'loginMethod.getLoginMethods': { capName: "login-method", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'lowPowerSleep.getStatus': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'lowPowerSleep.wakeUp': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
+  'mediaLibrary.getItem': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.getProgress': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.getScanStatus': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'mediaLibrary.listContinue': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.listEpisodes': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.listMovies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.listRecentlyAdded': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.listSeasons': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.listSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.markWatched': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature:media" } as const,
+  'mediaLibrary.rescan': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'mediaLibrary.search': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature:media" } as const,
+  'mediaLibrary.setProgress': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature:media" } as const,
   'mediaPlayer.channelDown': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
   'mediaPlayer.channelUp': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
   'mediaPlayer.getStatus': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
@@ -1728,6 +1741,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "log-destination",
   "login-method",
   "low-power-sleep",
+  "media-library",
   "media-player",
   "mesh-network",
   "meter",
@@ -2013,6 +2027,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "log-channels",
   "log-destination",
   "login-method",
+  "media-library",
   "mesh-network",
   "metrics-provider",
   "migrations",

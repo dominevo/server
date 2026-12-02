@@ -2475,6 +2475,33 @@ export {
   calendarSourceCapability,
 } from './calendar-source.cap.js'
 export type {
+  IMediaLibraryProvider,
+  LibraryFileInfo,
+  LibraryStream,
+  MediaContinueEntry,
+  MediaItemDetail,
+  MediaItemKind,
+  MediaItemPage,
+  MediaItemSummary,
+  MediaProgress,
+  MediaScanStatus,
+  MediaSeason,
+} from './media-library.cap.js'
+export {
+  LibraryFileInfoSchema,
+  LibraryStreamSchema,
+  MEDIA_ITEM_KINDS,
+  MediaContinueEntrySchema,
+  MediaItemDetailSchema,
+  MediaItemKindSchema,
+  MediaItemPageSchema,
+  MediaItemSummarySchema,
+  MediaProgressSchema,
+  MediaScanStatusSchema,
+  MediaSeasonSchema,
+  mediaLibraryCapability,
+} from './media-library.cap.js'
+export type {
   CalendarColor,
   CalendarEntry,
   CalendarPreferenceEntry,
@@ -3935,6 +3962,7 @@ import type { remoteLayoutComponentsCapability } from './remote-layout-component
 import type { calendarSourceCapability } from './calendar-source.cap.js'
 import type { retentionSourceCapability } from './retention-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
+import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
 import type { cameraGridLayoutCapability } from './camera-grid-layout.cap.js'
 import type { cameraPipelineConfigCapability } from './camera-pipeline-config.cap.js'
@@ -4177,6 +4205,7 @@ type AnyCapability =
   | typeof calendarSourceCapability
   | typeof retentionSourceCapability
   | typeof calendarsCapability
+  | typeof mediaLibraryCapability
   | typeof motionDetectionCapability
   | typeof pipelineExecutorCapability
   | typeof detectionPipelineCapability

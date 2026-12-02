@@ -4,7 +4,7 @@
 
 # Capabilities
 
-222 capability definitions in `packages/types/src/capabilities/`.
+223 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -138,7 +138,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (108)
+## System-scoped (109)
 
 Singleton or collection providers, addressed without a device.
 
@@ -155,7 +155,7 @@ Singleton or collection providers, addressed without a device.
 | `addons` | 32 | — | — | — | — | — |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
-| `app-source` | 1 | — | — | — | ✓ | `admin-ui` `pipeline-orchestrator` `provider-homematic` |
+| `app-source` | 1 | — | — | — | ✓ | `admin-ui` `media-library` `pipeline-orchestrator` `provider-homematic` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |
 | `audio-analyzer` | 7 | — | — | — | — | `audio-analyzer` |
 | `audio-codec` | 11 | — | — | — | — | `decoder-nodeav` |
@@ -201,6 +201,7 @@ Singleton or collection providers, addressed without a device.
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
+| `media-library` | 13 | — | — | — | — | `media-library` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
 | `migrations` | 13 | — | — | — | ✓ | `sqlite-settings` |
