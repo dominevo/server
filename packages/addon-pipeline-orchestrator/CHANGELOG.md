@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.21.
+- The Viewer app has its own icon: the Dominevo drop with a video camera in the centre.
 
 ## [0.1.25] - 2026-12-02
 

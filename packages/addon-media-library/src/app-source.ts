@@ -11,7 +11,7 @@ export function buildApp(): AppDeclaration {
   return {
     id: APP_ID,
     label: { key: 'media-library:apps.media', fallback: 'Media' },
-    icon: { kind: 'glyph', name: 'clapperboard' },
+    icon: { kind: 'image', asset: 'assets/app-icon.svg' },
     entry: { kind: 'native', route: '/media' },
     reach: { kind: 'hub' },
     adminOnly: false,

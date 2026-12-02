@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Admin app icon is now the Dominevo drop with a gear in the centre.
+
 ## [0.1.41] - 2026-12-02
 
 ### Changed
