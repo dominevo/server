@@ -48,7 +48,7 @@ describe('FeatureDeriver', () => {
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')])
+    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')], new Set(['ptz']))
   })
 
   it('collapses a burst for one device into the run already waiting', async () => {
@@ -77,7 +77,7 @@ describe('FeatureDeriver', () => {
     first.open()
     await Promise.all([running, ...burst])
     expect(apply).toHaveBeenCalledTimes(2)
-    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')])
+    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')], new Set(['cap-1', 'cap-2']))
   })
 
   it('never lets two settles of one device overlap', async () => {
@@ -176,7 +176,7 @@ describe('FeatureDeriver', () => {
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [wrapped, native])
+    expect(apply).toHaveBeenCalledWith(7, [wrapped, native], expect.any(Set))
   })
 
   it('does not derive from a cached native whose agent is offline', async () => {

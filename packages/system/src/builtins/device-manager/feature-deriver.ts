@@ -16,8 +16,16 @@ export interface FeatureDeriverDeps {
       readonly entries: readonly DeviceBindingEntry[]
     }>
   >
-  /** Settle and persist; resolves `true` when the stored features moved. */
-  readonly apply: (deviceId: number, entries: readonly DeviceBindingEntry[]) => Promise<boolean>
+  /**
+   * Settle and persist; resolves `true` when the stored features moved.
+   * `witnessedCaps` are the caps this process has seen bound on the device: a
+   * stored feature may be dropped only for a cap in it (see the class doc).
+   */
+  readonly apply: (
+    deviceId: number,
+    entries: readonly DeviceBindingEntry[],
+    witnessedCaps: ReadonlySet<string>,
+  ) => Promise<boolean>
   /**
    * Is `nodeId` (a binding's routable `providerNodeId`) online? The cluster
    * registry's membership, the answer cap dispatch already trusts; the local
@@ -40,12 +48,22 @@ export interface FeatureDeriverDeps {
  * entries alone, or natives cached for an agent that went offline, mean
  * "unknown", never "absent" (D315, {@link nativeProviderOnline}).
  *
+ * A cap that has not been seen bound since boot is not evidence of removal
+ * either: a grafted provider (the composer) registers tens of seconds after the
+ * hub, and shrinking the persisted set in that window rebuilt every exporter's
+ * accessory twice (planning#754). So the deriver remembers, in memory, which
+ * caps it has seen bound on each device; a stored feature is dropped only for
+ * a cap that WAS bound in this process and is gone now (its provider
+ * registered, then really unbound). Additions are never delayed.
+ *
  * Writes for one device run one after another and a burst collapses into the
  * run already waiting, so a worker registering twenty caps costs two settles.
  */
 export class FeatureDeriver {
   private readonly tails = new Map<number, Promise<void>>()
   private readonly queued = new Set<number>()
+  /** Per device: the caps seen bound since this process started. */
+  private readonly witnessed = new Map<number, Set<string>>()
 
   constructor(private readonly deps: FeatureDeriverDeps) {}
 
@@ -117,8 +135,11 @@ export class FeatureDeriver {
       })
       return false
     }
+    const seen = this.witnessed.get(deviceId) ?? new Set<string>()
+    for (const entry of entries) seen.add(entry.capName)
+    this.witnessed.set(deviceId, seen)
     try {
-      return await this.deps.apply(deviceId, entries)
+      return await this.deps.apply(deviceId, entries, seen)
     } catch (err) {
       this.deps.logger.warn('feature derive failed — stored features left as they were', {
         tags: { deviceId },

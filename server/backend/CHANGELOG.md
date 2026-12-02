@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device keeps its persisted features (such as the doorbell button) across a hub restart until the provider that supplies them has registered again, so HomeKit accessories no longer rebuild at every boot.
+
 ## [0.1.45] - 2026-12-02
 
 ### Changed
