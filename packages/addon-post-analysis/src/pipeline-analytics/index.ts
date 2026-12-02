@@ -3,6 +3,7 @@
 // dist. Deploy order is closure first, addon second. The `/addon-utils` subpath
 // and never the barrel — the barrel drags the whole kernel (~64MB of heap) into
 // a runner. See D417.
+import { buildRuleAiActions } from './boot/ai-actions-wiring.js'
 import { startEventLoopStallMonitor } from '@dominevo/server/system/addon-utils'
 import {
   createDisplayPalettePainter,
@@ -127,6 +128,7 @@ import {
   MAX_TRACK_RELATIONS,
   memoizePinnedFfmpeg,
   nodePin,
+  aiActionsCapability,
   notificationRulesCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
@@ -6389,6 +6391,22 @@ export default class PipelineAnalyticsAddon
       // The Notification Center integration's name-only instance record. Hub only: the
       // integration is declared there and the record kind is declared there.
       ...this.alarmPanelInstanceRegistrations(),
+      ...this.aiActionsRegistrations(),
+    ]
+  }
+
+  /** The notification-rule draft action (#747). Hub only: it reads the hub-wide site and LLM profiles. */
+  private aiActionsRegistrations(): ProviderRegistration[] {
+    if (this.localOwnNodeId() !== 'hub') return []
+    return [
+      {
+        capability: aiActionsCapability,
+        provider: buildRuleAiActions({
+          api: () => this.ctx.api,
+          addonId: this.ctx.id,
+          logger: this.ctx.logger.child('ai-actions'),
+        }),
+      },
     ]
   }
 

@@ -40,7 +40,7 @@ this column exists to stop.
 | `cloudflare-turn` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `turn-provider` |
 | `composer` | `@dominevo/server-framework` | system | own runner | `hub-only` | `composer` | — | `composer` |
 | `console-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
-| `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `power-source` `remote` `remote-layout-components` `schedulers` `tags` `template` `timed-run` |
+| `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `ai-actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `power-source` `remote` `remote-layout-components` `schedulers` `tags` `template` `timed-run` |
 | `core-notifier` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `integration-instances` `notification-output` |
 | `decoder-nodeav` | `@dominevo/addon-decoder-nodeav` | pipeline | own runner | `any-node` | — | — | `audio-codec` `decoder` |
 | `detection-pipeline` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `detection-pipeline` `load-contribution` `pipeline-executor` |
@@ -68,7 +68,7 @@ this column exists to stop.
 | `mqtt-broker` | `@dominevo/addon-mqtt-broker` | messaging | own runner | `hub-only` | — | — | `broker` `integration-instances` `mqtt-broker` |
 | `notifiers` | `@dominevo/addon-notifiers` | messaging | own runner | `hub-only` | `notifiers` | — | `addon-routes` `integration-instances` `notification-output` |
 | `osd-manager` | `@dominevo/addon-osd-manager` | system | own runner | `hub-only` | `integrations` | unique | `addon-pages-source` `osd-manager` |
-| `pipeline-analytics` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `addon-widgets-source` `audio-metrics` `device-removal-hook` `face-gallery` `failure-contribution` `integration-instances` `notification-rules` `pipeline-analytics` `plate-gallery` `scene-monitor` `storage-occupancy` `zone-analytics` |
+| `pipeline-analytics` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `addon-widgets-source` `ai-actions` `audio-metrics` `device-removal-hook` `face-gallery` `failure-contribution` `integration-instances` `notification-rules` `pipeline-analytics` `plate-gallery` `scene-monitor` `storage-occupancy` `zone-analytics` |
 | `pipeline-orchestrator` | `@dominevo/addon-pipeline-orchestrator` | pipeline | own runner | `hub-only` | — | — | `addon-widgets-source` `app-source` `camera-pipeline-config` `display-palette` `node-removal-hook` `pipeline-orchestrator` `viewer-ui` `zone-rules` `zones` |
 | `pipeline-runner` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `failure-contribution` `load-contribution` `pipeline-runner` |
 | `platform-probe` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `platform-probe` |

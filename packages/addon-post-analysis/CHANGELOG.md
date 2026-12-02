@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - System event tap links open the device page through the shared URL builder
+- Added the notification-rule draft action: describe a rule in plain words and get a rule to review.
 
 ## [0.1.12] - 2026-12-02
 

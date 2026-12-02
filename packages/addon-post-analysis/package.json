@@ -95,6 +95,9 @@
             "name": "notification-rules"
           },
           {
+            "name": "ai-actions"
+          },
+          {
             "name": "zone-analytics"
           },
           {

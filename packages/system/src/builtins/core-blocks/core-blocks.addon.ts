@@ -36,6 +36,7 @@ import {
   seedInstanceOnce,
   powerSourceCapability,
   daylightPhaseCapability,
+  aiActionsCapability,
   PHASE_RECHECK_MS,
   timedRunCapability,
   actionsCapability,
@@ -129,6 +130,7 @@ import { describeCompositionSources } from './composition-sources.js'
 import { CoreBlockStore } from './core-block-store.js'
 import { coreBlocksRecordKinds } from './record-kinds.js'
 import { buildTagsService, devicesPort, notificationRulesPort } from './tags-wiring.js'
+import { buildAutomationAiActions } from './ai-actions-wiring.js'
 import type { TagsService } from './tags-service.js'
 import { extractSettingsSchema } from './extract-settings-schema.js'
 
@@ -382,6 +384,14 @@ export class CoreBlocksAddon extends BaseAddon {
       { capability: heroLayoutCapability, provider: this.buildHeroLayout() },
       ...this.remoteRegistrations(),
       ...this.fanPresetRegistrations(),
+      {
+        capability: aiActionsCapability,
+        provider: buildAutomationAiActions({
+          api: () => this.ctx.api,
+          addonId: CORE_BLOCKS_ADDON_ID,
+          logger: this.ctx.logger.child('ai-actions'),
+        }),
+      },
     ]
   }
 

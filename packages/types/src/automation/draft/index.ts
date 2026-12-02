@@ -22,6 +22,9 @@ export * from './staged/slot-kit.js'
 export * from './staged/automation-state.js'
 export * from './staged/ai-availability.js'
 export * from './staged/ai-actions-provider.js'
+export * from './staged/ai-action-definitions.js'
+export * from './staged/draft-site-reader.js'
+export * from './staged/draft-api-ports.js'
 export {
   automationPlan,
   runAutomationDraft,
