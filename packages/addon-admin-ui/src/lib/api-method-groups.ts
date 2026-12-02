@@ -142,6 +142,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'webrtcSession',
   ],
   pipeline: [
+    'aiActions',
     'cameraPipelineConfig',
     'composer',
     'coreBlocks',
