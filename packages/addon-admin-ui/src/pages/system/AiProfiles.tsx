@@ -33,13 +33,13 @@ import { InstancesTable } from '../../components/instances/InstancesTable'
 import type { PanelRow } from '../../components/instances/instances-model'
 import { profileModel, profileNode, profileSupportsVision } from './ai-page.helpers'
 import { AiDefaultsCard } from './AiDefaultsCard'
-import { AiProfileLead } from './AiProfileLead'
+import { AiProvidersSection } from './AiProviders'
 import { AiRuntimesPage } from './AiRuntimes'
 import { AiTestChatPage } from './AiTestChat'
 import { AiUsagePage } from './AiUsage'
 
 const LLM_CAPABILITY = 'llm'
-const SECTION_IDS = ['profiles', 'runtimes', 'usage', 'test'] as const
+const SECTION_IDS = ['profiles', 'providers', 'runtimes', 'usage', 'test'] as const
 type AiSectionId = (typeof SECTION_IDS)[number]
 /** The instances table's URL keys — dropped on leaving Profiles. */
 const PROFILE_EDITOR_PARAMS = ['instance', 'instance-new'] as const
@@ -73,6 +73,10 @@ export function AiProfilesPage() {
       'ai.profilesSubtitle',
       'One row = one usable model endpoint. The defaults below decide who answers when a feature names no profile.',
     ),
+    providers: t(
+      'ai.providersSubtitle',
+      'The accounts and the machines your models run on. A profile is created from one of them.',
+    ),
     runtimes: t(
       'ai.runtimesSubtitle',
       'Nodes advertising the llm-runtime capability: what each has loaded, what it is downloading, and how much model data sits on its disk.',
@@ -100,6 +104,11 @@ export function AiProfilesPage() {
           label: t('ai.tabProfiles', 'Profiles'),
           content: <AiProfilesSection />,
           ownedParams: PROFILE_EDITOR_PARAMS,
+        },
+        {
+          id: 'providers',
+          label: t('ai.tabProviders', 'Providers'),
+          content: <AiProvidersSection />,
         },
         {
           id: 'runtimes',
@@ -192,7 +201,6 @@ function AiProfilesSection(): ReactElement {
         )}
         addLabel={t('ai.addProfile', 'Add profile')}
         extraColumns={columns}
-        lead={(row) => <AiProfileLead row={row} />}
       />
     </div>
   )

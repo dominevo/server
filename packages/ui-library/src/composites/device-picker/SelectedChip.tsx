@@ -47,7 +47,11 @@ export function SelectedChip({
       }
     >
       {iconUrl !== undefined ? (
-        <img src={iconUrl} alt="" className="h-3 w-3 shrink-0 rounded-sm object-contain" />
+        <img
+          src={iconUrl}
+          alt=""
+          className="h-3 w-3 shrink-0 rounded-sm bg-white object-contain p-px ring-1 ring-black/5"
+        />
       ) : iconId !== undefined ? (
         <EventKindGlyph iconId={iconId} size={12} />
       ) : null}

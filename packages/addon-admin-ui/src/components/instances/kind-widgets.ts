@@ -15,6 +15,11 @@ import {
   groupMembersOwnedKeys,
 } from '../notifier-group/GroupMembersWidget'
 import {
+  PROFILE_PROVIDER_MODEL_WIDGET_ID,
+  ProfileProviderModelWidget,
+  profileProviderModelOwnedKeys,
+} from './ProfileProviderModelWidget'
+import {
   STORAGE_PATH_WIDGET_ID,
   StoragePathWidget,
   storagePathOwnedKeys,
@@ -27,6 +32,8 @@ export interface KindWidgetProps {
 }
 
 export interface KindWidget {
+  /** `before` draws the widget above the plain form (the choices the rest of the form follows from). */
+  readonly position?: 'before' | 'after'
   readonly Component: ComponentType<KindWidgetProps>
   readonly ownedKeys: (
     schema: ConfigUISchema,
@@ -37,6 +44,14 @@ export interface KindWidget {
 const KIND_WIDGETS: ReadonlyMap<string, KindWidget> = new Map<string, KindWidget>([
   [STORAGE_PATH_WIDGET_ID, { Component: StoragePathWidget, ownedKeys: storagePathOwnedKeys }],
   [GROUP_MEMBERS_WIDGET_ID, { Component: GroupMembersWidget, ownedKeys: groupMembersOwnedKeys }],
+  [
+    PROFILE_PROVIDER_MODEL_WIDGET_ID,
+    {
+      position: 'before',
+      Component: ProfileProviderModelWidget,
+      ownedKeys: profileProviderModelOwnedKeys,
+    },
+  ],
 ])
 
 /** `null` = this build ships no widget with that id. */

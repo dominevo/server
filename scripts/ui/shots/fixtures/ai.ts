@@ -5,32 +5,69 @@
  * a Mac with Apple on-device, one stopped, one unreachable) and a week of usage
  * rollups. Invented data only.
  */
-import { AI_KIND_DESCRIPTORS } from '../../../../packages/addon-ai/src/kinds/descriptors'
+import { providerCatalog } from '../../../../packages/addon-ai/src/catalog/provider-catalog'
+import { formSchemaOf } from '../../../../packages/addon-ai/src/instances'
+import { descriptorOf } from '../../../../packages/addon-ai/src/kinds/descriptors'
 import { defineFixtures } from './_define'
 import { D, NOW } from './_time'
 
-const SET = { $secret: 'ref', v: 1, set: true }
+/** The one kind a profile has since profiles run on providers; the widget draws provider + model. */
+const KINDS = [
+  {
+    id: 'llm-profile',
+    label: 'Model profile',
+    functionCap: 'llm',
+    canTest: true,
+    widgets: [{ id: 'ai/profile-provider-model', placement: 'connection' }],
+  },
+]
 
-/** The `ai` provider's kinds as it declares them to `integration-instances` (one function cap). */
-const KINDS = AI_KIND_DESCRIPTORS.map((d) => ({
-  id: d.kind,
-  label: d.label,
-  functionCap: 'llm',
-  canTest: true,
-  ...(d.providerWidgets !== undefined && d.providerWidgets.length > 0
-    ? { widgets: d.providerWidgets.map(({ id, placement }) => ({ id, placement })) }
-    : {}),
-}))
+/** Invented providers: two accounts and two local machines. */
+const PROVIDERS = [
+  {
+    id: 'prov-anthropic',
+    addonId: 'ai',
+    providerType: 'anthropic',
+    name: 'Claude (work)',
+    providerConfig: {},
+    hasKey: true,
+  },
+  {
+    id: 'prov-openai',
+    addonId: 'ai',
+    providerType: 'openai',
+    name: 'OpenAI',
+    providerConfig: {},
+    hasKey: true,
+  },
+  {
+    id: 'prov-lmstudio',
+    addonId: 'ai',
+    providerType: 'lmstudio',
+    name: 'LM Studio on the NAS',
+    providerConfig: { baseUrl: 'http://192.0.2.40:1234/v1' },
+    hasKey: false,
+  },
+  {
+    id: 'prov-managed',
+    addonId: 'ai',
+    providerType: 'managed-local',
+    name: 'Hub llama.cpp',
+    providerConfig: { nodeId: 'hub' },
+    hasKey: false,
+  },
+]
 
 const INSTANCES = [
   {
     id: 'p-local-vision',
     name: 'Local vision',
-    kind: 'managed-local',
+    kind: 'llm-profile',
     configured: true,
     enabled: true,
     status: { state: 'ok', label: 'Ready' },
     formValues: {
+      providerId: 'prov-managed',
       model: 'qwen2.5-vl-7b-instruct-q4_k_m',
       supportsVision: true,
       nodeId: 'hub',
@@ -41,33 +78,42 @@ const INSTANCES = [
   {
     id: 'p-cloud-text',
     name: 'Cloud text',
-    kind: 'openai',
+    kind: 'llm-profile',
     configured: true,
     enabled: true,
     status: { state: 'ok', label: 'Reachable' },
-    formValues: { model: 'example-chat-large', supportsVision: false, apiKey: SET },
+    formValues: {
+      providerId: 'prov-openai',
+      model: 'example-chat-large',
+      supportsVision: false,
+      temperature: 0.2,
+    },
   },
   {
     id: 'p-lan-server',
     name: 'LAN inference server',
-    kind: 'openai-compatible',
+    kind: 'llm-profile',
     configured: true,
     enabled: false,
     status: { state: 'off' },
     formValues: {
+      providerId: 'prov-lmstudio',
       model: 'llama-3.1-8b-instruct',
       supportsVision: false,
-      baseUrl: 'http://192.0.2.40:11434/v1',
     },
   },
   {
     id: 'p-mac-on-device',
     name: 'Mac on-device',
-    kind: 'apple-foundation',
+    kind: 'llm-profile',
     configured: true,
     enabled: true,
     status: { state: 'ok', label: 'Available' },
-    formValues: { model: 'apple-system', supportsVision: false, nodeId: 'mac-agent' },
+    formValues: {
+      providerId: 'prov-anthropic',
+      model: 'claude-sonnet-4-5',
+      supportsVision: true,
+    },
   },
 ]
 
@@ -175,7 +221,10 @@ export default defineFixtures({
       INSTANCES.find((p) => p.id === i.id) ?? null,
     'mut:integrationInstances.updateInstance': { ok: true },
     'mut:integrationInstances.setInstanceEnabled': { ok: true },
-    'mut:integrationInstances.testInstance': { success: true, status: 'validated' },
+    'mut:integrationInstances.testInstance': {
+      success: true,
+      status: 'validated',
+    },
     'llm.getDefaults': [
       { selector: { purpose: 'text' }, profileId: 'p-cloud-text' },
       { selector: { purpose: 'vision' }, profileId: 'p-local-vision' },
@@ -198,6 +247,7 @@ export default defineFixtures({
     ],
     'mut:llm.listModels': {
       ok: true,
+      source: 'live',
       models: [
         {
           id: 'example-chat-large',
@@ -205,10 +255,40 @@ export default defineFixtures({
           features: { vision: true },
         },
         { id: 'example-chat-small', label: 'Example Chat Small' },
-        { id: 'example-reasoner', label: 'Example Reasoner' },
+        {
+          id: 'example-reasoner',
+          label: 'Example Reasoner',
+          defaults: { maxTokens: 2048, reasoningEffort: 'off' },
+        },
       ],
     },
     'llm.listNodeModels': [],
+    'llm.listProviderCatalog': providerCatalog(),
+    'llm.listProviders': PROVIDERS,
+    'mut:llm.saveProvider': (i: { name: string }) => ({
+      ...PROVIDERS[0],
+      name: i.name,
+    }),
+    'mut:llm.deleteProvider': {
+      __error: 'Provider "OpenAI" is used by 1 profile (Cloud text).',
+    },
+    'mut:llm.testProvider': {
+      ok: true,
+      models: [{ id: 'example-chat-large' }],
+      source: 'live',
+    },
+    'integrationInstances.instanceFormSchema': () =>
+      formSchemaOf(
+        descriptorOf('openai') ??
+          (() => {
+            throw new Error('no openai descriptor')
+          })(),
+        PROVIDERS.map((p) => ({
+          id: p.id,
+          name: p.name,
+          kind: p.providerType,
+        })),
+      ),
     'pipelineAnalytics.listRecentTracks': { items: [], nextCursor: null },
   },
 })

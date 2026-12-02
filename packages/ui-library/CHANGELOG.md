@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated system hooks cover the new address-role and role-endpoint methods.
 - DeviceTable: one table for device lists (name link to the device page, Type/Role/Integration filters, selection over filtered rows); the export dialog uses it and shows the bridge pairing setup
 - Added the ai-actions hooks for describing an automation or a notification rule and getting a draft to review.
+- Option selects and selected chips draw an option icon on a light chip so single-colour brand marks stay legible in dark mode.
 
 ## [0.1.18] - 2026-12-02
 

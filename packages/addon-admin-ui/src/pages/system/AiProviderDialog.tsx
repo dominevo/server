@@ -1,0 +1,235 @@
+/**
+ * Add or edit one AI provider: an ACCOUNT (a cloud key) or a LOCAL MACHINE (a server the operator
+ * runs, or a node hosting the model). The type picks the form: the catalog entry carries the
+ * connection fields, and everything beyond the endpoint and key sits in a collapsed "Advanced".
+ *
+ * The key is a secret field: the wire never returns it (`hasKey` only), so an empty field keeps
+ * the stored key and a typed one replaces it. Nothing is written until Save; "Test connection"
+ * asks the stored provider, so it is offered on an existing one.
+ */
+import type { ConfigUISchema, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
+import {
+  Button,
+  ConfigFormBuilder,
+  FormField,
+  hubPath,
+  Input,
+  ItemFormDialog,
+  OptionSelect,
+  useSystem,
+} from '@dominevo/ui-library'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  TestVerdictBanner,
+  type TestVerdict,
+} from '../../components/integrations/connection-test-verdict'
+import { AiProviderIcon } from './AiProviderIcon'
+import { AI_ADDON_ID } from './ai-page.helpers'
+import { PROVIDERS_KEY } from './ai-provider-queries'
+import { providerWidget } from './ai-provider-widgets'
+import { verdictOfListing } from './ai-provider-verdict'
+
+type Values = Record<string, unknown>
+
+export interface AiProviderDialogProps {
+  readonly catalog: readonly LlmProviderCatalogEntry[]
+  /** `null` = a new provider. */
+  readonly provider: LlmProvider | null
+  readonly onClose: () => void
+}
+
+/** The advanced fields join the form as one collapsed accordion section each. */
+function withAdvanced(entry: LlmProviderCatalogEntry, advancedTitle: string): ConfigUISchema {
+  const advanced = entry.advancedSchema?.sections ?? []
+  return {
+    sections: [
+      ...entry.connectionSchema.sections,
+      ...advanced.map((section) => ({
+        ...section,
+        title: advancedTitle,
+        style: 'accordion' as const,
+        defaultCollapsed: true,
+      })),
+    ],
+  }
+}
+
+function initialValues(entry: LlmProviderCatalogEntry, provider: LlmProvider | null): Values {
+  const base: Values = entry.defaultBaseUrl !== undefined ? { baseUrl: entry.defaultBaseUrl } : {}
+  return { ...base, ...provider?.providerConfig }
+}
+
+export function AiProviderDialog({
+  catalog,
+  provider,
+  onClose,
+}: AiProviderDialogProps): ReactElement {
+  const { t } = useTranslation()
+  const system = useSystem()
+  const queryClient = useQueryClient()
+  const [type, setType] = useState(provider?.providerType ?? '')
+  const entry = catalog.find((e) => e.type === type)
+  const [name, setName] = useState(provider?.name ?? '')
+  const [values, setValues] = useState<Values>(() =>
+    entry === undefined ? {} : initialValues(entry, provider),
+  )
+  const [verdict, setVerdict] = useState<TestVerdict | null>(null)
+
+  const schema = useMemo(
+    () => (entry === undefined ? null : withAdvanced(entry, t('ai.advanced', 'Advanced'))),
+    [entry, t],
+  )
+
+  const pickType = (next: string): void => {
+    setType(next)
+    const picked = catalog.find((e) => e.type === next)
+    setValues(picked === undefined ? {} : initialValues(picked, null))
+    if (name.trim().length === 0 && picked !== undefined) setName(picked.label)
+  }
+
+  const save = useMutation({
+    mutationFn: () => {
+      // An empty key keeps the stored one: it is left out of the request.
+      const { apiKey, ...rest } = values
+      const providerConfig: Values =
+        typeof apiKey === 'string' && apiKey.length > 0 ? { ...rest, apiKey } : rest
+      return system.trpcClient.llm.saveProvider.mutate({
+        addonId: provider?.addonId ?? AI_ADDON_ID,
+        ...(provider !== null ? { id: provider.id } : {}),
+        providerType: type,
+        name: name.trim(),
+        providerConfig,
+      })
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY })
+      onClose()
+    },
+  })
+
+  const test = useMutation({
+    mutationFn: () => {
+      if (provider === null) throw new Error('unreachable: test needs a saved provider')
+      return system.trpcClient.llm.testProvider.mutate({
+        addonId: provider.addonId,
+        providerId: provider.id,
+      })
+    },
+    onSuccess: (result) => setVerdict(verdictOfListing(result, t)),
+  })
+
+  const typeOptions = catalog.map((e) => ({
+    value: e.type,
+    label: e.cloud ? e.label : `${e.label} (${t('ai.localMachine', 'local')})`,
+    iconUrl: hubPath(e.iconUrl),
+  }))
+  const widgets = (entry?.providerWidgets ?? []).filter((w) => w.placement === 'connection')
+
+  return (
+    <ItemFormDialog
+      open
+      onClose={onClose}
+      title={
+        provider === null
+          ? t('ai.addProvider', 'Add provider')
+          : t('ai.editProvider', 'Edit {{name}}', { name: provider.name })
+      }
+      error={save.isError ? save.error.message : null}
+      testId="ai-provider-dialog"
+      footer={
+        <>
+          {provider !== null && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              disabled={test.isPending}
+              onClick={() => {
+                setVerdict(null)
+                test.mutate()
+              }}
+            >
+              {test.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {t('ai.testConnection', 'Test connection')}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            type="button"
+            disabled={save.isPending || entry === undefined || name.trim().length === 0}
+            onClick={() => save.mutate()}
+          >
+            {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {provider === null ? t('common.create', 'Create') : t('common.save', 'Save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <FormField label={t('ai.providerType', 'Provider')}>
+          <div className="flex items-center gap-2">
+            {entry !== undefined && <AiProviderIcon iconUrl={entry.iconUrl} />}
+            <div className="min-w-0 flex-1">
+              <OptionSelect
+                mode="single"
+                singleDisplay="field"
+                options={typeOptions}
+                value={type}
+                onChange={pickType}
+                disabled={provider !== null}
+                placeholder={t('ai.pickProviderType', 'Choose a provider')}
+                testId="ai-provider-type"
+              />
+            </div>
+          </div>
+          {entry !== undefined && (
+            <p className="mt-1 text-xs text-foreground-subtle">
+              {entry.cloud
+                ? t('ai.accountHint', 'An account with a vendor: it needs an API key.')
+                : t('ai.machineHint', 'A machine you run: no key is sent to a vendor.')}
+            </p>
+          )}
+        </FormField>
+        {entry !== undefined && (
+          <>
+            <FormField label={t('ai.providerName', 'Name')}>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label={t('ai.providerName', 'Name')}
+              />
+            </FormField>
+            {schema !== null && (
+              <ConfigFormBuilder schema={schema} values={values} onChange={setValues} />
+            )}
+            {provider?.hasKey === true && (
+              <p className="text-xs text-foreground-subtle">
+                {t('ai.keyStored', 'A key is stored. Leave the key empty to keep it.')}
+              </p>
+            )}
+            {provider?.keyLocked !== undefined && (
+              <p className="text-xs text-warning">{provider.keyLocked}</p>
+            )}
+            {widgets.map(({ id }) => {
+              const Widget = providerWidget(id)
+              return Widget === null ? null : (
+                <Widget
+                  key={id}
+                  providerConfig={values}
+                  onProviderConfigChange={setValues}
+                  model={{ id: '', supportsVision: false }}
+                  onModelChange={() => undefined}
+                />
+              )
+            })}
+          </>
+        )}
+        {verdict !== null && <TestVerdictBanner verdict={verdict} />}
+      </div>
+    </ItemFormDialog>
+  )
+}

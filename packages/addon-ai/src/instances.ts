@@ -474,7 +474,11 @@ export function draftFromValues(
   const { id: _id, enabled, ...body } = next
   const parsed = LlmProfileBodySchema.parse(body)
   const { apiKey: _legacy, enabled: _unused, ...stored } = parsed
-  return { ...stored, id: base.id, enabled: typeof enabled === 'boolean' ? enabled : base.enabled }
+  return {
+    ...stored,
+    id: base.id,
+    enabled: typeof enabled === 'boolean' ? enabled : base.enabled,
+  }
 }
 
 function blankDraft(id: string, name: string, providerId: string, enabled: boolean): ProfileDraft {
@@ -517,7 +521,15 @@ const LLM_DESCRIPTION: IntegrationInstanceDescription = {
   canTest: true,
   mintsId: true,
   kinds: [
-    { id: PROFILE_KIND, label: 'Model profile', functionCap: LLM_FUNCTION_CAP, canTest: true },
+    {
+      id: PROFILE_KIND,
+      label: 'Model profile',
+      functionCap: LLM_FUNCTION_CAP,
+      canTest: true,
+      // The provider choice and the model are drawn together by the client (icons, models listed
+      // from the provider); the plain form leaves those two fields out.
+      widgets: [{ id: 'ai/profile-provider-model', placement: 'connection' }],
+    },
   ],
 }
 
