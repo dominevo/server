@@ -16,13 +16,26 @@ describe('media-library declares its address role (D1124)', () => {
     })
   })
 
-  it('has its label and description in both catalogs', async () => {
+  it('its label and description keys resolve through the media-library namespace in both catalogs', async () => {
     const [en, it_] = await Promise.all([
       import('../../i18n/en.json', { with: { type: 'json' } }),
       import('../../i18n/it.json', { with: { type: 'json' } }),
     ])
-    expect(en.default.addressRole['media-library'].media).toBe('Media playback')
-    expect(it_.default.addressRole['media-library'].media).toBe('Riproduzione media')
+    const catalogs: Record<string, Readonly<Record<string, string>>> = {
+      en: en.default,
+      it: it_.default,
+    }
+    const [role] = buildAddressRoles()
+    const local = (key: string | undefined): string => {
+      expect(key?.startsWith('media-library:')).toBe(true)
+      return (key ?? '').slice('media-library:'.length)
+    }
+    const labelKey = local(role?.labelKey)
+    const descKey = local(role?.descriptionKey)
+    expect(catalogs['en']?.[labelKey]).toBe(role?.label)
+    expect(catalogs['en']?.[descKey]).toBe(role?.description)
+    expect(catalogs['it']?.[labelKey]).toBe('Riproduzione media')
+    expect(catalogs['it']?.[descKey]).toBeTruthy()
   })
 
   it('the manifest lists the capability by name', () => {

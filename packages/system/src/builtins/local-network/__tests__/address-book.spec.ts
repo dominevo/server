@@ -668,6 +668,23 @@ describe('declared address roles (D1124)', () => {
     })
   })
 
+  it('an http-only LAN row can carry a declared role and resolves to it, in either scheme', async () => {
+    lanState.listening = true
+    const HTTP_ROW = 'http://dominevo-hub.local:4480'
+    const { provider } = await startWith([MEDIA], { 'localHostname@hub': 'dominevo-hub.local' })
+    const book = await provider.setDeclaredAddressRole({
+      roleId: 'media-library:media',
+      baseUrl: HTTP_ROW,
+      enabled: true,
+    })
+    expect(book.declaredRoles?.[0]).toMatchObject({ source: 'flagged', resolved: [HTTP_ROW] })
+    const viaHttp = await provider.getAddresses({ scheme: 'http' })
+    expect(viaHttp.declaredRoles?.[0]?.resolved).toEqual([HTTP_ROW])
+    const eps = await provider.getRoleEndpoints({ roleId: 'media-library:media' })
+    expect(eps.endpoints.map((e) => e.baseUrl)).toEqual([HTTP_ROW])
+    lanState.listening = false
+  })
+
   it('refuses a role no provider declares', async () => {
     const { provider, store } = await startWith([MEDIA])
     await expect(
