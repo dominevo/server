@@ -68,6 +68,7 @@ export function arrAnswers(overrides: { readonly movies?: unknown } = {}): ArrFe
           seasonNumber: 1,
           episodeNumber: 1,
           episodeFile: null,
+          images: [{ coverType: 'screenshot', url: 'https://artworks.example.com/e/201.jpg' }],
         },
       ]
     }

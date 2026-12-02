@@ -5,8 +5,19 @@ import { execFile } from 'node:child_process'
  * with a playable file and no cover gets a frame cut from that file.
  */
 export type ImageSource =
+  | { readonly kind: 'remote'; readonly url: string }
   | { readonly kind: 'arr'; readonly path: string; readonly sourceId: string }
   | { readonly kind: 'frame'; readonly filePath: string; readonly durationMs: number | null }
+
+/** An absolute `https` URL, which is fetched with no credential; anything else is not one. */
+export function isRemoteUrl(value: string): boolean {
+  if (!value.startsWith('https://')) return false
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
 
 /** The swappable door: ffmpeg in production, a table in a spec. Resolves a JPEG. */
 export type FrameGrabber = (filePath: string, durationMs: number | null) => Promise<Buffer>

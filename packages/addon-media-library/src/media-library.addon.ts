@@ -22,7 +22,7 @@ import { settingsStoreDb } from './db-adapter.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { walkFolder } from './folder-walker.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
-import { createImagePlaneHandler, httpImageFetch } from './img-plane.js'
+import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
 import { FILE_PLANE_PREFIX, IMG_PLANE_PREFIX, LibraryStore } from './library-store.js'
 import { createFfmpegProber } from './probe.js'
 import { createMediaLibraryProvider } from './provider.js'
@@ -126,6 +126,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
         cacheDir: join(ctx.dataDir, IMG_CACHE_DIR),
         fetchImage: httpImageFetch,
+        fetchRemote: httpRemoteFetch,
         grabFrame: createFfmpegFrameGrabber(ffmpeg),
         logger,
       }),

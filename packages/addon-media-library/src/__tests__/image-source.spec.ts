@@ -3,7 +3,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createFfmpegFrameGrabber, createLimiter, frameGrabArgs } from '../image-source.js'
+import {
+  createFfmpegFrameGrabber,
+  createLimiter,
+  frameGrabArgs,
+  isRemoteUrl,
+} from '../image-source.js'
 
 const FFMPEG = '/opt/homebrew/bin/ffmpeg'
 
@@ -14,6 +19,13 @@ describe('frame grab', () => {
     expect(args).toContain('scale=480:-2')
     expect(args.at(-1)).toBe('pipe:1')
     expect(frameGrabArgs('/tv/a.mkv', null)).toContain('10')
+  })
+
+  it('accepts only an absolute https URL as remote', () => {
+    expect(isRemoteUrl('https://artworks.example.com/a.jpg')).toBe(true)
+    for (const bad of ['http://x.test/a.jpg', '/MediaCover/1/a.jpg', 'ftp://x/a', 'https://']) {
+      expect(isRemoteUrl(bad)).toBe(false)
+    }
   })
 
   it('runs at most N tasks at once', async () => {
