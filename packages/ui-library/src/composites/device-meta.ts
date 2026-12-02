@@ -764,6 +764,22 @@ export function deviceRoleMetaOf(role: string, t: UiTextFn = defaultUiText): Dev
 }
 
 /**
+ * The ONE human label of a device type string — the meta label for a known
+ * `DeviceType`, else the raw value humanised ('lawn-mower' -> 'Lawn mower').
+ * Pickers, filters, sorts and tables all read it, never their own copy.
+ */
+export function deviceTypeLabel(type: string, t: UiTextFn = defaultUiText): string {
+  if (isDeviceType(type)) return deviceTypeMetaOf(type, t).label
+  const spaced = type.replaceAll('-', ' ')
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+/** The ONE human label of a device role string (unknown roles read as the generic sensor's). */
+export function deviceRoleLabel(role: string, t: UiTextFn = defaultUiText): string {
+  return deviceRoleMetaOf(role, t).label
+}
+
+/**
  * EXHAUSTIVE device-type filter options — one entry per `DeviceType` member,
  * derived from `DEVICE_TYPE_META` so the set is always complete and a newly
  * added `DeviceType` automatically appears in every type filter (Devices page,

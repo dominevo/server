@@ -12,7 +12,7 @@
  * keys keep their incoming relative order.
  */
 import type { DeviceItemDevice } from '../device-item/helpers'
-import { deviceTypeMetaOf } from '../device-meta'
+import { deviceTypeLabel } from '../device-meta'
 import { nextSortDirection } from '../table-sort'
 import { orderAdoptedAfterParent } from './group'
 import { compareHardware, hasManufacturer } from './hardware'
@@ -30,7 +30,7 @@ export interface DeviceSort {
 /** Human-facing type label used for the `type` comparator — matches the label
  *  the row renders, so the sort order reads as the user sees it. */
 function typeLabel(device: DeviceItemDevice): string {
-  return deviceTypeMetaOf(device.type).label.toLowerCase()
+  return deviceTypeLabel(device.type).toLowerCase()
 }
 
 function nameKey(device: DeviceItemDevice): string {

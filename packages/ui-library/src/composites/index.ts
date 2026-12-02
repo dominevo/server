@@ -445,7 +445,6 @@ export type {
 export {
   DeviceSelectorPicker,
   describeDeviceSelector,
-  deviceTypeLabel,
   tabForSelector,
 } from './device-selector-picker'
 export type {
@@ -703,3 +702,29 @@ export * from './condition-kind-picker/index.js'
 export * from './device-template-field/index.js'
 export * from './expression-input/index.js'
 export * from './tags/index.js'
+
+// DeviceTable — the one list of registry devices (planning#874): shared cells,
+// Type -> Role -> Integration filters, selection over the filtered rows, and
+// one navigation path (`devicePath`).
+export { DeviceTable } from './device-table/device-table'
+export type {
+  DeviceTableColumnSpec,
+  DeviceTableFilterProp,
+  DeviceTableProps,
+  DeviceTableSelectionProp,
+} from './device-table/device-table'
+export {
+  DEFAULT_DEVICE_TABLE_COLUMNS,
+  DeviceNameCell,
+  deviceRowStatus,
+} from './device-table/device-table-cells'
+export type {
+  DeviceTableColumnId,
+  DeviceTableIntegration,
+  DeviceTableRow,
+} from './device-table/device-table-cells'
+export {
+  deselectFiltered,
+  filteredSelectionState,
+  selectFiltered,
+} from './device-table/device-table-selection'

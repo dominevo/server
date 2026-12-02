@@ -27,6 +27,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
 import { Link2, Search } from 'lucide-react'
 import { DeviceType, type DeviceSelector } from '@dominevo/types'
+import { deviceTypeLabel } from './device-meta'
 
 import { useDeviceManagerListAll } from '../generated/system-hooks'
 
@@ -59,12 +60,6 @@ interface DeviceSelectorPickerProps {
   readonly clampToDeviceIds?: readonly number[] | null
   /** Compact spacing for the raw picker's inline row. */
   readonly dense?: boolean
-}
-
-/** Human label for a `DeviceType` — 'lawn-mower' → 'Lawn mower'. */
-export function deviceTypeLabel(type: string): string {
-  const spaced = type.replaceAll('-', ' ')
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
 /** Which tab a selector belongs to. */
@@ -214,7 +209,7 @@ export function DeviceSelectorPicker({
       {/* Tab bar — wraps rather than scrolling, so no second scroll context. */}
       <div className="flex flex-wrap gap-1 border-b border-border pb-1">
         {tabs.map((tab) => (
-          <button
+          <button // ui-check-ok: tab strip trigger of the selector editor
             key={tab.id}
             type="button"
             onClick={() => onChange(emptySelectorFor(tab.id))}

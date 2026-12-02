@@ -8397,7 +8397,20 @@
       "type": "Type",
       "hardware": "Hardware",
       "features": "Features",
-      "preview": "Preview"
+      "preview": "Preview",
+      "status": "Status",
+      "role": "Role",
+      "integration": "Integration",
+      "noRole": "No role",
+      "noIntegration": "No integration",
+      "selectRow": "Select {{name}}",
+      "selectPage": "Select the devices on this page",
+      "search": "Search devices",
+      "filters": "Device filters",
+      "clear": "Clear filters",
+      "selectedOfShown": "{{selected}} of {{shown}} selected",
+      "selectAllShown": "Select all {{count}}",
+      "deselectShown": "Deselect shown"
     },
     "loginForm": {
       "logo": "Logo",

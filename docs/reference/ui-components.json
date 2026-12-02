@@ -5662,6 +5662,13 @@
       "summary": "Primary colour when nothing else matches — the first bundled fallback."
     },
     {
+      "name": "DEFAULT_DEVICE_TABLE_COLUMNS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-cells.tsx",
+      "summary": "The shared cells of every device list: name (a real link to the device page) + type icon, status, type, role, integration. `DeviceTable` composes them; a caller that needs a different set passes its own `DataColumn`s …"
+    },
+    {
       "name": "DEFAULT_DURATION_UNIT_LABELS",
       "kind": "constant",
       "area": "composites",
@@ -5800,6 +5807,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-selector-picker.tsx",
       "summary": "Summary line for a selector — used by the raw picker's collapsed row."
+    },
+    {
+      "name": "deselectFiltered",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-selection.ts",
+      "summary": "Remove every filtered key; keys the filter hides keep their state."
     },
     {
       "name": "DETACHED_ROW_API",
@@ -6845,6 +6859,45 @@
       ]
     },
     {
+      "name": "DeviceNameCell",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-cells.tsx",
+      "summary": "Icon + name. The name is an `<a href>` built by `devicePath`, so middle-click and \"open in new tab\" work. Its click stops there: the row's own handler must not fire a second navigation.",
+      "props": [
+        {
+          "name": "row",
+          "type": "DeviceTableRow",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "navigate",
+          "type": "((path: string) => void) | undefined",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "linked",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "deviceNameNouns",
       "kind": "function",
       "area": "composites",
@@ -7015,6 +7068,13 @@
       ]
     },
     {
+      "name": "deviceRoleLabel",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-meta.ts",
+      "summary": "The ONE human label of a device role string (unknown roles read as the generic sensor's)."
+    },
+    {
       "name": "deviceRoleMeta",
       "kind": "function",
       "area": "composites",
@@ -7078,6 +7138,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "deviceRowStatus",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-cells.tsx",
+      "summary": "The status a row's dot shows: disabled beats offline beats online."
     },
     {
       "name": "DeviceRunsPanel",
@@ -7354,6 +7421,123 @@
       ]
     },
     {
+      "name": "DeviceTable",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table.tsx",
+      "summary": "DeviceTable — the ONE list of registry devices (planning#874).",
+      "props": [
+        {
+          "name": "rows",
+          "type": "readonly T[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "columns",
+          "type": "readonly DeviceTableColumnSpec<T>[]",
+          "optional": true,
+          "doc": "Preset ids and/or custom columns, in order. Default: name, status, type, role, integration."
+        },
+        {
+          "name": "navigation",
+          "type": "'device' | 'none'",
+          "optional": true,
+          "doc": "`device` (default): a row click opens `devicePath(id)`. `none`: the row is inert (deleted devices); the name is still a link only when `link"
+        },
+        {
+          "name": "rowTarget",
+          "type": "(row: T) => void",
+          "optional": true,
+          "doc": "Override where a row click goes (an archive page, an in-addon detail)."
+        },
+        {
+          "name": "onNavigate",
+          "type": "(path: string) => void",
+          "optional": true,
+          "doc": "The host router's navigate, called with a path. Without it only the href works."
+        },
+        {
+          "name": "linkNames",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The name as a link. Default: true when `navigation` is `device`."
+        },
+        {
+          "name": "selection",
+          "type": "DeviceTableSelectionProp",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "integrationOf",
+          "type": "(row: T) => DeviceTableIntegration | null",
+          "optional": true,
+          "doc": "The integration a row belongs to; enables the Integration column and facet."
+        },
+        {
+          "name": "extraSearchText",
+          "type": "(row: T) => readonly string[]",
+          "optional": true,
+          "doc": "Extra search text per row (a parent's name, an id)."
+        },
+        {
+          "name": "filterable",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Hide the filter bar entirely (a tiny list)."
+        },
+        {
+          "name": "filter",
+          "type": "DeviceTableFilterProp",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "renderNameExtra",
+          "type": "(row: T) => ReactNode",
+          "optional": true,
+          "doc": "Beside the name (a badge, a hint)."
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "maxBodyHeight",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "rowClassName",
+          "type": "(row: T) => string | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "searchLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "Accessible name of the table's search box (\"Search devices\")."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "DeviceTemplateField",
       "kind": "component",
       "area": "composites",
@@ -7469,8 +7653,8 @@
       "name": "deviceTypeLabel",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-selector-picker.tsx",
-      "summary": "Human label for a `DeviceType` — 'lawn-mower' → 'Lawn mower'."
+      "file": "packages/ui-library/src/composites/device-meta.ts",
+      "summary": "The ONE human label of a device type string — the meta label for a known `DeviceType`, else the raw value humanised ('lawn-mower' -> 'Lawn mower'). Pickers, filters, sorts and tables all read it, never their own copy."
     },
     {
       "name": "deviceTypeMeta",
@@ -9384,6 +9568,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
       "summary": "Free-text option filter — case-insensitive AND over whitespace tokens, each matched against the option's `value` + `label` (so a device is found by name, id, or location). An empty query returns every option in order."
+    },
+    {
+      "name": "filteredSelectionState",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-selection.ts",
+      "summary": "How many of the filtered keys are selected, and whether that is all of them."
     },
     {
       "name": "filterOccupancyLines",
@@ -17997,6 +18188,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
       "summary": "Resolve the currently-selected values into options IN SELECTION ORDER (so chips stay stable while searching). A selected value with no matching option becomes a synthetic `{ value, label: value }` — a stale id still s…"
+    },
+    {
+      "name": "selectFiltered",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-table-selection.ts",
+      "summary": "Add every filtered key; keys the filter hides keep their state."
     },
     {
       "name": "selectPickerGroup",

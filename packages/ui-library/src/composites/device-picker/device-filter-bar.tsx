@@ -25,6 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../primitives/popove
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
+import { deviceTypeLabel } from '../device-meta'
 import { INPUT_SHELL } from './SelectedChip.js'
 import {
   PICKER_GROUP_BY_MODES,
@@ -69,8 +70,7 @@ export interface DeviceFilterBarProps {
 /** "media-player" → "Media player"; null → "No type". */
 export function typeLabel(type: string | null, t: UiTextFn = defaultUiText): string {
   if (type === null) return t('uiLibrary.deviceFilterBar.noType', 'No type')
-  const spaced = type.replaceAll('-', ' ')
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+  return deviceTypeLabel(type, t)
 }
 
 function groupByLabel(mode: PickerGroupBy, t: UiTextFn): string {
@@ -131,7 +131,7 @@ function GroupByControl({ grouping }: GroupByControlProps) {
         {PICKER_GROUP_BY_MODES.map((mode) => {
           const active = mode === grouping.groupBy
           return (
-            <button
+            <button // ui-check-ok: radio chip of a group-by switch, not an action button
               key={mode}
               type="button"
               role="radio"
