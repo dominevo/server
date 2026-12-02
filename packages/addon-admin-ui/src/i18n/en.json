@@ -78,7 +78,11 @@
       "kindPublic": "Public",
       "kindAppLink": "App link",
       "kindCustom": "Custom",
-      "kindLoopback": "Loopback"
+      "kindLoopback": "Loopback",
+      "followsConnection": "follows the app's current connection",
+      "nothingReachable": "nothing reachable",
+      "declarerGone": "(no addon declares this role any more)",
+      "clearFlags": "Clear flags"
     },
     "aiModelPicker": {
       "unslothQwen3635bA3b": "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M",

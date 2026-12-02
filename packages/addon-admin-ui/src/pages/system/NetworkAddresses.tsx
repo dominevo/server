@@ -19,6 +19,7 @@ import {
   useLocalNetworkRemoveCustomAddress,
   useLocalNetworkResetAllowlistToBestMatch,
   useLocalNetworkSetAddressRole,
+  useLocalNetworkSetDeclaredAddressRole,
   useLocalNetworkSetAllowedAddresses,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
@@ -38,7 +39,9 @@ export function NetworkAddressesPage() {
 
   const listQuery = useLocalNetworkList(undefined, { refetchInterval: 30_000 })
   const allowedQuery = useLocalNetworkGetAllowedAddresses(undefined)
-  const setAllowed = useLocalNetworkSetAllowedAddresses({ onSuccess: invalidate })
+  const setAllowed = useLocalNetworkSetAllowedAddresses({
+    onSuccess: invalidate,
+  })
   const resetToBestMatch = useLocalNetworkResetAllowlistToBestMatch({
     onSuccess: (res) => {
       setDraft(res.addresses)
@@ -55,17 +58,30 @@ export function NetworkAddressesPage() {
     { scheme: resolvedScheme },
     { refetchInterval: 30_000 },
   )
-  const setAddressRole = useLocalNetworkSetAddressRole({ onSuccess: invalidate })
-  const addCustomAddress = useLocalNetworkAddCustomAddress({ onSuccess: invalidate })
-  const removeCustomAddress = useLocalNetworkRemoveCustomAddress({ onSuccess: invalidate })
+  const setAddressRole = useLocalNetworkSetAddressRole({
+    onSuccess: invalidate,
+  })
+  const setDeclaredRole = useLocalNetworkSetDeclaredAddressRole({
+    onSuccess: invalidate,
+  })
+  const addCustomAddress = useLocalNetworkAddCustomAddress({
+    onSuccess: invalidate,
+  })
+  const removeCustomAddress = useLocalNetworkRemoveCustomAddress({
+    onSuccess: invalidate,
+  })
 
   const addressError =
     setAddressRole.error?.message ??
+    setDeclaredRole.error?.message ??
     addCustomAddress.error?.message ??
     removeCustomAddress.error?.message ??
     null
   const addressSaving =
-    setAddressRole.isPending || addCustomAddress.isPending || removeCustomAddress.isPending
+    setAddressRole.isPending ||
+    setDeclaredRole.isPending ||
+    addCustomAddress.isPending ||
+    removeCustomAddress.isPending
 
   const [draft, setDraft] = useState<readonly string[]>([])
   const [seeded, setSeeded] = useState(false)
@@ -202,6 +218,7 @@ export function NetworkAddressesPage() {
         saving={addressSaving}
         error={addressError}
         onSetRole={(input) => setAddressRole.mutate({ ...input })}
+        onSetDeclaredRole={(input) => setDeclaredRole.mutate({ ...input })}
         onAdd={(baseUrl, label) => addCustomAddress.mutate({ baseUrl, label })}
         onRemove={(baseUrl) => removeCustomAddress.mutate({ baseUrl })}
       />

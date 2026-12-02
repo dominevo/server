@@ -78,7 +78,11 @@ export interface SetAddressRoleInput {
 export type RoleToggle =
   | { readonly kind: 'none' }
   | { readonly kind: 'set'; readonly input: SetAddressRoleInput }
-  | { readonly kind: 'confirm-http'; readonly input: SetAddressRoleInput; readonly reason: string }
+  | {
+      readonly kind: 'confirm-http'
+      readonly input: SetAddressRoleInput
+      readonly reason: string
+    }
 
 /** The box is ticked when the row serves the role now — flagged or automatic. */
 export function isRoleChecked(row: HubAddressRow, role: HubAddressRole): boolean {
@@ -105,11 +109,22 @@ export function roleToggle(row: HubAddressRow, role: HubAddressRole): RoleToggle
       : { kind: 'set', input: { role, baseUrl: null, enabled: true } }
   }
   const flagged = row.flags.includes(role)
-  if (flagged) return { kind: 'set', input: { role, baseUrl: row.baseUrl, enabled: false } }
+  if (flagged)
+    return {
+      kind: 'set',
+      input: { role, baseUrl: row.baseUrl, enabled: false },
+    }
   if (role === 'appConnections' && isRoleChecked(row, role)) {
-    return { kind: 'set', input: { role, baseUrl: row.baseUrl, enabled: false } }
+    return {
+      kind: 'set',
+      input: { role, baseUrl: row.baseUrl, enabled: false },
+    }
   }
-  const input: SetAddressRoleInput = { role, baseUrl: row.baseUrl, enabled: true }
+  const input: SetAddressRoleInput = {
+    role,
+    baseUrl: row.baseUrl,
+    enabled: true,
+  }
   if (role === 'publicEndpoint' && row.baseUrl.startsWith('http:')) {
     return { kind: 'confirm-http', input, reason: PUBLIC_ENDPOINT_HTTP_REASON }
   }
@@ -145,4 +160,73 @@ export function summarizeRoles(book: HubAddressBook): readonly RoleSummary[] {
           : r.resolved
     return { role, title, inUse: text, automatic: r.source !== 'flagged' }
   })
+}
+
+/** A declared role's input to `localNetwork.setDeclaredAddressRole`. */
+export interface SetDeclaredRoleInput {
+  readonly roleId: string
+  readonly baseUrl: string | null
+  readonly enabled: boolean
+}
+
+/**
+ * One column per role an addon declared (`book.declaredRoles`). Absent (an old hub, or the
+ * collection could not be read) yields no column — never a "none declared" claim.
+ */
+export interface DeclaredRoleColumn {
+  readonly roleId: string
+  readonly labelKey: string | null
+  /** English fallback: the declared label, else the role id of an orphan. */
+  readonly label: string
+  readonly descriptionKey: string | null
+  readonly description: string | null
+  readonly orphaned: boolean
+  readonly flagged: readonly string[]
+  readonly resolved: readonly string[]
+  readonly source: 'flagged' | 'default' | 'none'
+  /** An unflagged role that resolves to the client's own connection. */
+  readonly followsConnection: boolean
+}
+
+export function declaredRoleColumns(
+  book: HubAddressBook | undefined,
+): readonly DeclaredRoleColumn[] {
+  return (book?.declaredRoles ?? []).map((r) => ({
+    roleId: r.roleId,
+    labelKey: r.decl?.labelKey ?? null,
+    label: r.decl?.label ?? r.roleId,
+    descriptionKey: r.decl?.descriptionKey ?? null,
+    description: r.decl?.description ?? null,
+    orphaned: r.orphaned,
+    flagged: r.flagged,
+    resolved: r.resolved,
+    source: r.source,
+    followsConnection: r.decl?.default.follow === 'connection' && r.source !== 'flagged',
+  }))
+}
+
+/**
+ * A declared role may sit on the rows the hub accepts for it, which are the rows an
+ * app-connections flag is accepted on (`checkDeclaredRoleAddress` delegates to it).
+ */
+export function isDeclaredEligible(row: HubAddressRow): boolean {
+  return row.eligible.includes('appConnections')
+}
+
+/** Ticked when the operator flagged the row, or the role's automatic answer includes it. */
+export function isDeclaredChecked(row: HubAddressRow, role: DeclaredRoleColumn): boolean {
+  return role.flagged.includes(row.baseUrl) || role.resolved.includes(row.baseUrl)
+}
+
+/** A flagged row unticks; any other eligible row is flagged (pinning an automatic one). */
+export function declaredToggle(
+  row: HubAddressRow,
+  role: DeclaredRoleColumn,
+): SetDeclaredRoleInput | null {
+  if (!isDeclaredEligible(row)) return null
+  return {
+    roleId: role.roleId,
+    baseUrl: row.baseUrl,
+    enabled: !role.flagged.includes(row.baseUrl),
+  }
 }

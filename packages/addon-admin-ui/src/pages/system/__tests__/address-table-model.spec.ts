@@ -1,6 +1,12 @@
 import type { HubAddressBook, HubAddressRow } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { roleToggle, summarizeRoles } from '../address-table-model'
+import {
+  declaredRoleColumns,
+  declaredToggle,
+  isDeclaredChecked,
+  roleToggle,
+  summarizeRoles,
+} from '../address-table-model'
 
 function row(over: Partial<HubAddressRow> & Pick<HubAddressRow, 'baseUrl'>): HubAddressRow {
   const base: HubAddressRow = {
@@ -23,7 +29,12 @@ function row(over: Partial<HubAddressRow> & Pick<HubAddressRow, 'baseUrl'>): Hub
 describe('roleToggle — detected and custom rows behave the same', () => {
   it.each([
     row({ baseUrl: 'https://192.0.2.10:4443' }),
-    row({ baseUrl: 'https://cams.example.org', kind: 'custom', detected: false, custom: true }),
+    row({
+      baseUrl: 'https://cams.example.org',
+      kind: 'custom',
+      detected: false,
+      custom: true,
+    }),
   ])('ticking Internal on $kind flags it', (r) => {
     expect(roleToggle(r, 'internal')).toEqual({
       kind: 'set',
@@ -32,7 +43,11 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('unticking a flagged single role returns the flag (automatic)', () => {
-    const r = row({ baseUrl: 'https://192.0.2.10:4443', flags: ['internal'], inUse: ['internal'] })
+    const r = row({
+      baseUrl: 'https://192.0.2.10:4443',
+      flags: ['internal'],
+      inUse: ['internal'],
+    })
     expect(roleToggle(r, 'internal')).toEqual({
       kind: 'set',
       input: { role: 'internal', baseUrl: r.baseUrl, enabled: false },
@@ -48,7 +63,10 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('an automatic app-connections row unticked leaves the race', () => {
-    const r = row({ baseUrl: 'https://192.0.2.10:4443', inUse: ['appConnections'] })
+    const r = row({
+      baseUrl: 'https://192.0.2.10:4443',
+      inUse: ['appConnections'],
+    })
     expect(roleToggle(r, 'appConnections')).toEqual({
       kind: 'set',
       input: { role: 'appConnections', baseUrl: r.baseUrl, enabled: false },
@@ -81,7 +99,11 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('loopback is never flaggable', () => {
-    const lo = row({ baseUrl: 'https://127.0.0.1:4443', kind: 'loopback', eligible: [] })
+    const lo = row({
+      baseUrl: 'https://127.0.0.1:4443',
+      kind: 'loopback',
+      eligible: [],
+    })
     expect(roleToggle(lo, 'internal')).toEqual({ kind: 'none' })
   })
 })
@@ -91,7 +113,11 @@ describe('summarizeRoles', () => {
     const book: HubAddressBook = {
       rows: [],
       roles: {
-        appConnections: { flagged: [], resolved: ['http://192.0.2.10:4480'], source: 'auto' },
+        appConnections: {
+          flagged: [],
+          resolved: ['http://192.0.2.10:4480'],
+          source: 'auto',
+        },
         notificationTaps: {
           flagged: null,
           resolved: 'https://viewer.dominevo.app',
@@ -125,7 +151,89 @@ describe('summarizeRoles', () => {
         inUse: 'nothing reachable',
         automatic: true,
       },
-      { role: 'internal', title: 'Internal', inUse: 'https://10.8.0.1:4443', automatic: false },
+      {
+        role: 'internal',
+        title: 'Internal',
+        inUse: 'https://10.8.0.1:4443',
+        automatic: false,
+      },
     ])
+  })
+})
+
+describe('declared roles', () => {
+  const decl = {
+    id: 'media-library:media',
+    owner: 'media-library',
+    labelKey: 'addressRole.media-library.media',
+    label: 'Media playback',
+    cardinality: 'many' as const,
+    default: { follow: 'connection' as const },
+  }
+  const base = { rows: [], roles: {} } as unknown as HubAddressBook
+  const LAN = 'http://192.0.2.10:4480'
+
+  it('yields no column when the hub did not answer declared roles', () => {
+    expect(declaredRoleColumns(base)).toEqual([])
+    expect(declaredRoleColumns(undefined)).toEqual([])
+  })
+
+  it('derives the column from the declaration, and an orphan from its id', () => {
+    const [media, orphan] = declaredRoleColumns({
+      ...base,
+      declaredRoles: [
+        {
+          decl,
+          roleId: decl.id,
+          flagged: [],
+          resolved: [],
+          source: 'default',
+          orphaned: false,
+        },
+        {
+          decl: null,
+          roleId: 'x:y',
+          flagged: [LAN],
+          resolved: [],
+          source: 'none',
+          orphaned: true,
+        },
+      ],
+    })
+    expect(media).toMatchObject({
+      label: 'Media playback',
+      followsConnection: true,
+    })
+    expect(orphan).toMatchObject({
+      label: 'x:y',
+      orphaned: true,
+      labelKey: null,
+    })
+  })
+
+  it('a flagged row unflags, any other eligible row flags, loopback does nothing', () => {
+    const [col] = declaredRoleColumns({
+      ...base,
+      declaredRoles: [
+        {
+          decl,
+          roleId: decl.id,
+          flagged: [LAN],
+          resolved: [LAN],
+          source: 'flagged',
+          orphaned: false,
+        },
+      ],
+    })
+    const flagged = row({ baseUrl: LAN })
+    const other = row({ baseUrl: 'https://192.0.2.10:4443' })
+    expect(isDeclaredChecked(flagged, col!)).toBe(true)
+    expect(declaredToggle(flagged, col!)).toEqual({
+      roleId: decl.id,
+      baseUrl: LAN,
+      enabled: false,
+    })
+    expect(declaredToggle(other, col!)?.enabled).toBe(true)
+    expect(declaredToggle(row({ baseUrl: 'http://127.0.0.1:4480', eligible: [] }), col!)).toBeNull()
   })
 })

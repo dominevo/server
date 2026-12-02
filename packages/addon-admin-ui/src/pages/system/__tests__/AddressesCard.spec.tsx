@@ -33,7 +33,11 @@ const CUSTOM = 'https://cams.example.org'
 const book: HubAddressBook = {
   rows: [
     row({ baseUrl: LAN, inUse: ['appConnections', 'internal'] }),
-    row({ baseUrl: LAN_HTTPS, label: 'LAN — eth0 (HTTPS)', inUse: ['appConnections'] }),
+    row({
+      baseUrl: LAN_HTTPS,
+      label: 'LAN — eth0 (HTTPS)',
+      inUse: ['appConnections'],
+    }),
     row({
       baseUrl: CUSTOM,
       label: 'Proxy',
@@ -47,30 +51,102 @@ const book: HubAddressBook = {
   ],
   roles: {
     appConnections: { flagged: [], resolved: [LAN, LAN_HTTPS], source: 'auto' },
-    notificationTaps: { flagged: null, resolved: 'https://viewer.dominevo.app', source: 'auto' },
+    notificationTaps: {
+      flagged: null,
+      resolved: 'https://viewer.dominevo.app',
+      source: 'auto',
+    },
     internal: { flagged: null, resolved: LAN, source: 'auto' },
     publicEndpoint: { flagged: CUSTOM, resolved: CUSTOM, source: 'flagged' },
   },
   appLinkHub: null,
 }
 
-function renderCard() {
+function renderCard(withBook: HubAddressBook = book) {
   const onSetRole = vi.fn()
+  const onSetDeclaredRole = vi.fn()
   const onAdd = vi.fn()
   const onRemove = vi.fn()
   render(
     <AddressesCard
-      book={book}
+      book={withBook}
       loading={false}
       saving={false}
       error={null}
       onSetRole={onSetRole}
+      onSetDeclaredRole={onSetDeclaredRole}
       onAdd={onAdd}
       onRemove={onRemove}
     />,
   )
-  return { onSetRole, onAdd, onRemove }
+  return { onSetRole, onSetDeclaredRole, onAdd, onRemove }
 }
+
+const MEDIA = {
+  id: 'media-library:media',
+  owner: 'media-library',
+  labelKey: 'addressRole.media-library.media',
+  label: 'Media playback',
+  cardinality: 'many' as const,
+  default: { follow: 'connection' as const },
+}
+
+describe('AddressesCard declared roles', () => {
+  it('renders nothing for declared roles when the hub does not answer them', () => {
+    renderCard()
+    expect(screen.queryByText('Media playback')).toBeNull()
+  })
+
+  it('a declared role gets a column and a summary line, toggled through setDeclaredAddressRole', () => {
+    const { onSetDeclaredRole } = renderCard({
+      ...book,
+      declaredRoles: [
+        {
+          decl: MEDIA,
+          roleId: MEDIA.id,
+          flagged: [],
+          resolved: [],
+          source: 'default',
+          orphaned: false,
+        },
+      ],
+    })
+    expect(screen.getByTestId(`address-declared-role-${MEDIA.id}`).textContent).toContain(
+      "follows the app's current connection",
+    )
+    fireEvent.click(screen.getByLabelText(`Media playback: ${LAN}`))
+    expect(onSetDeclaredRole).toHaveBeenLastCalledWith({
+      roleId: MEDIA.id,
+      baseUrl: LAN,
+      enabled: true,
+    })
+  })
+
+  it('an orphaned role is shown with its flags and can be cleared', () => {
+    const { onSetDeclaredRole } = renderCard({
+      ...book,
+      declaredRoles: [
+        {
+          decl: null,
+          roleId: 'gone:kind',
+          flagged: [LAN],
+          resolved: [LAN],
+          source: 'flagged',
+          orphaned: true,
+        },
+      ],
+    })
+    expect(screen.getByTestId('address-declared-role-gone:kind').textContent).toContain(
+      'no addon declares this role',
+    )
+    fireEvent.click(screen.getByText('Clear flags'))
+    expect(onSetDeclaredRole).toHaveBeenLastCalledWith({
+      roleId: 'gone:kind',
+      baseUrl: null,
+      enabled: false,
+    })
+  })
+})
 
 describe('AddressesCard', () => {
   it('says per role what is in use and whether it is automatic', () => {
@@ -122,7 +198,11 @@ describe('AddressesCard', () => {
   it('a custom row is flagged exactly like a detected one', () => {
     const { onSetRole } = renderCard()
     fireEvent.click(screen.getByLabelText(`Internal: ${CUSTOM}`))
-    expect(onSetRole).toHaveBeenLastCalledWith({ role: 'internal', baseUrl: CUSTOM, enabled: true })
+    expect(onSetRole).toHaveBeenLastCalledWith({
+      role: 'internal',
+      baseUrl: CUSTOM,
+      enabled: true,
+    })
     fireEvent.click(screen.getByLabelText(`Public endpoint: ${CUSTOM}`))
     expect(onSetRole).toHaveBeenLastCalledWith({
       role: 'publicEndpoint',
@@ -155,7 +235,9 @@ describe('AddressesCard', () => {
     fireEvent.change(screen.getByLabelText('Custom address'), {
       target: { value: 'https://10.8.0.1:4443/' },
     })
-    fireEvent.change(screen.getByLabelText('Custom address label'), { target: { value: 'VPN' } })
+    fireEvent.change(screen.getByLabelText('Custom address label'), {
+      target: { value: 'VPN' },
+    })
     fireEvent.click(screen.getByText('Add custom address'))
     expect(onAdd).toHaveBeenCalledWith('https://10.8.0.1:4443', 'VPN')
     fireEvent.click(screen.getByLabelText(`Remove ${CUSTOM}`))

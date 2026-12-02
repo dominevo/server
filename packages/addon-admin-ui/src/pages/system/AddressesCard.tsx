@@ -8,16 +8,22 @@
 import type { HubAddressBook, HubAddressRow } from '@dominevo/types'
 import { validateCustomAddress } from '@dominevo/types'
 import { Button, Card, Checkbox, type DataColumn, DataTable, Input } from '@dominevo/ui-library'
-import { AlertTriangle, Bell, Globe, Home, Plus, Smartphone, Trash2 } from 'lucide-react'
+import { AlertTriangle, Bell, Globe, Home, Link2, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { type ReactElement, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  type DeclaredRoleColumn,
+  declaredRoleColumns,
+  declaredToggle,
+  isDeclaredChecked,
+  isDeclaredEligible,
   isRoleChecked,
   ROLE_COLUMNS,
   ROLES_CUSTOM_ADDRESS_HELP,
   type RoleColumn,
   roleToggle,
   type SetAddressRoleInput,
+  type SetDeclaredRoleInput,
   summarizeRoles,
 } from './address-table-model'
 
@@ -55,6 +61,7 @@ export interface AddressesCardProps {
   /** The hub's refusal of the last change, if any. */
   readonly error: string | null
   readonly onSetRole: (input: SetAddressRoleInput) => void
+  readonly onSetDeclaredRole: (input: SetDeclaredRoleInput) => void
   readonly onAdd: (baseUrl: string, label: string) => void
   readonly onRemove: (baseUrl: string) => void
 }
@@ -77,16 +84,25 @@ function RoleIcon({ role, label }: { role: string; label: string }): ReactElemen
   return <Icon className="mx-auto h-3.5 w-3.5" aria-label={label} />
 }
 
+/** A declared role's display name: its i18n key, the declared English label, else the id. */
+function useDeclaredLabel(): (role: DeclaredRoleColumn) => string {
+  const { t } = useTranslation()
+  return (role) => (role.labelKey === null ? role.label : t(role.labelKey, role.label))
+}
+
 export function AddressesCard({
   book,
   loading,
   saving,
   error,
   onSetRole,
+  onSetDeclaredRole,
   onAdd,
   onRemove,
 }: AddressesCardProps) {
   const { t } = useTranslation()
+  const declaredLabel = useDeclaredLabel()
+  const declared = declaredRoleColumns(book)
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
   const [urlError, setUrlError] = useState<string | null>(null)
@@ -233,6 +249,48 @@ export function AddressesCard({
         },
       }),
     ),
+    ...declared.map(
+      (role): DataColumn<HubAddressRow> => ({
+        mobile: 'keep',
+        key: `declared:${role.roleId}`,
+        headerRender: () => (
+          <span title={role.description ?? undefined}>
+            <span className="sm:hidden">
+              <Link2 className="mx-auto h-3.5 w-3.5" aria-label={declaredLabel(role)} />
+            </span>
+            <span className="hidden sm:inline">{declaredLabel(role)}</span>
+          </span>
+        ),
+        align: 'center',
+        nowrap: true,
+        width: 'w-11 sm:w-24',
+        render: (row) => {
+          const allowed = isDeclaredEligible(row)
+          const checked = isDeclaredChecked(row, role)
+          const flagged = role.flagged.includes(row.baseUrl)
+          return (
+            <label
+              className={`inline-flex items-center justify-center gap-1 ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
+            >
+              <Checkbox
+                checked={allowed && checked}
+                disabled={!allowed || saving}
+                onChange={() => {
+                  const input = declaredToggle(row, role)
+                  if (input !== null) onSetDeclaredRole(input)
+                }}
+                aria-label={`${declaredLabel(role)}: ${row.baseUrl}`}
+              />
+              {checked && !flagged && allowed && (
+                <span className="hidden text-[9px] text-foreground-subtle sm:inline">
+                  {t('common.auto')}
+                </span>
+              )}
+            </label>
+          )
+        },
+      }),
+    ),
     {
       mobile: 'keep',
       key: 'actions',
@@ -290,7 +348,7 @@ export function AddressesCard({
             <p className="mt-1.5 text-foreground-subtle">{ROLES_CUSTOM_ADDRESS_HELP}</p>
           </details>
         </div>
-        {summary.length > 0 && (
+        {(summary.length > 0 || declared.length > 0) && (
           <div
             className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 items-baseline text-xs"
             data-testid="address-roles-summary"
@@ -316,6 +374,51 @@ export function AddressesCard({
                     onClick={() => onSetRole({ role: s.role, baseUrl: null, enabled: false })}
                   >
                     {t('system.addressesCard.useAutomatic', 'Use automatic')}
+                  </Button>
+                )}
+              </div>
+            ))}
+            {declared.map((role) => (
+              <div key={role.roleId} className="contents">
+                <span className="text-foreground-subtle">{declaredLabel(role)}</span>
+                <span
+                  className="font-mono break-all"
+                  data-testid={`address-declared-role-${role.roleId}`}
+                >
+                  {role.resolved.length > 0
+                    ? role.resolved.join(', ')
+                    : role.followsConnection
+                      ? t(
+                          'system.addressesCard.followsConnection',
+                          "follows the app's current connection",
+                        )
+                      : t('system.addressesCard.nothingReachable', 'nothing reachable')}
+                  <span className="ml-1.5 font-sans text-foreground-subtle">
+                    {role.source === 'flagged'
+                      ? t('system.addressesCard.setByYou', '(set by you)')
+                      : t('system.addressesCard.automatic', '(automatic)')}
+                    {role.orphaned &&
+                      ` ${t('system.addressesCard.declarerGone', '(no addon declares this role any more)')}`}
+                  </span>
+                </span>
+                {role.flagged.length === 0 ? (
+                  <span />
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={saving}
+                    onClick={() =>
+                      onSetDeclaredRole({
+                        roleId: role.roleId,
+                        baseUrl: null,
+                        enabled: false,
+                      })
+                    }
+                  >
+                    {role.orphaned
+                      ? t('system.addressesCard.clearFlags', 'Clear flags')
+                      : t('system.addressesCard.useAutomatic', 'Use automatic')}
                   </Button>
                 )}
               </div>
