@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
@@ -10,12 +10,18 @@ export type ImageFetch = (url: string, apiKey: string) => Promise<Buffer>
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const IMAGE_TIMEOUT_MS = 20_000
 
-/** The real fetch: the key travels in a header, the body is size-capped. */
+/** The real fetch: the key travels in a header, a redirect is never followed, the body is size-capped. */
 export const httpImageFetch: ImageFetch = async (url, apiKey) => {
   const response = await fetch(url, {
     headers: { 'X-Api-Key': apiKey },
+    redirect: 'manual',
     signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
   })
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(
+      `redirect refused (HTTP ${response.status}): the key is never sent to another URL`,
+    )
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const declared = Number(response.headers.get('content-length') ?? '0')
   if (declared > MAX_IMAGE_BYTES) throw new Error('image too large')
@@ -68,9 +74,15 @@ export function createImagePlaneHandler(
     const key = hashKey(`${itemId}:${which}:${found.source}`)
     const cached = join(deps.cacheDir, key)
     try {
-      return await readFile(cached)
+      const onDisk = await readFile(cached)
+      if (typeOf(onDisk) !== null) return onDisk
+      deps.logger.warn('cached image is not an image: dropped and fetched again', {
+        tags,
+        meta: { reason: 'cache-corrupt' },
+      })
+      await unlink(cached)
     } catch {
-      // not cached yet
+      // not cached yet, or just dropped
     }
     const arr = await deps.arrSource(found.sourceId)
     const url = arr === null ? null : coverUrl(arr, found.source)

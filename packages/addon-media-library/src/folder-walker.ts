@@ -17,27 +17,54 @@ export interface WalkedFile {
 
 export interface WalkResult {
   readonly files: readonly WalkedFile[]
-  /** False when the ROOT itself could not be listed: nothing may be pruned from this walk (D49). */
+  /** False when any directory of the walk could not be listed: nothing may be pruned from it (D49). */
   readonly complete: boolean
+  /** Every directory the walk could not read, with the error code, for the scanner to log (D391). */
+  readonly unreadable: readonly UnreadableDir[]
+}
+
+export interface UnreadableDir {
+  readonly dir: string
+  readonly reason: string
 }
 
 export type FolderWalker = (root: string) => Promise<WalkResult>
 
 const MAX_DEPTH = 12
 
+function errorCode(error: unknown): string {
+  if (error instanceof Error && 'code' in error && typeof error.code === 'string') return error.code
+  return error instanceof Error ? error.message : String(error)
+}
+
 export const walkFolder: FolderWalker = async (root) => {
   const files: WalkedFile[] = []
+  const unreadable: UnreadableDir[] = []
   try {
-    if (!(await stat(root)).isDirectory()) return { files, complete: false }
-  } catch {
-    return { files, complete: false }
+    if (!(await stat(root)).isDirectory()) {
+      return {
+        files,
+        complete: false,
+        unreadable: [{ dir: root, reason: 'not-a-directory' }],
+      }
+    }
+  } catch (error) {
+    return {
+      files,
+      complete: false,
+      unreadable: [{ dir: root, reason: errorCode(error) }],
+    }
   }
   const visit = async (dir: string, depth: number): Promise<void> => {
-    if (depth > MAX_DEPTH) return
+    if (depth > MAX_DEPTH) {
+      unreadable.push({ dir, reason: 'too-deep' })
+      return
+    }
     let entries
     try {
       entries = await readdir(dir, { withFileTypes: true })
-    } catch {
+    } catch (error) {
+      unreadable.push({ dir, reason: errorCode(error) })
       return
     }
     for (const entry of entries) {
@@ -53,5 +80,5 @@ export const walkFolder: FolderWalker = async (root) => {
     }
   }
   await visit(root, 0)
-  return { files, complete: true }
+  return { files, complete: unreadable.length === 0, unreadable }
 }

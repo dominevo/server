@@ -119,7 +119,7 @@ export function scanRig(
       db,
       logger,
       arrFetch,
-      walk: async () => ({ files: [], complete: true }),
+      walk: async () => ({ files: [], complete: true, unreadable: [] }),
       stat: async (path) => files.get(path) ?? null,
       probe: async (path) => {
         probed.push(path)

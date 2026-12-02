@@ -16,6 +16,10 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * admin grants it per user. A path in an answer (`playPath`, `posterPath`) is
  * RELATIVE to the hub origin and names an item, never a file: the data plane
  * serves by item id, and no filesystem path or arr key ever leaves the addon.
+ *
+ * Known gap: the `file` and `img` data planes are gated by the session only, not by the
+ * `media` feature. The hub hands an addon the caller's username and no feature set, so
+ * a plane cannot tell a viewer without the feature (see ADR 1123, "Known gap").
  */
 
 /** What an item is. A series and a season are browsed; a movie and an episode are played. */

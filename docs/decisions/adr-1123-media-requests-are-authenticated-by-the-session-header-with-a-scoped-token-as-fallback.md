@@ -39,6 +39,14 @@ fallback is designed but not built. The P2 acceptance run is where it is decided
 - The media stream plane stays behind the hub's auth either way, so a direct URL to a
   node never serves a file.
 
+- **Known gap (P1):** the file and img planes are gated by the session only
+  (`access: 'authenticated'`), not by the `media` viewer feature. The hub forwards
+  the caller's username (`CALLER_USERNAME_HEADER`) and nothing else: a viewer's
+  granted features live in its token scopes, which never reach the addon, and the only
+  user listing cap (`user-management.listUsers`) is admin-only. Any signed-in
+  session that knows an item id can stream or fetch its image. Closing it needs a platform change (the hub forwarding the verified
+  feature set, or a per-plane `feature` on `dataPlane.serve`), not an addon workaround.
+
 ## Enforcement
 
 Open verification, and then review. The P2 acceptance check (a remote HEVC or MKV episode

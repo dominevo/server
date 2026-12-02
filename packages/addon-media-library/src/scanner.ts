@@ -201,7 +201,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         const walked = await deps.walk(root)
         if (!walked.complete) {
           allComplete = false
-          logger.warn('folder root unreadable: skipped', { meta: { root } })
+          for (const dir of walked.unreadable) {
+            logger.warn('folder not readable: nothing of this source is pruned', {
+              meta: { root, dir: dir.dir, reason: dir.reason },
+            })
+          }
         }
         for (const file of walked.files) {
           if (claimed.has(file.path)) continue

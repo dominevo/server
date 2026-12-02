@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { coverUrl, createImagePlaneHandler } from '../img-plane.js'
+import { coverUrl, createImagePlaneHandler, httpImageFetch } from '../img-plane.js'
 import type { ArrSourceSettings } from '../settings.js'
 import { recordingLogger } from './helpers.js'
 
@@ -80,5 +80,50 @@ describe('image plane', () => {
     )
     expect(coverUrl(ARR, '//evil.test/x.jpg')).toBeNull()
     expect(coverUrl(ARR, 'http://evil.test/x.jpg')).toBeNull()
+  })
+
+  it('drops a cached file that is not an image and fetches it again', async () => {
+    expect((await fetch(`${base}/arr-series:s:1/poster`)).status).toBe(200)
+    const [name] = readdirSync(join(dir, 'cache'))
+    const cached = join(dir, 'cache', name ?? '')
+    writeFileSync(cached, 'garbage, not an image')
+    const again = await fetch(`${base}/arr-series:s:1/poster`)
+    expect(again.status).toBe(200)
+    expect(again.headers.get('content-type')).toBe('image/jpeg')
+    expect(fetched).toHaveLength(2)
+    expect(readFileSync(cached).equals(JPEG)).toBe(true)
+    expect(logger.lines.some((line) => line.message.includes('cached image is not an image'))).toBe(
+      true,
+    )
+  })
+})
+
+describe('httpImageFetch', () => {
+  it('never follows a redirect, so the key reaches no other URL', async () => {
+    const seen: string[] = []
+    const target = createServer((req, res) => {
+      seen.push(String(req.headers['x-api-key']))
+      res.end('x')
+    })
+    await new Promise<void>((done) => target.listen(0, '127.0.0.1', done))
+    const targetAddress = target.address()
+    const targetPort =
+      typeof targetAddress === 'object' && targetAddress !== null ? targetAddress.port : 0
+    const arr = createServer((_req, res) => {
+      res.writeHead(302, { Location: `http://127.0.0.1:${targetPort}/steal` })
+      res.end()
+    })
+    await new Promise<void>((done) => arr.listen(0, '127.0.0.1', done))
+    const arrAddress = arr.address()
+    const arrPort = typeof arrAddress === 'object' && arrAddress !== null ? arrAddress.port : 0
+    try {
+      await expect(
+        httpImageFetch(`http://127.0.0.1:${arrPort}/c.jpg`, 'SECRET-KEY'),
+      ).rejects.toThrow(/redirect refused/)
+      expect(seen).toEqual([])
+    } finally {
+      await new Promise<void>((done) => arr.close(() => done()))
+      await new Promise<void>((done) => target.close(() => done()))
+    }
   })
 })

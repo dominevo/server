@@ -126,4 +126,38 @@ describe('scanLibrary over the real SQLite store', () => {
     expect((await store.queryItems({ where: { id: 'arr-movies:m:7' } })).length).toBe(0)
     expect((await store.queryItems({ where: { id: 'arr-movies:m:8' } })).length).toBe(1)
   })
+
+  it('an incomplete folder walk (an unreadable subdirectory) prunes nothing and logs the directory', async () => {
+    const rig = scanRig(real.db, logger)
+    const sources = { series: null, movies: null, folderRoots: ['/mnt/lib'] }
+    const file = '/mnt/lib/Films/Zeta (2020)/zeta.mkv'
+    rig.files.set(file, { size: 5, mtimeMs: 5 })
+    const other = '/mnt/lib/Films/Eta (2021)/eta.mkv'
+    rig.files.set(other, { size: 6, mtimeMs: 6 })
+    const complete = {
+      ...rig.deps,
+      walk: async () => ({
+        files: [{ path: file }],
+        complete: true,
+        unreadable: [],
+      }),
+    }
+    await scanLibrary(complete, sources)
+    const store = new LibraryStore(real.db, logger)
+    const before = await store.queryItems({})
+    expect(before.length).toBeGreaterThan(0)
+    const partial = {
+      ...rig.deps,
+      walk: async () => ({
+        files: [{ path: other }],
+        complete: false,
+        unreadable: [{ dir: '/mnt/lib/Films', reason: 'EACCES' }],
+      }),
+    }
+    await scanLibrary(partial, sources)
+    const after = new Set((await store.queryItems({})).map((item) => item.id))
+    for (const item of before) expect(after.has(item.id)).toBe(true)
+    const line = logger.lines.find((l) => l.message.includes('folder not readable'))
+    expect(line).toBeDefined()
+  })
 })
