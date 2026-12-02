@@ -14,7 +14,13 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { selectOption, selectOptionLabels } from '@dominevo/ui-library/testing'
 
 const mockSetSlotBinding = vi.fn().mockResolvedValue({
-  slot: { slotId: 'text-1', kind: 'text', readOnly: false, cameraEnabled: true, binding: null },
+  slot: {
+    slotId: 'text-1',
+    kind: 'text',
+    readOnly: false,
+    cameraEnabled: true,
+    binding: null,
+  },
   render: { slotId: 'text-1', outcome: 'written', text: 'hello' },
 })
 const mockClearSlotBinding = vi.fn().mockResolvedValue({ success: true })
@@ -32,7 +38,13 @@ const CAMERAS = [
   { id: 1, name: 'Front Door', isCamera: true, disabled: false, online: true },
   { id: 2, name: 'Back Yard', isCamera: true, disabled: false, online: true },
   { id: 3, name: 'Side Camera', isCamera: true, disabled: false, online: true },
-  { id: 4, name: 'Not a camera', isCamera: false, disabled: false, online: true },
+  {
+    id: 4,
+    name: 'Not a camera',
+    isCamera: false,
+    disabled: false,
+    online: true,
+  },
 ]
 
 const BINDINGS = [
@@ -117,7 +129,9 @@ vi.mock('@dominevo/ui-library', async () => {
       const latest = React.useRef(value)
       latest.current = value
       if (handle !== undefined) {
-        handle.current = { insertText: (text) => onChange(latest.current + text) }
+        handle.current = {
+          insertText: (text) => onChange(latest.current + text),
+        }
       }
       return React.createElement('textarea', {
         'data-testid': `${testId}-input`,
@@ -127,8 +141,16 @@ vi.mock('@dominevo/ui-library', async () => {
       })
     },
     useConfirm: () => vi.fn().mockResolvedValue(true),
-    useDeviceManagerListAll: () => ({ data: CAMERAS, isLoading: false, error: null }),
-    useDeviceManagerGetAllBindings: () => ({ data: BINDINGS, isLoading: false, error: null }),
+    useDeviceManagerListAll: () => ({
+      data: CAMERAS,
+      isLoading: false,
+      error: null,
+    }),
+    useDeviceManagerGetAllBindings: () => ({
+      data: BINDINGS,
+      isLoading: false,
+      error: null,
+    }),
     useOsdManagerGetDeviceOsd: (input: { deviceId: number }, opts: { enabled: boolean }) => {
       if (!opts.enabled) {
         return {
@@ -329,7 +351,9 @@ describe('OsdManagerPage — camera editor modal', () => {
     )
 
     fireEvent.click(
-      within(screen.getByTestId('osd-camera-editor')).getByRole('button', { name: 'Close' }),
+      within(screen.getByTestId('osd-camera-editor')).getByRole('button', {
+        name: 'Close',
+      }),
     )
     await waitFor(() => expect(screen.queryAllByTestId('osd-camera-section')).toHaveLength(0))
   })
@@ -350,12 +374,18 @@ describe('OsdManagerPage — camera editor modal', () => {
 })
 
 describe('OsdManagerPage — slot editing inside the modal', () => {
-  it('shows one section per layer and saves only the layer that changed', async () => {
+  it('shows one tab per layer, the first open, and saves only the layer that changed', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
     await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
-    expect(screen.getByTestId('osd-layer-text-2')).toBeTruthy()
-    expect(screen.getByTestId('osd-layer-time-1')).toBeTruthy()
+    expect(
+      within(screen.getByTestId('osd-camera-layers'))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['text-1', 'text-2', 'time-1'])
+    expect(screen.getByRole('tab', { name: 'text-1' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByTestId('osd-layer-text-2')).toBeNull()
+    expect(screen.queryByTestId('osd-layer-time-1')).toBeNull()
     expect(screen.queryByTestId('osd-slot-content-tabs')).toBeNull()
     expect(screen.queryByTestId('osd-slot-tabs')).toBeNull()
 
@@ -376,7 +406,10 @@ describe('OsdManagerPage — slot editing inside the modal', () => {
     const call = mockSetSlotBinding.mock.calls[0]?.[0]
     expect(call!.deviceId).toBe(1)
     expect(call!.slotId).toBe('text-1')
-    expect(call!.binding.source).toEqual({ kind: 'static', text: 'Hello operator' })
+    expect(call!.binding.source).toEqual({
+      kind: 'static',
+      text: 'Hello operator',
+    })
     await waitFor(() => expect(screen.queryByTestId('osd-layer-text-1')).toBeNull())
   })
 
@@ -384,12 +417,14 @@ describe('OsdManagerPage — slot editing inside the modal', () => {
     mockSetSlotBinding.mockClear()
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
-    await waitFor(() => expect(screen.getByTestId('osd-layer-text-2')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
 
+    fireEvent.click(screen.getByRole('tab', { name: 'time-1' }))
     const readOnly = within(screen.getByTestId('osd-layer-time-1'))
     expect(readOnly.getByTestId('osd-slot-readonly')).toBeTruthy()
     expect(readOnly.getByText('read-only')).toBeTruthy()
 
+    fireEvent.click(screen.getByRole('tab', { name: 'text-2' }))
     const layer = within(screen.getByTestId('osd-layer-text-2'))
     fireEvent.click(layer.getByLabelText('Source'))
     fireEvent.click(await screen.findByRole('option', { name: 'Customize' }))
@@ -402,7 +437,36 @@ describe('OsdManagerPage — slot editing inside the modal', () => {
     expect(mockSetSlotBinding.mock.calls).toHaveLength(1)
     const call = mockSetSlotBinding.mock.calls[0]?.[0]
     expect(call!.slotId).toBe('text-2')
-    expect(call!.binding.source).toEqual({ kind: 'static', text: 'Second layer' })
+    expect(call!.binding.source).toEqual({
+      kind: 'static',
+      text: 'Second layer',
+    })
+  })
+
+  it('keeps the draft of a layer while another tab is open, and saves both', async () => {
+    mockSetSlotBinding.mockClear()
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
+    fireEvent.change(screen.getByTestId('osd-value-text-1-input'), {
+      target: { value: 'First edited' },
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'text-2' }))
+    fireEvent.click(within(screen.getByTestId('osd-layer-text-2')).getByLabelText('Source'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Customize' }))
+    fireEvent.change(screen.getByTestId('osd-value-text-2-input'), {
+      target: { value: 'Second edited' },
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'text-1' }))
+    expect((screen.getByTestId('osd-value-text-1-input') as HTMLTextAreaElement).value).toBe(
+      'First edited',
+    )
+    fireEvent.click(screen.getByTestId('osd-camera-save'))
+
+    await waitFor(() => expect(mockSetSlotBinding.mock.calls).toHaveLength(2))
+    expect(mockSetSlotBinding.mock.calls.map((c) => c[0]?.slotId)).toEqual(['text-1', 'text-2'])
   })
 })
 

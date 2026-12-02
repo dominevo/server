@@ -4,6 +4,10 @@ import {
   Button,
   ErrorBox,
   ItemFormDialog,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useOsdManagerGetDeviceOsd,
   useOsdManagerRenderDevice,
   useOsdManagerSetSlotBinding,
@@ -147,6 +151,7 @@ export function CameraOsdDetail({
   const [drafts, setDrafts] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [baselines, setBaselines] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [activeSlot, setActiveSlot] = useState<string | null>(null)
 
   const setBinding = useOsdManagerSetSlotBinding()
   const saving = setBinding.isPending
@@ -243,47 +248,71 @@ export function CameraOsdDetail({
       return <p className="text-xs text-foreground-subtle">{t('row.noSlotsReported')}</p>
     }
 
+    const renderLayer = (slot: (typeof slots)[number]): ReactNode => {
+      const draft = drafts[slot.slotId]
+      if (slot.readOnly || draft === undefined) {
+        return (
+          <div data-testid="osd-slot-readonly">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge>{slot.kind}</Badge>
+              <Badge variant="warning">{t('row.readOnly')}</Badge>
+            </div>
+            <p className="text-xs text-foreground-subtle">
+              {t('row.ownedByCamera')}
+              {slot.cameraText ? ` ${t('row.currently', { text: slot.cameraText })}` : ''}
+            </p>
+            <p className="text-xs text-foreground-subtle">
+              {sourceSummary(slot.binding, templateNameById)}
+            </p>
+          </div>
+        )
+      }
+      return (
+        <OsdCameraSection
+          deviceId={camera.id}
+          slot={slot}
+          binding={draft}
+          onBindingChange={(next) => setDrafts((current) => ({ ...current, [slot.slotId]: next }))}
+          templates={templates}
+          refreshingCurrent={osdQuery.isFetching}
+          onRefreshCurrent={() => osdQuery.refetch()}
+        />
+      )
+    }
+
+    // One layer: no tab strip (a control with one option is not rendered).
+    const [onlySlot] = slots
+    if (slots.length === 1 && onlySlot !== undefined) {
+      return (
+        <div data-testid="osd-camera-layers">
+          <div data-testid={`osd-layer-${onlySlot.slotId}`}>{renderLayer(onlySlot)}</div>
+        </div>
+      )
+    }
+
+    const activeId = slots.some((slot) => slot.slotId === activeSlot)
+      ? (activeSlot ?? '')
+      : (slots[0]?.slotId ?? '')
     return (
-      <div className="space-y-4" data-testid="osd-camera-layers">
-        {slots.map((slot) => {
-          const draft = drafts[slot.slotId]
-          return (
-            <section
+      <div data-testid="osd-camera-layers">
+        <Tabs value={activeId} onValueChange={setActiveSlot}>
+          <TabsList>
+            {slots.map((slot) => (
+              <TabsTrigger key={slot.slotId} value={slot.slotId}>
+                {slot.slotId}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {slots.map((slot) => (
+            <TabsContent
               key={slot.slotId}
-              className="space-y-2 rounded-lg border border-border p-3"
+              value={slot.slotId}
               data-testid={`osd-layer-${slot.slotId}`}
             >
-              <h3 className="text-sm font-medium text-foreground">{slot.slotId}</h3>
-              {slot.readOnly || draft === undefined ? (
-                <div data-testid="osd-slot-readonly">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge>{slot.kind}</Badge>
-                    <Badge variant="warning">{t('row.readOnly')}</Badge>
-                  </div>
-                  <p className="text-xs text-foreground-subtle">
-                    {t('row.ownedByCamera')}
-                    {slot.cameraText ? ` ${t('row.currently', { text: slot.cameraText })}` : ''}
-                  </p>
-                  <p className="text-xs text-foreground-subtle">
-                    {sourceSummary(slot.binding, templateNameById)}
-                  </p>
-                </div>
-              ) : (
-                <OsdCameraSection
-                  deviceId={camera.id}
-                  slot={slot}
-                  binding={draft}
-                  onBindingChange={(next) =>
-                    setDrafts((current) => ({ ...current, [slot.slotId]: next }))
-                  }
-                  templates={templates}
-                  refreshingCurrent={osdQuery.isFetching}
-                  onRefreshCurrent={() => osdQuery.refetch()}
-                />
-              )}
-            </section>
-          )
-        })}
+              {renderLayer(slot)}
+            </TabsContent>
+          ))}
+        </Tabs>
       </div>
     )
   })()
