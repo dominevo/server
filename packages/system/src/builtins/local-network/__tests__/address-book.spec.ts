@@ -25,13 +25,19 @@ vi.mock('../../../http/lan-http-bind.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../http/lan-http-bind.js')>()
   return {
     ...original,
-    readLanHttpState: () => ({ listening: lanState.listening, error: null, port: 4480 }),
+    readLanHttpState: () => ({
+      listening: lanState.listening,
+      error: null,
+      port: 4480,
+    }),
   }
 })
 
 // The addon would start a real mDNS responder on the host; specs never do.
 vi.mock('../hub-mdns-ciao.js', () => ({
-  createCiaoPublisher: () => ({ publish: async () => ({ stop: async () => undefined }) }),
+  createCiaoPublisher: () => ({
+    publish: async () => ({ stop: async () => undefined }),
+  }),
 }))
 
 function makeLogger(): IScopedLogger {
@@ -127,7 +133,10 @@ describe('a Quick tunnel (a temporary address, D860)', () => {
       baseUrl: QUICK,
       enabled: true,
     })
-    expect(book.roles.publicEndpoint).toMatchObject({ resolved: QUICK, source: 'flagged' })
+    expect(book.roles.publicEndpoint).toMatchObject({
+      resolved: QUICK,
+      source: 'flagged',
+    })
   })
 })
 
@@ -149,7 +158,10 @@ describe('role resolution', () => {
 
   it('a custom address flagged internal wins, and the deprecated reading agrees', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://192.0.2.20:4443/', label: 'NAT' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://192.0.2.20:4443/',
+      label: 'NAT',
+    })
     const book = await provider.setAddressRole({
       role: 'internal',
       baseUrl: 'https://192.0.2.20:4443',
@@ -172,8 +184,14 @@ describe('role resolution', () => {
 
   it('a single-valued role moves: flagging a second address unflags the first', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://10.8.0.1:4443', label: 'VPN' })
-    await provider.addCustomAddress({ baseUrl: 'https://10.8.0.2:4443', label: 'VPN 2' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+      label: 'VPN',
+    })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.2:4443',
+      label: 'VPN 2',
+    })
     await provider.setAddressRole({
       role: 'internal',
       baseUrl: 'https://10.8.0.1:4443',
@@ -192,7 +210,10 @@ describe('role resolution', () => {
 
   it('a detected address and a custom one are flagged the same way', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://cams.example.org', label: 'Proxy' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://cams.example.org',
+      label: 'Proxy',
+    })
     const onDetected = await provider.setAddressRole({
       role: 'publicEndpoint',
       baseUrl: TUNNEL,
@@ -213,7 +234,10 @@ describe('role resolution', () => {
 
   it('unflagging, or baseUrl null, returns the role to automatic', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://10.8.0.1:4443', label: '' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+      label: '',
+    })
     await provider.setAddressRole({
       role: 'internal',
       baseUrl: 'https://10.8.0.1:4443',
@@ -225,7 +249,11 @@ describe('role resolution', () => {
       enabled: false,
     })
     expect(off.roles.internal.flagged).toBeNull()
-    await provider.setAddressRole({ role: 'publicEndpoint', baseUrl: TUNNEL, enabled: true })
+    await provider.setAddressRole({
+      role: 'publicEndpoint',
+      baseUrl: TUNNEL,
+      enabled: true,
+    })
     const auto = await provider.setAddressRole({
       role: 'publicEndpoint',
       baseUrl: null,
@@ -236,13 +264,18 @@ describe('role resolution', () => {
 
   it('removing a custom address drops its flags', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://10.8.0.1:4443', label: '' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+      label: '',
+    })
     await provider.setAddressRole({
       role: 'internal',
       baseUrl: 'https://10.8.0.1:4443',
       enabled: true,
     })
-    const book = await provider.removeCustomAddress({ baseUrl: 'https://10.8.0.1:4443' })
+    const book = await provider.removeCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+    })
     expect(book.rows.some((r) => r.baseUrl === 'https://10.8.0.1:4443')).toBe(false)
     expect(book.roles.internal.flagged).toBeNull()
   })
@@ -252,10 +285,16 @@ describe('validation', () => {
   it('refuses loopback and non-http addresses, and stores nothing', async () => {
     const { provider, store } = await start()
     await expect(
-      provider.addCustomAddress({ baseUrl: 'https://127.0.0.1:4443', label: '' }),
+      provider.addCustomAddress({
+        baseUrl: 'https://127.0.0.1:4443',
+        label: '',
+      }),
     ).rejects.toThrow(/loopback/)
     await expect(
-      provider.addCustomAddress({ baseUrl: 'https://localhost:4443', label: '' }),
+      provider.addCustomAddress({
+        baseUrl: 'https://localhost:4443',
+        label: '',
+      }),
     ).rejects.toThrow(/loopback/)
     await expect(
       provider.addCustomAddress({ baseUrl: 'ftp://hub.example', label: '' }),
@@ -284,7 +323,10 @@ describe('validation', () => {
 
   it('a plain-http public endpoint is refused unless explicitly accepted', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'http://hub.lan:4480', label: 'LAN' })
+    await provider.addCustomAddress({
+      baseUrl: 'http://hub.lan:4480',
+      label: 'LAN',
+    })
     await expect(
       provider.setAddressRole({
         role: 'publicEndpoint',
@@ -337,7 +379,9 @@ describe('validation', () => {
 
 describe('a flag naming an address in no row (read path)', () => {
   it('becomes a custom address carrying the role, persisted by the next write', async () => {
-    const { provider, store } = await start({ notificationTapUrl: 'https://cams.example.org' })
+    const { provider, store } = await start({
+      notificationTapUrl: 'https://cams.example.org',
+    })
     const book = await provider.getAddresses({})
     const row = book.rows.find((r) => r.baseUrl === 'https://cams.example.org')
     expect(row?.custom).toBe(true)
@@ -346,9 +390,15 @@ describe('a flag naming an address in no row (read path)', () => {
     // The NC's reading is unchanged.
     expect((await provider.getNotificationEndpoint()).baseUrl).toBe('https://cams.example.org')
     // Persisted by the next write.
-    await provider.addCustomAddress({ baseUrl: 'https://10.8.0.1:4443', label: '' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+      label: '',
+    })
     expect(store['customAddresses']).toEqual([
-      { baseUrl: 'https://cams.example.org', label: 'Notification taps address' },
+      {
+        baseUrl: 'https://cams.example.org',
+        label: 'Notification taps address',
+      },
       { baseUrl: 'https://10.8.0.1:4443', label: '' },
     ])
     expect(store['notificationTapUrl']).toBe('https://cams.example.org')
@@ -420,7 +470,10 @@ describe('a flag naming an address in no row (read path)', () => {
 describe('appConnections: custom addresses reach the apps without an app change', () => {
   it('a custom address flagged appConnections is in the palette and in getViewerEndpoints().resolved', async () => {
     const { provider } = await start()
-    await provider.addCustomAddress({ baseUrl: 'https://cams.example.org', label: 'Proxy' })
+    await provider.addCustomAddress({
+      baseUrl: 'https://cams.example.org',
+      label: 'Proxy',
+    })
     const before = await provider.getConnectionEndpoints({})
     expect(before.endpoints.some((e) => e.baseUrl === 'https://cams.example.org')).toBe(false)
     await provider.setAddressRole({
@@ -561,5 +614,158 @@ describe('LAN https counterparts', () => {
       'http://127.0.0.1:4480',
       'http://192.0.2.99:4480',
     ])
+  })
+})
+
+describe('declared address roles (D1124)', () => {
+  const MEDIA = {
+    id: 'media-library:media',
+    owner: 'media-library',
+    labelKey: 'addressRole.media-library.media',
+    label: 'Media playback',
+    cardinality: 'many',
+    default: { follow: 'connection' },
+  } as const
+  const SINGLE = {
+    ...MEDIA,
+    id: 'x:one',
+    cardinality: 'single',
+    default: { follow: 'publicEndpoint' },
+  } as const
+
+  async function startWith(
+    decls: readonly (typeof MEDIA | typeof SINGLE)[],
+    seed: Record<string, unknown> = {},
+  ) {
+    const store: Record<string, unknown> = { bootSeeded: true, ...seed }
+    const ctx = makeCtx(store)
+    const addressRoleSource = {
+      listAddressRoles: { query: vi.fn(async () => decls) },
+    }
+    Object.assign(ctx.api ?? {}, { addressRoleSource })
+    const addon = new LocalNetworkAddon()
+    const result = await addon.initialize(ctx)
+    addon.setPublicHostname('cams.example.com', true)
+    const providers = Array.isArray(result) ? result : (result?.providers ?? [])
+    const provider = providers[0]?.provider
+    if (!isLocalNetworkProvider(provider)) throw new Error('unexpected provider shape')
+    return { provider, store, addressRoleSource }
+  }
+
+  it('a store written before the field existed loads: every declared role is automatic', async () => {
+    const { provider } = await startWith([MEDIA], {
+      internalUrl: '',
+      customAddresses: [],
+    })
+    const book = await provider.getAddresses({})
+    expect(book.declaredRoles).toHaveLength(1)
+    expect(book.declaredRoles?.[0]).toMatchObject({
+      roleId: 'media-library:media',
+      flagged: [],
+      resolved: [],
+      source: 'default',
+      orphaned: false,
+    })
+  })
+
+  it('refuses a role no provider declares', async () => {
+    const { provider, store } = await startWith([MEDIA])
+    await expect(
+      provider.setDeclaredAddressRole({
+        roleId: 'nope:kind',
+        baseUrl: TUNNEL,
+        enabled: true,
+      }),
+    ).rejects.toThrow(/address-role-undeclared/)
+    expect(store['declaredAddressRoles']).toBeUndefined()
+  })
+
+  it('flags a row, resolves to it, and baseUrl null returns to automatic', async () => {
+    const { provider, store } = await startWith([MEDIA])
+    const book = await provider.setDeclaredAddressRole({
+      roleId: 'media-library:media',
+      baseUrl: TUNNEL,
+      enabled: true,
+    })
+    expect(book.declaredRoles?.[0]).toMatchObject({
+      source: 'flagged',
+      resolved: [TUNNEL],
+    })
+    expect(store['declaredAddressRoles']).toEqual({
+      'media-library:media': [TUNNEL],
+    })
+    const eps = await provider.getRoleEndpoints({
+      roleId: 'media-library:media',
+    })
+    expect(eps.endpoints.map((e) => e.baseUrl)).toEqual([TUNNEL])
+    const back = await provider.setDeclaredAddressRole({
+      roleId: 'media-library:media',
+      baseUrl: null,
+      enabled: false,
+    })
+    expect(back.declaredRoles?.[0]).toMatchObject({
+      source: 'default',
+      flagged: [],
+    })
+    expect(store['declaredAddressRoles']).toEqual({})
+  })
+
+  it('a single role moves its flag; loopback is refused', async () => {
+    const { provider } = await startWith([SINGLE])
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.1:4443',
+      label: 'A',
+    })
+    await provider.addCustomAddress({
+      baseUrl: 'https://10.8.0.2:4443',
+      label: 'B',
+    })
+    await provider.setDeclaredAddressRole({
+      roleId: 'x:one',
+      baseUrl: 'https://10.8.0.1:4443',
+      enabled: true,
+    })
+    const book = await provider.setDeclaredAddressRole({
+      roleId: 'x:one',
+      baseUrl: 'https://10.8.0.2:4443',
+      enabled: true,
+    })
+    expect(book.declaredRoles?.[0]?.flagged).toEqual(['https://10.8.0.2:4443'])
+    await expect(
+      provider.setDeclaredAddressRole({
+        roleId: 'x:one',
+        baseUrl: 'https://127.0.0.1:4443',
+        enabled: true,
+      }),
+    ).rejects.toThrow(/loopback/i)
+  })
+
+  it('an orphaned flag is kept and listed; an unreadable collection concludes nothing', async () => {
+    const { provider, addressRoleSource } = await startWith([], {
+      declaredAddressRoles: { 'gone:kind': [TUNNEL] },
+    })
+    const book = await provider.getAddresses({})
+    expect(book.declaredRoles).toEqual([
+      expect.objectContaining({
+        roleId: 'gone:kind',
+        decl: null,
+        orphaned: true,
+        flagged: [TUNNEL],
+      }),
+    ])
+    addressRoleSource.listAddressRoles.query.mockRejectedValueOnce(new Error('down'))
+    expect((await provider.getAddresses({})).declaredRoles).toBeUndefined()
+  })
+
+  it('getRoleEndpoints follows a fixed role by default and answers connection for an unknown id', async () => {
+    const { provider } = await startWith([SINGLE])
+    const eps = await provider.getRoleEndpoints({ roleId: 'x:one' })
+    expect(eps.follow).toBe('publicEndpoint')
+    expect(eps.endpoints.map((e) => e.baseUrl)).toEqual([TUNNEL])
+    expect(await provider.getRoleEndpoints({ roleId: 'unknown:id' })).toEqual({
+      roleId: 'unknown:id',
+      follow: 'connection',
+      endpoints: [],
+    })
   })
 })

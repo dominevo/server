@@ -18,9 +18,11 @@ import { z } from 'zod'
 import * as os from 'node:os'
 
 import type {
+  AddressRoleDecl,
   AdvertisedLocalPort,
   ConfigUISchema,
   ConnectionEndpoint,
+  DeclaredRoleFlags,
   HubAddressBook,
   HubAddresses,
   HubAddressFlags,
@@ -33,11 +35,13 @@ import type {
   MeshStatus,
   NotificationEndpoint,
   ProviderRegistration,
+  RoleEndpoints,
 } from '@dominevo/types'
 import {
   BaseAddon,
   defineAddonMigrations,
   DOMINEVO_APP_LINK_ORIGIN,
+  checkDeclaredRoleAddress,
   checkRoleAddress,
   EventCategory,
   errMsg,
@@ -48,8 +52,11 @@ import {
   NetworkTunnelStartedDataSchema,
   pickAppLinkHub,
   resolveAppConnections,
+  resolveDeclaredRoles,
   resolveNotificationTapAddress,
   shortHostname,
+  withDeclaredRoleFlag,
+  withDeclaredRoleSet,
   validateCustomAddress,
 } from '@dominevo/types'
 import { ADDON_MIGRATIONS, LOCAL_NETWORK_ID } from './migrations/index.js'
@@ -78,7 +85,9 @@ import {
   buildListenerOrigins,
   CustomAddressListSchema,
   type CustomAddress,
+  customEndpoint,
   normalizeAddressBook,
+  parseCustomAddresses,
   withAppConnectionCustomEndpoints,
   withCustomAddress,
   withLanHttpsCounterparts,
@@ -104,6 +113,9 @@ import { validateSavedSubnets } from './scan/subnets.js'
 
 const StringListSchema = z.array(z.string())
 
+/** The stored flags of the roles addons declared (D1124): role id to addresses. */
+const DeclaredRoleFlagsSchema = z.record(z.string(), z.array(z.string()))
+
 /** The keys the addon stores for itself, bare, in its own store (none is a declared setting). */
 interface LocalNetworkStoredPatch {
   readonly allowedAddresses?: readonly string[]
@@ -114,6 +126,7 @@ interface LocalNetworkStoredPatch {
   readonly notificationTapUrl?: string
   readonly publicEndpointUrl?: string
   readonly internalUrl?: string
+  readonly declaredAddressRoles?: DeclaredRoleFlags
 }
 
 /** What a change to the address book may consult. */
@@ -218,6 +231,12 @@ interface LocalNetworkConfig {
    */
   readonly internalUrl: string
   /**
+   * The flags of the roles addons declare through `address-role-source` (D1124): role id to
+   * addresses, empty / absent = automatic. Kept for a role whose declarer is gone. A store
+   * written before the field existed reads as `{}`; parse it with {@link DeclaredRoleFlagsSchema}.
+   */
+  readonly declaredAddressRoles: DeclaredRoleFlags
+  /**
    * Role flag `publicEndpoint`: the ONE address every off-LAN URL is built on
    * (sign-in, OAuth2, passkeys, notification buttons / media / admin links).
    * Empty = automatic.
@@ -281,6 +300,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       tlsEnabled: true,
       localHostname: '',
       internalUrl: '',
+      declaredAddressRoles: {},
       publicEndpointUrl: '',
       rememberedPublicEndpointUrl: '',
       rememberedPublicEndpointAddon: '',
@@ -366,7 +386,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       return (await integrations.listByAddon.query({ addonId })).length > 0
     } catch (err: unknown) {
       this.ctx.logger.debug('local-network: integration existence read skipped', {
-        meta: { addonId, error: err instanceof Error ? err.message : String(err) },
+        meta: {
+          addonId,
+          error: err instanceof Error ? err.message : String(err),
+        },
       })
       return null
     }
@@ -383,7 +406,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     const state = this.addressState([...httpWithTwins, ...httpsWithTwins])
     const httpsPort = (await this.resolveAdvertisedListenPort(null)).port
     const rememberedPublicEndpoint = await this.syncRememberedPublicEndpoint(https)
-    return buildAddressBook(state, {
+    const book = buildAddressBook(state, {
       rememberedPublicEndpoint,
       rowsPalette: scheme === 'http' ? httpWithTwins : httpsWithTwins,
       httpsPalette: https,
@@ -391,6 +414,108 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       appLinkHub: pickAppLinkHub(https),
       listenerOrigins: this.listenerOriginsNow(state, http, httpsPort),
     })
+    const decls = await this.readAddressRoleDecls()
+    if (decls === null) return book
+    return {
+      ...book,
+      declaredRoles: resolveDeclaredRoles(
+        decls,
+        this.storedDeclaredFlags(),
+        new Set(book.rows.map((r) => r.baseUrl)),
+        book.roles,
+      ),
+    }
+  }
+
+  /** The stored declared-role flags; a store that predates the field, or is malformed, reads as none. */
+  private storedDeclaredFlags(): DeclaredRoleFlags {
+    const parsed = DeclaredRoleFlagsSchema.safeParse(this.config.declaredAddressRoles ?? {})
+    return parsed.success ? parsed.data : {}
+  }
+
+  /**
+   * Every role an addon declares now, through the `address-role-source` collection.
+   * `null` = the read did not answer: nothing may be concluded from it (D49) — a role is
+   * never dropped, nor orphaned, because the collection could not be read.
+   */
+  private async readAddressRoleDecls(): Promise<readonly AddressRoleDecl[] | null> {
+    const source = this.ctx.api?.addressRoleSource
+    if (source === undefined) return null
+    try {
+      const listed = await source.listAddressRoles.query()
+      const byId = new Map<string, AddressRoleDecl>()
+      for (const decl of listed) if (!byId.has(decl.id)) byId.set(decl.id, decl)
+      return [...byId.values()]
+    } catch (err: unknown) {
+      this.ctx.logger.warn('local-network: address role declarations unreadable', {
+        meta: { error: errMsg(err) },
+      })
+      return null
+    }
+  }
+
+  /**
+   * Flag / unflag an address for a declared role. Refuses a role no provider declares now
+   * (typed reason), an address that is no row, loopback and the app link.
+   */
+  private async setDeclaredRole(
+    roleId: string,
+    baseUrl: string | null,
+    enabled: boolean,
+  ): Promise<void> {
+    const decls = await this.readAddressRoleDecls()
+    if (decls === null) {
+      throw new Error(
+        `address-role-unreadable: cannot confirm that ${roleId} is declared right now`,
+      )
+    }
+    const decl = decls.find((d) => d.id === roleId)
+    if (decl === undefined) {
+      throw new Error(`address-role-undeclared: no addon declares the address role ${roleId}`)
+    }
+    const stored = this.storedDeclaredFlags()
+    if (baseUrl === null || baseUrl.trim() === '') {
+      await this.saveStored({
+        declaredAddressRoles: withDeclaredRoleSet(stored, roleId, []),
+      })
+      this.ctx.logger.info('local-network: declared address role set to automatic', {
+        meta: { roleId },
+      })
+      return
+    }
+    let target = baseUrl.trim()
+    if (enabled) {
+      const check = checkDeclaredRoleAddress(target)
+      if (!check.ok) throw new Error(check.reason)
+      target = check.baseUrl
+      const { httpWithTwins, httpsWithTwins } = await this.palettes()
+      const known =
+        [...httpWithTwins, ...httpsWithTwins].some((e) => e.baseUrl === target) ||
+        parseCustomAddresses(this.config.customAddresses).some((c) => c.baseUrl === target)
+      if (!known) {
+        throw new Error(`${target} is not in the address list — add it as a custom address first.`)
+      }
+    }
+    await this.saveStored({
+      declaredAddressRoles: withDeclaredRoleFlag(stored, decl, target, enabled),
+    })
+    this.ctx.logger.info('local-network: declared address role set', {
+      meta: { roleId, baseUrl: target, enabled },
+    })
+  }
+
+  /** `getRoleEndpoints`: what a declared role resolves to, as endpoints a client can race. */
+  private async roleEndpoints(roleId: string): Promise<RoleEndpoints> {
+    const book = await this.addressBook('https')
+    const found = book.declaredRoles?.find((r) => r.roleId === roleId)
+    if (found === undefined || found.decl === null) {
+      return { roleId, follow: 'connection', endpoints: [] }
+    }
+    const byUrl = new Map(book.rows.map((r) => [r.baseUrl, r]))
+    const endpoints = found.resolved.map(
+      (url) => byUrl.get(url) ?? customEndpoint({ baseUrl: url, label: '' }),
+    )
+    return { roleId, follow: found.decl.default.follow, endpoints }
   }
 
   /**
@@ -425,6 +550,13 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     }
     if (patch.internalUrl !== undefined) {
       await this.state('internalUrl', z.string(), '').set(patch.internalUrl)
+    }
+    if (patch.declaredAddressRoles !== undefined) {
+      await this.state('declaredAddressRoles', DeclaredRoleFlagsSchema, {}).set(
+        Object.fromEntries(
+          Object.entries(patch.declaredAddressRoles).map(([id, urls]) => [id, [...urls]]),
+        ),
+      )
     }
     await this.resolveConfig()
     // The advert is built from the address book these keys shape (the allowlist filters it), and
@@ -462,7 +594,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       resolved: r.resolved,
       source: r.source === 'flagged' ? 'override' : r.source === 'none' ? 'none' : 'auto',
     })
-    return { cluster: legacy(roles.internal), browser: legacy(roles.publicEndpoint) }
+    return {
+      cluster: legacy(roles.internal),
+      browser: legacy(roles.publicEndpoint),
+    }
   }
 
   /**
@@ -479,7 +614,9 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   ): Promise<void> {
     if (baseUrl === null || (baseUrl.trim() === '' && role !== 'appConnections')) {
       await this.changeAddressBook((state) => withRoleAutomatic(state, role))
-      this.ctx.logger.info('local-network: address role set to automatic', { meta: { role } })
+      this.ctx.logger.info('local-network: address role set to automatic', {
+        meta: { role },
+      })
       return
     }
     let target = baseUrl.trim()
@@ -651,7 +788,11 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         const localPort = await this.resolveAdvertisedListenPort(input.port ?? null)
         if (input.port !== undefined && input.port !== localPort.port) {
           this.ctx.logger.info('local-network: caller port hint overridden', {
-            meta: { hint: input.port, advertised: localPort.port, source: localPort.source },
+            meta: {
+              hint: input.port,
+              advertised: localPort.port,
+              source: localPort.source,
+            },
           })
         }
         const endpoints = await this.buildAdvertisedEndpoints(
@@ -678,7 +819,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
           flags: { ...state.flags, appConnections },
         }))
         this.ctx.logger.info('local-network: app connections set', {
-          meta: { count: appConnections.length, auto: appConnections.length === 0 },
+          meta: {
+            count: appConnections.length,
+            auto: appConnections.length === 0,
+          },
         })
         return this.snapshotViewerEndpoints()
       },
@@ -686,7 +830,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       addCustomAddress: async ({ baseUrl, label }) => {
         const check = validateCustomAddress(baseUrl)
         if (!check.ok) throw new Error(check.reason)
-        const entry: CustomAddress = { baseUrl: check.baseUrl, label: label.trim() }
+        const entry: CustomAddress = {
+          baseUrl: check.baseUrl,
+          label: label.trim(),
+        }
         await this.changeAddressBook((state) => withCustomAddress(state, entry))
         this.ctx.logger.info('local-network: custom address added', {
           meta: { baseUrl: entry.baseUrl, label: entry.label },
@@ -695,15 +842,24 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       },
       removeCustomAddress: async ({ baseUrl }) => {
         await this.changeAddressBook((state) => withoutCustomAddress(state, baseUrl))
-        this.ctx.logger.info('local-network: custom address removed', { meta: { baseUrl } })
+        this.ctx.logger.info('local-network: custom address removed', {
+          meta: { baseUrl },
+        })
         return this.addressBook('https')
       },
       setAddressRole: async ({ role, baseUrl, enabled, acceptInsecureHttp }) => {
         await this.setRole(role, baseUrl, enabled, acceptInsecureHttp === true)
         return this.addressBook('https')
       },
+      setDeclaredAddressRole: async ({ roleId, baseUrl, enabled }) => {
+        await this.setDeclaredRole(roleId, baseUrl, enabled)
+        return this.addressBook('https')
+      },
+      getRoleEndpoints: async ({ roleId }) => this.roleEndpoints(roleId),
       getHubAddresses: async () => this.snapshotHubAddresses(),
-      getAllowedAddresses: async () => ({ addresses: this.config.allowedAddresses }),
+      getAllowedAddresses: async () => ({
+        addresses: this.config.allowedAddresses,
+      }),
       resetAllowlistToBestMatch: async () => {
         const seed = autoSeedAllowlist(this.enumerate())
         await this.saveStored({ allowedAddresses: seed, bootSeeded: true })
@@ -721,7 +877,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         const cleaned: readonly string[] = [...new Set(addresses)].filter((a) => known.has(a))
         await this.saveStored({ allowedAddresses: cleaned })
         this.ctx.logger.info('local-network: allowlist updated', {
-          meta: { count: cleaned.length, dropped: addresses.length - cleaned.length },
+          meta: {
+            count: cleaned.length,
+            dropped: addresses.length - cleaned.length,
+          },
         })
         return { success: true as const }
       },
@@ -747,7 +906,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       getTlsStatus: async () => this.snapshotTls(),
       regenerateCertificate: async (_input) => {
         const extraSans = [...readExtraSans(this.tlsDataDir())]
-        await regenerateCertificate(this.tlsDataDir(), { extraSans, ...(await this.caHubName()) })
+        await regenerateCertificate(this.tlsDataDir(), {
+          extraSans,
+          ...(await this.caHubName()),
+        })
         this.putCertificateOnListener('regenerate')
         return this.snapshotTls()
       },
@@ -769,7 +931,11 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         return this.snapshotTls()
       },
       uploadCertificate: async ({ certPem, keyPem, caPem }) => {
-        await storeUploadedCertificate(this.tlsDataDir(), { certPem, keyPem, caPem })
+        await storeUploadedCertificate(this.tlsDataDir(), {
+          certPem,
+          keyPem,
+          caPem,
+        })
         this.putCertificateOnListener('upload')
         return this.snapshotTls()
       },
@@ -1004,7 +1170,9 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
           meta: { problem: identity.problem },
         })
       } else if (identity.created) {
-        this.ctx.logger.info('hub id generated', { meta: { hubId: identity.hubId } })
+        this.ctx.logger.info('hub id generated', {
+          meta: { hubId: identity.hubId },
+        })
       }
       this.mdns = new HubMdnsAdvertiser({
         publisher: createCiaoPublisher(),
@@ -1152,7 +1320,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
         return
       } catch (err: unknown) {
         this.ctx.logger.debug('local-network: mesh reconcile skipped', {
-          meta: { addonId, error: err instanceof Error ? err.message : String(err) },
+          meta: {
+            addonId,
+            error: err instanceof Error ? err.message : String(err),
+          },
         })
       }
     }
@@ -1179,7 +1350,9 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   private async caHubName(): Promise<Pick<CertOptions, 'hubName'>> {
     if ((this.ctx.kernel.localNodeId ?? 'hub') !== 'hub') return {}
     try {
-      return { hubName: (await this.ctx.api.system.info.query()).serverName.name }
+      return {
+        hubName: (await this.ctx.api.system.info.query()).serverName.name,
+      }
     } catch (err: unknown) {
       this.ctx.logger.warn(
         'local-network: server name unreadable - naming the CA after the hostname',
@@ -1208,7 +1381,10 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     const outcome = applyCertificateToListener(this.tlsDataDir())
     if (outcome.kind === 'reloaded') {
       this.ctx.logger.info('local-network: HTTPS listener now serves the new certificate', {
-        meta: { action, leafFingerprintSha256: outcome.servedLeafFingerprint },
+        meta: {
+          action,
+          leafFingerprintSha256: outcome.servedLeafFingerprint,
+        },
       })
       return
     }
@@ -1426,7 +1602,12 @@ export function enumerateOsInterfaces(
       ? ''
       : r.family === 'IPv6' && rangeOk && !stableV6
         ? 'IPv6 temporary / privacy address — rotates and is not advertised.'
-        : explainNonPlausible({ kind, family: r.family, address: r.address, internal: r.internal })
+        : explainNonPlausible({
+            kind,
+            family: r.family,
+            address: r.address,
+            internal: r.internal,
+          })
     return {
       name: r.name,
       family: r.family,

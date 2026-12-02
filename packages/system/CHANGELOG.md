@@ -162,6 +162,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hero layout service resolves each hero text for every shipped language from the framework catalogs
 - core-blocks logs, once per language at startup, the framework translations it refuses as stale
 - The addon-pages aggregator serves a page's utilitiesCss with a content-hash URL
+- The Network address book carries the connection kinds addons declare: flag an address for one (setDeclaredAddressRole) and clients read it (getRoleEndpoints).
 
 ### Removed
 
