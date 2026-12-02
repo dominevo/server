@@ -119,8 +119,11 @@ describe.skipIf(!llmRouterAvailable())('llm router', () => {
 
   it('deleteProvider and testProvider are admin methods that dispatch to the provider', async () => {
     const router = buildCapRouterForTest('llm', () => makeMockProvider())
-    const input = { addonId: 'ai', providerId: 'prov-1' }
-    for (const method of ['deleteProvider', 'testProvider']) {
+    const inputs = {
+      deleteProvider: { addonId: 'ai', id: 'prov-1' },
+      testProvider: { addonId: 'ai', providerId: 'prov-1' },
+    }
+    for (const [method, input] of Object.entries(inputs)) {
       const admin = await invokeProcedure(router, method, makeCtx('admin'), input)
       expect(admin.ok).toBe(true)
       const user = await invokeProcedure(router, method, makeCtx('user'), input)
