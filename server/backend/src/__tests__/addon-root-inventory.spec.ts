@@ -1,4 +1,3 @@
-import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   candidateDataRoots,
@@ -30,23 +29,35 @@ function input(overrides: Partial<RivalRootInput> = {}): RivalRootInput {
   }
 }
 
-/** A described disk: scope dir → package name → version (null = unreadable). */
-function fakeFs(layout: Record<string, Record<string, string | null>>): AddonRootFs {
+/**
+ * A described disk: addons dir → package (`@scope/name` or flat) → version
+ * (null = unreadable). A package named in `notAddons` has no dominevo.addons[].
+ */
+function fakeFs(
+  layout: Record<string, Record<string, string | null>>,
+  notAddons: readonly string[] = [],
+): AddonRootFs {
+  const split = (packageDir: string): { dir: string; name: string } | null => {
+    for (const dir of Object.keys(layout)) {
+      if (packageDir.startsWith(`${dir}/`)) return { dir, name: packageDir.slice(dir.length + 1) }
+    }
+    return null
+  }
   return {
     exists: (dir) => Object.hasOwn(layout, dir),
-    listPackages: (scopeDir) => Object.keys(layout[scopeDir] ?? {}),
+    listPackages: (addonsDir) => Object.keys(layout[addonsDir] ?? {}),
+    declaresAddons: (packageDir) => !notAddons.includes(split(packageDir)?.name ?? ''),
     readVersion: (packageDir) => {
-      const scopeDir = path.dirname(packageDir)
-      const name = path.basename(packageDir)
-      return layout[scopeDir]?.[name] ?? null
+      const found = split(packageDir)
+      return found === null ? null : (layout[found.dir]?.[found.name] ?? null)
     },
     realPath: (dir) => dir,
   }
 }
 
-const ACTIVE_SCOPE = `${HOME}/Library/Application Support/@dominevo/desktop/data/addons/@dominevo`
-const LEGACY_SCOPE = `${HOME}/dominevo-agent-data/addons/@dominevo`
-const RETIRED_APP_SCOPE = `${HOME}/Library/Application Support/@dominevo/electron/data/addons/@dominevo`
+const ACTIVE_ADDONS = `${HOME}/Library/Application Support/@dominevo/desktop/data/addons`
+const LEGACY_ADDONS = `${HOME}/dominevo-agent-data/addons`
+const RETIRED_APP_ADDONS = `${HOME}/Library/Application Support/@dominevo/electron/data/addons`
 
 describe('candidateDataRoots', () => {
   it('covers every Electron app id the product has shipped', () => {
@@ -69,7 +80,7 @@ describe('inventoryAddonRoots', () => {
   it('says nothing when the machine has exactly one addon root', () => {
     const result = inventoryAddonRoots(
       input(),
-      fakeFs({ [ACTIVE_SCOPE]: { 'addon-pipeline': '1.2.43' } }),
+      fakeFs({ [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' } }),
     )
 
     expect(result.rivals).toEqual([])
@@ -80,36 +91,36 @@ describe('inventoryAddonRoots', () => {
     const result = inventoryAddonRoots(
       input(),
       fakeFs({
-        [ACTIVE_SCOPE]: { 'addon-pipeline': '1.2.43' },
-        [LEGACY_SCOPE]: { 'addon-pipeline': '1.1.1', system: '1.1.1' },
+        [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+        [LEGACY_ADDONS]: { '@dominevo/addon-pipeline': '1.1.1', '@dominevo/system': '1.1.1' },
       }),
     )
 
     expect(result.rivals).toHaveLength(1)
-    expect(result.rivals[0]?.scopeDir).toBe(LEGACY_SCOPE)
+    expect(result.rivals[0]?.addonsDir).toBe(LEGACY_ADDONS)
     expect(result.rivals[0]?.packageCount).toBe(2)
-    expect(result.rivals[0]?.sample).toContain('addon-pipeline@1.1.1')
+    expect(result.rivals[0]?.sample).toContain('@dominevo/addon-pipeline@1.1.1')
 
     const report = formatAddonRootReport(result)
-    expect(report).toContain(LEGACY_SCOPE)
-    expect(report).toContain('addon-pipeline@1.1.1')
+    expect(report).toContain(LEGACY_ADDONS)
+    expect(report).toContain('@dominevo/addon-pipeline@1.1.1')
     // The live root must be named too — a warning that does not say which one
     // IS right sends the reader back to guessing.
-    expect(report).toContain(ACTIVE_SCOPE)
+    expect(report).toContain(ACTIVE_ADDONS)
   })
 
   it('reports every rival, not just the first', () => {
     const result = inventoryAddonRoots(
       input(),
       fakeFs({
-        [ACTIVE_SCOPE]: { 'addon-pipeline': '1.2.43' },
-        [LEGACY_SCOPE]: { 'addon-pipeline': '1.1.1' },
-        [RETIRED_APP_SCOPE]: { 'addon-pipeline': '1.1.59' },
+        [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+        [LEGACY_ADDONS]: { '@dominevo/addon-pipeline': '1.1.1' },
+        [RETIRED_APP_ADDONS]: { '@dominevo/addon-pipeline': '1.1.59' },
       }),
     )
 
-    expect(result.rivals.map((r) => r.scopeDir).toSorted()).toEqual(
-      [LEGACY_SCOPE, RETIRED_APP_SCOPE].toSorted(),
+    expect(result.rivals.map((r) => r.addonsDir).toSorted()).toEqual(
+      [LEGACY_ADDONS, RETIRED_APP_ADDONS].toSorted(),
     )
   })
 
@@ -118,10 +129,10 @@ describe('inventoryAddonRoots', () => {
     // trains operators to ignore the warning that matters.
     const fs: AddonRootFs = {
       ...fakeFs({
-        [ACTIVE_SCOPE]: { 'addon-pipeline': '1.2.43' },
-        [LEGACY_SCOPE]: { 'addon-pipeline': '1.2.43' },
+        [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+        [LEGACY_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
       }),
-      realPath: () => '/real/addons/@dominevo',
+      realPath: () => '/real/addons',
     }
 
     expect(inventoryAddonRoots(input(), fs).rivals).toEqual([])
@@ -131,11 +142,49 @@ describe('inventoryAddonRoots', () => {
     const result = inventoryAddonRoots(
       input(),
       fakeFs({
-        [ACTIVE_SCOPE]: { 'addon-pipeline': '1.2.43' },
-        [LEGACY_SCOPE]: { 'addon-pipeline': null },
+        [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+        [LEGACY_ADDONS]: { '@dominevo/addon-pipeline': null },
       }),
     )
 
-    expect(result.rivals[0]?.sample).toEqual(['addon-pipeline@<unreadable>'])
+    expect(result.rivals[0]?.sample).toEqual(['@dominevo/addon-pipeline@<unreadable>'])
+  })
+
+  it('counts an addon from any npm scope, and ignores a package that declares no addons (planning#868)', () => {
+    const result = inventoryAddonRoots(
+      input(),
+      fakeFs(
+        {
+          [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+          [LEGACY_ADDONS]: {
+            '@apocaliss92/addon-series-scraper': '0.3.1',
+            'plain-addon': '1.0.0',
+            '@other/not-an-addon': '5.0.0',
+          },
+        },
+        ['@other/not-an-addon'],
+      ),
+    )
+
+    expect(result.rivals).toHaveLength(1)
+    expect(result.rivals[0]?.packageCount).toBe(2)
+    expect(result.rivals[0]?.sample).toEqual([
+      '@apocaliss92/addon-series-scraper@0.3.1',
+      'plain-addon@1.0.0',
+    ])
+  })
+
+  it('does not report a rival root that holds no addon at all', () => {
+    const result = inventoryAddonRoots(
+      input(),
+      fakeFs(
+        {
+          [ACTIVE_ADDONS]: { '@dominevo/addon-pipeline': '1.2.43' },
+          [LEGACY_ADDONS]: { '@other/dep': '1.0.0' },
+        },
+        ['@other/dep'],
+      ),
+    )
+    expect(result.rivals).toEqual([])
   })
 })

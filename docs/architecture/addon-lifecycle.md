@@ -221,6 +221,23 @@ with `--flags today` (class default) is the disarm proof and is expected RED.
 Measurements in `docs/architecture/data-planes.md` § "Streaming" hold the
 allocation-side changes that landed with it.
 
+## What an addon package is
+
+An addon is any npm package whose `package.json` declares a non-empty
+`dominevo.addons[]`, **in any scope** (`@dominevo/addon-x`,
+`@someone/addon-y`, an unscoped name). There is no scope allow-list: install,
+update, the update check, `/api/addons/upload`, the dev closure upload and the
+rival-addon-root inventory all admit a non-`@dominevo` package only after its
+manifest (the registry version document, or the tarball's `package.json`) proves
+it declares addons, and refuse the rest with a typed reason
+(`server.package-not-addon`). A first-party `@dominevo/*` package is admitted by
+name as before. The framework tier (`@dominevo/server` and the packages folded
+into it) is `@dominevo/*` only, ships through `applyServerUpdate`, and no other
+scope can carry its names. The installed copy lives at
+`<dataDir>/addons/<scope>/<name>`; the pre-scope flat directory fallback applies
+to `@dominevo/*` only. Admission lives in
+`server/backend/src/core/addon/addon-package-admission.ts`.
+
 ## Registration
 
 A runner finishes boot, then hands its **complete** manifest over in one

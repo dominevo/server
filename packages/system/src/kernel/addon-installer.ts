@@ -74,6 +74,18 @@ function readPackageJson(pkgJsonPath: string): PackageJsonView | null {
   return { name, version, raw, dominevoAddons }
 }
 
+/** A package name that may become a directory under `addonsDir`, in any npm scope. */
+const INSTALLABLE_PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
+
+/**
+ * The pre-scope flat directory a FIRST-PARTY package used to live in. Another
+ * scope never had one, and mapping `@other/addon-x` onto `addon-x` would read
+ * (or delete) a different package's legacy install.
+ */
+function legacyFlatName(packageName: string): string {
+  return packageName.startsWith('@dominevo/') ? packageName.replace(/^@[^/]+\//, '') : packageName
+}
+
 /** The one bootstrap package the server closure carries itself. */
 export const CLOSURE_PROVIDED_PACKAGE = '@dominevo/server'
 
@@ -1626,8 +1638,13 @@ export class AddonInstaller {
       if (!pkgView) {
         throw new Error(`Invalid package.json at ${pkgJsonPath}`)
       }
-      if (!pkgView.dominevoAddons) {
+      if (!pkgView.dominevoAddons || pkgView.dominevoAddons.length === 0) {
         throw new Error(`Package ${pkgView.name} has no dominevo.addons manifest`)
+      }
+      // The name becomes a directory under addonsDir: any scope is welcome, a
+      // name that is not a plain npm name (`../x`, `a/b/c`) never is.
+      if (!INSTALLABLE_PACKAGE_NAME_RE.test(pkgView.name)) {
+        throw new Error(`Package name "${pkgView.name}" is not a valid npm package name`)
       }
 
       const targetDir = path.join(this.addonsDir, pkgView.name)
@@ -2158,7 +2175,7 @@ export class AddonInstaller {
       this.manifest.remove(packageName)
       return
     }
-    const legacyDir = path.join(this.addonsDir, packageName.replace(/^@[^/]+\//, ''))
+    const legacyDir = path.join(this.addonsDir, legacyFlatName(packageName))
     if (fs.existsSync(legacyDir)) {
       fs.rmSync(legacyDir, { recursive: true, force: true })
       this.manifest.remove(packageName)
@@ -2205,15 +2222,13 @@ export class AddonInstaller {
 
   isInstalled(packageName: string): boolean {
     if (fs.existsSync(path.join(this.addonsDir, packageName, 'package.json'))) return true
-    return fs.existsSync(
-      path.join(this.addonsDir, packageName.replace(/^@[^/]+\//, ''), 'package.json'),
-    )
+    return fs.existsSync(path.join(this.addonsDir, legacyFlatName(packageName), 'package.json'))
   }
 
   getInstalledPackage(packageName: string): InstalledPackage | null {
     let pkgPath = path.join(this.addonsDir, packageName, 'package.json')
     if (!fs.existsSync(pkgPath)) {
-      pkgPath = path.join(this.addonsDir, packageName.replace(/^@[^/]+\//, ''), 'package.json')
+      pkgPath = path.join(this.addonsDir, legacyFlatName(packageName), 'package.json')
     }
     if (!fs.existsSync(pkgPath)) return null
     const pkg = readPackageJson(pkgPath)

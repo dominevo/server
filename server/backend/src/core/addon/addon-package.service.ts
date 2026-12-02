@@ -51,6 +51,12 @@ import {
 } from './package-docs.js'
 import { readPackedChangelog } from './read-packed-file.js'
 import { AddonRegistryService } from './addon-registry.service'
+import {
+  admitPackageDeclaring,
+  declaresAddons,
+  isFirstPartyPackage,
+  isValidPackageName,
+} from './addon-package-admission.js'
 import { computeDistBuildId, resolveHubClosurePackageDir } from './package-dir-utils.js'
 import {
   readRunningServerVersion,
@@ -321,7 +327,12 @@ const FRAMEWORK_STATUS_PACKAGES: readonly string[] = []
 
 /** What reading one registry version's requirements answered. */
 type FetchedRequires =
-  | { readonly read: true; readonly requires: PackageRequires | undefined }
+  | {
+      readonly read: true
+      readonly requires: PackageRequires | undefined
+      /** The version document declares a non-empty `dominevo.addons[]`. */
+      readonly addonsDeclared: boolean
+    }
   | { readonly read: false; readonly reason: string }
 
 export class AddonPackageService {
@@ -429,6 +440,7 @@ export class AddonPackageService {
 
   /** Install an addon from npm registry */
   async installFromNpm(name: string, version?: string): Promise<{ name: string; version: string }> {
+    await this.assertInstallable(name, version)
     this.requireInstaller()
     this.logger.info(`installFromNpm: ${name}@${version ?? 'latest'}`, {
       meta: { addonsDir: this.installer!['addonsDir'] as string },
@@ -482,7 +494,7 @@ export class AddonPackageService {
       throw userError(
         'server.package-not-allowed',
         { name: String(name) },
-        `Package "${name}" is not an allowed @dominevo/* package`,
+        `Package "${name}" is not a valid npm package name`,
       )
     }
     if (AUTO_UPDATE_EXCLUDED_PACKAGES.has(name)) {
@@ -1201,7 +1213,7 @@ export class AddonPackageService {
         success: false,
         version: '',
         requiresRestart: false,
-        error: `Package "${name}" is not an allowed @dominevo/* package`,
+        error: `Package "${name}" is not a valid npm package name`,
       }
     }
     const frameworkRefusal = this.refuseExcludedFramework(name)
@@ -1236,6 +1248,17 @@ export class AddonPackageService {
             version: '',
             requiresRestart: false,
             error: `Refused: ${name}${version ? `@${version}` : ''} — its requirements could not be read from the registry (${target.reason}); nothing was installed`,
+          }
+        }
+        if (!isFirstPartyPackage(name) && !target.addonsDeclared) {
+          this.logger.warn('Addon update refused: the target declares no dominevo.addons[]', {
+            meta: { name, version },
+          })
+          return {
+            success: false,
+            version: '',
+            requiresRestart: false,
+            error: `Refused: ${name}${version ? `@${version}` : ''} declares no dominevo.addons[]; nothing was installed`,
           }
         }
         const unmet = this.unmetFor(target.requires)
@@ -1350,7 +1373,7 @@ export class AddonPackageService {
         success: false,
         version: '',
         requiresRestart: false,
-        error: `Package "${name}" is not an allowed @dominevo/* package`,
+        error: `Package "${name}" is not a valid npm package name`,
       }
     }
     const frameworkRefusal = this.refuseExcludedFramework(name)
@@ -2357,7 +2380,12 @@ export class AddonPackageService {
       if (!response.ok) {
         return { read: false, reason: `the registry answered ${response.status}` }
       }
-      return { read: true, requires: requiresOfVersionDoc(await fetchJsonObject(response)) }
+      const doc = await fetchJsonObject(response)
+      return {
+        read: true,
+        requires: requiresOfVersionDoc(doc),
+        addonsDeclared: declaresAddons(doc),
+      }
     } catch (error: unknown) {
       this.logger.warn('Could not read the requirements of the target version', {
         meta: { name, spec, error: errMsg(error) },
@@ -2366,9 +2394,48 @@ export class AddonPackageService {
     }
   }
 
-  /** Only allow @dominevo/* scoped packages */
+  /**
+   * Whether `name` may go through the addon-package path at all: a first-party
+   * `@dominevo/*` package, or any other validly named package (planning#868).
+   * Whether a non-first-party package IS an addon is proved from its manifest —
+   * at install (`assertInstallable`), at update (the target version document)
+   * and in the sweep (the installed package.json) — never from its name.
+   */
   private isAllowedPackage(name: string): boolean {
-    return name.startsWith('@dominevo/')
+    return isFirstPartyPackage(name) || isValidPackageName(name)
+  }
+
+  /**
+   * Refuse, with a typed reason, a package that is not an addon BEFORE anything
+   * is downloaded. First-party packages are admitted by name; any other scope
+   * must declare a non-empty `dominevo.addons[]` in its registry manifest.
+   */
+  private async assertInstallable(name: string, version?: string): Promise<void> {
+    if (isFirstPartyPackage(name)) return
+    if (!isValidPackageName(name)) {
+      throw userError(
+        'server.package-not-allowed',
+        { name: String(name) },
+        `Package "${name}" is not a valid npm package name`,
+      )
+    }
+    const fetched = await this.fetchRequires(name, version ?? 'latest')
+    if (!fetched.read) {
+      throw userError(
+        'server.package-not-addon',
+        { name, reason: fetched.reason },
+        `Refused: the manifest of "${name}" could not be read from the registry (${fetched.reason}); nothing was installed`,
+      )
+    }
+    const admission = admitPackageDeclaring(name, fetched.addonsDeclared)
+    if (!admission.ok) {
+      this.logger.warn('Package refused: not an addon', { meta: { name, version } })
+      throw userError(
+        'server.package-not-addon',
+        { name, reason: admission.message },
+        `Refused: ${admission.message}; nothing was installed`,
+      )
+    }
   }
 
   /**
@@ -2396,6 +2463,8 @@ export class AddonPackageService {
     if (CORE_MANAGED_PACKAGES.includes(name)) {
       return 'core'
     }
+    // Only first-party packages can be framework ("core"); every other scope is an addon.
+    if (!isFirstPartyPackage(name)) return 'addon'
     return name.includes('/addon-') ? 'addon' : 'core'
   }
 

@@ -76,12 +76,12 @@ afterEach(async () => {
 })
 
 /** Build a real npm-pack-shaped tgz (package/package.json) via the tar CLI. */
-function makeTgz(name: string, version: string): Buffer {
+function makeTgz(name: string, version: string, extra: object = {}): Buffer {
   const dir = fs.mkdtempSync(path.join(tmp, 'tgz-'))
   fs.mkdirSync(path.join(dir, 'package'), { recursive: true })
   fs.writeFileSync(
     path.join(dir, 'package', 'package.json'),
-    JSON.stringify({ name, version }),
+    JSON.stringify({ name, version, ...extra }),
     'utf-8',
   )
   const out = path.join(dir, 'out.tgz')
@@ -245,6 +245,38 @@ describe('POST /api/server-upload — validation (fail-closed)', () => {
     expect(res.statusCode).toBe(400)
     // Fail-closed: NOTHING lands on disk, not even the valid tarball.
     expect(fs.existsSync(devUploadVersionDir(serverRootDir(dataDir), DEV_VERSION))).toBe(false)
+  })
+
+  it('accepts an addon from another npm scope that declares dominevo.addons[] (planning#868)', async () => {
+    const addon = makeTgz('@apocaliss92/addon-series-scraper', DEV_VERSION, {
+      dominevo: { addons: [{ id: 'series-scraper' }] },
+    })
+    const res = await injectUpload({
+      files: [{ filename: 'series-scraper.tgz', buffer: addon }],
+      fields: { version: DEV_VERSION },
+    })
+    expect(res.statusCode).toBe(200)
+    const manifest = readDevUploadManifest(devUploadVersionDir(serverRootDir(dataDir), DEV_VERSION))
+    expect(Object.keys(manifest?.packages ?? {})).toEqual(['@apocaliss92/addon-series-scraper'])
+  })
+
+  it('refuses another scope without addons, with an empty list, and a flattened-name collision', async () => {
+    for (const extra of [{}, { dominevo: { addons: [] } }]) {
+      const res = await injectUpload({
+        files: [{ filename: 'x.tgz', buffer: makeTgz('@other/addon-x', DEV_VERSION, extra) }],
+        fields: { version: DEV_VERSION },
+      })
+      expect(res.statusCode).toBe(400)
+    }
+    const declared = { dominevo: { addons: [{ id: 'a' }] } }
+    const collision = validateTarballSet(
+      [
+        { filename: 'a.tgz', buffer: makeTgz('@a/b-c', DEV_VERSION, declared) },
+        { filename: 'b.tgz', buffer: makeTgz('@a-b/c', DEV_VERSION, declared) },
+      ],
+      DEV_VERSION,
+    )
+    expect('error' in collision).toBe(true)
   })
 
   it('rejects a tarball whose version differs from the declared dev version', async () => {

@@ -39,7 +39,7 @@ import * as path from 'node:path'
 
 /** The one directory under a data root that holds installed addons. */
 export const ADDONS_SUBDIR = 'addons'
-/** The scope every first-party addon package sits under. */
+/** The scope every first-party addon package sits under (also the Electron app-id folder). */
 export const ADDON_SCOPE = '@dominevo'
 
 export interface RivalRootInput {
@@ -94,8 +94,14 @@ export function candidateDataRoots(input: RivalRootInput): readonly string[] {
 /** Filesystem operations the inventory needs, injected so it stays pure. */
 export interface AddonRootFs {
   exists(dir: string): boolean
-  /** Package directory names directly under an `addons/@dominevo` dir. */
-  listPackages(scopeDir: string): readonly string[]
+  /**
+   * Every package directory under an `addons` dir, relative to it: flat
+   * (`name`) and in any npm scope (`@scope/name`). Not filtered — the inventory
+   * keeps only the ones `declaresAddons`.
+   */
+  listPackages(addonsDir: string): readonly string[]
+  /** True when `<pkgDir>/package.json` declares a non-empty `dominevo.addons[]`. */
+  declaresAddons(packageDir: string): boolean
   /** `version` from `<pkgDir>/package.json`, or null when missing/unparseable. */
   readVersion(packageDir: string): string | null
   /** Canonical path, so a symlink to the active root is not a rival. */
@@ -104,15 +110,15 @@ export interface AddonRootFs {
 
 /** One addon root found on this machine that is not the one we are running. */
 export interface RivalAddonRoot {
-  /** The `<root>/addons/@dominevo` directory. */
-  readonly scopeDir: string
+  /** The `<root>/addons` directory. */
+  readonly addonsDir: string
   readonly packageCount: number
   /** A few `name@version` samples — enough to recognise how stale it is. */
   readonly sample: readonly string[]
 }
 
 export interface AddonRootInventory {
-  readonly activeScopeDir: string
+  readonly activeAddonsDir: string
   readonly rivals: readonly RivalAddonRoot[]
   readonly candidatesScanned: readonly string[]
 }
@@ -125,30 +131,35 @@ export function inventoryAddonRoots(
   fs: AddonRootFs,
   candidates: readonly string[] = candidateDataRoots(input),
 ): AddonRootInventory {
-  const activeScopeDir = path.join(input.activeAddonsDir, ADDON_SCOPE)
-  const activeReal = fs.exists(activeScopeDir) ? fs.realPath(activeScopeDir) : activeScopeDir
+  const activeAddonsDir = input.activeAddonsDir
+  const activeReal = fs.exists(activeAddonsDir) ? fs.realPath(activeAddonsDir) : activeAddonsDir
 
   const rivals: RivalAddonRoot[] = []
   const seenReal = new Set<string>([activeReal])
 
   for (const root of candidates) {
-    const scopeDir = path.join(root, ADDONS_SUBDIR, ADDON_SCOPE)
-    if (!fs.exists(scopeDir)) continue
+    const addonsDir = path.join(root, ADDONS_SUBDIR)
+    if (!fs.exists(addonsDir)) continue
     // A symlink or bind pointing back at the live tree is the SAME root, not a
     // rival — reporting it would train operators to ignore this warning.
-    const real = fs.realPath(scopeDir)
+    const real = fs.realPath(addonsDir)
     if (seenReal.has(real)) continue
     seenReal.add(real)
 
-    const packages = fs.listPackages(scopeDir)
+    // An addon of ANY npm scope counts; a directory that declares no addons
+    // (staging residue, a plain dependency) is not an install of anything.
+    const packages = fs
+      .listPackages(addonsDir)
+      .filter((name) => fs.declaresAddons(path.join(addonsDir, name)))
+    if (packages.length === 0) continue
     const sample = packages.slice(0, SAMPLE_SIZE).map((name) => {
-      const version = fs.readVersion(path.join(scopeDir, name))
+      const version = fs.readVersion(path.join(addonsDir, name))
       return `${name}@${version ?? '<unreadable>'}`
     })
-    rivals.push({ scopeDir, packageCount: packages.length, sample })
+    rivals.push({ addonsDir, packageCount: packages.length, sample })
   }
 
-  return { activeScopeDir, rivals, candidatesScanned: candidates }
+  return { activeAddonsDir, rivals, candidatesScanned: candidates }
 }
 
 /**
@@ -159,13 +170,13 @@ export function formatAddonRootReport(inventory: AddonRootInventory): string {
   if (inventory.rivals.length === 0) return ''
   const lines: string[] = [
     'A SECOND addon install location exists on this machine.',
-    `This node loads addons from: ${inventory.activeScopeDir}`,
+    `This node loads addons from: ${inventory.activeAddonsDir}`,
     'Every version below is true of a tree nothing is running. Reading one of',
     'them answers a question about the wrong node.',
     '',
   ]
   for (const rival of inventory.rivals) {
-    lines.push(`  ${rival.scopeDir} — ${rival.packageCount} package(s)`)
+    lines.push(`  ${rival.addonsDir} — ${rival.packageCount} package(s)`)
     for (const entry of rival.sample) lines.push(`    ${entry}`)
   }
   lines.push('', '  Remove it, or confirm it is inert — it will be reported on every boot.')

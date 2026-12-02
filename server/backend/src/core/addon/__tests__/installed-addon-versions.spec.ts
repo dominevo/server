@@ -29,6 +29,30 @@ describe('readInstalledAddonVersions', () => {
     })
   })
 
+  it('lists an addon from another npm scope and ignores a package that declares no addons (planning#868)', () => {
+    pkg(
+      '@apocaliss92/addon-series-scraper',
+      JSON.stringify({
+        name: '@apocaliss92/addon-series-scraper',
+        version: '0.3.1',
+        dominevo: { addons: [{ id: 'series-scraper' }] },
+      }),
+    )
+    pkg('@other/addon-x', JSON.stringify({ name: '@other/addon-x', version: '1.0.0' }))
+    pkg(
+      '@other/empty',
+      JSON.stringify({ name: '@other/empty', version: '1.0.0', dominevo: { addons: [] } }),
+    )
+    pkg(
+      'flat-addon',
+      JSON.stringify({ name: 'flat-addon', version: '2.0.0', dominevo: { addons: [{ id: 'f' }] } }),
+    )
+    expect(readInstalledAddonVersions(dir)).toEqual({
+      '@apocaliss92/addon-series-scraper': '0.3.1',
+      'flat-addon': '2.0.0',
+    })
+  })
+
   it('answers empty for a missing dir', () => {
     expect(readInstalledAddonVersions(path.join(dir, 'nope'))).toEqual({})
   })

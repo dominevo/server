@@ -8,10 +8,13 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { type PackageRequires, PackageRequiresSchema } from '@dominevo/types'
+import { declaresAddons } from '../core/addon/addon-package-admission.js'
 
 export interface TarballManifest {
   readonly name: string
   readonly version: string
+  /** The package declares a non-empty `dominevo.addons[]`. */
+  readonly addonsDeclared: boolean
   /** `dominevo.requires` of the package (D989); `undefined` when it declares none or it is malformed. */
   readonly requires?: PackageRequires
 }
@@ -55,6 +58,7 @@ export function readTarballManifest(buffer: Buffer, filename: string): TarballMa
     return {
       name: pkg['name'],
       version: pkg['version'],
+      addonsDeclared: declaresAddons(pkg),
       ...(requires?.success ? { requires: requires.data } : {}),
     }
   } catch {

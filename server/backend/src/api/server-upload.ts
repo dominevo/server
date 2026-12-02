@@ -17,7 +17,8 @@
  *     route serves ONLY the dev channel,
  *   - no path traversal in the version or any filename,
  *   - every tarball must carry `package/package.json` with an
- *     `@dominevo/*` name and a version equal to the declared dev version.
+ *     `@dominevo/*` name (or another scope's addon: it must declare
+ *     `dominevo.addons[]`) and a version equal to the declared dev version.
  *
  * REGISTRATION ORDER: `@fastify/multipart` must already be registered on
  * the instance (done by `registerAddonUploadRoute`) — this route only adds
@@ -32,6 +33,7 @@ import {
   serverRootDir,
   writeDevUploadManifest,
 } from '../server-root/index.js'
+import { admitPackageDeclaring } from '../core/addon/addon-package-admission.js'
 import { isTarballFilename, readTarballManifest } from './tarball-manifest.js'
 import {
   authorizeUploadRequest,
@@ -106,6 +108,7 @@ export function validateTarballSet(
   version: string,
 ): readonly ValidatedPackage[] | ValidationFailure {
   const seen = new Set<string>()
+  const flatNames = new Set<string>()
   const validated: ValidatedPackage[] = []
   for (const file of files) {
     if (hasPathTraversal(file.filename)) {
@@ -120,9 +123,10 @@ export function validateTarballSet(
         error: `Refused: ${file.filename} is missing or has a malformed package/package.json`,
       }
     }
-    if (!manifest.name.startsWith('@dominevo/')) {
+    const admission = admitPackageDeclaring(manifest.name, manifest.addonsDeclared)
+    if (!admission.ok) {
       return {
-        error: `Refused: ${file.filename} declares non-@dominevo package "${manifest.name}"`,
+        error: `Refused: ${file.filename} — ${admission.message}`,
       }
     }
     if (manifest.version !== version) {
@@ -136,6 +140,13 @@ export function validateTarballSet(
       return { error: `Refused: duplicate package in upload set (${manifest.name})` }
     }
     seen.add(manifest.name)
+    // Two names can flatten to one file (`@a/b-c`, `@a-b/c`): the second would
+    // silently overwrite the first.
+    const flat = flattenedTgzName(manifest.name)
+    if (flatNames.has(flat)) {
+      return { error: `Refused: ${manifest.name} collides with another package (${flat})` }
+    }
+    flatNames.add(flat)
     validated.push({ name: manifest.name, buffer: file.buffer })
   }
   return validated

@@ -19,6 +19,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { declaresAddons } from './core/addon/addon-package-admission.js'
 import { formatAddonRootReport, inventoryAddonRoots } from './addon-root-inventory.js'
 import type { ServerBootstrapManifest } from './bootstrap-packages.js'
 import { selectHubBootstrapPackages } from './bootstrap-packages.js'
@@ -550,14 +551,31 @@ async function launch(): Promise<void> {
       },
       {
         exists: (dir) => fs.existsSync(dir),
-        listPackages: (scopeDir) => {
+        listPackages: (rootAddonsDir) => {
+          const dirsOf = (dir: string): string[] => {
+            try {
+              return fs
+                .readdirSync(dir, { withFileTypes: true })
+                .filter((e) => e.isDirectory() || e.isSymbolicLink())
+                .map((e) => e.name)
+                .filter((name) => !name.startsWith('.'))
+            } catch {
+              return []
+            }
+          }
+          return dirsOf(rootAddonsDir).flatMap((name) =>
+            name.startsWith('@')
+              ? dirsOf(path.join(rootAddonsDir, name)).map((inner) => `${name}/${inner}`)
+              : [name],
+          )
+        },
+        declaresAddons: (packageDir) => {
           try {
-            return fs
-              .readdirSync(scopeDir, { withFileTypes: true })
-              .filter((e) => e.isDirectory() || e.isSymbolicLink())
-              .map((e) => e.name)
+            return declaresAddons(
+              JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf-8')),
+            )
           } catch {
-            return []
+            return false
           }
         },
         readVersion: (packageDir) => {
