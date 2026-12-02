@@ -1853,9 +1853,16 @@ merges them, stamps the addon id and filters by the caller's role. A failing
 provider is skipped and logged. `apps.getNavBadges` answers `{}` until the shell
 lands; an unmeasured count is `null`, never `0`.
 
-The shell owns the one drawer (hamburger on the left of the toolbar): user and
-server, shared search, the app list, the active app's nav, settings, sign out.
-An embedded app talks to the shell over the `app-bridge` `postMessage` envelope
+The shell draws no nav of its own (planning#866). On a tablet, and on the web
+at 900 px or wider, it is one 48 px rail: the app list, General settings and the
+account avatar. On a phone it is an avatar that opens a sheet with the apps,
+General settings, account, my access, server switch, open-at-launch, reload and
+sign out; inside a framed app a 40 px strip adds back, title and reload. There is
+no search in the shell: search belongs to the app that owns it. The viewer's own
+floating bottom bar, Settings included, shows at every width, and General
+settings (theme, language, updates, network, diagnostics, data) is a shell
+screen. The rail hides while a focused screen claims immersive mode (grid wall,
+camera fill). An embedded app talks to the shell over the `app-bridge` `postMessage` envelope
 (`packages/types/src/app-bridge.ts`, exported from `@dominevo/types/client`;
 `parseAppBridgeMessage` returns the typed message or `null`) and is framed
 only after the shell's `hello`. Labels are i18n keys with an English fallback.
@@ -1867,7 +1874,7 @@ access) and the server name, which the shell owns, and shows Activity and Alerts
 icon buttons in the sidebar header. Standalone, nothing is dropped. It sends `ready` on mount and `path` on every route change, routes a
 `navigate`, and accepts a message only from its framing parent on its own origin
 (web) or from the shell's script injection (native WebView); it posts back to its
-own origin, never `*`. The nav the drawer shows is the `app-source` manifest, built
+own origin, never `*`. The `app-source` nav manifest is built
 from the same table as the sidebar (`buildAdminNavManifest`, parity spec).
 Benchmark, Model Studio and Homematic CCU declare their app with `adminOnly: true`
 through the same `app-source` cap.

@@ -25099,8 +25099,14 @@
         {
           "name": "icon",
           "type": "LucideIcon",
-          "optional": false,
-          "doc": ""
+          "optional": true,
+          "doc": "The row's glyph. Omit when `leading` draws the icon (an app's own image)."
+        },
+        {
+          "name": "leading",
+          "type": "React.ReactNode",
+          "optional": true,
+          "doc": "A drawn leading icon, in place of `icon` (the caller sizes it to `MENU_ROW_ICON_SIZE`)."
         },
         {
           "name": "label",
