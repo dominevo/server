@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- AI providers: the llm capability's provider methods are routed (providers tab and provider-based profiles).
+
 ## [0.1.48] - 2026-12-02
 
 ### Changed

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- AI profile editor lists models through the profile's provider
+- AI: a Providers tab lists the accounts and local machines profiles run on (brand icons, test connection, add / edit / delete), and a profile is created from one — provider with its icon, a model listed by that provider or typed, temperature, the rest under Advanced.
+
 ## [0.1.42] - 2026-12-02
 
 ### Changed
@@ -20,8 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API method catalogue knows the address-role-source group.
 - Network addresses: roles that addons declare (such as Media playback) appear as their own column and summary line, with the same tick and Use automatic controls as the built-in roles; a role whose addon is gone is listed with a Clear flags button.
 - Device export dialog: filterable device table, select-all over the filtered rows, row opens the device page
-- AI profile editor lists models through the profile's provider
-- AI: a Providers tab lists the accounts and local machines profiles run on (brand icons, test connection, add / edit / delete), and a profile is created from one — provider with its icon, a model listed by that provider or typed, temperature, the rest under Advanced.
 
 ## [0.1.40] - 2026-12-02
 
