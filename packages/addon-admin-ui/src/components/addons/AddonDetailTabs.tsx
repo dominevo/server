@@ -5,7 +5,6 @@
  */
 
 import { Badge, Button, DeviceExportPanel, formatLocaleTime } from '@dominevo/ui-library'
-import { devicePath } from '@dominevo/types'
 import { AlertOctagon, ArrowRight, ChevronRight } from 'lucide-react'
 import { type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -225,10 +224,7 @@ export function AddonSettingsTab({ row }: { readonly row: AddonRowModel }): Reac
       {declaresDeviceExport(manifest) && (
         <div className="space-y-2">
           <div className={SUBHEAD}>{t('addons.addonCard.deviceExport', 'Device export')}</div>
-          <DeviceExportPanel
-            addonId={manifest.id}
-            onOpenDevice={(deviceId) => navigate(devicePath(deviceId))}
-          />
+          <DeviceExportPanel addonId={manifest.id} onNavigate={(path) => navigate(path)} />
         </div>
       )}
       {isRegistryInstall(installSource) && (
