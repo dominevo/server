@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-02
+
 ### Changed
 
 - Inside the app, the admin keeps its own sidebar; account, theme and language move to the app's shell.

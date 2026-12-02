@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.39",
+  "version": "0.1.40",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,10 +68,9 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.34",
-        "@dominevo/addon-agent-ui": ">=0.1.15",
-        "@dominevo/addon-matter-broker": ">=0.1.10",
-        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.8"
+        "@dominevo/addon-admin-ui": ">=0.1.35",
+        "@dominevo/addon-matter-broker": ">=0.1.11",
+        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.9"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
