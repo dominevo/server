@@ -8423,7 +8423,20 @@
       "type": "Tipo",
       "hardware": "Hardware",
       "features": "Funzioni",
-      "preview": "Anteprima"
+      "preview": "Anteprima",
+      "status": "Stato",
+      "role": "Ruolo",
+      "integration": "Integrazione",
+      "noRole": "Nessun ruolo",
+      "noIntegration": "Nessuna integrazione",
+      "selectRow": "Seleziona {{name}}",
+      "selectPage": "Seleziona i dispositivi di questa pagina",
+      "search": "Cerca dispositivi",
+      "filters": "Filtri dispositivi",
+      "clear": "Azzera filtri",
+      "selectedOfShown": "{{selected}} di {{shown}} selezionati",
+      "selectAllShown": "Seleziona tutti ({{count}})",
+      "deselectShown": "Deseleziona visibili"
     },
     "loginForm": {
       "logo": "Logo",

@@ -7,7 +7,7 @@
  * anything that acts on "the rows on screen" — a select-all, a bulk action —
  * must act on exactly these and nothing the filter hid.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   dataTableFacetGroups,
   dataTableFacets,
@@ -49,26 +49,61 @@ export interface DataTableFilter<T> {
   readonly active: boolean
 }
 
+/**
+ * Caller-owned filter state (a URL query string, a persisted view). Without it
+ * the hook keeps its own `useState`.
+ */
+export interface DataTableFilterControl {
+  readonly state: DataTableFilterState
+  readonly onChange: (next: DataTableFilterState) => void
+}
+
 export function useDataTableFilter<T>(
   rows: readonly T[],
   config: DataTableFilterConfig<T>,
   /** Mount-time filter (e.g. Status = active). Clear resets to empty, not this. */
   initialState: DataTableFilterState = EMPTY_DATA_TABLE_FILTER,
+  controlled?: DataTableFilterControl,
 ): DataTableFilter<T> {
-  const [state, setState] = useState<DataTableFilterState>(initialState)
-  const setSearch = useCallback((search: string): void => {
-    setState((prev) => ({ ...prev, search }))
-  }, [])
-  const toggleFacet = useCallback((value: string): void => {
-    setState((prev) => toggleDataTableFacet(prev, value))
-  }, [])
-  const toggleGroupFacet = useCallback((groupId: string, value: string): void => {
-    setState((prev) => toggleDataTableGroupFacet(prev, groupId, value))
-  }, [])
-  const setGroupFacets = useCallback((groupId: string, values: readonly string[]): void => {
-    setState((prev) => setDataTableGroupFacets(prev, groupId, values))
-  }, [])
-  const clear = useCallback((): void => setState(EMPTY_DATA_TABLE_FILTER), [])
+  const [ownState, setOwnState] = useState<DataTableFilterState>(initialState)
+  const state = controlled?.state ?? ownState
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const onChange = controlled?.onChange
+  const setState = useCallback(
+    (update: (prev: DataTableFilterState) => DataTableFilterState): void => {
+      const next = update(stateRef.current)
+      stateRef.current = next
+      if (onChange !== undefined) onChange(next)
+      else setOwnState(next)
+    },
+    [onChange],
+  )
+  const setSearch = useCallback(
+    (search: string): void => {
+      setState((prev) => ({ ...prev, search }))
+    },
+    [setState],
+  )
+  const toggleFacet = useCallback(
+    (value: string): void => {
+      setState((prev) => toggleDataTableFacet(prev, value))
+    },
+    [setState],
+  )
+  const toggleGroupFacet = useCallback(
+    (groupId: string, value: string): void => {
+      setState((prev) => toggleDataTableGroupFacet(prev, groupId, value))
+    },
+    [setState],
+  )
+  const setGroupFacets = useCallback(
+    (groupId: string, values: readonly string[]): void => {
+      setState((prev) => setDataTableGroupFacets(prev, groupId, values))
+    },
+    [setState],
+  )
+  const clear = useCallback((): void => setState(() => EMPTY_DATA_TABLE_FILTER), [setState])
 
   const { searchText, facetValue, facetGroups } = config
   const facets = useMemo(() => dataTableFacets(rows, facetValue), [rows, facetValue])
