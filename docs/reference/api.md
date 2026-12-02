@@ -3400,7 +3400,7 @@
 
 ### `llm` → `llm.*`
 
-- **Source:** `packages/types/src/capabilities/llm.cap.ts:443`
+- **Source:** `packages/types/src/capabilities/llm.cap.ts:430`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · nodeIdMode: `data` · providerKind: `ai`
 - **Archetypes:** —
 - **Provider interface:** `ILlmProvider`

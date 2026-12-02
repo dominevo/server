@@ -3939,8 +3939,8 @@ Enum: `"temperature" \| "topP" \| "topK" \| "maxTokens" \| "reasoningEffort" \| 
 - `baseUrlEditable`: `boolean`
 - `keyRequired`: `boolean`
 - `nodeHosted`: `boolean`
-- `connectionSchema`: `unknown`
-- `advancedSchema?`: `unknown`
+- `connectionSchema`: `<custom>`
+- `advancedSchema?`: `<custom>`
 - `features`: `LlmModelFeaturesSchema`
 - `visionEditable`: `boolean`
 - `modelCatalog`: `"fetch" \| "static" \| "none"`

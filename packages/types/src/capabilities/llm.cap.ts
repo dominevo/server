@@ -192,10 +192,9 @@ export const LlmProviderWidgetSchema = z.object({
 })
 export type LlmProviderWidget = z.infer<typeof LlmProviderWidgetSchema>
 
-/** ConfigUISchema tree passed through untyped on the wire (the
- *  notification-output `ConfigSchemaPassthrough` precedent at
- *  notification-output.cap.ts:151); the exported TS type re-tightens it. */
-const ConfigSchemaPassthrough = z.unknown()
+/** ConfigUISchema tree passed through unvalidated on the wire; typed so the router's inferred
+ *  output carries `ConfigUISchema` (the integration-instances `z.custom` precedent). */
+const ConfigSchemaPassthrough = z.custom<ConfigUISchema>()
 
 export const LlmProfileKindDescriptorSchema = z.object({
   kind: LlmProfileKindSchema,
@@ -219,13 +218,7 @@ export const LlmProfileKindDescriptorSchema = z.object({
   profileFields: z.array(LlmProfileFieldSchema),
   providerWidgets: z.array(LlmProviderWidgetSchema).optional(),
 })
-export type LlmProfileKindDescriptor = Omit<
-  z.infer<typeof LlmProfileKindDescriptorSchema>,
-  'connectionSchema' | 'advancedSchema'
-> & {
-  readonly connectionSchema: ConfigUISchema
-  readonly advancedSchema?: ConfigUISchema
-}
+export type LlmProfileKindDescriptor = z.infer<typeof LlmProfileKindDescriptorSchema>
 
 /**
  * `listModels` input: the models of a SAVED provider (`providerId`) or of an unsaved draft
@@ -303,13 +296,7 @@ export const LlmProviderCatalogEntrySchema = z.object({
   /** Known models with their per-model defaults; what `listModels` answers when it cannot ask. */
   fallbackModels: z.array(LlmModelInfoSchema),
 })
-export type LlmProviderCatalogEntry = Omit<
-  z.infer<typeof LlmProviderCatalogEntrySchema>,
-  'connectionSchema' | 'advancedSchema'
-> & {
-  readonly connectionSchema: ConfigUISchema
-  readonly advancedSchema?: ConfigUISchema
-}
+export type LlmProviderCatalogEntry = z.infer<typeof LlmProviderCatalogEntrySchema>
 
 /**
  * A provider as a client sees it: an account or a machine. The key never travels: `hasKey` says
