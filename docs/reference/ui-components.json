@@ -6518,10 +6518,10 @@
           "doc": "Several instances share the surface: the header names this one."
         },
         {
-          "name": "onOpenDevice",
-          "type": "(deviceId: string) => void",
+          "name": "onNavigate",
+          "type": "(path: string) => void",
           "optional": true,
-          "doc": ""
+          "doc": "The host router's navigate: a row click and a plain click on a name go through it (the name is a real link either way)."
         },
         {
           "name": "showSetup",
@@ -6545,10 +6545,10 @@
           "doc": "Addon id of the export addon whose surface is rendered. Used for labelling and to scope cache invalidation; the underlying cap router resolv"
         },
         {
-          "name": "onOpenDevice",
-          "type": "(deviceId: string) => void",
+          "name": "onNavigate",
+          "type": "(path: string) => void",
           "optional": true,
-          "doc": "Optional callback to open a device-details page."
+          "doc": "The host router's navigate: a row click and a plain click on a name go through it (the name is a real link either way)."
         },
         {
           "name": "showSetup",
@@ -7504,6 +7504,12 @@
           "type": "number",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "pageSizeSelector",
+          "type": "PersistedPageSizeConfig",
+          "optional": true,
+          "doc": "A per-viewer \"Per page\" choice (remembered under `storageKey`); replaces `pageSize`."
         },
         {
           "name": "emptyMessage",

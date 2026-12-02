@@ -393,9 +393,9 @@ export type {
 } from './device-export-panel'
 // --- Device export (generic `device-export` cap surface) ---
 export {
-  DEVICE_EXPORT_PAGE_SIZE_KEY,
   DeviceExportInstancePanel,
   DeviceExportPanel,
+  DEVICE_EXPORT_PAGE_SIZE_KEY,
   DeviceExportSetup,
 } from './device-export-panel'
 export * from './device-grid'

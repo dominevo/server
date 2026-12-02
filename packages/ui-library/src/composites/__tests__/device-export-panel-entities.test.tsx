@@ -116,15 +116,15 @@ function renderPanel() {
   )
 }
 
-/** The labels the Type filter offers. */
-function typeFilterLabels(): string[] {
-  const box = within(screen.getByTestId('export-filter-type')).getByRole('combobox')
-  fireEvent.focus(box)
-  const labels = within(screen.getByRole('listbox'))
-    .getAllByRole('option')
-    .map((o) => o.textContent?.trim() ?? '')
-  fireEvent.blur(box)
-  return labels
+/** The Type cells of the actions and notifier rows (they list under the devices). */
+function entityTypeLabels(): string[] {
+  const tables = screen.getAllByRole('table')
+  const entityTable = tables[tables.length - 1]
+  if (entityTable === undefined || tables.length < 2) return []
+  return within(entityTable)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent?.trim() ?? '')
 }
 
 beforeEach(() => {
@@ -139,12 +139,12 @@ beforeEach(() => {
 })
 
 describe('actions and notification targets in the export table', () => {
-  it('shows an action and a notifier beside the devices, in the same table', () => {
+  it('shows an action and a notifier under the devices, in their own table', () => {
     renderPanel()
     expect(screen.getByText('Garden cam')).toBeTruthy()
     expect(screen.getByText('Open gate')).toBeTruthy()
     expect(screen.getByText('Phone')).toBeTruthy()
-    expect(screen.getAllByRole('table')).toHaveLength(1)
+    expect(screen.getAllByRole('table')).toHaveLength(2)
   })
 
   it('exposes an action through exposeEntity, never through the device mutation', async () => {
@@ -185,29 +185,29 @@ describe('actions and notification targets in the export table', () => {
     expect(screen.getByText(/action does not exist/)).toBeTruthy()
   })
 
-  it('offers Action and Notifier in the type filter for the supported kinds', () => {
+  it('labels an action and a notifier by their kind', () => {
     renderPanel()
-    expect(typeFilterLabels()).toEqual(['Camera', 'Action', 'Notifier'])
+    expect(entityTypeLabels()).toEqual(['Action', 'Notifier'])
   })
 })
 
 describe('only the kinds the exporter answered', () => {
-  it('an exporter that supports actions but not notifiers shows no notifier row or filter', () => {
+  it('an exporter that supports actions but not notifiers shows no notifier row', () => {
     entityKinds = ['device', 'action']
     renderPanel()
     expect(screen.getByText('Open gate')).toBeTruthy()
     expect(screen.queryByText('Phone')).toBeNull()
-    expect(typeFilterLabels()).toEqual(['Camera', 'Action'])
+    expect(entityTypeLabels()).toEqual(['Action'])
     expect(targetsListEnabled.every((enabled) => !enabled)).toBe(true)
   })
 
-  it('an UNANSWERED kinds list is unknown: devices only, nothing asked, no extra filter', () => {
+  it('an UNANSWERED kinds list is unknown: devices only, nothing asked', () => {
     entityKinds = undefined
     renderPanel()
     expect(screen.getByText('Garden cam')).toBeTruthy()
     expect(screen.queryByText('Open gate')).toBeNull()
     expect(screen.queryByText('Phone')).toBeNull()
-    expect(typeFilterLabels()).toEqual(['Camera'])
+    expect(entityTypeLabels()).toEqual([])
     expect(actionsListEnabled.every((enabled) => !enabled)).toBe(true)
     expect(targetsListEnabled.every((enabled) => !enabled)).toBe(true)
   })

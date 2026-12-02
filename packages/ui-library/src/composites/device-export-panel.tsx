@@ -49,7 +49,6 @@
  * co-installed each panel shows its own provider, not provider[0].
  */
 
-import { Checkbox } from '../primitives/checkbox'
 import { useUiText, type UiTextFn } from '../contexts/ui-text'
 import {
   DeviceExportStatusSchema,
@@ -58,16 +57,7 @@ import {
   type ExportInstance,
 } from '@dominevo/types'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  Bell,
-  Eye,
-  EyeOff,
-  Loader2,
-  Play,
-  QrCode as QrCodeIcon,
-  Share2,
-  Unlink2,
-} from 'lucide-react'
+import { Eye, EyeOff, Loader2, QrCode as QrCodeIcon, Share2, Unlink2 } from 'lucide-react'
 import { type MouseEvent, type ReactElement, useCallback, useMemo, useState } from 'react'
 import { z } from 'zod'
 import {
@@ -89,33 +79,16 @@ import { Badge } from '../primitives/badge'
 import { Button } from '../primitives/button'
 import { CopyButton } from './copy-button'
 import type { DeviceItemDevice } from './device-item/helpers'
-import { DeviceName, useDeviceLabel } from './device-name'
-import { DeviceList } from './device-list'
-import type { DeviceListColumn, GenericPageSizeSelector } from './device-list/generic-mode'
+import { useDeviceLabel } from './device-name'
+import { DataTable, type DataColumn } from './data-table'
+import { DeviceTable, type DeviceTableColumnSpec } from './device-table/device-table'
+import type { DeviceTableIntegration } from './device-table/device-table-cells'
+import { PAGE_SIZE_ALL, type PersistedPageSizeConfig } from '../hooks/use-persisted-page-size'
 import { useInstancesOfCap } from '../hooks/use-instances-of-cap'
-import { PAGE_SIZE_ALL } from '../hooks/use-persisted-page-size'
-import type { MultiSelectOption } from './device-list/multi-select'
-import { OptionSelect, type OptionSelectOption } from './option-select'
-import {
-  NO_EXPORT_FILTERS,
-  NO_ROLE_FILTER_ID,
-  applyExportFilters,
-  deselectShown,
-  providerFilterOptions,
-  roleFilterOptions,
-  selectShown,
-  type ExportBulkFilters,
-} from './export-bulk-selection'
-import { deviceRoleMetaOf, deviceTypeMetaOf } from './device-meta'
+import { providerFilterId, providerFilterOptions } from './export-bulk-selection'
 import { EmptyState } from './empty-state'
 import { ErrorBox } from './error-box'
-import {
-  buildEntityRows,
-  ENTITY_FILTER_IDS,
-  entityFilterOptionIds,
-  type ExportEntityRow,
-  supportedEntityKinds,
-} from './export-entity-rows'
+import { buildEntityRows, type ExportEntityRow, supportedEntityKinds } from './export-entity-rows'
 import { QrCode } from './qr-code'
 import { SettingRow } from './setting-row'
 
@@ -162,12 +135,8 @@ const STATUS_POLL_INTERVAL_MS = 10_000
 /** Where the viewer's "rows per page" choice for this table is remembered. */
 export const DEVICE_EXPORT_PAGE_SIZE_KEY = 'dominevo.device-export.pageSize'
 
-/**
- * The exposed-devices table's page sizes. Its own key and options, not the
- * Devices page's (25/50/100/200, default 50): the operator asked for a short
- * default here (25) and an "All" for a quick scan of every exportable device.
- */
-const DEVICE_EXPORT_PAGE_SIZE: GenericPageSizeSelector = {
+/** Rows per page of the exported-devices table; the filter and select-all span every page. */
+const DEVICE_EXPORT_PAGE_SIZE: PersistedPageSizeConfig = {
   options: [10, 25, 50, 100, PAGE_SIZE_ALL],
   defaultSize: 25,
   storageKey: DEVICE_EXPORT_PAGE_SIZE_KEY,
@@ -198,7 +167,8 @@ export interface DeviceExportPanelProps {
    * rather than left as a parameter every caller still threads and nothing
    * reads.
    */
-  readonly onOpenDevice?: (deviceId: string) => void
+  /** The host router's navigate: a row click and a plain click on a name go through it (the name is a real link either way). */
+  readonly onNavigate?: (path: string) => void
   /**
    * Render the exporter's error and Setup block (pairing QR, copyable fields)
    * inside the panel. Default true. A page that places the devices table at
@@ -438,50 +408,12 @@ interface BulkFailure {
 
 type ExportAction = 'expose' | 'unexpose'
 
-/**
- * One row of the table: a device, or an action / notification target. The
- * latter two are list entries (D954) and carry no device id, so the union
- * keeps them apart from `DeviceItemDevice` rather than faking a device.
- */
-type ExportRow =
-  | {
-      readonly kind: 'device'
-      readonly key: string
-      readonly device: DeviceItemDevice
-    }
-  | {
-      readonly kind: 'entity'
-      readonly key: string
-      readonly entity: ExportEntityRow
-    }
-
 interface ExportRowToggleProps {
   readonly addonId: string
   readonly device: DeviceItemDevice
   readonly exposed: boolean
   readonly busy: boolean
   readonly onToggle: (device: DeviceItemDevice, action: ExportAction) => void
-}
-
-interface ExportSelectCellProps {
-  readonly device: DeviceItemDevice
-  readonly checked: boolean
-  readonly onToggle: () => void
-}
-
-function ExportSelectCell({ device, checked, onToggle }: ExportSelectCellProps): ReactElement {
-  const t = useUiText()
-  const label = useDeviceLabel(device, 'compact')
-  return (
-    <Checkbox
-      checked={checked}
-      onChange={onToggle}
-      onClick={(e) => e.stopPropagation()}
-      aria-label={t('uiLibrary.deviceExport.select', 'Select {{name}}', {
-        name: label,
-      })}
-    />
-  )
 }
 
 /**
@@ -656,7 +588,8 @@ export interface DeviceExportInstancePanelProps {
   readonly instance: ExportInstance
   /** Several instances share the surface: the header names this one. */
   readonly named?: boolean
-  readonly onOpenDevice?: (deviceId: string) => void
+  /** The host router's navigate: a row click and a plain click on a name go through it (the name is a real link either way). */
+  readonly onNavigate?: (path: string) => void
   readonly showSetup?: boolean
 }
 
@@ -664,7 +597,7 @@ export function DeviceExportInstancePanel({
   addonId,
   instance,
   named = false,
-  onOpenDevice,
+  onNavigate,
   showSetup = true,
 }: DeviceExportInstancePanelProps): ReactElement {
   const instanceId = instance.instanceId
@@ -793,19 +726,6 @@ export function DeviceExportInstancePanel({
     [supportedKinds],
   )
 
-  // Restricted type-filter options for this surface — built from the same
-  // shared device-type meta as every other list, so labels + icons match,
-  // but scoped to the exporter's supported kinds (the only types that can
-  // appear in `candidateDevices`).
-  const supportedTypeOptions = useMemo<readonly MultiSelectOption[]>(
-    () =>
-      supportedKindList.map((kind) => {
-        const meta = deviceTypeMetaOf(kind, t)
-        return { id: kind, label: meta.label, icon: meta.icon }
-      }),
-    [supportedKindList, t],
-  )
-
   // Rows restricted to supported kinds. Each wire row is parsed into the
   // typed `DeviceItemDevice` shape (no `as` cast); rows that fail the
   // parse or fall outside the exporter's supported kinds are dropped.
@@ -833,26 +753,6 @@ export function DeviceExportInstancePanel({
     [entityKinds, actionsQuery.data, targetsQuery.data, exposedEntitiesQuery.data],
   )
 
-  // The type filter: the exporter's device kinds, then one entry per
-  // supported entity kind — and only those.
-  const typeFilterOptions = useMemo<readonly MultiSelectOption[]>(() => {
-    const entityOptions = entityFilterOptionIds(entityKinds).map(
-      (id): MultiSelectOption =>
-        id === ENTITY_FILTER_IDS.action
-          ? {
-              id,
-              label: t('uiLibrary.deviceExport.typeAction', 'Action'),
-              icon: Play,
-            }
-          : {
-              id,
-              label: t('uiLibrary.deviceExport.typeNotifier', 'Notifier'),
-              icon: Bell,
-            },
-    )
-    return [...supportedTypeOptions, ...entityOptions]
-  }, [supportedTypeOptions, entityKinds, t])
-
   // No status (unanswered or malformed) is `unknown`, never `unlinked` (D315).
   const linkState: LinkBadgeState = status?.linkState ?? 'unknown'
   const loading =
@@ -873,15 +773,6 @@ export function DeviceExportInstancePanel({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null)
   const [running, setRunning] = useState(false)
-
-  const toggleSelection = useCallback((deviceId: string): void => {
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      if (next.has(deviceId)) next.delete(deviceId)
-      else next.add(deviceId)
-      return next
-    })
-  }, [])
 
   const clearSelection = useCallback((): void => setSelectedIds(new Set()), [])
   const dismissOutcome = useCallback((): void => setOutcome(null), [])
@@ -978,59 +869,19 @@ export function DeviceExportInstancePanel({
     [addonId, exposeEntityMutation, unexposeEntityMutation, running, instanceId],
   )
 
-  // D875: role / provider filters narrow the rows; "select shown" then acts on
-  // what the search, the type filter and these leave, across every page.
-  const [bulkFilters, setBulkFilters] = useState<ExportBulkFilters>(NO_EXPORT_FILTERS)
-  const roleOptions = useMemo<readonly OptionSelectOption[]>(
+  // The Integration column and facet: the integration that owns each device
+  // (`providerFilterId`), named by `providerFilterOptions`.
+  const integrationLabels = useMemo(
     () =>
-      roleFilterOptions(candidateDevices, (id) =>
-        id === NO_ROLE_FILTER_ID
-          ? t('uiLibrary.deviceExport.noRole', 'No role')
-          : deviceRoleMetaOf(id, t).label,
-      ).map((o) => ({ value: o.id, label: o.label })),
-    [candidateDevices, t],
-  )
-  const providerOptions = useMemo<readonly OptionSelectOption[]>(
-    () =>
-      providerFilterOptions(candidateDevices, integrations).map((o) => ({
-        value: o.id,
-        label: o.label,
-      })),
+      new Map(providerFilterOptions(candidateDevices, integrations).map((o) => [o.id, o.label])),
     [candidateDevices, integrations],
   )
-  const shownDevices = useMemo(
-    () => applyExportFilters(candidateDevices, bulkFilters, integrations),
-    [candidateDevices, bulkFilters, integrations],
-  )
-  // Actions and targets have neither a role nor a provider addon, so an active
-  // role / provider filter leaves them out; with none active they all show.
-  const shownRows = useMemo<readonly ExportRow[]>(() => {
-    const deviceRows = shownDevices.map(
-      (device): ExportRow => ({
-        kind: 'device',
-        key: String(device.id),
-        device,
-      }),
-    )
-    const filtered = bulkFilters.roles.length > 0 || bulkFilters.providers.length > 0
-    const entities = filtered
-      ? []
-      : entityRows.map(
-          (entity): ExportRow => ({
-            kind: 'entity',
-            key: entity.key,
-            entity,
-          }),
-        )
-    return [...deviceRows, ...entities]
-  }, [shownDevices, entityRows, bulkFilters])
-  const setRoleFilter = useCallback(
-    (roles: readonly string[]): void => setBulkFilters((f) => ({ ...f, roles })),
-    [],
-  )
-  const setProviderFilter = useCallback(
-    (providers: readonly string[]): void => setBulkFilters((f) => ({ ...f, providers })),
-    [],
+  const integrationOf = useCallback(
+    (device: DeviceItemDevice): DeviceTableIntegration | null => {
+      const id = providerFilterId(device, integrations)
+      return { id, label: integrationLabels.get(id) ?? device.addonId }
+    },
+    [integrations, integrationLabels],
   )
 
   const selectedList = useMemo(() => [...selectedIds], [selectedIds])
@@ -1048,221 +899,110 @@ export function DeviceExportInstancePanel({
     [runExport],
   )
 
-  const onRowClick = useCallback(
-    (row: ExportRow): void => {
-      if (row.kind === 'device') onOpenDevice?.(String(row.device.id))
-    },
-    [onOpenDevice],
-  )
-
-  // ── The three columns, plus the selection box ─────────────────────
-
-  const getKey = useCallback((row: ExportRow): string => row.key, [])
-  // `stableId` is searchable but NOT a column: the operator asked for three
-  // fields on screen, and a filter input is not a field. Dropping it from the
-  // search too would have removed the only way to find a device whose name is
-  // ambiguous.
-  const getSearchText = useCallback(
-    (row: ExportRow): string =>
-      row.kind === 'device' ? `${row.device.name} ${row.device.stableId}` : row.entity.name,
-    [],
-  )
-  const getFilterType = useCallback(
-    (row: ExportRow): string =>
-      row.kind === 'device' ? row.device.type : ENTITY_FILTER_IDS[row.entity.kind],
-    [],
-  )
-
-  const columns = useMemo<readonly DeviceListColumn<ExportRow>[]>(
+  // Entities (actions, notifier targets) have no device page, no role and no
+  // integration: they list under the devices, with their own toggle.
+  const entityColumns = useMemo<readonly DataColumn<ExportEntityRow>[]>(
     () => [
       {
-        key: 'select',
-        header: '',
-        headerClassName: 'w-8',
-        // Bulk selection is for devices; an action or target toggles per row.
-        cell: (row) =>
-          row.kind === 'device' ? (
-            <ExportSelectCell
-              device={row.device}
-              checked={selectedIds.has(String(row.device.id))}
-              onToggle={() => toggleSelection(String(row.device.id))}
-            />
-          ) : null,
-      },
-      {
         key: 'type',
+        mobile: 'detail',
         header: t('uiLibrary.deviceExport.colType', 'Type'),
-        headerClassName: 'w-32',
-        cell: (row) => {
-          const meta =
-            row.kind === 'device'
-              ? deviceTypeMetaOf(row.device.type, t)
-              : row.entity.kind === 'action'
-                ? {
-                    label: t('uiLibrary.deviceExport.typeAction', 'Action'),
-                    icon: Play,
-                  }
-                : {
-                    label: t('uiLibrary.deviceExport.typeNotifier', 'Notifier'),
-                    icon: Bell,
-                  }
-          const TypeIcon = meta.icon
-          return (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground-subtle">
-              <TypeIcon className="h-3.5 w-3.5 shrink-0" />
-              {meta.label}
-            </span>
-          )
-        },
+        sortValue: (row) => row.kind,
+        render: (row) => (
+          <span className="text-foreground-muted">
+            {row.kind === 'action'
+              ? t('uiLibrary.deviceExport.typeAction', 'Action')
+              : t('uiLibrary.deviceExport.typeNotifier', 'Notifier')}
+          </span>
+        ),
       },
       {
         key: 'name',
+        mobile: 'primary',
         header: t('uiLibrary.deviceExport.colName', 'Name'),
-        cell: (row) =>
-          row.kind === 'device' ? (
-            <DeviceName
-              device={row.device}
-              form="compact"
-              className="text-xs font-medium text-foreground"
-            />
-          ) : (
-            <span className="text-xs font-medium text-foreground">{row.entity.name}</span>
-          ),
+        sortValue: (row) => row.name.toLowerCase(),
+        render: (row) => <span className="font-medium text-foreground">{row.name}</span>,
       },
       {
         key: 'export',
+        mobile: 'keep',
         header: t('uiLibrary.deviceExport.colExport', 'Export'),
-        headerClassName: 'w-32 text-right',
-        cellClassName: 'text-right',
-        cell: (row) =>
-          row.kind === 'device' ? (
-            <ExportRowToggle
-              addonId={addonId}
-              device={row.device}
-              exposed={exposedIds.has(String(row.device.id))}
-              busy={busy}
-              onToggle={onRowToggle}
-            />
-          ) : (
-            <ExposeToggleButton
-              addonId={addonId}
-              label={row.entity.name}
-              exposed={row.entity.exposed}
-              busy={busy}
-              onToggle={(action) => void runEntityExport(action, row.entity)}
-            />
-          ),
+        align: 'right',
+        notSortableReason: t(
+          'uiLibrary.deviceExport.exportNotSortable',
+          'A toggle is not a value to order by.',
+        ),
+        render: (row) => (
+          <ExposeToggleButton
+            addonId={addonId}
+            label={row.name}
+            exposed={row.exposed}
+            busy={busy}
+            onToggle={(action) => void runEntityExport(action, row)}
+          />
+        ),
       },
     ],
-    [addonId, busy, exposedIds, onRowToggle, runEntityExport, selectedIds, toggleSelection, t],
+    [addonId, busy, runEntityExport, t],
   )
 
-  // Selectors: one group on the left of the search box (D875). Searchable —
-  // the library's multi `OptionSelect`, so a long role or integration list is
-  // typed into, not scrolled.
-  const filterSelectors = (
-    <>
-      {roleOptions.length > 1 && (
-        <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">
-          <OptionSelect
-            mode="multi"
-            searchable
-            options={roleOptions}
-            value={bulkFilters.roles}
-            onChange={setRoleFilter}
-            placeholder={t('uiLibrary.deviceExport.filterRole', 'Role')}
-            emptyMessage={t('uiLibrary.deviceExport.filterNoOption', 'No match.')}
-            testId="export-filter-role"
+  const deviceColumns = useMemo<readonly DeviceTableColumnSpec<DeviceItemDevice>[]>(
+    () => [
+      'name',
+      'type',
+      'role',
+      'integration',
+      {
+        key: 'export',
+        mobile: 'keep',
+        header: t('uiLibrary.deviceExport.colExport', 'Export'),
+        align: 'right',
+        notSortableReason: t(
+          'uiLibrary.deviceExport.exportNotSortable',
+          'A toggle is not a value to order by.',
+        ),
+        render: (device) => (
+          <ExportRowToggle
+            addonId={addonId}
+            device={device}
+            exposed={exposedIds.has(String(device.id))}
+            busy={busy}
+            onToggle={onRowToggle}
           />
-        </div>
-      )}
-      {providerOptions.length > 1 && (
-        <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">
-          <OptionSelect
-            mode="multi"
-            searchable
-            options={providerOptions}
-            value={bulkFilters.providers}
-            onChange={setProviderFilter}
-            placeholder={t('uiLibrary.deviceExport.filterIntegration', 'Integration')}
-            emptyMessage={t('uiLibrary.deviceExport.filterNoOption', 'No match.')}
-            testId="export-filter-integration"
-          />
-        </div>
-      )}
-    </>
+        ),
+      },
+    ],
+    [addonId, busy, exposedIds, onRowToggle, t],
   )
 
-  // The bulk bar. It is always there when devices are listed: "select all" is
-  // reachable before anything is selected, and the actions appear (primary
-  // tint) the moment something is.
-  const renderBulkBar = useCallback(
-    ({ filtered: filteredRows }: { readonly filtered: readonly ExportRow[] }) => {
-      // Bulk selection acts on devices; actions and targets toggle per row.
-      const filtered = filteredRows.flatMap((row) => (row.kind === 'device' ? [row.device] : []))
-      if (filtered.length === 0 && selectedIds.size === 0) return null
-      const hasSelection = selectedIds.size > 0
-      return (
-        <div
-          role="toolbar"
-          aria-label={t('uiLibrary.deviceExport.bulkBar', 'Bulk export')}
-          className={`flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 ${
-            hasSelection ? 'border-primary/40 bg-primary/10' : 'border-border bg-surface'
-          }`}
-        >
-          <span
-            {...(hasSelection ? { 'data-testid': 'export-selection-count' } : {})}
-            className={`text-[11px] font-medium ${
-              hasSelection ? 'text-foreground' : 'text-foreground-subtle'
-            }`}
-          >
-            {hasSelection
-              ? t('uiLibrary.deviceExport.selected', '{{count}} selected', {
-                  count: selectedIds.size,
-                })
-              : t('uiLibrary.deviceExport.noneSelected', 'None selected')}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={filtered.length === 0}
-            onClick={() => setSelectedIds((current) => selectShown(current, filtered))}
-          >
-            {t('uiLibrary.deviceExport.selectShown', 'Select all {{count}} shown', {
-              count: filtered.length,
-            })}
-          </Button>
-          {hasSelection && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setSelectedIds((current) => deselectShown(current, filtered))}
-              >
-                {t('uiLibrary.deviceExport.deselectShown', 'Deselect shown')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={clearSelection}>
-                {t('uiLibrary.deviceExport.clear', 'Clear')}
-              </Button>
-              <span className="ml-auto inline-flex flex-wrap items-center gap-1.5">
-                <Button size="sm" variant="primary" disabled={busy} onClick={exposeSelected}>
-                  {t('uiLibrary.deviceExport.exposeN', 'Expose {{count}}', {
-                    count: selectedIds.size,
-                  })}
-                </Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={unexposeSelected}>
-                  {t('uiLibrary.deviceExport.unexposeN', 'Unexpose {{count}}', {
-                    count: selectedIds.size,
-                  })}
-                </Button>
-              </span>
-            </>
-          )}
-        </div>
-      )
-    },
-    [t, selectedIds.size, busy, exposeSelected, unexposeSelected, clearSelection],
-  )
+  // The bulk bar: what the Expose / Unexpose buttons will act on. Selecting
+  // (the row boxes, the header box, "Select all N") lives in the table.
+  const hasSelection = selectedIds.size > 0
+  const bulkBar = hasSelection ? (
+    <div
+      role="toolbar"
+      aria-label={t('uiLibrary.deviceExport.bulkBar', 'Bulk export')}
+      className="flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1.5"
+    >
+      <span
+        data-testid="export-selection-count"
+        className="text-[11px] font-medium text-foreground"
+      >
+        {t('uiLibrary.deviceExport.selected', '{{count}} selected', { count: selectedIds.size })}
+      </span>
+      <Button size="sm" variant="ghost" onClick={clearSelection}>
+        {t('uiLibrary.deviceExport.clear', 'Clear')}
+      </Button>
+      <span className="ml-auto inline-flex flex-wrap items-center gap-1.5">
+        <Button size="sm" variant="primary" disabled={busy} onClick={exposeSelected}>
+          {t('uiLibrary.deviceExport.exposeN', 'Expose {{count}}', { count: selectedIds.size })}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={unexposeSelected}>
+          {t('uiLibrary.deviceExport.unexposeN', 'Unexpose {{count}}', { count: selectedIds.size })}
+        </Button>
+      </span>
+    </div>
+  ) : null
 
   const hasSupportedKinds = supportedKindList.length > 0
 
@@ -1313,29 +1053,30 @@ export function DeviceExportInstancePanel({
             {t('uiLibrary.deviceExport.loading', 'Loading exportable devices…')}
           </div>
         ) : (hasSupportedKinds && candidateDevices.length > 0) || entityRows.length > 0 ? (
-          // Generic mode — the SAME table `/integrations` renders, driven by an
-          // explicit column list rather than the device-mode column matrix.
-          // That is what lets this surface show three fields and no more
-          // without inventing a fourth `TableContext` that only one caller ever
-          // selects.
-          <DeviceList<ExportRow>
-            mode="generic"
-            items={shownRows}
-            getKey={getKey}
-            getSearchText={getSearchText}
-            getFilterType={getFilterType}
-            filterOptions={typeFilterOptions}
-            filterLabel={t('uiLibrary.deviceExport.filterType', 'Type')}
-            searchableTypeFilter
-            typeFilterTestId="export-filter-type"
-            columns={columns}
-            onRowClick={onOpenDevice ? onRowClick : undefined}
-            filters={filterSelectors}
-            belowFilters={renderBulkBar}
-            pageSizeSelector={DEVICE_EXPORT_PAGE_SIZE}
-            searchPlaceholder={t('uiLibrary.deviceExport.search', 'Search by name or stableId')}
-            emptyLabel={t('uiLibrary.deviceExport.noMatch', 'No device matches this search.')}
-          />
+          <div className="flex flex-col gap-3">
+            {bulkBar}
+            {candidateDevices.length > 0 && (
+              <DeviceTable<DeviceItemDevice>
+                rows={candidateDevices}
+                columns={deviceColumns}
+                {...(onNavigate !== undefined ? { onNavigate } : {})}
+                integrationOf={integrationOf}
+                extraSearchText={(device) => [device.stableId]}
+                selection={{ selected: selectedIds, onChange: setSelectedIds }}
+                pageSizeSelector={DEVICE_EXPORT_PAGE_SIZE}
+                searchLabel={t('uiLibrary.deviceExport.search', 'Search by name or stableId')}
+                emptyMessage={t('uiLibrary.deviceExport.noMatch', 'No device matches this search.')}
+                testId="export-devices-table"
+              />
+            )}
+            {entityRows.length > 0 && (
+              <DataTable<ExportEntityRow>
+                columns={entityColumns}
+                rows={entityRows}
+                rowKey={(row) => row.key}
+              />
+            )}
+          </div>
         ) : (
           <EmptyState
             icon={Share2}
@@ -1390,7 +1131,7 @@ function DisabledInstanceCard({ instance }: { readonly instance: ExportInstance 
  */
 export function DeviceExportPanel({
   addonId,
-  onOpenDevice,
+  onNavigate,
   showSetup = true,
 }: DeviceExportPanelProps): ReactElement {
   const t = useUiText()
@@ -1439,7 +1180,7 @@ export function DeviceExportPanel({
             addonId={addonId}
             instance={instance}
             named={named}
-            onOpenDevice={onOpenDevice}
+            onNavigate={onNavigate}
             showSetup={showSetup}
           />
         ) : (

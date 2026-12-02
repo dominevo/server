@@ -17,7 +17,7 @@
  *     find out which ones actually landed.
  */
 import { selectOption, selectOptionLabels } from '../../testing/select-option'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
@@ -129,13 +129,13 @@ vi.mock('../../hooks/use-instances-of-cap', () => ({
 
 const { DeviceExportPanel } = await import('../device-export-panel')
 
-function renderPanel(onOpenDevice?: (deviceId: string) => void) {
+function renderPanel(onNavigate?: (path: string) => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <DeviceExportPanel addonId="export-hap" onOpenDevice={onOpenDevice} />
+      <DeviceExportPanel addonId="export-hap" onNavigate={onNavigate} />
     </QueryClientProvider>,
   )
 }
@@ -151,11 +151,11 @@ beforeEach(() => {
 })
 
 describe('one entry shows device type, Name and export — and nothing else', () => {
-  it('renders exactly the selection, Type, Name and Export columns', () => {
+  it('renders the selection, Name, Type, Role, Integration and Export columns', () => {
     renderPanel()
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent?.trim() ?? '')
-    expect(headers).toEqual(['', 'Type', 'Name', 'Export'])
+    expect(headers).toEqual(['', 'Name', 'Type', 'Role', 'Integration', 'Export'])
   })
 
   it('drops the Hardware / Features / Preview columns the device table carries', () => {
@@ -169,12 +169,18 @@ describe('one entry shows device type, Name and export — and nothing else', ()
     }
   })
 
-  it('still opens the device page from the row', () => {
-    const onOpenDevice = vi.fn()
-    renderPanel(onOpenDevice)
+  it('opens the device page from the row, and the name is a real link to it', () => {
+    const onNavigate = vi.fn()
+    renderPanel(onNavigate)
 
-    fireEvent.click(screen.getByText('Garden cam'))
-    expect(onOpenDevice).toHaveBeenCalledWith('1')
+    const link = screen.getByRole('link', { name: 'Garden cam' })
+    expect(link.getAttribute('href')).toBe('/devices/1')
+    fireEvent.click(link)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/devices/1')
+
+    onNavigate.mockClear()
+    fireEvent.click(screen.getByText('Hall light').closest('tr') as HTMLElement)
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/devices/3')
   })
 })
 
@@ -231,13 +237,23 @@ describe('exporting several entries at once', () => {
 })
 
 describe('bulk selection by filter (D875)', () => {
-  it('offers searchable Role and Integration selectors, by display name', () => {
+  /** The filter menus of the bar (a column header's sort button is not one). */
+  function filterMenus(): readonly HTMLElement[] {
+    return screen
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('aria-haspopup') === 'listbox')
+  }
+  function openFilter(name: string): void {
+    const menu = filterMenus().find((b) => b.textContent?.startsWith(name))
+    if (menu === undefined) throw new Error(`no ${name} filter`)
+    fireEvent.click(menu)
+  }
+
+  it('filters Type, then Role, then Integration, by display name', () => {
     renderPanel()
-    const role = screen.getByTestId('export-filter-role')
-    const integration = screen.getByTestId('export-filter-integration')
-    expect(within(role).getByRole('combobox')).toBeTruthy()
-    expect(within(integration).getByRole('combobox')).toBeTruthy()
-    fireEvent.focus(within(integration).getByRole('combobox'))
+    const labels = filterMenus().map((b) => b.textContent?.trim())
+    expect(labels).toEqual(['Type', 'Role', 'Integration'])
+    openFilter('Integration')
     // Names, never the integration id or the addon id.
     expect(screen.getByRole('option', { name: /Reolink/ })).toBeTruthy()
     expect(screen.getByRole('option', { name: /Tuya/ })).toBeTruthy()
@@ -245,17 +261,13 @@ describe('bulk selection by filter (D875)', () => {
     expect(screen.queryByText('provider-tuya')).toBeNull()
   })
 
-  it('offers a searchable Type selector like the others: typing narrows it', async () => {
+  it('a type filter narrows what "Select all" acts on', async () => {
     renderPanel()
-    const typeBox = within(screen.getByTestId('export-filter-type')).getByRole('combobox')
-    fireEvent.focus(typeBox)
+    openFilter('Type')
     expect(screen.getByRole('option', { name: /Camera/ })).toBeTruthy()
-    expect(screen.getByRole('option', { name: /Light/ })).toBeTruthy()
-    fireEvent.change(typeBox, { target: { value: 'lig' } })
-    expect(screen.queryByRole('option', { name: /Camera/ })).toBeNull()
     fireEvent.click(screen.getByRole('option', { name: /Light/ }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select all 1 shown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expose 1' }))
     await waitFor(() => expect(exposeCalls.length).toBe(1))
     expect(exposeCalls[0]?.deviceId).toBe('3')
@@ -263,32 +275,31 @@ describe('bulk selection by filter (D875)', () => {
 
   it('shows a role by its display label', () => {
     renderPanel()
-    fireEvent.focus(within(screen.getByTestId('export-filter-role')).getByRole('combobox'))
+    openFilter('Role')
     expect(screen.getByRole('option', { name: /Doorbell/ })).toBeTruthy()
     expect(screen.getByRole('option', { name: /No role/ })).toBeTruthy()
   })
 
-  it('"Select all N shown" selects every row the filters leave, then exposes them', async () => {
+  it('"Select all N" selects every row the filters leave, then exposes them', async () => {
     renderPanel()
-    expect(screen.getByText('None selected')).toBeTruthy()
-    // 3 rows are shown by default.
-    fireEvent.click(screen.getByRole('button', { name: 'Select all 3 shown' }))
+    expect(screen.queryByTestId('export-selection-count')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 3' }))
     expect(screen.getByTestId('export-selection-count').textContent).toContain('3 selected')
 
     fireEvent.click(screen.getByRole('button', { name: 'Deselect shown' }))
     expect(screen.queryByTestId('export-selection-count')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select all 3 shown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 3' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expose 3' }))
     await waitFor(() => expect(exposeCalls.length).toBe(3))
   })
 
-  it('an integration filter narrows what "Select all shown" acts on', async () => {
+  it('an integration filter narrows what "Select all" acts on', async () => {
     renderPanel()
-    fireEvent.focus(within(screen.getByTestId('export-filter-integration')).getByRole('combobox'))
+    openFilter('Integration')
     fireEvent.click(screen.getByRole('option', { name: /Tuya/ }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select all 1 shown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select all 1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expose 1' }))
     await waitFor(() => expect(exposeCalls.length).toBe(1))
     expect(exposeCalls[0]?.deviceId).toBe('3')

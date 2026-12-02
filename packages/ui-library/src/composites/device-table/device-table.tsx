@@ -32,6 +32,12 @@ import {
 } from './device-table-cells'
 import { filteredSelectionState, selectFiltered, deselectFiltered } from './device-table-selection'
 import { Button } from '../../primitives/button'
+import {
+  effectivePageSize,
+  usePersistedPageSize,
+  type PersistedPageSizeConfig,
+} from '../../hooks/use-persisted-page-size'
+import { PageSizeSelect } from '../device-list/page-size-select'
 
 /** A preset column by id, or a caller's own column (the render-prop API). */
 export type DeviceTableColumnSpec<T extends DeviceTableRow> = DeviceTableColumnId | DataColumn<T>
@@ -83,6 +89,8 @@ export interface DeviceTableProps<T extends DeviceTableRow> {
   /** Beside the name (a badge, a hint). */
   readonly renderNameExtra?: (row: T) => ReactNode
   readonly pageSize?: number
+  /** A per-viewer "Per page" choice (remembered under `storageKey`); replaces `pageSize`. */
+  readonly pageSizeSelector?: PersistedPageSizeConfig
   readonly emptyMessage?: string
   readonly maxBodyHeight?: string
   readonly rowClassName?: (row: T) => string | undefined
@@ -109,6 +117,7 @@ export function DeviceTable<T extends DeviceTableRow>({
   filter,
   renderNameExtra,
   pageSize,
+  pageSizeSelector,
   emptyMessage,
   maxBodyHeight,
   rowClassName,
@@ -200,6 +209,14 @@ export function DeviceTable<T extends DeviceTableRow>({
     display: 'menu',
   }))
 
+  const [chosenSize, setChosenSize] = usePersistedPageSize(
+    pageSizeSelector ?? { storageKey: null, options: [pageSize ?? 0], defaultSize: pageSize ?? 0 },
+  )
+  const tablePageSize =
+    pageSizeSelector === undefined
+      ? pageSize
+      : effectivePageSize(chosenSize, filterState.rows.length)
+
   const filteredKeys = filterState.rows.map(rowKeyOf)
   const selectedFiltered = selection
     ? filteredSelectionState(selection.selected, filteredKeys)
@@ -279,11 +296,21 @@ export function DeviceTable<T extends DeviceTableRow>({
         rowKey={rowKeyOf}
         {...(onRowClick !== undefined ? { onRowClick } : {})}
         {...(selectionColumnProp !== undefined ? { selection: selectionColumnProp } : {})}
-        {...(pageSize !== undefined ? { pageSize } : {})}
+        {...(tablePageSize !== undefined && tablePageSize > 0 ? { pageSize: tablePageSize } : {})}
         {...(emptyMessage !== undefined ? { emptyMessage } : {})}
         {...(maxBodyHeight !== undefined ? { maxBodyHeight } : {})}
         {...(rowClassName !== undefined ? { rowClassName } : {})}
       />
+      {pageSizeSelector !== undefined && (
+        <div className="flex justify-end text-[11px] text-foreground-muted">
+          <PageSizeSelect
+            value={chosenSize}
+            options={pageSizeSelector.options}
+            onChange={setChosenSize}
+            ariaLabel={t('uiLibrary.deviceTable.perPage', 'Rows per page')}
+          />
+        </div>
+      )}
     </div>
   )
 }

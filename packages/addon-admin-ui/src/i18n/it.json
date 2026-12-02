@@ -8436,7 +8436,8 @@
       "clear": "Azzera filtri",
       "selectedOfShown": "{{selected}} di {{shown}} selezionati",
       "selectAllShown": "Seleziona tutti ({{count}})",
-      "deselectShown": "Deseleziona visibili"
+      "deselectShown": "Deseleziona visibili",
+      "perPage": "Righe per pagina"
     },
     "loginForm": {
       "logo": "Logo",

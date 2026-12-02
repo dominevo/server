@@ -8414,7 +8414,8 @@
       "clear": "Clear filters",
       "selectedOfShown": "{{selected}} of {{shown}} selected",
       "selectAllShown": "Select all {{count}}",
-      "deselectShown": "Deselect shown"
+      "deselectShown": "Deselect shown",
+      "perPage": "Rows per page"
     },
     "loginForm": {
       "logo": "Logo",
