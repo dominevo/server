@@ -26,6 +26,7 @@ import { BellOff } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
+import { payloadMatchLabel } from './notification-snooze-payload.helpers'
 
 const SNOOZES_QUERY_KEY = ['notificationRules', 'listSnoozes'] as const
 
@@ -129,6 +130,17 @@ export function NotificationSnoozes({ rules }: NotificationSnoozesProps) {
                   {snooze.classes !== undefined && snooze.classes.length > 0 && (
                     <Badge variant="info" className="text-[10px]">
                       {snooze.classes.join(', ')}
+                    </Badge>
+                  )}
+                  {/* WHICH value of an addon event's payload is silenced — "series
+                      = X". Absent = the whole event, whatever its payload. */}
+                  {snooze.payloadMatch !== undefined && (
+                    <Badge
+                      variant="info"
+                      className="text-[10px]"
+                      data-testid="snooze-payload-match"
+                    >
+                      {payloadMatchLabel(snooze.payloadMatch)}
                     </Badge>
                   )}
                   {!snooze.summary && (

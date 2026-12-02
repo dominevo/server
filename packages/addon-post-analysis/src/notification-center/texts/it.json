@@ -260,6 +260,8 @@
   "snooze.digest.header": "{{scope}} in pausa, {{from}}–{{to}}.",
   "snooze.digest.header.global": "{{scope}} in pausa per tutti, {{from}}–{{to}}.",
   "snooze.digest.line": "• {{rule}} su {{device}} — {{count}}",
+  "snooze.digest.line.noDevice": "• {{rule}} — {{count}}",
+  "snooze.scope.filtered": "{{scope}} ({{filter}})",
   "snooze.scope.all": "Tutto",
   "snooze.scope.anyDevice": "Una camera",
   "snooze.scope.anyRule": "Una regola",

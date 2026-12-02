@@ -300,7 +300,9 @@ export async function deliverDueDigests(host: DrainSnoozeHost): Promise<void> {
   for (const snooze of due) {
     try {
       const rows = await host.snoozes.suppressedFor(snooze.id)
-      const names = await host.dispatcher.resolveDeviceNames(rows.map((r) => r.deviceId))
+      const names = await host.dispatcher.resolveDeviceNames(
+        rows.flatMap((r) => (r.deviceId !== undefined ? [r.deviceId] : [])),
+      )
       for (const targetId of digestTargets(rows)) {
         const mine = rows.filter((r) => r.targetId === targetId)
         const digest = buildSnoozeDigest(host.texts, snooze, mine, names)
@@ -342,6 +344,7 @@ export async function createSnooze(
   if (input.scope === 'device' && input.deviceId === undefined) {
     throw new Error('a camera snooze needs a deviceId')
   }
+  if (input.payloadMatch !== undefined) rejectInapplicablePayloadMatch(host, input)
   const wantsGlobal = input.global === true
   if (wantsGlobal) {
     const rule = input.ruleId !== undefined ? host.rules.get(input.ruleId) : null
@@ -363,6 +366,7 @@ export async function createSnooze(
     // Absent = every class, which is what every window authored before the
     // field means and still means.
     ...(input.classes !== undefined && input.classes.length > 0 ? { classes: input.classes } : {}),
+    ...(input.payloadMatch !== undefined ? { payloadMatch: input.payloadMatch } : {}),
     durationMinutes: input.durationMinutes,
     global: wantsGlobal,
     // Absent = ON. Resolved HERE to a concrete boolean rather than by a Zod
@@ -378,10 +382,31 @@ export async function createSnooze(
       global: snooze.global,
       minutes: input.durationMinutes,
       classes: snooze.classes ?? null,
+      payloadMatch: snooze.payloadMatch ?? null,
       ...(snooze.ruleId !== undefined ? { ruleId: snooze.ruleId } : {}),
     },
   })
   return snooze
+}
+/**
+ * A payload filter applies to an addon event only, and an addon event has no device:
+ * a window that could never match is refused here, with the reason, rather than stored
+ * as a silence the operator believes is in effect.
+ */
+function rejectInapplicablePayloadMatch(host: DrainSnoozeHost, input: NcSnoozeInput): void {
+  if (input.scope === 'device') {
+    throw new Error('payloadMatch cannot apply to a camera snooze: addon events carry no device')
+  }
+  if (input.classes !== undefined && input.classes.length > 0) {
+    throw new Error('payloadMatch cannot be combined with classes: addon events carry no class')
+  }
+  if (input.scope !== 'rule' || input.ruleId === undefined) return
+  const rule = host.rules.get(input.ruleId)
+  if (rule === null) return
+  const kinds = rule.conditions.systemEvent?.kinds ?? []
+  if (!kinds.includes('addon-event')) {
+    throw new Error('payloadMatch needs a rule that listens to addon events')
+  }
 }
 /**
  * THE snooze decision of one delivery — the send gate and the grouped close (D692 C4)
@@ -455,7 +480,8 @@ export async function recordSnoozeSuppression(
     targetId: input.targetId,
     ruleId: input.ruleId,
     ruleName: input.ruleName,
-    deviceId: input.deviceId,
+    // An addon event has no device: leave it absent rather than record the system sentinel.
+    ...(input.addonEventPayload === undefined ? { deviceId: input.deviceId } : {}),
     at: input.at,
   })
 }

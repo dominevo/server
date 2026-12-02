@@ -65,7 +65,8 @@ export interface NcSuppressedNotification {
   readonly targetId: string
   readonly ruleId: string
   readonly ruleName: string
-  readonly deviceId: number
+  /** Absent for a notification with no device (an addon event) — never `0`. */
+  readonly deviceId?: number
   readonly at: number
 }
 
@@ -77,7 +78,7 @@ export interface NcSnoozeStoreDeps extends DurableKindDeps {
 
 /** Counter key — one row per (window, target, rule, camera). */
 function counterKey(s: NcSuppressedNotification): string {
-  return `${s.snoozeId}|${s.targetId}|${s.ruleId}|${s.deviceId}`
+  return `${s.snoozeId}|${s.targetId}|${s.ruleId}|${s.deviceId ?? 'none'}`
 }
 
 /**
@@ -182,6 +183,8 @@ export class NcSnoozeStore {
      * holds — the drift this store's `fromRecord` exists to avoid.
      */
     readonly classes?: readonly string[]
+    /** Addon-event payload filter; JSON blob only, like `classes`. */
+    readonly payloadMatch?: Readonly<Record<string, string>>
     readonly durationMinutes: number
     readonly global: boolean
     readonly summary: boolean
@@ -196,6 +199,7 @@ export class NcSnoozeStore {
       ...(input.classes !== undefined && input.classes.length > 0
         ? { classes: [...input.classes] }
         : {}),
+      ...(input.payloadMatch !== undefined ? { payloadMatch: { ...input.payloadMatch } } : {}),
       startedAt,
       expiresAt: startedAt + input.durationMinutes * 60_000,
       global: input.global,
@@ -236,15 +240,19 @@ export class NcSnoozeStore {
         targetId: s.targetId,
         ruleId: s.ruleId,
         ruleName: s.ruleName,
-        deviceId: s.deviceId,
+        ...(s.deviceId !== undefined ? { deviceId: s.deviceId } : {}),
         count: (existing?.count ?? 0) + 1,
         firstAt: existing?.firstAt ?? s.at,
         lastAt: s.at,
       }
-      await this.suppressed.put({ id: key, deviceId: next.deviceId, data: { ...next } })
+      await this.suppressed.put({
+        id: key,
+        ...(next.deviceId !== undefined ? { deviceId: next.deviceId } : {}),
+        data: { ...next },
+      })
     } catch (err) {
       this.logger.warn('snooze suppression counter write failed (digest will under-report)', {
-        tags: { deviceId: s.deviceId },
+        ...(s.deviceId !== undefined ? { tags: { deviceId: s.deviceId } } : {}),
         meta: { snoozeId: s.snoozeId, ruleId: s.ruleId, error: String(err) },
       })
     }

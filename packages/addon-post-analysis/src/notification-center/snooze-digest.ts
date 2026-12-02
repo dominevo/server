@@ -34,7 +34,28 @@ function clock(ms: number): string {
  * NAME, the camera's display label (its name and type). "a rule was snoozed" tells the reader nothing they
  * could act on.
  */
+/** `series = X, season = 2` — the filter in the words it was authored with. */
+function filterLabel(match: Readonly<Record<string, string>>): string {
+  return Object.entries(match)
+    .map(([k, v]) => `${k} = ${v}`)
+    .join(', ')
+}
+
 function scopeLabel(
+  texts: NcTextCatalog,
+  snooze: NcSnooze,
+  rows: readonly NcSnoozeSuppressed[],
+  deviceNames: ReadonlyMap<number, string>,
+): string {
+  const base = baseScopeLabel(texts, snooze, rows, deviceNames)
+  if (snooze.payloadMatch === undefined) return base
+  return texts.text({
+    key: 'snooze.scope.filtered',
+    vars: { scope: base, filter: filterLabel(snooze.payloadMatch) },
+  })
+}
+
+function baseScopeLabel(
   texts: NcTextCatalog,
   snooze: NcSnooze,
   rows: readonly NcSnoozeSuppressed[],
@@ -90,14 +111,19 @@ export function buildSnoozeDigest(
   const lines = rows
     .toSorted((a, b) => b.count - a.count || a.ruleName.localeCompare(b.ruleName))
     .map((r) =>
-      texts.text({
-        key: 'snooze.digest.line',
-        vars: {
-          rule: r.ruleName,
-          device: deviceNames.get(r.deviceId) ?? genericDeviceName(texts.language),
-          count: `${r.count}`,
-        },
-      }),
+      r.deviceId === undefined
+        ? texts.text({
+            key: 'snooze.digest.line.noDevice',
+            vars: { rule: r.ruleName, count: `${r.count}` },
+          })
+        : texts.text({
+            key: 'snooze.digest.line',
+            vars: {
+              rule: r.ruleName,
+              device: deviceNames.get(r.deviceId) ?? genericDeviceName(texts.language),
+              count: `${r.count}`,
+            },
+          }),
     )
 
   const header = texts.text({

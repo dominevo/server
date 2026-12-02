@@ -65,6 +65,12 @@ export interface SnoozeQuery {
    * window — see {@link covers}.
    */
   readonly className?: string
+  /**
+   * The frozen payload of an `addon-event` subject (keys WITHOUT the `payload_`
+   * prefix). Present ONLY on an addon event — absent on every other subject, which
+   * therefore never matches a payload-filtered window (see {@link payloadMatches}).
+   */
+  readonly addonEventPayload?: Readonly<Record<string, string>>
 }
 
 /**
@@ -87,7 +93,8 @@ const BREADTH: Readonly<Record<SnoozeScope, number>> = { rule: 1, device: 2, all
  */
 function breadthOf(entry: SnoozeEntry): number {
   const classed = entry.classes !== undefined && entry.classes.length > 0
-  return BREADTH[entry.scope] * 2 + (classed ? 0 : 1)
+  const filtered = entry.payloadMatch !== undefined
+  return BREADTH[entry.scope] * 2 + (classed || filtered ? 0 : 1)
 }
 
 /**
@@ -109,10 +116,27 @@ function classMatches(entry: SnoozeEntry, q: SnoozeQuery): boolean {
   return classes.includes(q.className)
 }
 
+/**
+ * Does this window's payload filter accept the subject? Absent filter = yes.
+ * A filtered window is about ONE value of an addon event's payload, so a subject
+ * that is not an addon event (no payload) is never matched — the direction of the
+ * doubt is DELIVERING. Exact match, case-insensitive, AND across keys.
+ */
+function payloadMatches(entry: SnoozeEntry, q: SnoozeQuery): boolean {
+  const wanted = entry.payloadMatch
+  if (wanted === undefined) return true
+  const payload = q.addonEventPayload
+  if (payload === undefined) return false
+  const lowered = new Map<string, string>()
+  for (const [k, v] of Object.entries(payload)) lowered.set(k.toLowerCase(), v.toLowerCase())
+  return Object.entries(wanted).every(([k, v]) => lowered.get(k.toLowerCase()) === v.toLowerCase())
+}
+
 function covers(entry: SnoozeEntry, q: SnoozeQuery): boolean {
   if (q.nowMs < entry.startedAt) return false
   if (q.nowMs >= entry.expiresAt) return false
   if (!classMatches(entry, q)) return false
+  if (!payloadMatches(entry, q)) return false
   // Personal unless the rule opted into silencing everyone. An UNOWNED target
   // (`q.userId` absent) therefore never matches a personal entry: there is
   // nobody whose silence it would be, and the safe failure is to deliver.

@@ -136,6 +136,47 @@ describe('snooze — end to end', () => {
     expect(h.sends).toHaveLength(0)
   })
 
+  it('rejects a payload filter that can never apply, with the reason', async () => {
+    const h = (harness = makeHarness())
+    await h.center.start({ evaluation: true })
+    const ruleId = await makeRule(h)
+    const filter = { series: 'X' }
+    await expect(
+      h.center.createSnooze(
+        {
+          scope: 'device',
+          deviceId: 101,
+          durationMinutes: 60,
+          payloadMatch: filter,
+        },
+        BOB,
+      ),
+    ).rejects.toThrow(/addon events carry no device/)
+    await expect(
+      h.center.createSnooze(
+        { scope: 'rule', ruleId, durationMinutes: 60, payloadMatch: filter },
+        BOB,
+      ),
+    ).rejects.toThrow(/listens to addon events/)
+    await expect(
+      h.center.createSnooze(
+        {
+          scope: 'all',
+          classes: ['cat'],
+          durationMinutes: 60,
+          payloadMatch: filter,
+        },
+        BOB,
+      ),
+    ).rejects.toThrow(/classes/)
+    // The valid shape is stored, filter intact.
+    const ok = await h.center.createSnooze(
+      { scope: 'all', durationMinutes: 60, payloadMatch: filter },
+      BOB,
+    )
+    expect(ok.payloadMatch).toEqual(filter)
+  })
+
   it('delivers normally once the clock passes the window — nothing had to run', async () => {
     const h = (harness = makeHarness())
     await h.center.start({ evaluation: true })

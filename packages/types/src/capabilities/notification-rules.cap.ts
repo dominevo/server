@@ -2787,6 +2787,31 @@ export type NcRuleLastRuns = z.infer<typeof NcRuleLastRunsSchema>
 export const NcSnoozeScopeSchema = z.enum(['rule', 'device', 'all'])
 export type NcSnoozeScope = z.infer<typeof NcSnoozeScopeSchema>
 
+/** Bounds of a snooze payload filter. */
+export const NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS = 8
+export const NC_SNOOZE_PAYLOAD_KEY_MAX = 64
+export const NC_SNOOZE_PAYLOAD_VALUE_MAX = 200
+
+/**
+ * An addon-event payload filter: `{ series: 'X' }` silences only the events whose
+ * frozen payload carries `series` = `X`. Exact match, case-insensitive, AND across
+ * keys. Meaningful ONLY for an `addon-event` subject (addon events carry no
+ * device); every other subject is never matched by a filtered window.
+ */
+export const NcSnoozePayloadMatchSchema = z
+  .record(
+    z.string().min(1).max(NC_SNOOZE_PAYLOAD_KEY_MAX),
+    z.string().min(1).max(NC_SNOOZE_PAYLOAD_VALUE_MAX),
+  )
+  .refine(
+    (m) => {
+      const n = Object.keys(m).length
+      return n >= 1 && n <= NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS
+    },
+    { message: `payloadMatch needs 1 to ${NC_SNOOZE_PAYLOAD_MATCH_MAX_KEYS} keys` },
+  )
+export type NcSnoozePayloadMatch = z.infer<typeof NcSnoozePayloadMatchSchema>
+
 /**
  * Client-authored snooze. The server stamps `userId`, `startedAt` and
  * `expiresAt` — a DURATION is sent rather than an instant so a client with a
@@ -2812,6 +2837,13 @@ export const NcSnoozeInputSchema = z.object({
    * they are dismissing.
    */
   classes: z.array(z.string().min(1)).min(1).optional(),
+  /**
+   * Silence ONE value of an addon event's payload ("series X"). Valid only on a
+   * `rule` or `all` window — addon events carry no device, so a `device` window
+   * could never apply and is rejected at create time, as is a rule window whose
+   * rule does not listen to addon events. Absent = no payload narrowing.
+   */
+  payloadMatch: NcSnoozePayloadMatchSchema.optional(),
   durationMinutes: z.number().int().min(1).max(NC_SNOOZE_MAX_MINUTES),
   /**
    * Silence this for EVERY recipient, not just the caller. Permission is
@@ -2843,6 +2875,9 @@ export const NcSnoozeSchema = z.object({
    *  {@link NcSnoozeInputSchema.shape.classes}. Lives in the JSON blob and has
    *  no SQLite column: nothing queries a window by class. */
   classes: z.array(z.string().min(1)).min(1).optional(),
+  /** Addon-event payload filter — see {@link NcSnoozeInputSchema.shape.payloadMatch}.
+   *  Lives in the JSON blob and has no SQLite column. */
+  payloadMatch: NcSnoozePayloadMatchSchema.optional(),
   startedAt: z.number(),
   /** Exclusive: at exactly this instant the snooze is over. Expiry is a
    *  COMPARISON, not a job — no sweeper can leave the operator silenced. */
@@ -2861,7 +2896,9 @@ export const NcSnoozeSuppressedSchema = z.object({
   targetId: z.string(),
   ruleId: z.string(),
   ruleName: z.string(),
-  deviceId: z.number().int(),
+  /** ABSENT when the hidden notification has no device (an addon event) — never
+   *  `0` for "unknown" (D393). */
+  deviceId: z.number().int().optional(),
   /** How many notifications this snooze hid for that pair. */
   count: z.number().int(),
   firstAt: z.number(),

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1172 shared schemas.**
+**1173 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5101,9 +5101,14 @@ Enum: `"raised" \| "cleared"`
 - `ruleId?`: `string`
 - `deviceId?`: `number`
 - `classes?`: `string[]`
+- `payloadMatch?`: `NcSnoozePayloadMatchSchema`
 - `durationMinutes`: `number`
 - `global?`: `boolean`
 - `summary?`: `boolean`
+
+### `NcSnoozePayloadMatchSchema`
+
+`Record<string, string>`
 
 ### `NcSnoozeSchema`
 
@@ -5113,6 +5118,7 @@ Enum: `"raised" \| "cleared"`
 - `ruleId?`: `string`
 - `deviceId?`: `number`
 - `classes?`: `string[]`
+- `payloadMatch?`: `NcSnoozePayloadMatchSchema`
 - `startedAt`: `number`
 - `expiresAt`: `number`
 - `global`: `boolean`

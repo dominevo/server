@@ -135,11 +135,49 @@ describe('NcDispatcher — the snooze gate', () => {
     })
   })
 
+  it('hands an addon event its frozen payload (prefix stripped), and no other row', async () => {
+    const h = makeHarness({ snoozeId: null })
+    const base = makeEntry()
+    await h.dispatcher.deliver(
+      makeEntry({
+        deviceId: 0,
+        recordKind: 'system-event',
+        payload: {
+          ...base.payload,
+          subject: {
+            ...base.payload.subject,
+            deviceId: 0,
+            className: '',
+            systemEvent: {
+              kind: 'addon-event',
+              subject: 'addon-event:scraper/new-episode',
+              data: {},
+              textParams: {
+                eventLabel: 'New episode',
+                payload_series: 'X',
+                addonId: 'scraper',
+              },
+            },
+          },
+        },
+      }),
+    )
+    await h.dispatcher.deliver(makeEntry())
+    expect(h.gateCalls[0]?.addonEventPayload).toEqual({ series: 'X' })
+    expect(h.gateCalls[1]?.addonEventPayload).toBeUndefined()
+  })
+
   it('omits the owner for a target nobody owns, so a PERSONAL window cannot match it', async () => {
     const h = makeHarness({
       snoozeId: null,
       targets: [
-        { id: 'tgt-1', addonId: 'notifiers', name: 'household', kind: 'ntfy', enabled: true },
+        {
+          id: 'tgt-1',
+          addonId: 'notifiers',
+          name: 'household',
+          kind: 'ntfy',
+          enabled: true,
+        },
       ],
     })
     await h.dispatcher.deliver(makeEntry())
@@ -169,7 +207,13 @@ describe('NcDispatcher — the snooze gate', () => {
       sleep: async () => {},
       logger: makeSilentLogger(),
       listTargets: async () => [
-        { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
+        {
+          id: 'tgt-1',
+          addonId: 'notifiers',
+          name: 'phone',
+          kind: 'ntfy',
+          enabled: true,
+        },
       ],
       send: async () => ({ success: true }),
       getMediaForOwner: async () => [],

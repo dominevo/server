@@ -938,6 +938,12 @@ export interface NcSnoozeGateInput {
    * all of them; `className` is then just the primary's. Absent on every other row.
    */
   readonly classNames?: readonly string[]
+  /**
+   * An `addon-event` row's frozen payload (keys without the `payload_` prefix). Present
+   * ONLY on an addon event — a payload-filtered window matches nothing else, and an
+   * addon event has no device (its `deviceId` is the system sentinel, not a camera).
+   */
+  readonly addonEventPayload?: Readonly<Record<string, string>>
   readonly at: number
 }
 
@@ -1180,6 +1186,7 @@ export class NcDispatcher {
     // asked for this silence and it ends by itself.
     if (this.deps.snoozeGate !== undefined) {
       const memberClasses = groupMemberClasses(entry)
+      const addonPayload = addonEventPayloadOf(entry)
       const snoozeId = await this.deps.snoozeGate({
         ruleId: entry.ruleId,
         ruleName: entry.payload.ruleName,
@@ -1193,6 +1200,7 @@ export class NcDispatcher {
         // judged it — the primary's class alone would let a `person` snooze silence a
         // person+dog message (D692 C4, review T9a M-2).
         ...(memberClasses.length >= 2 ? { classNames: memberClasses } : {}),
+        ...(addonPayload !== undefined ? { addonEventPayload: addonPayload } : {}),
         at: this.now(),
       })
       if (snoozeId !== null) {
@@ -4538,4 +4546,17 @@ interface NcResolvedImage {
 function decodeStillBytes(base64: string): Uint8Array<ArrayBuffer> | null {
   const raw = Buffer.from(base64, 'base64')
   return raw.byteLength === 0 ? null : copyBytes(raw)
+}
+
+const ADDON_PAYLOAD_PREFIX = 'payload_'
+
+/** The frozen payload of an `addon-event` row (prefix stripped), or undefined for any other row. */
+function addonEventPayloadOf(entry: NcOutboxEntry): Readonly<Record<string, string>> | undefined {
+  const systemEvent = entry.payload.subject.systemEvent
+  if (systemEvent === undefined || systemEvent.kind !== 'addon-event') return undefined
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(systemEvent.textParams ?? {})) {
+    if (key.startsWith(ADDON_PAYLOAD_PREFIX)) out[key.slice(ADDON_PAYLOAD_PREFIX.length)] = value
+  }
+  return out
 }

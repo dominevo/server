@@ -58,6 +58,9 @@ export function snoozeVerdict(
     ruleId: input.ruleId,
     deviceId: input.deviceId,
     ...(input.className !== undefined ? { className: input.className } : {}),
+    ...(input.addonEventPayload !== undefined
+      ? { addonEventPayload: input.addonEventPayload }
+      : {}),
   })
   if (active === null) return { kind: 'clear' }
   const rule = deps.ruleFor(input.ruleId)

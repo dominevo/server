@@ -2112,6 +2112,18 @@ have gone. Summary defaults ON, per window. The digest is marked handled after
 the ATTEMPT: a summary retried every drain tick for hours is worse than one
 missed with a log line, and a half-delivered one must not be re-sent.
 
+**A window can silence ONE value of an addon event's payload** (`payloadMatch`,
+planning#859): `{ series: 'X' }` hides only the events whose frozen `payload_<key>`
+params carry that value, exact and case-insensitive, AND across keys. The dispatcher
+hands the gate the payload (`addonEventPayload`) of an `addon-event` row only, and a
+filtered window matches nothing else, so it can never swallow a device event. It is
+time-bounded like every snooze (there is no permanent exclusion), valid on a `rule` or
+`all` window, and refused at create time for a camera window, with `classes`, or on a
+rule that does not listen to addon events. An addon event has no device, so its digest
+counter carries no `deviceId` (absent, never `0`) and the digest names the filter
+(`series = X`). The admin UI offers it from an addon-event row of the delivery history
+and from the rule's snooze control, keyed on the kind's declared payload schema.
+
 ## A per-camera MUTE is not a snooze, and lives in a different place
 
 A snooze is bounded at `NC_SNOOZE_MAX_MINUTES` (24h) on purpose. "This camera

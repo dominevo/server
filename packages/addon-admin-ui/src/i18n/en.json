@@ -348,7 +348,11 @@
       "statusPending": "Pending",
       "statusSent": "Sent",
       "statusDead": "Dead",
-      "cameraFallback": "Camera #{{deviceId}}"
+      "cameraFallback": "Camera #{{deviceId}}",
+      "silenceThis": "Silence this",
+      "silenceValue": "Silence {{key}} = {{value}} for 24 h",
+      "silenced": "Silenced for 24 hours. End it from Silenced right now.",
+      "silenceFailed": "The snooze could not be opened."
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Could not delete the rule",
@@ -437,7 +441,10 @@
       "silenceThisRuleForIt": "Silence this rule for {{value1}} — it appears under \"Silenced right now\"",
       "snooze": "snooze {{ruleName}}",
       "silenceThisRuleNow": "Silence this rule now",
-      "opensARealSnoozeWindow": "Opens a real snooze window right now — distinct from the buttons above, which only choose the durations this rule's NOTIFICATION offers. It appears under \"Silenced right now\" and can be ended from there."
+      "opensARealSnoozeWindow": "Opens a real snooze window right now — distinct from the buttons above, which only choose the durations this rule's NOTIFICATION offers. It appears under \"Silenced right now\" and can be ended from there.",
+      "filterAny": "Every event",
+      "filterValue": "Only when it equals…",
+      "filterValueLabel": "Payload value"
     },
     "notificationRuleStatus": {
       "nextWindowOpens": "Next window opens {{value1}}",

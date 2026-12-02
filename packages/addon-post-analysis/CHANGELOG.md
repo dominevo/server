@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification-center snooze can silence one payload value of an addon event (for example one series) and its end-of-window digest names the filter
+
 ## [0.1.10] - 2026-12-01
 
 ### Added

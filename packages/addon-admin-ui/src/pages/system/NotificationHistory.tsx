@@ -40,13 +40,15 @@ import {
   useDeviceManagerListAll,
   useSystem,
 } from '@dominevo/ui-library'
-import { useQuery } from '@tanstack/react-query'
-import { History, Loader2, RefreshCw } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BellOff, History, Loader2, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../../components/AdminPage'
 import i18n from '../../i18n/index'
+import { SNOOZES_QUERY_KEY } from './NotificationRuleSnoozeControl'
+import { snoozablePayload } from './notification-snooze-payload.helpers'
 import {
   type HistoryFilterState,
   historyRuleOptions,
@@ -97,6 +99,75 @@ function historyNotificationText(entry: NcHistoryEntry): {
   const label = entry.subject.label ?? entry.subject.className
   const zones = entry.subject.zones.length > 0 ? ` in ${entry.subject.zones.join(', ')}` : ''
   return { title: entry.ruleName, body: `${label}${zones}` }
+}
+
+/** How long "silence this value" mutes it: one day, the case it exists for. */
+const SILENCE_PAYLOAD_MINUTES = 24 * 60
+
+/**
+ * "Silence this series for 24 h" on an addon-event row: one button per declared payload
+ * key the event carries. It opens a time-bounded window on THIS rule, filtered on that
+ * one value, so the rest of the rule's events keep arriving.
+ */
+function SilencePayloadActions({ entry }: { readonly entry: NcHistoryEntry }) {
+  const { t } = useTranslation()
+  const system = useSystem()
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const kindsQuery = useQuery({
+    queryKey: ['nodes', 'listAddonEventKinds'],
+    queryFn: () => system.trpcClient.nodes.listAddonEventKinds.query(),
+  })
+  const silence = useMutation({
+    mutationFn: (pair: { readonly key: string; readonly value: string }) =>
+      system.trpcClient.notificationRules.createSnooze.mutate({
+        snooze: {
+          scope: 'rule',
+          ruleId: entry.ruleId,
+          durationMinutes: SILENCE_PAYLOAD_MINUTES,
+          payloadMatch: { [pair.key]: pair.value },
+        },
+      }),
+    onMutate: () => setError(null),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SNOOZES_QUERY_KEY }),
+    onError: (err: unknown) =>
+      setError(err instanceof Error ? err.message : t('system.notificationHistory.silenceFailed')),
+  })
+  const pairs = snoozablePayload(entry.subject, kindsQuery.data ?? [])
+  if (pairs.length === 0) return null
+  return (
+    <div className="space-y-2" data-testid="history-silence-payload">
+      <dt className="text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+        {t('system.notificationHistory.silenceThis')}
+      </dt>
+      <dd className="flex flex-wrap gap-2">
+        {pairs.map((pair) => (
+          <Button
+            key={pair.key}
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={silence.isPending || silence.isSuccess}
+            onClick={() => silence.mutate(pair)}
+            data-testid={`history-silence-${pair.key}`}
+          >
+            {silence.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <BellOff className="h-3.5 w-3.5" />
+            )}
+            {t('system.notificationHistory.silenceValue', { key: pair.key, value: pair.value })}
+          </Button>
+        ))}
+      </dd>
+      {silence.isSuccess && (
+        <p className="text-[11px] text-foreground-subtle">
+          {t('system.notificationHistory.silenced')}
+        </p>
+      )}
+      {error !== null && <p className="text-[11px] text-danger">{error}</p>}
+    </div>
+  )
 }
 
 function HistoryDeliveryDialog({
@@ -174,6 +245,9 @@ function HistoryDeliveryDialog({
                 </div>
               ) : null}
             </div>
+          </dl>
+          <dl className="mt-3">
+            <SilencePayloadActions entry={entry} />
           </dl>
         </DialogBody>
         <DialogFooter>

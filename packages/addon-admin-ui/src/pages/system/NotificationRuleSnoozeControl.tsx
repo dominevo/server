@@ -31,10 +31,11 @@
  * rather than offering a window the server would reject.
  */
 
-import { Button, Select, useSystem } from '@dominevo/ui-library'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button, Input, Select, useSystem } from '@dominevo/ui-library'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellOff, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { declaredPayloadKeys } from './notification-snooze-payload.helpers'
 import { snoozeChoiceLabel } from './notification-rules.helpers'
 import { useTranslation } from 'react-i18next'
 
@@ -64,6 +65,9 @@ export interface NotificationRuleSnoozeControlProps {
   /** `icon` for a table row (one press, the default duration); `full` for the
    *  editor, where there is room to choose. */
   readonly variant?: 'icon' | 'full'
+  /** The qualified addon-event kinds the rule listens to. When present, the full
+   *  variant offers a payload filter ("only series X") over those kinds' declared keys. */
+  readonly addonEventKinds?: readonly string[]
 }
 
 export function NotificationRuleSnoozeControl({
@@ -71,17 +75,35 @@ export function NotificationRuleSnoozeControl({
   ruleName,
   exempt = false,
   variant = 'icon',
+  addonEventKinds = [],
 }: NotificationRuleSnoozeControlProps) {
   const { t } = useTranslation()
   const system = useSystem()
   const queryClient = useQueryClient()
   const [minutes, setMinutes] = useState<number>(NC_SNOOZE_NOW_DEFAULT_MINUTES)
   const [error, setError] = useState<string | null>(null)
+  const [filterKey, setFilterKey] = useState('')
+  const [filterValue, setFilterValue] = useState('')
+
+  // The keys the filter may use come from the kinds' DECLARED payload schema.
+  const kindsQuery = useQuery({
+    queryKey: ['nodes', 'listAddonEventKinds'],
+    enabled: variant === 'full' && addonEventKinds.length > 0,
+    queryFn: () => system.trpcClient.nodes.listAddonEventKinds.query(),
+  })
+  const filterKeys = declaredPayloadKeys(kindsQuery.data ?? [], addonEventKinds)
+  const payloadMatch =
+    filterKey !== '' && filterValue.trim() !== '' ? { [filterKey]: filterValue.trim() } : undefined
 
   const snooze = useMutation({
     mutationFn: (durationMinutes: number) =>
       system.trpcClient.notificationRules.createSnooze.mutate({
-        snooze: { scope: 'rule', ruleId, durationMinutes },
+        snooze: {
+          scope: 'rule',
+          ruleId,
+          durationMinutes,
+          ...(payloadMatch !== undefined ? { payloadMatch } : {}),
+        },
       }),
     onMutate: () => setError(null),
     // The panel above the table reads this key. Invalidating it is what makes
@@ -162,6 +184,39 @@ export function NotificationRuleSnoozeControl({
           {t('system.notificationRuleSnoozeControl.silenceThisRuleNow', 'Silence this rule now')}
         </Button>
       </div>
+      {filterKeys.length > 0 && (
+        <div className="flex items-end gap-2" data-testid="nc-rule-snooze-payload-filter">
+          <div className="w-40">
+            <Select
+              value={filterKey}
+              onChange={(e) => setFilterKey(e.target.value)}
+              options={[
+                {
+                  value: '',
+                  label: t('system.notificationRuleSnoozeControl.filterAny', 'Every event'),
+                },
+                ...filterKeys.map((k) => ({ value: k, label: k })),
+              ]}
+            />
+          </div>
+          {filterKey !== '' && (
+            <div className="min-w-0 flex-1">
+              <Input
+                value={filterValue}
+                onChange={(e) => setFilterValue(e.target.value)}
+                placeholder={t(
+                  'system.notificationRuleSnoozeControl.filterValue',
+                  'Only when it equals…',
+                )}
+                aria-label={t(
+                  'system.notificationRuleSnoozeControl.filterValueLabel',
+                  'Payload value',
+                )}
+              />
+            </div>
+          )}
+        </div>
+      )}
       <p className="text-[10px] text-foreground-subtle">
         {t(
           'system.notificationRuleSnoozeControl.opensARealSnoozeWindow',

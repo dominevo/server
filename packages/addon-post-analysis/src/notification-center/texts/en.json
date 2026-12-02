@@ -260,6 +260,8 @@
   "snooze.digest.header": "{{scope}} was snoozed, {{from}}–{{to}}.",
   "snooze.digest.header.global": "{{scope}} was snoozed for everyone, {{from}}–{{to}}.",
   "snooze.digest.line": "• {{rule}} on {{device}} — {{count}}",
+  "snooze.digest.line.noDevice": "• {{rule}} — {{count}}",
+  "snooze.scope.filtered": "{{scope}} ({{filter}})",
   "snooze.scope.all": "Everything",
   "snooze.scope.anyDevice": "A camera",
   "snooze.scope.anyRule": "A rule",

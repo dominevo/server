@@ -348,7 +348,11 @@
       "statusPending": "In attesa",
       "statusSent": "Inviata",
       "statusDead": "Fallita",
-      "cameraFallback": "Telecamera #{{deviceId}}"
+      "cameraFallback": "Telecamera #{{deviceId}}",
+      "silenceThis": "Silenzia questo",
+      "silenceValue": "Silenzia {{key}} = {{value}} per 24 h",
+      "silenced": "Silenziato per 24 ore. Puoi terminarlo da Silenziati ora.",
+      "silenceFailed": "Impossibile aprire lo snooze."
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Impossibile eliminare la regola",
@@ -437,7 +441,10 @@
       "silenceThisRuleForIt": "Silenzia questa regola per {{value1}} — comparirà in \"Silenziate ora\"",
       "snooze": "posticipa {{ruleName}}",
       "silenceThisRuleNow": "Silenzia questa regola ora",
-      "opensARealSnoozeWindow": "Apre subito una vera finestra di posticipo — diversa dai pulsanti qui sopra, che scelgono solo le durate offerte dalla NOTIFICA di questa regola. Compare in \"Silenziate ora\" e da lì si può terminare."
+      "opensARealSnoozeWindow": "Apre subito una vera finestra di posticipo — diversa dai pulsanti qui sopra, che scelgono solo le durate offerte dalla NOTIFICA di questa regola. Compare in \"Silenziate ora\" e da lì si può terminare.",
+      "filterAny": "Ogni evento",
+      "filterValue": "Solo quando è uguale a…",
+      "filterValueLabel": "Valore del payload"
     },
     "notificationRuleStatus": {
       "nextWindowOpens": "La prossima finestra si apre {{value1}}",
