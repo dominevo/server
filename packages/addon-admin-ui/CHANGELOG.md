@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device export dialog: filterable device table, select-all over the filtered rows, row opens the device page
+
 ## [0.1.40] - 2026-12-02
 
 ### Changed

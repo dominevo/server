@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- devicePath is the single builder of the device page URL
+
 ## [0.1.29] - 2026-12-02
 
 ### Changed
