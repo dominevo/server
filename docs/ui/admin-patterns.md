@@ -914,8 +914,10 @@ Events) use `sectionsOnly`.
 | Tab | Status | Notes |
 | --- | --- | --- |
 | Shell | ok (2026-10-21) | `useCapabilityPresence('llm')` gate; per-section subtitle and "Add profile" in the page header (an embedded `AdminPage` renders neither) |
-| Profiles | ok (pass 2) | DataTable + `ItemFormDialog` + URL; delete via `useConfirm`. Editor / kind picker / model picker: redesign pending |
-| Runtimes / Usage | ok (2026-10-21) | `SectionCard` + DataTable, skeleton → error → `EmptyState` inside the card; Usage window picker in the card header |
+| Providers | new (default tab) | Accounts (cloud API key) and local machines (LM Studio, Ollama, MLX/llama.cpp, managed-local on a node, Apple on a Mac node), each with its brand icon. The key is entered here and stored in the keychain; an empty key on save keeps the stored one |
+| Profiles | ok (pass 2) | DataTable + `ItemFormDialog` + URL; delete via `useConfirm`. A profile picks a provider, a model and a temperature; other parameters sit under Advanced. Editor / kind picker / model picker: redesign pending |
+| Runtimes | ok (2026-10-21) | `SectionCard` + DataTable, skeleton → error → `EmptyState` inside the card |
+| Usage | ok (2026-10-21) | `SectionCard` + DataTable; the Usage window picker sits in the card header |
 | Test | ok (2026-10-21) | Setup + Conversation `SectionCard`s; mode is `SegmentedChoice`; Clear in the Conversation header |
 
 ### Managed named collections

@@ -1,5 +1,6 @@
 /**
- * System → AI (`/system/ai?tab=profiles|runtimes|usage|test`): four profile
+ * System → AI (`/system/ai?tab=providers|profiles|runtimes|usage|test`; providers is
+ * the default): four profile
  * instances of four kinds (one disabled, one vision-capable, one on a managed runtime),
  * the two purpose defaults, four runtime nodes (one ready, one downloading on
  * a Mac with Apple on-device, one stopped, one unreachable) and a week of usage
