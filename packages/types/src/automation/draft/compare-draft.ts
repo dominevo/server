@@ -187,3 +187,69 @@ export function compareDraft(kind: DraftKind, actual: unknown, expected: unknown
   const final = misses === 0 ? mean : mean * MISS_FACTOR
   return Math.max(0, Math.min(1, Math.round(final * DECIMALS) / DECIMALS))
 }
+
+/** One place where a draft differs from what was meant. */
+export interface DraftFieldDiff {
+  /** Dotted path, `[i]` for an array element. */
+  readonly path: string
+  /** What was meant (`undefined` = absent). */
+  readonly expected: unknown
+  /** What the draft says (`undefined` = absent). */
+  readonly actual: unknown
+  /** False for a tuning knob, which only costs a share of the score. */
+  readonly miss: boolean
+}
+
+function collectDiffs(
+  a: unknown,
+  b: unknown,
+  key: string,
+  at: string,
+  out: DraftFieldDiff[],
+): void {
+  if (a === undefined || b === undefined) {
+    if (a !== b) out.push({ path: at, expected: b, actual: a, miss: missOf(key) === 1 })
+    return
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (SET_KEYS.has(key)) {
+      const free = b.map((value, i) => ({ value, i }))
+      const unmatched: unknown[] = []
+      for (const left of a) {
+        const hit = free.findIndex((r) => score(left, r.value, key).score === 1)
+        if (hit >= 0) free.splice(hit, 1)
+        else unmatched.push(left)
+      }
+      // What is left on both sides is reported pairwise, so a wrong member names both values.
+      const pairs = Math.max(unmatched.length, free.length)
+      for (let i = 0; i < pairs; i += 1) {
+        const right = free[i]
+        collectDiffs(unmatched[i], right?.value, key, `${at}[${right?.i ?? `+${i}`}]`, out)
+      }
+      return
+    }
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      collectDiffs(a[i], b[i], key, `${at}[${i}]`, out)
+    }
+    return
+  }
+  if (isRecord(a) && isRecord(b)) {
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+      (k) => !IGNORED_KEYS.has(k),
+    )
+    for (const k of keys) collectDiffs(a[k], b[k], k, at === '' ? k : `${at}.${k}`, out)
+    return
+  }
+  if (keyOf(a) !== keyOf(b)) out.push({ path: at, expected: b, actual: a, miss: missOf(key) === 1 })
+}
+
+/** Every field where `actual` differs from `expected`, under the same normalisation as `compareDraft`. */
+export function diffDraft(
+  kind: DraftKind,
+  actual: unknown,
+  expected: unknown,
+): readonly DraftFieldDiff[] {
+  const out: DraftFieldDiff[] = []
+  collectDiffs(normalise(kind, actual), normalise(kind, expected), '', '', out)
+  return out
+}

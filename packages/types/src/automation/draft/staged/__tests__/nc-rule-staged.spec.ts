@@ -112,6 +112,25 @@ describe('staged notification rule draft', () => {
     })
   })
 
+  it('offers no legacy system-event kind, which matches nothing and so can never fire', async () => {
+    const model = scripted([
+      { delivery: 'system-event', name: 'Offline', priority: 3 },
+      { deviceIds: [20] },
+      { kinds: ['camera-offline'] },
+      { kinds: ['camera-offline'] },
+      { kinds: ['camera-offline'] },
+    ])
+    const result = await runNcRuleDraft({
+      input: INPUT,
+      description: 'Mandami una mail se la telecamera veranda va offline',
+      generate: model.generate,
+    })
+    const kindsRequest = model.requests.find((r) => r.prompt.includes('kinds:'))
+    expect(kindsRequest?.prompt).toContain('device-offline')
+    expect(kindsRequest?.prompt).not.toContain('camera-offline')
+    expect(result.valid).toBe(false)
+  })
+
   it('a stage that never repairs yields no draft and the stage in the issue', async () => {
     const bad = { targetIds: ['nope'] }
     const model = scripted([DELIVERY, DEVICES, SUBJECTS, bad, bad, bad])

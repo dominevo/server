@@ -8,8 +8,10 @@
  * Options: --llm-addon ai (the provider of the profiles, default ai)  --kinds automation,nc-rule  --limit N (per kind)  --timeout-ms 180000  --out <dir>
  * Writes <out>/<profile>.json and .md (default: test-output/ai-draft).
  */
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import {
   AUTOMATION_CONSUMER,
@@ -54,11 +56,27 @@ const kinds = (values.kinds?.split(',') ?? [...DRAFT_KIND_NAMES]).map((k) =>
 const limit = values.limit === undefined ? Number.POSITIVE_INFINITY : Number(values.limit)
 const cases = kinds.flatMap((kind) => loadCases([kind]).slice(0, limit))
 
+/** The hub to call: --server, else $DOMINEVO_HUB_URL, else the nearest scratchpad/.hub-url above this checkout (a worktree has none of its own). */
+function resolveServer(flag: string | undefined): string {
+  if (flag !== undefined) return flag
+  const fromEnv = process.env.DOMINEVO_HUB_URL
+  if (fromEnv !== undefined && fromEnv !== '') return fromEnv
+  let dir = path.dirname(fileURLToPath(import.meta.url))
+  for (;;) {
+    const file = path.join(dir, 'scratchpad', '.hub-url')
+    if (existsSync(file)) return readFileSync(file, 'utf8').trim()
+    const parent = path.dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return fail('no hub: pass --server <host>, set DOMINEVO_HUB_URL, or write scratchpad/.hub-url (a worktree has none)')
+}
+
 const hub = {
   profileId,
   timeoutMs,
   ...(values['llm-addon'] === undefined ? {} : { llmAddonId: values['llm-addon'] }),
-  ...(values.server === undefined ? {} : { server: values.server }),
+  server: resolveServer(values.server),
 }
 const site = loadSite()
 const report = await runDraftEval(

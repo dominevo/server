@@ -372,7 +372,7 @@ function actionsPrompt(state: AutomationState): StagePrompt {
   return {
     system: stageSystem(
       SUBJECT,
-      'List the steps in order. A command names an actionId, the deviceIds it applies to (omit for all the picked devices) and its args. A wait pauses N seconds.',
+      'List the steps in order. A command names an actionId, the deviceIds it applies to (omit for all the picked devices) and its args. Add a wait step only when the request asks for a delay; otherwise start with the command.',
     ),
     user: [
       `Request: ${state.description}`,

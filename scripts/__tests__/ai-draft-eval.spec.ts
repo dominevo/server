@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { diffDraft } from '../../packages/types/src/automation/draft/compare-draft.ts'
 import { validateDraft } from '../../packages/types/src/automation/draft/validate-draft.ts'
 import type { StageGenerate } from '../../packages/types/src/automation/draft/staged/stage-runner.ts'
 import {
@@ -87,6 +88,42 @@ describe('runDraftEval', () => {
     const report = await runDraftEval('wrong-target', context(wrong), ncCases)
     expect(report.overall.validAfterRepair).toBe(1)
     expect(report.overall.semanticEqual).toBeLessThan(0.3)
+  })
+
+  it('names, for every miss, the field, the expected value and the produced one', async () => {
+    const wrong = ncOracle(ncCases.slice(0, 1), (e) => ({ ...e, targetIds: ['mail:home'] }))
+    const report = await runDraftEval('wrong-target', context(wrong), ncCases.slice(0, 1))
+    expect(report.results[0]?.misses).toEqual([
+      { field: 'targets', expected: '["push:phone"]', actual: '["mail:home"]' },
+    ])
+    expect(renderMarkdown(report)).toContain(
+      '`targets`: expected ["push:phone"] / got ["mail:home"]',
+    )
+    expect(renderMarkdown(report)).toContain('## Misses by field')
+  })
+
+  it('does not count a priority the description never stated as a miss', async () => {
+    const other = ncOracle(ncCases.slice(0, 1), (e) => ({
+      ...e,
+      priority: e.priority === 5 ? 1 : 5,
+    }))
+    const report = await runDraftEval('priority', context(other), ncCases.slice(0, 1))
+    expect(report.results[0]?.misses).toEqual([])
+  })
+
+  it('reports an automation draft field by field, with a stray leading wait', () => {
+    const expected = {
+      when: { kind: 'manual' },
+      actions: [{ kind: 'command', actionId: 'switch.on', target: { kind: 'devices', ids: [17] } }],
+    }
+    const actual = {
+      when: { kind: 'manual' },
+      actions: [{ kind: 'wait', seconds: 1 }, expected.actions[0]],
+    }
+    const fields = diffDraft('automation', actual, expected).map((d) => d.path)
+    expect(fields).toEqual(
+      expect.arrayContaining(['actions[0].kind', 'actions[0].seconds', 'actions[1]']),
+    )
   })
 
   it('counts a model that never answers as invalid, not as a crash', async () => {

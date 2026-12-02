@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import { compareDraft } from '../../../packages/types/src/automation/draft/compare-draft.ts'
+import { compareDraft, diffDraft } from '../../../packages/types/src/automation/draft/compare-draft.ts'
 import {
   type DraftSite,
   DraftSiteSchema,
@@ -220,33 +220,57 @@ const NcDraftSchema = z.object({
   targets: z.array(z.object({ targetId: z.string() })),
 })
 
-/** Does a rule draft say what the case expects? Names are free text and are not compared. */
-export function ncRuleMatches(draft: unknown, expect: NcExpect, zoneIds: Readonly<Record<string, string>>): boolean {
+/** One field of a draft that is not what the case expects, as compact text. */
+export interface FieldMiss {
+  readonly field: string
+  readonly expected: string
+  readonly actual: string
+}
+
+function compact(value: unknown): string {
+  if (value === undefined) return '(absent)'
+  const text = typeof value === 'string' ? value : (JSON.stringify(value) ?? 'undefined')
+  return text.length > 120 ? `${text.slice(0, 117)}...` : text
+}
+
+function missOf(field: string, expected: unknown, actual: unknown): readonly FieldMiss[] {
+  return JSON.stringify(expected) === JSON.stringify(actual)
+    ? []
+    : [{ field, expected: compact(expected), actual: compact(actual) }]
+}
+
+/** The fields where a rule draft is not what the case expects. Names are free text and priority is a judgement the description does not state: neither is compared. */
+export function ncRuleMisses(draft: unknown, expect: NcExpect, zoneIds: Readonly<Record<string, string>>): readonly FieldMiss[] {
   const parsed = NcDraftSchema.safeParse(draft)
-  if (!parsed.success) return false
+  if (!parsed.success) return [{ field: 'draft', expected: 'a rule', actual: 'not a rule shape' }]
   const rule = parsed.data
   const c = rule.conditions
   const window = rule.schedule?.windows[0]
-  const windowOk =
-    expect.window === null
-      ? window === undefined
-      : window !== undefined &&
-        same(window.days, expect.window.days) &&
-        window.startMinute === expect.window.startHh * 60 + expect.window.startMm &&
-        window.endMinute === expect.window.endHh * 60 + expect.window.endMm
-  return (
-    rule.delivery === expect.delivery &&
-    rule.priority === expect.priority &&
-    same(c.systemEvent?.deviceIds ?? c.devices ?? [], expect.deviceIds) &&
-    same(c.classes ?? [], expect.classes) &&
-    same(c.zones?.ids ?? [], expect.zones.map((z) => zoneIds[z] ?? z)) &&
-    same(c.systemEvent?.kinds ?? [], expect.kinds) &&
-    same(
-      rule.targets.map((t) => t.targetId),
-      expect.targetIds,
-    ) &&
-    windowOk
-  )
+  const wanted = expect.window
+  const windowMisses =
+    wanted === null
+      ? missOf('schedule', null, window ?? null)
+      : window === undefined
+        ? missOf('schedule', wanted, null)
+        : [
+            ...missOf('schedule.days', sorted(wanted.days), sorted(window.days)),
+            ...missOf('schedule.startMinute', wanted.startHh * 60 + wanted.startMm, window.startMinute),
+            ...missOf('schedule.endMinute', wanted.endHh * 60 + wanted.endMm, window.endMinute),
+          ]
+  return [
+    ...missOf('delivery', expect.delivery, rule.delivery),
+    ...missOf('devices', sorted(expect.deviceIds), sorted(c.systemEvent?.deviceIds ?? c.devices ?? [])),
+    ...missOf('classes', sorted(expect.classes), sorted(c.classes ?? [])),
+    ...missOf('zones', sorted(expect.zones.map((z) => zoneIds[z] ?? z)), sorted(c.zones?.ids ?? [])),
+    ...missOf('systemEvent.kinds', sorted(expect.kinds), sorted(c.systemEvent?.kinds ?? [])),
+    ...missOf('targets', sorted(expect.targetIds), sorted(rule.targets.map((t) => t.targetId))),
+    ...windowMisses,
+  ]
+}
+
+/** Does a rule draft say what the case expects? */
+export function ncRuleMatches(draft: unknown, expect: NcExpect, zoneIds: Readonly<Record<string, string>>): boolean {
+  return ncRuleMisses(draft, expect, zoneIds).length === 0
 }
 
 // ── one case, the metrics, the report ──────────────────────────────────────
@@ -258,6 +282,8 @@ export interface DraftCaseResult {
   readonly validFirst: boolean
   readonly validAfterRepair: boolean
   readonly semanticEqual: boolean
+  /** For a valid draft that is not what the case expects: every differing field, one entry each. */
+  readonly misses: readonly FieldMiss[]
   readonly calls: number
   /** Model calls that came back with no text (a reasoning model out of budget): a harness fault, not a wrong answer. */
   readonly emptyReplies: number
@@ -278,23 +304,31 @@ async function draftOf(context: DraftEvalContext, c: DraftCase): Promise<StagedR
     : runNcRuleDraft({ input: context.nc, description: c.description, generate })
 }
 
-function equalsExpected(context: DraftEvalContext, c: DraftCase, draft: unknown): boolean {
-  if (c.kind === 'automation') return compareDraft('automation', draft, c.expected) >= MATCH_THRESHOLD
-  const expect = NcExpectSchema.parse(c.expected)
-  return ncRuleMatches(draft, expect, context.nc.zoneIds ?? {})
+function missesOf(context: DraftEvalContext, c: DraftCase, draft: unknown): readonly FieldMiss[] {
+  if (c.kind === 'automation') {
+    if (compareDraft('automation', draft, c.expected) >= MATCH_THRESHOLD) return []
+    return diffDraft('automation', draft, c.expected).map((d) => ({
+      field: d.miss ? d.path : `${d.path} (knob)`,
+      expected: compact(d.expected),
+      actual: compact(d.actual),
+    }))
+  }
+  return ncRuleMisses(draft, NcExpectSchema.parse(c.expected), context.nc.zoneIds ?? {})
 }
 
 export async function runDraftCase(context: DraftEvalContext, c: DraftCase): Promise<DraftCaseResult> {
   const started = Date.now()
   const result = await draftOf(context, c)
   const repaired = result.steps.some((s) => s.attempt > 0)
+  const misses = result.valid ? missesOf(context, c, result.draft) : []
   return {
     kind: c.kind,
     id: c.id,
     lang: c.lang,
     validFirst: result.valid && !repaired,
     validAfterRepair: result.valid,
-    semanticEqual: result.valid && equalsExpected(context, c, result.draft),
+    semanticEqual: result.valid && misses.length === 0,
+    misses,
     calls: result.steps.length,
     emptyReplies: result.steps.filter((st) => st.issues.some((i) => i.startsWith(EMPTY_REPLY_ISSUE))).length,
     latencyMs: Date.now() - started,
@@ -359,6 +393,14 @@ export async function runDraftEval(
 
 const pct = (v: number): string => `${(v * 100).toFixed(0)}%`
 
+function byField(results: readonly DraftCaseResult[]): readonly string[] {
+  const counts = new Map<string, number>()
+  for (const m of results.flatMap((r) => r.misses)) {
+    counts.set(m.field, (counts.get(m.field) ?? 0) + 1)
+  }
+  return [...counts].toSorted((a, b) => b[1] - a[1]).map(([field, n]) => `- \`${field}\`: ${n}`)
+}
+
 export function renderMarkdown(report: DraftReport): string {
   const row = (label: string, m: DraftMetrics): string =>
     `| ${label} | ${m.cases} | ${pct(m.validFirst)} | ${pct(m.validAfterRepair)} | ${pct(m.semanticEqual)} | ${m.calls} | ${m.emptyReplies} |`
@@ -373,6 +415,10 @@ export function renderMarkdown(report: DraftReport): string {
     row('**all**', report.overall),
     ...(misses.length === 0
       ? []
-      : ['', '## Misses', '', ...misses.map((r) => `- ${r.kind}/${r.id}: ${r.issues[0] ?? 'valid but not what was asked'}`)]),
+      : ['', '## Misses by field', '', ...byField(report.results), '', '## Misses', '', ...misses.flatMap((r) => [
+            `- ${r.kind}/${r.id}: ${r.issues[0] ?? (r.misses.length === 0 ? 'valid but not what was asked' : `${r.misses.length} field(s) differ`)}`,
+            ...r.misses.map((m) => `  - \`${m.field}\`: expected ${m.expected} / got ${m.actual}`),
+          ]),
+        ]),
   ].join('\n')}\n`
 }

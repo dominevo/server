@@ -6,6 +6,7 @@
  * must exist).
  */
 import {
+  NC_LEGACY_SYSTEM_EVENT_KINDS,
   NcRuleInputSchema,
   NcSystemEventKindSchema,
 } from '../../../capabilities/notification-rules.cap.js'
@@ -38,7 +39,10 @@ const NAME_MAX = 80
 /** The delivery modes the drafter offers; the rest need an editor. */
 export const NC_DRAFT_DELIVERIES = ['immediate', 'track-end', 'system-event'] as const
 type NcDraftDelivery = (typeof NC_DRAFT_DELIVERIES)[number]
-const SYSTEM_EVENT_KINDS: readonly string[] = NcSystemEventKindSchema.options
+/** The kinds the intake still produces: a legacy kind matches nothing, so a rule on it can never fire. */
+const SYSTEM_EVENT_KINDS: readonly string[] = NcSystemEventKindSchema.options.filter(
+  (kind) => !NC_LEGACY_SYSTEM_EVENT_KINDS.includes(kind),
+)
 const CLASS_KINDS: readonly string[] = NC_TAXONOMY.videoClasses.map((c) => c.kind)
 
 export interface NcTargetChoice {
@@ -131,9 +135,14 @@ const devicesStage: StageDef<NcRuleState> = {
     return {
       system: stageSystem(
         SUBJECT,
-        'Pick the devices the rule is about. An empty list means every device.',
+        'Put in deviceIds the id of every device the request names (by its name, kind or room, e.g. "veranda camera" is the camera in the Veranda room). Leave it empty only when the request names no device and no place.',
       ),
-      user: [`Request: ${state.description}`, 'Devices:', ...choices.map(deviceLine)].join('\n'),
+      user: [
+        `Request: ${state.description}`,
+        'Devices:',
+        ...choices.map(deviceLine),
+        `deviceIds: ids from ${choices.map((d) => d.id).join(', ')}, as a list`,
+      ].join('\n'),
       schema: obj({ deviceIds: { type: 'array', items: enumOf(choices.map((d) => d.id)) } }, [
         'deviceIds',
       ]),
