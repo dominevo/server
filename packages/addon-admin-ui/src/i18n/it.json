@@ -9040,7 +9040,8 @@
       "instanceDisabled": "Disattivata",
       "instanceDisabledHint": "Questa istanza è disattivata. Attivala per esporre dispositivi tramite essa.",
       "linkedPushPaused": "Collegato — aggiornamenti proattivi in pausa, ricollega la skill nell'app Alexa",
-      "statusUnknown": "Sconosciuto"
+      "statusUnknown": "Sconosciuto",
+      "exportNotSortable": "Un interruttore non è un valore per cui ordinare."
     },
     "motionZones": {
       "title": "Zone di movimento",
