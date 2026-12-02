@@ -29,12 +29,7 @@ function row(over: Partial<HubAddressRow> & Pick<HubAddressRow, 'baseUrl'>): Hub
 describe('roleToggle — detected and custom rows behave the same', () => {
   it.each([
     row({ baseUrl: 'https://192.0.2.10:4443' }),
-    row({
-      baseUrl: 'https://cams.example.org',
-      kind: 'custom',
-      detected: false,
-      custom: true,
-    }),
+    row({ baseUrl: 'https://cams.example.org', kind: 'custom', detected: false, custom: true }),
   ])('ticking Internal on $kind flags it', (r) => {
     expect(roleToggle(r, 'internal')).toEqual({
       kind: 'set',
@@ -43,11 +38,7 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('unticking a flagged single role returns the flag (automatic)', () => {
-    const r = row({
-      baseUrl: 'https://192.0.2.10:4443',
-      flags: ['internal'],
-      inUse: ['internal'],
-    })
+    const r = row({ baseUrl: 'https://192.0.2.10:4443', flags: ['internal'], inUse: ['internal'] })
     expect(roleToggle(r, 'internal')).toEqual({
       kind: 'set',
       input: { role: 'internal', baseUrl: r.baseUrl, enabled: false },
@@ -63,10 +54,7 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('an automatic app-connections row unticked leaves the race', () => {
-    const r = row({
-      baseUrl: 'https://192.0.2.10:4443',
-      inUse: ['appConnections'],
-    })
+    const r = row({ baseUrl: 'https://192.0.2.10:4443', inUse: ['appConnections'] })
     expect(roleToggle(r, 'appConnections')).toEqual({
       kind: 'set',
       input: { role: 'appConnections', baseUrl: r.baseUrl, enabled: false },
@@ -99,11 +87,7 @@ describe('roleToggle — detected and custom rows behave the same', () => {
   })
 
   it('loopback is never flaggable', () => {
-    const lo = row({
-      baseUrl: 'https://127.0.0.1:4443',
-      kind: 'loopback',
-      eligible: [],
-    })
+    const lo = row({ baseUrl: 'https://127.0.0.1:4443', kind: 'loopback', eligible: [] })
     expect(roleToggle(lo, 'internal')).toEqual({ kind: 'none' })
   })
 })
@@ -113,11 +97,7 @@ describe('summarizeRoles', () => {
     const book: HubAddressBook = {
       rows: [],
       roles: {
-        appConnections: {
-          flagged: [],
-          resolved: ['http://192.0.2.10:4480'],
-          source: 'auto',
-        },
+        appConnections: { flagged: [], resolved: ['http://192.0.2.10:4480'], source: 'auto' },
         notificationTaps: {
           flagged: null,
           resolved: 'https://viewer.dominevo.app',
@@ -151,12 +131,7 @@ describe('summarizeRoles', () => {
         inUse: 'nothing reachable',
         automatic: true,
       },
-      {
-        role: 'internal',
-        title: 'Internal',
-        inUse: 'https://10.8.0.1:4443',
-        automatic: false,
-      },
+      { role: 'internal', title: 'Internal', inUse: 'https://10.8.0.1:4443', automatic: false },
     ])
   })
 })

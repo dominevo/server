@@ -11,8 +11,8 @@ import { Button, Card, Checkbox, type DataColumn, DataTable, Input } from '@domi
 import { AlertTriangle, Bell, Globe, Home, Link2, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { type ReactElement, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useDeclaredRoleText } from './address-role-text'
 import {
-  type DeclaredRoleColumn,
   declaredRoleColumns,
   declaredToggle,
   isDeclaredChecked,
@@ -84,12 +84,6 @@ function RoleIcon({ role, label }: { role: string; label: string }): ReactElemen
   return <Icon className="mx-auto h-3.5 w-3.5" aria-label={label} />
 }
 
-/** A declared role's display name: its i18n key, the declared English label, else the id. */
-function useDeclaredLabel(): (role: DeclaredRoleColumn) => string {
-  const { t } = useTranslation()
-  return (role) => (role.labelKey === null ? role.label : t(role.labelKey, role.label))
-}
-
 export function AddressesCard({
   book,
   loading,
@@ -101,8 +95,9 @@ export function AddressesCard({
   onRemove,
 }: AddressesCardProps) {
   const { t } = useTranslation()
-  const declaredLabel = useDeclaredLabel()
   const declared = declaredRoleColumns(book)
+  const declaredText = useDeclaredRoleText(declared)
+  const declaredLabel = declaredText.label
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
   const [urlError, setUrlError] = useState<string | null>(null)
@@ -254,7 +249,7 @@ export function AddressesCard({
         mobile: 'keep',
         key: `declared:${role.roleId}`,
         headerRender: () => (
-          <span title={role.description ?? undefined}>
+          <span title={declaredText.description(role)}>
             <span className="sm:hidden">
               <Link2 className="mx-auto h-3.5 w-3.5" aria-label={declaredLabel(role)} />
             </span>

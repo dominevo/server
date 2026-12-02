@@ -78,11 +78,7 @@ export interface SetAddressRoleInput {
 export type RoleToggle =
   | { readonly kind: 'none' }
   | { readonly kind: 'set'; readonly input: SetAddressRoleInput }
-  | {
-      readonly kind: 'confirm-http'
-      readonly input: SetAddressRoleInput
-      readonly reason: string
-    }
+  | { readonly kind: 'confirm-http'; readonly input: SetAddressRoleInput; readonly reason: string }
 
 /** The box is ticked when the row serves the role now — flagged or automatic. */
 export function isRoleChecked(row: HubAddressRow, role: HubAddressRole): boolean {
@@ -109,22 +105,11 @@ export function roleToggle(row: HubAddressRow, role: HubAddressRole): RoleToggle
       : { kind: 'set', input: { role, baseUrl: null, enabled: true } }
   }
   const flagged = row.flags.includes(role)
-  if (flagged)
-    return {
-      kind: 'set',
-      input: { role, baseUrl: row.baseUrl, enabled: false },
-    }
+  if (flagged) return { kind: 'set', input: { role, baseUrl: row.baseUrl, enabled: false } }
   if (role === 'appConnections' && isRoleChecked(row, role)) {
-    return {
-      kind: 'set',
-      input: { role, baseUrl: row.baseUrl, enabled: false },
-    }
+    return { kind: 'set', input: { role, baseUrl: row.baseUrl, enabled: false } }
   }
-  const input: SetAddressRoleInput = {
-    role,
-    baseUrl: row.baseUrl,
-    enabled: true,
-  }
+  const input: SetAddressRoleInput = { role, baseUrl: row.baseUrl, enabled: true }
   if (role === 'publicEndpoint' && row.baseUrl.startsWith('http:')) {
     return { kind: 'confirm-http', input, reason: PUBLIC_ENDPOINT_HTTP_REASON }
   }

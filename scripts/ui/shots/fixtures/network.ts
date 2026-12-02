@@ -84,7 +84,7 @@ export default defineFixtures({
           decl: {
             id: 'media-library:media',
             owner: 'media-library',
-            labelKey: 'addressRole.media-library.media',
+            labelKey: 'media-library:addressRole.media-library.media',
             label: 'Media playback',
             cardinality: 'many',
             default: { follow: 'connection' },

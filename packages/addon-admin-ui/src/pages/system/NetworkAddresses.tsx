@@ -39,9 +39,7 @@ export function NetworkAddressesPage() {
 
   const listQuery = useLocalNetworkList(undefined, { refetchInterval: 30_000 })
   const allowedQuery = useLocalNetworkGetAllowedAddresses(undefined)
-  const setAllowed = useLocalNetworkSetAllowedAddresses({
-    onSuccess: invalidate,
-  })
+  const setAllowed = useLocalNetworkSetAllowedAddresses({ onSuccess: invalidate })
   const resetToBestMatch = useLocalNetworkResetAllowlistToBestMatch({
     onSuccess: (res) => {
       setDraft(res.addresses)
@@ -58,18 +56,10 @@ export function NetworkAddressesPage() {
     { scheme: resolvedScheme },
     { refetchInterval: 30_000 },
   )
-  const setAddressRole = useLocalNetworkSetAddressRole({
-    onSuccess: invalidate,
-  })
-  const setDeclaredRole = useLocalNetworkSetDeclaredAddressRole({
-    onSuccess: invalidate,
-  })
-  const addCustomAddress = useLocalNetworkAddCustomAddress({
-    onSuccess: invalidate,
-  })
-  const removeCustomAddress = useLocalNetworkRemoveCustomAddress({
-    onSuccess: invalidate,
-  })
+  const setAddressRole = useLocalNetworkSetAddressRole({ onSuccess: invalidate })
+  const setDeclaredRole = useLocalNetworkSetDeclaredAddressRole({ onSuccess: invalidate })
+  const addCustomAddress = useLocalNetworkAddCustomAddress({ onSuccess: invalidate })
+  const removeCustomAddress = useLocalNetworkRemoveCustomAddress({ onSuccess: invalidate })
 
   const addressError =
     setAddressRole.error?.message ??

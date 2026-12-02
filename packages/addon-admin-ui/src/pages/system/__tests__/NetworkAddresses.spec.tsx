@@ -17,11 +17,7 @@ const mocks = vi.hoisted(() => {
     rows: [],
     roles: {
       appConnections: { flagged: [], resolved: [LAN], source: 'auto' },
-      notificationTaps: {
-        flagged: null,
-        resolved: 'https://viewer.dominevo.app',
-        source: 'auto',
-      },
+      notificationTaps: { flagged: null, resolved: 'https://viewer.dominevo.app', source: 'auto' },
       internal: { flagged: null, resolved: LAN, source: 'auto' },
       publicEndpoint: { flagged: null, resolved: LAN, source: 'auto' },
     },
@@ -30,11 +26,7 @@ const mocks = vi.hoisted(() => {
   const query =
     <T,>(data: T) =>
     () => ({ data, isLoading: false, refetch: vi.fn() })
-  const mutation = () => () => ({
-    mutate: vi.fn(),
-    isPending: false,
-    error: null,
-  })
+  const mutation = () => () => ({ mutate: vi.fn(), isPending: false, error: null })
   const getNotificationEndpoint = vi.fn(() => ({ data: undefined }))
   return { book, query, mutation, getNotificationEndpoint }
 })

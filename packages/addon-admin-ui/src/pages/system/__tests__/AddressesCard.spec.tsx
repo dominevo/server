@@ -33,11 +33,7 @@ const CUSTOM = 'https://cams.example.org'
 const book: HubAddressBook = {
   rows: [
     row({ baseUrl: LAN, inUse: ['appConnections', 'internal'] }),
-    row({
-      baseUrl: LAN_HTTPS,
-      label: 'LAN — eth0 (HTTPS)',
-      inUse: ['appConnections'],
-    }),
+    row({ baseUrl: LAN_HTTPS, label: 'LAN — eth0 (HTTPS)', inUse: ['appConnections'] }),
     row({
       baseUrl: CUSTOM,
       label: 'Proxy',
@@ -51,11 +47,7 @@ const book: HubAddressBook = {
   ],
   roles: {
     appConnections: { flagged: [], resolved: [LAN, LAN_HTTPS], source: 'auto' },
-    notificationTaps: {
-      flagged: null,
-      resolved: 'https://viewer.dominevo.app',
-      source: 'auto',
-    },
+    notificationTaps: { flagged: null, resolved: 'https://viewer.dominevo.app', source: 'auto' },
     internal: { flagged: null, resolved: LAN, source: 'auto' },
     publicEndpoint: { flagged: CUSTOM, resolved: CUSTOM, source: 'flagged' },
   },
@@ -85,13 +77,39 @@ function renderCard(withBook: HubAddressBook = book) {
 const MEDIA = {
   id: 'media-library:media',
   owner: 'media-library',
-  labelKey: 'addressRole.media-library.media',
+  labelKey: 'media-library:addressRole.media-library.media',
   label: 'Media playback',
+  descriptionKey: 'media-library:addressRole.media-library.mediaDescription',
+  description: 'The address the apps use to stream library media.',
   cardinality: 'many' as const,
   default: { follow: 'connection' as const },
 }
 
 describe('AddressesCard declared roles', () => {
+  it("resolves the declaring addon's own namespaced label and description in the UI language", async () => {
+    document.documentElement.lang = 'it'
+    try {
+      renderCard({
+        ...book,
+        declaredRoles: [
+          {
+            decl: MEDIA,
+            roleId: MEDIA.id,
+            flagged: [],
+            resolved: [],
+            source: 'default',
+            orphaned: false,
+          },
+        ],
+      })
+      expect((await screen.findAllByText('Riproduzione media')).length).toBeGreaterThan(0)
+      expect(screen.queryByText('Media playback')).toBeNull()
+      expect(document.querySelector(`[title^="L'indirizzo che le app usano"]`)).not.toBeNull()
+    } finally {
+      document.documentElement.lang = 'en'
+    }
+  })
+
   it('renders nothing for declared roles when the hub does not answer them', () => {
     renderCard()
     expect(screen.queryByText('Media playback')).toBeNull()
@@ -198,11 +216,7 @@ describe('AddressesCard', () => {
   it('a custom row is flagged exactly like a detected one', () => {
     const { onSetRole } = renderCard()
     fireEvent.click(screen.getByLabelText(`Internal: ${CUSTOM}`))
-    expect(onSetRole).toHaveBeenLastCalledWith({
-      role: 'internal',
-      baseUrl: CUSTOM,
-      enabled: true,
-    })
+    expect(onSetRole).toHaveBeenLastCalledWith({ role: 'internal', baseUrl: CUSTOM, enabled: true })
     fireEvent.click(screen.getByLabelText(`Public endpoint: ${CUSTOM}`))
     expect(onSetRole).toHaveBeenLastCalledWith({
       role: 'publicEndpoint',
@@ -235,9 +249,7 @@ describe('AddressesCard', () => {
     fireEvent.change(screen.getByLabelText('Custom address'), {
       target: { value: 'https://10.8.0.1:4443/' },
     })
-    fireEvent.change(screen.getByLabelText('Custom address label'), {
-      target: { value: 'VPN' },
-    })
+    fireEvent.change(screen.getByLabelText('Custom address label'), { target: { value: 'VPN' } })
     fireEvent.click(screen.getByText('Add custom address'))
     expect(onAdd).toHaveBeenCalledWith('https://10.8.0.1:4443', 'VPN')
     fireEvent.click(screen.getByLabelText(`Remove ${CUSTOM}`))
