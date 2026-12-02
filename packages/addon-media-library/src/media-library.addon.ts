@@ -6,13 +6,16 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
+  addressRoleSourceCapability,
   type ConfigUISchema,
+  type IAddressRoleSourceProvider,
   type IAppSourceProvider,
   BaseAddon,
   appSourceCapability,
   mediaLibraryCapability,
   type ProviderRegistration,
 } from '@dominevo/types'
+import { buildAddressRoles } from './address-roles.js'
 import { buildApp } from './app-source.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
@@ -131,6 +134,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     scans.start('boot')
 
     const apps: IAppSourceProvider = { listApps: async () => [buildApp()] }
+    const addressRoles: IAddressRoleSourceProvider = {
+      listAddressRoles: async () => buildAddressRoles(),
+    }
     logger.info('media-library initialized')
     return [
       {
@@ -138,6 +144,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         provider: createMediaLibraryProvider(store, scans),
       },
       { capability: appSourceCapability, provider: apps },
+      { capability: addressRoleSourceCapability, provider: addressRoles },
     ]
   }
 

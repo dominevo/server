@@ -48,6 +48,9 @@
           },
           {
             "name": "app-source"
+          },
+          {
+            "name": "address-role-source"
           }
         ],
         "icon": "assets/icon.svg",

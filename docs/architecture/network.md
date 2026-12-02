@@ -2,6 +2,8 @@
 title: The hub network layer
 covers:
   - packages/types/src/capabilities/hub-address.ts
+  - packages/types/src/capabilities/address-role-source.cap.ts
+  - packages/types/src/capabilities/declared-address-roles.ts
   - packages/types/src/capabilities/local-network.cap.ts
   - packages/types/src/capabilities/network-access.cap.ts
   - packages/types/src/capabilities/mesh-network.cap.ts
@@ -113,6 +115,21 @@ automatically.
 Flag by hand when the hub cannot detect the right address (NAT, reverse proxy, a
 VPN you want clients to prefer). Do not flag by hand to work around a missing
 automatic pick: find out why the row is missing (section 7).
+
+### Roles an addon declares
+
+The four roles above are the framework's own and stay a fixed list. An addon that
+needs its own kind of connection (media playback is the first) registers a provider
+of the `address-role-source` collection cap and lists `AddressRoleDecl`s: an id
+`<addonId>:<kind>`, a label, `cardinality` (`many` or `single`) and
+`default.follow` (`connection`, or one of the fixed roles). `local-network` stores the
+operator's flags per role id (`setDeclaredAddressRole`), validates them with the same
+rules as the fixed roles (no loopback, no app link) and answers them in
+`getAddresses().declaredRoles`. A client reads `getRoleEndpoints({ roleId })`; empty
+endpoints with `follow: 'connection'` means "use the address you are connected to".
+A flag whose declarer is gone is kept and listed `orphaned`: a role missing from the
+collection is never a deletion. A flagged set none of whose addresses is a current
+row falls back to the default. See D1124.
 
 ## 4. Providers and addons
 
