@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-02
+
 ### Changed
 
 - Turning a HomeKit export off and on again keeps the accessory paired; the pairing is wiped only by an explicit forget, and every expose, unexpose and wipe now logs who asked.

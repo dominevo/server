@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-02
+
 ### Changed
 
 - A device keeps its composed features (such as the doorbell button) across a hub restart when the composer's claims cannot be read yet, so HomeKit accessories no longer rebuild at every boot.
