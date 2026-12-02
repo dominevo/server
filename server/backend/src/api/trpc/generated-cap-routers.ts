@@ -28,6 +28,7 @@ import { addonWidgetsSourceCapability } from '@dominevo/types'
 import { addonsCapability } from '@dominevo/types'
 import { addressRoleSourceCapability } from '@dominevo/types'
 import { adminUiCapability } from '@dominevo/types'
+import { aiActionsCapability } from '@dominevo/types'
 import { airQualitySensorCapability } from '@dominevo/types'
 import { alarmPanelCapability } from '@dominevo/types'
 import { alertsCapability } from '@dominevo/types'
@@ -1018,6 +1019,36 @@ export function createCapRouter_adminUi(
       .query(async ({ input, ctx }) => {
         const p = resolveProvider('admin-ui', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.getVersion()
+      }),
+  })
+}
+
+// ── ai-actions (collection) ──────────────────────────────────────────
+
+type AiActionsProvider = InferProvider<typeof aiActionsCapability>
+
+export function createCapRouter_aiActions(
+  getProvider: (ctx: TrpcContext, addonId?: string) => AiActionsProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => AiActionsProvider | null,
+) {
+  return trpcRouter({
+    listActions: adminProcedure
+      .input(aiActionsCapability.methods.listActions.input.loose())
+      .output(aiActionsCapability.methods.listActions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('ai-actions', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listActions(methodInput as any)
+      }),
+    runAction: adminProcedure
+      .input(aiActionsCapability.methods.runAction.input.loose())
+      .output(aiActionsCapability.methods.runAction.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('ai-actions', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.runAction(methodInput as any)
       }),
   })
 }
@@ -17738,6 +17769,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly addons: ReturnType<typeof createCapRouter_addons>
   readonly addressRoleSource: ReturnType<typeof createCapRouter_addressRoleSource>
   readonly adminUi: ReturnType<typeof createCapRouter_adminUi>
+  readonly aiActions: ReturnType<typeof createCapRouter_aiActions>
   readonly airQualitySensor: ReturnType<typeof createCapRouter_airQualitySensor>
   readonly alarmPanel: ReturnType<typeof createCapRouter_alarmPanel>
   readonly alerts: ReturnType<typeof createCapRouter_alerts>

@@ -17,3 +17,22 @@ export {
 export { buildDraftJsonSchema, WHEN_UNROLL_DEPTH } from './draft-schemas.js'
 export { validateDraft } from './validate-draft.js'
 export { buildVocabularySlice, type SliceOptions, sliceCapOf } from './vocabulary-slice.js'
+export * from './staged/stage-runner.js'
+export * from './staged/slot-kit.js'
+export * from './staged/automation-state.js'
+export * from './staged/ai-availability.js'
+export * from './staged/ai-actions-provider.js'
+export {
+  automationPlan,
+  runAutomationDraft,
+  type RunAutomationDraftInput,
+} from './staged/automation-stages.js'
+export {
+  NC_DRAFT_DELIVERIES,
+  ncRulePlan,
+  runNcRuleDraft,
+  validateNcRuleDraft,
+  type NcRuleSite,
+  type NcTargetChoice,
+  type RunNcRuleDraftInput,
+} from './staged/nc-rule-stages.js'

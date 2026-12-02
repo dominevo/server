@@ -11,6 +11,7 @@ import type { addonPagesCapability } from '../capabilities/addon-pages.cap.js'
 import type { addonsCapability } from '../capabilities/addons.cap.js'
 import type { addonSettingsCapability } from '../capabilities/addon-settings.cap.js'
 import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.js'
+import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
@@ -90,6 +91,7 @@ export interface SystemProxy {
   readonly addons: Pick<InferProvider<typeof addonsCapability>, 'list' | 'getLogs' | 'listPackages' | 'installPackage' | 'uninstallPackage' | 'listInstallations' | 'reloadPackages' | 'searchAvailable' | 'listUpdates' | 'updatePackage' | 'rollbackPackage' | 'forceRefresh' | 'restartServer' | 'getLastRestart' | 'listFrameworkPackages' | 'listCapabilityProviders' | 'setCapabilityProviderEnabled' | 'getVersions' | 'getPackageDocs' | 'restartAddon' | 'retryLoad' | 'getAutoUpdateSettings' | 'setAutoUpdateSettings' | 'getAddonAutoUpdate' | 'setAddonAutoUpdate' | 'applyAutoUpdateToAll' | 'custom' | 'startJob' | 'getJob' | 'listJobs' | 'cancelJob' | 'onAddonLogs'>
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets'>
+  readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
@@ -238,6 +240,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const addonWidgetsInterface = {
     listWidgets: (input?: unknown) => dispatch('addonWidgets', 'listWidgets', 'query', input),
+  }
+
+  const aiActionsInterface = {
+    listActions: (input?: unknown) => dispatch('aiActions', 'listActions', 'query', input),
+    runAction: (input?: unknown) => dispatch('aiActions', 'runAction', 'mutation', input),
   }
 
   const alertsInterface = {
@@ -1166,6 +1173,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     addons: addonsInterface,
     addonSettings: addonSettingsInterface,
     addonWidgets: addonWidgetsInterface,
+    aiActions: aiActionsInterface,
     alerts: alertsInterface,
     apps: appsInterface,
     audioAnalyzer: audioAnalyzerInterface,

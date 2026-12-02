@@ -200,6 +200,12 @@ export const useAddonSettingsUpdateDeviceSettings: typeof trpc.addonSettings.upd
 /** Generated alias around `trpc.addonWidgets.listWidgets.useQuery`. */
 export const useAddonWidgetsListWidgets: typeof trpc.addonWidgets.listWidgets.useQuery = /*#__PURE__*/ alias(() => trpc.addonWidgets.listWidgets.useQuery)
 
+/** Generated alias around `trpc.aiActions.listActions.useQuery`. */
+export const useAiActionsListActions: typeof trpc.aiActions.listActions.useQuery = /*#__PURE__*/ alias(() => trpc.aiActions.listActions.useQuery)
+
+/** Generated alias around `trpc.aiActions.runAction.useMutation`. */
+export const useAiActionsRunAction: typeof trpc.aiActions.runAction.useMutation = /*#__PURE__*/ alias(() => trpc.aiActions.runAction.useMutation)
+
 /** Generated alias around `trpc.airQualitySensor.getStatus.useQuery`. */
 export const useAirQualitySensorGetStatus: typeof trpc.airQualitySensor.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.airQualitySensor.getStatus.useQuery)
 

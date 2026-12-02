@@ -6,6 +6,7 @@
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
  * Coverage: 1591 of 1602 methods.
+ * Coverage: 1590 of 1601 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -75,6 +76,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addressRoleSource.listAddressRoles": "List the address roles this addon declares.",
   "adminUi.getStaticDir": "internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider) — both methods were reachable on the AppRouter by ANY authenticated session at the default auth: 'protected', and getStaticDir leaks a hub filesystem path. The only caller is main.ts's static-file bootstrap, via capRegistry.getSingletonForNode — never tRPC — so auth: 'admin' costs it nothing. The actual admin-ui SPA assets are served as plain static files, unaffected by this gate.",
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
+  "aiActions.listActions": "List the AI draft actions the providers offer, each with its availability.",
+  "aiActions.runAction": "Run one action on a description and return a draft of the entity. Saves nothing.",
   "airQualitySensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "alarmPanel.arm": "Arm the alarm panel in the given mode, with a PIN code when it needs one.",
   "alarmPanel.disarm": "Disarm the alarm panel, with a PIN code when it needs one.",

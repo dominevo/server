@@ -7,6 +7,7 @@
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
  * Coverage: 1602 method paths across 224 capabilities.
+ * Coverage: 1601 method paths across 224 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -88,6 +89,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'addressRoleSource.listAddressRoles': { capName: "address-role-source", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'adminUi.getStaticDir': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'adminUi.getVersion': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'aiActions.listActions': { capName: "ai-actions", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'aiActions.runAction': { capName: "ai-actions", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'airQualitySensor.getStatus': { capName: "air-quality-sensor", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'alarmPanel.arm': { capName: "alarm-panel", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
   'alarmPanel.disarm': { capName: "alarm-panel", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
@@ -1640,6 +1643,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "addons",
   "address-role-source",
   "admin-ui",
+  "ai-actions",
   "air-quality-sensor",
   "alarm-panel",
   "alerts",
@@ -1985,6 +1989,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "addons",
   "address-role-source",
   "admin-ui",
+  "ai-actions",
   "alerts",
   "app-source",
   "apps",

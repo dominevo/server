@@ -155,6 +155,7 @@ Singleton or collection providers, addressed without a device.
 | `addons` | 32 | — | — | — | — | — |
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
+| `ai-actions` | 2 | — | — | — | — | — |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `media-library` `pipeline-orchestrator` `provider-homematic` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |

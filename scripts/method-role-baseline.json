@@ -65,6 +65,8 @@
   "addressRoleSource.listAddressRoles": "admin",
   "adminUi.getStaticDir": "admin",
   "adminUi.getVersion": "admin",
+  "aiActions.listActions": "admin",
+  "aiActions.runAction": "admin",
   "airQualitySensor.getStatus": "viewer",
   "alarmPanel.arm": "viewer",
   "alarmPanel.disarm": "viewer",

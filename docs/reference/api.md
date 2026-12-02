@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**224 capabilities · 1602 methods.**
+**224 capabilities · 1601 methods.**
 
 ## Method index
 
@@ -76,9 +76,10 @@
 | `addons.listJobs` | query | admin | addons |
 | `addons.cancelJob` | mutation | admin | addons |
 | `addons.onAddonLogs` | subscription | protected | addons |
-| `addressRoleSource.listAddressRoles` | query | admin | address-role-source |
 | `adminUi.getStaticDir` | query | admin | admin-ui |
 | `adminUi.getVersion` | query | admin | admin-ui |
+| `aiActions.listActions` | query | admin | ai-actions |
+| `aiActions.runAction` | mutation | admin | ai-actions |
 | `airQualitySensor.getStatus` | query | protected | air-quality-sensor (auto) |
 | `alarmPanel.getStatus` | query | protected | alarm-panel (auto) |
 | `alarmPanel.trigger` | mutation | protected | alarm-panel |
@@ -686,8 +687,6 @@
 | `localNetwork.addCustomAddress` | mutation | admin | local-network |
 | `localNetwork.removeCustomAddress` | mutation | admin | local-network |
 | `localNetwork.setAddressRole` | mutation | admin | local-network |
-| `localNetwork.setDeclaredAddressRole` | mutation | admin | local-network |
-| `localNetwork.getRoleEndpoints` | query | protected | local-network |
 | `localNetwork.getHubAddresses` | query | protected | local-network |
 | `localNetwork.getAllowedAddresses` | query | protected | local-network |
 | `localNetwork.setAllowedAddresses` | mutation | protected | local-network |
@@ -1785,17 +1784,6 @@
 | cancelJob | `addons.cancelJob` | mutation | admin | `{ jobId: string }` | `{ cancelled: boolean }` |
 | onAddonLogs | `addons.onAddonLogs` | subscription | protected | `{ addonId: string; level?: "debug" \| "info" \| "warn" \| "error" }` | `LogStreamEntrySchema` |
 
-### `address-role-source` → `addressRoleSource.*`
-
-- **Source:** `packages/types/src/capabilities/address-role-source.cap.ts:52`
-- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
-- **Archetypes:** internal
-- **Provider interface:** `IAddressRoleSourceProvider`
-
-| Method | tRPC path | Kind | Auth | Input | Output |
-|---|---|---|---|---|---|
-| listAddressRoles | `addressRoleSource.listAddressRoles` | query | admin | `void` | `AddressRoleDeclSchema[]` |
-
 ### `admin-ui` → `adminUi.*`
 
 - **Source:** `packages/types/src/capabilities/admin-ui.cap.ts:8`
@@ -1807,6 +1795,18 @@
 |---|---|---|---|---|---|
 | getStaticDir | `adminUi.getStaticDir` | query | admin | `void` | `{ staticDir: string }` |
 | getVersion | `adminUi.getVersion` | query | admin | `void` | `{ version: string }` |
+
+### `ai-actions` → `aiActions.*`
+
+- **Source:** `packages/types/src/capabilities/ai-actions.cap.ts:98`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
+- **Archetypes:** —
+- **Provider interface:** `IAiActionsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listActions | `aiActions.listActions` | query | admin | `{}` | `AiActionDescriptorSchema[]` |
+| runAction | `aiActions.runAction` | mutation | admin | `{ actionId: string; input: AiActionInputSchema; profileId?: string }` | `AiActionResultSchema` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`
 
@@ -3439,7 +3439,7 @@
 
 ### `local-network` → `localNetwork.*`
 
-- **Source:** `packages/types/src/capabilities/local-network.cap.ts:417`
+- **Source:** `packages/types/src/capabilities/local-network.cap.ts:388`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** —
 - **Provider interface:** `ILocalNetworkProvider`
@@ -3453,12 +3453,10 @@
 | setNotificationEndpoint | `localNetwork.setNotificationEndpoint` | mutation | protected | `{ baseUrl: string \| null }` | `{ baseUrl: string \| null; resolved: string \| null; appLinkHub: string \| null }` |
 | getViewerEndpoints | `localNetwork.getViewerEndpoints` | query | protected | `void` | `{ baseUrls: string[]; resolved: string[] }` |
 | setViewerEndpoints | `localNetwork.setViewerEndpoints` | mutation | protected | `{ baseUrls: string[] }` | `{ baseUrls: string[]; resolved: string[] }` |
-| getAddresses | `localNetwork.getAddresses` | query | protected | `{ scheme?: "http" \| "https" }?` | `{ declaredRoles?: ({ decl: AddressRoleDeclSchema \| null; roleId: string; flagged: string[]; resolved: string[]; source: "flagged" \| "default" \| "none"; orphaned: boolean })[]; rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
-| addCustomAddress | `localNetwork.addCustomAddress` | mutation | admin | `{ baseUrl: string; label: string }` | `{ declaredRoles?: ({ decl: AddressRoleDeclSchema \| null; roleId: string; flagged: string[]; resolved: string[]; source: "flagged" \| "default" \| "none"; orphaned: boolean })[]; rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
-| removeCustomAddress | `localNetwork.removeCustomAddress` | mutation | admin | `{ baseUrl: string }` | `{ declaredRoles?: ({ decl: AddressRoleDeclSchema \| null; roleId: string; flagged: string[]; resolved: string[]; source: "flagged" \| "default" \| "none"; orphaned: boolean })[]; rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
-| setAddressRole | `localNetwork.setAddressRole` | mutation | admin | `{ role: HubAddressRoleSchema; baseUrl: string \| null; enabled: boolean; acceptInsecureHttp?: boolean }` | `{ declaredRoles?: ({ decl: AddressRoleDeclSchema \| null; roleId: string; flagged: string[]; resolved: string[]; source: "flagged" \| "default" \| "none"; orphaned: boolean })[]; rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
-| setDeclaredAddressRole | `localNetwork.setDeclaredAddressRole` | mutation | admin | `{ roleId: string; baseUrl: string \| null; enabled: boolean }` | `{ declaredRoles?: ({ decl: AddressRoleDeclSchema \| null; roleId: string; flagged: string[]; resolved: string[]; source: "flagged" \| "default" \| "none"; orphaned: boolean })[]; rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
-| getRoleEndpoints | `localNetwork.getRoleEndpoints` | query | protected | `{ roleId: string }` | `{ roleId: string; follow: AddressRoleFollowSchema; endpoints: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean })[] }` |
+| getAddresses | `localNetwork.getAddresses` | query | protected | `{ scheme?: "http" \| "https" }?` | `{ rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
+| addCustomAddress | `localNetwork.addCustomAddress` | mutation | admin | `{ baseUrl: string; label: string }` | `{ rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
+| removeCustomAddress | `localNetwork.removeCustomAddress` | mutation | admin | `{ baseUrl: string }` | `{ rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
+| setAddressRole | `localNetwork.setAddressRole` | mutation | admin | `{ role: HubAddressRoleSchema; baseUrl: string \| null; enabled: boolean; acceptInsecureHttp?: boolean }` | `{ rows: ({ label: string; baseUrl: string; kind: "lan-ipv4" \| "lan-ipv6" \| "public" \| "loopback" \| "app-link" \| "custom"; interfaceKind: "lan" \| "wifi" \| "docker" \| "vpn" \| "other" \| "loopback" \| "public"; plausible: boolean; plausibleReason: string; priority: number; stable?: boolean; detected: boolean; custom: boolean; flags: HubAddressRoleSchema[]; inUse: HubAddressRoleSchema[]; eligible: HubAddressRoleSchema[] })[]; roles: { appConnections: { flagged: string[]; resolved: string[]; source: "flagged" \| "auto" \| "none" }; notificationTaps: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; internal: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" }; publicEndpoint: { flagged: string \| null; resolved: string \| null; source: "flagged" \| "auto" \| "auto-remembered" \| "none" } }; appLinkHub: string \| null; listenerOrigins?: string[] }` |
 | getHubAddresses | `localNetwork.getHubAddresses` | query | protected | `void` | `{ cluster: { override: string \| null; resolved: string \| null; source: "override" \| "auto" \| "none" }; browser: { override: string \| null; resolved: string \| null; source: "override" \| "auto" \| "none" } }` |
 | getAllowedAddresses | `localNetwork.getAllowedAddresses` | query | protected | `void` | `{ addresses: string[] }` |
 | setAllowedAddresses | `localNetwork.setAllowedAddresses` | mutation | protected | `{ addresses: string[] }` | `{ success: true }` |

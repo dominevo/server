@@ -2272,6 +2272,25 @@ export {
   actionSourceCapability,
   type IActionSourceProvider,
 } from './action-source.cap.js'
+export {
+  AI_ACTION_DESCRIPTION_MAX_CHARS,
+  type AiActionAvailability,
+  AiActionAvailabilitySchema,
+  type AiActionDescriptor,
+  AiActionDescriptorSchema,
+  type AiActionEntityKind,
+  AiActionEntityKindSchema,
+  type AiActionInput,
+  AiActionInputSchema,
+  type AiActionResult,
+  AiActionResultSchema,
+  type AiActionStep,
+  AiActionStepSchema,
+  type AiActionUnavailableReason,
+  AiActionUnavailableReasonSchema,
+  aiActionsCapability,
+  type IAiActionsProvider,
+} from './ai-actions.cap.js'
 export { type ISchedulersProvider, schedulersCapability } from './schedulers.cap.js'
 export {
   type DaylightStatus,
@@ -3964,6 +3983,7 @@ import type { audioCodecCapability } from './audio-codec.cap.js'
 import type { audioMetricsCapability } from './audio-metrics.cap.js'
 import type { authProviderCapability } from './auth-provider.cap.js'
 import type { actionSourceCapability } from './action-source.cap.js'
+import type { aiActionsCapability } from './ai-actions.cap.js'
 import type { actionsCapability } from './actions.cap.js'
 import type { schedulersCapability } from './schedulers.cap.js'
 import type { daylightPhaseCapability } from './daylight-phase.cap.js'
@@ -4296,6 +4316,7 @@ type AnyCapability =
   | typeof presenceCapability
   | typeof scriptRunnerCapability
   | typeof actionSourceCapability
+  | typeof aiActionsCapability
   | typeof actionsCapability
   | typeof schedulersCapability
   | typeof daylightPhaseCapability

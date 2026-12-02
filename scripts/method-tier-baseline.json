@@ -64,6 +64,8 @@
   "addressRoleSource.listAddressRoles": "admin",
   "adminUi.getStaticDir": "admin",
   "adminUi.getVersion": "admin",
+  "aiActions.listActions": "admin",
+  "aiActions.runAction": "admin",
   "alarmPanel.arm": "protected",
   "alarmPanel.disarm": "protected",
   "alarmPanel.trigger": "protected",

@@ -18,39 +18,39 @@ import type { DraftKind, JsonSchema, VocabularySlice } from './draft-types.js'
 export const WHEN_UNROLL_DEPTH = 3
 
 const CAMERA_TYPE = 'camera'
-const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains', 'in'] as const
-const DETECTION_MACROS = ['person', 'animal', 'vehicle', 'package'] as const
-const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
-const SUN_EVENTS = ['sunrise', 'sunset', 'dawn', 'dusk'] as const
+export const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains', 'in'] as const
+export const DETECTION_MACROS = ['person', 'animal', 'vehicle', 'package'] as const
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export const SUN_EVENTS = ['sunrise', 'sunset', 'dawn', 'dusk'] as const
 const SCALAR: JsonSchema = { type: ['string', 'number', 'boolean'] }
 const COMPOSITION_DEVICE_TYPES = ['sensor', 'light', 'switch', 'cover', 'climate'] as const
 
-function str(): JsonSchema {
+export function str(): JsonSchema {
   return { type: 'string' }
 }
-function int(min?: number, max?: number): JsonSchema {
+export function int(min?: number, max?: number): JsonSchema {
   return {
     type: 'integer',
     ...(min === undefined ? {} : { minimum: min }),
     ...(max === undefined ? {} : { maximum: max }),
   }
 }
-function lit(value: string): JsonSchema {
+export function lit(value: string): JsonSchema {
   return { const: value }
 }
-function enumOf(values: readonly (string | number)[]): JsonSchema {
+export function enumOf(values: readonly (string | number)[]): JsonSchema {
   return values.length === 0 ? str() : { enum: [...values] }
 }
-function arr(items: JsonSchema, minItems = 1): JsonSchema {
+export function arr(items: JsonSchema, minItems = 1): JsonSchema {
   return { type: 'array', items, minItems }
 }
-function obj(
+export function obj(
   properties: Readonly<Record<string, JsonSchema>>,
   required: readonly string[],
 ): JsonSchema {
   return { type: 'object', properties, required: [...required], additionalProperties: false }
 }
-function anyOf(options: readonly JsonSchema[]): JsonSchema {
+export function anyOf(options: readonly JsonSchema[]): JsonSchema {
   return { anyOf: [...options] }
 }
 

@@ -18,6 +18,7 @@ export { addonWidgetsSourceCapability } from '../capabilities/addon-widgets-sour
 export { addonsCapability } from '../capabilities/addons.cap.js'
 export { addressRoleSourceCapability } from '../capabilities/address-role-source.cap.js'
 export { adminUiCapability } from '../capabilities/admin-ui.cap.js'
+export { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 export { airQualitySensorCapability } from '../capabilities/air-quality-sensor.cap.js'
 export { alarmPanelCapability } from '../capabilities/alarm-panel.cap.js'
 export { alertsCapability } from '../capabilities/alerts.cap.js'
@@ -246,6 +247,7 @@ export const CAPABILITY_NAMES = {
   addons: 'addons' as const,
   addressRoleSource: 'address-role-source' as const,
   adminUi: 'admin-ui' as const,
+  aiActions: 'ai-actions' as const,
   airQualitySensor: 'air-quality-sensor' as const,
   alarmPanel: 'alarm-panel' as const,
   alerts: 'alerts' as const,
@@ -477,6 +479,7 @@ export const CAPABILITY_ROUTER_KEYS: ReadonlyArray<{ readonly key: string; reado
   { key: 'addons', name: 'addons' },
   { key: 'addressRoleSource', name: 'address-role-source' },
   { key: 'adminUi', name: 'admin-ui' },
+  { key: 'aiActions', name: 'ai-actions' },
   { key: 'airQualitySensor', name: 'air-quality-sensor' },
   { key: 'alarmPanel', name: 'alarm-panel' },
   { key: 'alerts', name: 'alerts' },
@@ -713,6 +716,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
   readonly addons: TRouter
   readonly addressRoleSource: TRouter
   readonly adminUi: TRouter
+  readonly aiActions: TRouter
   readonly airQualitySensor: TRouter
   readonly alarmPanel: TRouter
   readonly alerts: TRouter
@@ -1123,6 +1127,7 @@ export const COLLECTION_CAPABILITY_NAMES = [
   'addon-routes',
   'addon-widgets-source',
   'address-role-source',
+  'ai-actions',
   'app-source',
   'auth-provider',
   'board-key-source',
@@ -1181,6 +1186,7 @@ export const CAPABILITY_MODE: Readonly<Record<string, 'singleton' | 'collection'
   'addons': 'singleton',
   'address-role-source': 'collection',
   'admin-ui': 'singleton',
+  'ai-actions': 'collection',
   'air-quality-sensor': 'singleton',
   'alarm-panel': 'singleton',
   'alerts': 'singleton',
@@ -1410,6 +1416,7 @@ import { addonWidgetsSourceCapability as _addonWidgetsSourceCapability } from '.
 import { addonsCapability as _addonsCapability } from '../capabilities/addons.cap.js'
 import { addressRoleSourceCapability as _addressRoleSourceCapability } from '../capabilities/address-role-source.cap.js'
 import { adminUiCapability as _adminUiCapability } from '../capabilities/admin-ui.cap.js'
+import { aiActionsCapability as _aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import { airQualitySensorCapability as _airQualitySensorCapability } from '../capabilities/air-quality-sensor.cap.js'
 import { alarmPanelCapability as _alarmPanelCapability } from '../capabilities/alarm-panel.cap.js'
 import { alertsCapability as _alertsCapability } from '../capabilities/alerts.cap.js'
@@ -1645,6 +1652,7 @@ export const ALL_CAPABILITY_DEFINITIONS: readonly CapabilityDefinition[] = [
   _addonsCapability as CapabilityDefinition,
   _addressRoleSourceCapability as CapabilityDefinition,
   _adminUiCapability as CapabilityDefinition,
+  _aiActionsCapability as CapabilityDefinition,
   _airQualitySensorCapability as CapabilityDefinition,
   _alarmPanelCapability as CapabilityDefinition,
   _alertsCapability as CapabilityDefinition,

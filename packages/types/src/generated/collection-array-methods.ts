@@ -17,6 +17,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "addon-routes": ["getRoutes"],
   "addon-widgets-source": ["listWidgets"],
   "address-role-source": ["listAddressRoles"],
+  "ai-actions": ["listActions"],
   "app-source": ["listApps"],
   "board-key-source": ["listSources"],
   "calendar-source": ["listCalendars", "listEvents"],

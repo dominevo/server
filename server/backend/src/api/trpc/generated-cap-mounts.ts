@@ -38,6 +38,7 @@ import {
   addonsCapability,
   addressRoleSourceCapability,
   adminUiCapability,
+  aiActionsCapability,
   airQualitySensorCapability,
   alarmPanelCapability,
   alertsCapability,
@@ -264,6 +265,7 @@ import {
   createCapRouter_addons,
   createCapRouter_addressRoleSource,
   createCapRouter_adminUi,
+  createCapRouter_aiActions,
   createCapRouter_airQualitySensor,
   createCapRouter_alarmPanel,
   createCapRouter_alerts,
@@ -633,6 +635,26 @@ export function mountAllCaps(services: MountAllCapsServices) {
       (_ctx) => reg?.getSingleton<InferProvider<typeof adminUiCapability>>('admin-ui') ?? null,
       remoteCapProxy,
     ),
+    aiActions: createCapRouter_aiActions((_ctx, addonId) => {
+      if (!reg) return null
+      if (addonId !== undefined) {
+        return reg.getProviderByAddonId<InferProvider<typeof aiActionsCapability>>(
+          'ai-actions',
+          addonId,
+        )
+      }
+      const entries =
+        reg.getCollectionEntries<InferProvider<typeof aiActionsCapability>>('ai-actions')
+      if (entries.length === 0) return null
+      const providers = entries.map(([, p]) => p)
+      const first = providers[0]!
+      return {
+        ...first,
+        listActions: concatCollection(providers, 'listActions') as InferProvider<
+          typeof aiActionsCapability
+        >['listActions'],
+      }
+    }, remoteCapProxy),
     airQualitySensor: createCapRouter_airQualitySensor(
       (_ctx) =>
         requireDeviceScoped(reg, 'air-quality-sensor') as InferProvider<
