@@ -1,10 +1,10 @@
 /**
- * Provider-drawn parts of the profile dialog's lead, by GENERIC widget id (D893).
+ * Provider-drawn parts of the provider and profile dialogs, by GENERIC widget id (D893).
  *
  * A kind names a widget (`widgets: [{ id, placement }]`)
  * when a field cannot be a `ConfigUISchema` field — a node picker that reads
  * each node's Apple state, a model source that resolves and installs a
- * Hugging Face file. The lead looks the id up HERE and never branches on a
+ * Hugging Face file. The dialog looks the id up HERE and never branches on a
  * kind: a descriptor naming an id this build does not know renders a notice,
  * not a guess.
  *

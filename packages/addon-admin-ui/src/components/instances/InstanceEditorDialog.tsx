@@ -374,7 +374,9 @@ export function InstanceEditorDialog({
               addonId,
               name: item.name,
               ...(uiProposesInstanceId(description, kind)
-                ? { id: mintInstanceId(description.instanceMode, addonId, randomHex8) }
+                ? {
+                    id: mintInstanceId(description.instanceMode, addonId, randomHex8),
+                  }
                 : {}),
               ...(kindId !== '' ? { kind: kindId } : {}),
               ...(Object.keys(item.values).length > 0 ? { values: item.values } : {}),
@@ -590,15 +592,22 @@ export function InstanceEditorDialog({
           )
         ) : (
           <>
+            {connectionWidgets
+              .filter(({ widget }) => widget.position === 'before')
+              .map(({ id, widget: { Component } }) => (
+                <Component key={id} schema={hydrated} values={values} onValuesChange={setValues} />
+              ))}
             <ConfigFormBuilder
               schema={withoutFields(hydrated, widgetOwnedKeys)}
               values={values}
               onChange={setValues}
               onAction={onFieldAction}
             />
-            {connectionWidgets.map(({ id, widget: { Component } }) => (
-              <Component key={id} schema={hydrated} values={values} onValuesChange={setValues} />
-            ))}
+            {connectionWidgets
+              .filter(({ widget }) => widget.position !== 'before')
+              .map(({ id, widget: { Component } }) => (
+                <Component key={id} schema={hydrated} values={values} onValuesChange={setValues} />
+              ))}
           </>
         )}
         {testHint !== undefined && (kind?.canTest ?? description.canTest) && (

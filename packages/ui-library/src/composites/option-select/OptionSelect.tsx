@@ -75,7 +75,11 @@ export type OptionSelectProps = OptionSelectSingleProps | OptionSelectMultiProps
 function OptionIcon({ opt }: { readonly opt: OptionSelectOption }) {
   if (opt.iconUrl !== undefined) {
     return (
-      <img src={opt.iconUrl} alt="" className="h-3.5 w-3.5 shrink-0 rounded-sm object-contain" />
+      <img
+        src={opt.iconUrl}
+        alt=""
+        className="h-3.5 w-3.5 shrink-0 rounded-sm bg-white object-contain p-px ring-1 ring-black/5"
+      />
     )
   }
   if (opt.iconId !== undefined) {

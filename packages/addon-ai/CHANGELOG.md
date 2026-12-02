@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - LLM profiles now run on a provider (a cloud account or a local server) with a model and parameters; existing profiles are migrated, keys move keychain to keychain
+- The profile kind declares the provider-and-model widget the admin draws.
 
 ## [0.1.3] - 2026-11-30
 
