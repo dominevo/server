@@ -20,6 +20,7 @@ import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-p
 import { fakeRuntimeClient, OK_RESULT } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
+import { putProfile, saveProfile } from './support/put-profile.js'
 
 class FakeUsage implements UsageRecorder {
   readonly rows: UsageRowInput[] = []
@@ -84,7 +85,7 @@ async function setup(opts: {
   const { records } = await makeAiRecords()
   const store = ProfileStore.of(records)
   const defaults = DefaultsStore.of(records)
-  for (const p of opts.profiles) await store.upsert(p)
+  for (const p of opts.profiles) await putProfile(store, p)
   if (opts.consumerDefault !== undefined) {
     await defaults.set({ consumer: 'notifier-narration' }, opts.consumerDefault)
   }
@@ -291,8 +292,12 @@ describe('apple-foundation dispatch', () => {
 
 describe('apple-foundation profile rows', () => {
   it('upsert stamps the model and takes supportsVision from the NODE, not the form', async () => {
-    const { profiles } = await setup({ profiles: [] })
-    const saved = await profiles.save(afmProfile({ model: 'whatever', supportsVision: true }))
+    const { profiles, store } = await setup({ profiles: [] })
+    const saved = await saveProfile(
+      store,
+      profiles,
+      afmProfile({ model: 'whatever', supportsVision: true }),
+    )
     expect(saved).toMatchObject({ model: 'apple-system', supportsVision: false })
   })
 
@@ -306,8 +311,8 @@ describe('apple-foundation profile rows', () => {
         imageInput: true,
       }),
     })
-    const { profiles } = await setup({ profiles: [], runtime })
-    expect(await profiles.save(afmProfile())).toMatchObject({
+    const { profiles, store } = await setup({ profiles: [], runtime })
+    expect(await saveProfile(store, profiles, afmProfile())).toMatchObject({
       supportsVision: true,
     })
   })
@@ -318,8 +323,8 @@ describe('apple-foundation profile rows', () => {
         throw new Error('offline')
       },
     })
-    const { profiles } = await setup({ profiles: [], runtime })
-    expect(await profiles.save(afmProfile({ supportsVision: true }))).toMatchObject({
+    const { profiles, store } = await setup({ profiles: [], runtime })
+    expect(await saveProfile(store, profiles, afmProfile({ supportsVision: true }))).toMatchObject({
       supportsVision: false,
     })
   })
@@ -336,7 +341,7 @@ describe('apple-foundation profile rows', () => {
       }),
     })
     const { provider, appleNodes, profiles, store } = await setup({ profiles: [], runtime })
-    await profiles.save(afmProfile())
+    await saveProfile(store, profiles, afmProfile())
     expect(withAppleVision(await store.list(), appleNodes)[0]?.supportsVision).toBe(false)
     imageInput = true // the node was upgraded; nobody re-saved the profile
     await appleNodes.refresh() // the mirror's background refresh
@@ -355,13 +360,15 @@ describe('apple-foundation profile rows', () => {
     const runtime = fakeRuntimeClient({
       appleAvailability: async () => ({ state: 'unsupported-platform', platform: 'linux' }),
     })
-    const { profiles } = await setup({ profiles: [], runtime })
-    await expect(profiles.save(afmProfile())).rejects.toThrow(/cannot run/)
+    const { profiles, store } = await setup({ profiles: [], runtime })
+    await expect(saveProfile(store, profiles, afmProfile())).rejects.toThrow(/cannot run/)
   })
 
   it('an apple-foundation row with no node is refused', async () => {
-    const { profiles } = await setup({ profiles: [] })
-    await expect(profiles.save(afmProfile({ appleFoundation: undefined }))).rejects.toThrow(/node/)
+    const { profiles, store } = await setup({ profiles: [] })
+    await expect(
+      saveProfile(store, profiles, afmProfile({ appleFoundation: undefined })),
+    ).rejects.toThrow(/node/)
   })
 
   it('the kind is offered, lists its one model, and every runtime node reports its Apple state', async () => {
@@ -379,7 +386,11 @@ describe('apple-foundation profile rows', () => {
     })
     const { provider } = await setup({ profiles: [afmProfile()], runtime })
     expect(
-      await provider.listModels({ addonId: 'ai', kind: 'apple-foundation', profileId: 'afm' }),
+      await provider.listModels({
+        addonId: 'ai',
+        providerType: 'apple-foundation',
+        providerId: 'prov-afm',
+      }),
     ).toEqual({ ok: true, models: [{ id: 'apple-system', label: 'Apple on-device model' }] })
     const nodes = await provider.listRuntimeNodes({})
     expect(nodes.find((n) => n.nodeId === 'mac')?.apple).toMatchObject({
@@ -445,8 +456,8 @@ describe('an Apple node that never answers blocks nothing (N1)', () => {
 
   it('saving an Apple profile never waits on its node either', async () => {
     const runtime = fakeRuntimeClient({ appleAvailability: () => new Promise(() => {}) })
-    const { profiles } = await setup({ profiles: [], runtime, prime: false })
-    expect(await within(200, profiles.save(afmProfile()))).toMatchObject({
+    const { profiles, store } = await setup({ profiles: [], runtime, prime: false })
+    expect(await within(200, saveProfile(store, profiles, afmProfile()))).toMatchObject({
       supportsVision: false,
     })
   })

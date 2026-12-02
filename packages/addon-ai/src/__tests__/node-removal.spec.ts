@@ -10,6 +10,7 @@ import { createNodeRemovalHook } from '../node-removal.js'
 import { makeAiRecords } from './support/fake-records.js'
 import { makeTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
+import { putProfile } from './support/put-profile.js'
 
 async function setup() {
   const world = await makeAiRecords()
@@ -20,38 +21,50 @@ async function setup() {
 describe('addon-ai node-removal-hook', () => {
   it('removes the managed-local and apple profiles bound to the forgotten node only', async () => {
     const { store, hook } = await setup()
-    await store.upsert(
+    await putProfile(
+      store,
       makeProfile({
         id: 'mac-local',
         kind: 'managed-local',
         providerConfig: { nodeId: 'mac.local' },
       }),
     )
-    await store.upsert(
-      makeProfile({ id: 'mac-apple', kind: 'apple-foundation', providerConfig: { nodeId: 'mac.local' } }),
+    await putProfile(
+      store,
+      makeProfile({
+        id: 'mac-apple',
+        kind: 'apple-foundation',
+        providerConfig: { nodeId: 'mac.local' },
+      }),
     )
-    await store.upsert(
+    await putProfile(
+      store,
       makeProfile({
         id: 'other-local',
         kind: 'managed-local',
         providerConfig: { nodeId: 'agent-2' },
       }),
     )
-    await store.upsert(makeProfile({ id: 'cloud' }))
+    await putProfile(store, makeProfile({ id: 'cloud' }))
 
     const result = await hook.onNodeRemoved({ nodeId: 'mac.local', removedAt: 1 })
 
-    expect(result.counts).toEqual({ 'llm-profiles': 2 })
+    expect(result.counts).toEqual({ 'llm-profiles': 2, 'llm-providers': 2 })
     expect((await store.list()).map((p) => p.id).sort()).toEqual(['cloud', 'other-local'])
   })
 
   it('is idempotent: a second call finds nothing and answers zero', async () => {
     const { store, hook } = await setup()
-    await store.upsert(
-      makeProfile({ id: 'mac-local', kind: 'managed-local', providerConfig: { nodeId: 'mac.local' } }),
+    await putProfile(
+      store,
+      makeProfile({
+        id: 'mac-local',
+        kind: 'managed-local',
+        providerConfig: { nodeId: 'mac.local' },
+      }),
     )
     await hook.onNodeRemoved({ nodeId: 'mac.local', removedAt: 1 })
     const again = await hook.onNodeRemoved({ nodeId: 'mac.local', removedAt: 1 })
-    expect(again.counts).toEqual({ 'llm-profiles': 0 })
+    expect(again.counts).toEqual({ 'llm-profiles': 0, 'llm-providers': 0 })
   })
 })

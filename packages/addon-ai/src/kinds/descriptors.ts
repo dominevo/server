@@ -52,14 +52,14 @@ const ALL_HTTP_REASONING_FIELDS: readonly LlmProfileField[] = [
   'reasoningEffort',
 ]
 
-interface HttpConnectionOptions {
+export interface HttpConnectionOptions {
   readonly baseUrlRequired: boolean
   readonly baseUrlPlaceholder: string
   readonly apiKeyRequired: boolean
 }
 
 /** Endpoint + key — the HTTP kinds' connection form. `apiKey` is the one secret. */
-function httpConnectionSchema(opts: HttpConnectionOptions): ConfigUISchema {
+export function httpConnectionSchema(opts: HttpConnectionOptions): ConfigUISchema {
   return {
     sections: [
       {
@@ -90,7 +90,7 @@ function httpConnectionSchema(opts: HttpConnectionOptions): ConfigUISchema {
   }
 }
 
-const HTTP_ADVANCED_SCHEMA: ConfigUISchema = {
+export const HTTP_ADVANCED_SCHEMA: ConfigUISchema = {
   sections: [
     {
       id: 'headers',

@@ -11,6 +11,8 @@ import {
   LlmErrorCodeSchema,
   LlmProfileKindSchema,
   LlmProfileSchema,
+  LlmProviderConfigSchema,
+  ManagedModelRefSchema,
   RECORD_MAX_DATA_BYTES,
 } from '@dominevo/types'
 import { StoredConversationSchema } from './test-chat/chat-schema.js'
@@ -21,16 +23,44 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const USAGE_RETENTION_MS = 90 * DAY_MS
 
 /**
- * An LLM profile row. The id is the record id (not repeated in the body) and the
- * `apiKey` is the row's ONE keychain-backed secret slot: the records facade
- * stores the value in the keychain and the row only ever holds a marker (D878,
- * D879). It holds whichever field the kind's schema declares `password` —
- * `providerConfig` never carries it (profile-store.ts moves it in and out), so
- * the slot keeps its record ref across the D893 reshape.
+ * An LLM provider row: one account with a vendor or one machine the operator runs
+ * (planning#880). The id is the record id; `providerType` is a catalog type
+ * (`catalog/provider-types.ts`). The `apiKey` is the row's ONE keychain-backed secret
+ * slot: the records facade stores the value in the keychain and the row only ever holds
+ * a marker (D878, D879). `providerConfig` never carries it (provider-store.ts moves it
+ * in and out); it holds the endpoint, headers, node and runtime tuning.
  */
-export const LlmProfileBodySchema = LlmProfileSchema.omit({ id: true }).extend({
+export const LlmProviderBodySchema = z.object({
+  providerType: LlmProfileKindSchema,
+  name: z.string(),
+  providerConfig: LlmProviderConfigSchema.default({}),
+  apiKey: z.string().optional().meta({ secret: true }),
+})
+export type LlmProviderBody = z.infer<typeof LlmProviderBodySchema>
+
+/**
+ * An LLM profile row: a provider, a model and the parameters. The id is the record id.
+ * What the provider owns (endpoint, key, node) is NOT here: the store composes it back
+ * into the `LlmProfile` the dispatch reads (profile-store.ts). `modelRef` is the pinned
+ * model a `managed-local` provider runs, the one provider-side fact that belongs to a
+ * profile.
+ */
+export const LlmProfileBodySchema = LlmProfileSchema.omit({
+  id: true,
+  kind: true,
+  providerConfig: true,
+  providerId: true,
+  providerType: true,
+}).extend({
+  providerId: z.string(),
+  modelRef: ManagedModelRefSchema.optional(),
   // The switch is the registry row's (D1066); a body written before that may still carry it.
   enabled: z.boolean().optional(),
+  /**
+   * The keychain slot of a row written before providers existed (the key then lived on the
+   * profile). Declared ONLY so the `ai/2026-12-02-profiles-to-providers` migration can resolve
+   * it and move the value to the provider's own slot; a migrated row never carries it.
+   */
   apiKey: z.string().optional().meta({ secret: true }),
 })
 export type LlmProfileBody = z.infer<typeof LlmProfileBodySchema>
@@ -93,15 +123,26 @@ export const aiRecordKinds = defineRecordKinds({
     // A conversation embeds image thumbnails, so it can pass the 64 KiB default.
     maxDataBytes: RECORD_MAX_DATA_BYTES,
   },
+  'llm-providers': {
+    schema: LlmProviderBodySchema,
+    class: 'config',
+    writeTrigger:
+      'an operator adds or edits an LLM provider (an account or a machine: endpoint, credentials, node); plus the one-shot LAN Ollama seed on first boot',
+    device: 'none',
+    at: 'none',
+    retention: {
+      none: 'a row goes only on an explicit operator delete (refused while a profile uses it); the apiKey is a keychain marker and goes with it',
+    },
+  },
   'llm-profiles': {
     schema: LlmProfileBodySchema,
     class: 'config',
     writeTrigger:
-      'an operator creates or edits an LLM profile (endpoint, model, credentials); plus the one-shot LAN Ollama seed on first boot',
+      'an operator creates or edits an LLM profile (provider, model, parameters); plus the one-shot LAN Ollama seed on first boot',
     device: 'none',
     at: 'none',
     retention: {
-      none: 'a row goes only on an explicit operator delete; the apiKey is a keychain marker and goes with it',
+      none: 'a row goes only on an explicit operator delete',
     },
     entry: { title: 'LLM profiles' },
   },

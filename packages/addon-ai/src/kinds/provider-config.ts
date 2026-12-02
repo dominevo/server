@@ -12,6 +12,7 @@ import {
   ManagedRuntimeConfigSchema,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { providerTypeOf } from '../catalog/provider-types.js'
 import { AI_KIND_DESCRIPTORS, descriptorOf, type KindDescriptor } from './descriptors.js'
 import { explicitBaseUrl, HttpConnectionSchema, isHttpKind } from './http-connection.js'
 
@@ -112,3 +113,24 @@ export function isServedKind(kind: string): boolean {
 }
 
 export { secretFieldOfDescriptor }
+
+/** The runtime a `managed-local` PROVIDER keeps: everything but the model, which is the profile's. */
+const ManagedProviderConnectionSchema = ManagedRuntimeConfigSchema.omit({ model: true })
+
+/**
+ * Validate the `providerConfig` of a PROVIDER record of catalog type `providerType`. Same as
+ * {@link validateProviderConfig} for every kind but `managed-local`, whose provider holds the
+ * runtime without the model.
+ */
+export function validateProviderRecordConfig(
+  providerType: string,
+  config: LlmProviderConfig,
+): ProviderConfigCheck {
+  const spec = providerTypeOf(providerType)
+  if (spec === null) return { ok: false, message: `this provider serves no type "${providerType}"` }
+  if (spec.kind !== 'managed-local') return validateProviderConfig(spec.kind, config)
+  const parsed = ManagedProviderConnectionSchema.safeParse({ engine: 'llama-cpp', ...config })
+  return parsed.success
+    ? { ok: true, config: parsed.data }
+    : { ok: false, message: zodMessage(parsed.error) }
+}

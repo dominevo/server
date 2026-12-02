@@ -1,186 +1,84 @@
 /**
  * Profile store over the `llm-profiles` and `llm-meta` record kinds.
  *
- * A profile is common fields + `providerConfig` (D893); the row keeps the same
- * shape minus the kind's ONE secret field, which lives in the row's keychain
- * slot (`apiKey`, `.meta({ secret: true })`). This store moves the value
- * between the two: `providerConfig[secretFieldOf(kind)]` ↔ the slot. The
- * records facade writes the value to the keychain FIRST and the row holds only
- * a marker bound to its own ref, so this store never sees a marker, never
- * builds a ref and never decides what is a secret (D878, D879). A read shows the
- * redaction token; this store asks for the value (`resolveSecrets`) because the
- * provider needs it for a call, and the provider redacts again for the wire
- * (secrets.ts).
+ * A profile row is a provider id, a model and the parameters (planning#880). What the provider
+ * owns - endpoint, key, node - lives in `llm-providers` (`provider-store.ts`, where the key sits
+ * in the row's keychain slot); this store composes the two back into the `LlmProfile` the
+ * dispatch reads (`compose-profile.ts`). A profile whose provider is gone, and an invalid row,
+ * are dropped on read: nothing dispatches to a half profile.
  *
- * A key the keychain cannot serve right now is left off the profile and
- * reported by `lockedReason`, so a call fails explicitly instead of going out
- * unauthenticated. Invalid rows are dropped on read (`LlmProfileSchema.safeParse`).
- * A row still in the flat pre-D893 shape is read through `migrateProfileBody`
- * and rewritten by the `ai/2026-11-06-profile-raw-keys-to-keychain` migration.
+ * A key the keychain cannot serve right now is the PROVIDER's lock; `lockedReason(profileId)`
+ * answers it for the provider that profile was last composed from, so a call fails explicitly
+ * instead of going out unauthenticated.
  */
 import {
   type LlmProfile,
-  LlmProfileSchema,
   type RecordKindHandle,
   type RecordRow,
   type RecordsAccess,
-  RecordSecretUnavailableError,
-  REDACTED_SECRET,
-  isInstanceOn,
   recordInstanceSwitch,
 } from '@dominevo/types'
-import { secretFieldOf } from './kinds/provider-config.js'
-import { migrateProfileBody } from './profile-migration.js'
+import { composeProfile } from './compose-profile.js'
+import { type ProviderRecord, ProviderStore } from './provider-store.js'
 import { aiRecordKinds, type LlmMetaBody, type LlmProfileBody } from './record-kinds.js'
 import { readAllRows } from './record-pages.js'
 
 export const SEED_PROFILE_ID = 'seed-ollama-lan'
+export const SEED_PROVIDER_ID = 'prov-seed-ollama-lan'
 const SEED_MARKER_ID = 'seededDefaults'
 
-/** Why the API key of a profile cannot be used right now. */
-export type KeyLockReason = string
-
-/** The key could not be stored: refused, never written as plaintext. */
-export class ApiKeyStorageUnavailableError extends Error {
-  constructor(
-    readonly profileId: string,
-    reason: string,
-  ) {
-    super(
-      `the API key of profile "${profileId}" cannot be stored: ${reason}. ` +
-        'Unlock the keychain (System -> Secrets) and save again.',
-    )
-    this.name = 'ApiKeyStorageUnavailableError'
-  }
-}
-
-/** A row with its key resolved (or the reason it could not be). */
-interface ProfileRead {
+/** A profile as the store writes it: its provider by id, never the provider's own fields. */
+export type ProfileDraft = Omit<LlmProfileBody, 'apiKey' | 'enabled'> & {
   readonly id: string
-  readonly body: LlmProfileBody
-  /** The key is set in the row (resolved or not). */
-  readonly hasKey: boolean
-  readonly key?: string
-  readonly lock?: KeyLockReason
-}
-
-function withoutKey(body: Record<string, unknown>): Record<string, unknown> {
-  const { apiKey: _drop, ...rest } = body
-  return rest
-}
-
-function providerConfigOf(body: Record<string, unknown>): Record<string, unknown> {
-  const config = body.providerConfig
-  return typeof config === 'object' && config !== null && !Array.isArray(config)
-    ? { ...config }
-    : {}
-}
-
-/** The kind's secret field, out of a `providerConfig`: `[the bag without it, its value]`. */
-function splitSecret(
-  kind: string,
-  config: Record<string, unknown>,
-): readonly [Record<string, unknown>, unknown] {
-  const field = secretFieldOf(kind)
-  if (field === null) return [config, undefined]
-  const { [field]: secret, ...rest } = config
-  return [rest, secret]
-}
-
-function toProfile(read: ProfileRead): LlmProfile | null {
-  const { body } = migrateProfileBody({ ...read.body })
-  const kind = typeof body.kind === 'string' ? body.kind : ''
-  const [config] = splitSecret(kind, providerConfigOf(body))
-  const field = secretFieldOf(kind)
-  const parsed = LlmProfileSchema.safeParse({
-    ...withoutKey(body),
-    id: read.id,
-    // The switch is the registry row's (D1066), never a field of the record.
-    enabled: isInstanceOn(read.id),
-    providerConfig:
-      field !== null && read.key !== undefined ? { ...config, [field]: read.key } : config,
-  })
-  return parsed.success ? parsed.data : null
+  readonly enabled: boolean
 }
 
 export class ProfileStore {
-  /** profileId -> why its key is unusable, from the latest read of that profile. */
-  private readonly locked = new Map<string, KeyLockReason>()
+  /** profileId -> the provider its latest read was composed from. */
+  private readonly providerOf = new Map<string, string>()
 
   constructor(
     private readonly profiles: RecordKindHandle<LlmProfileBody>,
     private readonly meta: RecordKindHandle<LlmMetaBody>,
+    readonly providers: ProviderStore,
   ) {}
 
   static of(records: Pick<RecordsAccess, 'kind'>): ProfileStore {
     return new ProfileStore(
       records.kind(aiRecordKinds['llm-profiles']),
       records.kind(aiRecordKinds['llm-meta']),
+      ProviderStore.of(records),
     )
   }
 
-  /** Why this profile's key cannot be used right now; `null` = usable (or none). */
-  lockedReason(profileId: string): KeyLockReason | null {
-    return this.locked.get(profileId) ?? null
+  /** Why this profile's provider key cannot be used right now; `null` = usable (or none). */
+  lockedReason(profileId: string): string | null {
+    const providerId = this.providerOf.get(profileId)
+    return providerId === undefined ? null : this.providers.lockedReason(providerId)
   }
 
-  /** A row whose keychain value was served: the key is resolved. */
-  private served(row: RecordRow<LlmProfileBody>): ProfileRead {
-    const key = row.data.apiKey
-    return {
-      id: row.id,
-      body: row.data,
-      hasKey: key !== undefined,
-      ...(key === undefined ? {} : { key }),
-    }
+  private compose(
+    row: RecordRow<LlmProfileBody>,
+    providerId: string,
+    byId: ReadonlyMap<string, ProviderRecord>,
+  ): LlmProfile | null {
+    const provider = byId.get(providerId)
+    if (provider === undefined) return null
+    this.providerOf.set(row.id, providerId)
+    return composeProfile(row.id, row.data, provider)
   }
 
-  /** A row whose key the keychain could not serve: a LOCK on that profile, never an empty key. */
-  private lockedRow(row: RecordRow<LlmProfileBody>, reason: KeyLockReason): ProfileRead {
-    return { id: row.id, body: row.data, hasKey: true, lock: reason }
-  }
-
-  private remember(reads: readonly ProfileRead[]): ProfileRead[] {
-    for (const read of reads) {
-      if (read.lock !== undefined) this.locked.set(read.id, read.lock)
-      else this.locked.delete(read.id)
-    }
-    return [...reads]
-  }
-
-  /** Every row with its key resolved; a row the keychain cannot serve is locked alone. */
-  private async readAll(): Promise<ProfileRead[]> {
-    try {
-      const rows = await readAllRows(this.profiles, {}, { resolveSecrets: true })
-      return this.remember(rows.map((row) => this.served(row)))
-    } catch (err: unknown) {
-      if (!(err instanceof RecordSecretUnavailableError)) throw err
-    }
-    // At least one key cannot be served: say which, and serve the others.
-    const rows = await readAllRows(this.profiles)
-    return this.remember(await Promise.all(rows.map((row) => this.readOne(row))))
-  }
-
-  private async readOne(row: RecordRow<LlmProfileBody>): Promise<ProfileRead> {
-    if (row.data.apiKey === undefined) return this.served(row)
-    try {
-      const resolved = await this.profiles.getResolved(row.id)
-      return resolved === null ? this.lockedRow(row, 'the row is gone') : this.served(resolved)
-    } catch (err: unknown) {
-      if (err instanceof RecordSecretUnavailableError) return this.lockedRow(row, err.message)
-      throw err
-    }
-  }
-
-  /** Profiles with the key RESOLVED (secrets.ts redacts for the wire); invalid rows dropped. */
+  /** Profiles with the provider's key RESOLVED (secrets.ts redacts for the wire); invalid rows dropped. */
   async list(): Promise<LlmProfile[]> {
-    return (await this.readAll()).flatMap((read) => {
-      const profile = toProfile(read)
+    const [rows, providers] = await Promise.all([readAllRows(this.profiles), this.providers.list()])
+    const byId = new Map(providers.map((p) => [p.id, p]))
+    return rows.flatMap((row) => {
+      const profile = this.compose(row, row.data.providerId, byId)
       return profile === null ? [] : [profile]
     })
   }
 
-  /** Every row as the records door shows it: the key slot holds the redaction token, never a value. */
+  /** Every row as stored. */
   async rows(): Promise<RecordRow<LlmProfileBody>[]> {
     return readAllRows(this.profiles)
   }
@@ -188,68 +86,53 @@ export class ProfileStore {
   async getById(id: string): Promise<LlmProfile | null> {
     const row = await this.profiles.get(id)
     if (row === null) return null
-    const [read] = this.remember([await this.readOne(row)])
-    return read === undefined ? null : toProfile(read)
+    const provider = await this.providers.getById(row.data.providerId)
+    if (provider === null) return null
+    return this.compose(row, row.data.providerId, new Map([[provider.id, provider]]))
   }
 
-  /**
-   * Save a profile. A non-empty secret field (`providerConfig[secretFieldOf(kind)]`)
-   * goes to the keychain FIRST (the facade) and the row gets the marker; a
-   * locked keychain refuses the whole save. No secret removes the stored key
-   * (and its keychain value). `keepStoredKey` leaves the row's stored key
-   * exactly as it is - for a save that carried no new key while the stored one
-   * cannot be read.
-   */
-  async upsert(
-    profile: LlmProfile,
-    opts: { readonly keepStoredKey?: boolean } = {},
-  ): Promise<void> {
-    const { id, providerConfig, enabled, ...rest } = profile
+  /** The ids of the profiles that use a provider. */
+  async profileIdsOf(providerId: string): Promise<string[]> {
+    return (await this.rows()).filter((r) => r.data.providerId === providerId).map((r) => r.id)
+  }
+
+  async upsert(draft: ProfileDraft): Promise<void> {
+    const { id, enabled, ...rest } = draft
     recordInstanceSwitch(id, enabled)
-    const [config, secret] = splitSecret(profile.kind, providerConfig)
-    const common: LlmProfileBody = { ...rest, providerConfig: config }
-    let data: LlmProfileBody = common
-    if (opts.keepStoredKey === true) {
-      const stored = await this.profiles.get(id)
-      if (stored?.data.apiKey !== undefined) data = { ...common, apiKey: REDACTED_SECRET }
-    } else if (typeof secret === 'string' && secret.length > 0) {
-      data = { ...common, apiKey: secret }
-    }
-    try {
-      await this.profiles.put({ id, data })
-    } catch (err: unknown) {
-      if (err instanceof RecordSecretUnavailableError) {
-        throw new ApiKeyStorageUnavailableError(id, err.message)
-      }
-      throw err
-    }
-    this.locked.delete(id)
+    await this.profiles.put({ id, data: rest })
   }
 
   async delete(id: string): Promise<void> {
     await this.profiles.delete(id)
-    this.locked.delete(id)
+    this.providerOf.delete(id)
   }
 
-  /** Idempotent template seed (spec §2): one DISABLED LAN-Ollama example,
+  /** Idempotent template seed (spec §2): one DISABLED LAN-Ollama provider and profile,
    *  guarded by a marker so a deleted seed never re-appears. */
   async ensureSeeded(): Promise<void> {
     if ((await this.meta.get(SEED_MARKER_ID)) !== null) return
+    await this.providers.upsert({
+      id: SEED_PROVIDER_ID,
+      providerType: 'ollama',
+      name: 'LAN Ollama (example)',
+      providerConfig: { baseUrl: 'http://ollama.lan:11434/v1' },
+    })
     // Parsed, not written literally: every bound and policy field carries a
     // schema default, and the seed must acquire them the same way an operator's
     // profile does. A hand-written literal here silently drifts from the schema.
-    await this.upsert(
-      LlmProfileSchema.parse({
-        id: SEED_PROFILE_ID,
-        name: 'LAN Ollama (example)',
-        kind: 'openai-compatible',
-        addonId: 'ai',
-        enabled: false, // discoverability hint, not a working profile (spec §2)
-        model: 'llama3.2:3b',
-        providerConfig: { baseUrl: 'http://ollama.lan:11434/v1' },
-        supportsVision: false,
-      }),
-    )
+    const {
+      enabled: _stored,
+      apiKey: _slot,
+      ...body
+    } = aiRecordKinds['llm-profiles'].schema.parse({
+      name: 'LAN Ollama (example)',
+      addonId: 'ai',
+      model: 'llama3.2:3b',
+      supportsVision: false,
+      providerId: SEED_PROVIDER_ID,
+    })
+    // enabled: false - a discoverability hint, not a working profile (spec §2).
+    await this.upsert({ ...body, id: SEED_PROFILE_ID, enabled: false })
     await this.meta.put({ id: SEED_MARKER_ID, data: { at: Date.now() } })
   }
 }
