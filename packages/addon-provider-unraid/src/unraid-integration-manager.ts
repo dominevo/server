@@ -1,5 +1,6 @@
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import type { UnraidConnectionConfig } from './config.js'
+import { unraidInstances } from './unraid-node-resolver.js'
 import type {
   UnraidClientFactory,
   UnraidClientLike,
@@ -190,7 +191,12 @@ export class UnraidIntegrationManager {
     (error: string): void => {
       this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', {
         tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
-        meta: { section, error, reason: sectionFailureReason(error) },
+        meta: {
+          section,
+          error,
+          reason: sectionFailureReason(error),
+          ...deviceIdKnownMeta(this.#id),
+        },
       })
     }
 }
@@ -209,10 +215,19 @@ export function sectionFailureReason(error: string): UnraidSectionFailureReason 
   return SCHEMA_FIELD_MISSING.test(error) ? 'schema-field-missing' : 'read-failed'
 }
 
-/** The device-id tag of an integration whose id is a numeric device id; empty otherwise. */
-export function deviceTagsOf(id: string): { readonly deviceId?: number } {
-  const n = Number(id)
-  return Number.isInteger(n) ? { deviceId: n } : {}
+/**
+ * The device-id tag of an integration: its server (Host) device, once that device has
+ * registered. Before that no id exists yet, so the tag is absent and `deviceIdKnown: false`
+ * says so in the line's meta — an id is never invented.
+ */
+export function deviceTagsOf(integrationId: string): { readonly deviceId?: number } {
+  const deviceId = unraidInstances.getHostDevice(integrationId)
+  return deviceId === null ? {} : { deviceId }
+}
+
+/** Meta that states whether the integration's device id was known when the line was logged. */
+export function deviceIdKnownMeta(integrationId: string): { readonly deviceIdKnown: boolean } {
+  return { deviceIdKnown: unraidInstances.getHostDevice(integrationId) !== null }
 }
 
 /** Aggregate one snapshot from the client's domain namespaces. */

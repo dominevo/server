@@ -1,7 +1,11 @@
 import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { sameConnection, type UnraidConnectionConfig } from './config.js'
 import { UnraidClientError } from './unraid-client-live.js'
-import { deviceTagsOf, UnraidIntegrationManager } from './unraid-integration-manager.js'
+import {
+  deviceIdKnownMeta,
+  deviceTagsOf,
+  UnraidIntegrationManager,
+} from './unraid-integration-manager.js'
 import type { UnraidClientFactory } from './unraid-client-contract.js'
 import { unraidInstances } from './unraid-node-resolver.js'
 
@@ -88,7 +92,8 @@ export class UnraidClientRegistry {
     if (apiKeyLocked) {
       // Locked is never empty: do not connect with a blank key, run offline until it reads.
       this.#logger.warn('Unraid integration API key is stored but unreadable — staying offline', {
-        meta: { integrationId },
+        tags: deviceTagsOf(integrationId),
+        meta: { integrationId, ...deviceIdKnownMeta(integrationId) },
       })
       this.#deps.onDisconnected(integrationId)
       return
@@ -115,6 +120,7 @@ export class UnraidClientRegistry {
           attempt: attempt + 1,
           error: errMsg(err),
           retryInMs: delay ?? null,
+          ...deviceIdKnownMeta(integrationId),
         },
       })
       await manager.stop()
@@ -125,7 +131,7 @@ export class UnraidClientRegistry {
             : 'Unraid integration connect giving up — offline until settings change or restart',
           {
             tags: deviceTagsOf(integrationId),
-            meta: { integrationId, reason },
+            meta: { integrationId, reason, ...deviceIdKnownMeta(integrationId) },
           },
         )
         return

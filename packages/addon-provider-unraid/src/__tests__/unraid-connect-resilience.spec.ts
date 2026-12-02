@@ -4,13 +4,26 @@
  * a runner respawn. The exact 4.28 failure (`warningsAndAlerts` missing) is the fixture.
  */
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settingsToConnection } from '../config.js'
 import type { UnraidClientLike } from '../unraid-client-contract.js'
 import { UnraidClientError } from '../unraid-client-live.js'
 import { UNRAID_CONNECT_RETRY_DELAYS_MS, UnraidClientRegistry } from '../unraid-client-registry.js'
 import { UnraidIntegrationManager } from '../unraid-integration-manager.js'
 import { buildEntityDescriptors } from '../unraid-mapping.js'
+import { unraidInstances } from '../unraid-node-resolver.js'
+
+/** The Host device the provider registered for integration `int_0049` (ids are not numeric). */
+const HOST_DEVICE = 6065
+
+beforeEach(() => {
+  unraidInstances.setHostDevice('int_0049', HOST_DEVICE)
+})
+
+afterEach(() => {
+  unraidInstances.setHostDevice('int_0049', null)
+  unraidInstances.setHostDevice('int_0050', null)
+})
 
 const SCHEMA_ERROR = 'Cannot query field "warningsAndAlerts" on type "Notifications".'
 const DAY_MS = 24 * 3600_000
@@ -88,7 +101,7 @@ const connection = settingsToConnection({
 
 function managerWith(lines: LogLine[], over: ClientOverrides): UnraidIntegrationManager {
   return new UnraidIntegrationManager({
-    id: '42',
+    id: 'int_0049',
     name: 'Tower',
     connection,
     logger: recordingLogger(lines),
@@ -114,7 +127,7 @@ describe('snapshot: the notifications section', () => {
     const warn = lines.find(
       (l) => l.level === 'warn' && l.extras?.meta?.['section'] === 'notifications',
     )
-    expect(warn?.extras?.tags).toMatchObject({ deviceId: 42 })
+    expect(warn?.extras?.tags).toMatchObject({ deviceId: 6065 })
     expect(warn?.extras?.meta?.['reason']).toBe('schema-field-missing')
     await manager.stop()
   })
@@ -165,14 +178,14 @@ describe('registry: a failed connect is retried under a bound', () => {
       },
       connected,
     )
-    await registry.upsert('42', 'Tower', connection, false)
+    await registry.upsert('int_0049', 'Tower', connection, false)
     expect(connected).toEqual([])
     await vi.advanceTimersByTimeAsync(UNRAID_CONNECT_RETRY_DELAYS_MS[0] ?? 0)
     expect(attempts).toBe(2)
-    expect(connected).toEqual(['42'])
+    expect(connected).toEqual(['int_0049'])
     const failed = lines.find((l) => l.message.includes('connect failed'))
     expect(failed?.extras?.meta?.['reason']).toBe('transport')
-    expect(failed?.extras?.tags).toMatchObject({ deviceId: 42 })
+    expect(failed?.extras?.tags).toMatchObject({ deviceId: 6065 })
     await registry.shutdown()
   })
 
@@ -184,7 +197,7 @@ describe('registry: a failed connect is retried under a bound', () => {
       attempts++
       throw new UnraidClientError('transport', 'down')
     }, [])
-    await registry.upsert('42', 'Tower', connection, false)
+    await registry.upsert('int_0049', 'Tower', connection, false)
     await vi.advanceTimersByTimeAsync(DAY_MS)
     expect(attempts).toBe(1 + UNRAID_CONNECT_RETRY_DELAYS_MS.length)
     expect(lines.some((l) => l.message.includes('giving up'))).toBe(true)
@@ -198,7 +211,7 @@ describe('registry: a failed connect is retried under a bound', () => {
       attempts++
       throw new UnraidClientError('auth', 'bad key')
     }, [])
-    await registry.upsert('42', 'Tower', connection, false)
+    await registry.upsert('int_0049', 'Tower', connection, false)
     await vi.advanceTimersByTimeAsync(DAY_MS)
     expect(attempts).toBe(1)
     await registry.shutdown()
@@ -211,9 +224,53 @@ describe('registry: a failed connect is retried under a bound', () => {
       attempts++
       throw new UnraidClientError('transport', 'down')
     }, [])
-    await registry.upsert('43', 'Tower', connection, false)
-    await registry.remove('43')
+    await registry.upsert('int_0050', 'Tower', connection, false)
+    await registry.remove('int_0050')
     await vi.advanceTimersByTimeAsync(DAY_MS)
     expect(attempts).toBe(1)
+  })
+})
+
+describe('log lines carry the integration device id, never the integration id', () => {
+  const noop = (): undefined => undefined
+  const registryWith = (lines: LogLine[]): UnraidClientRegistry =>
+    new UnraidClientRegistry(recordingLogger(lines), {
+      makeClient: () =>
+        fakeClient({
+          connect: async () => {
+            throw new UnraidClientError('auth', 'bad key')
+          },
+        }),
+      onConnected: noop,
+      onDisconnected: noop,
+      onPolled: noop,
+    })
+
+  it('tags connect-failed, rejected-key and locked-key lines with the Host device id', async () => {
+    const lines: LogLine[] = []
+    const registry = registryWith(lines)
+    await registry.upsert('int_0049', 'Tower', connection, false)
+    unraidInstances.setHostDevice('int_0050', 7001)
+    await registry.upsert('int_0050', 'Locked', connection, true)
+    const tagged = lines.filter((l) => l.extras?.meta?.['integrationId'] === 'int_0049')
+    expect(tagged.length).toBeGreaterThanOrEqual(2)
+    for (const l of tagged) {
+      expect(l.extras?.tags).toMatchObject({ deviceId: HOST_DEVICE })
+      expect(l.extras?.meta?.['deviceIdKnown']).toBe(true)
+    }
+    const locked = lines.find((l) => l.message.includes('stored but unreadable'))
+    expect(locked?.extras?.tags).toMatchObject({ deviceId: 7001 })
+    await registry.shutdown()
+  })
+
+  it('before the Host device registered, the line says so and carries no invented id', async () => {
+    unraidInstances.setHostDevice('int_0049', null)
+    const lines: LogLine[] = []
+    const registry = registryWith(lines)
+    await registry.upsert('int_0049', 'Tower', connection, false)
+    const failed = lines.find((l) => l.message.includes('connect failed'))
+    expect(failed?.extras?.tags?.deviceId).toBeUndefined()
+    expect(failed?.extras?.meta?.['deviceIdKnown']).toBe(false)
+    await registry.shutdown()
   })
 })
