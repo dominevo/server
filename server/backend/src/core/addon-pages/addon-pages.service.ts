@@ -55,7 +55,12 @@ export class AddonPagesService {
     }
 
     // The package that declares this addon, in whatever scope it is installed.
-    const addonDistPath = resolveAddonDistDir(this.resolveAddonsDir(), addonId)
+    const addonDistPath = resolveAddonDistDir(this.resolveAddonsDir(), addonId, (duplicate) =>
+      this.logger.warn('Two installed packages declare the same addon id', {
+        tags: { addonId },
+        meta: { chosen: duplicate.chosen, ignored: duplicate.ignored },
+      }),
+    )
     if (addonDistPath === null) {
       this.logger.warn('Bundle resolve failed: no installed package declares the addon', {
         tags: { addonId },

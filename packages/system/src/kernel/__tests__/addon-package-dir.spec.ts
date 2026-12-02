@@ -3,6 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  type DuplicateAddonDeclaration,
   isFirstPartyPackage,
   judgePackageName,
   resolveAddonDistDir,
@@ -54,6 +55,31 @@ describe('addon package directory resolution', () => {
   it('answers null for an addon nothing installed declares', () => {
     writePackage(addonsDir, '@other/addon-x', ['x'])
     expect(resolveAddonPackageDir(addonsDir, 'missing')).toBeNull()
+  })
+
+  it('a first-party package wins a same-id collision over a third-party one sorting before it', () => {
+    writePackage(addonsDir, '@aaa/addon-x', ['x'])
+    const first = writePackage(addonsDir, '@dominevo/some-other-name', ['x'])
+    const seen: DuplicateAddonDeclaration[] = []
+    expect(resolveAddonPackageDir(addonsDir, 'x', (d) => seen.push(d))).toBe(first)
+    expect(seen).toEqual([])
+  })
+
+  it('two third-party packages: the first by sorted name wins, with one warning', () => {
+    writePackage(addonsDir, '@zzz/addon-x', ['x'])
+    const winner = writePackage(addonsDir, '@bbb/addon-x', ['x'])
+    const seen: DuplicateAddonDeclaration[] = []
+    const report = (d: DuplicateAddonDeclaration): void => void seen.push(d)
+    expect(resolveAddonPackageDir(addonsDir, 'x', report)).toBe(winner)
+    expect(resolveAddonPackageDir(addonsDir, 'x', report)).toBe(winner)
+    expect(seen).toEqual([{ addonId: 'x', chosen: '@bbb/addon-x', ignored: ['@zzz/addon-x'] }])
+  })
+
+  it('a first-party install displaces a cached third-party directory', () => {
+    const third = writePackage(addonsDir, '@other/addon-x', ['x'])
+    expect(resolveAddonPackageDir(addonsDir, 'x')).toBe(third)
+    const first = writePackage(addonsDir, '@dominevo/renamed-x', ['x'])
+    expect(resolveAddonPackageDir(addonsDir, 'x')).toBe(first)
   })
 
   it('does not serve a stale cached directory after the package is removed', () => {

@@ -310,7 +310,12 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
   private resolveBundlePath(addonId: string, bundle: string): string | null {
     const paths = this.resolvedPaths
     if (!paths) return null
-    const addonDistPath = resolveAddonDistDir(paths.addonsDir, addonId)
+    const addonDistPath = resolveAddonDistDir(paths.addonsDir, addonId, (duplicate) =>
+      this.ctx.logger.warn('Two installed packages declare the same addon id', {
+        tags: { addonId },
+        meta: { chosen: duplicate.chosen, ignored: duplicate.ignored },
+      }),
+    )
     if (addonDistPath === null) return null
     const resolvedBase = path.resolve(addonDistPath)
     const resolvedFile = path.resolve(addonDistPath, bundle)

@@ -13,7 +13,11 @@ export {
   resolveAddonPackageDir,
   unscopedName,
 } from './addon-package-dir.js'
-export type { PackageNameVerdict } from './addon-package-dir.js'
+export type {
+  DuplicateAddonDeclaration,
+  DuplicateAddonReporter,
+  PackageNameVerdict,
+} from './addon-package-dir.js'
 export type { HeldInstall, HeldInstallCode } from './held-installs.js'
 export { clearHeldInstall, listHeldInstalls, recordHeldInstall } from './held-installs.js'
 export type { RequiresRegistry } from './requires-registry.js'

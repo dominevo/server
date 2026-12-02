@@ -164,6 +164,26 @@ describe('addon packages from any npm scope (planning#868)', () => {
       expect(await sweepFetches('off')).toBe(0)
     })
 
+    it('keeps a @dominevo package keyed by its name suffix, not by the id it declares', async () => {
+      const svc = build()
+      vi.spyOn(svc, 'scheduleAutoUpdate').mockImplementation(() => {})
+      // The package declares `series-scraper`, but its first-party key is `camera`.
+      await svc.setAddonAutoUpdate('camera', 'off')
+      await svc.setAutoUpdateSettings('latest')
+      const dir = path.join(root, 'addons', '@dominevo', 'addon-camera')
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: '@dominevo/addon-camera', ...AS_ADDON }),
+      )
+      vi.spyOn(svc, 'listInstalled').mockReturnValue([
+        { name: '@dominevo/addon-camera', version: '0.3.0', dir },
+      ])
+      const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
+      await svc.runAutoUpdate()
+      expect(fetched).not.toHaveBeenCalled()
+    })
+
     it('still sweeps that addon when no override is set', async () => {
       expect(await sweepFetches(undefined)).toBeGreaterThan(0)
     })

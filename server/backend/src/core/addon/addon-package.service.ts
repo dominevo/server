@@ -1807,7 +1807,7 @@ export class AddonPackageService {
    */
   private autoUpdateKeyOf(pkg: InstalledPackage): string {
     if (isFirstPartyPackage(pkg.name)) {
-      return readDeclaredAddonIds(pkg.dir)[0] ?? unscopedName(pkg.name).replace(/^addon-/, '')
+      return pkg.name.replace('@dominevo/addon-', '').replace('@dominevo/', '')
     }
     return readDeclaredAddonIds(pkg.dir)[0] ?? unscopedName(pkg.name).replace(/^addon-/, '')
   }

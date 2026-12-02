@@ -81,42 +81,97 @@ function listDirs(dir: string): string[] {
   }
 }
 
+/** What the resolver reports when two installed packages declare the same addon id. */
+export interface DuplicateAddonDeclaration {
+  readonly addonId: string
+  readonly chosen: string
+  readonly ignored: readonly string[]
+}
+
+export type DuplicateAddonReporter = (duplicate: DuplicateAddonDeclaration) => void
+
+const FIRST_PARTY_SCOPE = '@dominevo'
+
+const reportedDuplicates = new Set<string>()
+
+/** Every package dir under one scope that declares `addonId`, sorted by name. */
+function declaringPackagesIn(addonsDir: string, scope: string, addonId: string): string[] {
+  return listDirs(path.join(addonsDir, scope))
+    .sort()
+    .map((name) => path.join(addonsDir, scope, name))
+    .filter((dir) => readDeclaredAddonIds(dir).includes(addonId))
+}
+
 /**
  * The package directory that declares `addonId`, in ANY scope under
- * `addonsDir`. The first-party layout (`@dominevo/addon-<id>`) is tried first,
- * so its behaviour is unchanged; otherwise every `<scope>/<name>` is read for a
- * `dominevo.addons[].id` match. `null` when no installed package declares it.
+ * `addonsDir`, chosen deterministically: the exact first-party layout
+ * (`@dominevo/addon-<id>`), then every other `@dominevo` package that declares
+ * the id, then the other scopes sorted by name (packages sorted by name inside
+ * each). First-party candidates are always checked BEFORE the cache, so a
+ * first-party install displaces a cached third-party one. When more than one
+ * package declares the id the rest are reported through `onDuplicate`. `null`
+ * when no installed package declares it.
  */
-export function resolveAddonPackageDir(addonsDir: string, addonId: string): string | null {
+export function resolveAddonPackageDir(
+  addonsDir: string,
+  addonId: string,
+  onDuplicate?: DuplicateAddonReporter,
+): string | null {
+  const exact = path.join(addonsDir, FIRST_PARTY_SCOPE, `addon-${addonId}`)
+  if (fs.existsSync(path.join(exact, 'package.json'))) return exact
+  const firstParty = declaringPackagesIn(addonsDir, FIRST_PARTY_SCOPE, addonId)
   const cacheKey = `${addonsDir}\0${addonId}`
+  const first = firstParty[0]
+  if (first !== undefined) {
+    packageDirCache.set(cacheKey, { dir: first })
+    reportDuplicates(addonId, firstParty, addonsDir, onDuplicate)
+    return first
+  }
   const cached = packageDirCache.get(cacheKey)
   if (cached && fs.existsSync(path.join(cached.dir, 'package.json'))) return cached.dir
 
-  const firstParty = path.join(addonsDir, '@dominevo', `addon-${addonId}`)
-  const found = fs.existsSync(path.join(firstParty, 'package.json'))
-    ? firstParty
-    : scanForDeclaredAddon(addonsDir, addonId)
-  if (found === null) {
+  const others: string[] = []
+  for (const scope of listDirs(addonsDir).sort()) {
+    if (!scope.startsWith('@') || scope === FIRST_PARTY_SCOPE) continue
+    others.push(...declaringPackagesIn(addonsDir, scope, addonId))
+  }
+  const found = others[0]
+  if (found === undefined) {
     packageDirCache.delete(cacheKey)
     return null
   }
   packageDirCache.set(cacheKey, { dir: found })
+  reportDuplicates(addonId, others, addonsDir, onDuplicate)
   return found
 }
 
-function scanForDeclaredAddon(addonsDir: string, addonId: string): string | null {
-  for (const entry of listDirs(addonsDir)) {
-    if (!entry.startsWith('@')) continue
-    for (const name of listDirs(path.join(addonsDir, entry))) {
-      const dir = path.join(addonsDir, entry, name)
-      if (readDeclaredAddonIds(dir).includes(addonId)) return dir
-    }
+function reportDuplicates(
+  addonId: string,
+  candidates: readonly string[],
+  addonsDir: string,
+  onDuplicate: DuplicateAddonReporter | undefined,
+): void {
+  const [chosen, ...ignored] = candidates
+  if (onDuplicate === undefined || chosen === undefined || ignored.length === 0) return
+  const rel = (dir: string): string => path.relative(addonsDir, dir)
+  const duplicate: DuplicateAddonDeclaration = {
+    addonId,
+    chosen: rel(chosen),
+    ignored: ignored.map(rel),
   }
-  return null
+  // Resolution runs per request: say it once per distinct collision.
+  const key = `${addonsDir}\0${addonId}\0${duplicate.chosen}\0${duplicate.ignored.join(',')}`
+  if (reportedDuplicates.has(key)) return
+  reportedDuplicates.add(key)
+  onDuplicate(duplicate)
 }
 
 /** The `dist/` directory an addon's page/widget bundles are served from, or `null`. */
-export function resolveAddonDistDir(addonsDir: string, addonId: string): string | null {
-  const dir = resolveAddonPackageDir(addonsDir, addonId)
+export function resolveAddonDistDir(
+  addonsDir: string,
+  addonId: string,
+  onDuplicate?: DuplicateAddonReporter,
+): string | null {
+  const dir = resolveAddonPackageDir(addonsDir, addonId, onDuplicate)
   return dir === null ? null : path.join(dir, 'dist')
 }
