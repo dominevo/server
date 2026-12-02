@@ -34,14 +34,14 @@ function Harness({
   onNavigate,
   onSelect,
 }: {
-  readonly onNavigate: (path: string) => void
+  readonly onNavigate?: (path: string) => void
   readonly onSelect?: (keys: ReadonlySet<string>) => void
 }): JSX.Element {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   return (
     <DeviceTable
       rows={ROWS}
-      onNavigate={onNavigate}
+      {...(onNavigate !== undefined ? { onNavigate } : {})}
       integrationOf={integrationOf}
       selection={{
         selected,
