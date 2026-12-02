@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added the media-library capability and the media viewer feature, for the self-hosted series and movies library
+
 ## [0.1.27] - 2026-12-02
 
 ### Changed
 
 - Notification templates now offer the addon-event variables to the app as well (the app understands them since viewer 0.1.18).
-- Added the media-library capability and the media viewer feature, for the self-hosted series and movies library
 
 ## [0.1.26] - 2026-12-02
 

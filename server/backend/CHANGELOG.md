@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Mounted the media-library capability routes
+
 ## [0.1.44] - 2026-12-02
 
 ### Fixed
 
 - Uninstalling an addon package now evicts its running addon even when another package declares the same addon id, a replacement package under a new scope loads right after, and restarting an addon whose package directory is gone is refused with a clear reason
-
-### Changed
-
-- Mounted the media-library capability routes
 
 ## [0.1.43] - 2026-12-02
 
