@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Z2mHub } from '../z2m-hub.js'
+import { Z2M_JOIN_EVENTS_MAX, Z2mHub } from '../z2m-hub.js'
 import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload } from './fixtures/z2m-fixtures.js'
 import { FakeNet, type LogLine, ManualTimers, recordingLogger } from './fakes.js'
@@ -252,7 +252,80 @@ describe('removing a node over Zigbee2MQTT', () => {
   })
 })
 
-describe('bridge/event', () => {
+describe('join progress from bridge/event', () => {
+  const NEW = '0x00158d00ffee0001'
+
+  it('a failed interview appears as a failed stage in the join state, with the node and the time', () => {
+    const h = harness()
+    h.net.last.push('bridge/event', {
+      type: 'device_interview',
+      data: { friendly_name: 'new_bulb', ieee_address: NEW, status: 'failed' },
+    })
+    const events = h.mesh.joinState().events
+    expect(events).toHaveLength(1)
+    expect(events?.[0]).toMatchObject({
+      nodeKey: NEW,
+      label: 'new_bulb',
+      stage: 'failed',
+      error: 'the interview failed',
+    })
+    expect(typeof events?.[0]?.at).toBe('number')
+  })
+
+  it('walks a node from announced through interviewing to ready, and a leave is left', () => {
+    const h = harness()
+    const push = (type: string, status?: string) =>
+      h.net.last.push('bridge/event', {
+        type,
+        data: {
+          friendly_name: 'x',
+          ieee_address: NEW,
+          ...(status === undefined ? {} : { status }),
+        },
+      })
+    push('device_joined')
+    push('device_interview', 'started')
+    push('device_interview', 'successful')
+    push('device_leave')
+    expect(h.mesh.joinState().events?.map((e) => e.stage)).toEqual([
+      'announced',
+      'interviewing',
+      'ready',
+      'left',
+    ])
+  })
+
+  it('a known device announcing itself is not a join, and the list is bounded', () => {
+    const h = harness()
+    h.net.last.push('bridge/event', {
+      type: 'device_announce',
+      data: { friendly_name: 'door_front', ieee_address: DOOR },
+    })
+    expect(h.mesh.joinState().events).toBeUndefined()
+    for (let i = 0; i < Z2M_JOIN_EVENTS_MAX + 5; i++) {
+      h.net.last.push('bridge/event', {
+        type: 'device_joined',
+        data: { friendly_name: `n${i}`, ieee_address: `0x${i}` },
+      })
+    }
+    const events = h.mesh.joinState().events ?? []
+    expect(events).toHaveLength(Z2M_JOIN_EVENTS_MAX)
+    expect(events[events.length - 1]?.label).toBe(`n${Z2M_JOIN_EVENTS_MAX + 4}`)
+  })
+
+  it('opening a new window clears the list', async () => {
+    const h = harness()
+    h.net.last.push('bridge/event', {
+      type: 'device_joined',
+      data: { friendly_name: 'x', ieee_address: NEW },
+    })
+    expect(h.mesh.joinState().events).toHaveLength(1)
+    const opened = h.mesh.openJoin({ durationS: 60 })
+    h.answer('permit_join', 'ok')
+    await opened
+    expect(h.mesh.joinState().events).toBeUndefined()
+  })
+
   it('a bridge event that does not parse is logged at debug with its type, not dropped silently', () => {
     const h = harness()
     h.net.last.push('bridge/event', { type: 'device_joined', data: { ieee_address: 42 } })

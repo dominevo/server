@@ -7,8 +7,12 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { Z2mConnection, Z2mEndpoint, Z2mSocketFactory, Z2mTimers } from './z2m-client.js'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mState } from './z2m-protocol.js'
-import { Z2mSession } from './z2m-session.js'
+import type { MeshJoinEvent } from '@dominevo/types'
+import { type Z2mJoinEvent, Z2mSession } from './z2m-session.js'
 import type { HeldMap } from './z2m-mesh.js'
+
+/** How many join steps one window keeps; the oldest drop first. */
+export const Z2M_JOIN_EVENTS_MAX = 50
 
 export interface Z2mDeviceListener {
   /** The device's entry in the server's table; null when the server no longer lists it. */
@@ -51,6 +55,8 @@ export class Z2mHub {
   private readonly mapListeners = new Map<string, Set<() => void>>()
   /** The router a join window is bound to (Dominevo device id), by integration; absent = any router. */
   private readonly joinVia = new Map<string, number>()
+  /** What joined or left since the window of each integration last opened, oldest first. */
+  private readonly joinEvents = new Map<string, readonly MeshJoinEvent[]>()
   private mapStore: HeldMapStore | null = null
   private mapStoreFailed: ((integrationId: string, error: unknown) => void) | null = null
 
@@ -82,6 +88,27 @@ export class Z2mHub {
   setJoinVia(integrationId: string, deviceId: number | null): void {
     if (deviceId === null) this.joinVia.delete(integrationId)
     else this.joinVia.set(integrationId, deviceId)
+  }
+
+  recordJoin(integrationId: string, event: Z2mJoinEvent, at: number): void {
+    const next: MeshJoinEvent = {
+      nodeKey: event.ieee,
+      label: event.name,
+      stage: event.stage,
+      at,
+      ...(event.error === undefined ? {} : { error: event.error }),
+    }
+    const held = this.joinEvents.get(integrationId) ?? []
+    this.joinEvents.set(integrationId, [...held, next].slice(-Z2M_JOIN_EVENTS_MAX))
+  }
+
+  joinEventsOf(integrationId: string): readonly MeshJoinEvent[] {
+    return this.joinEvents.get(integrationId) ?? []
+  }
+
+  /** A new window starts a new list. */
+  clearJoinEvents(integrationId: string): void {
+    this.joinEvents.delete(integrationId)
   }
 
   /** Remember which Dominevo device is the node `ieee` of an integration (for the network page). */
@@ -169,6 +196,7 @@ export class Z2mHub {
       logger,
       ...options,
       sink: {
+        join: (event) => this.recordJoin(integrationId, event, Date.now()),
         connection: (state) => {
           for (const l of this.linkListeners.get(integrationId) ?? []) l.connection(state)
         },

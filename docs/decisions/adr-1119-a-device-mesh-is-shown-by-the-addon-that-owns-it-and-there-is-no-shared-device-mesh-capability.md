@@ -39,8 +39,14 @@ The schemas of a mesh (`MeshTopology`, `MeshNode`, `MeshNodeDiagnostics`, the jo
 types) stay in `@dominevo/types` as plain schemas (`mesh-schemas.ts`), not a
 capability. There is no cross-addon view of every mesh at once and no "where does
 this device sit in its mesh" card on the device page; an operator opens the owning
-addon's page. The `device-mesh.join-progress` event is gone: a page reads the join
-state from the snapshot.
+addon's page. The `device-mesh.join-progress` event is gone: the Z2M addon keeps the
+join steps of the current permit-join window (announced, interviewing, ready,
+failed, left) in memory, bounded and cleared when a new window opens, and the page
+reads them as the optional `events` list of the join state.
+
+Matter's manual battery "read now" was dropped on purpose: battery levels of Matter
+battery nodes keep arriving through the subscription, via `fromFoldedPowerSource`
+in `matter-endpoint-device.ts`.
 
 ## Enforcement
 

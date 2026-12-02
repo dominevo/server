@@ -3366,6 +3366,8 @@ export {
   type MeshJoinCredentialKind,
   MeshJoinCredentialKindSchema,
   MeshJoinCredentialSchema,
+  type MeshJoinEvent,
+  MeshJoinEventSchema,
   type MeshJoinStage,
   type MeshJoinState,
   MeshJoinStateSchema,

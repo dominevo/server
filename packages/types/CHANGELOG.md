@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Mesh join state carries an optional list of recent join steps
+
 ### Removed
 
 - The device-mesh capability, its join-progress event and the MESH_SCAN_TIMEOUT_MS constant are removed; the mesh schemas stay as plain types.

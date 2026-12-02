@@ -11854,7 +11854,13 @@
       "removeTitle": "Rimuovere {{label}}?",
       "joinAnyRouter": "Qualsiasi router",
       "joinVia": "Unisci tramite",
-      "joinInstallCode": "Codice di installazione (facoltativo)"
+      "joinInstallCode": "Codice di installazione (facoltativo)",
+      "joinEvent": "{{node}}: {{stage}}",
+      "joinStageAnnounced": "Annunciato",
+      "joinStageInterviewing": "Interrogazione in corso",
+      "joinStageReady": "Aggiunto",
+      "joinStageFailed": "Fallito",
+      "joinStageLeft": "Uscito"
     },
     "angleArc": {
       "from": "Da",

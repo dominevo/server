@@ -81,6 +81,7 @@ export async function requestPermitJoin(
     throw new Error(requestReason(err))
   }
   hub.setJoinVia(integrationId, via === null ? null : via.deviceId)
+  if (seconds > 0) hub.clearJoinEvents(integrationId)
   return {
     open: seconds > 0,
     closesAt: seconds > 0 ? now() + seconds * 1000 : null,
@@ -94,11 +95,13 @@ export function joinStateOf(hub: Z2mHub, session: Z2mSession | null, now: Now): 
   const info = session?.bridgeInfo ?? null
   const end = info?.permit_join_end ?? null
   const open = info?.permit_join === true && (end === null || end > now())
+  const events = session === null ? [] : hub.joinEventsOf(session.integrationId)
   return {
     open,
     closesAt: open ? end : null,
     via: open && session !== null ? hub.joinViaOf(session.integrationId) : null,
     supportsRouterJoin: true,
+    ...(events.length === 0 ? {} : { events: [...events] }),
   }
 }
 

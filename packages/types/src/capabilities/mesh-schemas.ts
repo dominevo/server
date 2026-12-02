@@ -286,6 +286,20 @@ export const MeshOpenJoinInputSchema = z.object({
 })
 export type MeshOpenJoinInput = z.infer<typeof MeshOpenJoinInputSchema>
 
+export const MeshJoinStageSchema = z.enum(['announced', 'interviewing', 'ready', 'failed', 'left'])
+export type MeshJoinStage = z.infer<typeof MeshJoinStageSchema>
+
+/** One step of a node joining or leaving, as the radio reported it during the current join window. */
+export const MeshJoinEventSchema = z.object({
+  nodeKey: z.string().min(1),
+  label: z.string(),
+  stage: MeshJoinStageSchema,
+  /** Ms epoch the step was seen. */
+  at: z.number(),
+  error: z.string().optional(),
+})
+export type MeshJoinEvent = z.infer<typeof MeshJoinEventSchema>
+
 export const MeshJoinStateSchema = z.object({
   open: z.boolean(),
   /** Ms epoch the window closes by itself; `null` = closed, or the server did not say. */
@@ -293,6 +307,8 @@ export const MeshJoinStateSchema = z.object({
   /** Dominevo device of the router the window is bound to; `null` = any router (or unknown). */
   via: z.number().int().nonnegative().nullable(),
   supportsRouterJoin: z.boolean(),
+  /** What joined or left since the window last opened, oldest first and bounded; absent = none seen. */
+  events: z.array(MeshJoinEventSchema).optional(),
 })
 export type MeshJoinState = z.infer<typeof MeshJoinStateSchema>
 
@@ -323,6 +339,3 @@ export const MeshFeaturesSchema = z.object({
   maxJoinDurationS: z.number().int().positive().nullable(),
 })
 export type MeshFeatures = z.infer<typeof MeshFeaturesSchema>
-
-export const MeshJoinStageSchema = z.enum(['announced', 'interviewing', 'ready', 'failed', 'left'])
-export type MeshJoinStage = z.infer<typeof MeshJoinStageSchema>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The addon mesh page shows each node's join progress under the join countdown
+
 ### Removed
 
 - The per-device mesh card (host/device-mesh widget) and useMeshNetworks are removed with the device-mesh capability.

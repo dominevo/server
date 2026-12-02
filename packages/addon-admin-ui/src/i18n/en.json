@@ -11832,7 +11832,13 @@
       "removeTitle": "Remove {{label}}?",
       "joinAnyRouter": "Any router",
       "joinVia": "Join through",
-      "joinInstallCode": "Install code (optional)"
+      "joinInstallCode": "Install code (optional)",
+      "joinEvent": "{{node}}: {{stage}}",
+      "joinStageAnnounced": "Announced",
+      "joinStageInterviewing": "Interviewing",
+      "joinStageReady": "Joined",
+      "joinStageFailed": "Failed",
+      "joinStageLeft": "Left"
     },
     "angleArc": {
       "from": "From",

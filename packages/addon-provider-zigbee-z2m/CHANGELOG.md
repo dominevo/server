@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Zigbee page shows per-node join progress (announced, interviewing, ready, failed, left) during a permit-join window
+
 ### Removed
 
 - The device-mesh capability and the join-progress event are removed; the addon's own network page is the only mesh view.

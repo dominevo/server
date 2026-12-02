@@ -5,7 +5,7 @@
  * Nothing here blocks on a scan: it is started, then the snapshot is polled.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { MeshNode, MeshPageJoinRequest } from '@dominevo/types'
+import type { MeshJoinEvent, MeshNode, MeshPageJoinRequest } from '@dominevo/types'
 import { Map as MapIcon, Radar, UserPlus } from 'lucide-react'
 import { useUiText } from '../../contexts/ui-text'
 import { useIsPhone } from '../../hooks/use-is-mobile'
@@ -278,6 +278,7 @@ function NetworkPanel({ api, networkId, networkName }: NetworkPanelProps): React
           takesInstallCode={features.credentialKinds.includes('install-code')}
           open={join.open}
           closesAt={join.closesAt}
+          events={join.events ?? []}
           clockOffsetMs={clockOffsetMs}
           onChanged={reload}
         />
@@ -444,6 +445,8 @@ interface JoinPanelProps {
   readonly takesInstallCode: boolean
   readonly open: boolean
   readonly closesAt: number | null
+  /** What joined or left since the window last opened. */
+  readonly events: readonly MeshJoinEvent[]
   readonly clockOffsetMs: number
   readonly onChanged: () => void
 }
@@ -456,6 +459,7 @@ function JoinPanel({
   takesInstallCode,
   open,
   closesAt,
+  events,
   clockOffsetMs,
   onChanged,
 }: JoinPanelProps): ReactNode {
@@ -564,7 +568,35 @@ function JoinPanel({
           )}
         </div>
       )}
+      {events.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-xs text-foreground-muted">
+          {events.map((event) => (
+            <li key={`${event.nodeKey}:${event.stage}:${event.at}`}>
+              {t('uiLibrary.deviceMesh.joinEvent', '{{node}}: {{stage}}', {
+                node: event.label,
+                stage: joinStageLabel(event.stage, t),
+              })}
+              {event.error === undefined ? '' : ` (${event.error})`}
+            </li>
+          ))}
+        </ul>
+      )}
       {error !== null && <ErrorBox message={error} />}
     </div>
   )
+}
+
+function joinStageLabel(stage: MeshJoinEvent['stage'], t: ReturnType<typeof useUiText>): string {
+  switch (stage) {
+    case 'announced':
+      return t('uiLibrary.deviceMesh.joinStageAnnounced', 'Announced')
+    case 'interviewing':
+      return t('uiLibrary.deviceMesh.joinStageInterviewing', 'Interviewing')
+    case 'ready':
+      return t('uiLibrary.deviceMesh.joinStageReady', 'Joined')
+    case 'failed':
+      return t('uiLibrary.deviceMesh.joinStageFailed', 'Failed')
+    case 'left':
+      return t('uiLibrary.deviceMesh.joinStageLeft', 'Left')
+  }
 }
