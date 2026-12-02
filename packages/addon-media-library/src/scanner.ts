@@ -39,10 +39,10 @@ export interface ScanDeps {
   readonly providers?: readonly MetadataProvider[]
 }
 
-/** A failed probe is retried after this long, or at once when the file changes. */
 /** The matches found are written every this many, and at the end of each source. */
 export const MATCH_FLUSH_EVERY = 20
 
+/** A failed probe is retried after this long, or at once when the file changes. */
 export const PROBE_RETRY_MS = 6 * 60 * 60 * 1000
 
 const ARR_SERIES = 'arr-series'
