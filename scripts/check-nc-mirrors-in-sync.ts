@@ -133,8 +133,6 @@ const KEY_LISTS: readonly KeyListPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSystemEventKindSchema = z.enum(',
     },
-    // The viewer mirror needs the published @dominevo/types (planning#855).
-    aheadOfViewer: ['addon-event'],
   },
 ]
 
@@ -214,8 +212,6 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSystemEventConditionSchema = z.object(',
     },
-    // The viewer mirror needs the published @dominevo/types (planning#855).
-    aheadOfViewer: ['addonEventKinds'],
   },
   {
     label: 'rule condition keys',

@@ -1467,15 +1467,12 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
  * `NcTemplateVarKindSchema` froze the rule kinds for). The in-process catalog
  * keeps them: the producer parity and the preview render read it.
  *
- * Today: `addon-event` (planning#855), until the viewer OTA that mirrors it
- * is installed. A kind the hub produces BEFORE the viewer
- * mirrors it goes back here until `scripts/check-nc-mirrors-in-sync.ts`
+ * Empty today (`addon-event` left it with viewer 0.1.18, planning#855). A kind
+ * the hub produces BEFORE the viewer mirrors it goes here until `scripts/check-nc-mirrors-in-sync.ts`
  * (which reads this list as the viewer's allowance and notes any held-back
  * kind the viewer already parses) says its OTA is installed.
  */
-export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = [
-  'addon-event',
-]
+export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = []
 
 /**
  * The catalog as `getTemplateCatalog` SERVES it: every descriptor, with the
