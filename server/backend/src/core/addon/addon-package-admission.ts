@@ -9,19 +9,7 @@
  * `@dominevo/` scope can never carry one of those names.
  */
 
-/** The scope of first-party packages, which are admitted by name as before. */
-export const FIRST_PARTY_SCOPE_PREFIX = '@dominevo/'
-
-/** npm's own naming rule: lowercase, optionally scoped, no path separators or dots-only segments. */
-const NPM_PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
-
-export function isFirstPartyPackage(name: string): boolean {
-  return name.startsWith(FIRST_PARTY_SCOPE_PREFIX)
-}
-
-export function isValidPackageName(name: string): boolean {
-  return name.length <= 214 && NPM_PACKAGE_NAME_RE.test(name)
-}
+import { isFirstPartyPackage, judgePackageName } from '@dominevo/server/system'
 
 /** True when `manifest` (a package.json or registry version document) declares at least one addon. */
 export function declaresAddons(manifest: unknown): boolean {
@@ -32,7 +20,7 @@ export function declaresAddons(manifest: unknown): boolean {
   return Array.isArray(addons) && addons.length > 0
 }
 
-export type PackageRefusalReason = 'invalid-name' | 'not-an-addon'
+export type PackageRefusalReason = 'invalid-name' | 'unscoped-name' | 'not-an-addon'
 
 export type PackageAdmission =
   | { readonly ok: true }
@@ -52,7 +40,15 @@ export function admitPackage(name: string, manifest: unknown): PackageAdmission 
  * first-party package is admitted by name, any other must prove it is an addon.
  */
 export function admitPackageDeclaring(name: string, addonsDeclared: boolean): PackageAdmission {
-  if (!isValidPackageName(name)) {
+  const verdict = judgePackageName(name)
+  if (verdict === 'unscoped') {
+    return {
+      ok: false,
+      reason: 'unscoped-name',
+      message: `"${name}" is not scoped: an addon package needs an @scope/name`,
+    }
+  }
+  if (verdict === 'invalid') {
     return {
       ok: false,
       reason: 'invalid-name',

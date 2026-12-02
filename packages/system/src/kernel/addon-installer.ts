@@ -74,16 +74,13 @@ function readPackageJson(pkgJsonPath: string): PackageJsonView | null {
   return { name, version, raw, dominevoAddons }
 }
 
-/** A package name that may become a directory under `addonsDir`, in any npm scope. */
-const INSTALLABLE_PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
-
 /**
  * The pre-scope flat directory a FIRST-PARTY package used to live in. Another
  * scope never had one, and mapping `@other/addon-x` onto `addon-x` would read
  * (or delete) a different package's legacy install.
  */
 function legacyFlatName(packageName: string): string {
-  return packageName.startsWith('@dominevo/') ? packageName.replace(/^@[^/]+\//, '') : packageName
+  return isFirstPartyPackage(packageName) ? unscopedName(packageName) : packageName
 }
 
 /** The one bootstrap package the server closure carries itself. */
@@ -200,6 +197,7 @@ import {
 import { ensureAddonNativePrebuilds } from './deps/ensure-addon-natives.js'
 import { copyBundledNativeModules, installManifestNativeDeps } from './deps/manifest-native-deps.js'
 import { runNpm } from './deps/npm-command.js'
+import { isFirstPartyPackage, judgePackageName, unscopedName } from './addon-package-dir.js'
 import { clearHeldInstall, recordHeldInstall, type HeldInstallCode } from './held-installs.js'
 import {
   createRequiresRegistry,
@@ -1643,7 +1641,13 @@ export class AddonInstaller {
       }
       // The name becomes a directory under addonsDir: any scope is welcome, a
       // name that is not a plain npm name (`../x`, `a/b/c`) never is.
-      if (!INSTALLABLE_PACKAGE_NAME_RE.test(pkgView.name)) {
+      const nameVerdict = judgePackageName(pkgView.name)
+      if (nameVerdict === 'unscoped') {
+        throw new Error(
+          `Package name "${pkgView.name}" is not scoped: an addon needs an @scope/name`,
+        )
+      }
+      if (nameVerdict !== 'ok') {
         throw new Error(`Package name "${pkgView.name}" is not a valid npm package name`)
       }
 
@@ -2244,7 +2248,7 @@ export class AddonInstaller {
 
   private findLocalPackage(packageName: string): string | null {
     if (!this.bundledAddonsDir) return null
-    const shortName = packageName.replace('@dominevo/', '')
+    const shortName = unscopedName(packageName)
     for (const dirName of [shortName, `addon-${shortName}`, shortName.replace('addon-', '')]) {
       const candidate = path.join(this.bundledAddonsDir, dirName)
       try {

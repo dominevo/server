@@ -72,6 +72,13 @@ describe('AddonInstaller with a non-@dominevo scope', () => {
     ).rejects.toThrow(/not a valid npm package name/)
   })
 
+  it('refuses an unscoped addon: it would land in the legacy flat dir of a first-party one', async () => {
+    await expect(
+      installer.installFromTgz(makeTgz(tmpRoot, 'addon-foo', [{ id: 'foo' }])),
+    ).rejects.toThrow(/not scoped/)
+    expect(fs.existsSync(path.join(addonsDir, 'addon-foo'))).toBe(false)
+  })
+
   it('never maps another scope onto a first-party package legacy flat dir', () => {
     const flat = path.join(addonsDir, 'addon-pipeline')
     fs.mkdirSync(flat, { recursive: true })

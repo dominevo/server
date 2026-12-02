@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The hub now accepts addon packages from any npm scope (any package that declares dominevo.addons[]), not only @dominevo; packages without it are refused.
+- Addon pages and widgets are served, and per-addon auto-update overrides honoured, for addons from any npm scope; unscoped addon packages are refused
 
 ## [0.1.42] - 2026-12-02
 

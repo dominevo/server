@@ -10,7 +10,8 @@
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { declaresAddons, isFirstPartyPackage } from './addon-package-admission.js'
+import { isFirstPartyPackage } from '@dominevo/server/system'
+import { declaresAddons } from './addon-package-admission.js'
 
 interface PackageView {
   readonly name: string

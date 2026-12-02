@@ -5,6 +5,7 @@ import { ConfigService } from '../config/config.service'
 import { CapabilityService } from '../capability/capability.service'
 import type { IScopedLogger } from '@dominevo/types'
 import type { IAddonPageProvider } from '@dominevo/types'
+import { resolveAddonDistDir } from '@dominevo/server/system'
 
 /**
  * AddonPagesService — server-side helper that backs the static file
@@ -53,9 +54,14 @@ export class AddonPagesService {
       return null
     }
 
-    const addonsDir = this.resolveAddonsDir()
-    // Addon packages are at addons/@dominevo/addon-<id>/dist/
-    const addonDistPath = path.join(addonsDir, '@dominevo', `addon-${addonId}`, 'dist')
+    // The package that declares this addon, in whatever scope it is installed.
+    const addonDistPath = resolveAddonDistDir(this.resolveAddonsDir(), addonId)
+    if (addonDistPath === null) {
+      this.logger.warn('Bundle resolve failed: no installed package declares the addon', {
+        tags: { addonId },
+      })
+      return null
+    }
 
     const resolvedBase = path.resolve(addonDistPath)
     const resolvedFile = path.resolve(addonDistPath, filePath)

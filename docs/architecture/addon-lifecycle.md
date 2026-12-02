@@ -225,7 +225,10 @@ allocation-side changes that landed with it.
 
 An addon is any npm package whose `package.json` declares a non-empty
 `dominevo.addons[]`, **in any scope** (`@dominevo/addon-x`,
-`@someone/addon-y`, an unscoped name). There is no scope allow-list: install,
+`@someone/addon-y`). The name must be SCOPED (`@scope/name`): an unscoped
+`addon-foo` would land in the legacy flat directory of `@dominevo/addon-foo`, so it
+is refused with its own typed reason (`server.package-not-scoped`). There is no
+scope allow-list: install,
 update, the update check, `/api/addons/upload`, the dev closure upload and the
 rival-addon-root inventory all admit a non-`@dominevo` package only after its
 manifest (the registry version document, or the tarball's `package.json`) proves
@@ -235,8 +238,12 @@ name as before. The framework tier (`@dominevo/server` and the packages folded
 into it) is `@dominevo/*` only, ships through `applyServerUpdate`, and no other
 scope can carry its names. The installed copy lives at
 `<dataDir>/addons/<scope>/<name>`; the pre-scope flat directory fallback applies
-to `@dominevo/*` only. Admission lives in
-`server/backend/src/core/addon/addon-package-admission.ts`.
+to `@dominevo/*` only. The name rule and the `addonId -> package dir` resolver
+are ONE module, `packages/system/src/kernel/addon-package-dir.ts`: the installer,
+the hub's admission (`server/backend/src/core/addon/addon-package-admission.ts`),
+the page route and both page/widget aggregators import it, so an addon's `dist/`
+is found by the id its package declares, whatever the scope. The per-addon
+auto-update override is keyed by that addon id for every scope.
 
 ## Registration
 

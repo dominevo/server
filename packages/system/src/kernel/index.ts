@@ -4,6 +4,16 @@ export { AddonLoader } from './addon-loader.js'
 export { AddonEngineManager } from './addon-engine-manager.js'
 export type { AddonInstallerConfig, InstalledPackage } from './addon-installer.js'
 export { AddonInstaller } from './addon-installer.js'
+export {
+  FIRST_PARTY_SCOPE_PREFIX,
+  isFirstPartyPackage,
+  judgePackageName,
+  readDeclaredAddonIds,
+  resolveAddonDistDir,
+  resolveAddonPackageDir,
+  unscopedName,
+} from './addon-package-dir.js'
+export type { PackageNameVerdict } from './addon-package-dir.js'
 export type { HeldInstall, HeldInstallCode } from './held-installs.js'
 export { clearHeldInstall, listHeldInstalls, recordHeldInstall } from './held-installs.js'
 export type { RequiresRegistry } from './requires-registry.js'

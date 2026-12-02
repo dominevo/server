@@ -52,11 +52,12 @@ import {
 import { readPackedChangelog } from './read-packed-file.js'
 import { AddonRegistryService } from './addon-registry.service'
 import {
-  admitPackageDeclaring,
-  declaresAddons,
   isFirstPartyPackage,
-  isValidPackageName,
-} from './addon-package-admission.js'
+  judgePackageName,
+  readDeclaredAddonIds,
+  unscopedName,
+} from '@dominevo/server/system'
+import { admitPackageDeclaring, declaresAddons } from './addon-package-admission.js'
 import { computeDistBuildId, resolveHubClosurePackageDir } from './package-dir-utils.js'
 import {
   readRunningServerVersion,
@@ -1800,6 +1801,18 @@ export class AddonPackageService {
   }
 
   /**
+   * The key of a package's per-addon auto-update override: the addon id. A
+   * first-party package derives it from its name, as ever; any other scope
+   * carries its own id in `dominevo.addons[]`, so the name says nothing.
+   */
+  private autoUpdateKeyOf(pkg: InstalledPackage): string {
+    if (isFirstPartyPackage(pkg.name)) {
+      return readDeclaredAddonIds(pkg.dir)[0] ?? unscopedName(pkg.name).replace(/^addon-/, '')
+    }
+    return readDeclaredAddonIds(pkg.dir)[0] ?? unscopedName(pkg.name).replace(/^addon-/, '')
+  }
+
+  /**
    * Run auto-update: check each installed package against its configured
    * channel, then route ALL addon packages that have a newer version through ONE
    * durable engine bulk job (F3 Task 5); auto-updates survive a reboot via the
@@ -1833,7 +1846,7 @@ export class AddonPackageService {
         // wedge (mass staged swap right after a publish train).
         if (AUTO_UPDATE_EXCLUDED_PACKAGES.has(pkg.name)) continue
         // Determine effective channel for this addon
-        const addonId = pkg.name.replace('@dominevo/addon-', '').replace('@dominevo/', '')
+        const addonId = this.autoUpdateKeyOf(pkg)
         const override = this.autoUpdateConfig.overrides[addonId]
         const effectiveChannel = this.getEffectiveAutoUpdateChannel(
           addonId,
@@ -2402,7 +2415,7 @@ export class AddonPackageService {
    * and in the sweep (the installed package.json) — never from its name.
    */
   private isAllowedPackage(name: string): boolean {
-    return isFirstPartyPackage(name) || isValidPackageName(name)
+    return isFirstPartyPackage(name) || judgePackageName(name) === 'ok'
   }
 
   /**
@@ -2412,7 +2425,15 @@ export class AddonPackageService {
    */
   private async assertInstallable(name: string, version?: string): Promise<void> {
     if (isFirstPartyPackage(name)) return
-    if (!isValidPackageName(name)) {
+    const verdict = judgePackageName(name)
+    if (verdict === 'unscoped') {
+      throw userError(
+        'server.package-not-scoped',
+        { name },
+        `Package "${name}" is not scoped: an addon package needs an @scope/name`,
+      )
+    }
+    if (verdict === 'invalid') {
       throw userError(
         'server.package-not-allowed',
         { name: String(name) },

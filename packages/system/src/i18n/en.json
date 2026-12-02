@@ -218,6 +218,7 @@
   "server.step-up-busy": "Too many pending step-up proofs",
   "server.login-unavailable": "Login unavailable — `user-management` capability not registered",
   "server.package-not-allowed": "Package \"{name}\" is not a valid npm package name",
+  "server.package-not-scoped": "Package \"{name}\" is not scoped: an addon package needs an @scope/name",
   "server.package-not-addon": "Refused: {reason}; nothing was installed",
   "server.package-protected": "Cannot uninstall protected package \"{name}\"",
   "server.package-required": "Package {packageName} is required and cannot be uninstalled",

@@ -33,6 +33,7 @@ import {
   type IAddonPagesAggregatorProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
+import { resolveAddonDistDir } from '../../kernel/addon-package-dir.js'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { dedupePages } from './dedupe-pages.js'
 import { distRelativePath } from './page-asset-path.js'
@@ -279,7 +280,8 @@ export class AddonPagesAggregatorAddon extends BaseAddon {
   private resolveBundlePath(addonId: string, bundle: string): string | null {
     const paths = this.resolvedPaths
     if (!paths) return null
-    const addonDistPath = path.join(paths.addonsDir, '@dominevo', `addon-${addonId}`, 'dist')
+    const addonDistPath = resolveAddonDistDir(paths.addonsDir, addonId)
+    if (addonDistPath === null) return null
     const resolvedBase = path.resolve(addonDistPath)
     const resolvedFile = path.resolve(addonDistPath, bundle)
     if (!resolvedFile.startsWith(resolvedBase + path.sep) && resolvedFile !== resolvedBase) {

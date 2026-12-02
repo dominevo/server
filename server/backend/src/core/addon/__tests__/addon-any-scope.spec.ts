@@ -1,5 +1,8 @@
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../../config/config.service'
 import { EventBusService } from '../../events/event-bus.service'
 import { LoggingService } from '../../logging/logging.service'
@@ -110,9 +113,59 @@ describe('addon packages from any npm scope (planning#868)', () => {
     expect(result.error).toContain('not a valid npm package name')
   })
 
+  it('an unscoped name is refused with its own typed reason, before any registry call', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
+    await expect(build().installFromNpm('addon-foo')).rejects.toThrow(/not scoped/)
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
   it('the framework tier stays refused', async () => {
     const result = await build().updatePackage('@dominevo/server', '9.9.9')
     expect(result.success).toBe(false)
     expect(result.error).toContain('applyServerUpdate')
+  })
+
+  describe('the auto-update sweep keys its per-addon override by addon id', () => {
+    let root: string
+    const previousData = process.env.DOMINEVO_DATA
+
+    function installedAt(name: string): { name: string; version: string; dir: string } {
+      const dir = path.join(root, 'addons', name)
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name, version: '0.3.0', ...AS_ADDON }),
+      )
+      return { name, version: '0.3.0', dir }
+    }
+
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-update-key-'))
+      process.env.DOMINEVO_DATA = root
+    })
+    afterEach(() => {
+      if (previousData === undefined) delete process.env.DOMINEVO_DATA
+      else process.env.DOMINEVO_DATA = previousData
+      fs.rmSync(root, { recursive: true, force: true })
+    })
+
+    async function sweepFetches(override: 'off' | undefined): Promise<number> {
+      const svc = build()
+      vi.spyOn(svc, 'scheduleAutoUpdate').mockImplementation(() => {})
+      await svc.setAddonAutoUpdate('series-scraper', override ?? 'inherit')
+      await svc.setAutoUpdateSettings('latest')
+      vi.spyOn(svc, 'listInstalled').mockReturnValue([installedAt(NAME)])
+      const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
+      await svc.runAutoUpdate()
+      return fetched.mock.calls.length
+    }
+
+    it('honours an `off` override on a non-@dominevo addon', async () => {
+      expect(await sweepFetches('off')).toBe(0)
+    })
+
+    it('still sweeps that addon when no override is set', async () => {
+      expect(await sweepFetches(undefined)).toBeGreaterThan(0)
+    })
   })
 })
