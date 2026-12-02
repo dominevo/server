@@ -61,7 +61,13 @@ interface CachedBundle {
   readonly bundle: NativeBundle
 }
 
-/** Parsed bundles per directory, valid while both files keep their mtime. */
+/**
+ * Parsed bundles per directory, valid while the stamp holds: the manifest's size
+ * and mtime plus the signature TEXT. The mtime alone is not enough: npm pins every
+ * packed file to 1985-10-26, so two releases deployed through the orchestrator
+ * share it, and the first one read was served until the hub restarted. A new
+ * release always carries a new signature, and the file is a few hundred bytes.
+ */
 const bundleCache = new Map<string, CachedBundle>()
 
 /** Load `<nativeRoot>/<platform>`; never throws. */
@@ -71,7 +77,8 @@ export function loadNativeBundle(nativeRoot: string, platform: NativePlatform): 
   const sigPath = path.join(dir, 'manifest.sig')
   let stamp: string
   try {
-    stamp = `${fs.statSync(manifestPath).mtimeMs}:${fs.statSync(sigPath).mtimeMs}`
+    const manifestStat = fs.statSync(manifestPath)
+    stamp = `${manifestStat.size}:${manifestStat.mtimeMs}:${fs.readFileSync(sigPath, 'utf8').trim()}`
   } catch {
     bundleCache.delete(dir)
     return {

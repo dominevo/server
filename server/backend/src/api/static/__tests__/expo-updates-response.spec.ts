@@ -115,6 +115,30 @@ describe('expo updates response', () => {
     expect(out).toEqual({ kind: 'refusal', reason: 'unknown asset img-ios' })
   })
 
+  it('re-reads a new release whose files keep the same mtime (npm pins it to 1985)', () => {
+    const npmEpoch = new Date('1985-10-26T08:15:00Z')
+    const manifestFile = path.join(root, 'ios', 'manifest.json')
+    const sigFile = path.join(root, 'ios', 'manifest.sig')
+    for (const f of [manifestFile, sigFile]) fs.utimesSync(f, npmEpoch, npmEpoch)
+    const first = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
+    if (first.kind !== 'update') throw new Error('expected an update')
+    expect(first.body.toString('utf8')).toContain('"ios-id"')
+    fs.writeFileSync(
+      manifestFile,
+      fs.readFileSync(manifestFile, 'utf8').replace('ios-id', 'ios-next'),
+    )
+    fs.writeFileSync(sigFile, 'SIG-IOS-NEXT==\n')
+    for (const f of [manifestFile, sigFile]) fs.utimesSync(f, npmEpoch, npmEpoch)
+    const second = answerManifest(
+      root,
+      { platformHeader: 'ios', runtimeHeader: '0.1.11' },
+      BOUNDARY,
+    )
+    if (second.kind !== 'update') throw new Error('expected an update')
+    expect(second.body.toString('utf8')).toContain('"ios-next"')
+    expect(second.body.toString('utf8')).toContain('SIG-IOS-NEXT==')
+  })
+
   it('re-reads a bundle whose manifest changed on disk', () => {
     const first = answerManifest(root, { platformHeader: 'ios', runtimeHeader: '0.1.11' }, BOUNDARY)
     expect(first.kind).toBe('update')
