@@ -1,6 +1,6 @@
 /**
  * The `network-link` slice of one Matter node, derived from the SAME cached
- * facts the `device-mesh` view reads (no extra radio traffic: a battery node is
+ * facts the network page reads (no extra radio traffic: a battery node is
  * never read unasked, its figures are whatever its subscription delivered).
  *
  *   - Wi-Fi: `rssi` from the WiFi diagnostics, `signal` from it;

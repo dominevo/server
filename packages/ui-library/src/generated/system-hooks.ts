@@ -1193,30 +1193,6 @@ export const useDeviceManagerGetDeviceStatusAggregate: typeof trpc.deviceManager
 /** Generated alias around `trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery`. */
 export const useDeviceManagerGetDeviceStatusAggregateBatch: typeof trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery)
 
-/** Generated alias around `trpc.deviceMesh.getTopology.useQuery`. */
-export const useDeviceMeshGetTopology: typeof trpc.deviceMesh.getTopology.useQuery = /*#__PURE__*/ alias(() => trpc.deviceMesh.getTopology.useQuery)
-
-/** Generated alias around `trpc.deviceMesh.getNodeDiagnostics.useQuery`. */
-export const useDeviceMeshGetNodeDiagnostics: typeof trpc.deviceMesh.getNodeDiagnostics.useQuery = /*#__PURE__*/ alias(() => trpc.deviceMesh.getNodeDiagnostics.useQuery)
-
-/** Generated alias around `trpc.deviceMesh.readNow.useMutation`. */
-export const useDeviceMeshReadNow: typeof trpc.deviceMesh.readNow.useMutation = /*#__PURE__*/ alias(() => trpc.deviceMesh.readNow.useMutation)
-
-/** Generated alias around `trpc.deviceMesh.refresh.useMutation`. */
-export const useDeviceMeshRefresh: typeof trpc.deviceMesh.refresh.useMutation = /*#__PURE__*/ alias(() => trpc.deviceMesh.refresh.useMutation)
-
-/** Generated alias around `trpc.deviceMesh.getFeatures.useQuery`. */
-export const useDeviceMeshGetFeatures: typeof trpc.deviceMesh.getFeatures.useQuery = /*#__PURE__*/ alias(() => trpc.deviceMesh.getFeatures.useQuery)
-
-/** Generated alias around `trpc.deviceMesh.openJoin.useMutation`. */
-export const useDeviceMeshOpenJoin: typeof trpc.deviceMesh.openJoin.useMutation = /*#__PURE__*/ alias(() => trpc.deviceMesh.openJoin.useMutation)
-
-/** Generated alias around `trpc.deviceMesh.getJoinState.useQuery`. */
-export const useDeviceMeshGetJoinState: typeof trpc.deviceMesh.getJoinState.useQuery = /*#__PURE__*/ alias(() => trpc.deviceMesh.getJoinState.useQuery)
-
-/** Generated alias around `trpc.deviceMesh.removeNode.useMutation`. */
-export const useDeviceMeshRemoveNode: typeof trpc.deviceMesh.removeNode.useMutation = /*#__PURE__*/ alias(() => trpc.deviceMesh.removeNode.useMutation)
-
 /** Generated alias around `trpc.deviceOps.getStreamSources.useQuery`. */
 export const useDeviceOpsGetStreamSources: typeof trpc.deviceOps.getStreamSources.useQuery = /*#__PURE__*/ alias(() => trpc.deviceOps.getStreamSources.useQuery)
 

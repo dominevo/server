@@ -4,7 +4,7 @@
 
 # Decisions
 
-1084 architecture decision records. One file per decision, never
+1085 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1098,6 +1098,7 @@ that rots.
 | D1116 | [An addon page from a standalone repository ships a utilities-only stylesheet the host loads](adr-1116-an-addon-page-from-a-standalone-repository-ships-a-utilities-only-stylesheet-the-host-loads.md) | ✅ accepted | 2026-12-01 |
 | D1117 | [An addon declares its own event kinds, and they ride the existing registerNode handshake](adr-1117-an-addon-declares-its-own-event-kinds-and-they-ride-the-existing-handshake.md) | ✅ accepted | 2026-12-01 |
 | D1118 | [Every authenticated call uses the ONE verifier and the ONE matcher, and a core route with no pinned tier is refused](adr-1118-every-authenticated-call-uses-the-one-verifier-and-matcher.md) | ✅ accepted | 2026-12-01 |
+| D1119 | [A device mesh is shown by the addon that owns it, and there is no shared device-mesh capability](adr-1119-a-device-mesh-is-shown-by-the-addon-that-owns-it-and-there-is-no-shared-device-mesh-capability.md) | ✅ accepted | 2026-12-02 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

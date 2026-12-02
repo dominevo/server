@@ -1206,7 +1206,7 @@ Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/add
 - matter.js creates a ClientNode at commissionable discovery, before PASE, and culls it only after a 15-minute TTL. A peer without `state.commissioning.peerAddress` is NOT a node. Count only peers that have it.
 - A withdrawal is a real decommission. When the device cannot be reached, the broker reports `fabricLeftOnDevice:true`, because the device keeps its fabric slot.
 - A device holds at most 5 fabrics. A full table fails commissioning with `fabric-full`. Each ecosystem takes one (Apple Home, Apple Keychain, Aqara, Home Assistant 0x134B, ours 0xFFF1 "matter.js").
-- Removing a node needs the device reachable; `deviceMesh.removeNode` returns `Operation aborted` otherwise.
+- Removing a node needs the device reachable; the page's remove action returns `Operation aborted` otherwise.
 - The controller starts once per boot.
 - Presence boots as unknown (`null`), never as offline.
 - The boot sweep adopts interviewed, unadopted nodes and withdraws only on `unsupported-device`.
@@ -1215,8 +1215,8 @@ Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/add
 **Device mesh and Zigbee2MQTT**
 
 - `MeshNode.online` is `boolean | null`. `null` means unknown, never offline.
-- `getNodeDiagnostics({deviceId, nodeKey?})` answers for non-adopted nodes from the Z2M MQTT state already held: the gateway deviceId plus the nodeKey.
-- No Zigbee traffic is sent except by `readNow`.
+- Node diagnostics (`meshNodeDiagnostics`, by `nodeKey`) answer for non-adopted nodes from the Z2M MQTT state already held.
+- No Zigbee traffic is sent except by an explicit scan.
 - Device pictures are fetched once, from the zigbee2mqtt.io devices path only (no redirects, PNG, at most 512 KiB, at most 400 files, 3 concurrent, 10-minute retry). They are cached in `<dataDir>/device-images` and served at `/addon/provider-zigbee-z2m/z2m-images/<key>.png` (authenticated).
 - Links between nodes come only from a Scan (networkmap) and are held in memory.
 

@@ -3756,13 +3756,6 @@
       ]
     },
     {
-      "name": "collectMeshNetworks",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "One `getTopology` answers for the whole mesh the device sits in, so a network is read once: every device that already appeared as a node of a topology read so far is skipped, and only the first uncovered device is ask…"
-    },
-    {
       "name": "colorIdForNode",
       "kind": "function",
       "area": "composites",
@@ -6022,13 +6015,6 @@
       "summary": "Selectable per-page sizes. The table default (50) is intentionally one of them."
     },
     {
-      "name": "DEVICE_MESH_CAP",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/use-mesh-networks.ts",
-      "summary": "Every mesh network of every provider of `device-mesh`."
-    },
-    {
       "name": "DEVICE_NAME_FORMS",
       "kind": "constant",
       "area": "composites",
@@ -6812,21 +6798,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
       "summary": "Does a device satisfy the filter?"
-    },
-    {
-      "name": "DeviceMeshCard",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/DeviceMeshCard.tsx",
-      "summary": "DeviceMeshCard — the device page's summary of where a device sits in its mesh (`device-mesh`, widget `host/device-mesh`): role, signal, last read, parent router and the node's own error counters, and a link into the N…",
-      "props": [
-        {
-          "name": "deviceId",
-          "type": "number",
-          "optional": false,
-          "doc": ""
-        }
-      ]
     },
     {
       "name": "DeviceName",
@@ -12108,7 +12079,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Pure model of the `device-mesh` views: link-quality tone, the KPI row, the parent router of a node, and how the networks of every provider are enumerated from the per-device `getTopology` answers."
+      "summary": "Pure model of the addon mesh page: link-quality tone, the KPI row and the parent router of a node."
     },
     {
       "name": "isSecretField",
@@ -13034,7 +13005,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Pure model of the `device-mesh` views: link-quality tone, the KPI row, the parent router of a node, and how the networks of every provider are enumerated from the per-device `getTopology` answers."
+      "summary": "Pure model of the addon mesh page: link-quality tone, the KPI row and the parent router of a node."
     },
     {
       "name": "lucideExportName",
@@ -13255,7 +13226,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Pure model of the `device-mesh` views: link-quality tone, the KPI row, the parent router of a node, and how the networks of every provider are enumerated from the per-device `getTopology` answers."
+      "summary": "Pure model of the addon mesh page: link-quality tone, the KPI row and the parent router of a node."
     },
     {
       "name": "mediaPhaseLabel",
@@ -13424,25 +13395,11 @@
       "summary": "Merge an edited password box back into the body sent to `putEntry`."
     },
     {
-      "name": "mergeTopologies",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Merge two reads of one network. A node is the same node when it is the same Dominevo device (or the same peer key of a device-less peer); the newer per-node read wins. Node keys are provider-scoped, so an incoming key…"
-    },
-    {
       "name": "meshEdges",
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/mesh-map-model.ts",
       "summary": "One edge per unordered pair, the better-known link wins; stroke is the LQI tone."
-    },
-    {
-      "name": "meshNodeHref",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/DeviceMeshCard.tsx",
-      "summary": "The Network section focused on one node."
     },
     {
       "name": "meshPageApi",
@@ -13456,7 +13413,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Pure model of the `device-mesh` views: link-quality tone, the KPI row, the parent router of a node, and how the networks of every provider are enumerated from the per-device `getTopology` answers."
+      "summary": "Pure model of the addon mesh page: link-quality tone, the KPI row and the parent router of a node."
     },
     {
       "name": "MeshTopologyMap",
@@ -13825,13 +13782,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/energy-model.ts",
       "summary": "Net grid, kWh: imported − exported (+ drew, − fed). Null unless both are known."
-    },
-    {
-      "name": "networkHasDevice",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "Does the network list this Dominevo device as one of its nodes?"
     },
     {
       "name": "NetworkLinkBadge",
@@ -19113,13 +19063,6 @@
       "summary": "Sidebar narrow lane in a SPLIT_PANEL_OUTER layout."
     },
     {
-      "name": "splitByNetwork",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/device-mesh-model.ts",
-      "summary": "One answer split by `node.networkId`: a provider whose answer spans several networks (a Matter fabric over two Thread networks) gets one topology per network. A node without a `networkId` belongs to the answer's own n…"
-    },
-    {
       "name": "splitDuration",
       "kind": "function",
       "area": "composites",
@@ -22445,13 +22388,6 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-lock-door-sensor.ts",
       "summary": "The linked door contact with its own reading, or `null` while unknown or when none is linked."
-    },
-    {
-      "name": "useMeshNetworks",
-      "kind": "hook",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-mesh/use-mesh-networks.ts",
-      "summary": "Every mesh network of every provider of `device-mesh`."
     },
     {
       "name": "useMeshNetworkTitle",

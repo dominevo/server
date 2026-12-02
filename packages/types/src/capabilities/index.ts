@@ -3359,18 +3359,13 @@ export {
   type IDeviceStateRefreshProvider,
 } from './device-state-refresh.cap.js'
 export {
-  deviceMeshCapability,
-  type IDeviceMeshProvider,
   type MeshFabric,
   type MeshFeatures,
   MeshFeaturesSchema,
   type MeshJoinCredential,
-  MESH_SCAN_TIMEOUT_MS,
   type MeshJoinCredentialKind,
   MeshJoinCredentialKindSchema,
   MeshJoinCredentialSchema,
-  type MeshJoinProgress,
-  MeshJoinProgressSchema,
   type MeshJoinStage,
   type MeshJoinState,
   MeshJoinStateSchema,
@@ -3399,7 +3394,7 @@ export {
   type MeshTopology,
   MeshTopologySchema,
   type MeshTransport,
-} from './device-mesh.cap.js'
+} from './mesh-schemas.js'
 export {
   type IRecordingProvider,
   RECORDING_SOURCE_DOMINEVO,
@@ -4063,7 +4058,6 @@ import type { rebootCapability } from './reboot.cap.js'
 import type { lowPowerSleepCapability } from './low-power-sleep.cap.js'
 import type { resyncCapability } from './resync.cap.js'
 import type { deviceStateRefreshCapability } from './device-state-refresh.cap.js'
-import type { deviceMeshCapability } from './device-mesh.cap.js'
 import type { recordingCapability } from './recording.cap.js'
 import type { recordingArchiveCapability } from './recording-archive.cap.js'
 import type { recordingExportCapability } from './recording-export.cap.js'
@@ -4215,7 +4209,6 @@ type AnyCapability =
   | typeof lowPowerSleepCapability
   | typeof resyncCapability
   | typeof deviceStateRefreshCapability
-  | typeof deviceMeshCapability
   | typeof brightnessCapability
   | typeof colorCapability
   | typeof climateControlCapability

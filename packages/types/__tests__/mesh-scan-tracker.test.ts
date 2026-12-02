@@ -7,7 +7,7 @@ import {
   MeshScanTracker,
 } from '../src/capabilities/mesh-page-actions.js'
 import type { MeshPageJoinRequest } from '../src/capabilities/mesh-page-actions.js'
-import type { MeshRefreshResult } from '../src/capabilities/device-mesh.cap.js'
+import type { MeshRefreshResult } from '../src/capabilities/mesh-schemas.js'
 
 const COUNTS: MeshRefreshResult = { readNodes: 4, failedNodes: 0, skippedNodes: 1 }
 

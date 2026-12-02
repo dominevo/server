@@ -151,7 +151,6 @@
   "eventCategory.detection.phase-transition": "Fase di rilevamento cambiata",
   "eventCategory.detection.raw": "Rilevamento grezzo",
   "eventCategory.detection.result": "Risultato del rilevamento",
-  "eventCategory.device-mesh.join-progress": "Avanzamento ingresso nella rete",
   "eventCategory.device-run.closed": "Ciclo del dispositivo chiuso",
   "eventCategory.device-run.opened": "Ciclo del dispositivo aperto",
   "eventCategory.device.awake": "Dispositivo attivo",

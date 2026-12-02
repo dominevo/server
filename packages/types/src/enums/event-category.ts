@@ -951,7 +951,6 @@ export enum EventCategory {
    * failed, left). Mirrors `deviceMeshCapability.events.onJoinProgress`;
    * telemetry, never the source of truth for the node list.
    */
-  MeshJoinProgress = 'device-mesh.join-progress',
 }
 
 /**

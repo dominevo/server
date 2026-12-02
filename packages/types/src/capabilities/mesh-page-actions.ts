@@ -8,7 +8,7 @@ import type {
   MeshRefreshResult,
   MeshRemoveNodeResult,
   MeshTopology,
-} from './device-mesh.cap.js'
+} from './mesh-schemas.js'
 import {
   MeshFeaturesSchema,
   MeshJoinCredentialSchema,
@@ -17,7 +17,7 @@ import {
   MeshRefreshResultSchema,
   MeshRemoveNodeResultSchema,
   MeshTopologySchema,
-} from './device-mesh.cap.js'
+} from './mesh-schemas.js'
 import { errMsg } from '../utils/err-msg.js'
 
 /**

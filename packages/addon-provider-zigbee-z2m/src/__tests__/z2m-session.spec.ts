@@ -17,7 +17,6 @@ function harness() {
     availability: [] as Array<{ ieee: string; online: boolean }>,
   }
   const sink: Z2mSessionSink = {
-    join: () => {},
     connection: (s) => log.connection.push(s),
     bridge: (_info, online) => log.bridge.push(online),
     devices: (table: ReadonlyMap<string, Z2mDevice>) => log.tables.push([...table.keys()]),

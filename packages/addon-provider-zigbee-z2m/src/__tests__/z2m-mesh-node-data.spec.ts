@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   buildDiagnostics,
-  buildMeshProvider,
   MeshNodeNotFoundError,
   buildTopology,
   lastSeenOf,
@@ -338,25 +337,5 @@ describe('node diagnostics by nodeKey', () => {
 
   it('refuses an unknown nodeKey with a typed error', () => {
     expect(() => buildDiagnostics('0xdead', null, inputs())).toThrow(MeshNodeNotFoundError)
-  })
-
-  it('answers by nodeKey through the provider, with a null deviceId for an unadopted node', async () => {
-    const mesh = buildMeshProvider({
-      inputs: () => inputs(),
-      scan: async () => {
-        throw new Error('a diagnostics read must never scan')
-      },
-      ieeeOf: () => null,
-      openJoin: async () => {
-        throw new Error('unused')
-      },
-      joinState: () => ({ open: false, closesAt: null, via: null, supportsRouterJoin: true }),
-      remove: async () => null,
-    })
-    const d = await mesh.getNodeDiagnostics({ deviceId: 1, nodeKey: LAMP })
-    expect(d).toMatchObject({ deviceId: null, nodeKey: LAMP, model: 'TS0601/A' })
-    await expect(
-      mesh.getNodeDiagnostics({ deviceId: 1, nodeKey: '0xdead' }),
-    ).rejects.toBeInstanceOf(MeshNodeNotFoundError)
   })
 })

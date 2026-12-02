@@ -1,5 +1,5 @@
 /**
- * The `device-mesh` service of the Matter broker: what the fabric's nodes say
+ * The mesh service of the Matter broker: what the fabric's nodes say
  * about the network they sit on, and when that is re-read.
  *
  * Reads come from two places. The wildcard subscription already caches every
@@ -15,7 +15,6 @@ import {
   errMsg,
   type IScopedLogger,
   type MeshNodeDiagnostics,
-  type MeshReadNowResult,
   type MeshRefreshResult,
   type MeshTopology,
   type NetworkLinkStatus,
@@ -237,15 +236,6 @@ export class MatterMeshService {
     return networkLinkOfNode(this.#inputs(brokerId), nodeId, now)
   }
 
-  diagnostics(brokerId: string, deviceId: number): MeshNodeDiagnostics {
-    const inputs = this.#inputs(brokerId)
-    const node = inputs.find((n) => n.deviceId === deviceId)
-    if (node === undefined) {
-      throw new Error(`device-mesh: device ${deviceId} is not a node of broker ${brokerId}`)
-    }
-    return this.#diagnosticsOf(inputs, node)
-  }
-
   /**
    * One commissioned node's report by its node id (the page's `nodeKey`), adopted or not. A key
    * that is no commissioned node of the broker (a Thread peer from the topology) is a typed
@@ -292,20 +282,6 @@ export class MatterMeshService {
     }
   }
 
-  /** Read one node now, whatever its power source: the operator asked. */
-  async readNow(brokerId: string, deviceId: number): Promise<MeshReadNowResult> {
-    const node = this.#inputs(brokerId).find((n) => n.deviceId === deviceId)
-    if (node === undefined) {
-      throw new Error(`device-mesh: device ${deviceId} is not a node of broker ${brokerId}`)
-    }
-    const failure = await this.#read(brokerId, node, true)
-    return {
-      readOk: failure === null,
-      error: failure,
-      diagnostics: this.diagnostics(brokerId, deviceId),
-    }
-  }
-
   /** Re-read the mains-powered, online nodes of one broker. Never touches any other node. */
   async refresh(brokerId: string): Promise<MeshRefreshResult> {
     let readNodes = 0
@@ -316,7 +292,7 @@ export class MatterMeshService {
         skippedNodes++
         continue
       }
-      const failure = await this.#read(brokerId, node, false)
+      const failure = await this.#read(brokerId, node)
       if (failure === null) readNodes++
       else failedNodes++
     }
@@ -331,7 +307,7 @@ export class MatterMeshService {
   async refreshAll(): Promise<void> {
     if (this.#passStartedAt !== null) {
       this.#logger?.warn(
-        'device-mesh: periodic refresh skipped, the previous pass is still running',
+        'matter mesh: periodic refresh skipped, the previous pass is still running',
         {
           meta: { inFlightMs: Date.now() - this.#passStartedAt },
         },
@@ -343,12 +319,12 @@ export class MatterMeshService {
       for (const brokerId of this.#nodes.brokerIds()) {
         try {
           const result = await this.refresh(brokerId)
-          this.#logger?.debug('device-mesh: periodic refresh', {
+          this.#logger?.debug('matter mesh: periodic refresh', {
             tags: { brokerId },
             meta: { ...result },
           })
         } catch (err: unknown) {
-          this.#logger?.warn('device-mesh: periodic refresh failed', {
+          this.#logger?.warn('matter mesh: periodic refresh failed', {
             tags: { brokerId },
             meta: { error: errMsg(err) },
           })
@@ -360,15 +336,11 @@ export class MatterMeshService {
   }
 
   /** `null` on success, else why the read failed. */
-  async #read(
-    brokerId: string,
-    node: MeshNodeInput,
-    includePower: boolean,
-  ): Promise<string | null> {
+  async #read(brokerId: string, node: MeshNodeInput): Promise<string | null> {
     const tags = node.deviceId === null ? { brokerId } : { deviceId: node.deviceId, brokerId }
     const reader = this.#reader
     if (reader === null) {
-      this.#logger?.warn('device-mesh: read skipped, the controller is not wired', {
+      this.#logger?.warn('matter mesh: read skipped, the controller is not wired', {
         tags,
         meta: { nodeId: node.nodeId },
       })
@@ -378,23 +350,13 @@ export class MatterMeshService {
       endpointId: ROOT_ENDPOINT,
       clusterId,
     }))
-    if (includePower) {
-      for (const ep of this.#nodes.getNode(brokerId, node.nodeId)?.endpoints ?? []) {
-        if (ep.clusterIds.includes(MatterClusterId.PowerSource)) {
-          requests.push({
-            endpointId: ep.endpointId,
-            clusterId: MatterClusterId.PowerSource,
-          })
-        }
-      }
-    }
     try {
       const reports = await reader(brokerId, node.nodeId, requests)
       for (const report of reports) this.#nodes.recordAttribute(brokerId, report)
       return null
     } catch (err: unknown) {
       const error = errMsg(err)
-      this.#logger?.warn('device-mesh: node read failed', {
+      this.#logger?.warn('matter mesh: node read failed', {
         tags,
         meta: { nodeId: node.nodeId, error, requests: requests.length },
       })

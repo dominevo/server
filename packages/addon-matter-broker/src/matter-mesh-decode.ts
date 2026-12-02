@@ -1,6 +1,6 @@
 /**
  * Pure decoder from a node's cached Matter attributes to the facts the
- * `device-mesh` capability reports. No matter.js import and no I/O: it reads
+ * network page shows. No matter.js import and no I/O: it reads
  * plain `{ endpointId, clusterId, attributeId, value, recordedAt }` records, the
  * shape the subscription cache and an explicit read both produce.
  *

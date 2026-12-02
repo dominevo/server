@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { MeshNodeNotFoundError } from '../z2m-mesh.js'
 import { Z2mHub } from '../z2m-hub.js'
-import { meshProviderFor } from '../z2m-mesh.js'
+import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload, networkMapData } from './fixtures/z2m-fixtures.js'
 import { FakeNet, ManualTimers, recordingLogger } from './fakes.js'
 
@@ -38,7 +39,7 @@ function harness() {
   hub.bindDevice('z2m-1', DOOR, 2)
   hub.bindDevice('z2m-1', WEATHER, 3)
   hub.bindDevice('z2m-1', PLUG, 4)
-  const mesh = meshProviderFor(hub, 'z2m-1', () => 1_000)
+  const mesh = z2mNetworkSource(hub, 'z2m-1', () => 1_000)
   const answerScan = (): void => {
     const sent = net.last.sentEnvelopes().filter((e) => e.topic === 'bridge/request/networkmap')
     const last = sent[sent.length - 1]
@@ -53,10 +54,10 @@ function harness() {
   return { net, hub, mesh, answerScan, scans }
 }
 
-describe('device-mesh over Zigbee2MQTT', () => {
+describe('the Zigbee2MQTT network source', () => {
   it('answers from the device table without scanning: no map yet, no links, readAt null', async () => {
     const h = harness()
-    const topology = await h.mesh.getTopology({ deviceId: 1 })
+    const topology = h.mesh.topology()
     expect(h.scans()).toBe(0)
     expect(topology.readAt).toBeNull()
     expect(topology.network).toEqual({
@@ -84,13 +85,13 @@ describe('device-mesh over Zigbee2MQTT', () => {
     })
   })
 
-  it('refresh scans once, counts routers read, failures and the end devices it never queried', async () => {
+  it('a scan scans once, counts routers read, failures and the end devices it never queried', async () => {
     const h = harness()
-    const pending = h.mesh.refresh({ deviceId: 1 })
+    const pending = h.mesh.scan()
     expect(h.scans()).toBe(1)
     h.answerScan()
     await expect(pending).resolves.toEqual({ readNodes: 2, failedNodes: 0, skippedNodes: 2 })
-    const topology = await h.mesh.getTopology({ deviceId: 1 })
+    const topology = h.mesh.topology()
     expect(topology.readAt).toBe(1_000)
     expect(topology.links).toHaveLength(3)
     expect(topology.links.find((l) => l.from === WEATHER)).toMatchObject({ kind: 'route', lqi: 60 })
@@ -103,17 +104,18 @@ describe('device-mesh over Zigbee2MQTT', () => {
 
   it('joins a scan already in flight instead of starting a second one', async () => {
     const h = harness()
-    const a = h.mesh.refresh({ deviceId: 1 })
-    const b = h.mesh.readNow({ deviceId: 2 })
+    const a = h.mesh.scan()
+    const b = h.mesh.scan()
     expect(h.scans()).toBe(1)
     h.answerScan()
     await a
-    expect((await b).readOk).toBe(true)
+    await expect(b).resolves.toEqual(await a)
   })
 
-  it('readNow reports a failed scan without throwing, and keeps the held diagnostics', async () => {
+  it('a failed scan rejects with the reason and keeps the held diagnostics', async () => {
     const h = harness()
-    const pending = h.mesh.readNow({ deviceId: 2 })
+    const pending = h.mesh.scan()
+    const rejected = expect(pending).rejects.toThrow(/busy/)
     const sent = h.net.last.sentEnvelopes().find((e) => e.topic === 'bridge/request/networkmap')
     h.net.last.push('bridge/response/networkmap', {
       data: {},
@@ -121,26 +123,22 @@ describe('device-mesh over Zigbee2MQTT', () => {
       error: 'busy',
       transaction: sent?.payload['transaction'],
     })
-    const result = await pending
-    expect(result.readOk).toBe(false)
-    expect(result.error).toContain('busy')
-    expect(result.diagnostics.vendor).toBe('Aqara')
+    await rejected
+    expect(h.mesh.diagnostics(DOOR).vendor).toBe('Aqara')
   })
 
   it('diagnostics name the product and carry a node the scan could not read as a fault', async () => {
     const h = harness()
-    const pending = h.mesh.refresh({ deviceId: 1 })
+    const pending = h.mesh.scan()
     h.answerScan()
     await pending
-    const diagnostics = await h.mesh.getNodeDiagnostics({ deviceId: 3 })
+    const diagnostics = h.mesh.diagnostics(WEATHER)
     expect(diagnostics).toMatchObject({
       vendor: 'Aqara',
       product: 'WSDCGQ11LM',
       networkFaults: ['lqi'],
       wifi: null,
     })
-    await expect(h.mesh.getNodeDiagnostics({ deviceId: 99 })).rejects.toThrow(
-      /not a Zigbee2MQTT node/,
-    )
+    expect(() => h.mesh.diagnostics('0xdead')).toThrow(MeshNodeNotFoundError)
   })
 })

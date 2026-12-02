@@ -151,7 +151,6 @@
   "eventCategory.detection.phase-transition": "Detection phase changed",
   "eventCategory.detection.raw": "Raw detection",
   "eventCategory.detection.result": "Detection result",
-  "eventCategory.device-mesh.join-progress": "Mesh join progress",
   "eventCategory.device-run.closed": "Device run closed",
   "eventCategory.device-run.opened": "Device run opened",
   "eventCategory.device.awake": "Device awake",

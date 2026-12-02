@@ -1,5 +1,5 @@
 /**
- * Pure topology builder for the `device-mesh` capability: node facts in, nodes
+ * Pure topology builder for the network page: node facts in, nodes
  * and links out. Thread links come from each node's own neighbor and route
  * tables; a peer address that matches no commissioned node (another ecosystem's
  * border router, a router of a neighbouring network) becomes a node with

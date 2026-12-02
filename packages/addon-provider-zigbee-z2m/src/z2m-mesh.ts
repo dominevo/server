@@ -1,11 +1,10 @@
 /**
- * The Zigbee network as `device-mesh`. Held answers come from what the server already told us (the
- * device table, and the last network map); a scan is only ever started by an explicit `refresh` or
- * `readNow`. Zigbee2MQTT's own map scan queries the coordinator and the routers, never an end
+ * The Zigbee network as the network page reads it. Held answers come from what the server already
+ * told us (the device table, and the last network map); a scan is only ever started by an explicit
+ * scan request. Zigbee2MQTT's own map scan queries the coordinator and the routers, never an end
  * device, so a battery node is never woken: its links are what its parent router reports.
  */
 import type {
-  IDeviceMeshProvider,
   MeshFeatures,
   MeshJoinState,
   MeshNodeEndpoint,
@@ -15,13 +14,11 @@ import type {
   MeshNodeDiagnostics,
   MeshPower,
   MeshOpenJoinInput,
-  MeshReadNowResult,
   MeshRefreshResult,
   MeshRemoveNodeResult,
   MeshRole,
   MeshTopology,
 } from '@dominevo/types'
-import { errMsg, MESH_SCAN_TIMEOUT_MS } from '@dominevo/types'
 import type { Z2mBridgeInfo, Z2mDevice, Z2mNetworkMap, Z2mState } from './z2m-protocol.js'
 import type { Z2mHub } from './z2m-hub.js'
 import { z2mImages, type Z2mImageCache } from './z2m-images.js'
@@ -37,9 +34,8 @@ import {
 /** The addon whose data plane serves the pictures (`/addon/<id>/…` on the hub). */
 export const Z2M_ADDON_ID = 'provider-zigbee-z2m'
 
-/** A full scan walks every router: it can take minutes on a large network.
- * Kept below `MESH_SCAN_TIMEOUT_MS`, the cap's request timeout, so the provider answers before the transport gives up. */
-export const Z2M_MAP_SCAN_TIMEOUT_MS = MESH_SCAN_TIMEOUT_MS - 60_000
+/** A full scan walks every router: it can take minutes on a large network. */
+export const Z2M_MAP_SCAN_TIMEOUT_MS = 3 * 60_000
 
 export interface HeldMap {
   readonly readAt: number
@@ -290,41 +286,6 @@ export const Z2M_MESH_FEATURES: MeshFeatures = {
   maxJoinDurationS: Z2M_PERMIT_JOIN_MAX_S,
 }
 
-export function buildMeshProvider(source: MeshSource): IDeviceMeshProvider {
-  const diagnosticsOf = (deviceId: number, nodeKey?: string): MeshNodeDiagnostics => {
-    if (nodeKey !== undefined) {
-      const inputs = source.inputs()
-      return buildDiagnostics(nodeKey, inputs.deviceIdOf(nodeKey), inputs)
-    }
-    const ieee = source.ieeeOf(deviceId)
-    if (ieee === null)
-      throw new Error(`device ${deviceId} is not a Zigbee2MQTT node of this network`)
-    return buildDiagnostics(ieee, deviceId, source.inputs())
-  }
-  return {
-    getTopology: async () => buildTopology(source.inputs()),
-    getNodeDiagnostics: async ({ deviceId, nodeKey }) => diagnosticsOf(deviceId, nodeKey),
-    readNow: async ({ deviceId }): Promise<MeshReadNowResult> => {
-      const before = diagnosticsOf(deviceId)
-      try {
-        await source.scan()
-        return { readOk: true, error: null, diagnostics: diagnosticsOf(deviceId) }
-      } catch (err: unknown) {
-        return { readOk: false, error: errMsg(err), diagnostics: before }
-      }
-    },
-    refresh: async (): Promise<MeshRefreshResult> => scanCounts((await source.scan()).map),
-    getFeatures: async () => Z2M_MESH_FEATURES,
-    openJoin: async (input) => source.openJoin(input),
-    getJoinState: async () => source.joinState(),
-    removeNode: async ({ nodeKey, force, block }): Promise<MeshRemoveNodeResult> =>
-      (await source.remove(nodeKey, force === true, block === true)) ?? {
-        removed: false,
-        error: `${nodeKey} is not a node of this Zigbee2MQTT network`,
-      },
-  }
-}
-
 /** Never two scans at once for one integration: a second caller joins the one in flight. */
 const inFlight = new Map<string, Promise<HeldMap>>()
 
@@ -394,14 +355,4 @@ export function meshSourceFor(
       return scan
     },
   }
-}
-
-/** The provider of one integration, reading through the process-wide hub. */
-export function meshProviderFor(
-  hub: Z2mHub,
-  integrationId: string,
-  now: () => number = Date.now,
-  images: Z2mImageCache = z2mImages,
-): IDeviceMeshProvider {
-  return buildMeshProvider(meshSourceFor(hub, integrationId, now, images))
 }

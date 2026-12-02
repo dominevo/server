@@ -23,6 +23,44 @@ export interface Z2mMeshPageDeps {
   readonly now?: () => number
 }
 
+/** One integration as the page reads it: the held answers and the actions over its session. */
+export function z2mNetworkSource(
+  hub: Z2mHub,
+  networkId: string,
+  now: () => number = Date.now,
+): MeshPageNetworkSource {
+  const source = meshSourceFor(hub, networkId, now)
+  return {
+    topology: () => buildTopology(source.inputs()),
+    features: () => Z2M_MESH_FEATURES,
+    joinState: () => source.joinState(),
+    diagnostics: (nodeKey) => {
+      const inputs = source.inputs()
+      return buildDiagnostics(nodeKey, inputs.deviceIdOf(nodeKey), inputs)
+    },
+    scan: async () => scanCounts((await source.scan()).map),
+    openJoin: async (request) => {
+      const session = hub.session(networkId)
+      if (session === null) throw new Error('the Zigbee2MQTT session is not open')
+      return requestPermitJoin(
+        hub,
+        session,
+        {
+          seconds: request.durationS,
+          ...(request.viaDeviceId === undefined ? {} : { viaDeviceId: request.viaDeviceId }),
+          ...(request.credential === undefined ? {} : { credential: request.credential }),
+        },
+        now,
+      )
+    },
+    remove: async (nodeKey, force, block) =>
+      (await source.remove(nodeKey, force, block)) ?? {
+        removed: false,
+        error: `${nodeKey} is not a node of this Zigbee2MQTT network`,
+      },
+  }
+}
+
 /**
  * The page actions over the Zigbee2MQTT servers. An integration is the network. A scan sends the
  * server's `networkmap` request, which walks every router and takes minutes: it runs in the
@@ -41,36 +79,7 @@ export function buildZ2mMeshPageHandlers(deps: Z2mMeshPageDeps): MeshPageHandler
     // network of this addon: it reads as offline and empty, never as unknown.
     if (!(await deps.integrations()).some((integration) => integration.id === networkId))
       return null
-    const source = meshSourceFor(deps.hub, networkId, now)
-    return {
-      topology: () => buildTopology(source.inputs()),
-      features: () => Z2M_MESH_FEATURES,
-      joinState: () => source.joinState(),
-      diagnostics: (nodeKey) => {
-        const inputs = source.inputs()
-        return buildDiagnostics(nodeKey, inputs.deviceIdOf(nodeKey), inputs)
-      },
-      scan: async () => scanCounts((await source.scan()).map),
-      openJoin: async (request) => {
-        const session = deps.hub.session(networkId)
-        if (session === null) throw new Error('the Zigbee2MQTT session is not open')
-        return requestPermitJoin(
-          deps.hub,
-          session,
-          {
-            seconds: request.durationS,
-            ...(request.viaDeviceId === undefined ? {} : { viaDeviceId: request.viaDeviceId }),
-            ...(request.credential === undefined ? {} : { credential: request.credential }),
-          },
-          now,
-        )
-      },
-      remove: async (nodeKey, force, block) =>
-        (await source.remove(nodeKey, force, block)) ?? {
-          removed: false,
-          error: `${nodeKey} is not a node of this Zigbee2MQTT network`,
-        },
-    }
+    return z2mNetworkSource(deps.hub, networkId, now)
   }
   return buildMeshPageHandlers({ networks, network: networkOf }, deps.scans, now)
 }

@@ -1,23 +1,15 @@
 import { z } from 'zod'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 /**
- * device-mesh — the radio / IP mesh a family of IoT devices lives on (a Matter
- * fabric over Thread or Wi-Fi today, a Zigbee network later).
+ * The vocabulary of a device mesh — the radio / IP network a family of IoT
+ * devices lives on (a Matter fabric over Thread or Wi-Fi, a Zigbee network).
+ * The schemas of what an addon's own network page shows (`mesh-page-actions`).
  *
- * Not `mesh-network`: that one is the host VPN mesh (Tailscale). This one
- * describes how DEVICES reach each other and the hub — who routes for whom, how
- * strong each link is, what each node reports about itself.
- *
- * Device-native on purpose: a provider registers it on the devices it owns (a
- * Matter node container), so a per-device widget bound to the cap appears only
- * on devices that have a provider, and the framework derives the section from
- * the binding. Every method therefore names a `deviceId`: the topology call is
- * "the mesh this device sits in", and any device of the mesh answers it.
+ * Not the host VPN mesh (Tailscale). This one describes how DEVICES reach each
+ * other and the hub: who routes for whom, how strong each link is, what each
+ * node reports about itself.
  *
  * Nothing is ever `0` for "could not read" (D393): a field the node did not
  * report, a cluster it does not carry and a read that failed are all `null`.
- * A battery-powered node is never read unasked — its figures come from what its
- * subscription already delivered, or from `readNow`.
  */
 
 export const MeshTransportSchema = z.enum(['thread', 'wifi', 'ethernet', 'zigbee', 'unknown'])
@@ -239,10 +231,6 @@ export const MeshNodeDiagnosticsSchema = z.object({
 })
 export type MeshNodeDiagnostics = z.infer<typeof MeshNodeDiagnosticsSchema>
 
-const DeviceInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
-})
-
 export const MeshNodeDiagnosticsInputSchema = z.object({
   /** Any device of the mesh (its gateway / host answers for the whole mesh). */
   deviceId: z.number().int().nonnegative(),
@@ -338,97 +326,3 @@ export type MeshFeatures = z.infer<typeof MeshFeaturesSchema>
 
 export const MeshJoinStageSchema = z.enum(['announced', 'interviewing', 'ready', 'failed', 'left'])
 export type MeshJoinStage = z.infer<typeof MeshJoinStageSchema>
-
-/** One step of a node joining or leaving; fed by the provider's own join / interview events. */
-export const MeshJoinProgressSchema = z.object({
-  /** The mesh the node sits in: the provider's id of the network (an integration id). */
-  meshId: z.string().min(1),
-  nodeKey: z.string().min(1),
-  /** The Dominevo device of the node once it has one. */
-  deviceId: z.number().int().nonnegative().nullable(),
-  stage: MeshJoinStageSchema,
-  label: z.string(),
-  error: z.string().optional(),
-})
-export type MeshJoinProgress = z.infer<typeof MeshJoinProgressSchema>
-
-/** A mesh scan walks every router and can take minutes; providers bound their own scan below this. */
-export const MESH_SCAN_TIMEOUT_MS = 4 * 60_000
-
-const NOT_EXPORTED = 'network diagnostics are an admin tool, not an ecosystem entity'
-
-export const deviceMeshCapability = {
-  name: 'device-mesh',
-  scope: 'device',
-  deviceNative: true,
-  mode: 'singleton',
-  deviceConfig: {
-    // The summary of where the device sits in its mesh, on its own device tab; the
-    // widget reads through the cap and only its "Read now" button writes.
-    ui: {
-      kind: 'widget',
-      widgetId: 'host/device-mesh',
-      tab: 'network',
-      topTab: true,
-      label: 'Mesh network',
-      order: 20,
-    },
-  },
-  methods: {
-    /** The mesh the device sits in: nodes and the links between them, from what is already held. */
-    getTopology: method(DeviceInputSchema, MeshTopologySchema, {
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** One node's own report: identity, uptime, faults, fabrics and its radio's figures; `nodeKey` addresses any node of the mesh. */
-    getNodeDiagnostics: method(MeshNodeDiagnosticsInputSchema, MeshNodeDiagnosticsSchema, {
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** Read that one node now, battery nodes included (an explicit ask). */
-    readNow: method(DeviceInputSchema, MeshReadNowResultSchema, {
-      kind: 'mutation',
-      timeoutMs: MESH_SCAN_TIMEOUT_MS,
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** Re-read the mains-powered nodes of the mesh; battery nodes are never touched. */
-    refresh: method(DeviceInputSchema, MeshRefreshResultSchema, {
-      kind: 'mutation',
-      timeoutMs: MESH_SCAN_TIMEOUT_MS,
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** What this provider supports: join, router join, credential kinds, remove. */
-    getFeatures: method(DeviceInputSchema, MeshFeaturesSchema, {
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** Open (or, with `durationS` 0, close) the mesh for new nodes. Refused where the provider cannot join. */
-    openJoin: method(MeshOpenJoinInputSchema, MeshJoinStateSchema, {
-      kind: 'mutation',
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** Whether the mesh accepts new nodes right now, and until when. */
-    getJoinState: method(DeviceInputSchema, MeshJoinStateSchema, {
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-    /** Remove one node from the mesh; `removed: false` carries the reason, never a fake success. */
-    removeNode: method(MeshRemoveNodeInputSchema, MeshRemoveNodeResultSchema, {
-      kind: 'mutation',
-      auth: 'admin',
-      notOperatorFacing: NOT_EXPORTED,
-    }),
-  },
-  events: {
-    onJoinProgress: {
-      data: MeshJoinProgressSchema,
-      notOperatorFacing: 'a progress feed for the mesh page; nothing an automation reacts to',
-    },
-  },
-  vocabulary: { noun: 'Device mesh', order: 3248 },
-} as const satisfies CapabilityDefinition
-
-export type IDeviceMeshProvider = InferProvider<typeof deviceMeshCapability>

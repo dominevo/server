@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The per-device mesh card (host/device-mesh widget) and useMeshNetworks are removed with the device-mesh capability.
+
 ## [0.1.16] - 2026-12-01
 
 ### Added

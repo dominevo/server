@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The central Network > Device networks page is gone: each addon (Matter broker, Zigbee2MQTT) shows its own network page.
+
 ## [0.1.35] - 2026-12-02
 
 ### Changed

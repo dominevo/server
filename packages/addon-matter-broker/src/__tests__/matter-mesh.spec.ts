@@ -6,7 +6,11 @@ import type { MatterAttributeReport, MatterNodeSnapshot } from '../matter-contro
 import { MatterNodeResolver } from '../matter-gateway.js'
 import { decodeNodeMeshFacts, type MeshAttr } from '../matter-mesh-decode.js'
 import { buildTopology } from '../matter-mesh-topology.js'
-import { MatterMeshService, type MeshReadRequest } from '../matter-mesh.js'
+import {
+  MatterMeshNodeNotFoundError,
+  MatterMeshService,
+  type MeshReadRequest,
+} from '../matter-mesh.js'
 
 const BROKER = 'matter_001'
 const THREAD = MatterClusterId.ThreadNetworkDiagnostics
@@ -281,36 +285,22 @@ describe('MatterMeshService', () => {
     expect(calls.map((c) => c.nodeId)).toEqual(['1'])
     expect(result).toEqual({ readNodes: 1, failedNodes: 0, skippedNodes: 2 })
     // The read landed in the cache and shows in the diagnostics.
-    expect(service.diagnostics(BROKER, 11).uptimeS).toBe(3600)
-    expect(service.diagnostics(BROKER, 12).uptimeS).toBeNull()
+    expect(service.diagnosticsOfNode(BROKER, '1').uptimeS).toBe(3600)
+    expect(service.diagnosticsOfNode(BROKER, '2').uptimeS).toBeNull()
   })
 
-  it('readNow reads a battery node on request, PowerSource included', async () => {
-    const calls: { nodeId: string; requests: readonly MeshReadRequest[] }[] = []
-    const service = new MatterMeshService(fabric())
-    service.attach(recordingLogger([]), recordingReader(calls))
-    const result = await service.readNow(BROKER, 12)
-    expect(result.readOk).toBe(true)
-    expect(calls.map((c) => c.nodeId)).toEqual(['2'])
-    expect(calls[0]?.requests).toContainEqual({
-      endpointId: 1,
-      clusterId: POWER,
-    })
-    expect(result.diagnostics.uptimeS).toBe(3600)
-  })
-
-  it('a failed read is reported, logged with the device tag, and invents no value', async () => {
+  it('a failed read is counted, logged with the device tag, and invents no value', async () => {
     const lines: LogLine[] = []
     const calls: { nodeId: string; requests: readonly MeshReadRequest[] }[] = []
     const service = new MatterMeshService(fabric())
-    service.attach(recordingLogger(lines), recordingReader(calls, '2'))
-    const result = await service.readNow(BROKER, 12)
-    expect(result.readOk).toBe(false)
-    expect(result.error).toBe('peer unreachable')
-    expect(result.diagnostics.uptimeS).toBeNull()
-    expect(result.diagnostics.rebootCount).toBeNull()
+    service.attach(recordingLogger(lines), recordingReader(calls, '1'))
+    const result = await service.refresh(BROKER)
+    expect(result.failedNodes).toBe(1)
+    const diagnostics = service.diagnosticsOfNode(BROKER, '1')
+    expect(diagnostics.uptimeS).toBeNull()
+    expect(diagnostics.rebootCount).toBeNull()
     const warn = lines.find((l) => l.level === 'warn')
-    expect(warn?.tags).toMatchObject({ deviceId: 12 })
+    expect(warn?.tags).toMatchObject({ deviceId: 11 })
   })
 
   it('counts a failed mains read and carries on with the next node', async () => {
@@ -324,9 +314,9 @@ describe('MatterMeshService', () => {
     })
   })
 
-  it('refuses a device that is not a node of the broker', async () => {
+  it('refuses a node key that is not a node of the broker', () => {
     const service = new MatterMeshService(fabric())
-    await expect(service.readNow(BROKER, 99)).rejects.toThrow(/not a node/)
+    expect(() => service.diagnosticsOfNode(BROKER, '99')).toThrow(MatterMeshNodeNotFoundError)
   })
 })
 

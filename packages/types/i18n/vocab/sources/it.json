@@ -151,7 +151,6 @@
   "eventCategory.detection.phase-transition": "8b401aff",
   "eventCategory.detection.raw": "b6990e62",
   "eventCategory.detection.result": "c9977dfd",
-  "eventCategory.device-mesh.join-progress": "9a1e49b7",
   "eventCategory.device-run.closed": "fdb4166e",
   "eventCategory.device-run.opened": "146dfd3b",
   "eventCategory.device.awake": "46400438",

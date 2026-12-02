@@ -2,7 +2,7 @@ import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { Z2mHub } from '../z2m-hub.js'
 import { Z2mMapStore, z2mMapRecordKinds } from '../z2m-map-store.js'
-import { meshProviderFor } from '../z2m-mesh.js'
+import { z2mNetworkSource } from '../z2m-mesh-page-actions.js'
 import { bridgeDevicesPayload, bridgeInfoPayload, networkMapData } from './fixtures/z2m-fixtures.js'
 import { FakeNet, ManualTimers, recordingLogger } from './fakes.js'
 
@@ -29,14 +29,14 @@ async function boot(records: ReturnType<typeof makeInMemoryRecords>['records']) 
   net.last.push('bridge/info', bridgeInfoPayload)
   net.last.push('bridge/devices', bridgeDevicesPayload)
   hub.bindDevice('z2m-1', COORD, 1)
-  return { net, hub, failures, mesh: meshProviderFor(hub, 'z2m-1', () => 5_000) }
+  return { net, hub, failures, mesh: z2mNetworkSource(hub, 'z2m-1', () => 5_000) }
 }
 
 describe('the held network map survives a restart', () => {
   it('a scan is persisted; a fresh hub restores it with its readAt and its links, and scans nothing', async () => {
     const mem = makeInMemoryRecords('provider-zigbee-z2m')
     const first = await boot(mem.records)
-    const scan = first.mesh.refresh({ deviceId: 1 })
+    const scan = first.mesh.scan()
     const sent = first.net.last
       .sentEnvelopes()
       .filter((e) => e.topic === 'bridge/request/networkmap')
@@ -51,9 +51,9 @@ describe('the held network map survives a restart', () => {
 
     // A restart: a new process-wide hub, the same records.
     const second = await boot(mem.records)
-    expect((await second.mesh.getTopology({ deviceId: 1 })).links).toEqual([])
+    expect(second.mesh.topology().links).toEqual([])
     await second.hub.restoreMap('z2m-1')
-    const topology = await second.mesh.getTopology({ deviceId: 1 })
+    const topology = second.mesh.topology()
     expect(topology.readAt).toBe(5_000)
     expect(topology.links.length).toBeGreaterThan(0)
     expect(

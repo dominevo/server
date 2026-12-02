@@ -9,14 +9,11 @@ import {
   type AccessoryChildSpec,
   type DeviceContext,
   type FeatureProbeStatus,
-  deviceMeshCapability,
   networkLinkCapability,
   NETWORK_LINK_UNKNOWN,
   sameNetworkLink,
   type NetworkLinkStatus,
   type INetworkLinkProvider,
-  type IDeviceMeshProvider,
-  type MeshFeatures,
   type IDevice,
   resyncCapability,
   resyncThroughAdoption,
@@ -69,16 +66,6 @@ export type MatterNodeConfig = z.infer<typeof matterNodeSchema>
  * config and reconciles additions/removals when the addon re-persists the list
  * via `applyDerivedSpec`. Mirrors `EcowittContainerDevice`.
  */
-const MATTER_MESH_FEATURES: MeshFeatures = {
-  supportsJoin: false,
-  supportsRouterJoin: false,
-  credentialKinds: [],
-  supportsRemove: true,
-  supportsForceRemove: false,
-  supportsBlock: false,
-  maxJoinDurationS: null,
-}
-
 export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
 
@@ -99,31 +86,6 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     this.brokerId = cfg.brokerId
     this.nodeId = cfg.nodeId
     this.integrationId = cfg.integrationId
-    // The fabric's network view: the section a per-device widget binds to (planning#750).
-    const mesh: IDeviceMeshProvider = {
-      getTopology: async () => matterMesh.topology(cfg.brokerId),
-      getNodeDiagnostics: async ({ deviceId }) => matterMesh.diagnostics(cfg.brokerId, deviceId),
-      readNow: async ({ deviceId }) => matterMesh.readNow(cfg.brokerId, deviceId),
-      refresh: async () => matterMesh.refresh(cfg.brokerId),
-      getFeatures: async () => MATTER_MESH_FEATURES,
-      openJoin: async () => {
-        throw new Error(
-          'Matter does not open a join window here: commission a node from its own flow',
-        )
-      },
-      getJoinState: async () => ({
-        open: false,
-        closesAt: null,
-        via: null,
-        supportsRouterJoin: false,
-      }),
-      removeNode: async ({ deviceId, nodeKey, force, block }) =>
-        matterMesh.removeNode(cfg.brokerId, deviceId, nodeKey, {
-          force: force === true,
-          block: block === true,
-        }),
-    }
-    this.ctx.registerNativeCap(deviceMeshCapability, mesh)
     // The same facts as a per-device signal + parent, for every consumer of `network-link`
     // (planning#856). Served from the slice; refreshed from the cache, never by a read.
     const networkLink: INetworkLinkProvider = {

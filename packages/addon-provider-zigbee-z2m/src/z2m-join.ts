@@ -1,6 +1,6 @@
 /**
  * Opening the network to new devices, asking whether it is open, removing a node. One
- * implementation each: the `device-mesh` cap and the integration's custom actions both call these.
+ * implementation each: the network page and the integration's custom actions both call these.
  */
 import type { MeshJoinCredential, MeshJoinState } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
