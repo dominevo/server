@@ -20,29 +20,38 @@ const UNBOUNDED_LINES = 100_000
  * nouns, field labels, action phrases), ties break by device id, and a short
  * list is padded from the rest of the site in id order.
  */
-export function shortlistDevices(site: DraftSite, description: string): readonly SliceDevice[] {
+export function shortlistDevices(
+  site: DraftSite,
+  description: string,
+  /** Device types that are always on offer (a rule about cameras must see every camera), within the cap. */
+  alwaysTypes: readonly string[] = [],
+): readonly SliceDevice[] {
   const slice = buildVocabularySlice(site, description, { maxLines: UNBOUNDED_LINES })
   const picked = slice.devices.slice(0, SHORTLIST_MAX)
-  if (picked.length >= SHORTLIST_MIN) return picked
-  const taken = new Set(picked.map((d) => d.id))
-  const padding = site.devices
-    .filter((d) => !taken.has(d.id))
-    .toSorted((a, b) => a.id - b.id)
-    .slice(0, SHORTLIST_MIN - picked.length)
-    .map(
-      (d): SliceDevice => ({
-        id: d.id,
-        name: d.name,
-        type: d.type,
-        room: d.room,
-        addonId: d.addonId,
-        stableId: d.stableId,
-        caps: d.caps.filter((c) => sliceCapOf(c) !== null),
-        zones: d.zones ?? [],
-        score: 0,
-      }),
-    )
-  return [...picked, ...padding]
+  const unscored = (d: DraftSite['devices'][number]): SliceDevice => ({
+    id: d.id,
+    name: d.name,
+    type: d.type,
+    room: d.room,
+    addonId: d.addonId,
+    stableId: d.stableId,
+    caps: d.caps.filter((c) => sliceCapOf(c) !== null),
+    zones: d.zones ?? [],
+    score: 0,
+  })
+  const restInIdOrder = (taken: ReadonlySet<number>): DraftSite['devices'] =>
+    site.devices.filter((d) => !taken.has(d.id)).toSorted((a, b) => a.id - b.id)
+  const takenOf = (list: readonly SliceDevice[]): Set<number> => new Set(list.map((d) => d.id))
+  const always = restInIdOrder(takenOf(picked))
+    .filter((d) => alwaysTypes.includes(d.type))
+    .slice(0, Math.max(0, SHORTLIST_MAX - picked.length))
+    .map(unscored)
+  const withAlways = [...picked, ...always]
+  if (withAlways.length >= SHORTLIST_MIN) return withAlways
+  const padding = restInIdOrder(takenOf(withAlways))
+    .slice(0, SHORTLIST_MIN - withAlways.length)
+    .map(unscored)
+  return [...withAlways, ...padding]
 }
 
 export function deviceLine(d: SliceDevice): string {

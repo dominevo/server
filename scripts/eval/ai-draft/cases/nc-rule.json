@@ -1,0 +1,404 @@
+[
+ {
+  "id": "nc-01",
+  "lang": "it",
+  "description": "Avvisami sul telefono quando una persona entra nel giardino della telecamera veranda",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Persona in giardino",
+   "priority": 4,
+   "deviceIds": [
+    20
+   ],
+   "classes": [
+    "person"
+   ],
+   "zones": [
+    "Giardino"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-02",
+  "lang": "en",
+  "description": "Notify my phone when a vehicle is seen by the garage camera",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Vehicle at garage",
+   "deviceIds": [
+    22
+   ],
+   "classes": [
+    "vehicle"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "priority": 3,
+   "zones": [],
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-03",
+  "lang": "it",
+  "description": "Mandami una mail se la telecamera veranda va offline",
+  "expect": {
+   "delivery": "system-event",
+   "name": "Telecamera veranda offline",
+   "deviceIds": [
+    20
+   ],
+   "kinds": [
+    "device-offline"
+   ],
+   "targetIds": [
+    "mail:home"
+   ],
+   "priority": 3,
+   "classes": [],
+   "zones": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-04",
+  "lang": "en",
+  "description": "Tell me on the tablet when a person leaves the driveway zone of the garage camera",
+  "expect": {
+   "delivery": "track-end",
+   "name": "Person left driveway",
+   "deviceIds": [
+    22
+   ],
+   "classes": [
+    "person"
+   ],
+   "zones": [
+    "Vialetto"
+   ],
+   "targetIds": [
+    "push:tablet"
+   ],
+   "priority": 3,
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-05",
+  "lang": "it",
+  "description": "Notifica urgente sul telefono se una persona e davanti alla telecamera del garage di notte, dalle 22 alle 6",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Persona garage di notte",
+   "priority": 5,
+   "deviceIds": [
+    22
+   ],
+   "classes": [
+    "person"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "window": {
+    "days": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "startHh": 22,
+    "startMm": 0,
+    "endHh": 6,
+    "endMm": 0
+   },
+   "zones": [],
+   "kinds": []
+  }
+ },
+ {
+  "id": "nc-06",
+  "lang": "en",
+  "description": "Email me when the bathroom humidity sensor battery is low",
+  "expect": {
+   "delivery": "system-event",
+   "name": "Humidity battery low",
+   "deviceIds": [
+    15
+   ],
+   "kinds": [
+    "device-battery-low"
+   ],
+   "targetIds": [
+    "mail:home"
+   ],
+   "priority": 3,
+   "classes": [],
+   "zones": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-07",
+  "lang": "it",
+  "description": "Avvisami sul telefono e via mail quando un animale entra nel giardino",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Animale in giardino",
+   "deviceIds": [
+    20
+   ],
+   "classes": [
+    "animal"
+   ],
+   "zones": [
+    "Giardino"
+   ],
+   "targetIds": [
+    "push:phone",
+    "mail:home"
+   ],
+   "priority": 3,
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-08",
+  "lang": "en",
+  "description": "Notify me on my phone when someone is at the entrance zone of the veranda camera on weekdays between 8 and 18",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Entrance weekdays",
+   "deviceIds": [
+    20
+   ],
+   "classes": [
+    "person"
+   ],
+   "zones": [
+    "Ingresso"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "window": {
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "startHh": 8,
+    "startMm": 0,
+    "endHh": 18,
+    "endMm": 0
+   },
+   "priority": 3,
+   "kinds": []
+  }
+ },
+ {
+  "id": "nc-09",
+  "lang": "it",
+  "description": "Dimmi sul tablet quando il garage torna online",
+  "expect": {
+   "delivery": "system-event",
+   "name": "Garage online",
+   "deviceIds": [
+    22
+   ],
+   "kinds": [
+    "device-online"
+   ],
+   "targetIds": [
+    "push:tablet"
+   ],
+   "priority": 3,
+   "classes": [],
+   "zones": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-10",
+  "lang": "en",
+  "description": "Alert my phone with top priority when a person is detected by the veranda camera",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Person on veranda",
+   "priority": 5,
+   "deviceIds": [
+    20
+   ],
+   "classes": [
+    "person"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "zones": [],
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-11",
+  "lang": "it",
+  "description": "Mandami una mail una volta sola quando un veicolo se ne va dal vialetto",
+  "expect": {
+   "delivery": "track-end",
+   "name": "Veicolo uscito dal vialetto",
+   "deviceIds": [
+    22
+   ],
+   "classes": [
+    "vehicle"
+   ],
+   "zones": [
+    "Vialetto"
+   ],
+   "targetIds": [
+    "mail:home"
+   ],
+   "priority": 3,
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-12",
+  "lang": "en",
+  "description": "Tell me on the tablet when the veranda camera is disabled",
+  "expect": {
+   "delivery": "system-event",
+   "name": "Veranda camera disabled",
+   "deviceIds": [
+    20
+   ],
+   "kinds": [
+    "device-disabled"
+   ],
+   "targetIds": [
+    "push:tablet"
+   ],
+   "priority": 3,
+   "classes": [],
+   "zones": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-13",
+  "lang": "it",
+  "description": "Notifica sul telefono per ogni persona vista dalle telecamere nel weekend",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Persone nel weekend",
+   "deviceIds": [
+    20,
+    22
+   ],
+   "classes": [
+    "person"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "window": {
+    "days": [
+     0,
+     6
+    ],
+    "startHh": 0,
+    "startMm": 0,
+    "endHh": 23,
+    "endMm": 59
+   },
+   "priority": 3,
+   "zones": [],
+   "kinds": []
+  }
+ },
+ {
+  "id": "nc-14",
+  "lang": "en",
+  "description": "Send an email when a vehicle is seen by the veranda camera",
+  "expect": {
+   "delivery": "immediate",
+   "name": "Vehicle on veranda",
+   "deviceIds": [
+    20
+   ],
+   "classes": [
+    "vehicle"
+   ],
+   "targetIds": [
+    "mail:home"
+   ],
+   "priority": 3,
+   "zones": [],
+   "kinds": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-15",
+  "lang": "it",
+  "description": "Avvisami sul telefono quando la telecamera garage va offline",
+  "expect": {
+   "delivery": "system-event",
+   "name": "Garage offline",
+   "priority": 4,
+   "deviceIds": [
+    22
+   ],
+   "kinds": [
+    "device-offline"
+   ],
+   "targetIds": [
+    "push:phone"
+   ],
+   "classes": [],
+   "zones": [],
+   "window": null
+  }
+ },
+ {
+  "id": "nc-16",
+  "lang": "en",
+  "description": "Notify the tablet and my phone about people in the box zone of the garage camera",
+  "expect": {
+   "delivery": "immediate",
+   "name": "People in box",
+   "deviceIds": [
+    22
+   ],
+   "classes": [
+    "person"
+   ],
+   "zones": [
+    "Box"
+   ],
+   "targetIds": [
+    "push:tablet",
+    "push:phone"
+   ],
+   "priority": 3,
+   "kinds": [],
+   "window": null
+  }
+ }
+]

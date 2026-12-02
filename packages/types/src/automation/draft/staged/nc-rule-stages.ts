@@ -358,7 +358,11 @@ export function blameNcRule(issue: string): string | undefined {
 
 export function ncRulePlan(input: NcRuleSite, description: string): StagedPlan<NcRuleState> {
   return {
-    initial: { input, description, shortlist: shortlistDevices(input.site, description) },
+    initial: {
+      input,
+      description,
+      shortlist: shortlistDevices(input.site, description, ['camera']),
+    },
     stages: [deliveryStage, devicesStage, subjectsStage, targetsStage, scheduleStage],
     assemble: assembleNcRule,
     validate: (entity) => validateNcRuleDraft(input, entity),

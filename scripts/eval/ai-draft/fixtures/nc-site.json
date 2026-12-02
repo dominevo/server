@@ -1,0 +1,22 @@
+{
+ "targets": [
+  {
+   "id": "push:phone",
+   "name": "Phone"
+  },
+  {
+   "id": "mail:home",
+   "name": "Email"
+  },
+  {
+   "id": "push:tablet",
+   "name": "Tablet"
+  }
+ ],
+ "zoneIds": {
+  "Ingresso": "zone-ingresso",
+  "Giardino": "zone-giardino",
+  "Box": "zone-box",
+  "Vialetto": "zone-vialetto"
+ }
+}
