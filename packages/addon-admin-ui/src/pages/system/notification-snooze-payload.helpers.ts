@@ -35,14 +35,18 @@ export function addonEventKindIdOf(subject: NcHistorySubject): string | undefine
   return se.subject.startsWith(prefix) ? se.subject.slice(prefix.length) : undefined
 }
 
-/** The keys the given kinds declare in their payload schema. */
+/**
+ * The keys the given kinds declare in their payload schema. An EMPTY `kindIds` means
+ * "no kind restriction" (a rule that listens to every addon event), so the union of
+ * every listed kind's keys is offered.
+ */
 export function declaredPayloadKeys(
   kinds: readonly ListedAddonEventKind[],
   kindIds: readonly string[],
 ): readonly string[] {
   const keys = new Set<string>()
   for (const kind of kinds) {
-    if (!kindIds.includes(kind.id)) continue
+    if (kindIds.length > 0 && !kindIds.includes(kind.id)) continue
     for (const key of Object.keys(kind.payload.properties)) keys.add(key)
   }
   return [...keys].sort()
@@ -78,4 +82,17 @@ export function payloadMatchLabel(match: Readonly<Record<string, string>>): stri
   return Object.entries(match)
     .map(([k, v]) => `${k} = ${v}`)
     .join(', ')
+}
+
+/**
+ * A key picked with no value is NOT "no filter": sending it would silently widen
+ * the window to the whole rule. The Snooze buttons stay disabled while this is true.
+ */
+export function payloadFilterIncomplete(key: string, value: string): boolean {
+  return key !== '' && value.trim() === ''
+}
+
+/** The `payloadMatch` to send, or undefined when no key is picked. */
+export function payloadMatchFrom(key: string, value: string): Record<string, string> | undefined {
+  return key !== '' && value.trim() !== '' ? { [key]: value.trim() } : undefined
 }

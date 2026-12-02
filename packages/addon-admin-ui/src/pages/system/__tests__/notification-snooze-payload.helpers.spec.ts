@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   addonEventKindIdOf,
   declaredPayloadKeys,
+  payloadFilterIncomplete,
+  payloadMatchFrom,
   payloadMatchLabel,
   snoozablePayload,
 } from '../notification-snooze-payload.helpers'
@@ -23,7 +25,6 @@ const KIND: ListedAddonEventKind = {
 
 function subject(payload: unknown, kind = 'addon-event'): NcHistorySubject {
   return {
-    deviceId: 0,
     className: '',
     zones: [],
     timestamp: 1,
@@ -65,5 +66,32 @@ describe('declaredPayloadKeys / payloadMatchLabel', () => {
   })
   it('labels a filter like the digest does', () => {
     expect(payloadMatchLabel({ series: 'X', season: '2' })).toBe('series = X, season = 2')
+  })
+})
+
+describe('unrestricted rule: the union of every kind', () => {
+  const OTHER: ListedAddonEventKind = {
+    ...KIND,
+    id: 'x/y',
+    kind: 'y',
+    payload: { type: 'object', properties: { show: { type: 'string' } } },
+  }
+  it('offers every declared key when the rule names no kind', () => {
+    expect(declaredPayloadKeys([KIND, OTHER], [])).toEqual(['season', 'series', 'show'])
+  })
+})
+
+describe('half-filled payload filter', () => {
+  it('is incomplete when a key is picked with an empty or blank value', () => {
+    expect(payloadFilterIncomplete('series', '')).toBe(true)
+    expect(payloadFilterIncomplete('series', '   ')).toBe(true)
+  })
+  it('is complete with a value, or with no key at all', () => {
+    expect(payloadFilterIncomplete('series', 'X')).toBe(false)
+    expect(payloadFilterIncomplete('', '')).toBe(false)
+  })
+  it('sends no payloadMatch for an incomplete filter, a trimmed one for a complete one', () => {
+    expect(payloadMatchFrom('series', ' ')).toBeUndefined()
+    expect(payloadMatchFrom('series', ' X ')).toEqual({ series: 'X' })
   })
 })

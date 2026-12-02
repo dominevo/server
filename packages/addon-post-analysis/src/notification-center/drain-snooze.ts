@@ -402,7 +402,13 @@ function rejectInapplicablePayloadMatch(host: DrainSnoozeHost, input: NcSnoozeIn
   }
   if (input.scope !== 'rule' || input.ruleId === undefined) return
   const rule = host.rules.get(input.ruleId)
-  if (rule === null) return
+  if (rule === null) {
+    // A deleted rule: nothing to validate against, the window is opened as asked.
+    host.logger.warn('snooze payload filter opened for a rule that no longer exists', {
+      meta: { ruleId: input.ruleId },
+    })
+    return
+  }
   const kinds = rule.conditions.systemEvent?.kinds ?? []
   if (!kinds.includes('addon-event')) {
     throw new Error('payloadMatch needs a rule that listens to addon events')

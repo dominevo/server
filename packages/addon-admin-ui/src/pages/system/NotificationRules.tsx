@@ -1683,6 +1683,9 @@ function RuleFormDialog({
                 ruleName={rule.name}
                 exempt={snoozeExempt}
                 variant="full"
+                listensToAddonEvents={
+                  rule.conditions.systemEvent?.kinds?.includes('addon-event') ?? false
+                }
                 addonEventKinds={rule.conditions.systemEvent?.addonEventKinds ?? []}
               />
             </div>

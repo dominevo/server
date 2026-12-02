@@ -35,7 +35,11 @@ import { Button, Input, Select, useSystem } from '@dominevo/ui-library'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellOff, Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { declaredPayloadKeys } from './notification-snooze-payload.helpers'
+import {
+  declaredPayloadKeys,
+  payloadFilterIncomplete,
+  payloadMatchFrom,
+} from './notification-snooze-payload.helpers'
 import { snoozeChoiceLabel } from './notification-rules.helpers'
 import { useTranslation } from 'react-i18next'
 
@@ -65,8 +69,11 @@ export interface NotificationRuleSnoozeControlProps {
   /** `icon` for a table row (one press, the default duration); `full` for the
    *  editor, where there is room to choose. */
   readonly variant?: 'icon' | 'full'
-  /** The qualified addon-event kinds the rule listens to. When present, the full
-   *  variant offers a payload filter ("only series X") over those kinds' declared keys. */
+  /** True when the rule listens to addon events (the server accepts a payload filter
+   *  only then). The full variant then offers a payload filter ("only series X"). */
+  readonly listensToAddonEvents?: boolean
+  /** The qualified kinds the rule is restricted to; empty = every addon event, so the
+   *  filter offers the declared keys of all kinds. */
   readonly addonEventKinds?: readonly string[]
 }
 
@@ -75,6 +82,7 @@ export function NotificationRuleSnoozeControl({
   ruleName,
   exempt = false,
   variant = 'icon',
+  listensToAddonEvents = false,
   addonEventKinds = [],
 }: NotificationRuleSnoozeControlProps) {
   const { t } = useTranslation()
@@ -88,12 +96,14 @@ export function NotificationRuleSnoozeControl({
   // The keys the filter may use come from the kinds' DECLARED payload schema.
   const kindsQuery = useQuery({
     queryKey: ['nodes', 'listAddonEventKinds'],
-    enabled: variant === 'full' && addonEventKinds.length > 0,
+    enabled: variant === 'full' && listensToAddonEvents,
     queryFn: () => system.trpcClient.nodes.listAddonEventKinds.query(),
   })
-  const filterKeys = declaredPayloadKeys(kindsQuery.data ?? [], addonEventKinds)
-  const payloadMatch =
-    filterKey !== '' && filterValue.trim() !== '' ? { [filterKey]: filterValue.trim() } : undefined
+  const filterKeys = listensToAddonEvents
+    ? declaredPayloadKeys(kindsQuery.data ?? [], addonEventKinds)
+    : []
+  const payloadMatch = payloadMatchFrom(filterKey, filterValue)
+  const filterIncomplete = payloadFilterIncomplete(filterKey, filterValue)
 
   const snooze = useMutation({
     mutationFn: (durationMinutes: number) =>
@@ -109,7 +119,11 @@ export function NotificationRuleSnoozeControl({
     // The panel above the table reads this key. Invalidating it is what makes
     // the window VISIBLE at once instead of up to 30 s later — which is the
     // difference between "it worked" and the report this fixes.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SNOOZES_QUERY_KEY }),
+    onSuccess: () => {
+      setFilterKey('')
+      setFilterValue('')
+      return queryClient.invalidateQueries({ queryKey: SNOOZES_QUERY_KEY })
+    },
     onError: (err: unknown) =>
       setError(err instanceof Error ? err.message : 'The snooze could not be opened.'),
   })
@@ -172,7 +186,7 @@ export function NotificationRuleSnoozeControl({
           size="sm"
           variant="outline"
           type="button"
-          disabled={snooze.isPending}
+          disabled={snooze.isPending || filterIncomplete}
           onClick={() => snooze.mutate(minutes)}
           data-testid="nc-rule-snooze-now"
         >

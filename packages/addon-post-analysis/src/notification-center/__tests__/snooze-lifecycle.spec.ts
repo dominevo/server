@@ -136,45 +136,65 @@ describe('snooze — end to end', () => {
     expect(h.sends).toHaveLength(0)
   })
 
-  it('rejects a payload filter that can never apply, with the reason', async () => {
-    const h = (harness = makeHarness())
-    await h.center.start({ evaluation: true })
-    const ruleId = await makeRule(h)
+  describe('a payload filter that can never apply', () => {
     const filter = { series: 'X' }
-    await expect(
-      h.center.createSnooze(
-        {
-          scope: 'device',
-          deviceId: 101,
-          durationMinutes: 60,
-          payloadMatch: filter,
-        },
+    async function started(): Promise<{ h: Harness; ruleId: string }> {
+      const h = (harness = makeHarness())
+      await h.center.start({ evaluation: true })
+      return { h, ruleId: await makeRule(h) }
+    }
+
+    it('is refused on a device window', async () => {
+      const { h } = await started()
+      await expect(
+        h.center.createSnooze(
+          { scope: 'device', deviceId: 101, durationMinutes: 60, payloadMatch: filter },
+          BOB,
+        ),
+      ).rejects.toThrow(/addon events carry no device/)
+    })
+
+    it('is refused together with classes', async () => {
+      const { h } = await started()
+      await expect(
+        h.center.createSnooze(
+          { scope: 'all', classes: ['cat'], durationMinutes: 60, payloadMatch: filter },
+          BOB,
+        ),
+      ).rejects.toThrow(/classes/)
+    })
+
+    it('is refused on a rule that does not listen to addon events', async () => {
+      const { h, ruleId } = await started()
+      await expect(
+        h.center.createSnooze(
+          { scope: 'rule', ruleId, durationMinutes: 60, payloadMatch: filter },
+          BOB,
+        ),
+      ).rejects.toThrow(/listens to addon events/)
+    })
+
+    it('is stored intact on an all-scope window', async () => {
+      const { h } = await started()
+      const ok = await h.center.createSnooze(
+        { scope: 'all', durationMinutes: 60, payloadMatch: filter },
         BOB,
-      ),
-    ).rejects.toThrow(/addon events carry no device/)
-    await expect(
-      h.center.createSnooze(
+      )
+      expect(ok.payloadMatch).toEqual(filter)
+    })
+
+    it('is stored intact on a rule that listens to addon events', async () => {
+      const h = (harness = makeHarness())
+      await h.center.start({ evaluation: true })
+      const ruleId = await makeRule(h, {
+        conditions: { systemEvent: { kinds: ['addon-event'] } },
+      })
+      const ok = await h.center.createSnooze(
         { scope: 'rule', ruleId, durationMinutes: 60, payloadMatch: filter },
         BOB,
-      ),
-    ).rejects.toThrow(/listens to addon events/)
-    await expect(
-      h.center.createSnooze(
-        {
-          scope: 'all',
-          classes: ['cat'],
-          durationMinutes: 60,
-          payloadMatch: filter,
-        },
-        BOB,
-      ),
-    ).rejects.toThrow(/classes/)
-    // The valid shape is stored, filter intact.
-    const ok = await h.center.createSnooze(
-      { scope: 'all', durationMinutes: 60, payloadMatch: filter },
-      BOB,
-    )
-    expect(ok.payloadMatch).toEqual(filter)
+      )
+      expect(ok.payloadMatch).toEqual(filter)
+    })
   })
 
   it('delivers normally once the clock passes the window — nothing had to run', async () => {
