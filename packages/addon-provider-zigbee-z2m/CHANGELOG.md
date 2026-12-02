@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-02
+
 ### Changed
 
 - The Zigbee page shows per-node join progress (announced, interviewing, ready, failed, left) during a permit-join window

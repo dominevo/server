@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-02
+
 ### Removed
 
 - The device-mesh capability is removed; the broker's own network page is the only mesh view.
