@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-02
+
 ### Changed
 
 - Added the media-library capability and the media viewer feature, for the self-hosted series and movies library
