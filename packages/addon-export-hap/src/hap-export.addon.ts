@@ -484,7 +484,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         kind: 'bridge',
         canTest: false,
         kinds: [
-          { id: 'bridge', label: 'HomeKit bridge', functionCap: 'device-export', role: 'services' },
+          {
+            id: 'bridge',
+            label: 'HomeKit bridge',
+            functionCap: 'device-export',
+            role: 'services',
+          },
         ],
       },
       formSchema: (id) => this.bridgeForm(id),
@@ -704,7 +709,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         inst.findEntry(deviceId) !== null ||
         (inst.exposure.keptPairings ?? []).some((k) => k.deviceId === key)
       if (known)
-        await this.unexposeDevice(inst, key, { caller: 'device removed', clearPairing: true })
+        await this.unexposeDevice(inst, key, {
+          caller: 'device removed',
+          clearPairing: true,
+        })
       return
     }
     const row = await this.exposureHandle().get(bridgeId)
@@ -1105,8 +1113,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
           for (const [deviceId, m] of inst.exposed.entries()) {
             const entry = inst.exposure.devices.find((e) => e.deviceId === deviceId)
             const exposedName = await this.exposedNameOf(inst.id, deviceId)
+            const setup = this.buildDeviceSetup(inst, deviceId, m)
             out.push({
               deviceId,
+              ...(setup !== null ? { setup } : {}),
               exposedAs: m.accessory.displayName,
               ...(exposedName !== null ? { exposedName } : {}),
               ...(entry?.capabilities ? { capabilities: [...entry.capabilities] } : {}),
@@ -1269,6 +1279,31 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       ...(qr !== undefined ? { qr } : {}),
       fields: [{ label: 'Setup code', value: setupCode }],
       note: 'The QR pairs the bridge, which carries every exported device that is not a camera. HomeKit does not allow a camera on a bridge: each exported camera is published as its own accessory. Add each one in iOS Home → + → Add Accessory, by name, and enter the same setup code.',
+    }
+  }
+
+  /**
+   * The pairing block of ONE device published as its own accessory: that accessory's `X-HM://…`
+   * URI (it bakes in the camera's category) and the bridge's shared setup code. A bridged device
+   * has none of its own: the bridge's block covers it, so this returns `null`.
+   */
+  private buildDeviceSetup(inst: BridgeInstance, deviceId: string, m: Mapper): ExportSetup | null {
+    if (inst.bridgeHost.holds(m.accessory)) return null
+    const setupCode = inst.pincode
+    if (!setupCode) return null
+    let qr: string | undefined
+    try {
+      qr = m.accessory.setupURI()
+    } catch (err) {
+      this.ctx.logger
+        .withTags({ deviceId: Number.parseInt(deviceId, 10) })
+        .debug('export-hap: setupURI failed for the exposed device setup', {
+          meta: { error: errMsg(err) },
+        })
+    }
+    return {
+      ...(qr ? { qr } : {}),
+      fields: [{ label: 'Setup code', value: setupCode }],
     }
   }
 
@@ -1703,7 +1738,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     deviceId: number,
   ): Promise<{ readonly key: string; readonly shape: AccessoryShape } | null> {
     try {
-      const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+      const device = await this.ctx.api.deviceManager.getDevice.query({
+        deviceId,
+      })
       if (!device) return null
       // A type that no longer maps to a mapper is not a shape to rebuild into.
       const kind = pickMapperKind(device.type)
@@ -1761,7 +1798,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
           built === undefined
             ? persisted
             : accessoryShapeKey(
-                { ...built.shape, inputs: { ...built.shape.inputs, caps: shape.inputs.caps } },
+                {
+                  ...built.shape,
+                  inputs: { ...built.shape.inputs, caps: shape.inputs.caps },
+                },
                 persisted,
               ),
       })
@@ -1786,7 +1826,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const deviceId = Number.parseInt(entry.deviceId, 10)
     if (!Number.isFinite(deviceId)) return
     try {
-      const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+      const device = await this.ctx.api.deviceManager.getDevice.query({
+        deviceId,
+      })
       if (!device) return
       const shape: AccessoryShape = {
         inputs: {
@@ -1805,7 +1847,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         ),
       }
       const persisted = (await this.syncStateOf(inst)).get(deviceId)?.fingerprint
-      const built: BuiltAccessoryShape = { shape, key: accessoryShapeKey(shape, persisted) }
+      const built: BuiltAccessoryShape = {
+        shape,
+        key: accessoryShapeKey(shape, persisted),
+      }
       inst.builtShapes.set(entry.deviceId, built)
       await this.persistFingerprint(inst, deviceId, built.key)
     } catch (err) {
@@ -2663,7 +2708,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
     if (!enabledValue) {
       if (wasEnabled) {
-        await this.unexposeDevice(inst, deviceIdStr, { caller: 'device switch turned off' })
+        await this.unexposeDevice(inst, deviceIdStr, {
+          caller: 'device switch turned off',
+        })
       }
       return { success: true as const }
     }
@@ -2844,7 +2891,11 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     devices: readonly ExposedConfigEntry[],
     keptPairings: readonly KeptPairing[] = inst.exposure.keptPairings ?? [],
   ): Promise<void> {
-    return this.writeExposure(inst, { ...inst.exposure, devices, keptPairings })
+    return this.writeExposure(inst, {
+      ...inst.exposure,
+      devices,
+      keptPairings,
+    })
   }
 
   private setExposedActions(

@@ -48,7 +48,12 @@ function bridge(): BridgeInstance {
     {
       name: 'HomeKit exposure',
       devices: [
-        { deviceId: '7', displayName: 'Daniel', mapperKind: 'camera' as const, addedAt: 0 },
+        {
+          deviceId: '7',
+          displayName: 'Daniel',
+          mapperKind: 'camera' as const,
+          addedAt: 0,
+        },
       ],
       actions: [],
     },
@@ -70,6 +75,25 @@ describe('the HomeKit setup block', () => {
     expect(setup?.qr).toBe('X-HM://BRIDGE')
     expect(setup?.fields).toEqual([{ label: 'Setup code', value: '031-45-154' }])
     expect(setup?.note).toMatch(/camera/)
+  })
+
+  it('gives a standalone accessory its own setup and a bridged one none', async () => {
+    const addon = new TestAddon()
+    const inst = bridge()
+    const lamp = { setupURI: () => 'X-HM://BRIDGE', displayName: 'Lamp' }
+    inst.exposed.set('8', {
+      accessory: lamp,
+      accessories: [lamp],
+      dispose: async () => {},
+    } as unknown as Mapper)
+    inst.bridgeHost.holds = (a) => a === lamp
+    addon.add(inst)
+    const list = await addon.provider().listExposedDevices({ instanceId: 'hap-b1' })
+    const camera = list.find((d) => d.deviceId === '7')
+    const bridged = list.find((d) => d.deviceId === '8')
+    expect(camera?.setup?.qr).toBe('X-HM://CAMERA-DANIEL')
+    expect(camera?.setup?.fields).toEqual([{ label: 'Setup code', value: '031-45-154' }])
+    expect(bridged?.setup).toBeUndefined()
   })
 
   it('leaves the instance form without a second QR or code', () => {

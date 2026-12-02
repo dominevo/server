@@ -2702,6 +2702,7 @@ Enum: `"queued" \| "rendering" \| "ready" \| "failed" \| "expired" \| "deleted"`
 - `exposedAs?`: `string`
 - `exposedName?`: `string`
 - `capabilities?`: `string[]`
+- `setup?`: `ExportSetupSchema`
 
 ### `ExposedEntitySchema`
 

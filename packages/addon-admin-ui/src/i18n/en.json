@@ -9059,7 +9059,10 @@
       "instanceDisabledHint": "This instance is switched off. Enable it to expose devices through it.",
       "linkedPushPaused": "Linked — proactive updates paused, re-link the skill in the Alexa app",
       "statusUnknown": "Unknown",
-      "exportNotSortable": "A toggle is not a value to order by."
+      "exportNotSortable": "A toggle is not a value to order by.",
+      "colPairing": "Pairing",
+      "pairingNotSortable": "A QR code is not a value to order by.",
+      "pairingOf": "Pairing for {{name}}"
     },
     "motionZones": {
       "title": "Motion Zones",

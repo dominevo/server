@@ -78,6 +78,7 @@ import {
 } from '../generated/system-hooks'
 import { Badge } from '../primitives/badge'
 import { Button } from '../primitives/button'
+import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
 import { CopyButton } from './copy-button'
 import type { DeviceItemDevice } from './device-item/helpers'
 import { useDeviceLabel } from './device-name'
@@ -256,7 +257,6 @@ function SetupFieldRow({ field }: { readonly field: ExportSetupField }): ReactEl
  */
 function SetupSection({ setup }: { readonly setup: ExportSetup }): ReactElement {
   const t = useUiText()
-  const fields = setup.fields ?? []
   return (
     <div className="border-b border-border bg-surface-hover/10">
       <div className="flex items-center gap-2 px-2 sm:px-4 py-2 border-b border-border">
@@ -265,26 +265,64 @@ function SetupSection({ setup }: { readonly setup: ExportSetup }): ReactElement 
           {t('uiLibrary.deviceExport.setup', 'Setup')}
         </span>
       </div>
-      <div className="flex flex-col gap-3 p-2 sm:p-4 sm:flex-row sm:items-start">
-        {setup.qr && (
-          <div className="shrink-0">
-            <QrCode value={setup.qr} alt={t('uiLibrary.deviceExport.qr', 'Pairing QR code')} />
+      <SetupBody setup={setup} />
+    </div>
+  )
+}
+
+/** The QR, note and copyable rows of a setup block — shared by the target section and a row's popover. */
+function SetupBody({ setup }: { readonly setup: ExportSetup }): ReactElement {
+  const t = useUiText()
+  const fields = setup.fields ?? []
+  return (
+    <div className="flex flex-col gap-3 p-2 sm:p-4 sm:flex-row sm:items-start">
+      {setup.qr && (
+        <div className="shrink-0">
+          <QrCode value={setup.qr} alt={t('uiLibrary.deviceExport.qr', 'Pairing QR code')} />
+        </div>
+      )}
+      <div className="flex-1 min-w-0">
+        {setup.note && (
+          <p className="text-xs text-foreground-muted whitespace-pre-line mb-2">{setup.note}</p>
+        )}
+        {fields.length > 0 && (
+          <div className="divide-y divide-border-subtle">
+            {fields.map((field) => (
+              <SetupFieldRow key={field.label} field={field} />
+            ))}
           </div>
         )}
-        <div className="flex-1 min-w-0">
-          {setup.note && (
-            <p className="text-xs text-foreground-muted whitespace-pre-line mb-2">{setup.note}</p>
-          )}
-          {fields.length > 0 && (
-            <div className="divide-y divide-border-subtle">
-              {fields.map((field) => (
-                <SetupFieldRow key={field.label} field={field} />
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     </div>
+  )
+}
+
+/** A device's OWN pairing block (a HomeKit camera is its own accessory): a QR button opening it. */
+function DeviceSetupPopover({
+  setup,
+  label,
+}: {
+  readonly setup: ExportSetup
+  readonly label: string
+}): ReactElement {
+  const t = useUiText()
+  return (
+    // A row click opens the device page; the QR button must not.
+    <span onClick={(e) => e.stopPropagation()}>
+      <Popover>
+        <PopoverTrigger
+          aria-label={t('uiLibrary.deviceExport.pairingOf', 'Pairing for {{name}}', {
+            name: label,
+          })}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+        >
+          <QrCodeIcon className="h-4 w-4" />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-[min(92vw,26rem)] p-0">
+          <SetupBody setup={setup} />
+        </PopoverContent>
+      </Popover>
+    </span>
   )
 }
 
@@ -705,6 +743,11 @@ export function DeviceExportInstancePanel({
   }, [exposedQuery.data])
 
   const exposedIds = useMemo(() => new Set(exposed.map((e) => e.deviceId)), [exposed])
+  const setupByDevice = useMemo(() => {
+    const out = new Map<string, ExportSetup>()
+    for (const e of exposed) if (e.setup) out.set(e.deviceId, e.setup)
+    return out
+  }, [exposed])
 
   const supportedKinds = useMemo<ReadonlySet<string>>(() => {
     const parsed = SupportedKindsSchema.safeParse(kindsQuery.data)
@@ -944,6 +987,25 @@ export function DeviceExportInstancePanel({
       'type',
       'role',
       'integration',
+      // Only when an exporter pairs devices one by one (a HomeKit camera): the column is absent otherwise.
+      ...(setupByDevice.size > 0
+        ? [
+            {
+              key: 'pairing',
+              mobile: 'keep' as const,
+              header: t('uiLibrary.deviceExport.colPairing', 'Pairing'),
+              align: 'right' as const,
+              notSortableReason: t(
+                'uiLibrary.deviceExport.pairingNotSortable',
+                'A QR code is not a value to order by.',
+              ),
+              render: (device: DeviceItemDevice) => {
+                const setup = setupByDevice.get(String(device.id))
+                return setup ? <DeviceSetupPopover setup={setup} label={device.name} /> : null
+              },
+            },
+          ]
+        : []),
       {
         key: 'export',
         mobile: 'keep',
@@ -964,7 +1026,7 @@ export function DeviceExportInstancePanel({
         ),
       },
     ],
-    [addonId, busy, exposedIds, onRowToggle, t],
+    [addonId, busy, exposedIds, setupByDevice, onRowToggle, t],
   )
 
   // The bulk bar: what the Expose / Unexpose buttons will act on. Selecting
@@ -980,17 +1042,23 @@ export function DeviceExportInstancePanel({
         data-testid="export-selection-count"
         className="text-[11px] font-medium text-foreground"
       >
-        {t('uiLibrary.deviceExport.selected', '{{count}} selected', { count: selectedIds.size })}
+        {t('uiLibrary.deviceExport.selected', '{{count}} selected', {
+          count: selectedIds.size,
+        })}
       </span>
       <Button size="sm" variant="ghost" onClick={clearSelection}>
         {t('uiLibrary.deviceExport.clear', 'Clear')}
       </Button>
       <span className="ml-auto inline-flex flex-wrap items-center gap-1.5">
         <Button size="sm" variant="primary" disabled={busy} onClick={exposeSelected}>
-          {t('uiLibrary.deviceExport.exposeN', 'Expose {{count}}', { count: selectedIds.size })}
+          {t('uiLibrary.deviceExport.exposeN', 'Expose {{count}}', {
+            count: selectedIds.size,
+          })}
         </Button>
         <Button size="sm" variant="secondary" disabled={busy} onClick={unexposeSelected}>
-          {t('uiLibrary.deviceExport.unexposeN', 'Unexpose {{count}}', { count: selectedIds.size })}
+          {t('uiLibrary.deviceExport.unexposeN', 'Unexpose {{count}}', {
+            count: selectedIds.size,
+          })}
         </Button>
       </span>
     </div>

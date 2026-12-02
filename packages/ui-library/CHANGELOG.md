@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The export dialog shows a Pairing column with a QR button for devices that pair on their own
+
 ## [0.1.20] - 2026-12-02
 
 ### Added

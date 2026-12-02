@@ -151,6 +151,12 @@ const ExposedDeviceSchema = z.object({
   /** The operator's name for this device on this instance; absent = the device's own name. */
   exposedName: z.string().optional(),
   capabilities: z.array(z.string()).optional(),
+  /**
+   * This device's OWN pairing block, for a platform that pairs each device separately (a HomeKit
+   * camera is its own accessory with its own QR). Absent when the device arrives through the
+   * target-level `setup` (a bridged device, an account link).
+   */
+  setup: ExportSetupSchema.optional(),
 })
 
 const ExposeInputSchema = z.object({

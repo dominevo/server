@@ -9081,7 +9081,10 @@
       "instanceDisabledHint": "Questa istanza è disattivata. Attivala per esporre dispositivi tramite essa.",
       "linkedPushPaused": "Collegato — aggiornamenti proattivi in pausa, ricollega la skill nell'app Alexa",
       "statusUnknown": "Sconosciuto",
-      "exportNotSortable": "Un interruttore non è un valore per cui ordinare."
+      "exportNotSortable": "Un interruttore non è un valore per cui ordinare.",
+      "colPairing": "Associazione",
+      "pairingNotSortable": "Un codice QR non è un valore per ordinare.",
+      "pairingOf": "Associazione di {{name}}"
     },
     "motionZones": {
       "title": "Zone di movimento",
