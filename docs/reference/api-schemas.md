@@ -8349,6 +8349,7 @@ Enum: `"http" \| "ws" \| "mesh" \| "unknown"`
 
 - `instanceId`: `string`
 - `entity`: `ExportEntityRefSchema`
+- `forgetPairing?`: `boolean`
 
 ### `UninstallNodeOutcomeSchema`
 

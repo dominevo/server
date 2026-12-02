@@ -224,6 +224,8 @@ const ExposeEntityInputSchema = z.object({
 const UnexposeEntityInputSchema = z.object({
   instanceId: InstanceIdSchema,
   entity: ExportEntityRefSchema,
+  /** A device entity only: also wipe the external pairing (see `UnexposeInputSchema`). */
+  forgetPairing: z.boolean().optional(),
 })
 
 export const deviceExportCapability = {

@@ -3,8 +3,9 @@
  * pairing state with it. A plain unexpose KEEPS that state (planning#873), so without this a
  * deleted device's AccessoryInfo, IdentifierCache and ControllerStorage would stay forever.
  *
- * The accessory uuid is a pure function of (kind, device id, bridge id), so every bridge and
- * both shapes are tried; a shape that never carried the device has no stored state and is skipped.
+ * The accessory uuid is a pure function of (kind, device id, bridge id), and the files are keyed
+ * by it, so no bridge has to be running: every PERSISTED bridge and both shapes are tried, and a
+ * shape that never carried the device has no stored state and is skipped.
  */
 import type {
   DeviceDataEntry,
@@ -13,27 +14,16 @@ import type {
   IDeviceRemovalHookProvider,
   IScopedLogger,
 } from '@dominevo/types'
-import type { BridgeInstance } from './bridge-instance.js'
 import { clearPairingFiles, hasPairingState } from './accessory-publisher.js'
-import { SUPPORTED_MAPPER_KINDS } from './mappers/kind.js'
+import type { HapBridgeExportsBody } from './hap-export-records.js'
+import { accessoryUuidFor, SUPPORTED_MAPPER_KINDS } from './mappers/kind.js'
 
 export interface HapRemovalDeps {
   readonly logger: IScopedLogger
-  readonly bridges: () => Iterable<BridgeInstance>
-  /** Drop the device from the bridge's kept-pairings list. */
-  readonly forgetKept: (inst: BridgeInstance, deviceId: number) => Promise<void>
-}
-
-/** The pairing stores of one device across every bridge: the uuids that have state on disk. */
-function storedUuids(bridges: Iterable<BridgeInstance>, deviceId: number): readonly string[] {
-  const uuids: string[] = []
-  for (const inst of bridges) {
-    for (const kind of SUPPORTED_MAPPER_KINDS) {
-      const uuid = inst.accessoryUuidOf(kind, deviceId)
-      if (hasPairingState(uuid)) uuids.push(uuid)
-    }
-  }
-  return uuids
+  /** Every bridge's exposure by bridge id, running or not. */
+  readonly exposures: () => Promise<ReadonlyMap<string, HapBridgeExportsBody>>
+  /** Take the device out of a bridge: detach it when it runs, drop it from the record when not. */
+  readonly forgetDevice: (bridgeId: string, deviceId: number) => Promise<void>
 }
 
 export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookProvider {
@@ -42,25 +32,26 @@ export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookPr
       const log = deps.logger.withTags({ deviceId: input.deviceId })
       let stores = 0
       let paired = 0
-      for (const inst of deps.bridges()) {
+      for (const bridgeId of (await deps.exposures()).keys()) {
         for (const kind of SUPPORTED_MAPPER_KINDS) {
-          const uuid = inst.accessoryUuidOf(kind, input.deviceId)
+          const uuid = accessoryUuidFor(kind, input.deviceId, bridgeId)
           if (!hasPairingState(uuid)) continue
           stores += 1
           paired += clearPairingFiles(uuid, log, 'device removed')
         }
-        await deps.forgetKept(inst, input.deviceId)
+        await deps.forgetDevice(bridgeId, input.deviceId)
       }
       return { counts: { 'pairing-stores': stores, 'paired-controllers': paired } }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const entries: DeviceDataEntry[] = []
-      for (const inst of deps.bridges()) {
-        for (const kept of inst.exposure.keptPairings ?? []) {
+      for (const [bridgeId, body] of await deps.exposures()) {
+        for (const kept of body.keptPairings ?? []) {
           const deviceId = Number.parseInt(kept.deviceId, 10)
           if (!Number.isFinite(deviceId) || deviceId <= 0) continue
-          const count = storedUuids([inst], deviceId).length
-          if (count > 0) entries.push({ store: 'hap-pairing', deviceId, count })
+          if (hasPairingState(accessoryUuidFor(kept.mapperKind, deviceId, bridgeId))) {
+            entries.push({ store: 'hap-pairing', deviceId, count: 1 })
+          }
         }
       }
       return entries

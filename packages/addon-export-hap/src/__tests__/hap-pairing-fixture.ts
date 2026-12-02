@@ -12,7 +12,11 @@ import type { BridgeHost } from '../bridge-host.js'
 import { BridgeInstance } from '../bridge-instance.js'
 import type { HapBridgeExportsBody } from '../hap-export-records.js'
 
-/** A partial test double typed as the thing it stands for (the one assertion lives here). */
+/**
+ * A partial test double typed as the thing it stands for. The one assertion lives here, a
+ * documented type boundary: a spec supplies only the members the code under test reads, and the
+ * full surface of a context or a host is not worth faking.
+ */
 export function stubOf<T extends object>(partial: Partial<T>): T {
   return partial as T
 }

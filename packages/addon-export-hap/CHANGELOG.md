@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Turning a HomeKit export off and on again keeps the accessory paired; the pairing is wiped only by an explicit forget, and every expose, unexpose and wipe now logs who asked.
 - A deleted device's HomeKit pairing is now removed with it, and Regenerate or deleting a bridge also clears the pairing of devices you turned off earlier.
+- HomeKit export: a deleted device now also clears its kept pairing on disabled bridges, Regenerate forgets pairings kept for unexposed devices of any shape, and unexposeEntity/unexposeDevice take forgetPairing (recovery of a stuck pairing = Regenerate or forgetPairing)
 
 ## [0.1.4] - 2026-11-30
 

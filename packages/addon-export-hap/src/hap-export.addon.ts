@@ -665,15 +665,52 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   private get removalHook(): IDeviceRemovalHookProvider {
     this.removalHookImpl ??= createHapRemovalHook({
       logger: this.ctx.logger,
-      bridges: () => this.bridges.values(),
-      forgetKept: async (inst, deviceId) => {
-        const kept = withKeptPairing(inst.exposure.keptPairings, String(deviceId), null)
-        if (kept.length !== (inst.exposure.keptPairings ?? []).length) {
-          await this.setExposedDevices(inst, inst.exposure.devices, kept)
-        }
-      },
+      exposures: () => this.persistedExposures(),
+      forgetDevice: (bridgeId, deviceId) => this.forgetRemovedDevice(bridgeId, deviceId),
     })
     return this.removalHookImpl
+  }
+
+  /**
+   * Every bridge's exposure, running or not: a disabled bridge, or one whose keychain is
+   * unavailable, still has pairing files keyed by uuid and an exposure record that names the device.
+   */
+  protected async persistedExposures(): Promise<ReadonlyMap<string, HapBridgeExportsBody>> {
+    const out = new Map<string, HapBridgeExportsBody>()
+    for (const row of await this.requireInstances().listResolved()) {
+      const running = this.bridges.get(row.id)
+      const body = running?.exposure ?? (await this.exposureHandle().get(row.id))?.data
+      if (body !== undefined) out.set(row.id, body)
+    }
+    for (const [id, inst] of this.bridges) out.set(id, inst.exposure)
+    return out
+  }
+
+  /** A deleted device leaves the bridge: detached when it runs, dropped from the record when not. */
+  protected async forgetRemovedDevice(bridgeId: string, deviceId: number): Promise<void> {
+    const key = String(deviceId)
+    const inst = this.bridges.get(bridgeId)
+    if (inst !== undefined) {
+      const known =
+        inst.findEntry(deviceId) !== null ||
+        (inst.exposure.keptPairings ?? []).some((k) => k.deviceId === key)
+      if (known)
+        await this.unexposeDevice(inst, key, { caller: 'device removed', clearPairing: true })
+      return
+    }
+    const row = await this.exposureHandle().get(bridgeId)
+    if (row === null) return
+    const devices = row.data.devices.filter((e) => e.deviceId !== key)
+    const kept = withKeptPairing(row.data.keptPairings, key, null)
+    if (
+      devices.length === row.data.devices.length &&
+      kept.length === (row.data.keptPairings ?? []).length
+    )
+      return
+    await this.exposureHandle().put({
+      id: bridgeId,
+      data: { ...row.data, devices, keptPairings: kept },
+    })
   }
 
   private removalHookImpl: IDeviceRemovalHookProvider | null = null
@@ -823,7 +860,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /** Take a bridge's runtime down. Its pairing files stay: a stop is not a withdrawal. */
-  private async stopInstance(id: string): Promise<void> {
+  protected async stopInstance(id: string): Promise<void> {
     const inst = this.bridges.get(id)
     if (inst === undefined) return
     this.bridges.delete(id)
@@ -892,13 +929,30 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * the bridge republished. Every controller has to pair again; the instance and its exposed
    * devices stay.
    */
+  /**
+   * Wipe every pairing of a bridge, kept ones included, and forget the kept list: after this none
+   * of them has state to keep. Stops the bridge first so no live accessory rewrites its blobs.
+   */
+  protected async wipeBridgePairings(
+    inst: BridgeInstance,
+    reason: string,
+  ): Promise<readonly string[]> {
+    const uuids = inst.pairingUuids()
+    await this.stopInstance(inst.id)
+    for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger, reason)
+    if ((inst.exposure.keptPairings ?? []).length > 0) {
+      await this.setExposedDevices(inst, inst.exposure.devices, [])
+    }
+    return uuids
+  }
+
   private regenerateBridge(instanceId: string): Promise<{ regenerated: boolean }> {
     return this.enqueue(async () => {
       const inst = this.requireBridge(instanceId)
-      const uuids = inst.pairingUuids()
-      await this.stopInstance(instanceId)
-      for (const uuid of uuids)
-        clearPairingFiles(uuid, this.ctx.logger, `bridge ${instanceId} setup code regenerated`)
+      const uuids = await this.wipeBridgePairings(
+        inst,
+        `bridge ${instanceId} setup code regenerated`,
+      )
       await this.requireRecords()
         .kind(hapBridgesKind)
         .patch(instanceId, { pincode: generatePincode() })
@@ -1072,10 +1126,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         if (entity.kind === 'action') return this.requireActionExports(inst).expose(entity.actionId)
         throw new Error('export-hap: a notification target cannot be exported to HomeKit')
       },
-      unexposeEntity: async ({ instanceId, entity }) => {
+      unexposeEntity: async ({ instanceId, entity, forgetPairing }) => {
         const inst = this.requireBridge(instanceId)
         if (entity.kind === 'device')
-          return this.unexposeDevice(inst, entity.deviceId, { caller: 'cap unexposeEntity' })
+          return this.unexposeDevice(inst, entity.deviceId, {
+            caller: 'cap unexposeEntity',
+            clearPairing: forgetPairing === true,
+          })
         if (entity.kind === 'action')
           return this.requireActionExports(inst).unexpose(entity.actionId)
         throw new Error('export-hap: a notification target cannot be exported to HomeKit')
@@ -1263,6 +1320,16 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
     next.push(finalEntry)
+    // A device whose type now maps to another shape is another accessory to iOS: the pairing kept
+    // under the old shape can never come back, so it goes instead of lingering.
+    const keptBefore = inst.exposure.keptPairings?.find((k) => k.deviceId === deviceId)
+    if (keptBefore !== undefined && keptBefore.mapperKind !== mapperKind) {
+      clearPairingFiles(
+        inst.accessoryUuidOf(keptBefore.mapperKind, numericId),
+        log,
+        `device ${deviceId} re-exposed as ${mapperKind}, was kept as ${keptBefore.mapperKind}`,
+      )
+    }
     // Live again: its pairing is the live accessory's, no longer a kept leftover.
     await this.setExposedDevices(
       inst,
@@ -1370,7 +1437,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // Read the entry BEFORE it is filtered out: the accessory uuid to clear
     // depends on which shape published it, and by the time the pairing wipe
     // runs both the entry and the mapper are gone.
-    const mapperKind = inst.findEntry(numericId)?.mapperKind ?? 'camera'
+    const keptKind = inst.exposure.keptPairings?.find((k) => k.deviceId === deviceId)?.mapperKind
+    const mapperKind = inst.findEntry(numericId)?.mapperKind ?? keptKind ?? 'camera'
     await this.detachMapper(inst, deviceId)
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
     const wasExposed = next.length !== inst.exposure.devices.length
@@ -1379,7 +1447,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const kept = withKeptPairing(
       inst.exposure.keptPairings,
       deviceId,
-      wasExposed && options.clearPairing !== true ? mapperKind : null,
+      options.clearPairing !== true && (wasExposed || keptKind !== undefined) ? mapperKind : null,
     )
     if (wasExposed || kept.length !== (inst.exposure.keptPairings ?? []).length) {
       await this.setExposedDevices(inst, next, kept)
