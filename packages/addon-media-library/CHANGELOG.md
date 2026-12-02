@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-02
+
 ### Changed
 
 - The media library declares a Media playback address role, so the operator can choose which hub address the apps stream library media from.

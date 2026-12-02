@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-02
+
 ### Changed
 
 - No behaviour change: vendor REST paths marked for the device-path guard
