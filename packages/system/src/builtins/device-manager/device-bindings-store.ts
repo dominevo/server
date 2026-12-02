@@ -85,9 +85,11 @@ export interface BindingsDeps {
   /**
    * The caps a device holds a persisted composer `add` claim on (the hub-owned
    * claims index, loaded at boot). A composed cap is bound from boot on this
-   * fact; the composer's live graft only makes it answer.
+   * fact; the composer's live graft only makes it answer. Loads the index on
+   * demand when a boot-time load failed, so a transient store hiccup at boot
+   * does not hide the cap from every reader of the bindings (D49).
    */
-  readonly composedCaps?: (deviceId: number) => readonly string[]
+  readonly composedCaps?: (deviceId: number) => Promise<readonly string[]>
 }
 
 /**
@@ -837,7 +839,7 @@ async function resolveBindingsForDevice(
   //    live native or graft (steps 3 and 4) is the same provider and wins by
   //    carrying its method list.
   if (presence !== 'absent') {
-    for (const capName of deps.composedCaps?.(deviceId) ?? []) {
+    for (const capName of (await deps.composedCaps?.(deviceId)) ?? []) {
       if (seenCaps.has(capName)) continue
       entries.push({
         capName,

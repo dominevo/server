@@ -72,10 +72,22 @@ export class FieldClaimsIndex {
   private addCaps: ReadonlyMap<number, readonly string[]> = new Map()
   /** Why the last load did not succeed. */
   private notLoadedReason = 'not loaded yet'
+  /** Told once each time a load SUCCEEDS from the unloaded state (see {@link onLoaded}). */
+  private readonly loadedListeners: Array<() => void> = []
   /** One load in flight at a time; concurrent callers join it. */
   private loading: Promise<boolean> | null = null
 
   constructor(private readonly deps: FieldClaimsIndexDeps) {}
+
+  /**
+   * Run `listener` whenever a load succeeds from the unloaded state: a claims
+   * view that was UNKNOWN became known, so whoever deferred a decision on it can
+   * retry (event-driven, no timer; D3). Not told of a load that already
+   * succeeded before the listener was added, nor of later claim writes.
+   */
+  onLoaded(listener: () => void): void {
+    this.loadedListeners.push(listener)
+  }
 
   /**
    * Load the blob. Resolves `true` once the index is loaded (now or already);
@@ -247,6 +259,7 @@ export class FieldClaimsIndex {
       )
     }
     this.install(entries)
+    for (const listener of this.loadedListeners) listener()
     return true
   }
 

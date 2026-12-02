@@ -329,4 +329,28 @@ describe('subscribeFeatureDeriver', () => {
     stop()
     expect(unsubscribe).toHaveBeenCalled()
   })
+
+  it('reads the claims BEFORE the bindings, so a load that succeeds on this call is in the entries', async () => {
+    let claimsLoaded = false
+    const apply = vi.fn(async () => true)
+    const deriver = new FeatureDeriver({
+      claimsKnown: async () => {
+        claimsLoaded = true
+        return true
+      },
+      // The composed cap is in the bindings only once the claims are loaded.
+      bindingsOf: async () => [entry('prov-cap'), ...(claimsLoaded ? [entry('doorbell')] : [])],
+      allBindings: async () => [
+        { deviceId: 8, entries: [entry('prov-cap'), ...(claimsLoaded ? [entry('doorbell')] : [])] },
+      ],
+      apply,
+      nodeOnline: () => true,
+      logger: logger(),
+    })
+    await deriver.onBindingsChanged(7)
+    expect(apply).toHaveBeenLastCalledWith(7, [entry('prov-cap'), entry('doorbell')])
+    claimsLoaded = false
+    await deriver.reconcileAll()
+    expect(apply).toHaveBeenLastCalledWith(8, [entry('prov-cap'), entry('doorbell')])
+  })
 })

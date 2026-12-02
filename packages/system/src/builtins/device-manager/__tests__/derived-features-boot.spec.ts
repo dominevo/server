@@ -5,7 +5,15 @@
  * keeps its feature; only an ABSENT one (the claim is gone) loses it.
  */
 import { CapabilityRegistry } from '@dominevo/server/system'
-import type { IEventBus, IScopedLogger, SystemEvent } from '@dominevo/types'
+import type {
+  EventFilter,
+  IEventBus,
+  IScopedLogger,
+  KnownEventCategory,
+  SystemEvent,
+  TypedEventFilter,
+  TypedSystemEvent,
+} from '@dominevo/types'
 import { COMPOSER_ADDON_ID, DeviceFeature, EventCategory } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { asDevice, FakeDevice, type Harness, setup } from './device-manager-harness.js'
@@ -13,24 +21,43 @@ import { readDeviceRow } from './settings-store-api.js'
 
 type Handler = (event: SystemEvent) => void
 
+/** A bus that really delivers: the addon's own subscriptions are what is under test. */
+class DeliveringBus implements IEventBus {
+  readonly emitted: SystemEvent[] = []
+  private readonly handlers: Array<{ categories: readonly string[]; handler: Handler }> = []
+
+  emit<C extends KnownEventCategory>(event: TypedSystemEvent<C>): void
+  emit(event: SystemEvent): void
+  emit(event: SystemEvent): void {
+    this.emitted.push(event)
+    for (const h of this.handlers) if (h.categories.includes(event.category)) h.handler(event)
+  }
+
+  subscribe<C extends KnownEventCategory>(
+    filter: TypedEventFilter<C>,
+    handler: (event: TypedSystemEvent<C>) => void,
+  ): () => void
+  subscribe(filter: EventFilter, handler: Handler): () => void
+  subscribe(filter: EventFilter, handler: Handler): () => void {
+    const wanted = filter.category
+    const entry = {
+      categories: wanted === undefined ? [] : typeof wanted === 'string' ? [wanted] : [...wanted],
+      handler,
+    }
+    this.handlers.push(entry)
+    return () => {
+      this.handlers.splice(this.handlers.indexOf(entry), 1)
+    }
+  }
+
+  getRecent(): readonly SystemEvent[] {
+    return []
+  }
+}
+
 function deliveringBus(): { bus: IEventBus; emitted: SystemEvent[] } {
-  const handlers: Array<{ category: string; handler: Handler }> = []
-  const emitted: SystemEvent[] = []
-  const bus = {
-    emit: (event: SystemEvent) => {
-      emitted.push(event)
-      for (const h of handlers) if (h.category === event.category) h.handler(event)
-    },
-    subscribe: (filter: { category: string }, handler: Handler) => {
-      const entry = { category: filter.category, handler }
-      handlers.push(entry)
-      return () => {
-        handlers.splice(handlers.indexOf(entry), 1)
-      }
-    },
-    getRecent: () => [],
-  } as unknown as IEventBus
-  return { bus, emitted }
+  const bus = new DeliveringBus()
+  return { bus, emitted: bus.emitted }
 }
 
 function logger(): IScopedLogger {
@@ -57,11 +84,28 @@ function bindingEvent(
     source: { type: 'device', id: deviceId },
     category: EventCategory.DeviceBindingsChanged,
     data: { deviceId, capName, reason, addonId, nodeId: 'agent-a' },
-  } as SystemEvent
+  }
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30))
 const NODES = (nodeId: string): boolean => nodeId === 'agent-a'
+
+async function registerDoorbellCamera(h: Harness, stableId: string): Promise<number> {
+  const dev = new FakeDevice(stableId)
+  h.registry.register('provider-hikvision', asDevice(dev))
+  await h.provider.allocateDeviceId({ addonId: 'provider-hikvision', stableId })
+  await h.provider.registerDevice({
+    addonId: 'provider-hikvision',
+    stableId,
+    id: dev.id,
+    type: 'camera',
+    name: stableId,
+    parentDeviceId: null,
+    features: [DeviceFeature.DoorbellButton],
+    config: {},
+  })
+  return dev.id
+}
 
 /** A camera whose persisted features carry the doorbell, with or without the composer's claim. */
 async function firstBoot(withClaim: boolean): Promise<{ h: Harness; id: number }> {
@@ -71,22 +115,10 @@ async function firstBoot(withClaim: boolean): Promise<{ h: Harness; id: number }
     isNodeRegistered: NODES,
     capabilityRegistry: new CapabilityRegistry(logger()),
   })
-  const dev = new FakeDevice('cam-615')
-  h.registry.register('provider-hikvision', asDevice(dev))
-  await h.provider.allocateDeviceId({ addonId: 'provider-hikvision', stableId: 'cam-615' })
-  await h.provider.registerDevice({
-    addonId: 'provider-hikvision',
-    stableId: 'cam-615',
-    id: dev.id,
-    type: 'camera',
-    name: 'cam-615',
-    parentDeviceId: null,
-    features: [DeviceFeature.DoorbellButton],
-    config: {},
-  })
+  const id = await registerDoorbellCamera(h, 'cam-615')
   if (withClaim) {
     const claimed = await h.deviceState.claimFields({
-      deviceId: dev.id,
+      deviceId: id,
       capName: 'doorbell',
       owner: 'blk-doorbell',
       mode: 'add',
@@ -95,7 +127,7 @@ async function firstBoot(withClaim: boolean): Promise<{ h: Harness; id: number }
     })
     expect(claimed.ok).toBe(true)
   }
-  return { h, id: dev.id }
+  return { h, id }
 }
 
 /** The hub restarts: a new addon instance over what the previous one persisted. */
@@ -166,5 +198,41 @@ describe('derived features and a composed provider that is pending or unknown (p
     await settle()
     expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
     expect(provisioned(emitted)).toBe(before)
+  })
+
+  it('claims unreadable at boot, then readable: the deferred derive converges without a binding event', async () => {
+    const { h: first, id: claimed } = await firstBoot(true)
+    const stale = await registerDoorbellCamera(first, 'cam-616')
+    const { h, bus, emitted } = await reboot(first, { claimsUnreadable: true })
+    // The stale camera's own provider is up; its settle is deferred while the claims are unknown.
+    bus.emit(bindingEvent(stale, 'camera-info', 'native-registered', 'provider-hikvision'))
+    await settle()
+    expect(await featuresOf(h, stale)).toEqual([DeviceFeature.DoorbellButton])
+    const before = provisioned(emitted)
+    expect(await featuresOf(h, claimed)).toEqual([DeviceFeature.DoorbellButton])
+
+    // The store answers again; the first read through the claims (here the exporters' bindings read)
+    // loads the index, and that load re-runs the settles it deferred.
+    h.addonStoreUnreadable.current = false
+    const bound = await h.provider.getBindings({ deviceId: claimed })
+    expect(bound.entries.map((e) => e.capName)).toContain('doorbell')
+    await vi.waitFor(async () => {
+      expect(await featuresOf(h, stale)).toEqual([])
+    })
+    expect(await featuresOf(h, claimed)).toEqual([DeviceFeature.DoorbellButton])
+    // Only the stale camera changed.
+    expect(provisioned(emitted) - before).toBe(1)
+  })
+
+  it('getBindings reports the composed cap when the boot-time claims read failed and the store is back', async () => {
+    const { h: first, id } = await firstBoot(true)
+    const { h } = await reboot(first, { claimsUnreadable: true })
+    expect((await h.provider.getBindings({ deviceId: id })).entries.map((e) => e.capName)).toEqual(
+      [],
+    )
+    h.addonStoreUnreadable.current = false
+    expect(
+      (await h.provider.getBindings({ deviceId: id })).entries.map((e) => e.capName),
+    ).toContain('doorbell')
   })
 })

@@ -112,7 +112,7 @@ import { runLocationBackfillAtBoot } from './location-alignment.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import * as aliasActions from './device-alias-actions.js'
 import { DeviceTemplateActions } from './device-template-actions.js'
-import { DeviceMetaStore } from './device-meta-store.js'
+import { DeviceMetaStore, type DeviceManagerSettings } from './device-meta-store.js'
 import type { ContributionShape } from './device-meta-types.js'
 import type { ProviderContext, ProviderHost } from './device-provider-context.js'
 import * as queries from './device-queries.js'
@@ -268,6 +268,8 @@ export class DeviceManagerAddon extends BaseAddon {
    * every seed reads its row until a later call loads it.
    */
   private fieldClaimsImpl: FieldClaimsIndex | null = null
+  /** The settings view the claims index loads through, kept for on-demand loads. */
+  private claimsSettings: DeviceManagerSettings | null = null
 
   /** The claims index, asserted present (constructed in onInitialize). */
   private get fieldClaims(): FieldClaimsIndex {
@@ -508,7 +510,14 @@ export class DeviceManagerAddon extends BaseAddon {
       withAddonStoreWriteLock: this.addonStoreWriteLock,
       staleWrapperActivations: this.staleWrapperActivations,
       bindingsMemo: this.bindingsMemo,
-      composedCaps: (deviceId) => this.fieldClaimsImpl?.addClaimedCaps(deviceId) ?? [],
+      composedCaps: async (deviceId) => {
+        const index = this.fieldClaimsImpl
+        if (index === null) return []
+        const claimsSettings = this.claimsSettings
+        if (claimsSettings !== null) await index.load(claimsSettings)
+
+        return index.addClaimedCaps(deviceId)
+      },
     }
   }
 
@@ -971,6 +980,7 @@ export class DeviceManagerAddon extends BaseAddon {
       withAddonStoreWriteLock: this.addonStoreWriteLock,
     })
     const fieldClaims = this.fieldClaimsImpl
+    this.claimsSettings = settings
     await fieldClaims.load(settings)
     // The D13 overlay (S3): from here on, `getStatus` of a CLAIMED cap resolved
     // through the registry — tRPC, the status aggregate, a wrapper's native
@@ -1548,6 +1558,9 @@ export class DeviceManagerAddon extends BaseAddon {
       logger: this.ctx.logger.child('features'),
     })
     this.unsubscribeFeatureDeriver = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
+    // A claims index that could not load at boot loads later (on demand, or with the
+    // next claim write): the settles it deferred run again then, from the same event.
+    fieldClaims.onLoaded(() => void featureDeriver.reconcileAll())
     void featureDeriver.reconcileAll()
 
     this.callCensusTimer = setInterval(() => {

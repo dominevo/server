@@ -81,6 +81,13 @@ export class FeatureDeriver {
 
   /** Boot reconcile: settle every device from one fleet read. Returns how many moved. */
   async reconcileAll(): Promise<number> {
+    // Claims FIRST, bindings after: a read that flips the claims from unknown to
+    // known must be followed by the bindings read, never preceded by it, or the
+    // entries are built without the composed caps and the derive strips them.
+    if (!(await this.deps.claimsKnown())) {
+      this.deps.logger.warn('feature reconcile deferred — the composer claims are not known yet')
+      return 0
+    }
     let all: Awaited<ReturnType<FeatureDeriverDeps['allBindings']>>
     try {
       all = await this.deps.allBindings()
@@ -90,13 +97,9 @@ export class FeatureDeriver {
       })
       return 0
     }
-    if (!(await this.deps.claimsKnown())) {
-      this.deps.logger.warn('feature reconcile deferred — the composer claims are not known yet')
-      return 0
-    }
     let moved = 0
     for (const { deviceId, entries } of all) {
-      if (await this.applyOne(deviceId, entries, true)) moved += 1
+      if (await this.applyOne(deviceId, entries)) moved += 1
     }
     this.deps.logger.info('feature reconcile done', {
       meta: { devices: all.length, moved },
@@ -105,6 +108,12 @@ export class FeatureDeriver {
   }
 
   private async settleOne(deviceId: number): Promise<void> {
+    if (!(await this.deps.claimsKnown())) {
+      this.deps.logger.info('feature derive deferred — the composer claims are not known yet', {
+        tags: { deviceId },
+      })
+      return
+    }
     let entries: readonly DeviceBindingEntry[]
     try {
       entries = await this.deps.bindingsOf(deviceId)
@@ -115,20 +124,13 @@ export class FeatureDeriver {
       })
       return
     }
-    await this.applyOne(deviceId, entries, false)
+    await this.applyOne(deviceId, entries)
   }
 
   private async applyOne(
     deviceId: number,
     entries: readonly DeviceBindingEntry[],
-    claimsChecked: boolean,
   ): Promise<boolean> {
-    if (!claimsChecked && !(await this.deps.claimsKnown())) {
-      this.deps.logger.debug('feature derive deferred — the composer claims are not known yet', {
-        tags: { deviceId },
-      })
-      return false
-    }
     // Unknown is not absent (D315, D49). A device's bindings are never empty
     // just because its provider is missing: the `defaultActive` wrappers bind
     // with no native behind them, and `remoteNativeCaps` keeps an offline
