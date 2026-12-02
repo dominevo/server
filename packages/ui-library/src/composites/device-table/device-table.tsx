@@ -74,7 +74,7 @@ export interface DeviceTableProps<T extends DeviceTableRow> {
   readonly navigation?: 'device' | 'none'
   /** Override where a row click goes (an archive page, an in-addon detail). */
   readonly rowTarget?: (row: T) => void
-  /** The host router's navigate, called with a path. Without it only the href works. */
+  /** The host router's navigate, called with a path. Without it a row click follows the name link's href (a full page navigation), so a row is never dead. */
   readonly onNavigate?: (path: string) => void
   /** The name as a link. Default: true when `navigation` is `device`. */
   readonly linkNames?: boolean
@@ -101,6 +101,11 @@ export interface DeviceTableProps<T extends DeviceTableRow> {
 
 function rowKeyOf(row: DeviceTableRow): string {
   return String(row.id)
+}
+
+/** The fallback for a row click when the host passes no router: follow the href. */
+function navigateToPath(path: string): void {
+  window.location.assign(path)
 }
 
 export function DeviceTable<T extends DeviceTableRow>({
@@ -226,7 +231,7 @@ export function DeviceTable<T extends DeviceTableRow>({
     navigates || rowTarget !== undefined
       ? (row: T): void => {
           if (rowTarget !== undefined) rowTarget(row)
-          else onNavigate?.(devicePath(row.id))
+          else (onNavigate ?? navigateToPath)(devicePath(row.id))
         }
       : undefined
 

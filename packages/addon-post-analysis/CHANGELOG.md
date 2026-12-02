@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- System event tap links open the device page through the shared URL builder
+
 ## [0.1.12] - 2026-12-02
 
 ### Fixed
