@@ -9,12 +9,19 @@ function ok(body: Buffer): Response {
   return new Response(new Uint8Array(body), { status: 200 })
 }
 
-/** A body that never ends: counts the chunks pulled so a spec can see the reader stopped. */
+/** Chunks after which the "endless" body closes, so an uncapped reader ends and its spec fails red instead of hanging. */
+const ENDLESS_STOP_CHUNKS = 64
+
+/** A body far larger than any cap, with no content-length: counts the chunks pulled so a spec can see the reader stopped. */
 function endless(): { response: Response; pulled: () => number } {
   let pulls = 0
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
       pulls += 1
+      if (pulls > ENDLESS_STOP_CHUNKS) {
+        controller.close()
+        return
+      }
       controller.enqueue(new Uint8Array(1024 * 1024))
     },
   })
