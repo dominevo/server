@@ -1,6 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { AddonInstaller } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../../config/config.service'
@@ -69,7 +70,20 @@ function registryDoc(manifest: object): typeof fetch {
 const AS_ADDON = { dominevo: { addons: [{ id: 'series-scraper' }] } }
 
 describe('addon packages from any npm scope (planning#868)', () => {
-  afterEach(() => vi.restoreAllMocks())
+  // build() eagerly creates a real AddonInstaller on the addons dir; keep that
+  // dir inside a temp root so nothing in this file touches the working tree.
+  const previousAddonsDir = process.env.DOMINEVO_ADDONS_DIR
+  let addonsRoot: string
+  beforeEach(() => {
+    addonsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'any-scope-addons-'))
+    process.env.DOMINEVO_ADDONS_DIR = path.join(addonsRoot, 'addons')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    if (previousAddonsDir === undefined) delete process.env.DOMINEVO_ADDONS_DIR
+    else process.env.DOMINEVO_ADDONS_DIR = previousAddonsDir
+    fs.rmSync(addonsRoot, { recursive: true, force: true })
+  })
 
   it('the update sweep offers an update for a non-@dominevo addon', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
@@ -90,9 +104,12 @@ describe('addon packages from any npm scope (planning#868)', () => {
 
   it('installFromNpm accepts one that declares addons (it gets past the admission gate)', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(registryDoc(AS_ADDON))
-    // No installer in this harness: the failure that follows is the installer's,
-    // not the admission refusal.
-    await expect(build().installFromNpm(NAME)).rejects.not.toThrow(/dominevo\.addons/)
+    // The installer is stubbed (no npm, no network): reaching it IS passing the gate.
+    const install = vi
+      .spyOn(AddonInstaller.prototype, 'installFromNpm')
+      .mockResolvedValue({ name: NAME, version: '0.4.0' })
+    await expect(build().installFromNpm(NAME)).resolves.toEqual({ name: NAME, version: '0.4.0' })
+    expect(install).toHaveBeenCalledWith(NAME, undefined)
   })
 
   it('installFromNpm refuses when the registry manifest cannot be read, never a pass', async () => {
