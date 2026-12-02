@@ -40,6 +40,32 @@ strips `addonId` before the provider is called.
 
 A new action goes to the addon that already owns that kind, never to a new addon.
 
+## Providers and profiles
+
+The LLM configuration has two levels. A **provider** is an account or a local
+machine: a cloud account holds an API key (Anthropic, OpenAI, Google and other
+cloud types), a local machine is LM Studio, Ollama, MLX/llama.cpp, managed-local
+on a node, or Apple on a Mac node. The catalog has 14 provider types, each with
+a brand icon. The key lives on the provider, in the keychain. The wire only says
+whether a key is set, and an empty key on save keeps the stored one.
+
+A **profile** references a provider (`providerId`) and adds a model and a
+temperature. Other parameters sit under Advanced, and per-model defaults pre-fill
+them. `deleteProvider` is refused while any profile uses the provider.
+
+The `llm` cap exposes the provider methods `listProviderCatalog`,
+`listProviders`, `saveProvider`, `deleteProvider` and `testProvider`, all
+admin-only. `listModels` takes a `providerId`, or a `providerType` plus a
+connection, and returns the models, their defaults and a `source` (the live API
+or the built-in list). For `mlx-llamacpp` with reasoning off, requests carry
+`chat_template_kwargs.enable_thinking=false`.
+
+Migration `ai/2026-12-02-profiles-to-providers` groups the existing profiles into
+providers. The provider id is a deterministic hash, and the key moves from
+the keychain to the keychain. A locked keychain retries on the next
+boot. A profile whose provider is missing is dropped, with a warning tagged with
+its `profileId`.
+
 ## Availability
 
 Derived from the LLM profiles, which are instances of the `ai` provider. An
