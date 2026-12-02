@@ -304,7 +304,7 @@ describe('Unraid integration: the API key', () => {
         reboot: async () => undefined,
       },
       system: { cpu: async () => SNAPSHOT.cpu },
-      notifications: { active: async () => SNAPSHOT.notifications },
+      notifications: { active: async () => SNAPSHOT.notifications ?? NO_NOTIFICATIONS },
     }
     const registry = new UnraidClientRegistry(spy, {
       makeClient: (input) => {
@@ -470,3 +470,5 @@ describe('Unraid devices: the server Host on a stub device context', () => {
     expect(specs[0]?.config['instanceId']).toBe(INT)
   })
 })
+
+const NO_NOTIFICATIONS = { activeCount: 0, latest: null }

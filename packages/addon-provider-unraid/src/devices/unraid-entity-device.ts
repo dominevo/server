@@ -237,7 +237,7 @@ export class UnraidEntityDevice extends BaseDevice<typeof unraidEntitySchema> {
 
   /** Fire a `notification_created` event when the latest notification changes. */
   private recomputeEvent(snapshot: UnraidSnapshot): void {
-    const latest = snapshot.notifications.latest
+    const latest = snapshot.notifications?.latest ?? null
     if (latest === null || latest.id === this.lastFiredNotificationId) return
     this.lastFiredNotificationId = latest.id
     const now = Date.now()

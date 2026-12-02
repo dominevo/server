@@ -196,7 +196,11 @@ export interface UnraidSnapshot {
   readonly dockers: readonly UnraidContainerInfo[] | null
   /** VMs, or `null` when the list could not be read this poll. Same rule as `dockers`. */
   readonly vms: readonly UnraidVmInfo[] | null
-  readonly notifications: UnraidNotificationsInfo
+  /**
+   * Active notifications, or `null` when the read failed this poll (an API schema without the
+   * field). Unknown, never zero notifications (D393).
+   */
+  readonly notifications: UnraidNotificationsInfo | null
   /**
    * The UPS devices, or `null` / absent when the list could not be read this poll (a client
    * without the `ups` domain, an API error). Unknown, never "no UPS": nothing adopted is

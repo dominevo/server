@@ -254,7 +254,10 @@ function arrayMetricDescriptors(snapshot: UnraidSnapshot): UnraidEntityDescripto
       deviceType: DeviceType.Sensor,
       name: 'Active notifications',
       role: DeviceRole.NumericSensor,
-      numeric: { value: Math.max(0, notifications.activeCount), quantity: 'count' },
+      numeric: {
+        value: notifications === null ? null : Math.max(0, notifications.activeCount),
+        quantity: 'count',
+      },
     },
   ]
 

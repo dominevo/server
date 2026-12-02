@@ -189,14 +189,31 @@ export class UnraidIntegrationManager {
     (section: UnraidSnapshotSection) =>
     (error: string): void => {
       this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', {
-        tags: { instanceId: this.#id },
-        meta: { section, error },
+        tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
+        meta: { section, error, reason: sectionFailureReason(error) },
       })
     }
 }
 
-/** A list section of the snapshot that may read as unknown on its own. */
-type UnraidSnapshotSection = 'dockers' | 'vms' | 'ups'
+/** A section of the snapshot that may read as unknown on its own. */
+type UnraidSnapshotSection = 'dockers' | 'vms' | 'ups' | 'notifications'
+
+/** Why a section read failed: the API schema lacks a field, or anything else. */
+export type UnraidSectionFailureReason = 'schema-field-missing' | 'read-failed'
+
+/** A GraphQL validation error naming a field this host's schema does not have. */
+const SCHEMA_FIELD_MISSING = /Cannot query field "[^"]+" on type/
+
+/** Classify a section failure so the log line names the reason. */
+export function sectionFailureReason(error: string): UnraidSectionFailureReason {
+  return SCHEMA_FIELD_MISSING.test(error) ? 'schema-field-missing' : 'read-failed'
+}
+
+/** The device-id tag of an integration whose id is a numeric device id; empty otherwise. */
+export function deviceTagsOf(id: string): { readonly deviceId?: number } {
+  const n = Number(id)
+  return Number.isInteger(n) ? { deviceId: n } : {}
+}
 
 /** Aggregate one snapshot from the client's domain namespaces. */
 async function fetchSnapshot(
@@ -213,7 +230,7 @@ async function fetchSnapshot(
     upsDomain === undefined
       ? Promise.resolve(null)
       : readSection(() => upsDomain.list(), onSectionFailed('ups')),
-    client.notifications.active(),
+    readOne(() => client.notifications.active(), onSectionFailed('notifications')),
     readIdentity(client),
   ])
   return {
@@ -238,6 +255,19 @@ async function readSection<T>(
   read: () => Promise<readonly T[]>,
   onFailed: (error: string) => void,
 ): Promise<readonly T[] | null> {
+  try {
+    return await read()
+  } catch (err) {
+    onFailed(errMsg(err))
+    return null
+  }
+}
+
+/** Read one optional single-value section: a failure is `null` (unknown) and never fails the poll. */
+async function readOne<T>(
+  read: () => Promise<T>,
+  onFailed: (error: string) => void,
+): Promise<T | null> {
   try {
     return await read()
   } catch (err) {

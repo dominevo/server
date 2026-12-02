@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An Unraid host on a newer or older unraid-api (e.g. 4.28) now connects instead of staying offline: a section the API refuses shows as unknown, and a failed connect is retried with a bounded backoff.
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed

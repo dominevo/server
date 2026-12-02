@@ -235,7 +235,7 @@ describe('Unraid: a failed docker read keeps the devices', () => {
         reboot: done,
       },
       system: { cpu: async () => snapshot().cpu },
-      notifications: { active: async () => snapshot().notifications },
+      notifications: { active: async () => snapshot().notifications ?? NO_NOTIFICATIONS },
     }
   }
 
@@ -388,7 +388,7 @@ describe('Unraid workload devices serve the workload cap', () => {
           return snapshot().cpu
         },
       },
-      notifications: { active: async () => snapshot().notifications },
+      notifications: { active: async () => snapshot().notifications ?? NO_NOTIFICATIONS },
     }
     const manager = new UnraidIntegrationManager({
       id: INT,
@@ -552,7 +552,7 @@ describe('the Unraid server device declares the identity each poll reads (D1059)
           return { flashGuid: '0781-5571-0000-123456789ABC', lanIp: '192.0.2.20' }
         },
       },
-      notifications: { active: async () => snapshot().notifications },
+      notifications: { active: async () => snapshot().notifications ?? NO_NOTIFICATIONS },
     }
     const manager = new UnraidIntegrationManager({
       id: INT,
@@ -600,3 +600,5 @@ describe('the Unraid server device declares the identity each poll reads (D1059)
     await manager.stop()
   })
 })
+
+const NO_NOTIFICATIONS = { activeCount: 0, latest: null }

@@ -329,7 +329,7 @@ describe('UnraidUpsDevice', () => {
         reboot: done,
       },
       system: { cpu: async () => snapshot().cpu },
-      notifications: { active: async () => snapshot().notifications },
+      notifications: { active: async () => snapshot().notifications ?? NO_NOTIFICATIONS },
       ups: { list },
     }
     const manager = new UnraidIntegrationManager({
@@ -424,3 +424,5 @@ describe('UnraidUpsDevice', () => {
     expect(device.online).toBe(false)
   })
 })
+
+const NO_NOTIFICATIONS = { activeCount: 0, latest: null }
