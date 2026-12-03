@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated hooks for the egress-routes capability
+
 ## [0.1.24] - 2026-12-03
 
 ### Changed

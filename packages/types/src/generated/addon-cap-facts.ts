@@ -98,6 +98,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "display-palette",
   "do-not-disturb",
   "doorbell",
+  "egress-routes",
   "embedding-encoder",
   "energy-system",
   "enum-sensor",

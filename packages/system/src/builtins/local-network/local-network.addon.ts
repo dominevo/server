@@ -16,6 +16,8 @@
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import * as os from 'node:os'
+import { createEgressRoutesService } from './egress/egress-wiring.js'
+import type { EgressRoutesService } from './egress/egress-routes.service.js'
 
 import type {
   AddressRoleDecl,
@@ -48,6 +50,7 @@ import {
   isAppLinkBase,
   isDefaultAppConnectionEndpoint,
   livePublicTunnelAddress,
+  egressRoutesCapability,
   localNetworkCapability,
   NetworkTunnelStartedDataSchema,
   pickAppLinkHub,
@@ -285,6 +288,7 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   private lastTunnelReconcileAt = 0
   private mdns: HubMdnsAdvertiser | null = null
   private discoveryWatcher: DiscoveryWatcher | null = null
+  private egress: EgressRoutesService | null = null
   private watcherPassive = true
 
   constructor() {
@@ -1011,7 +1015,20 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       })
     })
 
-    return [{ capability: localNetworkCapability, provider }]
+    // Egress routes must never take the network layer down with them: a node that cannot offer
+    // them says why and goes on without the cap.
+    const registrations: ProviderRegistration[] = [{ capability: localNetworkCapability, provider }]
+    try {
+      const egress = await createEgressRoutesService(this.ctx)
+      this.egress = egress
+      void egress.start().catch((err: unknown) => {
+        this.ctx.logger.error(`egress routes did not start: ${errMsg(err)}`)
+      })
+      registrations.push({ capability: egressRoutesCapability, provider: egress })
+    } catch (err: unknown) {
+      this.ctx.logger.error(`egress routes are unavailable on this node: ${errMsg(err)}`)
+    }
+    return registrations
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {
@@ -1178,6 +1195,8 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   }
 
   protected async onShutdown(): Promise<void> {
+    await this.egress?.stop()
+    this.egress = null
     await this.discoveryWatcher?.stop()
     this.discoveryWatcher = null
     await this.mdns?.stop()

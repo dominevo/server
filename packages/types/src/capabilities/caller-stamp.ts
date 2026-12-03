@@ -30,6 +30,8 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   // `createInstance` with a `seed` is accepted only when the stamp IS the addon the instance
   // belongs to: an addon states the integration it owns, an operator session never can.
   'integration-instances',
+  // `acquire` logs and lists the caller addon as the user of a route; `importRoute` is for addon callers.
+  'egress-routes',
 ]
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */

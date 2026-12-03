@@ -58,7 +58,7 @@ this column exists to stop.
 | `keychain` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `keychain` `keychain-admin` |
 | `liveness-monitor` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | — |
 | `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `auth-provider` `device-credentials` `user-management` |
-| `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `local-network` |
+| `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |
 | `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `media-library` |

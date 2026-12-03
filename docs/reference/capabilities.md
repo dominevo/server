@@ -4,7 +4,7 @@
 
 # Capabilities
 
-225 capability definitions in `packages/types/src/capabilities/`.
+226 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -138,7 +138,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (111)
+## System-scoped (112)
 
 Singleton or collection providers, addressed without a device.
 
@@ -184,6 +184,7 @@ Singleton or collection providers, addressed without a device.
 | `device-removal-hook` | 2 | — | — | — | ✓ | `export-hap` `stream-broker` `recorder` `pipeline-analytics` `provider-reolink` `provider-zigbee-z2m` `device-history` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
+| `egress-routes` | 11 | — | — | — | — | `local-network` |
 | `embedding-encoder` | 4 | — | — | — | ✓ | `embedding-encoder` |
 | `face-gallery` | 17 | — | — | — | — | `pipeline-analytics` |
 | `failure-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `pipeline-analytics` `provider-hikvision` `provider-reolink` |

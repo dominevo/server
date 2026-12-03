@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The default language setting now offers every content language (German, French, Japanese and more), shown by its native name
 
+### Added
+
+- Egress routes: a node runs a WireGuard or proxy route behind a loopback front that refuses traffic unless the route is ready and proven not to leak (Linux nodes)
+
 ## [0.1.57] - 2026-12-03
 
 ### Changed

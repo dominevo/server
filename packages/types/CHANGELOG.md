@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The server default language can now be any language the library catalogue is translated into, not only the interface languages
 
+### Added
+
+- Egress routes: the new egress-routes capability (routes, runtime, acquire) for VPN and proxy exits
+
 ## [0.1.35] - 2026-12-03
 
 ### Changed

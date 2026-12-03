@@ -1391,6 +1391,39 @@ export const useDoNotDisturbGetStatus: typeof trpc.doNotDisturb.getStatus.useQue
 /** Generated alias around `trpc.doorbell.getStatus.useQuery`. */
 export const useDoorbellGetStatus: typeof trpc.doorbell.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.doorbell.getStatus.useQuery)
 
+/** Generated alias around `trpc.egressRoutes.listRoutes.useQuery`. */
+export const useEgressRoutesListRoutes: typeof trpc.egressRoutes.listRoutes.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.listRoutes.useQuery)
+
+/** Generated alias around `trpc.egressRoutes.upsertRoute.useMutation`. */
+export const useEgressRoutesUpsertRoute: typeof trpc.egressRoutes.upsertRoute.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.upsertRoute.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.deleteRoute.useMutation`. */
+export const useEgressRoutesDeleteRoute: typeof trpc.egressRoutes.deleteRoute.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.deleteRoute.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.resolveNordPreset.useQuery`. */
+export const useEgressRoutesResolveNordPreset: typeof trpc.egressRoutes.resolveNordPreset.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.resolveNordPreset.useQuery)
+
+/** Generated alias around `trpc.egressRoutes.getRuntime.useQuery`. */
+export const useEgressRoutesGetRuntime: typeof trpc.egressRoutes.getRuntime.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.getRuntime.useQuery)
+
+/** Generated alias around `trpc.egressRoutes.listRuntimes.useQuery`. */
+export const useEgressRoutesListRuntimes: typeof trpc.egressRoutes.listRuntimes.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.listRuntimes.useQuery)
+
+/** Generated alias around `trpc.egressRoutes.refreshRoutes.useMutation`. */
+export const useEgressRoutesRefreshRoutes: typeof trpc.egressRoutes.refreshRoutes.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.refreshRoutes.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.testRoute.useMutation`. */
+export const useEgressRoutesTestRoute: typeof trpc.egressRoutes.testRoute.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.testRoute.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.restartRoute.useMutation`. */
+export const useEgressRoutesRestartRoute: typeof trpc.egressRoutes.restartRoute.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.restartRoute.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.acquire.useMutation`. */
+export const useEgressRoutesAcquire: typeof trpc.egressRoutes.acquire.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.acquire.useMutation)
+
+/** Generated alias around `trpc.egressRoutes.importRoute.useMutation`. */
+export const useEgressRoutesImportRoute: typeof trpc.egressRoutes.importRoute.useMutation = /*#__PURE__*/ alias(() => trpc.egressRoutes.importRoute.useMutation)
+
 /** Generated alias around `trpc.energySystem.getStatus.useQuery`. */
 export const useEnergySystemGetStatus: typeof trpc.energySystem.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.energySystem.getStatus.useQuery)
 

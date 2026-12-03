@@ -32,6 +32,7 @@ import type { deviceManagerCapability } from '../capabilities/device-manager.cap
 import type { deviceProviderCapability } from '../capabilities/device-provider.cap.js'
 import type { deviceStateCapability } from '../capabilities/device-state.cap.js'
 import type { displayPaletteCapability } from '../capabilities/display-palette.cap.js'
+import type { egressRoutesCapability } from '../capabilities/egress-routes.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
 import type { fanPresetsCapability } from '../capabilities/fan-presets.cap.js'
 import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
@@ -112,6 +113,7 @@ export interface SystemProxy {
   readonly deviceProvider: Pick<InferProvider<typeof deviceProviderCapability>, 'start' | 'stop' | 'getStatus' | 'getDevices' | 'reloadDevice' | 'supportsDiscovery' | 'discoverDevices' | 'getDiscoveryModes' | 'classifyDiscoveryHits' | 'getDiscoveryParamsSchema' | 'getManualCreationType' | 'adoptDiscoveredDevice' | 'supportsManualCreation' | 'getChildCreationSchema' | 'createDevice' | 'testCreationField'>
   readonly deviceState: Pick<InferProvider<typeof deviceStateCapability>, 'getAllSnapshots' | 'listClaims'>
   readonly displayPalette: Pick<InferProvider<typeof displayPaletteCapability>, 'getPalette' | 'listPresets' | 'setPalette'>
+  readonly egressRoutes: Pick<InferProvider<typeof egressRoutesCapability>, 'listRoutes' | 'upsertRoute' | 'deleteRoute' | 'resolveNordPreset' | 'getRuntime' | 'listRuntimes' | 'refreshRoutes' | 'testRoute' | 'restartRoute' | 'acquire' | 'importRoute'>
   readonly faceGallery: Pick<InferProvider<typeof faceGalleryCapability>, 'listIdentities' | 'createIdentity' | 'renameIdentity' | 'deleteIdentity' | 'listIdentitySamples' | 'auditIdentitySamples' | 'removeSample' | 'moveIdentitySample' | 'getFaceMedia' | 'assignFace' | 'unassignFace' | 'deleteFace' | 'assignFaces' | 'unassignFaces' | 'suggestFaceClusters'>
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getLayout'>
@@ -525,6 +527,20 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getPalette: (input?: unknown) => dispatch('displayPalette', 'getPalette', 'query', input),
     listPresets: (input?: unknown) => dispatch('displayPalette', 'listPresets', 'query', input),
     setPalette: (input?: unknown) => dispatch('displayPalette', 'setPalette', 'mutation', input),
+  }
+
+  const egressRoutesInterface = {
+    listRoutes: (input?: unknown) => dispatch('egressRoutes', 'listRoutes', 'query', input),
+    upsertRoute: (input?: unknown) => dispatch('egressRoutes', 'upsertRoute', 'mutation', input),
+    deleteRoute: (input?: unknown) => dispatch('egressRoutes', 'deleteRoute', 'mutation', input),
+    resolveNordPreset: (input?: unknown) => dispatch('egressRoutes', 'resolveNordPreset', 'query', input),
+    getRuntime: (input?: unknown) => dispatch('egressRoutes', 'getRuntime', 'query', input),
+    listRuntimes: (input?: unknown) => dispatch('egressRoutes', 'listRuntimes', 'query', input),
+    refreshRoutes: (input?: unknown) => dispatch('egressRoutes', 'refreshRoutes', 'mutation', input),
+    testRoute: (input?: unknown) => dispatch('egressRoutes', 'testRoute', 'mutation', input),
+    restartRoute: (input?: unknown) => dispatch('egressRoutes', 'restartRoute', 'mutation', input),
+    acquire: (input?: unknown) => dispatch('egressRoutes', 'acquire', 'mutation', input),
+    importRoute: (input?: unknown) => dispatch('egressRoutes', 'importRoute', 'mutation', input),
   }
 
   const faceGalleryInterface = {
@@ -1199,6 +1215,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     deviceProvider: deviceProviderInterface,
     deviceState: deviceStateInterface,
     displayPalette: displayPaletteInterface,
+    egressRoutes: egressRoutesInterface,
     faceGallery: faceGalleryInterface,
     fanPresets: fanPresetsInterface,
     heroLayout: heroLayoutInterface,
