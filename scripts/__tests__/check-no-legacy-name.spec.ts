@@ -25,13 +25,13 @@ describe('check-no-legacy-name', () => {
     expect(findLegacyName('docs/notes.md', 'clean')).toEqual([])
   })
 
-  it('excludes only the records, changelogs, the viewer and its built bundles', () => {
-    expect(inScope('docs/decisions/adr-1.md')).toBe(false)
-    expect(inScope('docs/design/x.md')).toBe(false)
-    expect(inScope('packages/cli/CHANGELOG.md')).toBe(false)
+  it('excludes only the viewer and its built bundles', () => {
+    expect(inScope('docs/decisions/adr-1.md')).toBe(true)
+    expect(inScope('docs/design/x.md')).toBe(true)
+    expect(inScope('packages/cli/CHANGELOG.md')).toBe(true)
+    expect(inScope('docs/reference/coverage.md')).toBe(true)
     expect(inScope('viewer/src/a.ts')).toBe(false)
     expect(inScope('packages/addon-pipeline-orchestrator/assets/viewer/a.js')).toBe(false)
-    expect(inScope('docs/reference/coverage.md')).toBe(false)
     expect(inScope('docs/architecture/overview.md')).toBe(true)
     expect(inScope('packages/cli/src/a.ts')).toBe(true)
     expect(inScope('scripts/check-no-legacy-name.ts')).toBe(true)
@@ -42,8 +42,8 @@ describe('check-no-legacy-name', () => {
     try {
       const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
       git('init', '-q')
-      mkdirSync(path.join(root, 'docs/decisions'), { recursive: true })
-      writeFileSync(path.join(root, 'docs/decisions/adr.md'), `${NAME}\n`)
+      mkdirSync(path.join(root, 'viewer'), { recursive: true })
+      writeFileSync(path.join(root, 'viewer/a.ts'), `${NAME}\n`)
       writeFileSync(path.join(root, 'clean.ts'), 'const a = 1\n')
       git('add', '-f', '.')
       expect(scanRepo(root)).toEqual({ files: 1, findings: [] })
