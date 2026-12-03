@@ -340,6 +340,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
   outcome.files = filePaths.size
   const fileWrites: DbData[] = []
+  let chaptersReprobed = 0
   for (const [path, id] of filePaths) {
     const stat = await deps.stat(path)
     if (stat === null) {
@@ -355,6 +356,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       known !== undefined && known.sizeBytes === stat.size && known.mtimeMs === stat.mtimeMs
     // A row probed before chapters were read has none stored: it is probed again once.
     const chaptersKnown = known?.chapters != null
+    const chaptersOnly = unchanged && known.probeOk && !chaptersKnown
     if (
       unchanged &&
       ((known.probeOk && chaptersKnown) ||
@@ -363,6 +365,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       outcome.reused += 1
       continue
     }
+    if (chaptersOnly) chaptersReprobed += 1
     try {
       const result = await deps.probe(path)
       fileWrites.push({
@@ -380,6 +383,15 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       outcome.probed += 1
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
+      if (chaptersOnly) {
+        // The row is good except for its chapters: keep it, and ask again on the next scan.
+        logger.warn('chapters probe failed: the earlier probe result is kept', {
+          tags: { itemId: id },
+          meta: { path, reason: 'chapters-probe-failed', error: message },
+        })
+        outcome.skipped += 1
+        continue
+      }
       logger.warn('probe failed: the file stays catalogued, unprobed', {
         tags: { itemId: id },
         meta: { path, reason: 'probe-failed', error: message },
@@ -400,6 +412,10 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     }
   }
   if (fileWrites.length > 0) await db.upsertMany(FILES, ['path'], fileWrites)
+  if (chaptersReprobed > 0)
+    logger.info('files probed again only to read their chapters', {
+      meta: { count: chaptersReprobed },
+    })
 
   // Prune: only a source that answered, and only what this scan did not see.
   for (const entry of harvests) {

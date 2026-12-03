@@ -63,6 +63,38 @@ describe('chapters through the scanner and getItem', () => {
     ])
   })
 
+  it('a chapters-only re-probe that fails keeps the good row and says so; the count is logged once', async () => {
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    const rig = scanRig(real.db, logger)
+    await scanLibrary(rig.deps, ARR_SOURCES)
+    const rows = await store.queryFiles({})
+    await real.db.upsertMany(
+      FILES,
+      ['path'],
+      rows.map((row) => ({ ...row, chapters: null })),
+    )
+    logger.lines.length = 0
+    await scanLibrary(
+      {
+        ...rig.deps,
+        probe: async () => {
+          throw new Error('ffmpeg unavailable')
+        },
+      },
+      ARR_SOURCES,
+    )
+    const after = await store.queryFiles({})
+    expect(after.map((row) => row.probeOk)).toEqual(rows.map(() => true))
+    expect(after.map((row) => row.container)).toEqual(rows.map((row) => row.container))
+    expect(after.every((row) => row.chapters == null)).toBe(true)
+    const failed = logger.lines.filter((l) => l.message.startsWith('chapters probe failed'))
+    expect(failed.length).toBe(rows.length)
+    expect(failed[0]?.tags).toHaveProperty('itemId')
+    const counted = logger.lines.filter((l) => l.message.includes('only to read their chapters'))
+    expect(counted.length).toBe(1)
+  })
+
   it('a file probed before chapters existed is probed again on the next scan, once', async () => {
     const store = new LibraryStore(real.db, logger)
     await store.init()
@@ -234,9 +266,22 @@ describe('the subtitle plane', () => {
     expect((await fetch(`${base}/arr-movies:m:99/${idOf('movie.en.srt')}`)).status).toBe(404)
   })
 
-  it('refuses a sidecar whose real path leaves the library, and one that is too large', async () => {
+  const lastWarning = (): string | undefined =>
+    logger.lines.filter((line) => line.level !== 'debug').at(-1)?.message
+
+  it('refuses an id that is not a sidecar of the item, for that reason', async () => {
+    expect((await fetch(`${base}/${ITEM}/ffffffffff`)).status).toBe(404)
+    expect(lastWarning()).toBe('subtitle request refused: not a sidecar of this item')
+  })
+
+  it('refuses a sidecar whose real path leaves the library, for that reason', async () => {
     expect((await fetch(`${base}/${ITEM}/${idOf('movie.it.srt')}`)).status).toBe(404)
+    expect(lastWarning()).toBe('subtitle request refused: outside the library roots')
+  })
+
+  it('refuses a sidecar over SUBTITLE_MAX_BYTES, for that reason', async () => {
     expect((await fetch(`${base}/${ITEM}/${idOf('movie.zz.srt')}`)).status).toBe(404)
+    expect(lastWarning()).toBe('subtitle request refused: file too large')
   })
 
   it('refuses an offset that is not a bounded signed integer', async () => {
