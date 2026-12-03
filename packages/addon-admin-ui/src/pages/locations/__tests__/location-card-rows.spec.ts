@@ -1,9 +1,10 @@
 /**
- * The row model behind the room card's table: members in order, and an
- * accessory row only under a member the operator opened.
+ * The row model behind the room card's table: each member in order, followed
+ * by the accessories it carries (the table's tree draws them only while the
+ * operator opened the member).
  */
 import { describe, expect, it } from 'vitest'
-import { buildLocationCardRows, locationCardRowKey } from '../location-card-rows'
+import { locationCardRows } from '../location-card-rows'
 import type { SiteDevice } from '../site-locations'
 
 const dev = (over: Partial<SiteDevice> & Pick<SiteDevice, 'id' | 'name'>): SiteDevice => ({
@@ -30,38 +31,27 @@ const CHILD_CAM = dev({
 })
 const FLEET = [CONTACT, BATTERY, TAMPER, CAMERA, CHILD_CAM]
 
-const shape = (rows: ReturnType<typeof buildLocationCardRows>) =>
-  rows.map((r) => `${r.kind}:${r.device.name}`)
+const names = (rows: readonly SiteDevice[]): string[] => rows.map((r) => r.name)
 
-describe('buildLocationCardRows', () => {
-  it('closed: one row per member, in the incoming order, accessories counted not drawn', () => {
-    const rows = buildLocationCardRows([CONTACT, CAMERA], FLEET, new Set())
-    expect(shape(rows)).toEqual(['member:Contatto porta', 'member:Camera'])
-    const head = rows[0]
-    expect(head?.kind === 'member' && head.accessories.length).toBe(2)
-    expect(head?.kind === 'member' && head.open).toBe(false)
-  })
-
-  it('open: the accessories follow their member, and only that member', () => {
-    const rows = buildLocationCardRows([CONTACT, CAMERA], FLEET, new Set([4127]))
-    expect(shape(rows)).toEqual([
-      'member:Contatto porta',
-      'accessory:Batteria',
-      'accessory:Manomissione',
-      'member:Camera',
+describe('locationCardRows', () => {
+  it('each member is followed by its accessories, in the incoming order', () => {
+    expect(names(locationCardRows([CONTACT, CAMERA], FLEET))).toEqual([
+      'Contatto porta',
+      'Batteria',
+      'Manomissione',
+      'Camera',
     ])
-    const battery = rows[1]
-    expect(battery?.kind === 'accessory' && battery.parent.id).toBe(4127)
   })
 
-  it('an open member with no accessories stays one row — a child camera is not an accessory', () => {
-    expect(shape(buildLocationCardRows([CAMERA], FLEET, new Set([104])))).toEqual(['member:Camera'])
+  it('a child camera is not an accessory', () => {
+    expect(names(locationCardRows([CAMERA], FLEET))).toEqual(['Camera'])
   })
 
-  it('row keys never collide between a member and an accessory with the same id space', () => {
-    const rows = buildLocationCardRows([CONTACT], FLEET, new Set([4127]))
-    const keys = rows.map(locationCardRowKey)
-    expect(new Set(keys).size).toBe(keys.length)
-    expect(keys[0]).toBe('member:4127')
+  it('an accessory that is itself a member is listed once, as the member', () => {
+    expect(names(locationCardRows([CONTACT, BATTERY], FLEET))).toEqual([
+      'Contatto porta',
+      'Manomissione',
+      'Batteria',
+    ])
   })
 })

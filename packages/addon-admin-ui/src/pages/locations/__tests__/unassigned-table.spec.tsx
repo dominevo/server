@@ -169,7 +169,7 @@ describe('unassigned table — assignment', () => {
     const onAssign = vi.fn()
     renderTable(onAssign)
 
-    fireEvent.click(screen.getByLabelText('Select all unassigned devices'))
+    fireEvent.click(screen.getByRole('button', { name: /^Select all/ }))
     selectOption(screen.getByLabelText('Assign selected devices to'), 'Hall')
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
 

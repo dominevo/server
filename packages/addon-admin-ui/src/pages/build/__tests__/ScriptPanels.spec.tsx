@@ -4,6 +4,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 function renderWithQc(ui: ReactNode) {
@@ -11,7 +12,7 @@ function renderWithQc(ui: ReactNode) {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      {ui}
+      <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -109,10 +110,13 @@ describe('ScriptDevicesPanel', () => {
       isError: false,
     })
     renderWithQc(<ScriptDevicesPanel blockId="abc" />)
-    const row = screen.getByTestId('script-device-42')
+    const name = screen.getByTestId('script-device-42')
+    const row = name.closest('tr')
+    expect(row).not.toBeNull()
     expect(row).toHaveTextContent('WAN alert')
     expect(row).toHaveTextContent('wan-alert')
-    expect(row.querySelector('a')?.getAttribute('href')).toBe('/devices/42')
+    expect(name.closest('a')?.getAttribute('href')).toBe('/devices/42')
+    expect(name).toHaveAttribute('title', 'Open device detail')
     // Export lives on the device detail page — not duplicated here.
     expect(screen.queryByText(/Exported to/i)).toBeNull()
     expect(screen.queryByTestId(/script-export-/)).toBeNull()

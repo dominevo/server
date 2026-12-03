@@ -11,6 +11,7 @@
  * (`MacMiniAgent.localdomain`) and its name is what the sidebar calls it.
  */
 import type { CameraAssignmentStatus } from '@dominevo/types'
+import type { DeviceTableRow } from '@dominevo/ui-library'
 import i18n from '../../../i18n/index'
 
 /** One placeable role of a camera. */
@@ -95,6 +96,17 @@ export function buildClusterAssignmentRows(
       }
     })
     .toSorted(byName)
+}
+
+/** An assignment row as the shared device table reads it (a camera: id, name, type). */
+export type AssignmentTableRow<
+  R extends { readonly deviceId: number; readonly deviceName: string },
+> = R & DeviceTableRow
+
+export function toAssignmentTableRow<
+  R extends { readonly deviceId: number; readonly deviceName: string },
+>(row: R): AssignmentTableRow<R> {
+  return { ...row, id: row.deviceId, name: row.deviceName, type: 'camera' }
 }
 
 export interface NodeAssignmentRow {

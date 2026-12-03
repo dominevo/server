@@ -21,39 +21,27 @@
 import {
   Badge,
   Button,
-  Checkbox,
-  DataTable,
-  DataTableFilterBar,
   DeviceName,
+  DeviceTable,
   Select,
   TEXT_HINT,
   TEXT_SECTION_LABEL,
   resolveDeviceLabel,
   type SelectOption,
-  useDataTableFilter,
   useDeviceNameIndex,
   useDeviceNameNouns,
   type DataColumn,
-  type DataTableFilterConfig,
+  type DeviceTableColumnSpec,
 } from '@dominevo/ui-library'
-import { devicePath } from '@dominevo/types'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { DeviceReachCell, DeviceTypeIcon } from './device-glyphs'
+import { useNavigate } from 'react-router-dom'
 import {
   cascadeFollowerCount,
   siteDeviceFields,
   unregisteredLocationOf,
   type SiteDevice,
 } from './site-locations'
-
-/** Only the name: the row's id is a link the operator follows, not a term
- *  they type, and the type has its own chips. */
-const FILTER: DataTableFilterConfig<SiteDevice> = {
-  searchText: (device) => [device.name],
-  facetValue: (device) => device.type,
-}
 
 export interface UnassignedTableProps {
   /** The rows to render — top-level only (see `topLevelUnassigned`). */
@@ -80,158 +68,66 @@ export function UnassignedTable({
   onAssign,
 }: UnassignedTableProps) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const nameIndex = useDeviceNameIndex()
   const nouns = useDeviceNameNouns()
-  const labelOf = (device: SiteDevice): string =>
-    nameIndex === null
-      ? device.name
-      : resolveDeviceLabel(siteDeviceFields(device), 'compact', nameIndex, nouns)
-  const [selectedIds, setSelectedIds] = useState<readonly number[]>([])
-  const [bulkLocation, setBulkLocation] = useState('')
-
-  const filter = useDataTableFilter(rows, FILTER)
-  const visible = filter.rows
-
-  const visibleIds = useMemo(() => visible.map((r) => r.id), [visible])
-  // A selection that survived a filter change would assign devices the
-  // operator can no longer see. Only what is on screen can be acted on.
-  const selected = useMemo(
-    () => selectedIds.filter((id) => visibleIds.includes(id)),
-    [selectedIds, visibleIds],
+  const labelOf = useCallback(
+    (device: SiteDevice): string =>
+      nameIndex === null
+        ? device.name
+        : resolveDeviceLabel(siteDeviceFields(device), 'compact', nameIndex, nouns),
+    [nameIndex, nouns],
   )
-  const allSelected = visible.length > 0 && selected.length === visible.length
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [bulkLocation, setBulkLocation] = useState('')
+  // The rows the table draws (filtered; this table does not page). A selection
+  // that survived a filter change would assign devices the operator can no
+  // longer see, so only what is on screen can be acted on.
+  const [visible, setVisible] = useState<readonly SiteDevice[]>(rows)
+  const selectedIds = useMemo(
+    () => visible.filter((row) => selected.has(String(row.id))).map((row) => row.id),
+    [visible, selected],
+  )
 
   // Over `rows` (every top-level roomless device) from `fleet` (everything):
-  // the filter above is NOT an input here. A count that followed the filter
-  // would say 0 for a camera whose siren the search happened to hide, and the
-  // tap would still move the siren.
+  // the filter is NOT an input here. A count that followed the filter would
+  // say 0 for a camera whose siren the search happened to hide, and the tap
+  // would still move the siren.
   const followers = useMemo(() => {
     const counts = new Map<number, number>()
     for (const row of rows) counts.set(row.id, cascadeFollowerCount(fleet, row.id))
     return counts
   }, [rows, fleet])
 
-  const selectedFollowers = selected.reduce((sum, id) => sum + (followers.get(id) ?? 0), 0)
-
-  const toggle = (id: number): void =>
-    setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-
-  const toggleAll = (): void => setSelectedIds(allSelected ? [] : visibleIds)
+  const selectedFollowers = selectedIds.reduce((sum, id) => sum + (followers.get(id) ?? 0), 0)
 
   const commitBulk = (): void => {
-    if (bulkLocation.length === 0 || selected.length === 0) return
-    onAssign(selected, bulkLocation)
-    setSelectedIds([])
+    if (bulkLocation.length === 0 || selectedIds.length === 0) return
+    onAssign(selectedIds, bulkLocation)
+    setSelected(new Set())
     setBulkLocation('')
   }
 
   const locationOptions: SelectOption[] = locations.map((loc) => ({ value: loc, label: loc }))
 
-  const columns: readonly DataColumn<SiteDevice>[] = [
-    {
-      mobile: 'keep',
-      key: 'select',
-      width: 'w-8',
-      headerRender: () => (
-        <Checkbox
-          checked={allSelected}
-          onChange={toggleAll}
-          aria-label={
-            allSelected
-              ? t('locations.unassignedTable.clearSelection', 'Clear selection')
-              : t(
-                  'locations.unassignedTable.selectAllUnassignedDevices',
-                  'Select all unassigned devices',
-                )
-          }
-        />
-      ),
-      render: (device) => (
-        <Checkbox
-          checked={selected.includes(device.id)}
-          onChange={() => toggle(device.id)}
-          aria-label={t('locations.unassignedTable.select', 'Select {{name}}', {
-            name: labelOf(device),
-          })}
-        />
-      ),
-    },
-    {
-      mobile: 'primary',
-      key: 'name',
-      header: t('locations.unassignedTable.device', 'Device'),
-      sortValue: (device) => device.name.toLowerCase(),
-      render: (device) => {
-        const ghost = unregisteredLocationOf(device, locations)
-        return (
-          <span className="flex items-center gap-1.5">
-            <DeviceTypeIcon type={device.type} role={device.role} />
-            <Link
-              to={devicePath(device.id)}
-              className="truncate text-xs text-foreground hover:underline"
-            >
-              <DeviceName device={siteDeviceFields(device)} form="compact" />
-            </Link>
-            {ghost !== null && (
-              // The room exists on the row and nowhere else — say so instead of
-              // letting the device drop off the page.
-              <Badge variant="warning">
-                {t('locations.unassignedTable.unknownRoom', { room: ghost })}
-              </Badge>
-            )}
-          </span>
-        )
-      },
-    },
-    {
-      mobile: 'detail',
-      key: 'type',
-      header: t('locations.unassignedTable.type', 'Type'),
-      sortValue: (device) => device.type,
-      render: (device) => <span className="text-xs text-foreground-muted">{device.type}</span>,
-    },
-    {
-      mobile: 'detail',
-      key: 'status',
-      header: t('locations.unassignedTable.status', 'Status'),
-      sortValue: (device) => (device.online ? 1 : 0),
-      render: (device) => <DeviceReachCell device={device} />,
-    },
-    {
-      mobile: 'hidden',
-      key: 'followers',
-      header: t('locations.unassignedTable.accessoriesInTow', 'Accessories in tow'),
-      align: 'right',
-      sortValue: (device) => followers.get(device.id) ?? 0,
-      render: (device) => (
-        <span className="tabular-nums text-xs text-foreground-muted">
-          {followers.get(device.id) ?? 0}
-        </span>
-      ),
-    },
-    {
-      mobile: 'keep',
-      key: 'assign',
+  const columns: readonly DeviceTableColumnSpec<SiteDevice>[] = [
+    'name',
+    'status',
+    'type',
+    followersColumn(
+      t('locations.unassignedTable.accessoriesInTow', 'Accessories in tow'),
+      followers,
+    ),
+    assignColumn({
       header: t('locations.unassignedTable.assignTo', 'Assign to'),
-      align: 'right',
-      notSortableReason: 'This column is a control, not a value.',
-      render: (device) => (
-        <Select
-          aria-label={t('locations.unassignedTable.locationFor', 'Location for {{name}}', {
-            name: labelOf(device),
-          })}
-          value=""
-          disabled={busy || locations.length === 0}
-          onChange={(e) => {
-            const value = e.target.value
-            if (value.length === 0) return
-            onAssign([device.id], value)
-          }}
-          className="max-w-[11rem]"
-          options={[{ value: '', label: '—' }, ...locationOptions]}
-        />
-      ),
-    },
+      busy: busy || locations.length === 0,
+      options: locationOptions,
+      labelFor: (device) =>
+        t('locations.unassignedTable.locationFor', 'Location for {{name}}', {
+          name: labelOf(device),
+        }),
+      onAssign,
+    }),
   ]
 
   return (
@@ -248,30 +144,14 @@ export function UnassignedTable({
         </p>
       </header>
 
-      {rows.length > 0 && (
-        <DataTableFilterBar
-          state={filter.state}
-          facets={filter.facets}
-          labels={{
-            searchPlaceholder: t('locations.filter.searchPlaceholder'),
-            searchLabel: t('locations.unassigned.searchLabel'),
-            facetsLabel: t('locations.filter.typesLabel'),
-            clearLabel: t('locations.filter.clear'),
-          }}
-          onSearch={filter.setSearch}
-          onToggleFacet={filter.toggleFacet}
-          onClear={filter.clear}
-        />
-      )}
-
-      {selected.length > 0 && (
+      {selectedIds.length > 0 && (
         <div
           role="group"
           aria-label={t('locations.unassignedTable.bulkAssignment', 'Bulk assignment')}
           className="flex flex-wrap items-center gap-2 rounded border border-primary/40 bg-primary/5 px-2 py-1.5"
         >
           <span className="text-xs text-foreground">
-            {t('locations.unassignedTable.selected', { count: selected.length })}
+            {t('locations.unassignedTable.selected', { count: selectedIds.length })}
             {selectedFollowers > 0 &&
               ` · ${t('locations.unassignedTable.accessoriesInTowCount', { count: selectedFollowers })}`}
           </span>
@@ -296,21 +176,97 @@ export function UnassignedTable({
           >
             {t('locations.unassignedTable.assign', 'Assign')}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             {t('locations.unassignedTable.clear', 'Clear')}
           </Button>
         </div>
       )}
 
-      <DataTable
+      <DeviceTable<SiteDevice>
+        rows={rows}
         columns={columns}
-        rows={visible}
-        rowKey={(device) => device.id}
-        minWidthPx={720}
+        onNavigate={navigate}
+        selection={{
+          selected,
+          onChange: setSelected,
+          rowLabel: (row) =>
+            t('locations.unassignedTable.select', 'Select {{name}}', { name: row.name }),
+        }}
+        onVisibleRowsChange={setVisible}
+        renderName={(device) => <DeviceName device={siteDeviceFields(device)} form="compact" />}
+        renderNameExtra={(device) => {
+          const ghost = unregisteredLocationOf(device, locations)
+          // The room exists on the row and nowhere else — say so instead of
+          // letting the device drop off the page.
+          return ghost === null ? null : (
+            <Badge variant="warning">
+              {t('locations.unassignedTable.unknownRoom', { room: ghost })}
+            </Badge>
+          )
+        }}
+        searchLabel={t('locations.unassigned.searchLabel')}
+        searchPlaceholder={t('locations.filter.searchPlaceholder')}
         // "Nothing matches" and "everything has a room" are different news,
         // and only the second is good.
-        emptyMessage={filter.active ? t('locations.filter.noMatch') : emptyMessage}
+        noMatchMessage={t('locations.filter.noMatch')}
+        emptyMessage={emptyMessage}
       />
     </section>
   )
+}
+
+function followersColumn(
+  header: string,
+  followers: ReadonlyMap<number, number>,
+): DataColumn<SiteDevice> {
+  return {
+    mobile: 'hidden',
+    key: 'followers',
+    header,
+    align: 'right',
+    sortValue: (device) => followers.get(device.id) ?? 0,
+    render: (device) => (
+      <span className="tabular-nums text-xs text-foreground-muted">
+        {followers.get(device.id) ?? 0}
+      </span>
+    ),
+  }
+}
+
+interface AssignColumnArgs {
+  readonly header: string
+  readonly busy: boolean
+  readonly options: readonly SelectOption[]
+  readonly labelFor: (device: SiteDevice) => string
+  readonly onAssign: (deviceIds: readonly number[], location: string) => void
+}
+
+function assignColumn({
+  header,
+  busy,
+  options,
+  labelFor,
+  onAssign,
+}: AssignColumnArgs): DataColumn<SiteDevice> {
+  return {
+    mobile: 'keep',
+    key: 'assign',
+    header,
+    align: 'right',
+    notSortableReason: 'This column is a control, not a value.',
+    render: (device) => (
+      <Select
+        aria-label={labelFor(device)}
+        value=""
+        disabled={busy}
+        onChange={(e) => {
+          const value = e.target.value
+          if (value.length === 0) return
+          onAssign([device.id], value)
+        }}
+        className="max-w-[11rem]"
+        options={[{ value: '', label: '—' }, ...options]}
+      />
+    ),
+  }
 }

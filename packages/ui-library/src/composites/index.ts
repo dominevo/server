@@ -731,6 +731,7 @@ export type {
   DeviceTableFilterProp,
   DeviceTableProps,
   DeviceTableSelectionProp,
+  DeviceTableTreeApi,
 } from './device-table/device-table'
 export {
   DEFAULT_DEVICE_TABLE_COLUMNS,

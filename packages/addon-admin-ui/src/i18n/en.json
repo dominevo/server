@@ -3675,7 +3675,8 @@
       "rolesHere": "Roles here",
       "runningOn": "Running on",
       "status": "Status",
-      "filterByCameraActivity": "Filter by camera activity"
+      "filterByCameraActivity": "Filter by camera activity",
+      "search": "Search cameras"
     },
     "cameraStatusStrip": {
       "cameras": "Cameras",
@@ -3724,7 +3725,8 @@
       "status": "Status",
       "move": "Move {{deviceName}}",
       "loadingCameras": "Loading cameras…",
-      "noCameraRunsOnThis": "No camera runs on this node right now"
+      "noCameraRunsOnThis": "No camera runs on this node right now",
+      "search": "Search cameras"
     },
     "nodeDetail": {
       "assignments": "Assignments",
@@ -14559,7 +14561,8 @@
       "noCameras": "No cameras",
       "addACamera": "Add a camera first.",
       "warnings_one": "{{count}} warning",
-      "warnings_other": "{{count}} warnings"
+      "warnings_other": "{{count}} warnings",
+      "search": "Search cameras"
     },
     "tools": {
       "title": "Tools",
