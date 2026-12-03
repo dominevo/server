@@ -39,7 +39,7 @@ export function resolveItemText(
 /**
  * `rows` in A–Z order of the title each reader sees (`resolveItemText`, minus a leading article), compared with the
  * collator of the reader's language (`en` when none). A stable sort: equal titles keep the order
- * the rows came in (the stored sort key).
+ * the rows came in (the caller's read order: item id for `queryAllItems`), so a page cut is deterministic.
  */
 export function sortByShownTitle<T extends Pick<ItemRow, 'title' | 'overview' | 'translations'>>(
   rows: readonly T[],
