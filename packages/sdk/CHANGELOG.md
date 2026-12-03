@@ -71,4 +71,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack SDK (@camstack/sdk).
+- Dominevo SDK (@dominevo/sdk).

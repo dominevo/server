@@ -171,8 +171,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Built against the server that now carries the framework itself; requires a matching @camstack/server.
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Built against the server that now carries the framework itself; requires a matching @dominevo/server.
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.2.152] - 2026-11-01
 
@@ -203,5 +203,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Ecowitt Provider: Ecowitt weather-station device-provider addon for CamStack — wraps the @apocaliss92/nodewitt local-poll / push client.
+- Ecowitt Provider: Ecowitt weather-station device-provider addon for Dominevo — wraps the @apocaliss92/nodewitt local-poll / push client.
 - Provides the addon Ecowitt.

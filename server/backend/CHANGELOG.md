@@ -438,7 +438,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Models, the trainer and the benchmark clips are now fetched from the Dominevo Hugging Face repos (Dominevo/dominevo-models, dominevo-trainer, dominevo-bench-clips)
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 
 ## [0.1.0] - 2026-11-28
 
@@ -1628,7 +1628,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The bootstrap config is the environment (CAMSTACK_PORT, CAMSTACK_HOST, CAMSTACK_DATA); config.yaml is no longer read, a leftover file with different values is still applied for this release with a warning naming the variable to set
+- The bootstrap config is the environment (DOMINEVO_PORT, DOMINEVO_HOST, DOMINEVO_DATA); config.yaml is no longer read, a leftover file with different values is still applied for this release with a warning naming the variable to set
 
 ## [1.2.798] - 2026-11-07
 
@@ -1903,7 +1903,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The data-plane gate writes the authenticated caller's username into x-camstack-user (client-supplied value dropped)
+- The data-plane gate writes the authenticated caller's username into x-dominevo-user (client-supplied value dropped)
 
 ## [1.2.756] - 2026-11-03
 
@@ -2068,7 +2068,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Serves the new do-not-disturb capability for Echo devices.
 - AI generate calls accept a per-call reasoning effort
-- Heap ceiling and the hub RSS budget are now set per node under Cluster > node > General; CAMSTACK_HUB_HEAP_MB, CAMSTACK_AGENT_HEAP_MB and the retired secret and CORS variables are ignored, and only the heap ones are named in the boot log
+- Heap ceiling and the hub RSS budget are now set per node under Cluster > node > General; DOMINEVO_HUB_HEAP_MB, DOMINEVO_AGENT_HEAP_MB and the retired secret and CORS variables are ignored, and only the heap ones are named in the boot log
 
 ## [1.2.730] - 2026-11-01
 
@@ -2085,8 +2085,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - config.yaml bootstrap.requiredAddons is ignored (with a warning); the first-boot addon set always comes from the server package
-- Addons now always install from npm: the bootstrap.installSource key and the CAMSTACK_INSTALL_SOURCE variable are gone (a config.yaml still carrying the key boots with one warning); a workspace build reaches a node through camstack deploy.
-- The external keychain master key is read from the fixed path /run/secrets/camstack-master-key (and .previous to rotate) — keychain.keyFile and keychain.previousKeyFile in config.yaml are retired and only log a warning
+- Addons now always install from npm: the bootstrap.installSource key and the DOMINEVO_INSTALL_SOURCE variable are gone (a config.yaml still carrying the key boots with one warning); a workspace build reaches a node through dominevo deploy.
+- The external keychain master key is read from the fixed path /run/secrets/dominevo-master-key (and .previous to rotate) — keychain.keyFile and keychain.previousKeyFile in config.yaml are retired and only log a warning
 - Generated capability routers include device-runs.
 
 ## [1.2.728] - 2026-11-01
@@ -2148,16 +2148,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The server now carries the framework (@camstack/server/system) and refuses an update whose declared minimum is not met
-- HTTPS on or off is now the Serve HTTPS setting in Network > Local access (on by default); CAMSTACK_TLS_ENABLED is ignored and named in the boot log, the image healthcheck probes HTTPS then HTTP, and the hub reads one config.yaml through one loader
+- The server now carries the framework (@dominevo/server/system) and refuses an update whose declared minimum is not met
+- HTTPS on or off is now the Serve HTTPS setting in Network > Local access (on by default); DOMINEVO_TLS_ENABLED is ignored and named in the boot log, the image healthcheck probes HTTPS then HTTP, and the hub reads one config.yaml through one loader
 
 ## [1.2.718] - 2026-11-01
 
 ### Changed
 
 - Migration capability gains the owner-driven declare, start and finish calls for addon catalogues
-- Allowed browser origins (CORS) are read live from the new auth.corsOrigins setting; config.yaml server.corsOrigins and CAMSTACK_CORS_ORIGINS are ignored with a boot warning
-- A terminal (camstack login, the MCP setup tool) signs in by browser approval: begin and poll are public, approval needs a fresh sign-in.
+- Allowed browser origins (CORS) are read live from the new auth.corsOrigins setting; config.yaml server.corsOrigins and DOMINEVO_CORS_ORIGINS are ignored with a boot warning
+- A terminal (dominevo login, the MCP setup tool) signs in by browser approval: begin and poll are public, approval needs a fresh sign-in.
 - Terminal sign-in approval: audit lines, soft global cap and the requester's User-Agent and address shown to the approver
 
 ## [1.2.717] - 2026-10-31
@@ -2428,7 +2428,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- An agent now keeps its own server closure current: unpaired it follows the npm latest, paired it follows the hub's version, checked at boot and every 6 hours (turn off with CAMSTACK_AGENT_SELF_UPDATE=off).
+- An agent now keeps its own server closure current: unpaired it follows the npm latest, paired it follows the hub's version, checked at boot and every 6 hours (turn off with DOMINEVO_AGENT_SELF_UPDATE=off).
 
 ## [1.2.676] - 2026-10-28
 
@@ -2538,4 +2538,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack Server (@camstack/server).
+- Dominevo Server (@dominevo/server).

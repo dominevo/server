@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - validate checks a page's utilitiesCss exists after the build and holds only Tailwind utilities (no preflight, theme or token declarations)
-- scaffold_addon: target standalone (a self-contained repository), kind app-page (page remote, pages[], app-source, i18n, proxy stub), absolute directories honoured; validate refuses the legacy camstack manifest key and checks a standalone page's utilitiesCss
+- scaffold_addon: target standalone (a self-contained repository), kind app-page (page remote, pages[], app-source, i18n, proxy stub), absolute directories honoured; validate refuses the legacy manifest key and checks a standalone page's utilitiesCss
 
 ## [0.1.4] - 2026-11-30
 
@@ -34,13 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Source comments and the bundled skill now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
+- Source comments and the bundled skill now cite the viewer checkout at viewer/ instead of its previous path (no behaviour change)
 
 ## [0.1.1] - 2026-11-28
 
 ### Changed
 
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 
 ## [0.1.0] - 2026-11-28
 
@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- Every hub tool authenticates through the camstack login session only: --token, --token-file and CAMSTACK_TOKEN were removed; the new hub-access skill says how.
+- Every hub tool authenticates through the dominevo login session only: --token, --token-file and DOMINEVO_TOKEN were removed; the new hub-access skill says how.
 
 ### Changed
 
@@ -151,7 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- camstack-secrets skill: the external keychain master key is the fixed mounted path /run/secrets/camstack-master-key, not a config.yaml key
+- dominevo-secrets skill: the external keychain master key is the fixed mounted path /run/secrets/dominevo-master-key, not a config.yaml key
 
 ## [0.1.43] - 2026-11-01
 
@@ -200,10 +200,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The camstack-addon skill explains how to write a changelog entry with changelog:add.
+- The dominevo-addon skill explains how to write a changelog entry with changelog:add.
 
 ## [0.1.36] - 2026-10-27
 
 ### Added
 
-- CamStack Develop: CamStack developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server.
+- Dominevo Develop: Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server.
