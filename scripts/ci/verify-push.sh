@@ -195,7 +195,7 @@ fi
 # Docs-only changes affect no project.
 CODE_CHANGED=$(echo "$CHANGED" | tr ',' '\n' | grep -v -E '^docs/|\.md$' || true)
 if [[ -z "$CODE_CHANGED" ]]; then
-  echo "verify:push GREEN — only docs/** or *.md changed, nothing affected"
+  echo "${TAG} GREEN — only docs/** or *.md changed, nothing affected"
   exit 0
 fi
 
