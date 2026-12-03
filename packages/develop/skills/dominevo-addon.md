@@ -43,8 +43,7 @@ checkout that scaffolded it, a `deploy` script (`dominevo deploy .`), a
 `.gitignore` and a README with the dev loop. An absolute `--directory` is used as
 given: the package lands in `<directory>/addon-<name>`; a relative one is under the
 workspace (default `packages`). Validate it from a checkout with
-`dominevo develop validate <absolute path>`: it refuses the legacy `camstack`
-manifest key and, for a page, requires `utilitiesCss` and checks it.
+`dominevo develop validate <absolute path>`: for a page it requires `utilitiesCss` and checks it.
 
 **`--kind app-page`** (both targets) is a server entry that offers a page and an
 app, plus the page remote: `vite.page.config.ts` (Module Federation),

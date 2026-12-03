@@ -6,9 +6,4 @@ describe('readSessionCookieFromHeader', () => {
     expect(SESSION_COOKIE).toBe('dominevo_session')
     expect(readSessionCookieFromHeader('a=1; dominevo_session=tok; b=2')).toBe('tok')
   })
-
-  it('does not accept the retired camstack_session cookie as a session', () => {
-    expect(readSessionCookieFromHeader('camstack_session=tok')).toBeNull()
-    expect(readSessionCookieFromHeader('a=1; camstack_session=tok')).toBeNull()
-  })
 })

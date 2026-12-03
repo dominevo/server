@@ -11,7 +11,6 @@ import { createManifestProvider } from '../onboarding/manifest.js'
 import { SERVER_INSTRUCTIONS, registerGetStartedPrompt } from './get-started-prompt.js'
 import type { FetchFn, HubProvider, McpContext } from './context.js'
 import { registerConfigureTools } from './configure-tools.js'
-import { registerMigrateFromCamstack } from './migrate-from-camstack/index.js'
 import { registerOpsTools } from './ops-tools.js'
 import { registerSetupTools } from './setup-tools.js'
 import { registerSupportTools } from './support-tools.js'
@@ -38,7 +37,6 @@ function registerToolsets(
   refreshPreflight: (() => Promise<VersionProbe>) | undefined,
 ): void {
   if (toolsets.includes('setup')) registerSetupTools(server, context)
-  if (toolsets.includes('setup')) registerMigrateFromCamstack(server) // one-shot per install; kept so any install can still migrate
   if (toolsets.includes('ops')) registerOpsTools(server, context, refreshPreflight)
   if (toolsets.includes('configure')) registerConfigureTools(server, context)
   if (toolsets.includes('support')) registerSupportTools(server, context)

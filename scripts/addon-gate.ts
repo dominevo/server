@@ -12,7 +12,6 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { z } from 'zod'
-import { legacyKeyFindings } from '../packages/develop/src/validate/addon.ts'
 import { connectHub } from '../packages/develop/src/mcp/hub-connection.ts'
 import { compareVersions, minimumOf } from '../packages/types/src/addon/package-requires.ts'
 import { findUndeclaredSecretFields } from './check-secret-fields-declared.ts'
@@ -167,9 +166,7 @@ function i18nCheck(root: string): GateLine {
 function manifestCheck(root: string): GateLine {
   const name = 'manifest key `dominevo`, dominevo.requires.server declared'
   const pkg = PackageSchema.parse(readManifest(root))
-  const found: string[] = legacyKeyFindings(root, pkg.name ?? path.basename(root)).map(
-    (f) => `package.json ${f.message}`,
-  )
+  const found: string[] = []
   if (found.length === 0 && pkg.dominevo === undefined) {
     found.push('package.json has no `dominevo` manifest key')
   }

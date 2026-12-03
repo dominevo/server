@@ -52,14 +52,7 @@ const FETCH_TIMEOUT_MS = 20_000
  * removed" and "it moved into a bundle" call for different answers when someone
  * asks why their install broke.
  */
-/**
- * The whole `@camstack/*` scope and the unscoped `camstack` CLI were retired by the
- * Dominevo rename: every package restarted at 0.1.0 under `@dominevo/*` and the old
- * names are deprecated on npm. The search below therefore asks for `@dominevo` only.
- */
 const RETIRED: Readonly<Record<string, string>> = {
-  camstack:
-    'renamed to dominevo (the CLI package, 0.1.0 restart) in the CamStack to Dominevo rebrand; deprecated on npm',
   '@dominevo/agent': 'merged into @dominevo/server — DOMINEVO_ROLE=agent (2026-07-21); unpublished',
   '@dominevo/core':
     'merged into @dominevo/system — all 18 addon ids still declared there; unpublished',
@@ -172,7 +165,7 @@ const main = async (): Promise<void> => {
           `    Anyone can still install it, and nobody can rebuild it.\n` +
           `    Fix: 'npm deprecate ${name} "<where the behaviour went>"' and add it to RETIRED in this file.\n` +
           `    Before you do — check whether the ADDON IDS it declared moved into a bundle rather than\n` +
-          `    vanishing (npm view ${name} camstack.addons), and say which in the note.`,
+          `    vanishing (npm view ${name} dominevo.addons), and say which in the note.`,
       )
     }
   }

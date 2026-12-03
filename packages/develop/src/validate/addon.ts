@@ -22,8 +22,6 @@ export function validateAddon(workspaceRoot: string, query?: string): Validation
 
   const pkg = findAddonPackage(workspaceRoot, query)
   if (!pkg) {
-    const legacy = legacyKeyFindings(path.resolve(workspaceRoot, query), query)
-    if (legacy.length > 0) return { ok: false, findings: legacy }
     return {
       ok: false,
       findings: [
@@ -58,23 +56,7 @@ function isInsideWorkspace(workspaceRoot: string, pkgDir: string): boolean {
   })
 }
 
-/** The manifest key is `dominevo`; a package still on the old key is refused, not skipped. */
-export function legacyKeyFindings(pkgDir: string, label: string): readonly ValidationFinding[] {
-  const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
-  if (!pkg || pkg['camstack'] === undefined) return []
-  return [
-    {
-      level: 'error',
-      code: 'legacy-manifest-key',
-      message: `${label}: package.json uses the legacy \`camstack\` manifest key — rename it to \`dominevo\` (and the keyword to \`dominevo-addon\`)`,
-      path: path.join(pkgDir, 'package.json'),
-    },
-  ]
-}
-
 function checkManifestShape(pkgDir: string, pkgName: string): readonly ValidationFinding[] {
-  const legacy = legacyKeyFindings(pkgDir, pkgName)
-  if (legacy.length > 0) return legacy
   const findings: ValidationFinding[] = []
   const pkg = readJsonFile(path.join(pkgDir, 'package.json'))
   if (!pkg) {
