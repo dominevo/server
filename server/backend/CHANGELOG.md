@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.56] - 2026-12-03
+
 ### Changed
 
 - System → Settings has a default language for the whole server, shared with apps through system info

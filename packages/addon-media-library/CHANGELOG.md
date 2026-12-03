@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
 ### Changed
 
 - Library titles and descriptions are shown in each viewer's language (from TMDB translations), falling back to the server default language, then to the stored text
