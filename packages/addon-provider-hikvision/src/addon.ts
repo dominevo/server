@@ -359,7 +359,7 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
     // cap answers with a URL into these prefixes and the addon serves the
     // bytes itself, with `Range` on the media plane so the player seeks.
     //
-    // `authenticated`, not `admin`, and NO TOKEN IN EITHER URL: the hub's
+    // `viewer`, not `admin`, and NO TOKEN IN EITHER URL: the hub's
     // `/addon/<id>/<prefix>` proxy takes the session cookie (D549 22).
     //
     // Served HERE, in `onInitialize`, because the hub PULLS an addon's data
@@ -385,17 +385,17 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
     try {
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.mediaHandler,
       })
       const stream = await this.ctx.dataPlane?.serve({
         prefix: service.streamPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.streamHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.thumbHandler,
       })
       this.ctx.logger.info('Hikvision clip data planes served', {

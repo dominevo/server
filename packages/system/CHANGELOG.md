@@ -163,6 +163,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - core-blocks logs, once per language at startup, the framework translations it refuses as stale
 - The addon-pages aggregator serves a page's utilitiesCss with a content-hash URL
 - The Network address book carries the connection kinds addons declare: flag an address for one (setDeclaredAddressRole) and clients read it (getRoleEndpoints).
+- The media and action routes the viewer app uses are declared viewer, so non-admin viewer accounts keep live view, clips and notifications.
 
 ### Removed
 

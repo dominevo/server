@@ -1,7 +1,7 @@
 /**
  * The addon's two clip routes: the finished FILE, and the STREAM.
  *
- * Both are hosted by `ctx.dataPlane.serve({ access: 'authenticated' })`, so the
+ * Both are hosted by `ctx.dataPlane.serve({ access: 'viewer' })`, so the
  * hub authenticates and reverse-proxies and the addon produces the bytes.
  * **Neither puts a token in its URL**: the hub's `/addon/<id>/<prefix>` proxy
  * reads the credential from `authorization` or the session cookie, so a clip

@@ -7,6 +7,7 @@
  * `scopesGrantAdmin` and the viewer case below passes; drop the share check
  * and the share-view case passes.
  */
+import type { CredentialScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { verifyPersonSession } from '../../../auth/person-session.js'
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../../auth/__tests__/fake-credential-verifier.js'
 import {
   authorizeCustomAction,
+  type CustomActionLevel,
   authorizeHubAdminRoute,
   passesAdminTier,
 } from '../principal-authorization.js'
@@ -37,11 +39,25 @@ describe('authorizeHubAdminRoute', () => {
 })
 
 describe('authorizeCustomAction', () => {
-  it('public and protected are open to any scope set, admin needs the admin scope', () => {
-    expect(authorizeCustomAction(VIEWER, 'public')).toBe(true)
-    expect(authorizeCustomAction(VIEWER, 'protected')).toBe(true)
-    expect(authorizeCustomAction(VIEWER, 'admin')).toBe(false)
-    expect(authorizeCustomAction(ADMIN, 'admin')).toBe(true)
+  const run = (
+    scopes: readonly CredentialScope[],
+    level: CustomActionLevel,
+    personSession: boolean,
+  ) => authorizeCustomAction({ scopes, level, personSession })
+
+  it('public and viewer are open to a person session, admin needs the admin scope', () => {
+    expect(run(VIEWER, 'public', true)).toBe(true)
+    expect(run(VIEWER, 'viewer', true)).toBe(true)
+    expect(run(VIEWER, 'admin', true)).toBe(false)
+    expect(run(ADMIN, 'admin', false)).toBe(true)
+  })
+
+  it('protected is refused a non-admin person session, kept for admin and every other principal (planning#857)', () => {
+    expect(run(VIEWER, 'protected', true)).toBe(false)
+    expect(run([], 'protected', true)).toBe(false)
+    expect(run(ADMIN, 'protected', false)).toBe(true)
+    // a token or agent with its own scopes is not a person session
+    expect(run(VIEWER, 'protected', false)).toBe(true)
   })
 })
 

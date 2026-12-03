@@ -226,7 +226,7 @@ export class Z2mImageCache {
   serve(dataPlane: AddonDataPlane): Promise<AddonDataPlaneHandle> {
     return dataPlane.serve({
       prefix: Z2M_IMAGE_PREFIX,
-      access: 'authenticated',
+      access: 'viewer',
       handler: this.handler,
     })
   }

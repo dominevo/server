@@ -522,8 +522,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
     })
     try {
       this.mediaDataPlane =
-        (await this.ctx.dataPlane?.serve({ prefix: 'media', access: 'authenticated', handler })) ??
-        null
+        (await this.ctx.dataPlane?.serve({ prefix: 'media', access: 'viewer', handler })) ?? null
       this.ctx.logger.info('snapshot media data-plane served', {
         meta: {
           baseUrl: this.mediaDataPlane

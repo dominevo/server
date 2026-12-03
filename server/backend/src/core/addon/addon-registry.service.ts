@@ -327,6 +327,7 @@ const ROUTE_METHODS: readonly import('@dominevo/types').IAddonHttpRoute['method'
 ]
 const ROUTE_ACCESS: readonly import('@dominevo/types').RouteAccess[] = [
   'public',
+  'viewer',
   'authenticated',
   'admin',
 ]

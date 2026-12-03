@@ -2804,7 +2804,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * nothing else. It is LOGGED, because a branch that drops work silently
    * reads as "never happened".
    *
-   * `authenticated`, not `admin`, and NO TOKEN in either URL: the hub's
+   * `viewer`, not `admin`, and NO TOKEN in either URL: the hub's
    * `/addon/<id>/<prefix>` proxy takes the session cookie, exactly as the
    * recorder's own playback plane does (D549 22).
    */
@@ -2818,12 +2818,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     try {
       const media = await this.ctx.dataPlane?.serve({
         prefix: planes.mediaPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: planes.mediaHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: planes.thumbPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: planes.thumbHandler,
       })
       this.hksvClipPlanes = planes

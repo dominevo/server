@@ -17,7 +17,7 @@
  * are already on the row, so changing quality re-asks the hub and never
  * re-searches the camera.
  *
- * **Nothing is appended to the URL.** The route is `access:'authenticated'`
+ * **Nothing is appended to the URL.** The route is `access:'viewer'`
  * and the session cookie authenticates it (D549 decision 22); the same URL is
  * the download.
  */

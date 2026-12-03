@@ -5,7 +5,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 const AddonHttpRouteSchema = z.object({
   method: z.enum(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']),
   path: z.string(),
-  access: z.enum(['public', 'authenticated', 'admin']).optional(),
+  access: z.enum(['public', 'viewer', 'authenticated', 'admin']).optional(),
   description: z.string().optional(),
   /** The hub limits this route per client address before the handler runs. */
   rateLimit: z.enum(['auth']).optional(),

@@ -12,6 +12,9 @@
  * Disarm checks:
  *   - drop the share-view branch of `authorizeAddonRoute` → the share rows
  *     reach the control route and the events-only plane;
+ *   - give a non-admin person's session an `addon-routes` scope again (the
+ *     SESSION_ADDON_ROUTES grant, planning#857) → the user-session row reaches
+ *     every route;
  *   - drop the `access === 'admin'` refusal → the session and token rows reach
  *     the admin route.
  */
@@ -103,7 +106,11 @@ type Outcome = 401 | 403 | 'ok' | 'ok+share'
 async function reach(bearer: string, target: AddonRouteTarget): Promise<Outcome> {
   const principal = await verifier.verify(bearer)
   if (principal === null) return 401
-  const verdict = authorizeAddonRoute(principal.scopes, target)
+  const verdict = authorizeAddonRoute({
+    scopes: principal.scopes,
+    target,
+    personSession: principal.interactive && !principal.isAdmin,
+  })
   if (!verdict.ok) return verdict.status
   return verdict.shareHeaders === null ? 'ok' : 'ok+share'
 }
@@ -130,7 +137,9 @@ type Row = readonly [Outcome, Outcome, Outcome, Outcome, Outcome, Outcome]
 
 const TABLE: readonly (readonly [string, string, Row])[] = [
   ['admin session', 'jwt-admin', ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']],
-  ['user session', 'jwt-bob', ['ok', 'ok', 403, 'ok', 'ok', 'ok']],
+  // A non-admin person's session reaches NO addon route (planning#857), even
+  // with addon:x in its stored rows: the person is decided by its viewer row.
+  ['user session', 'jwt-bob', [403, 403, 403, 403, 403, 403]],
   ['oauth-access link (addon:x view+create)', 'jwt-link', ['ok', 'ok', 403, 403, 'ok', 'ok']],
   ['oauth-code (not a credential)', 'jwt-code', [401, 401, 401, 401, 401, 401]],
   ['token (addon:x view)', 'tok-x', ['ok', 403, 403, 403, 'ok', 'ok']],
@@ -148,10 +157,40 @@ describe('addon routes authorize through the one verifier and the one scope matc
   it('a share principal is forwarded ITS devices, in headers the hub writes', async () => {
     const principal = await verifier.verify('tok-share')
     expect(principal).not.toBeNull()
-    const verdict = authorizeAddonRoute(principal?.scopes ?? [], PLANE_GRID)
+    const verdict = authorizeAddonRoute({
+      scopes: principal?.scopes ?? [],
+      target: PLANE_GRID,
+      personSession: false,
+    })
     expect(verdict).toEqual({
       ok: true,
       shareHeaders: { 'x-dominevo-share-kind': 'grid-view', 'x-dominevo-share-devices': '5,6' },
     })
+  })
+})
+
+describe('a viewer session reaches `viewer` routes only (planning#857)', () => {
+  const route = (access: AddonRouteTarget['access'], bearer = 'jwt-bob') =>
+    reach(bearer, { addonId: 'recorder', method: 'GET', access })
+
+  it('a viewer-tier route is reached by a non-admin person session', async () => {
+    expect(await route('viewer')).toBe('ok')
+  })
+
+  it('an authenticated or admin route is refused to it', async () => {
+    expect(await route('authenticated')).toBe(403)
+    expect(await route('admin')).toBe(403)
+  })
+
+  it('an admin session reaches every tier', async () => {
+    for (const t of ['viewer', 'authenticated', 'admin'] as const) {
+      expect(await route(t, 'jwt-admin')).toBe('ok')
+    }
+  })
+
+  it('a token holding the addon scope still reaches an authenticated route', async () => {
+    expect(await reach('tok-x', { addonId: 'x', method: 'GET', access: 'authenticated' })).toBe(
+      'ok',
+    )
   })
 })

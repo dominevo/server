@@ -29,7 +29,7 @@ import { artifactDownloadPath } from '../../notification-center/artifact-index'
 describe('pipeline-analytics data-plane access policy', () => {
   it('serves event media to any AUTHENTICATED caller, not just admins', () => {
     // The operator-facing statement: a thumbnail is not an admin secret.
-    expect(planeAccess('event-media')).toBe('authenticated')
+    expect(planeAccess('event-media')).toBe('viewer')
   })
 
   it('keeps every BULK-EXPORT plane admin-only', () => {
@@ -54,7 +54,7 @@ describe('pipeline-analytics data-plane access policy', () => {
   it('serves the viewer artifact library to any AUTHENTICATED caller', () => {
     // Task #36. Same rule as event-media: ONE indexed artefact by an
     // unguessable id the caller was handed by `nc.listArtifacts`.
-    expect(planeAccess(NC_ARTIFACT_READ_PREFIX_REF)).toBe('authenticated')
+    expect(planeAccess(NC_ARTIFACT_READ_PREFIX_REF)).toBe('viewer')
   })
 
   // A signed plane is opened by strangers; this one is not. Making it `public`

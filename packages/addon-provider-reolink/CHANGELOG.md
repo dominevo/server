@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The media and action routes the viewer app uses are declared viewer, so non-admin viewer accounts keep live view, clips and notifications.
+
 ## [0.1.3] - 2026-11-30
 
 ### Changed

@@ -39,7 +39,11 @@ export async function authorizeAddonBearer(input: {
     })
     return { ok: false, status: 401, error: 'Invalid token' }
   }
-  const verdict = authorizeAddonRoute(principal.scopes, input.target)
+  const verdict = authorizeAddonRoute({
+    scopes: principal.scopes,
+    target: input.target,
+    personSession: principal.interactive && !principal.isAdmin,
+  })
   if (!verdict.ok) {
     input.logger.warn('addon route: refused a principal outside its scopes', {
       meta: {

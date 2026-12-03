@@ -1016,7 +1016,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
       await this.ctx.dataPlane?.serve({
         prefix: 'clientlog',
-        access: 'authenticated',
+        access: 'viewer',
         handler: clientLogHandler,
       })
       this.ctx.logger.info('stream-broker: client-log ingest served')

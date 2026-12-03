@@ -13,6 +13,7 @@
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type {
   CredentialScope,
+  CustomActionAuth,
   RouteAccess,
   ShareViewGrant,
   ShareViewKind,
@@ -102,14 +103,25 @@ export function authorizeHubAdminRoute(scopes: readonly CredentialScope[]): bool
 }
 
 /** The tier a custom action declares (`addons.custom`). */
-export type CustomActionLevel = 'public' | 'protected' | 'admin'
+export type CustomActionLevel = CustomActionAuth
 
-/** May a principal holding `scopes` run a custom action declared at `level`? */
-export function authorizeCustomAction(
-  scopes: readonly CredentialScope[],
-  level: CustomActionLevel,
-): boolean {
-  if (level === 'public' || level === 'protected') return true
+export interface CustomActionAuthInput {
+  readonly scopes: readonly CredentialScope[]
+  readonly level: CustomActionLevel
+  /** True for an interactive, non-admin login session (a person, not a token or agent). */
+  readonly personSession: boolean
+}
+
+/**
+ * May a principal run a custom action declared at `level`? (planning#857)
+ * - `public` and `viewer`: anyone authenticated, a non-admin person included;
+ * - `protected`: an admin, or a non-person principal (token, agent, internal);
+ * - `admin`: the admin scope.
+ */
+export function authorizeCustomAction(input: CustomActionAuthInput): boolean {
+  const { scopes, level, personSession } = input
+  if (level === 'public' || level === 'viewer') return true
+  if (level === 'protected' && !personSession) return true
   return scopesGrantAdmin(scopes)
 }
 
@@ -152,11 +164,16 @@ export type AddonRouteVerdict =
       readonly reason: string
     }
 
+export interface AddonRouteAuthInput {
+  readonly scopes: readonly CredentialScope[]
+  readonly target: AddonRouteTarget
+  /** True for an interactive, non-admin login session (a person, not a token or agent). */
+  readonly personSession: boolean
+}
+
 /** May a principal holding `scopes` reach `/addon/<addonId>/…` with this verb? */
-export function authorizeAddonRoute(
-  scopes: readonly CredentialScope[],
-  target: AddonRouteTarget,
-): AddonRouteVerdict {
+export function authorizeAddonRoute(input: AddonRouteAuthInput): AddonRouteVerdict {
+  const { scopes, target, personSession } = input
   const grant = shareViewGrantOf(scopes)
   if (grant !== null) {
     if (!(target.share ?? []).includes(grant.kind)) {
@@ -178,6 +195,11 @@ export function authorizeAddonRoute(
   if (scopesGrantAdmin(scopes)) return { ok: true, shareHeaders: null }
   if (target.access === 'admin') {
     return { ok: false, status: 403, error: 'Admin required', reason: 'admin route' }
+  }
+  // `viewer` is the tier a client app's own login reaches; `authenticated` is
+  // not (planning#857). Every other principal falls through to its scopes.
+  if (personSession && target.access === 'viewer') {
+    return { ok: true, shareHeaders: null }
   }
   const access = methodAccessForHttpMethod(target.method)
   if (

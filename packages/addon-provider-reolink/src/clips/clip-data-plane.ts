@@ -1,7 +1,7 @@
 /**
  * The addon's two data-plane handlers — the still and the bytes.
  *
- * Both are hosted by `ctx.dataPlane.serve({ access: 'authenticated' })`, so
+ * Both are hosted by `ctx.dataPlane.serve({ access: 'viewer' })`, so
  * the hub authenticates and reverse-proxies and the addon produces the bytes.
  * **Neither puts a token in its URL.** The hub's `/addon/<id>/<prefix>` proxy
  * reads the credential from `authorization` OR the session cookie, which the

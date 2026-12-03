@@ -125,12 +125,11 @@ describe('an account-link token keeps its own grant', () => {
       fakeAuth({ userId, username: 'bob', isAdmin: false, scopes: [] }),
       fakeRegistry([{ id: userId, isAdmin: false, scopes: stored }]),
     )
-    // The store's viewer row, then what every person's session reaches on
-    // addon routes (D892) and its own preferences (D894). The JWT's empty
+    // The store's viewer row, then its own preferences (D894). A person's session
+    // reaches no addon route (planning#857). The JWT's empty
     // copy is not consulted.
     expect(ctx.user?.scopes).toMatchObject([
       { type: 'viewer', allow: '*', block: [], features: [] },
-      { type: 'addon-routes', access: ['view', 'create', 'delete'] },
       { type: 'preferences-self' },
     ])
   })
@@ -143,9 +142,6 @@ describe('an account-link token keeps its own grant', () => {
       fakeAuth({ userId, username: 'bob', isAdmin: false, scopes: [] }),
       fakeRegistry([{ id: userId, isAdmin: false, scopes: stored }]),
     )
-    expect(ctx.user?.scopes).toMatchObject([
-      { type: 'addon-routes', access: ['view', 'create', 'delete'] },
-      { type: 'preferences-self' },
-    ])
+    expect(ctx.user?.scopes).toMatchObject([{ type: 'preferences-self' }])
   })
 })

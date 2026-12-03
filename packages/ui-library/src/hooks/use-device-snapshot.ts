@@ -23,7 +23,7 @@
  * Returns the same URL the viewer uses: `/addon/snapshot/media/<id>.jpg?w=<n>`,
  * served by the wrapper over the HTTP data plane. Relative and same-origin, so
  * the admin UI's `dominevo_session` cookie authenticates it — the endpoint is
- * `access: 'authenticated'`, which accepts either a Bearer header or that
+ * `access: 'viewer'`, which accepts either a Bearer header or that
  * cookie, and a bare `<img>` can only send the cookie. This is the same
  * mechanism the native `<video>` fallback in `hls-video.tsx` already relies on.
  *

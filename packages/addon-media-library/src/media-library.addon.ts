@@ -106,7 +106,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
     await ctx.dataPlane?.serve({
       prefix: FILE_PLANE_PREFIX,
-      access: 'authenticated',
+      access: 'viewer',
       handler: createFilePlaneHandler({
         lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
         roots,
@@ -115,7 +115,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     })
     await ctx.dataPlane?.serve({
       prefix: IMG_PLANE_PREFIX,
-      access: 'authenticated',
+      access: 'viewer',
       handler: createImagePlaneHandler({
         source: (itemId, which) => store.imageSource(itemId, which),
         arrSource: async (sourceId) => {

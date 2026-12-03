@@ -4514,7 +4514,7 @@ export default class PipelineAnalyticsAddon
    *  owner) through the hub's port — see `event-media-handler.ts` (D482).
    *  Mirror the recorder playback pattern: try/warn, store handle for dispose.
    *
-   *  `authenticated`, not `admin` — see `data-plane-access.ts` for the rule and
+   *  `viewer`, not `admin` — see `data-plane-access.ts` for the rule and
    *  the reason it changed: `getTrackMedia` / `getEventMedia` are declared
    *  `access: 'view'` and return the SAME stored blob base64 over tRPC, so the
    *  admin gate protected nothing and cost every non-admin session its tiles. */

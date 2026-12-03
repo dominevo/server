@@ -319,7 +319,7 @@ export class AmcrestProviderAddon extends BaseDeviceProvider {
     // the cap answers with a URL into this prefix and the addon serves the
     // bytes itself, with `Range` so the player seeks.
     //
-    // `authenticated`, not `admin`, and NO TOKEN IN THE URL: the hub's
+    // `viewer`, not `admin`, and NO TOKEN IN THE URL: the hub's
     // `/addon/<id>/<prefix>` proxy takes the session cookie (D549 22).
     //
     // Served HERE, in `onInitialize`, because the hub PULLS an addon's data
@@ -355,12 +355,12 @@ export class AmcrestProviderAddon extends BaseDeviceProvider {
     try {
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.mediaHandler,
       })
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.thumbHandler,
       })
       this.ctx.logger.info('Amcrest clip data planes served', {

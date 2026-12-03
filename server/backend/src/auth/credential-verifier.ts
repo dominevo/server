@@ -28,7 +28,6 @@ import type {
 } from '@dominevo/types'
 import {
   ADMIN_SCOPE,
-  ALL_METHOD_ACCESS,
   classifyBearerPrincipal,
   normalizeTokenScopes,
   PREFERENCES_SELF_SCOPE,
@@ -185,12 +184,6 @@ export interface CredentialVerifierDeps {
 export interface CredentialVerifier {
   /** The principal behind `bearer`, or `null` when it authenticates nobody. Never throws. */
   verify(bearer: string | null | undefined, facts?: RequestFacts): Promise<Principal | null>
-}
-
-/** What a non-admin person's session reaches on addon routes: every flavour, as before D892. */
-const SESSION_ADDON_ROUTES: CredentialScope = {
-  type: 'addon-routes',
-  access: [...ALL_METHOD_ACCESS],
 }
 
 // ── Live scopes for a non-admin session ────────────────────────────────
@@ -457,6 +450,8 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       ...(expiresAt !== undefined ? { expiresAt } : {}),
     }
     if (sessionId !== undefined) noteUse('login-session', sessionId, userId, facts)
+    // A non-admin person's session reaches NO addon route (planning#857): only
+    // an admin's `'*'` does, until assignable apps bring a per-user grant.
     // A person's session always reaches its OWN account preferences (D894);
     // `'*'` does not imply that grant, so the admin session names it too.
     // The `isAdmin` claim is a snapshot from login: an admin demoted since then
@@ -475,7 +470,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       ...base,
       // The stored rows may still be a pre-viewer grant set. A person is
       // decided by the viewer row alone; the rest is not a role.
-      scopes: personSessionScopes([...capability, SESSION_ADDON_ROUTES, PREFERENCES_SELF_SCOPE]),
+      scopes: personSessionScopes([...capability, PREFERENCES_SELF_SCOPE]),
       isAdmin: false,
     }
   }

@@ -1278,7 +1278,7 @@ export interface MediaFileBytes extends MediaFileRef {
  * (`/addon/<addonId>/event-media/m/<mediaId>` — D482), which serves the same blob
  * with an ETag and `Cache-Control: immutable`, honours conditional GETs, can
  * render a `?variant=thumb`, and streams. The hub gate in front of it requires
- * a bearer or the session cookie (`access: 'authenticated'`), so the bytes are
+ * a bearer or the session cookie (`access: 'viewer'`), so the bytes are
  * no less protected than they were inside a `view`-level cap response — see
  * `data-plane-access.ts` for the rule and the one gap it does not close
  * (per-device scoping).
