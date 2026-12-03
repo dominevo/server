@@ -67,7 +67,7 @@ when its local-day count is inside the bound.**
    recording timeline's selection is WHAT PLAYS, the clips band is WHAT IS
    LISTED.
 2. **`CoverageTrack` stays behind.** In the recording section a click on it
-   moves the hero player's playhead, over the `camstack-control` channel or an
+   moves the hero player's playhead, over the `dominevo-control` channel or an
    HLS VOD request. A copy in the clips section would be a dead bar or a
    SECOND claimant on that position.
 3. **The band lives in `ClipsSection`, once.** `ClipBandBar` holds no state:

@@ -81,7 +81,7 @@ The whole rule, as `LedgerWalkReconciler.run`:
    already has a mechanism with a bound: D318's mover. A second, weaker copy of
    it here would be the redundancy this pass exists to remove.
 2. **Anchor on the volume marker, and read it twice.** `PlacementService` writes
-   `.camstack-location` at the root and it is the only thing in the recorder
+   `.dominevo-location` at the root and it is the only thing in the recorder
    that can tell "the disk is mounted" from "the mountpoint directory exists".
    It is read once before the pass and **again before every hour that would
    forget anything** — the second read that must agree in the destroying
@@ -141,7 +141,7 @@ terminal coverage line told an operator to run a second drain, moving bytes for
 a second time to clear rows that move no bytes at all. That is now one armed
 walk, offline, with a dry run in front of it.
 
-**What must now be true elsewhere.** The pass depends on `.camstack-location`
+**What must now be true elsewhere.** The pass depends on `.dominevo-location`
 existing at every root it is pointed at. A location that has never been adopted
 by `PlacementService` has no marker, and this pass will refuse it with
 `anchor-absent` rather than walk it — which is the correct failure direction

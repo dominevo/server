@@ -21,8 +21,8 @@ clients and the agent UI a real way to find a hub (mDNS).
 
 The agent branch of `createBroker` never enables UDP discovery: with a hub
 address it dials it, without one it dials nobody. The registry-derived
-`CAMSTACK_HUB_URL` for UDP mode, the agent's discovery-mode wording, the
-`udpPort` broker option and `CAMSTACK_HUB_UDP_PORT`, the Dockerfile
+`DOMINEVO_HUB_URL` for UDP mode, the agent's discovery-mode wording, the
+`udpPort` broker option and `DOMINEVO_HUB_UDP_PORT`, the Dockerfile
 `EXPOSE 4445/udp` and the desktop setup's "Auto (UDP discovery)" are removed. An
 agent without an address is `unconfigured`; the agent UI picks a hub (mDNS) and
 takes a join token.

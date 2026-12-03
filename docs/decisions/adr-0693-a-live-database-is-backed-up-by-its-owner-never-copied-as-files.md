@@ -23,7 +23,7 @@ covers:
 
 **Most nightly archives of the settings database could not be restored to an
 intact database.** The 03:00 backup is a tar of the data directory, and it
-carried `addons-data/sqlite-settings/camstack.db`, `-wal` and `-shm` as plain
+carried `addons-data/sqlite-settings/dominevo.db`, `-wal` and `-shm` as plain
 files while `hub/sqlite-settings` kept writing. D679's reviewer reproduced it
 with the service's own tar call, a writer process and the real checkpoint
 worker, then ran `PRAGMA integrity_check` on each extracted archive: torn in

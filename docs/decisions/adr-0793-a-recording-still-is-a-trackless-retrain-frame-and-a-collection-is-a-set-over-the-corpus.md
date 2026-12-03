@@ -51,7 +51,7 @@ collections.**
 - Deselecting a frame removes its memberships too.
 - Frame-scoped methods take `trackId` as optional; when given it must be the
   frame's own. The frame is the authority for its camera and track.
-- The export manifest is `camstack.retrain-export/v3`: `origin`, `epochMs`,
+- The export manifest is `dominevo.retrain-export/v3`: `origin`, `epochMs`,
   `collectionIds` per frame, `trackId` absent on a recording still, and the
   filter `collectionIds`.
 

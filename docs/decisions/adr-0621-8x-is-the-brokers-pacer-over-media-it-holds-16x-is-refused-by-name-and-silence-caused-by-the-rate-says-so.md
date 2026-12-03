@@ -153,7 +153,7 @@ Corollaries, each of them a thing this record forbids:
 - **No provider package was touched.** The rate a provider offers is a constant
   it names, and the three names it may pick from are all in `@dominevo/types`.
 - **The viewer needs two changes, and neither is in this repository.** They
-  are listed here rather than made, because an agent owns `camstack/`:
+  are listed here rather than made, because an agent owns `dominevo/`:
   1. `src/components/camera/recorded-transport.ts` holds
      `MAX_PLAYBACK_RATE = 4` and an `isSupportedPlaybackRate` built on it —
      documented as the *"mirror of the hub `clampPlaybackRate`"*. It is a
@@ -164,7 +164,7 @@ Corollaries, each of them a thing this record forbids:
      `src/components/camera/__tests__/recorded-transport.spec.ts` also pins the
      ladder's labels as a six-element literal and goes red the moment the
      viewer's `@dominevo/types` is bumped past 1.2.246.
-  2. **Nothing in `camstack/` parses `clipAudio` at all** — not `src/`, not
+  2. **Nothing in `dominevo/` parses `clipAudio` at all** — not `src/`, not
      `embed/`; `embed/src/playback/recorded-track-session.ts` handles
      `servedProfile` and `clipDuration` and stops there. So the reason this
      record adds reaches nobody until the embed forwards it. What it needs is

@@ -22,7 +22,7 @@ provider built the honest sentence
 
     SETUP of the video track answered 500 — the camera refused this replay
 
-which went into `x-camstack-reason`. Node throws `Invalid character in header
+which went into `x-dominevo-reason`. Node throws `Invalid character in header
 content` on the EM DASH, and it throws INSIDE the handler: the status is never
 written and the client gets a socket hang up. Reproduced in one screen of Node,
 and the log shows it fired on every clip he opened — `videoclips: the clip

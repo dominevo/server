@@ -57,7 +57,7 @@ states this on the page: the window is how long the page has been open.
 
 The one new READ this work does add is bounded by the same rule: the
 thread-CPU split rides the existing 20 s process tick, scans
-`/proc/<pid>/task/*/stat` for the camstack-shaped pids only, and adds no timer.
+`/proc/<pid>/task/*/stat` for the dominevo-shaped pids only, and adds no timer.
 It is strictly cheaper than the whole-process-table `ps -eo` that tick already
 runs, and it earns its place by fixing both defects above at once — it yields
 an instantaneous rate AND the GC share.

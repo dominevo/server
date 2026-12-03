@@ -19,16 +19,16 @@ The desktop app shipped every addon twice. `packages/desktop/package.json`
 `build.extraResources` copied `.deps/node_modules` whole into
 `Contents/Resources/node_modules`, and then re-copied six addons plus
 `@dominevo/system` one by one into `Contents/Resources/addons/<short-name>`.
-`main.ts` pointed `CAMSTACK_BUNDLED_ADDONS_DIR` at that second tree, the launcher
+`main.ts` pointed `DOMINEVO_BUNDLED_ADDONS_DIR` at that second tree, the launcher
 resolved `installSource: 'local'` from it, and `AddonInstaller` copied it a third
 time into `<dataDir>/addons/@dominevo/*`. Measured 2026-08-25 on
-`release/mac-arm64/camstack.app/Contents/Resources`: `node_modules/@dominevo`
+`release/mac-arm64/dominevo.app/Contents/Resources`: `node_modules/@dominevo`
 285 MB / 15 packages, `addons/` 42 MB / 7 of those same packages.
 
 This is [D45](adr-0045.md) in the shape the docker image had until
-removed `/opt/camstack-seed-framework`, and the first question was the same one:
+removed `/opt/dominevo-seed-framework`, and the first question was the same one:
 does anything RESOLVE from the second tree, or is it only a seed? Four readers of
-`CAMSTACK_BUNDLED_ADDONS_DIR` exist, and only one opens a package inside it at
+`DOMINEVO_BUNDLED_ADDONS_DIR` exist, and only one opens a package inside it at
 runtime — `resolveUiDistDir` in `server/backend/src/agent/agent-http.ts`, which
 serves `<bundled>/addon-agent-ui/dist` over `@fastify/static` when it is newer
 than the installed copy. `host-external-import.ts` uses the variable only to
@@ -54,7 +54,7 @@ repo keeps paying for.
 ## Decision
 
 The packaged desktop app ships **one** copy of every `@dominevo` package: the
-staged closure at `Contents/Resources/node_modules`. `CAMSTACK_BUNDLED_ADDONS_DIR`
+staged closure at `Contents/Resources/node_modules`. `DOMINEVO_BUNDLED_ADDONS_DIR`
 names that closure's own scope dir, `Contents/Resources/node_modules/@dominevo`,
 and `build.extraResources` carries no per-package `addons/<name>` entry. An npm
 scope dir already has the layout the second tree was hand-built to imitate —
@@ -62,7 +62,7 @@ scope dir already has the layout the second tree was hand-built to imitate —
 joins `<dir>/addon-pipeline` — so this is a rename of the seed source, not a new
 mechanism.
 
-A consumer of `CAMSTACK_BUNDLED_ADDONS_DIR` must not assume the variable's DEPTH.
+A consumer of `DOMINEVO_BUNDLED_ADDONS_DIR` must not assume the variable's DEPTH.
 `electronResourcesRoot` climbs past `@dominevo` / `node_modules` / `addons`
 instead of taking one `path.dirname`.
 

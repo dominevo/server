@@ -130,7 +130,7 @@ a placeholder shaped like a version.**
   — the emitted event's versions, through the real service against a real
   addons tree. It deliberately names a package with **no workspace copy**:
   `require.resolve` walks up out of a worktree into
-  `camstack-server/node_modules/@dominevo/*`, so a test named after the live
+  `dominevo-server/node_modules/@dominevo/*`, so a test named after the live
   package read `0.1.51` from the developer's checkout and never reproduced the
   hub. A separate case pins the emitted PAYLOAD (`addonUpdatePayload`), because
   the service-level test stubs `emitUpdateEvent` and would pass just as well if

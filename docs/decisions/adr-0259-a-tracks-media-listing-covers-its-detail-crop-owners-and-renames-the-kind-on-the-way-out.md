@@ -79,6 +79,6 @@ a crop it is not.
 drives the real `MediaStore` through the real facade: it asserts both crops are
 listed, that they are never published as `crop`, that every manifest kind can be
 fetched back, and that a non-detail `kinds` request opens no extra owner. On the
-client, `camstack/src/components/events/track/__tests__/track-detail-gallery-crop.spec.ts`
+client, `dominevo/src/components/events/track/__tests__/track-detail-gallery-crop.spec.ts`
 mounts the detail against a hub that does NOT cover the detail owners and
 requires the hero to resolve rather than error.

@@ -101,7 +101,7 @@ at most ~40 % of the analyzer leg's bytes, not an order of magnitude.
    off.** A child declares `rawForward: true`; the parent acks
    `{ ok: true, rawForward: true }`. A child packs only after the ack; a parent
    forwards a payload only to a child that declared. A legacy peer on either
-   side gets today's frames. `CAMSTACK_UDS_RAW_FORWARD=off` on a node makes
+   side gets today's frames. `DOMINEVO_UDS_RAW_FORWARD=off` on a node makes
    its parent acknowledge nothing, and everything is decoded as before —
    without redeploying a runner.
 

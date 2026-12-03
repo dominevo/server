@@ -27,7 +27,7 @@ already records the same fields.
 
 The first plan moved the ledger into history.db. That cannot be built: history.db
 never hosts records (D850); the records engine runs only over events.db and
-camstack.db.
+dominevo.db.
 
 ## Decision
 

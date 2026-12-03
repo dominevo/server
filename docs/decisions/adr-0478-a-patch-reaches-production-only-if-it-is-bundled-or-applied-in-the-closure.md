@@ -64,7 +64,7 @@ backed it up: `@dominevo/werift-turn-fix`'s relay-SDP specs load the DEV
 `node_modules`, which `patch-package` had just fixed.
 
 `node-turn` is the third patch and it is clean: a devDependency of
-`@dominevo/werift-turn-fix` only — `private: true`, `camstack: false`, never
+`@dominevo/werift-turn-fix` only — `private: true`, `dominevo: false`, never
 published, never deployed. Nothing in production loads it.
 
 ### What the werift patch was worth, honestly
@@ -78,7 +78,7 @@ Two halves, with very different live weight:
   the high tier most late retransmission requests were unanswerable. This is the
   half that was silently absent.
 - **the `forceTurn` candidate-leak guard** is currently latent.
-  `CAMSTACK_FORCE_RELAY_REMOTE` is unset on the hub, so
+  `DOMINEVO_FORCE_RELAY_REMOTE` is unset on the hub, so
   `enrichInputWithRelayClass` forces `relayOnly: false` for every request-bound
   viewer; only a mesh-originated `relayOnly: true` (Alexa/WHEP) reaches the
   relay path. Its real cost was a trap rather than an outage: the documented

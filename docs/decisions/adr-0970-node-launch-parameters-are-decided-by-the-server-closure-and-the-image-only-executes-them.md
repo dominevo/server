@@ -31,13 +31,13 @@ runs it, validates what came back, and applies it. A launcher carries no formula
 - Heap ceiling precedence: the per-node override file `<dataDir>/launch-overrides.json`
   (`{ "heapMb": N, "rssBudgetMb": M }`, set from the hub through
   `serverManagement.setLaunchOverrides`; `rssBudgetMb` is hub-main's RSS budget and
-  wins over `CAMSTACK_HUB_RSS_BUDGET_MB`). The legacy `CAMSTACK_HUB_HEAP_MB` /
-  `CAMSTACK_AGENT_HEAP_MB` are retired: ignored, named in a `warn` record. Then the agent's
+  wins over `DOMINEVO_HUB_RSS_BUDGET_MB`). The legacy `DOMINEVO_HUB_HEAP_MB` /
+  `DOMINEVO_AGENT_HEAP_MB` are retired: ignored, named in a `warn` record. Then the agent's
   computed clamp(min(RAM, cgroup)/4, 1536, 4096) MB, or V8's default for the hub.
 - The allocator pair `MALLOC_ARENA_MAX=2` + `VIPS_CONCURRENCY=1` comes from the same
   module (an operator value wins); it must exist before `exec node`, which is why
   the module, not hub-main, decides it.
-- The chosen source reaches the node as `CAMSTACK_HEAP_CEILING_SOURCE` and the
+- The chosen source reaches the node as `DOMINEVO_HEAP_CEILING_SOURCE` and the
   `[mem]` boot line says `heap ceiling = XMB, set by <source>`.
 - Heap flags go on argv, never `NODE_OPTIONS`; the loader and the shell
   (`LD_*`, `DYLD_*`, `NODE_*`, `PATH`, `HOME`, `SHELL`, `IFS`, `USER`) are never the

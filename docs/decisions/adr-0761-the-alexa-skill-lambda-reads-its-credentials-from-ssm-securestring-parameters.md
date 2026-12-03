@@ -28,7 +28,7 @@ The operator chose it for cost.
 
 The skill Lambda reads each credential pair from an SSM Parameter Store
 **SecureString** parameter, standard tier, under the AWS-managed `aws/ssm` key:
-`/camstack/alexa/lwa` and `/camstack/alexa/skill`, named by the env vars
+`/dominevo/alexa/lwa` and `/dominevo/alexa/skill`, named by the env vars
 `LWA_PARAM` / `SKILL_PARAM`. Each value is the JSON
 `{"clientId","clientSecret"}` (`skill` may add `previousClientSecret`). The
 Lambda reads them with `GetParameter` and `WithDecryption: true`, caches them
@@ -39,17 +39,17 @@ D753 (the broker, per-link credentials, DynamoDB, the migration) is unchanged.
 ## Consequences
 
 - The execution role needs `ssm:GetParameter` on
-  `parameter/camstack/alexa/*`. AWS documentation disagrees with itself on
+  `parameter/dominevo/alexa/*`. AWS documentation disagrees with itself on
   whether a SecureString under the AWS-managed `aws/ssm` key also needs
   `kms:Decrypt` on the role. The KMS page says no access control can be set on
   that key, and the key policy lets account principals decrypt through SSM. The
   Lambda/Parameter Store page lists `kms:Decrypt` as required for SecureStrings.
   The role therefore also gets `kms:Decrypt` on that key, limited by
   `kms:ViaService = ssm.<region>.amazonaws.com` and
-  `kms:EncryptionContext:PARAMETER_ARN` matching `parameter/camstack/alexa/*`.
+  `kms:EncryptionContext:PARAMETER_ARN` matching `parameter/dominevo/alexa/*`.
   That grant can decrypt nothing except these parameters, and only through
   SSM. For the operator's EU deployment it was applied on 2026-10-08 (inline
-  policy `camstack-alexa-broker`, region eu-west-1).
+  policy `dominevo-alexa-broker`, region eu-west-1).
 - Rotation is now manual: edit the parameter value in the console. That is no
   loss, because Secrets Manager rotation was never configured.
 - Standard parameters cap at 4 KB and a default throughput, far above two reads

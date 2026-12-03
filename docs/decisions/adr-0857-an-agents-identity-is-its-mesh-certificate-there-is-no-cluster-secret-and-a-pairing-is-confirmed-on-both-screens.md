@@ -55,7 +55,7 @@ no node may call. They hold no state, so a revocation takes effect on the next
 packet and there is no join to wait for or hold messages behind.
 
 **An agent is paired, never given a secret.** The hub starts it (an agent found
-over mDNS `_camstack-agent._tcp`, or an address the operator typed) and the
+over mDNS `_dominevo-agent._tcp`, or an address the operator typed) and the
 operator confirms the SAME six digits on the hub AND on the agent's own page.
 After pairing every agent↔hub interaction is certificate-based.
 
@@ -104,7 +104,7 @@ hub                                   agent (unpaired, plain HTTP :4444)
   from a hub unlock ticket. Pairing routes are authorized by what they carry (a
   pairing id the agent made up, a proof the mesh CA signed), not by who calls.
 - **Unlock tickets (D821)** are ES256 JWS signed by the mesh CA key
-  (`typ: camstack-agent-ui-unlock+jwt`, `use: agent-ui-unlock`), verified by the
+  (`typ: dominevo-agent-ui-unlock+jwt`, `use: agent-ui-unlock`), verified by the
   agent against the CA it pinned at pairing; join tokens and pairing proofs are
   also CA-signed and cannot be replayed as tickets (typ and use are pinned both
   ways). The "emergency cluster secret" Bearer is gone; loopback is unchanged.
@@ -113,7 +113,7 @@ hub                                   agent (unpaired, plain HTTP :4444)
   HTTPS bundle, goes unpaired, advertises again), THEN revokes every certificate
   of the node and drops its sockets; an unreachable agent is still revoked. Agent:
   `POST /api/agent/pairing/forget` (this machine or a hub-unlocked session).
-- **Discovery.** Every agent advertises `_camstack-agent._tcp` on its API port:
+- **Discovery.** Every agent advertises `_dominevo-agent._tcp` on its API port:
   TXT `nodeId`, `version`, `state=unpaired|pending|paired`, `fp` (short leaf
   fingerprint, only once paired). There is no pairing key to advertise before a
   pairing: the key is fresh for every offer. Finding an agent grants nothing.
@@ -228,7 +228,7 @@ ships as two releases:
 - the **hub** admits a node by its certificate (`MeshAuthenticator.isVerifiedPeer`: calls, events,
   `registerNode`) and keeps answering the HMAC join, reading the keychain secret exactly as before
   (read-only: nothing new is generated or written); it still mints HMAC unlock tickets;
-- discovery (`_camstack-agent._tcp`), the pairing protocol and `agentPairing.*`, `node-certificates.forgetHub`
+- discovery (`_dominevo-agent._tcp`), the pairing protocol and `agentPairing.*`, `node-certificates.forgetHub`
   (unpair), and ES256 unlock tickets (accepted by the agent beside HMAC) are all there;
 - an agent that holds a mesh certificate is locked on `:4444` even without a secret.
 

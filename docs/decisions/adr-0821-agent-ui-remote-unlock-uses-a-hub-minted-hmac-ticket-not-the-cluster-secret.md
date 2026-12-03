@@ -23,7 +23,7 @@ short-lived, node-bound proof it can verify with the secret it already holds.
 ## Decision
 
 A hub admin mints a single-use HMAC ticket (`K = SHA-256(cluster secret)`,
-domain `camstack-agent-ui-unlock/v1`, bound to `nodeId`, TTL ≤ 5 min). The
+domain `dominevo-agent-ui-unlock/v1`, bound to `nodeId`, TTL ≤ 5 min). The
 agent redeems it at `POST /api/agent/session` for an opaque tab session Bearer
 (8 h, in-memory). Pairing (unpaired agent) still requires the cluster secret
 or a mesh join token. Pasting the secret remains an emergency unlock only.

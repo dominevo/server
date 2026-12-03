@@ -128,7 +128,7 @@ per client IP per minute.
   freeze on either is caught only by loss/RTCP. The proper fix is a
   session-scoped client record (`sessionId` on `reportClientStats`).
 - The probe needs a SESSION credential:
-  - the hub-served web viewer sends the `camstack_session` cookie only if one
+  - the hub-served web viewer sends the `dominevo_session` cookie only if one
     exists — an admin-ui login on that browser (`exchangeSession` reuses it);
   - the native app's `file://` embed must pass `probeAuthToken` (ui-library
     prop), a follow-up of this release;

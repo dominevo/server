@@ -136,7 +136,7 @@ transient no and the operator's retry must reach it.
   node.
 - **The `?mode=recording` HLS embed is dead and should go, separately.** Reading
   the viewer to place the file-relative timeline turned this up: nothing in
-  `camstack/src/**` builds an embed URL with `mode='recording'` — the three
+  `dominevo/src/**` builds an embed URL with `mode='recording'` — the three
   builders are only ever called with `player` / `grid` / `events` — so
   `EmbedRecordingPage` compiles, is dispatched by `EmbedApp.tsx:32`, and is
   reachable by nobody. Its own docblock already calls it legacy. **The admin
@@ -169,7 +169,7 @@ it (12 reverts, all red; one was added BECAUSE the first attempt stayed green).
   tap and logs nothing); `playClip` with no clip source is refused out loud.
 - **The viewer half is unguarded because it does not exist yet.** What it would
   do: send `{t:'playClip', deviceId, clipId, offsetMs, profile}` on
-  `camstack-control` instead of mounting a `<video>`, treat every `position`
+  `dominevo-control` instead of mounting a `<video>`, treat every `position`
   while a clip is attached as file-relative ms, and STOP calling
   `videoclips.getClipPlayback` for playback (it stays the right answer for
   download/export). `RecordedTrackSession` in `EmbedPlayerPage` already owns the

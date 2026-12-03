@@ -44,7 +44,7 @@ Two adjacent findings, both of which this record also closes:
 - **`locationOccupancy` reads an unreachable location as `empty`.** Its own
   docblock said remote locations answer `unknown`; the code did not do it. It
   read `config.basePath` — for a remote location a plain-looking string like
-  `/backups/camstack` — `readdir`ed it on the hub, got `ENOENT`, and `ENOENT`
+  `/backups/dominevo` — `readdir`ed it on the hub, got `ENOENT`, and `ENOENT`
   is deliberately `empty` because for a LOCAL location an absent root means
   there is nothing a delete can strand. Applied to a remote row that reasoning
   turns a full share into a vacant one, and D293's delete guard passes. The

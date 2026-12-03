@@ -28,7 +28,7 @@ rate can be measured instead of inferred.
 
 ### 1. What the inspector says, and what it cannot say
 
-`stream-broker` is container pid **287** (host 3650025), `CAMSTACK_RUNNER_ID=stream-broker`.
+`stream-broker` is container pid **287** (host 3650025), `DOMINEVO_RUNNER_ID=stream-broker`.
 A 90 s CPU + heap-sampling profile under live traffic:
 
 | | |

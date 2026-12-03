@@ -93,7 +93,7 @@ A new clearable field must be added in **both** places that carry the enum as
 a literal list, or an editor can be given a control it cannot actually clear:
 `NC_RULE_CLEARABLE_KEYS` in `packages/types/src/capabilities/notification-rules.cap.ts`
 (the hub's source of truth) and the hand-mirrored
-`NcRuleClearableKeySchema` in `camstack/src/data/notification-center.ts` (the
+`NcRuleClearableKeySchema` in `dominevo/src/data/notification-center.ts` (the
 viewer has no live import of the hub schema — same shape as every other
 condition/enum mirror in this system, guarded by
 `scripts/check-viewer-condition-mirror.ts` for the condition catalog but NOT
@@ -110,7 +110,7 @@ gains it.
 
 Nothing generated — no codegen or guard ties `NC_RULE_CLEARABLE_KEYS` (hub)
 to its viewer copy `NcRuleClearableKeySchema`
-(`camstack/src/data/notification-center.ts`), unlike the condition catalog's
+(`dominevo/src/data/notification-center.ts`), unlike the condition catalog's
 checked mirror. Review only:
 a PR adding a clearable field should touch both files in the same diff, and a
 reviewer who sees one without the other should ask where the second one went.

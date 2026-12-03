@@ -152,16 +152,16 @@ a persistent per-source switch expressible. The operator looked at what came
 out of that and rejected three separate things in one sentence:
 
 > *"La UI è orribile, non segue la nostra UI affatto, poi vedo 3 sorgenti
-> camstack e una onboard che non sembra funzionare. Camstack dovrebbe essere
+> dominevo e una onboard che non sembra funzionare. Dominevo dovrebbe essere
 > solamente una no? Io in realtà utilizzerei la stessa tab recordings, lì
 > abbiamo già tutto il necessario, una nuova sezione alla fine per le clips
 > dove possiamo selezionare le source con un multiselect common, non componenti
 > nuovi anonimi. Poi ovviamente la onboard deve funzionare e in realtà non è
 > affatto necessario lo stato di abilitato o meno delle sources. Loro vivono lì,
 > ad esempio hksv c'è se la camera è esportata su homekit, reolink la dà di suo
-> così come il camstack."*
+> così come il dominevo."*
 >
-> [The UI is horrible, it does not follow our UI at all, then I see 3 camstack sources and an onboard one that does not seem to work. Camstack should be only one, no? I would actually use the same recordings tab, we already have everything necessary there, a new section at the end for the clips where we can select the sources with a common multiselect, not new anonymous components. Then of course the onboard one must work and actually the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it by itself, and so does camstack.]
+> [The UI is horrible, it does not follow our UI at all, then I see 3 dominevo sources and an onboard one that does not seem to work. Dominevo should be only one, no? I would actually use the same recordings tab, we already have everything necessary there, a new section at the end for the clips where we can select the sources with a common multiselect, not new anonymous components. Then of course the onboard one must work and actually the enabled-or-not state of the sources is not necessary at all. They live there, for example hksv is there if the camera is exported to homekit, reolink provides it by itself, and so does dominevo.]
 
 Three things, and the third is the one that reaches this record's decision.
 
@@ -264,7 +264,7 @@ express one.**
 This record's view filter was `listClips({ sources: string[] })` — a fan-out
 over everything a camera has, narrowed client-side. While the rebuild was in
 flight the operator settled that differently: *"il get videoclips prendere un
-provider opzionale, di default va su camstack … l'utilizzatore è uno solo."* [the get videoclips takes an optional provider, by default it goes to camstack … there is only one consumer.]
+provider opzionale, di default va su dominevo … l'utilizzatore è uno solo."* [the get videoclips takes an optional provider, by default it goes to dominevo … there is only one consumer.]
 `listClips` now takes ONE `provider` — an addon id from a `listSources` row,
 absent meaning the camera's bound provider — and a provider the device is not
 bound to is refused by name rather than answered by another.

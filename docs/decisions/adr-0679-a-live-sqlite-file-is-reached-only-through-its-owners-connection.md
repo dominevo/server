@@ -164,7 +164,7 @@ It checks at boot and then every 10 minutes.
   `.db` read rewrites pages behind tar's cursor, and the next write restarts
   the WAL, so the frames that would repair those pages are gone by the time
   tar reaches it. At a fold every ~8 s and a gzip of an ~800 MB file that
-  takes tens of seconds on the N100, **most nightly archives of `camstack.db`
+  takes tens of seconds on the N100, **most nightly archives of `dominevo.db`
   should be assumed not restorable to an intact database.** This change does
   not make that worse: the removed pre-checkpoint never covered the tar
   (9/9), and it was the trigger of a nightly SIGBUS.

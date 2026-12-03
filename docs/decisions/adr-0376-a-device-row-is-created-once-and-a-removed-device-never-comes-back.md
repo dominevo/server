@@ -40,7 +40,7 @@ found: the right name, the right type, `registered` again, and no configuration.
 The same hole exists one level down — `allocateDeviceId` mints a fresh row for
 any `(addonId, stableId)` it cannot find.
 
-**4370 `__camstack_probe_nonexistent__`** was a reservation. Its `stableId`
+**4370 `__dominevo_probe_nonexistent__`** was a reservation. Its `stableId`
 equals its `name`, its type is `generic`, its config is empty and it was never
 registered — the exact shape `allocateDeviceId` writes. The string appears
 nowhere in `packages/`, `server/` or `scripts/`: it is a sentinel some external

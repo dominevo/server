@@ -22,8 +22,8 @@ Measured on the Mac agent over three hours on 2026-09-19:
 59  CoreML: compiled-model cache HIT
 55  CoreML: compiled-model cache MISS — compiled and persisted
  5  CoreML: could not persist compiled-model cache
-      ([Errno 2] ... /camstack-yolov9m-320.mlmodelc/weights)
-      ([Errno 2] ... /camstack-cct-s-v2-global.mlmodelc/analytics)
+      ([Errno 2] ... /dominevo-yolov9m-320.mlmodelc/weights)
+      ([Errno 2] ... /dominevo-cct-s-v2-global.mlmodelc/analytics)
 ```
 
 Half the loads were recompiling a model that was already on disk, and the

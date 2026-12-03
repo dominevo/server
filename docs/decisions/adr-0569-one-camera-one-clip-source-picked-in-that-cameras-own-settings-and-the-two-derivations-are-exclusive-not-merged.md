@@ -56,7 +56,7 @@ Three things were found by reading the viewer, and each one changed the shape of
 the work:
 
 1. **A guard forbade the cap read outright.**
-   `camstack/src/components/camera/clips/__tests__/clip-surface-wiring.spec.ts`
+   `dominevo/src/components/camera/clips/__tests__/clip-surface-wiring.spec.ts`
    asserted `expect(src).not.toContain('useCameraClips')` and
    `not.toContain('listClips')` on `TheaterTimeline.tsx`. It was written for the
    right defect — two clusterers over two datasets showed one camera two card
@@ -189,7 +189,7 @@ camera's own settings menu, and the two derivations are EXCLUSIVE.**
   enough for the shared quality rule anyway — that needs a publish.
 - **The still ladder is NOT in this slice and its absence is measured.** A
   native card renders the mint URL directly. The route answers 204 with
-  `x-camstack-disposition: deferred|final` (D563), and a `deferred` still —
+  `x-dominevo-disposition: deferred|final` (D563), and a `deferred` still —
   43 of 60 tiles on a real first paint — renders the glyph until the next
   refetch instead of appearing seconds later. ui-library has the ladder
   (`clip-tile-media.ts`, `clip-still-retry.ts`) and `src/**` cannot import it.
@@ -204,18 +204,18 @@ camera's own settings menu, and the two derivations are EXCLUSIVE.**
 
 ## Enforcement
 
-- `camstack/src/data/__tests__/camera-clips-wiring.spec.ts` — the read is one
+- `dominevo/src/data/__tests__/camera-clips-wiring.spec.ts` — the read is one
   hook, `provider` is always named, the addon comes off the row, the cap is not
   touched while Dominevo is the source, the read fails loudly
   (`rethrow: true`) under the BULK deadline, no `getClipPlayback` while
   listing, and the theater branches on `clips.choice.derivation` rather than
   concatenating. Proven red by removing the branch and by dropping `rethrow`.
-- `camstack/src/clips/__tests__/clip-sources.spec.ts` — the default is Dominevo
+- `dominevo/src/clips/__tests__/clip-sources.spec.ts` — the default is Dominevo
   even when the hub lists it second (proven red by `sources[0]`), `unknown` is
   not `ok` (proven red by defaulting to `ok`), a missing pick is reported rather
   than sent (proven red by `missing = false`), and the picker offers every
   source the camera has (proven red by filtering to `ok`).
-- `camstack/src/clips/__tests__/live-wire.spec.ts` — **the captured wire**, not
+- `dominevo/src/clips/__tests__/live-wire.spec.ts` — **the captured wire**, not
   a fixture written to the reading the author already had: 357 real rows of
   592's onboard catalog, 2 of 3628's, both source lists. Every row parses, every
   one is playable (not one carries `playable`), every one asks `low`, every one
@@ -223,15 +223,15 @@ camera's own settings menu, and the two derivations are EXCLUSIVE.**
   `still`. Proven red by preferring the main twin and by reading an absent
   `playable` as a refusal — which emptied the surface on a camera holding 357
   clips.
-- `camstack/src/components/camera/__tests__/clip-source-setting.spec.ts` — the
+- `dominevo/src/components/camera/__tests__/clip-source-setting.spec.ts` — the
   row is in the ONE scope registry, under `timeline`, owned by the cell; the
   picker never writes `setWrapperActive` or any mutation; it offers what the hub
   listed and draws nothing below two options. Proven red by removing the
   two-option gate.
-- `camstack/src/clips/__tests__/clip-tap.spec.ts`,
+- `dominevo/src/clips/__tests__/clip-tap.spec.ts`,
   `clip-quality.spec.ts`, `clips-status.spec.ts`,
-  `camstack/src/components/camera/theater/__tests__/native-clip-cards.spec.ts`,
-  `camstack/src/store/__tests__/camera-prefs-clip-provider.spec.ts` — one per
+  `dominevo/src/components/camera/theater/__tests__/native-clip-cards.spec.ts`,
+  `dominevo/src/store/__tests__/camera-prefs-clip-provider.spec.ts` — one per
   rule above, each proven red by restoring the behaviour it replaced.
 - **Nothing guards the still ladder's absence**, because there is no rule yet.
   Whoever lands it lands a spec on the 204 disposition first: today a

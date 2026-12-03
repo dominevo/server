@@ -17,7 +17,7 @@ applies-to:
 
 ## Context
 
-`camstack.db` holds configuration next to ~1.5 GB of event and detection
+`dominevo.db` holds configuration next to ~1.5 GB of event and detection
 ledgers. Every statement runs synchronously on the `sqlite-settings` runner's
 main thread, so a scheduled aggregate over the big tables held every
 configuration read in the cluster for 4–7 s (D447). Covering indexes fixed that
@@ -32,7 +32,7 @@ D44 forbids); and one process with one thread per file — chosen by the operato
 
 ## Decision
 
-**`sqlite-settings` is the one engine and owns several files — `camstack.db`
+**`sqlite-settings` is the one engine and owns several files — `dominevo.db`
 (settings), `events.db`, `history.db` — each with its own connection on its own
 serving thread, its own WAL checkpointer, `-shm` canary, maintenance and
 verified snapshot.** Settings keeps the main thread; events and history each run

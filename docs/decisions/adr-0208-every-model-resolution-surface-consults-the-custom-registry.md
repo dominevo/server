@@ -29,7 +29,7 @@ declared labels; and `resolveEffectivePostprocessor` looked the model up in
 to the step default (a reference detector `yolonas` model decoded as `yolo` produces zero
 detections and no error anywhere).
 
-Separately, converted/uploaded artifacts carry `camstack-local://<id>/<file>`
+Separately, converted/uploaded artifacts carry `dominevo-local://<id>/<file>`
 URLs. Nothing ever CONSUMES that scheme: it works only because `ensureModel`
 resolves by URL basename against `modelsDir` and finds the file already there.
 On any other node the "download" was a cryptic `fetch()` URL-parse failure
@@ -58,7 +58,7 @@ A model an operator can SELECT must be loadable end-to-end. Concretely:
 2. Pool label precedence is `-labels.json` extraFile → the entry's own
    non-empty `labels` → `def.labels`. A custom model's declared labels are its
    only label channel and must reach the decode.
-3. A custom artifact is addressed by the `camstack-local://<modelId>/<file>`
+3. A custom artifact is addressed by the `dominevo-local://<modelId>/<file>`
    convention: the basename names a file that must already sit in the node's
    `modelsDir` (landed by the Model Studio upload store, a conversion, or
    `model-distributor`). The scheme is never fetched; a node missing the file
@@ -83,4 +83,4 @@ whose installed framework predates it.
 resolver consulted, entry labels win, per-model postprocessor override
 honored, static path byte-identical). `test_inference_pool_preprocess.py`
 pins the uint8/float input split; `test_yolonas.py` pins the flat [N,7]
-decode. The `camstack-local://` fail-fast is review-only.
+decode. The `dominevo-local://` fail-fast is review-only.

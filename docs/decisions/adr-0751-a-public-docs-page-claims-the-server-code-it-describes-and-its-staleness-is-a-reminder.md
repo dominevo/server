@@ -42,8 +42,8 @@ A public page declares in its own frontmatter the server code it describes,
 with the same keys and meaning as an internal page (D145): `applies-to:` for
 code the page was verified against (arms the reminder), `covers:` for code it
 merely describes, plus `last-verified:` (`YYYY-MM-DD`, or an ISO datetime with
-offset when a day is too coarse). Globs are relative to camstack-server; a
-`camstack/…` glob names the viewer and is judged in the viewer's own history.
+offset when a day is too coarse). Globs are relative to dominevo-server; a
+`dominevo/…` glob names the viewer and is judged in the viewer's own history.
 The fumadocs page schema (`source.config.ts` in the docs repo) validates the
 three keys.
 
@@ -53,7 +53,7 @@ the pages whose `applies-to` code has non-release commits newer than
 commits; the pages that claim nothing (coverage gap); and claimed globs that
 match no tracked file (dead). It is a **reminder**: exit 0 always, `--strict`
 for a caller that wants a failure. It finds the docs checkout through
-`CAMSTACK_DOCS_DIR` or the sibling `../docs`, and says so and exits 0 when
+`DOMINEVO_DOCS_DIR` or the sibling `../docs`, and says so and exits 0 when
 there is none. It is read at the end of a piece of work, from the `sync-docs`
 skill — never from the commit hook and never from a workflow.
 

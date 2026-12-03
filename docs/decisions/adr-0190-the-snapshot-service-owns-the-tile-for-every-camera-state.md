@@ -81,6 +81,6 @@ needs no separate path.
 pins all of it, including the two invariants that are easy to break while
 "improving" this: the ladder still dials an offline camera, and a recovered one
 serves fresh frames with no treatment left stuck to them. On the client,
-`camstack/src/components/camera/__tests__/tile-state-is-server-owned.spec.ts`
+`dominevo/src/components/camera/__tests__/tile-state-is-server-owned.spec.ts`
 fails the moment a surface re-derives a state from registry flags or draws a
 state icon of its own.

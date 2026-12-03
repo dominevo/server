@@ -16,7 +16,7 @@ applies-to:
 
 `cluster-node-history`, `oauth_sessions`, `backup_schedules`,
 `backup_destination_policies` and `backup_seed_markers` were listed as physical
-`declareCollection` tables on `camstack.db` (`docs/reference/storage.md`), and a
+`declareCollection` tables on `dominevo.db` (`docs/reference/storage.md`), and a
 move to `ctx.records` was approved for them. Reading the code showed the move
 had already happened in records phases 4 and 6: each owner has had a records
 kind (`cluster-agent/node-history`, `local-auth/oauth-sessions`,

@@ -1,6 +1,6 @@
 ---
 id: D328
-title: The live SQLite file is the bind the container has open — a sibling camstack.db is not a backup, it is a different database
+title: The live SQLite file is the bind the container has open — a sibling dominevo.db is not a backup, it is a different database
 status: accepted
 date: 2026-09-01
 supersedes:
@@ -11,19 +11,19 @@ applies-to:
 ## Context
 
 [D147](adr-0147.md) recorded the 2026-08-14 layout: `/data` bound to
-`/mnt/cache/appdata/camstack`, so `camstack.db` lived on the NVMe cache pool
+`/mnt/cache/appdata/dominevo`, so `dominevo.db` lived on the NVMe cache pool
 and shfs was out of the picture. That was true then. It is not the live file
 now.
 
 On 2026-08-25 the sqlite-settings tree was given **its own bind**:
 
 ```
-/mnt/mixed/camstack/addons-data/sqlite-settings  →  /data/addons-data/sqlite-settings
+/mnt/mixed/dominevo/addons-data/sqlite-settings  →  /data/addons-data/sqlite-settings
 ```
 
 `/mnt/mixed` is `/dev/sdb1`, XFS, a Samsung 870 QVO SSD — not the recordings
-HDD, not the cache RAID1. The container still binds `/mnt/cache/appdata/camstack`
-→ `/data`, so a `camstack.db` continues to exist under the cache path. That
+HDD, not the cache RAID1. The container still binds `/mnt/cache/appdata/dominevo`
+→ `/data`, so a `dominevo.db` continues to exist under the cache path. That
 copy **stopped being written on 2026-08-25**. Opening it looks like opening
 production. It is not.
 
@@ -41,23 +41,23 @@ on shfs" halves still hold. Only the *path* it named is stale.
 
 **The live SQLite file is the one behind the container's
 `sqlite-settings` bind, identified by `docker inspect` on `Dominevo`, never by
-a path that happens to contain `camstack.db`.**
+a path that happens to contain `dominevo.db`.**
 
 On this hub that bind is:
 
 ```
-/mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db
+/mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db
 ```
 
 Rules:
 
-- Never open that file — or any sibling `camstack.db` — with sqlite3 while
+- Never open that file — or any sibling `dominevo.db` — with sqlite3 while
   Dominevo is running. Not `mode=ro`. Not `VACUUM INTO`. The 2026-08-19
   corruption was a writer via a second connection.
 - A cleanup, VACUUM or integrity_check runs only with the container
   **stopped**, against the bind source `docker inspect` just named, and
   copies the whole trio (`db` / `-wal` / `-shm`) first.
-- `/mnt/cache/appdata/camstack/addons-data/sqlite-settings/camstack.db` is
+- `/mnt/cache/appdata/dominevo/addons-data/sqlite-settings/dominevo.db` is
   not a backup of mixed. Treat it as a different database that happens to
   share a name.
 - `/data/addons/@dominevo/system` must not exist. A shadow copy of the
@@ -65,13 +65,13 @@ Rules:
 
 ## Consequences
 
-- D147's measured path (`/mnt/cache/.../camstack.db`) is historical. Docs
+- D147's measured path (`/mnt/cache/.../dominevo.db`) is historical. Docs
   that still name it as live (load-ledger 2026-08-27, older skill text) are
   wrong and will send the next session to the stale copy.
 - Unraid Appdata Backup still skips Dominevo (`skip: yes`). The mixed bind
   is even further outside that plugin's walk than the cache path was.
 - Reformatting a recordings volume does not touch this file. Wiping
-  `/mnt/mixed/camstack/media` would: that tree is `/media-fast` inside the
+  `/mnt/mixed/dominevo/media` would: that tree is `/media-fast` inside the
   container.
 
 ## Enforcement

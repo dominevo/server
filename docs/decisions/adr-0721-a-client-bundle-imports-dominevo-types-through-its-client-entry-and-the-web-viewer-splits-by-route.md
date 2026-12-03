@@ -73,7 +73,7 @@ sub-pages: 30 chunks) load when navigated to.
 
 - `packages/types/src/__tests__/client-entry.spec.ts`: every name the client
   entry exports is defined, including the two `@dominevo/sdk` imports.
-- `camstack/src/__tests__/types-client-entry.spec.ts`: every non-type import of
+- `dominevo/src/__tests__/types-client-entry.spec.ts`: every non-type import of
   `@dominevo/types` in the viewer's `src/` and `app/` (parsed with the
   TypeScript AST) is exported by the installed `@dominevo/types/client`;
   skipped while the installed package predates the entry.

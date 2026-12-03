@@ -38,7 +38,7 @@ does not build it.
 
 The image and the desktop app both install `@dominevo/server@latest` at build
 time. The job records that closure as the image label
-`io.camstack.server.version` and as a line in the release notes. Image tags stay
+`io.dominevo.server.version` and as a line in the release notes. Image tags stay
 accel-prefixed (`intel-X.Y.Z`, `amd-X.Y.Z`, `intel-latest`, `amd-latest`): a bare
 `:X.Y.Z` would name two accelerator images.
 
@@ -47,7 +47,7 @@ will not move to 0.1.0, because that is a lower semver. That install is
 reinstalled once. Later releases on the 0.x line update on the same feeds.
 
 The About line shows both numbers: the product release, and the running server
-package. `CAMSTACK_PRODUCT_VERSION` carries the product (the image and the
+package. `DOMINEVO_PRODUCT_VERSION` carries the product (the image and the
 desktop shell set it). The server package is the process's own `package.json`.
 
 ## Consequences
@@ -58,7 +58,7 @@ image recreate is how a node gets a new product version.
 
 `workflow_dispatch` with `dry_run=true` derives the product version and resolves
 npm `latest`, and does not build or publish. The command is in
-`camstack-publish-ci`.
+`dominevo-publish-ci`.
 
 The previous product tag is the one created before this one, not the highest
 semver. `v0.1.0` sorts below every `v1.2.*` tag.

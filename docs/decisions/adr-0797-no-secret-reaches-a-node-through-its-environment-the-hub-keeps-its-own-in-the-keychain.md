@@ -32,10 +32,10 @@ applies-to:
 D783 banned secrets from argv, env and logs; D787/D788 gave the hub a keychain
 and put the master key's location in configuration. Five secrets still
 reached server-side code through the environment (or `config.yaml`):
-`CAMSTACK_SECRET_KEY` (mqtt-broker's private `enc:v1` codec),
-`CAMSTACK_CLUSTER_SECRET`, `CAMSTACK_JWT_SECRET` (also auto-written into
-`config.yaml` as `auth.jwtSecret`), `CAMSTACK_ADMIN_USER` /
-`CAMSTACK_ADMIN_PASS` (`auth.adminUsername` / `auth.adminPassword`), and
+`DOMINEVO_SECRET_KEY` (mqtt-broker's private `enc:v1` codec),
+`DOMINEVO_CLUSTER_SECRET`, `DOMINEVO_JWT_SECRET` (also auto-written into
+`config.yaml` as `auth.jwtSecret`), `DOMINEVO_ADMIN_USER` /
+`DOMINEVO_ADMIN_PASS` (`auth.adminUsername` / `auth.adminPassword`), and
 `HF_TOKEN` / `HUGGING_FACE_HUB_TOKEN`. An environment is inherited by every
 runner the hub forks, readable from `/proc/<pid>/environ`, shown by
 `docker inspect`, and kept in the Unraid template on the flash drive.
@@ -49,13 +49,13 @@ isolated nothing and published the secret on the LAN.
 
 The rule is operator policy for the hub, agents and addons at runtime. It does
 not cover developer-only variables on the operator's Mac (`HF_TOKEN` in
-`server/backend/.env` for the model upload scripts, `CAMSTACK_TOKEN` for the <!-- drift-ok -->
+`server/backend/.env` for the model upload scripts, `DOMINEVO_TOKEN` for the <!-- drift-ok -->
 CLI).
 
 1. **mqtt-broker `enc:v1` codec — retired.** The broker passwords are
    `password` fields, so the keychain already holds them like any other
    secret.
-   - The codec's encryption, key generation and `CAMSTACK_SECRET_KEY` go.
+   - The codec's encryption, key generation and `DOMINEVO_SECRET_KEY` go.
    - Until the hub is migrated, a value that still starts with `enc:v1:` is
      decrypted READ-ONLY with the existing `.secret-key` file: no env, no
      re-encrypt, no write. A release therefore never takes MQTT's credentials
@@ -108,7 +108,7 @@ CLI).
    - The only way to replace it is `keychainAdmin.setSystemSecret`, which is
      audited. The ops script uses it to import the old `auth.jwtSecret` so
      existing tokens stay valid, then removes the key from `config.yaml`.
-4. **Admin bootstrap.** `CAMSTACK_ADMIN_USER`, `CAMSTACK_ADMIN_PASS`,
+4. **Admin bootstrap.** `DOMINEVO_ADMIN_USER`, `DOMINEVO_ADMIN_PASS`,
    `auth.adminUsername` and `auth.adminPassword` are gone.
    - A fresh hub seeds `admin` / `changeme`. The first sign-in with
      `changeme` forces a password change (admin-ui `mustChangePassword`).
@@ -116,7 +116,7 @@ CLI).
    - The one-shot `RESET_ADMIN_PASSWORD` trigger file resets `admin` to
      `changeme`.
 5. **Hugging Face token.** No product code reads `HF_TOKEN` /
-   `HUGGING_FACE_HUB_TOKEN`. The camstack repos are public; a gated
+   `HUGGING_FACE_HUB_TOKEN`. The dominevo repos are public; a gated
    third-party repo is reported as `gated` and is not downloadable. No code
    path needs authentication today, so no Model Studio field was added.
 
@@ -157,7 +157,7 @@ The hub's boot still names any retired variable or `auth.*` key it finds
   - a locked keychain leaves sessions unavailable, and the load is retried;
   - nothing is written into `config.yaml`.
 - `admin-password-seed.spec.ts`: `admin` / `changeme` is seeded and never
-  overwritten, and `CAMSTACK_ADMIN_*` is ignored.
+  overwritten, and `DOMINEVO_ADMIN_*` is ignored.
 - `boot-config-retired-secrets.spec.ts`, `system-settings-auth-guard.spec.ts`,
   `config.service.spec.ts`: env and `config.yaml` credentials are not
   answered, and the warning names them without values.

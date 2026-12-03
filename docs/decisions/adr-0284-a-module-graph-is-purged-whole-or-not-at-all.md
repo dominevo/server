@@ -71,7 +71,7 @@ uses the SAME root, because two addon ids of one package now purge one graph and
 a per-entry-folder key would let one evict the other's modules mid-evaluation.
 
 `<addonDir>/node_modules` stays OUTSIDE the root deliberately: a package that
-declares `camstack.nativeDependencies` installs `.node` bindings there, and
+declares `dominevo.nativeDependencies` installs `.node` bindings there, and
 re-`dlopen`ing a native addon is not a refresh.
 
 **Partial re-execution of a module graph is the fault, not the surviving
@@ -98,7 +98,7 @@ that an addon entry is a single file again.
 
 `scripts/check-addon-bundle-reload.ts`, in the CI guard block (which runs after <!-- drift-ok: the guard was deleted with the purge it guarded (D444) -->
 `npm run build`, so the artefact exists). For every package declaring
-`camstack.addons`, in one Node process per package, it imports every declared
+`dominevo.addons`, in one Node process per package, it imports every declared
 entry and then performs the hub's exact reload — `purgeRequireCacheUnder` at the
 bundle root plus a cache-busted native import — and fails on any entry that
 LOADED and then threw on RE-IMPORT. An entry that cannot load at all is reported

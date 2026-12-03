@@ -28,7 +28,7 @@ whose every provider is built into `@dominevo/system`: a button to nothing.
 
 A hand-kept keyword per package ("tailscale", "mesh") was the first idea. It
 would be a second declaration of what a package provides, next to the
-`camstack.addons[].capabilities` the package already publishes (D4).
+`dominevo.addons[].capabilities` the package already publishes (D4).
 
 **A random URL as the hub's address.** The Cloudflare addon's default Quick mode
 runs `cloudflared --url …` and gets a random `*.trycloudflare.com` hostname that
@@ -44,7 +44,7 @@ named an address that died at the next restart.
 1. **The npm search answers from each package's own manifest.**
    `addons.searchAvailable` takes `capability?` and each result carries
    `capabilities: string[] | null`, read from the package's `/latest`
-   (`camstack.addons[].capabilities`), through a worker pool of 6 and a 10-minute
+   (`dominevo.addons[].capabilities`), through a worker pool of 6 and a 10-minute
    cache. `null` means the lookup failed — unknown, never `[]` (D393) — and an
    unknown package is excluded from a filtered result, counted and logged once
    per search. No keyword or tag is added by hand.
@@ -73,7 +73,7 @@ named an address that died at the next restart.
 - A Cloudflare addon deployed before this change emits no `stable`; absent is
   read as stable, so an old Quick tunnel keeps today's behaviour until the addon
   is redeployed.
-- A capability-filtered search costs one registry request per camstack package on
+- A capability-filtered search costs one registry request per dominevo package on
   a cold cache (6 in flight), then none for 10 minutes. A failed lookup is retried
   on the next search.
 

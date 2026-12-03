@@ -16,7 +16,7 @@ applies-to:
 ## Context
 
 The URL a hub handed an agent to pull a staged addon bundle or model from was
-`process.env.CAMSTACK_HUB_PUBLIC_URL ?? 'https://127.0.0.1:4443'`
+`process.env.DOMINEVO_HUB_PUBLIC_URL ?? 'https://127.0.0.1:4443'`
 (`server/backend/src/api/addon-upload.ts`, `model-distributor.ts`). The desktop
 app has no field for that variable and the Unraid template marked it optional,
 so a Mac hub — and any container started without it — handed every agent
@@ -59,7 +59,7 @@ agent's own derivation hard-codes the API port while the palette carries the
 real one. The Unraid hub template runs on `br0`/host networking, where the
 palette's LAN address is the container's real one.
 
-`CAMSTACK_HUB_PUBLIC_URL` and the older `CAMSTACK_PUBLIC_ORIGIN` are retired.
+`DOMINEVO_HUB_PUBLIC_URL` and the older `DOMINEVO_PUBLIC_ORIGIN` are retired.
 A hub that still sets one logs a WARN on every boot ("ignored — the hub address
 comes from Network") and removes it from its environment before forking any
 runner.

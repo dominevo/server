@@ -143,7 +143,7 @@ Container CPU sampled six times over the after window: 161-243%, against the
 - `WorkerRequest.lease` is required, so a worker and a runner from different
   releases cannot talk: the guard rejects a `start` without it. Deploy the addon
   whole — the child and the runner are one bundle, so this is already true.
-- The `CAMSTACK_SESSION_NATIVE_LEASE_*` emergency env overrides still work, but
+- The `DOMINEVO_SESSION_NATIVE_LEASE_*` emergency env overrides still work, but
   they are now read in the RUNNER's environment, not the child's.
 - `logs`: `session-decode: warm detection decode …` lines no longer exist. A
   detach releases at the detach.

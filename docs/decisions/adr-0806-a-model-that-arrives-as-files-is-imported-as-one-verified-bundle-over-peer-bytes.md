@@ -34,7 +34,7 @@ Rejected:
 ## Decision
 
 **`custom-model-registry.importModelBundle` takes the catalog rows (every
-format URL already `camstack-local://<modelId>/<file>`), the declared list of
+format URL already `dominevo-local://<modelId>/<file>`), the declared list of
 files with their sha256, and ONE tar behind a peer-bytes ticket. The tar is
 taken bounded by its declared size and checked against its sha256; only
 declared, path-safe regular files are unpacked, each against its own sha256;

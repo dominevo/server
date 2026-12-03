@@ -72,7 +72,7 @@ the Compose example), which nothing checks.
    called through the ordinary node-pinned capability proxy: no Moleculer action was
    added. No private key crosses the mesh in either direction.
 5. **Agents serve HTTPS from the hub's LOCAL CA.** The agent makes a key and CSR; the
-   hub signs the public key under `tls/camstack-ca.*` (the CA devices already trust).
+   hub signs the public key under `tls/dominevo-ca.*` (the CA devices already trust).
    The smaller safe option was chosen for the names: the hub signs ONLY what it knows
    by itself - the node id and the remote address of the agent's LIVE mesh socket, when
    private (never an address the agent reports). Everything the agent reports about

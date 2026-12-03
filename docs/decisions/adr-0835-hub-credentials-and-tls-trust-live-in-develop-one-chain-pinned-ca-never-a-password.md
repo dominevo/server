@@ -16,8 +16,8 @@ applies-to:
 
 ## Context
 
-Three programs talked to the hub with three credential stories: the `camstack`
-CLI (flag, token file, `$CAMSTACK_TOKEN`, cached session), `scripts/hub/hub.mjs`
+Three programs talked to the hub with three credential stories: the `dominevo`
+CLI (flag, token file, `$DOMINEVO_TOKEN`, cached session), `scripts/hub/hub.mjs`
 (a password in a gitignored file, a cached JWT, `NODE_TLS_REJECT_UNAUTHORIZED=0`
 process-wide) and the track audit script (a hard-coded address, a token file,
 the same TLS switch). The developer MCP (plan `2026-10-09-developer-mcp-plan.md`,
@@ -36,27 +36,27 @@ stay near zero dependencies.
 Hub access is one module set in `@dominevo/develop` (`packages/develop/src/hub`):
 
 - **Update (2026-10-21): one token format.** The admin-token file and
-  `$CAMSTACK_ADMIN_TOKEN_FILE` are gone from the chain, and the tier no longer comes
+  `$DOMINEVO_ADMIN_TOKEN_FILE` are gone from the chain, and the tier no longer comes
   from a `csa_` prefix: the chain is `--token`/`--token-file` (explicit overrides),
-  `$CAMSTACK_TOKEN`, then the `dominevo login` session, which is refreshed
+  `$DOMINEVO_TOKEN`, then the `dominevo login` session, which is refreshed
   automatically (`auth.refreshSession`; a 401 refreshes once and retries once). The
   tier is read from the token's claims, or from `whoami` for an opaque token. Run
   `dominevo login <host>` once; every tool uses that session. The text below is the
   original decision.
 - **One credential chain**, first hit wins: `--token-file`, then the admin token
-  file (a `csa_` token, D816, `~/.camstack/<host>.admin-token` or the path in
-  `$CAMSTACK_ADMIN_TOKEN_FILE`), then (CLI only) `$CAMSTACK_TOKEN`, then the
-  `dominevo login` session in `~/.camstack/<host>.json`. **There is no password
+  file (a `csa_` token, D816, `~/.dominevo/<host>.admin-token` or the path in
+  `$DOMINEVO_ADMIN_TOKEN_FILE`), then (CLI only) `$DOMINEVO_TOKEN`, then the
+  `dominevo login` session in `~/.dominevo/<host>.json`. **There is no password
   input anywhere in the chain.** The MCP passes an environment without
-  `$CAMSTACK_TOKEN`: no secret travels through the environment (D783).
+  `$DOMINEVO_TOKEN`: no secret travels through the environment (D783).
 - **The credential carries a tier**: `admin` only for a `csa_` token, otherwise
   `protected`. The MCP refuses an admin-tier method client-side with a protected
   credential; the hub still decides on every call.
-- **The hub address is never in code**: `--server`, `$CAMSTACK_HUB_URL` /
-  `$CAMSTACK_SERVER`, the gitignored `scratchpad/.hub-url`, then the session.
+- **The hub address is never in code**: `--server`, `$DOMINEVO_HUB_URL` /
+  `$DOMINEVO_SERVER`, the gitignored `scratchpad/.hub-url`, then the session.
 - **TLS verification is never switched off.** A private certificate is trusted
   by a PEM — the hub's own certificate when self-signed, or the CA that issued it
-  — saved as `~/.camstack/<host>.ca.pem` or named in `$CAMSTACK_HUB_CA_FILE`.
+  — saved as `~/.dominevo/<host>.ca.pem` or named in `$DOMINEVO_HUB_CA_FILE`.
   Standard verification (chain, expiry, host name) runs against it. A leaf issued
   by a CA cannot be pinned alone: Node accepts no partial chain.
 - **The ops MCP is read-only by construction**: its hub object exposes `query`

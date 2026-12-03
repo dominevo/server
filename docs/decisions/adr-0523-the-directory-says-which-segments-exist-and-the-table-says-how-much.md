@@ -223,24 +223,24 @@ inert. **Deploy first, drop at your leisure** — there is no lockstep.
 
 `CLAUDE.md`: **never `sqlite3` while Dominevo runs**, and the live file is the
 `sqlite-settings` bind identified by `docker inspect`, never a sibling
-`camstack.db` (D328, D147). On this hub that is
-`/mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db`.
+`dominevo.db` (D328, D147). On this hub that is
+`/mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db`.
 
 ```bash
 # 1. Stop the hub. A dropped column under a live writer is a corrupt table.
-docker stop camstack-hub
+docker stop dominevo-hub
 
 # 2. Confirm the file, from the container's own bind — never a sibling copy.
-docker inspect camstack-hub \
+docker inspect dominevo-hub \
   --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' \
   | grep sqlite-settings
 
 # 3. Back it up. This is 66 MB; the copy is seconds.
-cp -a /mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db \
-      /mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db.pre-d523
+cp -a /mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db \
+      /mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db.pre-d523
 
 # 4. Drop the column and reclaim the pages.
-sqlite3 /mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db <<'SQL'
+sqlite3 /mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db <<'SQL'
 PRAGMA foreign_keys=OFF;
 SELECT COUNT(*) AS rows_before FROM "recorder:segment-hours";
 ALTER TABLE "recorder:segment-hours" DROP COLUMN paths;
@@ -250,7 +250,7 @@ PRAGMA integrity_check;
 SQL
 
 # 5. Start the hub.
-docker start camstack-hub
+docker start dominevo-hub
 ```
 
 `ALTER TABLE … DROP COLUMN` needs SQLite ≥ 3.35 (2021); on anything older, or if

@@ -46,7 +46,7 @@ Three things were left that described a design no longer running:
 Proof the surface was dead, taken on 2026-10-08:
 
 - **Static.** No call outside the generated routers, proxies and hooks in
-  `packages/**`, `server/**`, `scripts/**` or the viewer (`camstack/` src, app
+  `packages/**`, `server/**`, `scripts/**` or the viewer (`dominevo/` src, app
   and embed). Checked the paths that handle frames or media: the session-decode
   worker, recorder, clip ring, snapshot builtin, post-analysis, face and plate
   crops, timelapse and digests, HomeKit and Alexa egress, benchmark.

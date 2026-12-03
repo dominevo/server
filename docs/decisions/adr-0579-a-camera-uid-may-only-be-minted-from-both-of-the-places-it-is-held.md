@@ -78,7 +78,7 @@ Supporting parts:
   2. **The same RPC, moved above the gate.** Deployed, and every camera logged
      `miss=no-route`: `ctx.api.deviceManager.getDevice` exists in the generated
      router type and **not in the addon's runtime `ctx.api`**. The
-     type-vs-runtime trap `camstack/CLAUDE.md` documents for the viewer, on the
+     type-vs-runtime trap `dominevo/CLAUDE.md` documents for the viewer, on the
      server side, where nothing warns about it.
 
   `ctx.deviceMeta.metadata` was one property access away the whole time — no

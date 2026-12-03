@@ -107,11 +107,11 @@ frame per frame.** Concretely:
 
 ## Enforcement
 
-- `camstack/src/live/__tests__/use-stream-zoom.spec.ts` (jsdom, drives the
+- `dominevo/src/live/__tests__/use-stream-zoom.spec.ts` (jsdom, drives the
   pinch through the gesture stub): result identity across re-renders; clamp
   against the committed box mid-gesture; settle against the destination box
   at the end. Each of the three was disarmed and went red.
-- `camstack/src/screens/camera-detail/__tests__/zoom-box-follows-commit.spec.ts`
+- `dominevo/src/screens/camera-detail/__tests__/zoom-box-follows-commit.spec.ts`
   (source guard, comments stripped): `liveBoxHeight` reads `committedScale`
   and animates; one `heightFor` rule for both readers; no `runOnJS` around
   the step; no `onLayout` in the hook.

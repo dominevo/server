@@ -27,7 +27,7 @@ Two alternatives were rejected for v1:
 
 `addon-waste-collections` vendors the HACS **core** library
 (`waste_collection_schedule`, MIT — no Home Assistant layer), installs its
-pip requirements via `camstack.addons[].python.requirements`, and exposes
+pip requirements via `dominevo.addons[].python.requirements`, and exposes
 every `source/*.py` module through a JSON stdin/stdout bridge. The operator
 configures rows that become `calendar-source` calendars. The catalog is the
 set of vendored modules; updating the vendor updates the catalog.

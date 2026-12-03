@@ -79,7 +79,7 @@ grouped grid and the search, and nothing else.
 
 - `scripts/check-icon-vocabulary-in-sync.ts`, in pre-commit and CI: diffs the <!-- drift-ok -->
   viewer's copy against the vocabulary in BOTH directions and names the keys.
-  It SKIPS with its own line when the `camstack/` submodule is absent — "I
+  It SKIPS with its own line when the `dominevo/` submodule is absent — "I
   could not look" and "I looked and it was fine" are different answers (D315),
   and reading the submodule unconditionally once killed the entire pre-commit
   hook (see `check-container-priority-in-sync.ts`).

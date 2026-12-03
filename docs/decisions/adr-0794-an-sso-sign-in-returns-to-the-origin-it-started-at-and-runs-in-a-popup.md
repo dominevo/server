@@ -22,7 +22,7 @@ applies-to:
 D782 made OIDC sign in only an explicitly linked identity. The first live link
 (Authentik, server 1.2.481) was STARTED on the LAN address
 `https://192.168.x.x:4443` and FINISHED on the public address
-`https://camstack.example.com`. The `redirect_uri` was the hub's one
+`https://dominevo.example.com`. The `redirect_uri` was the hub's one
 browser address (`hubBrowserOrigin` → `roles.publicEndpoint`), whatever
 address the browser was on. A different origin has a different session
 cookie and a different `localStorage`, so the link's session check could fail
@@ -101,7 +101,7 @@ against the live hub the same evening:
 
 - `GET https://192.168.x.x:4443/addon/auth-oidc/authentik/start?popup=1`
   (Host `192.168.x.x:4443`) still answers with
-  `redirect_uri=https://camstack.example.com/addon/auth-oidc/authentik/callback`
+  `redirect_uri=https://dominevo.example.com/addon/auth-oidc/authentik/callback`
   — and so does every `X-Forwarded-Host` tried. A flow started on the LAN
   address still FINISHES on the public one. No `OIDC: hub addresses
   unavailable` warning in the hub logs, so the address book answered: either
@@ -112,7 +112,7 @@ against the live hub the same evening:
   `/flows/…` or `/application/o/authorize/` pages. The opener reference was
   NOT severed; the popup was not opened `noopener`.
 
-So `/sso-complete` ran at `camstack.example.com` with its opener at
+So `/sso-complete` ran at `dominevo.example.com` with its opener at
 `192.168.x.x:4443`. Its `postMessage` (target = its own origin) was dropped by
 the browser, no ack came, and after 1.5 s it did what this decision said: the
 full-page return, `/system/my-access` — in the popup, which therefore stayed
@@ -125,7 +125,7 @@ origin, and a pinned or mis-derived `redirect_uri` breaks exactly that.
    `opener.location.origin` (it throws across origins), so a cross-origin
    opener costs no wait. Unchanged otherwise: completion to the own origin
    only, close on the ack.
-2. **A same-origin `BroadcastChannel` (`camstack-sso`)** for an opener whose
+2. **A same-origin `BroadcastChannel` (`dominevo-sso`)** for an opener whose
    reference is gone (a future COOP on the IdP hop). It carries ONLY a "done"
    signal: `{target:'login'}` or `{target:'profile', query}` (the link query is
    `linked=<provider>` / `linkError=<code>`, no secret). A login first keeps

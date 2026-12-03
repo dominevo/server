@@ -15,7 +15,7 @@ applies-to:
 ## Context
 
 **Heap snapshots.** `metricsProvider.dumpHeapSnapshot` and the SIGUSR2 writer
-behind `CAMSTACK_RUNNER_HEAP_SNAPSHOT=on` serialised a runner's V8 heap to
+behind `DOMINEVO_RUNNER_HEAP_SNAPSHOT=on` serialised a runner's V8 heap to
 disk. On the recorder (1.8 GB heap) that is a stop-the-world walk plus a
 multi-gigabyte write. Both times it was used in production the hub stopped
 answering. The second time (2026-09-03) left a 0-byte file and a host that had
@@ -25,8 +25,8 @@ authorising env var's documentation, an `env` field on the SIGUSR2 report's
 dependencies that nothing read, and a test that still passed that flag in. The
 operator asked again on 2026-10-06 for every trace of the feature to go.
 
-**Fan-out modes.** `CAMSTACK_UDS_EVENT_FANOUT` and
-`CAMSTACK_MOLECULER_EVENT_FANOUT` each chose `filter | shadow | broadcast` for
+**Fan-out modes.** `DOMINEVO_UDS_EVENT_FANOUT` and
+`DOMINEVO_MOLECULER_EVENT_FANOUT` each chose `filter | shadow | broadcast` for
 one event plane. `shadow` was a burn-in: compute the drop decision, count it,
 deliver anyway. The cross-node burn-in was shipped in every template and ran
 for over a month with no end condition. On the hub it never changed anything,
@@ -47,7 +47,7 @@ field on the event-plane heartbeat line (`fanoutMode=`) are gone.
 
 ## Consequences
 
-- Agents that ran with the template's `CAMSTACK_MOLECULER_EVENT_FANOUT=shadow`
+- Agents that ran with the template's `DOMINEVO_MOLECULER_EVENT_FANOUT=shadow`
   now drop cross-node categories that none of their subscribers asked for.
   That was the burn-in's intended end state. The hub's behaviour is unchanged,
   because it retains everything.
@@ -62,6 +62,6 @@ field on the event-plane heartbeat line (`fanoutMode=`) are gone.
 `scripts/check-no-heap-dump-command.ts` refuses `writeHeapSnapshot` /
 `dumpHeapSnapshot` anywhere in `packages`, `server` and `scripts`.
 `scripts/check-no-retired-fanout-heap-env.ts` refuses a non-comment runtime
-mention of `CAMSTACK_RUNNER_HEAP_SNAPSHOT`, `CAMSTACK_MOLECULER_EVENT_FANOUT`
-or `CAMSTACK_UDS_EVENT_FANOUT`. The filter behaviour itself is pinned by
+mention of `DOMINEVO_RUNNER_HEAP_SNAPSHOT`, `DOMINEVO_MOLECULER_EVENT_FANOUT`
+or `DOMINEVO_UDS_EVENT_FANOUT`. The filter behaviour itself is pinned by
 `local-child-registry.spec.ts` and `cross-node-event-filter.spec.ts`.

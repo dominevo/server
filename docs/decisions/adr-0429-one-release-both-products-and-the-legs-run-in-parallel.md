@@ -31,7 +31,7 @@ reverted**, on the operator's call and for a good reason. It moves only the
 viewer's ~232 MB, about **10%** of the traffic — the tempting "90%" figure
 described the opposite move, attaching *only* the viewer — so it does not solve
 the uplink. And it buys nothing else: the desktop viewer is a **shell** that
-loads `https://<hub>/viewer/camstack/` at runtime, so a viewer app change never
+loads `https://<hub>/viewer/dominevo/` at runtime, so a viewer app change never
 needs a new shell build at all (`ship-viewer.mjs` owns that: OTA, the
 orchestrator's web bundle, the submodule pin). A shell whose version merely has
 to exist is happiest sharing the server's version and the server's rare
