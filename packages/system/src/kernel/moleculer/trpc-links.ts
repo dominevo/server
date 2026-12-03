@@ -44,6 +44,7 @@ import {
   capBareAction,
   UDS_NO_ROUTE_PREFIX,
 } from '../transport/index.js'
+import { HUB_CAP_FWD_ACTION, type HubCapForwardParams } from '../transport/hub-cap-forward.js'
 import { serializeTypedArrays } from './typed-array-serde.js'
 
 /**
@@ -586,6 +587,8 @@ interface ResolveBrokerCapCallOpts {
    * by tests + tuning. Default {@link DEFAULT_DISCOVERY_TIMEOUT_MS}.
    */
   readonly discoveryTimeoutMs?: number
+  /** See {@link BrokerTransportLinkOptions.hubForward}; ignored on the hub. */
+  readonly hubForward?: HubForwardOption
 }
 
 /**
@@ -692,6 +695,41 @@ async function resolveBrokerCapCall(
         })()
       : safeInput
 
+  const hubForward =
+    opts.hubForward !== undefined &&
+    opts.hubForward.localNodeId !== HUB_NODE_ID &&
+    opts.forceServiceName === undefined
+      ? opts.hubForward
+      : undefined
+  const forwarded = (): ResolvedBrokerCapCall | null => {
+    if (hubForward === undefined) return null
+    const deviceId =
+      inputObj !== null && typeof inputObj.deviceId === 'number' ? inputObj.deviceId : undefined
+    const envelope: HubCapForwardParams = {
+      capName,
+      method,
+      args: callInput,
+      ...(deviceId !== undefined ? { deviceId } : {}),
+      ...(pinnedNodeId !== undefined ? { nodeId: pinnedNodeId } : {}),
+      callerAddonId: hubForward.callerAddonId,
+    }
+    return {
+      action: HUB_CAP_FWD_ACTION,
+      callInput: envelope,
+      callOpts: undefined,
+      serviceName: capName,
+    }
+  }
+  // A cap the hub always owns is never in the mesh: forward at once rather than
+  // wait out a discovery that cannot succeed.
+  if (
+    hubForward?.isHubOwnedCap?.(capName) === true &&
+    findServiceCandidates(broker, capName, method).length === 0
+  ) {
+    const direct = forwarded()
+    if (direct !== null) return direct
+  }
+
   const candidates = pinnedNodeId
     ? await awaitPinnedServiceCandidates(
         broker,
@@ -713,6 +751,11 @@ async function resolveBrokerCapCall(
   // The provider pin picks the SERVICE; the node pin then picks the host among
   // that service's nodes. Both, in that order — a pin is not a node.
   const eligible = narrowToPinnedProvider(candidates, callInput, capName, method)
+
+  if (eligible.length === 0) {
+    const late = forwarded()
+    if (late !== null) return late
+  }
 
   const resolved = pinnedNodeId ? resolveTargetNode(eligible, pinnedNodeId) : null
   const serviceName =
@@ -800,7 +843,34 @@ export async function brokerCallForCap(
  */
 export interface BrokerTransportLinkOptions {
   readonly discoveryTimeoutMs?: number
+  /**
+   * AGENT-MAIN only. An addon running in the agent's own process has no UDS
+   * parent, and a cap served only by the hub is advertised by no mesh service
+   * (hub-local runners register none). With this set on a non-hub node, such a
+   * call goes to `$hub-cap-fwd.forward` — the door a forked child's parent
+   * uses — carrying `callerAddonId`, which the hub keeps only when the node's
+   * manifest lists that addon. The hub itself ignores it.
+   */
+  readonly hubForward?: HubForwardOption
 }
+
+export interface HubForwardOption {
+  /** The node this link runs on; `'hub'` disables the forward. */
+  readonly localNodeId: string
+  /** The addon that owns the context, stamped on the envelope. */
+  readonly callerAddonId: string
+  /**
+   * True for a cap the hub ALWAYS owns (`isHubOwnedCapName`: the hub services
+   * plus the hub-only framework caps such as `records`, injected by the wiring
+   * side, which has the list). Such a call is forwarded at once when no mesh
+   * service exposes it. Any other cap keeps the normal discovery wait and is
+   * forwarded only when that wait expires empty; a node-pinned call whose wait
+   * throws is not forwarded (the same as a forked child).
+   */
+  readonly isHubOwnedCap?: (capName: string) => boolean
+}
+
+const HUB_NODE_ID = 'hub'
 
 /**
  * Dispatch a call to a device-scoped capability. Supplied by the hub, where it
@@ -874,6 +944,7 @@ export function brokerTransportLink<TRouter extends AnyRouter>(
   linkOptions?: BrokerTransportLinkOptions,
 ): TRPCLink<TRouter> {
   const map = serviceMap ?? {}
+  const hubForward = linkOptions?.hubForward
   const discoveryTimeoutMs = linkOptions?.discoveryTimeoutMs
 
   return () => {
@@ -928,6 +999,7 @@ export function brokerTransportLink<TRouter extends AnyRouter>(
               {
                 ...(mapped !== undefined ? { forceServiceName: mapped } : {}),
                 ...(discoveryTimeoutMs !== undefined ? { discoveryTimeoutMs } : {}),
+                ...(hubForward !== undefined ? { hubForward } : {}),
                 abort,
               },
             )
