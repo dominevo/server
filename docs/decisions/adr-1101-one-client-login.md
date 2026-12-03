@@ -18,7 +18,7 @@ applies-to:
 ## Context
 
 D835 gave every client tool one resolver, but kept an override ladder on top of
-the session: `--token`, `--token-file`, `$CAMSTACK_TOKEN`, `$CAMSTACK_HUB_TOKEN*`,
+the session: `--token`, `--token-file`, `$DOMINEVO_TOKEN`, `$DOMINEVO_HUB_TOKEN*`,
 the `<host>.admin-token` file, `scratchpad/.tok`, and per-script passwords. Each
 step was "an explicit override only", and each one grew callers that decided on
 their own which source counted. The failure was the same every time: a stale
@@ -33,11 +33,11 @@ session renews itself.
 ## Decision
 
 A client tool reaches a hub through the `dominevo login` session
-(`~/.camstack/<host>_<port>.json`, renewed by `session-refresh`) and no other
-credential. `--token`, `--token-file`, `$CAMSTACK_TOKEN`, `$CAMSTACK_HUB_TOKEN*`,
+(`~/.dominevo/<host>_<port>.json`, renewed by `session-refresh`) and no other
+credential. `--token`, `--token-file`, `$DOMINEVO_TOKEN`, `$DOMINEVO_HUB_TOKEN*`,
 token files, rc files and a password in a script are removed, and anything that
 depended on one is migrated, not exempted. The address (`--server`,
-`CAMSTACK_HUB_URL`, `scratchpad/.hub-url`, the session's hub) and the CA stay as
+`DOMINEVO_HUB_URL`, `scratchpad/.hub-url`, the session's hub) and the CA stay as
 D835 set them; TLS verification is never switched off. A removed flag fails with
 a message that says `dominevo login`. An agent does not log in on its own.
 The agent JOIN token is a node's identity, not a client login, and is untouched.

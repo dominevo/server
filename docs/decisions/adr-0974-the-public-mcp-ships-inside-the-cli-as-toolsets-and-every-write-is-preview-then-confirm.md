@@ -14,16 +14,16 @@ applies-to:
 ## Context
 
 Operators and plugin authors want an assistant that can install, inspect and
-configure Dominevo. The existing MCPs do not fit: `camstack-dev` and
-`camstack-ops` are private to this repository, and `@dominevo/mcp-develop` is a
+configure Dominevo. The existing MCPs do not fit: `dominevo-dev` and
+`dominevo-ops` are private to this repository, and `@dominevo/mcp-develop` is a
 separate package with its own hub environment variables (token in the
 environment, against D783). A second public package would need its own
 credential story and its own release.
 
 ## Decision
 
-The public MCP is the command `dominevo mcp` of the `camstack` CLI
-(`npm i -g dominevo`, then `claude mcp add camstack -- dominevo mcp`), a stdio
+The public MCP is the command `dominevo mcp` of the `dominevo` CLI
+(`npm i -g dominevo`, then `claude mcp add dominevo -- dominevo mcp`), a stdio
 server whose tools are grouped in toolsets chosen with `--toolsets`:
 `setup`, `ops`, `configure` (the default) and `develop` (opt-in; the tools of
 `@dominevo/mcp-develop`, imported, not copied).

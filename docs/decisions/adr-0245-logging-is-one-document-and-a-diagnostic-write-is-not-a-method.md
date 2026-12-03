@@ -16,7 +16,7 @@ applies-to:
 The audit in `docs/design/plans/2026-08-26-per-component-logging.md` found the
 log level spread over **five knobs in three settings panels** (console-logging,
 winston-logging, loki-logging), plus two kernel config keys, plus a
-`CAMSTACK_LOG_LEVEL` env var that reaches no addon's code at all and a
+`DOMINEVO_LOG_LEVEL` env var that reaches no addon's code at all and a
 `nodes.setProcessLogLevel` that answers `{ success: true }` without doing what
 it says. No single place showed the picture, which is exactly what is needed to
 answer the only question an operator asks: *this line — where does it go, and

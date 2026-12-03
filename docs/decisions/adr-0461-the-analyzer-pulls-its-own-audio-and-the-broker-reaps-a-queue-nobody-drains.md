@@ -184,7 +184,7 @@ nothing else. The broker reaps a subscription nobody drains.**
   a hard-coded `'hub'`. Its three consumers (the recorder's band decision,
   `pipeline-analytics`, the HA export) read `deviceId` and `frame` and nothing
   about the emitter, so this is invisible to them; for a dispatched camera the
-  event reaches the hub over the `camstack.evt.*` broadcast like any agent-side
+  event reaches the hub over the `dominevo.evt.*` broadcast like any agent-side
   event. `PipelineAudioInferenceResultPayload.nodeId`'s docblock claim that it
   is "always `'hub'` today" is no longer true.
 - **The watchdog now depends on a droppable event (D8), and for a dispatched

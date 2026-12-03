@@ -27,7 +27,7 @@ and the server it accepted a certificate from were the same machine, started by
 the same app.
 
 The viewer role breaks that containment. Its window loads
-`https://<hub>/viewer/camstack/` from a hub across the LAN, and it carries the
+`https://<hub>/viewer/dominevo/` from a hub across the LAN, and it carries the
 hub's session cookie, every snapshot and every live stream. A process-wide
 "accept any certificate" there means any host on the path can present any
 certificate and the shell takes it — the whole transport security of a camera
@@ -122,7 +122,7 @@ with no second file to read and no fs access, and it is readable *before*
 the reduced product's two spellings; every other name is the node product, so an
 unrecognised name falls to the build whose posture is the pre-existing one.
 An UNPACKAGED run (`npm run dev`) has no such metadata and is the **node**
-product; `CAMSTACK_DESKTOP_PRODUCT=viewer` overrides that in development only —
+product; `DOMINEVO_DESKTOP_PRODUCT=viewer` overrides that in development only —
 never in a packaged app, where an environment variable must not be able to give
 a viewer install the certificate switch.
 

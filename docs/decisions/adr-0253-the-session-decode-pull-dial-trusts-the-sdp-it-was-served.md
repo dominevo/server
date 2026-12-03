@@ -59,7 +59,7 @@ The session-decode pull dial opens its demuxer through one seam
 (`openPullDemuxer`) which passes `skipStreamInfo: true` and derives geometry
 from the SDP-supplied extradata via `parseExtradata()`. It re-opens **with** the
 probe only when the opened input did not describe a video stream carrying
-extradata, and says so when it does. `CAMSTACK_DECODE_PROBE_STREAM_INFO=1`
+extradata, and says so when it does. `DOMINEVO_DECODE_PROBE_STREAM_INFO=1`
 restores the unconditional probe inline.
 
 Passing **parameters** is not passing a **stream**: libav still demuxes the RTP

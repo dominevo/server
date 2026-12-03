@@ -14,7 +14,7 @@ last-verified: 2026-10-02
 
 ## Context
 
-hub-main (pid 7, `@dominevo/server` 1.2.268 closure, `CAMSTACK_HUB_HEAP_MB=3072`,
+hub-main (pid 7, `@dominevo/server` 1.2.268 closure, `DOMINEVO_HUB_HEAP_MB=3072`,
 `MALLOC_ARENA_MAX=2`) sat at 5.67 GB RSS after 22 h against a 2.3 GB JS live
 set, with GC at 29.5 % of main-thread time and the live set growing ~57 MB/h
 (D441). The question the evening could not answer was whether the ~3.3 GB
@@ -168,7 +168,7 @@ it, and a forced GC on production is the operator's call.
   above is deployable with `dominevo deploy`: the WS bound and the
   custom-actions loader are `server/backend`, the transport is
   `@dominevo/system` — all ride a published `@dominevo/server` (D16).
-- The container still carries `CAMSTACK_RUNNER_HEAP_SNAPSHOT=on` in its
+- The container still carries `DOMINEVO_RUNNER_HEAP_SNAPSHOT=on` in its
   environment. Nothing reads it any more; it is removed at the next
   container recreate so it cannot be read as permission by anyone.
 - Two leftovers that described the removed heap-dump method as if it existed

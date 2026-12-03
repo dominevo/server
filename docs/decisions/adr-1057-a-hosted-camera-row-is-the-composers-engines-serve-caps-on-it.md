@@ -51,7 +51,7 @@ deletes its camera block, and the delete confirmation names that camera.
 No migration: existing grid and Terminal cameras are not converted. The rows
 the engines declared before are swept unconditionally, and the operator
 recreates those cameras as blocks. Extending the migration engine to carry
-them over is tracked in camstack/planning#584.
+them over is tracked in dominevo/planning#584.
 
 ## Consequences
 

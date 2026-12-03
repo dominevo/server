@@ -65,7 +65,7 @@ admin session, the proxy fetches the vendor page and rewrites its absolute URLs,
 Security rules the primitive enforces: the attempt id is a random one-shot capability
 that expires with `SIGN_IN_ATTEMPT_TTL_MS` and is consumed on `done`; starting an attempt
 needs an admin session; only allow-listed upstream hosts are reachable (an open proxy is
-an SSRF) and `http` only for a loopback host; the hub's own `camstack_*` cookies and
+an SSRF) and `http` only for a loopback host; the hub's own `dominevo_*` cookies and
 `Authorization` are never forwarded upstream; `Set-Cookie` loses its `Domain` and is
 scoped to the attempt's path; CSP, frame and HSTS headers that would break the page under
 the hub origin are dropped; URLs embedded in query parameters are left alone; request

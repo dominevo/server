@@ -37,7 +37,7 @@ must not expect clear Moleculer TCP to the hub after this cutover.
 
 - A cluster with agents still dialing clear `:6000` **disconnects** when the hub
   upgrades — intentional; enroll each agent with `mintJoinToken` first.
-- E2E and dev overrides that relied on `CAMSTACK_HUB_TCP_PORT` for hub clear listen
+- E2E and dev overrides that relied on `DOMINEVO_HUB_TCP_PORT` for hub clear listen
   no longer apply to hub mesh listen (agents retain their own derived listen ports).
 - The agent side of UDP discovery is removed too (D843): an agent without a hub
   address stays `unconfigured` instead of listening for an announcement that no

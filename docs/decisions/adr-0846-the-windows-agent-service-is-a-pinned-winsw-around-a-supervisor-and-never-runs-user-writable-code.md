@@ -44,7 +44,7 @@ shipped in the installer, wrapping a small **supervisor** that runs the bundled
 real Node on the shared starter and relaunches it on **any** exit. It is
 installed by **one UAC-elevated, encoded PowerShell** whose XML travels inside
 the script and that locks the service directory and the service **data
-directory** (`%ProgramData%\CamStack\agent-data`, seeded with the user's
+directory** (`%ProgramData%\Dominevo\agent-data`, seeded with the user's
 `agent.json` only) to Administrators + SYSTEM before writing into them. It is
 refused unless the app is installed under `Program Files`. It is opt-in; the
 login item remains the default.

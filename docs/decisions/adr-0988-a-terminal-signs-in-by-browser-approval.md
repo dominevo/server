@@ -36,7 +36,7 @@ session.
 
 `dominevo mcp update <version>|--latest` and `mcp rollback` switch only the
 installer's managed layout: stage, run `mcp doctor --json`, then move `current`
-by an atomic symlink rename, keeping `previous`. `~/.camstack` is never touched.
+by an atomic symlink rename, keeping `previous`. `~/.dominevo` is never touched.
 
 ## Consequences
 

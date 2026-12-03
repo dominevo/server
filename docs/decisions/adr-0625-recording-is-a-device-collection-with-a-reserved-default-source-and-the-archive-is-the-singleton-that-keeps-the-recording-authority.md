@@ -77,7 +77,7 @@ DELEGATES its bytes to the `videoclips` transport its vendor already has.
 `deviceIds` and have nothing for a device-scoped mount to route on. **The
 config pair stays there, and must never move.**
 
-**OUR source id `camstack` is RESERVED.** The absence of an operator choice
+**OUR source id `dominevo` is RESERVED.** The absence of an operator choice
 MEANS that value; a surface therefore has nowhere to put a "first row"
 fallback. `RESERVED_COLLECTION_SOURCES` is the one table that says so.
 
@@ -91,7 +91,7 @@ list — logged with `tags: { deviceId }`.
 - A half-converted fleet during the deploy is acceptable (the operator's
   ruling) and is legible by construction: a node on the old build registers the
   old singleton, the new hub finds no device-scoped binding, `listSources`
-  carries no `camstack` row, and a surface says "Dominevo has no recordings for
+  carries no `dominevo` row, and a surface says "Dominevo has no recordings for
   this camera" — wrong, but NAMED, and it resolves on deploy. The reverse
   direction is a 412 naming the capability.
 - The multi-camera grid stays ours-only. The batches cannot be narrowed by
@@ -103,9 +103,9 @@ list — logged with `tags: { deviceId }`.
   The only durable-state hazard in the whole cut was the config pair, and it did
   not move.
 - Consumers that read OUR archive name it: `recorder`, through
-  `RECORDING_SOURCE_CAMSTACK_ADDON`. The design's §15 said `provider:
-  'camstack'`; that is wrong against the code — `pinnedProvider` matches
-  `source.addonId`, so the pin is an ADDON id, and `camstack` is the SOURCE id
+  `RECORDING_SOURCE_DOMINEVO_ADDON`. The design's §15 said `provider:
+  'dominevo'`; that is wrong against the code — `pinnedProvider` matches
+  `source.addonId`, so the pin is an ADDON id, and `dominevo` is the SOURCE id
   a row carries. Both constants are exported and the distinction is documented
   where each is declared.
 - `liveness-monitor` (a kernel builtin) asks ours by name and gains no

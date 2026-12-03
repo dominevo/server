@@ -58,7 +58,7 @@ decide on this very table.
 **Six of the eight figures handed over were wrong, because they came from two
 different databases.** Measured by `dbstat`, per index, MB:
 
-| index | post-migration (`prova3.db`) | pre-migration (`camstack.db.pre-d474`) | handed over |
+| index | post-migration (`prova3.db`) | pre-migration (`dominevo.db.pre-d474`) | handed over |
 | --- | ---: | ---: | ---: |
 | `sqlite_autoindex_…media_1` | 26.70 | 47.21 | 26 |
 | `idx_media_owner` | 17.32 | 33.79 | 20 |
@@ -190,7 +190,7 @@ suspicion offered, and not 116 MB of index either.
 
 - `packages/addon-post-analysis/src/pipeline-analytics/store/__tests__/media-index-audit-capture.spec.ts`
   captures the prepared statement for every read path against `media` and
-  writes it to `CAMSTACK_D481_CAPTURE`. It is the harness that makes this
+  writes it to `DOMINEVO_D481_CAPTURE`. It is the harness that makes this
   auditable again without re-deriving the read surface; it asserts capture, not
   plans, because the plans that matter need the real database's statistics.
 - `media-footprint-plan-over-real-sqlite.spec.ts` (D447) already holds the

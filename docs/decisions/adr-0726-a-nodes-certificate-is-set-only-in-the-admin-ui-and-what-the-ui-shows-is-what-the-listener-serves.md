@@ -16,10 +16,10 @@ applies-to:
 
 A hub had two ways to get a certificate that was not its own generated one
 ([D227](adr-0227-the-hub-reissues-its-certificate-only-when-it-cannot-do-its-job.md)):
-the env pair `CAMSTACK_TLS_CERT` / `CAMSTACK_TLS_KEY` (mapped onto the
+the env pair `DOMINEVO_TLS_CERT` / `DOMINEVO_TLS_KEY` (mapped onto the
 `config.yaml` keys `tls.certPath` / `tls.keyPath`, read once at boot and
 invisible to the UI), and the upload on **Network → Local access**, which writes
-`<dataDir>/tls/camstack.crt` + `camstack.key` and the `tls/mode` marker
+`<dataDir>/tls/dominevo.crt` + `dominevo.key` and the `tls/mode` marker
 `uploaded`. The status cap only ever knew the second one: a node booted from the
 env pair reported its generated certificate as the one in use while serving a
 different one.
@@ -40,11 +40,11 @@ exist. It said `restartRequired: false`: the actions returned `true`, but the
 UI invalidated the query on success and `getTlsStatus` hard-coded `false`, so
 the warning lived for one render. And it reported the **local** CA's
 fingerprint as the CA of a certificate mkcert had signed, offering it on
-Download CA — an upload with a CA also overwrote `camstack-ca.crt` while
+Download CA — an upload with a CA also overwrote `dominevo-ca.crt` while
 leaving the local CA's key beside it.
 
 On 2026-10-06 no node used the env pair: the hub container and the
-`agent-a` agent container set no `CAMSTACK_TLS_*` variable, the hub's
+`agent-a` agent container set no `DOMINEVO_TLS_*` variable, the hub's
 `config.yaml` has no `tls` section, and the live status reported `generated`.
 The macOS agent could not be inspected over SSH; the desktop app sets neither
 variable anywhere in its code.
@@ -54,7 +54,7 @@ variable anywhere in its code.
 **The admin UI is the one way to set a node's certificate.** Boot reads the
 `tls/mode` marker: `uploaded` (with both files present) is served **verbatim**
 and never evaluated, let alone reissued; anything else runs D227's generated
-path. `CAMSTACK_TLS_CERT`, `CAMSTACK_TLS_KEY`, `tls.certPath` and `tls.keyPath`
+path. `DOMINEVO_TLS_CERT`, `DOMINEVO_TLS_KEY`, `tls.certPath` and `tls.keyPath`
 are ignored, and a node that still sets any of them logs one WARN at boot naming
 them and pointing at Network → Local access. An `uploaded` marker whose files
 are gone falls back to the generated certificate, rewrites the marker, and WARNs.
@@ -70,7 +70,7 @@ supplied with it (kept in `tls/uploaded-ca.crt`) or the rest of the uploaded
 chain, verified by signature — and `null` when the upload did not include it;
 the local CA is never reported, downloaded or overwritten for an upload.
 
-`CAMSTACK_TLS_ENABLED` stays: plain HTTP on the main listener, for a reverse
+`DOMINEVO_TLS_ENABLED` stays: plain HTTP on the main listener, for a reverse
 proxy that terminates TLS, has no UI equivalent (the UI's LAN HTTP setting adds
 a second HTTP port next to HTTPS; it does not turn HTTPS off).
 
@@ -91,7 +91,7 @@ hands out the uploaded leaf on the next handshake (red with a no-op reload,
 verified 2026-10-06), the status says `restartRequired` exactly while the
 listener lags the disk, revert restores the ORIGINAL local CA, and a bare leaf,
 a chain, a supplied CA and a wrong CA each report the right issuer or none (red
-when uploaded mode reads `camstack-ca.crt`, verified 2026-10-06).
+when uploaded mode reads `dominevo-ca.crt`, verified 2026-10-06).
 
 `packages/system/src/tls/__tests__/boot-tls.spec.ts` — an upload of a leaf a
 foreign root issued is served byte-for-byte across a boot; removing the
@@ -99,4 +99,4 @@ foreign root issued is served byte-for-byte across a boot; removing the
 replaces it. `server/backend/src/boot/__tests__/boot-config-tls.spec.ts` — the
 env pair and the YAML keys never reach the parsed config, the boot WARN names
 them (red with the WARN removed, verified 2026-10-06), and
-`CAMSTACK_TLS_ENABLED=false` still parses to plain HTTP.
+`DOMINEVO_TLS_ENABLED=false` still parses to plain HTTP.

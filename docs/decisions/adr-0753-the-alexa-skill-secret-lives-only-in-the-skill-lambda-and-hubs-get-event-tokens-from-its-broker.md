@@ -18,8 +18,8 @@ applies-to:
 > (2026-10-08).** The rule stands: no Amazon client secret lives in a hub or
 > in any npm package, and the skill Lambda is the token broker. What changed
 > is WHERE the Lambda keeps the two credential pairs. It is SSM Parameter
-> Store SecureString parameters (`/camstack/alexa/lwa`,
-> `/camstack/alexa/skill`, AWS-managed `aws/ssm` key), not Secrets Manager, so
+> Store SecureString parameters (`/dominevo/alexa/lwa`,
+> `/dominevo/alexa/skill`, AWS-managed `aws/ssm` key), not Secrets Manager, so
 > the role permission is `ssm:GetParameter` plus a `kms:Decrypt` grant scoped
 > to SSM and those parameters. Read every "Secrets Manager" below as
 > "Parameter Store".
@@ -53,15 +53,15 @@ hub, the same problem again).
 
 **No Amazon client secret lives in a hub or in any npm package.** The skill's
 Lambda is the token broker: it reads both credential pairs from AWS Secrets
-Manager (`camstack/alexa/lwa`, `camstack/alexa/skill`, 5-minute cache, re-read on
+Manager (`dominevo/alexa/lwa`, `dominevo/alexa/skill`, 5-minute cache, re-read on
 `invalid_client`), exchanges AcceptGrant codes itself, keeps each user's refresh
-token in DynamoDB (`camstack-alexa-tokens`, SSE-KMS, TTL), and gives each hub a
+token in DynamoDB (`dominevo-alexa-tokens`, SSE-KMS, TTL), and gives each hub a
 **per-link credential** `csb1.<linkId>.<secret>` (only `sha256(secret)` stored;
 constant-time compare; revocable by deleting the item; rotatable via
 `/broker/rotate` and on every re-link; lapses after 180 idle days). The hub calls
 `/broker/token` with it for a short-lived access token and talks to the Event
 Gateway directly. A hub linked before this migrates itself: a verified directive
-carries `X-CamStack-Broker`, and the hub trades its refresh token at
+carries `X-Dominevo-Broker`, and the hub trades its refresh token at
 `/broker/migrate` (the broker proves it by refreshing it with the skill secret)
 and deletes its copy. Custom-skill operators run the same Lambda with their own
 secrets; the hub settings have no LWA fields.
@@ -77,7 +77,7 @@ secrets; the hub settings have no LWA fields.
   only when rotated in the Amazon developer console and the new value is put in
   Secrets Manager. Deprecating old npm versions does not remove their tarballs.
 - The Lambda gains state (one DynamoDB table) and two IAM permissions on its
-  role (`secretsmanager:GetSecretValue` on `camstack/alexa/*`; `GetItem`/`PutItem`/
+  role (`secretsmanager:GetSecretValue` on `dominevo/alexa/*`; `GetItem`/`PutItem`/
   `DeleteItem` on the table).
 - A broker 401/410 now means "re-link": the hub drops the link and says so.
 - `/broker/migrate` accepts any live refresh token of the skill — exactly the

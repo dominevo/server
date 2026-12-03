@@ -28,7 +28,7 @@ A recordings disk hosts several classes at one `basePath`:
 The live layout after the 2026-08-29/30 drain is exactly that: `recordings:default`
 writes high/mid under `/recordings`, while a drained `eventMedia:default` and
 `recordingsLow:default` still *named* the same root. D293's probe did a shallow
-`readdir` of that root. Camera directories plus `.camstack-location` made every
+`readdir` of that root. Camera directories plus `.dominevo-location` made every
 class look occupied, so a drained events/low location could not be deleted
 without `force` — and `force` is how you lose an archive you cannot see.
 
@@ -54,7 +54,7 @@ directory, never any non-dot entry at the shared root.**
 The walk stays shallow: one `readdir` of the root (one dirent per camera) plus
 `opendir`+first-entry of each named subtree. Missing root is `'empty'`. Any
 errno other than `ENOENT` is `'unknown'` (D49). Dotfiles at the root
-(`.camstack-location`) are not occupancy.
+(`.dominevo-location`) are not occupancy.
 
 The subtree map is the same as the discard wipe (`DISCARD_SUBTREES` in the
 recorder and pipeline-analytics addons). Those two copies must stay in sync;
@@ -69,7 +69,7 @@ a third, different map is how a drained class looks full again.
 - A type not in the map still uses the root. Adding a class that shares the
   recordings tree without adding it to `STORAGE_CLASS_SUBTREES` reintroduces
   this bug.
-- `.camstack-location` is not occupancy. Wiping or reformatting a volume still
+- `.dominevo-location` is not occupancy. Wiping or reformatting a volume still
   requires restoring that marker, or the recorder freezes the location as a
   volume mismatch — a different failure, observed the same day.
 

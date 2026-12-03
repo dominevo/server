@@ -110,7 +110,7 @@ rather than per clip.
 **`served` is NOT moved to `ClipPlaybackOptions`.** The re-measurement proposed
 a per-provider "one copy only" field beside `rates`. It is not taken: the
 viewer's quality picker is already driven by the ROW (`Clip.streams`), and
-`camstack/src/clips/clip-export-quality.ts` states in as many words that it
+`dominevo/src/clips/clip-export-quality.ts` states in as many words that it
 deliberately does not read `getPlaybackOptions`, because that envelope
 describes how a clip is DRIVEN while the copies that exist are a property of
 the recording. Adding the fact there would put a second authority beside the

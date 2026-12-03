@@ -13,7 +13,7 @@ applies-to:
 
 ## Context
 
-A census of the operator's hub (`camstack.db` 1.8 GB, 282 tables) found six places
+A census of the operator's hub (`dominevo.db` 1.8 GB, 282 tables) found six places
 where data was kept that nothing would ever remove or read:
 
 | Finding | Numbers |

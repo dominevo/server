@@ -42,7 +42,7 @@ something an operator has to know about and set on every node.
 The rule below — the binary is always one WE provide, never the host's — still
 stands and is the reason the rest exists. What changed one day later is HOW:
 the container image no longer installs ffmpeg, and every node, image or not,
-downloads the same pinned build. `/opt/camstack/bin/ffmpeg` and the `bundled`
+downloads the same pinned build. `/opt/dominevo/bin/ffmpeg` and the `bundled`
 origin are gone. See
 [D540](adr-0540-every-node-downloads-the-same-pinned-ffmpeg.md).
 
@@ -50,12 +50,12 @@ origin are gone. See
 
 The ffmpeg Dominevo spawns is always a binary we provided. Which one is a
 property of where the node runs, not of configuration: our container image
-installs one and links it at `/opt/camstack/bin/ffmpeg` — a path only the image
+installs one and links it at `/opt/dominevo/bin/ffmpeg` — a path only the image
 ever writes, which is what makes "is this ours?" answerable at all, since
 `/usr/bin/ffmpeg` is ours inside the image and the host's outside it — and every
 other node gets the static build we download into `<dataDir>/deps`. The system
 PATH is not a candidate, and no code path falls back to a bare `ffmpeg`.
-`CAMSTACK_FFMPEG_PATH` and the broker's per-node `binaryPath` are voluntary
+`DOMINEVO_FFMPEG_PATH` and the broker's per-node `binaryPath` are voluntary
 operator overrides and nothing in the product sets either.
 
 ## Consequences
@@ -68,7 +68,7 @@ operator overrides and nothing in the product sets either.
   static build and therefore no VAAPI — `ensureFfmpeg` logs the version and the
   hwaccel list of whatever it resolved, every time, so that is visible rather
   than inferred from a `-12`.
-- The `/opt/camstack/bin/ffmpeg` link must exist in every image we ship. An
+- The `/opt/dominevo/bin/ffmpeg` link must exist in every image we ship. An
   image without it silently downgrades that node to the static download.
 
 ## Enforcement

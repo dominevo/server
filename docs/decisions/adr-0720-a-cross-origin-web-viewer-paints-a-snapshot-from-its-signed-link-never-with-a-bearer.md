@@ -64,7 +64,7 @@ device- and width-scoped, and cacheable.
 
 ## Enforcement
 
-`camstack/src/data/__tests__/snapshot-image-auth.spec.ts`:
+`dominevo/src/data/__tests__/snapshot-image-auth.spec.ts`:
 `shouldPaintSignedSnapshotLink` (web + cross-origin only; never native, never
 same-origin, never an expired or failed link) and `shouldAttachSnapshotBearer`
 refusing a signed link; plus a wiring assertion that `useSnapshot` hands the

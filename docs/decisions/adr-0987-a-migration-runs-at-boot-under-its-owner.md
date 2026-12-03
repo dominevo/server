@@ -37,7 +37,7 @@ ledger row has to commit in the SAME transaction as the data it describes.
 under the process that owns the data, in a boot order the framework decides. Its
 identity (`<owner>/<date>-<slug>`), its order (`seq` within an owner, `dependsOn`
 across owners) and its outcome are recorded in a `_migrations` ledger inside the
-SAME SQLite file as the data it touches** (`camstack.db`, `events.db`, `history.db`),
+SAME SQLite file as the data it touches** (`dominevo.db`, `events.db`, `history.db`),
 reached only through the owner's connection or worker (D679). For each migration:
 
 1. The data change and its ledger row commit in ONE `db.transaction`. A failure rolls

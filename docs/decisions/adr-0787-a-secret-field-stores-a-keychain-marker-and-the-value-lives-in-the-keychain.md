@@ -23,7 +23,7 @@ applies-to:
 
 Every credential Dominevo holds — camera passwords, OIDC client secrets, the
 Cloudflare and Tailscale tokens, the Alexa broker credential, notifier tokens —
-was plaintext JSON in `camstack.db`. Only the MQTT broker encrypted anything,
+was plaintext JSON in `dominevo.db`. Only the MQTT broker encrypted anything,
 and its key file sat next to the ciphertext in every backup. Dominevo's own
 system backups (which may go to S3 or SFTP) carried the whole database, and
 admin forms received the stored plaintext on purpose (`hydrateSchema`) because
@@ -60,7 +60,7 @@ claim stripped, and only a hub in-process caller states its own identity.
 
 ## Consequences
 
-- A copy of `camstack.db`, a stray `-wal` or a Dominevo backup holds
+- A copy of `dominevo.db`, a stray `-wal` or a Dominevo backup holds
   ciphertext (AES-256-GCM under a data key, AAD = the ref) and wrapped key
   material — never a value — as long as the master key is not in the same
   archive (D788).

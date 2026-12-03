@@ -297,7 +297,7 @@ place that assumed otherwise says so.** Four rules, one per complaint.
    `thumbnailUnavailable.reason` is a Zod enum on the cap OUTPUT and is
    validated by the hub's own installed `@dominevo/types`, so widening it is a
    framework train (publish types → server → install) while
-   `ClipStillRefusalCode` travels only in the `x-camstack-reason-code` HEADER
+   `ClipStillRefusalCode` travels only in the `x-dominevo-reason-code` HEADER
    and is not validated anywhere. The cost of the offer is one `stat` and a
    204 per tile — a 20-tile screen measured **112 ms and zero camera contact**.
 

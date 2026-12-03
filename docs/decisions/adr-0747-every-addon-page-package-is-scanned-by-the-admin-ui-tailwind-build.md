@@ -32,7 +32,7 @@ light theme.
 ## Decision
 
 `packages/addon-admin-ui/src/index.css` has a generated block with one
-`@source` for each package whose `camstack.addons[].pages` is non-empty. The
+`@source` for each package whose `dominevo.addons[].pages` is non-empty. The
 packages are found from every `packages/*/package.json`, never from a hand
 list. `tsx scripts/check-addon-page-css.ts --write` rewrites the block. A page
 package's CSS must not declare `@theme`, `@utility` or `@custom-variant`: the

@@ -23,8 +23,8 @@ things: the recorder's continuous segments (`recording.getAvailability`,
 event log because that is the half whose store it read in-process.
 
 Operator, 2026-09-20: *"Anche il recorder deve registrare il suo contributo,
-deve essere coerente con gli altri"* [the recorder too must register its contribution, it must be consistent with the others], then *"la source camstack è esattamente
-quello che è adesso … quello non cambia"* [the camstack source is exactly what it is now … that does not change], then the decisive one: *"intendo che
+deve essere coerente con gli altri"* [the recorder too must register its contribution, it must be consistent with the others], then *"la source dominevo è esattamente
+quello che è adesso … quello non cambia"* [the dominevo source is exactly what it is now … that does not change], then the decisive one: *"intendo che
 il meccanismo in sé rimane lo stesso come view di eventi e segmenti, ma deve
 registrarla CHI ha il footage e non altri addons casuali"* [I mean that the mechanism itself stays the same as a view of events and segments, but it must be registered BY WHOEVER has the footage and not other random addons]. Checked back
 against him: *"intendo chi fa le registrazioni! … chi registra il provider per

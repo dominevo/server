@@ -52,4 +52,4 @@ Host/volume copy of `dev-uploads` is emergency-only, not the procedure.
 ## Enforcement
 
 - Specs on pack/unpack, propagate route, and `applyStageDevUploads`.
-- Review / skill text in `camstack-hub-image-deploy` §0b.
+- Review / skill text in `dominevo-hub-image-deploy` §0b.

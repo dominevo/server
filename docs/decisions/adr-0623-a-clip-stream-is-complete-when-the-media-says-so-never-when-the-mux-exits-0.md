@@ -98,8 +98,8 @@ same branch), or `unknown` (nothing measured; never folded into either). Each
 gets its own WARN/INFO line with `tags: { deviceId }`, the delivered and
 expected figures and a greppable `branch`, in the vocabulary the Reolink
 provider already uses. A short or empty serve is **reported to the operator and
-never retried**: the provider adds `x-camstack-reason-code` /
-`x-camstack-reason` as HTTP **trailers** — the only channel still open once the
+never retried**: the provider adds `x-dominevo-reason-code` /
+`x-dominevo-reason` as HTTP **trailers** — the only channel still open once the
 status line has been spent on the first fragment — the broker reads them at
 `end` and relays them as one `clipIncomplete` control message, named by clip.
 

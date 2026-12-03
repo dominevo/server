@@ -87,7 +87,7 @@ It is never shipped silently as "full frame".
   `@dominevo/types/*` subpath (`SELF_CONTAINED_EXTERNALS` omits
   `BARE_TYPES_EXTERNAL`), so the addon imports `writeFileAtomic` from
   `@dominevo/types/node` and inlines it. Routed-location writes and the
-  `CAMSTACK_MEDIA_ROOT` provider (constructed in the addon from the bundled
+  `DOMINEVO_MEDIA_ROOT` provider (constructed in the addon from the bundled
   `FilesystemStorageProvider`) are atomic on addon deploy. Only the
   `ctx.kernel.storage` default — the provider the RUNNER builds
   (`addon-runner.ts:284`) — waits for a `@dominevo/server` release carrying

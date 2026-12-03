@@ -19,7 +19,7 @@ the hard part is authentication across an origin boundary. What was
 verified before deciding, rather than assumed:
 
 - **The hub sent no framing policy at all.** `curl -I` against the live hub
-  (`/`, `/login`, `/viewer/camstack/`, the embed shell): no
+  (`/`, `/login`, `/viewer/dominevo/`, the embed shell): no
   `X-Frame-Options`, no `Content-Security-Policy`. Any site could frame the
   login page. Nothing in the repo set one — `grep frame-ancestors` found
   only pipeline code about video frames.
@@ -34,11 +34,11 @@ verified before deciding, rather than assumed:
   which puts the cookie on every cross-site request to every cookie-gated
   route — the surface the operator said not to widen.
 - **Home Assistant already frames the hub, and does it same-origin.** The
-  component (`camstack/homeassistant-component`, 0.5.12+) relays
-  `https://<ha>/api/camstack/p/<grant>/…` → `https://<hub>:4443/…`: the
+  component (`dominevo/homeassistant-component`, 0.5.12+) relays
+  `https://<ha>/api/dominevo/p/<grant>/…` → `https://<hub>:4443/…`: the
   sidebar panel frames the admin UI under a per-entry grant that injects
   nothing and carries the hub's own cookie upstream, and the two Lovelace
-  cards frame the viewer's EMBED (`/viewer/camstack/embed/index.html?mode=…`)
+  cards frame the viewer's EMBED (`/viewer/dominevo/embed/index.html?mode=…`)
   under a share-token grant limited to `viewer/`, `trpc`, the snapshot planes
   and event media. The admin UI survives the prefix because of D373. The
   browser sees one origin, so no cookie leaves its site and no certificate
@@ -46,7 +46,7 @@ verified before deciding, rather than assumed:
 - **The full viewer cannot be relayed today, and the reason is not on the
   hub.** It is an Expo export with `baseUrl` baked in at build time
   (`EXPO_PUBLIC_WEB_BASE_PATH=/viewer`): its shell references
-  `/viewer/camstack/_expo/…` root-absolute, `expo-router`'s `stripBaseUrl`
+  `/viewer/dominevo/_expo/…` root-absolute, `expo-router`'s `stripBaseUrl`
   is anchored (`^\/?<baseUrl>`, `getStateFromPath-forks.js:177`) so a relayed
   pathname never matches a route, and `HubSessionBootstrap` provisions
   `serverUrl` as the serving ORIGIN, which under the relay is Home
@@ -54,7 +54,7 @@ verified before deciding, rather than assumed:
   the three. Making the viewer mount-aware is the viewer's D373, in the
   viewer repository — a separate ship chain, deliberately not started here.
   The same fact means the admin UI's old "Viewer" link, which opened
-  `hubPath('/viewer/camstack/')`, was a page of 404s inside the Home
+  `hubPath('/viewer/dominevo/')`, was a page of 404s inside the Home
   Assistant panel.
 
 ## Decision

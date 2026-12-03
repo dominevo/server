@@ -15,7 +15,7 @@ applies-to:
 
 ## Context
 
-A notification tap on a camera opened `<hub base>/viewer/camstack/camera/<id>?at=<ts>`,
+A notification tap on a camera opened `<hub base>/viewer/dominevo/camera/<id>?at=<ts>`,
 with the base taken from the notification endpoint ladder. On a phone with the
 Dominevo app installed, that opened a browser, not the app. Only the central
 link domain `https://viewer.dominevo.app` can open the app, because the app
@@ -62,7 +62,7 @@ the Network page. There is one store (`local-network`'s
   addresses the page lists. With no such address, the link is minted without
   `hub=`, and the central page asks for the hub once (design §5).
 - With a hub address flagged, a viewer tap is
-  `<that base>/viewer/camstack/<viewer path>?<params>`, which is the pre-D709
+  `<that base>/viewer/dominevo/<viewer path>?<params>`, which is the pre-D709
   form.
 - Viewer paths are the routes the app claims in its AASA: `/camera/*`,
   `/events*` and `/notifications*`. Only `buildViewerLink` (`@dominevo/types`)
@@ -97,7 +97,7 @@ the Network page. There is one store (`local-network`'s
 
 - `scripts/check-viewer-link-builder-is-the-only-source.ts` (CI `checks.yml`):
   no literal `viewer.dominevo.app` outside `viewer-link-url.ts`, and no literal
-  `/viewer/camstack` in the notification centre.
+  `/viewer/dominevo` in the notification centre.
 - Tests: `viewer-link-url.spec.ts` (forms, `hub=`, AASA paths,
   `pickAppLinkHub`), `local-network.spec.ts` (the app-link entry and its
   `hub=` from the palette), `default-tap-url.spec.ts`,

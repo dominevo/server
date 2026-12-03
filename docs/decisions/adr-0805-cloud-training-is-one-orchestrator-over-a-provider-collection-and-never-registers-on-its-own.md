@@ -63,7 +63,7 @@ only by an explicit operator call.**
   (they depend on the account), surfaced to the orchestrator through
   `describe().defaults`.
 - One GPU job at a time; a second start is refused by name.
-- Progress is the trainer's `CAMSTACK_EVENT` stdout lines, parsed by the
+- Progress is the trainer's `DOMINEVO_EVENT` stdout lines, parsed by the
   orchestrator for every provider alike.
 
 ## Consequences

@@ -21,7 +21,7 @@ applies-to:
 A phone that installs the hub's CA to trust `https://<hub>:4443` trusts that CA for
 **every** site, not just the hub. The CA `ensureTlsCert` generated
 ([D227](adr-0227-the-hub-reissues-its-certificate-only-when-it-cannot-do-its-job.md))
-had no `nameConstraints`, so a leaked `camstack-ca.key` could vouch for a bank. The
+had no `nameConstraints`, so a leaked `dominevo-ca.key` could vouch for a bank. The
 same is true of the CA a tool like mkcert makes, and the public guide told people to
 install either one.
 
@@ -30,7 +30,7 @@ certificate NOT signed by a public CA was accepted without its CA
 ([D726](adr-0726-a-nodes-certificate-is-set-only-in-the-admin-ui-and-what-the-ui-shows-is-what-the-listener-serves.md)
 made the status honest about it): "Download CA" then had nothing to hand out and no
 device could be told to trust the hub. And "Revert to generated" **deleted** the
-upload (it overwrote `camstack.crt`/`camstack.key` and removed the stored CA), so
+upload (it overwrote `dominevo.crt`/`dominevo.key` and removed the stored CA), so
 switching back cost the operator the material.
 
 ## Decision
@@ -58,7 +58,7 @@ single label outside the CA's host-name set is certified by address only.
 treats "the stored CA has no critical name constraint" as a root-level reason
 (`ca-unconstrained`, like `ca-expiring`): it generates the constrained CA once and
 issues the leaf under it. It is not a boot purge. The old CA and its key are copied
-to `camstack-ca.crt.previous` / `camstack-ca.key.previous` before anything is
+to `dominevo-ca.crt.previous` / `dominevo-ca.key.previous` before anything is
 replaced and stay on disk until the listener is up on the new leaf, when
 `retirePreviousLocalCa` removes them (post-boot). The replacement is written to
 `tls/ca-replaced.json`; the status exposes `caReplacedAt` and the admin UI shows, for

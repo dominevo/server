@@ -30,7 +30,7 @@ through an index and then reads the row behind every entry held the synchronous 
 
 **`ctx.records` is the third storage API**, next to `ctx.settings` (operator intent, D870) and
 device-history (numbers over time, D850): an addon's own facts and documents, kept as records of a
-declared KIND in one shared `records` table per database file (`camstack.db`, `events.db`). Rules:
+declared KIND in one shared `records` table per database file (`dominevo.db`, `events.db`). Rules:
 
 1. **A kind is declared next to its owner** (`defineRecordKinds`): database, class, write trigger,
    named partial expression indexes, retention (an engine TTL, a ring bound, the owner's own
@@ -89,7 +89,7 @@ records, integrations, device-manager; a new provider that reads the stamp must 
 - **D872's package manifest and installer do not exist in the repository yet**, so a kind is declared
   by its owner at addon boot (`ctx.records.declare`). The reconciler is the same engine function the
   installer will call; the only place DDL runs is still that declaration, never a write.
-- **The redaction token is the existing `__camstack_redacted__`** (`REDACTED_SECRET`, one authority
+- **The redaction token is the existing `__dominevo_redacted__`** (`REDACTED_SECRET`, one authority
   with the config forms), not the plan's `__redacted__`.
 - **`at` is `required | none`** (not optional) and `put` is a full replace whose omitted secret
   field is removed; `patch` is the merge. A kind with secret fields cannot use an engine TTL or row

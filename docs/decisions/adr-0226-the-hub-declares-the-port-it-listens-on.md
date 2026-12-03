@@ -17,7 +17,7 @@ number it never checked against the socket it had actually bound.
 
 Clients therefore had to guess. The viewer derives the port from the URL the
 operator configured, and an operator who typed a bare public hostname
-(`https://camstack.example.top`) gives it nothing to derive from — so it inferred
+(`https://dominevo.example.top`) gives it nothing to derive from — so it inferred
 443 from the scheme, asked with 443, and the hub answered
 `https://192.168.x.x:443` for a hub listening on 4443. Measured on the operator's
 device: `{"url":"https://192.168.x.x:443","ok":false,"ms":6,"error":"Could not
@@ -37,7 +37,7 @@ made the failure visible without making the LAN work.
 ## Decision
 
 The hub resolves its own listen port — `server.port` from the live config
-section, then `CAMSTACK_PORT`, then the caller's hint, then the boot default —
+section, then `DOMINEVO_PORT`, then the caller's hint, then the boot default —
 and builds every LAN/loopback URL from it. `port` in the input is optional and
 carries no authority: it is a legacy hint, used only when the hub cannot read
 its own configuration. The result reports `localPort: { port, source }`, and
@@ -72,7 +72,7 @@ The cost: a hub whose config section is unreadable falls back to echoing, and
 says so. That path is labelled rather than hidden, and it logs.
 
 This does NOT make a LAN endpoint usable on its own. The hub's LAN certificate is
-self-signed (`CN=camstack.local`, issuer = subject), so an iOS client refuses the
+self-signed (`CN=dominevo.local`, issuer = subject), so an iOS client refuses the
 handshake regardless of the port being correct. That is a separate block with a
 separate owner; this record only removes the port from the list of reasons.
 

@@ -64,5 +64,5 @@ the last move, not the first.
 `packages/system/src/kernel/__tests__/moleculer/device-slice-source-wiring.spec.ts`
 pins the factory wiring. `device-state-handle.spec.ts` pins that the
 event-bus source subscribes to `device.state-changed`.
-`camstack/src/data/__tests__/viewer-hub-churn.spec.ts` catalogues every
+`dominevo/src/data/__tests__/viewer-hub-churn.spec.ts` catalogues every
 standing poll faster than five minutes.

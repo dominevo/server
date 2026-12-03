@@ -27,20 +27,20 @@ even when the login JWT already carried `isAdmin: true`.
 
 `dominevo login` caches the login JWT from `auth.login` (including after TOTP).
 Whether deploy and server update are allowed follows the logged-in user. The
-credential chain is `--token`, `--token-file`, `$CAMSTACK_TOKEN`, then the
+credential chain is `--token`, `--token-file`, `$DOMINEVO_TOKEN`, then the
 cached session — never an auto-read admin-token file. Local tier hints treat
 `csa_` (when explicitly presented), JWT `isAdmin`, and `isAdmin` on the session
 file as admin; `cst_` stays protected. `--admin` / `--admin-days` are accepted
 and ignored (muscle memory); they must never fail the login.
 
 This retires only the CLI operator path that minted a separate admin token and
-auto-loaded `~/.camstack/<host>.admin-token` files. Server-side validation of
+auto-loaded `~/.dominevo/<host>.admin-token` files. Server-side validation of
 `csa_` tokens (D816) is unchanged — tokens already issued remain valid when
 presented explicitly.
 
 ## Consequences
 
-Legacy `~/.camstack/<host>.admin-token` files are ignored: not used for
+Legacy `~/.dominevo/<host>.admin-token` files are ignored: not used for
 authentication, and (since 2026-10-21) not even for hub discovery. Operators run
 `dominevo login <host>` with an admin account once; the session is refreshed
 automatically and every tool uses it.

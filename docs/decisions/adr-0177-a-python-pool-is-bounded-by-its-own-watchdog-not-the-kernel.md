@@ -46,7 +46,7 @@ so it ships with a plain `dominevo deploy` of each addon.
 A leaking pool now costs a seconds-long, loudly-logged inference gap instead
 of a host-level OOM. In-flight requests at restart fail once (frames are
 dropped and counted; bulk embedding passes retry per D58). The thresholds are
-env-tunable (`CAMSTACK_POOL_MEM_*`); the floor means small pools may triple
+env-tunable (`DOMINEVO_POOL_MEM_*`); the floor means small pools may triple
 legitimately without a restart, and the ceiling (3 GiB) is the last line
 before the observed kill sizes. The periodic line lands in Loki, which is the
 historical store — anything that only prints to the 10-minute ring is not

@@ -222,7 +222,7 @@ extraction back-pressure and will attribute a filesystem problem to the network.
 - Staging on shfs still costs **3.1x** the container overlay for the same work
   (measured while degraded; 41.6 s of healthy `reify:unpack` is the new base to
   improve on). Pointing the agent's data root at a direct pool path rather than
-  `/mnt/user/appdata/camstack-agent` is a container-template change, not a code
+  `/mnt/user/appdata/dominevo-agent` is a container-template change, not a code
   change, and it is the same family of mistake as the `/mnt/user` SQLite
   corruption (D328). Lower priority now that the toolchain removal above is the
   bigger share of a healthy install.

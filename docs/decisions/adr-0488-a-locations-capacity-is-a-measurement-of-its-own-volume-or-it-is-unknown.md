@@ -27,7 +27,7 @@ backups:smb      smb-storage         total=506107977728  avail=193348673536  own
 because the probe never looked at the provider. `localCapacityOf` took
 `config.basePath`, `path.resolve`d it **against the hub process's cwd**, walked
 up to the nearest existing ancestor when that path did not exist, and `statfs`'d
-whatever it landed on. The SMB row's `basePath` is `"camstack"` — a path inside
+whatever it landed on. The SMB row's `basePath` is `"dominevo"` — a path inside
 the SMB share, relative by construction — so the walk climbed to the container
 root and reported the HUB's own disk as the share's. The operator was told an
 SMB share was 62% full by a reading nobody had taken of it.

@@ -167,8 +167,8 @@ entry D616 minted, named rather than re-minted.
   complete one are then indistinguishable and the bytes could be ours (D393).
 - **The media route carries its refusal**: `404` only for a clip this node has
   no row for, `413` for too large, `502` for the camera or its card, with the
-  reason in `x-camstack-reason` through `clipReasonHeaderValue` and the code in
-  `x-camstack-reason-code`.
+  reason in `x-dominevo-reason` through `clipReasonHeaderValue` and the code in
+  `x-dominevo-reason-code`.
 - **The pinned ffmpeg is wired** (`ctx.deps.ensureFfmpeg()`), which this addon
   never called — the same miss D616 found one provider over.
 

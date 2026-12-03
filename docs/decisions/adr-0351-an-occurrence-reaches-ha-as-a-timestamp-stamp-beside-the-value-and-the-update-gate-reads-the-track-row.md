@@ -33,7 +33,7 @@ zero while the subject was still on camera. Two independent causes:
    a state-trigger automation would not re-fire even if it had.
 
 The native home for an occurrence is HA's `event` platform. It was considered
-first and refused: no released `camstack/homeassistant-component` builds it —
+first and refused: no released `dominevo/homeassistant-component` builds it —
 the negotiated platform list (`component-support.ts`) does not contain it, and
 announcing a platform the component cannot construct produces one warning in
 HA's log and NO entity, the exact zero-entities failure D152 records. That

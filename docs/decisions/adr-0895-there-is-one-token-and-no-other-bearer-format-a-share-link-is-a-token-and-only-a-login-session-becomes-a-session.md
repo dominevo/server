@@ -50,7 +50,7 @@ Two facts made the adapters worse than a flag day:
 **One token, minted one way, verified one way; nothing else is a bearer.**
 
 - A token is the JWT `auth.mintToken` issues, signed with its own audience
-  (`camstack:credential`) and backed by a `core-auth` `credential-tokens`
+  (`dominevo:credential`) and backed by a `core-auth` `credential-tokens`
   row. What it may do is its scopes. An admin token is a token holding `'*'`;
   a share link is a token whose only scope is a share-view grant.
 - `createCredentialVerifier` accepts exactly: a login-session JWT, an

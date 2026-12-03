@@ -151,7 +151,7 @@ about NOW is never rationed by a budget that exists for something else.**
   drives `decideSleepCommit` over the 06:06 and 06:37 sequences from the hub's
   own logs, and pins that `commitSleepState` stamps only when the decision says
   to and that `applyHubSleepState` passes `hub-reconcile`.
-- `camstack/src/data/__tests__/a-state-claim-is-never-rationed.spec.ts` drives
+- `dominevo/src/data/__tests__/a-state-claim-is-never-rationed.spec.ts` drives
   the real planner, merge and skip rule, pins that `observedAt` carries a real
   clock, and pins the provider wiring (that suite cannot render the provider).
 - Every assertion above was proved by removing the fix and confirming RED, then

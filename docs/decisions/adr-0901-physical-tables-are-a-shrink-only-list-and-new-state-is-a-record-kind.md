@@ -16,7 +16,7 @@ The records migration (D881 → D900) moved every addon's facts and documents
 from hand-declared settings-store tables into `ctx.records`: one engine-owned
 table family per file, indexes and retention declared per kind, a secret field
 a feature of the kind. It took two months and an offline drop of 38 legacy and
-37 duplicate vector tables on the operator hubs (prod `camstack.db` 627 → 32 MB).
+37 duplicate vector tables on the operator hubs (prod `dominevo.db` 627 → 32 MB).
 
 Nothing stopped the next `declareCollection` from landing the day after. The
 storage map (`docs/reference/storage.md`) DESCRIBES every table the code can
@@ -57,6 +57,6 @@ file) — there is no boot purge.
 ## Enforcement
 
 `scripts/check-physical-tables-ratchet.ts`, wired into the on-demand Checks
-workflow; its rule cases (and, under `CAMSTACK_REAL_TREE_SPECS=1`, the real
+workflow; its rule cases (and, under `DOMINEVO_REAL_TREE_SPECS=1`, the real
 tree) in `scripts/__tests__/check-physical-tables-ratchet.spec.ts`.
 `--print` shows what the parser sees now.

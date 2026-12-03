@@ -43,8 +43,8 @@ Dockerfile instruction that needs a build context (COPY, ADD, multi-stage) is
 refused, not approximated.**
 
 - Every pip version in the image is pinned; the trainer is installed with
-  `pip install "camstack-train[...] @ git+https://huggingface.co/Dominevo/dominevo-trainer@<sha>"`
-  (verified to resolve on 2026-10-08). The repos moved from `camstack/camstack-trainer` and `camstack/camstack-models` to `Dominevo/dominevo-trainer` and `Dominevo/dominevo-models` on 2026-11-28.
+  `pip install "dominevo-train[...] @ git+https://huggingface.co/Dominevo/dominevo-trainer@<sha>"`
+  (verified to resolve on 2026-10-08). The repos moved to the Dominevo organisation on 2026-11-28.
 - The evaluation harness and the pipeline's postprocessors are vendored into
   the trainer byte-identical; `scripts/check-trainer-vendor.ts` fails on drift.
 - The `modal` SDK is imported in exactly one file

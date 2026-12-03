@@ -27,7 +27,7 @@ needs.
 
 ## Decision
 
-- The hub advertises ONE mDNS service, `_camstack._tcp`, for its HTTPS endpoint:
+- The hub advertises ONE mDNS service, `_dominevo._tcp`, for its HTTPS endpoint:
   port = the advertised listen port, TXT `nodeId`, `version` (when known),
   `role=hub`, `url` (the hub's `internal` address). Nothing secret and no
   namespace: finding a hub grants nothing, every client still signs in.
@@ -35,7 +35,7 @@ needs.
   book (`getAddresses().roles.internal`) — the address flagged for LAN clients,
   else the automatic LAN pick. Nothing ranks addresses a second time.
 - Clients find a hub from that service UNION the hubs they already know (cached
-  sessions, admin-token files, `$CAMSTACK_HUB_URL`, `scratchpad/.hub-url`),
+  sessions, admin-token files, `$DOMINEVO_HUB_URL`, `scratchpad/.hub-url`),
   probed on https and deduped by host:port. None is an error naming `--server`,
   one is used, several get a picker showing each source.
 - The CLI no longer listens to the mesh channel. `--namespace` is accepted and

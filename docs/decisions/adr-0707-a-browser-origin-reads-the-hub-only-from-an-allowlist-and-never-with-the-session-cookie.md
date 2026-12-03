@@ -54,7 +54,7 @@ allowlist contains:
   `X-Forwarded-Host`;
 - `VIEWER_PWA_ORIGIN` (`https://viewer.dominevo.app`);
 - `OPAQUE_ORIGIN` (`null`), for the native embed;
-- the hub's public URL, when it is set (`CAMSTACK_PUBLIC_ORIGIN` at the time of this record; folded into `CAMSTACK_HUB_PUBLIC_URL` on 2026-10-06, see `docs/architecture/deploying.md`);
+- the hub's public URL, when it is set (`DOMINEVO_PUBLIC_ORIGIN` at the time of this record; folded into `DOMINEVO_HUB_PUBLIC_URL` on 2026-10-06, see `docs/architecture/deploying.md`);
 - the operator's extras: the `auth.corsOrigins` setting, edited in System →
   Settings → Authentication and read live (see the amendment below).
 
@@ -90,7 +90,7 @@ and D675 keeps that class out of the store's reach.
     attaches it whenever the image is not same-origin), so this works with
     CORS. A bare `<img src>` or `<video src>` cross-origin will not
     authenticate.
-  - **Web live view iframes `<hub>/viewer/camstack/embed/index.html`.**
+  - **Web live view iframes `<hub>/viewer/dominevo/embed/index.html`.**
     `frame-ancestors 'self'` (D425) forbids a cross-origin parent. The PWA
     must host the embed on its own origin. The embed already takes the hub URL
     and the token through `embed-config`, so it then reaches the hub
@@ -123,7 +123,7 @@ edge owns CORS. No guard script stops a new route from setting its own
 ## Amendment — 2026-11-01: the extras are a setting, never config.yaml
 
 The operator's extra origins moved from `server.corsOrigins` (config.yaml) and
-`CAMSTACK_CORS_ORIGINS` to the `auth.corsOrigins` setting, beside
+`DOMINEVO_CORS_ORIGINS` to the `auth.corsOrigins` setting, beside
 `auth.trustedProxies` and `auth.trustedNetworks`: the same store, preloaded at
 boot, edited under System → Settings → Authentication, read on every request
 (`configuredOrigins()` is memoised by reference), so an edit applies to the next
@@ -139,7 +139,7 @@ a yaml edit and a reboot.
   The form warns that a plain `http://` origin other than localhost or
   127.0.0.1 sends the bearer token in clear.
 - The old sources are retired, not migrated: `server.corsOrigins` and
-  `CAMSTACK_CORS_ORIGINS` are ignored, and `boot-config.ts` names them in a
+  `DOMINEVO_CORS_ORIGINS` are ignored, and `boot-config.ts` names them in a
   boot warning (as it does for the retired secret sources, D797), never their
   values. `corsOrigins` is gone from the bootstrap schema. The production hub set
   neither, so nothing is seeded.

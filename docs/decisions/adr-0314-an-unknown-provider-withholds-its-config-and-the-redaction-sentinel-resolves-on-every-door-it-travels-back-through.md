@@ -36,9 +36,9 @@ every principal the scope matcher admits.
 
 **And the sentinel had a third door nobody had walked.**
 `EditLocationModal.handleTest` posts the form's current config — which holds
-`__camstack_redacted__` for every credential the operator did not retype — to
+`__dominevo_redacted__` for every credential the operator did not retype — to
 `storage.testConfig`, which had no way to resolve it. The provider would try to
-authenticate as `__camstack_redacted__` and answer `authentication failed`,
+authenticate as `__dominevo_redacted__` and answer `authentication failed`,
 telling an operator that their working password is wrong. That is the same
 confused-operator outcome as destroying the credential, minus the outage, and
 it would have arrived on the first SMB location.
@@ -90,7 +90,7 @@ made for device passwords.
   the literal it typed tested must omit `locationId`.
 - Two redaction markers now exist in this system — `***` from
   `device-config-secret-redaction.ts` (tRPC middleware, non-admins only, admins
-  see the real value) and `__camstack_redacted__` here (orchestrator, everyone,
+  see the real value) and `__dominevo_redacted__` here (orchestrator, everyone,
   write-back resolves it). They are not interchangeable, and the device module's
   claim that "one redaction marker means one thing across the system" is no
   longer true. Converging them is a separate decision; doing it carelessly would

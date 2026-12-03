@@ -11,7 +11,7 @@ applies-to:
 
 ## Context
 
-Every memory number camstack had was per process. The `[mem]` heartbeat is per
+Every memory number dominevo had was per process. The `[mem]` heartbeat is per
 runner (`packages/system/src/kernel/heap-watch.ts`), and `memoryRssBytes` on a
 `NodeProcess` comes from a `ps` scan. The string `cgroup` appeared once in the
 whole kernel, in a comment.
@@ -49,7 +49,7 @@ two samplers means two clocks.
 
 The `i915` figure was investigated and deliberately not adopted as a
 first-class number. It lives in **debugfs**, and debugfs is not mounted inside
-any camstack container: verified on the live hub the same day, readable on the
+any dominevo container: verified on the live hub the same day, readable on the
 Unraid host and `ENOENT` inside `Dominevo`, where `native-metrics` actually
 runs. It is also **host-wide across every DRM client**, so it is not a component
 of `memory.current` and cannot be subtracted from it.

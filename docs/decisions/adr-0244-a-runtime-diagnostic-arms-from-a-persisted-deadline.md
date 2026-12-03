@@ -27,7 +27,7 @@ The HTTP layer still holds what the store lost: source IP, `User-Agent`, and the
 principal a bearer resolved to. But arming an instrument there ran into the exact
 constraint `FleetReadCensus` documents and then gets wrong:
 
-- **An env var cannot be switched off.** `CAMSTACK_FLEET_READ_CENSUS_MS` arms at
+- **An env var cannot be switched off.** `DOMINEVO_FLEET_READ_CENSUS_MS` arms at
   construction because the storm is at boot, and it is right that no action can
   arrive in time. It is also a container recreation away from being changed,
   cannot be disarmed, and the operator has explicitly asked for no more of them.
