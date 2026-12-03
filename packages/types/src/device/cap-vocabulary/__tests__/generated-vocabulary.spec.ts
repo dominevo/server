@@ -122,6 +122,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'media-library',
   // planning#375 / #747: the AI draft actions an addon offers.
   'ai-actions',
+  // planning#858 P1: per-route egress (VPN / proxy) served by local-network.
+  'egress-routes',
 ]
 
 /**
