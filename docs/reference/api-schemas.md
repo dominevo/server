@@ -329,6 +329,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `{ kind: "native"; route: string }`
 - `{ kind: "web"; path: string; auth: "session-cookie" \| "handoff" }`
 - `{ kind: "addon-page"; pageId: string }`
+- `{ kind: "rn-plugin"; native: string; web: string; hostApi: number; version: string }`
 
 ### `AppIconSchema`
 
