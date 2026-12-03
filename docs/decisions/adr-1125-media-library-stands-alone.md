@@ -57,6 +57,8 @@ there.
 - A wrong online match is fixable per item; without the identify action it would be
   permanent, so identify ships with the provider, not later.
 - The default order is local, arr, online, so a local NFO now overrides the text an arr app gave, and series titles are sent to TVmaze (only to fill a field still empty after the earlier steps).
+- A durable pin store (`media-library:pins`: item, source, tvdb/tmdb/imdb ids) holds ids that come from outside the catalogue sources. Enrich asks it after local files and the arr app and before any online lookup, and a provider that can look an id up is asked for that id instead of a title guess. A rescan never clears it. The Plex import writes source `plex`; the admin identify writes `manual`, which wins over `plex`.
+- The Plex import is a one-shot, re-runnable admin action (preview, then run), not a link: no Dominevo-to-Plex write, no poll. Progress goes through the same newer-wins write as the viewer, on Plex's own `lastViewedAt`, so a re-run changes nothing and a newer Dominevo position survives.
 - The cap gains admin methods (`searchMatches`, `identifyItem`), a framework change
   that ships in the server closure.
 - Rejected: a per-user key (TMDB does not need one, and it makes a fresh install

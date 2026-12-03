@@ -37,5 +37,10 @@ export interface MetadataProvider {
   /** What it can identify; a provider is never asked about another kind. */
   readonly kinds: readonly IdentifyKind[]
   identify(kind: IdentifyKind, title: string, year: number | null): Promise<ProviderMatch | null>
+  /** Optional: the match for ids already known (a pin), so the provider is not asked to guess by title. */
+  lookup?(
+    kind: IdentifyKind,
+    ids: { readonly tvdbId: number | null; readonly imdbId: string | null },
+  ): Promise<ProviderMatch | null>
   episodes(match: ProviderMatch): Promise<readonly ProviderEpisode[]>
 }

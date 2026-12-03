@@ -1,7 +1,8 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { foldTitle, sortKey } from './naming.js'
 import type { MatchCache } from './match-cache.js'
-import type { MetadataProvider, ProviderEpisode, ProviderMatch } from './metadata.js'
+import { type PinnedIds } from './pins.js'
+import type { IdentifyKind, MetadataProvider, ProviderEpisode, ProviderMatch } from './metadata.js'
 import type { NewItem } from './new-item.js'
 import {
   localEpisode,
@@ -25,6 +26,8 @@ export interface EnrichDeps {
   readonly providers: readonly MetadataProvider[]
   readonly cache: MatchCache
   readonly logger: IScopedLogger
+  /** Ids pinned onto items from outside (a Plex import, an admin's identify), by item id. */
+  readonly pins?: ReadonlyMap<string, PinnedIds>
   /** Called after each item: the scan saves the matches found so far, so a crash keeps them. */
   readonly checkpoint?: () => Promise<void>
 }
@@ -66,6 +69,19 @@ function arrLayer(item: NewItem): Fields {
   }
 }
 
+/** What an import or an admin pinned: ids only. Asked after local files and the arr app, before any online guess. */
+function pinLayer(pins: ReadonlyMap<string, PinnedIds> | undefined, item: NewItem): Fields {
+  const pin = pins?.get(item.id)
+  return pin === undefined
+    ? NO_LOCAL
+    : {
+        ...NO_LOCAL,
+        tvdbId: pin.tvdbId,
+        tmdbId: pin.tmdbId,
+        imdbId: pin.imdbId,
+      }
+}
+
 /** What the file name and folder said: the last step, always on. */
 function fileLayer(item: NewItem): Fields {
   return {
@@ -103,6 +119,36 @@ class Enricher {
     })
   }
 
+  /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
+  private async lookup(
+    provider: MetadataProvider,
+    ask: NonNullable<MetadataProvider['lookup']>,
+    item: NewItem,
+    kind: IdentifyKind,
+    pin: PinnedIds,
+  ): Promise<ProviderMatch | null> {
+    const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}`
+    const known = this.deps.cache.getMatch(key)
+    if (known !== null) return known.found ? known.match : null
+    const pending = this.matches.get(key)
+    if (pending !== undefined) return pending
+    const run = (async (): Promise<ProviderMatch | null> => {
+      try {
+        const match = await ask(kind, {
+          tvdbId: pin.tvdbId,
+          imdbId: pin.imdbId,
+        })
+        this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
+        return match
+      } catch (error) {
+        this.failed(provider.id, item.id, error)
+        return null
+      }
+    })()
+    this.matches.set(key, run)
+    return run
+  }
+
   private async identify(
     provider: MetadataProvider,
     item: NewItem,
@@ -110,6 +156,14 @@ class Enricher {
     year: number | null,
   ): Promise<ProviderMatch | null> {
     const kind = item.kind === 'movie' ? 'movie' : 'series'
+    const pin = this.deps.pins?.get(item.id)
+    if (
+      provider.lookup !== undefined &&
+      pin !== undefined &&
+      (pin.tvdbId !== null || pin.imdbId !== null)
+    ) {
+      return this.lookup(provider, provider.lookup.bind(provider), item, kind, pin)
+    }
     const key = `${provider.id}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
     const known = this.deps.cache.getMatch(key)
     if (known !== null) return known.found ? known.match : null
@@ -230,16 +284,24 @@ class Enricher {
     firstEpisodeFile: ReadonlyMap<string, string>,
   ): Promise<NewItem> {
     let acc: Fields = NO_LOCAL
+    let pinned = false
+    const applyPin = (): void => {
+      if (pinned) return
+      pinned = true
+      acc = fill(acc, pinLayer(this.deps.pins, item))
+    }
     for (const step of this.steps) {
       if (step === 'local') acc = fill(acc, await this.localLayer(item, firstEpisodeFile))
       else if (step === 'arr') acc = fill(acc, arrLayer(item))
       else {
+        applyPin()
         const provider = this.provider(step)
         if (provider !== null && this.canAsk(provider, item) && this.needsOnline(item, acc)) {
           acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved))
         }
       }
     }
+    applyPin()
     acc = fill(acc, fileLayer(item))
     const title = acc.title ?? item.title
     return {

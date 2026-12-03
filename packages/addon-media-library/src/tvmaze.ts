@@ -89,9 +89,38 @@ export function createTvmazeProvider(deps: TvmazeDeps): MetadataProvider {
     return result
   }
 
+  const matchOf = (show: z.infer<typeof ShowSchema>): ProviderMatch => ({
+    providerId: TVMAZE_ID,
+    remoteId: String(show.id),
+    title: show.name,
+    year: yearOf(show.premiered),
+    overview: plain(show.summary),
+    tvdbId: show.externals?.thetvdb ?? null,
+    tmdbId: null,
+    imdbId: show.externals?.imdb ?? null,
+    poster: imageOf(show.image),
+    fanart: null,
+  })
+
   return {
     id: TVMAZE_ID,
     kinds: ['series'],
+    async lookup(_kind, ids) {
+      const query =
+        ids.tvdbId !== null
+          ? `thetvdb=${ids.tvdbId}`
+          : ids.imdbId !== null
+            ? `imdb=${encodeURIComponent(ids.imdbId)}`
+            : null
+      if (query === null) return null
+      try {
+        return matchOf(ShowSchema.parse(await call(`/lookup/shows?${query}`)))
+      } catch (error) {
+        // TVmaze answers 404 for an id it does not know: that is "nothing", not a failure.
+        if (error instanceof Error && /\b404\b/.test(error.message)) return null
+        throw error
+      }
+    },
     async identify(_kind: IdentifyKind, title: string, year: number | null) {
       const found = SearchSchema.parse(await call(`/search/shows?q=${encodeURIComponent(title)}`))
       const sameYear =

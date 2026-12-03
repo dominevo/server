@@ -11,6 +11,7 @@ import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItems } from './folder-items.js'
 import { MatchCache } from './match-cache.js'
+import { loadPins } from './pins.js'
 import type { MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
@@ -210,13 +211,16 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
 
   // Metadata: per field, first answer wins (local files, the arr app, online, the file name).
   const cache = await MatchCache.load(db, deps.now)
+  const pins = await loadPins(db, (message) => logger.warn(`dropped an unreadable pin: ${message}`))
   const saveMatches = async (atLeast: number): Promise<void> => {
     if (cache.pending === 0 || cache.pending < atLeast) return
     try {
       await cache.flush(db)
     } catch (error) {
       logger.warn('metadata matches could not be saved: they are asked for again next scan', {
-        meta: { error: error instanceof Error ? error.message : String(error) },
+        meta: {
+          error: error instanceof Error ? error.message : String(error),
+        },
       })
     }
   }
@@ -227,6 +231,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         providers: deps.providers ?? [],
         cache,
         logger,
+        pins,
         checkpoint: () => saveMatches(MATCH_FLUSH_EVERY),
       })
       harvests[index] = { ...entry, items }

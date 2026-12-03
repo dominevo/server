@@ -7,6 +7,7 @@ import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
 export const ITEMS = 'media-library:items'
 export const FILES = 'media-library:files'
 export const PROGRESS = 'media-library:progress'
+export const PINS = 'media-library:pins'
 
 /** Item row: one series, movie or episode of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -50,6 +51,26 @@ export const FileRowSchema = z.object({
   probeError: z.string().nullable(),
 })
 export type FileRow = z.infer<typeof FileRowSchema>
+
+/**
+ * An identity pinned onto an item from outside the catalogue sources: `plex` (an import) or `manual`
+ * (an admin's identify; wins over `plex`). It outlives a rescan and never replaces an id the arr or
+ * a local NFO supplied.
+ */
+export const PIN_SOURCES = ['plex', 'manual'] as const
+export const PinSourceSchema = z.enum(PIN_SOURCES)
+export type PinSource = z.infer<typeof PinSourceSchema>
+
+export const PinRowSchema = z.object({
+  itemId: z.string(),
+  source: PinSourceSchema,
+  kind: MediaItemKindSchema,
+  tvdbId: z.number().int().nullable(),
+  tmdbId: z.number().int().nullable(),
+  imdbId: z.string().nullable(),
+  pinnedAt: z.number().int(),
+})
+export type PinRow = z.infer<typeof PinRowSchema>
 
 export const ProgressRowSchema = z.object({
   userId: z.string(),
@@ -125,6 +146,19 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   MATCHES_DECLARATION,
+  {
+    collection: PINS,
+    primaryKey: ['itemId', 'source'],
+    columns: [
+      text('itemId', true),
+      text('source', true),
+      text('kind', true),
+      int('tvdbId'),
+      int('tmdbId'),
+      text('imdbId'),
+      int('pinnedAt', true),
+    ],
+  },
   {
     collection: PROGRESS,
     primaryKey: ['userId', 'itemId'],
