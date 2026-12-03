@@ -9,13 +9,17 @@
  * writes `report.md` + `report.json` into `scratchpad/ui-shots/<label>/`
  * (gitignored — never commit the shots). Full options: `lib/args.ts`.
  * Live hub (an addon page, read-only): `--hub <url> --route /addon/<id>/<page> [--audit]`
- * (`lib/hub-args.ts`). Fixtures: `scripts/ui/shots/fixtures/` (contract in `_define.ts`).
+ * (`lib/hub-args.ts`).
+ * The VIEWER's Expo web export: `--viewer <export-dir> --hub <url> --route /cameras` (`lib/viewer-args.ts`).
+ * Fixtures: `scripts/ui/shots/fixtures/` (contract in `_define.ts`).
  */
 import * as path from 'node:path'
 import { parseShotsArgs, USAGE } from './lib/args.js'
 import { HUB_USAGE, isHubMode, parseHubArgs } from './lib/hub-args.js'
 import { runHubShots } from './lib/hub-run.js'
 import { commitOf, runShots } from './lib/run.js'
+import { isViewerMode, parseViewerArgs, VIEWER_USAGE } from './lib/viewer-args.js'
+import { runViewerShots } from './lib/viewer-run.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 
@@ -30,7 +34,19 @@ async function mainHub(argv: readonly string[]): Promise<void> {
   console.log(`\nreport: ${path.relative(ROOT, markdownPath)}`)
 }
 
+async function mainViewer(argv: readonly string[]): Promise<void> {
+  const args = parseViewerArgs(argv, ROOT)
+  if ('error' in args) {
+    console.error(`ui:shots: ${args.error}\n${VIEWER_USAGE}`)
+    process.exit(2)
+  }
+  console.log(`ui:shots → ${path.relative(ROOT, args.out)}`)
+  const { markdownPath } = await runViewerShots(args, ROOT, commitOf(ROOT), (l) => console.log(l))
+  console.log(`\nreport: ${path.relative(ROOT, markdownPath)}`)
+}
+
 async function main(): Promise<void> {
+  if (isViewerMode(process.argv.slice(2))) return mainViewer(process.argv.slice(2))
   if (isHubMode(process.argv.slice(2))) return mainHub(process.argv.slice(2))
   const args = parseShotsArgs(process.argv.slice(2), ROOT)
   if ('error' in args) {

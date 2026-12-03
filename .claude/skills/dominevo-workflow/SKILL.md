@@ -268,9 +268,13 @@ npm run ui:shots -- --route "/system/identity?tab=access" --fixtures access --la
   (contract in `_define.ts`; `access.ts` is the example). The run lists every
   tRPC path the page asked for that no fixture answers — add those to your
   area's file. Invented data only: documentation IP ranges, `example.com`.
-- The viewer is a separate Expo app; the same Playwright measurement could
-  run against its web build (`npm run web` in `viewer/`) — not wired yet
-  (`dominevo-ui-viewer`).
+- **The viewer** (Expo web export, signed in on the dev hub, same measurements and
+  report): build `EXPO_PUBLIC_WEB_BASE_PATH=/viewer npx expo export --platform web
+  --output-dir dist --clear` in the viewer checkout, then
+  `npm run ui:shots -- --viewer <checkout>/dist --hub https://192.168.1.50:4443 --route /cameras --label before`.
+  Routes carry no `/viewer/dominevo` prefix; credentials are hub mode's
+  (`~/.dominevo/<host>_<port>.agent-admin.pw`); a viewer error screen is reported
+  as a page error (`lib/viewer-args.ts`).
 
 ## 6. Document
 

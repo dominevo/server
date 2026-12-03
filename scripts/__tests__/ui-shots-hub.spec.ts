@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { isHubMode, parseHubArgs } from '../ui/shots/lib/hub-args.js'
 import type { Measurement } from '../ui/shots/lib/measure.js'
 import type { ShotRecord } from '../ui/shots/lib/report.js'
+import { isViewerMode, parseViewerArgs } from '../ui/shots/lib/viewer-args.js'
 import { planSheets, sheetArgs } from '../ui/shots/lib/sheets.js'
 
 const ROOT = '/repo'
@@ -94,5 +95,32 @@ describe('contact sheets', () => {
     const plans = planSheets(shots, '/out')
     expect(plans.map((p) => p.inputs.length)).toEqual([4, 1])
     expect(planSheets(shots.slice(0, 4), '/out').map((p) => p.inputs.length)).toEqual([2, 1])
+  })
+})
+
+describe('viewer mode arguments', () => {
+  it('is selected by --viewer only', () => {
+    expect(isViewerMode(['--viewer', 'dist'])).toBe(true)
+    expect(isViewerMode(['--viewer=dist'])).toBe(true)
+    expect(isViewerMode(['--hub', HUB])).toBe(false)
+  })
+
+  it('needs a hub and a route, and accepts any route', () => {
+    expect(parseViewerArgs(['--viewer', 'dist', '--route', '/cameras'], ROOT)).toEqual({
+      error: '--viewer needs --hub <url>: the viewer shows data from a hub',
+    })
+    expect(parseViewerArgs(['--viewer', 'dist', '--hub', HUB], ROOT)).toEqual({
+      error: '--hub needs at least one --route',
+    })
+    const r = parseViewerArgs(['--viewer', '/x/dist', '--hub', HUB, '--route', '/cameras'], ROOT)
+    if ('error' in r) throw new Error(r.error)
+    expect(r.viewerDir).toBe('/x/dist')
+    expect(r.hubKey).toBe('192.168.1.50_4443')
+    expect(r.routes).toEqual(['/cameras'])
+  })
+
+  it('refuses a clear-text hub like hub mode does', () => {
+    const r = parseViewerArgs(['--viewer', 'd', '--hub', 'http://h:1', '--route', '/a'], ROOT)
+    expect('error' in r && r.error).toContain('https')
   })
 })

@@ -59,7 +59,7 @@ const VALUE_FLAGS = new Set([
 ])
 
 export const USAGE =
-  'usage: npm run ui:shots -- --route "/system/identity?tab=access" [--fixtures access] [--label before|after] [--out <dir>] [--compare <before-dir>] [--theme light|dark] [--viewport 1440x900]'
+  'usage: npm run ui:shots -- --route "/system/identity?tab=access" [--fixtures access] [--label before|after] [--out <dir>] [--compare <before-dir>] [--theme light|dark] [--viewport 1440x900]  |  viewer web build: see lib/viewer-args.ts (--viewer <dir> --hub <url>)'
 
 /** `--flag value` / `--flag=value` pairs, in order. */
 function pairs(argv: readonly string[]): { flag: string; value: string }[] | string {
@@ -99,7 +99,9 @@ export function parseShotsArgs(
 
   const label = last('label') ?? 'current'
   if (!/^[\w.-]+$/.test(label) || label.startsWith('.')) {
-    return { error: `--label must be a plain name (letters, digits, . _ -): ${label}` }
+    return {
+      error: `--label must be a plain name (letters, digits, . _ -): ${label}`,
+    }
   }
 
   const themes: Theme[] = []
