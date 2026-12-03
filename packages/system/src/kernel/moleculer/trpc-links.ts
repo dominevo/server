@@ -701,8 +701,21 @@ async function resolveBrokerCapCall(
     opts.forceServiceName === undefined
       ? opts.hubForward
       : undefined
-  const forwarded = (): ResolvedBrokerCapCall | null => {
+  const forwarded = async (): Promise<ResolvedBrokerCapCall | null> => {
     if (hubForward === undefined) return null
+    // The hub keeps the caller stamp only for an addon its registration lists:
+    // hold the call until the registration the agent sent has been acked.
+    // Bounded: with the hub down the registration retries forever, and the call must
+    // still go out (the hub then drops the unverified stamp and refuses it).
+    const deadline = AbortSignal.timeout(hubForward.settleBudgetMs ?? HUB_FORWARD_SETTLE_BUDGET_MS)
+    const expired = new Promise<'expired'>((resolve) =>
+      deadline.addEventListener('abort', () => resolve('expired'), { once: true }),
+    )
+    const outcome = await Promise.race([
+      hubForward.settled().then(() => 'settled' as const),
+      expired,
+    ])
+    if (outcome === 'expired') hubForward.onUnsettled?.()
     const deviceId =
       inputObj !== null && typeof inputObj.deviceId === 'number' ? inputObj.deviceId : undefined
     const envelope: HubCapForwardParams = {
@@ -726,7 +739,7 @@ async function resolveBrokerCapCall(
     hubForward?.isHubOwnedCap?.(capName) === true &&
     findServiceCandidates(broker, capName, method).length === 0
   ) {
-    const direct = forwarded()
+    const direct = await forwarded()
     if (direct !== null) return direct
   }
 
@@ -753,7 +766,7 @@ async function resolveBrokerCapCall(
   const eligible = narrowToPinnedProvider(candidates, callInput, capName, method)
 
   if (eligible.length === 0) {
-    const late = forwarded()
+    const late = await forwarded()
     if (late !== null) return late
   }
 
@@ -854,11 +867,34 @@ export interface BrokerTransportLinkOptions {
   readonly hubForward?: HubForwardOption
 }
 
+/**
+ * The longest a stamped forward waits for the hub's registration ack before it goes out
+ * anyway. The broker call of this link carries no timeout of its own, so this is the only
+ * bound. Twin of `FORWARD_TO_HUB_TIMEOUT_MS` (server/backend/src/agent/forward-to-hub.ts,
+ * the budget of the forked-child forward); duplicated because `system` must not import the
+ * backend.
+ */
+export const HUB_FORWARD_SETTLE_BUDGET_MS = 60_000
+
 export interface HubForwardOption {
   /** The node this link runs on; `'hub'` disables the forward. */
   readonly localNodeId: string
   /** The addon that owns the context, stamped on the envelope. */
   readonly callerAddonId: string
+  /**
+   * Resolves once the hub holds this node's latest registration (the contract of
+   * `createForwardToHub`'s `settled`). A forward awaits it before it goes out, so
+   * the stamp reaches a hub that already lists `callerAddonId`. The wait is bounded by
+   * `settleBudgetMs` ({@link HUB_FORWARD_SETTLE_BUDGET_MS}): with the hub unreachable the
+   * registration retries forever, so on expiry the call goes out anyway, the hub drops the
+   * unverified stamp and the call fails as it did before (it never blocks an addon's
+   * `initialize()` indefinitely).
+   */
+  readonly settled: () => Promise<void>
+  /** Overrides {@link HUB_FORWARD_SETTLE_BUDGET_MS} (tests). */
+  readonly settleBudgetMs?: number
+  /** Called once per forward that went out before `settled` resolved; the wiring logs a warn. */
+  readonly onUnsettled?: () => void
   /**
    * True for a cap the hub ALWAYS owns (`isHubOwnedCapName`: the hub services
    * plus the hub-only framework caps such as `records`, injected by the wiring

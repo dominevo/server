@@ -80,6 +80,11 @@ import { runSingleCopyCleanup } from '../single-copy-cleanup-runner.js'
 import { BUILTINS_PACKAGE, planAgentAddonScan, resolveAddonPackageDirs } from './addon-scan.js'
 import { buildAgentAddonUpdateReport } from './agent-addon-updates.js'
 import { createAgentHubRegistration } from './agent-hub-registration.js'
+import {
+  createStartingAddons,
+  startingAddonEntries,
+  type StartingAddons,
+} from './starting-addons.js'
 import { createAgentMeshGate } from './agent-mesh-gate.js'
 import { createAgentShutdown, killSelfHard } from './agent-shutdown.js'
 import { createLocalPairingAnnouncer } from './agent-pairing-local.js'
@@ -502,12 +507,17 @@ async function startAgent(configPath?: string): Promise<void> {
       const caps = addonCapMap.get(addonId) ?? []
       result.push({ addonId, capabilities: caps })
     }
+    // Core addons still inside `initialize()`: listed with no capabilities so the hub keeps the
+    // caller stamp on their forwards (see `starting-addons.ts`).
+    result.push(...startingAddonEntries(startingAddons.ids(), result))
     // The agent runtime's OWN providers (server-management) are registered by
     // the bootstrap, not an addon — append their synthetic manifest entry so
     // the hub's HubNodeRegistry (and nodeId-pinned cap routing) sees them.
     result.push(agentRuntimeManifestEntry())
     return result
   }
+
+  const startingAddons = createStartingAddons((reason) => registration.trigger(reason))
 
   /**
    * Aggregate the agent's own manifest + every child's manifest into a single
@@ -1355,7 +1365,15 @@ async function startAgent(configPath?: string): Promise<void> {
 
   // ── Phase 1: Load core infrastructure addons (in-process) ──
   // storage + settings + metrics + hub-forwarder (log destination)
-  await bootCoreAddons(broker, config, capabilityRegistry, loadedAddons, loggerFactory)
+  await bootCoreAddons(
+    broker,
+    config,
+    capabilityRegistry,
+    loadedAddons,
+    loggerFactory,
+    startingAddons,
+    () => registration.settled(),
+  )
 
   // Plug every registered `log-destination` provider into the shared
   // LogManager. The LogManager replays its ring buffer to each destination
@@ -1458,6 +1476,8 @@ async function bootCoreAddons(
   registry: CapabilityRegistry,
   loadedAddons: Map<string, LoadedAddonEntry>,
   loggerFactory: (addonId: string) => IScopedLogger,
+  startingAddons: StartingAddons,
+  registrationSettled: () => Promise<void>,
 ): Promise<void> {
   // Builtins come from the CLOSURE this process is running, exactly as the hub
   // has done since 2026-07-18 — never from a `<addonsDir>/@dominevo/server/system`
@@ -1546,7 +1566,7 @@ async function bootCoreAddons(
         // In-process on the agent: a hub-only cap is reached through
         // `$hub-cap-fwd`, stamped with this addon (planning#858): at once for the
         // hub-core namespaces, after the discovery wait for any other cap.
-        forwardUnownedToHub: { isHubOwnedCap: isHubOwnedCapName },
+        forwardUnownedToHub: { isHubOwnedCap: isHubOwnedCapName, settled: registrationSettled },
         // Feed the storage-orchestrator its first-boot seed declarations
         // (addons-data:default, models:default, …). Without this the agent's
         // sqlite-settings aborts boot: "No default storage location
@@ -1555,6 +1575,9 @@ async function bootCoreAddons(
         listStorageLocationDeclarers: () => loader.listStorageLocationDeclarers(),
       })
 
+      // Registered with the hub while it starts: its init may already forward to the hub
+      // stamped with its id (planning#858).
+      startingAddons.begin(addonId)
       const initResult = normalizeAddonInitResult(await instance.initialize(context))
 
       for (const reg of initResult?.providers ?? []) {
@@ -1572,9 +1595,11 @@ async function bootCoreAddons(
         packageVersion: addon.packageVersion,
         addon: instance,
       })
+      startingAddons.finish(addonId)
 
       console.log(`[Agent] Core addon "${addonId}" initialized`)
     } catch (err) {
+      startingAddons.fail(addonId)
       const msg = errMsg(err)
       console.error(`[Agent] Failed to initialize core addon "${addonId}": ${msg}`)
       if (step.required) {

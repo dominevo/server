@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent's egress routes start: an addon in the agent's main process is registered with the hub before it starts.
+
 ## [0.1.67] - 2026-12-03
 
 ### Changed

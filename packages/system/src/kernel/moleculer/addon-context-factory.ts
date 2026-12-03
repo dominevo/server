@@ -215,10 +215,15 @@ interface AddonContextOptions {
    * that no mesh service exposes is forwarded to the hub through
    * `$hub-cap-fwd`, stamped with this addon's id — at once for a cap
    * `isHubOwnedCap` names, after the discovery wait for any other. Ignored when
-   * the node is the hub. Forked children leave it unset — `ipcParentLink`
+   * the node is the hub. `settled` resolves once the hub holds this node's latest
+   * registration; a forward waits for it, so the hub already lists this addon
+   * when the stamp arrives. Forked children leave it unset — `ipcParentLink`
    * already does this.
    */
-  readonly forwardUnownedToHub?: { readonly isHubOwnedCap: (capName: string) => boolean }
+  readonly forwardUnownedToHub?: {
+    readonly isHubOwnedCap: (capName: string) => boolean
+    readonly settled: () => Promise<void>
+  }
   /**
    * Where this context's `ctx.dataPlane` publishes its live HTTP data-plane
    * endpoints. The forked addon-runner passes a sink writing into a per-addonId
@@ -493,6 +498,11 @@ async function buildAddonContext(
                 localNodeId: nodeId,
                 callerAddonId: addonId,
                 isHubOwnedCap: options.forwardUnownedToHub.isHubOwnedCap,
+                settled: options.forwardUnownedToHub.settled,
+                onUnsettled: () =>
+                  scopedLogger.warn('a stamped cap call went out before the registration settled', {
+                    tags: { addonId },
+                  }),
               },
             }
           : undefined,

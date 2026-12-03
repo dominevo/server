@@ -102,7 +102,12 @@ describe('createAddonContext', () => {
       agentBroker,
       { id: 'local-network', entry: './dist/index.js' },
       tmpDir,
-      { forwardUnownedToHub: { isHubOwnedCap: (capName) => capName === 'integrations' } },
+      {
+        forwardUnownedToHub: {
+          isHubOwnedCap: (capName) => capName === 'integrations',
+          settled: () => Promise.resolve(),
+        },
+      },
     )
     const procedure: unknown = Reflect.get(Reflect.get(ctx.api, 'integrations'), 'listByAddon')
     const query: unknown = Reflect.get(procedure ?? {}, 'query')
