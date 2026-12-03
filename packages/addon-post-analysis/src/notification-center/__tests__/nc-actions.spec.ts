@@ -236,7 +236,7 @@ describe('nc rule actions — getTemplateCatalog / previewTemplate', () => {
 
   it('previewTemplate is a mutation (a long draft does not fit a GET URL), with view access', () => {
     expect(ncActions['nc.previewTemplate'].kind).toBe('mutation')
-    expect(ncActions['nc.previewTemplate'].auth).toBe('protected')
+    expect(ncActions['nc.previewTemplate'].auth).toBe('viewer')
     const method = notificationRulesCapability.methods.previewTemplate
     expect(method.kind).toBe('mutation')
     expect(method.access).toBe('view')

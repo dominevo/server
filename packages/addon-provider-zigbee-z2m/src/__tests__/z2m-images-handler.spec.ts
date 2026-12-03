@@ -78,7 +78,7 @@ describe('Z2mImageCache.handler', () => {
     expect((await call(c, '/M.png', method)).status).toBe(404)
   })
 
-  it('is registered on the data plane as authenticated', async () => {
+  it('is registered on the data plane at the viewer tier (D1126)', async () => {
     const { c } = setup()
     const seen: AddonDataPlaneServeOptions[] = []
     const plane: AddonDataPlane = {
@@ -96,7 +96,7 @@ describe('Z2mImageCache.handler', () => {
     }
     await c.serve(plane)
     expect(seen).toHaveLength(1)
-    expect(seen[0]?.access).toBe('authenticated')
+    expect(seen[0]?.access).toBe('viewer')
     expect(seen[0]?.handler).toBe(c.handler)
   })
 

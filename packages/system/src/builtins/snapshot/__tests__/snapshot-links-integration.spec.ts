@@ -336,13 +336,13 @@ describe('getSnapshotLinks — demand that a client cache cannot swallow', () =>
     await h.addon.shutdown()
   })
 
-  it('the link plane is PUBLIC and the media plane stays authenticated', async () => {
+  it('the link plane is PUBLIC and the media plane stays session-gated (viewer tier)', async () => {
     // The authority on the link plane is the signature, not a session — that is
-    // the whole reason a WebView `<img>` can use it. The pre-existing
-    // authenticated plane must not have been loosened to get there.
+    // the whole reason a WebView `<img>` can use it. The media plane still needs
+    // a session: the viewer tier (D1126), never public.
     const h = await makeHarness()
     expect(h.planeAccess['link']).toBe('public')
-    expect(h.planeAccess['media']).toBe('authenticated')
+    expect(h.planeAccess['media']).toBe('viewer')
     await h.addon.shutdown()
   })
 
