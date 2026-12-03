@@ -43,6 +43,20 @@ const TranslationsSchema = z.object({
     }),
   ),
 })
+/**
+ * A list parsed per entry: an entry that does not parse is dropped and the rest kept, so one
+ * malformed person never fails the whole response. (No logger reaches this module, so the drop is silent.)
+ */
+function lenientArray<T extends z.ZodType>(schema: T) {
+  return z.array(z.unknown()).transform((items) => {
+    const kept: z.infer<T>[] = []
+    for (const item of items) {
+      const parsed = schema.safeParse(item)
+      if (parsed.success) kept.push(parsed.data)
+    }
+    return kept
+  })
+}
 const PersonSchema = z.object({
   id: z.number().int(),
   name: z.string().nullish(),
@@ -60,8 +74,8 @@ const CrewEntrySchema = PersonSchema.extend({
   jobs: z.array(z.object({ job: z.string().nullish() })).nullish(),
 })
 const CreditsSchema = z.object({
-  cast: z.array(CastEntrySchema).nullish(),
-  crew: z.array(CrewEntrySchema).nullish(),
+  cast: lenientArray(CastEntrySchema).nullish(),
+  crew: lenientArray(CrewEntrySchema).nullish(),
 })
 /** `release_dates` (movie): per country, a list of releases that may carry a certification. */
 const ReleaseDatesSchema = z.object({
@@ -116,8 +130,8 @@ const SeasonSchema = z.object({
       overview: z.string().nullish(),
       still_path: z.string().nullish(),
       runtime: z.number().nullish(),
-      guest_stars: z.array(CastEntrySchema).nullish(),
-      crew: z.array(CrewEntrySchema).nullish(),
+      guest_stars: lenientArray(CastEntrySchema).nullish(),
+      crew: lenientArray(CrewEntrySchema).nullish(),
     }),
   ),
 })

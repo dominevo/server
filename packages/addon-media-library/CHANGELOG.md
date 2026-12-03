@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A malformed person in a TMDB answer is skipped instead of failing the whole season and pausing TMDB for the scan.
+
 ## [0.1.12] - 2026-12-03
 
 ### Changed

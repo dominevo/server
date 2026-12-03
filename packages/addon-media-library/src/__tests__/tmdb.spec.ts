@@ -471,6 +471,42 @@ describe('tmdb provider', () => {
       })
     })
 
+    it('drops one malformed guest star and keeps the season and the other guests', async () => {
+      const { fetch } = fake({
+        '/3/tv/1399': SHOW,
+        '/3/tv/1399/season/1': {
+          episodes: [
+            {
+              season_number: 1,
+              episode_number: 1,
+              name: 'Pilot',
+              guest_stars: [
+                { id: 30, name: 'First Guest', character: 'A' },
+                { name: 'No Id', character: 'B' },
+                { id: 32, name: 'Third Guest', character: 'C' },
+              ],
+              crew: [{ name: 'No Id Writer', job: 'Writer' }],
+            },
+          ],
+        },
+        '/3/tv/1399/season/0': { episodes: [] },
+      })
+      const list = await createTmdbProvider({ fetch, token: TOKEN }).episodes({
+        providerId: 'tmdb',
+        remoteId: '1399',
+        title: 'Beta',
+        year: 2011,
+        overview: null,
+        tvdbId: null,
+        tmdbId: 1399,
+        imdbId: null,
+        poster: null,
+        fanart: null,
+      })
+      expect(list[0]?.title).toBe('Pilot')
+      expect(list[0]?.details?.guestStars?.map((g) => g.id)).toEqual([30, 32])
+    })
+
     it('reads the rating for the region of the language, US when it has none', () => {
       expect(tmdbRegionOf('it')).toBe('IT')
       expect(tmdbRegionOf('en-US')).toBe('US')
