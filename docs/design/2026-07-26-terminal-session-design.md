@@ -274,7 +274,7 @@ be dropped, and a dropped chunk desynchronises the vt parser — corrupting the
 screen permanently until a full repaint. Cursor replay plus reset snapshots make
 loss detectable and repairable. `@xterm/headless` remains authoritative.
 
-A bidirectional WebRTC data channel already exists (`camstack-control`,
+A bidirectional WebRTC data channel already exists (`dominevo-control`,
 `session.ts:3572` neighbourhood — `onControlMessage` / `sendControl` are public)
 and would have lower latency. It is private to the broker addon and hard-wired to
 recorded-playback control, so using it means changing the broker. Not worth it for

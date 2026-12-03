@@ -132,7 +132,7 @@ it is **not** only Home Assistant as one might think):
 | **Automations** | `sourceStableId`, serialised **inside the generated code** of the block, `block` column of `core_blocks` | `types/src/expression/binding-source.ts:43`, `types/src/automation/codegen.ts:214` |
 | Primary child and child layout | `primaryChildEntityId` (= `sourceInfo.id`, fallback `stableId`) and `childLayout[].childKey` | `device-meta-types.ts:126-129` — **chosen on purpose** to survive a reallocation of the numeric |
 | Terminal | `terminalCameraTombstones: stableId[]`, `TerminalInstance.cameraStableId` | `addon-terminal/src/addon.ts:105,123` |
-| ~~**Home Assistant export**~~ **(superseded)** | it was `device_id = camstack-<stableId>`, `unique_id = <stableId>_<entity>`; **now** `camstack-<deviceId>` and `<deviceId>_<entity>` | `ha-export/topics.ts` (`deviceKeyFor`), `entity-catalog.ts:308` |
+| ~~**Home Assistant export**~~ **(superseded)** | it was `device_id = dominevo-<stableId>`, `unique_id = <stableId>_<entity>`; **now** `dominevo-<deviceId>` and `<deviceId>_<entity>` | `ha-export/topics.ts` (`deviceKeyFor`), `entity-catalog.ts:308` |
 | Alexa endpoint cookie | `cookie.stableId` — but **Dominevo never rereads it**; the `endpointId` is the numeric | `export-alexa/src/endpoints/builder.ts:399` |
 | Reolink SMTP push | `recipientLocalPart = cam-<stableId>`, written **into the camera's NVRAM** and read back from the RCPT local-part | `addon-provider-reolink/src/email-push-server.ts:313` |
 
@@ -362,10 +362,10 @@ And the code **assumes that path and index cannot disagree**:
 
 | Ecosystem | Published identity | Derives from | What the external system remembers and we **cannot** move |
 | --- | --- | --- | --- |
-| **HomeKit** | accessory UUID → HAP MAC | numeric **`deviceId`**: `uuid.generate("camstack:camera:<deviceId>")` (`export-hap/src/mappers/kind.ts:72-76`) | pairing, room, names, scenes, automations **and the HKSV clips on iCloud** — which are a one-way *sink*: «Apple never hands them back» (`docs/design/2026-08-17-videoclips-implementation.md:30`). The namespace is declared **FROZEN** in the code |
+| **HomeKit** | accessory UUID → HAP MAC | numeric **`deviceId`**: `uuid.generate("dominevo:camera:<deviceId>")` (`export-hap/src/mappers/kind.ts:72-76`) | pairing, room, names, scenes, automations **and the HKSV clips on iCloud** — which are a one-way *sink*: «Apple never hands them back» (`docs/design/2026-08-17-videoclips-implementation.md:30`). The namespace is declared **FROZEN** in the code |
 | **Alexa** | `endpointId` = `String(deviceId)`, children `<A>__<B>` | numeric **`deviceId`** (`export-alexa/src/handlers/endpoint-id.ts:4-12`) | friendly name, groups, routines. Amazon refreshes its copy **only** on an `AddOrUpdateReport` that we push |
 | **Google Home** | `SyncDevice.id = String(deviceId)` | numeric **`deviceId`** (`export-google/src/google-home/device-model.ts:87`) | room, nickname, routines. **There is no `requestSync`**: Google stays misaligned until the operator says «sincronizza i dispositivi» [sync the devices] |
-| **Home Assistant** *(superseded)* | **now** `device_id = camstack-<deviceId>`, `unique_id = <deviceId>_<…>` | numeric **`deviceId`**, like the other three | entity registry, area, dashboards, automations **and the HA recorder's history**. The code says so: changing the key *«orphans every entity in an operator's installation, taking its recorder history and dashboard placement with it. Treat a rename here as a migration, not an edit»* (`ha-export/types.ts:6-11`) |
+| **Home Assistant** *(superseded)* | **now** `device_id = dominevo-<deviceId>`, `unique_id = <deviceId>_<…>` | numeric **`deviceId`**, like the other three | entity registry, area, dashboards, automations **and the HA recorder's history**. The code says so: changing the key *«orphans every entity in an operator's installation, taking its recorder history and dashboard placement with it. Treat a rename here as a migration, not an edit»* (`ha-export/types.ts:6-11`) |
 | **Matter / MQTT / Alexa-import** | — | — | they are not exporters: no Dominevo identity leaves through them (verified: no `device-export` in their manifests) |
 
 #### 3.3.3 References already distributed outside the hub
@@ -373,7 +373,7 @@ And the code **assumes that path and index cannot disagree**:
 | What | Shape | Why it is not re-pointable |
 | --- | --- | --- |
 | **Share tokens** | `ShareTokenScopeSchema.deviceIds: number[]`, table `share_view_tokens` | the link is already in third parties' hands, can be `expiresAt: 'never'`, **there is no reaper**: the only remedy is manual revocation. Re-pointing the id silently changes *what an already-distributed link shows* |
-| **Notification deep links** | `…/viewer/camstack/camera/<deviceId>?at=<ts>` (`default-tap-url.ts:49`) and `/devices/<deviceId>?tab=…` | they live in the notification history on the phones; nobody can rewrite them |
+| **Notification deep links** | `…/viewer/dominevo/camera/<deviceId>?at=<ts>` (`default-tap-url.ts:49`) and `/devices/<deviceId>?tab=…` | they live in the notification history on the phones; nobody can rewrite them |
 | **Viewer state on the phones** | AsyncStorage: `grid-store` (`cameraIds: number[]`), `camera-prefs-store` (`byId` per deviceId), `last-camera-store`, `events-filter-store`, `track-flag-overlay-store` | it is on **every installed phone**. The hub does not reach it |
 | **`core_blocks` automations** | the block is the **operator's source code**; a `deviceId` written inside is a constant | no static analysis can safely rewrite it. (On this hub: 0 blocks — verified) |
 | **Server-side snapshot of the viewer settings** | `pipeline-analytics:viewer-settings-snapshots`, `blob JSON` column typed `z.record(z.string(), z.unknown())` (`viewer-settings-actions.ts:25`) | it is an **opaque** document: no schema, no index, no validation. The grid/camera selections that an operator saved live in there as numeric ids, and **there is no safe way to rewrite them**. It must be flagged, not touched |
@@ -908,7 +908,7 @@ publish the `deviceId`:
 
 | Ecosystem | What happens after the migration |
 | --- | --- |
-| **HomeKit** | A's accessory (UUID from `camstack:camera:<A>`) stays **paired, in its room, inside the scenes — and empty**: no stream (dead hardware), no history (moved to B). B appears as a **new** accessory, to be added to rooms, scenes and automations |
+| **HomeKit** | A's accessory (UUID from `dominevo:camera:<A>`) stays **paired, in its room, inside the scenes — and empty**: no stream (dead hardware), no history (moved to B). B appears as a **new** accessory, to be added to rooms, scenes and automations |
 | **Alexa** | `endpointId` = `String(A)` stays a dead endpoint; B is a new endpoint. Amazon updates only on an `AddOrUpdateReport` that we push |
 | **Google Home** | `id` = `String(A)` likewise, and **there is no `requestSync`**: until the operator says «sincronizza i dispositivi» [sync the devices], Google stays misaligned |
 | **Home Assistant** | keyed on `stableId`, which form C does not touch: B gets a **new HA device**, and A's stays orphan with its recorder history |
@@ -998,7 +998,7 @@ Everything that forms A and C had to move, rewrite or re-attribute
 
 The reason is a single one and it is worth isolating: **every identity that this system
 publishes to the outside derives from the `deviceId`** — the HomeKit UUID
-(`camstack:camera:<deviceId>`), the Alexa `endpointId`, the Google id, the on-disk
+(`dominevo:camera:<deviceId>`), the Alexa `endpointId`, the Google id, the on-disk
 prefix, the playback URL, the deep links. If the `deviceId` does not change, **there is
 nothing to transfer**: the hard problem of §6.4 is not solved, it *disappears*.
 And the published-identity token of §6.4 / D13 **is no longer needed**.
@@ -1203,7 +1203,7 @@ keyed on the numeric `deviceId`. In form D nobody touches them.
 
 | Reference | What breaks | Automatically repairable? |
 | --- | --- | --- |
-| ~~**Home Assistant export**~~ **(superseded — it no longer breaks)** — the key is now `camstack-<deviceId>`, so a migration that KEEPS the numeric does not touch any HA entity. What follows describes the earlier world | HA sees a **new** device; the old one **never goes away** — the protocol has no removal message (`PushMessage` is `state_update \| entity_change \| heartbeat \| batch`, `types.ts:227`). It stays as an *unavailable* orphan next to the duplicate, with recorder history, area, dashboards and HA automations attached | **No.** The target of the write is HA's registry. Operator gesture, mandatory. **It is the highest cost of form D** |
+| ~~**Home Assistant export**~~ **(superseded — it no longer breaks)** — the key is now `dominevo-<deviceId>`, so a migration that KEEPS the numeric does not touch any HA entity. What follows describes the earlier world | HA sees a **new** device; the old one **never goes away** — the protocol has no removal message (`PushMessage` is `state_update \| entity_change \| heartbeat \| batch`, `types.ts:227`). It stays as an *unavailable* orphan next to the duplicate, with recorder history, area, dashboards and HA automations attached | **No.** The target of the write is HA's registry. Operator gesture, mandatory. **It is the highest cost of form D** |
 | **`allowedDevices` ACL** (`auth-schema.ts:94` users, `:111` API keys) | the user loses live access (`live-events.router.ts:83-93`, *«Access denied»*) and **silently drops out of the notification fan-out** (`notification-center/index.ts:5101-5102`) | **Users: yes** — `userManagement.updateUser`. **API keys: NO** — the cap exposes only list/create/revoke/validate, there is no `updateApiKey`. The row *is* patchable (`api-key-manager.ts:63-67`, and the `tokenHash` is preserved) but no path does it: a new write route is needed, or revoke + reissue + redistribute |
 | **Automations** (`sourceStableId`, serialised **twice** per binding: `codegen.ts:67` and `:218`) | the leaf does not resolve and **is evaluated `false` for ever**, with a log and no error (`codegen.ts:344-348`) | **Yes**, but the replacement must be written through the update path that **recompiles** (`core-block-store.ts:11-13`): a direct SQL `UPDATE` bypasses that guarantee. (On this hub: **0 blocks**) |
 | **Reolink SMTP push** (`cam-<stableId>` in the camera's NVRAM) | the resolver looks for `cam-<new-mac>` (`email-push-server.ts:194`); if the new camera was adopted normally its firmware is already configured that way and **matches**. If auto-configure never ran on it, every delivery is refused with `550 Unknown recipient` and **motion events stop silently** | **Yes** — re-run `setupEmailPushToManager` + `refreshCameraEmailConfig`, but the camera must be **awake** |

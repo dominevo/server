@@ -141,7 +141,7 @@ Pass 2 (hub-adopted children) still runs only after pass 1 has fully settled.
 
 `for (const deviceId of configs.keys()) await hydrateDeviceFromStorage(...)`.
 
-The recordings root is a FUSE `shfs` share (`/mnt/user/camstack`), where readdir
+The recordings root is a FUSE `shfs` share (`/mnt/user/dominevo`), where readdir
 latency dominates: measured directly on the array, **one cold hour directory
 costs ~1.3 s**, 24 of them cost **31.0 s sequentially and 16.7 s eight at a
 time**. Overlapping is nearly free and roughly halves the wall clock.

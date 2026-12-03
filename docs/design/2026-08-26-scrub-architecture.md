@@ -330,15 +330,15 @@ The reference NVR CONTAINER was never touched — only host-side file reads.
   sdi1 sdj1 (ST12000VX0017 + 3× ST12000NM0127, all `ROTA=1`, 7200 rpm CMR).
   `low-resolution` destinations live on the same pool — no `fastDisks`.
 - Samples: 7 `.rtsp` files, 0.86–1.27 MB (60 s of their low-res ≈
-  120–170 kbps), sessions dated 2026-07-11/12; 4 camstack `low` `.m4s` from
+  120–170 kbps), sessions dated 2026-07-11/12; 4 dominevo `low` `.m4s` from
   2026-08-25 03:xx. ARC `size` 3.2 GiB ⇒ six-week-old files are not cached.
 - Read shapes: the reference NVR = `cat` of the sibling `.json` + one 256 KB
   `dd … skip=<40 % of file> iflag=skip_bytes` (their seek = cached JSON +
-  one pread at a `videoSeekPoints` offset); camstack = whole-file read
+  one pread at a `videoSeekPoints` offset); dominevo = whole-file read
   ≤1.5 MB, else 256 KB mid-file range (the shipped read units). Timed with
   `date +%s%N` around `dd`.
 - Results: the reference NVR range reads 29/34/35/35/45/50/56 ms, JSON 1–14 ms;
-  camstack 57/64/67/71 ms. Context (10 s `iostat -x`): sdl 94.6 % util,
+  dominevo 57/64/67/71 ms. Context (10 s `iostat -x`): sdl 94.6 % util,
   r_await 46.7 ms, f_await 1 814 ms under 9.3 MB/s of recording writes; nvr
   members 4.6–6.6 % util under ~11.7 MB/s aggregate, f_await 64–130 ms.
 - Side-finding: camera 1441's `low` segments are 2–3 MB per 8–12 s
@@ -366,7 +366,7 @@ The reference NVR CONTAINER was never touched — only host-side file reads.
   whether paint lag re-enters anywhere. If it does, that is a new fact this
   document does not cover.
 - **The §0b samples are small and single-moment** — 7 the reference NVR reads, 4
-  camstack reads, one afternoon. The per-read numbers are load-bearing only
+  dominevo reads, one afternoon. The per-read numbers are load-bearing only
   as an existence proof ("~50 ms cold on this pool is achievable under live
   writes"); the 10 s utilisation averages and the census p50/p95 remain the
   field truth. Before committing P0(b), repeat the read bench during the

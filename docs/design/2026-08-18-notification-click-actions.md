@@ -209,8 +209,8 @@ desktop as often as on a phone**. That is not a detail — it decides §4.3.
 
 | | value | reference |
 | --- | --- | --- |
-| custom scheme (prod) | `camstack` | `viewer/app.config.ts:7` |
-| custom scheme (dev client) | `camstack.dev` | `viewer/app.config.ts:7` |
+| custom scheme (prod) | `dominevo` | `viewer/app.config.ts:7` |
+| custom scheme (dev client) | `dominevo.dev` | `viewer/app.config.ts:7` |
 | iOS associated domains | `applinks:viewer.dominevo.app` — **one domain, not the hub** | `viewer/app.config.ts:36` |
 | Android App Links | `https://viewer.dominevo.app/*`, `autoVerify: true` | `viewer/app.config.ts:69` |
 | `assetlinks.json` | **does not exist in either repo** | (absence) |
@@ -243,7 +243,7 @@ Files: `viewer/app/(app)/camera/[id].tsx:12`,
 
 ### 3.3 What works today
 
-1. **`camstack://events?trackId=…&deviceId=…`** — the shared-track link. Built
+1. **`dominevo://events?trackId=…&deviceId=…`** — the shared-track link. Built
    at `viewer/src/data/track-share.ts:35` and turned into a URL at
    `viewer/src/components/events/track/TrackDetailView.tsx:426`; consumed at
    `viewer/src/screens/EventsScreen.tsx:135`, which resolves the track **by
@@ -253,13 +253,13 @@ Files: `viewer/app/(app)/camera/[id].tsx:12`,
 2. **The web route already resolves from a cold browser load.** The hub serves
    the SPA shell for any extensionless path under `/viewer`
    (`server/backend/src/main.ts:1327`), and the effective base is
-   `/viewer/camstack` (`viewer/app.config.ts:121`, redirect at
+   `/viewer/dominevo` (`viewer/app.config.ts:121`, redirect at
    `server/backend/src/main.ts:1300`). An operator already holding a hub session
    is bootstrapped without a login screen
    (`viewer/src/auth/HubSessionBootstrap.tsx:54`). **So
-   `https://<hub>/viewer/camstack/camera/101` works today, with zero app
+   `https://<hub>/viewer/dominevo/camera/101` works today, with zero app
    changes.**
-3. `camstack://auth-callback?code=…` is the login handoff
+3. `dominevo://auth-callback?code=…` is the login handoff
    (`viewer/src/auth/handoff.ts:18`), allowlisted hub-side at
    `packages/addon-admin-ui/src/lib/login-redirect.ts:36`. Note it is **not a
    route** — there is no `app/auth-callback.tsx`; it is consumed only as the
@@ -275,7 +275,7 @@ Files: `viewer/app/(app)/camera/[id].tsx:12`,
    whose app is cold or logged out therefore lands on the camera list, and the
    operator concludes the link is broken. **This is the single most important
    viewer-side gap** and it is a prerequisite, not an enhancement.
-2. **No `camstack://camera/<id>` producer and no test that it round-trips.**
+2. **No `dominevo://camera/<id>` producer and no test that it round-trips.**
    expo-router *should* match `/camera/101` from the scheme, but nothing builds
    such a URL, nothing asserts it, and the `(app)` guard sits between the URL
    and the screen.
@@ -342,14 +342,14 @@ is built from is *already* frozen on the row (`deviceId`, `trackId`, `recordId`)
 `packages/addon-post-analysis/src/notification-center/tap-intent.ts` <!-- drift-ok: planned module, does not exist yet -->
 is the single owner, mirroring `deriveDetailCropRect` (D52) and
 `packages/addon-post-analysis/src/notification-center/artifact-url.ts:1`. Two
-places composing `/viewer/camstack/...` by hand is how one of them silently
+places composing `/viewer/dominevo/...` by hand is how one of them silently
 keeps the old base path after a rename.
 
 **The per-provider choice belongs in the DEGRADE ENGINE, not in each adapter.**
 The engine is already the one place that knows what a backend can take, and it
 is already the only place a loss becomes *visible* (`renderedAs.dropped`,
 `packages/types/src/notification/degrade-engine.ts:181`). An adapter deciding
-for itself whether a `camstack://` URL is useful would be nine copies of one
+for itself whether a `dominevo://` URL is useful would be nine copies of one
 judgement, and the eight that got it wrong would fail silently.
 
 ### 4.3 The one new capability flag
@@ -372,7 +372,7 @@ Declared per kind, from what §1.3 and §2 established:
 | kind | `clickUrlKinds` | why |
 | --- | --- | --- |
 | zentik, ntfy, homeassistant, pushover | `['app', 'web']` | a phone push; the OS opens the URL, and ntfy documents custom schemes explicitly |
-| telegram, discord, whatsapp, gotify | `['web']` | the link is read in a chat client, often on a desktop; `camstack://` is dead text there |
+| telegram, discord, whatsapp, gotify | `['web']` | the link is read in a chat client, often on a desktop; `dominevo://` is dead text there |
 | webhook | `['app', 'web']` | the consumer decides; the webhook payload already carries everything verbatim |
 
 The engine picks the first declared kind for which the resolver produced a URL,
@@ -400,10 +400,10 @@ tap: NcTapIntentSchema.optional(),
 
 | `kind` | resolves to (app) | resolves to (web) | when it cannot resolve |
 | --- | --- | --- | --- |
-| `'camera'` | `camstack://camera/<deviceId>` | `https://<base>/viewer/camstack/camera/<deviceId>` | `deviceId === 0` (a system event) ⇒ nothing |
-| `'camera-at'` | `camstack://camera/<deviceId>?at=<subject.timestamp>` | same path `+ ?at=` | no timestamp ⇒ degrade to `'camera'` |
-| `'event'` | `camstack://events?trackId=<t>&deviceId=<d>` | `…/viewer/camstack/events?trackId=…&deviceId=…` | no `trackId` on the subject ⇒ degrade to `'camera'` |
-| `'library'` | `camstack://events` | `…/viewer/camstack/events` | never fails |
+| `'camera'` | `dominevo://camera/<deviceId>` | `https://<base>/viewer/dominevo/camera/<deviceId>` | `deviceId === 0` (a system event) ⇒ nothing |
+| `'camera-at'` | `dominevo://camera/<deviceId>?at=<subject.timestamp>` | same path `+ ?at=` | no timestamp ⇒ degrade to `'camera'` |
+| `'event'` | `dominevo://events?trackId=<t>&deviceId=<d>` | `…/viewer/dominevo/events?trackId=…&deviceId=…` | no `trackId` on the subject ⇒ degrade to `'camera'` |
+| `'library'` | `dominevo://events` | `…/viewer/dominevo/events` | never fails |
 | `'url'` | — | the authored URL, verbatim | never fails |
 | `'none'` | — | — | explicitly no tap target |
 
@@ -496,11 +496,11 @@ Two guards, in `scripts/`, wired into `.github/workflows/ci.yml`:
 
 | guard | fails when |
 | --- | --- |
-| `scripts/check-tap-url-single-owner.ts` <!-- drift-ok: planned guard, does not exist yet --> | any file other than `tap-intent.ts` composes a `camstack://` or `/viewer/camstack` string (modelled on `scripts/check-clip-crop-single-owner.ts`) |
+| `scripts/check-tap-url-single-owner.ts` <!-- drift-ok: planned guard, does not exist yet --> | any file other than `tap-intent.ts` composes a `dominevo://` or `/viewer/dominevo` string (modelled on `scripts/check-clip-crop-single-owner.ts`) |
 | `scripts/check-click-url-kinds-declared.ts` <!-- drift-ok: planned guard, does not exist yet --> | a `TargetKind` declares `caps.clickUrl: true` without `clickUrlKinds` (modelled on `scripts/check-capability-metadata-drift.ts`) |
 
 And on the viewer side, the test that matters is a **route round-trip**: assert
-that `camstack://camera/101` and `camstack://events?trackId=…` reach the screens
+that `dominevo://camera/101` and `dominevo://events?trackId=…` reach the screens
 in §3.2, and that a cold, unauthenticated start replays the intended URL after
 login. Without that last assertion §3.4.1 will regress the first time the auth
 flow is touched.
@@ -513,7 +513,7 @@ flow is touched.
 | --- | --- | --- |
 | 1 | Log `renderedAs.dropped` on the delivered line (§5.1) | — |
 | 2 | Viewer: capture the pending deep-link intent across the auth gate and replay it (§3.4.1) | — |
-| 3 | Viewer: `camstack://camera/<id>[?at=]` round-trip test (§5) | 2 |
+| 3 | Viewer: `dominevo://camera/<id>[?at=]` round-trip test (§5) | 2 |
 | 4 | `tap-intent.ts` + `NcTapIntentSchema` + `NcRule.tap`, `npm run codegen` | operator D1, D3 |
 | 5 | `caps.clickUrlKinds` on nine descriptors + the engine's selection | 4 |
 | 6 | Dispatcher: resolve at send time, set `clickUrl` | 4, 5 |
@@ -543,13 +543,13 @@ so the draft above assumes **B for everything except system events**, but the
 notification already carries the picture of the event, which is the argument for
 A. **This needs his answer before step 4.**
 
-**D2 — does a `camstack://` URL survive Zentik's `NAVIGATE`?** The API accepts
+**D2 — does a `dominevo://` URL survive Zentik's `NAVIGATE`?** The API accepts
 any string and the failure is a silent no-op (§2.2). Settle it with one live
 send before building on it — this is a mutation, so the operator runs it:
 
 ```bash
 node scripts/hub/hub.mjs POST notificationOutput.testTarget \
-  '{"addonId":"notifiers","targetId":"zentik-1784924941052","sample":{"body":"tap test — should open the Dominevo app on camera 101","title":"Dominevo tap test","clickUrl":"camstack://camera/101"}}'
+  '{"addonId":"notifiers","targetId":"zentik-1784924941052","sample":{"body":"tap test — should open the Dominevo app on camera 101","title":"Dominevo tap test","clickUrl":"dominevo://camera/101"}}'
 ```
 
 Then tap it. If the app opens: `clickUrlKinds: ['app','web']` for zentik stands.
@@ -571,7 +571,7 @@ tap targets stricter than attachments would be a second policy for the same
 question.
 
 **D4 — desktop and web.** Discord, Telegram and WhatsApp are read on laptops.
-Should their tap open `https://<hub>/viewer/camstack/...` (which works today, and
+Should their tap open `https://<hub>/viewer/dominevo/...` (which works today, and
 which leaks the hub's hostname into a third-party chat) or nothing? The design
 above assumes yes; the counter-argument is that a Discord webhook is often the
 *least* private target on the list.

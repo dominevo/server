@@ -183,7 +183,7 @@ prerequisites built today make it a five-minute operator action instead of an
 open-ended one:
 
 - ~~The snapshot is **gated and split** from the free breakdown:
-  `CAMSTACK_RUNNER_HEAP_SNAPSHOT=on` on the recorder runner + SIGUSR2.~~
+  `DOMINEVO_RUNNER_HEAP_SNAPSHOT=on` on the recorder runner + SIGUSR2.~~
   **SUPERSEDED 2026-09-03 — the snapshot is GONE.** The gate was set `on` in
   production, so one SIGUSR2 walked a 1.8 GB heap and took the hub down; the
   second attempt left a 0-byte file and a host that had to be rebooted. The
@@ -260,7 +260,7 @@ until the array; it is mandatory before the policies.**
 Read `/proc/<pid>/smaps` (or `smaps_rollup`) for the sqlite-settings runner
 inside the container during a peak (host `/proc` over ssh, read-only — the same
 route the hub-main `/proc/io` work used). **Convicts the mmap:** the
-`camstack.db` file mapping's `Rss` accounts for the peak and is majority
+`dominevo.db` file mapping's `Rss` accounts for the peak and is majority
 `Shared_clean`/`Private_clean` → item closes as *configured behaviour*
 (`sqlite-pragmas.ts:60/162/187`), file-backed and kernel-reclaimable.
 **Convicts something else:** large anonymous mappings beyond the ~256 MiB page
@@ -368,7 +368,7 @@ inside P2's deploy, so the two effects stay attributable.
 | # | Gate | Status |
 | --- | --- | --- |
 | G1 | Stage 2 (D287) deployed on the hub recorder — boot must not scale with the disk | **done, verified** (census lines live since 14:16Z) |
-| G2 | `camstack.db` has a backup — at 28 TB the hour ledger is the only index of the archive, and today **nothing backs it up** (`free-mnt-mixed` §7.0: skip:"yes", no ext volumes, one 36-byte manifest from May) | **open — operator action**, cold-copy procedure already written in that plan |
+| G2 | `dominevo.db` has a backup — at 28 TB the hour ledger is the only index of the archive, and today **nothing backs it up** (`free-mnt-mixed` §7.0: skip:"yes", no ext volumes, one 36-byte manifest from May) | **open — operator action**, cold-copy procedure already written in that plan |
 | G3 | Ghost-location reconcile (2 131 segments / 15.1 GB on dead `recordings:high`): they distort `oldestMs`, and every retention argument after the attach trusts `oldestMs` | open — one-off armed op |
 | G4 | `maxUsedGb: 1000` on `recordings:default` raised/lifted deliberately — attaching 30 TB under a 1 TB quota changes nothing (`recorder-index-at-scale` §2) | open — operator decision |
 | G5 | **No per-device age policy is set until P4 ships** (checkpoint §4: a policy prune against the demand-populated index under-selects) — this inverts the index doc's §8 advice from "set policies at 30 TB" to "set them only after stage 4" | open — sequencing rule |

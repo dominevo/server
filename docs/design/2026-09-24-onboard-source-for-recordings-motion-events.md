@@ -104,7 +104,7 @@ follows the data everywhere. So the multi-camera path must honour a per-camera
 choice that the batch route cannot express, and the shape that follows is:
 
 **Partition by selected source, then ask each the only way it can be asked.**
-Cameras resolving to `camstack` go to the archive's batch, one call, exactly as
+Cameras resolving to `dominevo` go to the archive's batch, one call, exactly as
 today. Every other camera is a per-device call to the collection. The batch is
 therefore a fast path for ONE source, never the general route — and it must
 never be reached for a camera whose choice is not ours, or the operator is
@@ -1049,7 +1049,7 @@ The declared values, per source, from measurements already on the record:
 
 | source | transport | coverage | seek | stepBack | scrub | rates | exclusive |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **ours (`camstack`)** | `archive` | per camera, from `deriveRecordingMode` | `free` | ✓ | ✓ | `CLIP_BROKER_PACED_RATES` | ✗ |
+| **ours (`dominevo`)** | `archive` | per camera, from `deriveRecordingMode` | `free` | ✓ | ✓ | `CLIP_BROKER_PACED_RATES` | ✗ |
 | Reolink onboard | `stream` | `sparse` | `forward` | ✗ | ✗ | `CLIP_STREAM_SOURCE_RATES` | ✗ |
 | Hikvision onboard | `realtime` | `sparse` | **`segment`** | ✗ | ✗ | `CLIP_REALTIME_SOURCE_RATES` | **✓** |
 | Amcrest onboard | `realtime` | `sparse` | `forward` | ✗ | ✗ | `CLIP_REALTIME_SOURCE_RATES` | **✓** |
@@ -1087,7 +1087,7 @@ export const RecordingSourceAvailabilitySchema = z.object({
 })
 
 export const RecordingSourceSchema = z.object({
-  source: z.string(),                     // 'camstack' | 'native:reolink:onboard' | …
+  source: z.string(),                     // 'dominevo' | 'native:reolink:onboard' | …
   label: z.string(),                      // "Dominevo recordings", "SD card"
   addonId: z.string().optional(),         // stamped by the dispatcher (D557 §4)
   availability: RecordingSourceAvailabilitySchema,
@@ -1175,7 +1175,7 @@ this, and the difference matters:
 ```ts
 // viewer/src/clips/clip-sources.ts:183 — the clips rule
 const fallback =
-  sources.find((s) => s.sourceId === CLIP_PROVIDER_CAMSTACK_SOURCE) ?? sources[0]
+  sources.find((s) => s.sourceId === CLIP_PROVIDER_DOMINEVO_SOURCE) ?? sources[0]
 ```
 
 That `?? sources[0]` is the first-row accident, and it is not hypothetical.
@@ -1197,7 +1197,7 @@ makes D-b structural:
 /** OUR recorder's source. RESERVED: no other provider may return it, and the
  *  absence of an operator choice MEANS this value — it is not a row that
  *  happened to sort first. */
-export const RECORDING_SOURCE_CAMSTACK = 'camstack' as const
+export const RECORDING_SOURCE_DOMINEVO = 'dominevo' as const
 ```
 
 Reserved is enforced, not requested: the collection dispatcher refuses a
@@ -1225,7 +1225,7 @@ function resolveRecordingSource(input): RecordingSourceChoice {
     const picked = input.sources.find((s) => s.sourceId === input.chosen)
     if (picked !== undefined) return asSource(picked)
   }
-  const ours = input.sources.find((s) => s.sourceId === RECORDING_SOURCE_CAMSTACK)
+  const ours = input.sources.find((s) => s.sourceId === RECORDING_SOURCE_DOMINEVO)
   return ours !== undefined ? asSource(ours) : { kind: 'ours-absent' }
 }
 ```
@@ -1326,7 +1326,7 @@ for exactly one reader at exactly the wrong moment.
 Shape: identical to §10. `scope: 'device'`, `mode: 'collection'`, `kind:
 'wrapper'`, `listSources` with the same five availability states, `provider`
 required on every other method, ours (`pipeline-analytics` tracks) reserved as
-`RECORDING_SOURCE_CAMSTACK`'s twin and always the default.
+`RECORDING_SOURCE_DOMINEVO`'s twin and always the default.
 
 Per D-e:
 
@@ -1394,18 +1394,18 @@ they are part of the work.
 | **Viewer** `use-timeline-activity.ts` | 1 | 2 | `getAvailabilityBatch` (grid) → archive; `getAvailability` (single) → collection + `provider` |
 | **Viewer** `viewer/embed/.../EmbedRecordingPage.tsx` | 1 | 1 | the only client `getPlaybackManifest` in the repo; becomes `getPlayback` and must handle the union. Its own header calls this path "legacy" |
 | **Viewer** `use-storage-management.ts` | 1 | 3 | storage reads → `recordingArchive` (rename only) |
-| **Admin UI** via `ui-library` `RecordingPanel.tsx` | 1 | 3 | `getDeviceConfig`/`setDeviceConfig` → archive (rename); `getAvailability` → collection + `provider: 'camstack'` |
+| **Admin UI** via `ui-library` `RecordingPanel.tsx` | 1 | 3 | `getDeviceConfig`/`setDeviceConfig` → archive (rename); `getAvailability` → collection + `provider: 'dominevo'` |
 | **Admin UI** via `ui-library` `RecordingTimeline.tsx` | 1 | 2 | `getAvailability` → collection; `getPlaybackManifest` → `getPlayback` union |
 | **Admin UI** `PipelineQuickStats.tsx` | 1 | 1 | `getDeviceConfig` → archive (rename) |
 | **Broker** `stream-broker/addon.ts` | 1 | 4 | `locateSegment`, `readSegmentBytes` ×2, `readGopBytes` → archive (rename only; these never become a collection) |
-| **Recorder** `videoclips-wiring.ts` | 1 | 2 | `getAvailability` → collection with `provider: 'camstack'` (note: it goes through `ctx.api` on purpose — `recorder` is `any-node`, a local shortcut could answer from the wrong node's empty index); `getPlaybackManifest` → `getPlayback` |
+| **Recorder** `videoclips-wiring.ts` | 1 | 2 | `getAvailability` → collection with `provider: 'dominevo'` (note: it goes through `ctx.api` on purpose — `recorder` is `any-node`, a local shortcut could answer from the wrong node's empty index); `getPlaybackManifest` → `getPlayback` |
 | **Recorder** `recording-provider.ts` + `index.ts` | 2 | 13 methods | split into two providers, two `ProviderRegistration` entries. `videoclipsCapability` is already registered from the same array, so the collection registration is a copy of a line that exists |
 | `pipeline-analytics/index.ts` | 1 | 4 | `getAvailability` ×3 → collection + `provider`; `getDeviceConfig` → archive. All four are behind injected "ports", so the downstream consumers (`recorded-clip.ts`, `timelapse-renderer.ts`, `nc-actions.ts`, `footage-coverage.ts`) do not change |
 | `pipeline-orchestrator` `switch-authorities.ts`, `camera-switch-service.ts` | 2 | 2 | `getDeviceConfig`/`setDeviceConfig` → archive. **This is the D62 switch authority**: `CameraSwitch.authority` in `packages/types/src/interfaces/camera-switches.ts` NAMES the cap+method as a string and must move with it |
 | `provider-homeassistant` `ha-export.addon.ts`, `camera-function-writes.ts` | 2 | 3 | same authority rename |
 | `provider-dreame` `dreame-camera-device.ts` | 1 | 1 | `setDeviceConfig` → archive |
 | `addon-benchmark` `benchmark-addon.ts` | 1 | 3 | `getDeviceConfig` → archive; `locateSegment`, `readWindowBytes` → archive |
-| `system` `liveness-monitor.addon.ts` | 1 | 2 | `getAvailability` ×2 → collection + `provider: 'camstack'`. A KERNEL builtin: it must not gain a dependency on a picker |
+| `system` `liveness-monitor.addon.ts` | 1 | 2 | `getAvailability` ×2 → collection + `provider: 'dominevo'`. A KERNEL builtin: it must not gain a dependency on a picker |
 | `server/backend` `scope-access.ts` | 1 | 0 | **No hand-written call site** — `getPlaybackManifest` appears only as the worked example in the F1 #3 device-reference gate's docblock (L187). The gate itself is driven by the GENERATED `method-device-selectors.ts`, so it follows codegen. But the move is not neutral for it: the five source methods stop being `scope: 'system'` methods that carry a `deviceId` (F1 #3's branch) and become device-scoped ones routed through `requireDeviceScoped` → `getProviderForDevice` (the branch `motion.cap.ts`'s `deviceNative` comment documents). **Both branches must be confirmed to refuse an out-of-scope camera**, with a test, before this ships — a read that silently changes which gate protects it is how a protected read loses its scope check |
 | **Generated** (9 files) | 9 | ~60 | `generated-cap-routers.ts`, `generated-cap-mounts.ts` (L1327: `getSingleton('recording')` — the line that literally changes shape), `method-access-map.ts`, `method-device-selectors.ts`, `capability-router-map.ts`, `device-proxy.ts`, `system-proxy.ts`, `addon-api.ts`, `ui-library/src/generated/system-hooks.ts`. **`npm run codegen` is mandatory**; CLAUDE.md calls an un-regenerated `*.cap.ts` silent drift |
 | **Tests** | 20+ | — | recorder timeline-batch, switch-authority, viewer scope-batch, cap-shape specs. The viewer specs define `AVAILABILITY_BATCH` / `AVAILABILITY_ONE` string constants mirroring the method names |
@@ -1443,7 +1443,7 @@ node is still on the old one, or the reverse. Concretely:
   `recording`. The new hub's collection dispatcher asks `getBindings(deviceId)`
   and finds no device-scoped `recording` binding for cameras on that node →
   `listSources` returns rows for whatever onboard providers that camera has and
-  **no `camstack` row**. The resolver returns `{ kind: 'ours-absent' }` (§12) and
+  **no `dominevo` row**. The resolver returns `{ kind: 'ours-absent' }` (§12) and
   the surface says "Dominevo has no recordings for this camera" — wrong, but
   NAMED, and it resolves the moment that node is deployed.
 - **Old hub, new node.** The node registers the collection; the old hub's

@@ -1,5 +1,5 @@
 ---
-title: Can camstack cameras reach Google Home as live video? — CameraStream/WebRTC assessment
+title: Can dominevo cameras reach Google Home as live video? — CameraStream/WebRTC assessment
 date: 2026-08-28
 last-verified: 2026-08-28
 status: assessed; NOT started. Verdict (b) — reachable, gated on the rendering surface
@@ -43,7 +43,7 @@ on a phone. So:
   this is buildable now, test mode is sufficient, and §4 is the shape.
 - If the goal is "my cameras in the Google Home app on my phone" → WebRTC does
   not deliver that, and the protocols that might (`hls`, `progressive_mp4`)
-  require a packager camstack does not have (§3.5). That variant is **(c)**.
+  require a packager dominevo does not have (§3.5). That variant is **(c)**.
 
 **This is a hardware question about the operator's house, and it decides
 everything downstream. It must be answered before any code is planned.**
@@ -71,7 +71,7 @@ What is explicitly *not* the gate:
 ## 1. What Google actually supports, and under which programme
 
 Three separate programmes get conflated. They are not interchangeable and only
-the first is a path for camstack.
+the first is a path for dominevo.
 
 ### 1.1 Cloud-to-cloud smart home — `CameraStream` trait — **this is our path**
 
@@ -287,7 +287,7 @@ the teardown mechanism.** Three observations, none of which Google contradicts:
    user presses a terminate button. Google is never demonstrated sending `end`
    at all.
 
-A camstack session leaks a broker consumer and an egress transcode for as long
+A dominevo session leaks a broker consumer and an egress transcode for as long
 as it lives, so this is not academic: **the teardown timeout in §4.3 is
 mandatory from day one**, and `end` merely makes teardown prompt when it happens
 to arrive. *Confidence: high that a timeout is required; whether Google reliably
@@ -298,7 +298,7 @@ sends `end` is still unresolved and only traffic can settle it — §6 keeps it.
 *before* answering EXECUTE (§2.4 forbids trickle), which puts a full ICE gather
 inside Google's EXECUTE timeout budget. Letting Google offer moves the gather
 into the signalling POST, and — decisively — it is byte-for-byte the shape
-camstack's Alexa path already runs (§3.2).
+dominevo's Alexa path already runs (§3.2).
 
 ### 2.4 Media constraints
 
@@ -345,7 +345,7 @@ operator's LAN.** *Confidence: high.*
 
 Two consequences, one of them a blocker the first pass did not see.
 
-**(a) A CORS preflight is mandatory, and camstack cannot answer one today.**
+**(a) A CORS preflight is mandatory, and dominevo cannot answer one today.**
 The signalling POST carries `Content-Type: application/json` plus a bearer
 header. Neither is CORS-simple, so per the Fetch standard the browser **must**
 send an `OPTIONS` preflight and **must not** send the POST until it succeeds.
@@ -376,7 +376,7 @@ true` is defensible; `disableIpv6` should be inverted, since Google recommends
 IPv6 candidates and a LAN peer can use them. Note the tension: Google frames its
 TURN guidance as *"if you cannot guarantee the IPs / ICE candidates provided
 will be publicly accessible"*, which is written for cloud camera vendors whose
-media server sits in a datacentre. camstack's media server is on the same LAN as
+media server sits in a datacentre. dominevo's media server is on the same LAN as
 the peer, so the requirement is satisfied by a route that never leaves the
 house. That is an inference about *our* topology, not a Google guarantee —
 confirm it on the first candidate pair before removing TURN as an option.
@@ -392,7 +392,7 @@ the rest:
   statement in prose. Corroborating: an independent production integration
   explicitly rewrites its answer to `sendonly` before returning it, which means
   at least one stack produced `sendrecv` there and it was worth correcting.
-- **camstack already does exactly this.** The client-offer answer path forces
+- **dominevo already does exactly this.** The client-offer answer path forces
   `sendonly` on the video transceiver
   (`packages/addon-pipeline/src/stream-broker/webrtc/session.ts:1803`), and the
   contract docblock records why
@@ -448,7 +448,7 @@ decision, not a discovered constant.*
 
 ---
 
-## 3. What camstack already has
+## 3. What dominevo already has
 
 The hub owns a mature werift-based WebRTC plane. The fit is good, and better
 than it looks, because Google's constraints overlap Alexa's almost exactly.
@@ -804,7 +804,7 @@ the first pass had asserted as fact turned it into a genuine open question
 3. **Whether Google's player accepts an audio m-line we decline to fill.** §2.4.2
    settles the mechanics (answer every offered section; never zero a bundled
    m-line). What remains untested is tolerance: Google's reference camera always
-   sources audio, so a video-only camstack camera answering an inactive audio
+   sources audio, so a video-only dominevo camera answering an inactive audio
    section is unexercised territory. Cameras without audio exist in this fleet,
    so this will be met on day one.
 4. **Whether a Nest display renders a cloud-to-cloud camera from an
@@ -837,7 +837,7 @@ the first pass had asserted as fact turned it into a genuine open question
 | Was | Now | Confidence |
 | --- | --- | --- |
 | Token / URL validity duration | §2.5 — Google enforces none; the TTL is ours, and expiry must bound replay, not sessions | high |
-| SDP media direction | §2.4.2 — answer is `sendonly`; camstack already forces it | high |
+| SDP media direction | §2.4.2 — answer is `sendonly`; dominevo already forces it | high |
 | `cameraStreamSupportsPreview` | §2.1 — not part of the contract; do not send it | high |
 | Peer is the display or a Google relay | §2.4.1 — a browser page on the display, on the LAN | high |
 | `Authentication` vs `Authorization` spelling | §2.3 — documented spelling confirmed; design no longer depends on it | high |

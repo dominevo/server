@@ -178,7 +178,7 @@ administer.
   pattern of `RESET_ADMIN_PASSWORD`
   (`packages/system/src/builtins/local-auth/admin-account-boot.ts:1`).
   Works in a container with nothing but file access; deleted after acting.
-- **Recovery CLI on the host** (`camstack keychain reset --data-dir …`).
+- **Recovery CLI on the host** (`dominevo keychain reset --data-dir …`).
   Needs a CLI that opens the database offline while the hub is stopped; adds a
   second writer of the keychain tables; awkward in Docker (exec into a stopped
   container is not possible).
@@ -237,7 +237,7 @@ but schedule it before any work that makes the keychain harder to recover.
 ### Fixes
 
 1. **Single-use bridge + state cookie (M).** `/start` sets a `__Host-`
-   `camstack_sso_state` cookie (HttpOnly, Secure, SameSite=Lax, 10 min) holding
+   `dominevo_sso_state` cookie (HttpOnly, Secure, SameSite=Lax, 10 min) holding
    a random value; the OIDC addon puts its hash in the bridge. The finish
    requires the cookie to match, records the `jti` in a bounded in-memory set
    until its `exp`, refuses a second use, and clears the cookie. Add `bridge`,
@@ -388,7 +388,7 @@ slowed too.
 
 Verified: tRPC reads only `Authorization` or `?token=`
 (`server/backend/src/api/trpc/trpc.context.ts:170`), so tRPC is not
-cookie-CSRF-able. The cookie `camstack_session` (HttpOnly, `SameSite=Lax`,
+cookie-CSRF-able. The cookie `dominevo_session` (HttpOnly, `SameSite=Lax`,
 `server/backend/src/auth/session-cookie.ts:24`) authenticates
 `/addon/:addonId/*` for every method, data plane and control routes
 (`server/backend/src/main.ts:1144`, `:1240-1257`), plus the OAuth
@@ -398,7 +398,7 @@ many apps on `*.example.tld` behind the same tunnel) can POST with the cookie.
 
 Fix (S): for non-GET cookie-authenticated requests, require `Origin` (or
 `Sec-Fetch-Site: same-origin`) to match an advertised origin (the D794
-allowlist); reject otherwise. Rename the cookie `__Host-camstack_session` when
+allowlist); reject otherwise. Rename the cookie `__Host-dominevo_session` when
 served over HTTPS at `/` (not under an ingress prefix). Drop `?token=` from
 tRPC except for the WebSocket upgrade, where browsers cannot send headers.
 
@@ -424,7 +424,7 @@ Verified: hub-main and every runner run as the same OS user (uid 1001 in the
 container, `packages/system/src/kernel/deps/system-package-broker.ts:22`);
 D787 states the caller stamp is "identity against bugs, not against a
 malicious addon" because any runner can read the master key file. An addon is
-therefore fully trusted: it can read `camstack.db`, the key, and every other
+therefore fully trusted: it can read `dominevo.db`, the key, and every other
 addon's data.
 
 Options: (a) a uid per addon runner + 0700 per-addon data dirs, with the key

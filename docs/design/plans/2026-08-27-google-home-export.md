@@ -226,7 +226,7 @@ Three reasons why a new peer in the addon would be wrong, besides D9:
 
 - werift here is **provided by the host and patched** (`patches/werift+0.22.9.patch`, the
   candidate leak under `forceTurn`). It is resolved only via
-  `CAMSTACK_FRAMEWORK_DIR` with the loader `Function('m','return import(m)')` in
+  `DOMINEVO_FRAMEWORK_DIR` with the loader `Function('m','return import(m)')` in
   `session.ts:59`. A normal `import('werift')` **fails**.
 - The two repacketizers (`h264-repacketizer.ts`, `h265-repacketizer.ts`) are
   the outcome of real and costly bugs. Rewriting them is guaranteed to lose.
@@ -367,7 +367,7 @@ project**, not a client identifier. Rule for this plan:
 
 | File | Responsibility | Track |
 | --- | --- | --- |
-| `packages/addon-export-google-home/package.json` | **NEW** — manifest in `camstack.addons[0]`, three capabilities | A5 | <!-- drift-ok: this plan creates it -->
+| `packages/addon-export-google-home/package.json` | **NEW** — manifest in `dominevo.addons[0]`, three capabilities | A5 | <!-- drift-ok: this plan creates it -->
 | `packages/addon-export-google-home/vite.config.ts` | **NEW** — `buildLibPreset`, `externals: 'self-contained'`, TWO entries | A5 | <!-- drift-ok: this plan creates it -->
 | `src/intents.ts` | **NEW** — pure parse of the SYNC/QUERY/EXECUTE/DISCONNECT envelope | A1 | <!-- drift-ok: this plan creates it -->
 | `src/sync-payload.ts` | **NEW** — builds the SYNC devices from the exposed ones | A2 | <!-- drift-ok: this plan creates it -->
@@ -720,11 +720,11 @@ perfectly and blows up at runtime.
 - [ ] **Step 1 — invoke the `add-addon` skill** and follow its four wiring
       points. Own package: `packages/addon-export-google-home/`. <!-- drift-ok: this plan creates it -->
 
-- [ ] **Step 2 — the manifest**, in `package.json` → `camstack.addons[0]`,
+- [ ] **Step 2 — the manifest**, in `package.json` → `dominevo.addons[0]`,
       traced on `addon-export-alexa`:
 
 ```json
-"camstack": {
+"dominevo": {
   "displayName": "Google Home Export",
   "addons": [
     {

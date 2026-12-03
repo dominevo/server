@@ -351,7 +351,7 @@ close the gap on their own, and each is reversible.
 > the open connection, and a gated truncating checkpoint bounds the WAL
 > ([D55](../decisions/adr-0055.md)). It was driven by a measurement rather than
 > a review: 210 of 2,561 syscall samples on the live hub were `pread64` on
-> `camstack.db`/`-wal`. Two premises this page shares with everyone else were
+> `dominevo.db`/`-wal`. Two premises this page shares with everyone else were
 > wrong — the page cache was ~16 MiB (better-sqlite3 compiles
 > `SQLITE_DEFAULT_CACHE_SIZE=-16000`), not ~2 MiB, and `synchronous` was already
 > `NORMAL` under WAL. **Still open from this paragraph:** scheduled `ANALYZE` /

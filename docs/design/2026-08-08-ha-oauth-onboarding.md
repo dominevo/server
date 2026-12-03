@@ -3,7 +3,7 @@
 > Status: **implemented hub-side, TRAIN-BOUND**, 2026-08-08. Every hub change in
 > this document is in `server/backend` + `@dominevo/system` + `@dominevo/types`,
 > so none of it is live until a `@dominevo/server` train ships. The Home
-> Assistant component half lives in `camstack/homeassistant-component` and
+> Assistant component half lives in `dominevo/homeassistant-component` and
 > degrades to the existing username/password flow against a hub that predates
 > the train. Read with
 > `server/backend/src/api/oauth2/oauth2-routes.ts`,
@@ -196,8 +196,8 @@ Two things the subclass must override, and both are load-bearing:
   `code_challenge`, `code_challenge_method`, and `code_verifier`. No
   `client_secret` is sent.
 
-`api.py`'s `CamStackClient` is generalised from "username + password" to an
-injected `CamStackAuth`:
+`api.py`'s `DominevoClient` is generalised from "username + password" to an
+injected `DominevoAuth`:
 
 - `PasswordAuth` — `auth.login`, the existing behaviour, byte for byte.
 - `OAuth2Auth` — `OAuth2Session.async_ensure_token_valid()` then the access

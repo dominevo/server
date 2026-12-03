@@ -10,7 +10,7 @@ covers:
 
 # Vehicle classifier — licence-clean retrain on Open Images
 
-Decision record: [D711](../decisions/adr-0711-the-vehicle-classifier-survivor-is-trained-by-camstack-on-open-images-and-vehicle-type-v1-is-deleted.md)
+Decision record: [D711](../decisions/adr-0711-the-vehicle-classifier-survivor-is-trained-by-dominevo-on-open-images-and-vehicle-type-v1-is-deleted.md)
 (proposed). Context: D703 left `vehicle-type-v1` (CC-BY-NC-4.0) as the only
 line in `NON_COMMERCIAL_ACCEPTED`.
 
@@ -42,7 +42,7 @@ A Coral build is a later, separate step under D710.
    Seed and versions pinned; the run writes its metrics next to the weights.
 3. **Export.** Through `scripts/build-dominevo-models.py`: ONNX, OpenVINO,
    CoreML, plus `-labels.json` in the existing format. Uploaded to the HF
-   `camstack-models` repo under `vehicleClassification/vehicle-type-oi-v1/`.
+   `dominevo-models` repo under `vehicleClassification/vehicle-type-oi-v1/`.
 4. **Evaluation — the gate.**
    - OI `test` top-1 / per-class recall for both models (the old one on the
      same crops).

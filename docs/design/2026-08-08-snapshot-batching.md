@@ -37,7 +37,7 @@ snapshot.getSnapshotOverview  →  15 of 16 cameras cached,
 ```
 
 The cache was filled **once**, in one burst, by one client opening the Cameras
-grid — and then went cold and stayed cold. Nothing in camstack refreshes a
+grid — and then went cold and stayed cold. Nothing in dominevo refreshes a
 snapshot unless a client is actively asking for it, right now.
 
 So "not always up to date" is literal and total: with no viewer open, every
@@ -134,7 +134,7 @@ So the design NVR actually ships scales by **deduplication and quantization**,
 not by batching — and at 32 cameras it still throws a 500 on nearly one request
 in five.
 
-### 1.3 camstack today
+### 1.3 dominevo today
 
 The 2026-07-13 spec shipped almost completely. Live and verified:
 
@@ -228,7 +228,7 @@ Two consequences, both confirmed live:
   returned a fresh 1.05 MB JPEG in 0.55 s while `lastCapturedAt`/`etag` for 101
   **did not move**. The wrapper's cache is not populated by this path at all.
 
-So camstack has two snapshot paths with different behaviour, and only one of
+So dominevo has two snapshot paths with different behaviour, and only one of
 them maintains the cache the other one reports on.
 
 ### D5 — Nothing is event-driven, and `getSnapshotOverview` has no consumer
@@ -411,7 +411,7 @@ the one thing NVR does not do, and the one thing the operator complained about.
 
 ## 4. Comparison with the reference NVR, and why we differ
 
-| Dimension | the reference NVR | camstack proposed | Why |
+| Dimension | the reference NVR | dominevo proposed | Why |
 | --- | --- | --- | --- |
 | batch endpoint | none | none (metadata only) | measured: per-tile 304 is 29 ms; a batch loses per-tile caching and adds head-of-line blocking |
 | cadence | 11 s, client-driven only | 5 s warm loop, **server-side**, subscription-scoped | fixes the actual complaint: NVR's cache is also cold when nobody looks, we just noticed |
@@ -450,7 +450,7 @@ the only thing that makes a tile fresh at the moment a grid *opens*, rather than
 >    was the only correct choice for native, and why the admin UI (a browser,
 >    which *does* revalidate) needs no version parameter at all.
 > 6. **Admin UI migration** — in scope and done. It authenticates on the
->    same-origin `camstack_session` cookie, which `access: 'authenticated'`
+>    same-origin `dominevo_session` cookie, which `access: 'authenticated'`
 >    accepts and a bare `<img>` can send. The cookie is now also re-established
 >    on session *restore*, not only on login — every admin thumbnail depends on
 >    it and its lifetime is independent of the token's.

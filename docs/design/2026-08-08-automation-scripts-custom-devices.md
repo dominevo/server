@@ -74,7 +74,7 @@ producer has to move.
 
 ### 1.1 Automation blocks — there is no automation engine, and that is deliberate
 
-Nothing in the repo is called an automation addon; no `camstack.addons[]` entry
+Nothing in the repo is called an automation addon; no `dominevo.addons[]` entry
 mentions one. `packages/addon-admin-ui/src/pages/build/AutomationsTab.tsx`
 (`pages/automation/` until Phase 3 renamed the directory) renders an explainer
 saying so, on the operator's 2026-08-04 decision that an

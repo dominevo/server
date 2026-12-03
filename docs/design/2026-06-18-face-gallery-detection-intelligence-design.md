@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-18
 **Status:** Approved (brainstorming) → ready for implementation plan
-**Repos:** `camstack-server` (types, addon-post-analysis, admin-ui) + `camstack-viewer` (RN app)
+**Repos:** `dominevo-server` (types, addon-post-analysis, admin-ui) + `dominevo-viewer` (RN app)
 **Builds on:** the deployed face-recognition system (Phase 0 + 1a/1b/1c). See
 `2026-06-18-face-recognition-{design,phase0,phase1a,phase1b,phase1c}-*.md`.
 
@@ -82,7 +82,7 @@ are permanent and are removed only by `removeSample` / `deleteIdentity`.
 
 ---
 
-## 3. Server work (`camstack-server`) — one deploy
+## 3. Server work (`dominevo-server`) — one deploy
 
 ### 3.1 `@dominevo/types` (workspace, no npm publish needed)
 
@@ -134,7 +134,7 @@ Verify on cam99: events produce `faceCrop`/`plateCrop`; `face-gallery` methods r
 
 ---
 
-## 4. Admin-UI work (`camstack-server/packages/addon-admin-ui`)
+## 4. Admin-UI work (`dominevo-server/packages/addon-admin-ui`)
 
 New top-level page **Detection intelligence** (sidebar entry + `requireAdmin` route),
 first section **People**. Uses the auto-generated tRPC hooks for the **system-scoped**
@@ -153,7 +153,7 @@ Deploy: `dominevo deploy packages/addon-admin-ui`.
 
 ---
 
-## 5. Viewer work (`camstack-viewer`)
+## 5. Viewer work (`dominevo-viewer`)
 
 ### 5.1 Cluster card = crop only (WS-A)
 `EventThumb` requests `getEventMedia({ eventId, kind: 'crop' })` (drop the "first base64"

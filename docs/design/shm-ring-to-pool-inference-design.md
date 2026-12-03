@@ -50,7 +50,7 @@ production (not just the bench).
   mode 0600. Any process that knows the name can `mmap` it.
 - The pool is a child process: `spawn(pythonPath, [scriptPath], { stdio:
   ['pipe','pipe','pipe'] })` (`shared-inference-pool.ts:197`). It runs as the same
-  `camstack` user → can open `/dev/shm/<name>`.
+  `dominevo` user → can open `/dev/shm/<name>`.
 - Python can map it with stdlib only: `multiprocessing.shared_memory.SharedMemory(
   name=…)` or `os.open('/dev/shm/'+name, O_RDWR)` + `mmap.mmap`. A zero-copy
   `numpy.frombuffer(view)` over the slot's pixel region feeds preprocess directly.

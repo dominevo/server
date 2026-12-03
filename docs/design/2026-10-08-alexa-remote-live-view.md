@@ -60,7 +60,7 @@ not need on the LAN.
    whose offer came through Amazon's REMOTE path (no way to know from the offer
    today — decide by the operator setting above being absent), and pre-allocate
    the relay at hub start so the answer does not wait on the allocation. The
-   werift relay media-forward path is not proven (`CAMSTACK_FORCE_RELAY_REMOTE`
+   werift relay media-forward path is not proven (`DOMINEVO_FORCE_RELAY_REMOTE`
    is still off for browsers, see `trpc.router.ts`); it must be proven for
    browsers first.
 4. **Not**: forcing `relayOnly` (it removed the LAN path that works), or trickle

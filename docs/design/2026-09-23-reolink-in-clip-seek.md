@@ -121,7 +121,7 @@ fleet-wide claim.
 
 A replay that FOLLOWS a `<ReplaySeek>` comes back in a different dress, and
 `BaichuanClient` misreads it twice. Both are in the nodelink-js library, not
-in camstack.
+in dominevo.
 
 Header of an ordinary (unseeked) cmd 5 data frame, and of a seeked one:
 
@@ -200,7 +200,7 @@ it behaves through to the end of the file is **not** established.
 ```
 
 The seek point survives until the connection is replaced. A stale seek would
-silently truncate the **next unrelated download** on that socket — and camstack
+silently truncate the **next unrelated download** on that socket — and dominevo
 shares one `general` socket per camera. This is exactly the shape of D49/D224
 faults: no error, just wrong bytes. It also explains why the official app sends
 a fresh `<ReplaySeek>` before **every** replay, including the first: it is not
@@ -239,7 +239,7 @@ Cost: roughly a day, plus a release. Items 1–2 are small but sit on the hot
 path of every existing download, so they need the replay tests re-run on 592,
 the hub child and the NVR before publishing.
 
-### camstack (only after the library ships)
+### dominevo (only after the library ships)
 
 Declare `seek: 'free'` for Reolink, re-open the clip stream at the requested
 position on a backward drag, and let `clip-controls.ts` stop refusing it.

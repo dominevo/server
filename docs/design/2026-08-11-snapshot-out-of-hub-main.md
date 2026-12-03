@@ -145,7 +145,7 @@ analytics crash takes snapshots with it — for the one caller that already shed
 
 1. **`packages/system/package.json`** — the `snapshot` addon entry gains an
    explicit opt-out of the builtin rule. A manifest flag (e.g.
-   `camstack.addons[].execution.isolate: true`) is preferable to a hard-coded
+   `dominevo.addons[].execution.isolate: true`) is preferable to a hard-coded
    addon-id list in the registry, because the next builtin that needs this
    should not require a registry edit.
 

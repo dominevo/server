@@ -2,7 +2,7 @@
 title: Public docs drafts — Benchmark (+ OSD note)
 date: 2026-10-05
 note: >
-  The public site lives in the camstack/docs repo (not this workspace).
+  The public site lives in the dominevo/docs repo (not this workspace).
   Paste/adapt these sections into content/docs/tools/. OSD Manager public page
   already exists; fix broken cameras/osd-manager links to tools/osd-manager.
 ---

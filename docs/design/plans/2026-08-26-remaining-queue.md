@@ -46,7 +46,7 @@ the defect — the disk is paid for a negative answer.
 
 The tool is written, green and committed
 (`packages/system/src/builtins/device-manager/fleet-read-census.ts`). It is armed
-by `CAMSTACK_FLEET_READ_CENSUS_MS` because the storm happens at BOOT and no debug
+by `DOMINEVO_FLEET_READ_CENSUS_MS` because the storm happens at BOOT and no debug
 action can arrive in time.
 
 - [ ] Train published, `applyServerUpdate` on the three nodes (agent first, hub

@@ -13,7 +13,7 @@ covers:
 Triage of the operator's three reports, run 2026-08-30 against the 24 tracks he
 marked `debug` (21 real + 3 `pa-synth-` contact markers). Every real track's
 media was pulled (`pipelineAnalytics.getTrackMedia`) and **looked at**, per the
-`camstack-track-audit` discipline; log evidence is Loki (≈2-day retention), row
+`dominevo-track-audit` discipline; log evidence is Loki (≈2-day retention), row
 evidence is `settingsStore.query` on `pipeline-analytics:tracks` with
 `filter.where.debug`. Running versions at audit time:
 `@dominevo/addon-post-analysis` **1.2.148**, `@dominevo/addon-pipeline`

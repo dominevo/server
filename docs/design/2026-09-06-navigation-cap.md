@@ -76,12 +76,12 @@ Feature flags are DATA (`dreame-navigation-config.ts`:
 so enabling / disabling one later is a config change, not code. **Default for
 Dreame: `goToPoint` is OFF** (needs map-coordinate plumbing not yet wired); every
 other primitive and every dictionary entry default ON. This mirrors the
-camstack `getOptions`/descriptor availability convention (D14) rather than the
+dominevo `getOptions`/descriptor availability convention (D14) rather than the
 coarse product-level `FeatureManifest`.
 
 ## Where it is attached — a NEW device
 
-Registered on a NEW camstack device, `DreameCameraDevice` (`DeviceType.Camera`),
+Registered on a NEW dominevo device, `DreameCameraDevice` (`DeviceType.Camera`),
 spawned by `DreameContainerDevice.getAccessoryChildren()` ONLY for camera-capable
 vacuums (`vacuumCapabilities.hasCamera`, gated via `vacuumSupportsCamera`). The
 existing `DreameVacuumDevice` (vacuum-control / consumables / maps) is untouched.
@@ -149,7 +149,7 @@ path. It lives in the adapter, never merged into either cap:
    robot coordinates, then flip `DREAME_NAVIGATION_DEFAULT_FEATURES.goToPoint` on.
 3. **Per-device / per-addon feature-flag overrides** — merge config on top of
    the data-driven defaults in `buildFeatures()` / `dreameNavigationCatalog()`.
-4. **Admin-UI navigation panel** (`camstack-viewer`): a widget registered as
+4. **Admin-UI navigation panel** (`dominevo-viewer`): a widget registered as
    `host/navigation-panel` (see `deviceConfig.ui`) — joystick + data-driven
    action/sound buttons + a light on/off toggle + an auto/manual selector + a
    manual level slider shown ONLY when `mode === 'manual'`.

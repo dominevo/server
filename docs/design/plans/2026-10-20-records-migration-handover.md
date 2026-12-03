@@ -26,7 +26,7 @@ Read this before continuing. Longer plans stay authoritative; this file is the
 | `docs/design/plans/2026-10-19-lts-after-records-migration.md` | Sequencing P4 → P5 → phase 5 |
 | `docs/design/plans/2026-10-20-records-finish-checklist.md` | Checkbox history of this cutover |
 | (planning repo: sessions/sessions.md) | Dated ops notes (top entries 2026-10-20) | <!-- drift-ok: moved to the private planning repo -->
-| Personal skill `camstack-homelab-ops` | Hosts, login, Path B fan-out |
+| Personal skill `dominevo-homelab-ops` | Hosts, login, Path B fan-out |
 
 ---
 
@@ -57,7 +57,7 @@ track applied (see §3).
 - Prefer: `dominevo login <host>` (TTY). An **admin user’s login JWT** is enough
   for `hub.mjs` / ops MCP — **`--admin` / `csa_` is no longer required**.
 - `whoami` should show `admin: yes`, `kind: jwt`.
-- CA: `~/.camstack/<hub-ip>_4443.ca.pem` (prod), `…50_4443.ca.pem` (dev).
+- CA: `~/.dominevo/<hub-ip>_4443.ca.pem` (prod), `…50_4443.ca.pem` (dev).
 - Order: **`.50` before prod** for any further offline SQLite / adopt / DROP.
 - Never open a live `.db` while Dominevo runs (D679). Offline DROP = stop
   container → sqlite3 / script → start → `/health` 200.
@@ -186,7 +186,7 @@ kinds), not by another DB split.
    **Code done 2026-10-21:** both declare `database: 'events'` and a
    `transactFamily` (`identity-gallery`, `vehicle-gallery`; retrain × 4 →
    `retrain`); `declare` refuses a split family. A new pipeline-analytics on a
-   hub where identities/vehicles still sit in camstack.db REFUSES to start
+   hub where identities/vehicles still sit in dominevo.db REFUSES to start
    ("lives in settings, declared for events") until rehomed: §6.D step 6.
 4. **Agents recreate shells (inferred):** the legacy declares are skipped on
    the hub only (`if (!isHub)`); a forked pipeline-analytics on an agent
@@ -228,14 +228,14 @@ What ships: a `@dominevo/server` closure (the boot guard across files, the
    counts, sample ids), then `--copy --apply --owner-stopped` with the same
    mapper. Any read-back difference exits 1; stop there.
 6. **Rehome the gallery, hub STOPPED** (container down, `database-snapshot` of
-   camstack.db + events.db taken first):
+   dominevo.db + events.db taken first):
    `npx tsx scripts/ops/split-databases/rehome-cli.ts <sqlite-settings-dir> --dry-run`
    — expect `identities` and `vehicles` (prod ~ the identity count / vehicle
    count, `eventsKindId: null`); then the same without `--dry-run`. Each kind
    moves in one transaction, verified (count + sha256); the report's
    `contentHash` must equal the dry run's. Re-running reports `kinds: []`.
-   Data dirs: prod `/mnt/mixed/camstack/addons-data/sqlite-settings/` (unraid),
-   `.50` `/opt/camstack/data/addons-data/sqlite-settings/` (CT200).
+   Data dirs: prod `/mnt/mixed/dominevo/addons-data/sqlite-settings/` (unraid),
+   `.50` `/opt/dominevo/data/addons-data/sqlite-settings/` (CT200).
 7. **Start the hub**; pipeline-analytics boots (all kinds adopted, the family in
    one file). Passive check: NC history/artifacts answer, `hub_logs` clean for
    10 min, `storageAdmin.listKinds` shows identities/vehicles on `events`.
@@ -251,7 +251,7 @@ What ships: a `@dominevo/server` closure (the boot guard across files, the
    | File | Tables |
    | --- | --- |
    | `events.db` | `notification-center:outbox`, `notification-center:artifacts`, `notification-center:track-groups`, `notification-center:snooze-suppressed`; `pipeline-analytics:motion-events`, `:audio-events`, `:sensor-events`, `:faces`, `:plates`, `:identity-samples`, `:vehicle-samples`, `:track-aliases`, `:track-purity`, `:track-relations`, `:tracking-tapes`, `:birth-decision-ledger`, `:debug-note-archive`, `:ops-log`, `:retrain-frames`, `:retrain-annotations`, `:retrain-collections`, `:retrain-collection-frames`, `:migrations`, `:sweep-cursors` |
-   | `camstack.db` | `notification-center:meta`, `:liveness`, `:device-alerts`, `:system-state`, `:alert-episodes`, `:occupancy`, `:device-prunes`, `:state-summary-stamps`, `:snoozes`, `:rules`, `:rule-ai`, `:summary-rules`, `:timelapse-rules`, `:calendar-events-rules`, `:sequences`, `:texts`; `pipeline-analytics:identities`, `:vehicles`, `:scenes`, `:face-rescore-state`, `:viewer-settings-snapshots`, `:phantom-cells`, `:package-background`, `:stationary-evidence`, `:stationary-objects`, `:scene-latch` |
+   | `dominevo.db` | `notification-center:meta`, `:liveness`, `:device-alerts`, `:system-state`, `:alert-episodes`, `:occupancy`, `:device-prunes`, `:state-summary-stamps`, `:snoozes`, `:rules`, `:rule-ai`, `:summary-rules`, `:timelapse-rules`, `:calendar-events-rules`, `:sequences`, `:texts`; `pipeline-analytics:identities`, `:vehicles`, `:scenes`, `:face-rescore-state`, `:viewer-settings-snapshots`, `:phantom-cells`, `:package-background`, `:stationary-evidence`, `:stationary-objects`, `:scene-latch` |
 
    (50 tables; `:x` abbreviates the prefix of the row. The list is every
    `adoptsFrom` of `pipelineAnalyticsRecordKinds`, `ncRecordKinds` and
@@ -275,7 +275,7 @@ What ships: a `@dominevo/server` closure (the boot guard across files, the
 | --- | --- |
 | `adoptRecords` / `readLegacyCollection` / `isAdoptedLegacyTable` | **Removed** from `storage-admin.cap.ts` and the engine |
 | `adoptsFrom`, the boot guard, `_record_kinds.adopted_at` | No kind declares it; the schema still ACCEPTS it (old catalog rows, old addon bundles) and the provider drops it before storing; `adoptionPending` stays on the wire as `null`; the column stays, unread |
-| Phase-6 declare gate + `CAMSTACK_RECORDS_DECLARE_PHASE6` | **Removed**; local-auth, keychain and alert-center declare their kinds directly |
+| Phase-6 declare gate + `DOMINEVO_RECORDS_DECLARE_PHASE6` | **Removed**; local-auth, keychain and alert-center declare their kinds directly |
 | Scripts: records-adopt, records-mappers, the split-databases tools (split, history-migrate, gallery / phase-5 adopt, rehome), drop-dead-tables, rewrite-stats-5m, prune-liveness-orphans, repair-integration-secret-markers, restore-reconciled-rows, the legacy readers | **Deleted** with their specs |
 | `STORAGE_ADMIN_MOVED_COLLECTIONS` | Shrunk to the six D870 names (the D871 / phase-0 leftovers are gone) |
 | `storageAdmin.dropCollection` + `migrate-device-store.ts` | **Kept**: the D870 device-store migration, with its live boot guard and the D877 update pre-flight — a different migration, not retired here |
@@ -292,7 +292,7 @@ dominevo login <hub-ip>          # admin JWT; no --admin
 dominevo whoami -s https://<hub-ip>:4443
 
 # Census
-export CAMSTACK_HUB_CA_FILE=~/.camstack/<hub-ip>_4443.ca.pem
+export DOMINEVO_HUB_CA_FILE=~/.dominevo/<hub-ip>_4443.ca.pem
 node scripts/hub/hub.mjs GET storageAdmin.listTables '{}'
 node scripts/hub/hub.mjs GET deviceHistory.getStatus '{}'
 node scripts/hub/hub.mjs GET databaseSnapshot.listDatabases '{}'
@@ -301,8 +301,8 @@ node scripts/hub/hub.mjs GET databaseSnapshot.listDatabases '{}'
 npm run verify:push
 
 # Offline DROP pattern (hub STOPPED) — prod data dir
-# /mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db  (unraid)
-# .50: /opt/camstack/data/addons-data/sqlite-settings/camstack.db (CT200)
+# /mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db  (unraid)
+# .50: /opt/dominevo/data/addons-data/sqlite-settings/dominevo.db (CT200)
 ```
 
 Addon deploy (session with addons scope is enough):
