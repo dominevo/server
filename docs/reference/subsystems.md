@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 9695 source files · 1368 file(s) in no subsystem.**
+**31 subsystems · 9696 source files · 1368 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -43,7 +43,7 @@ commits. A generated page may not.
 | Auth, scopes and method tiers | 118 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +42 more, 3 ADRs | 2026-10-21 | ⚠️ |
 | The hub API surface | 189 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +120 more, 18 ADRs | 2026-12-01 | ⚠️ |
 | Shared types, schemas and enums | 114 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/windows-agent.md`, +40 more, 5 ADRs | 2026-12-01 | ⚠️ |
-| Update, release, OTA and agent delivery | 77 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +38 more, 10 ADRs | 2026-11-12 | ✅ |
+| Update, release, OTA and agent delivery | 78 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +38 more, 10 ADRs | 2026-11-12 | ✅ |
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 429 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +60 more, 20 ADRs | 2026-11-26 | ⚠️ |
 | Remote access and networking | 90 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +25 more | 2026-11-26 | ⚠️ |
 | Automations, blocks and declared devices | 250 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +67 more, 1 ADR | 2026-12-02 | ⚠️ |
@@ -243,7 +243,7 @@ Gets new code onto a running cluster — package publication, agent bundles and 
 
 - **Owner doc**: `docs/architecture/update-and-release.md`
 - **Code**: `server/backend/src/agent/**`, `server/backend/src/core/agent/**`, `server/backend/src/core/server-update/**`, `server/backend/src/core/updates/**`, `packages/system/src/kernel/addon-installer.ts`, `packages/system/src/kernel/addon-loader.ts`, `packages/system/src/kernel/addon-manifest.ts`, `packages/system/src/kernel/addon-residue.ts`
-- **Files**: 77 (77 claimed by some document)
+- **Files**: 78 (78 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT

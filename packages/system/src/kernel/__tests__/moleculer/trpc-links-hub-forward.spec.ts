@@ -49,7 +49,12 @@ function client(broker: ServiceBroker, options: BrokerTransportLinkOptions | und
   })
 }
 
-const FWD = { localNodeId: 'agent-1', callerAddonId: 'local-network', isHubOwnedCap }
+const FWD = {
+  localNodeId: 'agent-1',
+  callerAddonId: 'local-network',
+  isHubOwnedCap,
+  settled: (): Promise<void> => Promise.resolve(),
+}
 
 afterEach(async () => {
   await Promise.all(brokers.splice(0).map((b) => b.stop()))
@@ -115,6 +120,43 @@ describe('brokerTransportLink — hubForward', () => {
     expect(out).toBe('local')
     expect(localCalls).toHaveLength(1)
     expect(forwarded).toHaveLength(0)
+  })
+
+  it('a stamped forward waits for the registration ack: nothing goes out before settled resolves', async () => {
+    const { broker, forwarded } = await harness()
+    let ack: () => void = () => undefined
+    const settled = new Promise<void>((resolve) => {
+      ack = resolve
+    })
+    const call = client(broker, { hubForward: { ...FWD, settled: () => settled } }).query(
+      'records.declareKinds',
+      { kinds: ['a'] },
+    )
+    await new Promise((r) => setTimeout(r, 150))
+    expect(forwarded).toHaveLength(0)
+    ack()
+    await expect(call).resolves.toBe('from-hub')
+    expect(forwarded).toHaveLength(1)
+  })
+
+  it('a registration that never settles delays the forward by the budget only, then warns and sends', async () => {
+    const { broker, forwarded } = await harness()
+    let unsettled = 0
+    const started = Date.now()
+    const out = await client(broker, {
+      hubForward: {
+        ...FWD,
+        settled: () => new Promise<void>(() => undefined),
+        settleBudgetMs: 200,
+        onUnsettled: () => {
+          unsettled += 1
+        },
+      },
+    }).query('records.declareKinds', { kinds: ['a'] })
+    expect(out).toBe('from-hub')
+    expect(Date.now() - started).toBeGreaterThanOrEqual(180)
+    expect(unsettled).toBe(1)
+    expect(forwarded).toHaveLength(1)
   })
 
   it('on the hub the old fallback is unchanged', async () => {
