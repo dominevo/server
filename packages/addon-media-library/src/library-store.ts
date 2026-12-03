@@ -38,6 +38,7 @@ import {
 } from './rows.js'
 import {
   EMPTY_DETAILS,
+  isPersonPhotoUrl,
   type ImageKind,
   type ItemDetails,
   personIdOf,
@@ -64,6 +65,8 @@ const RECENT_DEFAULT_LIMIT = 20
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
 const CONTINUE_OVERFETCH = 3
+/** Item ids resolved per read when a watchlist is larger than one query takes. */
+const WATCHLIST_RESOLVE_CHUNK = 500
 
 export function playPathOf(itemId: string): string {
   return `${HUB_PLANE_BASE}/${FILE_PLANE_PREFIX}/${itemId}`
@@ -370,7 +373,7 @@ export class LibraryStore {
         item.details === null || item.details === undefined
           ? null
           : personPhotoOf(item.details, personId)
-      return photo !== null && isRemoteUrl(photo) ? [{ kind: 'remote', url: photo }] : []
+      return photo !== null && isPersonPhotoUrl(photo) ? [{ kind: 'remote', url: photo }] : []
     }
     const out: ImageSource[] = []
     const cover = which === 'poster' ? item.posterSource : item.fanartSource
@@ -413,23 +416,24 @@ export class LibraryStore {
     offset?: number,
     language?: string,
   ): Promise<MediaItemPage> {
-    const total = await this.db.count(WATCHLIST, { where: { userId } })
-    const entries = await this.queryWatchlist({
-      where: { userId },
-      orderBy: { field: 'addedAt', direction: 'desc' },
-      limit: limit ?? DEFAULT_PAGE_SIZE,
-      offset: offset ?? 0,
-    })
-    if (entries.length === 0) return { items: [], total }
-    const rows = new Map(
-      (await this.queryItems({ whereIn: { id: entries.map((entry) => entry.itemId) } })).map(
-        (row) => [row.id, row],
-      ),
+    // Only rows that resolve to an item count: `total` and the page agree.
+    const entries = await queryAll(this.db, WATCHLIST, 'itemId', { where: { userId } })
+    const held = parseRows(WatchlistRowSchema, entries, this.invalid(WATCHLIST)).toSorted(
+      (a, b) => b.addedAt - a.addedAt || a.itemId.localeCompare(b.itemId),
     )
-    const ordered = entries.flatMap((entry) => {
+    if (held.length === 0) return { items: [], total: 0 }
+    const rows = new Map<string, ItemRow>()
+    for (let at = 0; at < held.length; at += WATCHLIST_RESOLVE_CHUNK) {
+      const ids = held.slice(at, at + WATCHLIST_RESOLVE_CHUNK).map((entry) => entry.itemId)
+      for (const row of await this.queryItems({ whereIn: { id: ids } })) rows.set(row.id, row)
+    }
+    const resolved = held.flatMap((entry) => {
       const row = rows.get(entry.itemId)
       return row === undefined ? [] : [row]
     })
+    const start = offset ?? 0
+    const ordered = resolved.slice(start, start + (limit ?? DEFAULT_PAGE_SIZE))
+    const total = resolved.length
     return { items: await this.summaries(ordered, userId, language), total }
   }
 
@@ -465,7 +469,7 @@ export class LibraryStore {
       id: entry.id,
       name: entry.name,
       photoPath:
-        entry.photo === null || !isRemoteUrl(entry.photo)
+        entry.photo === null || !isPersonPhotoUrl(entry.photo)
           ? null
           : imagePathOf(row.id, personImageKey(entry.id)),
     })

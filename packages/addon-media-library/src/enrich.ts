@@ -345,7 +345,8 @@ class Enricher {
       return episodes
     } catch (error) {
       this.failed(provider.id, item.id, error)
-      return []
+      // A list cached before details were kept is still the better answer than none.
+      return known?.episodes ?? []
     }
   }
 

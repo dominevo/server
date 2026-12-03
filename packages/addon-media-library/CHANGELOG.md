@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Series, movie and search lists are now sorted A-Z by the title shown in your language, not the stored title.
 - Episode and cover images served over plain http by your Sonarr or Radarr now load; only URLs on the configured arr address are fetched, every other http URL stays refused.
 - Watchlist per user, and genres, runtime, rating, crew and cast with photos for every title and episode
+- TMDB requests are paced (20 a second) and honour Retry-After; the watchlist total counts only items still in the library
 
 ## [0.1.6] - 2026-12-03
 

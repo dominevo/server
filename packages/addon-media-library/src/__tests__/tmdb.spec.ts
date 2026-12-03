@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_DETAILS } from '../item-details.js'
 import { ProviderAuthError } from '../metadata.js'
 import type { RemoteFetch, RemoteFetchInit } from '../remote-fetch.js'
-import { createTmdbProvider, TMDB_REJECTED, tmdbRegionOf } from '../tmdb.js'
+import { RateLimitedError } from '../remote-fetch.js'
+import {
+  createTmdbProvider,
+  TMDB_MAX_RETRY_WAIT_MS,
+  TMDB_MIN_INTERVAL_MS,
+  TMDB_REJECTED,
+  tmdbRegionOf,
+} from '../tmdb.js'
 
 const TOKEN = 'eyJ.secret-read-token.sig'
 
@@ -469,6 +476,79 @@ describe('tmdb provider', () => {
       expect(tmdbRegionOf('en-US')).toBe('US')
       expect(tmdbRegionOf('pt-BR')).toBe('BR')
       expect(tmdbRegionOf('xx')).toBe('US')
+    })
+  })
+
+  describe('pacing and 429', () => {
+    const answer = Buffer.from(JSON.stringify({ ...MOVIE }))
+
+    it('waits the Retry-After once and asks again', async () => {
+      let asked = 0
+      const sleeps: number[] = []
+      const provider = createTmdbProvider({
+        fetch: async () => {
+          asked += 1
+          if (asked === 1) throw new RateLimitedError(3000)
+          return answer
+        },
+        token: TOKEN,
+        now: () => 0,
+        sleep: async (ms) => void sleeps.push(ms),
+      })
+      const match = await provider.lookup?.('movie', { tvdbId: null, imdbId: null, tmdbId: 603 })
+      expect(match?.tmdbId).toBe(603)
+      expect(asked).toBe(2)
+      expect(sleeps).toContain(3000)
+    })
+
+    it('gives the item up, without waiting, when TMDB asks for longer than the bound', async () => {
+      let asked = 0
+      const sleeps: number[] = []
+      const provider = createTmdbProvider({
+        fetch: async () => {
+          asked += 1
+          throw new RateLimitedError(TMDB_MAX_RETRY_WAIT_MS + 1)
+        },
+        token: TOKEN,
+        now: () => 0,
+        sleep: async (ms) => void sleeps.push(ms),
+      })
+      await expect(
+        provider.lookup?.('movie', { tvdbId: null, imdbId: null, tmdbId: 603 }),
+      ).rejects.toBeInstanceOf(RateLimitedError)
+      expect(asked).toBe(1)
+      expect(sleeps.some((ms) => ms > TMDB_MAX_RETRY_WAIT_MS)).toBe(false)
+    })
+
+    it('fails the call after a second 429 instead of looping', async () => {
+      let asked = 0
+      const provider = createTmdbProvider({
+        fetch: async () => {
+          asked += 1
+          throw new RateLimitedError(1)
+        },
+        token: TOKEN,
+        now: () => 0,
+        sleep: async () => {},
+      })
+      await expect(
+        provider.lookup?.('movie', { tvdbId: null, imdbId: null, tmdbId: 603 }),
+      ).rejects.toBeInstanceOf(RateLimitedError)
+      expect(asked).toBe(2)
+    })
+
+    it('spaces requests at most 20 a second', async () => {
+      const sleeps: number[] = []
+      const provider = createTmdbProvider({
+        fetch: async () => answer,
+        token: TOKEN,
+        now: () => 0,
+        sleep: async (ms) => void sleeps.push(ms),
+      })
+      for (let i = 0; i < 3; i += 1) {
+        await provider.lookup?.('movie', { tvdbId: null, imdbId: null, tmdbId: 603 })
+      }
+      expect(sleeps).toEqual([TMDB_MIN_INTERVAL_MS, 2 * TMDB_MIN_INTERVAL_MS])
     })
   })
 })

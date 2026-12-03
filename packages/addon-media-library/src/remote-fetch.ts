@@ -58,6 +58,23 @@ export type HostResolver = (host: string) => Promise<readonly string[]>
 const resolveAll: HostResolver = async (host) =>
   (await lookup(host, { all: true })).map((entry) => entry.address)
 
+/** The server asked to slow down. `retryAfterMs` is its `Retry-After`, or `null` when it named none. The message keeps the `HTTP 429` wording. */
+export class RateLimitedError extends Error {
+  constructor(readonly retryAfterMs: number | null) {
+    super('HTTP 429')
+    this.name = 'RateLimitedError'
+  }
+}
+
+/** `Retry-After` as milliseconds: delta-seconds or an HTTP date; `null` when absent or unreadable. */
+export function retryAfterMsOf(value: string | null, now: number = Date.now()): number | null {
+  if (value === null || value.trim() === '') return null
+  const seconds = Number(value)
+  if (Number.isFinite(seconds)) return Math.max(0, Math.round(seconds * 1000))
+  const at = Date.parse(value)
+  return Number.isNaN(at) ? null : Math.max(0, at - now)
+}
+
 export interface RemoteFetchDeps {
   readonly fetchImpl?: typeof fetch
   readonly resolve?: HostResolver
@@ -103,6 +120,9 @@ export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
         if (location === null) throw new Error('redirect without a location')
         url = new URL(location, url).toString()
         continue
+      }
+      if (response.status === 429) {
+        throw new RateLimitedError(retryAfterMsOf(response.headers.get('retry-after')))
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       return readCapped(response, MAX_IMAGE_BYTES)

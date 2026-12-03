@@ -11,7 +11,7 @@ import type {
 } from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
 import { foldTitle } from './naming.js'
-import type { RemoteFetch } from './remote-fetch.js'
+import { RateLimitedError, type RemoteFetch } from './remote-fetch.js'
 
 export const TMDB_ID = 'tmdb'
 const API = 'https://api.themoviedb.org/3'
@@ -134,7 +134,18 @@ export interface TmdbDeps {
    * this language: a season answer is not translated per episode.
    */
   readonly language?: string
+  /** Waits; a spec swaps it. */
+  readonly sleep?: (ms: number) => Promise<void>
+  /** The clock of the request pacing; a spec swaps it. */
+  readonly now?: () => number
 }
+
+/** At most 20 requests a second: a rescan that asks about thousands of items must not hammer the API. */
+export const TMDB_MIN_INTERVAL_MS = 50
+/** The longest a `Retry-After` is honoured; a longer ask gives the item up for this scan. */
+export const TMDB_MAX_RETRY_WAIT_MS = 10_000
+/** Waited when TMDB says 429 and names no time. */
+const TMDB_DEFAULT_RETRY_WAIT_MS = 2_000
 
 /** TMDB's tag for a content language: English keeps the region it was always asked in, Chinese is the simplified catalogue, others are sent bare. */
 export function tmdbLanguageOf(language: string): string {
@@ -284,15 +295,39 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   }
   const segment = (kind: IdentifyKind): 'movie' | 'tv' => (kind === 'movie' ? 'movie' : 'tv')
 
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
+  const clock = deps.now ?? Date.now
+  let nextSlot = 0
+  /** Reserve the next request slot, 50 ms after the previous one, and wait for it. */
+  const pace = async (): Promise<void> => {
+    const slot = Math.max(clock(), nextSlot)
+    nextSlot = slot + TMDB_MIN_INTERVAL_MS
+    const wait = slot - clock()
+    if (wait > 0) await sleep(wait)
+  }
+
+  const get = async (url: string): Promise<Buffer> => {
+    await pace()
+    try {
+      return await deps.fetch(url, { headers })
+    } catch (error) {
+      if (!(error instanceof RateLimitedError)) throw error
+      const wait = error.retryAfterMs ?? TMDB_DEFAULT_RETRY_WAIT_MS
+      // A bounded wait, once. A longer ask, or a second 429, fails the call: the item keeps its data.
+      if (wait > TMDB_MAX_RETRY_WAIT_MS) throw error
+      await sleep(wait)
+      await pace()
+      return deps.fetch(url, { headers })
+    }
+  }
+
   const call = async (
     path: string,
     query: Readonly<Record<string, string>> = {},
   ): Promise<unknown> => {
     const params = new URLSearchParams({ ...query, language })
     try {
-      const bytes = await deps.fetch(`${API}${path}?${params.toString()}`, {
-        headers,
-      })
+      const bytes = await get(`${API}${path}?${params.toString()}`)
       return JSON.parse(bytes.toString('utf8'))
     } catch (error) {
       if (error instanceof Error && /\b401\b/.test(error.message)) {

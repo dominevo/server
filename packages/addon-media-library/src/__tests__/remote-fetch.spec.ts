@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { httpImageFetch } from '../img-plane.js'
-import { createRemoteFetch, isPrivateAddress, readCapped } from '../remote-fetch.js'
+import {
+  createRemoteFetch,
+  isPrivateAddress,
+  RateLimitedError,
+  readCapped,
+  retryAfterMsOf,
+} from '../remote-fetch.js'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
 const PUBLIC = async (): Promise<string[]> => ['93.184.216.34']
@@ -32,6 +38,29 @@ function endless(): { response: Response; pulled: () => number } {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('remote fetch rate limits', () => {
+  it('turns a 429 into a RateLimitedError carrying its Retry-After', async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response('', { status: 429, headers: { 'Retry-After': '7' } })
+    await expect(
+      createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://api.test/x'),
+    ).rejects.toMatchObject({ name: 'RateLimitedError', retryAfterMs: 7000 })
+    await expect(
+      createRemoteFetch({
+        fetchImpl: async () => new Response('', { status: 429 }),
+        resolve: PUBLIC,
+      })('https://api.test/x'),
+    ).rejects.toBeInstanceOf(RateLimitedError)
+  })
+
+  it('reads Retry-After as seconds or a date, and nothing otherwise', () => {
+    expect(retryAfterMsOf('3')).toBe(3000)
+    expect(retryAfterMsOf('Thu, 01 Jan 1970 00:00:10 GMT', 4000)).toBe(6000)
+    expect(retryAfterMsOf(null)).toBeNull()
+    expect(retryAfterMsOf('soon')).toBeNull()
+  })
+})
 
 describe('remote fetch', () => {
   it('fetches an https image with no key header and returns the bytes', async () => {

@@ -111,4 +111,16 @@ describe('the watchlist over the real SQLite store', () => {
     expect(await real.db.count(WATCHLIST, { where: { itemId: MOVIE } })).toBe(0)
     expect((await store.listWatchlist('bob')).total).toBe(0)
   })
+
+  it('counts only the rows that resolve to an item, so a page is never shorter than its total', async () => {
+    await store.setWatchlisted('ann', SERIES, true)
+    await real.db.upsertMany(
+      WATCHLIST,
+      ['userId', 'itemId'],
+      [{ userId: 'ann', itemId: 'arr-movies:m:404', addedAt: 99_999_999 }],
+    )
+    const page = await store.listWatchlist('ann', 10, 0)
+    expect(page.items.map((item) => item.id)).toEqual([SERIES])
+    expect(page.total).toBe(1)
+  })
 })

@@ -56,6 +56,15 @@ export function isImageKind(value: string | undefined): value is ImageKind {
   return value === 'poster' || value === 'fanart' || (value !== undefined && PERSON_KEY.test(value))
 }
 
+/** The only host a person's photo is fetched from; a stored URL on any other host is never served. */
+export const PERSON_PHOTO_HOST = 'image.tmdb.org'
+
+export function isPersonPhotoUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  return url.protocol === 'https:' && url.hostname === PERSON_PHOTO_HOST
+}
+
 /** The person id an image key names, or `null` for a poster or a fanart. */
 export function personIdOf(kind: ImageKind): number | null {
   const found = PERSON_KEY.exec(kind)

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { enrichItems } from '../enrich.js'
 import { MATCHES, MatchCache } from '../match-cache.js'
 import { newItem } from '../new-item.js'
+import { EMPTY_DETAILS, isPersonPhotoUrl } from '../item-details.js'
+import type { MetadataProvider } from '../metadata.js'
 import { LibraryStore } from '../library-store.js'
 import type { RemoteFetch } from '../remote-fetch.js'
 import { ITEMS } from '../rows.js'
@@ -243,5 +245,81 @@ describe('item details: fetched with the match, stored with the item, served as 
     expect(first?.details?.cast).toHaveLength(1)
     await run()
     expect(calls).toEqual(['/3/movie/77'])
+  })
+
+  it('serves a person’s photo only from the TMDB image host', async () => {
+    await scan()
+    const [row] = await store.queryItems({ where: { id: MOVIE } })
+    const details = row?.details
+    expect(details).toBeTruthy()
+    if (row === undefined || details === null || details === undefined) return
+    const cast = details.cast.map((entry) => ({
+      ...entry,
+      photo: 'https://evil.example.com/k.jpg',
+    }))
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...row, details: { ...details, cast } }])
+    expect(await store.imageSource(MOVIE, 'person-6384')).toEqual([])
+    expect((await store.getItemDetails(MOVIE))?.cast[0]?.photoPath).toBeNull()
+    expect(isPersonPhotoUrl('https://image.tmdb.org/t/p/w185/k.jpg')).toBe(true)
+    expect(isPersonPhotoUrl('http://image.tmdb.org/t/p/w185/k.jpg')).toBe(false)
+    expect(isPersonPhotoUrl('https://image.tmdb.org.evil.test/k.jpg')).toBe(false)
+  })
+
+  it('keeps a cached episode list that predates details when the re-ask fails', async () => {
+    const cache = new MatchCache(() => 0)
+    const provider: MetadataProvider = {
+      id: 'fake',
+      kinds: ['series'],
+      providesDetails: true,
+      async identify() {
+        return {
+          providerId: 'fake',
+          remoteId: 'r1',
+          title: 'Show',
+          year: null,
+          overview: 'Plot.',
+          tvdbId: null,
+          tmdbId: null,
+          imdbId: null,
+          poster: 'https://x.test/p.jpg',
+          fanart: null,
+          details: EMPTY_DETAILS,
+        }
+      },
+      async episodes() {
+        throw new Error('HTTP 500')
+      },
+    }
+    cache.putEpisodes('fake:eps:r1', {
+      episodes: [
+        { season: 1, episode: 1, title: 'Cached title', overview: 'Cached plot.', still: null },
+      ],
+    })
+    const reader = { list: async () => new Map(), nfo: async () => null }
+    const items = await enrichItems(
+      [
+        newItem({
+          id: 'folder:s:1',
+          kind: 'series',
+          title: 'Show',
+          sourceId: 'folder',
+          topLevel: true,
+        }),
+        newItem({
+          id: 'folder:e:1',
+          kind: 'episode',
+          title: 'Episode 1',
+          sourceId: 'folder',
+          topLevel: false,
+          parentId: 'folder:s:1',
+          seasonNumber: 1,
+          episodeNumber: 1,
+          titlePlaceholder: true,
+        }),
+      ],
+      ['fake'],
+      { reader, providers: [provider], cache, logger },
+    )
+    expect(items.find((item) => item.id === 'folder:e:1')?.overview).toBe('Cached plot.')
   })
 })
