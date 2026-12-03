@@ -168,7 +168,7 @@ describe('scanning with providers', () => {
           return null
         }
       },
-      probe: async () => ({ container: 'mkv', durationMs: 1000, streams: [] }),
+      probe: async () => ({ container: 'mkv', durationMs: 1000, streams: [], chapters: [] }),
       now: () => (clock += 1000),
       providers: [
         createTvmazeProvider({

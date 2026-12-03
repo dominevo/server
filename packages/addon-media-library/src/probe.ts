@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process'
-import type { LibraryStream } from '@dominevo/types'
+import type { LibraryStream, MediaChapter } from '@dominevo/types'
 
 /** What one probe of one file learned. A fact it could not read is `null`, never `0` (D393). */
 export interface ProbeResult {
   readonly container: string | null
   readonly durationMs: number | null
   readonly streams: readonly LibraryStream[]
+  /** The file's chapters in order; empty when it has none. */
+  readonly chapters: readonly MediaChapter[]
 }
 
 /** The swappable door: a real ffmpeg report in production, a table in a spec. */
@@ -55,13 +57,18 @@ function channelsOf(line: string): number | null {
 const STREAM_LINE =
   /^\s*Stream #\d+:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?[^:]*: (Video|Audio|Subtitle): (.*)$/
 
+const CHAPTER_LINE = /^\s*Chapter #\d+:\d+: start ([\d.]+), end ([\d.]+)/
+const CHAPTER_TITLE = /^\s+title\s*:\s*(.*)$/
+
 /** Parse the report `ffmpeg -i <file>` prints on stderr. A report that is not one yields no streams and no duration. */
 export function parseFfmpegReport(report: string): ProbeResult {
   const lines = report.split('\n')
   let container: string | null = null
   let durationMs: number | null = null
   const streams: LibraryStream[] = []
+  const chapters: MediaChapter[] = []
   let doviSeenFor: number | null = null
+  let inChapters = false
 
   for (const line of lines) {
     const input = /^Input #\d+, ([^,]+(?:,[^,]+)*), from /.exec(line)
@@ -72,6 +79,23 @@ export function parseFfmpegReport(report: string): ProbeResult {
         (Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])) * 1000 +
         Number(duration[4]) * 10
     }
+    const chapter = CHAPTER_LINE.exec(line)
+    if (chapter?.[1] !== undefined && chapter[2] !== undefined) {
+      const startSec = Number(chapter[1])
+      const endSec = Number(chapter[2])
+      if (Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec)
+        chapters.push({ startSec, endSec, title: null })
+      continue
+    }
+    const titled = CHAPTER_TITLE.exec(line)
+    const last = chapters[chapters.length - 1]
+    if (titled?.[1] !== undefined && last !== undefined && last.title === null && inChapters) {
+      if (titled[1].trim() !== '')
+        chapters[chapters.length - 1] = { ...last, title: titled[1].trim() }
+      continue
+    }
+    if (/^\s*Chapters:/.test(line)) inChapters = true
+    if (STREAM_LINE.test(line)) inChapters = false
     if (/DOVI configuration record/.test(line) && streams.length > 0) {
       doviSeenFor = streams.length - 1
       continue
@@ -114,7 +138,7 @@ export function parseFfmpegReport(report: string): ProbeResult {
     const target = streams[doviSeenFor]
     if (target?.kind === 'video') streams[doviSeenFor] = { ...target, hdr: 'dolby-vision' }
   }
-  return { container, durationMs, streams }
+  return { container, durationMs, streams, chapters }
 }
 
 const PROBE_TIMEOUT_MS = 30_000

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1214 shared schemas.**
+**1216 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2825,6 +2825,15 @@ Enum: `"ok" \| "missing" \| "foreign" \| "unavailable"`
 - `label?`: `string`
 - `linkedAt`: `number`
 
+### `ExternalSubtitleSchema`
+
+- `id`: `string`
+- `language`: `string \| null`
+- `forced`: `boolean`
+- `format`: `"srt" \| "ass" \| "ssa" \| "vtt"`
+- `label`: `string`
+- `path`: `string`
+
 ### `FailureContributionSchema`
 
 - `family`: `string`
@@ -4378,6 +4387,12 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `character`: `string \| null`
 - `order`: `number`
 
+### `MediaChapterSchema`
+
+- `startSec`: `number`
+- `endSec`: `number`
+- `title`: `string \| null`
+
 ### `MediaContinueEntrySchema`
 
 - `item`: `MediaItemSummarySchema`
@@ -4441,6 +4456,8 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `fanartPath`: `string \| null`
 - `playPath`: `string \| null`
 - `file`: `LibraryFileInfoSchema \| null`
+- `chapters`: `MediaChapterSchema[]`
+- `externalSubtitles`: `ExternalSubtitleSchema[]`
 
 ### `MediaItemDetailsSchema`
 

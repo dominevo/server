@@ -64,6 +64,7 @@ describe('scanLibrary over the real SQLite store', () => {
         container: 'SHOULD-NOT-RUN',
         durationMs: 1,
         streams: [],
+        chapters: [],
       }),
     }
     await scanLibrary(rig2, ARR_SOURCES)

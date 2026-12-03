@@ -107,6 +107,31 @@ export const LibraryFileInfoSchema = z.object({
 })
 export type LibraryFileInfo = z.infer<typeof LibraryFileInfoSchema>
 
+/** One chapter of a file: seconds from the start; `title` is `null` when the file names none. */
+export const MediaChapterSchema = z.object({
+  startSec: z.number().nonnegative(),
+  endSec: z.number().nonnegative(),
+  title: z.string().nullable(),
+})
+export type MediaChapter = z.infer<typeof MediaChapterSchema>
+
+export const EXTERNAL_SUBTITLE_FORMATS = ['srt', 'ass', 'ssa', 'vtt'] as const
+
+/**
+ * A subtitle file next to the video. `path` is the relative hub path that serves it as WebVTT;
+ * append `?offsetMs=<signed integer, at most 600000 either way>` to shift every cue (the subtitle delay).
+ */
+export const ExternalSubtitleSchema = z.object({
+  id: z.string(),
+  language: z.string().nullable(),
+  forced: z.boolean(),
+  /** The format of the file on disk; the served body is always WebVTT. */
+  format: z.enum(EXTERNAL_SUBTITLE_FORMATS),
+  label: z.string(),
+  path: z.string(),
+})
+export type ExternalSubtitle = z.infer<typeof ExternalSubtitleSchema>
+
 export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   overview: z.string().nullable(),
   ids: z.object({
@@ -118,6 +143,10 @@ export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   /** Relative hub path that direct-plays the file, with HTTP Range. `null` when not playable. */
   playPath: z.string().nullable(),
   file: LibraryFileInfoSchema.nullable(),
+  /** The file's chapters in order; empty when it has none or it is not probed yet. */
+  chapters: z.array(MediaChapterSchema).readonly(),
+  /** Sidecar subtitle files found next to the video; empty when none. */
+  externalSubtitles: z.array(ExternalSubtitleSchema).readonly(),
 })
 export type MediaItemDetail = z.infer<typeof MediaItemDetailSchema>
 

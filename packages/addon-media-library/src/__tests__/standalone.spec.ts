@@ -96,6 +96,7 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
       container: 'mkv',
       durationMs: 60_000,
       streams: [],
+      chapters: [],
     }
     return {
       db: real.db,

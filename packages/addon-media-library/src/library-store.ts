@@ -48,7 +48,10 @@ import {
   type StoredPerson,
 } from './item-details.js'
 import { type ImageSource, isRemoteUrl } from './image-source.js'
-import { localCoverPath } from './sidecars.js'
+import { type DirListing, localCoverPath } from './sidecars.js'
+import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
+import { readdir } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { foldTitle } from './naming.js'
 import { languageKey, resolveItemText, sortByShownTitle } from './item-text.js'
 
@@ -57,6 +60,7 @@ export const WATCHED_FRACTION = 0.9
 
 export const FILE_PLANE_PREFIX = 'file'
 export const IMG_PLANE_PREFIX = 'img'
+export const SUBTITLE_PLANE_PREFIX = 'subtitle'
 const HUB_PLANE_BASE = '/addon/media-library'
 
 export const DEFAULT_PAGE_SIZE = 100
@@ -70,6 +74,10 @@ const WATCHLIST_RESOLVE_CHUNK = 500
 
 export function playPathOf(itemId: string): string {
   return `${HUB_PLANE_BASE}/${FILE_PLANE_PREFIX}/${itemId}`
+}
+
+export function subtitlePathOf(itemId: string, sidecarId: string): string {
+  return `${HUB_PLANE_BASE}/${SUBTITLE_PLANE_PREFIX}/${itemId}/${sidecarId}`
 }
 
 export function imagePathOf(itemId: string, which: ImageKind): string {
@@ -100,6 +108,8 @@ export class LibraryStore {
     /** The server's default language, held in memory (never a read of the system on the hot path). */
     private readonly serverLanguage: () => string = () => 'en',
     private readonly now: () => number = Date.now,
+    /** One folder's listing, read fresh: a subtitle dropped next to a video shows without a rescan. */
+    private readonly listDir: (dir: string) => Promise<DirListing> = defaultListDir,
   ) {}
 
   async init(): Promise<void> {
@@ -346,7 +356,23 @@ export class LibraryStore {
       fanartPath: row.fanartSource === null ? null : imagePathOf(row.id, 'fanart'),
       playPath: file === undefined ? null : playPathOf(row.id),
       file: file === undefined ? null : toFileInfo(file),
+      chapters: file?.chapters ?? [],
+      externalSubtitles: (await this.subtitleSidecars(row.id)).map((sidecar) => ({
+        id: sidecar.id,
+        language: sidecar.language,
+        forced: sidecar.forced,
+        format: sidecar.format,
+        label: sidecar.label,
+        path: subtitlePathOf(row.id, sidecar.id),
+      })),
     }
+  }
+
+  /** The subtitle files next to the video of `itemId`; empty when it has none or no file. */
+  async subtitleSidecars(itemId: string): Promise<readonly SubtitleSidecar[]> {
+    const catalogued = await this.playableFile(itemId)
+    if (catalogued === null) return []
+    return discoverSubtitles(catalogued.path, await this.listDir(dirname(catalogued.path)))
   }
 
   /** The file a client may stream for `itemId`, or `null`: the path comes from here, never from the client. */
@@ -417,7 +443,9 @@ export class LibraryStore {
     language?: string,
   ): Promise<MediaItemPage> {
     // Only rows that resolve to an item count: `total` and the page agree.
-    const entries = await queryAll(this.db, WATCHLIST, 'itemId', { where: { userId } })
+    const entries = await queryAll(this.db, WATCHLIST, 'itemId', {
+      where: { userId },
+    })
     const held = parseRows(WatchlistRowSchema, entries, this.invalid(WATCHLIST)).toSorted(
       (a, b) => b.addedAt - a.addedAt || a.itemId.localeCompare(b.itemId),
     )
@@ -446,7 +474,10 @@ export class LibraryStore {
         await this.db.deleteWhere(WATCHLIST, { where: { userId, itemId } })
         return { on: false }
       }
-      const [held] = await this.queryWatchlist({ where: { userId, itemId }, limit: 1 })
+      const [held] = await this.queryWatchlist({
+        where: { userId, itemId },
+        limit: 1,
+      })
       if (held === undefined) {
         await this.db.upsertMany(
           WATCHLIST,
@@ -656,6 +687,14 @@ export class LibraryStore {
       if (entries.length === wanted) break
     }
     return entries
+  }
+}
+
+async function defaultListDir(dir: string): Promise<DirListing> {
+  try {
+    return new Map((await readdir(dir)).map((name) => [name.toLowerCase(), name]))
+  } catch {
+    return new Map()
   }
 }
 

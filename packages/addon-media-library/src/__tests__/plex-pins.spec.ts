@@ -55,6 +55,7 @@ describe('pinned ids', () => {
         container: 'mkv',
         durationMs: 60_000,
         streams: [],
+        chapters: [],
       }),
       now: () => (clock += 1000),
       providers: [

@@ -113,6 +113,10 @@ export function scanRig(
     container: 'mkv',
     durationMs: 3_600_000,
     streams: [],
+    chapters: [
+      { startSec: 0, endSec: 90, title: 'Intro' },
+      { startSec: 90, endSec: 3600, title: null },
+    ],
   }
   return {
     probed,

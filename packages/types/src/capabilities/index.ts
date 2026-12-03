@@ -2566,10 +2566,12 @@ export {
   calendarSourceCapability,
 } from './calendar-source.cap.js'
 export type {
+  ExternalSubtitle,
   IMediaLibraryProvider,
   LibraryFileInfo,
   LibraryStream,
   MediaCastMember,
+  MediaChapter,
   MediaContinueEntry,
   MediaEpisodeSummary,
   MediaItemDetail,
@@ -2583,10 +2585,13 @@ export type {
   MediaSeason,
 } from './media-library.cap.js'
 export {
+  EXTERNAL_SUBTITLE_FORMATS,
+  ExternalSubtitleSchema,
   LibraryFileInfoSchema,
   LibraryStreamSchema,
   MEDIA_ITEM_KINDS,
   MediaCastMemberSchema,
+  MediaChapterSchema,
   MediaContinueEntrySchema,
   MediaEpisodeSummarySchema,
   MediaItemDetailSchema,

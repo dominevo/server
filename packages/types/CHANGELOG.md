@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Internal: the admin-scope helper is no longer exported; authorization asks authorize()
+- Media library capability: items carry chapters and external subtitles
 
 ## [0.1.37] - 2026-12-03
 

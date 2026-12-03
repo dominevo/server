@@ -30,6 +30,7 @@ import {
   providerRowsFromLegacy,
 } from './settings-migration.js'
 import { createFilePlaneHandler } from './file-plane.js'
+import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { PlexClient } from './plex-client.js'
@@ -43,7 +44,12 @@ import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
-import { FILE_PLANE_PREFIX, IMG_PLANE_PREFIX, LibraryStore } from './library-store.js'
+import {
+  FILE_PLANE_PREFIX,
+  IMG_PLANE_PREFIX,
+  LibraryStore,
+  SUBTITLE_PLANE_PREFIX,
+} from './library-store.js'
 import { createFfmpegProber } from './probe.js'
 import { createMediaLibraryProvider } from './provider.js'
 import { ScanController } from './scan-controller.js'
@@ -249,6 +255,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: createFilePlaneHandler({
         lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
+        roots,
+        logger,
+      }),
+    })
+    await ctx.dataPlane?.serve({
+      prefix: SUBTITLE_PLANE_PREFIX,
+      access: 'viewer',
+      handler: createSubtitlePlaneHandler({
+        sidecars: (itemId) => store.subtitleSidecars(itemId),
         roots,
         logger,
       }),

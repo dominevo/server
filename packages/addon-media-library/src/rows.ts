@@ -3,7 +3,7 @@ import type { DbCollectionDeclaration } from './db.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
 import { ItemDetailsSchema } from './item-details.js'
 import { TranslationMapSchema } from './metadata.js'
-import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
+import { LibraryStreamSchema, MediaChapterSchema, MediaItemKindSchema } from '@dominevo/types'
 
 /** The collections live in the shared settings database; the closed `database` enum has no media file. */
 export const ITEMS = 'media-library:items'
@@ -55,6 +55,8 @@ export const FileRowSchema = z.object({
   container: z.string().nullable(),
   durationMs: z.number().int().nullable(),
   streams: z.array(LibraryStreamSchema),
+  /** Absent on a row probed before chapters were read: the next scan probes it again. */
+  chapters: z.array(MediaChapterSchema).nullish(),
   probeError: z.string().nullable(),
 })
 export type FileRow = z.infer<typeof FileRowSchema>
@@ -159,6 +161,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('container'),
       int('durationMs'),
       { name: 'streams', type: 'JSON', notNull: true },
+      { name: 'chapters', type: 'JSON' },
       text('probeError'),
     ],
   },

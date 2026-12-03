@@ -353,7 +353,13 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     const known = knownFiles.get(path)
     const unchanged =
       known !== undefined && known.sizeBytes === stat.size && known.mtimeMs === stat.mtimeMs
-    if (unchanged && (known.probeOk || deps.now() - known.probedAt < PROBE_RETRY_MS)) {
+    // A row probed before chapters were read has none stored: it is probed again once.
+    const chaptersKnown = known?.chapters != null
+    if (
+      unchanged &&
+      ((known.probeOk && chaptersKnown) ||
+        (!known.probeOk && deps.now() - known.probedAt < PROBE_RETRY_MS))
+    ) {
       outcome.reused += 1
       continue
     }
@@ -368,6 +374,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         container: result.container,
         durationMs: result.durationMs,
         streams: [...result.streams],
+        chapters: [...result.chapters],
         probeError: null,
       })
       outcome.probed += 1
@@ -386,6 +393,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         container: null,
         durationMs: null,
         streams: [],
+        chapters: [],
         probeError: message,
       })
       outcome.skipped += 1

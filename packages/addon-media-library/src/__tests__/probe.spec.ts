@@ -74,6 +74,6 @@ describe('parseFfmpegReport', () => {
     )
     expect(sdr.streams[0]).toMatchObject({ hdr: null, bitDepth: 8 })
     const none = parseFfmpegReport('garbage')
-    expect(none).toEqual({ container: null, durationMs: null, streams: [] })
+    expect(none).toEqual({ container: null, durationMs: null, streams: [], chapters: [] })
   })
 })

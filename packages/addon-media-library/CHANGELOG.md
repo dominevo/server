@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The age rating is read for the likely country of the server language for every language, not only eleven
+- Media library: reads each file's chapters, finds .srt/.ass/.ssa/.vtt subtitles next to the video and serves them as WebVTT with an optional delay
 
 ## [0.1.8] - 2026-12-03
 
