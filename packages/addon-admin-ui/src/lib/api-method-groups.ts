@@ -241,6 +241,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'clusterNodes',
     'clusterUpdate',
     'credentialTokens',
+    'egressRoutes',
     'error',
     'eventBus',
     'eventEmitter',
