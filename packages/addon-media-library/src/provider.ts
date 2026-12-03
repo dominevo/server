@@ -8,18 +8,23 @@ export function createMediaLibraryProvider(
   scans: ScanController,
 ): IMediaLibraryProvider {
   return {
-    listSeries: ({ limit, offset, caller }) => store.listSeries(caller.userId, limit, offset),
-    listMovies: ({ limit, offset, caller }) => store.listMovies(caller.userId, limit, offset),
+    listSeries: ({ limit, offset, language, caller }) =>
+      store.listSeries(caller.userId, limit, offset, language),
+    listMovies: ({ limit, offset, language, caller }) =>
+      store.listMovies(caller.userId, limit, offset, language),
     listSeasons: ({ seriesId, caller }) => store.listSeasons(caller.userId, seriesId),
-    listEpisodes: ({ seriesId, seasonNumber, caller }) =>
-      store.listEpisodes(caller.userId, seriesId, seasonNumber),
-    getItem: ({ itemId, caller }) => store.getItem(caller.userId, itemId),
-    search: ({ query, limit, caller }) => store.search(caller.userId, query, limit),
-    listRecentlyAdded: ({ limit, caller }) => store.listRecentlyAdded(caller.userId, limit),
+    listEpisodes: ({ seriesId, seasonNumber, language, caller }) =>
+      store.listEpisodes(caller.userId, seriesId, seasonNumber, language),
+    getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),
+    search: ({ query, limit, language, caller }) =>
+      store.search(caller.userId, query, limit, language),
+    listRecentlyAdded: ({ limit, language, caller }) =>
+      store.listRecentlyAdded(caller.userId, limit, language),
     getProgress: ({ itemId, caller }) => store.getProgress(caller.userId, itemId),
     setProgress: ({ caller, ...input }) => store.setProgress(caller.userId, input),
     markWatched: ({ caller, ...input }) => store.markWatched(caller.userId, input),
-    listContinue: ({ limit, caller }) => store.listContinue(caller.userId, limit),
+    listContinue: ({ limit, language, caller }) =>
+      store.listContinue(caller.userId, limit, language),
     rescan: async () => ({ started: scans.start('manual') }),
     getScanStatus: async () => scans.status(),
   }

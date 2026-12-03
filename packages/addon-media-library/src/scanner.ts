@@ -39,7 +39,9 @@ export interface ScanDeps {
   /** The online metadata providers, by id; none by default. */
   readonly providers?: readonly MetadataProvider[]
   /** Builds the TMDB provider for the installation's own token; called only when a token is set. */
-  readonly createTmdb?: (token: string) => MetadataProvider
+  readonly createTmdb?: (token: string, language: string) => MetadataProvider
+  /** The server's default language (a locale such as `it`), read once per scan; English when absent. */
+  readonly language?: () => Promise<string>
   /** The other keyed providers, built from the installation's own keys; each is called only when its key is set. */
   readonly createTvdb?: (apiKey: string) => MetadataProvider
   readonly createOmdb?: (apiKey: string) => MetadataProvider
@@ -55,6 +57,7 @@ export function onlineProviders(
     'providers' | 'createTmdb' | 'createTvdb' | 'createOmdb' | 'createFanart' | 'createAnilist'
   >,
   sources: ResolvedSources,
+  language = 'en',
 ): {
   readonly providers: readonly MetadataProvider[]
   readonly images: readonly ImageProvider[]
@@ -67,7 +70,9 @@ export function onlineProviders(
   return {
     providers: [
       ...(deps.providers ?? []),
-      ...keyed(deps.createTmdb, sources.tmdbToken),
+      ...(deps.createTmdb !== undefined && (sources.tmdbToken ?? '') !== ''
+        ? [deps.createTmdb(sources.tmdbToken ?? '', language)]
+        : []),
       ...keyed(deps.createTvdb, sources.tvdbApiKey),
       ...keyed(deps.createOmdb, sources.omdbApiKey),
       ...(deps.createAnilist !== undefined && (sources.metadataSteps ?? []).includes('anilist')
@@ -263,9 +268,10 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
     }
   }
+  const language = (await deps.language?.()) ?? 'en'
   for (const [index, entry] of harvests.entries()) {
     try {
-      const online = onlineProviders(deps, sources)
+      const online = onlineProviders(deps, sources, language)
       const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
         reader,
         providers: online.providers,

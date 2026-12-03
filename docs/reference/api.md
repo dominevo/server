@@ -3577,24 +3577,24 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:152`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:160`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| listSeries | `mediaLibrary.listSeries` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
-| listMovies | `mediaLibrary.listMovies` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listSeries | `mediaLibrary.listSeries` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listMovies | `mediaLibrary.listMovies` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
-| listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaEpisodeSummarySchema[]` |
-| getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string }` | `MediaItemDetailSchema \| null` |
-| search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number }` | `MediaItemSummarySchema[]` |
-| listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number }` | `MediaItemSummarySchema[]` |
+| listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
+| getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
+| search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
+| listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | getProgress | `mediaLibrary.getProgress` | query | protected | `{ itemId: string }` | `MediaProgressSchema \| null` |
 | setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number }` | `MediaProgressSchema` |
 | markWatched | `mediaLibrary.markWatched` | mutation | protected | `{ itemId: string; watched?: boolean; updatedAt: number }` | `MediaProgressSchema` |
-| listContinue | `mediaLibrary.listContinue` | query | protected | `{ limit?: number }` | `MediaContinueEntrySchema[]` |
+| listContinue | `mediaLibrary.listContinue` | query | protected | `{ limit?: number; language?: string }` | `MediaContinueEntrySchema[]` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

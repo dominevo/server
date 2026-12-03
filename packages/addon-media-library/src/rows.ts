@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { DbCollectionDeclaration } from './db.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
+import { TranslationMapSchema } from './metadata.js'
 import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
 
 /** The collections live in the shared settings database; the closed `database` enum has no media file. */
@@ -21,6 +22,8 @@ export const ItemRowSchema = z.object({
   seasonNumber: z.number().int().nullable(),
   episodeNumber: z.number().int().nullable(),
   overview: z.string().nullable(),
+  /** The title and overview in other languages; absent on a row written before they were kept. */
+  translations: TranslationMapSchema.nullish(),
   tvdbId: z.number().int().nullable(),
   tmdbId: z.number().int().nullable(),
   imdbId: z.string().nullable(),
@@ -108,6 +111,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('seasonNumber'),
       int('episodeNumber'),
       text('overview'),
+      { name: 'translations', type: 'JSON' },
       int('tvdbId'),
       int('tmdbId'),
       text('imdbId'),

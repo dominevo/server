@@ -1,6 +1,6 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { foldTitle, sortKey } from './naming.js'
-import type { MatchCache } from './match-cache.js'
+import type { MatchCache, MatchEntry } from './match-cache.js'
 import { type PinnedIds } from './pins.js'
 import {
   ProviderAuthError,
@@ -50,6 +50,7 @@ function fill(into: Fields, from: Fields): Fields {
     title: into.title ?? from.title,
     year: into.year ?? from.year,
     overview: into.overview ?? from.overview,
+    translations: into.translations ?? from.translations,
     tvdbId: into.tvdbId ?? from.tvdbId,
     tmdbId: into.tmdbId ?? from.tmdbId,
     imdbId: into.imdbId ?? from.imdbId,
@@ -215,6 +216,18 @@ class Enricher {
     })
   }
 
+  /**
+   * The cached answer for `key`, unless it predates translations: a match a translating provider
+   * cached before it carried them is asked again, so a rollout does not wait out the cache lifetime.
+   */
+  private cachedMatch(provider: MetadataProvider, key: string): MatchEntry | null {
+    const known = this.deps.cache.getMatch(key)
+    if (known === null) return null
+    return known.found && provider.translates === true && known.match.translations === undefined
+      ? null
+      : known
+  }
+
   /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
   private async lookup(
     provider: MetadataProvider,
@@ -224,7 +237,7 @@ class Enricher {
     pin: LookupIds,
   ): Promise<ProviderMatch | null> {
     const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}:${pin.tmdbId ?? ''}`
-    const known = this.deps.cache.getMatch(key)
+    const known = this.cachedMatch(provider, key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)
     if (pending !== undefined) return pending
@@ -279,7 +292,7 @@ class Enricher {
       if (found !== null || ask.fromPin) return found
     }
     const key = `${provider.id}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
-    const known = this.deps.cache.getMatch(key)
+    const known = this.cachedMatch(provider, key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)
     if (pending !== undefined) return pending
@@ -337,6 +350,7 @@ class Enricher {
         title: match.title,
         year: match.year,
         overview: match.overview,
+        translations: match.translations ?? null,
         tvdbId: match.tvdbId,
         tmdbId: match.tmdbId,
         imdbId: match.imdbId,
@@ -374,7 +388,7 @@ class Enricher {
     return provider.kinds.includes(item.kind === 'movie' ? 'movie' : 'series')
   }
 
-  private needsOnline(item: NewItem, acc: Fields): boolean {
+  private needsOnline(provider: MetadataProvider, item: NewItem, acc: Fields): boolean {
     if (item.kind === 'episode') {
       return (
         acc.overview === null ||
@@ -382,7 +396,13 @@ class Enricher {
         (item.titlePlaceholder && acc.title === null)
       )
     }
-    return acc.overview === null || acc.poster === null
+    // A provider that translates is asked even when the text is already there: the other languages
+    // are what an item the arr app described cannot have. (Episodes stay in one language.)
+    return (
+      acc.overview === null ||
+      acc.poster === null ||
+      (provider.translates === true && acc.translations === null)
+    )
   }
 
   private async localLayer(
@@ -431,7 +451,7 @@ class Enricher {
         } else if (
           provider !== null &&
           this.canAsk(provider, item) &&
-          this.needsOnline(item, acc)
+          this.needsOnline(provider, item, acc)
         ) {
           acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved, held))
         }
@@ -447,6 +467,7 @@ class Enricher {
       titleFold: foldTitle(title),
       year: acc.year,
       overview: acc.overview,
+      translations: acc.translations,
       tvdbId: acc.tvdbId,
       tmdbId: acc.tmdbId,
       imdbId: acc.imdbId,

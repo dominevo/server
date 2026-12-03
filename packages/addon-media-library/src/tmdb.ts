@@ -5,6 +5,7 @@ import type {
   MetadataProvider,
   ProviderEpisode,
   ProviderMatch,
+  TranslationMap,
 } from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
 import { foldTitle } from './naming.js'
@@ -25,6 +26,21 @@ const ResultSchema = z.object({
   first_air_date: z.string().nullish(),
 })
 const SearchSchema = z.object({ results: z.array(ResultSchema) })
+/** `append_to_response=translations`: one entry per language TMDB holds, `data` carries the text. */
+const TranslationsSchema = z.object({
+  translations: z.array(
+    z.object({
+      iso_639_1: z.string(),
+      data: z
+        .object({
+          title: z.string().nullish(),
+          name: z.string().nullish(),
+          overview: z.string().nullish(),
+        })
+        .nullish(),
+    }),
+  ),
+})
 const DetailsSchema = z.object({
   id: z.number().int(),
   title: z.string().nullish(),
@@ -42,6 +58,7 @@ const DetailsSchema = z.object({
     })
     .nullish(),
   seasons: z.array(z.object({ season_number: z.number().int() })).nullish(),
+  translations: TranslationsSchema.nullish(),
 })
 const FindSchema = z.object({
   movie_results: z.array(z.object({ id: z.number().int() })).default([]),
@@ -65,8 +82,17 @@ export interface TmdbDeps {
   readonly fetch: RemoteFetch
   /** The installation's own "API Read Access Token". Sent as a header, never in a URL. */
   readonly token: string
-  /** A TMDB language tag; English when absent. */
+  /**
+   * A TMDB language tag for the base text (the server's default language); English when absent. Every
+   * other language arrives with the same details call as `translations`. Episodes are asked only in
+   * this language: a season answer is not translated per episode.
+   */
   readonly language?: string
+}
+
+/** TMDB's tag for a locale: English keeps the region it was always asked in, others are sent bare. */
+export function tmdbLanguageOf(locale: string): string {
+  return locale === 'en' ? DEFAULT_LANGUAGE : locale
 }
 
 function yearOf(date: string | null | undefined): number | null {
@@ -83,6 +109,23 @@ function image(size: string, path: string | null | undefined): string | null {
   return path === null || path === undefined || !path.startsWith('/')
     ? null
     : `${IMAGES}/${size}${path}`
+}
+
+/**
+ * The per-language text of a details answer, keyed by TMDB's language tag (`iso_639_1`, lower-cased).
+ * A language that holds neither a title nor an overview is left out; a regional variant of a language
+ * already seen (`pt-BR` after `pt-PT`) never replaces the first.
+ */
+function translationsOf(details: Details): TranslationMap {
+  const out: Record<string, { title: string | null; overview: string | null }> = {}
+  for (const entry of details.translations?.translations ?? []) {
+    const tag = entry.iso_639_1.trim().toLowerCase()
+    const title = text(entry.data?.title ?? entry.data?.name)
+    const overview = text(entry.data?.overview)
+    if (tag === '' || out[tag] !== undefined || (title === null && overview === null)) continue
+    out[tag] = { title, overview }
+  }
+  return out
 }
 
 const nameOf = (entry: SearchResult): string => entry.title ?? entry.name ?? ''
@@ -127,13 +170,14 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     imdbId: text(details.external_ids?.imdb_id) ?? text(details.imdb_id),
     poster: image('w500', details.poster_path),
     fanart: image('w1280', details.backdrop_path),
+    translations: translationsOf(details),
   })
 
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
     try {
       const details = DetailsSchema.parse(
         await call(`/${segment(kind)}/${id}`, {
-          append_to_response: 'external_ids',
+          append_to_response: 'external_ids,translations',
         }),
       )
       return matchOf(details)
@@ -146,6 +190,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
 
   return {
     id: TMDB_ID,
+    translates: true,
     kinds: ['movie', 'series'],
     lookupBy: ['tmdbId', 'imdbId', 'tvdbId'],
     async identify(kind, title, year) {
@@ -184,6 +229,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       return id === undefined ? null : detailsOf(kind, id)
     },
     async episodes(match) {
+      // Asked in the server's default language only: a season answer carries no per-episode translations.
       const base = `/tv/${encodeURIComponent(match.remoteId)}`
       const show = DetailsSchema.parse(await call(base))
       const out: ProviderEpisode[] = []

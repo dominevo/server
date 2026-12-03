@@ -37,7 +37,8 @@ import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createAnilistProvider } from './anilist.js'
 import { createFanartProvider } from './fanart.js'
 import { createOmdbProvider } from './omdb.js'
-import { createTmdbProvider } from './tmdb.js'
+import { ServerLanguage } from './server-language.js'
+import { createTmdbProvider, tmdbLanguageOf } from './tmdb.js'
 import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
@@ -132,7 +133,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     await this.clearSecrets(secrets)
     const outcome = await this.unsetStoredSettingsKeys(releasable)
     this.ctx.logger.info('media-library provider settings migrated to the provider list', {
-      meta: { removed: outcome.removed.length, kept: present.length - releasable.length },
+      meta: {
+        removed: outcome.removed.length,
+        kept: present.length - releasable.length,
+      },
     })
   }
 
@@ -152,7 +156,14 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)
-    const store = new LibraryStore(db, logger)
+    // The server's default language: read off the hot path, answered from memory, English when unknown.
+    const serverLanguage = new ServerLanguage(
+      async () => (await ctx.api.system.info.query()).defaultLanguage,
+      () => Date.now(),
+      logger,
+    )
+    await serverLanguage.refresh()
+    const store = new LibraryStore(db, logger, () => serverLanguage.current())
     await store.init()
 
     const ffmpeg = await ctx.deps.ensureFfmpeg()
@@ -172,7 +183,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
         probe: createFfmpegProber(ffmpeg),
         providers: [createTvmazeProvider({ fetch: httpRemoteFetch })],
-        createTmdb: (token) => createTmdbProvider({ fetch: httpRemoteFetch, token }),
+        language: async () => {
+          await serverLanguage.refresh()
+          return serverLanguage.current()
+        },
+        createTmdb: (token, language) =>
+          createTmdbProvider({
+            fetch: httpRemoteFetch,
+            token,
+            language: tmdbLanguageOf(language),
+          }),
         createTvdb: (apiKey) => createTvdbProvider({ fetch: httpRemoteFetch, apiKey }),
         createOmdb: (apiKey) => createOmdbProvider({ fetch: httpRemoteFetch, apiKey }),
         createFanart: (apiKey) => createFanartProvider({ fetch: httpRemoteFetch, apiKey }),

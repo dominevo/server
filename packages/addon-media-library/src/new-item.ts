@@ -19,6 +19,8 @@ export function newItem(
     seasonNumber: null,
     episodeNumber: null,
     overview: null,
+    // Always present: an upsert batch must name the same columns for every row.
+    translations: null,
     tvdbId: null,
     tmdbId: null,
     imdbId: null,

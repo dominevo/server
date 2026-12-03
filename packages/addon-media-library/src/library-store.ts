@@ -33,6 +33,7 @@ import {
 import { type ImageSource, isRemoteUrl } from './image-source.js'
 import { localCoverPath } from './sidecars.js'
 import { foldTitle } from './naming.js'
+import { resolveItemText } from './item-text.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -68,6 +69,8 @@ export class LibraryStore {
   constructor(
     readonly db: LibraryDb,
     private readonly logger: IScopedLogger,
+    /** The server's default language, held in memory (never a read of the system on the hot path). */
+    private readonly serverLanguage: () => string = () => 'en',
   ) {}
 
   async init(): Promise<void> {
@@ -110,7 +113,11 @@ export class LibraryStore {
   // ── summaries ─────────────────────────────────────────────────────────
 
   /** Build the wire summaries of `rows` for one caller: file facts and the caller's progress, two reads. */
-  private async summaries(rows: readonly ItemRow[], userId: string): Promise<MediaItemSummary[]> {
+  private async summaries(
+    rows: readonly ItemRow[],
+    userId: string,
+    language?: string,
+  ): Promise<MediaItemSummary[]> {
     const paths = rows.flatMap((row) => (row.filePath === null ? [] : [row.filePath]))
     const files = new Map<string, FileRow>()
     if (paths.length > 0) {
@@ -127,9 +134,15 @@ export class LibraryStore {
         progress.set(entry.itemId, entry)
       }
     }
+    const fallback = this.serverLanguage()
     return rows.map((row) => {
       const file = row.filePath === null ? undefined : files.get(row.filePath)
-      return toSummary(row, file, progress.get(row.id))
+      return toSummary(
+        row,
+        file,
+        progress.get(row.id),
+        resolveItemText(row, language, fallback).title,
+      )
     })
   }
 
@@ -138,6 +151,7 @@ export class LibraryStore {
     userId: string,
     limit?: number,
     offset?: number,
+    language?: string,
   ): Promise<MediaItemPage> => {
     const rows = await this.queryItems({
       where: { kind, topLevel: true },
@@ -148,37 +162,62 @@ export class LibraryStore {
     const total = await this.db.count(ITEMS, {
       where: { kind, topLevel: true },
     })
-    return { items: await this.summaries(rows, userId), total }
+    return { items: await this.summaries(rows, userId, language), total }
   }
 
-  listSeries(userId: string, limit?: number, offset?: number): Promise<MediaItemPage> {
-    return this.pageOf('series', userId, limit, offset)
+  listSeries(
+    userId: string,
+    limit?: number,
+    offset?: number,
+    language?: string,
+  ): Promise<MediaItemPage> {
+    return this.pageOf('series', userId, limit, offset, language)
   }
 
-  listMovies(userId: string, limit?: number, offset?: number): Promise<MediaItemPage> {
-    return this.pageOf('movie', userId, limit, offset)
+  listMovies(
+    userId: string,
+    limit?: number,
+    offset?: number,
+    language?: string,
+  ): Promise<MediaItemPage> {
+    return this.pageOf('movie', userId, limit, offset, language)
   }
 
-  async listRecentlyAdded(userId: string, limit?: number): Promise<MediaItemSummary[]> {
+  async listRecentlyAdded(
+    userId: string,
+    limit?: number,
+    language?: string,
+  ): Promise<MediaItemSummary[]> {
     const rows = await this.queryItems({
       where: { topLevel: true },
       orderBy: { field: 'addedAt', direction: 'desc' },
       limit: limit ?? RECENT_DEFAULT_LIMIT,
     })
-    return this.summaries(rows, userId)
+    return this.summaries(rows, userId, language)
   }
 
-  async search(userId: string, query: string, limit?: number): Promise<MediaItemSummary[]> {
+  async search(
+    userId: string,
+    query: string,
+    limit?: number,
+    language?: string,
+  ): Promise<MediaItemSummary[]> {
     const needle = foldTitle(query)
     if (needle === '') return []
     const rows = await this.queryItems({
       where: { topLevel: true },
       orderBy: { field: 'sortTitle', direction: 'asc' },
     })
+    const fallback = this.serverLanguage()
+    // The title the reader sees is searched too, so a translated title is found by its own words.
     const hits = rows
-      .filter((row) => row.titleFold.includes(needle))
+      .filter(
+        (row) =>
+          row.titleFold.includes(needle) ||
+          foldTitle(resolveItemText(row, language, fallback).title).includes(needle),
+      )
       .slice(0, limit ?? SEARCH_DEFAULT_LIMIT)
-    return this.summaries(hits, userId)
+    return this.summaries(hits, userId, language)
   }
 
   private episodesOf(seriesId: string): Promise<ItemRow[]> {
@@ -220,22 +259,31 @@ export class LibraryStore {
     userId: string,
     seriesId: string,
     seasonNumber: number,
+    language?: string,
   ): Promise<MediaEpisodeSummary[]> {
     const rows = await this.queryItems({
       where: { parentId: seriesId, seasonNumber },
       orderBy: { field: 'episodeNumber', direction: 'asc' },
     })
-    const summaries = await this.summaries(rows, userId)
-    return summaries.map((summary, index) => ({
-      ...summary,
-      overview: rows[index]?.overview ?? null,
-    }))
+    const summaries = await this.summaries(rows, userId, language)
+    const fallback = this.serverLanguage()
+    return summaries.map((summary, index) => {
+      const row = rows[index]
+      return {
+        ...summary,
+        overview: row === undefined ? null : resolveItemText(row, language, fallback).overview,
+      }
+    })
   }
 
-  async getItem(userId: string, itemId: string): Promise<MediaItemDetail | null> {
+  async getItem(
+    userId: string,
+    itemId: string,
+    language?: string,
+  ): Promise<MediaItemDetail | null> {
     const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     if (row === undefined) return null
-    const [summary] = await this.summaries([row], userId)
+    const [summary] = await this.summaries([row], userId, language)
     if (summary === undefined) return null
     const [file] =
       row.filePath === null
@@ -243,7 +291,7 @@ export class LibraryStore {
         : await this.queryFiles({ where: { path: row.filePath }, limit: 1 })
     return {
       ...summary,
-      overview: row.overview,
+      overview: resolveItemText(row, language, this.serverLanguage()).overview,
       ids: { tvdb: row.tvdbId, tmdb: row.tmdbId, imdb: row.imdbId },
       fanartPath: row.fanartSource === null ? null : imagePathOf(row.id, 'fanart'),
       playPath: file === undefined ? null : playPathOf(row.id),
@@ -437,7 +485,11 @@ export class LibraryStore {
     )
   }
 
-  async listContinue(userId: string, limit?: number): Promise<MediaContinueEntry[]> {
+  async listContinue(
+    userId: string,
+    limit?: number,
+    language?: string,
+  ): Promise<MediaContinueEntry[]> {
     const wanted = limit ?? CONTINUE_DEFAULT_LIMIT
     const rows = (
       await this.queryProgress({
@@ -451,7 +503,7 @@ export class LibraryStore {
       whereIn: { id: rows.map((row) => row.itemId) },
     })
     const summaries = new Map(
-      (await this.summaries(items, userId)).map((summary) => [summary.id, summary]),
+      (await this.summaries(items, userId, language)).map((summary) => [summary.id, summary]),
     )
     const entries: MediaContinueEntry[] = []
     for (const row of rows) {
@@ -487,11 +539,12 @@ function toSummary(
   row: ItemRow,
   file: FileRow | undefined,
   progress: ProgressRow | undefined,
+  title: string,
 ): MediaItemSummary {
   return {
     id: row.id,
     kind: row.kind,
-    title: row.title,
+    title,
     year: row.year,
     seriesId: row.kind === 'episode' ? row.parentId : null,
     seasonNumber: row.seasonNumber,

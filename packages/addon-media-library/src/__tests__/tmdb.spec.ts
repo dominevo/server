@@ -68,6 +68,7 @@ describe('tmdb provider', () => {
       imdbId: 'tt0133093',
       poster: 'https://image.tmdb.org/t/p/w500/p.jpg',
       fanart: 'https://image.tmdb.org/t/p/w1280/b.jpg',
+      translations: {},
     })
     expect(calls[0]?.url).toContain('year=1999')
     expect(calls[0]?.url).toContain('language=en-US')
@@ -218,5 +219,80 @@ describe('tmdb provider', () => {
     expect(error).toBeInstanceOf(ProviderAuthError)
     expect(error instanceof Error && error.message).toBe(TMDB_REJECTED)
     expect(String(error)).not.toContain(TOKEN)
+  })
+
+  it('asks for translations on the details call and keeps the base text of the asked language', async () => {
+    const { fetch, calls } = fake({
+      '/3/movie/603': {
+        ...MOVIE,
+        title: 'Matrix',
+        overview: 'Un hacker scopre.',
+        translations: {
+          translations: [
+            { iso_639_1: 'en', data: { title: 'The Matrix', overview: 'A hacker learns.' } },
+            { iso_639_1: 'de', data: { title: 'Matrix', overview: '' } },
+            { iso_639_1: 'fr', data: { title: '', overview: '' } },
+            { iso_639_1: 'pt', data: { title: 'Matrix PT', overview: 'Um hacker.' } },
+            { iso_639_1: 'PT', data: { title: 'Matrix BR', overview: 'Outro.' } },
+          ],
+        },
+      },
+    })
+    const match = await createTmdbProvider({ fetch, token: TOKEN, language: 'it' }).lookup?.(
+      'movie',
+      { tvdbId: null, imdbId: null, tmdbId: 603 },
+    )
+    const url = new URL(calls[0]?.url ?? '')
+    expect(url.searchParams.get('append_to_response')).toBe('external_ids,translations')
+    expect(url.searchParams.get('language')).toBe('it')
+    expect(match?.title).toBe('Matrix')
+    expect(match?.overview).toBe('Un hacker scopre.')
+    expect(match?.translations).toEqual({
+      en: { title: 'The Matrix', overview: 'A hacker learns.' },
+      de: { title: 'Matrix', overview: null },
+      pt: { title: 'Matrix PT', overview: 'Um hacker.' },
+    })
+  })
+
+  it('reads a series translation title from `name` and answers an empty map when TMDB sends none', async () => {
+    const { fetch } = fake({
+      '/3/tv/1399': {
+        ...SHOW,
+        translations: {
+          translations: [{ iso_639_1: 'it', data: { name: 'Beta IT', overview: 'Trama.' } }],
+        },
+      },
+      '/3/tv/1400': { ...SHOW, id: 1400 },
+    })
+    const provider = createTmdbProvider({ fetch, token: TOKEN })
+    const none = { tvdbId: null, imdbId: null }
+    expect((await provider.lookup?.('series', { ...none, tmdbId: 1399 }))?.translations).toEqual({
+      it: { title: 'Beta IT', overview: 'Trama.' },
+    })
+    expect((await provider.lookup?.('series', { ...none, tmdbId: 1400 }))?.translations).toEqual({})
+  })
+
+  it('translates nothing for episodes: the season call is asked once, in the base language', async () => {
+    const { fetch, calls } = fake({
+      '/3/tv/1399': SHOW,
+      '/3/tv/1399/season/1': { episodes: [] },
+      '/3/tv/1399/season/0': { episodes: [] },
+    })
+    await createTmdbProvider({ fetch, token: TOKEN, language: 'it' }).episodes({
+      providerId: 'tmdb',
+      remoteId: '1399',
+      title: 'Beta',
+      year: 2011,
+      overview: null,
+      tvdbId: null,
+      tmdbId: 1399,
+      imdbId: null,
+      poster: null,
+      fanart: null,
+    })
+    for (const call of calls) {
+      expect(new URL(call.url).searchParams.get('language')).toBe('it')
+      expect(call.url).not.toContain('translations')
+    }
   })
 })

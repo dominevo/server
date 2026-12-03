@@ -3,6 +3,20 @@ import { z } from 'zod'
 /** What a provider may be asked about: a series or a movie, by title and year. */
 export type IdentifyKind = 'series' | 'movie'
 
+/**
+ * One language's text of an item: either field may be absent (a provider can translate the title and
+ * not the overview, or the reverse). The language is the provider's own tag, lower-cased (`it`, `pt`).
+ */
+export const TextTranslationSchema = z.object({
+  title: z.string().nullable(),
+  overview: z.string().nullable(),
+})
+export type TextTranslation = z.infer<typeof TextTranslationSchema>
+
+/** Translations by language tag. Absent means "never asked"; `{}` means "asked, none held". */
+export const TranslationMapSchema = z.record(z.string(), TextTranslationSchema)
+export type TranslationMap = z.infer<typeof TranslationMapSchema>
+
 export const ProviderMatchSchema = z.object({
   providerId: z.string(),
   /** The provider's own id of the match, used to ask for its episodes. */
@@ -15,6 +29,8 @@ export const ProviderMatchSchema = z.object({
   imdbId: z.string().nullable(),
   poster: z.string().nullable(),
   fanart: z.string().nullable(),
+  /** The title and overview in other languages, when the provider answered them with the match. */
+  translations: TranslationMapSchema.optional(),
 })
 export type ProviderMatch = z.infer<typeof ProviderMatchSchema>
 
@@ -50,6 +66,11 @@ export class ProviderAuthError extends Error {
  */
 export interface MetadataProvider {
   readonly id: string
+  /**
+   * True when a match carries `translations`. Such a provider is also asked for an item whose text an
+   * earlier step already gave, so the item can be shown in the language of whoever reads it.
+   */
+  readonly translates?: boolean
   /** What it can identify; a provider is never asked about another kind. */
   readonly kinds: readonly IdentifyKind[]
   identify(kind: IdentifyKind, title: string, year: number | null): Promise<ProviderMatch | null>

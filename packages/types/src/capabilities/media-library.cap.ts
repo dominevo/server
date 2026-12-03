@@ -144,7 +144,15 @@ export const MediaScanStatusSchema = z.object({
 })
 export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
 
+/**
+ * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
+ * regional form (`it-IT`) reads as its language. Absent means the server's default language. A language
+ * the item has no text in falls back to the server default, then to the text stored with the item.
+ */
+const LanguageInputSchema = z.string().min(2).max(35).optional()
+
 const PageInputSchema = z.object({
+  language: LanguageInputSchema,
   limit: z.number().int().positive().max(500).optional(),
   offset: z.number().int().nonnegative().optional(),
 })
@@ -170,26 +178,36 @@ export const mediaLibraryCapability = {
     }),
     /** The episodes of one season in order, each with the caller's progress. */
     listEpisodes: method(
-      z.object({ seriesId: z.string().min(1), seasonNumber: z.number().int() }),
+      z.object({
+        seriesId: z.string().min(1),
+        seasonNumber: z.number().int(),
+        language: LanguageInputSchema,
+      }),
       z.array(MediaEpisodeSummarySchema).readonly(),
       { caller: 'required' },
     ),
     /** One item with its streams and direct-play path; `null` when the id is unknown. */
-    getItem: method(z.object({ itemId: z.string().min(1) }), MediaItemDetailSchema.nullable(), {
-      caller: 'required',
-    }),
+    getItem: method(
+      z.object({ itemId: z.string().min(1), language: LanguageInputSchema }),
+      MediaItemDetailSchema.nullable(),
+      { caller: 'required' },
+    ),
     /** Series and movies whose title contains the query, case and accents ignored. */
     search: method(
       z.object({
         query: z.string().min(1),
         limit: z.number().int().positive().max(100).optional(),
+        language: LanguageInputSchema,
       }),
       z.array(MediaItemSummarySchema).readonly(),
       { caller: 'required' },
     ),
     /** The series and movies added most recently. */
     listRecentlyAdded: method(
-      z.object({ limit: z.number().int().positive().max(100).optional() }),
+      z.object({
+        limit: z.number().int().positive().max(100).optional(),
+        language: LanguageInputSchema,
+      }),
       z.array(MediaItemSummarySchema).readonly(),
       { caller: 'required' },
     ),
@@ -224,7 +242,10 @@ export const mediaLibraryCapability = {
     ),
     /** What the caller started and did not finish, the latest first. */
     listContinue: method(
-      z.object({ limit: z.number().int().positive().max(100).optional() }),
+      z.object({
+        limit: z.number().int().positive().max(100).optional(),
+        language: LanguageInputSchema,
+      }),
       z.array(MediaContinueEntrySchema).readonly(),
       { caller: 'required' },
     ),

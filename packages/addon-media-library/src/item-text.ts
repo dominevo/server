@@ -1,0 +1,36 @@
+import type { ItemRow } from './rows.js'
+
+/** The text of an item as one reader sees it. */
+export interface ItemText {
+  readonly title: string
+  readonly overview: string | null
+}
+
+/**
+ * A language tag as the translations are keyed: lower-case, region dropped (`it-IT` is `it`).
+ * `undefined` for an absent or empty tag.
+ */
+export function languageKey(tag: string | undefined): string | undefined {
+  const primary = tag?.trim().toLowerCase().split(/[-_]/)[0] ?? ''
+  return primary === '' ? undefined : primary
+}
+
+/**
+ * The text of `row` for a reader: the language they asked for, else the server's default language,
+ * else the base text stored with the item. Each field falls through on its own, so a language that
+ * translated the title and not the overview still gives the title.
+ */
+export function resolveItemText(
+  row: Pick<ItemRow, 'title' | 'overview' | 'translations'>,
+  requested: string | undefined,
+  serverDefault: string,
+): ItemText {
+  let title: string | null = null
+  let overview: string | null = null
+  for (const key of [languageKey(requested), languageKey(serverDefault)]) {
+    const entry = key === undefined ? undefined : row.translations?.[key]
+    title ??= entry?.title ?? null
+    overview ??= entry?.overview ?? null
+  }
+  return { title: title ?? row.title, overview: overview ?? row.overview }
+}
