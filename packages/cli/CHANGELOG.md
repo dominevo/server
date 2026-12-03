@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- migrate_from_dominevo now lists the addon copies still to redeploy (inventory, apply report and every later run), and its checklist names the host backup jobs, the host bind paths and the desktop app
+- The one-shot legacy-state migration MCP tool now lists the addon copies still to redeploy (inventory, apply report and every later run), and its checklist names the host backup jobs, the host bind paths and the desktop app
 
 ## [0.1.6] - 2026-11-29
 
@@ -63,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- migrate_from_dominevo: agents without a settings database, core-block sources and storage markers on other mounts are now migrated
+- The one-shot legacy-state migration MCP tool: agents without a settings database, core-block sources and storage markers on other mounts are now migrated
 
 ## [0.1.3] - 2026-11-28
 
@@ -75,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add the one-shot migrate_from_dominevo MCP tool (setup toolset): inventory, apply and checklist for moving a node's persisted state to the Dominevo names
+- Add the one-shot legacy-state migration MCP tool (setup toolset): inventory, apply and checklist for moving a node's persisted state to the current names
 
 ## [0.1.1] - 2026-11-28
 
