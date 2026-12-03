@@ -382,7 +382,7 @@
   "manifest.platform-probe.name": "Analisi della piattaforma (nativo)",
   "manifest.platform-probe.description": "Rileva l'hardware e i runtime di inferenza del nodo locale. Registra la cap `platform-probe`, usata da ogni addon di inferenza su questo nodo.",
   "manifest.local-network.name": "Rete locale",
-  "manifest.local-network.description": "Elenca le interfacce di rete dell'hub, le classifica (LAN / Wi-Fi / Docker / VPN / loopback) e ordina gli endpoint di connessione per i client SDK. Solo hub: gli agenti non sono raggiungibili direttamente.",
+  "manifest.local-network.description": "Sull'hub: elenca le interfacce di rete, le classifica (LAN / Wi-Fi / Docker / VPN / loopback) e ordina gli endpoint di connessione per i client SDK. Su un agente: esegue solo le rotte di uscita (tunnel VPN, proxy upstream) assegnate a quel nodo.",
   "manifest.remote-access-orchestrator.name": "Orchestratore dell'accesso remoto",
   "manifest.remote-access-orchestrator.description": "Facciata singleton, solo hub, sulla collezione network-access (Cloudflare Tunnel, ngrok, …). Offre un elenco unico di provider alla pagina Accesso remoto dell'interfaccia di amministrazione.",
   "manifest.core-blocks.name": "Blocchi di base",

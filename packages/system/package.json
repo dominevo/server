@@ -494,7 +494,7 @@
         "name": "Local Network",
         "icon": "assets/local-network/icon.svg",
         "color": "#2563eb",
-        "description": "Enumerates the hub's network interfaces, classifies them (LAN / Wi-Fi / Docker / VPN / loopback), and ranks connection-endpoints for SDK clients. Hub-only — agents are not directly addressable.",
+        "description": "On the hub: enumerates its network interfaces, classifies them (LAN / Wi-Fi / Docker / VPN / loopback), and ranks connection-endpoints for SDK clients. On an agent: only runs the egress routes (VPN tunnel, upstream proxy) placed on that node.",
         "entry": "./dist/builtins/local-network/index.js",
         "protected": true,
         "capabilities": [

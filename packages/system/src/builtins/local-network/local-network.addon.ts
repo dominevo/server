@@ -1,5 +1,8 @@
 /**
- * local-network — hub-only system cap implementation.
+ * local-network — the hub's network layer, plus `egress-routes` on every node.
+ *
+ * On the hub: everything below. On an agent the addon starts ONLY the egress routes service
+ * (planning#858): no `local-network` provider, no mDNS, LAN HTTP or discovery watcher.
  *
  * Wraps `os.networkInterfaces()` with:
  *   - Coarse kind classification (lan/wifi/docker/vpn/loopback/other)
@@ -264,6 +267,10 @@ interface LocalNetworkConfig {
    * canonical CIDR strings. A cluster setting: every scan uses it.
    */
   readonly scanSubnets: readonly string[]
+}
+
+function isHubNode(localNodeId: string | undefined): boolean {
+  return (localNodeId ?? 'hub') === 'hub'
 }
 
 export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
@@ -782,6 +789,11 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    // An agent boots this addon only for `egress-routes` (the provider on every node runs the
+    // routes that name its node). The address palette, mDNS advertisement, LAN HTTP and the
+    // discovery watcher are the HUB's: the agent registers no `local-network`, so a hub-side
+    // singleton reader can never be handed an agent's instance.
+    if (!isHubNode(this.ctx.kernel.localNodeId)) return this.startEgressOnly()
     await this.migrateNodeFields()
     // First-boot auto-seed: on fresh installs, pre-populate the
     // allowlist with addresses from interfaces classified as `lan` or
@@ -1015,20 +1027,27 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       })
     })
 
-    // Egress routes must never take the network layer down with them: a node that cannot offer
-    // them says why and goes on without the cap.
     const registrations: ProviderRegistration[] = [{ capability: localNetworkCapability, provider }]
+    registrations.push(...(await this.startEgressOnly()))
+    return registrations
+  }
+
+  /**
+   * Egress routes must never take the network layer down with them: a node that cannot offer
+   * them says why and goes on without the cap.
+   */
+  private async startEgressOnly(): Promise<ProviderRegistration[]> {
     try {
       const egress = await createEgressRoutesService(this.ctx)
       this.egress = egress
       void egress.start().catch((err: unknown) => {
         this.ctx.logger.error(`egress routes did not start: ${errMsg(err)}`)
       })
-      registrations.push({ capability: egressRoutesCapability, provider: egress })
+      return [{ capability: egressRoutesCapability, provider: egress }]
     } catch (err: unknown) {
       this.ctx.logger.error(`egress routes are unavailable on this node: ${errMsg(err)}`)
+      return []
     }
-    return registrations
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {
@@ -1129,6 +1148,8 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   }
 
   protected override async onConfigChanged(): Promise<void> {
+    // An egress-only agent has no LAN access, advertisement or watcher to apply.
+    if (!isHubNode(this.ctx.kernel.localNodeId)) return
     await this.applyLanAccessFromSettings()
     await this.applyMdnsAdvertisement()
     await this.applyDiscoveryWatcher()

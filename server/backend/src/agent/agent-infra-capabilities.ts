@@ -72,6 +72,15 @@ const DATA_STORE_PROVIDER = 'data-store-provider'
 const HUB_ONLY_INFRA: ReadonlySet<string> = new Set(['keychain'])
 
 /**
+ * Capabilities an agent boots that the hub does NOT walk as infra (the hub starts their addon
+ * from its manifest). `egress-routes` is node-hosted: its provider on every node runs the routes
+ * that name that node (planning#858). It is served by `local-network`, which on an agent starts
+ * ONLY this service (see its `onInitialize`). Appended last so it never reorders the storage
+ * chain, and not required: a node without it says so and goes on.
+ */
+const AGENT_ONLY_INFRA: readonly InfraCapability[] = [{ name: 'egress-routes', required: false }]
+
+/**
  * Truthy spellings an operator actually types into a docker `-e`. Anything
  * else — including the empty string a declared-but-unset variable produces —
  * is false, because an accidentally-empty variable must not silently restore
@@ -94,7 +103,11 @@ function isEnabled(raw: string | undefined): boolean {
  */
 export function resolveAgentInfraCapabilities(env: NodeJS.ProcessEnv): readonly InfraCapability[] {
   const keepLocalStore = isEnabled(env[AGENT_LOCAL_DATA_STORE_ENV])
-  return INFRA_CAPABILITIES.filter(
-    (cap) => !HUB_ONLY_INFRA.has(cap.name) && (keepLocalStore || cap.name !== DATA_STORE_PROVIDER),
-  )
+  return [
+    ...INFRA_CAPABILITIES.filter(
+      (cap) =>
+        !HUB_ONLY_INFRA.has(cap.name) && (keepLocalStore || cap.name !== DATA_STORE_PROVIDER),
+    ),
+    ...AGENT_ONLY_INFRA,
+  ]
 }

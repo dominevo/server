@@ -35,6 +35,23 @@ const names = (list: readonly { readonly name: string }[]): readonly string[] =>
   list.map((c) => c.name)
 
 describe('resolveAgentInfraCapabilities', () => {
+  it('boots egress-routes on an agent, optional (planning#858)', () => {
+    expect(resolveAgentInfraCapabilities({}).find((c) => c.name === 'egress-routes')).toEqual({
+      name: 'egress-routes',
+      required: false,
+    })
+    expect(names(INFRA_CAPABILITIES)).not.toContain('egress-routes')
+  })
+
+  it('plans local-network to initialize once on an agent, for egress-routes', () => {
+    const plan = planInfraBoot(
+      [{ id: 'local-network', capabilities: ['local-network', 'egress-routes'] }],
+      resolveAgentInfraCapabilities({}),
+    )
+    const step = plan.find((s) => s.capName === 'egress-routes')
+    expect(step).toMatchObject({ addonId: 'local-network', initialize: true })
+  })
+
   it('drops data-store-provider — an agent opens no database of its own', () => {
     const resolved = resolveAgentInfraCapabilities({})
     expect(names(resolved)).not.toContain('data-store-provider')
@@ -45,7 +62,7 @@ describe('resolveAgentInfraCapabilities', () => {
     const expected = names(INFRA_CAPABILITIES).filter(
       (n) => n !== 'data-store-provider' && n !== 'keychain',
     )
-    expect(names(resolved)).toEqual(expected)
+    expect(names(resolved)).toEqual([...expected, 'egress-routes'])
   })
 
   it('never boots the keychain on an agent — with or without the rollback flag', () => {
@@ -71,7 +88,10 @@ describe('resolveAgentInfraCapabilities', () => {
 
   it('ROLLBACK: DOMINEVO_AGENT_LOCAL_DATA_STORE=1 restores the engine — every entry but the keychain', () => {
     const resolved = resolveAgentInfraCapabilities({ DOMINEVO_AGENT_LOCAL_DATA_STORE: '1' })
-    expect(resolved).toEqual(INFRA_CAPABILITIES.filter((c) => c.name !== 'keychain'))
+    expect(resolved).toEqual([
+      ...INFRA_CAPABILITIES.filter((c) => c.name !== 'keychain'),
+      { name: 'egress-routes', required: false },
+    ])
   })
 
   it('accepts the usual truthy spellings of the rollback flag, and nothing else', () => {

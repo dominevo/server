@@ -234,6 +234,12 @@ An egress route is a way OUT: a WireGuard tunnel, an upstream proxy, the node's 
 `singleton` cap whose runtime methods are node-pinned: a route belongs to ONE node and only
 that node's `local-network` runs it.
 
+An agent boots `local-network` from its infra pass (`AGENT_ONLY_INFRA` in
+`server/backend/src/agent/agent-infra-capabilities.ts`) in an egress-only role. It registers
+`egress-routes` and nothing else: no mDNS, no LAN access, no discovery watcher, not at boot
+and not on a config change. The route store and every `local-network` reader stay on the hub.
+(planning#858)
+
 - **Storage.** Routes are rows of the record kind `egress-routes` (owner `local-network`),
   readable from any node. `privateKey` and `password` are keychain-backed: the row holds a
   marker, the ref is `secret://local-network/row/records:egress-routes/<routeId>/<field>`,

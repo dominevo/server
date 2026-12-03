@@ -382,7 +382,7 @@
   "manifest.platform-probe.name": "Platform Probe (Native)",
   "manifest.platform-probe.description": "Probes hardware and inference runtimes on the local node. Registers the `platform-probe` capability consumed by every inference addon on this node.",
   "manifest.local-network.name": "Local Network",
-  "manifest.local-network.description": "Enumerates the hub's network interfaces, classifies them (LAN / Wi-Fi / Docker / VPN / loopback), and ranks connection-endpoints for SDK clients. Hub-only — agents are not directly addressable.",
+  "manifest.local-network.description": "On the hub: enumerates its network interfaces, classifies them (LAN / Wi-Fi / Docker / VPN / loopback), and ranks connection-endpoints for SDK clients. On an agent: only runs the egress routes (VPN tunnel, upstream proxy) placed on that node.",
   "manifest.remote-access-orchestrator.name": "Remote Access Orchestrator",
   "manifest.remote-access-orchestrator.description": "Hub-only singleton facade over the network-access collection (Cloudflare Tunnel, ngrok, …). Surfaces a unified provider list to the admin UI's Remote Access page.",
   "manifest.core-blocks.name": "Core Blocks",
