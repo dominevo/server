@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.64] - 2026-12-03
+
 ### Changed
 
 - Egress routes placed on an agent now run on that agent.
