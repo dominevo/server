@@ -178,7 +178,6 @@ describe('dominevo mcp — toolset selection', () => {
         'setup_login',
         'setup_login_wait',
         'media_storage_check',
-        'migrate_from_camstack',
         'migrations_status',
         'report_issue',
         'setup_wizard',

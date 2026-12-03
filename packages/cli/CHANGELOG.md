@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The developer CLI no longer has the migration tool from the previous product.
+
 ## [0.1.12] - 2026-12-02
 
 ### Changed

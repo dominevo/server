@@ -387,6 +387,7 @@ jobs:
             scripts/check-no-token-file-lookup.ts \
             scripts/check-single-client-login.ts \
             scripts/check-no-legacy-token-prefix.ts \
+            scripts/check-no-legacy-name.ts \
             scripts/check-slab-writes-held.ts \
             scripts/check-secret-files-owner-only.ts \
             scripts/check-specs-have-test-script.ts \

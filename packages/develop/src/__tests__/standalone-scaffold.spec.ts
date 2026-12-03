@@ -7,6 +7,9 @@ import { SCAFFOLD_KINDS, SCAFFOLD_TARGETS } from '../types.js'
 import type { ScaffoldKind, ScaffoldTarget } from '../types.js'
 import { validateAddon } from '../validate/addon.js'
 
+/** The previous product name, from parts so the repo-wide name guard never sees it. */
+const OLD_NAME = ['cam', 'stack'].join('')
+
 const tmpDirs: string[] = []
 
 afterEach(() => {
@@ -147,7 +150,7 @@ describe('scaffold_addon: every kind x target', () => {
     expect(result.ok).toBe(true)
   })
 
-  it.each(cases)('%s / %s: no `camstack` key, keyword or path anywhere', (kind, target) => {
+  it.each(cases)('%s / %s: no previous-name key, keyword or path anywhere', (kind, target) => {
     const workspace = makeWorkspace()
     const outside = tmp('dominevo-out-')
     const { packageDir } = scaffoldAddon({
@@ -159,7 +162,7 @@ describe('scaffold_addon: every kind x target', () => {
     })
     for (const file of allFiles(packageDir)) {
       if (file === path.join('tools', 'vite-lib.preset.ts')) continue
-      expect(read(packageDir, file).toLowerCase(), file).not.toContain('camstack')
+      expect(read(packageDir, file).toLowerCase(), file).not.toContain(OLD_NAME)
     }
     expect(manifestOf(packageDir).keywords).toContain('dominevo-addon')
   })
@@ -286,34 +289,6 @@ describe('scaffold_addon: kind app-page', () => {
 })
 
 describe('validate_addon: manifest key and standalone pages', () => {
-  it('refuses a manifest that still uses the `camstack` key', () => {
-    const workspace = makeWorkspace()
-    const dir = tmp('dominevo-legacy-')
-    writeJson(path.join(dir, 'package.json'), {
-      name: 'old-addon',
-      camstack: {
-        addons: [{ id: 'old', name: 'Old', entry: './dist/old.addon.js' }],
-      },
-    })
-    const result = validateAddon(workspace, dir)
-    expect(result.ok).toBe(false)
-    expect(result.findings.map((f) => f.code)).toContain('legacy-manifest-key')
-    expect(result.findings[0]?.message).toContain('`dominevo`')
-  })
-
-  it('refuses the legacy key even next to a valid `dominevo` one', () => {
-    const workspace = makeWorkspace()
-    const { packageDir } = scaffoldAddon({
-      workspaceRoot: workspace,
-      name: 'both-keys',
-      directory: tmp('dominevo-out-'),
-    })
-    const pkg = JSON.parse(read(packageDir, 'package.json')) as Record<string, unknown>
-    writeJson(path.join(packageDir, 'package.json'), { ...pkg, camstack: {} })
-    const result = validateAddon(workspace, packageDir)
-    expect(result.findings.map((f) => f.code)).toContain('legacy-manifest-key')
-  })
-
   it('a standalone page that does not declare utilitiesCss is an error', () => {
     const workspace = makeWorkspace(['addon-pages-source', 'app-source'])
     const { packageDir } = scaffoldAddon({

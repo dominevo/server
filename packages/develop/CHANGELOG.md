@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - addon validation exports legacyKeyFindings so the addon gate reuses the legacy manifest key check
+- Addon validation no longer reports a package still on the previous manifest key.
 
 ## [0.1.5] - 2026-12-01
 

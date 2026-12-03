@@ -153,13 +153,6 @@ describe('createEventMediaHandler — a share link sees only its own devices', (
     expect(unknown.recorded.statusCode).toBe(403)
   })
 
-  it('does not honour the retired x-camstack-share-devices header', async () => {
-    const r = makeRes()
-    await handlerFor(640)(makeReq('GET', '/m/1', { 'x-camstack-share-devices': '101,102' }), r.res)
-    // Honoured it would be a 403 (640 is outside the scope); ignored it is a plain session read.
-    expect(r.recorded.statusCode).toBe(200)
-  })
-
   it('without the header nothing changes — a session is not a share', async () => {
     const r = makeRes()
     await handlerFor(640)(makeReq('GET', '/m/1'), r.res)

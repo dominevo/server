@@ -416,7 +416,7 @@ describe('TerminalSessionManager', () => {
 
   it('a stored executable override that no longer exists falls back to the profile, with a warning', async () => {
     const warn = vi.fn()
-    const stale = '/old/@camstack/desktop/data/deps/python/bin/python3'
+    const stale = '/old/@dominevo-previous/desktop/data/deps/python/bin/python3'
     const live = '/new/@dominevo/desktop/data/deps/python/bin/python3'
     const { manager, ptys } = makeManager({
       glancesEnabled: true,

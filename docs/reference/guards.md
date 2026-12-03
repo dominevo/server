@@ -4,12 +4,12 @@
 
 # Guards
 
-278 repository guards: 273 in `scripts/`,
+279 repository guards: 274 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (265)
+## Enforced by CI checks (266)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -170,6 +170,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-hub-device-type.ts` | The device type `hub` is gone. A stored row with that type is unknown; it is not aliased to Gateway. This guard refuses the enum member, a device-type set that still lists it beside another device type (`nvr`, `camera`, …), and a compari… |
 | `scripts/check-no-inline-l10n.ts` | A second language is catalog data, not source (D1111, D1112). |
 | `scripts/check-no-integration-settings.ts` | The legacy integration settings store stays deleted (planning#416, D1007). |
+| `scripts/check-no-legacy-name.ts` | No tracked file carries the previous product name, in any case (planning#910). |
 | `scripts/check-no-legacy-token-prefix.ts` | No source names a pre-D892 opaque token format (D895). |
 | `scripts/check-no-legacy-tracker.ts` | The old tracker stays deleted (D683). |
 | `scripts/check-no-literal-addon-process-mode.ts` | Addon-process guard (D877) - `addons.list` never reports a LITERAL process mode. |

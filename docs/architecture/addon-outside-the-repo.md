@@ -14,7 +14,7 @@ An addon can live in its OWN repository (for example `../addon-series-scraper`)
 and still use the dev tools of this checkout. It never needs to sit under
 `packages/`.
 
-**Rule: never link, symlink or copy an external addon into the camstack-server
+**Rule: never link, symlink or copy an external addon into the dominevo-server
 checkout.** npm workspaces pick up anything under `packages/`, so one linked
 folder broke another session's `npm run ship` (the footprint guard failed on
 it). Every tool below takes `--root <addon dir>` instead. The root is the
@@ -22,7 +22,7 @@ addon's own package root, the folder with its `package.json`.
 
 ## What runs where
 
-| Need | Command (run from the camstack-server checkout) |
+| Need | Command (run from the dominevo-server checkout) |
 | --- | --- |
 | Deploy to a dev hub | `dominevo deploy .` from the addon repo (it ships what is built) |
 | UI check | `npm run ui:check -- src/pages/Main.tsx --root ../addon-x` |
