@@ -655,6 +655,11 @@ export interface NcOutboxPayload {
        * (`device-fault-buttons.ts`).
        */
       readonly faultCodes?: readonly string[]
+      /**
+       * `addon-event` rows only: the qualified kind id `<addonId>/<kind>`, frozen at
+       * intake. The snooze buttons look the kind's `snoozeKey` up with it (planning#907).
+       */
+      readonly addonEventKind?: string
       readonly deviceId?: number
       /**
        * The device's `DeviceType` at intake. Frozen here — not looked up at

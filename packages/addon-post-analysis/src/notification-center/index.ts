@@ -818,13 +818,16 @@ export class NotificationCenter implements NcEventConsumer {
       get rules() {
         return self.rules
       },
+      get addonEventKinds() {
+        return self.addonEventKinds
+      },
       get actionStepsOf() {
         return self.actionStepsOf
       },
       get actionCatalog() {
         return self.actionCatalog
       },
-      snoozeButtonLabel: (minutes) => self.snoozeButtonLabel(minutes),
+      snoozeButtonLabel: (minutes, subject) => self.snoozeButtonLabel(minutes, subject),
       get texts() {
         return self.texts
       },
@@ -835,8 +838,8 @@ export class NotificationCenter implements NcEventConsumer {
     return runMintButtons(this.mintButtonsHost(), input)
   }
 
-  private snoozeButtonLabel(minutes: number): string {
-    return runSnoozeButtonLabel(this.mintButtonsHost(), minutes)
+  private snoozeButtonLabel(minutes: number, subject?: string): string {
+    return runSnoozeButtonLabel(this.mintButtonsHost(), minutes, subject)
   }
   private grantedActionsHost(): GrantedActionsHost {
     const self = this

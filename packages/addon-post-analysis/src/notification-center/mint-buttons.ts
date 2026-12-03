@@ -23,7 +23,14 @@ import { NcRuleActionRunner, type NcActionCatalog } from './rule-actions.js'
 import { NcRuleStore } from './rule-store.js'
 import { buildServerUpdateButtons, serverUpdateButtonRefusal } from './server-update-buttons.js'
 import { NcTextCatalog } from './text-catalog.js'
-import type { IScopedLogger, NcSystemEventKind, NotificationAction } from '@dominevo/types'
+import {
+  NC_SNOOZE_PAYLOAD_KEY_MAX,
+  NC_SNOOZE_PAYLOAD_VALUE_MAX,
+  type IScopedLogger,
+  type NcSystemEventKind,
+  type NotificationAction,
+} from '@dominevo/types'
+import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { randomUUID } from 'node:crypto'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
@@ -107,6 +114,39 @@ const VERDICT_LABEL_KEY: Readonly<Record<NcVerdictValue, string>> = {
   'wrong-label': 'button.verdict.wrongLabel',
 }
 
+/** The payload prefix the intake freezes an addon event's payload under. */
+const ADDON_PAYLOAD_PREFIX = 'payload_'
+
+/** The one payload value a snooze button of an addon-event row silences. */
+export interface NcSnoozeSubject {
+  readonly key: string
+  readonly value: string
+}
+
+/**
+ * The SUBJECT a notification's snooze buttons should silence (planning#907): the
+ * payload value the addon's event kind names as its `snoozeKey`, read off the
+ * row's frozen payload. Undefined when the row is not an addon event, the kind
+ * declares no key, the payload carries no value for it, or either exceeds what a
+ * payload-filtered window stores — the buttons then silence the whole rule, as before.
+ */
+export function addonSnoozeSubject(
+  kinds: NcAddonEventKinds,
+  systemEvent: NcOutboxSystemEvent | undefined,
+): NcSnoozeSubject | undefined {
+  if (systemEvent === undefined || systemEvent.kind !== 'addon-event') return undefined
+  if (systemEvent.addonEventKind === undefined) return undefined
+  const key = kinds.get(systemEvent.addonEventKind)?.snoozeKey
+  if (key === undefined || key.length === 0 || key.length > NC_SNOOZE_PAYLOAD_KEY_MAX) {
+    return undefined
+  }
+  const value = systemEvent.textParams?.[`${ADDON_PAYLOAD_PREFIX}${key}`]
+  if (value === undefined || value.length === 0 || value.length > NC_SNOOZE_PAYLOAD_VALUE_MAX) {
+    return undefined
+  }
+  return { key, value }
+}
+
 export interface MintButtonsHost {
   readonly actionRunner: NcRuleActionRunner | null
   readonly actionTokens: NcActionTokenRegistry
@@ -117,7 +157,8 @@ export interface MintButtonsHost {
   readonly rules: NcRuleStore
   readonly actionStepsOf: ActionStepsOf
   readonly actionCatalog: NcActionCatalog
-  snoozeButtonLabel(minutes: number): string
+  readonly addonEventKinds: NcAddonEventKinds
+  snoozeButtonLabel(minutes: number, subject?: string): string
   readonly texts: NcTextCatalog
 }
 
@@ -394,13 +435,16 @@ export async function mintButtons(
   //    anybody), so a shared destination has nobody to silence — and
   //    minting a button that would open a window for nobody is the armed-
   //    looking-and-inert shape this file exists to refuse.
+  //    On an addon event whose kind names its subject, the button silences THAT
+  //    value only and replaces the whole-rule one (planning#907).
+  const snoozeSubject = addonSnoozeSubject(host.addonEventKinds, input.systemEvent)
   const snoozeButtons =
     input.ownerUserId === undefined || stored === null
       ? []
       : buildSnoozeButtons({
           rule: stored,
           actionStepsOf: host.actionStepsOf,
-          label: (minutes) => host.snoozeButtonLabel(minutes),
+          label: (minutes) => host.snoozeButtonLabel(minutes, snoozeSubject?.value),
           mintUrl: ({ actionId, minutes }) => {
             const id = randomUUID()
             const owner = input.ownerUserId ?? ''
@@ -414,7 +458,11 @@ export async function mintButtons(
                 ruleName: input.ruleName,
                 userId: owner,
                 minutes,
-                ...(input.className !== undefined ? { classes: [input.className] } : {}),
+                ...(snoozeSubject !== undefined
+                  ? { payloadMatch: { [snoozeSubject.key]: snoozeSubject.value } }
+                  : input.className !== undefined
+                    ? { classes: [input.className] }
+                    : {}),
                 deviceId: input.deviceId,
                 actionId,
                 targetId: input.targetId,
@@ -664,7 +712,21 @@ export async function mintButtons(
 /** "Silenzia 30 min" / "Silenzia 1 h", in the hub's language. Whole hours
  *  read as hours — `Silenzia 120 min` is arithmetic the operator should not
  *  have to do on a lock screen. */
-export function snoozeButtonLabel(host: MintButtonsHost, minutes: number): string {
+export function snoozeButtonLabel(
+  host: MintButtonsHost,
+  minutes: number,
+  subject?: string,
+): string {
+  if (subject !== undefined) {
+    const whole = minutes >= 60 && minutes % 60 === 0
+    return host.texts.text({
+      key: whole ? 'button.snooze.subject.hours' : 'button.snooze.subject.minutes',
+      vars: {
+        subject,
+        ...(whole ? { hours: String(minutes / 60) } : { minutes: String(minutes) }),
+      },
+    })
+  }
   if (minutes >= 60 && minutes % 60 === 0) {
     const hours = minutes / 60
     return host.texts.text({

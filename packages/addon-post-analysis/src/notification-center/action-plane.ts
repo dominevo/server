@@ -61,6 +61,9 @@ function describeGrant(grant: NcActionGrant): string {
       // Action NAME, and its id is an opaque store key.
       return `${grant.ruleName} — ${grant.actionId}`
     case 'snooze':
+      if (grant.payloadMatch !== undefined) {
+        return `Silenced for ${grant.minutes} min — ${Object.values(grant.payloadMatch).join(', ')}`
+      }
       return grant.classes === undefined || grant.classes.length === 0
         ? `Silenced for ${grant.minutes} min`
         : `Silenced for ${grant.minutes} min — ${grant.classes.join(', ')}`
@@ -112,6 +115,7 @@ function grantMeta(grant: NcActionGrant): Readonly<Record<string, unknown>> {
         userId: grant.userId,
         minutes: grant.minutes,
         classes: grant.classes ?? null,
+        payloadMatch: grant.payloadMatch ?? null,
       }
     case 'alarm':
       if (grant.action === 'bypass-input') {

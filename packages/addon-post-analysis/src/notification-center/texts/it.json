@@ -352,6 +352,8 @@
     "one": "Silenzia {{hours}} ora",
     "other": "Silenzia {{hours}} ore"
   },
+  "button.snooze.subject.minutes": "Silenzia {{subject}} {{minutes}} min",
+  "button.snooze.subject.hours": "Silenzia {{subject}} {{hours}} h",
   "button.alarm.disarm": "Disarma",
   "button.alarm.armAnyway": "Arma comunque",
   "button.alarm.bypassInput": "Escludi fino al disinserimento",

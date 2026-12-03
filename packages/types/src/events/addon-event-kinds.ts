@@ -90,6 +90,8 @@ export const AddonEventKindSchema = z.object({
   group: z.string().refine(isGroup, { message: 'unknown event group' }),
   noise: z.boolean(),
   payload: AddonEventPayloadSchemaSchema,
+  /** The payload property that names the SUBJECT of an event (planning#907). */
+  snoozeKey: z.string().optional(),
 })
 
 export interface AddonEventKind {
@@ -99,6 +101,23 @@ export interface AddonEventKind {
   readonly group: EventCategoryGroup
   readonly noise: boolean
   readonly payload: AddonEventPayloadJsonSchema
+  /**
+   * The payload property that names the SUBJECT of an event (a series, a
+   * person): a notification's snooze buttons then silence that one value, not
+   * the whole rule. Must name a declared payload property.
+   */
+  readonly snoozeKey?: string
+}
+
+/** Why a declaration's `snoozeKey` is refused, or null when it is fine (or absent). */
+export function snoozeKeyProblem(kind: {
+  readonly payload: AddonEventPayloadJsonSchema
+  readonly snoozeKey?: string
+}): string | null {
+  if (kind.snoozeKey === undefined) return null
+  return Object.hasOwn(kind.payload.properties, kind.snoozeKey)
+    ? null
+    : `snoozeKey "${kind.snoozeKey}" is not a declared payload property`
 }
 
 /** What the hub tells a reader: one row per declared kind, with its owner. */
@@ -137,6 +156,8 @@ export interface AddonEventSpec<S extends z.ZodObject = z.ZodObject> {
   readonly group: EventCategoryGroup
   readonly noise?: boolean
   readonly payload: S
+  /** A payload key naming the event's SUBJECT; see {@link AddonEventKind.snoozeKey}. */
+  readonly snoozeKey?: string
 }
 
 /** A declared kind: its name, the Zod payload schema that guards every emit and the wire declaration. */
@@ -175,10 +196,15 @@ export function defineAddonEvents<const T extends Readonly<Record<string, AddonE
       group: spec.group,
       noise: spec.noise === true,
       payload: json,
+      ...(spec.snoozeKey === undefined ? {} : { snoozeKey: spec.snoozeKey }),
     })
     if (!parsed.success) {
       const why = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
       throw new AddonEventDeclarationError(`event kind "${kind}": ${why}`)
+    }
+    const keyProblem = snoozeKeyProblem(parsed.data)
+    if (keyProblem !== null) {
+      throw new AddonEventDeclarationError(`event kind "${kind}": ${keyProblem}`)
     }
     out[kind] = { kind, schema: spec.payload, declaration: { ...parsed.data, group: spec.group } }
   }
@@ -219,6 +245,11 @@ export function parseAddonEventKinds(raw: unknown): {
         typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'kind') : undefined
       const name = typeof named === 'string' ? named : '(no kind)'
       refused.push(`${name}: ${parsed.error.issues[0]?.message ?? 'invalid'}`)
+      continue
+    }
+    const keyProblem = snoozeKeyProblem(parsed.data)
+    if (keyProblem !== null) {
+      refused.push(`${parsed.data.kind}: ${keyProblem}`)
       continue
     }
     const secretKey = Object.keys(parsed.data.payload.properties).find(isSecretPayloadKey)

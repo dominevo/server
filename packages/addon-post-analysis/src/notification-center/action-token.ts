@@ -80,6 +80,12 @@ export interface NcSnoozeGrant extends NcActionGrantBase {
   /** The subject's class, so the window silences THIS animal and not the
    *  person who walks in after it. Absent = every class. */
   readonly classes?: readonly string[]
+  /**
+   * The ONE payload value of an addon event this window silences (planning#907):
+   * minted instead of `classes` on an addon-event notification whose kind names
+   * its subject. Absent = the whole rule / camera, as every grant before it.
+   */
+  readonly payloadMatch?: Readonly<Record<string, string>>
 }
 
 /**

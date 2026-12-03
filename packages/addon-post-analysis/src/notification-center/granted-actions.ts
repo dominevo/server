@@ -124,14 +124,23 @@ export async function applyGrantedSnooze(
   if (rule !== null && isSnoozeExempt(rule, host.actionStepsOf)) {
     throw new Error(`"${grant.ruleName}" is an alarm rule and cannot be snoozed`)
   }
+  // A subject window (planning#907) is about ONE value of ONE rule's addon event:
+  // an addon event has no camera, so the window is rule-scoped and carries the
+  // payload filter instead of a device.
   const snooze = await host.snoozes.create({
     userId: grant.userId,
-    // A camera window, because that is what the operator pointed at — the
-    // rule is provenance (D133). A person silencing the cat on 102 does not
-    // know which of their rules produced this notification.
-    scope: 'device',
-    deviceId: grant.deviceId,
-    ...(grant.classes !== undefined && grant.classes.length > 0 ? { classes: grant.classes } : {}),
+    ...(grant.payloadMatch !== undefined
+      ? { scope: 'rule' as const, ruleId: grant.ruleId, payloadMatch: grant.payloadMatch }
+      : {
+          // A camera window, because that is what the operator pointed at — the
+          // rule is provenance (D133). A person silencing the cat on 102 does not
+          // know which of their rules produced this notification.
+          scope: 'device' as const,
+          deviceId: grant.deviceId,
+          ...(grant.classes !== undefined && grant.classes.length > 0
+            ? { classes: grant.classes }
+            : {}),
+        }),
     durationMinutes: grant.minutes,
     global: false,
     summary: false,
@@ -143,6 +152,7 @@ export async function applyGrantedSnooze(
       by: grant.userId,
       minutes: grant.minutes,
       classes: grant.classes ?? null,
+      payloadMatch: grant.payloadMatch ?? null,
       ruleId: grant.ruleId,
     },
   })

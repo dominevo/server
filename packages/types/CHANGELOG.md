@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Internal: the admin-scope helper is no longer exported; authorization asks authorize()
 - Media library capability: items carry chapters and external subtitles
+- An addon can declare snoozeKey on an event kind: the payload property that names the subject its notifications' snooze buttons silence
 
 ## [0.1.37] - 2026-12-03
 
