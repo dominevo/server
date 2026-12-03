@@ -274,7 +274,8 @@ npm run ui:shots -- --route "/system/identity?tab=access" --fixtures access --la
   `npm run ui:shots -- --viewer <checkout>/dist --hub https://192.168.1.50:4443 --route /cameras --label before`.
   Routes carry no `/viewer/dominevo` prefix; credentials are hub mode's
   (`~/.dominevo/<host>_<port>.agent-admin.pw`); a viewer error screen is reported
-  as a page error (`lib/viewer-args.ts`).
+  as a page error, its row reads `FAIL (error screen)` and the run exits non-zero
+  (`lib/viewer-run.ts`).
 
 ## 6. Document
 

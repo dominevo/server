@@ -1,7 +1,8 @@
 /**
  * The `ui:shots --viewer` run: serve a viewer Expo web export from a local
- * static server, sign in through the VIEWER's own login screen to the dev hub
- * named by `--hub` as the `agent-admin` test user, then navigate and shoot.
+ * static server, sign in through the hub's admin-ui login form (proxied on the
+ * same local origin) to the dev hub named by `--hub` as the `agent-admin` test
+ * user, then navigate and shoot.
  *
  * Credential handling is the hub mode's (`hub-trust.ts`): the password is read
  * from `~/.dominevo/<host>_<port>.agent-admin.pw` here and goes only into the
@@ -60,8 +61,11 @@ export interface HubProxyTarget {
   readonly ca: Buffer
 }
 
+/** The only part of an incoming message the header rewrites read. */
+export type MessageHeaders = Pick<http.IncomingMessage, 'headers'>
+
 /** Request headers for the hub: the proxy's own origin is replaced by the hub's. */
-function hubHeaders(req: http.IncomingMessage, hub: URL, local: string): http.OutgoingHttpHeaders {
+export function hubHeaders(req: MessageHeaders, hub: URL, local: string): http.OutgoingHttpHeaders {
   const headers: http.OutgoingHttpHeaders = { ...req.headers, host: hub.host }
   for (const name of ['origin', 'referer']) {
     const v = req.headers[name]
@@ -71,8 +75,8 @@ function hubHeaders(req: http.IncomingMessage, hub: URL, local: string): http.Ou
 }
 
 /** Response headers for the browser: cookies lose their Domain, redirects stay on the proxy. */
-function browserHeaders(
-  res: http.IncomingMessage,
+export function browserHeaders(
+  res: MessageHeaders,
   hub: URL,
   local: string,
 ): http.OutgoingHttpHeaders {
@@ -84,6 +88,30 @@ function browserHeaders(
   const location = res.headers.location
   if (typeof location === 'string') headers.location = location.split(hub.origin).join(local)
   return headers
+}
+
+/** Where a request to the local origin goes: the export, the hub, or nowhere (malformed). */
+export type StaticRoute =
+  | { readonly kind: 'static'; readonly file: string }
+  | { readonly kind: 'proxy' }
+  | { readonly kind: 'bad' }
+
+/**
+ * Route a request URL: under `VIEWER_MOUNT` it maps to a file inside `root`
+ * (a path escaping `root` maps to `root` itself, so the caller serves the
+ * single-page fallback); anything else is proxied; a malformed escape is `bad`.
+ */
+export function staticRoute(root: string, rawUrl: string): StaticRoute {
+  let urlPath: string
+  try {
+    urlPath = decodeURIComponent(rawUrl.split('?')[0] ?? '/')
+  } catch {
+    return { kind: 'bad' }
+  }
+  if (urlPath !== VIEWER_MOUNT && !urlPath.startsWith(`${VIEWER_MOUNT}/`)) return { kind: 'proxy' }
+  const file = path.resolve(root, `.${urlPath.slice(VIEWER_MOUNT.length)}`)
+  const inside = file === root || file.startsWith(`${root}${path.sep}`)
+  return { kind: 'static', file: inside ? file : root }
 }
 
 /**
@@ -107,12 +135,15 @@ export function serveViewer(
     headers: hubHeaders(req, hub, local),
   })
   const server = http.createServer((req, res) => {
-    const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')
-    if (urlPath === VIEWER_MOUNT || urlPath.startsWith(`${VIEWER_MOUNT}/`)) {
-      const file = path.resolve(root, `.${urlPath.slice(VIEWER_MOUNT.length)}`)
-      const inside = file === root || file.startsWith(`${root}${path.sep}`)
-      const found = inside && fs.existsSync(file) && fs.statSync(file).isFile()
-      const target = found ? file : path.join(root, 'index.html')
+    const route = staticRoute(root, req.url ?? '/')
+    if (route.kind === 'bad') {
+      res.writeHead(400)
+      res.end()
+      return
+    }
+    if (route.kind === 'static') {
+      const found = fs.existsSync(route.file) && fs.statSync(route.file).isFile()
+      const target = found ? route.file : path.join(root, 'index.html')
       res.setHeader('Content-Type', MIME[path.extname(target)] ?? 'application/octet-stream')
       fs.createReadStream(target).pipe(res)
       return
