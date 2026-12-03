@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Import watched state, resume positions and Plex's TMDB/TVDB/IMDb ids from a Plex server (preview, then import; re-runnable, nothing stays linked), with the ids kept as pins that survive rescans
+
 ## [0.1.4] - 2026-12-03
 
 ### Changed

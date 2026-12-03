@@ -71,6 +71,12 @@ export const MediaLibrarySettingsSchema = z.object({
   metadataLocalEnabled: z.boolean().default(true),
   metadataArrEnabled: z.boolean().default(true),
   metadataTvmazeEnabled: z.boolean().default(true),
+  /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
+  plexUrl: BaseUrlSchema.default(''),
+  plexToken: z.string().meta({ secret: true }).default(''),
+  plexPathFrom: z.string().default(''),
+  plexPathTo: z.string().default(''),
+  plexUserMap: z.string().default(''),
 })
 export type MediaLibrarySettings = z.infer<typeof MediaLibrarySettingsSchema>
 
@@ -118,6 +124,26 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       .map((line) => line.trim())
       .filter((line) => line !== ''),
     metadataSteps: resolveMetadataSteps(settings),
+  }
+}
+
+export interface PlexImportSettings {
+  readonly baseUrl: string
+  readonly token: string
+  readonly pathFrom: string
+  readonly pathTo: string
+  readonly userMap: string
+}
+
+/** The import is configured only when both the server URL and the token are set. */
+export function resolvePlex(settings: MediaLibrarySettings): PlexImportSettings | null {
+  if (settings.plexUrl === '' || settings.plexToken === '') return null
+  return {
+    baseUrl: settings.plexUrl,
+    token: settings.plexToken,
+    pathFrom: settings.plexPathFrom.trim(),
+    pathTo: settings.plexPathTo.trim(),
+    userMap: settings.plexUserMap,
   }
 }
 
@@ -275,6 +301,93 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'Fills what the other steps left empty. Needs no account; sends the series title to TVmaze.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description',
+        },
+      ],
+    },
+    {
+      id: 'plex',
+      title: 'Import from Plex',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.title',
+      fields: [
+        {
+          type: 'text',
+          key: 'plexUrl',
+          label: 'Plex server URL',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUrl.label',
+          description:
+            'Address of the Plex Media Server, for example http://192.168.1.20:32400. Used only when you press Preview or Import: nothing is linked or kept in sync.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUrl.description',
+        },
+        {
+          type: 'password',
+          key: 'plexToken',
+          label: 'Plex token',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexToken.label',
+          description: "The server owner's X-Plex-Token. Stored in the keychain.",
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexToken.description',
+        },
+        {
+          type: 'text',
+          key: 'plexPathFrom',
+          label: 'Path in Plex',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.label',
+          description:
+            'The library folder as Plex sees it, for example /data/movies. Used to match files by path when the ids do not match.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.description',
+        },
+        {
+          type: 'text',
+          key: 'plexPathTo',
+          label: 'Path on this hub',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label',
+          description: 'Where the same folder is mounted on this hub.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.description',
+        },
+        {
+          type: 'textarea',
+          key: 'plexUserMap',
+          label: 'Plex user to Dominevo user',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.label',
+          description:
+            'One "plexName = dominevoUsername" per line. Without a line a Plex user is matched by username, title or email.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.description',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__plex-import-preview',
+          label: 'Preview the Plex import',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label',
+          description:
+            'Reads Plex and works out what would be imported per user. Writes nothing. Save the settings first.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.description',
+          buttonLabel: 'Preview',
+          action: 'plexImportPreview',
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__plex-import-run',
+          label: 'Import from Plex',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label',
+          description:
+            "Imports watched state, resume positions and Plex's TMDB/TVDB/IMDb ids. Safe to run again: a newer Dominevo position is never overwritten.",
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description',
+          buttonLabel: 'Import',
+          action: 'plexImportRun',
+          variant: 'primary',
+          confirmMessage: 'Import watch history and ids from Plex now?',
+          successMessage: '{message}',
         },
       ],
     },

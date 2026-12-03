@@ -49,7 +49,7 @@ export function imagePathOf(itemId: string, which: 'poster' | 'fanart'): string 
   return `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
 }
 
-function isWatched(positionMs: number, durationMs: number): boolean {
+export function isWatched(positionMs: number, durationMs: number): boolean {
   return durationMs > 0 && positionMs / durationMs >= WATCHED_FRACTION
 }
 
@@ -308,7 +308,14 @@ export class LibraryStore {
   }
 
   /** Write `next` unless the stored row is NEWER; answer the row that holds. Last write wins on the client clock. */
-  private writeIfNewer(userId: string, next: ProgressRow): Promise<MediaProgress> {
+  private async writeIfNewer(userId: string, next: ProgressRow): Promise<MediaProgress> {
+    return (await this.writeIfNewerOutcome(userId, next)).progress
+  }
+
+  private writeIfNewerOutcome(
+    userId: string,
+    next: ProgressRow,
+  ): Promise<{ readonly progress: MediaProgress; readonly written: boolean }> {
     return this.locked(`${userId}\u0000${next.itemId}`, async () => {
       const [stored] = await this.queryProgress({
         where: { userId, itemId: next.itemId },
@@ -319,11 +326,36 @@ export class LibraryStore {
           tags: { itemId: next.itemId },
           meta: { stored: stored.updatedAt, incoming: next.updatedAt },
         })
-        return toProgress(stored)
+        return { progress: toProgress(stored), written: false }
       }
       await this.db.upsertMany(PROGRESS, ['userId', 'itemId'], [{ ...next }])
-      return toProgress(next)
+      return { progress: toProgress(next), written: true }
     })
+  }
+
+  /**
+   * Bring in a place another system held, on THAT system's clock: written only when nothing equal or
+   * newer is stored, so a re-run changes nothing and a newer Dominevo position survives.
+   * With `dryRun` nothing is written; the answer says what would have been.
+   */
+  async importProgress(
+    userId: string,
+    next: {
+      readonly itemId: string
+      readonly positionMs: number
+      readonly durationMs: number
+      readonly updatedAt: number
+      readonly watched: boolean
+    },
+    dryRun: boolean,
+  ): Promise<boolean> {
+    const row: ProgressRow = { userId, ...next }
+    if (!dryRun) return (await this.writeIfNewerOutcome(userId, row)).written
+    const [stored] = await this.queryProgress({
+      where: { userId, itemId: next.itemId },
+      limit: 1,
+    })
+    return stored === undefined || stored.updatedAt < next.updatedAt
   }
 
   private async requirePlayable(itemId: string): Promise<ItemRow> {

@@ -13,7 +13,7 @@ import {
   BaseAddon,
   appSourceCapability,
   mediaLibraryCapability,
-  type ProviderRegistration,
+  type AddonInitResult,
 } from '@dominevo/types'
 import { buildAddressRoles } from './address-roles.js'
 import { buildApp } from './app-source.js'
@@ -21,6 +21,9 @@ import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { walkFolder } from './folder-walker.js'
+import { mediaLibraryActions } from './custom-actions.js'
+import { PlexClient } from './plex-client.js'
+import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
@@ -33,6 +36,7 @@ import {
   MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
+  resolvePlex,
   resolveSources,
 } from './settings.js'
 
@@ -63,7 +67,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans?.start('settings')
   }
 
-  protected async onInitialize(): Promise<ProviderRegistration[]> {
+  protected async onInitialize(): Promise<AddonInitResult> {
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)
@@ -93,6 +97,36 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       logger,
     )
     this.scans = scans
+
+    const plexImports = new PlexImportController(logger, () => Date.now())
+    const startPlex = async (
+      mode: 'preview' | 'run',
+    ): Promise<{ started: boolean; message: string }> => {
+      const plex = resolvePlex(await this.readSettings())
+      if (plex === null)
+        throw new Error('Plex is not configured: set the server URL and the token first')
+      const build = (): PlexImportDeps => ({
+        plex: new PlexClient({ baseUrl: plex.baseUrl, token: plex.token }),
+        store,
+        db,
+        listUsers: async () => ctx.api.userManagement.listUsers.query(),
+        pathFrom: plex.pathFrom,
+        pathTo: plex.pathTo,
+        userMap: plex.userMap,
+        logger,
+        now: () => Date.now(),
+      })
+      const started = plexImports.start(mode, build, [plex.token], (report) => {
+        // New pins take effect on the next scan: start it so the ids are used without waiting.
+        if (mode === 'run' && report.pins > 0) scans.start('manual')
+      })
+      return {
+        started,
+        message: started
+          ? `Plex ${mode === 'run' ? 'import' : 'preview'} started: read the report with plexImportStatus`
+          : 'A Plex import is already running',
+      }
+    }
 
     // Where a catalogued file may live: the folder roots and where each arr library is mounted.
     const roots = async (): Promise<readonly string[]> => {
@@ -144,14 +178,22 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       listAddressRoles: async () => buildAddressRoles(),
     }
     logger.info('media-library initialized')
-    return [
-      {
-        capability: mediaLibraryCapability,
-        provider: createMediaLibraryProvider(store, scans),
+    return {
+      providers: [
+        {
+          capability: mediaLibraryCapability,
+          provider: createMediaLibraryProvider(store, scans),
+        },
+        { capability: appSourceCapability, provider: apps },
+        { capability: addressRoleSourceCapability, provider: addressRoles },
+      ],
+      customActions: mediaLibraryActions,
+      actionHandlers: {
+        plexImportPreview: async () => startPlex('preview'),
+        plexImportRun: async () => startPlex('run'),
+        plexImportStatus: async () => plexImports.status(),
       },
-      { capability: appSourceCapability, provider: apps },
-      { capability: addressRoleSourceCapability, provider: addressRoles },
-    ]
+    }
   }
 
   protected override async onShutdown(): Promise<void> {
@@ -159,5 +201,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans = null
   }
 }
+
+export { mediaLibraryActions as customActions } from './custom-actions.js'
 
 export default MediaLibraryAddon

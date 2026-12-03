@@ -32,5 +32,20 @@
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description": "File NFO e locandine accanto ai media.",
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label": "Usa Sonarr e Radarr",
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label": "Cerca le serie su TVmaze",
-  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Riempie ciò che gli altri passaggi hanno lasciato vuoto. Non serve un account; invia il titolo della serie a TVmaze."
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Riempie ciò che gli altri passaggi hanno lasciato vuoto. Non serve un account; invia il titolo della serie a TVmaze.",
+  "mediaLibraryAddon.clusterSettings.s_plex.title": "Importa da Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUrl.label": "URL del server Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUrl.description": "Indirizzo del Plex Media Server, per esempio http://192.168.1.20:32400. Usato solo quando premi Anteprima o Importa: nulla resta collegato o sincronizzato.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexToken.label": "Token Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexToken.description": "L'X-Plex-Token del proprietario del server. Salvato nel portachiavi.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.label": "Percorso in Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.description": "La cartella della libreria come la vede Plex, per esempio /data/movies. Serve ad abbinare i file per percorso quando gli id non coincidono.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label": "Percorso su questo hub",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.description": "Dove la stessa cartella è montata su questo hub.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.label": "Utente Plex verso utente Dominevo",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.description": "Una riga \"nomePlex = usernameDominevo\". Senza una riga, un utente Plex viene abbinato per username, titolo o email.",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label": "Anteprima dell'importazione da Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.description": "Legge Plex e calcola cosa verrebbe importato per utente. Non scrive nulla. Salva prima le impostazioni.",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label": "Importa da Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Importa visti, posizioni di ripresa e gli id TMDB/TVDB/IMDb di Plex. Si può rilanciare: una posizione Dominevo più recente non viene mai sovrascritta."
 }

@@ -32,5 +32,20 @@
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description": "NFO files and posters next to the media.",
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label": "Use Sonarr and Radarr",
   "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label": "Look up series on TVmaze",
-  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Fills what the other steps left empty. Needs no account; sends the series title to TVmaze."
+  "mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description": "Fills what the other steps left empty. Needs no account; sends the series title to TVmaze.",
+  "mediaLibraryAddon.clusterSettings.s_plex.title": "Import from Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUrl.label": "Plex server URL",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUrl.description": "Address of the Plex Media Server, for example http://192.168.1.20:32400. Used only when you press Preview or Import: nothing is linked or kept in sync.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexToken.label": "Plex token",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexToken.description": "The server owner's X-Plex-Token. Stored in the keychain.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.label": "Path in Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.description": "The library folder as Plex sees it, for example /data/movies. Used to match files by path when the ids do not match.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label": "Path on this hub",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.description": "Where the same folder is mounted on this hub.",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.label": "Plex user to Dominevo user",
+  "mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.description": "One \"plexName = dominevoUsername\" per line. Without a line a Plex user is matched by username, title or email.",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label": "Preview the Plex import",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.description": "Reads Plex and works out what would be imported per user. Writes nothing. Save the settings first.",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label": "Import from Plex",
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Imports watched state, resume positions and Plex's TMDB/TVDB/IMDb ids. Safe to run again: a newer Dominevo position is never overwritten."
 }
