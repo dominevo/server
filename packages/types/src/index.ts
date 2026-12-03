@@ -3083,6 +3083,11 @@ export { SiteZoneSchema, siteZoneKey } from './device/site-zone.js'
 // hostname fallback every reader applies.
 export type { ServerNameInfo } from './system/server-name.js'
 export {
+  resolveServerLanguage,
+  SERVER_LANGUAGE_FIELD,
+  SERVER_LANGUAGE_SETTING_KEY,
+} from './system/server-language.js'
+export {
   resolveServerName,
   SERVER_NAME_MAX_LENGTH,
   SERVER_NAME_SETTING_KEY,

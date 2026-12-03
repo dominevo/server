@@ -105,6 +105,7 @@ import { buildLoadContributionPlane } from './load-contributions.js'
 import { buildLogChannelPlane, LoggingSettingsService } from './logging-settings.js'
 import { RequestCensusService } from './request-census-settings.js'
 import { ServerNameReader } from './server-name.js'
+import { ServerLanguageReader } from './server-language.js'
 import { type SettingsStoreGateway, SiteLocationService } from './site-location.js'
 
 // ── system ──────────────────────────────────────────────────────────
@@ -124,6 +125,10 @@ export function buildSystemProvider(
   const siteLocation = buildSiteLocationService(registry, logger)
   const store = buildSettingsStoreGateway(registry)
   const serverName = new ServerNameReader({
+    store,
+    ...(logger !== undefined ? { logger } : {}),
+  })
+  const serverLanguage = new ServerLanguageReader({
     store,
     ...(logger !== undefined ? { logger } : {}),
   })
@@ -184,6 +189,7 @@ export function buildSystemProvider(
     info: async () => ({
       ...feature.getManifest(),
       serverName: await serverName.read(),
+      defaultLanguage: await serverLanguage.read(),
     }),
     health: async () => ({ status: 'ok' as const, uptime: process.uptime() }),
     featureFlags: async () => feature.getManifest(),

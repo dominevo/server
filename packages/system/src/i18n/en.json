@@ -323,6 +323,8 @@
   "protectionSection.s_protection.minFreePercent.label": "Keep free (%)",
   "protectionSection.s_protection.maxUsedGb.label": "Use at most (GB)",
   "location-instances.s_provider.providerId.label": "Provider",
+  "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.label": "Default language",
+  "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description": "The language server-provided texts (such as library titles and descriptions) use when a viewer has not chosen one.",
   "systemConfigAddon.bootstrap.s_system-config-server.name.label": "Server name",
   "systemConfigAddon.bootstrap.s_system-config-cluster.description": "Agents join this hub by pairing (System → Cluster → Agents): the hub signs a certificate for the agent after the operator confirms the same 6-digit code on the hub and in the agent's own page. There is no shared cluster secret.",
   "stateSection.s_state.titlePlacement": "Placement",

@@ -35,6 +35,8 @@ export const STORE_READABLE_BOOTSTRAP_KEYS: ReadonlySet<string> = new Set([
   // The hub's human name (D861): a plain display string the System -> Settings
   // form edits; nothing security-relevant hangs on it.
   'server.name',
+  // The server-wide default language: a locale code the same form edits.
+  'server.defaultLanguage',
 ])
 
 /** May the settings store answer `key`, or is it environment and defaults only? */

@@ -1,12 +1,21 @@
-import type { AddonInitResult, ConfigUISchema, ConfigUISchemaWithValues } from '@dominevo/types'
+import type {
+  AddonInitResult,
+  ConfigUISchema,
+  ConfigUISchemaWithValues,
+  Locale,
+} from '@dominevo/types'
 import {
   BaseAddon,
+  DEFAULT_LOCALE,
   DEFAULT_TOKEN_EXPIRY,
   errMsg,
   hydrateSchema,
+  LOCALE_DESCRIPTORS,
+  LocaleSchema,
   SERVER_NAME_MAX_LENGTH,
   ServerNameSchema,
   shortHostname,
+  SUPPORTED_LOCALES,
 } from '@dominevo/types'
 import os from 'node:os'
 import { parseCidrList, readCidrSetting } from '../../auth/cidr.js'
@@ -102,6 +111,9 @@ const SYSTEM_SECRET_OWNER = 'system'
 /** The form key (and the `server` section key) of the hub's human name (D861). */
 const SERVER_NAME_FIELD = 'name'
 
+/** The form key (and the `server` section key) of the server-wide default language. */
+const SERVER_LANGUAGE_FIELD = 'defaultLanguage'
+
 /** Keys that map 1:1 to a given yml section — used by `saveBootstrapForm`
  *  to figure out which section owns each key in the incoming patch. */
 const KEY_TO_SECTION: Readonly<Record<string, string>> = {
@@ -111,6 +123,8 @@ const KEY_TO_SECTION: Readonly<Record<string, string>> = {
   dataPath: 'server',
   // The one editable server key: the hub's human name (D861).
   [SERVER_NAME_FIELD]: 'server',
+  // The other editable server key: the server-wide default language.
+  [SERVER_LANGUAGE_FIELD]: 'server',
   // auth
   tokenExpiry: 'auth',
   accessTokenExpiry: 'auth',
@@ -438,6 +452,24 @@ export class SystemConfigAddon extends BaseAddon {
               span: 2,
             },
             {
+              type: 'select',
+              key: SERVER_LANGUAGE_FIELD,
+              label: 'Default language',
+              labelKey:
+                'server:systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.label',
+              description:
+                'The language server-provided texts (such as library titles and descriptions) use ' +
+                'when a viewer has not chosen one.',
+              descriptionKey:
+                'server:systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description',
+              options: SUPPORTED_LOCALES.map((locale) => ({
+                value: locale,
+                label: LOCALE_DESCRIPTORS[locale].displayName,
+              })),
+              default: DEFAULT_LOCALE,
+              span: 2,
+            },
+            {
               type: 'info',
               key: 'server-restart-note',
               label: 'Restart required',
@@ -655,6 +687,23 @@ export class SystemConfigAddon extends BaseAddon {
     return parsed.data
   }
 
+  /**
+   * The language to store from a save, or `undefined` for "leave the row alone".
+   * The whole form posts every field, so the untouched default on a hub that
+   * never chose one writes nothing (a seed never overwrites). Anything that is
+   * not a shipped locale is refused whole.
+   */
+  private async normalizeServerLanguage(value: unknown): Promise<Locale | undefined> {
+    if (value === undefined || value === null || value === '') return undefined
+    const parsed = LocaleSchema.safeParse(value)
+    if (!parsed.success) {
+      throw new Error(`The default language must be one of: ${SUPPORTED_LOCALES.join(', ')}`)
+    }
+    const current = (await this.ctx.settings!.getSection('server'))[SERVER_LANGUAGE_FIELD]
+    if (current === undefined && parsed.data === DEFAULT_LOCALE) return undefined
+    return parsed.data
+  }
+
   /** Validate and write the patch (`saveBootstrapForm`, admin-only). A refused patch writes nothing. */
   async saveBootstrapForm(patch: Record<string, unknown>): Promise<void> {
     if (!this.ctx.settings) {
@@ -697,6 +746,14 @@ export class SystemConfigAddon extends BaseAddon {
         if (name === undefined) continue
         const bucket = perSection.get('server') ?? {}
         bucket[key] = name
+        perSection.set('server', bucket)
+        continue
+      }
+      if (key === SERVER_LANGUAGE_FIELD) {
+        const language = await this.normalizeServerLanguage(value)
+        if (language === undefined) continue
+        const bucket = perSection.get('server') ?? {}
+        bucket[key] = language
         perSection.set('server', bucket)
         continue
       }

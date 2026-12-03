@@ -3,6 +3,7 @@ import { FailureContributionSchema } from './failure-contribution.cap.js'
 import { LoadContributionSchema } from './load-contribution.cap.js'
 import { LogChannelDescriptorSchema } from '../logging/log-channel.js'
 import { ServerNameInfoSchema } from '../system/server-name.js'
+import { LocaleSchema } from '../i18n/locales.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
@@ -44,6 +45,8 @@ const FeatureManifestSchema = z.object({
  */
 const SystemInfoSchema = FeatureManifestSchema.extend({
   serverName: ServerNameInfoSchema,
+  /** The server-wide default language (`server.defaultLanguage`); the shipped default when unset. */
+  defaultLanguage: LocaleSchema,
 })
 
 const HealthStatusSchema = z.object({
