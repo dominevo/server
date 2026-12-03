@@ -4,7 +4,7 @@
  * and the admin tier of a path.
  *
  * Disarm: make the hub-route target read the grant list instead of
- * `scopesGrantAdmin` and the viewer case below passes; drop the share check
+ * the admin-scope test and the viewer case below passes; drop the share check
  * and the share-view case passes.
  */
 import type { CredentialScope } from '@dominevo/types'

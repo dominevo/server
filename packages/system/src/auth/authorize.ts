@@ -28,12 +28,12 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import {
+  ADMIN_SCOPE,
   capabilityScopesOf,
   METHOD_ACCESS_MAP,
   methodAccessForHttpMethod,
   scopesAllowAddon,
   scopesAllowAddonRoutes,
-  scopesGrantAdmin,
   shareViewGrantOf,
   viewerHoldsRole,
   viewerScopeOf,
@@ -93,6 +93,8 @@ export type AuthTarget =
   | { readonly kind: 'hub-route'; readonly tier: 'authenticated' | 'admin' }
   /** An upload route: admin by the principal's own `isAdmin`, not by its scope set. */
   | { readonly kind: 'upload-route' }
+  /** Does the subject's scope set hold `'*'`? ok = yes (a mint's reauth gate, an escalation bypass). */
+  | { readonly kind: 'admin-scope' }
   | {
       readonly kind: 'addon-route'
       readonly addonId: string
@@ -174,6 +176,8 @@ export function authorize(subject: AuthSubject, target: AuthTarget): AuthVerdict
       return authorizeHubRoute(subject.scopes, target.tier)
     case 'upload-route':
       return subject.isAdmin ? ALLOW_ALL : refuse('Admin required')
+    case 'admin-scope':
+      return holdsAdminScope(subject.scopes) ? ALLOW_ALL : refuse('Admin scope required')
     case 'addon-route':
       return authorizeAddonRoute(subject, target)
     case 'custom-action':
@@ -245,7 +249,7 @@ function authorizeProcedure(
       ? { ok: true, projection: 'share', grant, shareHeaders: null }
       : refuse(result.reason)
   }
-  if (scopesGrantAdmin(scopes)) return ALLOW_ALL
+  if (holdsAdminScope(scopes)) return ALLOW_ALL
   const capability = capabilityScopesOf(scopes)
   if (path in METHOD_ACCESS_MAP) {
     const result = checkScopeAccess(capability, path, rawInput, lookup)
@@ -275,7 +279,7 @@ function authorizeProcedure(
  * hand-written admin route has no cap entry and is never passed.
  */
 function authorizeAdminTier(scopes: readonly CredentialScope[], path: string): AuthVerdict {
-  if (scopesGrantAdmin(scopes)) return ALLOW_ALL
+  if (holdsAdminScope(scopes)) return ALLOW_ALL
   const viewer = viewerScopeOf(capabilityScopesOf(scopes))
   const meta = METHOD_ACCESS_MAP[path]
   if (
@@ -305,7 +309,7 @@ function authorizeHubRoute(
   tier: 'authenticated' | 'admin',
 ): AuthVerdict {
   if (shareViewGrantOf(scopes) !== null) return refuse('Admin required')
-  if (tier === 'authenticated' || scopesGrantAdmin(scopes)) return ALLOW_ALL
+  if (tier === 'authenticated' || holdsAdminScope(scopes)) return ALLOW_ALL
   return refuse('Admin required')
 }
 
@@ -334,7 +338,7 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
       },
     }
   }
-  if (scopesGrantAdmin(scopes)) return ALLOW_ALL
+  if (holdsAdminScope(scopes)) return ALLOW_ALL
   if (target.access === 'admin') return refuse('admin route', 'Admin required')
   // `viewer` is the tier a client app's own login reaches; `authenticated` is
   // not (planning#857). Every other principal falls through to its scopes.
@@ -364,15 +368,25 @@ function authorizeCustomAction(principal: AuthPrincipal, level: CustomActionLeve
   const personSession = principal.interactive && !principal.isAdmin
   if (level === 'public' || level === 'viewer') return ALLOW_ALL
   if (level === 'protected' && !personSession) return ALLOW_ALL
-  if (scopesGrantAdmin(principal.scopes)) return ALLOW_ALL
+  if (holdsAdminScope(principal.scopes)) return ALLOW_ALL
   return refuse('custom action requires admin')
 }
 
 /**
- * Does this scope set hold `'*'`? The admin scope test is `authorize`'s alone:
- * a principal's `isAdmin` is derived through it, and no other file reads
- * `scopesGrantAdmin` (guard `check-auth-single-verifier`).
+ * The ONE admin-scope test: does this scope set hold `'*'`? Private to this
+ * file; a caller asks `authorize(…, { kind: 'admin-scope' })`
+ * (guard `check-auth-single-verifier`).
  */
-export function isAdminScopeSet(scopes: readonly CredentialScope[]): boolean {
-  return scopesGrantAdmin(scopes)
+function holdsAdminScope(scopes: readonly CredentialScope[]): boolean {
+  return scopes.includes(ADMIN_SCOPE)
+}
+
+/**
+ * A subject that is nothing but a scope set, for the one question asked of a
+ * scope set that belongs to no principal yet (a token being minted, the scopes
+ * a caller holds). Its `isAdmin` is `false` because no target reads it for this
+ * question; the `admin-scope` target reads `scopes` only.
+ */
+export function scopeSetSubject(scopes: readonly CredentialScope[]): AuthPrincipal {
+  return { subjectId: 'scope-set', scopes, isAdmin: false, interactive: false }
 }

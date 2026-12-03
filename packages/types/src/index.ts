@@ -598,7 +598,6 @@ export {
   SHARE_VIEW_MAX_DEVICES,
   scopesAllowAddonRoutes,
   scopesAllowOwnPreferences,
-  scopesGrantAdmin,
   type ShareViewGrant,
   ShareViewGrantSchema,
   type ShareViewScope,

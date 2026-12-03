@@ -50,8 +50,8 @@ export { AuthManager } from './auth/auth-manager.js'
 export { scopesAllowAddon, scopesAllowDeviceCap } from './auth/scope-matcher.js'
 export {
   authorize,
-  isAdminScopeSet,
   nodePrincipal,
+  scopeSetSubject,
   type AuthDenial,
   type AuthPrincipal,
   type AuthSubject,

@@ -22,7 +22,7 @@
  * error; an accepted escalation costs the hub.
  */
 import type { CredentialScope, MethodAccess, ShareViewGrant, UserScope } from '@dominevo/types'
-import { isAdminScopeSet } from '@dominevo/server/system'
+import { authorize, scopeSetSubject } from '@dominevo/server/system'
 import { ADMIN_SCOPE, capabilityScopesOf } from '@dominevo/types'
 import { filterViewableDeviceIds } from '../api/trpc/principal-visibility.js'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
@@ -82,7 +82,7 @@ export function scopesWithin(
   held: readonly CredentialScope[],
   lookup?: DeviceScopeLookup,
 ): EscalationVerdict {
-  if (isAdminScopeSet(held)) return { ok: true }
+  if (authorize(scopeSetSubject(held), { kind: 'admin-scope' }).ok) return { ok: true }
   const heldCapability = capabilityScopesOf(held)
   for (const scope of requested) {
     if (scope === ADMIN_SCOPE) {

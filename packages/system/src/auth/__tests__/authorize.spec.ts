@@ -19,7 +19,6 @@ import {
   type AuthSubject,
   type AuthTarget,
   authorize,
-  isAdminScopeSet,
   nodePrincipal,
 } from '../authorize.js'
 
@@ -40,7 +39,7 @@ function principal(
   scopes: readonly CredentialScope[],
   interactive: boolean,
 ): AuthPrincipal {
-  return { subjectId, scopes, isAdmin: isAdminScopeSet(scopes), interactive }
+  return { subjectId, scopes, isAdmin: scopes.some((s) => s === '*'), interactive }
 }
 
 const ADMIN = principal('admin', ['*'], true)
@@ -129,6 +128,7 @@ const TABLE: readonly (readonly [string, AuthTarget, Row])[] = [
     { kind: 'hub-route', tier: 'admin' },
     ['ok', 403, 403, 403, 403],
   ],
+  ['admin-scope (reads the scope set)', { kind: 'admin-scope' }, ['ok', 403, 403, 403, 403]],
   ['upload-route (isAdmin decides)', { kind: 'upload-route' }, ['ok', 403, 403, 403, 403]],
   [
     'hub-route authenticated',

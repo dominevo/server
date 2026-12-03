@@ -24,9 +24,10 @@
  * `packages/system/src/auth/authorize.ts` exports `authorize(principal, target)`.
  * The old matcher names (`authorizeProcedure`, `authorizeAddonRoute`,
  * `authorizeHubAdminRoute`, `authorizeCustomAction`, `passesAdminTier`,
- * `viewerPassesAdminTier`) and `scopesGrantAdmin` are refused outside it, in
- * `server/backend/src`, `packages/system/src` and every addon: a call site asks
- * `authorize`, it never re-derives a decision from scopes.
+ * `viewerPassesAdminTier`) and `scopesGrantAdmin` / `isAdminScopeSet` (the admin-scope test, and its former
+ * alias) are refused outside it, in every workspace package: a call site asks
+ * `authorize(…, { kind: 'admin-scope' })`, it never re-derives a decision from
+ * scopes. No file is allowlisted for them.
  *
  * Scope: runtime source of `server/backend/src`, without specs, `__tests__`
  * and generated code. Comment-only lines are skipped. Textual.
@@ -59,7 +60,7 @@ export const AUTHORIZE_FILE = 'packages/system/src/auth/authorize.ts'
 
 /** Names that were a matcher of their own before `authorize` (D1118), and the admin-scope test. */
 const OLD_MATCHER =
-  /\b(?:authorizeProcedure|authorizeAddonRoute|authorizeHubAdminRoute|authorizeCustomAction|passesAdminTier|viewerPassesAdminTier|scopesGrantAdmin)\b/
+  /\b(?:authorizeProcedure|authorizeAddonRoute|authorizeHubAdminRoute|authorizeCustomAction|passesAdminTier|viewerPassesAdminTier|scopesGrantAdmin|isAdminScopeSet)\b/
 
 const SKIP_DIRS = new Set([
   'dist',
@@ -122,9 +123,8 @@ export function findRawAuthReads(
 function main(): void {
   const paths: string[] = []
   walk(path.join(ROOT, 'server/backend/src'), paths)
-  walk(path.join(ROOT, 'packages/system/src'), paths)
   for (const pkg of readdirSync(path.join(ROOT, 'packages'))) {
-    if (pkg.startsWith('addon-')) walk(path.join(ROOT, 'packages', pkg, 'src'), paths)
+    walk(path.join(ROOT, 'packages', pkg, 'src'), paths)
   }
   const files = paths.map((p) => ({
     rel: path.relative(ROOT, p).split(path.sep).join('/'),

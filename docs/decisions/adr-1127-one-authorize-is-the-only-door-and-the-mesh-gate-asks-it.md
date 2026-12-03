@@ -53,14 +53,16 @@ persisted on tokens and sessions, and a node never is one.
 `authorize` is pure and synchronous; the device-ancestry lookup is injected on
 the `procedure` target. Adding a grant model (planning#857 P2) changes this file
 and its table spec only. The old matcher names no longer exist; the admin-scope
-test is `isAdminScopeSet`, exported from `authorize.ts` and read by the three
-backend callers that derive `isAdmin` or gate a token mint; the guard refuses
-every other matcher name and `scopesGrantAdmin` outside that file.
+test is the `admin-scope` target (`authorize(scopeSetSubject(scopes), { kind:
+'admin-scope' })`), asked by the verifier's `isAdmin` derivation and by the
+token mint and escalation checks; no function that answers it is exported, and
+the guard refuses every other matcher name, `scopesGrantAdmin` and
+`isAdminScopeSet` outside that file.
 
 ## Enforcement
 
 `scripts/check-auth-single-verifier.ts` refuses the old matcher names and
-`scopesGrantAdmin` outside `authorize.ts`, in the backend, the system package
-and every addon. `authorize.spec.ts` is the table of every target by admin,
+`scopesGrantAdmin` / `isAdminScopeSet` outside `authorize.ts`, in the backend
+and every workspace package. `authorize.spec.ts` is the table of every target by admin,
 viewer, token, share and node principal, and `mesh-access.integration.spec.ts`
 proves the gate over real brokers.

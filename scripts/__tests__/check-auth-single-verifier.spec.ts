@@ -42,6 +42,7 @@ describe('check-auth-single-verifier', () => {
       'passesAdminTier(',
       'viewerPassesAdminTier(',
       'scopesGrantAdmin(',
+      'isAdminScopeSet(',
     ]
     for (const name of names) {
       expect(
@@ -50,6 +51,16 @@ describe('check-auth-single-verifier', () => {
       expect(
         findRawAuthReads([file('packages/addon-x/src/y.ts', `import { ${name} } from 'z'`)]),
       ).toHaveLength(1)
+    }
+  })
+
+  it('flags the isAdminScopeSet alias in the verifier and in a UI package', () => {
+    for (const rel of [
+      'server/backend/src/auth/credential-verifier.ts',
+      'packages/addon-admin-ui/src/x.tsx',
+      'packages/ui-library/src/y.ts',
+    ]) {
+      expect(findRawAuthReads([file(rel, 'isAdmin: isAdminScopeSet(scopes),')])).toHaveLength(1)
     }
   })
 

@@ -35,7 +35,8 @@ import {
 import {
   getCredentialUsageRecorder,
   type CredentialUse,
-  isAdminScopeSet,
+  authorize,
+  scopeSetSubject,
   type DeviceScopeLookup,
   type UserManagementInternal,
 } from '@dominevo/server/system'
@@ -151,6 +152,11 @@ export interface VerifiedJwtClaims extends BearerPayloadShape {
   readonly username?: unknown
   readonly sid?: unknown
   readonly exp?: unknown
+}
+
+/** The verifier's `isAdmin` derivation: the scope set holds `'*'`, asked of `authorize`. */
+function holdsAdmin(scopes: readonly CredentialScope[]): boolean {
+  return authorize(scopeSetSubject(scopes), { kind: 'admin-scope' }).ok
 }
 
 function stringClaim(value: unknown): string | undefined {
@@ -342,7 +348,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // The subject must still exist; an admin token dies with its subject's admin bit.
     const subject = await subjectFacts(row.subjectId)
     if (subject === null || !subject.exists) return null
-    if (isAdminScopeSet(row.scopes) && !subject.isAdmin) return null
+    if (holdsAdmin(row.scopes) && !subject.isAdmin) return null
     // The ROW's scopes, never the claim's: the row is what the operator listed.
     // A non-admin's token never outgrows its subject: an admin who narrows the
     // user narrows every token the user minted, at the next verify.
@@ -352,7 +358,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       subjectId: row.subjectId,
       username: `token:${row.label}`,
       scopes,
-      isAdmin: isAdminScopeSet(scopes),
+      isAdmin: holdsAdmin(scopes),
       credentialId: row.id,
       auditTag: 'token',
       interactive: false,

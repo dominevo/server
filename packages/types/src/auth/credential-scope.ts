@@ -89,11 +89,6 @@ function isUserScope(scope: CredentialScope): scope is UserScope {
   )
 }
 
-/** True iff the scope set holds `'*'`. */
-export function scopesGrantAdmin(scopes: readonly CredentialScope[]): boolean {
-  return scopes.includes(ADMIN_SCOPE)
-}
-
 /**
  * The share-view grant that RESTRICTS this principal, or `null` when it holds
  * none. Fail closed: a set that mixes a share-view grant with anything else

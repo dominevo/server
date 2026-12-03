@@ -5,8 +5,9 @@
  * scopes matched `addons.installPackage` — a non-admin session granted
  * `category:system [create]` could upload a closure.
  *
- * Disarm: put `authorize(principal, { kind: 'procedure', path: 'addons.installPackage' … })`
- * back in place of the hub-route admin target → the non-admin rows pass.
+ * Disarm: replace the `upload-route` target with `authorize(principal, { kind: 'procedure',
+ * path: 'addons.installPackage' … })` → the non-admin rows pass; derive it from the scope set
+ * (`admin-scope`) instead of `isAdmin` → the integration row passes.
  */
 import type { TokenScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -29,6 +30,15 @@ const JWTS: Record<string, Record<string, unknown>> = {
     sid: 's-2',
     scopes: [SYSTEM_CREATE, ADDONS_CREATE],
   },
+}
+
+JWTS['link'] = {
+  userId: 'u-ops',
+  username: 'ops',
+  isAdmin: false,
+  kind: 'sso-bridge',
+  provider: 'oauth-access',
+  scopes: ['*'],
 }
 
 const authService: UploadAuthTokenVerifier = {
@@ -59,6 +69,12 @@ describe('the upload routes are admin only', () => {
   it('SECURITY: a non-admin session holding system create AND addons create does not', async () => {
     expect(
       await authorizeUploadRequest({ authHeader: 'Bearer ops', authService, addonRegistry }),
+    ).toMatchObject({ ok: false, status: 403 })
+  })
+
+  it("SECURITY: an integration principal holding '*' with isAdmin=false does not", async () => {
+    expect(
+      await authorizeUploadRequest({ authHeader: 'Bearer link', authService, addonRegistry }),
     ).toMatchObject({ ok: false, status: 403 })
   })
 

@@ -14,7 +14,7 @@
  *     reach the hand-written route and the admin procedure;
  *   - drop the `lookupLive` revocation read in the verifier → the revoked row
  *     authenticates;
- *   - drop `scopesGrantAdmin(...) && !subject.isAdmin` → the demoted row is admin.
+ *   - drop `holdsAdmin(row.scopes) && !subject.isAdmin` → the demoted row is admin.
  */
 import { attachUserManagementInternal, type UserManagementInternal } from '@dominevo/server/system'
 import type { CredentialScope, CredentialTokenClaims, TokenScope } from '@dominevo/types'
