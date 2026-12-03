@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent's egress routes are reachable from the hub.
+
 ## [0.1.64] - 2026-12-03
 
 ### Changed

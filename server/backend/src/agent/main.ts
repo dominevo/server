@@ -66,26 +66,11 @@ import type {
 // Capability definitions — must be declared before addon registerProvider() calls
 import {
   ALL_CAPABILITY_DEFINITIONS,
-  audioAnalyzerCapability,
-  dataStoreProviderCapability,
-  decoderCapability,
   errMsg,
-  filesystemBrowseCapability,
   isDeployableToAgent,
-  logDestinationCapability,
-  metricsProviderCapability,
-  motionDetectionCapability,
-  nodeCertificatesCapability,
   normalizeAddonInitResult,
-  pipelineExecutorCapability,
-  pipelineRunnerCapability,
-  platformProbeCapability,
   resolveAddonPlacement,
   resolveRunnerId,
-  serverManagementCapability,
-  settingsStoreCapability,
-  storageCapability,
-  storageProviderCapability,
 } from '@dominevo/types'
 import type { ServiceBroker } from 'moleculer'
 import { buildServerManagementProvider } from '../api/core/server-management.provider.js'
@@ -143,6 +128,7 @@ import {
   type AgentSelfUpdatePorts,
 } from './agent-self-update.js'
 import { DEFAULT_UPDATE_CHECK_INTERVAL_SECONDS } from '../core/updates/update-check-scheduler.js'
+import { AGENT_DECLARED_CAPABILITIES } from './agent-declared-capabilities.js'
 import { resolveAgentInfraCapabilities } from './agent-infra-capabilities.js'
 import type { LoadedAddonEntry } from './agent-service.js'
 import { createAgentService } from './agent-service.js'
@@ -604,35 +590,7 @@ async function startAgent(configPath?: string): Promise<void> {
   let unpairedMetrics: NativeMetricsProvider | null = null
 
   // Declare all capabilities the agent uses — required before registerProvider()
-  const agentCapabilities = [
-    storageCapability,
-    storageProviderCapability,
-    // The path browser for "add a storage location on this node" — the agent
-    // registers the provider since day one, but without DECLARING the cap
-    // here the hub's manifest never learns of it and node-routed browse
-    // answers "not available on node X" (2026-07-30 fix).
-    filesystemBrowseCapability,
-    // The agent runs the same two-addon data topology as the hub (D44):
-    // `settings-store` is the door served by storage-orchestrator,
-    // `data-store-provider` is the engine sqlite-settings registers. BOTH
-    // must be declared here — this array is hand-curated and nothing else
-    // teaches an agent a capability, so omitting the engine leaves the
-    // agent's door with nothing behind it.
-    settingsStoreCapability,
-    dataStoreProviderCapability,
-    logDestinationCapability,
-    metricsProviderCapability,
-    decoderCapability,
-    motionDetectionCapability,
-    pipelineExecutorCapability,
-    pipelineRunnerCapability,
-    audioAnalyzerCapability,
-    platformProbeCapability,
-    serverManagementCapability,
-    // Certificates of THIS node, called by the hub (D856): mesh leaf renewal and the
-    // hub-issued HTTPS leaf. Provided by the runtime, like `server-management`.
-    nodeCertificatesCapability,
-  ]
+  const agentCapabilities = AGENT_DECLARED_CAPABILITIES
   for (const cap of agentCapabilities) {
     capabilityRegistry.declareCapability(cap)
   }
