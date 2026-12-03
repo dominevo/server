@@ -6264,6 +6264,19 @@
     "version": "Dominevo v{{version}}",
     "primaryMethods": {
       "loadFailed": "A sign-in method could not be loaded — reload the page to retry."
+    },
+    "approval": {
+      "start": "Approve from another device",
+      "retry": "Try again",
+      "intro": "Your passkey can't run on this address. Approve this sign-in from another device, on the hub's public address.",
+      "scan": "Scan this code with a phone, or open the link on any device. Type the match code shown here, then approve with your passkey there.",
+      "qrAlt": "Sign-in approval QR code",
+      "matchCode": "Match code - the approver types it on the other device",
+      "copyLink": "Copy link",
+      "waiting": "Waiting for approval...",
+      "refused": "The sign-in was refused on the other device.",
+      "expired": "The request expired.",
+      "failed": "Could not start the approval. Try again."
     }
   },
   "metrics": {

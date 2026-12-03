@@ -121,6 +121,9 @@ vi.mock('@dominevo/ui-library', async () => {
         getServerName: {
           useQuery: () => ({ data: { name: 'Casa Napoli', isDefault: false } }),
         },
+        signInApprovalInfo: {
+          useQuery: () => ({ data: { available: false } }),
+        },
       },
     },
     // Root-mounted in these tests: the mount resolver is the identity.

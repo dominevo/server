@@ -1,3 +1,4 @@
+import type { SignInApprovals } from '../../auth/signin-approvals.js'
 import * as path from 'node:path'
 // All capability tRPC routers are built at runtime by `buildRuntimeCapRouters`
 // (from `ALL_CAPABILITY_DEFINITIONS`). This file wires only the `server-provided`
@@ -103,6 +104,8 @@ export interface RouterServices {
   nativeLink?: NativeLinkRouterDeps | null
   /** Real client address + trusted networks for the auth surface. */
   authNetworkPolicy?: AuthNetworkPolicy
+  /** Cross-device sign-in approvals, shared with the hub approval page (planning#895). */
+  signInApprovals?: SignInApprovals
   /** The login-session table the auth router's mint opens sessions in. */
   sessionBacking?: () => SessionBacking | null
   configService: ConfigService
@@ -524,6 +527,9 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
           ? { network: services.authNetworkPolicy }
           : {}),
         ...(services.sessionBacking !== undefined ? { sessions: services.sessionBacking } : {}),
+        ...(services.signInApprovals !== undefined
+          ? { signInApprovals: services.signInApprovals }
+          : {}),
         credentialTokens: services.credentialTokenService ?? null,
         logger: services.loggingService.createLogger('auth'),
       },

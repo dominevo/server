@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Settings lists an addon marks as ordered show move up / move down buttons
+- The sign-in screen offers to approve from another device when the passkey cannot run on this address
 
 ## [0.1.46] - 2026-12-03
 

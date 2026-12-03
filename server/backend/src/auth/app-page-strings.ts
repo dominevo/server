@@ -34,6 +34,10 @@ export interface AppPageScriptStrings {
   readonly invalidCode: string
   readonly tooManyAttempts: string
   readonly passkeyFailed: string
+  readonly approveDone: string
+  readonly approveDenied: string
+  readonly approveWrongUser: string
+  readonly approveWrongCode: string
 }
 
 export interface AppPageStrings {
@@ -49,6 +53,24 @@ export interface AppPageStrings {
     readonly noscript: string
   }
   readonly confirmExpired: {
+    readonly title: string
+    readonly body: string
+    readonly hint: string
+  }
+  readonly approve: {
+    readonly title: string
+    readonly heading: string
+    readonly accountLabel: string
+    readonly addressLabel: string
+    readonly deviceLabel: string
+    readonly codeLabel: string
+    readonly hint: string
+    readonly button: string
+    readonly deny: string
+    readonly noscript: string
+    readonly unknownValue: string
+  }
+  readonly approveGone: {
     readonly title: string
     readonly body: string
     readonly hint: string
@@ -119,6 +141,24 @@ export function appStrings(lang: AppPageLang): AppPageStrings {
       body: t('app.confirmExpired.body'),
       hint: t('app.confirmExpired.hint'),
     },
+    approve: {
+      title: t('app.approve.title'),
+      heading: t('app.approve.heading'),
+      accountLabel: t('app.approve.accountLabel'),
+      addressLabel: t('app.approve.addressLabel'),
+      deviceLabel: t('app.approve.deviceLabel'),
+      codeLabel: t('app.approve.codeLabel'),
+      hint: t('app.approve.hint'),
+      button: t('app.approve.button'),
+      deny: t('app.approve.deny'),
+      noscript: t('app.approve.noscript'),
+      unknownValue: t('app.approve.unknownValue'),
+    },
+    approveGone: {
+      title: t('app.approveGone.title'),
+      body: t('app.approveGone.body'),
+      hint: t('app.approveGone.hint'),
+    },
     passkey: {
       title: t('app.passkey.title'),
       heading: t('app.passkey.heading'),
@@ -175,6 +215,10 @@ export function appStrings(lang: AppPageLang): AppPageStrings {
       invalidCode: t('app.script.invalidCode'),
       tooManyAttempts: t('app.script.tooManyAttempts'),
       passkeyFailed: t('app.script.passkeyFailed'),
+      approveDone: t('app.script.approveDone'),
+      approveDenied: t('app.script.approveDenied'),
+      approveWrongUser: t('app.script.approveWrongUser'),
+      approveWrongCode: t('app.script.approveWrongCode'),
     },
   }
 }

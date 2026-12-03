@@ -623,3 +623,22 @@ failed read answers that default and logs. It is served authenticated in
 UI an ADMIN who signs in on an unnamed hub gets a "Name this server" dialog
 (`ServerNamePrompt`): Save writes the name, Later dismisses it for the browser
 session only.
+
+## Approving a sign-in from another device (D1128)
+
+A passkey bound to the public domain cannot run at a LAN IP. Where the second
+factor screen would show the "open the domain URL" hint and the `local-network`
+palette has a `publicEndpoint`, the screen shows a QR code, a link and a match
+code instead (`SignInApprovalPanel`). `auth.startSignInApproval` takes the
+password-passed `challengeToken` and a PKCE challenge and parks a one-shot
+request (`SignInApprovals`, 120 s, in memory, bounded). The link,
+`/auth/signin-approval?approve=<token>`, is a hub page on the public origin: it
+shows the account, the requesting address and device, and asks the approver to
+TYPE the match code shown on the asking screen (never displayed there) before
+the passkey ceremony; a wrong code or a passkey of another user burns the
+request. The approval is offered only when the `publicEndpoint` host is a
+domain equal to or under a passkey `rpId` (never an IP or LAN address). The
+screen polls `auth.pollSignInApproval` (needs the same PKCE challenge) and, on
+`approved`, redeems the handoff code with its verifier through
+`auth.redeemHandoffCode`. `refused` and `expired` are typed states. Without a
+public origin the passkey can run on, the old hint stays.

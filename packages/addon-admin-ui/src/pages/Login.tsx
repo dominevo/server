@@ -13,7 +13,9 @@ import {
   type RedirectLoginMethod,
 } from '../components/login/PrimaryLoginMethods'
 import { usePlatformAuthenticator } from '../components/login/use-platform-authenticator'
+import { SignInApprovalPanel } from '../components/login/SignInApprovalPanel'
 import {
+  approvalPanelState,
   needsOriginHint,
   selectSecondFactorMethods,
 } from '../components/login/second-factor-selection'
@@ -164,6 +166,17 @@ export function LoginPage() {
     loginMethods,
     undefined,
     platformAuthenticator,
+  )
+  // Cross-device approval (planning#895): asked only while the second-factor
+  // phase would show the origin hint; the browser lacking PKCE keeps the hint.
+  const approvalInfo = trpc.auth.signInApprovalInfo.useQuery(undefined, {
+    enabled: needsOriginHint(factors, secondFactorSelection),
+  })
+  const [approvalUnsupported, setApprovalUnsupported] = useState(false)
+  const approvalState = approvalPanelState(
+    factors,
+    secondFactorSelection,
+    approvalUnsupported ? false : approvalInfo.data?.available,
   )
 
   // `/api/auth/sso/finish` returns here with a fragment when it did NOT mint
@@ -672,7 +685,14 @@ export function LoginPage() {
                 to fall back to — the phase would otherwise render nothing
                 actionable. Show an informational hint pointing at the
                 domain URL instead of a blank card. */}
-            {needsOriginHint(factors, secondFactorSelection) && (
+            {approvalState === 'panel' && (
+              <SignInApprovalPanel
+                challengeToken={challengeToken}
+                onComplete={handlePasskeyComplete}
+                onUnsupported={() => setApprovalUnsupported(true)}
+              />
+            )}
+            {approvalState === 'hint' && (
               <div className="rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground-subtle">
                 {t(
                   'login.passkeyVerificationIsnTAvailable',

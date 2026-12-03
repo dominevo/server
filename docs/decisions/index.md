@@ -4,7 +4,7 @@
 
 # Decisions
 
-1093 architecture decision records. One file per decision, never
+1094 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1107,6 +1107,7 @@ that rots.
 | D1125 | [The media library stands alone; the arr apps are one optional source, and metadata is a per-field chain](adr-1125-media-library-stands-alone.md) | ✅ accepted | 2026-12-02 |
 | D1126 | [A viewer tier is declared per addon plane and action, and `authenticated` / `protected` no longer admit a non-admin person](adr-1126-viewer-is-declared-per-plane-and-authenticated-excludes-a-non-admin-person.md) | ✅ accepted | 2026-12-03 |
 | D1127 | [One authorize(principal, target) is the only door, and the mesh gate asks it with a node principal](adr-1127-one-authorize-is-the-only-door-and-the-mesh-gate-asks-it.md) | ✅ accepted | 2026-12-03 |
+| D1128 | [A passkey bound to another origin is approved from that origin, never bypassed](adr-1128-a-passkey-bound-to-another-origin-is-approved-from-that-origin-never-bypassed.md) | ✅ accepted | 2026-12-03 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
