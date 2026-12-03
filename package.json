@@ -105,6 +105,8 @@
     "prepare": "husky || true"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/plugin-transform-block-scoping": "^7.29.7",
     "@biomejs/biome": "^2.5.0",
     "@nx/devkit": "^23.0.0",
     "@types/js-yaml": "^4.0.9",

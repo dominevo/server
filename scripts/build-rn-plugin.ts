@@ -60,6 +60,7 @@ function lowerBlockScoping(file: string): void {
     babelrc: false,
     configFile: false,
     compact: false,
+    // the bundle is evaluated on the phone: nothing in it needs its comments
     comments: false,
     sourceType: 'script',
     plugins: ['@babel/plugin-transform-block-scoping'],
