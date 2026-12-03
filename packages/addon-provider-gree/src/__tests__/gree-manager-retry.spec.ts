@@ -166,17 +166,24 @@ describe('GreeIntegrationManager retry', () => {
     expect(h.manager.getInfo().status).toBe('connected')
   })
 
-  it('a failed read is logged, never thrown past the core; a state change resets the failure count', async () => {
+  it('a failed read is logged, never thrown past the core; a successful read with unchanged state resets the failure count', async () => {
     const ac = fakeAc()
     const h = build({ discover: async () => [responder], ac })
     await h.manager.start()
     await failedRead(ac, h.manager)
-    await failedRead(ac, h.manager)
-    ac.emit('stateChanged', { changed: {} })
+    // The library emits stateChanged only on a CHANGE: an idle AC answers without one.
+    Reflect.set(
+      ac,
+      'updateState',
+      vi.fn(async () => ({})),
+    )
+    await h.manager.refresh(responder.mac)
     await failedRead(ac, h.manager)
     await failedRead(ac, h.manager)
     expect(h.onDisconnected).not.toHaveBeenCalled()
     expect(h.timers).toHaveLength(0)
+    await failedRead(ac, h.manager)
+    expect(h.onDisconnected).toHaveBeenCalledTimes(1)
   })
 
   it('after 3 consecutive failed reads marks the AC offline, drops the handle and re-binds', async () => {
