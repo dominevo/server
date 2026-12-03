@@ -56,11 +56,16 @@ declare module 'expo-image' {
   import type { ComponentType } from 'react'
   export interface ImageSource {
     readonly uri: string
-    readonly headers?: Readonly<Record<string, string>>
+    readonly headers?: Readonly<Record<string, string>> | undefined
   }
   export interface ImageProps {
     readonly source: ImageSource
-    readonly style?: { readonly width?: number | string; readonly height?: number | string; readonly aspectRatio?: number; readonly borderRadius?: number }
+    readonly style?: {
+      readonly width?: number | string
+      readonly height?: number | string
+      readonly aspectRatio?: number
+      readonly borderRadius?: number
+    }
     readonly contentFit?: 'cover' | 'contain'
   }
   export const Image: ComponentType<ImageProps>
@@ -70,11 +75,16 @@ declare module 'react-native-video' {
   import type { ComponentType } from 'react'
   export interface VideoSource {
     readonly uri: string
-    readonly headers?: Readonly<Record<string, string>>
+    readonly headers?: Readonly<Record<string, string>> | undefined
   }
   export interface VideoProps {
     readonly source: VideoSource
-    readonly style?: { readonly flex?: number; readonly width?: number | string; readonly height?: number | string; readonly backgroundColor?: string }
+    readonly style?: {
+      readonly flex?: number
+      readonly width?: number | string
+      readonly height?: number | string
+      readonly backgroundColor?: string
+    }
     readonly controls?: boolean
     readonly resizeMode?: 'contain' | 'cover'
     readonly paused?: boolean

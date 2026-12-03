@@ -1,49 +1,118 @@
 /**
- * `@dominevo/viewer-kit` v1 (host API 1): the viewer's design kit and hub client, resolved at runtime
- * from the shell's module registry. Types only; nothing of it is bundled into the plugin.
+ * `@dominevo/viewer-kit` v1 (host API 1), resolved at runtime from the viewer shell's module registry.
+ * Types only; nothing of it is bundled into the plugin.
+ *
+ * Source of truth: the viewer's `docs/plugin-host-api.md` and `src/plugins/viewer-kit.ts` (another
+ * repository). `__tests__/viewer-kit-contract.spec.ts` pins the exported names to the doc's list.
  */
 declare module '@dominevo/viewer-kit' {
   import type { ReactElement, ReactNode } from 'react'
+  import type { ViewStyle } from 'react-native'
 
+  export interface ColorTokens {
+    readonly primary: string
+    readonly primaryForeground: string
+    readonly background: string
+    readonly backgroundElevated: string
+    readonly surface: string
+    readonly surfaceHover: string
+    readonly border: string
+    readonly borderSubtle: string
+    readonly foreground: string
+    readonly foregroundMuted: string
+    readonly foregroundSubtle: string
+    readonly foregroundDisabled: string
+    readonly success: string
+    readonly warning: string
+    readonly danger: string
+    readonly info: string
+    readonly successFill: string
+    readonly successOn: string
+    readonly warningFill: string
+    readonly warningOn: string
+    readonly dangerFill: string
+    readonly dangerOn: string
+    readonly infoFill: string
+    readonly infoOn: string
+    readonly primaryFill: string
+    readonly primaryOn: string
+    readonly neutralFill: string
+    readonly neutralOn: string
+    readonly live: string
+    readonly favourite: string
+    readonly onPicture: string
+    readonly onMedia: string
+    readonly mediaBlack: string
+    readonly presence: string
+    readonly presenceOff: string
+    readonly stationary: string
+    readonly eventsBackground: string
+    readonly eventsCard: string
+    readonly eventsRaised: string
+    readonly eventsText: string
+    readonly eventsMuted: string
+    readonly eventsChip: string
+    readonly remoteKeyRed: string
+    readonly remoteKeyGreen: string
+    readonly remoteKeyYellow: string
+    readonly remoteKeyBlue: string
+  }
   export interface KitTheme {
-    readonly colors: Readonly<Record<string, string>>
-    readonly spacing: Readonly<Record<string, number>>
-    readonly radius: Readonly<Record<string, number>>
-    readonly isDark: boolean
+    readonly mode: 'dark' | 'light'
+    readonly colors: ColorTokens
+    readonly spacing: {
+      readonly xs: 2
+      readonly sm: 4
+      readonly md: 8
+      readonly lg: 12
+      readonly xl: 16
+      readonly '2xl': 24
+      readonly '3xl': 32
+    }
+    readonly radius: {
+      readonly sm: 4
+      readonly md: 6
+      readonly lg: 8
+      readonly xl: 12
+      readonly pill: 999
+    }
+    readonly typography: {
+      readonly size: { readonly xs: 11; readonly sm: 12; readonly md: 14; readonly lg: 16 }
+      readonly weight: { readonly regular: '500'; readonly medium: '600'; readonly bold: '700' }
+    }
   }
   export function useKitTheme(): KitTheme
 
-  export interface CapQueryOptions {
+  export interface CapQueryOpts {
     readonly enabled?: boolean
-    readonly staleTime?: number
+    readonly staleTimeMs?: number
+    readonly refetchIntervalMs?: number
   }
-  export interface CapQueryResult<TData> {
-    readonly data: TData | undefined
+  /** The slice of react-query's `UseQueryResult<unknown>` a plugin reads. `data` is `null` when the hub has no such cap or method. */
+  export interface CapQueryResult {
+    readonly data: unknown
     readonly isLoading: boolean
     readonly isError: boolean
     readonly error: Error | null
     readonly refetch: () => Promise<unknown>
   }
-  export function useCapQuery<TData, TInput = unknown>(
+  export function useCapQuery(
     cap: string,
     method: string,
-    input: TInput,
-    opts?: CapQueryOptions,
-  ): CapQueryResult<TData>
+    input?: object,
+    opts?: CapQueryOpts,
+  ): CapQueryResult
 
-  export interface CapMutationResult<TData, TInput> {
-    readonly mutate: (input: TInput) => void
-    readonly mutateAsync: (input: TInput) => Promise<TData>
+  export interface CapMutationResult {
+    readonly mutate: (input: Readonly<Record<string, unknown>>) => void
+    readonly mutateAsync: (input: Readonly<Record<string, unknown>>) => Promise<unknown>
     readonly isPending: boolean
   }
-  export function useCapMutation<TData, TInput = unknown>(
-    cap: string,
-    method: string,
-  ): CapMutationResult<TData, TInput>
+  export function useCapMutation(cap: string, method: string): CapMutationResult
 
-  /** Absolute hub URL of a hub-relative path. */
+  /** Absolute URL on the connected hub; an absolute URL passes through. */
   export function useHubUrl(): (path: string) => string
-  /** Headers the hub data plane expects (`Authorization`); empty when the surface is authenticated another way. */
+  /** For an Image or Video `source.headers`: the hub credential the platform needs for that URL, else `undefined`. */
   export function useAuthHeaders(): (url: string) => Readonly<Record<string, string>> | undefined
 
   export interface IconProps {
@@ -52,25 +121,70 @@ declare module '@dominevo/viewer-kit' {
     readonly color?: string
   }
   export function Icon(props: IconProps): ReactElement
-  export interface EmptyStateProps {
-    readonly title: string
-    readonly message?: string
-    readonly icon?: string
+
+  export interface Haptics {
+    readonly tap: () => void
+    readonly action: () => void
+    readonly detent: () => void
+    readonly result: (success: boolean) => void
   }
-  export function EmptyState(props: EmptyStateProps): ReactElement
+  export const haptics: Haptics
+
+  export interface KitEmptyStateProps {
+    readonly title: string
+    readonly body?: string
+    readonly icon?: string
+    readonly action?: { readonly label: string; readonly onPress: () => void }
+    readonly tone?: 'neutral' | 'danger'
+  }
+  export function EmptyState(props: KitEmptyStateProps): ReactElement
+
   export interface SkeletonBoxProps {
-    readonly width?: number | string
-    readonly height?: number | string
-    readonly radius?: number
+    readonly style?: ViewStyle
   }
   export function SkeletonBox(props: SkeletonBoxProps): ReactElement
-  export interface ScreenHeaderProps {
+
+  /** The viewer's own props; a plugin passes what the viewer's component takes. */
+  export type ViewerOwnProps = Readonly<Record<string, unknown>>
+  export function SheetModal(props: ViewerOwnProps): ReactElement
+  export function SheetHeader(props: ViewerOwnProps): ReactElement
+  export function PickerSheet(props: ViewerOwnProps): ReactElement
+
+  export interface KitMenuRowProps {
+    readonly label: string
+    readonly onPress: () => void
+    readonly icon?: string
+    readonly destructive?: boolean
+    readonly selected?: boolean
+    readonly disabled?: boolean
+  }
+  export function MenuRow(props: KitMenuRowProps): ReactElement
+
+  export interface ConfirmOptions {
     readonly title: string
-    readonly onBack?: () => void
+    readonly message?: string
+    readonly confirmLabel?: string
+    readonly cancelLabel?: string
+    readonly destructive?: boolean
+  }
+  export function useConfirm(): (options: ConfirmOptions) => Promise<boolean>
+
+  export interface ScreenHeaderProps {
+    readonly title?: string
+    readonly subtitle?: string
+    readonly left?: ReactNode
     readonly right?: ReactNode
+    readonly onBack?: () => void
+    readonly bordered?: boolean
+    readonly inset?: boolean
+    readonly menu?: boolean
   }
   export function ScreenHeader(props: ScreenHeaderProps): ReactElement
+
   export function useT(): (key: string, fallback: string) => string
+
+  export type KitLogFn = (scope: string, message: string, data?: unknown) => void
+  export const logger: Readonly<Record<'debug' | 'info' | 'warn' | 'error', KitLogFn>>
 
   /** Props of a plugin's root component. */
   export interface PluginRootProps {

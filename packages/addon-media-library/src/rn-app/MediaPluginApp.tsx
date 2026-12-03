@@ -21,29 +21,51 @@ interface PosterItem {
   readonly posterPath: string | null
   readonly playable: boolean
 }
-interface PosterPage {
-  readonly items: readonly PosterItem[]
-  readonly total: number
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null
 }
-interface ItemDetail {
-  readonly id: string
-  readonly title: string
-  readonly playPath: string | null
+function isPosterItem(value: unknown): value is PosterItem {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['title'] === 'string' &&
+    typeof value['playable'] === 'boolean'
+  )
+}
+/** The hub answers `null` when the cap is absent: that and a malformed answer read as no items. */
+function readPosterItems(data: unknown): readonly PosterItem[] {
+  const items = isRecord(data) ? data['items'] : null
+  return Array.isArray(items) ? items.filter(isPosterItem) : []
+}
+function readPlayPath(data: unknown): { readonly title: string; readonly playPath: string | null } {
+  if (!isRecord(data)) return { title: '', playPath: null }
+  const { title, playPath } = data
+  return {
+    title: typeof title === 'string' ? title : '',
+    playPath: typeof playPath === 'string' ? playPath : null,
+  }
 }
 
 const PAGE_SIZE = 60
 const COLUMNS = 3
 
-function Player({ itemId, onClose }: { readonly itemId: string; readonly onClose: () => void }): React.ReactElement {
+function Player({
+  itemId,
+  onClose,
+}: {
+  readonly itemId: string
+  readonly onClose: () => void
+}): React.ReactElement {
   const t = useT()
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
-  const detail = useCapQuery<ItemDetail | null>('media-library', 'getItem', { itemId })
-  const playPath = detail.data?.playPath ?? null
+  const detail = useCapQuery('media-library', 'getItem', { itemId })
+  const { title, playPath } = readPlayPath(detail.data)
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <ScreenHeader title={detail.data?.title ?? ''} onBack={onClose} />
+      <ScreenHeader title={title} onBack={onClose} />
       {playPath !== null ? (
         <Video
           source={{ uri: hubUrl(playPath), headers: headersFor(hubUrl(playPath)) }}
@@ -52,9 +74,9 @@ function Player({ itemId, onClose }: { readonly itemId: string; readonly onClose
           resizeMode="contain"
         />
       ) : detail.isLoading ? (
-        <SkeletonBox height="100%" />
+        <SkeletonBox style={{ flex: 1 }} />
       ) : (
-        <View style={{ flex: 1, backgroundColor: theme.colors['background'] }}>
+        <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
           <EmptyState title={t('media.player.failed', 'This cannot be played')} />
         </View>
       )}
@@ -68,16 +90,16 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
   const [playing, setPlaying] = useState<string | null>(null)
-  const movies = useCapQuery<PosterPage>('media-library', 'listMovies', { limit: PAGE_SIZE })
+  const movies = useCapQuery('media-library', 'listMovies', { limit: PAGE_SIZE })
 
   if (playing !== null) return <Player itemId={playing} onClose={() => setPlaying(null)} />
 
-  const items = (movies.data?.items ?? []).filter((item) => item.playable)
+  const items = readPosterItems(movies.data).filter((item) => item.playable)
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['background'] }}>
-      <ScreenHeader title={t('media-library:apps.mediaPlugin', 'Media (plugin)')} />
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <ScreenHeader title={t('mediaLibrary.apps.mediaPlugin', 'Media (plugin)')} />
       {movies.isLoading ? (
-        <SkeletonBox height={240} />
+        <SkeletonBox style={{ height: 240 }} />
       ) : items.length === 0 ? (
         <EmptyState title={t('media.empty', 'Nothing to watch yet')} />
       ) : (
@@ -85,19 +107,30 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
           data={items}
           numColumns={COLUMNS}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 8 }}
+          contentContainerStyle={{ padding: theme.spacing.md }}
           renderItem={({ item }) => (
-            <Pressable style={{ flex: 1, padding: 4 }} onPress={() => setPlaying(item.id)}>
+            <Pressable
+              style={{ flex: 1, padding: theme.spacing.sm }}
+              onPress={() => setPlaying(item.id)}
+            >
               {item.posterPath !== null ? (
                 <Image
-                  source={{ uri: hubUrl(item.posterPath), headers: headersFor(hubUrl(item.posterPath)) }}
-                  style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: 8 }}
+                  source={{
+                    uri: hubUrl(item.posterPath),
+                    headers: headersFor(hubUrl(item.posterPath)),
+                  }}
+                  style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: theme.radius.lg }}
                   contentFit="cover"
                 />
               ) : (
-                <View style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: 8 }} />
+                <View
+                  style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: theme.radius.lg }}
+                />
               )}
-              <Text numberOfLines={1} style={{ color: theme.colors['text'], fontSize: 12 }}>
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foreground, fontSize: theme.typography.size.sm }}
+              >
                 {item.title}
               </Text>
             </Pressable>
