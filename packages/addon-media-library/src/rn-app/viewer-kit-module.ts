@@ -8,6 +8,8 @@
 declare module '@dominevo/viewer-kit' {
   import type { ReactElement, ReactNode } from 'react'
   import type { ViewStyle } from 'react-native'
+  import type { mediaLibraryCapability } from '@dominevo/types'
+  import type { z } from 'zod'
 
   export interface ColorTokens {
     readonly primary: string
@@ -88,20 +90,41 @@ declare module '@dominevo/viewer-kit' {
     readonly staleTimeMs?: number
     readonly refetchIntervalMs?: number
   }
-  /** The slice of react-query's `UseQueryResult<unknown>` a plugin reads. `data` is `null` when the hub has no such cap or method. */
-  export interface CapQueryResult {
-    readonly data: unknown
+  /** The slice of react-query's `UseQueryResult` a plugin reads. `data` is `null` when the hub has no such cap or method. */
+  export interface CapQueryResult<TData = unknown> {
+    readonly data: TData | null | undefined
     readonly isLoading: boolean
     readonly isError: boolean
     readonly error: Error | null
     readonly refetch: () => Promise<unknown>
   }
-  export function useCapQuery(
-    cap: string,
-    method: string,
-    input?: object,
+
+  /**
+   * The caps this plugin calls, keyed by their tRPC ROUTER KEY (the kit indexes the hub client by the
+   * string it is given, so `media-library` is "No procedure found"; `mediaLibrary` is the router).
+   * Types only: the generated cap definition types the method names, inputs and outputs.
+   */
+  export interface PluginCaps {
+    readonly mediaLibrary: typeof mediaLibraryCapability
+  }
+  type PluginMethod<
+    K extends keyof PluginCaps,
+    M extends keyof PluginCaps[K]['methods'],
+  > = PluginCaps[K]['methods'][M]
+  export type CapQueryInput<K extends keyof PluginCaps, M extends keyof PluginCaps[K]['methods']> =
+    PluginMethod<K, M> extends { readonly input: infer I extends z.ZodType } ? z.input<I> : never
+  export type CapQueryOutput<K extends keyof PluginCaps, M extends keyof PluginCaps[K]['methods']> =
+    PluginMethod<K, M> extends { readonly output: infer O extends z.ZodType } ? z.output<O> : never
+
+  export function useCapQuery<
+    K extends keyof PluginCaps,
+    M extends keyof PluginCaps[K]['methods'] & string,
+  >(
+    cap: K,
+    method: M,
+    input: CapQueryInput<K, M>,
     opts?: CapQueryOpts,
-  ): CapQueryResult
+  ): CapQueryResult<CapQueryOutput<K, M>>
 
   export interface CapMutationResult {
     readonly mutate: (input: Readonly<Record<string, unknown>>) => void
