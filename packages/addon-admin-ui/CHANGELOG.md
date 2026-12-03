@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-03
+
 ### Changed
 
 - An app opened from the viewer shows its page alone, without the admin sidebar and top bar.
