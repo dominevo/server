@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1202 shared schemas.**
+**1203 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4365,6 +4365,22 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
 - `item`: `MediaItemSummarySchema`
 - `progress`: `MediaProgressSchema`
+
+### `MediaEpisodeSummarySchema`
+
+- `id`: `string`
+- `kind`: `MediaItemKindSchema`
+- `title`: `string`
+- `year`: `number \| null`
+- `seriesId`: `string \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
+- `posterPath`: `string \| null`
+- `addedAt`: `number`
+- `durationMs`: `number \| null`
+- `playable`: `boolean`
+- `progress`: `MediaProgressSchema \| null`
+- `overview`: `string \| null`
 
 ### `MediaFileInfoSchema`
 

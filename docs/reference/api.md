@@ -3577,7 +3577,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:146`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:152`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3587,7 +3587,7 @@
 | listSeries | `mediaLibrary.listSeries` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | listMovies | `mediaLibrary.listMovies` | query | protected | `{ limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
-| listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaItemSummarySchema[]` |
+| listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string }` | `MediaItemDetailSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number }` | `MediaItemSummarySchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number }` | `MediaItemSummarySchema[]` |

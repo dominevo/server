@@ -176,6 +176,18 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     expect(entries.map((entry) => entry.item.id)).toEqual([EPISODE, MOVIE])
   })
 
+  it('listEpisodes returns the stored overview of each episode, null when it has none', async () => {
+    const [pilot] = await store.queryItems({ where: { id: EPISODE } })
+    if (pilot === undefined) throw new Error('fixture episode missing')
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...pilot, overview: 'The pilot plot.' }])
+    expect((await store.listEpisodes('ann', 'arr-series:s:1', 1)).map((e) => e.overview)).toEqual([
+      'The pilot plot.',
+    ])
+    expect((await store.listEpisodes('ann', 'arr-series:s:2', 1)).map((e) => e.overview)).toEqual([
+      null,
+    ])
+  })
+
   it('browses: series sorted ignoring the article, search folds case and accents, detail carries the play path', async () => {
     expect((await store.listSeries('ann')).items.map((item) => item.title)).toEqual([
       'The Alpha Show',

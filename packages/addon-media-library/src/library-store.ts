@@ -5,6 +5,7 @@ import type {
   MediaItemDetail,
   MediaItemKind,
   MediaItemPage,
+  MediaEpisodeSummary,
   MediaItemSummary,
   MediaProgress,
   MediaSeason,
@@ -205,12 +206,16 @@ export class LibraryStore {
     userId: string,
     seriesId: string,
     seasonNumber: number,
-  ): Promise<MediaItemSummary[]> {
+  ): Promise<MediaEpisodeSummary[]> {
     const rows = await this.queryItems({
       where: { parentId: seriesId, seasonNumber },
       orderBy: { field: 'episodeNumber', direction: 'asc' },
     })
-    return this.summaries(rows, userId)
+    const summaries = await this.summaries(rows, userId)
+    return summaries.map((summary, index) => ({
+      ...summary,
+      overview: rows[index]?.overview ?? null,
+    }))
   }
 
   async getItem(userId: string, itemId: string): Promise<MediaItemDetail | null> {

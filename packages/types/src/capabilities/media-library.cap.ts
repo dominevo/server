@@ -78,6 +78,12 @@ export const MediaItemSummarySchema = z.object({
 })
 export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
 
+/** An episode of a season list: the summary plus its plot, read in the same query. */
+export const MediaEpisodeSummarySchema = MediaItemSummarySchema.extend({
+  overview: z.string().nullable(),
+})
+export type MediaEpisodeSummary = z.infer<typeof MediaEpisodeSummarySchema>
+
 export const MediaItemPageSchema = z.object({
   items: z.array(MediaItemSummarySchema).readonly(),
   /** How many the whole list holds, for paging. */
@@ -165,7 +171,7 @@ export const mediaLibraryCapability = {
     /** The episodes of one season in order, each with the caller's progress. */
     listEpisodes: method(
       z.object({ seriesId: z.string().min(1), seasonNumber: z.number().int() }),
-      z.array(MediaItemSummarySchema).readonly(),
+      z.array(MediaEpisodeSummarySchema).readonly(),
       { caller: 'required' },
     ),
     /** One item with its streams and direct-play path; `null` when the id is unknown. */
