@@ -32,7 +32,7 @@ published: its source stays in `packages/system` as the private workspace
 host-provided set is the server closure, not a separate system package.
 
 Every package installed apart from the server declares the minimum it needs in
-`camstack.requires` (schema in `@dominevo/types`, `PackageRequiresSchema`): an
+`dominevo.requires` (schema in `@dominevo/types`, `PackageRequiresSchema`): an
 addon `server`, the server `addons` and `wrapper`, a wrapper (desktop, node-root)
 `server`. The publish workflow STAMPS these after the version bump. Every
 delivery path (`updatePackage`, the sweeps, auto-update, `reconcileAgentAddons`,

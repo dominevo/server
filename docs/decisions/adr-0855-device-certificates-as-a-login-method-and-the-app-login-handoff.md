@@ -43,13 +43,13 @@ system browser run ANY web login and bounce back to the app.
    CA. Its key is the keychain secret `secret://system/global/deviceCaKey`
    (owner `system`), its certificate is `cluster.deviceCa`, created lazily on
    the first enrollment and never rotated on boot. The leaf: CN = credential
-   id, SAN URIs `camstack:credential:<id>` and `camstack:user:<userId>`, EKU
+   id, SAN URIs `dominevo:credential:<id>` and `dominevo:user:<userId>`, EKU
    clientAuth, 365 days.
 2. **Two ways to enroll, one registry.**
    - *QR / admin*: `device-credentials.startEnrollment` (admin) makes a
      one-shot code (192-bit, 10 min, single use, kept only as a SHA-256 hash,
      burned by the first attempt whatever its outcome) and a
-     `camstack://enroll?hub=<origin>&code=<code>` link; the device calls the
+     `dominevo://enroll?hub=<origin>&code=<code>` link; the device calls the
      public `auth.completeEnrollment`.
    - *Self*: `auth.enrollSelf` for the caller's OWN user only. It needs the
      session AND a **step-up proof**: purpose `device-enroll`, bound to the
@@ -78,7 +78,7 @@ system browser run ANY web login and bounce back to the app.
    hub origin the request is entitled to (the claimed origin when the hub
    advertises it, else the public endpoint — the same rule as the OIDC return,
    D791; the shared helpers moved to `@dominevo/types`). The device signs
-   `camstack-device-cert-v1 \n <login|renew|revoke> \n <origin> \n <nonce>`
+   `dominevo-device-cert-v1 \n <login|renew|revoke> \n <origin> \n <nonce>`
    with ECDSA P-256 / SHA-256 (raw `r||s` or DER). The purpose is inside the
    message, so a login signature is worthless as a renewal or a revoke.
    `loginWithDeviceCertificate` checks chain, validity and EKU, then the
@@ -143,9 +143,9 @@ system browser run ANY web login and bounce back to the app.
    — silently, with the stored key.
 9. **App login handoff (hardened, not new).** The viewer opens the hub's web
    login in an `ASWebAuthenticationSession` / Custom Tab with
-   `redirect=camstack://auth-callback` (the allowlist `APP_AUTH_CALLBACK_URLS`:
-   `camstack://auth-callback` and `camstack.dev://auth-callback`, verified
-   against the scheme in `camstack/app.config.ts`; no open redirect). After
+   `redirect=dominevo://auth-callback` (the allowlist `APP_AUTH_CALLBACK_URLS`:
+   `dominevo://auth-callback` and `dominevo.dev://auth-callback`, verified
+   against the scheme in `dominevo/app.config.ts`; no open redirect). After
    any login leg the web page mints a handoff code and bounces the browser to
    the app. D855 adds PKCE S256 (`codeChallenge` at `createHandoffCode`,
    `codeVerifier` at `redeemHandoffCode`) and an app `state` bound to the code;

@@ -21,7 +21,7 @@ Measured on 2026-10-13 (`docs/benchmarks/2026-10-13-phoenix-npu-and-igpu.md`):
 - Standalone, as root in the same container and venv, the same yolov9t-320
   runs at **12.7–13.5 ms** on the WebGPU EP; four processes serialise on the
   one GPU queue at 22/33/45 ms each with aggregate throughput flat at ~90 fps.
-- Under the entrypoint's exact privilege drop (`gosu camstack:camstack`),
+- Under the entrypoint's exact privilege drop (`gosu dominevo:dominevo`),
   `open('/dev/dri/renderD128')` is **EACCES**: Docker's `group_add` reaches
   only the root shell, `gosu` clears supplementary groups, and the entrypoint's
   device loop chowned `/dev/accel/accel*` and a path that does not exist
@@ -39,7 +39,7 @@ Measured on 2026-10-13 (`docs/benchmarks/2026-10-13-phoenix-npu-and-igpu.md`):
 
 ## Decision
 
-1. **The entrypoint owns every accelerator node for `camstack`**:
+1. **The entrypoint owns every accelerator node for `dominevo`**:
    `/dev/accel/accel*`, `/dev/dri/renderD*`, `/dev/dri/card*`. The container's
    `/dev` is its own tmpfs, so the chown never touches the host node.
 2. **A `webgpu` device with no openable `/dev/dri/renderD*` is refused**

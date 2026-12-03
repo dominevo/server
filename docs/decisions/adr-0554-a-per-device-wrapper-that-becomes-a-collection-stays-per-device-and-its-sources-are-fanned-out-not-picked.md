@@ -188,7 +188,7 @@ empty source list reads as "this camera has no recordings", which is the defect
 this line of work exists to end.
 
 **And the fan-out is not what the surface wants.** Operator, 2026-09-20: *"il
-get videoclips prendere un provider opzionale, di default va su camstack"* [the get videoclips takes an optional provider, by default it goes to camstack],
+get videoclips prendere un provider opzionale, di default va su dominevo"* [the get videoclips takes an optional provider, by default it goes to dominevo],
 *"l'utilizzatore è uno solo"* [there is only one consumer]. `listClips`'s `sources?: string[]` view filter is
 replaced by `provider?: string` — one addon id, from a `listSources` row, absent
 meaning the device's bound provider (Dominevo on every camera today, because

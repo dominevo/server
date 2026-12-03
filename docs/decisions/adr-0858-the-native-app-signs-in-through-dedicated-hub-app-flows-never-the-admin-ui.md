@@ -27,7 +27,7 @@ applies-to:
 ## Context
 
 D855 let the viewer sign in by opening the hub's WEB login in an
-`ASWebAuthenticationSession` with `redirect=camstack://auth-callback` plus PKCE,
+`ASWebAuthenticationSession` with `redirect=dominevo://auth-callback` plus PKCE,
 `state` and `purpose`; the admin-ui login page forwarded them after its own
 login leg. For OIDC that broke on the way back: the IdP lands on
 `/api/auth/sso/finish`, which sets a WEB session and returns to the admin UI
@@ -46,7 +46,7 @@ session or cookie.
 
 1. **OIDC app flow.** `GET /addon/auth-oidc/<id>/start?app=1&code_challenge=<S256>
    &code_challenge_method=S256&state=<app state>&purpose=new-session|step-up
-   [&redirect=camstack.dev://auth-callback]`. All of it is validated before
+   [&redirect=dominevo.dev://auth-callback]`. All of it is validated before
    anything is stored (`parseAppFlowRequest` in `@dominevo/types`); a refusal is
    a plain page that says why. The app parameters live in the addon's
    server-side pending state (single use, 5 minute TTL, bound to the D810 state
@@ -58,7 +58,7 @@ session or cookie.
    bridge exactly like `/sso/finish` (login bridge, provider enabled, state
    cookie binding, `jti` single use, LINKED identity only - D782, D810), then
    mints the handoff code bound to the app's `code_challenge`, `state` and
-   `purpose`, and 302s to `camstack://auth-callback?code=…&state=…`. Every
+   `purpose`, and 302s to `dominevo://auth-callback?code=…&state=…`. Every
    refusal is a 302 to the app with `error=<code>` (and the state once the
    bridge is trusted): `invalid-bridge`, `not-app-flow`, `link-not-supported`,
    `provider-disabled`, `sso-state`, `sso-not-linked`, `second-factor-required`,
@@ -126,7 +126,7 @@ code. A session that just signed in (an SSO return) still mints directly.
 ## Security review amendments (2026-10-16)
 
 1. **The code is minted only after the person confirms.** A custom URL scheme
-   (`camstack://`) can be claimed by ANY app on the phone, and Universal/App
+   (`dominevo://`) can be claimed by ANY app on the phone, and Universal/App
    Links are not viable here (LAN hubs, a local CA, no public association
    file). An app could therefore start the flow itself with its own PKCE
    challenge and, with a live IdP session in the system browser, receive a
@@ -135,7 +135,7 @@ code. A session that just signed in (an SSO return) still mints directly.
    the Dominevo app as <username>?" (same CSP discipline as the passkey page:
    script and style by hash, same-origin only). The finished ceremony parks an
    `AppConfirmations` entry under a one-shot token (120 s, in memory, bounded)
-   bound to the browser by an HttpOnly cookie (`camstack_app_confirm`, only its
+   bound to the browser by an HttpOnly cookie (`dominevo_app_confirm`, only its
    hash is kept). **Continue** POSTs the token; the first attempt burns it
    whatever the outcome; only a matching cookie yields the handoff code, minted
    then and 302-ed (by the page) to the app. **Cancel** is a plain link to

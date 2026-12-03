@@ -37,7 +37,7 @@ record and is not touched here. The principle was already written: a UI
 claims something is ABSENT only from a query that ANSWERED with nothing
 (D315); "no session right now" is not that.
 
-**`CAMSTACK_UDS_RAW_FORWARD=off` was a knob with a scar.** D448 §3 shipped
+**`DOMINEVO_UDS_RAW_FORWARD=off` was a knob with a scar.** D448 §3 shipped
 it as a per-node way out of the raw-forward plane. The operator refused it,
 verbatim: *"non renderlo parametrico, dobbiamo farlo diventare il
 comportamento di default, o diventa l'ennesima variabile che settiamo e
@@ -79,9 +79,9 @@ made here (D447 §3):
   INSIDE whichever writer's commit crosses it. `WAL truncating checkpoint
   completed` fired 0 times in 14 h and the WAL sat at 15.9 MB, so every
   checkpoint the file gets is the one a writer pays for.
-- The disk is the story. `camstack.db` lives on `/mnt/mixed` = `/dev/sdd1`, a
+- The disk is the story. `dominevo.db` lives on `/mnt/mixed` = `/dev/sdd1`, a
   **Samsung 870 QVO** (QLC SATA) that also carries `/media-fast`
-  (`/mnt/mixed/camstack/media`, 444 GB, **5 485 files written in the last
+  (`/mnt/mixed/dominevo/media`, 444 GB, **5 485 files written in the last
   hour**) — the event-media plane and the settings database share one QLC
   drive whose write latency collapses once its SLC cache is exhausted, on a
   host at load average 33–40. The NVMe copy under `/mnt/cache` stopped being

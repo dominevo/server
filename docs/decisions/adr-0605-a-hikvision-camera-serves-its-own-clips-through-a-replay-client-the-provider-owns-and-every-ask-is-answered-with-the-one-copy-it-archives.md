@@ -253,7 +253,7 @@ frame leaves behind — before the gate had anything to fail on.
 **Live, through the real service** (`scratchpad/hik-clips-live.mts`,
 review-only): `listSources` → `ok`; `listClips` 9 clips in 578 ms over 24 h;
 `dialClipStream` in 8 ms; the dial GET answered 200 `video/quicktime`
-`x-camstack-clip-transport: forward-only`, 246 access units, 10 461 116 bytes,
+`x-dominevo-clip-transport: forward-only`, 246 access units, 10 461 116 bytes,
 first byte 4 339 ms, 23 s, `deliveredMs: 19600` against a 19 000 ms row,
 `short: false`, zero audio frames dropped and zero after the mux.
 

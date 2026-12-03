@@ -11,7 +11,7 @@ applies-to:
 
 ## Context
 
-Splitting `camstack.db` into settings, events and history (D851, D852) and
+Splitting `dominevo.db` into settings, events and history (D851, D852) and
 replacing the statistics tables (D850) moves gigabytes of rows that exist on
 exactly one installation with history: the operator's hub. Agents hold no store
 (D332), the dev hub can be wiped, and a fresh install starts in the new layout.

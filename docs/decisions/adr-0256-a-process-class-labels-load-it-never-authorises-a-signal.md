@@ -12,7 +12,7 @@ applies-to:
 
 ## Context
 
-`metricsProvider.listNodeProcesses` classified every camstack-shaped process on
+`metricsProvider.listNodeProcesses` classified every dominevo-shaped process on
 a node into four classes. Three were identities (`root` = this pid, `managed` =
 a pid in the kernel's `$process.list`, `system` = crossed a supervisor
 boundary). The fourth, `ghost`, was a *verdict*: `classifyByAncestry` walked
@@ -32,7 +32,7 @@ production**. Measured read-only across the three live nodes on 2026-08-27:
 | --- | --- | --- |
 | `hub` | 1 | `pid 1` = `tini -- docker-entrypoint.sh … starter.js` |
 | `agent-a` | 1 | same |
-| `MacMiniAgent.localdomain` | 4 | `/Applications/camstack.app` + 3 Electron helpers |
+| `MacMiniAgent.localdomain` | 4 | `/Applications/dominevo.app` + 3 Electron helpers |
 
 Six detections, six false positives, zero true ones — and the bulk action aimed
 SIGKILL at pid 1 while the tree-kill button aimed at the operator's own desktop

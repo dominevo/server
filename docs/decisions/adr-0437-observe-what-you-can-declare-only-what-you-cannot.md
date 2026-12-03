@@ -17,11 +17,11 @@ was a Docker container, an Electron app bundle or a bare install — so the
 verdict could never become an instruction, and it reached the operator through
 nothing but a `logger.warn`.
 
-The obvious fix is an env var: `CAMSTACK_WRAPPER=docker` in the compose
+The obvious fix is an env var: `DOMINEVO_WRAPPER=docker` in the compose
 template. This repo has already paid for exactly that shape. On 2026-08-02
 `scripts/check-deployment-templates.ts` passed every single day proving the <!-- drift-ok -->
 templates DECLARED `ghcr.io/dominevo/dominevo:intel-latest`, while the hub
-actually ran `camstack-server:intel-1.1.74` — a 13-day-old image from a
+actually ran `dominevo-server:intel-1.1.74` — a 13-day-old image from a
 repository that had been renamed and received no builds. `runningVersion` was
 current (`applyServerUpdate` swaps the data-root and never touches the image),
 so every surface was green on a node whose starter, entrypoint and boot seed
@@ -31,14 +31,14 @@ the same failure mode, and this time nothing at all would be able to check it.
 
 The awkward half: the node cannot observe that it is a child of an Electron
 main process. `process.versions.electron` is `undefined` in the child, so the
-only channel is `CAMSTACK_AGENT_APP_VERSION` — which the main process already
+only channel is `DOMINEVO_AGENT_APP_VERSION` — which the main process already
 writes and `agent-http.ts` already reads.
 
 ## Decision
 
 `WrapperIdentity.kind` is DERIVED from probes, never read from an env var. The
 one env var in play is the one that already exists
-(`CAMSTACK_AGENT_APP_VERSION`), and it is marked `mode: 'declared'` on the
+(`DOMINEVO_AGENT_APP_VERSION`), and it is marked `mode: 'declared'` on the
 evidence row so a reader can see it was not observed.
 
 Every probe stays on the record — including the ones that found nothing,

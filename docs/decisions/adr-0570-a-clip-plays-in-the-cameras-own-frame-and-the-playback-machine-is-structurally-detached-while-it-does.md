@@ -88,7 +88,7 @@ killed.
 Both observations are correct and the second is the important one. **Recorded
 playback is ONE WebRTC track with a moving source pointer** owned by the
 broker's per-viewer `TimelineSession`; every intent — play-from-epoch, seek,
-rate, frame-step, drag, go-live — is one pointer-move on the `camstack-control`
+rate, frame-step, drag, go-live — is one pointer-move on the `dominevo-control`
 data channel. If a clip could be another position of that pointer there is no
 overlay, no second player and nothing to detach.
 
@@ -191,19 +191,19 @@ broker's recorded path as another position of the existing source pointer.**
 
 ## Enforcement
 
-- `camstack/src/recording/__tests__/go-live-terminator.spec.ts` — **the guard
+- `dominevo/src/recording/__tests__/go-live-terminator.spec.ts` — **the guard
   that would have caught the regression.** It reads the `PlaybackMode` union off
   the SOURCE and requires every member to be proven leavable by `GO_LIVE` in one
   dispatch, plus a bounded-dispatch test: ten go-live echoes must produce
   exactly one transition. Proven red against the shipped 1.0.512 code, where
   `'clip'` was declared and had no way out.
-- `camstack/src/clips/__tests__/clip-publish-loop.spec.ts` — **a COUNT, not a
+- `dominevo/src/clips/__tests__/clip-publish-loop.spec.ts` — **a COUNT, not a
   value.** Renders the real parent/child publish shape and fails if it exceeds a
   render budget. Proven red with a pass-through `adoptClipList`: *"render loop:
   22 renders and still going"*, in 17 ms. The budget is enforced by the harness
   and not by React, because the loop does **not** raise `Maximum update depth
   exceeded` — it spins, which is the failure mode that reports nothing.
-- `camstack/src/components/camera/clips/__tests__/clip-stage-wiring.spec.ts` —
+- `dominevo/src/components/camera/clips/__tests__/clip-stage-wiring.spec.ts` —
   the player is mounted at the screen ROOT and not in `streamBox`, it renders a
   `Modal`, `repeat` is never a literal, and **the machine contains neither
   `CLIP_` nor `'clip'` nor `attachClip`** — the strongest form of "the clips

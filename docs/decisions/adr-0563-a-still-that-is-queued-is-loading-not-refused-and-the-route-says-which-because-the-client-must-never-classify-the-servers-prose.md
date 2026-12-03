@@ -20,7 +20,7 @@ applies-to:
 
 [D549](adr-0549-an-external-clip-catalog-is-another-videoclips-provider-served-by-the-devices-owner-and-listed-beside-the-others.md)
 decision 5 gave a clip tile three shapes and a rule: a still that cannot be
-minted answers **204** with `x-camstack-reason`, and the surface LATCHES that
+minted answers **204** with `x-dominevo-reason`, and the surface LATCHES that
 refusal rather than retrying against a camera that just said no. The five
 reasons were `queue-full`, `sleeping`, `camera-refused`, `no-keyframe`,
 `no-catalog-row`.
@@ -74,9 +74,9 @@ already sent:
 
 | header | what it is |
 | --- | --- |
-| `x-camstack-reason` | the provider's / camera's own words, verbatim, unchanged |
-| `x-camstack-reason-code` | ONE token from `ClipStillRefusalCodeSchema` |
-| `x-camstack-disposition` | `deferred` \| `final` |
+| `x-dominevo-reason` | the provider's / camera's own words, verbatim, unchanged |
+| `x-dominevo-reason-code` | ONE token from `ClipStillRefusalCodeSchema` |
+| `x-dominevo-disposition` | `deferred` \| `final` |
 | `retry-after` | seconds, on a `deferred` answer only |
 
 There is deliberately **no table mapping a code to a disposition**, in the

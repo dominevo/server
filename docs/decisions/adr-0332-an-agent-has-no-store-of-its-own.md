@@ -99,13 +99,13 @@ it, and the payload crosses untouched.**
   through an agent's own orchestrator would lose it. The line that used to say
   "running in-memory until one registers" now says what is true on an agent:
   that wait does not end, by design.
-- **A rollback is an env var, not a revert.** `CAMSTACK_AGENT_LOCAL_DATA_STORE=1`
+- **A rollback is an env var, not a revert.** `DOMINEVO_AGENT_LOCAL_DATA_STORE=1`
   restores `INFRA_CAPABILITIES` exactly and the agent boots its own engine
   again; the forwarding door goes inert the moment a local engine exists. This
   path has already cost three boot holes (1.2.149 skip-infra, 1.2.151 the
   D44×D87 crash-loop, 1.2.152 the `resolveConfig` hang), and a boot change that
   can only be undone by shipping a build stays broken for a release cycle.
-- **The leftover `camstack.db` on an existing agent is inert, and NOT retirable
+- **The leftover `dominevo.db` on an existing agent is inert, and NOT retirable
   through `RETIRED_COLLECTIONS`.** Every table it holds is a table the hub still
   declares, so listing any of them would drop the hub's copy at every boot; and
   the purge runs inside the engine's own boot, which no longer happens there.

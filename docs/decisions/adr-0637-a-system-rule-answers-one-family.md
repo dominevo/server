@@ -114,7 +114,7 @@ refusing exactly what the table forbids, observed on a one-kind probe; and
 neither the admin's nor the viewer's per-family visibility
 (`systemEventFilterVisibilityFor`, `familyFilterVisibility`) showing a filter
 the hub would refuse. The viewer half is skipped, with a printed note, when the
-`camstack/` submodule is not checked out.
+`dominevo/` submodule is not checked out.
 `scripts/check-nc-mirrors-in-sync.ts`: the viewer's rule-kind enum against the
 cap's `NcRuleKindSchema`, and the system-event condition schema's keys. The
 check has an `aheadOfViewer` allowance mechanism for kinds the hub ships before

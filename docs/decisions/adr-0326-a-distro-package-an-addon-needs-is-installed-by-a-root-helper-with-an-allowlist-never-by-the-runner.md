@@ -17,7 +17,7 @@ applies-to:
 ## Context
 
 [D297](adr-0297-a-host-binary-an-addon-needs-is-declared-in-the-manifest-not-installed-by-the-addon.md)
-put `smbclient` on `camstack.addons[].systemDependencies` and had the
+put `smbclient` on `dominevo.addons[].systemDependencies` and had the
 **addon-runner** exec `apt-get`. The declaration is still right. The executor
 was not.
 
@@ -30,7 +30,7 @@ E: List directory /var/lib/apt/lists/partial is missing. - Acquire (13: Permissi
 ```
 
 The runner is uid 1001. So is hub-main. `docker-entrypoint.sh` is root, then
-`exec gosu camstack:camstack node`. D297's consequence *"the container runs as
+`exec gosu dominevo:dominevo node`. D297's consequence *"the container runs as
 root, so apt-get works"* described the entrypoint, not the process that ran
 apt. Cloudflare, Tailscale onboard, ffmpeg and portable Python never hit this:
 they download a standalone binary into a uid-1001 `dataDir` via
@@ -46,9 +46,9 @@ lack of `--user` are already correct — the container *can* apt; Node must not.
 **The addon still declares. A root helper, started before `gosu`, installs
 allowlisted packages. The runner never execs apt.**
 
-- `camstack-pkgd.mjs` is **baked in the image** (not the data-root closure).
+- `dominevo-pkgd.mjs` is **baked in the image** (not the data-root closure).
   `applyServerUpdate` must not replace a root process.
-- Socket `/run/camstack/pkgd.sock`, mode 0660, group `camstack`. One JSON
+- Socket `/run/dominevo/pkgd.sock`, mode 0660, group `dominevo`. One JSON
   request per connection. One install at a time (apt's lock).
 - Allowlist is `scripts/docker/pkg-allowlist.json`, duplicated in
   `DISTRO_PACKAGE_ALLOWLIST`. CI (`check-pkg-allowlist.ts`) fails if they

@@ -15,7 +15,7 @@ applies-to:
 ## Context
 
 D989 made the framework one package and let every package declare the server it
-needs (`camstack.requires`). Built on it, the hub (planning#447) and the agent
+needs (`dominevo.requires`). Built on it, the hub (planning#447) and the agent
 (#346) judged each addon at spawn and HELD BACK one whose installed package was
 below what the running server requires, so it would not crash-loop before the
 post-swap update reached it. The hold-back grew machinery: a held-back ledger, a
@@ -31,7 +31,7 @@ one case that hurt most.
 ## Decision
 
 An addon whose installed package is below the minimum the running server requires
-(`camstack.requires.addons` of the server, or its own `requires.server`) ALWAYS
+(`dominevo.requires.addons` of the server, or its own `requires.server`) ALWAYS
 starts, on the hub and on agents, infrastructure or not. The gate's judgement
 (`judgeSupport`) is kept, but its verdict means "alert", not "do not spawn".
 

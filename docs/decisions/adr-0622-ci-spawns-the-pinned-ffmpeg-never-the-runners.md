@@ -44,8 +44,8 @@ as the `null`-and-return that hid two tests for months.
 The `tests` job provisions the pinned build through the code path every node
 boots through (`ensureFfmpeg`, into a directory beside the checkout that
 `git clean` never touches), puts a shim directory whose `ffmpeg` is that binary
-on `PATH`, and exports `CAMSTACK_FFMPEG_PATH`. A spec that spawns ffmpeg reads
-`CAMSTACK_FFMPEG_PATH` first and falls back to PATH only for a developer
+on `PATH`, and exports `DOMINEVO_FFMPEG_PATH`. A spec that spawns ffmpeg reads
+`DOMINEVO_FFMPEG_PATH` first and falls back to PATH only for a developer
 machine. A fixture that cannot be built with that binary **throws**, naming the
 binary and ffmpeg's stderr; it never returns a value a test can quietly skip on.
 

@@ -18,7 +18,7 @@ applies-to:
 
 The keychain encrypts values under a data key wrapped by a master key (KEK).
 Where the KEK lives decides what a stolen backup is worth. The first design
-offered `CAMSTACK_KEYCHAIN_KEY_FILE` and `CAMSTACK_KEYCHAIN_KEY` as
+offered `DOMINEVO_KEYCHAIN_KEY_FILE` and `DOMINEVO_KEYCHAIN_KEY` as
 environment variables. The operator refused both: an environment is inherited
 by every runner the hub forks, readable from `/proc/<pid>/environ`, shown by
 `docker inspect`, and stored in the Unraid template on the flash drive — which
@@ -55,7 +55,7 @@ empty one.
 - A key file that does not exist yet is the operator's to create: the hub
   generates only the default file, and only when there is nothing to lose (no
   wrapped data key and no stored value).
-- `CAMSTACK_JWT_SECRET` and the admin bootstrap password are unchanged by this
+- `DOMINEVO_JWT_SECRET` and the admin bootstrap password are unchanged by this
   record (Q3): they stay env / `config.yaml` until the operator decides.
 
 ## Enforcement
@@ -65,4 +65,4 @@ empty one.
   rotation, the recovery key.
 - `platform-keychain-key.spec.ts` and `keychain-platform-key.test.ts`: the pipe
   hand-off and the OS-keychain store.
-- Review only for "no env var": nothing scans for a new `CAMSTACK_KEYCHAIN_*`.
+- Review only for "no env var": nothing scans for a new `DOMINEVO_KEYCHAIN_*`.

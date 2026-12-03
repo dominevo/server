@@ -62,7 +62,7 @@ camera logged into; every call `nativeOnly`):
 - `videoclips` is a `scope:'device'` + `kind:'wrapper'` cap whose class doc
   already names a native provider substituting "for its device", whose
   `ClipSchema.source` is `'analytics' | 'native:<vendor>' | …`, and whose
-  viewer model (`camstack/src/clips/clip-model.ts`) keeps `ClipSourceId` open
+  viewer model (`dominevo/src/clips/clip-model.ts`) keeps `ClipSourceId` open
   with `native:` and `hksv` reserved. Its mount, however, still resolves the
   GLOBAL singleton: `setWrapperActive` persists and is never read (D62 shape).
   `docs/architecture/capabilities.md` § "Wrapper mounts must resolve per
@@ -207,13 +207,13 @@ D544), arriving through the UI.
    has — and `auto` for a stored file is answered on the viewer, not by the
    broker.** The scale is ONE: `StreamQuality = 'auto' | CamProfileSchema`
    (`high | mid | low`, `packages/types/src/capabilities/schemas/streaming-shared.ts`),
-   mapped by `camstack/src/live/quality-target.ts` `qualityToTarget` to a
+   mapped by `dominevo/src/live/quality-target.ts` `qualityToTarget` to a
    `WebrtcTarget` — `{ kind: 'adaptive' }` for `auto`, which the BROKER
    resolves per live session (`webrtc-session.cap.ts`), or
    `{ kind: 'profile' }`. A stored clip has no broker session, so the
    adaptive tier cannot be reached from it; what the viewer already has for
    that case is the embed's `/adaptive-probe` bandwidth hint
-   (`camstack/embed/src/pages/EmbedPlayerPage.tsx`). Rule: the catalog row
+   (`dominevo/embed/src/pages/EmbedPlayerPage.tsx`). Rule: the catalog row
    carries BOTH file identities resolved once at listing time — `streams:
    { sub?: { id, bytes }, main?: { id, bytes } }` (the main twin matched by
    start time within 3 s, § 14) plus `supportSub` — and

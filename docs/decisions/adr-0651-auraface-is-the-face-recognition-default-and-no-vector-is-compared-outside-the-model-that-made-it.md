@@ -204,7 +204,7 @@ ArcFace's least-bad value. At 0.55 AuraFace auto-matched 1 probe in 496
 1. Set `clusterModel:face-embedding` to `arcface-r100` (Pipeline → Enrichment
    models).
 2. The re-embed pass moves every templated sample back. It needs no download
-   on nodes that still hold `camstack-arcface-*`.
+   on nodes that still hold `dominevo-arcface-*`.
 3. Set the global `similarityThreshold` back to 0.55, or to a value
    re-measured with the script and `--model arcface-r100`.
 4. If the default itself must go back, revert this commit and release it.
@@ -266,7 +266,7 @@ after 30 reads says so at warn.
 - `scripts/__tests__/face-threshold-calibration.spec.ts`: pair counts, the
   exact k-of-n target, the resolution flag, one model per measurement,
   zero-norm and non-finite vectors skipped and counted, `null` with a reason,
-  and no hub address in the script (URL from `CAMSTACK_HUB_URL` or the
+  and no hub address in the script (URL from `DOMINEVO_HUB_URL` or the
   gitignored `scratchpad/.hub`).
 
 Each gate was disarmed once, and its spec went red. Nothing stops a future

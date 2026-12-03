@@ -64,7 +64,7 @@ real segments do reach the final tree, correctly named); they are the
 independent evidence that this camera's writer dies abruptly and often, which
 is the precondition the whole defect needs. The same walk confirms there is no
 second root to blame: `4374` exists under exactly one recordings location
-(`/mnt/mixed/camstack/media/recordingsLow/4374`), so the disagreement is not
+(`/mnt/mixed/dominevo/media/recordingsLow/4374`), so the disagreement is not
 two roots each seeing half.
 
 The visible damage: the timelapse was rendered from a fifth of its night; 36 of

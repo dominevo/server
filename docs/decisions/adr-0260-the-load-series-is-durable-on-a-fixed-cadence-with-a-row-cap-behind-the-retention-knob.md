@@ -28,7 +28,7 @@ discount: the row count stops depending on how quiet the fleet is.
 **The naive row cost too much.** One row per process per sample, with a `TEXT`
 composite key, two indexes and every `NodeProcess` field, measures at **196.1
 bytes per row** through the real engine. At the originally requested three days
-at 10 s that is ~2 M rows and ~370 MiB added to a `camstack.db` already at 858
+at 10 s that is ~2 M rows and ~370 MiB added to a `dominevo.db` already at 858
 MB. The first response was to change the SHAPE — a dimension table, or a
 per-addon pre-aggregate, or an `LtsAggregator`-style bucket tier. The operator
 rejected all three: one table, the standard shape the repo uses everywhere.
@@ -86,9 +86,9 @@ table plus index. `npx tsx scripts/measure-load-series-cost.mts`:
   ACCEPTED, and only an accepted sample is appended.
 
 **It lands on the NVMe cache, verified.** The table is a `declareCollection`
-collection in `camstack.db`, whose path is `<ctx.dataDir>/camstack.db` =
-`/data/addons-data/sqlite-settings/camstack.db`; `/data` is bound directly to
-`/mnt/cache/appdata/camstack` on `/dev/nvme1n1p1` (btrfs RAID1, D147 —
+collection in `dominevo.db`, whose path is `<ctx.dataDir>/dominevo.db` =
+`/data/addons-data/sqlite-settings/dominevo.db`; `/data` is bound directly to
+`/mnt/cache/appdata/dominevo` on `/dev/nvme1n1p1` (btrfs RAID1, D147 —
 container never touches shfs). The mechanical recordings disk is a separate
 `filesystem-storage` location and the settings-store never writes to it. At the
 10 s default the sustained write is **7.6 rows/s in 0.3 transactions/s**.

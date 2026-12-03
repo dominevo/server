@@ -136,9 +136,9 @@ apt repository that carried 15/16 answers 403 since Coral support ended.
 ## Addendum, 2026-10-06 — `yunet-2023mar` and `yolox-tiny-plate` are admitted, and placed by set (D724)
 
 Both survivors gain `formats.tflite`, same id:
-`faceDetection/yunet/tflite/camstack-yunet-2023mar_edgetpu.tflite`
+`faceDetection/yunet/tflite/dominevo-yunet-2023mar_edgetpu.tflite`
 (`scripts/build-yunet-edgetpu.py`) and
-`plateDetection/yolox-tiny-plate/tflite/camstack-yolox-tiny-plate_edgetpu.tflite`
+`plateDetection/yolox-tiny-plate/tflite/dominevo-yolox-tiny-plate_edgetpu.tflite`
 (`scripts/build-yolox-plate-edgetpu.py`). Each folder also carries the CPU int8
 graph the Edge TPU file is compiled from (`*_int8.tflite`): the calibration
 frames are not kept, so recompiles and co-compiled sets start from that file.

@@ -208,7 +208,7 @@ itself.
 - **The viewer's constants are unexamined here.** `GridHighlightSettings.audioDb`
   (−30), `AUDIO_LEVEL_THRESHOLDS_DBFS`, `AUDIO_HIGHLIGHT_LEVELS`, `dbfsToUnit`'s
   −60 floor, `AudioMetricsPanel`'s −80 and `AudioLevelWaveform`'s −96/−6 live in
-  the `camstack/` submodule, which is not checked out in this worktree. They are
+  the `dominevo/` submodule, which is not checked out in this worktree. They are
   rendering ladders and a per-grid highlight rather than gates that drop work,
   so the same provenance test applies to them and almost certainly gives the
   same answer (`itu`, unchanged) — but it has not been applied, and the guard

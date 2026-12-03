@@ -52,7 +52,7 @@ hub the ULA interface-id rotated on every restart, reissuing the leaf under
 `san-coverage-gap` eight times in one day (2026-10-03).
 
 **The root rotates only for root-level reasons.** SAN drift reissues the leaf
-alone under the existing `camstack-ca.crt`, so trust an operator granted to the
+alone under the existing `dominevo-ca.crt`, so trust an operator granted to the
 root survives every address change the hub will ever see.
 
 Every trigger is a pure function of (files on disk, machine identity, clock), so
@@ -64,13 +64,13 @@ into a warning in the admin UI.
 
 ## Consequences
 
-- `<dataDir>/tls` now holds four files, not two. `camstack.crt` is a **chain**
-  (leaf then root); `camstack-ca.crt` is the file an operator installs as
-  trusted. Anything that treated `camstack.crt` as a single certificate to pin
+- `<dataDir>/tls` now holds four files, not two. `dominevo.crt` is a **chain**
+  (leaf then root); `dominevo-ca.crt` is the file an operator installs as
+  trusted. Anything that treated `dominevo.crt` as a single certificate to pin
   is now pinning the wrong layer — pin the root.
 - **Every existing install reissues exactly once**, under reason `no-local-ca`,
   and the root rotates with it. Operators who trusted the old self-signed
-  certificate by hand must install `camstack-ca.crt`. This is a one-time cost and
+  certificate by hand must install `dominevo-ca.crt`. This is a one-time cost and
   it is the last one: no future drift rotates the root.
 - Recreating the container changes `os.hostname()` and therefore reissues the
   leaf. That is deliberate and cheap now that the root absorbs it.

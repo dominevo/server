@@ -45,7 +45,7 @@ manifest, the location stats and the tar filter alike — the four must agree.
 The staging dir lives at `<nodeDataDir>/backup-staging`, OUTSIDE every
 location in `DEFAULT_BACKUP_LOCATIONS`, so a backup cannot contain a backup by
 construction. It is deliberately not `<nodeDataDir>/backups`: with
-`CAMSTACK_BACKUP_ROOT` unset (Electron, plain docker without the env) the
+`DOMINEVO_BACKUP_ROOT` unset (Electron, plain docker without the env) the
 default `backups` destination seeds at exactly that path, and transient build
 files must never mix into an archive destination. Staging is swept on every
 orchestrator init (sparing only an archive a pending-restore marker still

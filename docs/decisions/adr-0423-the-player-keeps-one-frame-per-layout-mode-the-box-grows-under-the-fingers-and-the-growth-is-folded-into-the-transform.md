@@ -80,17 +80,17 @@ does not change.
 
 ## Enforcement
 
-- `camstack/src/live/__tests__/zoom-render.spec.ts`: the fold draws exactly
+- `dominevo/src/live/__tests__/zoom-render.spec.ts`: the fold draws exactly
   cover(box)·scale centred on the box for every height and scale; the rule is
   rest at 1×, max from the grow scale up, monotone.
-- `camstack/src/live/__tests__/zoom-steps.spec.ts`: the anchor holds when the
+- `dominevo/src/live/__tests__/zoom-steps.spec.ts`: the anchor holds when the
   centre moves with the box.
-- `camstack/src/live/__tests__/use-stream-zoom.spec.ts` (jsdom, drives the
+- `dominevo/src/live/__tests__/use-stream-zoom.spec.ts` (jsdom, drives the
   pinch): the clamp and anchor are those of the box the LIVE scale asks for;
   a pinch-out stays inside the shrinking box and NOTHING moves at the release;
   at the maximum, spreading further and letting go both change nothing; the
   trace writes one entry per gesture and nothing when off.
-- `camstack/src/screens/camera-detail/__tests__/zoom-box-geometry.spec.ts`
+- `dominevo/src/screens/camera-detail/__tests__/zoom-box-geometry.spec.ts`
   (source, comments stripped): the box reads the live scale with no
   `withTiming`; the wrapper never reads the box height; one rule feeds the
   three readers; the step stays on UI.

@@ -17,7 +17,7 @@ applies-to:
 2026-09-26, hub, `openvino:gpu` shared inference pool. From 18:33:48 until a
 container restart at 22:41 the pool's Python worker was alive and answered
 nothing. It was stuck inside ONE synchronous `core.compile_model()` of
-`camstack-yunet-2023mar.xml` for the Intel iGPU, the first cold compile of
+`dominevo-yunet-2023mar.xml` for the Intel iGPU, the first cold compile of
 that model on this hub, and that call never returned.
 
 The root cause was in `inference_pool.py`: `_run` handled `MSG_COMMAND` inline

@@ -66,7 +66,7 @@ works around it.
 3. **The clips live on a DECLARED storage location the operator picks:
    `homekitClips`.** `cardinality: 'single'`, `access: 'local-path'`,
    `defaultsTo: 'recordings'`, declared in `package.json` under
-   `camstack.storageLocations` — the kernel aggregates it, the orchestrator
+   `dominevo.storageLocations` — the kernel aggregates it, the orchestrator
    seeds `homekitClips:default`, and the operator repoints it from the
    storage-locations surface. The first cut wrote to `<dataDir>/hksv-clips/`;
    it was defensible and gave him no say, which was the first thing he asked
@@ -203,7 +203,7 @@ works around it.
   addon's own declaration, so a hub running an `export-hap` older than this
   change has no `homekitClips` row and keeps nothing — reported once, by name
   (`no-location`), not silently. No change was needed in `packages/system`: the
-  kernel already aggregates `camstack.storageLocations` and the orchestrator
+  kernel already aggregates `dominevo.storageLocations` and the orchestrator
   already seeds `<id>:default` from `defaultsTo`.
 - Three per-camera settings keys now exist where there were none
   (`keepClips`, `clipRetentionDays`) plus one global. Each ships with its

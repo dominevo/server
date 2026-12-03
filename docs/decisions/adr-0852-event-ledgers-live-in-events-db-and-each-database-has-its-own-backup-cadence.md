@@ -13,7 +13,7 @@ applies-to:
 
 ## Context
 
-Every nightly archive carries a verified snapshot of the whole `camstack.db`
+Every nightly archive carries a verified snapshot of the whole `dominevo.db`
 (D693), ~1.3 GB, of which configuration is ~150 MB; the rest is tracks, events,
 media index, vectors and notification history. The archive walk swaps every
 owned database it finds under `addons-data` for its snapshot, so a second file in
@@ -32,7 +32,7 @@ motion, audio and sensor events, the media index, faces, plates and samples, the
 retrain frames and annotations, the sweep cursors over them, notification
 history (outbox, artifacts, track groups, suppressed) and every vector index.
 Configuration and small live-state ledgers that gate decisions stay in
-`camstack.db`.** `database-snapshot` lists and writes snapshots per database
+`dominevo.db`.** `database-snapshot` lists and writes snapshots per database
 id. An archive carries only the databases it was asked for; absent a selection
 it carries settings alone. The existing schedules stay settings-only and nightly;
 a seeded weekly schedule carries settings, events and history together.
@@ -47,7 +47,7 @@ snapshots the archive carries and leaves every other live file in place.
   reader already does for a pruned track or media row.
 - The manual backup dialog and the schedule editor choose databases; the restore
   wizard says which ones an archive carries.
-- `camstack.db` shrinks to configuration, so its snapshot, checkpoint and
+- `dominevo.db` shrinks to configuration, so its snapshot, checkpoint and
   integrity check get cheap.
 
 ## Enforcement

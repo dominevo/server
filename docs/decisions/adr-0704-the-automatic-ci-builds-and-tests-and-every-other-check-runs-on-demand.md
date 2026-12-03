@@ -67,7 +67,7 @@ Nx's cache is `actions/cache` over `.nx/cache` and `.nx/workspace-data`, keyed
 on `package-lock.json` and `nx.json` (D548's persistent directory does not
 exist on an ephemeral VM). `scripts/ci/align-nx-db.sh` copies the restored
 database onto this machine's id, because Nx 23 names the file after it. The
-pinned ffmpeg is cached the same way, under `.camstack-ffmpeg`, keyed on
+pinned ffmpeg is cached the same way, under `.dominevo-ffmpeg`, keyed on
 `packages/types/src/deps/ffmpeg-artifacts.ts`.
 
 `runner-watchdog.yml` watched the home queue and is not in this repository.
@@ -79,7 +79,7 @@ Docker and Electron in `release.yml` run on the home runners
 (`[self-hosted, linux, x64, ci-release]` and `docker` for the image;
 `[self-hosted, macos, arm64]` for the desktop app). Those runners sit in the
 org runner group `release`, which allows only
-`camstack/server/.github/workflows/release.yml` on `refs/heads/main`. GitHub's
+`dominevo/server/.github/workflows/release.yml` on `refs/heads/main`. GitHub's
 group restriction cannot name a `refs/tags/v*` pattern, so a tag push cannot
 reach them. The workflow is `workflow_dispatch` only, and its first job refuses
 any other ref. A public repo's fork pull request must never schedule a job on

@@ -46,7 +46,7 @@ result, `testProfile` reported another profile passing.
 
 - **Where it runs.** Apple Foundation Models is reached only through the node's
   `llm-runtime.completeApple`. That method drives a prebuilt Swift helper
-  (`camstack-afm`) as a separate, supervised child on arm64 darwin.
+  (`dominevo-afm`) as a separate, supervised child on arm64 darwin.
 - **The binary.** It is committed, and shipped in the addon tarball. Its source
   and its bytes are both stamped. A node never compiles it.
 - **Crashes and hangs.** The helper is bounded by `CrashPolicy`. A write

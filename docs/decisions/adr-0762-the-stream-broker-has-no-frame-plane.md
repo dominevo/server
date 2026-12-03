@@ -42,7 +42,7 @@ was read as measurement:
 
 Proof the plane was dead, taken on 2026-10-08: no caller of `subscribeFrames`,
 `pullFrameHandles` or `unsubscribeFrames` in `packages/**`, `server/**`,
-`scripts/**` or the viewer (`camstack/` src, app and embed — the only hits are
+`scripts/**` or the viewer (`dominevo/` src, app and embed — the only hits are
 the generated proxy/schema bundled into its embed build); the only consumers
 were test mocks and two manual RTSP-relay diagnostics. On the live hub, all 46
 streaming brokers returned `decodeFps: 0`, `decodedSubscribers: 0`,

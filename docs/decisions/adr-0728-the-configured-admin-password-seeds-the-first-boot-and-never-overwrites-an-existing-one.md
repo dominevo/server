@@ -12,16 +12,16 @@ applies-to:
 ## Context
 
 `UserManager.ensureAdminExists` ran on every boot of `local-auth`. When the
-configured admin (`auth.adminUsername`, `CAMSTACK_ADMIN_USER`) already existed,
+configured admin (`auth.adminUsername`, `DOMINEVO_ADMIN_USER`) already existed,
 it compared the stored hash with the configured password (`auth.adminPassword`,
-`CAMSTACK_ADMIN_PASS`, schema default `changeme`) and, when they differed,
+`DOMINEVO_ADMIN_PASS`, schema default `changeme`) and, when they differed,
 re-hashed and wrote the configured one — the comment called config "the source
 of truth". So a password the operator changed in the admin UI went back to the
 configured one at the next restart:
 
 - on a Mac hub, whose desktop app sets no admin password, every restart put the
   admin back on `changeme`;
-- on a container without `CAMSTACK_ADMIN_PASS`, the same;
+- on a container without `DOMINEVO_ADMIN_PASS`, the same;
 - on a container with it (the live hub), every restart put back the template's
   value, so a UI change lasted until the next update.
 
@@ -53,7 +53,7 @@ first-login detour remains the place the operator is made to change it.
 
 ## Consequences
 
-- Changing `CAMSTACK_ADMIN_PASS` (or `auth.adminPassword`) on an existing
+- Changing `DOMINEVO_ADMIN_PASS` (or `auth.adminPassword`) on an existing
   install does nothing. The Unraid template's description says so.
 - An install whose `users` table is wiped (the destructive `declareCollection`
   rebuild) still comes back with the configured admin: an empty table is a

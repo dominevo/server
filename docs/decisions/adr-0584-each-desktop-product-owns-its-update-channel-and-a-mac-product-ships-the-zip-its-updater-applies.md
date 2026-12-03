@@ -18,7 +18,7 @@ The desktop shell builds TWO products from one source tree (D402): the full
 `Dominevo`, which stages the whole `@dominevo/server` closure, and the reduced
 `Dominevo Viewer`, which stages nothing and spawns no node process.
 
-Both declared the same publish block — `github / camstack / server`, no
+Both declared the same publish block — `github / dominevo / server`, no
 `channel` — and both attach their assets to the SAME GitHub release.
 electron-updater's feed is **one file per channel per platform**:
 `latest-mac.yml`, `latest-linux.yml`, `latest.yml`. So the two products were
@@ -27,7 +27,7 @@ release `v1.2.338`:
 
 ```
 version: 1.2.338
-path: CamStackViewer-1.2.338-arm64.dmg
+path: DominevoViewer-1.2.338-arm64.dmg
 ```
 
 That is `latest-mac.yml` — the file the **full** app reads. The full Dominevo
@@ -39,7 +39,7 @@ It has not yet turned a hub into a viewer, and the reason is an accident.
 matching the running arch, and calls `findFile(files, "zip", …)` — Squirrel.Mac
 applies a **zip**, never a dmg. The viewer declared `mac.target: [{target:
 "dmg"}]`, so the release holds `Dominevo-1.2.338-arm64.zip` but no
-`CamStackViewer-*.zip`, and the full app threw `ERR_UPDATER_ZIP_FILE_NOT_FOUND`
+`DominevoViewer-*.zip`, and the full app threw `ERR_UPDATER_ZIP_FILE_NOT_FOUND`
 instead of installing the wrong product over the right one. The viewer's own
 updater failed the same way, for the same reason — it detected an update it
 could never apply.

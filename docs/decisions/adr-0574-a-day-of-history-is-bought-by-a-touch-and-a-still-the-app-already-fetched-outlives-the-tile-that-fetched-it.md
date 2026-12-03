@@ -153,17 +153,17 @@ already on their way.
 
 ## Enforcement
 
-- `camstack/src/components/camera/theater/__tests__/clips-back-scroll.spec.ts`
+- `dominevo/src/components/camera/theater/__tests__/clips-back-scroll.spec.ts`
   drives the REAL `nearOldestEnd` + latch through the reported gesture and
   asserts a COUNT: one flick, 61 scroll frames, **one** extension; an untouched
   surface, 60 clamp frames, **zero**. Confirmed red on revert — 29 and 29.
   A loop is the same right value for ever, so nothing here asserts a value.
-- `camstack/src/data/__tests__/camera-clips-window.spec.ts` mounts the real
+- `dominevo/src/data/__tests__/camera-clips-window.spec.ts` mounts the real
   hook over the REAL captured wire (592's 357 rows), widens the window with the
   answer held open, and asserts the rows stand and the body says `hidden`.
   Confirmed red on revert: 357 → 0. Its second case pins that a cold first
   window still says `loading`.
-- `camstack/src/clips/__tests__/clip-still-memory.spec.ts` asserts over the
+- `dominevo/src/clips/__tests__/clip-still-memory.spec.ts` asserts over the
   sequence mount → serve → unmount → remount that the remount is `ready` on its
   first render with NO second request, that two tiles on one URL make one
   request, that a deferral is remembered as nothing, and that both bounds bite.

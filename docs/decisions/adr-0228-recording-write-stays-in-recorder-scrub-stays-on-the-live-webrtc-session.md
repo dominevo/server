@@ -60,7 +60,7 @@ shipped in anticipation.
 ## Enforcement
 
 Review only for the process topology. Viewer gates are pinned by
-`camstack/src/screens/__tests__/grid-list-snapshot-gate.spec.ts`,
-`camstack/src/screens/camera-detail/__tests__/live-poll-gate.spec.ts`,
-and `camstack/src/components/camera/theater/__tests__/timeline-deferral.spec.ts`
+`dominevo/src/screens/__tests__/grid-list-snapshot-gate.spec.ts`,
+`dominevo/src/screens/camera-detail/__tests__/live-poll-gate.spec.ts`,
+and `dominevo/src/components/camera/theater/__tests__/timeline-deferral.spec.ts`
 (`pollLive: props.mode === 'live'`).

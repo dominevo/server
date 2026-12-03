@@ -34,7 +34,7 @@ logs rather than throws.
 
 That works, and it raises the question this record answers. Dominevo already
 has a mechanism for "this addon needs something installed, satisfy it before it
-initialises": `camstack.addons[].python.requirements` →
+initialises": `dominevo.addons[].python.requirements` →
 `installManifestPythonDeps`, called from `addon-runner.ts` immediately before
 `addon.initialize()`. A binary is the same question with a different package
 manager. `CLAUDE.md` forbids a second mechanism where one exists.

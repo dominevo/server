@@ -59,7 +59,7 @@ cannot own media from eleven days earlier. The row belonged to **motion
 #101314**.
 
 The probe was not a coin flip. Measured on a read-only copy of the live
-database (`/mnt/mixed/camstack/migr-rehearsal/prova3.db`, 2026-09-12):
+database (`/mnt/mixed/dominevo/migr-rehearsal/prova3.db`, 2026-09-12):
 
 | | |
 | --- | ---: |

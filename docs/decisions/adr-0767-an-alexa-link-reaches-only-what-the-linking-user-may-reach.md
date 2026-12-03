@@ -29,7 +29,7 @@ skill; images (SnapshotProvider) would have made it a privacy leak, not only an
 authorization one.
 
 The link already carried its identity: the token's `userId` claim is the
-camstack user who consented and `oauthVerifyAccessToken` returns it. What was
+dominevo user who consented and `oauthVerifyAccessToken` returns it. What was
 missing was enforcement. Narrowing the token's scopes at consent was considered
 and rejected: scopes are frozen at consent (the integration's AGENTS.md), so a
 grant later revoked from the user would stay in the link forever.

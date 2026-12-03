@@ -35,7 +35,7 @@ The release is stated once in the framework (`FFMPEG_RELEASE`), so changing
 ffmpeg is a framework bump rather than an image rebuild; the binary is stored
 under its release (`ffmpeg-<release>`), so two versions coexist during a change
 and a rollback is a file already on disk. Resolution is: the operator's
-`CAMSTACK_FFMPEG_PATH` → the pinned build → download it. The system PATH is
+`DOMINEVO_FFMPEG_PATH` → the pinned build → download it. The system PATH is
 never a candidate, and neither is anything the image happens to contain.
 
 The build is jellyfin-ffmpeg's portable artifact — one vendor covering

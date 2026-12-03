@@ -25,8 +25,8 @@ Re-measured on 592 on 2026-09-20, against `@dominevo/server@1.2.357` with
 exactly as a first paint does:
 
     60 parallel mints  →  17 × 200 image/jpeg
-                          43 × 204  x-camstack-disposition: deferred
-                                    x-camstack-reason-code: queue-full
+                          43 × 204  x-dominevo-disposition: deferred
+                                    x-dominevo-reason-code: queue-full
                                     retry-after: 16
 
 **43 of 60 tiles, blank for ever, for stills the camera was seconds from
@@ -65,7 +65,7 @@ app in a long time.
 **The viewer keeps its own copy of the ladder, in one module, and a guard reads
 the other copy.**
 
-`camstack/src/clips/clip-still.ts` holds the header names, the disposition
+`dominevo/src/clips/clip-still.ts` holds the header names, the disposition
 rule, the refusal-code → i18n-key table and `planClipStillRetry` — the same
 four numbers as `packages/ui-library/src/composites/clips/clip-still-retry.ts`
 (4 s base, ×2, ±25 % jitter, 30 s cap, 4 attempts). It is a DELIBERATE
@@ -74,11 +74,11 @@ duplicate and the module says so at the top.
 What is shared is not the code, it is the **contract**, and the contract lives
 on the wire where it always did:
 
-- only `x-camstack-disposition: deferred` means come back;
+- only `x-dominevo-disposition: deferred` means come back;
 - a missing or unrecognised disposition is **final** — byte-for-byte the
   pre-D563 behaviour, so an addon older than that header keeps latching instead
   of gaining a retry loop nobody tested it against;
-- the client never classifies `x-camstack-reason`. It is carried and rendered
+- the client never classifies `x-dominevo-reason`. It is carried and rendered
   verbatim; the CODE keys the words.
 
 That is the half a divergence would actually break, and it is pinned by
@@ -114,7 +114,7 @@ actually happens.
 - Two copies of five numbers, for as long as the viewer's `@dominevo/types` is
   122 versions behind. The guard makes the drift loud; it does not make the
   duplicate free.
-- The guard compares against the sibling `camstack-server` checkout. That is
+- The guard compares against the sibling `dominevo-server` checkout. That is
   the layout in which either file is ever edited — this repo is a submodule of
   it — but in the viewer's own standalone CI there is nothing to compare, and
   the spec says so out loud instead of passing quietly.
@@ -134,7 +134,7 @@ actually happens.
 
 ## Enforcement
 
-- `camstack/src/clips/__tests__/clip-still.spec.ts` replays the REAL captured
+- `dominevo/src/clips/__tests__/clip-still.spec.ts` replays the REAL captured
   first paint (`fixtures/live-592-first-paint-stills.json`, 60 tiles, every
   answer's headers as the hub sent them): 17 served, 43 deferred, the prose and
   the code asserted to DIFFER so a client that went back to matching the

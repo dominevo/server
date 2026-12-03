@@ -27,7 +27,7 @@ that rots.
 | D13 | [Consumers resolve a provider through one resolver and never branch on kind](adr-0013.md) | ✅ accepted | unrecorded |
 | D14 | [Device-config capabilities derive their UI from the cap definition](adr-0014.md) | ✅ accepted | unrecorded |
 | D15 | [Addons are self-contained bundles; five packages stay host-provided](adr-0015.md) | ✅ accepted | unrecorded |
-| D16 | [Hub and agent are one root package, differentiated by CAMSTACK_ROLE](adr-0016.md) | ✅ accepted | unrecorded |
+| D16 | [Hub and agent are one root package, differentiated by DOMINEVO_ROLE](adr-0016.md) | ✅ accepted | unrecorded |
 | D17 | [A node keeps exactly one framework copy — no probation boot, no rollback](adr-0017.md) | ✅ accepted | 2026-07-18 |
 | D18 | [Cross-process frame transport is tRPC, never shared memory](adr-0018.md) | ✅ accepted (supersedes D9) | 2026-07-16 |
 | D19 | [Structural documentation is generated; prose is guarded, never trusted](adr-0019.md) | ✅ accepted | 2026-07-26 |
@@ -157,7 +157,7 @@ that rots.
 | D144 | [A promotion criterion fed by a gated step must be satisfiable at that gate's cadence — and the gate opens a burst](adr-0144.md) | ✅ accepted | 2026-08-14 |
 | D145 | [A document claims code with `covers:` and vouches for it with `applies-to:` — never both from one key](adr-0145.md) | ✅ accepted | 2026-08-14 |
 | D146 | [A latched state flip is refused by default when its adjudicator cannot answer](adr-0146.md) | ✅ accepted | 2026-08-14 |
-| D147 | [camstack.db lives on the NVMe cache pool permanently — D96's 43x FUSE multiplier no longer applies, and the backup it warned about is still missing](adr-0147.md) | ✅ accepted | 2026-08-14 |
+| D147 | [dominevo.db lives on the NVMe cache pool permanently — D96's 43x FUSE multiplier no longer applies, and the backup it warned about is still missing](adr-0147.md) | ✅ accepted | 2026-08-14 |
 | D148 | [Staged media is recovered from the DIRECTORY, because the playlist that named it does not survive the writer](adr-0148.md) | ✅ accepted | 2026-08-14 |
 | D149 | [A node runs ONE managed llama.cpp runtime holding one process per active model, under a RAM budget](adr-0149.md) | 💭 proposed | 2026-08-14 |
 | D150 | [Receiver credit is spent and repaid PER PUSH, and the ack names the push it settles](adr-0150.md) | ✅ accepted | 2026-08-14 |
@@ -337,7 +337,7 @@ that rots.
 | D325 | [A server-update button stages the named node's reboot, freezes WHERE never a version, and speaks before the process can die](adr-0325-a-server-update-button-stages-the-named-nodes-reboot-freezes-where-never-a-version-and-speaks-before-the-process-can-die.md) | ✅ accepted | 2026-08-31 |
 | D326 | [A distro package an addon needs is installed by a root helper with an allowlist, never by the runner](adr-0326-a-distro-package-an-addon-needs-is-installed-by-a-root-helper-with-an-allowlist-never-by-the-runner.md) | ✅ accepted (supersedes D297) | 2026-08-31 |
 | D327 | [Occupancy of a location that shares a disk is the class subtree, never the shared root](adr-0327-occupancy-of-a-shared-root-is-the-class-subtree.md) | ✅ accepted | 2026-09-01 |
-| D328 | [The live SQLite file is the bind the container has open — a sibling camstack.db is not a backup, it is a different database](adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md) | ✅ accepted | 2026-09-01 |
+| D328 | [The live SQLite file is the bind the container has open — a sibling dominevo.db is not a backup, it is a different database](adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md) | ✅ accepted | 2026-09-01 |
 | D329 | [The location cascade has NO type predicate, and the unassigned table lists only the rows that cascade](adr-0329-the-location-cascade-has-no-type-predicate-and-the-unassigned-table-shows-only-what-cascades.md) | ✅ accepted (supersedes D252) | 2026-09-01 |
 | D330 | [A kill-switched feature is deleted, or it is re-opened — it is never left switched off](adr-0330-a-kill-switched-feature-is-deleted-or-it-is-re-opened.md) | ✅ accepted | 2026-09-01 |
 | D331 | [A rename that spans two stores is ONE server call, never a client sequence](adr-0331-a-rename-that-spans-two-stores-is-one-server-call.md) | ✅ accepted | 2026-09-01 |
@@ -695,9 +695,9 @@ that rots.
 | D706 | [An alarm rule's own push follows the alarm's phase — the entry delay speaks once, an intrusion is titled by where](adr-0706-an-alarm-rules-own-push-follows-the-alarms-phase-and-the-entry-delay-speaks-once.md) | ✅ accepted | 2026-10-06 |
 | D707 | [A browser origin reads the hub only from an allowlist, and never with the session cookie](adr-0707-a-browser-origin-reads-the-hub-only-from-an-allowlist-and-never-with-the-session-cookie.md) | ✅ accepted | 2026-10-06 |
 | D708 | [A system summary sends addons stopped and addon updates apart, lists updates per node, and a crash loop closes when the runner state says it is running](adr-0708-a-system-summary-sends-addons-stopped-and-addon-updates-apart-and-a-crash-loop-closes-on-the-runner-state.md) | ✅ accepted | 2026-10-06 |
-| D709 | [A notification tap opens the address flagged on the Network page, and the default is the Dominevo app link](adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-camstack-app-link.md) | ✅ accepted | 2026-10-06 |
+| D709 | [A notification tap opens the address flagged on the Network page, and the default is the Dominevo app link](adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md) | ✅ accepted | 2026-10-06 |
 | D710 | [A Coral build of a survivor is a FORMAT of that model, admitted by what it costs the shared Edge TPU context](adr-0710-a-coral-build-of-a-survivor-is-a-format-of-that-model-admitted-by-what-it-costs-the-shared-edge-tpu-context.md) | ✅ accepted | 2026-10-06 |
-| D711 | [The vehicle-classifier survivor is an EfficientNet-Lite0 trained by Dominevo on Open Images, and vehicle-type-v1 is deleted when it lands](adr-0711-the-vehicle-classifier-survivor-is-trained-by-camstack-on-open-images-and-vehicle-type-v1-is-deleted.md) | 💭 proposed | 2026-10-06 |
+| D711 | [The vehicle-classifier survivor is an EfficientNet-Lite0 trained by Dominevo on Open Images, and vehicle-type-v1 is deleted when it lands](adr-0711-the-vehicle-classifier-survivor-is-trained-by-dominevo-on-open-images-and-vehicle-type-v1-is-deleted.md) | 💭 proposed | 2026-10-06 |
 | D712 | [A session JWT is minted in one place, from the user record as it is now; SSO finish swaps only a login bridge](adr-0712-a-session-jwt-is-minted-in-one-place-from-the-user-record-as-it-is-now.md) | ✅ accepted | 2026-10-06 |
 | D713 | [An edge-latched composed field holds its last edge through a source outage; availability is the field's state, not its value](adr-0713-an-edge-latched-composed-field-holds-its-last-edge-through-a-source-outage.md) | ✅ accepted | 2026-10-06 |
 | D714 | [The release pushes the Unraid templates to the public distribution repo](adr-0714-the-release-pushes-the-unraid-templates-to-the-public-distribution-repo.md) | ↩︎ superseded | 2026-10-06 |
@@ -707,7 +707,7 @@ that rots.
 | D718 | [No process writes a heap snapshot, and the event fan-out has no mode switch](adr-0718-no-process-writes-a-heap-snapshot-and-the-event-fan-out-has-no-mode-switch.md) | ✅ accepted | 2026-10-06 |
 | D719 | [The plate-detection survivor is open-lpr's YOLOX-tiny, and every other plate detector is deleted](adr-0719-the-plate-detection-survivor-is-open-lpr-yolox-tiny-and-every-other-plate-detector-is-deleted.md) | ✅ accepted | 2026-10-06 |
 | D720 | [A cross-origin web viewer paints a snapshot from its signed link, never with a Bearer](adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md) | ✅ accepted | 2026-10-06 |
-| D721 | [A client bundle imports @dominevo/types through its client entry, and the web viewer splits by route](adr-0721-a-client-bundle-imports-camstack-types-through-its-client-entry-and-the-web-viewer-splits-by-route.md) | ✅ accepted | 2026-10-06 |
+| D721 | [A client bundle imports @dominevo/types through its client entry, and the web viewer splits by route](adr-0721-a-client-bundle-imports-dominevo-types-through-its-client-entry-and-the-web-viewer-splits-by-route.md) | ✅ accepted | 2026-10-06 |
 | D723 | [A node announces its own restart, and a stale "updating" is dropped once the update landed](adr-0723-a-node-announces-its-own-restart-and-a-stale-updating-is-dropped-once-the-update-landed.md) | ✅ accepted | 2026-10-06 |
 | D724 | [A Coral pool loads ONE co-compiled set, chosen from the models placed on it](adr-0724-a-coral-pool-loads-one-co-compiled-set-chosen-from-the-models-placed-on-it.md) | ✅ accepted | 2026-10-06 |
 | D725 | [A stored pin to a deleted model is reset to the step default, by the orchestrator, in one place](adr-0725-a-stored-pin-to-a-deleted-model-is-reset-to-the-step-default-by-the-orchestrator.md) | ✅ accepted | 2026-10-06 |
@@ -882,7 +882,7 @@ that rots.
 | D900 | [The records migration is closed — no kind adopts a legacy table, and the product carries no adoption code](adr-0900-the-records-migration-is-closed-no-kind-adopts-and-the-product-carries-no-adoption-code.md) | ✅ accepted | 2026-10-22 |
 | D901 | [Physical tables are a shrink-only list — new state is a record kind, a new table needs an ADR](adr-0901-physical-tables-are-a-shrink-only-list-and-new-state-is-a-record-kind.md) | ✅ accepted | 2026-10-22 |
 | D902 | [Five system tables are records kinds only, with no settings-store fallback; device-runtime-state stays a settings-door table](adr-0902-five-system-tables-are-records-only-and-device-runtime-state-stays-a-settings-door-table.md) | ✅ accepted | 2026-10-22 |
-| D903 | [The subject's path is one geometry, in @dominevo/types, re-exported by ui-library](adr-0903-the-subject-path-is-one-geometry-in-camstack-types.md) | ✅ accepted | 2026-10-22 |
+| D903 | [The subject's path is one geometry, in @dominevo/types, re-exported by ui-library](adr-0903-the-subject-path-is-one-geometry-in-dominevo-types.md) | ✅ accepted | 2026-10-22 |
 | D904 | [A Reolink camera that cannot be reached for two minutes is offline](adr-0904-a-reolink-camera-that-cannot-be-reached-for-two-minutes-is-offline.md) | ✅ accepted | 2026-10-22 |
 | D905 | [A notification rule that cannot work is announced once, from readings that answered](adr-0905-a-notification-rule-that-cannot-work-is-announced-once.md) | ✅ accepted | 2026-10-22 |
 | D906 | [A paired system event is one class — both edges on an instant rule, the bad state on a summary](adr-0906-a-paired-system-event-is-one-class-both-edges-on-an-instant-rule-the-bad-state-on-a-summary.md) | ✅ accepted | 2026-10-22 |

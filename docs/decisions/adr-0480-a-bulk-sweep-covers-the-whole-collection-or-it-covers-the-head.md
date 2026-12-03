@@ -23,7 +23,7 @@ best-effort-per-row `deleteForOwner`, or a motion marker still written after the
 event insert and so orphaned by a retention pass crossing that gap.
 
 **Both candidates are wrong, and so is the framing.** Measured on the two copies
-taken today (`camstack.db.pre-d474`, taken with the container stopped, and the
+taken today (`dominevo.db.pre-d474`, taken with the container stopped, and the
 post-migration VACUUMed `migr-rehearsal/prova3.db`):
 
 | Question | Pre-migration | Post-migration |

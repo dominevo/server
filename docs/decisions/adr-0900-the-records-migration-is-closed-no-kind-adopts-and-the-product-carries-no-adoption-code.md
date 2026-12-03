@@ -18,7 +18,7 @@ and the table still held rows, `ctx.records.declare` refused to start the addon,
 and `storageAdmin.adoptRecords` (driven by `scripts/hub/records-adopt.ts` and <!-- drift-ok -->
 sixty-odd per-table mappers) copied the rows and set `_record_kinds.adopted_at`.
 Around it grew `readLegacyCollection`, `isAdoptedLegacyTable`, the phase-6
-declare gate with its `CAMSTACK_RECORDS_DECLARE_PHASE6` override, the offline
+declare gate with its `DOMINEVO_RECORDS_DECLARE_PHASE6` override, the offline
 `scripts/ops/split-databases` tools (split, rehome, gallery and phase-5 adopt) <!-- drift-ok -->
 and a set of one-shot repair scripts.
 

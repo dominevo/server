@@ -26,7 +26,7 @@ browser history, proxy and tunnel logs; the log redactor masked only
 
 ## Decision
 
-The IdP `/start` sets `camstack_sso_state` — random, HttpOnly, SameSite=Lax,
+The IdP `/start` sets `dominevo_sso_state` — random, HttpOnly, SameSite=Lax,
 path `/`, 10 minutes, Secure over https — and keeps only its SHA-256 in the
 server-side pending state; the callback signs it into the bridge as
 `browserBinding`, with a fresh `jti`. `/api/auth/sso/finish` swaps a bridge

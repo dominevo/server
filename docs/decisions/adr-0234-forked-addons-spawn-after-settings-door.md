@@ -30,7 +30,7 @@ sqlite's handshake is still in flight and the in-process door has not
 booted. The retry budget expires, the addon keeps constructor defaults.
 
 On 2026-08-25 after 1.2.153 cold boot, persisted cloudflare-tunnel
-settings were `mode: custom` + hostname `camstack.<local-user>.top`.
+settings were `mode: custom` + hostname `dominevo.<local-user>.top`.
 The running addon logged `mode=quick hasCustomToken=false` and spawned a
 trycloudflare URL. Notification attachments still minted the marked
 named hostname. Cloudflare answered 530 / error 1033. LAN

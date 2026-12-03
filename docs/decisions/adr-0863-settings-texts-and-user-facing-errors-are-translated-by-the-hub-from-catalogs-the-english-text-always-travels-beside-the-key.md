@@ -47,7 +47,7 @@ data into a response, and **the English text always travels beside the key**.
   methods listed in `localized-schema-paths.ts` only; otherwise the English text
   stays. Option labels (`{ value, label }`) follow the same rule.
 - **Errors** carry a stable code: `userError(code, params, englishFallback)`
-  (`CamstackError`, an `Error` whose `message` is the English text) or
+  (`DominevoError`, an `Error` whose `message` is the English text) or
   `trpcUserError(trpcCode, code, params, english)`. The tRPC error formatter
   replaces the response `message` with `server:<code>` in the request language
   and keeps `{ code, params }` in `data.i18n`. A legacy error, an unknown code
@@ -55,7 +55,7 @@ data into a response, and **the English text always travels beside the key**.
   client notices.
 - **Request language** is resolved once per request (`resolveRequestLang`): the
   user's profile language when one exists (none does yet), else the app's
-  `lang` (`x-camstack-lang` header, `lang` query or connection param), else
+  `lang` (`x-dominevo-lang` header, `lang` query or connection param), else
   `Accept-Language`, else `en`. It is on the tRPC context as `ctx.lang`.
 
 ## Consequences
@@ -69,7 +69,7 @@ data into a response, and **the English text always travels beside the key**.
   `PeerAnsweredError` exposes it. The Moleculer (cross-node) path does not carry
   it yet, so an error from an agent node arrives in English.
 - Clients send their language: the SDK's `SystemConfig.getLanguage` becomes the
-  `x-camstack-lang` header (HTTP) and `lang` connection param (WS); the admin UI
+  `x-dominevo-lang` header (HTTP) and `lang` connection param (WS); the admin UI
   passes its i18n language, the viewer must pass its own.
 - Code-bearing error messages must not be parsed by callers; the code is the
   contract, the text is for people.

@@ -19,7 +19,7 @@ applies-to:
 Stage 1, earlier the same day, made a Reolink clip STREAM off the
 camera socket: `/addon/provider-reolink/clip-stream/<deviceId>/<clipKey>.mp4`,
 a fragmented MP4 written from the first muxed byte, `accept-ranges: none`, no
-length, `x-camstack-clip-transport: forward-only`. First byte 108–156 ms
+length, `x-dominevo-clip-transport: forward-only`. First byte 108–156 ms
 against 733–2043 ms for the whole-file route. Nothing consumed it. The
 operator's decision, from a packet capture of the Reolink app, bounded what a
 consumer may do: **forward-only** — the camera offers no seek inside a

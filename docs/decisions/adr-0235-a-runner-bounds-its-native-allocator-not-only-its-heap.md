@@ -84,7 +84,7 @@ memory fix.
   configured video pipeline steps (`pipelineExecutor.getVideoPipelineSteps` is
   `{}`) and reported `avgInferenceTimeMs: 0`, so there was no live signal to A/B.
   Two arenas across 238 threads is a lock-contention risk that remains unpriced.
-  `CAMSTACK_RUNNER_NATIVE_ALLOCATOR=off` is the recovery, no rebuild needed.
+  `DOMINEVO_RUNNER_NATIVE_ALLOCATOR=off` is the recovery, no rebuild needed.
 - Sizing a ceiling from RSS is now a documented mistake. `stream-broker` peaks at
   1585MB RSS on a 224MB old space — ~1GB of it is `arrayBuffers` (47 RTP rings)
   that the flag cannot bound. It takes the class default; only `recorder`
@@ -94,7 +94,7 @@ memory fix.
   DEFAULT" is un-silenced for runners: an absent flag means manifest drift or a
   stale deploy, and is worth one line.
 - hub-main is NOT covered. Both levers are container-environment knobs there
-  (`CAMSTACK_HUB_HEAP_MB`, and `MALLOC_ARENA_MAX` for pid 7), and
+  (`DOMINEVO_HUB_HEAP_MB`, and `MALLOC_ARENA_MAX` for pid 7), and
   `serverManagement.applyServerUpdate` replaces the /data closure, not the
   container's environment. They take effect only when the container is recreated.
 

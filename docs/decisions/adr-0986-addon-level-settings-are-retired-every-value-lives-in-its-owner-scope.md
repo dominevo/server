@@ -186,7 +186,7 @@ replaces §6: receivers are not a builtin phase.
 ## Status update (2026-11-07): P10 done — the API is gone
 
 `globalSettingsSchema`, `integrationSettingSections`, `getGlobalSettings`, `updateGlobalSettings` and
-`getIntegrationSettings` are deleted from the base class, `ICamstackAddon`, the `addon-settings` cap (and
+`getIntegrationSettings` are deleted from the base class, `IDominevoAddon`, the `addon-settings` cap (and
 its generated routers and proxies), the child protocol and dispatch, the Moleculer service factory, the
 backend provider, the redaction and localization lists and the admin UI panel. A forked child call that
 names one of them is refused by name (`unhandled settings method`). `NodeAddonsSettingsPanel` reads and

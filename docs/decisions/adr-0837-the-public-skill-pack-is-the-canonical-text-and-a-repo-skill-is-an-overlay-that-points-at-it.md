@@ -18,7 +18,7 @@ applies-to:
 The pack (`packages/develop/skills/`, shipped with `@dominevo/develop` and served
 by `@dominevo/mcp-develop`) began as a sanitized copy of the repo skills. Two
 copies of one procedure drift, and they did: on 2026-10-09 the repo
-`camstack-addon` was 358 lines against the pack's 126, and the repo
+`dominevo-addon` was 358 lines against the pack's 126, and the repo
 `add-capability` told authors to deploy `packages/types` after a capability
 change when the hub reads the definitions from `@dominevo/system`. Whichever copy
 an agent loaded was partly wrong.
@@ -31,12 +31,12 @@ public, and nothing in them needs a private host.
 
 ## Decision
 
-For `camstack-addon`, `camstack-capability` and `camstack-secrets` the pack
+For `dominevo-addon`, `dominevo-capability` and `dominevo-secrets` the pack
 file is the canonical text. The repo skill under `.claude/skills/<id>/` keeps
 its frontmatter (the trigger description the harnesses match on), a pointer to
 the pack file, and only what is true of this repository (its workflow and
 done-gate, the shipping chain skills it links). It does not repeat a pack
-section. `camstack-docs` is the one exception in content: the repo procedure
+section. `dominevo-docs` is the one exception in content: the repo procedure
 (ADR ladder, `docs:check`, skill pointers) is repo-specific, so it stays whole
 beside the pack's generic text, under headings that do not repeat the pack's.
 
@@ -47,9 +47,9 @@ overlay. The pack never links outside itself.
 
 - An edit to a public procedure is made once, in `packages/develop/skills/`,
   and ships with the next `@dominevo/develop` publish.
-- Skills that are inherently repo-internal (`camstack-workflow`,
-  `camstack-server-change`, `camstack-diagnose`, `camstack-publish-ci`,
-  `camstack-hub-image-deploy`, the UI skills) stay in `.claude/skills/` and are
+- Skills that are inherently repo-internal (`dominevo-workflow`,
+  `dominevo-server-change`, `dominevo-diagnose`, `dominevo-publish-ci`,
+  `dominevo-hub-image-deploy`, the UI skills) stay in `.claude/skills/` and are
   not in the pack.
 - An agent reading only the overlay is told to read the pack file first; the
   overlay is deliberately not self-sufficient.

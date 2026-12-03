@@ -19,7 +19,7 @@ port but left every agent with a clear Moleculer TCP reader on its derived port
 (20000–29999), and Moleculer's TCP gossip told each agent about every other
 agent. Measured on 1.2.542 (2026-10-13):
 
-- every node's `$event-bus` subscribes to `camstack.evt.**`, so each agent
+- every node's `$event-bus` subscribes to `dominevo.evt.**`, so each agent
   broadcast all its telemetry (~3,000 events/min: `pipeline.inference-result`,
   `pipeline.trace`, `motion.*`) to every peer agent, in clear text, where the
   peer's inbound gate (`AgentMeshAuthenticator`, D802 `enforced`) refused every
