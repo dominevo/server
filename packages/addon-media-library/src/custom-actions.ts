@@ -2,6 +2,8 @@ import { customAction, defineCustomActions } from '@dominevo/types'
 import { z } from 'zod'
 import { PlexImportReportSchema } from './plex-import.js'
 
+/** A settings button sends its resolved params object (`{}` here); a void input refused it. */
+const NoInput = z.object({})
 const Started = z.object({ started: z.boolean(), message: z.string() })
 
 /**
@@ -10,16 +12,16 @@ const Started = z.object({ started: z.boolean(), message: z.string() })
  * `plexImportStatus` answers where it is and, when done, the report.
  */
 export const mediaLibraryActions = defineCustomActions({
-  plexImportPreview: customAction(z.void().optional(), Started, {
+  plexImportPreview: customAction(NoInput, Started, {
     kind: 'mutation',
     auth: 'admin',
   }),
-  plexImportRun: customAction(z.void().optional(), Started, {
+  plexImportRun: customAction(NoInput, Started, {
     kind: 'mutation',
     auth: 'admin',
   }),
   plexImportStatus: customAction(
-    z.void().optional(),
+    NoInput,
     z.object({
       running: z.boolean(),
       mode: z.enum(['preview', 'run']).nullable(),
