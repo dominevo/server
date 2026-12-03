@@ -31,7 +31,7 @@ export interface DeviceRemoval {
   readonly remove: (input: { readonly deviceId: number }) => void
   /** Awaitable form: `true` when the device was removed. */
   readonly removeAsync: (input: { readonly deviceId: number }) => Promise<boolean>
-  /** The row's state for `<DeviceList rowOperation>`; undefined = idle. */
+  /** The row's state for `<DeviceTable rowOperation>`; undefined = idle. */
   readonly rowOperation: (device: { readonly id: number }) => RowOperationState | undefined
 }
 

@@ -87,8 +87,9 @@ Authentication (`pages/system/Authentication.tsx`) is that table over
 policy card under it. See "A collection of connections is one `InstancesTable`".
 
 **A managed list** is a `DataTable` — never a stack of Cards for named
-items the operator compares by column. `DeviceList` is the only other table
-(device rows); do not invent a third.
+items the operator compares by column. Device rows are the same `DataTable`
+through `DeviceTable` (any device list) and `DeviceFleetTable` (the registry
+list: Devices, an integration's devices); do not invent a third table.
 
 **A confirmed delete shows its progress.** A row whose delete the operator
 confirmed stays on screen until the work has really finished: dimmed, with
@@ -97,7 +98,7 @@ failure restores it with the error (inline and as a toast). Every devices table
 gets this from ONE hook — `useAdminDeviceRemoval()` in admin-ui (the real
 `deviceManager.remove`, the list refetch, the failure toast) over
 `useDeviceRemoval` / `useRowOperations` in the library — passed as
-`<DeviceList rowOperation={removal.rowOperation} batchActions={{ remove:
+`<DeviceFleetTable rowOperation={removal.rowOperation} batchActions={{ remove:
 removal.remove, … }}>`. `DataTable` takes the same state through `rowState`.
 The completion signal is the mutation settling, which `deviceManager.remove`
 does only after the hub's cascade (descendants, live teardown, the row DELETE,
@@ -358,11 +359,11 @@ control never opens the sheet; a custom non-native clickable inside a cell must
 carry `data-no-row-sheet` (the selection cell does). No sideways scroll, no cards, rows at most 64 px. The fold runs in
 markup (`useIsPhone()`): a CSS-hidden duplicate cell stays mounted and breaks
 every query that finds a cell by text. A header that cannot fit becomes an icon
-with an `aria-label` (the Network addresses table). A device row's actions sit
-in a `SwipeActions` tray, most important first; a page header's secondary
-actions are one `PageActions` "More" menu. Generic `DeviceList` lists give their
-first column the leftover width on a phone, and their footer is two lines at
-most (size selector, then a short range with the pager). Exceptions: a table in
+with an `aria-label` (the Network addresses table). On a phone a device row's controls
+and details open in the `DataTable` bottom sheet (mobile roles), never a swipe
+tray; a page header's secondary actions are one `PageActions` "More" menu.
+The first column takes the leftover width on a phone, and the footer is two
+lines at most (size selector, then a short range with the pager). Exceptions: a table in
 a form field that owns its scroller, and a wrapping log line.
 `scripts/check-table-mobile-roles.ts` enforces the roles; `ui:shots` measures
 the tallest row.
@@ -394,9 +395,9 @@ scroller on a wide window, and `AdminPage` is `overflow-x-clip` above it.
 
 Two surfaces list a thing whose current contents belong under it rather than
 beside it — `/integrations` (an integration's devices) and the device-export
-panel. Both render `<DeviceList mode="generic">`: a caller supplies `getKey`,
-`getSearchText`, a `DeviceListColumn[]`, and the `isExpanded` /
-`renderExpanded` pair, and gets the shared search box, the type filter and the
+panel. Both render `DataTable`: a caller supplies the columns and the
+`isExpanded` / `renderExpanded` pair, and `useDataTableFilter` +
+`DataTableFilterBar` give the shared search box, the filters and the
 pagination with it. Two tables with one job diverge; this repo has paid for
 that shape before.
 
@@ -440,7 +441,7 @@ The table pages at **25** by default and the viewer picks 10 / 25 / 50 / 100 /
 All under it ("Rows per page"), remembered in `localStorage` under
 `dominevo.device-export.pageSize` — its own key, not the Devices page's global
 `dominevo.device-list.pageSize` (25/50/100/200, default 50), so neither surface
-inherits a size the other cannot show. The control is generic mode's
+inherits a size the other cannot show. The control is `DataTable`'s
 `pageSizeSelector` (`usePersistedPageSize` + `PageSizeSelect`, the same control
 the device-mode table renders); a generic list without one keeps its fixed size
 and shows no control.
@@ -718,7 +719,7 @@ The network list is `mergeNetworkCandidates` over the adoption candidates, a
 scan scoped to the integration and the passive proposals: one row per device. A
 row with `needsParams` opens the creation form prefilled before it is adopted.
 An adoption integration that can also scan shows the SAME single list: `AdoptDevicesPanel` with
-`withScan` draws the scan controls (`ScanControls`) above ONE `DeviceList`, whose rows are the adoption
+`withScan` draws the scan controls (`ScanControls`) above ONE `DataTable`, whose rows are the adoption
 candidates (with the scan hit that matches each) plus the devices only the scan or discovery saw. A
 device the hub already holds carries the library `Badge` "Adopted" and a link to it (`AdoptedMark`) and
 has no add action, whether or not the network shows it right now. Add stays disabled until the hub's
@@ -929,7 +930,7 @@ Events) use `sectionsOnly`.
 | Storage locations | ok (exception — `LocationCard`, URL-owned wizard) |
 | Access create / NC Rules·Targets / Scenes | ok (pass 2) |
 | Training Jobs / Model Studio inventory | ok (pass 2) |
-| Devices / Integrations (`DeviceList`) / Auth hub / Calendars | ok (exceptions) |
+| Devices / Integrations (`DeviceFleetTable`) / Auth hub / Calendars | ok (exceptions) |
 
 ### Other
 

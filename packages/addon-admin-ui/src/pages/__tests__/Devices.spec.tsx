@@ -1,13 +1,13 @@
 /**
  * Devices page — smoke test that batch mode is wired on the universal device
  * table. The page passes `batchActions` (the real `deviceManager` remove /
- * disable / enable mutations) to `<DeviceList>`, so the shared composite
+ * disable / enable mutations) to `<DeviceFleetTable>`, so the shared composite
  * surfaces the "Select" activation button. The ui-library suite owns the full
  * batch-mode behaviour (activation → checkboxes → bulk bar → selected visual);
  * here we only assert the page-level wiring renders the activation affordance.
  *
  * Queries + mutation hooks are stubbed on `@dominevo/ui-library`; the real
- * `DeviceList` keeps its implementation so the wiring is exercised end to end.
+ * `DeviceFleetTable` keeps its implementation so the wiring is exercised end to end.
  */
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -104,7 +104,10 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
-const invalidations: Array<{ key: readonly unknown[]; categories: readonly string[] }> = []
+const invalidations: Array<{
+  key: readonly unknown[]
+  categories: readonly string[]
+}> = []
 vi.mock('../../hooks/useEventInvalidation', () => ({
   useEventInvalidation: (key: readonly unknown[], categories: readonly string[]) => {
     invalidations.push({ key, categories })
@@ -162,8 +165,7 @@ describe('DevicesPage', () => {
   it('files a composer-served device under the integration that CREATED it (Blocks)', () => {
     window.history.replaceState(null, '', '/devices?addon=int_0024')
     render(renderPage())
-    // The Blocks chip is on the page and selects Porch — not Reolink's rows.
-    expect(screen.getAllByText('Blocks').length).toBeGreaterThan(0)
+    // The Blocks integration filter selects Porch — not Reolink's rows.
     expect(screen.getByText('Porch (composto)')).toBeTruthy()
     expect(screen.queryByText('Front Door')).toBeNull()
     // …and it is not in the orphan box.

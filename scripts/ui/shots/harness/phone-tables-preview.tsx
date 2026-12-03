@@ -13,7 +13,7 @@ import type { ConfigObjectArrayField } from '@dominevo/types'
 import {
   ConfigFormField,
   ConfirmDialogProvider,
-  DeviceList,
+  DataTable,
   SystemProvider,
   ThemeProvider,
   trpc,
@@ -73,25 +73,22 @@ const PAGED_ROWS: readonly PagedRow[] = Array.from({ length: 60 }, (_, i) => ({
   name: `Example device number ${i + 1} with a long name`,
 }))
 
-/** A multi-page generic list, to shoot the footer (size selector + pager) on a phone. */
+/** A multi-page table, to shoot the footer (size selector + pager) on a phone. */
 function PagedList(): ReactElement {
   return (
-    <DeviceList<PagedRow>
-      mode="generic"
-      items={PAGED_ROWS}
-      getKey={(r) => String(r.id)}
-      getSearchText={(r) => r.name}
+    <DataTable<PagedRow>
+      rows={PAGED_ROWS}
+      rowKey={(r) => String(r.id)}
       columns={[
         {
           key: 'name',
           header: 'Name',
-          cell: (r) => <span className="truncate text-xs">{r.name}</span>,
+          mobile: 'primary',
+          render: (r) => <span className="truncate text-xs">{r.name}</span>,
         },
-        { key: 'id', header: 'Id', cell: (r) => r.id },
+        { key: 'id', header: 'Id', mobile: 'keep', render: (r) => r.id },
       ]}
-      searchPlaceholder="Search"
-      emptyLabel="none"
-      pageSizeSelector={{ options: [10, 25], defaultSize: 10, storageKey: null }}
+      pageSize={10}
     />
   )
 }

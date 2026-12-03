@@ -3,7 +3,7 @@ import type { DeviceIntegrationResolution, DeviceItemDevice } from '@dominevo/ui
 import { ProviderIcon } from './ProviderIcon'
 
 /**
- * The integration badge beside a device row — the `<DeviceList
+ * The integration badge beside a device row — the `<DeviceTable
  * resolveIntegrationIcon>` every device table in this app passes.
  *
  * It draws the integration the row RESOLVED to, never the addon that serves

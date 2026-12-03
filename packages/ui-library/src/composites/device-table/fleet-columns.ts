@@ -6,7 +6,7 @@
  * viewport narrows.
  *
  * The catalog is intentionally device-mode only. Generic-mode (integration
- * rows) keeps its own `DeviceListColumn[]` defs — reconciled in a later phase.
+ * rows) keeps its own `DataColumn[]` defs — reconciled in a later phase.
  *
  * ── Responsive convention (single source of truth) ────────────────────────
  *   LOWER priority number = MORE important = hidden at a NARROWER width (kept
@@ -136,7 +136,7 @@ export const NAME_COLUMN_PIN_CLASS = 'md:sticky md:left-0 md:z-[1]' as const
  * shows the device name in FULL, wrapping to a second line when it must — a
  * name is never cut (`DeviceItemHeader fullNameBelowMd`). The controls cell is
  * one nowrap line holding the row's ONE main control and the status dot; the
- * row's other actions live in its swipe tray (`DeviceRowSwipeTray`), so the
+ * row's other actions live in the kebab menu (the phone bottom sheet), so the
  * cell stays narrow enough for the name to keep a readable width
  * (`min-w-[6.5rem]` is the floor).
  *

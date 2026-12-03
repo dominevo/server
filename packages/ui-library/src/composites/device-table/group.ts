@@ -1,5 +1,5 @@
 /**
- * groupTopLevelAndAccessories — pure splitter for the DeviceList
+ * groupTopLevelAndAccessories — pure splitter for the device table's
  * row pipeline.
  *
  * Classification:
@@ -24,7 +24,14 @@
  *
  * Pure: no side effects, no React; testable as a unit.
  */
-import type { DeviceItemDevice } from '../device-item/helpers'
+/** The slice of a device row the tree rules read. */
+export interface GroupableDevice {
+  readonly id: number
+  readonly type: string
+  readonly role?: string | null
+  readonly parentDeviceId?: number | null
+  readonly display?: { readonly hidden?: boolean }
+}
 
 /**
  * countableDevices — the subset of `devices` that should be counted in
@@ -44,10 +51,8 @@ import type { DeviceItemDevice } from '../device-item/helpers'
  *
  * Pure: builds a `Map<id, device>` once and then filters in a single pass.
  */
-export function countableDevices(
-  devices: readonly DeviceItemDevice[],
-): readonly DeviceItemDevice[] {
-  const byId = new Map<number, DeviceItemDevice>()
+export function countableDevices<T extends GroupableDevice>(devices: readonly T[]): readonly T[] {
+  const byId = new Map<number, T>()
   for (const d of devices) byId.set(d.id, d)
 
   return devices.filter((d) => {
@@ -58,9 +63,9 @@ export function countableDevices(
   })
 }
 
-export interface GroupedDevices {
-  readonly topLevel: readonly DeviceItemDevice[]
-  readonly accessoriesByParent: ReadonlyMap<number, readonly DeviceItemDevice[]>
+export interface GroupedDevices<T extends GroupableDevice = GroupableDevice> {
+  readonly topLevel: readonly T[]
+  readonly accessoriesByParent: ReadonlyMap<number, readonly T[]>
 }
 
 const PARENT_AS_OWNER_TYPES: ReadonlySet<string> = new Set(['nvr'])
@@ -85,12 +90,12 @@ export interface GroupDevicesOptions {
  * top-level row keeps its own position (emitted in the leftover pass —
  * never dropped).
  */
-export function orderAdoptedAfterParent(
-  rows: readonly DeviceItemDevice[],
-): readonly DeviceItemDevice[] {
+export function orderAdoptedAfterParent<T extends GroupableDevice>(
+  rows: readonly T[],
+): readonly T[] {
   const topIds = new Set(rows.map((d) => d.id))
-  const childrenOf = new Map<number, DeviceItemDevice[]>()
-  const roots: DeviceItemDevice[] = []
+  const childrenOf = new Map<number, T[]>()
+  const roots: T[] = []
   for (const d of rows) {
     const parentId = d.parentDeviceId
     if (parentId !== null && parentId !== undefined && parentId !== d.id && topIds.has(parentId)) {
@@ -101,9 +106,9 @@ export function orderAdoptedAfterParent(
     }
     roots.push(d)
   }
-  const ordered: DeviceItemDevice[] = []
+  const ordered: T[] = []
   const emitted = new Set<number>()
-  const emit = (device: DeviceItemDevice): void => {
+  const emit = (device: T): void => {
     if (emitted.has(device.id)) return
     emitted.add(device.id)
     ordered.push(device)
@@ -117,15 +122,15 @@ export function orderAdoptedAfterParent(
   return ordered
 }
 
-export function groupTopLevelAndAccessories(
-  devices: readonly DeviceItemDevice[],
+export function groupTopLevelAndAccessories<T extends GroupableDevice>(
+  devices: readonly T[],
   options?: GroupDevicesOptions,
-): GroupedDevices {
+): GroupedDevices<T> {
   const includeHidden = options?.includeHidden ?? false
-  const byId = new Map<number, DeviceItemDevice>()
+  const byId = new Map<number, T>()
   for (const d of devices) byId.set(d.id, d)
-  const topLevel: DeviceItemDevice[] = []
-  const accessoriesByParent = new Map<number, DeviceItemDevice[]>()
+  const topLevel: T[] = []
+  const accessoriesByParent = new Map<number, T[]>()
 
   for (const d of devices) {
     if (!includeHidden && d.display?.hidden === true) continue

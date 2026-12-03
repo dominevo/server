@@ -68,8 +68,9 @@ right on its own dev server and broken in the hub.
   `pageSize` (+ `page` / `onPageChange`); `selection` for bulk actions).
   Filters: `useDataTableFilter` + `DataTableFilterBar` outside the table
   (`facetValue` or `facetGroups`). Reference consumer:
-  `components/access/CredentialTable.tsx`. Devices: `DeviceList`
-  (`mode="generic"` for expandable rows). Never a `div` stack, never a raw
+  `components/access/CredentialTable.tsx`. Devices: `DeviceTable`
+  (any device list) / `DeviceFleetTable` (registry list: tree rows, tags, batch);
+  expandable rows are `DataTable` `renderExpanded`. Never a `div` stack, never a raw
   `<table>`.
 - **Dialogs:** `Dialog` + `DialogContent` (`width`,
   `placement="sheet-on-mobile"`, `scroll="body"` when tall) + `DialogHeader` /

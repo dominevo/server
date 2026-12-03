@@ -2,8 +2,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { ConfirmDialogProvider } from '../../confirm-dialog.js'
-import { DeviceBatchToolbar } from '../batch-toolbar.js'
+import { ConfirmDialogProvider } from '../../confirm-dialog'
+import { DeviceBatchToolbar } from '../batch-toolbar'
 
 function renderBar(ui: ReactNode) {
   return render(<ConfirmDialogProvider>{ui}</ConfirmDialogProvider>)

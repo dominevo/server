@@ -1,7 +1,7 @@
 /**
  * Devices page — universal grid of registered devices.
  *
- * Thin fetch-and-delegate wrapper around the shared `<DeviceList>`
+ * Thin fetch-and-delegate wrapper around the shared `<DeviceFleetTable>`
  * composite. Owns:
  *   - `deviceManager.listAll` + `integrations.list` queries.
  *   - Cache invalidation against the relevant event categories.
@@ -10,7 +10,7 @@
  *   - Page-level navigation (route to `/devices/:id`).
  *
  * Filtering, search, view toggle, pagination, and accessory grouping
- * all live inside `<DeviceList>` (see Phase 2 Task 12).
+ * all live inside `<DeviceFleetTable>` (see Phase 2 Task 12).
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { devicePath } from '@dominevo/types'
@@ -20,7 +20,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Camera, AlertTriangle, Plug, Plus } from 'lucide-react'
 import {
   Button,
-  DeviceList,
+  DeviceFleetTable,
   deviceIntegrationResolver,
   deviceItemParentIndex,
   type DeviceItemDevice,
@@ -71,7 +71,7 @@ export function DevicesPage(): ReactNode {
     ],
   )
 
-  // The universal device grid — every type, every field `<DeviceList>` reads
+  // The universal device grid — every type, every field `<DeviceFleetTable>` reads
   // (id, name, type, online, …) except `config`, which no list row renders.
   // `slim` drops it (plus the per-device settings read it costs server-side)
   // and the query client's fleet window (D274) means the fleet is not re-fetched on every
@@ -187,7 +187,7 @@ export function DevicesPage(): ReactNode {
       }
     >
       <AddDevicePicker open={addOpen} onClose={() => setAddOpen(false)} />
-      <DeviceList
+      <DeviceFleetTable
         context="devices"
         devices={activeDevices}
         trpc={system.trpcClient}
@@ -222,7 +222,7 @@ export function DevicesPage(): ReactNode {
                 'These devices reference an integration that is no longer registered (their `integrationId`, or — for older devices without one — their `addonId`). Delete them, or re-install the missing integration to bring them back online. The provider badge beside each row is the addon that serves it.',
               )}
             </p>
-            <DeviceList
+            <DeviceFleetTable
               context="devices"
               devices={orphanDevices}
               trpc={system.trpcClient}

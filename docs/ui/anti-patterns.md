@@ -26,7 +26,7 @@ dialogs, status tokens, daily paths) is planned in
 | `inline-style` | 50 / 28 | 129 / 48 | 20 | utilities; style only for computed geometry |
 | `raw-select` | 42 / 29 | 41 / 27 | 18 | `Select`, `NodePicker`, `DeviceValuePicker` |
 | `raw-dialog` | 0 | 1 / 1 | 4 | `Dialog` + `DialogContent`, `useConfirm` |
-| `raw-table` | 13 / 12 | 6 / 6 | 1 | `DataTable`, `DeviceList mode="generic"` |
+| `raw-table` | 13 / 12 | 6 / 6 | 1 | `DataTable` (devices: `DeviceTable` / `DeviceFleetTable`) |
 | `raw-color-fn` | 1 / 1 | 11 / 8 | 0 | a token with an opacity modifier |
 | `shadows-library` | 0 | — | 0 | the library export, or a prop on it |
 | `undeclared-token` (added 2026-11-03; first run: 253 hits in 76 files) | most | most | `addon-pipeline`, `osd-manager` | a declared token: `bg-muted` → `bg-surface-hover`, `text-muted-foreground` → `text-foreground-muted`, `text-destructive` → `text-danger`, `bg-surface-subtle/-elevated/-raised/-alt` → `bg-surface` / `bg-background-elevated`, `accent` → `primary`. Tailwind emits nothing for an undeclared name, and `cn()` still lets it evict a primitive's real `bg-*` (the invisible dropdown options). |

@@ -5,7 +5,7 @@ import { AdminPage } from '../AdminPage'
 
 describe('AdminPage — page never scrolls horizontally', () => {
   it('outer wrapper clips horizontal overflow', () => {
-    // The unified DeviceList table scrolls its OWN body (overflow-x-auto with a
+    // The device table scrolls its OWN body (overflow-x-auto with a
     // sticky NAME column); the page wrapper must NOT also h-scroll, so a wide
     // table can never push the whole page sideways on a phone.
     const { container } = render(

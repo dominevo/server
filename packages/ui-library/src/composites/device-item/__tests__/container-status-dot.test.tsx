@@ -99,7 +99,7 @@ describe('DeviceItem — container status dot follows primary child reachability
       const switchOnline = child(8, DeviceType.Switch, 'switch.lamp', true)
       const { container: dom } = render(
         <Wrapper>
-          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })} view="card">
+          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })}>
             {[switchOnline, lockOffline]}
           </DeviceItem>
         </Wrapper>,
@@ -112,7 +112,7 @@ describe('DeviceItem — container status dot follows primary child reachability
       const switchOffline = child(8, DeviceType.Switch, 'switch.lamp', false)
       const { container: dom } = render(
         <Wrapper>
-          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })} view="card">
+          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })}>
             {[switchOffline, lockOnline]}
           </DeviceItem>
         </Wrapper>,
@@ -125,7 +125,7 @@ describe('DeviceItem — container status dot follows primary child reachability
       const switchOffline = child(8, DeviceType.Switch, 'switch.lamp', false)
       const { container: dom } = render(
         <Wrapper>
-          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: 8 })} view="card">
+          <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: 8 })}>
             {[switchOffline, lockOnline]}
           </DeviceItem>
         </Wrapper>,
@@ -136,11 +136,7 @@ describe('DeviceItem — container status dot follows primary child reachability
     it('no children → falls back to device.online (container offline)', () => {
       const { container: dom } = render(
         <Wrapper>
-          <DeviceItem
-            trpc={mockTrpc}
-            device={container({ online: false, linkDeviceId: null })}
-            view="card"
-          />
+          <DeviceItem trpc={mockTrpc} device={container({ online: false, linkDeviceId: null })} />
         </Wrapper>,
       )
       expect(dotTitle(dom)).toBe('Offline')
@@ -150,85 +146,9 @@ describe('DeviceItem — container status dot follows primary child reachability
       const lockOnline = child(9, DeviceType.Lock, 'lock.front', true)
       const { container: dom } = render(
         <Wrapper>
-          <DeviceItem
-            trpc={mockTrpc}
-            device={container({ disabled: true, linkDeviceId: null })}
-            view="card"
-          >
+          <DeviceItem trpc={mockTrpc} device={container({ disabled: true, linkDeviceId: null })}>
             {[lockOnline]}
           </DeviceItem>
-        </Wrapper>,
-      )
-      expect(dotTitle(dom)).toBe('Disabled')
-    })
-  })
-
-  describe('table view', () => {
-    it('primary child OFFLINE → dot is Offline even if other children are online', () => {
-      const lockOffline = child(9, DeviceType.Lock, 'lock.front', false)
-      const switchOnline = child(8, DeviceType.Switch, 'switch.lamp', true)
-      const { container: dom } = render(
-        <Wrapper>
-          <table>
-            <tbody>
-              <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })} view="table">
-                {[switchOnline, lockOffline]}
-              </DeviceItem>
-            </tbody>
-          </table>
-        </Wrapper>,
-      )
-      expect(dotTitle(dom)).toBe('Offline')
-    })
-
-    it('primary child ONLINE → dot is Online', () => {
-      const lockOnline = child(9, DeviceType.Lock, 'lock.front', true)
-      const { container: dom } = render(
-        <Wrapper>
-          <table>
-            <tbody>
-              <DeviceItem trpc={mockTrpc} device={container({ linkDeviceId: null })} view="table">
-                {[lockOnline]}
-              </DeviceItem>
-            </tbody>
-          </table>
-        </Wrapper>,
-      )
-      expect(dotTitle(dom)).toBe('Online')
-    })
-
-    it('no children → falls back to device.online (container online)', () => {
-      const { container: dom } = render(
-        <Wrapper>
-          <table>
-            <tbody>
-              <DeviceItem
-                trpc={mockTrpc}
-                device={container({ online: true, linkDeviceId: null })}
-                view="table"
-              />
-            </tbody>
-          </table>
-        </Wrapper>,
-      )
-      expect(dotTitle(dom)).toBe('Online')
-    })
-
-    it('disabled container → dot is Disabled regardless of primary child online', () => {
-      const lockOnline = child(9, DeviceType.Lock, 'lock.front', true)
-      const { container: dom } = render(
-        <Wrapper>
-          <table>
-            <tbody>
-              <DeviceItem
-                trpc={mockTrpc}
-                device={container({ disabled: true, linkDeviceId: null })}
-                view="table"
-              >
-                {[lockOnline]}
-              </DeviceItem>
-            </tbody>
-          </table>
         </Wrapper>,
       )
       expect(dotTitle(dom)).toBe('Disabled')
@@ -249,7 +169,7 @@ describe('DeviceItem — container status dot follows primary child reachability
     }
     const { container: dom } = render(
       <Wrapper>
-        <DeviceItem trpc={mockTrpc} device={camOffline} view="card" />
+        <DeviceItem trpc={mockTrpc} device={camOffline} />
       </Wrapper>,
     )
     expect(dotTitle(dom)).toBe('Offline')

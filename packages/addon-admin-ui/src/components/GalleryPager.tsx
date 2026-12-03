@@ -2,8 +2,8 @@
  * GalleryPager — numbered-pages-with-ellipsis control for the Detection
  * Intelligence galleries (Faces / Events / Plates).
  *
- * Mirrors the ui-library `<Pagination>` used by the device list, but that
- * component is internal to the `device-list` composite and NOT re-exported from
+ * Mirrors the ui-library `<Pagination>` used by the device tables, but that
+ * component is internal to the `DataTable` composite and NOT re-exported from
  * `@dominevo/ui-library`, so admin-ui carries its own small copy here rather
  * than widening the library's public surface (which would need a ui-library
  * build + deploy). Returns `null` when everything fits on one page.

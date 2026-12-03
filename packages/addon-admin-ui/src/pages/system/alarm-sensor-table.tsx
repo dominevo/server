@@ -5,8 +5,8 @@
  * What a row says and what its switch writes is decided in
  * `alarm-sensor-table-model.ts`; this file only draws it.
  *
- *  - The list is the shared `DeviceList` (generic mode), the same chrome as
- *    the Devices page: a Type filter on the left, the search on the right, ONE
+ *  - The list is the shared `DataTable` with `DataTableFilterBar` (the same
+ *    chrome as the Devices page): a Type filter, the search, ONE
  *    table sorted by name. Zone and location are a muted line under the name,
  *    never a grouping (operator, 2026-10-02). On a phone the Type and
  *    "Checked when arming" columns are hidden, so Name, State and the switch fit.
@@ -30,9 +30,12 @@ import type { AlarmArmMode } from '@dominevo/types'
 import {
   Badge,
   Button,
-  DeviceList,
-  type DeviceListColumn,
+  DataTable,
+  DataTableFilterBar,
+  type DataColumn,
   Switch,
+  TABLE_SCROLL_MAX_H,
+  useDataTableFilter,
   useDeviceLabelById,
   useUiText,
 } from '@dominevo/ui-library'
@@ -219,9 +222,6 @@ function WordsCell({ name, variant, words }: WordsCellProps) {
   )
 }
 
-/** Hidden below `sm`: the phone keeps Name, State and the switch. */
-const WIDE_ONLY = 'hidden sm:table-cell'
-
 interface AlarmDeviceNameProps {
   readonly id: number
   readonly stored: string
@@ -264,13 +264,15 @@ function AlarmNamedSwitch(props: AlarmNamedSwitchProps): ReactElement {
   )
 }
 
-function sensorColumns(props: AlarmSensorTableProps): readonly DeviceListColumn<AlarmSensorRow>[] {
+function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmSensorRow>[] {
   const { mode, inFlight, onSwitch, zones, disabled } = props
   return [
     {
       key: 'name',
       header: i18n.t('system.alarmSensorTable.name', 'Name'),
-      cell: (r) => {
+      mobile: 'primary',
+      sortValue: (r) => r.device.name,
+      render: (r) => {
         const place = zoneLocationLabel(r.device.location, zones)
         return (
           <span
@@ -294,32 +296,48 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DeviceListColumn<
     {
       key: 'type',
       header: i18n.t('system.alarmSensorTable.type', 'Type'),
-      headerClassName: WIDE_ONLY,
-      cellClassName: `${WIDE_ONLY} text-[11px] text-foreground-subtle`,
-      cell: (r) => typeLabel(r.device.type ?? null, adminUiText),
+      mobile: 'hidden',
+      sortValue: (r) => typeLabel(r.device.type ?? null, adminUiText),
+      render: (r) => (
+        <span className="text-[11px] text-foreground-subtle">
+          {typeLabel(r.device.type ?? null, adminUiText)}
+        </span>
+      ),
     },
     {
       key: 'state',
       header: i18n.t('system.alarmSensorTable.state', 'State'),
-      cell: (r) => (
+      mobile: 'keep',
+      notSortableReason: i18n.t(
+        'system.alarmSensorTable.notSortable',
+        'A state with a note has no single order.',
+      ),
+      render: (r) => (
         <WordsCell name="state" variant={sensorVariant(r.cell)} words={sensorWords(r.cell)} />
       ),
     },
     {
       key: 'coverage',
       header: i18n.t('system.alarmSensorTable.checkedWhenArming', 'Checked when arming'),
-      headerClassName: WIDE_ONLY,
-      cellClassName: WIDE_ONLY,
-      cell: (r) => (
+      mobile: 'hidden',
+      notSortableReason: i18n.t(
+        'system.alarmSensorTable.notSortable',
+        'A state with a note has no single order.',
+      ),
+      render: (r) => (
         <WordsCell name="coverage" variant={coverageVariant(r)} words={coverageWords(r)} />
       ),
     },
     {
       key: 'blocks',
       header: i18n.t('system.alarmSensorTable.blocksArming', 'Blocks arming'),
-      headerClassName: 'text-right',
-      cellClassName: 'text-right',
-      cell: (r) => {
+      align: 'right',
+      mobile: 'keep',
+      notSortableReason: i18n.t(
+        'system.alarmSensorTable.switchNotSortable',
+        'A switch is a control, not a value.',
+      ),
+      render: (r) => {
         const busy =
           inFlight !== null &&
           inFlight.mode === mode &&
@@ -347,7 +365,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DeviceListColumn<
     },
     {
       key: 'secure',
-      header: (
+      headerRender: () => (
         <span
           title={i18n.t(
             'system.alarmSensorTable.closeLockOrTurnOff',
@@ -357,9 +375,13 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DeviceListColumn<
           {i18n.t('system.alarmSensorTable.secureOnArm', 'Secure on arm')}
         </span>
       ),
-      headerClassName: 'text-right',
-      cellClassName: 'text-right',
-      cell: (r) => {
+      align: 'right',
+      mobile: 'keep',
+      notSortableReason: i18n.t(
+        'system.alarmSensorTable.switchNotSortable',
+        'A switch is a control, not a value.',
+      ),
+      render: (r) => {
         if (!r.controllable) {
           return <span className="text-[10px] text-foreground-subtle">—</span>
         }
@@ -397,8 +419,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DeviceListColumn<
 
 export function AlarmSensorTable(props: AlarmSensorTableProps) {
   const { t } = useTranslation()
-  const uiText = useUiText()
-  const { mode, rows, sensorsRetry, zones } = props
+  const { mode, sensorsRetry } = props
   return (
     <div className="space-y-2" data-testid={`alarm-sensors-${mode}`}>
       {sensorsRetry !== null ? (
@@ -417,22 +438,55 @@ export function AlarmSensorTable(props: AlarmSensorTableProps) {
           </Button>
         </div>
       ) : null}
-      <DeviceList<AlarmSensorRow>
-        mode="generic"
-        items={rows}
-        getKey={(r) => String(r.device.id)}
-        getSearchText={(r) =>
-          [
-            r.device.name,
-            zoneLocationLabel(r.device.location, zones),
-            typeLabel(r.device.type ?? null, uiText),
-          ].join(' ')
-        }
-        getFilterType={(r) => typeLabel(r.device.type ?? null, uiText)}
+      <SensorList {...props} />
+    </div>
+  )
+}
+
+const TYPE_GROUP = 'type'
+
+function SensorList(props: AlarmSensorTableProps): ReactElement {
+  const { t } = useTranslation()
+  const uiText = useUiText()
+  const { rows, zones } = props
+  const filter = useDataTableFilter<AlarmSensorRow>(rows, {
+    searchText: (r) => [
+      r.device.name,
+      zoneLocationLabel(r.device.location, zones),
+      typeLabel(r.device.type ?? null, uiText),
+    ],
+    facetGroups: [{ id: TYPE_GROUP, value: (r) => typeLabel(r.device.type ?? null, uiText) }],
+  })
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <DataTableFilterBar
+        state={filter.state}
+        facets={filter.facets}
+        groups={filter.groups.map((g) => ({
+          ...g,
+          label: t('system.alarmSensorTable.type', 'Type'),
+          display: 'menu',
+        }))}
+        labels={{
+          searchPlaceholder: t('system.alarmSensorTable.searchSensors', 'Search sensors'),
+          searchLabel: t('system.alarmSensorTable.searchSensors', 'Search sensors'),
+          facetsLabel: t('system.alarmSensorTable.filters', 'Sensor filters'),
+          clearLabel: t('system.alarmSensorTable.clearFilters', 'Clear filters'),
+        }}
+        onSearch={filter.setSearch}
+        onToggleFacet={filter.toggleFacet}
+        onToggleGroupFacet={filter.toggleGroupFacet}
+        onClear={filter.clear}
+      />
+      <DataTable<AlarmSensorRow>
         columns={sensorColumns(props)}
-        rowClassName={(r) => (r.listedUncovered ? 'opacity-60' : '')}
-        searchPlaceholder={t('system.alarmSensorTable.searchSensors', 'Search sensors')}
-        emptyLabel="No sensor matches."
+        rows={filter.rows}
+        rowKey={(r) => String(r.device.id)}
+        defaultSort={{ columnKey: 'name', dir: 'asc' }}
+        pageSize={100}
+        maxBodyHeight={TABLE_SCROLL_MAX_H}
+        rowClassName={(r) => (r.listedUncovered ? 'opacity-60' : undefined)}
+        emptyMessage={t('system.alarmSensorTable.noMatch', 'No sensor matches.')}
       />
     </div>
   )

@@ -33,7 +33,9 @@ const integrationOf = (row: DeviceTableRow): { id: string; label: string } | nul
 function Harness({
   onNavigate,
   onSelect,
+  rowClick,
 }: {
+  readonly rowClick?: 'none' | 'select' | ((row: DeviceTableRow) => void)
   readonly onNavigate?: (path: string) => void
   readonly onSelect?: (keys: ReadonlySet<string>) => void
 }): JSX.Element {
@@ -41,6 +43,7 @@ function Harness({
   return (
     <DeviceTable
       rows={ROWS}
+      {...(rowClick !== undefined ? { rowClick } : {})}
       {...(onNavigate !== undefined ? { onNavigate } : {})}
       integrationOf={integrationOf}
       selection={{
@@ -55,27 +58,29 @@ function Harness({
 }
 
 describe('DeviceTable navigation', () => {
-  it('a row click navigates to the device page', () => {
+  it('a row click is not navigation: the name is the link', () => {
     const onNavigate = vi.fn()
     render(<Harness onNavigate={onNavigate} />)
     const row = screen.getByText('Door lock').closest('tr')
     expect(row).toBeInstanceOf(HTMLElement)
     if (row) fireEvent.click(row)
-    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/devices/12')
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 
-  it('a row click with no onNavigate follows the device page href, never dead', () => {
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign })
-    try {
-      render(<Harness />)
-      const row = screen.getByText('Door lock').closest('tr')
-      expect(row).toBeInstanceOf(HTMLElement)
-      if (row) fireEvent.click(row)
-      expect(assign).toHaveBeenCalledExactlyOnceWith('/devices/12')
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('rowClick="select" makes a row click toggle its selection', () => {
+    let last: ReadonlySet<string> = new Set()
+    render(<Harness rowClick="select" onSelect={(next) => (last = next)} />)
+    const row = screen.getByText('Door lock').closest('tr')
+    if (row) fireEvent.click(row)
+    expect([...last]).toEqual(['12'])
+  })
+
+  it('rowClick as a function gets the clicked row', () => {
+    const onRow = vi.fn()
+    render(<Harness rowClick={onRow} />)
+    const row = screen.getByText('Door lock').closest('tr')
+    if (row) fireEvent.click(row)
+    expect(onRow).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 12 }))
   })
 
   it('the name is a real link and its click fires exactly one navigation', () => {

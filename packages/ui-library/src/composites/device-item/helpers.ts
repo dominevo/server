@@ -16,7 +16,6 @@
  *   - `shortStableId` — display-token for stableId tail.
  */
 
-import type { RowOperationState } from '../../hooks/use-row-operations'
 import {
   type ChildLayout,
   type DeviceDisplayOverride,
@@ -111,7 +110,7 @@ export interface DeviceItemDevice {
    *  matches when `child.stableId === ${this.stableId}-${childKey}`. Mirrors
    *  `DeviceInfo.childLayout` so the wire row passes through. Absent ⇒ no layout
    *  declared (all children render in the plain list). Consumed by
-   *  `groupChildrenByLayout` for the device-detail list + the table row
+   *  `groupChildrenByLayout` for the device-detail list + the fleet table row
    *  expansion. */
   readonly childLayout?: ChildLayout
   /** The container's provider-declared primary-child preference (accessory
@@ -194,24 +193,13 @@ export function deriveDeviceKind(
 
 export type DeviceItemVariant = 'minimal' | 'compact' | 'expanded'
 
-export type DeviceItemView = 'card' | 'table'
-
 export interface DeviceItemProps {
   readonly trpc: UseDeviceProxyTrpc
   readonly device: DeviceItemDevice
   readonly variant?: DeviceItemVariant
   /**
-   * Render mode. `'card'` (default) = flex row + optional accordion
-   * below. `'table'` = `<tr>` with one `<td>` per logical column.
-   * Phase 2's `<DeviceList>` wrapper drives this prop; Phase 1
-   * scaffolds both branches with no current consumer using table.
-   */
-  readonly view?: DeviceItemView
-  /**
-   * When true, the row is rendered as an accessory of a parent (Phase 2
-   * nested-only mode). Adds a subtle background tint + indent on the
-   * first cell. Has no effect on `view='card'`. Caller provides `true`
-   * only for the accessory passes inside <DeviceList>.
+   * When true, the row is rendered as an accessory of a parent: its name
+   * reads as the bare noun (`nameForm` 'nested').
    */
   readonly isAccessoryRow?: boolean
   /**
@@ -222,26 +210,10 @@ export interface DeviceItemProps {
    */
   readonly nameForm?: DeviceNameForm
   /**
-   * Indent level for the `<td>` first cell in `view='table'`. Controls
-   * `pl-N` on the name cell so adopted-under-hub rows can be visually
-   * nested below their parent without forcing the accessory tint.
-   *
-   *   0 → `pl-2`  (top-level, no parent)
-   *   1 → `pl-6`  (adopted under a hub/nvr — visual hierarchy hint)
-   *   2 → `pl-8`  (accessory under any parent — strongest indent)
-   *
-   * When omitted, the orchestrator derives `2` from `isAccessoryRow` and
-   * otherwise defaults to `0`. Caller may override (e.g. <DeviceList>
-   * promoting "adopted-under-hub" rows from 0 → 1).
-   */
-  readonly indentLevel?: 0 | 1 | 2
-  /**
    * Controlled expand state for the children-accordion chevron. When
    * BOTH `expanded` and `onToggleExpand` are passed, DeviceItem becomes
    * fully controlled; otherwise it falls back to internal state. Used
-   * by `<TableRowGroup>` to lift expand state to the parent so the
-   * accessory `<tr>` rows can render based on the same flag the chevron
-   * flips.
+   * by a host that renders the children itself.
    */
   readonly expanded?: boolean
   readonly onToggleExpand?: () => void
@@ -260,29 +232,13 @@ export interface DeviceItemProps {
   readonly className?: string
   /**
    * Optional trailing per-row control rendered alongside the built-in
-   * `<DeviceItemActions>` (both card + table views). Lets a caller
+   * `<DeviceItemActions>` (the card). Lets a caller
    * inject a context-specific affordance — e.g. the device-export
    * panel's per-row Expose/Exposed toggle — without the composite
    * knowing anything about that domain. Omitted ⇒ no extra control,
    * so every existing call site renders unchanged.
    */
   readonly renderRowAction?: (device: DeviceItemDevice) => ReactNode
-  /**
-   * Built-in confirmed delete (TABLE feature). When provided, the merged
-   * previewActions cell renders a red trash button that opens the shared
-   * centered confirm dialog and calls `onDelete(device)` only on confirm.
-   * Cap/feature-agnostic — delete is generic. Context gating is "consumer
-   * passes the handler or not": omitted ⇒ no trash, zero layout change.
-   * No effect on `view='card'` (card delete is a deliberate follow-up).
-   */
-  readonly onDelete?: (device: DeviceItemDevice) => void
-  /**
-   * An operation in flight on this row (table view). `pending` dims the row,
-   * swaps its actions for a "Removing…" indicator and withholds the row click;
-   * `failed` keeps the row interactive and shows the error inline. Comes from
-   * `useDeviceRemoval().rowOperation`.
-   */
-  readonly operation?: RowOperationState
   /**
    * When provided, renders a leading checkbox for row selection.
    * Only passed to top-level rows (accessory sub-rows omit it).
@@ -302,19 +258,6 @@ export interface DeviceItemProps {
    * toggles regardless of this flag (and never bubbles to navigate).
    */
   readonly rowClickSelects?: boolean
-  /**
-   * Table-view column gates (context-configured). Default `true` so every
-   * existing call site renders all cells. When `false`, the corresponding
-   * `<td>` is omitted entirely (the matching `<th>` is gated in the parent
-   * `TableLayout`, so header + cells stay in lock-step). No effect on
-   * `view='card'`.
-   */
-  readonly showTypeCell?: boolean
-  /** Render the Hardware (manufacturer/model) `<td>` (context-gated). Default
-   *  `true` so existing call sites render it; the parent `TableLayout` gates the
-   *  matching `<th>` so header + cell stay in lock-step. No effect on `'card'`. */
-  readonly showManufacturerCell?: boolean
-  readonly showFeaturesCell?: boolean
 }
 
 // ── Variant defaults ────────────────────────────────────────────────
@@ -456,7 +399,7 @@ export function stripParentNamePrefix(name: string, parentName: string): string 
  * Precedence: an operator's explicit per-device `display.label` wins over the
  * auto-strip (mirrors {@link displayRoleLabel}); otherwise the parent-name
  * prefix is stripped via {@link stripParentNamePrefix}. Shared by the
- * device-detail children list AND the devices list-table so both surfaces
+ * device-detail children list AND the fleet table so both surfaces
  * render the bare child label identically.
  */
 export function childListName(
@@ -643,13 +586,17 @@ export function parentRelationText(
   name: string,
 ): string {
   if (kind === 'primary') {
-    return t('uiLibrary.deviceItemHeader.primaryOf', 'Primary · {{name}}', { name })
+    return t('uiLibrary.deviceItemHeader.primaryOf', 'Primary · {{name}}', {
+      name,
+    })
   }
   if (kind === 'part' && parentType === DeviceType.Container) {
     return t('uiLibrary.deviceItemHeader.partOf', 'Part of {{name}}', { name })
   }
   if (kind === 'adopted') {
-    return t('uiLibrary.deviceItemHeader.adoptedBy', 'Adopted by {{name}}', { name })
+    return t('uiLibrary.deviceItemHeader.adoptedBy', 'Adopted by {{name}}', {
+      name,
+    })
   }
   return t('uiLibrary.deviceItemHeader.under', 'Under: {{name}}', { name })
 }

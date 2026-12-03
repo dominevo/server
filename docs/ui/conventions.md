@@ -27,7 +27,7 @@ the `dominevo-ui` skill. Moved here from `docs/architecture/ui.md` on
 ## Use the library
 
 Before building a panel, check `@dominevo/ui-library` for it: `StreamPanel`,
-`CameraStreamPlayer`, `AutotrackSection`, `DataTable`, `DeviceList`, `LogStream`,
+`CameraStreamPlayer`, `AutotrackSection`, `DataTable`, `DeviceTable`, `LogStream`,
 `EventStream`, `NodePicker`, `PHASE_CONFIG`, `useDeviceWebrtc`,
 `useDeviceDetections`. Do not fork a composite — extend it or add a prop.
 
@@ -151,7 +151,7 @@ unconditionally in a shared component.
 | Want | Use | Below the breakpoint |
 | --- | --- | --- |
 | A label/value settings row | `<SettingRow>` | stacks at `sm`: label above, value full-width, wrapping |
-| A device table | `<DeviceList>` | the NAME pin is off below `md`, the column scrolls with the rest and the name is never cut |
+| A device table | `<DeviceTable>` / `<DeviceFleetTable>` | the NAME pin is off below `md`, the column scrolls with the rest and the name is never cut |
 | Any other table | `<DataTable>` | ≥ 4 columns become one card per row; fewer keep their rows |
 
 **Horizontal padding COMPOUNDS, so a nested container states it responsively.**
@@ -258,7 +258,7 @@ so it never reads as "done" while the work is still running:
 loader; a new `confirm(…)` followed by `.mutate(…)` is refused by
 `scripts/check-destructive-through-primitive.ts`. Files not migrated yet are
 listed in `scripts/destructive-through-primitive-baseline.json`, which only
-shrinks. (`DeviceList` rows use `useDeviceRemoval`, the same pending row in
+shrinks. (`DeviceTable` rows use `useDeviceRemoval`, the same pending row in
 that layout.)
 
 ## Keyboard shortcuts (`useHotkey`)

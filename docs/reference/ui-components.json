@@ -491,9 +491,9 @@
     },
     {
       "need": "A table of devices",
-      "admin": "`DeviceList`",
+      "admin": "`DeviceTable` (any device list), `DeviceFleetTable` (the registry list)",
       "viewer": "—",
-      "notes": "`DeviceList mode=\"generic\"` for rows that expand"
+      "notes": "`DataTable` `renderExpanded` for rows that expand"
     },
     {
       "need": "A device row (mini scene, name + status line, control, fact)",
@@ -3766,15 +3766,8 @@
       "name": "COLUMN_BREAKPOINT_CLASS",
       "kind": "constant",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/columns.ts",
+      "file": "packages/ui-library/src/composites/device-table/fleet-columns.ts",
       "summary": "Priority-derived Tailwind visibility class per column. Used by BOTH the `<th>` and the `<td>` (single source → header + cell stay in lock-step)."
-    },
-    {
-      "name": "COLUMN_PRIORITY",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/columns.ts",
-      "summary": "Lower number = higher priority (kept longest as width shrinks). `name` = 0 (never dropped); `previewActions` = 1 (always visible). The optional columns drop in REVERSE priority order as width shrinks — highest number …"
     },
     {
       "name": "columnArmedButton",
@@ -3810,13 +3803,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/shell/column-items.tsx",
       "summary": "A button that opens a small panel (a palette, a sweep) over the scene."
-    },
-    {
-      "name": "columnsForContext",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/columns.ts",
-      "summary": "Device-mode column model: a fixed catalog, a per-context subset matrix, a responsive priority, and a priority-derived breakpoint mapping. Each consumer declares its `TableContext`; the table renders only the columns t…"
     },
     {
       "name": "columnSlider",
@@ -3907,7 +3893,7 @@
       "name": "computePageButtons",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/pagination.tsx",
+      "file": "packages/ui-library/src/composites/pagination.tsx",
       "summary": "<Pagination> — numbered-pages-with-ellipsis control."
     },
     {
@@ -5058,7 +5044,7 @@
       "name": "countableDevices",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/group.ts",
+      "file": "packages/ui-library/src/composites/device-table/group.ts",
       "summary": "countableDevices — the subset of `devices` that should be counted in the device-list footer \"Showing N of **M** devices\"."
     },
     {
@@ -5491,6 +5477,12 @@
           "type": "number",
           "optional": true,
           "doc": "Client-side pagination: show this many rows per page with a pager under the table. Sorting happens first, so page 1 holds the first rows of "
+        },
+        {
+          "name": "onPageRowsChange",
+          "type": "(rows: readonly T[]) => void",
+          "optional": true,
+          "doc": "Reports the rows the table actually draws (the current page after filter and sort), and `[]` when it unmounts. A caller that batches one que"
         },
         {
           "name": "page",
@@ -6001,13 +5993,6 @@
       "summary": "Keys a combo may name. Extend this union to support a new key."
     },
     {
-      "name": "DEVICE_COLUMNS",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/columns.ts",
-      "summary": "Fixed device-mode column catalog, in render order. `name` is always first. `manufacturer` sits after `type` — a wide-screen-only hardware/identity column (manufacturer · model, full metadata in a tooltip)."
-    },
-    {
       "name": "DEVICE_EXPORT_PAGE_SIZE_KEY",
       "kind": "constant",
       "area": "composites",
@@ -6228,7 +6213,7 @@
       "name": "DeviceBatchToolbar",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/batch-toolbar.tsx",
+      "file": "packages/ui-library/src/composites/device-table/batch-toolbar.tsx",
       "summary": "",
       "props": [
         {
@@ -6671,6 +6656,111 @@
       ]
     },
     {
+      "name": "DeviceFleetTable",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-table/device-fleet-table.tsx",
+      "summary": "<DeviceFleetTable> — the registry-device list of the admin (Devices, an integration's devices, an integration's nested list): `DeviceTable` plus what a fleet row carries — the live preview and quick actions, accessory…",
+      "props": [
+        {
+          "name": "context",
+          "type": "TableContext",
+          "optional": true,
+          "doc": "Where the table is rendered: `devices` (all columns) or `integration-detail` (no Type column)."
+        },
+        {
+          "name": "devices",
+          "type": "readonly DeviceItemDevice[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "trpc",
+          "type": "UseDeviceProxyTrpc",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "filters",
+          "type": "{ readonly integrations?: readonly DeviceListIntegrationOption[] }",
+          "optional": true,
+          "doc": "Names the integrations the filter offers a menu for; the row's own integration comes from `integrationOf`."
+        },
+        {
+          "name": "integrationOf",
+          "type": "DeviceIntegrationResolver",
+          "optional": true,
+          "doc": "Which integration a row belongs to — `deviceIntegrationResolver(integrations)`."
+        },
+        {
+          "name": "forceIntegrationId",
+          "type": "string",
+          "optional": true,
+          "doc": "A parent context locking one integration: the rows are narrowed to it and its filter menu is hidden."
+        },
+        {
+          "name": "resolveIntegrationIcon",
+          "type": "DeviceListIntegrationIconResolver",
+          "optional": true,
+          "doc": "The badge beside a row's name, given the row and its resolved integration."
+        },
+        {
+          "name": "resolveParent",
+          "type": "(parentId: number) => DeviceItemParent | null",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onNavigate",
+          "type": "(deviceId: number) => void",
+          "optional": true,
+          "doc": "The host router's navigate, given a device id. Without it the name link follows its href."
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "optional": true,
+          "doc": "Rows per page when the viewer has not chosen one. Default 50."
+        },
+        {
+          "name": "urlScope",
+          "type": "'root' | 'nested'",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "lsKey",
+          "type": "string",
+          "optional": true,
+          "doc": "LocalStorage key prefix. Default `devices` (root) or `integrations:nested`."
+        },
+        {
+          "name": "renderRowAction",
+          "type": "(device: DeviceItemDevice) => ReactNode",
+          "optional": true,
+          "doc": "A trailing per-row control (top-level rows only)."
+        },
+        {
+          "name": "onDeleteDevice",
+          "type": "(device: DeviceItemDevice) => void | Promise<unknown>",
+          "optional": true,
+          "doc": "Per-row confirmed DELETE: a trash button (a phone: the row sheet). Omit and no delete renders."
+        },
+        {
+          "name": "rowOperation",
+          "type": "(device: DeviceItemDevice) => RowOperationState | undefined",
+          "optional": true,
+          "doc": "A removal in flight, per row (`useDeviceRemoval().rowOperation`)."
+        },
+        {
+          "name": "batchActions",
+          "type": "DeviceListBatchActions",
+          "optional": true,
+          "doc": "Opt into the Select batch mode (checkboxes + a bulk bar)."
+        }
+      ]
+    },
+    {
       "name": "DeviceGrid",
       "kind": "component",
       "area": "composites",
@@ -6761,15 +6851,15 @@
       "name": "deviceIntegrationResolver",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/device-integration.ts",
-      "summary": "The rule itself, prepared once over a list for per-row use on a large fleet (two map lookups per row, not two scans). `resolveDeviceIntegration` is this, applied to one device; `<DeviceList integrationOf>` takes the r…"
+      "file": "packages/ui-library/src/composites/device-table/device-integration.ts",
+      "summary": "The rule itself, prepared once over a list for per-row use on a large fleet (two map lookups per row, not two scans). `resolveDeviceIntegration` is this, applied to one device; `<DeviceTable integrationOf>` takes the …"
     },
     {
       "name": "DeviceItem",
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-item/index.tsx",
-      "summary": "<DeviceItem> — orchestrator that composes Header / Preview / Features / Actions / StatusDot in a flex row (`view='card'`) or a `<tr>` with one `<td>` per logical column (`view='table'`)."
+      "summary": "<DeviceItem> — orchestrator that composes Header / Preview / Features / Actions / StatusDot in a flex row or a card. The registry table draws its rows itself (`DeviceFleetTable`)."
     },
     {
       "name": "deviceItemParentIndex",
@@ -6791,13 +6881,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-item/helpers.ts",
       "summary": "The row's lead icon — the ONE resolution order, the same one `resolveSensorDisplay` applies to unit and precision:"
-    },
-    {
-      "name": "DeviceList",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/index.tsx",
-      "summary": "Dispatcher: default registry-device list, or a generic render-prop list when `mode:'generic'`. The two paths are separate component instances so their hooks never interleave (a given call site's mode is stable)."
     },
     {
       "name": "deviceListStateOf",
@@ -7443,19 +7526,19 @@
           "name": "navigation",
           "type": "'device' | 'none'",
           "optional": true,
-          "doc": "`device` (default): a row click opens `devicePath(id)`. `none`: the row is inert (deleted devices); the name is still a link only when `link"
+          "doc": "`device` (default): the name is a link to `devicePath(id)`. `none`: no link (deleted devices) unless `linkNames`. A row click is never navig"
         },
         {
-          "name": "rowTarget",
-          "type": "(row: T) => void",
+          "name": "rowClick",
+          "type": "'none' | 'select' | ((row: T) => void)",
           "optional": true,
-          "doc": "Override where a row click goes (an archive page, an in-addon detail)."
+          "doc": "What a click on the row body does. `none` (default): nothing — the name is the link. `select`: toggles the row's selection (needs `selection"
         },
         {
           "name": "onNavigate",
           "type": "(path: string) => void",
           "optional": true,
-          "doc": "The host router's navigate, called with a path. Without it a row click follows the name link's href (a full page navigation), so a row is ne"
+          "doc": "The host router's navigate, called with a path. Without it a plain click on the name follows its href."
         },
         {
           "name": "linkNames",
@@ -7473,7 +7556,13 @@
           "name": "integrationOf",
           "type": "(row: T) => DeviceTableIntegration | null",
           "optional": true,
-          "doc": "The integration a row belongs to; enables the Integration column and facet."
+          "doc": "The integration a row belongs to; enables the Integration facet."
+        },
+        {
+          "name": "onVisibleRowsChange",
+          "type": "(rows: readonly T[]) => void",
+          "optional": true,
+          "doc": "The top-level rows the table draws right now (current page of every table, after filter and sort); `[]` while none are mounted."
         },
         {
           "name": "extraSearchText",
@@ -7490,6 +7579,24 @@
         {
           "name": "filter",
           "type": "DeviceTableFilterProp",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "hideFacetGroups",
+          "type": "readonly string[]",
+          "optional": true,
+          "doc": "Facet groups a parent context already fixed (`['integration']`)."
+        },
+        {
+          "name": "tree",
+          "type": "DeviceTableTreeProp<T>",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "tags",
+          "type": "DeviceTableTagsProp<T>",
           "optional": true,
           "doc": ""
         },
@@ -7518,6 +7625,12 @@
           "doc": ""
         },
         {
+          "name": "noMatchMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "What an empty answer reads while a filter narrows it. Default: \"No devices match the current filters\"."
+        },
+        {
           "name": "maxBodyHeight",
           "type": "string",
           "optional": true,
@@ -7530,16 +7643,28 @@
           "doc": ""
         },
         {
+          "name": "rowState",
+          "type": "(row: T) => RowOperationState | undefined",
+          "optional": true,
+          "doc": "A removal (or other operation) in flight on a row."
+        },
+        {
           "name": "searchLabel",
           "type": "string",
           "optional": true,
           "doc": "Accessible name of the table's search box (\"Search devices\")."
         },
         {
-          "name": "testId",
+          "name": "searchPlaceholder",
           "type": "string",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": "A search is for the list's own words (`Search by name, stableId or tag`)."
         }
       ]
     },
@@ -10163,7 +10288,7 @@
       "name": "fuzzyMatch",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/fuzzy-match.ts",
+      "file": "packages/ui-library/src/composites/fuzzy-match.ts",
       "summary": "Returns `true` when the normalized form of `target` contains the normalized form of `query`. An empty query always matches."
     },
     {
@@ -10442,7 +10567,7 @@
       "name": "hardwareLabel",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/hardware.ts",
+      "file": "packages/ui-library/src/composites/device-table/hardware.ts",
       "summary": "Compact cell text: `manufacturer · model`, or whichever is present, or `null` when neither is a usable string (caller renders the empty state)."
     },
     {
@@ -11539,7 +11664,7 @@
       "name": "IconAction",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/icon-action.tsx",
+      "file": "packages/ui-library/src/composites/icon-action.tsx",
       "summary": "IconAction — icon-only action button for condensed table action cells.",
       "props": [
         {
@@ -13643,14 +13768,14 @@
       "name": "metadataEntries",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/hardware.ts",
+      "file": "packages/ui-library/src/composites/device-table/hardware.ts",
       "summary": "All string-coercible, non-empty metadata entries in insertion order — the full identity blob for the tooltip. Empty array when there's nothing to show."
     },
     {
       "name": "metadataString",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/hardware.ts",
+      "file": "packages/ui-library/src/composites/device-table/hardware.ts",
       "summary": "Read one metadata key as a safe display string (null when absent/empty)."
     },
     {
@@ -13897,7 +14022,7 @@
       "name": "MultiSelectDropdown",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/multi-select.tsx",
+      "file": "packages/ui-library/src/composites/multi-select.tsx",
       "summary": "",
       "props": [
         {
@@ -14035,13 +14160,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/reconnect-schedule.ts",
       "summary": "Decide what attempt number `attempt` (0-based) should do. `random` is the jitter source (unit interval), injectable for tests."
-    },
-    {
-      "name": "nextSort",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/sort.ts",
-      "summary": "Toggle a column's sort on header click: none → asc → desc → none. Clicking a DIFFERENT column starts it fresh at `asc`."
     },
     {
       "name": "nextSortDirection",
@@ -14193,7 +14311,7 @@
       "name": "normalizeForSearch",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/fuzzy-match.ts",
+      "file": "packages/ui-library/src/composites/fuzzy-match.ts",
       "summary": "Strips hyphens, underscores and whitespace runs from `s` and lowercases it."
     },
     {
@@ -14648,14 +14766,14 @@
       "name": "pageSizeLabel",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/page-size-select.tsx",
+      "file": "packages/ui-library/src/composites/page-size-select.tsx",
       "summary": "<PageSizeSelect> — the \"Per page\" control under a paginated list."
     },
     {
       "name": "PageSizeSelect",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/page-size-select.tsx",
+      "file": "packages/ui-library/src/composites/page-size-select.tsx",
       "summary": "<PageSizeSelect> — the \"Per page\" control under a paginated list.",
       "props": [
         {
@@ -14702,7 +14820,7 @@
       "name": "Pagination",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/pagination.tsx",
+      "file": "packages/ui-library/src/composites/pagination.tsx",
       "summary": "<Pagination> — numbered-pages-with-ellipsis control.",
       "props": [
         {
@@ -16865,7 +16983,7 @@
       "name": "resolveDeviceIntegration",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/device-integration.ts",
+      "file": "packages/ui-library/src/composites/device-table/device-integration.ts",
       "summary": "resolveDeviceIntegration — the ONE answer to \"which integration does this device belong to\"."
     },
     {
@@ -19076,13 +19194,6 @@
           "doc": ""
         }
       ]
-    },
-    {
-      "name": "sortRows",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-list/sort.ts",
-      "summary": "Return a NEW array of the top-level rows in sorted order. `null` ⇒ a fresh copy in the original order. Stable + immutable; the input is never mutated."
     },
     {
       "name": "sortRowsByColumn",

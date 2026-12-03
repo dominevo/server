@@ -10,7 +10,7 @@
  *
  * The TABLE context can't reuse this component (rows must be `<tr>`/`<td>`),
  * so it shares the `groupChildrenByLayout` helper + its own section-header
- * `<tr>` instead — see `device-list/table-layout.tsx`.
+ * `<tr>` instead — see `device-table/device-fleet-table.tsx`.
  */
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'

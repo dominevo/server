@@ -19,7 +19,7 @@
  *    query key (so a warm client pays an extra whole-fleet-shaped read instead
  *    of zero), and it drops the rows this page needs from OUTSIDE the
  *    integration — `parentById` resolves an accessory's parent name over the
- *    whole fleet, and `<DeviceList>` computes a container's effective type from
+ *    whole fleet, and `<DeviceFleetTable>` computes a container's effective type from
  *    children it looks up the same way. `forceIntegrationId` already does the
  *    filtering, on the client, after those lookups.
  *  - **No `staleTime` / `gcTime` at the call site.** D274 owns the window on
@@ -52,7 +52,9 @@ const BASE_INTEGRATION = {
   processState: 'running',
   kind: 'device-provider',
 }
-const shown = vi.hoisted(() => ({ integration: null as null | Record<string, unknown> }))
+const shown = vi.hoisted(() => ({
+  integration: null as null | Record<string, unknown>,
+}))
 
 const DEVICES = [
   {
@@ -69,7 +71,12 @@ const DEVICES = [
 
 /** Stands where the retired integration-level read was: nothing may call it. */
 const integrationSettingsRead = vi.hoisted(() =>
-  vi.fn(() => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() })),
+  vi.fn(() => ({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })),
 )
 
 vi.mock('@dominevo/ui-library', async () => {
@@ -79,14 +86,28 @@ vi.mock('@dominevo/ui-library', async () => {
   // top-level binding, so a factory that closes over one crashes with
   // "Cannot access X before initialization" the moment anything makes the
   // mocked module load earlier — which importing one of its exports does.
-  const mutationStub = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
-  const emptyQuery = () => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() })
+  const mutationStub = () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })
+  const emptyQuery = () => ({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })
   return {
     ...actual,
     useSystem: () => ({ trpcClient: {} }),
     useDeviceManagerListAll: (...args: unknown[]) => {
       fleetReads.calls.push(args)
-      return { data: DEVICES, isLoading: false, isError: false, refetch: vi.fn() }
+      return {
+        data: DEVICES,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      }
     },
     useIntegrationsGet: () => ({
       data: shown.integration ?? BASE_INTEGRATION,
@@ -112,7 +133,10 @@ vi.mock('@dominevo/ui-library', async () => {
       isPending: false,
     }),
     useIntegrationsUpdate: () => ({ mutate: switches.fixed, isPending: false }),
-    useIntegrationsDelete: () => ({ mutateAsync: switches.remove, isPending: false }),
+    useIntegrationsDelete: () => ({
+      mutateAsync: switches.remove,
+      isPending: false,
+    }),
     useIntegrationInstancesDeleteInstance: () => ({
       mutateAsync: switches.removeInstance,
       isPending: false,
@@ -143,7 +167,9 @@ vi.mock('../../components/settings/NodeAddonsSettingsPanel', () => ({
 const { IntegrationDetailPage } = await import('../IntegrationDetail')
 
 function renderPage(): ReactElement {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   return (
     <QueryClientProvider client={client}>
       {/* The page renders a TABLE now — the cards view it used to default to
@@ -199,7 +225,10 @@ describe('IntegrationDetailPage - the switch is the hub registry row (D1066)', (
 
     fireEvent.click(screen.getByRole('switch', { name: 'Disable integration' }))
 
-    expect(switches.fixed).toHaveBeenCalledWith({ id: 'int_reolink', enabled: false })
+    expect(switches.fixed).toHaveBeenCalledWith({
+      id: 'int_reolink',
+      enabled: false,
+    })
     expect(switches.instance).not.toHaveBeenCalled()
   })
 
@@ -213,10 +242,15 @@ describe('IntegrationDetailPage - the switch is the hub registry row (D1066)', (
     switches.fixed.mockReset()
     render(renderPage())
 
-    const toggle = screen.getByRole('switch', { name: 'Disable integration' })
+    const toggle = screen.getByRole('switch', {
+      name: 'Disable integration',
+    })
     expect(toggle).not.toBeDisabled()
     fireEvent.click(toggle)
-    expect(switches.fixed).toHaveBeenCalledWith({ id: 'int_reolink', enabled: false })
+    expect(switches.fixed).toHaveBeenCalledWith({
+      id: 'int_reolink',
+      enabled: false,
+    })
     shown.integration = null
   })
 })

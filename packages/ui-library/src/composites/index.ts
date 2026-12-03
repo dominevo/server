@@ -400,13 +400,30 @@ export {
 } from './device-export-panel'
 export * from './device-grid'
 export * from './device-item'
-export * from './device-list'
-export { MultiSelectDropdown } from './device-list/multi-select'
-export type { MultiSelectDropdownProps, MultiSelectOption } from './device-list/multi-select'
-export type { DeviceBatchToolbarProps } from './device-list/batch-toolbar'
-export { DeviceBatchToolbar } from './device-list/batch-toolbar'
-// DeviceBatchActionsBar is an internal detail of DeviceList (rendered only by
-// its batchActions path) — intentionally NOT re-exported from the public barrel.
+export { MultiSelectDropdown } from './multi-select'
+export type { MultiSelectDropdownProps, MultiSelectOption } from './multi-select'
+export type { DeviceBatchToolbarProps } from './device-table/batch-toolbar'
+export { DeviceBatchToolbar } from './device-table/batch-toolbar'
+// DeviceBatchActionsBar is an internal detail of DeviceFleetTable (rendered only
+// by its batchActions path) — intentionally NOT re-exported from the public barrel.
+export { countableDevices } from './device-table/group'
+export {
+  resolveDeviceIntegration,
+  deviceIntegrationResolver,
+} from './device-table/device-integration'
+export type {
+  DeviceIntegrationLink,
+  DeviceIntegrationRef,
+  DeviceIntegrationResolution,
+  DeviceIntegrationResolver,
+} from './device-table/device-integration'
+export { fuzzyMatch, normalizeForSearch } from './fuzzy-match'
+export { COLUMN_BREAKPOINT_CLASS } from './device-table/fleet-columns'
+export type { TableContext } from './device-table/fleet-columns'
+export { hardwareLabel, metadataEntries, metadataString } from './device-table/hardware'
+export { IconAction, type IconActionProps } from './icon-action'
+export { PageSizeSelect, pageSizeLabel, type PageSizeSelectProps } from './page-size-select'
+export { Pagination, computePageButtons, type PaginationProps, type PageButton } from './pagination'
 export * from './device-meta'
 export * from './device-name'
 export * from './icon-glyphs'
@@ -587,11 +604,6 @@ export type { ScopeAccess } from './scope-picker'
 export { ScopePicker, validateScopes } from './scope-picker'
 export type { SettingRowElements, SettingRowProps, SettingRowsProps } from './setting-row'
 export { SettingRow, SettingRows } from './setting-row'
-// The `device-table/` skeleton (DeviceTable / TableStatusDot / IconAction) was
-// retired in Phase 5: its responsive table is superseded by the unified
-// `device-list` table, and `IconAction` was absorbed into
-// `device-list/icon-action.tsx` (re-exported via `export * from './device-list'`
-// below). Nothing consumed `DeviceTable`/`TableStatusDot` outside the skeleton.
 export type {
   SnapshotButtonProps,
   SnapshotButtonTrpc,
@@ -707,6 +719,13 @@ export * from './tags/index.js'
 // Type -> Role -> Integration filters, selection over the filtered rows, and
 // one navigation path (`devicePath`).
 export { DeviceTable } from './device-table/device-table'
+export { DeviceFleetTable } from './device-table/device-fleet-table'
+export type {
+  DeviceFleetTableProps,
+  DeviceListBatchActions,
+  DeviceListIntegrationIconResolver,
+  DeviceListIntegrationOption,
+} from './device-table/device-fleet-table'
 export type {
   DeviceTableColumnSpec,
   DeviceTableFilterProp,

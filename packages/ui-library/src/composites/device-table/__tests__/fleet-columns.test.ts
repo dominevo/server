@@ -4,7 +4,7 @@ import {
   columnsForContext,
   COLUMN_PRIORITY,
   COLUMN_BREAKPOINT_CLASS,
-} from '../columns'
+} from '../fleet-columns'
 
 describe('columnsForContext', () => {
   it('devices context shows name + icon + type + manufacturer + features + previewActions', () => {

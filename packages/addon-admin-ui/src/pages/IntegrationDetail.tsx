@@ -7,7 +7,7 @@ import {
   deviceItemParentIndex,
   type DeviceItemDevice,
   type DeviceItemParent,
-  DeviceList,
+  DeviceFleetTable,
   Dialog,
   DialogBody,
   DialogContent,
@@ -471,7 +471,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   }
 
   return (
-    // `overflow-x-hidden`: the nested DeviceList table scrolls its own body
+    // `overflow-x-hidden`: the nested device table scrolls its own body
     // (sticky NAME + inner x-scroll); the page frame never h-scrolls.
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-x-hidden p-4">
       <Breadcrumb
@@ -658,7 +658,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           scope is 'root' because this IS the root view for the page (no
           nesting). */}
       <div className="min-h-0 flex-1">
-        <DeviceList
+        <DeviceFleetTable
           context="integration-detail"
           devices={deviceList}
           trpc={system.trpcClient}
@@ -684,7 +684,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           // reads as a bug rather than as the refusal it is.
           {...(isFixed
             ? {}
-            : { onDeleteDevice: (d: { id: number }) => removal.remove({ deviceId: d.id }) })}
+            : { onDeleteDevice: (d: { id: number }) => removal.removeAsync({ deviceId: d.id }) })}
         />
       </div>
 

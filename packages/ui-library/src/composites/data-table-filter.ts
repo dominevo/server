@@ -16,7 +16,7 @@
  *     not drawn (there is no row to derive it from), and an invisible filter
  *     that empties the table is a table that looks broken.
  */
-import { fuzzyMatch } from './device-list/fuzzy-match'
+import { fuzzyMatch } from './fuzzy-match'
 
 export interface DataTableFilterState {
   /** Case- and separator-insensitive substring, see `fuzzyMatch`. */
