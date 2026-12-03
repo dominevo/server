@@ -6339,6 +6339,19 @@
     "version": "Dominevo v{{version}}",
     "primaryMethods": {
       "loadFailed": "Impossibile caricare un metodo di accesso — ricarica la pagina per riprovare."
+    },
+    "approval": {
+      "start": "Approva da un altro dispositivo",
+      "retry": "Riprova",
+      "intro": "La tua passkey non funziona su questo indirizzo. Approva l'accesso da un altro dispositivo, sull'indirizzo pubblico dell'hub.",
+      "scan": "Inquadra questo codice con un telefono, oppure apri il link su un dispositivo qualsiasi. Digita il codice mostrato qui, poi approva lì con la tua passkey.",
+      "qrAlt": "Codice QR per approvare l'accesso",
+      "matchCode": "Codice di controllo - chi approva lo digita sull'altro dispositivo",
+      "copyLink": "Copia link",
+      "waiting": "In attesa di approvazione...",
+      "refused": "L'accesso è stato rifiutato sull'altro dispositivo.",
+      "expired": "La richiesta è scaduta.",
+      "failed": "Impossibile avviare l'approvazione. Riprova."
     }
   },
   "metrics": {

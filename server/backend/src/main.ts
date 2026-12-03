@@ -147,6 +147,8 @@ import {
 import { createSessionMinter } from './auth/session-mint.js'
 import { createSsoFinishDeps } from './auth/sso-finish-deps.js'
 import { AppConfirmations } from './auth/app-confirmations.js'
+import { registerSignInApprovalRoutes } from './auth/signin-approval-routes.js'
+import { SignInApprovals } from './auth/signin-approvals.js'
 import { registerAppConfirmRoutes } from './auth/app-confirm-routes.js'
 import { registerAppPasskeyRoutes } from './auth/app-passkey-routes.js'
 import { registerAppRefusedRoute } from './auth/app-refused-route.js'
@@ -782,6 +784,8 @@ async function bootstrap() {
   const browserHandoffCodes = new HandoffCodeService()
   // Parked "sign the app in?" confirmations of the two native app flows (D858).
   const appConfirmations = new AppConfirmations()
+  // Pending cross-device sign-in approvals: the router asks, the hub page answers (planning#895).
+  const signInApprovals = new SignInApprovals()
   const nativeLinkMinter = createSessionMinter({
     signer: app.get(AuthService),
     directory: () => capabilityRegistry.getSingleton('user-management'),
@@ -802,6 +806,7 @@ async function bootstrap() {
       authService: app.get(AuthService),
       credentialTokenService,
       handoffCodeService,
+      signInApprovals,
       externalLinkIntents,
       nativeLink: {
         completions: nativeLinkCompletions,
@@ -1262,6 +1267,15 @@ async function bootstrap() {
       logger: app.get(LoggingService).createLogger('app-signin'),
     })
     registerAppRefusedRoute(fastify)
+    // Approve, on the public origin, a sign-in asked for on another screen (planning#895).
+    registerSignInApprovalRoutes(fastify, {
+      approvals: signInApprovals,
+      passkeys: () => resolvePasskeyProvider(capabilityRegistry, app.get(MoleculerService)),
+      handoffCodes: handoffCodeService,
+      network: authNetwork,
+      limiter: authRouteLimiter,
+      logger: app.get(LoggingService).createLogger('signin-approval'),
+    })
     // The last step of both app flows: "Sign in the app as <user>?" - the
     // handoff code is minted only when the person presses Continue (D858).
     registerAppConfirmRoutes(fastify, {

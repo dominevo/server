@@ -28,6 +28,9 @@ const PUBLIC_CORE_ROUTES: ReadonlySet<string> = new Set<string>([
   'auth.revokeOwnDeviceCertificate',
   'auth.listLoginMethods',
   'auth.getServerName',
+  'auth.signInApprovalInfo',
+  'auth.startSignInApproval',
+  'auth.pollSignInApproval',
 ])
 
 /** Documented test boundary: the builders only store the services, never call them at build time. */

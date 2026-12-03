@@ -109,3 +109,22 @@ export function needsOriginHint(
   const hasTotpFallback = factors.includes('totp')
   return hasPasskeyFactor && !hasUsablePasskey && !hasTotpFallback
 }
+
+/**
+ * What the dead-end second-factor phase shows (planning#895):
+ *  - `none`    - the origin hint would not fire, nothing to add
+ *  - `pending` - it would fire but the hub has not yet said whether it has a public endpoint
+ *  - `panel`   - it would fire AND the hub has a public endpoint: offer "approve from another device"
+ *  - `hint`    - it would fire and there is no public endpoint: today's "open the domain URL" hint
+ */
+export type ApprovalPanelState = 'none' | 'pending' | 'panel' | 'hint'
+
+export function approvalPanelState(
+  factors: readonly string[],
+  selection: SecondFactorMethodSelection,
+  availability: boolean | undefined,
+): ApprovalPanelState {
+  if (!needsOriginHint(factors, selection)) return 'none'
+  if (availability === undefined) return 'pending'
+  return availability ? 'panel' : 'hint'
+}

@@ -68,6 +68,8 @@ import type { AuthService } from '../../core/auth/auth.service.js'
 import { HandoffCodeService } from '../../core/auth/handoff-code.service.js'
 import { CliApprovalService } from '../../core/auth/cli-approval.service.js'
 import { createCliLoginProcedures } from './auth-cli-login.procedures.js'
+import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
+import { SignInApprovals } from '../../auth/signin-approvals.js'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service.js'
 import type { TrpcRequest } from '../trpc/trpc.context.js'
 import { deviceAccessOf } from '../trpc/device-access.js'
@@ -134,6 +136,8 @@ export interface AuthRouterOptions {
   readonly credentialTokens?: CredentialTokenService | null
   /** Pending terminal sign-ins (D988). Override in specs for a controllable clock. */
   readonly cliApprovals?: CliApprovalService
+  /** Pending cross-device sign-in approvals (planning#895), shared with the hub approval page. */
+  readonly signInApprovals?: SignInApprovals
 }
 
 /** A step-up's sign-in may be at most this old (D855). */
@@ -397,6 +401,7 @@ export function createAuthRouter(
   const ceremonyProcedure = makeRateLimitedProcedure(limiters.ceremony, network)
   const credentialTokens = options.credentialTokens ?? null
   const cliApprovals = new CliApprovalService()
+  const signInApprovals = options.signInApprovals ?? new SignInApprovals()
 
   /**
    * THE session mint (`auth/session-mint.ts`, D712) — the single shared tail
@@ -1517,6 +1522,19 @@ export function createAuthRouter(
       assertFreshAuthentication,
       assertRealUserSession,
       loginResultSchema: LoginResultSchema,
+    }),
+    ...createSignInApprovalProcedures({
+      approvals: signInApprovals,
+      auth,
+      registry,
+      infoProcedure: publicProcedure,
+      startProcedure: credentialProcedure,
+      pollProcedure: ceremonyProcedure,
+      ...(options.logger !== undefined ? { logger: options.logger } : {}),
+      requesterOf: (req) => ({
+        ip: network.clientAddress(req).ip,
+        userAgent: clientLabel(req) ?? null,
+      }),
     }),
     ...createDeviceCertProcedures({
       registry,

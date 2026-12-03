@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sign-in screen offers to approve from another device when the passkey cannot run on this address
+
 ## [0.1.46] - 2026-12-03
 
 ### Changed
