@@ -1,5 +1,5 @@
 import { foldTitle, mapPath } from './naming.js'
-import type { PinWrite } from './pins.js'
+import type { PinnedIds, PinWrite } from './pins.js'
 import type { PlexCatalog, PlexIds } from './plex-client.js'
 import type { ItemRow } from './rows.js'
 
@@ -13,6 +13,8 @@ export interface CatalogMatch {
   readonly itemByRatingKey: ReadonlyMap<string, string>
   /** Ids Plex holds that our item lacks or disagrees with. */
   readonly pins: readonly PinWrite[]
+  /** Items matched this run whose earlier Plex pin no longer applies. */
+  readonly stalePins: readonly string[]
   readonly matched: number
   readonly unmatched: number
   /** The first titles that matched nothing. */
@@ -48,12 +50,24 @@ class UniqueIndex<K> {
   }
 }
 
-function pinFor(row: ItemRow, ids: PlexIds): PinWrite | null {
-  const differs =
-    (ids.tmdbId !== null && ids.tmdbId !== row.tmdbId) ||
-    (ids.imdbId !== null && ids.imdbId !== row.imdbId) ||
-    (ids.tvdbId !== null && ids.tvdbId !== row.tvdbId)
-  return differs ? { itemId: row.id, kind: row.kind, ids } : null
+/**
+ * A pin is only for an id the item lacks. A field the row already holds does not count as held when it
+ * is the very value an earlier Plex pin supplied: that pin is still doing its job.
+ */
+function pinFor(row: ItemRow, ids: PlexIds, earlier: PinnedIds | undefined): PinWrite | null {
+  const open = <T extends number | string>(
+    plex: T | null,
+    ours: T | null,
+    pinned: T | null | undefined,
+  ): T | null => (plex !== null && (ours === null || ours === pinned) ? plex : null)
+  const next: PinnedIds = {
+    tmdbId: open(ids.tmdbId, row.tmdbId, earlier?.tmdbId),
+    imdbId: open(ids.imdbId, row.imdbId, earlier?.imdbId),
+    tvdbId: open(ids.tvdbId, row.tvdbId, earlier?.tvdbId),
+  }
+  return next.tmdbId === null && next.imdbId === null && next.tvdbId === null
+    ? null
+    : { itemId: row.id, kind: row.kind, ids: next }
 }
 
 function idIndexes(rows: readonly ItemRow[]): Record<IdKey, UniqueIndex<number | string>> {
@@ -92,6 +106,7 @@ export function matchCatalog(
   catalog: PlexCatalog,
   ours: readonly ItemRow[],
   paths: PathMapping,
+  earlier: ReadonlyMap<string, PinnedIds> = new Map(),
 ): CatalogMatch {
   const movies = ours.filter((row) => row.kind === 'movie')
   const series = ours.filter((row) => row.kind === 'series')
@@ -117,6 +132,12 @@ export function matchCatalog(
 
   const itemByRatingKey = new Map<string, string>()
   const pins = new Map<string, PinWrite>()
+  const judged = new Set<string>()
+  const judge = (row: ItemRow, ids: PlexIds): void => {
+    judged.add(row.id)
+    const pin = pinFor(row, ids, earlier.get(row.id))
+    if (pin !== null) pins.set(row.id, pin)
+  }
   const unmatchedTitles: string[] = []
   const via: Record<MatchVia, number> = {
     tmdb: 0,
@@ -132,8 +153,7 @@ export function matchCatalog(
     itemByRatingKey.set(ratingKey, row.id)
     via[how] += 1
     matched += 1
-    const pin = ids === null ? null : pinFor(row, ids)
-    if (pin !== null) pins.set(row.id, pin)
+    if (ids !== null) judge(row, ids)
   }
   const miss = (title: string): void => {
     unmatched += 1
@@ -164,8 +184,7 @@ export function matchCatalog(
     const found = byIds(seriesIds, show.ids)
     if (found !== null) {
       seriesOf.set(show.ratingKey, found.row)
-      const pin = pinFor(found.row, show.ids)
-      if (pin !== null) pins.set(found.row.id, pin)
+      judge(found.row, show.ids)
       continue
     }
     const named = byTitle.get(foldTitle(show.title)) ?? []
@@ -175,8 +194,7 @@ export function matchCatalog(
     const only = sameYear.length === 1 ? sameYear[0] : undefined
     if (only !== undefined) {
       seriesOf.set(show.ratingKey, only)
-      const pin = pinFor(only, show.ids)
-      if (pin !== null) pins.set(only.id, pin)
+      judge(only, show.ids)
     }
   }
 
@@ -200,6 +218,7 @@ export function matchCatalog(
   return {
     itemByRatingKey,
     pins: [...pins.values()],
+    stalePins: [...judged].filter((id) => earlier.has(id) && !pins.has(id)),
     matched,
     unmatched,
     unmatchedTitles,

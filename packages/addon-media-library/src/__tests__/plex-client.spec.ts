@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PlexClient, PlexError, parsePlexGuids, xmlTags } from '../plex-client.js'
+import { PlexClient, PlexError, parsePlexGuids, readCapped, xmlTags } from '../plex-client.js'
 import { FRIEND_TOKEN, KID_TOKEN, OWNER_TOKEN, PLEX_BASE, fakePlex } from './plex-fixtures.js'
 
 const client = (plex = fakePlex(), pageSize = 2) =>
@@ -129,5 +129,18 @@ describe('PlexClient users', () => {
       )
     expect(error).not.toBe('')
     expect(error).not.toContain(OWNER_TOKEN)
+  })
+})
+
+describe('readCapped', () => {
+  it('reads a body within the limit', async () => {
+    expect(await readCapped(new Response('hello'), 10)).toBe('hello')
+  })
+  it('refuses a body past the limit, declared or streamed, naming no token', async () => {
+    const declared = new Response('x', { headers: { 'content-length': '999' } })
+    await expect(readCapped(declared, 10)).rejects.toThrow('larger than 10 bytes')
+    await expect(readCapped(new Response('x'.repeat(50)), 10)).rejects.toThrow(
+      'larger than 10 bytes',
+    )
   })
 })

@@ -69,3 +69,25 @@ export async function writePins(
     }))
   if (rows.length > 0) await db.upsertMany(PINS, ['itemId', 'source'], rows)
 }
+
+/** The pins one source holds, per item (an import compares its new answer with what it pinned before). */
+export async function loadSourcePins(
+  db: LibraryDb,
+  source: PinSource,
+  onInvalid: (message: string) => void,
+): Promise<Map<string, PinnedIds>> {
+  const rows = parseRows(PinRowSchema, await db.query(PINS), onInvalid).filter(
+    (row) => row.source === source,
+  )
+  return resolvePins(rows)
+}
+
+/** Remove the pins of one `source` for these items. Another source's pin is never touched. */
+export async function deletePins(
+  db: LibraryDb,
+  source: PinSource,
+  itemIds: readonly string[],
+): Promise<number> {
+  if (itemIds.length === 0) return 0
+  return db.deleteWhere(PINS, { where: { source }, whereIn: { itemId: [...itemIds] } })
+}

@@ -31,6 +31,30 @@ export interface PlexHttpResponse {
 }
 export type PlexHttp = (request: PlexHttpRequest) => Promise<PlexHttpResponse>
 
+/** The largest page a Plex server may send: more is refused rather than held in memory. */
+export const PLEX_MAX_BODY_BYTES = 32 * 1024 * 1024
+
+export async function readCapped(response: Response, limit = PLEX_MAX_BODY_BYTES): Promise<string> {
+  const tooBig = new Error(`Plex response larger than ${limit} bytes`)
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > limit) throw tooBig
+  if (response.body === null) return ''
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const part = await reader.read()
+    if (part.done) break
+    size += part.value.byteLength
+    if (size > limit) {
+      await reader.cancel()
+      throw tooBig
+    }
+    chunks.push(part.value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 export const httpPlex: PlexHttp = async (request) => {
   const response = await fetch(request.url, {
     method: request.method,
@@ -38,7 +62,7 @@ export const httpPlex: PlexHttp = async (request) => {
     redirect: 'error',
     signal: AbortSignal.timeout(request.timeoutMs),
   })
-  return { status: response.status, body: await response.text() }
+  return { status: response.status, body: await readCapped(response) }
 }
 
 export interface PlexIds {

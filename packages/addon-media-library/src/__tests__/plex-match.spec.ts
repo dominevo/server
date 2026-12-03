@@ -55,13 +55,14 @@ describe('matchCatalog', () => {
   it('pins the ids Plex holds where our item lacks or disagrees, and nothing where it agrees', async () => {
     const m = matchCatalog(await catalog(), OUR_ITEMS, PATHS)
     const byItem = new Map(m.pins.map((pin) => [pin.itemId, pin]))
+    // m1 holds tmdb 101 already: a pin is only for an id the item lacks
     expect(byItem.get('m1')?.ids).toEqual({
-      tmdbId: 101,
+      tmdbId: null,
       imdbId: 'tt0000101',
       tvdbId: null,
     })
-    expect(byItem.get('s1')?.ids).toMatchObject({
-      tvdbId: 11,
+    expect(byItem.get('s1')?.ids).toEqual({
+      tvdbId: null,
       tmdbId: 5555,
       imdbId: 'tt0000011',
     })
@@ -70,5 +71,25 @@ describe('matchCatalog', () => {
     expect(byItem.has('m3')).toBe(false)
     // an episode is never pinned: only series and movies carry ids
     expect(byItem.has('e1')).toBe(false)
+  })
+
+  it('an id the item holds from elsewhere is never pinned, even when Plex disagrees', async () => {
+    const m = matchCatalog(await catalog(), OUR_ITEMS, PATHS)
+    for (const pin of m.pins) {
+      const row = OUR_ITEMS.find((item) => item.id === pin.itemId)
+      if (row?.tvdbId != null) expect(pin.ids.tvdbId).toBeNull()
+      if (row?.tmdbId != null) expect(pin.ids.tmdbId).toBeNull()
+      if (row?.imdbId != null) expect(pin.ids.imdbId).toBeNull()
+    }
+  })
+
+  it('an earlier Plex pin that no longer applies is stale; one still supplying the id is kept', async () => {
+    const earlier = new Map([
+      ['m3', { tvdbId: null, tmdbId: 1, imdbId: null }], // m3 matched, Plex has no id to pin now
+      ['m1', { tvdbId: null, tmdbId: null, imdbId: 'tt0000101' }], // still the one Plex gives
+      ['gone', { tvdbId: null, tmdbId: 9, imdbId: null }], // not in this catalogue: left alone
+    ])
+    const m = matchCatalog(await catalog(), OUR_ITEMS, PATHS, earlier)
+    expect(m.stalePins).toEqual(['m3'])
   })
 })

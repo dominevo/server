@@ -2,7 +2,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import type { LibraryDb } from './db.js'
 import { isWatched, type LibraryStore } from './library-store.js'
-import { writePins } from './pins.js'
+import { deletePins, loadSourcePins, writePins } from './pins.js'
 import type { PlexCatalog, PlexUser, PlexViewState } from './plex-client.js'
 import { matchCatalog, UNMATCHED_LISTED } from './plex-match.js'
 import { type DominevoUserRef, matchUsers, parseUserMap, type UserMatch } from './plex-users.js'
@@ -99,11 +99,16 @@ export async function runPlexImport(
   const startedAt = deps.now()
   const dry = mode === 'preview'
   const catalog = await deps.plex.catalog()
-  const match = matchCatalog(catalog, await store.queryItems({}), {
-    from: deps.pathFrom,
-    to: deps.pathTo,
-  })
-  if (!dry) await writePins(deps.db, 'plex', match.pins, deps.now())
+  const match = matchCatalog(
+    catalog,
+    await store.queryItems({}),
+    { from: deps.pathFrom, to: deps.pathTo },
+    await loadSourcePins(deps.db, 'plex', (message) => logger.warn(message)),
+  )
+  if (!dry) {
+    await writePins(deps.db, 'plex', match.pins, deps.now())
+    await deletePins(deps.db, 'plex', match.stalePins)
+  }
 
   const matches: UserMatch[] = matchUsers(
     await deps.plex.users(),

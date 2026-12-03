@@ -91,6 +91,12 @@ function fileLayer(item: NewItem): Fields {
   }
 }
 
+/** The ids a provider can be asked for directly. */
+interface LookupIds {
+  readonly tvdbId: number | null
+  readonly imdbId: string | null
+}
+
 class Enricher {
   private readonly failures = new Map<string, number>()
   private readonly seriesMatch = new Map<string, ProviderMatch | null>()
@@ -125,7 +131,7 @@ class Enricher {
     ask: NonNullable<MetadataProvider['lookup']>,
     item: NewItem,
     kind: IdentifyKind,
-    pin: PinnedIds,
+    pin: LookupIds,
   ): Promise<ProviderMatch | null> {
     const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}`
     const known = this.deps.cache.getMatch(key)
@@ -149,20 +155,36 @@ class Enricher {
     return run
   }
 
+  /**
+   * Which ids a pinned item is looked up by. What the arr app or a sidecar file said (`held`) wins per
+   * id: when it gave one, the pin's ids are not asked at all, so the metadata never comes from another
+   * show than the id the item keeps.
+   */
+  private lookupAsk(
+    provider: MetadataProvider,
+    item: NewItem,
+    held: LookupIds,
+  ): { readonly ids: LookupIds; readonly fromPin: boolean } | null {
+    const pin = this.deps.pins?.get(item.id)
+    if (provider.lookup === undefined || pin === undefined) return null
+    if (pin.tvdbId === null && pin.imdbId === null) return null
+    if (held.tvdbId !== null || held.imdbId !== null) return { ids: held, fromPin: false }
+    return { ids: { tvdbId: pin.tvdbId, imdbId: pin.imdbId }, fromPin: true }
+  }
+
   private async identify(
     provider: MetadataProvider,
     item: NewItem,
     title: string,
     year: number | null,
+    held: LookupIds,
   ): Promise<ProviderMatch | null> {
     const kind = item.kind === 'movie' ? 'movie' : 'series'
-    const pin = this.deps.pins?.get(item.id)
-    if (
-      provider.lookup !== undefined &&
-      pin !== undefined &&
-      (pin.tvdbId !== null || pin.imdbId !== null)
-    ) {
-      return this.lookup(provider, provider.lookup.bind(provider), item, kind, pin)
+    const ask = this.lookupAsk(provider, item, held)
+    if (provider.lookup !== undefined && ask !== null) {
+      const found = await this.lookup(provider, provider.lookup.bind(provider), item, kind, ask.ids)
+      // A pinned id nobody knows is final; an id the arr or a sidecar gave falls back to the title.
+      if (found !== null || ask.fromPin) return found
     }
     const key = `${provider.id}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
     const known = this.deps.cache.getMatch(key)
@@ -206,6 +228,7 @@ class Enricher {
     item: NewItem,
     acc: Fields,
     resolved: ReadonlyMap<string, NewItem>,
+    held: LookupIds,
   ): Promise<Fields> {
     if (item.kind !== 'episode') {
       const match = await this.identify(
@@ -213,6 +236,7 @@ class Enricher {
         item,
         acc.title ?? item.title,
         acc.year ?? item.year,
+        held,
       )
       this.seriesMatch.set(`${provider.id}:${item.id}`, match)
       if (match === null) return NO_LOCAL
@@ -234,7 +258,12 @@ class Enricher {
     }
     const known = this.seriesMatch.get(`${provider.id}:${parent.id}`)
     const match =
-      known !== undefined ? known : await this.identify(provider, parent, parent.title, parent.year)
+      known !== undefined
+        ? known
+        : await this.identify(provider, parent, parent.title, parent.year, {
+            tvdbId: parent.tvdbId,
+            imdbId: parent.imdbId,
+          })
     if (match === null) return NO_LOCAL
     const found = (await this.episodesOf(provider, item, match)).find(
       (entry) => entry.season === item.seasonNumber && entry.episode === item.episodeNumber,
@@ -285,9 +314,11 @@ class Enricher {
   ): Promise<NewItem> {
     let acc: Fields = NO_LOCAL
     let pinned = false
+    let held: LookupIds = { tvdbId: null, imdbId: null }
     const applyPin = (): void => {
       if (pinned) return
       pinned = true
+      held = { tvdbId: acc.tvdbId, imdbId: acc.imdbId }
       acc = fill(acc, pinLayer(this.deps.pins, item))
     }
     for (const step of this.steps) {
@@ -297,7 +328,7 @@ class Enricher {
         applyPin()
         const provider = this.provider(step)
         if (provider !== null && this.canAsk(provider, item) && this.needsOnline(item, acc)) {
-          acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved))
+          acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved, held))
         }
       }
     }

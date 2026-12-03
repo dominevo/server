@@ -61,6 +61,8 @@ describe('pinned ids', () => {
         createTvmazeProvider({
           fetch: async (url) => {
             calls.push(url)
+            if (url.includes('/lookup/shows?thetvdb=333'))
+              return Buffer.from(show(700, 'Beta From Arr', 333))
             if (url.includes('/lookup/shows?thetvdb=9999'))
               return Buffer.from(show(600, 'Beta Pinned', 9999))
             if (url.includes('/lookup/shows?thetvdb=')) throw new Error('HTTP 404')
@@ -207,6 +209,11 @@ describe('pinned ids', () => {
     expect(row?.id).toBe('arr-series:s:7')
     expect(row?.tvdbId).toBe(333) // the arr's, not Plex's 9999
     expect(row?.tmdbId).toBe(55) // the arr had none: the pin fills it
+    // the text comes from the show the item keeps, never from the pin's other show
+    expect(calls.some((url) => url.includes('thetvdb=9999'))).toBe(false)
+    expect(calls.some((url) => url.includes('thetvdb=333'))).toBe(true)
+    expect(row?.title).toBe('Beta') // the arr's title wins too
+    expect(row?.overview).toBe('Beta From Arr plot')
   })
 })
 

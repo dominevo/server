@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
-import { loadPins } from '../pins.js'
+import { loadPins, writePins } from '../pins.js'
 import { PlexClient } from '../plex-client.js'
 import { PlexImportController, type PlexImportDeps, runPlexImport } from '../plex-import.js'
-import { ITEMS, PROGRESS } from '../rows.js'
+import { ITEMS, PINS, PROGRESS } from '../rows.js'
 import { FRIEND_TOKEN, OUR_ITEMS, OWNER_TOKEN, PLEX_BASE, asDb, fakePlex } from './plex-fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
@@ -125,5 +125,16 @@ describe('Plex import', () => {
     for (let i = 0; i < 100 && controller.status().running; i += 1)
       await new Promise((r) => setTimeout(r, 10))
     expect(controller.status().report?.mode).toBe('preview')
+  })
+
+  it('a re-run drops the Plex pin that no longer applies and never a manual one', async () => {
+    const stale = { tvdbId: null, tmdbId: 1, imdbId: null }
+    for (const source of ['plex', 'manual'] as const)
+      await writePins(real.db, source, [{ itemId: 'm3', kind: 'movie', ids: stale }], 1)
+    await runPlexImport(deps(), 'preview')
+    expect(await real.db.count(PINS)).toBe(2) // a preview writes nothing
+    await runPlexImport(deps(), 'run')
+    const left = await real.db.query(PINS, { where: { itemId: 'm3' } })
+    expect(left.map((row) => row.source)).toEqual(['manual'])
   })
 })
