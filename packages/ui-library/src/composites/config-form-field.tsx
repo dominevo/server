@@ -47,6 +47,8 @@ import {
 import {
   AlertCircle,
   CheckCircle,
+  ArrowDown,
+  ArrowUp,
   Copy,
   Download,
   ExternalLink,
@@ -85,6 +87,7 @@ import { formatLocaleTime } from '../lib/format-locale'
 import { formatNumeric } from '../lib/format-numeric'
 import { Checkbox } from '../primitives/checkbox'
 import { DisclosureChevron } from '../primitives/disclosure-chevron'
+import { IconButton } from '../primitives/icon-button'
 import { PasswordInput } from '../primitives/password-input'
 import { Select } from '../primitives/select'
 import { Slider } from '../primitives/slider'
@@ -1916,6 +1919,17 @@ function EditableArrayField({
     if (rows.length <= minRows) return
     onChange(rows.filter((_, i) => i !== idx))
   }
+  const moveRow = (idx: number, delta: -1 | 1): void => {
+    const target = idx + delta
+    if (target < 0 || target >= rows.length) return
+    const next = rows.slice()
+    const a = next[idx]
+    const b = next[target]
+    if (a === undefined || b === undefined) return
+    next[idx] = b
+    next[target] = a
+    onChange(next)
+  }
   const addRow = (): void => {
     if (rows.length >= maxRows) return
     const seed: Record<string, unknown> = field.defaultItem ?? {}
@@ -1931,8 +1945,10 @@ function EditableArrayField({
     })
   }
 
-  const canRemove = rows.length > minRows
-  const canAdd = rows.length < maxRows
+  const fixedRows = field.fixedRows === true
+  const reorderable = field.reorderable === true
+  const canRemove = !fixedRows && rows.length > minRows
+  const canAdd = !fixedRows && rows.length < maxRows
   const idKey = field.itemIdKey ?? 'id'
   const rowReactKey = (row: Record<string, unknown>, idx: number): string => {
     const raw = row[idKey]
@@ -1967,31 +1983,53 @@ function EditableArrayField({
               key={rowReactKey(row, idx)}
               className="rounded-md border border-border bg-background"
             >
-              <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
-                <span className="text-xs font-medium text-foreground">
+              <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+                <span className="min-w-0 truncate text-xs font-medium text-foreground">
                   {resolveRowTitle(row, idx)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => removeRow(idx)}
-                  disabled={disabled || !canRemove}
-                  className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-danger hover:bg-danger/10 disabled:opacity-30 disabled:cursor-not-allowed"
-                  title={
-                    !canRemove
-                      ? t(
-                          'uiLibrary.configFormField.minRows',
-                          {
-                            one: 'At least {{count}} row required',
-                            other: 'At least {{count}} rows required',
-                          },
-                          { count: minRows },
-                        )
-                      : t('uiLibrary.configFormField.removeRow', 'Remove this row')
-                  }
-                >
-                  <Minus className="h-3 w-3" />
-                  {t('uiLibrary.configFormField.remove', 'Remove')}
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {reorderable && idx > 0 && (
+                    <IconButton
+                      variant="ghost"
+                      icon={ArrowUp}
+                      aria-label={t('uiLibrary.configFormField.moveUp', 'Move up')}
+                      disabled={disabled}
+                      onClick={() => moveRow(idx, -1)}
+                    />
+                  )}
+                  {reorderable && idx < rows.length - 1 && (
+                    <IconButton
+                      variant="ghost"
+                      icon={ArrowDown}
+                      aria-label={t('uiLibrary.configFormField.moveDown', 'Move down')}
+                      disabled={disabled}
+                      onClick={() => moveRow(idx, 1)}
+                    />
+                  )}
+                  {!fixedRows && (
+                    <button
+                      type="button"
+                      onClick={() => removeRow(idx)}
+                      disabled={disabled || !canRemove}
+                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-danger hover:bg-danger/10 disabled:opacity-30 disabled:cursor-not-allowed"
+                      title={
+                        !canRemove
+                          ? t(
+                              'uiLibrary.configFormField.minRows',
+                              {
+                                one: 'At least {{count}} row required',
+                                other: 'At least {{count}} rows required',
+                              },
+                              { count: minRows },
+                            )
+                          : t('uiLibrary.configFormField.removeRow', 'Remove this row')
+                      }
+                    >
+                      <Minus className="h-3 w-3" />
+                      {t('uiLibrary.configFormField.remove', 'Remove')}
+                    </button>
+                  )}
+                </div>
               </div>
               <FormColumnsContext.Provider value={2}>
                 <div className={`${formGridClassWithGap(2)} p-3`}>
@@ -2015,24 +2053,26 @@ function EditableArrayField({
         </div>
       )}
 
-      <div>
-        <button
-          type="button"
-          onClick={addRow}
-          disabled={disabled || !canAdd}
-          className="inline-flex items-center gap-1 rounded border border-border bg-surface px-3 py-1 text-[11px] font-medium text-foreground hover:border-primary/40 hover:bg-primary/5 disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <Plus className="h-3 w-3" />
-          {field.addLabel ?? t('uiLibrary.configFormField.add', 'Add')}
-        </button>
-        {!canAdd && Number.isFinite(maxRows) && (
-          <span className="ml-2 text-[10px] text-foreground-subtle">
-            {t('uiLibrary.configFormField.limit', '(limit: {{max}})', {
-              max: maxRows,
-            })}
-          </span>
-        )}
-      </div>
+      {!fixedRows && (
+        <div>
+          <button
+            type="button"
+            onClick={addRow}
+            disabled={disabled || !canAdd}
+            className="inline-flex items-center gap-1 rounded border border-border bg-surface px-3 py-1 text-[11px] font-medium text-foreground hover:border-primary/40 hover:bg-primary/5 disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <Plus className="h-3 w-3" />
+            {field.addLabel ?? t('uiLibrary.configFormField.add', 'Add')}
+          </button>
+          {!canAdd && Number.isFinite(maxRows) && (
+            <span className="ml-2 text-[10px] text-foreground-subtle">
+              {t('uiLibrary.configFormField.limit', '(limit: {{max}})', {
+                max: maxRows,
+              })}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

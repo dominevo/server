@@ -9452,7 +9452,9 @@
       "discoverNotReadyPick": "Fill in the fields above to load the list.",
       "discoverFailedPick": "Could not load the list: {{message}}.",
       "discoverEmptyPick": "Nothing was found.",
-      "alreadyAdded": "{{label}} — already added as {{name}}"
+      "alreadyAdded": "{{label}} — already added as {{name}}",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
     },
     "confirmActionButton": {
       "cancel": "Cancel",

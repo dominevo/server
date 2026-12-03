@@ -9474,7 +9474,9 @@
       "discoverNotReadyPick": "Compila i campi sopra per caricare l'elenco.",
       "discoverFailedPick": "Impossibile caricare l'elenco: {{message}}.",
       "discoverEmptyPick": "Non è stato trovato nulla.",
-      "alreadyAdded": "{{label}} — già aggiunto come {{name}}"
+      "alreadyAdded": "{{label}} — già aggiunto come {{name}}",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù"
     },
     "confirmActionButton": {
       "cancel": "Annulla",

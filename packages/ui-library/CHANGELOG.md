@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- editable-array rows can show move-up / move-down buttons (reorderable) and hide Add / Remove (fixedRows)
+
 ## [0.1.23] - 2026-12-03
 
 ### Changed

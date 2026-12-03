@@ -1085,6 +1085,17 @@ export interface ConfigEditableArrayField extends ConfigFieldBase {
    * an id minted for it.
    */
   readonly itemIdKey?: string
+  /**
+   * Each row gets move-up / move-down buttons (the first row has no up, the
+   * last no down). A move swaps two rows of the value; row identity stays by
+   * `itemIdKey`, so keychain refs survive. Default: false.
+   */
+  readonly reorderable?: boolean
+  /**
+   * The rows are the ones the value holds (the addon supplies them): no Add,
+   * no Remove. Default: false.
+   */
+  readonly fixedRows?: boolean
 }
 
 // --- Model Selector Field ---
