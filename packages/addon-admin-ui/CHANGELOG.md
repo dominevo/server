@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-03
+
 ### Changed
 
 - The Integrations list, the alarm sensor table and the adopt-devices dialog use the shared data table with its search and type filter
