@@ -260,7 +260,7 @@ principal by the verifier (`server/backend/src/auth/credential-verifier.ts`):
 `{ subjectId, scopes, isAdmin, credentialId, auditTag }`, `isAdmin` meaning
 `scopes` holds `'*'`. tRPC, addon routes and data planes, uploads and
 `/api/auth/whoami` all authorize through the one matcher
-(`principal-authorization.ts`) on those scopes; nothing reads the credential's
+(`authorize()` in `packages/system/src/auth/authorize.ts`, D1127) on those scopes; nothing reads the credential's
 kind. There is no other bearer: the pre-D892 opaque admin, scoped and
 share-view formats authenticate nobody (401 everywhere, D895), and the guard
 `scripts/check-no-legacy-token-prefix.ts` keeps their prefixes out of the code.
@@ -346,7 +346,7 @@ A set that holds it is decided by it alone:
 - **Where:** the devices `allow` minus `block`. A device is admitted through
   itself or an ancestor, so a camera's children follow it. Unknown parentage
   fails closed.
-- **How it is checked:** `checkScopeAccess` (`server/backend/src/api/trpc/scope-access.ts`)
+- **How it is checked:** `checkScopeAccess` (`packages/system/src/auth/scope-access.ts`)
   checks the role and every named device. `adminProcedure` lets a viewer pass
   only on a feature it holds. The enumeration projection, the event firehose
   and share-link minting ask the same matcher.
@@ -361,9 +361,9 @@ users, the HA, Alexa and Google links, share links and tokens.
 ## Addon route and custom-action tiers (D1126)
 
 An addon route or `ctx.dataPlane.serve` plane declares `access`; a custom action
-declares `auth`. `authorizeAddonRoute` and `authorizeCustomAction`
-(`server/backend/src/api/trpc/principal-authorization.ts`) take a named input
-with a required `personSession` (`interactive && !isAdmin`).
+declares `auth`. For an `addon-route` or `custom-action` target,
+`authorize` (`packages/system/src/auth/authorize.ts`) reads the principal's
+`interactive` and `isAdmin`; a person session is `interactive && !isAdmin`.
 
 | Tier | Person session (non-admin) | Admin | Non-person principal (token, agent, addon) |
 | --- | --- | --- | --- |

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Access decisions now go through one authorize() door, and the mesh gate asks it for every node call; no behaviour change for viewers, tokens or agents
+
 ## [0.1.52] - 2026-12-03
 
 ### Changed

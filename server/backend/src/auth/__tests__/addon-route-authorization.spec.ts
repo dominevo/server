@@ -2,7 +2,7 @@
 /**
  * `/addon/:addonId/*` — routes and data planes — authorizes through the SAME
  * verifier and the SAME scope matcher as tRPC (D892). No prefix check of its
- * own: `main.ts` calls `verifier.verify(bearer)` then `authorizeAddonRoute`.
+ * own: `main.ts` calls `verifier.verify(bearer)` then `authorize`.
  *
  * A token with `addon:X` never reaches X's ADMIN routes, and its grant's
  * access flavour applies — the same rule an integration token always had. A
@@ -10,7 +10,7 @@
  * `legacy-bearer-refused.spec.ts`).
  *
  * Disarm checks:
- *   - drop the share-view branch of `authorizeAddonRoute` → the share rows
+ *   - drop the share-view branch of `authorize` → the share rows
  *     reach the control route and the events-only plane;
  *   - give a non-admin person's session an `addon-routes` scope again (the
  *     SESSION_ADDON_ROUTES grant, planning#857) → the user-session row reaches
@@ -18,13 +18,14 @@
  *   - drop the `access === 'admin'` refusal → the session and token rows reach
  *     the admin route.
  */
-import { attachUserManagementInternal, type UserManagementInternal } from '@dominevo/server/system'
+import {
+  attachUserManagementInternal,
+  authorize,
+  type UserManagementInternal,
+} from '@dominevo/server/system'
 import type { CredentialTokenClaims, TokenPayload, TokenScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import {
-  authorizeAddonRoute,
-  type AddonRouteTarget,
-} from '../../api/trpc/principal-authorization.js'
+import type { AddonRouteTarget } from '../addon-route-auth.js'
 import { createCredentialVerifier, type VerifiedTokenRow } from '../credential-verifier.js'
 
 const ADDON_X: TokenScope = { type: 'addon', target: 'x', access: ['view'] }
@@ -106,11 +107,7 @@ type Outcome = 401 | 403 | 'ok' | 'ok+share'
 async function reach(bearer: string, target: AddonRouteTarget): Promise<Outcome> {
   const principal = await verifier.verify(bearer)
   if (principal === null) return 401
-  const verdict = authorizeAddonRoute({
-    scopes: principal.scopes,
-    target,
-    personSession: principal.interactive && !principal.isAdmin,
-  })
+  const verdict = authorize(principal, { kind: 'addon-route', ...target })
   if (!verdict.ok) return verdict.status
   return verdict.shareHeaders === null ? 'ok' : 'ok+share'
 }
@@ -157,12 +154,12 @@ describe('addon routes authorize through the one verifier and the one scope matc
   it('a share principal is forwarded ITS devices, in headers the hub writes', async () => {
     const principal = await verifier.verify('tok-share')
     expect(principal).not.toBeNull()
-    const verdict = authorizeAddonRoute({
-      scopes: principal?.scopes ?? [],
-      target: PLANE_GRID,
-      personSession: false,
+    if (principal === null) return
+    const verdict = authorize(principal, {
+      kind: 'addon-route',
+      ...PLANE_GRID,
     })
-    expect(verdict).toEqual({
+    expect(verdict).toMatchObject({
       ok: true,
       shareHeaders: { 'x-dominevo-share-kind': 'grid-view', 'x-dominevo-share-devices': '5,6' },
     })

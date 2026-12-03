@@ -5,7 +5,7 @@
  * upload and whoami routes — is turned into a {@link Principal} here, and its
  * permissions are a `CredentialScope[]`. Nothing downstream asks which kind of
  * credential arrived: authorization reads `principal.scopes` through one
- * matcher (`principal-authorization.ts`).
+ * matcher (`authorize()` (`packages/system/src/auth/authorize.ts`)).
  *
  * What each credential carries:
  *
@@ -31,14 +31,14 @@ import {
   classifyBearerPrincipal,
   normalizeTokenScopes,
   PREFERENCES_SELF_SCOPE,
-  scopesGrantAdmin,
 } from '@dominevo/types'
 import {
   getCredentialUsageRecorder,
   type CredentialUse,
+  isAdminScopeSet,
+  type DeviceScopeLookup,
   type UserManagementInternal,
 } from '@dominevo/server/system'
-import type { DeviceScopeLookup } from '../api/trpc/scope-access.js'
 import { readCredentialIdentity } from '../api/trpc/trpc-error-principal.js'
 import { personSessionScopes } from './person-session-scopes.js'
 import { intersectScopes } from './scope-escalation.js'
@@ -342,7 +342,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // The subject must still exist; an admin token dies with its subject's admin bit.
     const subject = await subjectFacts(row.subjectId)
     if (subject === null || !subject.exists) return null
-    if (scopesGrantAdmin(row.scopes) && !subject.isAdmin) return null
+    if (isAdminScopeSet(row.scopes) && !subject.isAdmin) return null
     // The ROW's scopes, never the claim's: the row is what the operator listed.
     // A non-admin's token never outgrows its subject: an admin who narrows the
     // user narrows every token the user minted, at the next verify.
@@ -352,7 +352,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       subjectId: row.subjectId,
       username: `token:${row.label}`,
       scopes,
-      isAdmin: scopesGrantAdmin(scopes),
+      isAdmin: isAdminScopeSet(scopes),
       credentialId: row.id,
       auditTag: 'token',
       interactive: false,

@@ -9,7 +9,7 @@ import type { TokenScope, UserScope } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
-import { checkScopeAccess, type DeviceScopeLookup } from '../scope-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 
 const lookup: DeviceScopeLookup = {
   getAncestors: () => [],

@@ -266,7 +266,7 @@ width on desktop).
 
 Whether the card's controls are live is `auth.deviceAccess({ deviceId })`
 (`server/backend/src/api/trpc/device-access.ts`): the hub runs its own matcher
-(`authorizeProcedure` → `scope-access.ts`) over the scopes it ENFORCES for the
+(`authorize` → `scope-access.ts`) over the scopes it ENFORCES for the
 caller (`enforcedScopesOf`: a non-admin person by its viewer row alone, D921; a
 token by its rows) against a probe of that device — `switch.getStatus` for
 `view`, `switch.setState` for `command`. A caller that may not command gets the

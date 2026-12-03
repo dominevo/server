@@ -34,7 +34,7 @@ import type {
 } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { checkScopeAccess, type DeviceScopeLookup } from '../scope-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 
 /** Widened the way the router builder sees it — `resolveMethodAuth` reads only `internal`. */
 const intercomDef: CapabilityDefinition = intercomCapability

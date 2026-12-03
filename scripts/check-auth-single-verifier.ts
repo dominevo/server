@@ -8,7 +8,7 @@
  * demoted after login stayed an admin until the 2 h access token expired. The
  * health, cookie, embed and consent surfaces asked "is this a session-grade
  * JWT" the same way. They now ask `createCredentialVerifier` for a Principal
- * and read it (`interactive`, `scopes`) through `principal-authorization.ts`.
+ * and read it (`interactive`, `scopes`) through `authorize()` (`packages/system/src/auth/authorize.ts`).
  *
  * This guard keeps the old shape out of `server/backend/src`:
  *   - a call of `verifyToken(` (the raw session-family JWT verify);
@@ -19,6 +19,14 @@
  * ALLOWED files, each with its reason, are the verifier itself, its wiring,
  * and the two flows that MINT a session from a cookie (they copy claims into
  * the new session; they decide nothing about access).
+ *
+ * The matchers themselves live in ONE file (D1118, planning#857 P1):
+ * `packages/system/src/auth/authorize.ts` exports `authorize(principal, target)`.
+ * The old matcher names (`authorizeProcedure`, `authorizeAddonRoute`,
+ * `authorizeHubAdminRoute`, `authorizeCustomAction`, `passesAdminTier`,
+ * `viewerPassesAdminTier`) and `scopesGrantAdmin` are refused outside it, in
+ * `server/backend/src`, `packages/system/src` and every addon: a call site asks
+ * `authorize`, it never re-derives a decision from scopes.
  *
  * Scope: runtime source of `server/backend/src`, without specs, `__tests__`
  * and generated code. Comment-only lines are skipped. Textual.
@@ -45,6 +53,13 @@ export const ALLOWED: Readonly<Record<string, string>> = {
 
 const RAW_VERIFY = /\bverifyToken\s*\(|\bjwt\.verify\s*\(|from\s+['"]jsonwebtoken['"]/
 const CLAIM_ADMIN = /\b(?:payload|claims|decoded|jwt)\??\.isAdmin\b/
+
+/** The one file that may name the matchers. */
+export const AUTHORIZE_FILE = 'packages/system/src/auth/authorize.ts'
+
+/** Names that were a matcher of their own before `authorize` (D1118), and the admin-scope test. */
+const OLD_MATCHER =
+  /\b(?:authorizeProcedure|authorizeAddonRoute|authorizeHubAdminRoute|authorizeCustomAction|passesAdminTier|viewerPassesAdminTier|scopesGrantAdmin)\b/
 
 const SKIP_DIRS = new Set([
   'dist',
@@ -89,10 +104,14 @@ export function findRawAuthReads(
 ): SingleVerifierFinding[] {
   const findings: SingleVerifierFinding[] = []
   for (const { rel, content } of files) {
-    if (rel in ALLOWED) continue
+    if (rel === AUTHORIZE_FILE) continue
+    const rawChecked = rel.startsWith('server/backend/src/') && !(rel in ALLOWED)
     for (const [i, text] of content.split('\n').entries()) {
       if (isCommentLine(text)) continue
-      if (RAW_VERIFY.test(text) || CLAIM_ADMIN.test(text)) {
+      if (
+        OLD_MATCHER.test(text) ||
+        (rawChecked && (RAW_VERIFY.test(text) || CLAIM_ADMIN.test(text)))
+      ) {
         findings.push({ file: rel, line: i + 1, text: text.trim() })
       }
     }
@@ -103,6 +122,10 @@ export function findRawAuthReads(
 function main(): void {
   const paths: string[] = []
   walk(path.join(ROOT, 'server/backend/src'), paths)
+  walk(path.join(ROOT, 'packages/system/src'), paths)
+  for (const pkg of readdirSync(path.join(ROOT, 'packages'))) {
+    if (pkg.startsWith('addon-')) walk(path.join(ROOT, 'packages', pkg, 'src'), paths)
+  }
   const files = paths.map((p) => ({
     rel: path.relative(ROOT, p).split(path.sep).join('/'),
     content: readFileSync(p, 'utf-8'),
@@ -110,14 +133,14 @@ function main(): void {
   const findings = findRawAuthReads(files)
   if (findings.length === 0) {
     console.log(
-      `check-auth-single-verifier: ${files.length} runtime files, no raw JWT verify outside the allowlist`,
+      `check-auth-single-verifier: ${files.length} runtime files, no raw JWT verify and no matcher outside authorize.ts`,
     )
     return
   }
   console.error(
     'check-auth-single-verifier: authenticate through the ONE verifier (createCredentialVerifier / ' +
-      'hubCredentialVerifier) and decide through principal-authorization.ts — never verifyToken / ' +
-      'jwt.verify / a JWT claim `.isAdmin`:',
+      'hubCredentialVerifier) and decide through authorize() (packages/system/src/auth/authorize.ts) — never verifyToken / ' +
+      'jwt.verify / a JWT claim `.isAdmin` / a matcher named before authorize():',
   )
   for (const f of findings) console.error(`  ${f.file}:${f.line}  ${f.text}`)
   process.exit(1)

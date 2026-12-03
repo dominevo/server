@@ -7,10 +7,10 @@
  * claim, so a minted admin credential was refused, and an admin demoted since
  * login stayed an admin until the 2 h access token expired. Now every
  * credential kind arrives as a {@link Principal}, a demotion applies at the
- * verifier's next read, and the admin decision is `authorizeHubAdminRoute`.
+ * verifier's next read, and the admin decision is `authorize` with a `hub-route` target.
  */
 import type { CredentialVerifier, Principal } from '../auth/credential-verifier.js'
-import { authorizeHubAdminRoute } from './trpc/principal-authorization.js'
+import { authorize } from '@dominevo/server/system'
 
 export type HubAdminRouteVerdict =
   | { readonly ok: true; readonly principal: Principal }
@@ -24,7 +24,7 @@ export async function authorizeHubAdminBearer(
   if (!authHeader) return { ok: false, status: 401, error: 'Unauthorized' }
   const principal = await verifier.verify(authHeader.replace('Bearer ', ''))
   if (principal === null) return { ok: false, status: 401, error: 'Invalid token' }
-  if (!authorizeHubAdminRoute(principal.scopes)) {
+  if (!authorize(principal, { kind: 'hub-route', tier: 'admin' }).ok) {
     return { ok: false, status: 403, error: 'Admin required' }
   }
   return { ok: true, principal }

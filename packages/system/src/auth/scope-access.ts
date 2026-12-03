@@ -24,7 +24,6 @@
  *      method's required `access` flavour.
  *   4. No matching scope → FORBIDDEN with a human-readable reason.
  */
-import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type {
   DeviceMetaLike,
   DeviceTokenScope,
@@ -35,6 +34,7 @@ import type {
 import {
   deviceSelectorMatches,
   featureOfRole,
+  METHOD_ACCESS_MAP,
   METHOD_DEVICE_SELECTORS,
   scopeInherits,
   viewerAdmitsDevice,

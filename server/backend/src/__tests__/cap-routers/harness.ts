@@ -115,7 +115,7 @@ interface MountedCapRouter {
 /**
  * Like {@link buildCapRouterForTest}, but the cap router is MOUNTED under its
  * camel key (`motionTrigger.setMotionTrigger`), as the hub mounts it. The
- * scope matcher (`authorizeProcedure`) keys on the full tRPC path: a
+ * scope matcher (`authorize`) keys on the full tRPC path: a
  * standalone router reports `setMotionTrigger`, which is not in
  * `METHOD_ACCESS_MAP`, so the device grant is never consulted. A spec that
  * asserts what a device grant reaches must use this builder.

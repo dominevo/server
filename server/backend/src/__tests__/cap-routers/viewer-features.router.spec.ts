@@ -10,7 +10,7 @@
 import type { UserScope, ViewerTokenScope } from '@dominevo/types'
 import { buildRoleScopes } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import type { DeviceScopeLookup } from '../../api/trpc/scope-access.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import type { TrpcContext } from '../../api/trpc/trpc.context.js'
 import { buildMountedCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
 

@@ -48,6 +48,43 @@ export type { AuthConfigReader, ReauthClaims, TokenPayload } from './auth/auth-m
 // Auth
 export { AuthManager } from './auth/auth-manager.js'
 export { scopesAllowAddon, scopesAllowDeviceCap } from './auth/scope-matcher.js'
+export {
+  authorize,
+  isAdminScopeSet,
+  nodePrincipal,
+  type AuthDenial,
+  type AuthPrincipal,
+  type AuthSubject,
+  type AuthTarget,
+  type AuthVerdict,
+  type CustomActionLevel,
+  type MeshHost,
+  type NodePrincipal,
+} from './auth/authorize.js'
+export { CORE_ROUTE_TIERS, type CoreRouteTier } from './auth/core-route-tiers.js'
+export {
+  checkScopeAccess,
+  DEVICE_ENUMERATION_METHODS,
+  referencedDeviceIds,
+  type DeviceAncestorLookup,
+  type DeviceScopeLookup,
+  type ScopeAccessResult,
+} from './auth/scope-access.js'
+export {
+  SHARE_DEVICES_HEADER,
+  SHARE_KIND_HEADER,
+  stripShareHeaders,
+} from './auth/share-gate-headers.js'
+export {
+  checkShareViewAccess,
+  liveEventInShareScope,
+  projectListAllForDeviceIds,
+  projectListAllForShareScope,
+  projectShareScopeRows,
+  SHARE_SCOPE_PROJECTED_METHODS,
+  type ShareFilterableEvent,
+  type ShareViewAccessResult,
+} from './auth/share-view-access.js'
 export type { TokenExpiryResult } from './auth/token-expiry.js'
 export { parseTokenExpiry } from './auth/token-expiry.js'
 export type {

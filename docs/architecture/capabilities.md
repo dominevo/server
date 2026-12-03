@@ -10,7 +10,7 @@ applies-to:
   - scripts/generate-method-access-map.ts
   - packages/system/src/kernel/capability-registry.ts
   - packages/system/src/kernel/cap-router-builder.ts
-  - server/backend/src/api/trpc/scope-access.ts
+  - packages/system/src/auth/scope-access.ts
   - server/backend/src/api/trpc/cap-router-runtime.ts
   - server/backend/src/api/trpc/trpc.router.ts
   - packages/types/src/capabilities/capability-definition.ts
@@ -177,7 +177,7 @@ for ANY camera by anyone holding a `category:system` grant.
 (`packages/types/src/generated/method-device-selectors.ts`, from
 `scripts/generate-method-device-selectors.ts`) now records where those device
 references live, found by **Zod introspection of the input schema** — never a
-source-text heuristic — and `server/backend/src/api/trpc/scope-access.ts` gates
+source-text heuristic — and `packages/system/src/auth/scope-access.ts` gates
 a system-scope call on every device it names.
 
 The gate only ever SUBTRACTS: it is a check on top of an already-passing

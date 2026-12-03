@@ -37,7 +37,7 @@ grant:
 
 Every part of that grant exists to say one thing: *this person may use every
 device, including the accessory children hanging off each camera.* The matcher
-that reads it (`server/backend/src/api/trpc/scope-access.ts`, over
+that reads it (`packages/system/src/auth/scope-access.ts`, over
 `deviceSelectorMatches` + `scopeInherits`) implements exactly that, ancestor
 walk included, and its `includeLinked` flag was designed for precisely the
 "actuate a child you were granted through its parent" case.

@@ -6,13 +6,13 @@ date: 2026-12-01
 supersedes:
 applies-to:
   - server/backend/src/auth/credential-verifier.ts
-  - server/backend/src/api/trpc/principal-authorization.ts
-  - server/backend/src/api/trpc/core-route-tiers.ts
+  - packages/system/src/auth/authorize.ts
+  - packages/system/src/auth/core-route-tiers.ts
 ---
 
 ## Context
 
-D892 made `createCredentialVerifier` and `principal-authorization.ts` the only
+D892 made `createCredentialVerifier` and `authorize.ts` the only
 place a bearer becomes a principal and a principal becomes a verdict. Seven
 doors still bypassed them: the backup download and the log export verified the
 JWT and read its `isAdmin` claim (a minted admin token was refused, an admin
@@ -55,3 +55,8 @@ admins out); a subject the directory no longer lists is demoted.
 claim `.isAdmin` outside an allowlist), `core-route-tiers.spec.ts` (every real
 route pinned or public, no stale entry, no dotless procedure), and the
 discriminating specs for each door.
+
+## Amended by D1127
+
+The matcher is one function, `authorize(principal, target)`, in `packages/system`
+(`authorize.ts` no longer exists); the mesh gate asks it too.

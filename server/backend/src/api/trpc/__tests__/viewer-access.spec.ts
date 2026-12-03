@@ -10,7 +10,7 @@
  */
 import type { UserScope, ViewerTokenScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { checkScopeAccess, type DeviceScopeLookup } from '../scope-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 import { isBroadEventViewer, projectListAllForPrincipal } from '../principal-visibility.js'
 import { intersectScopes, scopesWithin } from '../../../auth/scope-escalation.js'
 

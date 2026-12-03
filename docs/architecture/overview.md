@@ -58,7 +58,7 @@ produces silent drift: routers, the client-side status-type map and the
 **6. Authorization is one matcher over generated tables, not a check per
 router.** Every cap method declares an `auth` tier (`public` / `protected` /
 `admin`, and **omitting it means `protected`**); a non-admin call then goes
-through `server/backend/src/api/trpc/scope-access.ts`, which reads the
+through `packages/system/src/auth/scope-access.ts`, which reads the
 generated method-access and device-reference tables. A grant says WHAT
 (`category` / `capability` / `addon` / `device` rows) and, for devices, a
 `DeviceSelector` — `all`, explicit `ids`, or a **dynamic** `types` / `locations`

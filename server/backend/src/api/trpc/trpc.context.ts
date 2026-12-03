@@ -24,14 +24,14 @@ import type { CreateWSSContextFnOptions } from '@trpc/server/adapters/ws'
 import type { FastifyRequest } from 'fastify'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service'
 import type { AuthService } from '../../core/auth/auth.service'
-import type { DeviceScopeLookup } from './scope-access.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { profileLanguageOf } from '../../i18n/profile-language.js'
 import { requestLangInputFrom, resolveRequestLang } from '../../i18n/request-lang.js'
 
 /**
  * The request principal (D892): who the credential acts for and the
  * permissions it carries, as `scopes`. Authorization reads `scopes` through
- * the one matcher (`principal-authorization.ts`) and nothing else — there is
+ * the one matcher (`authorize()` (`packages/system/src/auth/authorize.ts`)) and nothing else — there is
  * no `isScoped`, `shareView` or admin-token flag any more. `isAdmin` is
  * derived (`scopes` holds `'*'`).
  */

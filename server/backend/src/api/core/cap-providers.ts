@@ -25,8 +25,8 @@
  */
 
 import { bringsDevices, describedRoleOf, resolveIntegrationRole } from './integration-role.js'
-import { enforcedScopesOf } from '../trpc/device-access.js'
-import { authorizeCustomAction } from '../trpc/principal-authorization.js'
+import { authorize } from '@dominevo/server/system'
+import { authPrincipalOf } from '../trpc/device-access.js'
 import { trpcUserError } from '../trpc/user-error.js'
 import { findInstancesProvider } from '../../core/addon/integration-instances-provider.js'
 import { randomUUID } from 'node:crypto'
@@ -1380,17 +1380,17 @@ export function buildIntegrationsProvider(
 // codegen passes ctx into `getProvider(ctx)` so we can close over
 // `ctx.user` and reject before dispatching.
 
-function ensureCustomActionAuth(ctx: TrpcContext, level: CustomActionAuth): void {
+function ensureCustomActionAuth(ctx: TrpcContext, addonId: string, level: CustomActionAuth): void {
   if (level === 'public') return
   if (!ctx.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED' })
   }
   if (
-    !authorizeCustomAction({
-      scopes: enforcedScopesOf(ctx.user),
+    !authorize(authPrincipalOf(ctx.user), {
+      kind: 'custom-action',
+      addonId,
       level,
-      personSession: ctx.user.interactive === true && !ctx.user.isAdmin,
-    })
+    }).ok
   ) {
     throw trpcUserError(
       'FORBIDDEN',
@@ -1479,7 +1479,7 @@ export async function dispatchCustomAction(
       message: describeUnresolved(registry, input),
     })
   }
-  ensureCustomActionAuth(ctx, entry.spec.auth)
+  ensureCustomActionAuth(ctx, input.addonId, entry.spec.auth)
   const parsedInput = entry.spec.input.parse(input.input)
   const caller =
     entry.spec.caller === 'required' && ctx.user

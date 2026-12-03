@@ -9,7 +9,7 @@ supersedes: D816, D884
 applies-to:
   - packages/types/src/auth/credential-scope.ts
   - server/backend/src/auth/credential-verifier.ts
-  - server/backend/src/api/trpc/principal-authorization.ts
+  - packages/system/src/auth/authorize.ts
   - server/backend/src/api/trpc/trpc.context.ts
   - server/backend/src/api/trpc/trpc.middleware.ts
   - server/backend/src/auth/addon-route-auth.ts

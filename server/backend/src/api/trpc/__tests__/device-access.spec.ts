@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { deviceAccessOf } from '../device-access.js'
 import { resetPersonWithoutViewerLog } from '../person-without-viewer.js'
-import type { DeviceScopeLookup } from '../scope-access.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import type { AuthenticatedAgent, TrpcContext } from '../trpc.context.js'
 import { protectedProcedure, trpcRouter } from '../trpc.middleware.js'
 

@@ -11,7 +11,7 @@ import type { CredentialScope } from '@dominevo/types'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { z } from 'zod'
 import type { AuthenticatedAgent, TrpcContext, TrpcContextLogger } from '../trpc.context.js'
-import type { DeviceScopeLookup } from '../scope-access.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { protectedProcedure, trpcRouter } from '../trpc.middleware.js'
 import { resetPersonWithoutViewerLog } from '../person-without-viewer.js'
 

@@ -351,8 +351,11 @@ its leaf CN is the node id it speaks as, and the serial is not on the CRL. The
 transporter enforces the first two on every packet (a TLS packet whose `sender`
 is not the peer CN is dropped) and answers the third:
 `TlsTcpTransporter.verifiedPeer(nodeId)`. `MeshIdentityGate`
-(`mesh-identity.ts`) only turns that answer into allow or deny, and holds no
-state, so a revocation takes effect on the next packet and nothing waits for a
+(`mesh-identity.ts`) builds a `node:<id>` principal from that answer and asks
+`authorize(principal, { kind: 'mesh-action', host, action })`
+(`packages/system/src/auth/authorize.ts`, D1127), which owns the list of actions
+no node may call and refuses an uncertified node; the gate maps the verdict to
+the Moleculer error types and holds no state, so a revocation takes effect on the next packet and nothing waits for a
 handshake-after-the-handshake.
 
 **A mesh leaf has no expiry (D1052).** It is issued with `notAfter` 9999-12-31T23:59:59Z; identity

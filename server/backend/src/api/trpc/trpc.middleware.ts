@@ -5,7 +5,7 @@ import {
   localizeConfigTree,
   viewerScopeOf,
 } from '@dominevo/types'
-import { enforcedScopesOf } from './device-access.js'
+import { authPrincipalOf } from './device-access.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
 import superjson from 'superjson'
@@ -16,13 +16,13 @@ import {
 } from './device-config-secret-redaction.js'
 import { projectListAllForPrincipal } from './principal-visibility.js'
 import { LOCALIZED_SCHEMA_PATHS } from './localized-schema-paths.js'
-import { authorizeProcedure, passesAdminTier } from './principal-authorization.js'
-import { DEVICE_ENUMERATION_METHODS } from './scope-access.js'
 import {
+  authorize,
+  DEVICE_ENUMERATION_METHODS,
   projectListAllForShareScope,
   projectShareScopeRows,
   SHARE_SCOPE_PROJECTED_METHODS,
-} from './share-view-access.js'
+} from '@dominevo/server/system'
 import type { TrpcContext } from './trpc.context'
 import { trpcUserError } from './user-error.js'
 
@@ -118,7 +118,7 @@ export const createCallerFactory = t.createCallerFactory
  * The authenticated procedure (D892).
  *
  * The principal's `scopes` decide, through ONE matcher
- * (`authorizeProcedure`, `principal-authorization.ts`):
+ * (`authorize`, `packages/system/src/auth/authorize.ts`):
  *
  *   - a `share-view` grant restricts it to the fail-closed embed allowlist
  *     (`share-view-access.ts`) — enumerated methods, in-scope devices only —
@@ -151,8 +151,12 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   // are not a role: the session is decided by its viewer row alone, and a
   // person with none reaches no labelled method. Tokens keep their rows.
   // `auth.deviceAccess` answers from the same scopes (`enforcedScopesOf`).
-  const scopes = enforcedScopesOf(user)
-  const verdict = authorizeProcedure(scopes, path, await getRawInput(), ctx.deviceScopeLookup)
+  const verdict = authorize(authPrincipalOf(user), {
+    kind: 'procedure',
+    path,
+    input: await getRawInput(),
+    lookup: ctx.deviceScopeLookup,
+  })
   if (!verdict.ok) {
     if (
       user.interactive === true &&
@@ -165,14 +169,14 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   }
   // Spread+reassign of `user` narrows downstream ctx from `User | null` to
   // `User` so `adminProcedure` can read fields without re-checking.
-  if (verdict.mode === 'all') {
+  if (verdict.projection === 'all') {
     // A camera's own login in a stream URL is withheld from an admin too.
     const redactForAll = ALL_PRINCIPALS_REDACTED_METHODS.get(path)
     const out = await next({ ctx: { ...ctx, user } })
     if (!out.ok || !redactForAll) return out
     return { ...out, data: redactForAll(out.data, await getRawInput()) }
   }
-  if (verdict.mode === 'share') {
+  if (verdict.projection === 'share') {
     const grant = verdict.grant
     // `deviceManager.listAll` is allowlisted for the embed's tile names, but
     // its raw rows describe EVERY device (config incl. credentials): project
@@ -230,7 +234,12 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next, path }) => {
   // A viewer passes the admin tier only on a method of a feature it was
   // granted (D921); the matcher in `protectedProcedure` already checked the
   // feature and every device the call names.
-  if (!passesAdminTier(ctx.user.scopes ?? [], path)) {
+  if (
+    !authorize(authPrincipalOf(ctx.user, ctx.user.scopes ?? []), {
+      kind: 'admin-tier',
+      path,
+    }).ok
+  ) {
     throw trpcUserError('FORBIDDEN', 'auth.admin-required', undefined, 'Admin required')
   }
   return next({ ctx })

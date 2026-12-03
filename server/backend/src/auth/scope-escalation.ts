@@ -22,9 +22,10 @@
  * error; an accepted escalation costs the hub.
  */
 import type { CredentialScope, MethodAccess, ShareViewGrant, UserScope } from '@dominevo/types'
-import { ADMIN_SCOPE, capabilityScopesOf, scopesGrantAdmin } from '@dominevo/types'
+import { isAdminScopeSet } from '@dominevo/server/system'
+import { ADMIN_SCOPE, capabilityScopesOf } from '@dominevo/types'
 import { filterViewableDeviceIds } from '../api/trpc/principal-visibility.js'
-import { checkScopeAccess, type DeviceScopeLookup } from '../api/trpc/scope-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 
 /**
  * The method a share link's talk-back opens first. Holding it on a device is
@@ -81,7 +82,7 @@ export function scopesWithin(
   held: readonly CredentialScope[],
   lookup?: DeviceScopeLookup,
 ): EscalationVerdict {
-  if (scopesGrantAdmin(held)) return { ok: true }
+  if (isAdminScopeSet(held)) return { ok: true }
   const heldCapability = capabilityScopesOf(held)
   for (const scope of requested) {
     if (scope === ADMIN_SCOPE) {

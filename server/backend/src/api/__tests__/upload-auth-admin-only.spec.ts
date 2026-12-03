@@ -5,8 +5,8 @@
  * scopes matched `addons.installPackage` — a non-admin session granted
  * `category:system [create]` could upload a closure.
  *
- * Disarm: put `authorizeProcedure(principal.scopes, 'addons.installPackage')`
- * back in place of `principal.isAdmin` → the non-admin rows pass.
+ * Disarm: put `authorize(principal, { kind: 'procedure', path: 'addons.installPackage' … })`
+ * back in place of the hub-route admin target → the non-admin rows pass.
  */
 import type { TokenScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'

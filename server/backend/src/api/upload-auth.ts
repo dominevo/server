@@ -8,6 +8,7 @@
  * that reach is a capability permission, and an addon tarball or a server
  * closure is arbitrary code execution (security review 2026-10-21).
  */
+import { authorize } from '@dominevo/server/system'
 import { hubCredentialVerifier } from './trpc/trpc.context.js'
 import type { CredentialTokenClaims } from '@dominevo/types'
 import type { VerifiedJwtClaims } from '../auth/credential-verifier.js'
@@ -54,6 +55,7 @@ export async function authorizeUploadRequest(args: AuthorizeUploadArgs): Promise
   if (principal === null) {
     return { ok: false, status: 401, error: 'Unauthorized: token not recognised' }
   }
-  if (!principal.isAdmin) return { ok: false, status: 403, error: 'Forbidden: admin only' }
+  if (!authorize(principal, { kind: 'upload-route' }).ok)
+    return { ok: false, status: 403, error: 'Forbidden: admin only' }
   return { ok: true }
 }

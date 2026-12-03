@@ -30,7 +30,7 @@ import { HOME_ASSISTANT_OAUTH_INTEGRATION } from '../../../../packages/addon-pro
 import { createOauthGrants } from '../../../../packages/system/src/builtins/local-auth/oauth-grants.js'
 import type { OauthSession } from '../../../../packages/system/src/builtins/local-auth/oauth-session-manager.js'
 import { registerOauth2Routes } from '../api/oauth2/oauth2-routes.js'
-import { checkScopeAccess } from '../api/trpc/scope-access.js'
+import { checkScopeAccess } from '@dominevo/server/system'
 import { SESSION_COOKIE } from '../auth/session-cookie.js'
 
 // ─── HMAC-JWT sso-bridge stand-in ────────────────────────────────────────────

@@ -3,7 +3,7 @@ import {
   SHARE_DEVICES_HEADER,
   SHARE_KIND_HEADER,
   stripShareHeaders,
-} from '../auth/addon-route-share-gate.js'
+} from '../share-gate-headers.js'
 
 describe('stripShareHeaders', () => {
   it('drops any share header the CLIENT sent — the gate is the only writer', () => {

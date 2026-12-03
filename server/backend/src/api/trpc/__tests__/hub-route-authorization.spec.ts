@@ -3,7 +3,7 @@
  * matcher (planning#857): an admin-only HTTP route, a custom action's level,
  * and the admin tier of a path.
  *
- * Disarm: make `authorizeHubAdminRoute` read the grant list instead of
+ * Disarm: make the hub-route target read the grant list instead of
  * `scopesGrantAdmin` and the viewer case below passes; drop the share check
  * and the share-view case passes.
  */
@@ -16,12 +16,18 @@ import {
   mintedToken,
   personSession,
 } from '../../../auth/__tests__/fake-credential-verifier.js'
-import {
-  authorizeCustomAction,
-  type CustomActionLevel,
-  authorizeHubAdminRoute,
-  passesAdminTier,
-} from '../principal-authorization.js'
+import { authorize, type CustomActionLevel } from '@dominevo/server/system'
+
+const asPrincipal = (scopes: readonly CredentialScope[], interactive: boolean) => ({
+  subjectId: 'u',
+  scopes,
+  isAdmin: scopes.includes('*'),
+  interactive,
+})
+const hubAdminRoute = (scopes: readonly CredentialScope[]): boolean =>
+  authorize(asPrincipal(scopes, false), { kind: 'hub-route', tier: 'admin' }).ok
+const adminTier = (scopes: readonly CredentialScope[], path: string): boolean =>
+  authorize(asPrincipal(scopes, false), { kind: 'admin-tier', path }).ok
 
 const ADMIN = ['*'] as const
 const VIEWER = [{ type: 'viewer' as const, allow: '*' as const, block: [], features: [] }]
@@ -29,21 +35,26 @@ const SHARE = [
   { type: 'share-view' as const, grant: { kind: 'grid-view' as const, deviceIds: [5] } },
 ]
 
-describe('authorizeHubAdminRoute', () => {
+describe('authorize hub-route admin', () => {
   it('serves the admin scope and refuses a viewer, a share link and nothing', () => {
-    expect(authorizeHubAdminRoute(ADMIN)).toBe(true)
-    expect(authorizeHubAdminRoute(VIEWER)).toBe(false)
-    expect(authorizeHubAdminRoute(SHARE)).toBe(false)
-    expect(authorizeHubAdminRoute([])).toBe(false)
+    expect(hubAdminRoute(ADMIN)).toBe(true)
+    expect(hubAdminRoute(VIEWER)).toBe(false)
+    expect(hubAdminRoute(SHARE)).toBe(false)
+    expect(hubAdminRoute([])).toBe(false)
   })
 })
 
-describe('authorizeCustomAction', () => {
+describe('authorize custom-action', () => {
   const run = (
     scopes: readonly CredentialScope[],
     level: CustomActionLevel,
     personSession: boolean,
-  ) => authorizeCustomAction({ scopes, level, personSession })
+  ) =>
+    authorize(asPrincipal(scopes, personSession), {
+      kind: 'custom-action',
+      addonId: 'x',
+      level,
+    }).ok
 
   it('public and viewer are open to a person session, admin needs the admin scope', () => {
     expect(run(VIEWER, 'public', true)).toBe(true)
@@ -61,10 +72,10 @@ describe('authorizeCustomAction', () => {
   })
 })
 
-describe('passesAdminTier', () => {
+describe('authorize admin-tier', () => {
   it('the admin scope passes any path, a viewer without the feature passes none', () => {
-    expect(passesAdminTier(ADMIN, 'auth.listSessions')).toBe(true)
-    expect(passesAdminTier(VIEWER, 'auth.listSessions')).toBe(false)
+    expect(adminTier(ADMIN, 'auth.listSessions')).toBe(true)
+    expect(adminTier(VIEWER, 'auth.listSessions')).toBe(false)
   })
 })
 

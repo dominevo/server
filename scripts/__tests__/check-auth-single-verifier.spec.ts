@@ -32,4 +32,33 @@ describe('check-auth-single-verifier', () => {
     ])
     expect(found).toEqual([])
   })
+
+  it('flags an old matcher name or scopesGrantAdmin outside authorize.ts, in any package', () => {
+    const names = [
+      'authorizeProcedure(',
+      'authorizeAddonRoute(',
+      'authorizeHubAdminRoute(',
+      'authorizeCustomAction(',
+      'passesAdminTier(',
+      'viewerPassesAdminTier(',
+      'scopesGrantAdmin(',
+    ]
+    for (const name of names) {
+      expect(
+        findRawAuthReads([file('server/backend/src/api/x.ts', `if (${name}scopes)) return`)]),
+      ).toHaveLength(1)
+      expect(
+        findRawAuthReads([file('packages/addon-x/src/y.ts', `import { ${name} } from 'z'`)]),
+      ).toHaveLength(1)
+    }
+  })
+
+  it('lets authorize.ts name them, and a package outside the backend keep its own verifyToken', () => {
+    expect(
+      findRawAuthReads([
+        file('packages/system/src/auth/authorize.ts', 'return scopesGrantAdmin(scopes)'),
+        file('packages/system/src/auth/auth-manager.ts', 'const p = jwt.verify(token, key)'),
+      ]),
+    ).toEqual([])
+  })
 })

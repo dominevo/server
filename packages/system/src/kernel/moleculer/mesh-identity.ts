@@ -18,6 +18,7 @@
  * revocation takes effect on the next packet.
  */
 import { Errors } from 'moleculer'
+import { authorize, type MeshHost, nodePrincipal } from '../../auth/authorize.js'
 
 /** Moleculer error `type`: the sender has no certificate identity this node accepts. */
 export const MESH_NODE_UNAUTHENTICATED_TYPE = 'MESH_NODE_UNAUTHENTICATED'
@@ -41,29 +42,6 @@ export interface MeshCallGate {
   admitEvent(sender: string, eventName: string): MeshCallVerdict
 }
 
-/**
- * Services and actions no other node ever calls on the hub. `$process` spawns
- * runners with an arbitrary environment (code execution); `$node` is
- * Moleculer's introspection; `setLogLevel` is an operator action the hub
- * issues itself.
- */
-const HUB_FORBIDDEN_SERVICES: ReadonlySet<string> = new Set(['$process', '$node'])
-const HUB_FORBIDDEN_ACTIONS: ReadonlySet<string> = new Set(['$hub.setLogLevel'])
-
-export function isRemoteForbiddenAction(action: string): boolean {
-  if (HUB_FORBIDDEN_ACTIONS.has(action)) return true
-  const dot = action.indexOf('.')
-  return dot > 0 && HUB_FORBIDDEN_SERVICES.has(action.slice(0, dot))
-}
-
-/** Moleculer introspection — never from another node, on an agent either. */
-const AGENT_FORBIDDEN_SERVICES: ReadonlySet<string> = new Set(['$node'])
-
-export function isRemoteForbiddenOnAgent(action: string): boolean {
-  const dot = action.indexOf('.')
-  return dot > 0 && AGENT_FORBIDDEN_SERVICES.has(action.slice(0, dot))
-}
-
 /** `true` when `nodeId` is a certificate-verified mesh peer right now. */
 export type PeerVerifier = (nodeId: string) => boolean
 
@@ -73,6 +51,34 @@ export interface MeshIdentityGateDeps {
   readonly isVerifiedPeer: PeerVerifier
   /** A sender was refused for lack of a certificate identity (rate-limit in the caller). */
   readonly onRefused?: (nodeId: string, what: string) => void
+}
+
+/**
+ * The mesh gate's one question, asked of `authorize` (D1118): may the node
+ * `sender` — whose certificate the transport checked (`certified`) — ask for
+ * `what` on this `host`? Allow, or the refusal in the mesh's own vocabulary.
+ */
+function meshVerdict(
+  host: MeshHost,
+  sender: string,
+  certified: boolean,
+  what: string,
+  uncertifiedMessage: string,
+): MeshCallVerdict {
+  const verdict = authorize(nodePrincipal(sender, certified), {
+    kind: 'mesh-action',
+    host,
+    action: what,
+  })
+  if (verdict.ok) return { verdict: 'allow' }
+  return {
+    verdict: 'deny',
+    errorType:
+      verdict.denial === 'mesh-forbidden-action'
+        ? MESH_ACTION_FORBIDDEN_TYPE
+        : MESH_NODE_UNAUTHENTICATED_TYPE,
+    message: verdict.denial === 'mesh-forbidden-action' ? verdict.reason : uncertifiedMessage,
+  }
 }
 
 function refuse(message: string, type: string, code = 403): Errors.MoleculerClientError {
@@ -88,13 +94,6 @@ export class MeshIdentityGate implements MeshCallGate {
 
   admitCall(sender: string, action: string): MeshCallVerdict {
     if (sender === this.deps.ownNodeId) return { verdict: 'allow' }
-    if (isRemoteForbiddenAction(action)) {
-      return {
-        verdict: 'deny',
-        errorType: MESH_ACTION_FORBIDDEN_TYPE,
-        message: `"${action}" is not callable from another node (caller "${sender}")`,
-      }
-    }
     return this.admitSender(sender, action)
   }
 
@@ -123,13 +122,16 @@ export class MeshIdentityGate implements MeshCallGate {
   }
 
   private admitSender(sender: string, what: string): MeshCallVerdict {
-    if (this.deps.isVerifiedPeer(sender)) return { verdict: 'allow' }
-    this.deps.onRefused?.(sender, what)
-    return {
-      verdict: 'deny',
-      errorType: MESH_NODE_UNAUTHENTICATED_TYPE,
-      message: `node "${sender}" holds no valid mesh certificate — ${NOT_PAIRED_HINT}`,
-    }
+    const certified = this.deps.isVerifiedPeer(sender)
+    const verdict = meshVerdict(
+      'hub',
+      sender,
+      certified,
+      what,
+      `node "${sender}" holds no valid mesh certificate — ${NOT_PAIRED_HINT}`,
+    )
+    if (verdict.errorType === MESH_NODE_UNAUTHENTICATED_TYPE) this.deps.onRefused?.(sender, what)
+    return verdict
   }
 }
 
@@ -151,13 +153,6 @@ export class AgentMeshIdentityGate implements MeshCallGate {
 
   admitCall(sender: string, action: string): MeshCallVerdict {
     if (sender === this.deps.ownNodeId) return { verdict: 'allow' }
-    if (isRemoteForbiddenOnAgent(action)) {
-      return {
-        verdict: 'deny',
-        errorType: MESH_ACTION_FORBIDDEN_TYPE,
-        message: `"${action}" is not callable from another node (caller "${sender}")`,
-      }
-    }
     return this.admitSender(sender, action)
   }
 
@@ -167,14 +162,16 @@ export class AgentMeshIdentityGate implements MeshCallGate {
   }
 
   private admitSender(sender: string, what: string): MeshCallVerdict {
-    if (sender === this.hubNodeId && this.deps.isVerifiedPeer(sender)) return { verdict: 'allow' }
-    this.deps.onRefused?.(sender, what)
-    return {
-      verdict: 'deny',
-      errorType: MESH_NODE_UNAUTHENTICATED_TYPE,
-      message:
-        `node "${sender}" is not accepted by this agent — only the hub, ` +
+    const certified = sender === this.hubNodeId && this.deps.isVerifiedPeer(sender)
+    const verdict = meshVerdict(
+      'agent',
+      sender,
+      certified,
+      what,
+      `node "${sender}" is not accepted by this agent — only the hub, ` +
         "proven by the certificate this agent's TLS listener verified, may call it",
-    }
+    )
+    if (verdict.errorType === MESH_NODE_UNAUTHENTICATED_TYPE) this.deps.onRefused?.(sender, what)
+    return verdict
   }
 }

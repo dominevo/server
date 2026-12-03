@@ -2,7 +2,7 @@
  * "What may THIS caller do on THIS device?" — the per-device answer a device
  * card needs to draw its controls enabled or disabled-with-a-reason.
  *
- * It is not a second scope check: it runs the SAME `authorizeProcedure` the
+ * It is not a second scope check: it runs the SAME `authorize` the
  * `protectedProcedure` middleware runs, over the SAME scopes
  * ({@link enforcedScopesOf}), against a canonical device method per access
  * flavour. So the card and the hub cannot disagree about whether the device
@@ -13,8 +13,7 @@
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type { CredentialScope } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
-import { authorizeProcedure } from './principal-authorization.js'
-import type { DeviceScopeLookup } from './scope-access.js'
+import { type AuthPrincipal, authorize, type DeviceScopeLookup } from '@dominevo/server/system'
 import type { AuthenticatedAgent } from './trpc.context.js'
 
 /** A device-scope `view` method with the `viewer` role (the auto-injected getStatus). */
@@ -53,16 +52,35 @@ export function enforcedScopesOf(user: AuthenticatedAgent): readonly CredentialS
   return user.interactive === true && !user.isAdmin ? personSessionScopes(raw) : raw
 }
 
+/**
+ * The slice of `user` that `authorize` reads, with the scopes the caller
+ * decided to authorize it with (`enforcedScopesOf(user)` for a procedure, the
+ * raw rows for the admin tier).
+ */
+export function authPrincipalOf(
+  user: AuthenticatedAgent,
+  scopes: readonly CredentialScope[] = enforcedScopesOf(user),
+): AuthPrincipal {
+  return {
+    subjectId: user.id,
+    scopes,
+    isAdmin: user.isAdmin,
+    interactive: user.interactive === true,
+  }
+}
+
 /** {@link DeviceAccess} for `user` on `deviceId`, decided by the hub's own matcher. */
 export function deviceAccessOf(
   user: AuthenticatedAgent,
   deviceId: number,
   lookup: DeviceScopeLookup | undefined,
 ): DeviceAccess {
-  const scopes = enforcedScopesOf(user)
+  const principal = authPrincipalOf(user)
   const input = { deviceId }
+  const probe = (path: string) =>
+    authorize(principal, { kind: 'procedure', path, input, lookup }).ok
   return {
-    view: authorizeProcedure(scopes, DEVICE_VIEW_PROBE, input, lookup).ok,
-    command: authorizeProcedure(scopes, DEVICE_COMMAND_PROBE, input, lookup).ok,
+    view: probe(DEVICE_VIEW_PROBE),
+    command: probe(DEVICE_COMMAND_PROBE),
   }
 }

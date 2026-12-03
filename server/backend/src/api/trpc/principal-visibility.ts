@@ -23,8 +23,8 @@ import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type { CredentialScope, DeviceMetaLike, UserScope } from '@dominevo/types'
 import { capabilityScopesOf, resolveViewableDeviceIds, viewerScopeOf } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
-import { checkScopeAccess, type DeviceScopeLookup } from './scope-access.js'
-import { projectListAllForDeviceIds, type ShareFilterableEvent } from './share-view-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
+import { projectListAllForDeviceIds, type ShareFilterableEvent } from '@dominevo/server/system'
 
 /**
  * Canonical "view this camera" probe. `snapshot.getSnapshot` is a device-scope,

@@ -28,7 +28,7 @@ import type { AddonRegistryService } from '../../../core/addon/addon-registry.se
 import type { AuthService } from '../../../core/auth/auth.service.js'
 import { createTrpcContext } from '../trpc.context.js'
 import type { TrpcRequest } from '../trpc.context.js'
-import { checkScopeAccess } from '../scope-access.js'
+import { checkScopeAccess } from '@dominevo/server/system'
 
 /** The grant the `homeassistant` descriptor asks for, as minted at consent. */
 const LINK_GRANT = [

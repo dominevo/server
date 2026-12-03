@@ -19,7 +19,7 @@ child (3630) and its light child (3631) and got `FORBIDDEN: Admin required`.
 The operator's rule: a user who has access to a camera has access to all of its
 devices. The access model already had the parent → child inheritance for that
 rule. A `device` grant carries `includeLinked`. The matcher
-(`server/backend/src/api/trpc/scope-access.ts`, `candidateMetas` +
+(`packages/system/src/auth/scope-access.ts`, `candidateMetas` +
 `deviceScopeCovers`) walks the child's PERSISTED ancestors at check time. A child
 added later is covered, and a re-parented child stops being covered. The Access
 panel writes `includeLinked: true` by default.

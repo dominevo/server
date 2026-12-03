@@ -4,10 +4,8 @@
  * (`METHOD_ACCESS_MAP`), nor public, nor in `CORE_ROUTE_TIERS` is refused by the
  * matcher — and this spec fails so the author pins it on purpose.
  */
-import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
+import { authorize, CORE_ROUTE_TIERS, METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
-import { CORE_ROUTE_TIERS } from '../core-route-tiers.js'
-import { authorizeProcedure } from '../principal-authorization.js'
 import { buildAppRouter, type RouterServices } from '../trpc.router.js'
 
 /** Routes anyone may call: `publicProcedure`, never reaching the matcher. */
@@ -70,8 +68,13 @@ describe('core route tiers', () => {
 
   it('refuses a viewer on a core route nobody pinned, serves a pinned authenticated one', () => {
     const viewer = [{ type: 'viewer' as const, allow: '*' as const, block: [], features: [] }]
-    expect(authorizeProcedure(viewer, 'madeUp.route', undefined).ok).toBe(false)
-    expect(authorizeProcedure(viewer, 'auth.me', undefined).ok).toBe(true)
-    expect(authorizeProcedure(viewer, 'auth.listSessions', undefined).ok).toBe(false)
+    const can = (path: string): boolean =>
+      authorize(
+        { subjectId: 'bob', scopes: viewer, isAdmin: false, interactive: true },
+        { kind: 'procedure', path, input: undefined },
+      ).ok
+    expect(can('madeUp.route')).toBe(false)
+    expect(can('auth.me')).toBe(true)
+    expect(can('auth.listSessions')).toBe(false)
   })
 })

@@ -297,8 +297,6 @@ export type {
 // D857 — mesh identity: the certificate is the node identity; the gates only read it.
 export {
   AgentMeshIdentityGate,
-  isRemoteForbiddenAction,
-  isRemoteForbiddenOnAgent,
   MeshIdentityGate,
   meshErrorType,
   MESH_ACTION_FORBIDDEN_TYPE,

@@ -22,7 +22,7 @@
  */
 
 import type { LogTags } from '@dominevo/types'
-import { referencedDeviceIds } from './scope-access.js'
+import { referencedDeviceIds } from '@dominevo/server/system'
 
 /**
  * Log tags for one tRPC error, empty when the call names no device.

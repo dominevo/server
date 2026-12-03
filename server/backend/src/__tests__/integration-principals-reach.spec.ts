@@ -8,7 +8,7 @@
 import type { UserScope } from '@dominevo/types'
 import { capabilityScopesOf } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { checkScopeAccess } from '../api/trpc/scope-access.js'
+import { checkScopeAccess } from '@dominevo/server/system'
 import { buildAlexaOauthIntegration } from '../../../../packages/addon-export-alexa/src/oauth-integration.js'
 import { buildGoogleOauthIntegration } from '../../../../packages/addon-export-google/src/oauth-integration.js'
 import { HOME_ASSISTANT_OAUTH_INTEGRATION } from '../../../../packages/addon-provider-homeassistant/src/ha-export/oauth-integration.js'

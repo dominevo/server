@@ -5,7 +5,7 @@ status: accepted
 date: 2026-12-03
 supersedes:
 applies-to:
-  - server/backend/src/api/trpc/principal-authorization.ts
+  - packages/system/src/auth/authorize.ts
   - server/backend/src/auth/addon-route-auth.ts
   - packages/types/src/interfaces/addon-routes.ts
   - packages/types/src/capabilities/custom-actions.ts

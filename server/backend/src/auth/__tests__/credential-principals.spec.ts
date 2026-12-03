@@ -10,7 +10,7 @@
  * a re-implementation of it.
  *
  * Disarm checks (each flips rows of the table):
- *   - drop the share-view branch of `authorizeProcedure` → the share rows
+ *   - drop the share-view branch of `authorize` → the share rows
  *     reach the hand-written route and the admin procedure;
  *   - drop the `lookupLive` revocation read in the verifier → the revoked row
  *     authenticates;

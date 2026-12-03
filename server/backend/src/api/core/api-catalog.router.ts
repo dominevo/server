@@ -18,11 +18,10 @@ import type {
   CredentialScope,
 } from '@dominevo/types'
 import { capabilityScopesOf } from '@dominevo/types'
-import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
+import { authorize, METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { z } from 'zod'
 import type { AuthenticatedAgent } from '../trpc/trpc.context.js'
-import { enforcedScopesOf } from '../trpc/device-access.js'
-import { authorizeProcedure, passesAdminTier } from '../trpc/principal-authorization.js'
+import { authPrincipalOf, enforcedScopesOf } from '../trpc/device-access.js'
 import { adminProcedure, procedureTierOf, trpcRouter } from '../trpc/trpc.middleware.js'
 import { trpcUserError } from '../trpc/user-error.js'
 import { buildApiCatalog, inputSchemaOf, procedureShapeOf } from './api-catalog.js'
@@ -51,13 +50,25 @@ function reachedPerDevice(scopes: readonly CredentialScope[], path: string): boo
 export function callableBy(user: AuthenticatedAgent, entry: ApiCatalogEntry): ApiCallable {
   if (entry.tier === 'public') return 'yes'
   const scopes = enforcedScopesOf(user)
-  const pathLevel: ApiCallable = authorizeProcedure(scopes, entry.path, undefined).ok
+  const pathLevel: ApiCallable = authorize(authPrincipalOf(user, scopes), {
+    kind: 'procedure',
+    path: entry.path,
+    input: undefined,
+  }).ok
     ? 'yes'
     : reachedPerDevice(scopes, entry.path)
       ? 'per-device'
       : 'no'
   if (pathLevel === 'no') return 'no'
-  if (entry.tier === 'admin' && !passesAdminTier(user.scopes ?? [], entry.path)) return 'no'
+  if (
+    entry.tier === 'admin' &&
+    !authorize(authPrincipalOf(user, user.scopes ?? []), {
+      kind: 'admin-tier',
+      path: entry.path,
+    }).ok
+  ) {
+    return 'no'
+  }
   return pathLevel
 }
 

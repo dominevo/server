@@ -25,7 +25,8 @@
 import type { CapabilityRegistry } from '@dominevo/server/system'
 import { trpcUserError } from '../trpc/user-error.js'
 import type { CredentialScope } from '@dominevo/types'
-import { CredentialScopeSchema, scopesGrantAdmin, shareViewGrantOf } from '@dominevo/types'
+import { isAdminScopeSet } from '@dominevo/server/system'
+import { CredentialScopeSchema, shareViewGrantOf } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
@@ -202,7 +203,7 @@ export async function mintFor(
       message: `A token cannot carry more than you hold: ${verdict.reason}`,
     })
   }
-  if (scopesGrantAdmin(request.scopes)) {
+  if (isAdminScopeSet(request.scopes)) {
     assertReauthenticated(deps.auth, user, request.reauthToken)
   }
   const subjectId = request.subjectId ?? user.id
@@ -214,7 +215,7 @@ export async function mintFor(
       'Only an admin mints for another user',
     )
   }
-  if (subjectId !== user.id && scopesGrantAdmin(request.scopes)) {
+  if (subjectId !== user.id && isAdminScopeSet(request.scopes)) {
     throw trpcUserError(
       'BAD_REQUEST',
       'auth.token-wildcard-own-user',
@@ -236,7 +237,7 @@ export async function mintFor(
     await internal.audit
       .record({
         // An admin-capable token keeps the action the audit page already words.
-        action: scopesGrantAdmin(request.scopes) ? 'admin-token-created' : 'token-minted',
+        action: isAdminScopeSet(request.scopes) ? 'admin-token-created' : 'token-minted',
         userId: user.id,
         ...(ip !== null ? { ip } : {}),
         detail: {

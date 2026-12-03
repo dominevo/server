@@ -7,8 +7,8 @@ supersedes:
 applies-to:
   - packages/types/src/auth/viewer-access.ts
   - packages/types/src/schemas/device-selector.ts
-  - server/backend/src/api/trpc/scope-access.ts
-  - server/backend/src/api/trpc/principal-authorization.ts
+  - packages/system/src/auth/scope-access.ts
+  - packages/system/src/auth/authorize.ts
   - server/backend/src/api/trpc/trpc.middleware.ts
   - scripts/check-method-roles.ts
   - scripts/check-viewer-calls-allowed.ts

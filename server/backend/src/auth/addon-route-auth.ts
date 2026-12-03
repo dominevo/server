@@ -2,7 +2,7 @@
  * `/addon/:addonId/*` authentication + authorization — the hub's addon
  * routes and data planes ask exactly the questions tRPC asks (D892): the ONE
  * verifier turns the bearer into a principal, the ONE matcher
- * (`authorizeAddonRoute`) reads its scopes. There is no prefix check here.
+ * (`authorize`, D1118) reads its scopes. There is no prefix check here.
  *
  * Every refusal is logged with its reason: it is a request an operator will
  * be asking about ("why did Home Assistant stop actuating?"), and a branch
@@ -10,8 +10,11 @@
  */
 import type { CredentialScope, TokenScope } from '@dominevo/types'
 import { capabilityScopesOf } from '@dominevo/types'
-import { type AddonRouteTarget, authorizeAddonRoute } from '../api/trpc/principal-authorization.js'
+import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
+
+/** What an addon's route or data plane declares: the `addon-route` target without its kind. */
+export type AddonRouteTarget = Omit<Extract<AuthTarget, { kind: 'addon-route' }>, 'kind'>
 
 export interface AddonRouteAuthLogger {
   warn(message: string, options?: { meta?: Record<string, unknown> }): void
@@ -39,10 +42,9 @@ export async function authorizeAddonBearer(input: {
     })
     return { ok: false, status: 401, error: 'Invalid token' }
   }
-  const verdict = authorizeAddonRoute({
-    scopes: principal.scopes,
-    target: input.target,
-    personSession: principal.interactive && !principal.isAdmin,
+  const verdict = authorize(principal, {
+    kind: 'addon-route',
+    ...input.target,
   })
   if (!verdict.ok) {
     input.logger.warn('addon route: refused a principal outside its scopes', {

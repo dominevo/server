@@ -130,7 +130,7 @@ import { attachWsCensusSession, identifyWsCensusSession } from './api/trpc/ws-re
 import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consumer-guard.js'
 import { addonRouteCaller, authorizeAddonBearer } from './auth/addon-route-auth.js'
 import { buildAddonRouteRequest } from './core/addon/addon-route-request.js'
-import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './auth/addon-route-share-gate.js'
+import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from '@dominevo/server/system'
 import { createAuthNetworkPolicy } from './auth/auth-network-policy.js'
 import { createSessionTokenCheck, sessionBackingFrom } from './auth/hub-sessions.js'
 import { readSessionLifetimes } from './auth/session-lifetimes.js'

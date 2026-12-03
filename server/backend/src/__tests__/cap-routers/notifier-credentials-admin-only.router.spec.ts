@@ -38,7 +38,7 @@ import {
   type TokenScope,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { checkScopeAccess, type DeviceScopeLookup } from '../../api/trpc/scope-access.js'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 import { buildCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
 
 /** Widened the way the router builder sees each cap — `resolveMethodAuth` reads only `internal`. */
