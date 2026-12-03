@@ -58,9 +58,9 @@ export function findLegacyName(file: string, source: string): readonly NameFindi
   return found
 }
 
-function trackedFiles(): readonly string[] {
+function trackedFiles(root: string): readonly string[] {
   const out = execFileSync('git', ['ls-files', '-z'], {
-    cwd: ROOT,
+    cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   })
@@ -71,20 +71,29 @@ function isBinary(buf: Buffer): boolean {
   return buf.subarray(0, 8000).includes(0)
 }
 
-function main(): number {
-  const files = trackedFiles().filter(inScope)
+/** Walk the tracked, in-scope files of the repository at `root`. */
+export function scanRepo(root: string): {
+  readonly files: number
+  readonly findings: readonly NameFinding[]
+} {
+  const files = trackedFiles(root).filter(inScope)
   const findings: NameFinding[] = []
   for (const rel of files) {
     let buf: Buffer
     try {
-      buf = readFileSync(path.join(ROOT, rel))
+      buf = readFileSync(path.join(root, rel))
     } catch {
       continue // tracked but deleted in the working tree, or a submodule
     }
     findings.push(...findLegacyName(rel, isBinary(buf) ? '' : buf.toString('utf8')))
   }
+  return { files: files.length, findings }
+}
+
+function main(): number {
+  const { files, findings } = scanRepo(ROOT)
   if (findings.length === 0) {
-    console.log(`check-no-legacy-name: ${files.length} files, no previous product name`)
+    console.log(`check-no-legacy-name: ${files} files, no previous product name`)
     return 0
   }
   for (const f of findings) console.error(`${f.file}:${f.line}: ${f.text}`)
