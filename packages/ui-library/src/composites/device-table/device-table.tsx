@@ -37,6 +37,7 @@ import type { DataTableFilterState } from '../data-table-filter'
 import { DataTableFilterBar, type DataTableFilterBarGroup } from '../data-table-filter-bar'
 import { deviceRoleLabel, deviceTypeLabel } from '../device-meta'
 import { PageSizeSelect } from '../page-size-select'
+import type { TableSortState } from '../table-sort'
 import { TagFilterMenu } from '../tags/tag-filter-bar'
 import {
   filterByTags,
@@ -164,6 +165,8 @@ export interface DeviceTableProps<T extends DeviceTableRow> {
   readonly tags?: DeviceTableTagsProp<T>
   /** Beside the name (a badge, a hint). */
   readonly renderNameExtra?: (row: T) => ReactNode
+  /** What the name reads as (a resolved device label); the link and its title stay the row's. */
+  readonly renderName?: (row: T) => ReactNode
   readonly pageSize?: number
   /** A per-viewer "Per page" choice (remembered under `storageKey`); replaces `pageSize`. */
   readonly pageSizeSelector?: PersistedPageSizeConfig
@@ -171,7 +174,13 @@ export interface DeviceTableProps<T extends DeviceTableRow> {
   /** What an empty answer reads while a filter narrows it. Default: "No devices match the current filters". */
   readonly noMatchMessage?: string
   readonly maxBodyHeight?: string
+  /** `false`: no frame of its own (a table inside a card). Default: framed. */
+  readonly bordered?: boolean
+  /** The name column's header (`Camera` where every row is one). Default: Name. */
+  readonly nameHeader?: string
   readonly rowClassName?: (row: T) => string | undefined
+  /** The order before the operator sorts (a column `key`, e.g. `name`). Default: the rows' own order. */
+  readonly defaultSort?: TableSortState
   /** A removal (or other operation) in flight on a row. */
   readonly rowState?: (row: T) => RowOperationState | undefined
   /** Accessible name of the table's search box ("Search devices"). */
@@ -275,12 +284,16 @@ function DeviceTableBody<T extends DeviceTableRow>({
   tree,
   tagGrouping,
   renderNameExtra,
+  renderName,
   pageSize,
   pageSizeSelector,
   emptyMessage,
   noMatchMessage,
   maxBodyHeight,
+  bordered,
+  nameHeader,
   rowClassName,
+  defaultSort,
   rowState,
   searchLabel,
   searchPlaceholder,
@@ -374,7 +387,7 @@ function DeviceTableBody<T extends DeviceTableRow>({
   }, [rows, integrationOf])
 
   const headers: Readonly<Record<DeviceTableColumnId, string>> = {
-    name: t('uiLibrary.deviceTable.name', 'Name'),
+    name: nameHeader ?? t('uiLibrary.deviceTable.name', 'Name'),
     status: t('uiLibrary.deviceTable.status', 'Status'),
     type: t('uiLibrary.deviceTable.type', 'Type'),
     role: t('uiLibrary.deviceTable.role', 'Role'),
@@ -388,6 +401,7 @@ function DeviceTableBody<T extends DeviceTableRow>({
           linkNames: linked,
           integrationOf,
           renderNameExtra,
+          renderName,
         })
       : typeof spec === 'function'
         ? spec(treeApi)
@@ -472,10 +486,20 @@ function DeviceTableBody<T extends DeviceTableRow>({
   // Every drawn table (one, or one per tag group) reports its page; the union is
   // what the caller sees.
   const pagesByTable = useRef(new Map<string, readonly T[]>())
+  // The table re-derives its rows every render, so the same page arrives as a
+  // new array each time; a caller that keeps it in state would re-render this
+  // table forever. Only a CHANGED set of rows is reported.
+  const lastReported = useRef<readonly T[] | null>(null)
   const reportPage = (tableId: string, pageRows: readonly T[]): void => {
     if (pageRows.length === 0) pagesByTable.current.delete(tableId)
     else pagesByTable.current.set(tableId, pageRows)
-    onVisibleRowsChange?.([...pagesByTable.current.values()].flat())
+    const next = [...pagesByTable.current.values()].flat()
+    const last = lastReported.current
+    if (last !== null && last.length === next.length && last.every((row, i) => row === next[i])) {
+      return
+    }
+    lastReported.current = next
+    onVisibleRowsChange?.(next)
   }
 
   const renderTable = (tableRows: readonly T[], tableId: string): JSX.Element => (
@@ -489,6 +513,8 @@ function DeviceTableBody<T extends DeviceTableRow>({
       {...(tablePageSize !== undefined && tablePageSize > 0 ? { pageSize: tablePageSize } : {})}
       {...(empty !== undefined ? { emptyMessage: empty } : {})}
       {...(maxBodyHeight !== undefined ? { maxBodyHeight } : {})}
+      {...(bordered !== undefined ? { bordered } : {})}
+      {...(defaultSort !== undefined ? { defaultSort } : {})}
       {...(rowClassName !== undefined ? { rowClassName } : {})}
       {...(rowState !== undefined ? { rowState } : {})}
       {...(tree !== undefined

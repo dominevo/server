@@ -9,11 +9,10 @@
  * same slot (D356: only what the operator picked, never an automatic link).
  */
 import type { ExtensionCandidate } from '@dominevo/types'
-import { devicePath } from '@dominevo/types'
 import {
   Button,
-  DataTable,
   DeviceName,
+  DeviceTable,
   SECTION_CARD,
   SECTION_HEADER,
   useDeviceExtensionListCandidates,
@@ -21,13 +20,14 @@ import {
   useDeviceExtensionSetSlot,
   useDeviceLabel,
   type DataColumn,
+  type DeviceTableRow,
   type PickerItem,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   type LinkedRow,
   linkedRows,
@@ -64,6 +64,12 @@ export function CameraLinksSection({ room, cameras, fleet }: CameraLinksSectionP
       )}
     </div>
   )
+}
+
+/** One linked device as the table reads it; `device` is absent when the fleet does not list it. */
+interface LinkedTableRow extends DeviceTableRow {
+  readonly device: SiteDevice | null
+  readonly implied: boolean
 }
 
 interface CameraLinksBlockProps {
@@ -139,44 +145,30 @@ function CameraLinksBlock({ camera, byId }: CameraLinksBlockProps) {
     }
   }
 
-  const columns: readonly DataColumn<LinkedRow>[] = [
-    {
-      mobile: 'primary',
-      key: 'device',
-      header: t('locations.columns.device'),
-      notSortableReason: t('locations.columns.noSort'),
-      render: (row) => {
-        const device = byId.get(row.deviceId)
-        const name = row.name ?? device?.name ?? `#${String(row.deviceId)}`
-        return (
-          <span className="flex items-center gap-1.5">
-            {device !== undefined && <DeviceTypeIcon type={device.type} role={device.role} />}
-            <Link
-              to={devicePath(row.deviceId)}
-              className="min-w-0 truncate text-xs text-foreground hover:underline"
-            >
-              {device !== undefined ? (
-                <DeviceName device={siteDeviceFields(device)} form="compact" />
-              ) : (
-                name
-              )}
-            </Link>
-            {row.implied && (
-              <span className="text-[10px] text-foreground-subtle">
-                {t('locations.links.implied')}
-              </span>
-            )}
-          </span>
-        )
-      },
-    },
+  const tableRows = rows.map((row): LinkedTableRow => {
+    const device = byId.get(row.deviceId)
+    return {
+      id: row.deviceId,
+      name: row.name ?? device?.name ?? `#${String(row.deviceId)}`,
+      type: device?.type ?? '',
+      role: device?.role ?? null,
+      // A link to a device the fleet no longer lists has no known reach; it
+      // reads online (no dot of its own) rather than offline.
+      online: device?.online ?? true,
+      device: device ?? null,
+      implied: row.implied,
+    }
+  })
+
+  // A link to a device the fleet no longer lists reads "—" in both cells.
+  const linkColumns: readonly DataColumn<LinkedTableRow>[] = [
     {
       mobile: 'detail',
       key: 'type',
       header: t('locations.columns.type'),
       notSortableReason: t('locations.columns.noSort'),
       render: (row) => (
-        <span className="text-xs text-foreground-muted">{byId.get(row.deviceId)?.type ?? '—'}</span>
+        <span className="text-xs text-foreground-muted">{row.device?.type ?? '—'}</span>
       ),
     },
     {
@@ -184,14 +176,12 @@ function CameraLinksBlock({ camera, byId }: CameraLinksBlockProps) {
       key: 'status',
       header: t('locations.columns.status'),
       notSortableReason: t('locations.columns.noSort'),
-      render: (row) => {
-        const device = byId.get(row.deviceId)
-        return device === undefined ? (
+      render: (row) =>
+        row.device === null ? (
           <span className="text-xs text-foreground-subtle">—</span>
         ) : (
-          <DeviceReachCell device={device} />
-        )
-      },
+          <DeviceReachCell device={row.device} />
+        ),
     },
   ]
 
@@ -245,12 +235,26 @@ function CameraLinksBlock({ camera, byId }: CameraLinksBlockProps) {
             {t('locations.links.none')}
           </p>
         ) : (
-          <DataTable
-            columns={columns}
-            rows={rows}
-            rowKey={(row) => String(row.deviceId)}
+          <DeviceTable<LinkedTableRow>
+            rows={tableRows}
+            columns={['name', ...linkColumns]}
+            onNavigate={navigate}
+            filterable={false}
             bordered={false}
-            minWidthPx={360}
+            renderName={(row) =>
+              row.device === null ? (
+                row.name
+              ) : (
+                <DeviceName device={siteDeviceFields(row.device)} form="compact" />
+              )
+            }
+            renderNameExtra={(row) =>
+              row.implied ? (
+                <span className="text-[10px] text-foreground-subtle">
+                  {t('locations.links.implied')}
+                </span>
+              ) : null
+            }
           />
         ))}
       <QuickAddDevicesDialog

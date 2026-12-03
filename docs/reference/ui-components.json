@@ -6973,6 +6973,12 @@
           "doc": ""
         },
         {
+          "name": "label",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "What the name reads as (a resolved label); default the row's own name."
+        },
+        {
           "name": "children",
           "type": "ReactNode",
           "optional": true,
@@ -7607,6 +7613,12 @@
           "doc": "Beside the name (a badge, a hint)."
         },
         {
+          "name": "renderName",
+          "type": "(row: T) => ReactNode",
+          "optional": true,
+          "doc": "What the name reads as (a resolved device label); the link and its title stay the row's."
+        },
+        {
           "name": "pageSize",
           "type": "number",
           "optional": true,
@@ -7637,10 +7649,28 @@
           "doc": ""
         },
         {
+          "name": "bordered",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`false`: no frame of its own (a table inside a card). Default: framed."
+        },
+        {
+          "name": "nameHeader",
+          "type": "string",
+          "optional": true,
+          "doc": "The name column's header (`Camera` where every row is one). Default: Name."
+        },
+        {
           "name": "rowClassName",
           "type": "(row: T) => string | undefined",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "defaultSort",
+          "type": "TableSortState",
+          "optional": true,
+          "doc": "The order before the operator sorts (a column `key`, e.g. `name`). Default: the rows' own order."
         },
         {
           "name": "rowState",

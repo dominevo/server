@@ -67,6 +67,8 @@ export interface DeviceNameCellProps {
   readonly href: string
   readonly navigate: ((path: string) => void) | undefined
   readonly linked: boolean
+  /** What the name reads as (a resolved label); default the row's own name. */
+  readonly label?: ReactNode
   readonly children?: ReactNode
 }
 
@@ -80,6 +82,7 @@ export function DeviceNameCell({
   href,
   navigate,
   linked,
+  label,
   children,
 }: DeviceNameCellProps): JSX.Element {
   const Icon = deviceIconGlyph(row.type, row.role)
@@ -99,11 +102,11 @@ export function DeviceNameCell({
             }
           }}
         >
-          {row.name}
+          {label ?? row.name}
         </a>
       ) : (
         <span title={row.name} className="min-w-0 truncate font-medium text-foreground">
-          {row.name}
+          {label ?? row.name}
         </span>
       )}
       {children}
@@ -117,6 +120,7 @@ export interface DeviceTableCellContext<T extends DeviceTableRow> {
   readonly linkNames: boolean
   readonly integrationOf: ((row: T) => DeviceTableIntegration | null) | undefined
   readonly renderNameExtra: ((row: T) => ReactNode) | undefined
+  readonly renderName: ((row: T) => ReactNode) | undefined
 }
 
 function TypeText({ type }: { readonly type: string }): JSX.Element {
@@ -149,6 +153,7 @@ export function deviceTableColumn<T extends DeviceTableRow>(
             href={devicePath(row.id)}
             navigate={ctx.navigate}
             linked={ctx.linkNames}
+            label={ctx.renderName?.(row)}
           >
             {ctx.renderNameExtra?.(row)}
           </DeviceNameCell>
@@ -161,7 +166,13 @@ export function deviceTableColumn<T extends DeviceTableRow>(
         header: headers.status,
         width: 'w-16',
         sortValue: (row) => STATUS_RANK[deviceRowStatus(row)],
-        render: (row) => <StatusDot status={deviceRowStatus(row)} />,
+        // The dot is a sized span meant for a flex row: bare in a table cell it
+        // has no box and draws nothing.
+        render: (row) => (
+          <span className="inline-flex items-center">
+            <StatusDot status={deviceRowStatus(row)} />
+          </span>
+        ),
       }
     case 'type':
       return {

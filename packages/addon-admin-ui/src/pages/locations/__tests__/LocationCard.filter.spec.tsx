@@ -80,7 +80,8 @@ describe('LocationCard — its own filter', () => {
 
   it('a type chip narrows the members to that type', () => {
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: /^camera/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Type/, expanded: false }))
+    fireEvent.click(screen.getByText(/^camera \(/i))
     expect(memberNames()).toEqual(['Camera front door'])
   })
 

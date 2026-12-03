@@ -9,11 +9,17 @@
  * what `reconcileBlockDevices` declared under the Blocks integration.
  */
 
-import { coreBlockAddonId, devicePath } from '@dominevo/types'
-import { Badge, DeviceName, useDeviceManagerListAll } from '@dominevo/ui-library'
+import { coreBlockAddonId } from '@dominevo/types'
+import {
+  Badge,
+  DeviceName,
+  DeviceTable,
+  useDeviceManagerListAll,
+  type DeviceTableRow,
+} from '@dominevo/ui-library'
 import { Loader2 } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 
 const POLL_MS = 5_000
@@ -22,10 +28,7 @@ export interface ScriptDevicesPanelProps {
   readonly blockId: string
 }
 
-interface FleetRow {
-  readonly id: number
-  readonly name: string
-  readonly type: string
+interface FleetRow extends DeviceTableRow {
   readonly stableId?: string
 }
 
@@ -53,6 +56,7 @@ function parseFleet(data: unknown): readonly FleetRow[] {
 
 export function ScriptDevicesPanel({ blockId }: ScriptDevicesPanelProps): ReactNode {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const addonId = coreBlockAddonId(blockId)
   const devicesQuery = useDeviceManagerListAll(
     { addonId, projection: 'slim' },
@@ -106,43 +110,40 @@ export function ScriptDevicesPanel({ blockId }: ScriptDevicesPanelProps): ReactN
           <Trans i18nKey="build.scriptDevicesPanel.noDevices" components={{ code: <code /> }} />
         </p>
       ) : (
-        <ul className="space-y-3">
-          {devices.map((device) => (
-            <li
-              key={device.id}
-              className="rounded border border-border/80 px-3 py-2"
+        <DeviceTable<FleetRow>
+          rows={devices}
+          columns={['name', 'type']}
+          onNavigate={navigate}
+          filterable={false}
+          testId="script-devices-table"
+          renderName={(device) => (
+            <span
               data-testid={`script-device-${device.id}`}
+              title={t('build.scriptDevicesPanel.openDeviceDetail', 'Open device detail')}
             >
-              <div className="flex flex-wrap items-baseline gap-2">
-                <Link
-                  to={devicePath(device.id)}
-                  className="text-sm font-medium hover:underline"
-                  title={t('build.scriptDevicesPanel.openDeviceDetail', 'Open device detail')}
-                >
-                  <DeviceName
-                    device={{
-                      id: device.id,
-                      name: device.name,
-                      type: device.type,
-                      stableId: device.stableId ?? '',
-                      parentDeviceId: null,
-                    }}
-                    form="compact"
-                  />
-                </Link>
-                <Badge variant="info" style="outline">
-                  {device.type}
-                </Badge>
-                {device.stableId !== undefined && (
-                  <span className="text-[11px] text-foreground-subtle">
-                    stableId <code>{device.stableId}</code>
-                  </span>
-                )}
-                <span className="text-[11px] text-foreground-subtle">#{device.id}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+              <DeviceName
+                device={{
+                  id: device.id,
+                  name: device.name,
+                  type: device.type,
+                  stableId: device.stableId ?? '',
+                  parentDeviceId: null,
+                }}
+                form="compact"
+              />
+            </span>
+          )}
+          renderNameExtra={(device) => (
+            <>
+              {device.stableId !== undefined && (
+                <span className="text-[11px] text-foreground-subtle">
+                  stableId <code>{device.stableId}</code>
+                </span>
+              )}
+              <span className="text-[11px] text-foreground-subtle">#{device.id}</span>
+            </>
+          )}
+        />
       )}
     </section>
   )

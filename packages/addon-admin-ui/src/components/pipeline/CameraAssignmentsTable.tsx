@@ -12,8 +12,7 @@
  * from `getCameraStatuses` when available).
  */
 import { useMemo, useState } from 'react'
-import { devicePath } from '@dominevo/types'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Badge,
@@ -21,8 +20,8 @@ import {
   CHIP_BASE,
   CHIP_INACTIVE,
   cn,
-  type DataColumn,
-  DataTable,
+  DeviceTable,
+  type DeviceTableColumnSpec,
   FormSaveBar,
   TABLE_SCROLL_MAX_H,
   useClusterNodes,
@@ -37,10 +36,12 @@ import {
 } from '@dominevo/ui-library'
 import { useEventInvalidation } from '../../hooks/useEventInvalidation'
 import {
+  type AssignmentTableRow,
   type ClusterAssignmentRow,
   buildClusterAssignmentRows,
   enrichClusterRowsWithCameraStatuses,
   nodeNamer,
+  toAssignmentTableRow,
 } from './assignments/assignment-rows'
 import { buildColorByNodeId } from './assignments/node-color-map'
 import { RolesHereCell } from './assignments/RolesHereCell'
@@ -77,6 +78,7 @@ export function invalidateAssignmentQueries(queryClient: ReturnType<typeof useQu
 export function CameraAssignmentsTable() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   useEventInvalidation(['pipelineOrchestrator', 'getPipelineAssignments'], ASSIGNMENT_EVENTS)
   useEventInvalidation(['pipelineOrchestrator', 'getAudioAssignments'], ASSIGNMENT_EVENTS)
   useEventInvalidation(['pipelineOrchestrator', 'getCameraStatuses'], ASSIGNMENT_EVENTS)
@@ -101,7 +103,7 @@ export function CameraAssignmentsTable() {
       pipelineAssignments ?? [],
       audioAssignments ?? [],
     )
-    return enrichClusterRowsWithCameraStatuses(base, cameraStatuses ?? [])
+    return enrichClusterRowsWithCameraStatuses(base, cameraStatuses ?? []).map(toAssignmentTableRow)
   }, [cameras, pipelineAssignments, audioAssignments, cameraStatuses])
 
   const [selectedActivities, setSelectedActivities] = useState<ReadonlySet<CameraActivity>>(
@@ -175,26 +177,8 @@ export function CameraAssignmentsTable() {
       .catch((err: unknown) => setSaveError(err instanceof Error ? err.message : String(err)))
   }
 
-  const columns: readonly DataColumn<ClusterAssignmentRow>[] = [
-    {
-      mobile: 'primary',
-      key: 'camera',
-      header: t('pipeline.cameraAssignmentsTable.camera', 'Camera'),
-      width: 'w-44',
-      sortValue: (row) => row.deviceName,
-      render: (row) => (
-        <div className="flex w-44 min-w-0 items-center gap-1.5">
-          <Link
-            to={devicePath(row.deviceId)}
-            className="min-w-0 truncate text-xs font-medium text-primary hover:underline"
-            title={row.deviceName}
-          >
-            {row.deviceName}
-          </Link>
-          {row.disabled && <Badge variant="default">{t('common.off')}</Badge>}
-        </div>
-      ),
-    },
+  const columns: readonly DeviceTableColumnSpec<AssignmentTableRow<ClusterAssignmentRow>>[] = [
+    'name',
     {
       mobile: 'keep',
       key: 'placement',
@@ -289,13 +273,18 @@ export function CameraAssignmentsTable() {
           })}
         </div>
       </nav>
-      <DataTable
-        columns={columns}
+      <DeviceTable<AssignmentTableRow<ClusterAssignmentRow>>
         rows={filteredRows}
-        rowKey={(row) => row.deviceId}
-        minWidthPx={920}
+        columns={columns}
+        onNavigate={navigate}
         maxBodyHeight={TABLE_SCROLL_MAX_H}
         emptyMessage={emptyMessage}
+        noMatchMessage={emptyMessage}
+        searchLabel={t('pipeline.cameraAssignmentsTable.search', 'Search cameras')}
+        searchPlaceholder={t('pipeline.cameraAssignmentsTable.search', 'Search cameras')}
+        renderNameExtra={(row) =>
+          row.disabled ? <Badge variant="default">{t('common.off')}</Badge> : null
+        }
       />
       {saveError !== null && (
         <p role="alert" className="text-xs text-danger">

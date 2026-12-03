@@ -90,7 +90,8 @@ describe('unassigned table — its own filter', () => {
 
   it('a type chip narrows the rows to that type', () => {
     renderTable()
-    fireEvent.click(screen.getByRole('button', { name: /^lock/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Type/, expanded: false }))
+    fireEvent.click(screen.getByText(/^lock \(/i))
     expect(rowNames()).toEqual(['Serratura'])
   })
 
@@ -105,7 +106,7 @@ describe('unassigned table — its own filter', () => {
     const onAssign = vi.fn()
     renderTable(onAssign)
     fireEvent.change(searchBox(), { target: { value: 'camera' } })
-    fireEvent.click(screen.getByLabelText('Select all unassigned devices'))
+    fireEvent.click(screen.getByRole('button', { name: /^Select all/ }))
     selectOption(screen.getByLabelText('Assign selected devices to'), 'Hall')
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
     const [ids] = onAssign.mock.calls[0] as [readonly number[], string]
@@ -127,7 +128,8 @@ describe('unassigned table — the filter never changes "accessories in tow"', (
 
   it('a type chip that hides every accessory type still counts them', () => {
     renderTable()
-    fireEvent.click(screen.getByRole('button', { name: /^camera/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Type/, expanded: false }))
+    fireEvent.click(screen.getByText(/^camera \(/i))
     expect(rowNames()).toEqual(['Camera Hall', 'Camera Kitchen'])
     expect(followersOf('Camera Hall')).toBe('2')
 

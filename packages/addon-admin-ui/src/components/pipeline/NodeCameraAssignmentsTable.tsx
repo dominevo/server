@@ -13,12 +13,11 @@
  * nothing. Moving or unpinning a role is in the row's menu.
  */
 import { useMemo } from 'react'
-import { devicePath } from '@dominevo/types'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  type DataColumn,
-  DataTable,
+  DeviceTable,
+  type DeviceTableColumnSpec,
   KebabMenu,
   type KebabMenuItem,
   TABLE_SCROLL_MAX_H,
@@ -33,10 +32,12 @@ import {
 } from '@dominevo/ui-library'
 import { useEventInvalidation } from '../../hooks/useEventInvalidation'
 import {
+  type AssignmentTableRow,
   type NodeAssignmentRow,
   buildNodeAssignmentRows,
   cameraNamer,
   nodeNamer,
+  toAssignmentTableRow,
 } from './assignments/assignment-rows'
 import { buildColorByNodeId } from './assignments/node-color-map'
 import { RolesHereCell } from './assignments/RolesHereCell'
@@ -48,6 +49,7 @@ import { useTranslation } from 'react-i18next'
 export function NodeCameraAssignmentsTable({ nodeId }: { readonly nodeId: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   useEventInvalidation(['pipelineOrchestrator', 'getCameraStatuses'], ASSIGNMENT_EVENTS)
   const { data: statuses } = usePipelineOrchestratorGetCameraStatuses({})
   const { data: agentSettings } = usePipelineOrchestratorListAgentSettings(undefined)
@@ -63,7 +65,7 @@ export function NodeCameraAssignmentsTable({ nodeId }: { readonly nodeId: string
         nodeId,
         statuses ?? [],
         cameraNamer((cameras ?? []).map((c) => ({ id: c.id, name: c.name }))),
-      ),
+      ).map(toAssignmentTableRow),
     [nodeId, statuses, cameras],
   )
   const otherNodes = nodes.filter((n) => n.isOnline && n.id !== nodeId)
@@ -110,23 +112,8 @@ export function NodeCameraAssignmentsTable({ nodeId }: { readonly nodeId: string
     },
   ]
 
-  const columns: readonly DataColumn<NodeAssignmentRow>[] = [
-    {
-      mobile: 'primary',
-      key: 'camera',
-      header: t('pipeline.nodeCameraAssignmentsTable.camera', 'Camera'),
-      width: 'w-44',
-      sortValue: (row) => row.deviceName,
-      render: (row) => (
-        <Link
-          to={devicePath(row.deviceId)}
-          className="block w-44 truncate text-xs font-medium text-primary hover:underline"
-          title={row.deviceName}
-        >
-          {row.deviceName}
-        </Link>
-      ),
-    },
+  const columns: readonly DeviceTableColumnSpec<AssignmentTableRow<NodeAssignmentRow>>[] = [
+    'name',
     {
       mobile: 'detail',
       key: 'roles',
@@ -170,11 +157,12 @@ export function NodeCameraAssignmentsTable({ nodeId }: { readonly nodeId: string
   ]
 
   return (
-    <DataTable
-      columns={columns}
+    <DeviceTable<AssignmentTableRow<NodeAssignmentRow>>
       rows={rows}
-      rowKey={(row) => row.deviceId}
-      minWidthPx={560}
+      columns={columns}
+      onNavigate={navigate}
+      searchLabel={t('pipeline.nodeCameraAssignmentsTable.search', 'Search cameras')}
+      searchPlaceholder={t('pipeline.nodeCameraAssignmentsTable.search', 'Search cameras')}
       maxBodyHeight={TABLE_SCROLL_MAX_H}
       emptyMessage={
         statuses === undefined

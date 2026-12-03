@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- DeviceTable can render a custom name label, set the name column header, drop its border and open sorted by a column; the status dot now shows inside a table cell.
+
 ## [0.1.22] - 2026-12-03
 
 ### Changed

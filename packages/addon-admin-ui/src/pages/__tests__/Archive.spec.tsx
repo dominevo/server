@@ -114,6 +114,7 @@ describe('ArchivePage', () => {
 
   it('a camera row opens the Cameras section on that camera', async () => {
     renderAt('/archive')
+    // The name opens the archive too, as it always did: it is not a device link here.
     fireEvent.click(screen.getByText('Garden'))
     expect(screen.getByTestId('search')).toHaveTextContent('section=cameras&camera=102')
     expect(screen.getByTestId('review-section')).toHaveTextContent('102')

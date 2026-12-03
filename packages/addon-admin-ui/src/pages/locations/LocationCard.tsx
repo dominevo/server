@@ -29,36 +29,30 @@ import type { IconKey, SiteZone } from '@dominevo/types'
 import { devicePath } from '@dominevo/types'
 import {
   Button,
-  DataTable,
-  DataTableFilterBar,
   DeviceName,
+  DeviceNameCell,
+  DeviceTable,
   IconButton,
   Input,
   KebabMenu,
   SECTION_CARD,
   SECTION_HEADER,
-  useDataTableFilter,
   useDeviceLabel,
   type DataColumn,
-  type DataTableFilterConfig,
+  type DeviceTableColumnSpec,
+  type DeviceTableTreeApi,
   type KebabMenuItem,
 } from '@dominevo/ui-library'
 import { ChevronDown, ChevronRight, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { DeviceReachCell, DeviceTypeIcon } from './device-glyphs'
+import { useNavigate } from 'react-router-dom'
+import { DeviceReachCell } from './device-glyphs'
 import { LocationDescriptionField } from './LocationDescriptionField'
 import { LocationZoneField } from './LocationZoneField'
 import { LocationIconPicker } from './LocationIconPicker'
-import {
-  buildLocationCardRows,
-  locationCardRowKey,
-  type LocationCardAccessoryRow,
-  type LocationCardMemberRow,
-  type LocationCardRow,
-} from './location-card-rows'
-import { linkedChildren, siteDeviceFields, type SiteDevice } from './site-locations'
+import { locationCardRows } from './location-card-rows'
+import { siteDeviceFields, type SiteDevice } from './site-locations'
 
 export interface LocationCardProps {
   readonly name: string
@@ -112,62 +106,27 @@ export function LocationCard({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(name)
 
-  const filterConfig = useMemo<DataTableFilterConfig<SiteDevice>>(
-    () => ({
-      searchText: (member) => [
-        member.name,
-        ...linkedChildren(devices, member.id).map((child) => child.name),
-      ],
-      facetValue: (member) => member.type,
-    }),
-    [devices],
-  )
-  const filter = useDataTableFilter(members, filterConfig)
+  const navigate = useNavigate()
 
-  // Which members the operator OPENED. Written by the chevron only — the
-  // filter narrows the member rows and never opens one, so a search that finds
-  // a collapsed accessory shows its parent, still collapsed.
-  const [openMembers, setOpenMembers] = useState<ReadonlySet<number>>(() => new Set())
-  const toggleMember = (id: number): void =>
-    setOpenMembers((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  // The members and, under each, the accessories it carries. The table's tree
+  // keeps an accessory under its member and a search never opens one.
+  const rows = useMemo(() => locationCardRows(members, devices), [members, devices])
+  // A search finds through the collapse: a member matches on its accessories'
+  // names and an accessory on its member's, so "batteria" finds the door
+  // contact that carries it and a member's name keeps its accessories listed.
+  const extraSearchText = useMemo(() => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    return (row: SiteDevice): readonly string[] => {
+      const parent = row.parentDeviceId === null ? undefined : byId.get(row.parentDeviceId)
+      if (parent !== undefined) return [parent.name]
+      return rows.filter((r) => r.parentDeviceId === row.id).map((r) => r.name)
+    }
+  }, [rows])
 
-  const rows = useMemo(
-    () => buildLocationCardRows(filter.rows, devices, openMembers),
-    [filter.rows, devices, openMembers],
-  )
-
-  const columns: readonly DataColumn<LocationCardRow>[] = [
-    {
-      mobile: 'primary',
-      key: 'name',
-      header: t('locations.columns.device'),
-      notSortableReason: t('locations.columns.noSort'),
-      render: (row) =>
-        row.kind === 'member' ? (
-          <MemberCell row={row} onToggle={() => toggleMember(row.device.id)} />
-        ) : (
-          <AccessoryCell row={row} />
-        ),
-    },
-    {
-      mobile: 'detail',
-      key: 'type',
-      header: t('locations.columns.type'),
-      notSortableReason: t('locations.columns.noSort'),
-      render: (row) => <span className="text-xs text-foreground-muted">{row.device.type}</span>,
-    },
-    {
-      mobile: 'detail',
-      key: 'status',
-      header: t('locations.columns.status'),
-      notSortableReason: t('locations.columns.noSort'),
-      render: (row) => <DeviceReachCell device={row.device} />,
-    },
+  const columns: readonly DeviceTableColumnSpec<SiteDevice>[] = [
+    (tree) => memberColumn(t('locations.columns.device'), tree, navigate),
+    'type',
+    'status',
   ]
 
   const cancelRename = (): void => {
@@ -279,23 +238,6 @@ export function LocationCard({
         busy={busy}
         onSave={onSaveDescription}
       />
-      {members.length > 0 && (
-        <div className="border-b border-border px-3 py-1.5 sm:px-4 sm:py-2">
-          <DataTableFilterBar
-            state={filter.state}
-            facets={filter.facets}
-            labels={{
-              searchPlaceholder: t('locations.filter.searchPlaceholder'),
-              searchLabel: t('locations.room.searchLabel', { room: name }),
-              facetsLabel: t('locations.filter.typesLabel'),
-              clearLabel: t('locations.filter.clear'),
-            }}
-            onSearch={filter.setSearch}
-            onToggleFacet={filter.toggleFacet}
-            onClear={filter.clear}
-          />
-        </div>
-      )}
       {members.length === 0 ? (
         <p className="px-3 py-3 text-xs text-foreground-subtle sm:px-4">
           {t(
@@ -304,36 +246,62 @@ export function LocationCard({
           )}
         </p>
       ) : (
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey={locationCardRowKey}
-          bordered={false}
-          minWidthPx={360}
-          emptyMessage={t('locations.filter.noMatch')}
-        />
+        <div className="px-3 py-1.5 sm:px-4 sm:py-2">
+          <DeviceTable<SiteDevice>
+            rows={rows}
+            columns={columns}
+            onNavigate={navigate}
+            bordered={false}
+            extraSearchText={extraSearchText}
+            tree={{
+              renderChildren: (parent, children) => (
+                <AccessoryRows parent={parent} children={children} navigate={navigate} />
+              ),
+            }}
+            searchLabel={t('locations.room.searchLabel', { room: name })}
+            searchPlaceholder={t('locations.filter.searchPlaceholder')}
+            noMatchMessage={t('locations.filter.noMatch')}
+          />
+        </div>
       )}
     </section>
   )
 }
 
-interface MemberCellProps {
-  readonly row: LocationCardMemberRow
-  readonly onToggle: () => void
+/** The name column: the chevron that opens a member's accessories, then the device link. */
+function memberColumn(
+  header: string,
+  tree: DeviceTableTreeApi<SiteDevice>,
+  navigate: (path: string) => void,
+): DataColumn<SiteDevice> {
+  return {
+    mobile: 'primary',
+    key: 'name',
+    header,
+    sortValue: (row) => row.name.toLowerCase(),
+    render: (row) => <MemberCell row={row} tree={tree} navigate={navigate} />,
+  }
 }
 
-function MemberCell({ row, onToggle }: MemberCellProps) {
+interface MemberCellProps {
+  readonly row: SiteDevice
+  readonly tree: DeviceTableTreeApi<SiteDevice>
+  readonly navigate: (path: string) => void
+}
+
+function MemberCell({ row, tree, navigate }: MemberCellProps) {
   const { t } = useTranslation()
-  const { device, accessories, open } = row
-  const label = useDeviceLabel(siteDeviceFields(device), 'compact')
+  const accessories = tree.childrenOf(row)
+  const open = tree.isOpen(row)
+  const label = useDeviceLabel(siteDeviceFields(row), 'compact')
   const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1.5">
       {accessories.length > 0 ? (
         <Button
           type="button"
           variant="ghost"
-          onClick={onToggle}
+          onClick={() => tree.toggle(row)}
           aria-expanded={open}
           aria-label={t(
             open
@@ -350,43 +318,50 @@ function MemberCell({ row, onToggle }: MemberCellProps) {
         // Keeps the name column aligned whether or not a device has companions.
         <span aria-hidden="true" className="w-[1.35rem] shrink-0" />
       )}
-      <DeviceTypeIcon type={device.type} role={device.role} />
-      <Link
-        to={devicePath(device.id)}
-        className="min-w-0 truncate text-xs text-foreground hover:underline"
-      >
-        <DeviceName device={siteDeviceFields(device)} form="compact" />
-      </Link>
+      <DeviceNameCell
+        row={row}
+        href={devicePath(row.id)}
+        navigate={navigate}
+        linked
+        label={<DeviceName device={siteDeviceFields(row)} form="compact" />}
+      />
     </span>
   )
 }
 
-interface AccessoryCellProps {
-  readonly row: LocationCardAccessoryRow
+interface AccessoryRowsProps {
+  readonly parent: SiteDevice
+  readonly children: readonly SiteDevice[]
+  readonly navigate: (path: string) => void
 }
 
-function AccessoryCell({ row }: AccessoryCellProps) {
-  const { device, parent } = row
+/** The accessories under an opened member, one line each, indented under it. */
+function AccessoryRows({ parent, children, navigate }: AccessoryRowsProps) {
   return (
-    <span className="flex items-center gap-1.5 pl-6">
-      <span aria-hidden="true" className="text-[10px] text-foreground-subtle">
-        └
-      </span>
-      <DeviceTypeIcon
-        type={device.type}
-        role={device.role}
-        className="h-3 w-3 shrink-0 text-foreground-subtle"
-      />
-      <Link
-        to={devicePath(device.id)}
-        className="min-w-0 truncate text-xs text-foreground-muted hover:underline"
-      >
-        <DeviceName
-          device={siteDeviceFields(device)}
-          form="nested"
-          parent={siteDeviceFields(parent)}
-        />
-      </Link>
-    </span>
+    <ul className="divide-y divide-border-subtle/40">
+      {children.map((device) => (
+        <li key={device.id} className="flex items-center gap-1.5 py-1 pl-8 pr-2 text-xs">
+          <span aria-hidden="true" className="text-[10px] text-foreground-subtle">
+            └
+          </span>
+          <DeviceNameCell
+            row={device}
+            href={devicePath(device.id)}
+            navigate={navigate}
+            linked
+            label={
+              <DeviceName
+                device={siteDeviceFields(device)}
+                form="nested"
+                parent={siteDeviceFields(parent)}
+              />
+            }
+          />
+          <span className="ml-auto shrink-0">
+            <DeviceReachCell device={device} />
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

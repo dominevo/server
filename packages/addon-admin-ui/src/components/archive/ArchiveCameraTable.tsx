@@ -9,7 +9,9 @@
 import {
   Badge,
   type DataColumn,
-  DataTable,
+  DeviceTable,
+  type DeviceTableColumnSpec,
+  type DeviceTableRow,
   EmptyState,
   formatLocaleDate,
   formatLocaleNumber,
@@ -32,6 +34,9 @@ const STATE_VARIANT: Readonly<Record<CameraRowState, 'success' | 'default' | 'wa
 
 const DASH = '—'
 
+/** A camera row as the shared device table reads it. */
+type ArchiveTableRow = CameraRow & DeviceTableRow
+
 export function ArchiveCameraTable({
   rows,
   isLoading,
@@ -42,15 +47,9 @@ export function ArchiveCameraTable({
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const columns = useMemo<readonly DataColumn<CameraRow>[]>(
+  const columns = useMemo<readonly DeviceTableColumnSpec<ArchiveTableRow>[]>(
     () => [
-      {
-        mobile: 'primary',
-        key: 'camera',
-        header: t('archive.table.camera', 'Camera'),
-        sortValue: (r) => r.name,
-        render: (r) => <span className="font-medium text-foreground">{r.name}</span>,
-      },
+      'name',
       {
         mobile: 'detail',
         key: 'mode',
@@ -122,6 +121,10 @@ export function ArchiveCameraTable({
     ],
     [t],
   )
+  const tableRows = useMemo(
+    () => rows.map((row): ArchiveTableRow => ({ ...row, id: row.deviceId, type: 'camera' })),
+    [rows],
+  )
 
   if (!isLoading && rows.length === 0) {
     return (
@@ -133,14 +136,18 @@ export function ArchiveCameraTable({
     )
   }
   return (
-    <DataTable
+    <DeviceTable<ArchiveTableRow>
+      rows={tableRows}
       columns={columns}
-      rows={rows}
-      rowKey={(r) => r.deviceId}
-      onRowClick={(r) => navigate(archiveCameraPath(r.deviceId))}
-      minWidthPx={720}
+      onNavigate={navigate}
+      // The row opens the camera's Archive page, the name included, as it always did.
+      linkNames={false}
+      nameHeader={t('archive.table.camera', 'Camera')}
+      rowClick={(r) => navigate(archiveCameraPath(r.deviceId))}
       maxBodyHeight={TABLE_SCROLL_MAX_H}
-      defaultSort={{ columnKey: 'camera', dir: 'asc' }}
+      defaultSort={{ columnKey: 'name', dir: 'asc' }}
+      searchLabel={t('archive.table.search', 'Search cameras')}
+      searchPlaceholder={t('archive.table.search', 'Search cameras')}
     />
   )
 }

@@ -3750,7 +3750,8 @@
       "rolesHere": "Ruoli qui",
       "runningOn": "In esecuzione su",
       "status": "Stato",
-      "filterByCameraActivity": "Filtra per attività della telecamera"
+      "filterByCameraActivity": "Filtra per attività della telecamera",
+      "search": "Cerca telecamere"
     },
     "cameraStatusStrip": {
       "cameras": "Telecamere",
@@ -3799,7 +3800,8 @@
       "status": "Stato",
       "move": "Sposta {{deviceName}}",
       "loadingCameras": "Caricamento telecamere…",
-      "noCameraRunsOnThis": "Nessuna telecamera è in esecuzione su questo nodo al momento"
+      "noCameraRunsOnThis": "Nessuna telecamera è in esecuzione su questo nodo al momento",
+      "search": "Cerca telecamere"
     },
     "nodeDetail": {
       "assignments": "Assegnazioni",
@@ -14581,7 +14583,8 @@
       "noCameras": "Nessuna camera",
       "addACamera": "Aggiungi prima una camera.",
       "warnings_one": "{{count}} avviso",
-      "warnings_other": "{{count}} avvisi"
+      "warnings_other": "{{count}} avvisi",
+      "search": "Cerca telecamere"
     },
     "tools": {
       "title": "Strumenti",

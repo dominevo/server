@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The room cards, unassigned devices, camera links, archive, pipeline assignments and script devices lists now share the one device table: the device name is a link. On the room cards the type chips became a Type menu and the card is now sortable; the archive table gained a search box; the cluster and node pipeline camera assignment tables gained search boxes.
+
 ## [0.1.45] - 2026-12-03
 
 ### Changed
