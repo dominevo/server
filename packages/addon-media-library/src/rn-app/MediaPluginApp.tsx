@@ -38,7 +38,7 @@ function Player({ itemId, onClose }: { readonly itemId: string; readonly onClose
   const t = useT()
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
-  const headers = useAuthHeaders()
+  const headersFor = useAuthHeaders()
   const detail = useCapQuery<ItemDetail | null>('media-library', 'getItem', { itemId })
   const playPath = detail.data?.playPath ?? null
   return (
@@ -46,7 +46,7 @@ function Player({ itemId, onClose }: { readonly itemId: string; readonly onClose
       <ScreenHeader title={detail.data?.title ?? ''} onBack={onClose} />
       {playPath !== null ? (
         <Video
-          source={{ uri: hubUrl(playPath), headers }}
+          source={{ uri: hubUrl(playPath), headers: headersFor(hubUrl(playPath)) }}
           style={{ flex: 1, backgroundColor: '#000000' }}
           controls
           resizeMode="contain"
@@ -66,7 +66,7 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
   const t = useT()
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
-  const headers = useAuthHeaders()
+  const headersFor = useAuthHeaders()
   const [playing, setPlaying] = useState<string | null>(null)
   const movies = useCapQuery<PosterPage>('media-library', 'listMovies', { limit: PAGE_SIZE })
 
@@ -90,7 +90,7 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
             <Pressable style={{ flex: 1, padding: 4 }} onPress={() => setPlaying(item.id)}>
               {item.posterPath !== null ? (
                 <Image
-                  source={{ uri: hubUrl(item.posterPath), headers }}
+                  source={{ uri: hubUrl(item.posterPath), headers: headersFor(hubUrl(item.posterPath)) }}
                   style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: 8 }}
                   contentFit="cover"
                 />
