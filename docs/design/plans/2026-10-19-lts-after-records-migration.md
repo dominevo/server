@@ -38,7 +38,7 @@ Run **one step at a time**; each step ends with verify + adopt/copy as in
 
 **Source:** (planning repo: superpowers/plans/2026-10-15-lts-device-history-and-events-db.md) §8 **P4**, §7 “Leaves both files”.
 
-| Leaves `camstack.db` | Becomes |
+| Leaves `dominevo.db` | Becomes |
 | --- | --- |
 | `pipeline-analytics:stats-5m-v2` | device-history series (`recordBuckets`) |
 | `pipeline-orchestrator:stats-5m-v2` | device-history series (node stress) |

@@ -11,14 +11,14 @@ Two things, always: the **host driver** for the device, and the **device node
 passed into the container**. The image already carries every userspace
 library it needs (Mesa VA/Vulkan on `amd`, the Intel media/NPU stack on
 `intel`, `libusb-1.0-0` on both). The container entrypoint makes every passed
-accelerator node openable by the `camstack` user, so `group_add` is only
+accelerator node openable by the `dominevo` user, so `group_add` is only
 needed by tooling that runs as root in the container.
 
 **Coral PCIe and older images.** The entrypoint chowns `/dev/apex_*` only from
 the first Docker release after v1.2.583. On an older image `/dev/apex_N` is
 passed in but not openable (`reason: device-not-accessible`), and `group_add`
 does not help (the server drops supplementary groups when it switches to the
-`camstack` user). Pull a newer image; if that is not possible yet, mount a
+`dominevo` user). Pull a newer image; if that is not possible yet, mount a
 copy of the image's `/usr/local/bin/docker-entrypoint.sh` whose device chown
 loop includes `/dev/apex_*`, and remove that mount once you update — a mounted
 entrypoint hides every later fix to it.
@@ -51,7 +51,7 @@ the work off the CPU. It pays off most on weak CPUs and on busy nodes.
 
 ```yaml
 services:
-  camstack:
+  dominevo:
     image: ghcr.io/dominevo/dominevo:intel-latest   # or amd-latest
     restart: unless-stopped
     network_mode: host
@@ -116,7 +116,7 @@ The Edge TPU delegate is not in the image. Install it once, from inside the
 container; it lands under `/data/deps` and survives image updates:
 
 ```sh
-docker exec -u root camstack sh /data/addons/@dominevo/addon-pipeline/python/edgetpu-install.sh
+docker exec -u root dominevo sh /data/addons/@dominevo/addon-pipeline/python/edgetpu-install.sh
 ```
 
 It installs `ai-edge-litert` 2.1.6, the libedgetpu "std" delegate built for

@@ -81,10 +81,10 @@ of consumer on this disk, and they behave oppositely under a move:
 **Unraid's mover does not move pool → pool.** It moves array ↔ pool. Changing
 `shareCachePool` from `mixed` to `common_backups` on a `shareUseCache="only"`
 share **strands the existing data on the old pool** and only redirects *new*
-writes. This has already happened once on this host: `camstack.cfg` says
-`shareCachePool="common_backups"`, `/mnt/common_backups/camstack` exists and is
+writes. This has already happened once on this host: `dominevo.cfg` says
+`shareCachePool="common_backups"`, `/mnt/common_backups/dominevo` exists and is
 empty since 2026-08-17, and 1.05 GiB of live database sits on `mixed`. There is
-even a `camstack.cfg.bak-pre-cache-drain-1785689252` recording the attempt. The
+even a `dominevo.cfg.bak-pre-cache-drain-1785689252` recording the attempt. The
 config and the truth disagree, and the config is the one nobody reads.
 
 Consequence: **the move is `rsync`, not mover.** The share config change is the
@@ -100,7 +100,7 @@ Depth-1, bounded to the mount (`du -x --max-depth=1 -B1 /mnt/mixed`):
 | --- | ---: | ---: | --- | --- | --- |
 | `ftp` | **437.3 GiB** | 69 992 | `ftp.cfg` → pool `mixed` | **`pure-ftpd`** via `/mnt/user/ftp` → `/home` (Reolink cameras push here). **`previous-nvr`** via the *direct* bind `/mnt/mixed/ftp/reolink` → `/Volumes/ftp` | **warm** — 10.4 GiB / 1 424 files in 7 d; newest file today 12:55 |
 | `previous-nvr` | **166.8 GiB** | 668 365 | `previous-nvr.cfg` → pool `mixed` | **`previous-nvr`** only, via the *direct* bind `/mnt/mixed/previous-nvr` → `/Volumes/previous-nvr`. All of it is `advanced-notifier/<deviceId>/` | **hot, and small-file hot** — 73.4 GiB / **342 353 files** in 7 d (≈ 49 k files/day) |
-| `camstack` | **1.05 GiB** | 6 | `camstack.cfg` → pool `common_backups` (**stale, see §1**) | **`Dominevo`** via the *direct* bind `/mnt/mixed/camstack/addons-data/sqlite-settings` → `/data/addons-data/sqlite-settings` | **hot, and the only one that is a database** |
+| `dominevo` | **1.05 GiB** | 6 | `dominevo.cfg` → pool `common_backups` (**stale, see §1**) | **`Dominevo`** via the *direct* bind `/mnt/mixed/dominevo/addons-data/sqlite-settings` → `/data/addons-data/sqlite-settings` | **hot, and the only one that is a database** |
 | `logs` | 348.5 MiB | ~30 | `logs.cfg` → pool `mixed` | host **`rsyslogd`** (`server_folder="/mnt/user/logs"`), plus `pihole-v6-unbound`, `Npm-Tailscale`, `GrafanaPromtail` — all via `/mnt/user/logs/...` | warm, but trivial in size |
 | `zentik` | 4 KiB | 0 | *no share cfg exists* | nothing. Three nested empty dirs, untouched since 2025-10-13 | cold / orphan |
 | `models` | 0 | 0 | `models.cfg` → pool `mixed` | nothing. Empty since 2025-07-21 | cold / orphan |
@@ -120,7 +120,7 @@ what btrfs must then allocate differently.
 - **`ftp/reolink`** is a 13-month camera archive (oldest file 2025-07-19,
   newest today) split `dispensa` 384 G / `hub` 55 G, growing at ~1.5 GiB/day
   across ~200 files/day. Cold in the tail, warm at the head.
-- **`viewer/addons-data/sqlite-settings`** is `camstack.db`, **1 121 865 728 B**,
+- **`viewer/addons-data/sqlite-settings`** is `dominevo.db`, **1 121 865 728 B**,
   plus a live `-wal` (5.1 MB) and `-shm`. `lsof` shows exactly **one** holder:
   PID 404351 inside the `Dominevo` container, with the file open `rw` and
   memory-mapped. There is no second writer, and no reader that would tolerate
@@ -139,10 +139,10 @@ what btrfs must then allocate differently.
 **Determined. It does not share the media array, and it is the fastest device
 in this machine after the NVMe.**
 
-- Physical path `/mnt/mixed/camstack/addons-data/sqlite-settings/camstack.db`,
+- Physical path `/mnt/mixed/dominevo/addons-data/sqlite-settings/dominevo.db`,
   on `/dev/sdb1` — Samsung 870 QVO SATA SSD, **xfs, single device, no COW**.
 - It reaches the container through a dedicated bind, *not* through `/data`
-  (which is `/mnt/cache/appdata/camstack`) and *not* through `/recordings`
+  (which is `/mnt/cache/appdata/dominevo`) and *not* through `/recordings`
   (which is the USB spindle). It never passes through `shfs`.
 - The Unraid template records the reasoning and the measurement in its own
   description field: *"Database SQLite sul pool mixed (xfs, SSD, niente COW):
@@ -248,11 +248,11 @@ procedure — an Unraid share can target the array by setting
 | `logs` | 348 MiB | **move** — to `common_backups` | Cold in size, warm in access. Cheap, and it is the right first rehearsal of the whole procedure. Carries one hidden dependency: see §7.2. |
 | `ftp` | 437.3 GiB | **move — but to the ARRAY, not to `common_backups`** | Alone it consumes 96 % of the destination's free space and leaves nothing for anything else. On the array it fits with 4.8 TiB to spare and gains parity. Requires a `previous-nvr` window (§7.3). |
 | `previous-nvr` | 166.8 GiB | **decide — do not default it to `common_backups`** | 668 k files, +49 k/day. This is the one workload on the disk that a USB SMR drive is worst at. Three real options in §8. |
-| `camstack` (the settings DB) | 1.05 GiB | **DO NOT MOVE** | Measured 68.9 ms/fsync on this destination vs 5.7 ms today — 12× worse, already rejected once on this host. It is also 0.16 % of the disk, and the disk is being freed *for Dominevo*: moving Dominevo's own database off it to make room for Dominevo is self-defeating. It stays. |
+| `dominevo` (the settings DB) | 1.05 GiB | **DO NOT MOVE** | Measured 68.9 ms/fsync on this destination vs 5.7 ms today — 12× worse, already rejected once on this host. It is also 0.16 % of the disk, and the disk is being freed *for Dominevo*: moving Dominevo's own database off it to make room for Dominevo is self-defeating. It stays. |
 
 **Net effect if the recommendation is taken:** `common_backups` receives 348 MiB
 (`logs`) and nothing else; the array receives 437 GiB (`ftp`); `previous-nvr`'s
-167 GiB is decided separately; `camstack` stays. `/mnt/mixed` ends at
+167 GiB is decided separately; `dominevo` stays. `/mnt/mixed` ends at
 **1.05 GiB used, 1.81 TiB free** — which is the stated goal.
 
 ### The question that should be asked before any of it
@@ -294,7 +294,7 @@ The three direct-bind consumers on this disk, all of which fall into the second
 row above if their data moves:
 
 ```
-Dominevo   /mnt/mixed/camstack/addons-data/sqlite-settings -> /data/addons-data/sqlite-settings
+Dominevo   /mnt/mixed/dominevo/addons-data/sqlite-settings -> /data/addons-data/sqlite-settings
 previous-nvr   /mnt/mixed/previous-nvr                             -> /Volumes/previous-nvr
 previous-nvr   /mnt/mixed/ftp/reolink                          -> /Volumes/ftp
 ```
@@ -318,17 +318,17 @@ Prerequisite for all of them, and it is not optional:
 `Dominevo` is `"skip": "yes"` in the Appdata Backup plugin, and
 `backupExtVolumes` is `"no"` for **every** container on this host (0 matches).
 `allowedSources` is `/mnt/user/appdata` + `/mnt/cache/appdata`. The settings DB
-is on neither. `/mnt/common_backups/backups/camstack/` contains one 36-byte
+is on neither. `/mnt/common_backups/backups/dominevo/` contains one 36-byte
 `manifests.json` from 2026-05-09.
 
-**`camstack.db` has no backup.** Before any step that touches this disk:
+**`dominevo.db` has no backup.** Before any step that touches this disk:
 
 ```bash
 docker stop Dominevo
-mkdir -p /mnt/cache/appdata/camstack-db-backup-20260829
-cp -av /mnt/mixed/camstack/addons-data/sqlite-settings/. \
-       /mnt/cache/appdata/camstack-db-backup-20260829/
-ls -l /mnt/cache/appdata/camstack-db-backup-20260829/
+mkdir -p /mnt/cache/appdata/dominevo-db-backup-20260829
+cp -av /mnt/mixed/dominevo/addons-data/sqlite-settings/. \
+       /mnt/cache/appdata/dominevo-db-backup-20260829/
+ls -l /mnt/cache/appdata/dominevo-db-backup-20260829/
 docker start Dominevo
 ```
 
@@ -577,9 +577,9 @@ nothing to roll back to.
 
 Two cleanups that cost nothing and prevent the next surprise:
 
-**`camstack.cfg` says `common_backups`; the data is on `mixed`.** Since §5 keeps
+**`dominevo.cfg` says `common_backups`; the data is on `mixed`.** Since §5 keeps
 the database where it is, the *config* is what is wrong. GUI → Shares →
-`camstack` → Primary storage → `mixed` → Apply. Then the share config, the bind
+`dominevo` → Primary storage → `mixed` → Apply. Then the share config, the bind
 mount and the bytes all agree for the first time since 2026-08-17.
 
 **Audit what still points at the pool** — anything left here will silently
@@ -594,7 +594,7 @@ for c in $(docker ps -a --format '{{.Names}}'); do
 done
 ```
 
-At the end of the plan the expected answers are: `camstack.cfg` only; nothing;
+At the end of the plan the expected answers are: `dominevo.cfg` only; nothing;
 `Dominevo` only.
 
 ---
@@ -606,7 +606,7 @@ the sequencing trap is already written down. From
 `docs/design/2026-08-26-low-events-storage-migration-to-ssd.md:112`: only
 `sqlite-settings` is mounted into the container today, so a new location on
 `mixed` needs a **new bind mount → container recreate**, and the host template
-carries `CAMSTACK_JWT_SECRET` and `CAMSTACK_ADMIN_PASS` — **edit it, never
+carries `DOMINEVO_JWT_SECRET` and `DOMINEVO_ADMIN_PASS` — **edit it, never
 overwrite it with the repo copy.**
 
 And the ordering error that document names explicitly: **do not make the new
@@ -669,7 +669,7 @@ the right trade for 348 MiB of logs. It is a bad one for anything larger.
   operator wants it re-measured before trusting §5, that is a **write** and so
   is not in this plan — it would need a small `fsync`-loop benchmark against a
   scratch file on the destination, run once, and it must not be run against
-  `camstack.db`.
+  `dominevo.db`.
 - **The device-managed-SMR property of ST2000LM007.** Taken from Seagate's
   vendor disclosure. No host-side command reports it: `smartctl` shows
   512e/4096p, 5400 rpm, 2.5", and Linux does not expose a zoned model for

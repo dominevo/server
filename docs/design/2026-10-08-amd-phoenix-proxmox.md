@@ -131,7 +131,7 @@ Do **not** blacklist `amdgpu` or bind vfio. That is the VM path.
 ```bash
 pveam update && pveam download local ubuntu-24.04-standard_24.04-2_amd64.tar.zst
 pct create 200 local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst \
-  --hostname camstack --unprivileged 1 --features nesting=1,keyctl=1 \
+  --hostname dominevo --unprivileged 1 --features nesting=1,keyctl=1 \
   --cores 12 --memory 16384 --swap 2048 --rootfs local-lvm:64 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1
 pct start 200
@@ -141,7 +141,7 @@ pct set 200 -dev0 /dev/dri/renderD128,gid=$RGID,mode=0660
 pct set 200 -dev1 /dev/dri/card1,gid=$VGID,mode=0660        # use the actual card* name; optional
 pct set 200 -dev2 /dev/accel/accel0,gid=$RGID,mode=0660     # P2 only, harmless now
 # pct set 200 -dev3 /dev/kfd,gid=$RGID,mode=0660            # ONLY if the ROCm fallback is ever tried
-# recordings on a bigger disk:  pct set 200 -mp0 /tank/camstack,mp=/srv/camstack
+# recordings on a bigger disk:  pct set 200 -mp0 /tank/dominevo,mp=/srv/dominevo
 pct reboot 200
 ```
 

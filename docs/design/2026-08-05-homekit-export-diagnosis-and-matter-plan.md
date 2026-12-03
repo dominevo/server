@@ -470,7 +470,7 @@ SRTP. It has had no release since 2024-11-03.
 
 ### 2.2 Matter cameras are the real successor — and Apple has not shipped them
 
-This is the genuinely new API, and camstack is unusually well placed for it:
+This is the genuinely new API, and dominevo is unusually well placed for it:
 
 - **Matter 1.5 (2025-11-20)** introduced the camera model: live A/V over
   **WebRTC**, two-way audio, local and remote access via standard STUN/TURN,
@@ -484,7 +484,7 @@ This is the genuinely new API, and camstack is unusually well placed for it:
   `CameraAvStreamManagement`, `WebRtcTransportProvider`,
   `WebRtcTransportRequestor`, `PushAvStreamTransport`,
   `CameraAvSettingsUserLevelManagement`, `ZoneManagement`, `OccupancySensing`.
-- The command set maps almost 1:1 onto a cap camstack already owns
+- The command set maps almost 1:1 onto a cap dominevo already owns
   (`packages/types/src/capabilities/webrtc-session.cap.ts`):
 
   | Matter command | `webrtc-session` method |
@@ -865,7 +865,7 @@ confirm Apple Home commissions it; (1) addon shell via the `add-addon` skill;
 `motion-zones`, `Chime`/`FloodlightCamera` from children; (4)
 `PushAvStreamTransport` against the recorder's byte-range read path — the piece
 HKSV never got, and the reason the Matter path is worth more than a transport
-swap, because it is fed by a store camstack already has.
+swap, because it is fed by a store dominevo already has.
 
 ## 5. What is still unknown
 

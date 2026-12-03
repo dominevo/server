@@ -334,7 +334,7 @@ absent."* That comment is what changes.
 
 | Piece | File | Detail |
 | --- | --- | --- |
-| Section key | `viewer/src/screens/library-sections.ts` | `LibrarySectionKey` gains `'visits'`. `LIBRARY_SECTION_ORDER = ['events', 'visits', 'artifacts', 'exports']` — second, because it is footage-first and the operator reaches for it right after Events. `DEFAULT_LIBRARY_SECTION` stays `'events'`: the tab keeps route `/events` and every shared `camstack://events?trackId=…` link must land where it always did. |
+| Section key | `viewer/src/screens/library-sections.ts` | `LibrarySectionKey` gains `'visits'`. `LIBRARY_SECTION_ORDER = ['events', 'visits', 'artifacts', 'exports']` — second, because it is footage-first and the operator reaches for it right after Events. `DEFAULT_LIBRARY_SECTION` stays `'events'`: the tab keeps route `/events` and every shared `dominevo://events?trackId=…` link must land where it always did. |
 | Param alias | same | `librarySectionFromParam` maps the legacy `?section=videoclips` onto `'visits'`. The roadmap records that param as "null today"; a link shared while it was null must not stay null. `trackId` still outranks `section` (unchanged). |
 | Label keys | same + both locales | `v2.library.sections.visits` → EN "Visits" / IT "Visite". |
 | Shell | `viewer/src/screens/LibraryScreen.tsx` | One more branch, `<VisitsScreen embedded />`. The shell keeps owning only the section state. |

@@ -98,7 +98,7 @@ covers:
    not build it**; spend the same hours on HA.
 4. **The single largest blocker is not in this repo.** New Home Assistant
    platforms (`cover`, `climate`, `lock`, `fan`, `vacuum`, …) require matching
-   code in `camstack/homeassistant-component`, whose shipped 0.2.0 source is not
+   code in `dominevo/homeassistant-component`, whose shipped 0.2.0 source is not
    checked out on this machine. §3.1 splits every task into **Tier A** (works
    with the nine platforms the component already knows) and **Tier B** (blocked
    on that repo).
@@ -201,7 +201,7 @@ must be settled before either becomes a source of truth (task T8).
 
 **Not a bridge.** Every camera is published as its own standalone HAP accessory
 with its own mDNS advertisement and a deterministic MAC derived from
-`sha256("camstack:hap:" + accessoryUUID)` — see
+`sha256("dominevo:hap:" + accessoryUUID)` — see
 `packages/addon-export-hap/src/accessory-publisher.ts`. Pairing state: the
 addon's own identity in the kernel addon store, hap-nodejs's node-persist blobs
 under `ctx.dataDir/hap-store/`. Dynamic add/remove works; re-expose is
@@ -258,7 +258,7 @@ exporter is a second manifest entry inside `packages/addon-provider-homeassistan
 other).
 
 **Transport is not MQTT.** It is an HTTP push to a custom component:
-`POST <haBaseUrl>/api/camstack/push` with a bearer token, from
+`POST <haBaseUrl>/api/dominevo/push` with a bearer token, from
 `packages/addon-provider-homeassistant/src/ha-export/push-client.ts`. Credentials
 come through the `broker` cap, never by import. There is no LWT — availability is
 one 30 s heartbeat, and when it stops the component marks every entity
@@ -278,7 +278,7 @@ derived from `CAP_ENTITY_MAP` — 27 capabilities covering `switch`, `button`,
 `power-meter`, `air-quality-sensor`, `enum-sensor`, `numeric-sensor`,
 `doorbell`, `alarm-panel`, plus an `online` diagnostic on every device. Two
 **synthetic devices** (Notification Center with a writable switch per rule, and
-Dominevo Server with cluster/node/addon health) are exporter-owned, not camstack
+Dominevo Server with cluster/node/addon health) are exporter-owned, not dominevo
 devices.
 
 Live on the hub since 2026-08-09: `devices=4 entities=142`.
@@ -350,7 +350,7 @@ their prerequisites — with the lesson recorded in D76 that 223 posts returned 
 and every one was discarded, because Alexa validates only the envelope.
 
 `packages/addon-import-alexa` is the opposite direction (Alexa appliances as
-camstack devices, poll-only over the unofficial `alexa-remote2`), and
+dominevo devices, poll-only over the unofficial `alexa-remote2`), and
 `packages/addon-matter-broker` is a Matter **controller**, not a bridge —
 nothing is exposed *over* Matter, and Matter cameras are shelved with an explicit
 trigger (Apple has announced no support).
@@ -397,7 +397,7 @@ are **not reachable from the cap** — an addon must build its own
 
 Legend — **state**: ✅ exported and working · ⚠️ partial or broken · ❌ absent ·
 — not meaningful. **Effort** for closing the cell: S ≤ ½ night · M ≈ 1 night ·
-L > 1 night. **†** = was blocked on `camstack/homeassistant-component`; the ten
+L > 1 night. **†** = was blocked on `dominevo/homeassistant-component`; the ten
 platforms named in §5 landed there on 2026-08-14 (component 0.4.0).
 
 | Device type | HomeKit | HA | Alexa |
@@ -449,7 +449,7 @@ failure domain.
 (`packages/addon-provider-homeassistant/src/ha-export/types.ts`) allows exactly
 nine platforms: `binary_sensor`, `sensor`, `image`, `switch`, `button`,
 `select`, `camera`, `alarm_control_panel`, `number`. Anything else needs code in
-`camstack/homeassistant-component`, and its shipped 0.2.0 source is **not
+`dominevo/homeassistant-component`, and its shipped 0.2.0 source is **not
 checked out here** (the local clones are a 0.1.7 panel-only build and an
 unrelated 0.1.0). Its own file header is explicit that a rename here is a
 migration, not an edit — `unique_id` and the component keys *are* the entity
@@ -637,7 +637,7 @@ packages/addon-provider-homeassistant/src/ha-export/__tests__/camera-entities.sp
 > that was wrong, and [D152](../decisions/adr-0152.md) is what the export does
 > now. Do not re-derive the RTSP design from this section.
 >
-> Measured on the operator's Home Assistant: `platform: camstack` held 165
+> Measured on the operator's Home Assistant: `platform: dominevo` held 165
 > entities and exactly **two** `camera` ones, for two exported cameras, while
 > the hub announced twelve components. The component builds its cameras from
 > the export MEMBERSHIP and has never read `cmps` — its video is native
@@ -760,7 +760,7 @@ packages/addon-export-alexa/src/handlers/discovery.ts
 packages/addon-export-alexa/src/endpoints/__tests__/builder.spec.ts
 ```
 **Do only if the operator says yes.** Extend the endpoint builder to
-camstack-**originated** non-camera devices — never devices whose `addonId` is
+dominevo-**originated** non-camera devices — never devices whose `addonId` is
 `provider-homeassistant` (apply the same echo guard the HA exporter uses, for the
 same reason). `PowerController`, `BrightnessController`, `LockController`,
 `ThermostatController`, `TemperatureSensor`, `ContactSensor`, `MotionSensor`,
@@ -832,8 +832,8 @@ guard is wired into `.github/workflows/ci.yml`. **No deploy.**
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| 1 | **Native Alexa for non-camera devices — build it?** The skill, OAuth and Event Gateway already exist, so it is additive rather than a project. But most non-camera devices arrive *from* HA, and HA↔Alexa already relays everything HA has. | **No.** Skip T7. Revisit only for camstack-originated devices HA never sees. |
-| 2 | **Home Assistant component: can `camstack/homeassistant-component` be worked on?** Every Tier B platform is blocked on it, and the shipped 0.2.0 source is not on this machine. | **Get it checked out.** It roughly doubles the achievable HA fidelity and nothing else unblocks it. Until then Tier A is the ceiling. |
+| 1 | **Native Alexa for non-camera devices — build it?** The skill, OAuth and Event Gateway already exist, so it is additive rather than a project. But most non-camera devices arrive *from* HA, and HA↔Alexa already relays everything HA has. | **No.** Skip T7. Revisit only for dominevo-originated devices HA never sees. |
+| 2 | **Home Assistant component: can `dominevo/homeassistant-component` be worked on?** Every Tier B platform is blocked on it, and the shipped 0.2.0 source is not on this machine. | **Get it checked out.** It roughly doubles the achievable HA fidelity and nothing else unblocks it. Until then Tier A is the ceiling. |
 | 3 | **HomeKit non-camera accessories — direct, or via HA's HomeKit Bridge?** Direct is one fewer failure domain and lower latency; the bridge is free and already available. | **Direct (T5)**, but *after* HA lands. If nights are scarce, cut T5 before cutting any HA task. |
 | 4 | **Entity fan-out budget.** Cameras already produce ~73 entities each; T3 adds a family per non-camera device. | **Cap it by defaulting aggressively to `enabled_by_default: false`**, as the camera path already does. Say if a per-device ceiling is wanted. |
 | 5 | **`_2`-suffixed entity ids.** The old integration still owns the good ids. Previously accepted. | **Leave it.** Reclaiming them means removing the old integration first, which is an operator action, not a code change. |

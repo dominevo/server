@@ -46,7 +46,7 @@ The rules of `CLAUDE.md` apply. In addition, verbatim:
 - **No task touches `@dominevo/types`.** Framework packages travel in the
   `@dominevo/server` train; everything here is addon-local and goes live with
   `dominevo deploy packages/addon-provider-homeassistant`.
-- **No task touches the HA component** (`camstack/homeassistant-component`,
+- **No task touches the HA component** (`dominevo/homeassistant-component`,
   another repo). All the new entities of this plan use only `sensor`,
   `binary_sensor` and `select`, which are in `LEGACY_PLATFORMS`
   (`ha-export/component-support.ts:47-56`): they also work on a 0.3.x component.
@@ -865,12 +865,12 @@ describe('snooze', () => {
 
   it('no active snooze publishes Off, not silence', () => {
     // Silence in HA reads as "the last value still holds".
-    expect(at(projectSnooze(KEY, null), 'camstack/camstack-reolink-101/snooze')).toBe('Off')
+    expect(at(projectSnooze(KEY, null), 'dominevo/dominevo-reolink-101/snooze')).toBe('Off')
   })
 
   it('publishes the option whose duration is the chosen one', () => {
-    expect(at(projectSnooze(KEY, T(60)), 'camstack/camstack-reolink-101/snooze')).toBe('1 hour')
-    expect(at(projectSnooze(KEY, T(1440)), 'camstack/camstack-reolink-101/snooze')).toBe('24 hours')
+    expect(at(projectSnooze(KEY, T(60)), 'dominevo/dominevo-reolink-101/snooze')).toBe('1 hour')
+    expect(at(projectSnooze(KEY, T(1440)), 'dominevo/dominevo-reolink-101/snooze')).toBe('24 hours')
   })
 
   it('a duration the select cannot express publishes NOTHING', () => {
@@ -903,15 +903,15 @@ describe('snooze', () => {
 ```ts
 it('a window with a classification raises audio_detected', () => {
   const v = projectAudioWindow(KEY, { detections: [{ className: 'dog', confidence: 0.9 }], dbfs: -21 })
-  expect(at(v, 'camstack/camstack-reolink-101/audio_detected')).toBe('true')
-  expect(at(v, 'camstack/camstack-reolink-101/audio_last_sound')).toBe('dog')
+  expect(at(v, 'dominevo/dominevo-reolink-101/audio_detected')).toBe('true')
+  expect(at(v, 'dominevo/dominevo-reolink-101/audio_last_sound')).toBe('dog')
 })
 
 it('a silent window lowers it, and does NOT clear the last sound', () => {
   // "what noise was it?" is asked after the noise is over.
   const v = projectAudioWindow(KEY, { detections: [], dbfs: -70 })
-  expect(at(v, 'camstack/camstack-reolink-101/audio_detected')).toBe('false')
-  expect(at(v, 'camstack/camstack-reolink-101/audio_last_sound')).toBeUndefined()
+  expect(at(v, 'dominevo/dominevo-reolink-101/audio_detected')).toBe('false')
+  expect(at(v, 'dominevo/dominevo-reolink-101/audio_last_sound')).toBeUndefined()
 })
 ```
 
@@ -1037,7 +1037,7 @@ attributes are not a way to «not multiply entities».
 ```ts
 import { projectCameraStatus } from '../state-projector.js'
 
-const S = (topic: string, v: readonly StateValue[]) => at(v, `camstack/camstack-reolink-101/${topic}`)
+const S = (topic: string, v: readonly StateValue[]) => at(v, `dominevo/dominevo-reolink-101/${topic}`)
 
 describe('camera status', () => {
   it('all in order is ok', () => {
@@ -1249,7 +1249,7 @@ deferrals: if one changes, it changes with a written reason.
 13. **`camera-credentials` and `stream-catalog`.** The strongest exclusions in the
     file, and they stay: they carry the camera password in clear, and an entity
     would write it into HA's registry and into every debug log it keeps, on a host
-    that camstack does not own.
+    that dominevo does not own.
 
 ---
 

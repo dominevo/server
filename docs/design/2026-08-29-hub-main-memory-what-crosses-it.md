@@ -148,7 +148,7 @@ than assumed:
 Four things follow, and each one closes a candidate:
 
 1. **It is sockets.** The only regular-file descriptor whose offset advanced at
-   all was `/data/logs/camstack-2026-08-29.log`, at **0.73 MB/min**. Every other
+   all was `/data/logs/dominevo-2026-08-29.log`, at **0.73 MB/min**. Every other
    byte of the 429 MB/min entered or left through a socket or pipe. Actual disk
    I/O is 0.10 MB/min read. *Anything that `readFile`s media is ruled out as a
    hub-main allocator — it is not happening.*
@@ -335,7 +335,7 @@ sample cannot rule out a periodic one either.
 it.** `getChildEventStats(childId)` returns `{ sent, suppressed }`
 (`packages/system/src/kernel/transport/local-child-registry.ts:260`) and the only
 callers in the repository are two unit tests. The burn-in counter the
-`CAMSTACK_UDS_EVENT_FANOUT` gate was built around has never been exposed on any
+`DOMINEVO_UDS_EVENT_FANOUT` gate was built around has never been exposed on any
 router, log line or cap method.
 
 The experiment, in order of cost:

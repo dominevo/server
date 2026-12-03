@@ -12,12 +12,12 @@ Detection (host `lsusb`): pre-init the Coral is `1a6e:089a Global Unichip`; afte
 
 Applied to the container (Unraid-native, sourced from the operator's own template):
 
-- **Template** `/boot/config/plugins/dockerMan/templates-user/my-camstack.xml` (backup `*.bak-pre-coral-*`):
+- **Template** `/boot/config/plugins/dockerMan/templates-user/my-dominevo.xml` (backup `*.bak-pre-coral-*`):
   - `<Config … Type="Path" Target="/dev/bus/usb">/dev/bus/usb</Config>` → `-v /dev/bus/usb:/dev/bus/usb` (bind dir so re-enumerated nodes appear live).
   - `<ExtraParams>--shm-size=2g --device-cgroup-rule='c 189:* rmw'</ExtraParams>` → authorize any USB minor (major 189).
-  - Also corrected `<Repository>` to the running image `ghcr.io/dominevo/camstack-server:intel-1.1.62` and added the 3 runtime-injected env vars (`CAMSTACK_HUB_PUBLIC_URL`, `CAMSTACK_MOLECULER_EVENT_FANOUT`, `CAMSTACK_SHM_RING_BUDGET_MB`) so a template rebuild is faithful.
+  - Also corrected `<Repository>` to the running image `ghcr.io/dominevo/dominevo-server:intel-1.1.62` and added the 3 runtime-injected env vars (`DOMINEVO_HUB_PUBLIC_URL`, `DOMINEVO_MOLECULER_EVENT_FANOUT`, `DOMINEVO_SHM_RING_BUDGET_MB`) so a template rebuild is faithful.
 - **Recreate**: `rebuild_container Dominevo` (Unraid) → `docker start Dominevo`. `xmlToCommand` output was dry-run reviewed before executing; `/dev/dri` + `/dev/accel` come from the operator's own template lines.
-- A faithful `docker inspect`-based alternative is staged at `/mnt/user/appdata/camstack/edgetpu-recreate/recreate.sh` (+ `camstack.env`).
+- A faithful `docker inspect`-based alternative is staged at `/mnt/user/appdata/dominevo/edgetpu-recreate/recreate.sh` (+ `dominevo.env`).
 
 Verified: `/dev/bus/usb/002/004` visible in-container; delegate load re-enumerates the device and the `c 189:* rmw` rule admits the new minor.
 
@@ -100,7 +100,7 @@ server 1.2.608. What it actually took, beyond the code:
 - **The entrypoint chown.** The image running there is v1.2.509; no Docker
   release up to v1.2.583 carries `/dev/apex_*` in the entrypoint's chown loop
   (the Dockerfile has it since 70bf3360e). The CT's compose bind-mounts
-  `/opt/camstack/docker-entrypoint.sh` over `/usr/local/bin/docker-entrypoint.sh`
+  `/opt/dominevo/docker-entrypoint.sh` over `/usr/local/bin/docker-entrypoint.sh`
   (added 2026-10-13 for `/dev/dri/renderD*`), and that host copy had to gain
   `/dev/apex_*` in its loop. `group_add` cannot replace it: `gosu` drops
   supplementary groups. Once an image newer than v1.2.583 is pulled, DROP the

@@ -78,7 +78,7 @@ When the timeline UI becomes visible (the same place that today prepares the
 scrub surface), call the NEW bridge function with the current playhead:
 
 ```ts
-window.__camstackEmbed?.timelineWarm(playheadEpochMs)
+window.__dominevoEmbed?.timelineWarm(playheadEpochMs)
 ```
 
 It is fire-and-forget and safe while live is playing: server-side it pre-runs

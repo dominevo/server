@@ -11,7 +11,7 @@ Complements the "on touch" rule in
 paid when a file is edited; this plan is one deliberate batch so pages the
 operator opens stop looking off-system.
 
-**Skill:** `camstack-ui` → `camstack-ui-admin`. Done-gate per file:
+**Skill:** `dominevo-ui` → `dominevo-ui-admin`. Done-gate per file:
 `npm run ui:check -- <file>` with 0 **new** findings (pre-existing lines in
 the same file may remain until that file is finished in this batch).
 
@@ -45,7 +45,7 @@ touched.
 
 ## Out of scope
 
-- Viewer layout (needs operator co-design; separate `camstack-ui-viewer`).
+- Viewer layout (needs operator co-design; separate `dominevo-ui-viewer`).
 - Making `ui:check` a CI gate (operator decision 2026-10-09: warn-only).
 - Rewriting every `raw-button` inside ui-library primitives.
 - Chart / canvas series colours that already use tokens via `var(--color-*)`

@@ -139,11 +139,11 @@ This is the path Task 2–4 shipped. It is **not** shm, **not** a poller, and
 
 | Env | Effect |
 | --- | --- |
-| `CAMSTACK_CONTINUOUS_RETAIN=1` | Restore write-on-admit retention (continuous RAM write of admitted frames) instead of detection-only on-demand hydrate. |
+| `DOMINEVO_CONTINUOUS_RETAIN=1` | Restore write-on-admit retention (continuous RAM write of admitted frames) instead of detection-only on-demand hydrate. |
 
 Neither flag changes the detector default. Clearing the env restores the
 shipped path. Do **not** promote 640 by flipping an env — there is no
-`CAMSTACK_DEFAULT_DETECTION_640`.
+`DOMINEVO_DEFAULT_DETECTION_640`.
 
 ## Push mode vs PULL mode — the important decision (2026-07-06)
 
@@ -450,7 +450,7 @@ neither is per-frame: `budgetMb = 0` disables the hold entirely, and the
 
 Under all of them sits the `RetainedFrameStore` **on-demand** content-sized
 fallback (pixel-free handle until a detection; JPEG hydrate on late pull;
-`CAMSTACK_CONTINUOUS_RETAIN=1` restores write-on-admit). Every rung below
+`DOMINEVO_CONTINUOUS_RETAIN=1` restores write-on-admit). Every rung below
 it is native-resolution.
 
 | Rung | What it retains | Shipped default | Owner |
@@ -481,7 +481,7 @@ load-bearing, and five of them are a defect this repo already shipped:
   and the tier cut ZERO tiles on every node from the day it shipped. Both
   host-externals now resolve through
   `packages/addon-pipeline/src/shared/host-external-import.ts` (bare specifier →
-  `CAMSTACK_FRAMEWORK_DIR` → the Electron bundle roots → the process cwd, via
+  `DOMINEVO_FRAMEWORK_DIR` → the Electron bundle roots → the process cwd, via
   `createRequire().resolve`, which honours `NODE_PATH` where an ESM bare import
   does not). A RESOLUTION failure is now sticky — one warn naming every
   candidate — because the old memo-clearing retry re-entered the module loader
@@ -557,7 +557,7 @@ Three properties, each of which is a decision rather than an accident:
   budget can reach the live decoder: both stores hold already-encoded bytes.
 - **Expiry is the store's own TTL, not the track's lifetime.** A track that never
   closes cannot pin RAM — the scene tile ages out at
-  `CAMSTACK_SESSION_NATIVE_TILE_TTL_MS` (30 s) whether or not anything asked for
+  `DOMINEVO_SESSION_NATIVE_TILE_TTL_MS` (30 s) whether or not anything asked for
   it, and `closeInput()` clears the store on every re-dial and teardown.
 
 Per-device on the session-decode metrics line: `holdOverflow`, `tilesCut`,
@@ -671,9 +671,9 @@ Consequences worth knowing:
   knobs it was forked with; re-dial the camera (detach/attach, or a runner
   respawn) to move it.
 - One env var per knob survives as an emergency/dev override —
-  `CAMSTACK_SESSION_NATIVE_LEASE_{HOLD_FRAMES,BUDGET_MB,ACTIVITY_MS,ADMISSION}`,
-  `CAMSTACK_SESSION_NATIVE_TILE_BUDGET_MB` and
-  `CAMSTACK_SESSION_NATIVE_SCENE_BUDGET_MB` — and each applies only while the
+  `DOMINEVO_SESSION_NATIVE_LEASE_{HOLD_FRAMES,BUDGET_MB,ACTIVITY_MS,ADMISSION}`,
+  `DOMINEVO_SESSION_NATIVE_TILE_BUDGET_MB` and
+  `DOMINEVO_SESSION_NATIVE_SCENE_BUDGET_MB` — and each applies only while the
   corresponding setting is unset. **"Unset" includes a knob sitting at its
   shipped default**: `addon-settings.getGlobalSettings` hydrates an unstored
   field with the schema's own default (verified live — a cluster that has never
@@ -684,12 +684,12 @@ Consequences worth knowing:
   The one honest edge: you cannot select the default value in order to overrule
   an env var — clear the env var instead. The worker's spawn line names the
   source, so which one won is never a guess.
-- `CAMSTACK_SESSION_NATIVE_CROP_RING` (the GPU surface ring) stays **env-only on
+- `DOMINEVO_SESSION_NATIVE_CROP_RING` (the GPU surface ring) stays **env-only on
   purpose**: every slot pins a VAAPI surface out of the decoder's own pool — the
   historic leak site — and the ring is only reachable at all when the hold is
   disabled (`budgetMb: 0`).
-- The tile tier's shape knobs — `CAMSTACK_SESSION_NATIVE_TILE_TTL_MS` (30 000)
-  and `CAMSTACK_SESSION_NATIVE_TILE_MAX_PER_FRAME` (4) — are env-only too, for
+- The tile tier's shape knobs — `DOMINEVO_SESSION_NATIVE_TILE_TTL_MS` (30 000)
+  and `DOMINEVO_SESSION_NATIVE_TILE_MAX_PER_FRAME` (4) — are env-only too, for
   a bisect rather than for operation: the RAM they cost is already an operator
   knob (`nativeTileBudgetMb`).
 
@@ -706,7 +706,7 @@ FLOW problem (wrong args / undecodable input), not missing hardware.
 - The reference NVR rebroadcast: `~/Documents/Git/`the reference NVR sources`
   (`startRFC4571Parser` — RTP passthrough, no depacketization).
 - `~/Documents/Git/`the reference plugin` (Reolink native →
-  `x-the reference NVR/x-rfc4571` media object; same rfc4571 source as camstack).
+  `x-the reference NVR/x-rfc4571` media object; same rfc4571 source as dominevo).
 - NVR libav decoder: `~/Desktop/NVR/libav-fork.nodejs.js` (replays buffered packet
   list `p` to each hwaccel candidate — the pattern behind the cascade GOP replay).
 
@@ -749,7 +749,7 @@ FLOW problem (wrong args / undecodable input), not missing hardware.
   retention. Decoder Backend selector removed (always `nodeav`). Hardware-aware
   detector default stays 320 — 640 failed the promotion gates in
   [`pipeline-frame-model-eval.md`](../benchmarks/pipeline-frame-model-eval.md).
-  Rollback: `CAMSTACK_CONTINUOUS_RETAIN=1` (the local-`frameRef` rollback env
+  Rollback: `DOMINEVO_CONTINUOUS_RETAIN=1` (the local-`frameRef` rollback env
   was removed on 2026-10-06). shm / poller / ffmpeg-as-video-selector are
   not the active plane.
 - 2026-08-14: the tile tier stopped cutting zero. Three independent defects, in

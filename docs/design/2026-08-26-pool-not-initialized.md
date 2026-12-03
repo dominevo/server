@@ -34,7 +34,7 @@ The brief described a 14-minute burst, 19:59–20:13 local, "at least 1000 lines
 That shape is an artifact of the counting tool truncating at 1000 lines: the last
 1000 lines happened to span 14 minutes.
 
-Measured with `count_over_time` (no truncation), `{job="camstack"} |=
+Measured with `count_over_time` (no truncation), `{job="dominevo"} |=
 "PoolWorker[w0]: not initialized"`:
 
 | 30-min bucket (UTC) | lines |
@@ -58,7 +58,7 @@ has been totally dead since 2026-08-25 ~11:20 UTC.
 ```
 15:17:26.114  Pool ready {"runtime":"openvino","device":"gpu","workers":1,"pythonWorkers":4,"pids":[9948]}
 15:17:26.116  [w0] OpenVINO: operator-pinned device GPU
-15:17:26.153  [w0] OpenVINO: PrePostProcessor folded for camstack-yolov9m-320-int8.xml (…)
+15:17:26.153  [w0] OpenVINO: PrePostProcessor folded for dominevo-yolov9m-320-int8.xml (…)
 15:17:27.452  [w0] *** longjmp causes uninitialized stack frame ***: terminated   ← glibc abort
               … (126 identical lines, one per Python worker thread)
 15:18:26.xxx  pool  inference request timed out {"worker":"w0","pid":9948,"inFlight":0,"reqId":1,"timeoutMs":60000}
@@ -70,9 +70,9 @@ has been totally dead since 2026-08-25 ~11:20 UTC.
 `__longjmp_chk` fortify abort → `SIGABRT`. It is **deterministic and
 reproducible**: every occurrence in 42 h of logs (37, 3, 45, 38, 39, 76, 126 per
 hour bucket) follows the pair `operator-pinned device GPU` +
-`PrePostProcessor folded for camstack-yolov9m-320-int8.xml` by 1.3–1.8 s. The
+`PrePostProcessor folded for dominevo-yolov9m-320-int8.xml` by 1.3–1.8 s. The
 **same model on NPU loads fine** (`operator-pinned device NPU` +
-`camstack-yolov9m-320-int8.xml`, no crash) — so this is `yolov9m-320-int8` × the
+`dominevo-yolov9m-320-int8.xml`, no crash) — so this is `yolov9m-320-int8` × the
 Intel GPU plugin, not the model and not the pool.
 
 The origin is therefore **outside this repo** (OpenVINO GPU plugin / compute

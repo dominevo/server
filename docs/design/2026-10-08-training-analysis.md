@@ -1,7 +1,7 @@
 # Dominevo model training — consolidated analysis
 
-Date: 2026-10-08. Repo: `camstack-server` as of `main` on 2026-10-08 (viewer submodule `ef5e057a`).
-Analysis only. No code, docs, hub state or workflows were touched. Paths are relative to `camstack-server/`.
+Date: 2026-10-08. Repo: `dominevo-server` as of `main` on 2026-10-08 (viewer submodule `ef5e057a`).
+Analysis only. No code, docs, hub state or workflows were touched. Paths are relative to `dominevo-server/`.
 Live hub counts were **not** re-measured. The last measurement (2026-09-16) was 0 tracks in staging, 0 retrain frames and an empty custom-model registry. Re-check them before planning around the existing corpus (§8 Q0).
 
 **In one paragraph.** The collect, annotate and export half of the loop exists and is decent. It has never been used end to end. The **train** half does not exist in the repo at all: no training script, no dataset converter and no checked-in evaluation harness. The 409-frame pseudo-ground-truth harness behind the per-model floors lives in a session scratchpad. The model-return half (convert, register, distribute) exists but has never been exercised either. The cheapest honest MVP closes the loop once, for the model the fleet actually runs (YOLOv9 m-640). It trains outside the product, on the operator's own machine, and is gated by an evaluation harness checked into the repo plus a shadow replay on recorded sessions. The D711 vehicle classifier is the low-risk companion that proves the same train → export → register → evaluate path without any annotation loop.

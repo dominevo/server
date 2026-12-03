@@ -1,7 +1,7 @@
 # The events embed — an embeddable track surface on the player's rails
 
 **Date:** 2026-08-08 · **Status:** shipped (Viewer) ·
-**Route:** `/viewer/camstack/embed/index.html?mode=events`
+**Route:** `/viewer/dominevo/embed/index.html?mode=events`
 
 Host integration reference (params, message tables):
 `viewer/embed/src/embed/EVENTS-EMBED.md`.
@@ -27,7 +27,7 @@ it was earned:
 | Build | `vite build -c embed/vite.config.ts` → `embed-dist/`, packed by the addon's `files` |
 | Ship | `dominevo deploy packages/addon-pipeline` |
 | Caching | content-hashed assets served `immutable` for a year; `index.html` `no-cache` |
-| Config | native `window.__CAMSTACK_*` global, or the `embed-ready`→`embed-config` iframe handshake, or a standalone share URL with the token in `#t=` |
+| Config | native `window.__DOMINEVO_*` global, or the `embed-ready`→`embed-config` iframe handshake, or a standalone share URL with the token in `#t=` |
 | Auth | token in the injected body config, never on the navigation |
 | Messaging | `host-bridge.ts` — one `emitHost` that picks `ReactNativeWebView.postMessage` or `parent.postMessage` |
 | Session cookie | `GET /api/embed-auth?next=…` allow-lists exactly the `/addon/stream-broker/embed/` prefix |
@@ -196,7 +196,7 @@ Live against the hub at `https://<hub-ip>:4443` after
 
 - `GET /addon/stream-broker/embed/?mode=events&v=1&view=gallery` → 200 (the
   prefix is `access: 'public'`; the DATA is token-gated);
-- the deployed bundle contains the events code (`__CAMSTACK_EVENTS__`,
+- the deployed bundle contains the events code (`__DOMINEVO_EVENTS__`,
   `countChanged`, `variant=thumb&size=`);
 - `listRecentTracks` slim over 6 cameras: 12 rows, `positions`/`snapshots`
   empty, a `nextCursor`; the second page overlaps the first by **0** rows and
@@ -231,8 +231,8 @@ the uncommitted React state, and would re-request page one forever).
 `data/use-tracks.ts`) are being worked on concurrently and were not touched. The
 hook-up point is the one the live grid already uses:
 `viewer/src/grid-embed/GridLiveEmbed.tsx` is the template — a `WebView` that
-injects `window.__CAMSTACK_EVENTS__` before load, forwards commands through
-`injectedJavaScript` calling `window.__camstackEvents.*`, and routes `onMessage`
+injects `window.__DOMINEVO_EVENTS__` before load, forwards commands through
+`injectedJavaScript` calling `window.__dominevoEvents.*`, and routes `onMessage`
 by `type`. `buildGridEmbedUrl`'s `EmbedMode` union gains `'events'` and nothing
 else changes. `trackClick` maps onto the same navigation the reel's `onPress`
 performs today.

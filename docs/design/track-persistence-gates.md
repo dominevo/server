@@ -106,7 +106,7 @@ An unmarked guess in a document like this reads as fact, so there are none.
 
 | Marker | Means |
 | --- | --- |
-| **[measured]** | Read off the live hub on **2026-08-14**, container `Dominevo`, `/data/addons-data/sqlite-settings/camstack.db`, opened `readonly: true` via `better-sqlite3`. Row counts, `dbstat` page sizes, `ops-log` detail strings, and `fs.existsSync` probes against `/recordings`. |
+| **[measured]** | Read off the live hub on **2026-08-14**, container `Dominevo`, `/data/addons-data/sqlite-settings/dominevo.db`, opened `readonly: true` via `better-sqlite3`. Row counts, `dbstat` page sizes, `ops-log` detail strings, and `fs.existsSync` probes against `/recordings`. |
 | **[source]** | Read out of a file at the cited `file:line`. |
 | **[undetermined]** | Could not be established. Stated as a hole. |
 

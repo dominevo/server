@@ -30,8 +30,8 @@ inside `Dominevo` on the hub and `Dominevo-Agent` on `agent-a`).
 
 | Location | Hub | Agent | What it is | Task 32 verdict |
 | --- | --- | --- | --- | --- |
-| `/opt/camstack-hub` | 921 MB | 920 MB | image starter closure: `@dominevo/server` + its whole dependency graph, incl. `@dominevo/{system,types,sdk}` and the natives | **KEEP** — the operator's "una copia di server" |
-| `/opt/camstack-seed-framework` | 510 MB | 510 MB | a SECOND copy of system/types/sdk + `better-sqlite3`, `sharp`, `node-av` (`@seydx` alone is 167 MB) | candidate — it duplicates what `/opt/camstack-hub/node_modules` already holds (see §5) |
+| `/opt/dominevo-hub` | 921 MB | 920 MB | image starter closure: `@dominevo/server` + its whole dependency graph, incl. `@dominevo/{system,types,sdk}` and the natives | **KEEP** — the operator's "una copia di server" |
+| `/opt/dominevo-seed-framework` | 510 MB | 510 MB | a SECOND copy of system/types/sdk + `better-sqlite3`, `sharp`, `node-av` (`@seydx` alone is 167 MB) | candidate — it duplicates what `/opt/dominevo-hub/node_modules` already holds (see §5) |
 
 > **The measurement above is 2026-08-13 and both trees carried `@dominevo/shm-ring`
 > then. They do not any more.**
@@ -44,20 +44,20 @@ inside `Dominevo` on the hub and `Dominevo-Agent` on `agent-a`).
 > totals are barely affected; what changed is which packages exist, and §6
 > depends on that.
 
-> **2026-08-25: the `/opt/camstack-seed-framework` row above is now historical.**
+> **2026-08-25: the `/opt/dominevo-seed-framework` row above is now historical.**
 >  deleted the second tree from the Dockerfile (rebuilt correctly by
 >  after a bad slice briefly amputated the runtime stage); the
 > fallback now copies its framework subset directly out of
-> `/opt/camstack-hub/node_modules`, replacing rather than merging the
+> `/opt/dominevo-hub/node_modules`, replacing rather than merging the
 > `@dominevo` scope. This is the §4.4/§5 dedup this document filed as a
 > deliberate separate step — it landed, see the note at the end of §5.
 >
 > **Re-checked 2026-09-23: it is in the image definition.** The `Dockerfile`
-> copies exactly one baked tree, `/opt/camstack-hub`, and there is no
-> `/opt/camstack-seed-framework` step left anywhere in it. (The comment above
+> copies exactly one baked tree, `/opt/dominevo-hub`, and there is no
+> `/opt/dominevo-seed-framework` step left anywhere in it. (The comment above
 > that `COPY` still says "the two seed closures" and is itself stale — a
 > leftover describing the right design, which reads as verification.)
-| `/opt/camstack-seed-addons` | 43 MB | 43 MB | 8 addon trees baked at build time | **REMOVED** by the decision |
+| `/opt/dominevo-seed-addons` | 43 MB | 43 MB | 8 addon trees baked at build time | **REMOVED** by the decision |
 | `<dataDir>/framework` | 509 MB | 549 MB | the legacy framework tree; inert in data-root mode, still on `NODE_PATH` | **REMOVED** (D45 cleanup) — but see the trap in §5 |
 | `<dataDir>/addons` | 265 MB (31 pkgs) | 175 MB (12 pkgs) | the runtime authority — the only thing `AddonLoader` reads | **KEEP** — this is "la copia unica" |
 | `<dataDir>/server-root` | 3 653 MB | 911 MB | `current` (the active closure) + `current.bak-pre-*` × 3 on the hub + `dev-uploads` | out of scope, but the hub is carrying ~2.7 GB of retired roots |
@@ -88,7 +88,7 @@ rediscovered:
   one that left both agents 17 versions behind. It is *installed*, not seeded, so
   removing the image seed does not touch it.
 - `<dataDir>/framework` is **not** removable by deleting it. The entrypoint
-  re-creates it from `/opt/camstack-seed-framework` whenever
+  re-creates it from `/opt/dominevo-seed-framework` whenever
   `$FRAMEWORK_DIR/node_modules/@dominevo/system/package.json` is absent. The hub
   shows 509 MB and `system@1.2.78` today although the handover of 2026-08-12
   records it as purged — a container restart put it straight back.
@@ -98,7 +98,7 @@ rediscovered:
 Bootstrap already installs from npm when a package is missing
 (`AddonInstaller.ensureRequiredPackages` → `installFromNpm`). The seed simply
 gets there first: the Dockerfile sets
-`CAMSTACK_BUNDLED_ADDONS_DIR=/opt/camstack-seed-addons/@dominevo`, which makes the
+`DOMINEVO_BUNDLED_ADDONS_DIR=/opt/dominevo-seed-addons/@dominevo`, which makes the
 launcher resolve `installSource: 'local'` and copy. Delete the tree and unset the
 env and the same loop reaches the registry — **the hook already exists and does
 not move**. That is deliberate: no new boot phase, no second installer.
@@ -217,7 +217,7 @@ trap). Bootstrap never re-installs a package that is present, so it cannot
 overwrite a deployed bundle — the seed-only rule is what protects this, and it is
 kept verbatim.
 
-Superseded (#342): `CAMSTACK_INSTALL_SOURCE` and `bootstrap.installSource` no
+Superseded (#342): `DOMINEVO_INSTALL_SOURCE` and `bootstrap.installSource` no
 longer exist; a workspace build reaches a node through `dominevo deploy`.
 
 ## 5. The Dockerfile diet
@@ -225,13 +225,13 @@ longer exist; a workspace build reaches a node through `dominevo deploy`.
 What leaves:
 
 1. the whole **stage-1 addon seed step** (the `node -e` loop that installs each
-   bootstrap addon standalone into `/opt/camstack-seed-addons/@dominevo/<n>`) and
+   bootstrap addon standalone into `/opt/dominevo-seed-addons/@dominevo/<n>`) and
    its three `test -e` assertions;
-2. `COPY --from=fetch /opt/camstack-seed-addons …`;
-3. `ENV CAMSTACK_BUNDLED_ADDONS_DIR=…` — the env is what makes the launcher pick
+2. `COPY --from=fetch /opt/dominevo-seed-addons …`;
+3. `ENV DOMINEVO_BUNDLED_ADDONS_DIR=…` — the env is what makes the launcher pick
    the local copy, so it must go with the tree, not after it;
 4. the entrypoint's `NEED_ADDONS` block, and the addon half of the
-   `/opt/camstack-seed-version` fingerprint;
+   `/opt/dominevo-seed-version` fingerprint;
 5. `server/backend/src/__tests__/entrypoint-addon-seed.spec.ts`, whose subject <!-- drift-ok: deleted by this very change -->
    stops existing — deleted in the same commit, because a test that still
    describes a removed block reads as verification (CLAUDE.md, Working style).
@@ -240,8 +240,8 @@ Effect on `scripts/single-copy-baseline.json`: `Dockerfile » seed-addons-tree`
 10 → 0. The ratchet then asks for a re-pin, which is the evidence the step
 happened.
 
-**What does NOT leave, and why it is a separate step.** `/opt/camstack-seed-framework`
-(510 MB) is redundant on paper — `/opt/camstack-hub/node_modules` already carries
+**What does NOT leave, and why it is a separate step.** `/opt/dominevo-seed-framework`
+(510 MB) is redundant on paper — `/opt/dominevo-hub/node_modules` already carries
 `@dominevo/{system,types,sdk}` *and* `better-sqlite3`, `sharp`, `node-av` at its
 root, which is exactly what the seed tree provides. But it is
 the source the entrypoint copies into `<dataDir>/framework`, which is still on
@@ -252,12 +252,12 @@ and its own bucket in the baseline (`seed-framework-tree` 7 → 0,
 `legacy-framework-dir` 4 + 4 → 0). It is **not** bundled with the addon diet.
 
 > **2026-08-25 — the `/opt` half of this landed, the `<dataDir>` half did not.**
->  removed `/opt/camstack-seed-framework` from the Dockerfile (fixed
+>  removed `/opt/dominevo-seed-framework` from the Dockerfile (fixed
 > after a bad slice by); `scripts/single-copy-baseline.json` lost the
 > `Dockerfile » seed-framework-tree` key entirely (was 7), confirming the ratchet
 > fired as this section predicted. The fallback block in the entrypoint (§7) is
 > unchanged in shape — same `DATA_ROOT_SYSTEM` condition — but now sources the
-> framework subset from `/opt/camstack-hub/node_modules` instead of the deleted
+> framework subset from `/opt/dominevo-hub/node_modules` instead of the deleted
 > second tree. `legacy-framework-dir` (`Dockerfile`: 4, `launcher.ts`: 4) is
 > **still open** — that bucket has not moved, so `<dataDir>/framework` and its
 > `NODE_PATH` fallback are not part of this change; they remain future work.
@@ -306,7 +306,7 @@ indistinguishable from a converged node. Removal is rename-then-delete (the
 with inodes still open; a delete that fails leaves residue, not a shadow. A copy
 that could not even be renamed is reported as failed.
 
-`CAMSTACK_SINGLE_COPY_CLEANUP=off` disables it from the outside.
+`DOMINEVO_SINGLE_COPY_CLEANUP=off` disables it from the outside.
 
 ## 7. The entrypoint stops re-creating the framework tree
 
@@ -333,7 +333,7 @@ and the tree stays gone.
 | 4.1 | drop the addon seed; framework seed "keep for now" | keep the SYSTEM seed as the deliberate first-boot/fallback source; remove the data-side copies after a healthy boot | the `/opt` system tree is now a *decision*, not debt; the debt moved to `<dataDir>` where it is swept |
 | 4.2 | remove `<dataDir>/framework` as a later step | remove it AND stop the entrypoint re-creating it; recreation only as the logged fallback | shipped together — separately, the removal does not stick |
 | 4.3 | pin from the closure + adopt-by-semver | **no pinning at all**, `latest` is the contract | `resolveWantedVersion`, `compareVersions`, `bootstrapPinsFrom` and the `pins?` argument on `ensureRequiredPackages` are DELETED, with their tests. Divergence survived as INFO until 2026-09-17, when it became a re-alignment — see the §2.1 note |
-| 4.4 | dedup `/opt/camstack-seed-framework` against `/opt/camstack-hub` | keep the `/opt` tree; kill its data-side effects | as of 2026-08-13 the 510 MB in-image duplicate stayed and only the 509 MB per-node copy went; as of 2026-08-25 the `/opt` duplicate is gone too, sourced from `/opt/camstack-hub` instead — see the §5 note. Not yet in a built/deployed image |
+| 4.4 | dedup `/opt/dominevo-seed-framework` against `/opt/dominevo-hub` | keep the `/opt` tree; kill its data-side effects | as of 2026-08-13 the 510 MB in-image duplicate stayed and only the 509 MB per-node copy went; as of 2026-08-25 the `/opt` duplicate is gone too, sourced from `/opt/dominevo-hub` instead — see the §5 note. Not yet in a built/deployed image |
 | 4.5 | — | agent identical to hub; delete the agent's `addons/@dominevo/system`; cap update backups at one | first two shipped as ONE function called from both roles. The third needs no code: `applyServerUpdate` already retains nothing ([D17](../decisions/adr-0017.md)) — the `current.bak-pre-*` dirs were made by hand |
 
 ## 9. What landed, and what the image still needs
@@ -347,7 +347,7 @@ and the tree stays gone.
 - `main.ts` / `agent/main.ts` — wired at each role's healthy-boot point;
 - `first-boot-addon-plan.ts` — reduced to adopt / install-latest / skip, printed
   every boot;
-- the Dockerfile: addon seed step, its `COPY`, `CAMSTACK_BUNDLED_ADDONS_DIR` and
+- the Dockerfile: addon seed step, its `COPY`, `DOMINEVO_BUNDLED_ADDONS_DIR` and
   the whole `NEED_ADDONS` entrypoint block removed; the framework fallback
   re-conditioned on the closure; the seed fingerprint re-scoped (it covered
   `system`/`types`/`sdk` only; as of 2026-09-23 it is hashed over every baked
@@ -363,9 +363,9 @@ see §10.
 
 ## 9b. The sweep is TRAIN-BOUND — measured on the recreated agent, 2026-08-13
 
-`agent-a` was recreated on `camstack-agent:single-copy-1.2.101`, built from
+`agent-a` was recreated on `dominevo-agent:single-copy-1.2.101`, built from
 the commit that carries the post-boot sweep. The image half worked exactly as
-designed — no `/opt/camstack-seed-addons`, no `FALLBACK` line, `first-boot addon
+designed — no `/opt/dominevo-seed-addons`, no `FALLBACK` line, `first-boot addon
 plan (observe) — 4 package(s), 0 to install`, every runner connected. **The sweep
 never ran, and nothing said why.** Both targets were still on disk three minutes
 later: `/data/framework` 549 MB, `/data/addons/@dominevo/system` 81 MB.
@@ -375,7 +375,7 @@ Measured on the node:
 | Question | Answer |
 | --- | --- |
 | `@dominevo/server` at `server-root/current` | 1.2.101 |
-| `@dominevo/server` in the image (`/opt/camstack-hub`) | **1.2.101 — the same** |
+| `@dominevo/server` in the image (`/opt/dominevo-hub`) | **1.2.101 — the same** |
 | `dist/first-boot-addon-plan.js` present | yes, in both |
 | `dist/single-copy-cleanup*.js` present | **no, in either** |
 

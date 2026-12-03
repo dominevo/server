@@ -25,7 +25,7 @@ that axis would lie.
 - The global constraints of the parent plan apply.
 - Commands: `npm run ts-check`, `npm run test:v2`. CI runs `ts-check` on every push.
 - **Every `@types/*` that an import requires must be in THIS `package.json`.**
-  The working copy lives inside camstack-server and TypeScript climbs the tree: CI,
+  The working copy lives inside dominevo-server and TypeScript climbs the tree: CI,
   which builds the repo on its own, does not have those types. `@types/react-dom` has already
   been borrowed this way and CI went red on a commit that was green
   locally.

@@ -95,13 +95,13 @@ session is the argument of §3, not a flaw in it.
 
 - **`scripts/gen-api-reference.ts`** produces the most detailed index this
   project has — every capability, every method, every resolved Zod input/output
-  — and writes it to `~/.claude/skills/camstack-api-reference/references`, i.e.
+  — and writes it to `~/.claude/skills/dominevo-api-reference/references`, i.e.
   **outside the repository, on one machine**. Nothing in `package.json`,
   `.husky/pre-commit` or `.github/workflows/ci.yml` runs it. The capabilities it
   describes were last changed 2026-08-14; the output is not versioned, so its age
   is unknowable. A generator nobody runs is a generated doc with all of the rot
   and none of the guarantee.
-- **`.claude/skills/camstack-server-api/SKILL.md`** was last committed <!-- drift-ok: merged into camstack-diagnose 2026-10-09 -->
+- **`.claude/skills/dominevo-server-api/SKILL.md`** was last committed <!-- drift-ok: merged into dominevo-diagnose 2026-10-09 -->
   2026-04-22. `packages/types/src/capabilities/` changed 2026-08-14. Skills are
   documentation the agent reads before touching code, and nothing checks them.
 - **`mkdocs.yml`** deliberately has no `nav:` block, deriving navigation from the
@@ -110,7 +110,7 @@ session is the argument of §3, not a flaw in it.
 
 ### 1.4 Documentation that describes code in other repositories
 
-| Subject | Code | Documented in camstack-server? |
+| Subject | Code | Documented in dominevo-server? |
 | --- | --- | --- |
 | Viewer app | `viewer/` submodule (`github.com/dominevo/viewer.git`), 642 files / ~102k lines | Partially — two scrub specs in `docs/design/` target it explicitly, plus `viewer/CLAUDE.md`. No page describes the app itself. |
 | Home Assistant component | separate repo `homeassistant-component` (44 py / ~8.6k lines) | Yes — `docs/design/ecosystem-export-plan.md`, `docs/design/2026-08-08-ha-oauth-onboarding.md`, `docs/decisions/adr-0140.md` |
@@ -464,7 +464,7 @@ Ordered by value. All are derivable today.
    `docs/reference/api.md` and adding it to `docs:check` is the single <!-- drift-ok: file this document proposes; it does not exist yet -->
    highest-value, lowest-effort index change available.
 2. **Events.** Every `EventCategory` member and its emitters — derivable, and
-   the repo already forbids hand-rolled `camstack.evt.*` topics, so the
+   the repo already forbids hand-rolled `dominevo.evt.*` topics, so the
    generated list would be complete by construction.
 3. **Settings.** `docs-generate.ts` already reads the settings backend to build
    `docs/reference/storage.md`; the key catalogue is one renderer away.
