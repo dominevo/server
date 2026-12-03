@@ -4,6 +4,7 @@
  * applied; a row of an unmigrated addon fails naming it and leaves the table; a second pass
  * after a drop changes nothing.
  */
+import { NO_MIGRATION_ENV } from '../migrations/migration-types.js'
 import { fileURLToPath } from 'node:url'
 import { moveIntegrationRowsToRecords } from '@dominevo/types'
 import Database from 'better-sqlite3'
@@ -236,7 +237,7 @@ describe('hub migration: drop integration_settings', () => {
     expect(ledger()?.status).toBe('applied')
     const db = new Database(h.pathOf('settings'))
     try {
-      DROP_INTEGRATION_SETTINGS_MIGRATION.run(db)
+      DROP_INTEGRATION_SETTINGS_MIGRATION.run(db, NO_MIGRATION_ENV)
       expect(
         db
           .prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?')

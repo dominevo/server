@@ -4,6 +4,7 @@
  * the `device` rows are gone; another kind's rows (even with a `device` outcome) are untouched; a
  * count that does not add up rolls the step back; a second run changes nothing.
  */
+import { NO_MIGRATION_ENV } from '../migrations/migration-types.js'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -89,7 +90,7 @@ const OLD: readonly Row[] = [
 describe('device-transitions commands-only migration (D1084)', () => {
   it('maps confirmed/already/unconfirmed to ok, keeps failed, deletes device rows, keeps every mark', () => {
     const { db, kindId } = seed(OLD)
-    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     expect(stored(db, kindId)).toEqual({
       a: { outcome: 'ok', mark: 'mark-a' },
       b: { outcome: 'ok', mark: 'mark-b' },
@@ -101,7 +102,7 @@ describe('device-transitions commands-only migration (D1084)', () => {
 
   it('bumps rev and updated_at of a re-outcomed row and leaves the others as they were', () => {
     const { db, kindId } = seed(OLD)
-    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     const meta = (id: string) =>
       db
         .prepare('SELECT rev, updated_at AS at FROM records WHERE kind_id = ? AND id = ?')
@@ -120,7 +121,7 @@ describe('device-transitions commands-only migration (D1084)', () => {
       many.push({ id: `r${i}`, outcome: i % 2 === 0 ? 'device' : 'confirmed', mark: `m${i}` })
     }
     const { db, kindId } = seed(many)
-    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     const left = stored(db, kindId)
     expect(Object.values(left).every((r) => r.outcome === 'ok')).toBe(true)
     expect(left['r1']).toEqual({ outcome: 'ok', mark: 'm1' })
@@ -130,15 +131,15 @@ describe('device-transitions commands-only migration (D1084)', () => {
 
   it('leaves another kind alone, even a row of it with a device outcome', () => {
     const { db, otherId } = seed(OLD, [{ id: 'x', outcome: 'device', mark: 'mark-x' }])
-    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     expect(stored(db, otherId)).toEqual({ x: { outcome: 'device', mark: 'mark-x' } })
   })
 
   it('a second run changes nothing', () => {
     const { db, kindId } = seed(OLD)
-    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     const first = stored(db, kindId)
-    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)
+    const note = DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)
     expect(stored(db, kindId)).toEqual(first)
     expect(note).toMatchObject({ before: 4, after: 4, deviceRowsDeleted: 0, mappedToOk: 0 })
   })
@@ -146,14 +147,20 @@ describe('device-transitions commands-only migration (D1084)', () => {
   it('a node that never recorded a transition has nothing to do', () => {
     const db = new Database(':memory:')
     opened.push(db)
-    expect(DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)).toEqual({ kind: 'absent' })
+    expect(DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)).toEqual({
+      kind: 'absent',
+    })
     ensureRecordsSchema(db)
-    expect(DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db)).toEqual({ kind: 'absent' })
+    expect(DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV)).toEqual({
+      kind: 'absent',
+    })
   })
 
   it('a row the migration cannot account for fails the step and the engine transaction rolls it back', () => {
     const { db, kindId } = seed([...OLD, { id: 'g', outcome: 'mystery', mark: 'mark-g' }])
-    const run = db.transaction(() => DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db))
+    const run = db.transaction(() =>
+      DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION.run(db, NO_MIGRATION_ENV),
+    )
     expect(() => run()).toThrow(/without an ok\/failed outcome - rolled back/)
     expect(Object.keys(stored(db, kindId)).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
     expect(stored(db, kindId)['a']?.outcome).toBe('confirmed')

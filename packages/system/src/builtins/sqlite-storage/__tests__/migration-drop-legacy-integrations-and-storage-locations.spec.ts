@@ -4,6 +4,7 @@
  * the tables go; a table with rows whose kind is empty is refused naming the table and the count;
  * a second pass changes nothing.
  */
+import { NO_MIGRATION_ENV } from '../migrations/migration-types.js'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -348,7 +349,7 @@ describe('hub migration: drop the legacy integrations and storage_locations tabl
     expect(tableExists('integrations')).toBe(false)
     const db = new Database(h.pathOf('settings'))
     try {
-      DROP_LEGACY_INTEGRATIONS_AND_STORAGE_LOCATIONS_MIGRATION.run(db)
+      DROP_LEGACY_INTEGRATIONS_AND_STORAGE_LOCATIONS_MIGRATION.run(db, NO_MIGRATION_ENV)
     } finally {
       db.close()
     }

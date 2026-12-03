@@ -3,6 +3,7 @@
  * store loads it. Empty tables drop; a non-empty table stays and is named; a second run changes
  * nothing; the siglip2 index, with a row, survives.
  */
+import { NO_MIGRATION_ENV } from '../migrations/migration-types.js'
 import { createRequire } from 'node:module'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -78,7 +79,7 @@ describe('drop retired storage leftovers', () => {
       '{}',
     )
 
-    const note = DROP_RETIRED_SETTINGS_SHELLS_MIGRATION.run(db) ?? {}
+    const note = DROP_RETIRED_SETTINGS_SHELLS_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(note, RETIRED_SETTINGS_SHELLS[0])).toBe('kept-nonempty')
     expect(outcomeOf(note, RETIRED_SETTINGS_SHELLS[1])).toBe('dropped')
     expect(outcomeOf(note, RETIRED_SETTINGS_SHELLS[2])).toBe('dropped')
@@ -88,7 +89,7 @@ describe('drop retired storage leftovers', () => {
     const decls = db.prepare('SELECT name FROM _collection_declarations ORDER BY name').all()
     expect(decls).toEqual([{ name: RETIRED_SETTINGS_SHELLS[0] }])
 
-    const again = DROP_RETIRED_SETTINGS_SHELLS_MIGRATION.run(db) ?? {}
+    const again = DROP_RETIRED_SETTINGS_SHELLS_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(again, RETIRED_SETTINGS_SHELLS[1])).toBe('absent')
     expect(outcomeOf(again, RETIRED_SETTINGS_SHELLS[0])).toBe('kept-nonempty')
     expect(names(db)).toContain(RETIRED_SETTINGS_SHELLS[0])
@@ -109,7 +110,7 @@ describe('drop retired storage leftovers', () => {
     const presentShadows = RETIRED_VEC_SHADOWS.filter((shadow) => before.includes(shadow))
     expect(presentShadows.length).toBeGreaterThan(0)
 
-    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db) ?? {}
+    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(note, RETIRED_VEC_TABLE)).toBe('dropped')
     expect(outcomeOf(note, 'vec_indexes:vec_object_clip')).toBe('dropped')
     for (const shadow of RETIRED_VEC_SHADOWS) {
@@ -124,7 +125,7 @@ describe('drop retired storage leftovers', () => {
     const registry = db.prepare('SELECT id FROM vec_indexes ORDER BY id').all()
     expect(registry).toEqual([{ id: SIGLIP_INDEX_ID }])
 
-    const again = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db) ?? {}
+    const again = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(again, RETIRED_VEC_TABLE)).toBe('absent')
     expect(outcomeOf(again, 'vec_indexes:vec_object_clip')).toBe('absent')
     expect(db.prepare(`SELECT id FROM "${SIGLIP}"`).all()).toEqual([{ id: 'kept' }])
@@ -143,7 +144,7 @@ describe('drop retired storage leftovers', () => {
       'cosine',
     )
 
-    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db) ?? {}
+    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(note, RETIRED_VEC_TABLE)).toBe('kept-nonempty')
     expect(outcomeOf(note, 'vec_indexes:vec_object_clip')).toBe('kept-nonempty')
     expect(db.prepare(`SELECT id FROM "${RETIRED_VEC_TABLE}"`).all()).toEqual([
@@ -164,7 +165,7 @@ describe('drop retired storage leftovers', () => {
     db.exec(`CREATE TABLE "${RETIRED_VEC_SHADOWS[1]}" (id INTEGER PRIMARY KEY)`)
     db.prepare(`INSERT INTO "${RETIRED_VEC_SHADOWS[1]}" (id) VALUES (?)`).run(1)
 
-    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db) ?? {}
+    const note = DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION.run(db, NO_MIGRATION_ENV) ?? {}
     expect(outcomeOf(note, RETIRED_VEC_TABLE)).toBe('absent')
     expect(outcomeOf(note, RETIRED_VEC_SHADOWS[0])).toBe('dropped')
     expect(outcomeOf(note, RETIRED_VEC_SHADOWS[1])).toBe('kept-nonempty')
