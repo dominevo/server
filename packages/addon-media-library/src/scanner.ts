@@ -6,7 +6,7 @@ import {
   fetchArrMovies,
   fetchArrSeries,
 } from './arr-client.js'
-import type { DbData, LibraryDb } from './db.js'
+import { type DbData, type LibraryDb, queryAll } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItems } from './folder-items.js'
@@ -130,7 +130,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const errors: string[] = []
 
   const existingItems = new Map<string, ItemRow>()
-  for (const raw of await db.query(ITEMS)) {
+  for (const raw of await queryAll(db, ITEMS, 'id')) {
     const parsed = ItemRowSchema.safeParse(raw)
     if (parsed.success) existingItems.set(parsed.data.id, parsed.data)
   }
@@ -271,7 +271,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.
   const knownFiles = new Map<string, FileRow>()
-  for (const raw of await db.query(FILES)) {
+  for (const raw of await queryAll(db, FILES, 'path')) {
     const parsed = FileRowSchema.safeParse(raw)
     if (parsed.success) knownFiles.set(parsed.data.path, parsed.data)
   }

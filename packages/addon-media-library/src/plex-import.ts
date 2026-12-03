@@ -101,7 +101,7 @@ export async function runPlexImport(
   const catalog = await deps.plex.catalog()
   const match = matchCatalog(
     catalog,
-    await store.queryItems({}),
+    await store.queryAllItems(),
     { from: deps.pathFrom, to: deps.pathTo },
     await loadSourcePins(deps.db, 'plex', (message) => logger.warn(message)),
   )

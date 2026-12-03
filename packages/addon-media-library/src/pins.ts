@@ -1,5 +1,5 @@
 import type { LibraryDb } from './db.js'
-import { parseRows } from './db.js'
+import { parseRows, queryAll } from './db.js'
 import { PINS, PinRowSchema, type PinRow, type PinSource } from './rows.js'
 
 /** The ids a pin holds, already resolved across sources. */
@@ -46,7 +46,7 @@ export async function loadPins(
   db: LibraryDb,
   onInvalid: (message: string) => void,
 ): Promise<Map<string, PinnedIds>> {
-  return resolvePins(parseRows(PinRowSchema, await db.query(PINS), onInvalid))
+  return resolvePins(parseRows(PinRowSchema, await queryAll(db, PINS, 'itemId'), onInvalid))
 }
 
 /** Write pins of one `source`; a rescan never touches this collection. */
@@ -76,7 +76,7 @@ export async function loadSourcePins(
   source: PinSource,
   onInvalid: (message: string) => void,
 ): Promise<Map<string, PinnedIds>> {
-  const rows = parseRows(PinRowSchema, await db.query(PINS), onInvalid).filter(
+  const rows = parseRows(PinRowSchema, await queryAll(db, PINS, 'itemId'), onInvalid).filter(
     (row) => row.source === source,
   )
   return resolvePins(rows)

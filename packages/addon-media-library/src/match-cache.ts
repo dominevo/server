@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { DbCollectionDeclaration, LibraryDb } from './db.js'
+import { type DbCollectionDeclaration, type LibraryDb, queryAll } from './db.js'
 import { ProviderEpisodeSchema, ProviderMatchSchema } from './metadata.js'
 
 export const MATCHES = 'media-library:matches'
@@ -44,7 +44,7 @@ export class MatchCache {
 
   static async load(db: LibraryDb, now: () => number): Promise<MatchCache> {
     const cache = new MatchCache(now)
-    for (const raw of await db.query(MATCHES)) {
+    for (const raw of await queryAll(db, MATCHES, 'key')) {
       const parsed = RowSchema.safeParse(raw)
       if (parsed.success) {
         cache.rows.set(parsed.data.key, {

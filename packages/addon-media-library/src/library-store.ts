@@ -10,7 +10,14 @@ import type {
   MediaProgress,
   MediaSeason,
 } from '@dominevo/types'
-import { type DbData, type DbScalar, type LibraryDb, parseRows } from './db.js'
+import {
+  type DbData,
+  type DbFilter,
+  type DbScalar,
+  type LibraryDb,
+  parseRows,
+  queryAll,
+} from './db.js'
 import {
   COLLECTIONS,
   FILES,
@@ -79,6 +86,13 @@ export class LibraryStore {
 
   async queryItems(filter: Parameters<LibraryDb['query']>[1]): Promise<ItemRow[]> {
     return this.items(ITEMS, await this.db.query(ITEMS, filter))
+  }
+
+  /** Every item row matching `filter`, past the store's default row cap. */
+  async queryAllItems(
+    filter: Pick<DbFilter, 'where' | 'whereIn' | 'whereNot'> = {},
+  ): Promise<ItemRow[]> {
+    return this.items(ITEMS, await queryAll(this.db, ITEMS, 'id', filter))
   }
 
   async queryFiles(filter: Parameters<LibraryDb['query']>[1]): Promise<FileRow[]> {
