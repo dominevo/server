@@ -42,7 +42,7 @@ function div(name: string): (p: { children?: unknown }) => unknown {
   return (p) => React.createElement('div', { 'data-c': name }, p.children)
 }
 
-function load(kit: Record<string, unknown>): Loaded {
+function load(kit: Record<string, unknown>, setterCalls: unknown[] = []): Loaded {
   const base: Record<string, unknown> = {
     useKitTheme: () => ({
       colors: new Proxy({}, { get: () => '#000' }),
@@ -53,14 +53,30 @@ function load(kit: Record<string, unknown>): Loaded {
     useT: () => (_k: string, fallback: string) => fallback,
     useHubUrl: () => (p: string) => p,
     useAuthHeaders: () => () => undefined,
-    useCapQuery: () => ({ data: { items: [] }, isLoading: false, isError: false, error: null }),
     EmptyState: (p: { title: string }) => React.createElement('p', null, p.title),
+    useCapQuery: (_cap: string, method: string) =>
+      method === 'getItem'
+        ? { data: { title: 'Heat', playPath: '/p' }, isLoading: false, isError: false, error: null }
+        : { data: { items: [] }, isLoading: false, isError: false, error: null },
     SkeletonBox: div('skeleton'),
-    ScreenHeader: (p: { title?: string }) => React.createElement('header', null, p.title),
+    ScreenHeader: (p: { title?: string }) => React.createElement('header', null, p.title, 'BACK'),
     ...kit,
   }
   const hosts: Record<string, unknown> = {
-    react: React,
+    // useState whose setter records its calls: SSR cannot re-render, but the Back handler's effect can be seen.
+    react: {
+      ...React,
+      useState: (init: unknown) => {
+        const [value, set] = React.useState(init)
+        return [
+          value,
+          (next: unknown) => {
+            setterCalls.push(next)
+            set(next)
+          },
+        ]
+      },
+    },
     'react-native': {
       View: div('view'),
       Text: div('text'),
@@ -68,7 +84,7 @@ function load(kit: Record<string, unknown>): Loaded {
       FlatList: div('list'),
     },
     'expo-image': { Image: div('image') },
-    'react-native-video': { default: div('video') },
+    'react-native-video': { __esModule: true, default: div('video') },
     '@dominevo/viewer-kit': base,
   }
   const mod: { exports: Record<string, unknown> } = { exports: {} }
@@ -105,11 +121,26 @@ describe('media plugin under the host shell strip', () => {
     ).not.toThrow()
   })
 
-  it('closes the player first: the Back handler returns true only while playing', () => {
-    const source = readFileSync(join(here, '..', 'rn-app', 'MediaPluginApp.tsx'), 'utf8')
-    expect(source).toMatch(
-      /useHostBack\(\(\) => \{\s*if \(playing === null\) return false\s*setPlaying\(null\)\s*return true/,
+  it('with the hook: the player has no header, shows the title as plain text, and Back closes it', () => {
+    const handlers: Handler[] = []
+    const setterCalls: unknown[] = []
+    const { Root } = load({ useHostBack: (h: Handler) => void handlers.push(h) }, setterCalls)
+    const html: string = renderToString(
+      React.createElement(Root, { appId: 'media-plugin', initialPath: '/play/42' }),
     )
-    expect(source).not.toContain('ScreenHeader')
+    expect(html).not.toContain('<header')
+    expect(html).toContain('Heat')
+    expect(handlers[0]?.()).toBe(true)
+    expect(setterCalls).toEqual([null])
+  })
+
+  it('without the hook: the player keeps its own back header (the host draws no strip)', () => {
+    const { Root } = load({})
+    const html: string = renderToString(
+      React.createElement(Root, { appId: 'media-plugin', initialPath: '/play/42' }),
+    )
+    expect(html).toContain('<header')
+    expect(html).toContain('BACK')
+    expect(html).toContain('Heat')
   })
 })

@@ -2,17 +2,18 @@ import React, { useState } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import Video from 'react-native-video'
-import {
+import * as ViewerKit from '@dominevo/viewer-kit'
+import type { PluginRootProps } from '@dominevo/viewer-kit'
+const {
   EmptyState,
+  ScreenHeader,
   SkeletonBox,
   useAuthHeaders,
   useCapQuery,
   useHubUrl,
   useKitTheme,
   useT,
-  type PluginRootProps,
-} from '@dominevo/viewer-kit'
-import * as ViewerKit from '@dominevo/viewer-kit'
+} = ViewerKit
 
 /**
  * `useHostBack` exists from viewer 0.1.37; an older host's kit has no such export, so it is read off
@@ -20,6 +21,14 @@ import * as ViewerKit from '@dominevo/viewer-kit'
  */
 function noHostBack(_handler: () => boolean): void {}
 const useHostBack = ViewerKit.useHostBack ?? noHostBack
+/** Decided once: a host without the hook draws no shell strip, so the plugin keeps its own back header. */
+const HOST_HAS_BACK = typeof ViewerKit.useHostBack === 'function'
+
+/** A deep link `/play/<itemId>` opens the player directly. */
+function playingFromPath(path: string): string | null {
+  const m = /^\/play\/([^/]+)$/.exec(path)
+  return m?.[1] ?? null
+}
 
 /** The tRPC router key of the `media-library` cap (typed by `PluginCaps`: the kebab name does not compile). */
 const MEDIA_LIBRARY_ROUTER = 'mediaLibrary'
@@ -27,15 +36,38 @@ const MEDIA_LIBRARY_ROUTER = 'mediaLibrary'
 const PAGE_SIZE = 60
 const COLUMNS = 3
 
-function Player({ itemId }: { readonly itemId: string }): React.ReactElement {
+function Player({
+  itemId,
+  onClose,
+}: {
+  readonly itemId: string
+  readonly onClose: () => void
+}): React.ReactElement {
   const t = useT()
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
   const detail = useCapQuery(MEDIA_LIBRARY_ROUTER, 'getItem', { itemId })
+  const title = detail.data?.title ?? ''
   const playPath = detail.data?.playPath ?? null
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      {HOST_HAS_BACK ? (
+        title !== '' ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              color: theme.colors.onMedia,
+              fontSize: theme.typography.size.md,
+              padding: theme.spacing.md,
+            }}
+          >
+            {title}
+          </Text>
+        ) : null
+      ) : (
+        <ScreenHeader title={title} onBack={onClose} />
+      )}
       {playPath !== null ? (
         <Video
           source={{ uri: hubUrl(playPath), headers: headersFor(hubUrl(playPath)) }}
@@ -54,12 +86,12 @@ function Player({ itemId }: { readonly itemId: string }): React.ReactElement {
   )
 }
 
-export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
+export function MediaPluginApp(props: PluginRootProps): React.ReactElement {
   const t = useT()
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
-  const [playing, setPlaying] = useState<string | null>(null)
+  const [playing, setPlaying] = useState<string | null>(playingFromPath(props.initialPath))
   const movies = useCapQuery(MEDIA_LIBRARY_ROUTER, 'listMovies', { limit: PAGE_SIZE })
 
   // The host strip's Back closes the player first; with the list showing, the host leaves the app.
@@ -69,7 +101,7 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
     return true
   })
 
-  if (playing !== null) return <Player itemId={playing} />
+  if (playing !== null) return <Player itemId={playing} onClose={() => setPlaying(null)} />
 
   const items = (movies.data?.items ?? []).filter((item) => item.playable)
   return (
