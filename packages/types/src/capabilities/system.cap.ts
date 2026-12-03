@@ -45,8 +45,11 @@ const FeatureManifestSchema = z.object({
  */
 const SystemInfoSchema = FeatureManifestSchema.extend({
   serverName: ServerNameInfoSchema,
-  /** The server-wide default language (`server.defaultLanguage`); the shipped default when unset. */
-  defaultLanguage: LocaleSchema,
+  /**
+   * The server-wide default language (`server.defaultLanguage`): the shipped default when the row is
+   * unset, `null` when it could not be READ. A failed read is not a language (D393).
+   */
+  defaultLanguage: LocaleSchema.nullable(),
 })
 
 const HealthStatusSchema = z.object({

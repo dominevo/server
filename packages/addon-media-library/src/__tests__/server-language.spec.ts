@@ -51,4 +51,27 @@ describe('ServerLanguage', () => {
     await language.refresh()
     expect(language.current()).toBe('it')
   })
+
+  it('an unreadable answer (null) keeps the last language and says so; English only when there was none', async () => {
+    const logger = recordingLogger()
+    let answer: 'it' | null = 'it'
+    const language = new ServerLanguage(
+      async () => answer,
+      () => 0,
+      logger,
+    )
+    await language.refresh()
+    expect(language.current()).toBe('it')
+    answer = null
+    await language.refresh()
+    expect(language.current()).toBe('it')
+    expect(logger.lines.some((line) => line.level === 'warn')).toBe(true)
+    const never = new ServerLanguage(
+      async () => null,
+      () => 0,
+      recordingLogger(),
+    )
+    await never.refresh()
+    expect(never.current()).toBe('en')
+  })
 })

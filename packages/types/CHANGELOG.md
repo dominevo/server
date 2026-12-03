@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - media-library read methods accept an optional language
+- system info reports the default language as unknown (null) when it could not be read
 
 ## [0.1.34] - 2026-12-03
 

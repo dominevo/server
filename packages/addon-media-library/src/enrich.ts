@@ -41,6 +41,8 @@ export interface EnrichDeps {
   readonly pins?: ReadonlyMap<string, PinnedIds>
   /** Called after each item: the scan saves the matches found so far, so a crash keeps them. */
   readonly checkpoint?: () => Promise<void>
+  /** The language of the base text a translating provider answers; part of its cache keys. */
+  readonly language?: string
 }
 
 type Fields = LocalFields
@@ -132,6 +134,17 @@ class Enricher {
   private provider(id: string): MetadataProvider | null {
     if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
     return this.deps.providers.find((entry) => entry.id === id) ?? null
+  }
+
+  /**
+   * The cache namespace of a provider. A translating one answers its base text in the server's
+   * language, so that language is part of the key: changing it asks again instead of serving the old
+   * language for the cache lifetime.
+   */
+  private keyOf(provider: MetadataProvider): string {
+    return provider.translates === true && this.deps.language !== undefined
+      ? `${provider.id}@${this.deps.language}`
+      : provider.id
   }
 
   private imageProvider(id: string): ImageProvider | null {
@@ -236,7 +249,7 @@ class Enricher {
     kind: IdentifyKind,
     pin: LookupIds,
   ): Promise<ProviderMatch | null> {
-    const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}:${pin.tmdbId ?? ''}`
+    const key = `${this.keyOf(provider)}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}:${pin.tmdbId ?? ''}`
     const known = this.cachedMatch(provider, key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)
@@ -291,7 +304,7 @@ class Enricher {
       // A pinned id nobody knows is final; an id the arr or a sidecar gave falls back to the title.
       if (found !== null || ask.fromPin) return found
     }
-    const key = `${provider.id}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
+    const key = `${this.keyOf(provider)}:id:${kind}:${foldTitle(title)}:${year ?? 0}`
     const known = this.cachedMatch(provider, key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)
@@ -315,7 +328,7 @@ class Enricher {
     item: NewItem,
     match: ProviderMatch,
   ): Promise<readonly ProviderEpisode[]> {
-    const key = `${provider.id}:eps:${match.remoteId}`
+    const key = `${this.keyOf(provider)}:eps:${match.remoteId}`
     const known = this.deps.cache.getEpisodes(key)
     if (known !== null) return known.episodes
     try {

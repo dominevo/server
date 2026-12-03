@@ -5,8 +5,8 @@ import { storeMayAnswer } from '../../../kernel/system-settings-policy.js'
 import { SystemConfigAddon } from '../system-config.addon.js'
 
 /**
- * The hub's human name (D861) is `server.name` in the `system-settings` store,
- * edited on System -> Settings. Nothing writes it by itself.
+ * The server-wide default language is `server.defaultLanguage` in the
+ * `system-settings` store, edited on System -> Settings. Nothing writes it by itself.
  */
 
 function harness(initial: Record<string, Record<string, unknown>> = {}) {

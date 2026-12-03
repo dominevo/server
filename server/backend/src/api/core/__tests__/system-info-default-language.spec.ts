@@ -34,7 +34,7 @@ function providerWith(rows: Record<string, unknown>, failing = false) {
 
 describe('system.info carries the default language', () => {
   it('unset: the shipped default (en)', async () => {
-    const info = await providerWith({}).info(undefined as never)
+    const info = await providerWith({}).info(undefined)
     expect(info.defaultLanguage).toBe('en')
   })
 
@@ -42,18 +42,18 @@ describe('system.info carries the default language', () => {
     const info = await providerWith({
       'server.defaultLanguage': 'it',
       'server.name': 'Casa',
-    }).info(undefined as never)
+    }).info(undefined)
     expect(info.defaultLanguage).toBe('it')
     expect(info.serverName).toEqual({ name: 'Casa', isDefault: false })
   })
 
   it('an unsupported stored value reads as the default', async () => {
-    const info = await providerWith({ 'server.defaultLanguage': 'xx' }).info(undefined as never)
+    const info = await providerWith({ 'server.defaultLanguage': 'xx' }).info(undefined)
     expect(info.defaultLanguage).toBe('en')
   })
 
-  it('an unreadable store answers the default instead of failing info', async () => {
-    const info = await providerWith({}, true).info(undefined as never)
-    expect(info.defaultLanguage).toBe('en')
+  it('an unreadable store answers null (unknown), never a made-up language', async () => {
+    const info = await providerWith({}, true).info(undefined)
+    expect(info.defaultLanguage).toBeNull()
   })
 })

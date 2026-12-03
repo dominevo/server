@@ -5121,14 +5121,14 @@
 
 ### `system` → `system.*`
 
-- **Source:** `packages/types/src/capabilities/system.cap.ts:612`
+- **Source:** `packages/types/src/capabilities/system.cap.ts:615`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `ISystemProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" }` |
+| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| null }` |
 | health | `system.health` | query | protected | `void` | `HealthStatusSchema` |
 | featureFlags | `system.featureFlags` | query | protected | `void` | `FeatureManifestSchema` |
 | networkAddresses | `system.networkAddresses` | query | protected | `void` | `NetworkAddressSchema[]` |

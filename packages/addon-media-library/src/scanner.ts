@@ -275,6 +275,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
         reader,
         providers: online.providers,
+        language,
         images: online.images,
         cache,
         logger,

@@ -2,15 +2,10 @@
  * Reads the server-wide default language from `system-settings` /
  * `server.defaultLanguage`. Read-only: the only writer is the `system-config`
  * addon's form. Unset, damaged or unreadable all answer the shipped default
- * locale (a failed read says so in the log).
+ * locale; a failed read answers `null` (unknown, never a made-up language) and says so in the log.
  */
 import type { IScopedLogger, Locale } from '@dominevo/types'
-import {
-  DEFAULT_LOCALE,
-  errMsg,
-  resolveServerLanguage,
-  SERVER_LANGUAGE_SETTING_KEY,
-} from '@dominevo/types'
+import { errMsg, resolveServerLanguage, SERVER_LANGUAGE_SETTING_KEY } from '@dominevo/types'
 import type { SettingsStoreGateway } from './site-location.js'
 
 const SYSTEM_SETTINGS_COLLECTION = 'system-settings'
@@ -23,7 +18,8 @@ export interface ServerLanguageReaderDeps {
 export class ServerLanguageReader {
   constructor(private readonly deps: ServerLanguageReaderDeps) {}
 
-  async read(): Promise<Locale> {
+  /** The language, or `null` when the store could not be read. */
+  async read(): Promise<Locale | null> {
     try {
       const stored = await this.deps.store.get({
         collection: SYSTEM_SETTINGS_COLLECTION,
@@ -31,10 +27,10 @@ export class ServerLanguageReader {
       })
       return resolveServerLanguage(stored)
     } catch (err: unknown) {
-      this.deps.logger?.warn('server default language read failed - answering the default', {
+      this.deps.logger?.warn('server default language read failed - answering unknown', {
         meta: { error: errMsg(err) },
       })
-      return DEFAULT_LOCALE
+      return null
     }
   }
 }

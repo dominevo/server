@@ -5,7 +5,8 @@ import { DEFAULT_LOCALE, errMsg } from '@dominevo/types'
 export const SERVER_LANGUAGE_REFRESH_MS = 60_000
 
 /** What the addon asks the system for: the server-wide default language (`system.info`). */
-export type ReadServerLanguage = () => Promise<Locale>
+/** `null` when the system could not read it: unknown, to be treated like a failed call. */
+export type ReadServerLanguage = () => Promise<Locale | null>
 
 /**
  * The server's default language, kept in memory so no catalogue read waits on the system call.
@@ -29,7 +30,14 @@ export class ServerLanguage {
     if (this.inFlight !== null) return this.inFlight
     const run = (async (): Promise<void> => {
       try {
-        this.value = await this.read()
+        const read = await this.read()
+        if (read === null) {
+          this.logger.warn('server default language unreadable: keeping the last one', {
+            meta: { kept: this.value },
+          })
+        } else {
+          this.value = read
+        }
       } catch (error) {
         this.logger.warn('server default language not read: keeping the last one', {
           meta: { error: errMsg(error), kept: this.value },

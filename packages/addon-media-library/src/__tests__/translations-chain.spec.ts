@@ -43,12 +43,13 @@ const ARR_ITEM = newItem({
   topLevel: true,
 })
 
-function run(cache: MatchCache, fetch: RemoteFetch) {
+function run(cache: MatchCache, fetch: RemoteFetch, language?: string) {
   return enrichItems([ARR_ITEM], DEFAULT_STEPS, {
     reader: EMPTY_READER,
     providers: [createTmdbProvider({ fetch, token: 'tok' })],
     cache,
     logger: recordingLogger(),
+    ...(language === undefined ? {} : { language }),
   })
 }
 
@@ -85,5 +86,15 @@ describe('translations in the metadata chain', () => {
     expect(first?.translations).toEqual({ fr: { title: 'Le Matrix', overview: 'Un pirate.' } })
     await run(cache, fetch)
     expect(calls).toEqual(['/3/movie/603'])
+  })
+
+  it('changing the base-text language asks again instead of serving the old language', async () => {
+    const cache = new MatchCache(() => 0)
+    const { fetch, calls } = counting()
+    await run(cache, fetch, 'en')
+    await run(cache, fetch, 'en')
+    expect(calls).toHaveLength(1)
+    await run(cache, fetch, 'it')
+    expect(calls).toHaveLength(2)
   })
 })
