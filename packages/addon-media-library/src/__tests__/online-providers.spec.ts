@@ -12,8 +12,12 @@ import {
   resolveSources,
 } from '../settings.js'
 import { recordingLogger } from './helpers.js'
+import { providerRowsWith } from './provider-rows.js'
 
-const EMPTY_READER: LocalReader = { list: async () => new Map(), nfo: async () => null }
+const EMPTY_READER: LocalReader = {
+  list: async () => new Map(),
+  nfo: async () => null,
+}
 const settings = (over: Partial<MediaLibrarySettings> = {}): MediaLibrarySettings => ({
   ...MediaLibrarySettingsSchema.parse({}),
   ...over,
@@ -56,37 +60,63 @@ describe('the online steps', () => {
       'fanart',
     ])
     const all = settings({
-      tmdbToken: 't',
-      tvdbApiKey: 'k',
-      omdbApiKey: 'k',
-      fanartApiKey: 'k',
-      metadataAnilistEnabled: true,
+      metadataProviders: providerRowsWith({
+        keys: { tmdb: 't', tvdb: 'k', omdb: 'k', fanart: 'k' },
+        on: { anilist: true },
+      }),
     })
     expect(resolveMetadataSteps(all)).toEqual(DEFAULT_STEPS)
   })
 
-  it('turns each step on only with its key or switch', () => {
+  it('turns each keyed step on only with its key, and skips a keyed row left empty', () => {
     expect(resolveMetadataSteps(settings())).toEqual(['local', 'arr', 'tvmaze'])
-    expect(resolveMetadataSteps(settings({ tvdbApiKey: 'k' }))).toContain('tvdb')
-    expect(resolveMetadataSteps(settings({ omdbApiKey: 'k' }))).toContain('omdb')
-    expect(resolveMetadataSteps(settings({ fanartApiKey: 'k' }))).toContain('fanart')
-    expect(resolveMetadataSteps(settings({ metadataAnilistEnabled: true }))).toContain('anilist')
+    const withKey = (step: 'tvdb' | 'omdb' | 'fanart') =>
+      resolveMetadataSteps(
+        settings({
+          metadataProviders: providerRowsWith({ keys: { [step]: 'k' } }),
+        }),
+      )
+    expect(withKey('tvdb')).toContain('tvdb')
+    expect(withKey('omdb')).toContain('omdb')
+    expect(withKey('fanart')).toContain('fanart')
+    expect(
+      resolveMetadataSteps(
+        settings({
+          metadataProviders: providerRowsWith({ on: { anilist: true } }),
+        }),
+      ),
+    ).toContain('anilist')
+    expect(
+      resolveMetadataSteps(
+        settings({
+          metadataProviders: providerRowsWith({
+            keys: { tvdb: 'k' },
+            on: { tvdb: false },
+          }),
+        }),
+      ),
+    ).not.toContain('tvdb')
   })
 
-  it('reads both saved legacy defaults as the new default order', () => {
-    for (const metadataOrder of ['local,arr,tvmaze', 'local,arr,tvmaze,tmdb']) {
-      expect(
-        resolveMetadataSteps(settings({ metadataOrder, tmdbToken: 't', tvdbApiKey: 'k' })),
-      ).toEqual(['local', 'arr', 'tmdb', 'tvmaze', 'tvdb'])
-    }
-    expect(
-      resolveMetadataSteps(settings({ metadataOrder: 'tvmaze,local', tmdbToken: 't' })),
-    ).toEqual(['tvmaze', 'local'])
+  it('answers in the order of the rows and leaves a step with no row off', () => {
+    const rows = providerRowsWith({
+      keys: { tmdb: 't', tvdb: 'k' },
+      order: ['tvdb', 'tmdb', 'local'],
+    })
+    expect(resolveMetadataSteps(settings({ metadataProviders: rows }))).toEqual([
+      'tvdb',
+      'tmdb',
+      'local',
+    ])
   })
 
   it('hands the keys to the sources', () => {
     const sources = resolveSources(
-      settings({ tvdbApiKey: 'a', omdbApiKey: 'b', fanartApiKey: 'c' }),
+      settings({
+        metadataProviders: providerRowsWith({
+          keys: { tvdb: 'a', omdb: 'b', fanart: 'c' },
+        }),
+      }),
     )
     expect([sources.tvdbApiKey, sources.omdbApiKey, sources.fanartApiKey]).toEqual(['a', 'b', 'c'])
   })
@@ -117,10 +147,10 @@ describe('building the providers of a scan', () => {
       deps,
       resolveSources(
         settings({
-          tvdbApiKey: 'k',
-          omdbApiKey: 'k',
-          fanartApiKey: 'k',
-          metadataAnilistEnabled: true,
+          metadataProviders: providerRowsWith({
+            keys: { tvdb: 'k', omdb: 'k', fanart: 'k' },
+            on: { anilist: true },
+          }),
         }),
       ),
     )
@@ -181,7 +211,11 @@ describe('the chain with the new providers', () => {
     }
     const tmdb = provider(
       'tmdb',
-      match('tmdb', { tmdbId: 603, overview: 'plot', poster: 'tmdb-poster.jpg' }),
+      match('tmdb', {
+        tmdbId: 603,
+        overview: 'plot',
+        poster: 'tmdb-poster.jpg',
+      }),
     )
     const item = await run(DEFAULT_STEPS, [tmdb], [fanart])
     expect(seen).toEqual(['603'])
@@ -213,7 +247,13 @@ describe('the chain with the new providers', () => {
     const tmdb = provider('tmdb', match('tmdb', { tmdbId: 603 }))
     const items = await enrichItems(
       ['a', 'b', 'c', 'd'].map((id) =>
-        newItem({ id, kind: 'movie', title: `The ${id}`, sourceId: 'folder', topLevel: true }),
+        newItem({
+          id,
+          kind: 'movie',
+          title: `The ${id}`,
+          sourceId: 'folder',
+          topLevel: true,
+        }),
       ),
       DEFAULT_STEPS,
       {

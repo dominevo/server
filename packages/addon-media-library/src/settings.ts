@@ -43,41 +43,92 @@ export const METADATA_STEPS = [
 export type MetadataStep = (typeof METADATA_STEPS)[number]
 export const DEFAULT_METADATA_ORDER: readonly MetadataStep[] = METADATA_STEPS
 
-/** Orders saved by the defaults of earlier versions (TVmaze first, with or without TMDB): they mean "the default". */
-const LEGACY_DEFAULT_ORDER = /^local[\s,]+arr[\s,]+tvmaze(?:[\s,]+tmdb)?$/i
+/** The steps that cannot answer without the installation's own key. */
+export const KEYED_STEPS = ['tmdb', 'tvdb', 'omdb', 'fanart'] as const
+export type KeyedStep = (typeof KEYED_STEPS)[number]
 
-function isStep(value: string): value is MetadataStep {
+export function isStep(value: string): value is MetadataStep {
   return METADATA_STEPS.some((step) => step === value)
 }
 
-/** The steps that are on, in the operator's order; a name left out of the list is off, an unknown one is ignored. */
-export function resolveMetadataSteps(settings: MediaLibrarySettings): readonly MetadataStep[] {
-  const on: Readonly<Record<MetadataStep, boolean>> = {
-    local: settings.metadataLocalEnabled,
-    arr: settings.metadataArrEnabled,
-    tvmaze: settings.metadataTvmazeEnabled,
-    tmdb: settings.tmdbToken !== '',
-    tvdb: settings.tvdbApiKey !== '',
-    omdb: settings.omdbApiKey !== '',
-    anilist: settings.metadataAnilistEnabled,
-    fanart: settings.fanartApiKey !== '',
+export function isKeyedStep(step: MetadataStep): step is KeyedStep {
+  return KEYED_STEPS.some((keyed) => keyed === step)
+}
+
+/** What the settings list shows for each step. */
+const STEP_NAMES: Readonly<Record<MetadataStep, string>> = {
+  local: 'Local files',
+  arr: 'Sonarr and Radarr',
+  tmdb: 'TMDB',
+  tvmaze: 'TVmaze',
+  tvdb: 'TheTVDB',
+  omdb: 'OMDb',
+  anilist: 'AniList',
+  fanart: 'Fanart.tv',
+}
+
+/** One row of the metadata chain: the row order is the order the steps answer in (D1125). */
+export const MetadataProviderRowSchema = z.object({
+  /** The step this row is; stable, it addresses the row's secret. */
+  id: z.string(),
+  /** The step's display name, stamped by the addon for the row title. */
+  name: z.string().default(''),
+  enabled: z.boolean().default(true),
+  /** The installation's own key or token, for a keyed step; unused by the others. */
+  apiKey: z.string().meta({ secret: true }).default(''),
+})
+export type MetadataProviderRow = z.infer<typeof MetadataProviderRowSchema>
+
+/** A row for `step`; AniList needs no account but sends titles out, so it starts off. */
+export function providerRow(
+  step: MetadataStep,
+  patch: Partial<Pick<MetadataProviderRow, 'enabled' | 'apiKey'>> = {},
+): MetadataProviderRow {
+  return {
+    id: step,
+    name: STEP_NAMES[step],
+    enabled: step !== 'anilist',
+    apiKey: '',
+    ...patch,
   }
-  const order = LEGACY_DEFAULT_ORDER.test(settings.metadataOrder.trim())
-    ? DEFAULT_METADATA_ORDER.join(',')
-    : settings.metadataOrder
+}
+
+/** The list a fresh installation starts from: every step, in the default order. */
+export function defaultProviderRows(): MetadataProviderRow[] {
+  return DEFAULT_METADATA_ORDER.map((step) => providerRow(step))
+}
+
+/** A keyed row answers only with a key; the other steps need none. */
+function rowAnswers(row: MetadataProviderRow, step: MetadataStep): boolean {
+  return row.enabled && (!isKeyedStep(step) || row.apiKey.trim() !== '')
+}
+
+/** The steps that are on, in the list's order; a step with no row is off, an unknown id is ignored, a keyed row without its key is skipped. */
+export function resolveMetadataSteps(settings: MediaLibrarySettings): readonly MetadataStep[] {
   const out: MetadataStep[] = []
-  for (const name of order.split(/[\s,]+/)) {
-    const step = name.toLowerCase()
-    if (isStep(step) && on[step] && !out.includes(step)) out.push(step)
+  for (const row of settings.metadataProviders) {
+    const step = row.id.toLowerCase()
+    if (isStep(step) && rowAnswers(row, step) && !out.includes(step)) out.push(step)
   }
   return out
 }
 
-const TMDB_GUIDE_EN =
-  '<ol><li>Create a free account on <a href="https://www.themoviedb.org/signup">themoviedb.org</a>.</li>' +
-  '<li>Open <a href="https://www.themoviedb.org/settings/api">Settings, API</a> and request a Developer key (personal, non-commercial use).</li>' +
-  '<li>Copy the <strong>API Read Access Token</strong> (the long one, not the short API Key) and paste it below.</li></ol>' +
-  'Titles and ids of your library are sent to TMDB to look them up. No key ships with Dominevo: every installation uses its own.'
+/** The key of a keyed step, or `''` when the step is not answering. */
+function keyOf(settings: MediaLibrarySettings, step: KeyedStep): string {
+  if (!resolveMetadataSteps(settings).includes(step)) return ''
+  const row = settings.metadataProviders.find((candidate) => candidate.id.toLowerCase() === step)
+  return row?.apiKey.trim() ?? ''
+}
+
+const PROVIDERS_GUIDE_EN =
+  '<p>Each online provider needs a key of your own account; no key ships with Dominevo. Titles and ids of your library are sent to a provider to look them up. A row that needs a key and has none is skipped.</p>' +
+  '<ul>' +
+  '<li><strong>TMDB</strong>: <a href="https://www.themoviedb.org/signup">themoviedb.org</a>, then Settings, API: request a Developer key (personal use) and copy the <strong>API Read Access Token</strong> (the long one, not the short API Key).</li>' +
+  '<li><strong>TheTVDB</strong>: <a href="https://thetvdb.com/">thetvdb.com</a>, then your dashboard: create a v4 API key (free for personal use).</li>' +
+  '<li><strong>OMDb</strong>: <a href="https://www.omdbapi.com/apikey.aspx">omdbapi.com/apikey.aspx</a>: the free key allows 1,000 requests a day.</li>' +
+  '<li><strong>Fanart.tv</strong>: <a href="https://fanart.tv/">fanart.tv</a>, then your profile: copy the personal API key. It only adds posters and backgrounds.</li>' +
+  '</ul>' +
+  'Local files, Sonarr and Radarr, TVmaze and AniList need no key.'
 
 export const MediaLibrarySettingsSchema = z.object({
   seriesArrUrl: BaseUrlSchema.default(''),
@@ -92,21 +143,8 @@ export const MediaLibrarySettingsSchema = z.object({
   /** Plain folders walked for files the arr apps do not know, one absolute path per line. */
   folderRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
-  /** The order the metadata steps are asked in, comma separated; the first answer to a field wins (D1125). */
-  metadataOrder: z.string().default(DEFAULT_METADATA_ORDER.join(',')),
-  metadataLocalEnabled: z.boolean().default(true),
-  metadataArrEnabled: z.boolean().default(true),
-  metadataTvmazeEnabled: z.boolean().default(true),
-  /** TMDB "API Read Access Token", created by the operator on their own account; empty turns TMDB off. */
-  tmdbToken: z.string().meta({ secret: true }).default(''),
-  /** TheTVDB v4 API key; empty turns TheTVDB off. */
-  tvdbApiKey: z.string().meta({ secret: true }).default(''),
-  /** Fanart.tv personal API key (pictures only); empty turns Fanart.tv off. */
-  fanartApiKey: z.string().meta({ secret: true }).default(''),
-  /** OMDb API key; empty turns OMDb off. */
-  omdbApiKey: z.string().meta({ secret: true }).default(''),
-  /** AniList needs no key; anime titles are sent to it when this is on. */
-  metadataAnilistEnabled: z.boolean().default(false),
+  /** The metadata chain, one row per step in the order they answer; the first answer to a field wins (D1125). */
+  metadataProviders: z.array(MetadataProviderRowSchema).default(defaultProviderRows),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
   plexUrl: BaseUrlSchema.default(''),
   plexToken: z.string().meta({ secret: true }).default(''),
@@ -166,10 +204,10 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       .map((line) => line.trim())
       .filter((line) => line !== ''),
     metadataSteps: resolveMetadataSteps(settings),
-    tmdbToken: settings.tmdbToken,
-    tvdbApiKey: settings.tvdbApiKey,
-    fanartApiKey: settings.fanartApiKey,
-    omdbApiKey: settings.omdbApiKey,
+    tmdbToken: keyOf(settings, 'tmdb'),
+    tvdbApiKey: keyOf(settings, 'tvdb'),
+    fanartApiKey: keyOf(settings, 'fanart'),
+    omdbApiKey: keyOf(settings, 'omdb'),
   }
 }
 
@@ -310,104 +348,68 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.title',
       fields: [
         {
-          type: 'text',
-          key: 'metadataOrder',
-          label: 'Metadata order',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label',
-          description:
-            'Comma separated, first answer to a field wins: local (files next to the media), arr, tmdb, tvmaze, tvdb, omdb, anilist, fanart (a keyed one needs its key). A name left out is off.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description',
-        },
-        {
-          type: 'boolean',
-          key: 'metadataLocalEnabled',
-          label: 'Read local files',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.label',
-          description: 'NFO files and posters next to the media.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataLocalEnabled.description',
-        },
-        {
-          type: 'boolean',
-          key: 'metadataArrEnabled',
-          label: 'Use Sonarr and Radarr',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataArrEnabled.label',
-        },
-        {
-          type: 'boolean',
-          key: 'metadataTvmazeEnabled',
-          label: 'Look up series on TVmaze',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.label',
-          description:
-            'Fills what the other steps left empty. Needs no account; sends the series title to TVmaze.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description',
-        },
-        {
           type: 'info',
-          key: 'tmdbGuide',
-          label: 'TMDB: how to get a token',
-          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbGuide.label',
-          format: 'html',
-          content: TMDB_GUIDE_EN,
-          contentKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbGuide.content',
-        },
-        {
-          type: 'password',
-          key: 'tmdbToken',
-          label: 'TMDB access token',
-          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbToken.label',
-          description:
-            'The API Read Access Token of your own TMDB account. Empty turns TMDB off. Stored in the keychain.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbToken.description',
-        },
-        {
-          type: 'password',
-          key: 'tvdbApiKey',
-          label: 'TheTVDB API key',
-          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tvdbApiKey.label',
-          description:
-            'The v4 API key of your own TheTVDB account. Empty turns TheTVDB off. Stored in the keychain.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tvdbApiKey.description',
-        },
-        {
-          type: 'password',
-          key: 'omdbApiKey',
-          label: 'OMDb API key',
-          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.omdbApiKey.label',
-          description:
-            'The API key of your own OMDb account. Empty turns OMDb off. Stored in the keychain.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.omdbApiKey.description',
-        },
-        {
-          type: 'password',
-          key: 'fanartApiKey',
-          label: 'Fanart.tv API key',
-          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.fanartApiKey.label',
-          description:
-            'The personal API key of your own Fanart.tv account; it only adds posters and backgrounds. Empty turns Fanart.tv off. Stored in the keychain.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.fanartApiKey.description',
-        },
-        {
-          type: 'boolean',
-          key: 'metadataAnilistEnabled',
-          label: 'Look up anime on AniList',
+          key: 'providersGuide',
+          label: 'How to get the keys',
           labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataAnilistEnabled.label',
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.providersGuide.label',
+          format: 'html',
+          content: PROVIDERS_GUIDE_EN,
+          contentKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.providersGuide.content',
+        },
+        {
+          type: 'editable-array',
+          key: 'metadataProviders',
+          label: 'Metadata providers',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.label',
           description:
-            'Needs no account; sends titles to AniList and fills anime that the other steps left empty.',
+            'Asked from the top down: the first answer to a field wins. Move a row to change the order. A provider that needs a key and has none is skipped.',
           descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataAnilistEnabled.description',
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.description',
+          default: defaultProviderRows(),
+          reorderable: true,
+          fixedRows: true,
+          itemIdKey: 'id',
+          rowTitleTemplate: '{name}',
+          itemFields: [
+            {
+              type: 'text',
+              key: 'id',
+              label: 'Provider',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.id.label',
+              showWhen: { field: 'id', equals: '' },
+            },
+            {
+              type: 'text',
+              key: 'name',
+              label: 'Name',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.name.label',
+              showWhen: { field: 'id', equals: '' },
+            },
+            {
+              type: 'boolean',
+              key: 'enabled',
+              label: 'Use this provider',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.enabled.label',
+            },
+            {
+              type: 'password',
+              key: 'apiKey',
+              label: 'API key or token',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.apiKey.label',
+              description:
+                'The key of your own account, stored in the keychain. Without it this provider is skipped.',
+              descriptionKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataProviders.apiKey.description',
+              showWhen: { field: 'id', in: [...KEYED_STEPS] },
+            },
+          ],
         },
       ],
     },

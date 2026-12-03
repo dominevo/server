@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Large libraries (over 2,000 items) are read whole: the Plex import matches every movie, and a rescan no longer re-probes files or re-asks TVmaze past the first 2,000
 - Media Library can look up movies and series on TMDB with your own access token (Settings, Metadata); a short guide explains how to get one
 - The media library can also look titles up on TheTVDB, OMDb and AniList, and fetch posters and backgrounds from Fanart.tv, with your own keys; TMDB is now asked before TVmaze
+- Media library: the metadata providers are one reorderable list (switch each on, paste its key in the row, move it up or down), with a guide to get each key; your existing order, switches and keys are carried over
 
 ## [0.1.4] - 2026-12-03
 

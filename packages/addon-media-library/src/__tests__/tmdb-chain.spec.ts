@@ -4,6 +4,7 @@ import { MatchCache } from '../match-cache.js'
 import { newItem } from '../new-item.js'
 import type { RemoteFetch } from '../remote-fetch.js'
 import { MediaLibrarySettingsSchema, resolveMetadataSteps, resolveSources } from '../settings.js'
+import { providerRowsWith } from './provider-rows.js'
 import { createTmdbProvider } from '../tmdb.js'
 import { recordingLogger } from './helpers.js'
 import type { LocalReader } from '../sidecars.js'
@@ -95,21 +96,21 @@ describe('tmdb in the metadata chain', () => {
     expect(warnings[0]?.message).toContain('TMDB token rejected')
   })
 
-  it('is in the chain only with a token', () => {
+  it('is in the chain only with a token, at the place of its row', () => {
     const off = MediaLibrarySettingsSchema.parse({})
-    const on = MediaLibrarySettingsSchema.parse({ tmdbToken: 'tok' })
+    const on = MediaLibrarySettingsSchema.parse({
+      metadataProviders: providerRowsWith({ keys: { tmdb: 'tok' } }),
+    })
     expect(resolveMetadataSteps(off)).not.toContain('tmdb')
     expect(resolveMetadataSteps(on)).toEqual(['local', 'arr', 'tmdb', 'tvmaze'])
     expect(resolveSources(on).tmdbToken).toBe('tok')
-    const legacy = MediaLibrarySettingsSchema.parse({
-      tmdbToken: 'tok',
-      metadataOrder: 'local,arr,tvmaze',
+    const switchedOff = MediaLibrarySettingsSchema.parse({
+      metadataProviders: providerRowsWith({
+        keys: { tmdb: 'tok' },
+        on: { tmdb: false },
+      }),
     })
-    expect(resolveMetadataSteps(legacy)).toContain('tmdb')
-    const chosen = MediaLibrarySettingsSchema.parse({
-      tmdbToken: 'tok',
-      metadataOrder: 'local,arr',
-    })
-    expect(resolveMetadataSteps(chosen)).not.toContain('tmdb')
+    expect(resolveMetadataSteps(switchedOff)).not.toContain('tmdb')
+    expect(resolveSources(switchedOff).tmdbToken).toBe('')
   })
 })

@@ -19,6 +19,12 @@ import { buildAddressRoles } from './address-roles.js'
 import { buildApp } from './app-source.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
+import {
+  hasLegacyProviderKeys,
+  LEGACY_PROVIDER_KEYS,
+  LEGACY_SECRET_KEYS,
+  providerRowsFromLegacy,
+} from './settings-migration.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
@@ -62,7 +68,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     return cap === 'media-library' ? MEDIA_LIBRARY_CLUSTER_SCHEMA : null
   }
 
-  private readSettings(): Promise<MediaLibrarySettings> {
+  protected readSettings(): Promise<MediaLibrarySettings> {
     return this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).get()
   }
 
@@ -72,7 +78,34 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans?.start('settings')
   }
 
+  /**
+   * One-time, idempotent: the metadata settings of earlier versions (an order string, switches and
+   * four keys) become the `metadataProviders` list. The rows are written first, so each key leaves
+   * through the normal secret write into a keychain ref addressed by its row id (D787); only then
+   * are the old keys unset, which also deletes their keychain refs. A list already stored is never
+   * rebuilt, and the old keys left behind by an interrupted run are just removed.
+   */
+  protected async migrateLegacyProviderSettings(): Promise<void> {
+    const stored = await this.resolveGlobalStore(undefined, SETTINGS_CAP)
+    if (!hasLegacyProviderKeys(stored)) return
+    const current = stored['metadataProviders']
+    if (!Array.isArray(current) || current.length === 0) {
+      await this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).patch({
+        metadataProviders: providerRowsFromLegacy(stored),
+      })
+    }
+    const present = LEGACY_PROVIDER_KEYS.filter((key) => stored[key] !== undefined)
+    // A stored key is released through the keychain first: a plain unset of a marker would leave it
+    // behind, pointing at a value that is gone.
+    await this.clearSecrets(present.filter((key) => LEGACY_SECRET_KEYS.some((k) => k === key)))
+    const outcome = await this.unsetStoredSettingsKeys(present)
+    this.ctx.logger.info('media-library provider settings migrated to the provider list', {
+      meta: { removed: outcome.removed.length },
+    })
+  }
+
   protected async onInitialize(): Promise<AddonInitResult> {
+    await this.migrateLegacyProviderSettings()
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)

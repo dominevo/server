@@ -18,6 +18,7 @@ import {
 } from '../settings.js'
 import { createTvmazeProvider } from '../tvmaze.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
+import { providerRowsWith } from './provider-rows.js'
 import { stat } from 'node:fs/promises'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
@@ -91,7 +92,11 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
 
   const deps = (extra: Partial<ScanDeps> = {}): ScanDeps => {
     let clock = 5_000_000
-    const probe: ProbeResult = { container: 'mkv', durationMs: 60_000, streams: [] }
+    const probe: ProbeResult = {
+      container: 'mkv',
+      durationMs: 60_000,
+      streams: [],
+    }
     return {
       db: real.db,
       logger,
@@ -300,8 +305,20 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
     const arr: ArrFetch = async (url) => {
       if (url.endsWith('/api/v3/series')) {
         return [
-          { id: 1, title: 'Arr Alpha', year: 2020, overview: 'ARR overview', images: [] },
-          { id: 2, title: 'Beta', year: 2021, overview: 'ARR beta overview', images: [] },
+          {
+            id: 1,
+            title: 'Arr Alpha',
+            year: 2020,
+            overview: 'ARR overview',
+            images: [],
+          },
+          {
+            id: 2,
+            title: 'Beta',
+            year: 2021,
+            overview: 'ARR beta overview',
+            images: [],
+          },
         ]
       }
       if (url.includes('seriesId=1')) {
@@ -311,7 +328,9 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
             title: 'Arr Pilot',
             seasonNumber: 1,
             episodeNumber: 1,
-            episodeFile: { path: `/tv/Alpha (2020)/Season 01/Alpha.S01E01.mkv` },
+            episodeFile: {
+              path: `/tv/Alpha (2020)/Season 01/Alpha.S01E01.mkv`,
+            },
             images: [],
           },
         ]
@@ -320,7 +339,12 @@ describe('a library with no arr: folders, sidecars and online metadata', () => {
     }
     const arrSources = (): ResolvedSources =>
       sources({
-        series: { baseUrl: 'http://sonarr.test', apiKey: 'k', pathFrom: '/tv', pathTo: tree },
+        series: {
+          baseUrl: 'http://sonarr.test',
+          apiKey: 'k',
+          pathFrom: '/tv',
+          pathTo: tree,
+        },
         folderRoots: [],
       })
 
@@ -380,13 +404,18 @@ describe('the metadata settings', () => {
   it('defaults to local, arr, tvmaze', () => {
     expect(resolveMetadataSteps(settings())).toEqual(['local', 'arr', 'tvmaze'])
   })
-  it('follows the order, drops a disabled or left-out step and ignores an unknown name', () => {
+  it('follows the rows, drops a disabled or missing step and ignores an unknown id', () => {
+    const rows = [
+      ...providerRowsWith({
+        order: ['tvmaze', 'arr', 'local'],
+        on: { arr: false },
+      }),
+      { id: 'bogus', name: '', enabled: true, apiKey: '' },
+    ]
+    expect(resolveMetadataSteps(settings({ metadataProviders: rows }))).toEqual(['tvmaze', 'local'])
     expect(
-      resolveMetadataSteps(
-        settings({ metadataOrder: 'tvmaze, arr, bogus, local', metadataArrEnabled: false }),
-      ),
-    ).toEqual(['tvmaze', 'local'])
-    expect(resolveMetadataSteps(settings({ metadataOrder: 'arr' }))).toEqual(['arr'])
+      resolveMetadataSteps(settings({ metadataProviders: providerRowsWith({ order: ['arr'] }) })),
+    ).toEqual(['arr'])
   })
 })
 
