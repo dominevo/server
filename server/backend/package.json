@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.52",
+  "version": "0.1.53",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -67,19 +67,7 @@
       "@dominevo/addon-agent-ui"
     ],
     "requires": {
-      "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.45",
-        "@dominevo/addon-agent-ui": ">=0.1.21",
-        "@dominevo/addon-export-hap": ">=0.1.7",
-        "@dominevo/addon-media-library": ">=0.1.4",
-        "@dominevo/addon-notifiers": ">=0.1.4",
-        "@dominevo/addon-pipeline": ">=0.1.8",
-        "@dominevo/addon-post-analysis": ">=0.1.14",
-        "@dominevo/addon-provider-amcrest": ">=0.1.3",
-        "@dominevo/addon-provider-hikvision": ">=0.1.4",
-        "@dominevo/addon-provider-reolink": ">=0.1.4",
-        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.11"
-      },
+      "addons": {},
       "wrapper": {
         "desktop": ">=0.1.0",
         "image": ">=0.1.0"
