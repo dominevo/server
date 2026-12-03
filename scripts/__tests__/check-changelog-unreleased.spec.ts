@@ -172,6 +172,25 @@ describe('misplacedEntries', () => {
     expect(addedEntryLines(diff)).toEqual([])
   })
 
+  it('removing an unrelated line does not hide a new one', () => {
+    const diff = [
+      '@@ -10,1 +10,1 @@',
+      '-- Something else entirely, deleted.',
+      '+- A cherry-picked line about hubs and nodes.',
+    ].join('\n')
+    expect(addedEntryLines(diff)).toEqual(['- A cherry-picked line about hubs and nodes.'])
+  })
+
+  it('one removed entry pairs with at most one added entry', () => {
+    const diff = [
+      '@@ -10,1 +10,2 @@',
+      '-- Old wording of the line.',
+      '+- New wording of the line.',
+      '+- Newer wording of the line.',
+    ].join('\n')
+    expect(addedEntryLines(diff)).toHaveLength(1)
+  })
+
   it('a hunk that only adds a line is still reported', () => {
     const diff = ['@@ -10,0 +11,1 @@', '+- A new line under a released heading.'].join('\n')
     expect(addedEntryLines(diff)).toEqual(['- A new line under a released heading.'])

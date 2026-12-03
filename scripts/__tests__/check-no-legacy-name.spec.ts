@@ -55,4 +55,23 @@ describe('check-no-legacy-name', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('finds the name inside a binary file too', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'legacy-name-bin-'))
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'pipe' })
+      writeFileSync(
+        path.join(root, 'tool.bin'),
+        Buffer.concat([
+          Buffer.from([0, 1, 2, 0]),
+          Buffer.from(`built-by-${NAME}`),
+          Buffer.from([0]),
+        ]),
+      )
+      execFileSync('git', ['add', 'tool.bin'], { cwd: root, stdio: 'pipe' })
+      expect(scanRepo(root).findings.map((f) => f.file)).toEqual(['tool.bin'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

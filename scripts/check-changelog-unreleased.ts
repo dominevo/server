@@ -109,21 +109,48 @@ const LINE_PREVIEW = 100
 
 const isEntry = (line: string): boolean => /^-\s+\S/.test(line)
 
+/** Share of word tokens two entries must have in common for one to be an edit of the other. */
+const EDIT_SIMILARITY = 0.5
+
+const tokensOf = (line: string): ReadonlySet<string> =>
+  new Set(line.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [])
+
+function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let common = 0
+  for (const token of a) if (b.has(token)) common += 1
+  return common / Math.max(a.size, b.size, 1)
+}
+
 /**
  * Entry lines (`- …`) a unified diff adds; the publish bot's rebuilt line is not one.
  *
- * Per hunk: when it removes at least as many entry lines as it adds, the added
- * ones REPLACE existing entries (a rewording, a rename) and are not new entries.
- * A hunk that adds more than it removes still reports all its added entries:
- * the gate exists to catch a line cherry-picked across a publish.
+ * Per hunk, an added entry is an EDIT (not a new entry) when it pairs with a
+ * removed entry of the same hunk that shares at least `EDIT_SIMILARITY` (half) of its
+ * word tokens; each removed entry pairs at most once. Anything unpaired is
+ * reported: the gate exists to catch a line cherry-picked across a publish, and
+ * deleting an unrelated line must not hide one.
  */
 export function addedEntryLines(diff: string): readonly string[] {
   const out: string[] = []
-  let removed = 0
+  let removed: ReadonlySet<string>[] = []
   let added: string[] = []
   const flush = (): void => {
-    if (added.length > removed) out.push(...added)
-    removed = 0
+    const free = [...removed]
+    for (const line of added) {
+      const tokens = tokensOf(line)
+      let best = -1
+      let bestScore = 0
+      free.forEach((candidate, i) => {
+        const score = similarity(tokens, candidate)
+        if (score > bestScore) {
+          best = i
+          bestScore = score
+        }
+      })
+      if (best >= 0 && bestScore >= EDIT_SIMILARITY) free.splice(best, 1)
+      else out.push(line)
+    }
+    removed = []
     added = []
   }
   for (const raw of diff.split('\n')) {
@@ -133,7 +160,8 @@ export function addedEntryLines(diff: string): readonly string[] {
       const line = raw.slice(1).trimEnd()
       if (isEntry(line) && line !== `- ${REBUILT_LINE}`) added.push(line)
     } else if (raw.startsWith('-') && !raw.startsWith('---')) {
-      if (isEntry(raw.slice(1).trimEnd())) removed += 1
+      const line = raw.slice(1).trimEnd()
+      if (isEntry(line)) removed.push(tokensOf(line))
     }
   }
   flush()
