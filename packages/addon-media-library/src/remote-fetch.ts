@@ -66,6 +66,8 @@ export interface RemoteFetchDeps {
 /** Extra request headers for an API call; sent only to the origin the call started at, never to a redirect target. */
 export interface RemoteFetchInit {
   readonly headers?: Readonly<Record<string, string>>
+  /** A POST with this body (a login, a GraphQL query); sent to the starting origin only, never replayed after a redirect. */
+  readonly body?: string
 }
 
 /** A remote body. An image fetch carries no credential; an API call may pass headers in `init`. */
@@ -93,6 +95,7 @@ export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
       const response = await doFetch(url, {
         redirect: 'manual',
         ...(sameOrigin && init?.headers !== undefined ? { headers: { ...init.headers } } : {}),
+        ...(hop === 0 && init?.body !== undefined ? { method: 'POST', body: init.body } : {}),
         signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
       })
       if (response.status >= 300 && response.status < 400) {

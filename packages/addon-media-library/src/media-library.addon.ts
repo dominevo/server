@@ -24,7 +24,11 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { PlexClient } from './plex-client.js'
 import { PlexImportController, type PlexImportDeps } from './plex-import.js'
+import { createAnilistProvider } from './anilist.js'
+import { createFanartProvider } from './fanart.js'
+import { createOmdbProvider } from './omdb.js'
 import { createTmdbProvider } from './tmdb.js'
+import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
 import { createImagePlaneHandler, httpImageFetch, httpRemoteFetch } from './img-plane.js'
@@ -93,6 +97,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         probe: createFfmpegProber(ffmpeg),
         providers: [createTvmazeProvider({ fetch: httpRemoteFetch })],
         createTmdb: (token) => createTmdbProvider({ fetch: httpRemoteFetch, token }),
+        createTvdb: (apiKey) => createTvdbProvider({ fetch: httpRemoteFetch, apiKey }),
+        createOmdb: (apiKey) => createOmdbProvider({ fetch: httpRemoteFetch, apiKey }),
+        createFanart: (apiKey) => createFanartProvider({ fetch: httpRemoteFetch, apiKey }),
+        createAnilist: () => createAnilistProvider({ fetch: httpRemoteFetch }),
         now: () => Date.now(),
       },
       async () => resolveSources(await this.readSettings()),

@@ -12,7 +12,7 @@ import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItems } from './folder-items.js'
 import { MatchCache } from './match-cache.js'
 import { loadPins } from './pins.js'
-import type { MetadataProvider } from './metadata.js'
+import type { ImageProvider, MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
 import { createLocalReader, type LocalReader } from './sidecars.js'
@@ -40,6 +40,43 @@ export interface ScanDeps {
   readonly providers?: readonly MetadataProvider[]
   /** Builds the TMDB provider for the installation's own token; called only when a token is set. */
   readonly createTmdb?: (token: string) => MetadataProvider
+  /** The other keyed providers, built from the installation's own keys; each is called only when its key is set. */
+  readonly createTvdb?: (apiKey: string) => MetadataProvider
+  readonly createOmdb?: (apiKey: string) => MetadataProvider
+  readonly createFanart?: (apiKey: string) => ImageProvider
+  /** Keyless; called only when the AniList switch put its step in the order. */
+  readonly createAnilist?: () => MetadataProvider
+}
+
+/** The online providers this scan may ask: the fixed ones, plus each keyed one whose key is set. */
+export function onlineProviders(
+  deps: Pick<
+    ScanDeps,
+    'providers' | 'createTmdb' | 'createTvdb' | 'createOmdb' | 'createFanart' | 'createAnilist'
+  >,
+  sources: ResolvedSources,
+): {
+  readonly providers: readonly MetadataProvider[]
+  readonly images: readonly ImageProvider[]
+} {
+  const keyed = (
+    make: ((key: string) => MetadataProvider) | undefined,
+    key: string | undefined,
+  ): MetadataProvider[] => (make !== undefined && (key ?? '') !== '' ? [make(key ?? '')] : [])
+  const fanartKey = sources.fanartApiKey ?? ''
+  return {
+    providers: [
+      ...(deps.providers ?? []),
+      ...keyed(deps.createTmdb, sources.tmdbToken),
+      ...keyed(deps.createTvdb, sources.tvdbApiKey),
+      ...keyed(deps.createOmdb, sources.omdbApiKey),
+      ...(deps.createAnilist !== undefined && (sources.metadataSteps ?? []).includes('anilist')
+        ? [deps.createAnilist()]
+        : []),
+    ],
+    images:
+      deps.createFanart !== undefined && fanartKey !== '' ? [deps.createFanart(fanartKey)] : [],
+  }
 }
 
 /** The matches found are written every this many, and at the end of each source. */
@@ -228,14 +265,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
   for (const [index, entry] of harvests.entries()) {
     try {
+      const online = onlineProviders(deps, sources)
       const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
         reader,
-        providers: [
-          ...(deps.providers ?? []),
-          ...(deps.createTmdb !== undefined && (sources.tmdbToken ?? '') !== ''
-            ? [deps.createTmdb(sources.tmdbToken ?? '')]
-            : []),
-        ],
+        providers: online.providers,
+        images: online.images,
         cache,
         logger,
         pins,

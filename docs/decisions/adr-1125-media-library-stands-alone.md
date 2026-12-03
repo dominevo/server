@@ -63,6 +63,16 @@ there.
 - Amended 2026-12-03: TMDB uses the installation's own token with an in-settings guide;
   the shipped project key is reversed by operator decision (keys are created by each
   user). A fresh install has movies without online metadata until a token is set.
+- Amended 2026-12-03: the online providers are TMDB, TVmaze (keyless), TheTVDB v4, OMDb,
+  AniList (keyless, anime only) and Fanart.tv (pictures only, never identifies by title;
+  enrich takes only a still-empty poster or fanart from it, by the ids earlier steps
+  settled). Every key is the installation's own (`password` settings, keychain); a key is
+  sent as a header or a login body, except OMDb which accepts it only as a query
+  parameter, so no OMDb error or log line ever carries its URL. The default order is
+  local, arr, tmdb, tvmaze, tvdb, omdb, anilist, fanart; a keyed step is on only when its
+  key is set, AniList only with its switch, and an order saved by an earlier default
+  (`local,arr,tvmaze` with or without `tmdb`) means this default. A provider identifies
+  only an unambiguous title (one exact match), otherwise the field is left to the next step.
 - Rejected: a Dominevo cloud proxy holding a project key (a service to run for no gain).
 - Rejected: a separate metadata addon now (a process and a cap for one consumer);
   a keyless scraper of public web pages (fragile and against the sites' terms).

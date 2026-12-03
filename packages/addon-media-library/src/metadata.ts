@@ -59,3 +59,22 @@ export interface MetadataProvider {
   lookup?(kind: IdentifyKind, ids: LookupIds): Promise<ProviderMatch | null>
   episodes(match: ProviderMatch): Promise<readonly ProviderEpisode[]>
 }
+
+/** The pictures an image-only provider holds for one known title; either may be absent. */
+export interface ProviderImages {
+  readonly poster: string | null
+  readonly fanart: string | null
+}
+
+/**
+ * A source of pictures only (Fanart.tv). It never identifies by title: it is asked for ids an earlier
+ * step already settled, and enrich takes only the poster and fanart still empty (first answer wins).
+ */
+export interface ImageProvider {
+  readonly id: string
+  readonly kinds: readonly IdentifyKind[]
+  /** Which of the settled ids it can be asked by. */
+  readonly lookupBy: readonly LookupKey[]
+  /** `null` when it holds nothing for these ids; throws when it cannot answer. */
+  images(kind: IdentifyKind, ids: LookupIds): Promise<ProviderImages | null>
+}

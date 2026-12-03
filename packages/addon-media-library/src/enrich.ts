@@ -5,6 +5,7 @@ import { type PinnedIds } from './pins.js'
 import {
   ProviderAuthError,
   type IdentifyKind,
+  type ImageProvider,
   type LookupIds,
   type LookupKey,
   type MetadataProvider,
@@ -21,10 +22,10 @@ import {
   NO_LOCAL,
   seriesDirOf,
 } from './sidecars.js'
-import type { MetadataStep } from './settings.js'
+import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
 
 /** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
-export const DEFAULT_STEPS: readonly MetadataStep[] = ['local', 'arr', 'tvmaze', 'tmdb']
+export const DEFAULT_STEPS: readonly MetadataStep[] = DEFAULT_METADATA_ORDER
 
 /** After this many failed calls in one scan a provider is left alone until the next scan. */
 const PROVIDER_FAILURE_LIMIT = 3
@@ -32,6 +33,8 @@ const PROVIDER_FAILURE_LIMIT = 3
 export interface EnrichDeps {
   readonly reader: LocalReader
   readonly providers: readonly MetadataProvider[]
+  /** Providers of pictures only, asked for the ids earlier steps settled. */
+  readonly images?: readonly ImageProvider[]
   readonly cache: MatchCache
   readonly logger: IScopedLogger
   /** Ids pinned onto items from outside (a Plex import, an admin's identify), by item id. */
@@ -128,6 +131,65 @@ class Enricher {
   private provider(id: string): MetadataProvider | null {
     if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
     return this.deps.providers.find((entry) => entry.id === id) ?? null
+  }
+
+  private imageProvider(id: string): ImageProvider | null {
+    if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
+    return this.deps.images?.find((entry) => entry.id === id) ?? null
+  }
+
+  /**
+   * The pictures an image-only provider holds for the ids settled so far. Only poster and fanart are
+   * taken, and `fill` keeps whatever an earlier step already gave. Cached like a match (an answer of
+   * "nothing" too), so a rescan does not ask again.
+   */
+  private async imageLayer(provider: ImageProvider, item: NewItem, acc: Fields): Promise<Fields> {
+    const kind = item.kind === 'movie' ? 'movie' : 'series'
+    const keys = provider.lookupBy
+    const ids: LookupIds = {
+      tvdbId: keys.includes('tvdbId') ? acc.tvdbId : null,
+      imdbId: keys.includes('imdbId') ? acc.imdbId : null,
+      tmdbId: keys.includes('tmdbId') ? acc.tmdbId : null,
+    }
+    if (!hasId(ids)) return NO_LOCAL
+    const key = `${provider.id}:images:${kind}:${ids.tvdbId ?? ''}:${ids.imdbId ?? ''}:${ids.tmdbId ?? ''}`
+    const known = this.deps.cache.getMatch(key)
+    if (known !== null) {
+      return known.found
+        ? {
+            ...NO_LOCAL,
+            poster: known.match.poster,
+            fanart: known.match.fanart,
+          }
+        : NO_LOCAL
+    }
+    try {
+      const found = await provider.images(kind, ids)
+      this.deps.cache.putMatch(
+        key,
+        found === null
+          ? { found: false }
+          : {
+              found: true,
+              match: {
+                providerId: provider.id,
+                remoteId: key,
+                title: '',
+                year: null,
+                overview: null,
+                tvdbId: null,
+                tmdbId: null,
+                imdbId: null,
+                poster: found.poster,
+                fanart: found.fanart,
+              },
+            },
+      )
+      return found === null ? NO_LOCAL : { ...NO_LOCAL, poster: found.poster, fanart: found.fanart }
+    } catch (error) {
+      this.failed(provider.id, item.id, error)
+      return NO_LOCAL
+    }
   }
 
   private failed(id: string, itemId: string, error: unknown): void {
@@ -357,8 +419,20 @@ class Enricher {
       else if (step === 'arr') acc = fill(acc, arrLayer(item))
       else {
         applyPin()
+        const images = this.imageProvider(step)
         const provider = this.provider(step)
-        if (provider !== null && this.canAsk(provider, item) && this.needsOnline(item, acc)) {
+        if (
+          images !== null &&
+          item.kind !== 'episode' &&
+          images.kinds.includes(item.kind === 'movie' ? 'movie' : 'series') &&
+          (acc.poster === null || acc.fanart === null)
+        ) {
+          acc = fill(acc, await this.imageLayer(images, item, acc))
+        } else if (
+          provider !== null &&
+          this.canAsk(provider, item) &&
+          this.needsOnline(item, acc)
+        ) {
           acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved, held))
         }
       }

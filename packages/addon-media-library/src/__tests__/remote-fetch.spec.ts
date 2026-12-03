@@ -165,4 +165,19 @@ describe('remote fetch headers', () => {
     expect(seen[0]?.headers).toEqual({ Authorization: 'Bearer t' })
     expect(seen[1]?.headers).toBeUndefined()
   })
+
+  it('posts a body to the first hop only and never replays it after a redirect', async () => {
+    const seen: Array<{ method: unknown; body: unknown }> = []
+    const fetchImpl: typeof fetch = async (url, init) => {
+      seen.push({ method: init?.method, body: init?.body })
+      return String(url).startsWith('https://api.example.com')
+        ? new Response(null, { status: 307, headers: { location: 'https://cdn.example.net/x' } })
+        : ok(JPEG)
+    }
+    await createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://api.example.com/login', {
+      body: '{"k":1}',
+    })
+    expect(seen[0]).toEqual({ method: 'POST', body: '{"k":1}' })
+    expect(seen[1]).toEqual({ method: undefined, body: undefined })
+  })
 })

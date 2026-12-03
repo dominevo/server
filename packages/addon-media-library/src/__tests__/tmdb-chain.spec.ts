@@ -99,7 +99,7 @@ describe('tmdb in the metadata chain', () => {
     const off = MediaLibrarySettingsSchema.parse({})
     const on = MediaLibrarySettingsSchema.parse({ tmdbToken: 'tok' })
     expect(resolveMetadataSteps(off)).not.toContain('tmdb')
-    expect(resolveMetadataSteps(on)).toEqual(['local', 'arr', 'tvmaze', 'tmdb'])
+    expect(resolveMetadataSteps(on)).toEqual(['local', 'arr', 'tmdb', 'tvmaze'])
     expect(resolveSources(on).tmdbToken).toBe('tok')
     const legacy = MediaLibrarySettingsSchema.parse({
       tmdbToken: 'tok',

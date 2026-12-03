@@ -29,12 +29,22 @@ const BaseUrlSchema = z.string().transform((value, ctx) => {
   return normalized
 })
 
-/** The metadata steps, in the order they answer by default: sidecar files, the arr app, then TVmaze, then TMDB (only with a token). */
-export const METADATA_STEPS = ['local', 'arr', 'tvmaze', 'tmdb'] as const
+/** The metadata steps, in the order they answer by default: files, the arr app, then online (each needs its key or switch), pictures last. */
+export const METADATA_STEPS = [
+  'local',
+  'arr',
+  'tmdb',
+  'tvmaze',
+  'tvdb',
+  'omdb',
+  'anilist',
+  'fanart',
+] as const
 export type MetadataStep = (typeof METADATA_STEPS)[number]
 export const DEFAULT_METADATA_ORDER: readonly MetadataStep[] = METADATA_STEPS
 
-const LEGACY_DEFAULT_ORDER = /^local[\s,]+arr[\s,]+tvmaze$/i
+/** Orders saved by the defaults of earlier versions (TVmaze first, with or without TMDB): they mean "the default". */
+const LEGACY_DEFAULT_ORDER = /^local[\s,]+arr[\s,]+tvmaze(?:[\s,]+tmdb)?$/i
 
 function isStep(value: string): value is MetadataStep {
   return METADATA_STEPS.some((step) => step === value)
@@ -47,15 +57,18 @@ export function resolveMetadataSteps(settings: MediaLibrarySettings): readonly M
     arr: settings.metadataArrEnabled,
     tvmaze: settings.metadataTvmazeEnabled,
     tmdb: settings.tmdbToken !== '',
+    tvdb: settings.tvdbApiKey !== '',
+    omdb: settings.omdbApiKey !== '',
+    anilist: settings.metadataAnilistEnabled,
+    fanart: settings.fanartApiKey !== '',
   }
+  const order = LEGACY_DEFAULT_ORDER.test(settings.metadataOrder.trim())
+    ? DEFAULT_METADATA_ORDER.join(',')
+    : settings.metadataOrder
   const out: MetadataStep[] = []
-  for (const name of settings.metadataOrder.split(/[\s,]+/)) {
+  for (const name of order.split(/[\s,]+/)) {
     const step = name.toLowerCase()
     if (isStep(step) && on[step] && !out.includes(step)) out.push(step)
-  }
-  // An order saved before TMDB existed is the old default: the token turns the new step on at its end.
-  if (on.tmdb && !out.includes('tmdb') && !settings.metadataOrder.toLowerCase().includes('tmdb')) {
-    if (LEGACY_DEFAULT_ORDER.test(settings.metadataOrder.trim())) out.push('tmdb')
   }
   return out
 }
@@ -86,6 +99,14 @@ export const MediaLibrarySettingsSchema = z.object({
   metadataTvmazeEnabled: z.boolean().default(true),
   /** TMDB "API Read Access Token", created by the operator on their own account; empty turns TMDB off. */
   tmdbToken: z.string().meta({ secret: true }).default(''),
+  /** TheTVDB v4 API key; empty turns TheTVDB off. */
+  tvdbApiKey: z.string().meta({ secret: true }).default(''),
+  /** Fanart.tv personal API key (pictures only); empty turns Fanart.tv off. */
+  fanartApiKey: z.string().meta({ secret: true }).default(''),
+  /** OMDb API key; empty turns OMDb off. */
+  omdbApiKey: z.string().meta({ secret: true }).default(''),
+  /** AniList needs no key; anime titles are sent to it when this is on. */
+  metadataAnilistEnabled: z.boolean().default(false),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
   plexUrl: BaseUrlSchema.default(''),
   plexToken: z.string().meta({ secret: true }).default(''),
@@ -110,6 +131,10 @@ export interface ResolvedSources {
   readonly metadataSteps?: readonly MetadataStep[]
   /** The installation's TMDB token; empty when TMDB is off. */
   readonly tmdbToken?: string
+  /** The installation's own keys for the other keyed providers; empty when off. */
+  readonly tvdbApiKey?: string
+  readonly fanartApiKey?: string
+  readonly omdbApiKey?: string
 }
 
 /** A source is on only when both its URL and key are set; a half-filled one is off, not guessed. */
@@ -142,6 +167,9 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       .filter((line) => line !== ''),
     metadataSteps: resolveMetadataSteps(settings),
     tmdbToken: settings.tmdbToken,
+    tvdbApiKey: settings.tvdbApiKey,
+    fanartApiKey: settings.fanartApiKey,
+    omdbApiKey: settings.omdbApiKey,
   }
 }
 
@@ -288,7 +316,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label',
           description:
-            'Comma separated, first answer to a field wins: local (files next to the media), arr, tvmaze, tmdb (needs a token). A name left out is off.',
+            'Comma separated, first answer to a field wins: local (files next to the media), arr, tmdb, tvmaze, tvdb, omdb, anilist, fanart (a keyed one needs its key). A name left out is off.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description',
         },
@@ -339,6 +367,47 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'The API Read Access Token of your own TMDB account. Empty turns TMDB off. Stored in the keychain.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbToken.description',
+        },
+        {
+          type: 'password',
+          key: 'tvdbApiKey',
+          label: 'TheTVDB API key',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tvdbApiKey.label',
+          description:
+            'The v4 API key of your own TheTVDB account. Empty turns TheTVDB off. Stored in the keychain.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tvdbApiKey.description',
+        },
+        {
+          type: 'password',
+          key: 'omdbApiKey',
+          label: 'OMDb API key',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.omdbApiKey.label',
+          description:
+            'The API key of your own OMDb account. Empty turns OMDb off. Stored in the keychain.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.omdbApiKey.description',
+        },
+        {
+          type: 'password',
+          key: 'fanartApiKey',
+          label: 'Fanart.tv API key',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.fanartApiKey.label',
+          description:
+            'The personal API key of your own Fanart.tv account; it only adds posters and backgrounds. Empty turns Fanart.tv off. Stored in the keychain.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.fanartApiKey.description',
+        },
+        {
+          type: 'boolean',
+          key: 'metadataAnilistEnabled',
+          label: 'Look up anime on AniList',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataAnilistEnabled.label',
+          description:
+            'Needs no account; sends titles to AniList and fills anime that the other steps left empty.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataAnilistEnabled.description',
         },
       ],
     },
