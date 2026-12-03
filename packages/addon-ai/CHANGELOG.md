@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The on-device language model helper is rebuilt under the Dominevo name.
+
 ## [0.1.4] - 2026-12-02
 
 ### Changed
