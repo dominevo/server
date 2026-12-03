@@ -51,7 +51,8 @@ export function isUserVisibleChange(relativePath: string): boolean {
   const segments = relativePath.split('/')
   if (segments.includes('__tests__') || segments.includes('docs')) return false
   const base = segments[segments.length - 1] ?? ''
-  if (IGNORED_NAMES.has(base) || SPEC_PATTERN.test(base) || VITEST_CONFIG_PATTERN.test(base)) return false
+  if (IGNORED_NAMES.has(base) || SPEC_PATTERN.test(base) || VITEST_CONFIG_PATTERN.test(base))
+    return false
   return true
 }
 
@@ -106,13 +107,37 @@ export interface MisplacedEntry {
 
 const LINE_PREVIEW = 100
 
-/** Entry lines (`- …`) a unified diff adds; the publish bot's rebuilt line is not one. */
+const isEntry = (line: string): boolean => /^-\s+\S/.test(line)
+
+/**
+ * Entry lines (`- …`) a unified diff adds; the publish bot's rebuilt line is not one.
+ *
+ * Per hunk: when it removes at least as many entry lines as it adds, the added
+ * ones REPLACE existing entries (a rewording, a rename) and are not new entries.
+ * A hunk that adds more than it removes still reports all its added entries:
+ * the gate exists to catch a line cherry-picked across a publish.
+ */
 export function addedEntryLines(diff: string): readonly string[] {
-  return diff
-    .split('\n')
-    .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
-    .map((line) => line.slice(1).trimEnd())
-    .filter((line) => /^-\s+\S/.test(line) && line !== `- ${REBUILT_LINE}`)
+  const out: string[] = []
+  let removed = 0
+  let added: string[] = []
+  const flush = (): void => {
+    if (added.length > removed) out.push(...added)
+    removed = 0
+    added = []
+  }
+  for (const raw of diff.split('\n')) {
+    if (raw.startsWith('@@') || raw.startsWith('diff ')) {
+      flush()
+    } else if (raw.startsWith('+') && !raw.startsWith('+++')) {
+      const line = raw.slice(1).trimEnd()
+      if (isEntry(line) && line !== `- ${REBUILT_LINE}`) added.push(line)
+    } else if (raw.startsWith('-') && !raw.startsWith('---')) {
+      if (isEntry(raw.slice(1).trimEnd())) removed += 1
+    }
+  }
+  flush()
+  return out
 }
 
 /**

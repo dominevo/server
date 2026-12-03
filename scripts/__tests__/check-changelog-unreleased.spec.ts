@@ -157,10 +157,29 @@ describe('misplacedEntries', () => {
       '+++ b/x',
       '+## [Unreleased]',
       '+- Added one.',
-      '-- removed',
+      '-removed prose',
       ' - ctx',
     ].join('\n')
     expect(addedEntryLines(diff)).toEqual(['- Added one.'])
+  })
+
+  it('a hunk that rewords a released line is an edit, not a new entry', () => {
+    const diff = [
+      '@@ -10,1 +10,1 @@',
+      '-- Old wording of the line.',
+      '+- New wording of the line.',
+    ].join('\n')
+    expect(addedEntryLines(diff)).toEqual([])
+  })
+
+  it('a hunk that only adds a line is still reported', () => {
+    const diff = ['@@ -10,0 +11,1 @@', '+- A new line under a released heading.'].join('\n')
+    expect(addedEntryLines(diff)).toEqual(['- A new line under a released heading.'])
+  })
+
+  it('a hunk that removes one entry and adds two still reports both', () => {
+    const diff = ['@@ -10,1 +10,2 @@', '-- Old.', '+- New one.', '+- Smuggled in.'].join('\n')
+    expect(addedEntryLines(diff)).toEqual(['- New one.', '- Smuggled in.'])
   })
 
   it('describes package, truncated line and heading with the fix', () => {
