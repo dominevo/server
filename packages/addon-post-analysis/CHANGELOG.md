@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-03
+
 ### Changed
 
 - A notification of an addon event whose kind names its subject (a series) now offers snooze buttons that silence only that subject, not the whole rule
