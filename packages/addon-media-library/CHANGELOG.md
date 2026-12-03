@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Library titles and descriptions are shown in each viewer's language (from TMDB translations), falling back to the server default language, then to the stored text
+
 ## [0.1.5] - 2026-12-03
 
 ### Changed
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media Library can look up movies and series on TMDB with your own access token (Settings, Metadata); a short guide explains how to get one
 - The media library can also look titles up on TheTVDB, OMDb and AniList, and fetch posters and backgrounds from Fanart.tv, with your own keys; TMDB is now asked before TVmaze
 - Media library: the metadata providers are one reorderable list (switch each on, paste its key in the row, move it up or down), with a guide to get each key; your existing order, switches and keys are carried over
-- Library titles and descriptions are shown in each viewer's language (from TMDB translations), falling back to the server default language, then to the stored text
 
 ## [0.1.4] - 2026-12-03
 
