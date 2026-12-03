@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.67] - 2026-12-03
+
 ### Changed
 
 - Addons inside an agent's main process reach hub services; an agent's egress routes now start.
