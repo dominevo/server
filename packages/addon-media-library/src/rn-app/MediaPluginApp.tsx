@@ -14,6 +14,9 @@ import {
   type PluginRootProps,
 } from '@dominevo/viewer-kit'
 
+/** The tRPC router key of the `media-library` cap (`kebabToCamel`): viewer-kit indexes the client by it, so the kebab name is "No procedure found". */
+const MEDIA_LIBRARY_ROUTER = 'mediaLibrary'
+
 /** The slice of `media-library` answers the plugin reads (the cap's own schemas are not bundled). */
 interface PosterItem {
   readonly id: string
@@ -61,7 +64,7 @@ function Player({
   const theme = useKitTheme()
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
-  const detail = useCapQuery('media-library', 'getItem', { itemId })
+  const detail = useCapQuery(MEDIA_LIBRARY_ROUTER, 'getItem', { itemId })
   const { title, playPath } = readPlayPath(detail.data)
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
@@ -90,7 +93,7 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
   const hubUrl = useHubUrl()
   const headersFor = useAuthHeaders()
   const [playing, setPlaying] = useState<string | null>(null)
-  const movies = useCapQuery('media-library', 'listMovies', { limit: PAGE_SIZE })
+  const movies = useCapQuery(MEDIA_LIBRARY_ROUTER, 'listMovies', { limit: PAGE_SIZE })
 
   if (playing !== null) return <Player itemId={playing} onClose={() => setPlaying(null)} />
 
@@ -100,6 +103,12 @@ export function MediaPluginApp(_props: PluginRootProps): React.ReactElement {
       <ScreenHeader title={t('mediaLibrary.apps.mediaPlugin', 'Media (plugin)')} />
       {movies.isLoading ? (
         <SkeletonBox style={{ height: 240 }} />
+      ) : movies.isError ? (
+        <EmptyState
+          tone="danger"
+          title={t('media.loadFailed', 'Could not load the library')}
+          body={movies.error?.message}
+        />
       ) : items.length === 0 ? (
         <EmptyState title={t('media.empty', 'Nothing to watch yet')} />
       ) : (
