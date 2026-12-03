@@ -123,7 +123,7 @@ export interface SystemProxy {
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
-  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'listRecentlyAdded' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'rescan' | 'getScanStatus'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'rescan' | 'getScanStatus'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
@@ -686,6 +686,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getItem: (input?: unknown) => dispatch('mediaLibrary', 'getItem', 'query', input),
     search: (input?: unknown) => dispatch('mediaLibrary', 'search', 'query', input),
     listRecentlyAdded: (input?: unknown) => dispatch('mediaLibrary', 'listRecentlyAdded', 'query', input),
+    listWatchlist: (input?: unknown) => dispatch('mediaLibrary', 'listWatchlist', 'query', input),
+    setWatchlisted: (input?: unknown) => dispatch('mediaLibrary', 'setWatchlisted', 'mutation', input),
+    getItemDetails: (input?: unknown) => dispatch('mediaLibrary', 'getItemDetails', 'query', input),
     getProgress: (input?: unknown) => dispatch('mediaLibrary', 'getProgress', 'query', input),
     setProgress: (input?: unknown) => dispatch('mediaLibrary', 'setProgress', 'mutation', input),
     markWatched: (input?: unknown) => dispatch('mediaLibrary', 'markWatched', 'mutation', input),

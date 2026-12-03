@@ -20,6 +20,10 @@ export function createMediaLibraryProvider(
       store.search(caller.userId, query, limit, language),
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),
+    listWatchlist: ({ limit, offset, language, caller }) =>
+      store.listWatchlist(caller.userId, limit, offset, language),
+    setWatchlisted: ({ itemId, on, caller }) => store.setWatchlisted(caller.userId, itemId, on),
+    getItemDetails: ({ itemId, language }) => store.getItemDetails(itemId, language),
     getProgress: ({ itemId, caller }) => store.getProgress(caller.userId, itemId),
     setProgress: ({ caller, ...input }) => store.setProgress(caller.userId, input),
     markWatched: ({ caller, ...input }) => store.markWatched(caller.userId, input),

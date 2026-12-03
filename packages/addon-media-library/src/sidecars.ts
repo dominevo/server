@@ -2,6 +2,7 @@ import { open, readdir } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { NFO_MAX_BYTES, type NfoData, parseNfo } from './nfo.js'
 import { VIDEO_EXTENSIONS } from './folder-walker.js'
+import type { ItemDetails } from './item-details.js'
 import type { TranslationMap } from './metadata.js'
 
 /** The local image kind is stored in an item's cover column as `local:<absolute path>`. */
@@ -79,6 +80,8 @@ export interface LocalFields {
   readonly overview: string | null
   /** Other languages of the title and overview; only an online provider supplies them. */
   readonly translations: TranslationMap | null
+  /** Genres, rating, crew and cast; only an online provider supplies them. */
+  readonly details: ItemDetails | null
   readonly tvdbId: number | null
   readonly tmdbId: number | null
   readonly imdbId: string | null
@@ -93,6 +96,7 @@ export const NO_LOCAL: LocalFields = {
   year: null,
   overview: null,
   translations: null,
+  details: null,
   tvdbId: null,
   tmdbId: null,
   imdbId: null,
@@ -139,6 +143,7 @@ function merge(first: LocalFields, second: LocalFields): LocalFields {
     year: pick(first.year, second.year),
     overview: pick(first.overview, second.overview),
     translations: pick(first.translations, second.translations),
+    details: pick(first.details, second.details),
     tvdbId: pick(first.tvdbId, second.tvdbId),
     tmdbId: pick(first.tmdbId, second.tmdbId),
     imdbId: pick(first.imdbId, second.imdbId),

@@ -143,6 +143,21 @@ describe('image plane', () => {
     expect(logger.lines.map((line) => line.message).join()).not.toContain('SECRET-KEY')
   })
 
+  it('serves the photo of a person of an item through the same plane, and refuses any other image name', async () => {
+    const people = await serve({
+      ...makeDeps(),
+      source: async (_id, which) =>
+        which === 'person-77' ? [{ kind: 'remote', url: REMOTE_OK }] : [],
+    })
+    const photo = await fetch(`${people}/arr-movies:m:7/person-77`)
+    expect(photo.status).toBe(200)
+    expect(remoteFetched).toEqual([REMOTE_OK])
+    expect((await fetch(`${people}/arr-movies:m:7/person-78`)).status).toBe(404)
+    expect((await fetch(`${people}/arr-movies:m:7/person-x`)).status).toBe(404)
+    expect((await fetch(`${people}/arr-movies:m:7/actor-77`)).status).toBe(404)
+    expect(remoteFetched).toEqual([REMOTE_OK])
+  })
+
   it('serves the Sonarr screenshot of an episode from the arr', async () => {
     const res = await fetch(`${base}/arr-series:e:101/poster`)
     expect(res.status).toBe(200)

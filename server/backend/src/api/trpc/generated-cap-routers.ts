@@ -8550,6 +8550,33 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listRecentlyAdded(methodInput as any)
       }),
+    listWatchlist: protectedProcedure
+      .input(mediaLibraryCapability.methods.listWatchlist.input.loose())
+      .output(mediaLibraryCapability.methods.listWatchlist.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listWatchlist(methodInput as any)
+      }),
+    setWatchlisted: protectedProcedure
+      .input(mediaLibraryCapability.methods.setWatchlisted.input.loose())
+      .output(mediaLibraryCapability.methods.setWatchlisted.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setWatchlisted(methodInput as any)
+      }),
+    getItemDetails: protectedProcedure
+      .input(mediaLibraryCapability.methods.getItemDetails.input.loose())
+      .output(mediaLibraryCapability.methods.getItemDetails.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getItemDetails(methodInput as any)
+      }),
     getProgress: protectedProcedure
       .input(mediaLibraryCapability.methods.getProgress.input.loose())
       .output(mediaLibraryCapability.methods.getProgress.output)

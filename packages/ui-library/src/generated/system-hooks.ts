@@ -1976,6 +1976,15 @@ export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /
 /** Generated alias around `trpc.mediaLibrary.listRecentlyAdded.useQuery`. */
 export const useMediaLibraryListRecentlyAdded: typeof trpc.mediaLibrary.listRecentlyAdded.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listRecentlyAdded.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.listWatchlist.useQuery`. */
+export const useMediaLibraryListWatchlist: typeof trpc.mediaLibrary.listWatchlist.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listWatchlist.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setWatchlisted.useMutation`. */
+export const useMediaLibrarySetWatchlisted: typeof trpc.mediaLibrary.setWatchlisted.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setWatchlisted.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.getItemDetails.useQuery`. */
+export const useMediaLibraryGetItemDetails: typeof trpc.mediaLibrary.getItemDetails.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getItemDetails.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.getProgress.useQuery`. */
 export const useMediaLibraryGetProgress: typeof trpc.mediaLibrary.getProgress.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getProgress.useQuery)
 

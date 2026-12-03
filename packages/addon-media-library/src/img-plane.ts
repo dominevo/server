@@ -8,6 +8,7 @@ import {
   type ImageSource,
   LimiterFullError,
 } from './image-source.js'
+import { type ImageKind, isImageKind } from './item-details.js'
 import { hashKey, isItemId } from './naming.js'
 import { resolveServable } from './servable.js'
 import {
@@ -44,7 +45,7 @@ export { httpRemoteFetch, type RemoteFetch }
 
 export interface ImagePlaneDeps {
   /** Candidates in order of preference; the first that yields an image wins. */
-  readonly source: (itemId: string, which: 'poster' | 'fanart') => Promise<readonly ImageSource[]>
+  readonly source: (itemId: string, which: ImageKind) => Promise<readonly ImageSource[]>
   readonly fetchRemote: RemoteFetch
   /** The folders a local image may live in; with none, no local image is served. */
   readonly roots?: () => Promise<readonly string[]>
@@ -158,7 +159,7 @@ export function createImagePlaneHandler(
     return deps.fetchImage(url, arr.apiKey)
   }
 
-  const load = async (itemId: string, which: 'poster' | 'fanart'): Promise<Buffer | null> => {
+  const load = async (itemId: string, which: ImageKind): Promise<Buffer | null> => {
     for (const found of await deps.source(itemId, which)) {
       const bytes = await loadOne(itemId, which, found)
       if (bytes !== null) return bytes
@@ -168,7 +169,7 @@ export function createImagePlaneHandler(
 
   const loadOne = async (
     itemId: string,
-    which: 'poster' | 'fanart',
+    which: ImageKind,
     found: ImageSource,
   ): Promise<Buffer | null> => {
     const tags = { itemId }
@@ -248,7 +249,7 @@ export function createImagePlaneHandler(
     } catch {
       return end(res, 404)
     }
-    if (parts.length !== 2 || !isItemId(itemId) || (which !== 'poster' && which !== 'fanart')) {
+    if (parts.length !== 2 || !isItemId(itemId) || !isImageKind(which)) {
       deps.logger.warn('image request refused', {
         meta: { reason: 'bad-request' },
       })

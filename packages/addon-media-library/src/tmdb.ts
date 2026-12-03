@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { type ItemDetails } from './item-details.js'
+import { languageKey } from './item-text.js'
 import type {
   IdentifyKind,
   LookupIds,
@@ -41,6 +43,39 @@ const TranslationsSchema = z.object({
     }),
   ),
 })
+const PersonSchema = z.object({
+  id: z.number().int(),
+  name: z.string().nullish(),
+  profile_path: z.string().nullish(),
+})
+/** A cast entry: a movie's `character`, a series' `roles[]` (aggregate credits), a guest star's `character`. */
+const CastEntrySchema = PersonSchema.extend({
+  character: z.string().nullish(),
+  roles: z.array(z.object({ character: z.string().nullish() })).nullish(),
+  order: z.number().int().nullish(),
+})
+/** A crew entry: a movie's `job`, a series' `jobs[]` (aggregate credits). */
+const CrewEntrySchema = PersonSchema.extend({
+  job: z.string().nullish(),
+  jobs: z.array(z.object({ job: z.string().nullish() })).nullish(),
+})
+const CreditsSchema = z.object({
+  cast: z.array(CastEntrySchema).nullish(),
+  crew: z.array(CrewEntrySchema).nullish(),
+})
+/** `release_dates` (movie): per country, a list of releases that may carry a certification. */
+const ReleaseDatesSchema = z.object({
+  results: z.array(
+    z.object({
+      iso_3166_1: z.string(),
+      release_dates: z.array(z.object({ certification: z.string().nullish() })),
+    }),
+  ),
+})
+/** `content_ratings` (series): one rating per country. */
+const ContentRatingsSchema = z.object({
+  results: z.array(z.object({ iso_3166_1: z.string(), rating: z.string().nullish() })),
+})
 const DetailsSchema = z.object({
   id: z.number().int(),
   title: z.string().nullish(),
@@ -59,6 +94,14 @@ const DetailsSchema = z.object({
     .nullish(),
   seasons: z.array(z.object({ season_number: z.number().int() })).nullish(),
   translations: TranslationsSchema.nullish(),
+  genres: z.array(z.object({ name: z.string().nullish() })).nullish(),
+  runtime: z.number().nullish(),
+  episode_run_time: z.array(z.number()).nullish(),
+  created_by: z.array(PersonSchema).nullish(),
+  credits: CreditsSchema.nullish(),
+  aggregate_credits: CreditsSchema.nullish(),
+  release_dates: ReleaseDatesSchema.nullish(),
+  content_ratings: ContentRatingsSchema.nullish(),
 })
 const FindSchema = z.object({
   movie_results: z.array(z.object({ id: z.number().int() })).default([]),
@@ -72,6 +115,9 @@ const SeasonSchema = z.object({
       name: z.string().nullish(),
       overview: z.string().nullish(),
       still_path: z.string().nullish(),
+      runtime: z.number().nullish(),
+      guest_stars: z.array(CastEntrySchema).nullish(),
+      crew: z.array(CrewEntrySchema).nullish(),
     }),
   ),
 })
@@ -130,6 +176,100 @@ function translationsOf(details: Details): TranslationMap {
   return out
 }
 
+/** The region a rating is read for: the server language's own country (`it` is IT), US when unknown. */
+const REGION_OF_LANGUAGE: Readonly<Record<string, string>> = {
+  en: 'US',
+  it: 'IT',
+  de: 'DE',
+  fr: 'FR',
+  es: 'ES',
+  pt: 'PT',
+  nl: 'NL',
+  ja: 'JP',
+  zh: 'CN',
+  ru: 'RU',
+  pl: 'PL',
+}
+
+export function tmdbRegionOf(language: string): string {
+  const tagged = /^[A-Za-z]{2,3}[-_]([A-Za-z]{2})$/.exec(language)?.[1]
+  return (tagged ?? REGION_OF_LANGUAGE[languageKey(language) ?? ''] ?? 'US').toUpperCase()
+}
+
+const photoOf = (path: string | null | undefined): string | null => image('w185', path)
+const positive = (value: number | null | undefined): number | null =>
+  value !== null && value !== undefined && value > 0 ? Math.round(value) : null
+
+function personsOf(
+  crew: readonly z.infer<typeof CrewEntrySchema>[] | null | undefined,
+  jobs: readonly string[],
+): ItemDetails['directors'] {
+  const out: ItemDetails['directors'] = []
+  for (const entry of crew ?? []) {
+    const held = [entry.job, ...(entry.jobs ?? []).map((job) => job.job)]
+    const name = text(entry.name)
+    if (
+      name === null ||
+      !held.some((job) => job !== null && job !== undefined && jobs.includes(job))
+    )
+      continue
+    if (out.some((person) => person.id === entry.id)) continue
+    out.push({ id: entry.id, name, photo: photoOf(entry.profile_path) })
+  }
+  return out
+}
+
+function castOf(
+  cast: readonly z.infer<typeof CastEntrySchema>[] | null | undefined,
+): ItemDetails['cast'] {
+  const out: ItemDetails['cast'] = []
+  for (const [index, entry] of (cast ?? []).entries()) {
+    const name = text(entry.name)
+    if (name === null) continue
+    out.push({
+      id: entry.id,
+      name,
+      photo: photoOf(entry.profile_path),
+      character: text(entry.character ?? entry.roles?.[0]?.character),
+      order: entry.order ?? index,
+    })
+  }
+  return out
+}
+
+const DIRECTOR_JOBS = ['Director']
+const WRITER_JOBS = ['Writer', 'Screenplay', 'Story', 'Teleplay']
+
+/** Genres, runtime, rating, crew and cast of a details answer, all from the one call (`append_to_response`). */
+function itemDetailsOf(details: Details, language: string, region: string): ItemDetails {
+  const credits = details.credits ?? details.aggregate_credits
+  const names = (details.genres ?? []).flatMap((genre) => {
+    const name = text(genre.name)
+    return name === null ? [] : [name]
+  })
+  const key = languageKey(language)
+  const certification =
+    text(details.content_ratings?.results.find((entry) => entry.iso_3166_1 === region)?.rating) ??
+    details.release_dates?.results
+      .find((entry) => entry.iso_3166_1 === region)
+      ?.release_dates.map((release) => text(release.certification))
+      .find((value) => value !== null) ??
+    null
+  return {
+    genres: key === undefined || names.length === 0 ? {} : { [key]: names },
+    runtimeMinutes: positive(details.runtime ?? details.episode_run_time?.[0]),
+    certification,
+    creators: (details.created_by ?? []).flatMap((entry) => {
+      const name = text(entry.name)
+      return name === null ? [] : [{ id: entry.id, name, photo: photoOf(entry.profile_path) }]
+    }),
+    directors: personsOf(credits?.crew, DIRECTOR_JOBS),
+    writers: personsOf(credits?.crew, WRITER_JOBS),
+    cast: castOf(credits?.cast),
+    guestStars: [],
+  }
+}
+
 const nameOf = (entry: SearchResult): string => entry.title ?? entry.name ?? ''
 const yearIn = (entry: SearchResult): number | null =>
   yearOf(entry.release_date ?? entry.first_air_date)
@@ -137,6 +277,7 @@ const yearIn = (entry: SearchResult): number | null =>
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
 export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const language = deps.language ?? DEFAULT_LANGUAGE
+  const region = tmdbRegionOf(language)
   const headers = {
     Authorization: `Bearer ${deps.token}`,
     Accept: 'application/json',
@@ -173,13 +314,17 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     poster: image('w500', details.poster_path),
     fanart: image('w1280', details.backdrop_path),
     translations: translationsOf(details),
+    details: itemDetailsOf(details, language, region),
   })
 
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
     try {
       const details = DetailsSchema.parse(
         await call(`/${segment(kind)}/${id}`, {
-          append_to_response: 'external_ids,translations',
+          append_to_response:
+            kind === 'movie'
+              ? 'external_ids,translations,credits,release_dates'
+              : 'external_ids,translations,aggregate_credits,content_ratings',
         }),
       )
       return matchOf(details)
@@ -193,6 +338,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   return {
     id: TMDB_ID,
     translates: true,
+    providesDetails: true,
     kinds: ['movie', 'series'],
     lookupBy: ['tmdbId', 'imdbId', 'tvdbId'],
     async identify(kind, title, year) {
@@ -244,6 +390,16 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
             title: text(entry.name),
             overview: text(entry.overview),
             still: image('w300', entry.still_path),
+            details: {
+              genres: {},
+              runtimeMinutes: positive(entry.runtime),
+              certification: null,
+              creators: [],
+              directors: personsOf(entry.crew, DIRECTOR_JOBS),
+              writers: personsOf(entry.crew, WRITER_JOBS),
+              cast: [],
+              guestStars: castOf(entry.guest_stars),
+            },
           })
         }
       }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ItemDetailsSchema } from './item-details.js'
 
 /** What a provider may be asked about: a series or a movie, by title and year. */
 export type IdentifyKind = 'series' | 'movie'
@@ -31,6 +32,8 @@ export const ProviderMatchSchema = z.object({
   fanart: z.string().nullable(),
   /** The title and overview in other languages, when the provider answered them with the match. */
   translations: TranslationMapSchema.optional(),
+  /** Genres, rating, crew and cast, answered with the match. Absent from a match cached before they were kept. */
+  details: ItemDetailsSchema.optional(),
 })
 export type ProviderMatch = z.infer<typeof ProviderMatchSchema>
 
@@ -40,6 +43,8 @@ export const ProviderEpisodeSchema = z.object({
   title: z.string().nullable(),
   overview: z.string().nullable(),
   still: z.string().nullable(),
+  /** The episode's own runtime, crew and guest stars, read from the season answer. Absent from a list cached before they were kept. */
+  details: ItemDetailsSchema.optional(),
 })
 export type ProviderEpisode = z.infer<typeof ProviderEpisodeSchema>
 
@@ -71,6 +76,8 @@ export interface MetadataProvider {
    * earlier step already gave, so the item can be shown in the language of whoever reads it.
    */
   readonly translates?: boolean
+  /** True when a match and an episode carry `details`; such a provider is asked for an item that has none yet. */
+  readonly providesDetails?: boolean
   /** What it can identify; a provider is never asked about another kind. */
   readonly kinds: readonly IdentifyKind[]
   identify(kind: IdentifyKind, title: string, year: number | null): Promise<ProviderMatch | null>

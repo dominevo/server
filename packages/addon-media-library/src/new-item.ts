@@ -21,6 +21,7 @@ export function newItem(
     overview: null,
     // Always present: an upsert batch must name the same columns for every row.
     translations: null,
+    details: null,
     tvdbId: null,
     tmdbId: null,
     imdbId: null,

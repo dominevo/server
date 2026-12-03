@@ -1,0 +1,75 @@
+import { z } from 'zod'
+
+/**
+ * What a metadata source holds about one item beyond its plot: genres, runtime, rating, crew and
+ * cast. Stored with the item (a JSON column), never handed to a client as is: a person's `photo` is
+ * the SOURCE's https URL, and a client gets an image-plane handle instead (`personImageKey`).
+ */
+export const StoredPersonSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  /** The source's https URL of the profile picture; `null` when it has none. Never sent to a client. */
+  photo: z.string().nullable(),
+})
+export type StoredPerson = z.infer<typeof StoredPersonSchema>
+
+export const StoredCastSchema = StoredPersonSchema.extend({
+  character: z.string().nullable(),
+  order: z.number().int().nonnegative(),
+})
+export type StoredCast = z.infer<typeof StoredCastSchema>
+
+export const ItemDetailsSchema = z.object({
+  /** Genre names by language tag (lower-case, as `translations`): a source answers them in the language it was asked. */
+  genres: z.record(z.string(), z.array(z.string())),
+  runtimeMinutes: z.number().int().positive().nullable(),
+  certification: z.string().nullable(),
+  creators: z.array(StoredPersonSchema),
+  directors: z.array(StoredPersonSchema),
+  writers: z.array(StoredPersonSchema),
+  cast: z.array(StoredCastSchema),
+  guestStars: z.array(StoredCastSchema),
+})
+export type ItemDetails = z.infer<typeof ItemDetailsSchema>
+
+export const EMPTY_DETAILS: ItemDetails = {
+  genres: {},
+  runtimeMinutes: null,
+  certification: null,
+  creators: [],
+  directors: [],
+  writers: [],
+  cast: [],
+  guestStars: [],
+}
+
+/** What the image plane serves for an item: its two artworks, and a person of its credits (`person-<id>`). */
+export type ImageKind = 'poster' | 'fanart' | `person-${number}`
+
+const PERSON_KEY = /^person-(\d{1,12})$/
+
+export function personImageKey(personId: number): ImageKind {
+  return `person-${personId}`
+}
+
+export function isImageKind(value: string | undefined): value is ImageKind {
+  return value === 'poster' || value === 'fanart' || (value !== undefined && PERSON_KEY.test(value))
+}
+
+/** The person id an image key names, or `null` for a poster or a fanart. */
+export function personIdOf(kind: ImageKind): number | null {
+  const found = PERSON_KEY.exec(kind)
+  return found?.[1] === undefined ? null : Number(found[1])
+}
+
+/** The profile picture URL stored for `personId` among the credits of `details`, or `null`. */
+export function personPhotoOf(details: ItemDetails, personId: number): string | null {
+  const everyone: readonly StoredPerson[] = [
+    ...details.cast,
+    ...details.guestStars,
+    ...details.creators,
+    ...details.directors,
+    ...details.writers,
+  ]
+  return everyone.find((person) => person.id === personId)?.photo ?? null
+}

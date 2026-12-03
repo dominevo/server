@@ -3,7 +3,10 @@ import type {
   LibraryFileInfo,
   MediaContinueEntry,
   MediaItemDetail,
+  MediaCastMember,
+  MediaItemDetails,
   MediaItemKind,
+  MediaPerson,
   MediaItemPage,
   MediaEpisodeSummary,
   MediaItemSummary,
@@ -29,11 +32,24 @@ import {
   PROGRESS,
   ProgressRowSchema,
   type ProgressRow,
+  WATCHLIST,
+  WatchlistRowSchema,
+  type WatchlistRow,
 } from './rows.js'
+import {
+  EMPTY_DETAILS,
+  type ImageKind,
+  type ItemDetails,
+  personIdOf,
+  personImageKey,
+  personPhotoOf,
+  type StoredCast,
+  type StoredPerson,
+} from './item-details.js'
 import { type ImageSource, isRemoteUrl } from './image-source.js'
 import { localCoverPath } from './sidecars.js'
 import { foldTitle } from './naming.js'
-import { resolveItemText, sortByShownTitle } from './item-text.js'
+import { languageKey, resolveItemText, sortByShownTitle } from './item-text.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -53,12 +69,21 @@ export function playPathOf(itemId: string): string {
   return `${HUB_PLANE_BASE}/${FILE_PLANE_PREFIX}/${itemId}`
 }
 
-export function imagePathOf(itemId: string, which: 'poster' | 'fanart'): string {
+export function imagePathOf(itemId: string, which: ImageKind): string {
   return `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
 }
 
 export function isWatched(positionMs: number, durationMs: number): boolean {
   return durationMs > 0 && positionMs / durationMs >= WATCHED_FRACTION
+}
+
+/** An episode cannot be watchlisted: the series is what a person follows. */
+export class WatchlistKindError extends Error {
+  readonly code = 'watchlist-kind'
+  constructor(itemId: string) {
+    super(`watchlist-kind: ${itemId} is an episode; only a series or a movie can be watchlisted`)
+    this.name = 'WatchlistKindError'
+  }
 }
 
 const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.map((row) => row.id)
@@ -71,6 +96,7 @@ export class LibraryStore {
     private readonly logger: IScopedLogger,
     /** The server's default language, held in memory (never a read of the system on the hot path). */
     private readonly serverLanguage: () => string = () => 'en',
+    private readonly now: () => number = Date.now,
   ) {}
 
   async init(): Promise<void> {
@@ -100,6 +126,14 @@ export class LibraryStore {
 
   async queryFiles(filter: Parameters<LibraryDb['query']>[1]): Promise<FileRow[]> {
     return parseRows(FileRowSchema, await this.db.query(FILES, filter), this.invalid(FILES))
+  }
+
+  async queryWatchlist(filter: Parameters<LibraryDb['query']>[1]): Promise<WatchlistRow[]> {
+    return parseRows(
+      WatchlistRowSchema,
+      await this.db.query(WATCHLIST, filter),
+      this.invalid(WATCHLIST),
+    )
   }
 
   async queryProgress(filter: Parameters<LibraryDb['query']>[1]): Promise<ProgressRow[]> {
@@ -134,6 +168,16 @@ export class LibraryStore {
         progress.set(entry.itemId, entry)
       }
     }
+    const followable = rows.filter((row) => row.kind !== 'episode').map((row) => row.id)
+    const watchlisted = new Set<string>()
+    if (followable.length > 0) {
+      for (const entry of await this.queryWatchlist({
+        where: { userId },
+        whereIn: { itemId: followable },
+      })) {
+        watchlisted.add(entry.itemId)
+      }
+    }
     const fallback = this.serverLanguage()
     return rows.map((row) => {
       const file = row.filePath === null ? undefined : files.get(row.filePath)
@@ -142,6 +186,7 @@ export class LibraryStore {
         file,
         progress.get(row.id),
         resolveItemText(row, language, fallback).title,
+        row.kind === 'episode' ? undefined : watchlisted.has(row.id),
       )
     })
   }
@@ -315,9 +360,18 @@ export class LibraryStore {
   }
 
   /** Where an image may come from, best first. A cover that fails falls back to a frame of the file. */
-  async imageSource(itemId: string, which: 'poster' | 'fanart'): Promise<ImageSource[]> {
+  async imageSource(itemId: string, which: ImageKind): Promise<ImageSource[]> {
     const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     if (item === undefined) return []
+    const personId = personIdOf(which)
+    if (personId !== null) {
+      // Only a person of THIS item's stored credits, and only the source's https picture: nothing a client names.
+      const photo =
+        item.details === null || item.details === undefined
+          ? null
+          : personPhotoOf(item.details, personId)
+      return photo !== null && isRemoteUrl(photo) ? [{ kind: 'remote', url: photo }] : []
+    }
     const out: ImageSource[] = []
     const cover = which === 'poster' ? item.posterSource : item.fanartSource
     if (cover !== null) {
@@ -348,6 +402,89 @@ export class LibraryStore {
       }
     }
     return out
+  }
+
+  // ── watchlist ─────────────────────────────────────────────────────────
+
+  /** The caller's series and movies on their watchlist, the latest added first. */
+  async listWatchlist(
+    userId: string,
+    limit?: number,
+    offset?: number,
+    language?: string,
+  ): Promise<MediaItemPage> {
+    const total = await this.db.count(WATCHLIST, { where: { userId } })
+    const entries = await this.queryWatchlist({
+      where: { userId },
+      orderBy: { field: 'addedAt', direction: 'desc' },
+      limit: limit ?? DEFAULT_PAGE_SIZE,
+      offset: offset ?? 0,
+    })
+    if (entries.length === 0) return { items: [], total }
+    const rows = new Map(
+      (await this.queryItems({ whereIn: { id: entries.map((entry) => entry.itemId) } })).map(
+        (row) => [row.id, row],
+      ),
+    )
+    const ordered = entries.flatMap((entry) => {
+      const row = rows.get(entry.itemId)
+      return row === undefined ? [] : [row]
+    })
+    return { items: await this.summaries(ordered, userId, language), total }
+  }
+
+  /** Put a series or a movie on the caller's watchlist, or take it off. Idempotent; an episode is refused. */
+  setWatchlisted(userId: string, itemId: string, on: boolean): Promise<{ readonly on: boolean }> {
+    return this.locked(`watchlist\u0000${userId}\u0000${itemId}`, async () => {
+      const item = await this.requirePlayable(itemId)
+      if (item.kind === 'episode') throw new WatchlistKindError(itemId)
+      if (!on) {
+        await this.db.deleteWhere(WATCHLIST, { where: { userId, itemId } })
+        return { on: false }
+      }
+      const [held] = await this.queryWatchlist({ where: { userId, itemId }, limit: 1 })
+      if (held === undefined) {
+        await this.db.upsertMany(
+          WATCHLIST,
+          ['userId', 'itemId'],
+          [{ userId, itemId, addedAt: this.now() }],
+        )
+      }
+      return { on: true }
+    })
+  }
+
+  // ── details ───────────────────────────────────────────────────────────
+
+  /** Genres, runtime, rating, crew and cast of one item, in the reader's language; empty when nothing was fetched. */
+  async getItemDetails(itemId: string, language?: string): Promise<MediaItemDetails | null> {
+    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (row === undefined) return null
+    const details = row.details ?? EMPTY_DETAILS
+    const person = (entry: StoredPerson): MediaPerson => ({
+      id: entry.id,
+      name: entry.name,
+      photoPath:
+        entry.photo === null || !isRemoteUrl(entry.photo)
+          ? null
+          : imagePathOf(row.id, personImageKey(entry.id)),
+    })
+    const member = (entry: StoredCast): MediaCastMember => ({
+      ...person(entry),
+      character: entry.character,
+      order: entry.order,
+    })
+    return {
+      itemId: row.id,
+      genres: genresOf(details, language, this.serverLanguage()),
+      runtimeMinutes: details.runtimeMinutes,
+      certification: details.certification,
+      creators: details.creators.map(person),
+      directors: details.directors.map(person),
+      writers: details.writers.map(person),
+      cast: details.cast.map(member),
+      guestStars: details.guestStars.map(member),
+    }
   }
 
   // ── progress ──────────────────────────────────────────────────────────
@@ -518,6 +655,19 @@ export class LibraryStore {
   }
 }
 
+/** Genre names: the language asked for, else the server's, else whichever language the source answered. */
+function genresOf(
+  details: ItemDetails,
+  requested: string | undefined,
+  serverDefault: string,
+): string[] {
+  for (const key of [languageKey(requested), languageKey(serverDefault)]) {
+    const found = key === undefined ? undefined : details.genres[key]
+    if (found !== undefined) return found
+  }
+  return Object.values(details.genres)[0] ?? []
+}
+
 function toProgress(row: ProgressRow): MediaProgress {
   return {
     itemId: row.itemId,
@@ -543,6 +693,7 @@ function toSummary(
   file: FileRow | undefined,
   progress: ProgressRow | undefined,
   title: string,
+  watchlisted?: boolean,
 ): MediaItemSummary {
   return {
     id: row.id,
@@ -560,5 +711,6 @@ function toSummary(
     durationMs: file?.durationMs ?? null,
     playable: row.kind !== 'series' && file !== undefined,
     progress: progress === undefined ? null : toProgress(progress),
+    ...(watchlisted === undefined ? {} : { watchlisted }),
   }
 }

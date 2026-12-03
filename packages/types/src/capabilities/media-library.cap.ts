@@ -75,6 +75,11 @@ export const MediaItemSummarySchema = z.object({
   playable: z.boolean(),
   /** The caller's progress; `null` when they have none. Absent on a catalogue-only row (series). */
   progress: MediaProgressSchema.nullable(),
+  /**
+   * The caller's watchlist state, on series and movie rows (list, get and search). Absent on an
+   * episode, which cannot be watchlisted.
+   */
+  watchlisted: z.boolean().optional(),
 })
 export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
 
@@ -115,6 +120,47 @@ export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   file: LibraryFileInfoSchema.nullable(),
 })
 export type MediaItemDetail = z.infer<typeof MediaItemDetailSchema>
+
+/**
+ * A person of an item's credits. `photoPath` is an image-plane handle relative to the hub origin
+ * (the same plane that serves posters), `null` when the source has no photo: a provider's own URL
+ * never leaves the addon.
+ */
+export const MediaPersonSchema = z.object({
+  /** The metadata source's id of the person. */
+  id: z.number().int(),
+  name: z.string(),
+  photoPath: z.string().nullable(),
+})
+export type MediaPerson = z.infer<typeof MediaPersonSchema>
+
+export const MediaCastMemberSchema = MediaPersonSchema.extend({
+  /** The role played; `null` when the source names none. */
+  character: z.string().nullable(),
+  /** Billing order, 0 first. */
+  order: z.number().int().nonnegative(),
+})
+export type MediaCastMember = z.infer<typeof MediaCastMemberSchema>
+
+/**
+ * What the metadata source holds about an item beyond its plot. Nothing fetched yet answers empty
+ * arrays and `null`s; a failed re-fetch never replaces what is stored.
+ */
+export const MediaItemDetailsSchema = z.object({
+  itemId: z.string(),
+  genres: z.array(z.string()).readonly(),
+  /** `null` when the source does not know it. */
+  runtimeMinutes: z.number().int().positive().nullable(),
+  /** The age rating for the server's region (`PG-13`, `TV-MA`, `12`), or `null`. */
+  certification: z.string().nullable(),
+  creators: z.array(MediaPersonSchema).readonly(),
+  directors: z.array(MediaPersonSchema).readonly(),
+  writers: z.array(MediaPersonSchema).readonly(),
+  cast: z.array(MediaCastMemberSchema).readonly(),
+  /** Episodes only; empty on a series or a movie. */
+  guestStars: z.array(MediaCastMemberSchema).readonly(),
+})
+export type MediaItemDetails = z.infer<typeof MediaItemDetailsSchema>
 
 export const MediaSeasonSchema = z.object({
   seasonNumber: z.number().int(),
@@ -209,6 +255,25 @@ export const mediaLibraryCapability = {
         language: LanguageInputSchema,
       }),
       z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /** The caller's series and movies they watchlisted, the latest added first. */
+    listWatchlist: method(PageInputSchema, MediaItemPageSchema, {
+      caller: 'required',
+    }),
+    /**
+     * Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the
+     * state now. An episode is refused (`watchlist-kind`).
+     */
+    setWatchlisted: method(
+      z.object({ itemId: z.string().min(1), on: z.boolean() }),
+      z.object({ on: z.boolean() }),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** Genres, runtime, rating, crew and cast of one item; `null` when the id is unknown. */
+    getItemDetails: method(
+      z.object({ itemId: z.string().min(1), language: LanguageInputSchema }),
+      MediaItemDetailsSchema.nullable(),
       { caller: 'required' },
     ),
     /** The caller's progress in one item; `null` when they have none. */

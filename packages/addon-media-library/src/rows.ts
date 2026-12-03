@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { DbCollectionDeclaration } from './db.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
+import { ItemDetailsSchema } from './item-details.js'
 import { TranslationMapSchema } from './metadata.js'
 import { LibraryStreamSchema, MediaItemKindSchema } from '@dominevo/types'
 
@@ -9,6 +10,7 @@ export const ITEMS = 'media-library:items'
 export const FILES = 'media-library:files'
 export const PROGRESS = 'media-library:progress'
 export const PINS = 'media-library:pins'
+export const WATCHLIST = 'media-library:watchlist'
 
 /** Item row: one series, movie or episode of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -24,6 +26,8 @@ export const ItemRowSchema = z.object({
   overview: z.string().nullable(),
   /** The title and overview in other languages; absent on a row written before they were kept. */
   translations: TranslationMapSchema.nullish(),
+  /** Genres, rating, crew and cast; absent on a row written before they were kept, `null` when no source gave any. */
+  details: ItemDetailsSchema.nullish(),
   tvdbId: z.number().int().nullable(),
   tmdbId: z.number().int().nullable(),
   imdbId: z.string().nullable(),
@@ -85,6 +89,14 @@ export const ProgressRowSchema = z.object({
 })
 export type ProgressRow = z.infer<typeof ProgressRowSchema>
 
+/** One series or movie a person put on their watchlist. */
+export const WatchlistRowSchema = z.object({
+  userId: z.string(),
+  itemId: z.string(),
+  addedAt: z.number().int(),
+})
+export type WatchlistRow = z.infer<typeof WatchlistRowSchema>
+
 const text = (name: string, notNull = false) => ({
   name,
   type: 'TEXT' as const,
@@ -112,6 +124,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('episodeNumber'),
       text('overview'),
       { name: 'translations', type: 'JSON' },
+      { name: 'details', type: 'JSON' },
       int('tvdbId'),
       int('tmdbId'),
       text('imdbId'),
@@ -181,6 +194,16 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
         name: 'idx_media_progress_continue',
         columns: ['userId', 'watched', 'updatedAt'],
       },
+    ],
+  },
+  {
+    collection: WATCHLIST,
+    primaryKey: ['userId', 'itemId'],
+    withoutRowid: true,
+    columns: [text('userId', true), text('itemId', true), int('addedAt', true)],
+    indexes: [
+      // The watchlist: userId = ? ORDER BY addedAt DESC.
+      { name: 'idx_media_watchlist_user', columns: ['userId', 'addedAt'] },
     ],
   },
 ]

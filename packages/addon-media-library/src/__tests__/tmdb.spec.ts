@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { EMPTY_DETAILS } from '../item-details.js'
 import { ProviderAuthError } from '../metadata.js'
 import type { RemoteFetch, RemoteFetchInit } from '../remote-fetch.js'
-import { createTmdbProvider, TMDB_REJECTED } from '../tmdb.js'
+import { createTmdbProvider, TMDB_REJECTED, tmdbRegionOf } from '../tmdb.js'
 
 const TOKEN = 'eyJ.secret-read-token.sig'
 
@@ -69,6 +70,7 @@ describe('tmdb provider', () => {
       poster: 'https://image.tmdb.org/t/p/w500/p.jpg',
       fanart: 'https://image.tmdb.org/t/p/w1280/b.jpg',
       translations: {},
+      details: EMPTY_DETAILS,
     })
     expect(calls[0]?.url).toContain('year=1999')
     expect(calls[0]?.url).toContain('language=en-US')
@@ -184,13 +186,21 @@ describe('tmdb provider', () => {
       fanart: null,
     })
     expect(list).toEqual([
-      { season: 0, episode: 1, title: 'Special', overview: null, still: null },
+      {
+        season: 0,
+        episode: 1,
+        title: 'Special',
+        overview: null,
+        still: null,
+        details: EMPTY_DETAILS,
+      },
       {
         season: 1,
         episode: 1,
         title: 'Pilot',
         overview: 'Start',
         still: 'https://image.tmdb.org/t/p/w300/s.jpg',
+        details: EMPTY_DETAILS,
       },
     ])
   })
@@ -243,7 +253,9 @@ describe('tmdb provider', () => {
       { tvdbId: null, imdbId: null, tmdbId: 603 },
     )
     const url = new URL(calls[0]?.url ?? '')
-    expect(url.searchParams.get('append_to_response')).toBe('external_ids,translations')
+    expect(url.searchParams.get('append_to_response')).toBe(
+      'external_ids,translations,credits,release_dates',
+    )
     expect(url.searchParams.get('language')).toBe('it')
     expect(match?.title).toBe('Matrix')
     expect(match?.overview).toBe('Un hacker scopre.')
@@ -294,5 +306,169 @@ describe('tmdb provider', () => {
       expect(new URL(call.url).searchParams.get('language')).toBe('it')
       expect(call.url).not.toContain('translations')
     }
+  })
+
+  describe('credits, rating and genres', () => {
+    const MOVIE_FULL = {
+      ...MOVIE,
+      genres: [
+        { id: 28, name: 'Azione' },
+        { id: 878, name: 'Fantascienza' },
+      ],
+      runtime: 136,
+      credits: {
+        cast: [
+          { id: 6384, name: 'Keanu Reeves', character: 'Neo', order: 0, profile_path: '/k.jpg' },
+          { id: 2975, name: 'Laurence Fishburne', character: 'Morpheus', order: 1 },
+        ],
+        crew: [
+          { id: 9339, name: 'Lana Wachowski', job: 'Director', profile_path: '/l.jpg' },
+          { id: 9340, name: 'Lilly Wachowski', job: 'Director' },
+          { id: 9339, name: 'Lana Wachowski', job: 'Writer' },
+          { id: 1, name: 'A Gaffer', job: 'Gaffer' },
+        ],
+      },
+      release_dates: {
+        results: [
+          { iso_3166_1: 'US', release_dates: [{ certification: 'R' }] },
+          { iso_3166_1: 'IT', release_dates: [{ certification: '' }, { certification: 'T' }] },
+        ],
+      },
+    }
+    const SHOW_FULL = {
+      ...SHOW,
+      genres: [{ id: 18, name: 'Drama' }],
+      episode_run_time: [58],
+      created_by: [{ id: 7, name: 'The Creator', profile_path: '/c.jpg' }],
+      aggregate_credits: {
+        cast: [
+          {
+            id: 11,
+            name: 'An Actor',
+            roles: [{ character: 'Hero' }, { character: 'Alias' }],
+            order: 0,
+            profile_path: '/a.jpg',
+          },
+        ],
+        crew: [{ id: 12, name: 'A Director', jobs: [{ job: 'Director' }], profile_path: '/d.jpg' }],
+      },
+      content_ratings: {
+        results: [
+          { iso_3166_1: 'US', rating: 'TV-MA' },
+          { iso_3166_1: 'IT', rating: '14' },
+        ],
+      },
+    }
+
+    it("reads a movie's genres, runtime, crew, cast and the rating of the server region from ONE details call", async () => {
+      const { fetch, calls } = fake({ '/3/movie/603': MOVIE_FULL })
+      const match = await createTmdbProvider({ fetch, token: TOKEN, language: 'it' }).lookup?.(
+        'movie',
+        { tvdbId: null, imdbId: null, tmdbId: 603 },
+      )
+      expect(calls).toHaveLength(1)
+      expect(match?.details).toEqual({
+        genres: { it: ['Azione', 'Fantascienza'] },
+        runtimeMinutes: 136,
+        certification: 'T',
+        creators: [],
+        directors: [
+          { id: 9339, name: 'Lana Wachowski', photo: 'https://image.tmdb.org/t/p/w185/l.jpg' },
+          { id: 9340, name: 'Lilly Wachowski', photo: null },
+        ],
+        writers: [{ id: 9339, name: 'Lana Wachowski', photo: null }],
+        cast: [
+          {
+            id: 6384,
+            name: 'Keanu Reeves',
+            character: 'Neo',
+            order: 0,
+            photo: 'https://image.tmdb.org/t/p/w185/k.jpg',
+          },
+          { id: 2975, name: 'Laurence Fishburne', character: 'Morpheus', order: 1, photo: null },
+        ],
+        guestStars: [],
+      })
+    })
+
+    it('reads a series from aggregate credits and content ratings, in the same one call', async () => {
+      const { fetch, calls } = fake({ '/3/tv/1399': SHOW_FULL })
+      const match = await createTmdbProvider({ fetch, token: TOKEN }).lookup?.('series', {
+        tvdbId: null,
+        imdbId: null,
+        tmdbId: 1399,
+      })
+      expect(calls).toHaveLength(1)
+      const url = new URL(calls[0]?.url ?? '')
+      expect(url.searchParams.get('append_to_response')).toBe(
+        'external_ids,translations,aggregate_credits,content_ratings',
+      )
+      expect(match?.details).toMatchObject({
+        genres: { en: ['Drama'] },
+        runtimeMinutes: 58,
+        certification: 'TV-MA',
+        creators: [{ id: 7, name: 'The Creator' }],
+        directors: [{ id: 12, name: 'A Director' }],
+        cast: [{ id: 11, name: 'An Actor', character: 'Hero', order: 0 }],
+      })
+    })
+
+    it('gives an episode its guest stars and crew from the season call it already makes', async () => {
+      const { fetch, calls } = fake({
+        '/3/tv/1399': SHOW,
+        '/3/tv/1399/season/1': {
+          episodes: [
+            {
+              season_number: 1,
+              episode_number: 1,
+              name: 'Pilot',
+              runtime: 52,
+              guest_stars: [
+                { id: 30, name: 'A Guest', character: 'Visitor', order: 2, profile_path: '/g.jpg' },
+              ],
+              crew: [{ id: 31, name: 'Ep Writer', job: 'Writer' }],
+            },
+          ],
+        },
+        '/3/tv/1399/season/0': { episodes: [] },
+      })
+      const list = await createTmdbProvider({ fetch, token: TOKEN }).episodes({
+        providerId: 'tmdb',
+        remoteId: '1399',
+        title: 'Beta',
+        year: 2011,
+        overview: null,
+        tvdbId: null,
+        tmdbId: 1399,
+        imdbId: null,
+        poster: null,
+        fanart: null,
+      })
+      expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
+        '/3/tv/1399',
+        '/3/tv/1399/season/0',
+        '/3/tv/1399/season/1',
+      ])
+      expect(list[0]?.details).toMatchObject({
+        runtimeMinutes: 52,
+        writers: [{ id: 31, name: 'Ep Writer' }],
+        guestStars: [
+          {
+            id: 30,
+            name: 'A Guest',
+            character: 'Visitor',
+            order: 2,
+            photo: 'https://image.tmdb.org/t/p/w185/g.jpg',
+          },
+        ],
+      })
+    })
+
+    it('reads the rating for the region of the language, US when it has none', () => {
+      expect(tmdbRegionOf('it')).toBe('IT')
+      expect(tmdbRegionOf('en-US')).toBe('US')
+      expect(tmdbRegionOf('pt-BR')).toBe('BR')
+      expect(tmdbRegionOf('xx')).toBe('US')
+    })
   })
 })

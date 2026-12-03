@@ -17,7 +17,15 @@ import { itemId, mapPath } from './naming.js'
 import { type NewItem, newItem as row } from './new-item.js'
 import { createLocalReader, type LocalReader } from './sidecars.js'
 import type { FileProber } from './probe.js'
-import { FILES, FileRowSchema, ITEMS, ItemRowSchema, type FileRow, type ItemRow } from './rows.js'
+import {
+  FILES,
+  FileRowSchema,
+  ITEMS,
+  ItemRowSchema,
+  WATCHLIST,
+  type FileRow,
+  type ItemRow,
+} from './rows.js'
 import type { ArrSourceSettings, ResolvedSources } from './settings.js'
 
 export interface FileStat {
@@ -310,6 +318,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       const { addedHint, titlePlaceholder: _placeholder, ...fields } = item
       writes.push({
         ...fields,
+        // A source that failed to answer this scan is not "no details": the last stored ones stay.
+        details: fields.details ?? previous?.details ?? null,
         addedAt: previous?.addedAt ?? addedHint ?? startedAt,
         seenAt: startedAt,
       })
@@ -392,6 +402,9 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     if (stale.length === 0) continue
     await db.deleteWhere(ITEMS, {
       whereIn: { id: stale.map((item) => item.id) },
+    })
+    await db.deleteWhere(WATCHLIST, {
+      whereIn: { itemId: stale.map((item) => item.id) },
     })
     logger.info('items no longer in their source were removed', {
       meta: { sourceId: entry.sourceId, removed: stale.length },

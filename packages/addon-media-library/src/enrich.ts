@@ -53,6 +53,7 @@ function fill(into: Fields, from: Fields): Fields {
     year: into.year ?? from.year,
     overview: into.overview ?? from.overview,
     translations: into.translations ?? from.translations,
+    details: into.details ?? from.details,
     tvdbId: into.tvdbId ?? from.tvdbId,
     tmdbId: into.tmdbId ?? from.tmdbId,
     imdbId: into.imdbId ?? from.imdbId,
@@ -236,9 +237,11 @@ class Enricher {
   private cachedMatch(provider: MetadataProvider, key: string): MatchEntry | null {
     const known = this.deps.cache.getMatch(key)
     if (known === null) return null
-    return known.found && provider.translates === true && known.match.translations === undefined
-      ? null
-      : known
+    if (!known.found) return known
+    const predatesTranslations =
+      provider.translates === true && known.match.translations === undefined
+    const predatesDetails = provider.providesDetails === true && known.match.details === undefined
+    return predatesTranslations || predatesDetails ? null : known
   }
 
   /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
@@ -330,7 +333,12 @@ class Enricher {
   ): Promise<readonly ProviderEpisode[]> {
     const key = `${this.keyOf(provider)}:eps:${match.remoteId}`
     const known = this.deps.cache.getEpisodes(key)
-    if (known !== null) return known.episodes
+    // A list cached before episodes carried their details is asked again, once.
+    const predatesDetails =
+      provider.providesDetails === true &&
+      known !== null &&
+      known.episodes.some((entry) => entry.details === undefined)
+    if (known !== null && !predatesDetails) return known.episodes
     try {
       const episodes = await provider.episodes(match)
       this.deps.cache.putEpisodes(key, { episodes: [...episodes] })
@@ -364,6 +372,7 @@ class Enricher {
         year: match.year,
         overview: match.overview,
         translations: match.translations ?? null,
+        details: match.details ?? null,
         tvdbId: match.tvdbId,
         tmdbId: match.tmdbId,
         imdbId: match.imdbId,
@@ -394,6 +403,7 @@ class Enricher {
       title: found.title,
       overview: found.overview,
       poster: found.still,
+      details: found.details ?? null,
     }
   }
 
@@ -406,6 +416,7 @@ class Enricher {
       return (
         acc.overview === null ||
         acc.poster === null ||
+        (provider.providesDetails === true && acc.details === null) ||
         (item.titlePlaceholder && acc.title === null)
       )
     }
@@ -414,7 +425,8 @@ class Enricher {
     return (
       acc.overview === null ||
       acc.poster === null ||
-      (provider.translates === true && acc.translations === null)
+      (provider.translates === true && acc.translations === null) ||
+      (provider.providesDetails === true && acc.details === null)
     )
   }
 
@@ -481,6 +493,7 @@ class Enricher {
       year: acc.year,
       overview: acc.overview,
       translations: acc.translations,
+      details: acc.details,
       tvdbId: acc.tvdbId,
       tmdbId: acc.tmdbId,
       imdbId: acc.imdbId,
