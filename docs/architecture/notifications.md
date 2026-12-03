@@ -2124,6 +2124,18 @@ counter carries no `deviceId` (absent, never `0`) and the digest names the filte
 (`series = X`). The admin UI offers it from an addon-event row of the delivery history
 and from the rule's snooze control, keyed on the kind's declared payload schema.
 
+**An addon names the subject of its event with `snoozeKey`** (planning#907): a field
+on the event-kind declaration (`defineAddonEvents({ 'new-episode': { …, snoozeKey:
+'series' } })`) that must name a declared scalar payload property — a kind naming
+anything else is refused at definition time and at the hub handshake. It is not an
+operator setting. When a notification's row is an `addon-event` of such a kind and its
+frozen payload carries a value for the key (within `NC_SNOOZE_PAYLOAD_KEY_MAX` /
+`NC_SNOOZE_PAYLOAD_VALUE_MAX`), its snooze buttons REPLACE the whole-rule ones: each
+grant carries `payloadMatch: { series: 'Black Clover' }` (and no classes), the tap opens
+a rule-scoped window with that filter, and the label names the subject (cut at 24
+characters; the window matches the full value). Without a `snoozeKey` or a value the
+buttons are the usual whole-rule ones, and the buttons still need an owned target.
+
 ## A per-camera MUTE is not a snooze, and lives in a different place
 
 A snooze is bounded at `NC_SNOOZE_MAX_MINUTES` (24h) on purpose. "This camera

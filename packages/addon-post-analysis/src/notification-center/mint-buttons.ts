@@ -709,6 +709,9 @@ export async function mintButtons(
   }
   return [...openActions, ...resolved]
 }
+/** How much of a subject a button label shows before it is cut with an ellipsis. */
+const SNOOZE_LABEL_SUBJECT_MAX = 24
+
 /** "Silenzia 30 min" / "Silenzia 1 h", in the hub's language. Whole hours
  *  read as hours — `Silenzia 120 min` is arithmetic the operator should not
  *  have to do on a lock screen. */
@@ -722,7 +725,11 @@ export function snoozeButtonLabel(
     return host.texts.text({
       key: whole ? 'button.snooze.subject.hours' : 'button.snooze.subject.minutes',
       vars: {
-        subject,
+        // Only the LABEL is shortened; the window the tap opens matches the full value.
+        subject:
+          subject.length > SNOOZE_LABEL_SUBJECT_MAX
+            ? `${subject.slice(0, SNOOZE_LABEL_SUBJECT_MAX)}…`
+            : subject,
         ...(whole ? { hours: String(minutes / 60) } : { minutes: String(minutes) }),
       },
     })

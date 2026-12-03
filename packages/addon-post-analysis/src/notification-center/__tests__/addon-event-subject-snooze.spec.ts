@@ -7,7 +7,8 @@
  * The addon names the subject on its kind (`snoozeKey`); no operator setting.
  */
 
-import type { ServerResponse } from 'node:http'
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
 import {
   createEvent,
   EventCategory,
@@ -45,16 +46,21 @@ function declared(snoozeKey: string | undefined): ListedAddonEventKind {
   }
 }
 
-function fakeRes(): { res: ServerResponse; body: () => string } {
-  let body = ''
-  const res = {
-    writeHead: () => undefined,
-    end: (chunk: string) => {
-      body = chunk
-    },
+/** A real `ServerResponse` that keeps the body instead of writing it to a socket. */
+class CapturedResponse extends ServerResponse {
+  body = ''
+  override end(chunk?: unknown): this {
+    if (typeof chunk === 'string') this.body = chunk
+    return this
   }
-  // The handler uses only writeHead/end — the type boundary `action-plane.spec.ts` takes.
-  return { res: res as unknown as ServerResponse, body: () => body }
+}
+
+/** A real `IncomingMessage` for the public action route. */
+function actionRequest(path: string): IncomingMessage {
+  const req = new IncomingMessage(new Socket())
+  req.url = path
+  req.method = 'POST'
+  return req
 }
 
 const centers: NotificationCenter[] = []
@@ -152,9 +158,10 @@ async function makeHarness(snoozeKey: string | undefined) {
     await center.drainNow()
   }
   async function tap(url: string): Promise<string> {
-    const { res, body } = fakeRes()
-    await plane.handler({ url: url.slice(BASE.length), method: 'POST' } as never, res)
-    return body()
+    const req = actionRequest(url.slice(BASE.length))
+    const res = new CapturedResponse(req)
+    await plane.handler(req, res)
+    return res.body
   }
   return { center, sends, deliver, tap }
 }
@@ -184,6 +191,20 @@ describe('an addon event whose kind names its subject', () => {
     await h.deliver('One Piece', 1)
     expect(h.sends.length).toBe(before + 1)
     expect(snoozeButtons(h.sends)[0]?.label).toBe('Silence One Piece 1 h')
+  })
+})
+
+describe('a long subject', () => {
+  it('is cut in the label only; the tap still silences the full value', async () => {
+    const h = await makeHarness('series')
+    const long = 'A Very Long Series Title That Goes On And On'
+    await h.deliver(long, 1)
+    const button = snoozeButtons(h.sends)[0]
+    expect(button?.label).toBe('Silence A Very Long Series Title… 1 h')
+    await h.tap(button?.url ?? '')
+    const before = h.sends.length
+    await h.deliver(long, 2)
+    expect(h.sends.length).toBe(before)
   })
 })
 
