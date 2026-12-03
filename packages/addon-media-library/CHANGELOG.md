@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-03
+
 ### Changed
 
 - Watchlist per user, and genres, runtime, rating, crew and cast with photos for every title and episode
