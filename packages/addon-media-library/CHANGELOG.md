@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Every episode and every movie without a cover now has a still: Sonarr's own screenshot when it has one, otherwise a frame cut from the file.
 - The media library now works with no Sonarr or Radarr: series, seasons and movies are grouped from your folders, NFO files and posters next to the media are read, and TVmaze fills in what is still missing (order and on/off per step in the settings). A local NFO now overrides the text Sonarr or Radarr gave, series titles are sent to TVmaze to fill fields that are still empty, and a folder show whose files carry no show name in them (`Season 01/S01E01.mkv`) is now named after its show folder, so its series id changes (episode and movie ids and watch progress are untouched).
+- The media and action routes the viewer app uses are declared viewer, so non-admin viewer accounts keep live view, clips and notifications.
 
 ## [0.1.3] - 2026-12-02
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A non-admin viewer account now reaches only the addon routes and actions the viewer app uses (live view, recordings, notifications), not other addon pages or actions; admins, API tokens and notification buttons are unchanged.
+
 ## [0.1.51] - 2026-12-03
 
 ### Changed

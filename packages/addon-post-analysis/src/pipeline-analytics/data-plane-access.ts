@@ -19,7 +19,7 @@
  * ## The rule
  *
  * **A plane serving ONE item the caller already had to be told about is
- * `authenticated`. A plane that walks off with a CORPUS is `admin`.**
+ * `viewer` (any person session; planning#857). A plane that walks off with a CORPUS is `admin`.**
  *
  * An event-media URL is unguessable and per-item: to ask for it you must
  * already hold a `trackId` / `bestEventId`, which comes from a track query
@@ -37,7 +37,7 @@
  *
  * Per-DEVICE authorization. Neither this plane nor the `view` cap methods
  * filter by a user's `allowedDevices` — that model is enforced only on the
- * live-event stream today. Making event-media `authenticated` therefore
+ * live-event stream today. Making event-media `viewer` therefore
  * exposes nothing that `getTrackMedia` did not already expose to the same
  * caller; it does not close the per-device gap either. Closing it needs the
  * hub gate to carry a principal's device scope into the plane, which is a
@@ -71,7 +71,7 @@ export const TAPE_EXPORT_PREFIX_REF = 'tape-export'
  */
 export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
   /** One stored crop/thumbnail by an unguessable id the caller already holds. */
-  'event-media': 'authenticated',
+  'event-media': 'viewer',
   /** Self-authenticating single-use action token (D47). */
   'nc-action': 'public',
   /** Self-authenticating single-use artifact token (D47). */
@@ -83,7 +83,7 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
    * viewer holds a session, and pre-minting a 24 h signed link for every
    * artefact a user might scroll to is a link-leak surface for no gain.
    */
-  [NC_ARTIFACT_READ_PREFIX_REF]: 'authenticated',
+  [NC_ARTIFACT_READ_PREFIX_REF]: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */
   [TRAINING_EXPORT_PREFIX_REF]: 'admin',
   [RETRAIN_EXPORT_PREFIX_REF]: 'admin',

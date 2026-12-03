@@ -7,7 +7,7 @@
  * through `fetch`.
  *
  * **Nothing is appended to the URL.** Both data-plane routes are registered
- * `access: 'authenticated'` and the hub's `/addon/<id>/<prefix>` proxy takes
+ * `access: 'viewer'` and the hub's `/addon/<id>/<prefix>` proxy takes
  * the session cookie the admin UI sets at login, so the URL is never a
  * credential (D549 decision 22) — it may sit in history or a `Referer` and
  * open nothing.

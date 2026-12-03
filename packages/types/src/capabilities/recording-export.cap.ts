@@ -605,7 +605,7 @@ export const recordingExportCapability = {
      * somewhere a session-less fetcher can reach.
      *
      * `getDownloadUrl` is the right answer for a human: the download route is
-     * served `access: 'authenticated'`, which a browser satisfies and a
+     * served `access: 'viewer'`, which a browser satisfies and a
      * notifier BACKEND does not. It answers a RELATIVE path, so it is not even
      * a URL an outside fetcher could try. This method exists for the one case
      * that needs the other thing — a scheduled timelapse whose video has to

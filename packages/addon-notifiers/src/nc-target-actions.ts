@@ -18,7 +18,9 @@ import {
 import { z } from 'zod'
 
 export const ncTargetActions = defineCustomActions({
-  'nc.listTargetKinds': customAction(z.object({}), z.object({ kinds: z.array(TargetKindSchema) })),
+  'nc.listTargetKinds': customAction(z.object({}), z.object({ kinds: z.array(TargetKindSchema) }), {
+    auth: 'viewer',
+  }),
 })
 
 export type NcTargetActions = typeof ncTargetActions

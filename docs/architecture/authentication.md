@@ -358,6 +358,30 @@ users, the HA, Alexa and Google links, share links and tokens.
 `role: { feature }` labels, then codegen; the guards are
 `check-method-roles` and `check-viewer-calls-allowed`.
 
+## Addon route and custom-action tiers (D1126)
+
+An addon route or `ctx.dataPlane.serve` plane declares `access`; a custom action
+declares `auth`. `authorizeAddonRoute` and `authorizeCustomAction`
+(`server/backend/src/api/trpc/principal-authorization.ts`) take a named input
+with a required `personSession` (`interactive && !isAdmin`).
+
+| Tier | Person session (non-admin) | Admin | Non-person principal (token, agent, addon) |
+| --- | --- | --- | --- |
+| route `public` | no hub check; the addon verifies the request (signed link, token) | same | same |
+| route `viewer` | admitted | admitted | admitted if its scopes carry addon-route access |
+| route `authenticated` | refused | admitted | admitted if its scopes carry addon-route access |
+| route `admin` | refused | admitted | admitted only with an admin grant |
+| action `public` | admitted | admitted | admitted |
+| action `viewer` | admitted | admitted | admitted |
+| action `protected` (default) | refused | admitted | admitted |
+| action `admin` | refused | admitted | admitted only with an admin grant |
+
+A plane or action a client app fetches (live view, clips, thumbnails, the
+notification center) is declared `viewer`; there is no allowlist. The guard
+`server/backend/src/auth/__tests__/viewer-tier-declarations.spec.ts` makes
+`authenticated` an explicit opt-in and checks the viewer app's calls when the
+`viewer/` checkout is present (it names itself in the report when it is not).
+
 ## Finding the hub for `dominevo login` (D838)
 
 **Naming a hub.** `dominevo login <host>` is `dominevo login --server <host>`

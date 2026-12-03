@@ -284,3 +284,54 @@ describe('dispatchCustomAction — caller-forwarding', () => {
     expect(seen[0]).toBeUndefined()
   })
 })
+
+// ── protected is admin-only for a non-admin PERSON session (planning#857) ──
+describe('dispatchCustomAction — protected tier', () => {
+  const call = (ctx: ReturnType<typeof makeCtx>) => {
+    const registry = new CustomActionRegistry()
+    registry.registerAddon('nc', callerCatalog, async () => ({ sawCaller: false }))
+    return dispatchCustomAction(registry, ctx, { addonId: 'nc', action: 'legacy', input: {} })
+  }
+
+  it('refuses a non-admin interactive person session', async () => {
+    await expect(
+      call(makeCtx('user', { interactive: true, scopes: [{ type: 'preferences-self' }] })),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('a person session keeps a viewer-tier action, refused a protected one', async () => {
+    const registry = new CustomActionRegistry()
+    const cat = defineCustomActions({
+      'nc.listRules': customAction(z.object({}), z.object({}), { auth: 'viewer' }),
+      'debug.dump': customAction(z.object({}), z.object({}), { auth: 'protected' }),
+    })
+    registry.registerAddon('pipeline-analytics', cat, async () => ({}))
+    const person = makeCtx('user', { interactive: true })
+    await expect(
+      dispatchCustomAction(registry, person, {
+        addonId: 'pipeline-analytics',
+        action: 'nc.listRules',
+        input: {},
+      }),
+    ).resolves.toEqual({})
+    await expect(
+      dispatchCustomAction(registry, person, {
+        addonId: 'pipeline-analytics',
+        action: 'debug.dump',
+        input: {},
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('still serves an admin session', async () => {
+    await expect(call(makeCtx('admin', { interactive: true }))).resolves.toEqual({
+      sawCaller: false,
+    })
+  })
+
+  it('still serves a non-interactive principal (token, agent, internal call)', async () => {
+    await expect(call(makeCtx('user', { interactive: false }))).resolves.toEqual({
+      sawCaller: false,
+    })
+  })
+})

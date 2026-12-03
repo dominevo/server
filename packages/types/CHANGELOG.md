@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Addon routes and custom actions can declare a viewer tier; a non-admin viewer account reaches only what is declared viewer (route access and custom action auth gain 'viewer').
+
 ## [0.1.32] - 2026-12-02
 
 ### Changed

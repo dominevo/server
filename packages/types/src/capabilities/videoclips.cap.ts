@@ -339,7 +339,7 @@ export const ClipPlaybackSchema = z.object({
    * says what kind — an HLS master playlist for a recording-derived clip, a
    * progressive MP4 for a native file the vendor addon muxed and serves with
    * `Range`. The URL is NOT a credential: both planes are registered
-   * `access: 'authenticated'` and the hub's `/addon/<id>/<prefix>` proxy takes
+   * `access: 'viewer'` and the hub's `/addon/<id>/<prefix>` proxy takes
    * the session cookie, so nothing is appended to it (D549 22).
    */
   playbackUrl: z.string(),
@@ -903,7 +903,7 @@ export const videoclipsCapability = {
      * pulls once (D558).
      *
      * `getClipPlayback` is the right answer for a player: it hands back a URL
-     * on a plane the hub serves `access:'authenticated'`, which a browser and a
+     * on a plane the hub serves `access:'viewer'`, which a browser and a
      * viewer session satisfy. It is the wrong answer for another ADDON: the
      * hub's proxy in front of that plane takes only a user credential, which
      * an addon does not hold, so a recorder that wants a camera's clip cannot

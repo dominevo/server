@@ -248,6 +248,7 @@ export type NcAlarmBypassInputResult = z.infer<typeof NcAlarmBypassInputResultSc
  */
 export const ncActions = defineCustomActions({
   'nc.listRules': customAction(z.object({}), z.object({ rules: z.array(NcViewerRuleSchema) }), {
+    auth: 'viewer',
     caller: 'required',
   }),
   'nc.getConditionCatalog': customAction(
@@ -257,6 +258,7 @@ export const ncActions = defineCustomActions({
     // sourced server-side from the real `EVENT_TAXONOMY` registry. Rides the
     // generic bridge (no cap method / codegen), so it ships train-free.
     z.object({ catalog: z.array(NcConditionDescriptorSchema), taxonomy: NcTaxonomySchema }),
+    { auth: 'viewer' },
   ),
   'nc.getTemplateCatalog': customAction(
     z.object({}),
@@ -264,29 +266,32 @@ export const ncActions = defineCustomActions({
       vars: z.array(NcTemplateVarDescriptorSchema),
       defaults: z.array(NcTemplateDefaultSchema),
     }),
+    { auth: 'viewer' },
   ),
   // A mutation only for transport (a long draft does not fit a GET URL); it sends nothing.
   'nc.previewTemplate': customAction(NcTemplatePreviewInputSchema, NcTemplatePreviewSchema, {
+    auth: 'viewer',
     kind: 'mutation',
   }),
   'nc.createRule': customAction(
     z.object({ rule: NcRuleInputSchema }),
     z.object({ rule: NcRuleSchema }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   'nc.updateRule': customAction(NcRuleUpdateInputSchema, z.object({ rule: NcRuleSchema }), {
+    auth: 'viewer',
     kind: 'mutation',
     caller: 'required',
   }),
   'nc.deleteRule': customAction(
     z.object({ ruleId: z.string() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   'nc.setRuleTargetEnabled': customAction(
     z.object({ ruleId: z.string(), targetId: z.string(), enabled: z.boolean() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   /**
    * THE AI SECTION of the ordinary rules — read and write.
@@ -313,12 +318,12 @@ export const ncActions = defineCustomActions({
     z.object({
       sections: z.array(z.object({ ruleId: z.string(), ai: NcRuleAiSchema })),
     }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   'nc.setRuleAi': customAction(
     z.object({ ruleId: z.string(), ai: NcRuleAiSchema.nullable() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   /**
    * The ALARM, for the viewer and the admin Alarm tab (D630).
@@ -439,7 +444,7 @@ export const ncActions = defineCustomActions({
   'nc.listAiProfiles': customAction(
     z.object({}),
     z.object({ profiles: z.array(NcAiProfileSchema) }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   /**
    * Snooze, from the phone — the surface that matters most for this feature,
@@ -468,17 +473,18 @@ export const ncActions = defineCustomActions({
     { caller: 'required' },
   ),
   'nc.listSnoozes': customAction(z.object({}), z.object({ snoozes: z.array(NcSnoozeSchema) }), {
+    auth: 'viewer',
     caller: 'required',
   }),
   'nc.createSnooze': customAction(
     z.object({ snooze: NcSnoozeInputSchema }),
     z.object({ snooze: NcSnoozeSchema }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   'nc.cancelSnooze': customAction(
     z.object({ snoozeId: z.string() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   /**
    * Inject a SYNTHETIC event through the whole notification path — match,
@@ -570,7 +576,7 @@ export const ncActions = defineCustomActions({
   'nc.listTimelapseRules': customAction(
     z.object({}),
     z.object({ rules: z.array(NcViewerTimelapseRuleSchema) }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   /**
    * ONE action for create AND update, unlike the detection-rule pair.
@@ -594,12 +600,12 @@ export const ncActions = defineCustomActions({
       clear: z.array(TimelapseRuleClearableKeySchema).optional(),
     }),
     z.object({ rule: TimelapseRuleSchema }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   'nc.deleteTimelapseRule': customAction(
     z.object({ ruleId: z.string() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   /**
    * Produce the LAST CLOSED window for one camera of one rule, right now.
@@ -651,7 +657,7 @@ export const ncActions = defineCustomActions({
        */
       canAuthor: z.boolean(),
     }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   /**
    * ONE action for create AND update, like `nc.upsertTimelapseRule`: a digest
@@ -684,12 +690,12 @@ export const ncActions = defineCustomActions({
       clear: z.array(SummaryRuleClearableKeySchema).optional(),
     }),
     z.object({ rule: NcSummaryRuleSchema }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   'nc.deleteSummaryRule': customAction(
     z.object({ ruleId: z.string() }),
     z.object({ success: z.literal(true) }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
 
   // ── Calendar events (scheduled upcoming-events digest) ─────────────
@@ -837,14 +843,14 @@ export const ncActions = defineCustomActions({
       total: z.number().int().nonnegative(),
       hasMore: z.boolean(),
     }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   /** One artefact's metadata. `null` for unknown, expired AND not-yours alike —
    *  a surface that distinguishes them reports what other people own. */
   'nc.getArtifact': customAction(
     z.object({ artifactId: z.string().min(1) }),
     z.object({ artifact: NcArtifactRecordSchema.nullable() }),
-    { caller: 'required' },
+    { auth: 'viewer', caller: 'required' },
   ),
   /**
    * Remove one artefact — the row and the bytes.
@@ -865,7 +871,7 @@ export const ncActions = defineCustomActions({
       /** The ids whose rows are gone — the artefact plus any poster. */
       removedIds: z.array(z.string()),
     }),
-    { kind: 'mutation', caller: 'required' },
+    { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
 })
 

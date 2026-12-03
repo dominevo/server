@@ -1,6 +1,16 @@
 import type { TokenScope } from './scoped-token.js'
 
-export type RouteAccess = 'public' | 'authenticated' | 'admin'
+/**
+ * Who a route or data plane admits (planning#857):
+ * - `public`: no hub check, the addon authenticates the request itself;
+ * - `viewer`: ANY person session, a non-admin viewer's included. Declare it on
+ *   every route a client app reaches with its own login (media, thumbnails,
+ *   clips, anything a cap output stamps as a URL);
+ * - `authenticated`: an admin session, or a non-person principal (a token or an
+ *   agent) holding the scope. A non-admin person session is refused;
+ * - `admin`: an admin only.
+ */
+export type RouteAccess = 'public' | 'viewer' | 'authenticated' | 'admin'
 
 /**
  * Request object passed to addon route handlers.

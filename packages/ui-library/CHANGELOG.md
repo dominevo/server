@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Clip, thumbnail and snapshot fetches document the new viewer route tier (comments only).
+
 ## [0.1.21] - 2026-12-02
 
 ### Changed

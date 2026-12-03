@@ -47,7 +47,7 @@ import {
 } from '@dominevo/server/system'
 import type {
   AgentListItem,
-  CapabilityMethodAuth,
+  CustomActionAuth,
   IAddonsProvider,
   IAnalysisDataPersistence,
   IDeviceProvider,
@@ -1380,12 +1380,18 @@ export function buildIntegrationsProvider(
 // codegen passes ctx into `getProvider(ctx)` so we can close over
 // `ctx.user` and reject before dispatching.
 
-function ensureCustomActionAuth(ctx: TrpcContext, level: CapabilityMethodAuth): void {
+function ensureCustomActionAuth(ctx: TrpcContext, level: CustomActionAuth): void {
   if (level === 'public') return
   if (!ctx.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED' })
   }
-  if (!authorizeCustomAction(enforcedScopesOf(ctx.user), level)) {
+  if (
+    !authorizeCustomAction({
+      scopes: enforcedScopesOf(ctx.user),
+      level,
+      personSession: ctx.user.interactive === true && !ctx.user.isAdmin,
+    })
+  ) {
     throw trpcUserError(
       'FORBIDDEN',
       'capability.custom-action-admin-only',

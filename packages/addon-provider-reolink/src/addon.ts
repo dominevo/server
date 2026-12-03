@@ -957,7 +957,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     // the cap answers with a URL into these prefixes and the addon serves the
     // bytes itself, with `Range` on the media plane so the player seeks.
     //
-    // `authenticated`, not `admin`, and NO TOKEN IN EITHER URL: the hub's
+    // `viewer`, not `admin`, and NO TOKEN IN EITHER URL: the hub's
     // `/addon/<id>/<prefix>` proxy takes the session cookie, exactly as the
     // recorder's own playback plane already does (D549 22).
     //
@@ -1274,12 +1274,12 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     try {
       const thumb = await this.ctx.dataPlane?.serve({
         prefix: service.thumbPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.thumbHandler,
       })
       const media = await this.ctx.dataPlane?.serve({
         prefix: service.mediaPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.playbackHandler,
       })
       // The streamed clip, beside the file (stage 1): a plain 200 stream,
@@ -1287,7 +1287,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       // at it yet.
       const stream = await this.ctx.dataPlane?.serve({
         prefix: service.streamPrefix,
-        access: 'authenticated',
+        access: 'viewer',
         handler: service.streamHandler,
       })
       this.ctx.logger.info('Reolink clip data planes served', {

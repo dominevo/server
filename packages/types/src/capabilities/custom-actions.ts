@@ -25,6 +25,13 @@ export type CustomActionScope =
  * action NEVER reads the caller's identity from its own input. `userId` is
  * the stable user id (`ctx.user.id`); `isAdmin` mirrors the auth flag.
  */
+/**
+ * The tier of a custom action (planning#857). `viewer` admits ANY person
+ * session, a non-admin viewer's included; `protected` admits an admin session
+ * or a non-person principal (token, agent, internal call); `admin` an admin.
+ */
+export type CustomActionAuth = CapabilityMethodAuth | 'viewer'
+
 export interface CustomActionCaller {
   readonly userId: string
   readonly isAdmin: boolean
@@ -34,7 +41,7 @@ export interface CustomActionSpec<
   TIn extends z.ZodType = z.ZodType,
   TOut extends z.ZodType = z.ZodType,
   TKind extends 'query' | 'mutation' | 'subscription' = 'query' | 'mutation' | 'subscription',
-  TAuth extends CapabilityMethodAuth = CapabilityMethodAuth,
+  TAuth extends CustomActionAuth = CustomActionAuth,
   TScope extends CustomActionScope = CustomActionScope,
 > {
   readonly input: TIn
@@ -67,7 +74,7 @@ export function defineCustomActions<T extends Record<string, unknown>>(spec: T):
 
 export interface CustomActionOptions<
   TKind extends 'query' | 'mutation' | 'subscription' = 'query',
-  TAuth extends CapabilityMethodAuth = 'protected',
+  TAuth extends CustomActionAuth = 'protected',
 > {
   readonly kind?: TKind
   readonly auth?: TAuth
@@ -80,7 +87,7 @@ export function customAction<
   TIn extends z.ZodType,
   TOut extends z.ZodType,
   TKind extends 'query' | 'mutation' | 'subscription' = 'query',
-  TAuth extends CapabilityMethodAuth = 'protected',
+  TAuth extends CustomActionAuth = 'protected',
 >(
   input: TIn,
   output: TOut,
@@ -100,7 +107,7 @@ export function deviceCustomAction<
   TIn extends z.ZodType,
   TOut extends z.ZodType,
   TKind extends 'query' | 'mutation' | 'subscription' = 'query',
-  TAuth extends CapabilityMethodAuth = 'protected',
+  TAuth extends CustomActionAuth = 'protected',
 >(
   input: TIn,
   output: TOut,
@@ -139,7 +146,7 @@ export function deviceCustomAction<
  */
 export interface CustomActionDescriptor {
   readonly kind: 'query' | 'mutation' | 'subscription'
-  readonly auth: CapabilityMethodAuth
+  readonly auth: CustomActionAuth
   readonly scope: CustomActionScope
   /** See {@link CustomActionSpec.caller}. */
   readonly caller?: 'required'

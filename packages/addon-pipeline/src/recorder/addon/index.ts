@@ -1739,13 +1739,13 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
         },
         createFileDataPlaneHandler({ getRoots: () => this.playbackRoots() }),
       )
-      // `authenticated`, not `admin`: any logged-in viewer plays recordings (same
+      // `viewer`, not `admin`: any logged-in viewer plays recordings (same
       // reach as live), and a `<video src>`/scrub `fetch` can only carry a
       // same-origin cookie (no Bearer header) — the embed sets `dominevo_session`
       // from its injected token so these sub-resource requests authenticate.
       const served = await this.ctx.dataPlane?.serve({
         prefix: PLAYBACK_PREFIX,
-        access: 'authenticated',
+        access: 'viewer',
         handler,
       })
       // CLIENT URL = the hub reverse-proxy path `/addon/<addonId>/<prefix>`, NOT
@@ -1791,7 +1791,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       })
       const served = await this.ctx.dataPlane?.serve({
         prefix: STILL_PREFIX,
-        access: 'authenticated',
+        access: 'viewer',
         handler: (req, res) => this.serveStill(stillService, req, res),
       })
       this.ctx.logger.info('recorder still data-plane served', {
@@ -1813,7 +1813,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
     try {
       const served = await this.ctx.dataPlane?.serve({
         prefix: EXPORTS_PREFIX,
-        access: 'authenticated',
+        access: 'viewer',
         handler: (req, res) => this.serveExportDownload(exportsState, exportOutPath, req, res),
       })
       this.ctx.logger.info('recorder exports data-plane served', {
