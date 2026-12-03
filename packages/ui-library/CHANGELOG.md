@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the media library watchlist and item details
+
 ## [0.1.25] - 2026-12-03
 
 ### Added
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Generated hooks for the media library watchlist and item details
 
 ## [0.1.24] - 2026-12-03
 
