@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- After an OIDC sign-in that owes a second factor, the screen says 'Finish signing in.' instead of showing a raw {{username}} placeholder
+
 ## [0.1.48] - 2026-12-03
 
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
 
 ## [0.1.47] - 2026-12-03
 

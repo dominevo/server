@@ -641,7 +641,7 @@ export function LoginPage() {
                   />
                 </>
               ) : (
-                t('login.finishSigningInAs', 'Finish signing in.')
+                t('login.finishSigningIn', 'Finish signing in.')
               )}
             </p>
 

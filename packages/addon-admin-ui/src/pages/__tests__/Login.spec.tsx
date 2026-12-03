@@ -88,7 +88,9 @@ vi.mock('react-i18next', async (importOriginal) => {
     ...actual,
     useTranslation: () => ({
       t: (key: string, options?: string | Record<string, unknown>) =>
-        typeof options === 'string' ? options : realI18n.t(key, options),
+        typeof options === 'string'
+          ? realI18n.t(key, { defaultValue: options })
+          : realI18n.t(key, options),
       i18n: { language: 'en' },
     }),
   }
@@ -458,6 +460,14 @@ describe('LoginPage — returning from /api/auth/sso/finish without a session (D
     render(<LoginPage />)
     expect(await screen.findByTestId('login-totp')).toBeTruthy()
     expect(screen.queryByTestId('login-username')).toBeNull()
+  })
+
+  it('an SSO resume has no username and never shows a raw {{username}} placeholder', async () => {
+    window.history.replaceState(null, '', '/login#challenge=chal.tok&factors=totp')
+    render(<LoginPage />)
+    await screen.findByTestId('login-totp')
+    expect(screen.getByText('Finish signing in.')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('{{username}}')
   })
 })
 
