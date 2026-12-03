@@ -187,24 +187,22 @@ function translationsOf(details: Details): TranslationMap {
   return out
 }
 
-/** The region a rating is read for: the server language's own country (`it` is IT), US when unknown. */
-const REGION_OF_LANGUAGE: Readonly<Record<string, string>> = {
-  en: 'US',
-  it: 'IT',
-  de: 'DE',
-  fr: 'FR',
-  es: 'ES',
-  pt: 'PT',
-  nl: 'NL',
-  ja: 'JP',
-  zh: 'CN',
-  ru: 'RU',
-  pl: 'PL',
-}
-
+/**
+ * The region a rating is read for: the tag's own region (`pt-BR` is BR), else the likely region of
+ * its language from CLDR (`it` is IT, `ja` is JP), US when neither is known.
+ */
 export function tmdbRegionOf(language: string): string {
   const tagged = /^[A-Za-z]{2,3}[-_]([A-Za-z]{2})$/.exec(language)?.[1]
-  return (tagged ?? REGION_OF_LANGUAGE[languageKey(language) ?? ''] ?? 'US').toUpperCase()
+  return (tagged ?? likelyRegionOf(languageKey(language)) ?? 'US').toUpperCase()
+}
+
+function likelyRegionOf(language: string | null | undefined): string | undefined {
+  if (language === null || language === undefined || language === '') return undefined
+  try {
+    return new Intl.Locale(language).maximize().region
+  } catch {
+    return undefined
+  }
 }
 
 const photoOf = (path: string | null | undefined): string | null => image('w185', path)

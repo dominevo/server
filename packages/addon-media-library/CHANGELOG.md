@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The age rating is read for the likely country of the server language for every language, not only eleven
+
 ## [0.1.8] - 2026-12-03
 
 ### Changed
