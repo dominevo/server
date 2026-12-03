@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**261 units · 9646 source files · 255 units claimed by at least one document (9624 files).**
+**261 units · 9647 source files · 255 units claimed by at least one document (9625 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -64,10 +64,10 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-unifi` | 39 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1064-a-machine-an-integration-talks-to-is-a-host-a-gateway-exists-only-when-necessary.md`, +2 more | 2026-11-26 |
 | `packages/addon-provider-enpal` | 38 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-provider-bosch/src/homecom` | 37 | `device-providers` | `addons/addon-provider-bosch-homecom.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0932-a-bosch-sign-in-is-one-field-and-homecom-is-not-a-home-connect-login.md`, +4 more | 2026-11-26 |
+| `packages/addon-media-library` | 36 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1124-address-role-source.md` | — |
 | `packages/addon-provider-esphome` | 36 | `device-providers` | `addons/addon-provider-esphome.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-0952-esphome-speaks-its-native-api-from-node-through-esphome-client-one-broker-per-board.md`, +4 more | 2026-11-26 |
 | `packages/types/src/pipeline` | 36 | `pipeline-orchestration` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/inference-devices.md`, `decisions/adr-0755-shares-and-auto-tune-are-sized-by-capacity-never-by-load.md`, +30 more, 2 ADRs | 2026-11-21 |
 | `packages/addon-export-alexa` | 35 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, +16 more, 3 ADRs | 2026-08-26 |
-| `packages/addon-media-library` | 35 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `decisions/adr-1124-address-role-source.md` | — |
 | `packages/ui-library/src/primitives` | 35 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +4 more | 2026-12-01 |
 | `packages/addon-provider-dreo` | 31 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0953-a-cloud-session-that-ends-raises-one-standard-alert-per-integration-and-clears-itself.md`, 1 ADR | 2026-11-26 |
 | `packages/addon-provider-homematic` | 31 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0626-a-parameter-carried-by-two-channels-is-read-from-the-status-one.md`, +1 more | 2026-11-26 |

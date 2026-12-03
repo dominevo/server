@@ -38,6 +38,8 @@ export interface ScanDeps {
   readonly reader?: LocalReader
   /** The online metadata providers, by id; none by default. */
   readonly providers?: readonly MetadataProvider[]
+  /** Builds the TMDB provider for the installation's own token; called only when a token is set. */
+  readonly createTmdb?: (token: string) => MetadataProvider
 }
 
 /** The matches found are written every this many, and at the end of each source. */
@@ -228,7 +230,12 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     try {
       const items = await enrichItems(entry.items, sources.metadataSteps ?? DEFAULT_STEPS, {
         reader,
-        providers: deps.providers ?? [],
+        providers: [
+          ...(deps.providers ?? []),
+          ...(deps.createTmdb !== undefined && (sources.tmdbToken ?? '') !== ''
+            ? [deps.createTmdb(sources.tmdbToken ?? '')]
+            : []),
+        ],
         cache,
         logger,
         pins,

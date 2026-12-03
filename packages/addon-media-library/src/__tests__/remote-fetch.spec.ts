@@ -25,7 +25,10 @@ function endless(): { response: Response; pulled: () => number } {
       controller.enqueue(new Uint8Array(1024 * 1024))
     },
   })
-  return { response: new Response(stream, { status: 200 }), pulled: () => pulls }
+  return {
+    response: new Response(stream, { status: 200 }),
+    pulled: () => pulls,
+  }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -50,14 +53,16 @@ describe('remote fetch', () => {
     const redirectTo = (location: string) =>
       vi.fn(async () => new Response(null, { status: 302, headers: { location } }))
     await expect(
-      createRemoteFetch({ fetchImpl: redirectTo('https://10.0.0.5/x.jpg'), resolve: PUBLIC })(
-        'https://cdn.example.com/a.jpg',
-      ),
+      createRemoteFetch({
+        fetchImpl: redirectTo('https://10.0.0.5/x.jpg'),
+        resolve: PUBLIC,
+      })('https://cdn.example.com/a.jpg'),
     ).rejects.toThrow('not a public address')
     await expect(
-      createRemoteFetch({ fetchImpl: redirectTo('http://cdn.example.com/x.jpg'), resolve: PUBLIC })(
-        'https://cdn.example.com/a.jpg',
-      ),
+      createRemoteFetch({
+        fetchImpl: redirectTo('http://cdn.example.com/x.jpg'),
+        resolve: PUBLIC,
+      })('https://cdn.example.com/a.jpg'),
     ).rejects.toThrow('https')
   })
 
@@ -66,7 +71,10 @@ describe('remote fetch', () => {
     const fetchImpl = vi.fn(async () => {
       calls += 1
       return calls < 3
-        ? new Response(null, { status: 301, headers: { location: '/next.jpg' } })
+        ? new Response(null, {
+            status: 301,
+            headers: { location: '/next.jpg' },
+          })
         : ok(JPEG)
     })
     expect(
@@ -136,5 +144,25 @@ describe('size cap', () => {
     )
     await expect(httpImageFetch('http://sonarr.test/a.jpg', 'k')).rejects.toThrow('too large')
     expect(pulled()).toBeLessThan(20)
+  })
+})
+
+describe('remote fetch headers', () => {
+  it('sends the given headers to the first origin and drops them on a redirect elsewhere', async () => {
+    const seen: Array<{ url: string; headers: unknown }> = []
+    const fetchImpl: typeof fetch = async (url, init) => {
+      seen.push({ url: String(url), headers: init?.headers })
+      return String(url).startsWith('https://api.example.com')
+        ? new Response(null, {
+            status: 302,
+            headers: { location: 'https://cdn.example.net/x' },
+          })
+        : ok(JPEG)
+    }
+    await createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://api.example.com/a', {
+      headers: { Authorization: 'Bearer t' },
+    })
+    expect(seen[0]?.headers).toEqual({ Authorization: 'Bearer t' })
+    expect(seen[1]?.headers).toBeUndefined()
   })
 })

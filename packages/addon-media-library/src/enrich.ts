@@ -2,7 +2,15 @@ import type { IScopedLogger } from '@dominevo/types'
 import { foldTitle, sortKey } from './naming.js'
 import type { MatchCache } from './match-cache.js'
 import { type PinnedIds } from './pins.js'
-import type { IdentifyKind, MetadataProvider, ProviderEpisode, ProviderMatch } from './metadata.js'
+import {
+  ProviderAuthError,
+  type IdentifyKind,
+  type LookupIds,
+  type LookupKey,
+  type MetadataProvider,
+  type ProviderEpisode,
+  type ProviderMatch,
+} from './metadata.js'
 import type { NewItem } from './new-item.js'
 import {
   localEpisode,
@@ -16,7 +24,7 @@ import {
 import type { MetadataStep } from './settings.js'
 
 /** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
-export const DEFAULT_STEPS: readonly MetadataStep[] = ['local', 'arr', 'tvmaze']
+export const DEFAULT_STEPS: readonly MetadataStep[] = ['local', 'arr', 'tvmaze', 'tmdb']
 
 /** After this many failed calls in one scan a provider is left alone until the next scan. */
 const PROVIDER_FAILURE_LIMIT = 3
@@ -91,10 +99,20 @@ function fileLayer(item: NewItem): Fields {
   }
 }
 
-/** The ids a provider can be asked for directly. */
-interface LookupIds {
-  readonly tvdbId: number | null
-  readonly imdbId: string | null
+const DEFAULT_LOOKUP_BY: readonly LookupKey[] = ['tvdbId', 'imdbId']
+
+/** Only the ids a provider understands are handed to it. */
+function usable(provider: MetadataProvider, ids: LookupIds): LookupIds {
+  const keys = provider.lookupBy ?? DEFAULT_LOOKUP_BY
+  return {
+    tvdbId: keys.includes('tvdbId') ? ids.tvdbId : null,
+    imdbId: keys.includes('imdbId') ? ids.imdbId : null,
+    tmdbId: keys.includes('tmdbId') ? ids.tmdbId : null,
+  }
+}
+
+function hasId(ids: LookupIds): boolean {
+  return ids.tvdbId !== null || ids.imdbId !== null || ids.tmdbId !== null
 }
 
 class Enricher {
@@ -113,6 +131,16 @@ class Enricher {
   }
 
   private failed(id: string, itemId: string, error: unknown): void {
+    if (error instanceof ProviderAuthError) {
+      // The credential is refused: say so once, and leave the provider alone for the rest of the scan.
+      if ((this.failures.get(id) ?? 0) < PROVIDER_FAILURE_LIMIT) {
+        this.failures.set(id, PROVIDER_FAILURE_LIMIT)
+        this.deps.logger.warn(error.message, {
+          meta: { provider: id, pausedForThisScan: true },
+        })
+      }
+      return
+    }
     const count = (this.failures.get(id) ?? 0) + 1
     this.failures.set(id, count)
     this.deps.logger.warn('metadata provider failed: the field is left to the next step', {
@@ -133,17 +161,14 @@ class Enricher {
     kind: IdentifyKind,
     pin: LookupIds,
   ): Promise<ProviderMatch | null> {
-    const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}`
+    const key = `${provider.id}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}:${pin.tmdbId ?? ''}`
     const known = this.deps.cache.getMatch(key)
     if (known !== null) return known.found ? known.match : null
     const pending = this.matches.get(key)
     if (pending !== undefined) return pending
     const run = (async (): Promise<ProviderMatch | null> => {
       try {
-        const match = await ask(kind, {
-          tvdbId: pin.tvdbId,
-          imdbId: pin.imdbId,
-        })
+        const match = await ask(kind, pin)
         this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
         return match
       } catch (error) {
@@ -165,11 +190,16 @@ class Enricher {
     item: NewItem,
     held: LookupIds,
   ): { readonly ids: LookupIds; readonly fromPin: boolean } | null {
-    const pin = this.deps.pins?.get(item.id)
+    // A provider that names its lookup ids (`lookupBy`) is also asked for ids the arr app or a sidecar gave.
+    const pin =
+      this.deps.pins?.get(item.id) ??
+      (provider.lookupBy === undefined ? undefined : { tvdbId: null, tmdbId: null, imdbId: null })
     if (provider.lookup === undefined || pin === undefined) return null
-    if (pin.tvdbId === null && pin.imdbId === null) return null
-    if (held.tvdbId !== null || held.imdbId !== null) return { ids: held, fromPin: false }
-    return { ids: { tvdbId: pin.tvdbId, imdbId: pin.imdbId }, fromPin: true }
+    const fromHeld = usable(provider, held)
+    const fromPin = usable(provider, pin)
+    if (!hasId(fromPin) && !hasId(fromHeld)) return null
+    if (hasId(fromHeld)) return { ids: fromHeld, fromPin: false }
+    return { ids: fromPin, fromPin: true }
   }
 
   private async identify(
@@ -263,6 +293,7 @@ class Enricher {
         : await this.identify(provider, parent, parent.title, parent.year, {
             tvdbId: parent.tvdbId,
             imdbId: parent.imdbId,
+            tmdbId: parent.tmdbId,
           })
     if (match === null) return NO_LOCAL
     const found = (await this.episodesOf(provider, item, match)).find(
@@ -314,11 +345,11 @@ class Enricher {
   ): Promise<NewItem> {
     let acc: Fields = NO_LOCAL
     let pinned = false
-    let held: LookupIds = { tvdbId: null, imdbId: null }
+    let held: LookupIds = { tvdbId: null, imdbId: null, tmdbId: null }
     const applyPin = (): void => {
       if (pinned) return
       pinned = true
-      held = { tvdbId: acc.tvdbId, imdbId: acc.imdbId }
+      held = { tvdbId: acc.tvdbId, imdbId: acc.imdbId, tmdbId: acc.tmdbId }
       acc = fill(acc, pinLayer(this.deps.pins, item))
     }
     for (const step of this.steps) {

@@ -29,10 +29,12 @@ const BaseUrlSchema = z.string().transform((value, ctx) => {
   return normalized
 })
 
-/** The metadata steps, in the order they answer by default: sidecar files, the arr app, then TVmaze. */
-export const METADATA_STEPS = ['local', 'arr', 'tvmaze'] as const
+/** The metadata steps, in the order they answer by default: sidecar files, the arr app, then TVmaze, then TMDB (only with a token). */
+export const METADATA_STEPS = ['local', 'arr', 'tvmaze', 'tmdb'] as const
 export type MetadataStep = (typeof METADATA_STEPS)[number]
 export const DEFAULT_METADATA_ORDER: readonly MetadataStep[] = METADATA_STEPS
+
+const LEGACY_DEFAULT_ORDER = /^local[\s,]+arr[\s,]+tvmaze$/i
 
 function isStep(value: string): value is MetadataStep {
   return METADATA_STEPS.some((step) => step === value)
@@ -44,14 +46,25 @@ export function resolveMetadataSteps(settings: MediaLibrarySettings): readonly M
     local: settings.metadataLocalEnabled,
     arr: settings.metadataArrEnabled,
     tvmaze: settings.metadataTvmazeEnabled,
+    tmdb: settings.tmdbToken !== '',
   }
   const out: MetadataStep[] = []
   for (const name of settings.metadataOrder.split(/[\s,]+/)) {
     const step = name.toLowerCase()
     if (isStep(step) && on[step] && !out.includes(step)) out.push(step)
   }
+  // An order saved before TMDB existed is the old default: the token turns the new step on at its end.
+  if (on.tmdb && !out.includes('tmdb') && !settings.metadataOrder.toLowerCase().includes('tmdb')) {
+    if (LEGACY_DEFAULT_ORDER.test(settings.metadataOrder.trim())) out.push('tmdb')
+  }
   return out
 }
+
+const TMDB_GUIDE_EN =
+  '<ol><li>Create a free account on <a href="https://www.themoviedb.org/signup">themoviedb.org</a>.</li>' +
+  '<li>Open <a href="https://www.themoviedb.org/settings/api">Settings, API</a> and request a Developer key (personal, non-commercial use).</li>' +
+  '<li>Copy the <strong>API Read Access Token</strong> (the long one, not the short API Key) and paste it below.</li></ol>' +
+  'Titles and ids of your library are sent to TMDB to look them up. No key ships with Dominevo: every installation uses its own.'
 
 export const MediaLibrarySettingsSchema = z.object({
   seriesArrUrl: BaseUrlSchema.default(''),
@@ -71,6 +84,8 @@ export const MediaLibrarySettingsSchema = z.object({
   metadataLocalEnabled: z.boolean().default(true),
   metadataArrEnabled: z.boolean().default(true),
   metadataTvmazeEnabled: z.boolean().default(true),
+  /** TMDB "API Read Access Token", created by the operator on their own account; empty turns TMDB off. */
+  tmdbToken: z.string().meta({ secret: true }).default(''),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
   plexUrl: BaseUrlSchema.default(''),
   plexToken: z.string().meta({ secret: true }).default(''),
@@ -93,6 +108,8 @@ export interface ResolvedSources {
   readonly folderRoots: readonly string[]
   /** The metadata steps that are on, in order. Absent means the default order. */
   readonly metadataSteps?: readonly MetadataStep[]
+  /** The installation's TMDB token; empty when TMDB is off. */
+  readonly tmdbToken?: string
 }
 
 /** A source is on only when both its URL and key are set; a half-filled one is off, not guessed. */
@@ -124,6 +141,7 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       .map((line) => line.trim())
       .filter((line) => line !== ''),
     metadataSteps: resolveMetadataSteps(settings),
+    tmdbToken: settings.tmdbToken,
   }
 }
 
@@ -270,7 +288,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.label',
           description:
-            'Comma separated, first answer to a field wins: local (files next to the media), arr, tvmaze. A name left out is off.',
+            'Comma separated, first answer to a field wins: local (files next to the media), arr, tvmaze, tmdb (needs a token). A name left out is off.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataOrder.description',
         },
@@ -301,6 +319,26 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'Fills what the other steps left empty. Needs no account; sends the series title to TVmaze.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_metadata.metadataTvmazeEnabled.description',
+        },
+        {
+          type: 'info',
+          key: 'tmdbGuide',
+          label: 'TMDB: how to get a token',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbGuide.label',
+          format: 'html',
+          content: TMDB_GUIDE_EN,
+          contentKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbGuide.content',
+        },
+        {
+          type: 'password',
+          key: 'tmdbToken',
+          label: 'TMDB access token',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbToken.label',
+          description:
+            'The API Read Access Token of your own TMDB account. Empty turns TMDB off. Stored in the keychain.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_metadata.tmdbToken.description',
         },
       ],
     },

@@ -27,13 +27,12 @@ Every item's metadata is resolved per field by a fixed chain, first answer wins:
    `fanart.jpg`, `seasonNN-poster.jpg`, `<episode>-thumb.jpg`. No network.
 2. **The arr app**, when the item came from one.
 3. **Online metadata providers**, in an operator-ordered list, each identifying by
-   kind + title + year (and pinned ids once known). No operator key is ever required:
-   TVmaze (series, keyless) and TMDB (movies and series) with the **Dominevo project
-   key** shipped in the addon, as media servers commonly do; TMDB's rate limit is per
-   client IP, so hubs do not share a quota. An operator's own TMDB key is an optional
-   override (`password` field, keychain). The app shows TMDB's required attribution.
-   The project key is a public client identifier, not a secret: it grants read access
-   to public data only and is replaced by an addon release if revoked.
+   kind + title + year (and pinned ids once known). TVmaze (series) is keyless and on
+   by default. TMDB (movies and series) is on only when the operator pastes **their own**
+   API Read Access Token (`tmdbToken`, a `password` field kept in the keychain), created
+   on their own TMDB account with a short guide shown in the settings. No project key
+   ships in the code. TMDB's attribution is shown by the app. A token TMDB rejects (401)
+   is logged once per scan and the provider is left alone until the next scan.
 4. **The file name.** Episode stills with no image anywhere are grabbed from the file
    by ffmpeg (#886 item A).
 
@@ -61,9 +60,10 @@ there.
 - The Plex import is a one-shot, re-runnable admin action (preview, then run), not a link: no Dominevo-to-Plex write, no poll. Progress goes through the same newer-wins write as the viewer, on Plex's own `lastViewedAt`, so a re-run changes nothing and a newer Dominevo position survives.
 - The cap gains admin methods (`searchMatches`, `identifyItem`), a framework change
   that ships in the server closure.
-- Rejected: a per-user key (TMDB does not need one, and it makes a fresh install
-  bare); a Dominevo cloud proxy holding the key (a service to run for no gain while
-  the key reads public data only).
+- Amended 2026-12-03: TMDB uses the installation's own token with an in-settings guide;
+  the shipped project key is reversed by operator decision (keys are created by each
+  user). A fresh install has movies without online metadata until a token is set.
+- Rejected: a Dominevo cloud proxy holding a project key (a service to run for no gain).
 - Rejected: a separate metadata addon now (a process and a cap for one consumer);
   a keyless scraper of public web pages (fragile and against the sites' terms).
 

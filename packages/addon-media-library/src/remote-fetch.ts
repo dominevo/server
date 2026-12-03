@@ -63,8 +63,13 @@ export interface RemoteFetchDeps {
   readonly resolve?: HostResolver
 }
 
-/** A remote image: no credential of any kind travels with it. */
-export type RemoteFetch = (url: string) => Promise<Buffer>
+/** Extra request headers for an API call; sent only to the origin the call started at, never to a redirect target. */
+export interface RemoteFetchInit {
+  readonly headers?: Readonly<Record<string, string>>
+}
+
+/** A remote body. An image fetch carries no credential; an API call may pass headers in `init`. */
+export type RemoteFetch = (url: string, init?: RemoteFetchInit) => Promise<Buffer>
 
 /**
  * https only, at most 3 redirects each re-validated, every address the host resolves to must be
@@ -74,8 +79,9 @@ export type RemoteFetch = (url: string) => Promise<Buffer>
 export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
   const doFetch = deps.fetchImpl ?? fetch
   const resolve = deps.resolve ?? resolveAll
-  return async (start) => {
+  return async (start, init) => {
     let url = start
+    const startOrigin = isRemoteUrl(start) ? new URL(start).origin : ''
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
       if (!isRemoteUrl(url)) throw new Error('only an https URL is fetched')
       const host = new URL(url).hostname.replace(/^\[|\]$/g, '')
@@ -83,8 +89,10 @@ export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
       if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
         throw new Error('host refused: not a public address')
       }
+      const sameOrigin = new URL(url).origin === startOrigin
       const response = await doFetch(url, {
         redirect: 'manual',
+        ...(sameOrigin && init?.headers !== undefined ? { headers: { ...init.headers } } : {}),
         signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
       })
       if (response.status >= 300 && response.status < 400) {
