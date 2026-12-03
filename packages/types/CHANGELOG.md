@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.34] - 2026-12-03
 
-- Schema field editable-array gains reorderable and fixedRows options
 ### Added
 
 - The API types include the three sign-in approval methods (approve a sign-in from another device).
+
+### Changed
+
+- Schema field editable-array gains reorderable and fixedRows options
 
 ## [0.1.33] - 2026-12-03
 

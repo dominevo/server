@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.55] - 2026-12-03
+
 ### Changed
 
 - A passkey that cannot run on a LAN address can be approved from the hub's public address with a QR code and a match code

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
 ### Changed
 
 - OIDC sign-in connections saved before 2026-11-02 reappear and keep their client secret; passkeys reappear too.
