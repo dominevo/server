@@ -9,7 +9,7 @@
  * TEMPORARY EXCLUSIONS — phase C removes them (planning#910):
  *  - `viewer/` (its own repository) and the web/native bundles built from it
  *    under `packages/addon-pipeline-orchestrator/assets/`
- * A binary file is judged by its path only.
+ * A binary file is read as latin1, so the name inside one is found too.
  *
  * The pattern is built from parts: this file never carries the name itself.
  */
@@ -76,7 +76,7 @@ export function scanRepo(root: string): {
     } catch {
       continue // tracked but deleted in the working tree, or a submodule
     }
-    findings.push(...findLegacyName(rel, isBinary(buf) ? '' : buf.toString('utf8')))
+    findings.push(...findLegacyName(rel, buf.toString(isBinary(buf) ? 'latin1' : 'utf8')))
   }
   return { files: files.length, findings }
 }
