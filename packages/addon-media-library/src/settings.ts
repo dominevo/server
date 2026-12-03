@@ -373,6 +373,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           fixedRows: true,
           itemIdKey: 'id',
           rowTitleTemplate: '{name}',
+          // id and name are data of the row, never typed: a showWhen that never matches hides them
           itemFields: [
             {
               type: 'text',

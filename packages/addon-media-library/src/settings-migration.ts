@@ -1,5 +1,6 @@
 import {
   DEFAULT_METADATA_ORDER,
+  isKeyedStep,
   isStep,
   providerRow,
   type KeyedStep,
@@ -94,5 +95,27 @@ export function providerRowsFromLegacy(
       enabled: named.has(step) && apiKey !== '',
       apiKey,
     })
+  })
+}
+
+/** The old secret key a step's row replaced. */
+export function legacyKeyOfStep(step: string): string | undefined {
+  return isStep(step) && isKeyedStep(step) ? LEGACY_KEY_OF_STEP[step] : undefined
+}
+
+/** Whether the stored row of the step `legacyKey` belonged to holds a key (a marker counts). */
+export function rowHoldsKey(rows: readonly MetadataProviderRow[], legacyKey: string): boolean {
+  return rows.some((row) => legacyKeyOfStep(row.id) === legacyKey && row.apiKey.trim() !== '')
+}
+
+/** A stored list whose keyed row is empty takes the old key of that step; nothing else changes. */
+export function fillMissingKeys(
+  rows: readonly MetadataProviderRow[],
+  stored: Readonly<Record<string, unknown>>,
+): MetadataProviderRow[] {
+  return rows.map((row) => {
+    const legacy = legacyKeyOfStep(row.id)
+    const key = legacy === undefined ? '' : text(stored[legacy])
+    return row.apiKey.trim() === '' && key !== '' ? { ...row, apiKey: key } : row
   })
 }

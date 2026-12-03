@@ -5,12 +5,14 @@
  */
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { z } from 'zod'
 import {
   addressRoleSourceCapability,
   type ConfigUISchema,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
   BaseAddon,
+  isSecretMarker,
   appSourceCapability,
   mediaLibraryCapability,
   type AddonInitResult,
@@ -22,7 +24,9 @@ import { settingsStoreDb } from './db-adapter.js'
 import {
   hasLegacyProviderKeys,
   LEGACY_PROVIDER_KEYS,
+  fillMissingKeys,
   LEGACY_SECRET_KEYS,
+  rowHoldsKey,
   providerRowsFromLegacy,
 } from './settings-migration.js'
 import { createFilePlaneHandler } from './file-plane.js'
@@ -45,6 +49,7 @@ import { ScanController } from './scan-controller.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
   MediaLibrarySettingsSchema,
+  MetadataProviderRowSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
   resolvePlex,
@@ -81,31 +86,69 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   /**
    * One-time, idempotent: the metadata settings of earlier versions (an order string, switches and
    * four keys) become the `metadataProviders` list. The rows are written first, so each key leaves
-   * through the normal secret write into a keychain ref addressed by its row id (D787); only then
-   * are the old keys unset, which also deletes their keychain refs. A list already stored is never
-   * rebuilt, and the old keys left behind by an interrupted run are just removed.
+   * through the normal secret write into a keychain ref addressed by its row id (D787). An old key
+   * is released only once its row holds a stored key (a marker counts), and nothing at all is
+   * touched while an old secret cannot be read (the keychain is locked): the next boot retries.
    */
   protected async migrateLegacyProviderSettings(): Promise<void> {
     const stored = await this.resolveGlobalStore(undefined, SETTINGS_CAP)
     if (!hasLegacyProviderKeys(stored)) return
-    const current = stored['metadataProviders']
-    if (!Array.isArray(current) || current.length === 0) {
+    const unreadable = LEGACY_SECRET_KEYS.filter((key) => isSecretMarker(stored[key]))
+    if (unreadable.length > 0) {
+      this.ctx.logger.warn(
+        'media-library provider migration postponed: a stored key is unreadable',
+        {
+          meta: { keys: unreadable },
+        },
+      )
+      return
+    }
+    const parsed = z.array(MetadataProviderRowSchema).safeParse(stored['metadataProviders'] ?? [])
+    if (!parsed.success) {
+      this.ctx.logger.warn('media-library provider migration postponed: the stored list is invalid')
+      return
+    }
+    const rows =
+      parsed.data.length === 0
+        ? providerRowsFromLegacy(stored)
+        : fillMissingKeys(parsed.data, stored)
+    if (JSON.stringify(rows) !== JSON.stringify(parsed.data)) {
       await this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).patch({
-        metadataProviders: providerRowsFromLegacy(stored),
+        metadataProviders: rows,
       })
     }
+    const after = await this.resolveGlobalStore(undefined, SETTINGS_CAP)
+    const held = z.array(MetadataProviderRowSchema).safeParse(after['metadataProviders'])
     const present = LEGACY_PROVIDER_KEYS.filter((key) => stored[key] !== undefined)
+    const releasable = present.filter(
+      (key) =>
+        !LEGACY_SECRET_KEYS.some((secret) => secret === key) ||
+        (typeof stored[key] === 'string' && stored[key] === '') ||
+        (held.success && rowHoldsKey(held.data, key)),
+    )
+    const secrets = releasable.filter((key) => LEGACY_SECRET_KEYS.some((s) => s === key))
     // A stored key is released through the keychain first: a plain unset of a marker would leave it
     // behind, pointing at a value that is gone.
-    await this.clearSecrets(present.filter((key) => LEGACY_SECRET_KEYS.some((k) => k === key)))
-    const outcome = await this.unsetStoredSettingsKeys(present)
+    await this.clearSecrets(secrets)
+    const outcome = await this.unsetStoredSettingsKeys(releasable)
     this.ctx.logger.info('media-library provider settings migrated to the provider list', {
-      meta: { removed: outcome.removed.length },
+      meta: { removed: outcome.removed.length, kept: present.length - releasable.length },
     })
   }
 
+  /** A failed migration never stops the boot: the old keys stay and the next boot retries. */
+  protected async migrateProviderSettingsOrKeepOld(): Promise<void> {
+    try {
+      await this.migrateLegacyProviderSettings()
+    } catch (error) {
+      this.ctx.logger.warn('media-library provider migration failed; the old settings are kept', {
+        meta: { step: 'migrateLegacyProviderSettings', error: String(error) },
+      })
+    }
+  }
+
   protected async onInitialize(): Promise<AddonInitResult> {
-    await this.migrateLegacyProviderSettings()
+    await this.migrateProviderSettingsOrKeepOld()
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)

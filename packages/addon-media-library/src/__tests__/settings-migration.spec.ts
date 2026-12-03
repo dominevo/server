@@ -21,6 +21,7 @@ const FANART = 'canary-fanart-key'
 interface World {
   store: Record<string, unknown>
   kc: Map<string, { value: string; version: number }>
+  locked?: boolean
 }
 
 function transport(w: World): KeychainTransport {
@@ -34,7 +35,11 @@ function transport(w: World): KeychainTransport {
       const out: KeychainResolveResult = {}
       for (const ref of refs) {
         const v = w.kc.get(ref)
-        out[ref] = v ? { kind: 'value', value: v.value, version: v.version } : { kind: 'missing' }
+        out[ref] = w.locked
+          ? { kind: 'unavailable', reason: 'wrong-key' }
+          : v
+            ? { kind: 'value', value: v.value, version: v.version }
+            : { kind: 'missing' }
       }
       return out
     },
@@ -77,7 +82,7 @@ function contextFor(w: World): AddonContext {
 /** The addon minus its scan and database wiring: only the settings contract. */
 class SettingsOnlyAddon extends MediaLibraryAddon {
   protected override async onInitialize(): Promise<AddonInitResult> {
-    await this.migrateLegacyProviderSettings()
+    await this.migrateProviderSettingsOrKeepOld()
     return {}
   }
 
@@ -243,6 +248,73 @@ describe('the provider list replaces the old metadata settings', () => {
     expect(resolved.metadataProviders.map((row) => row.id).slice(0, 2)).toEqual(['tvmaze', 'local'])
     expect(resolveMetadataSteps(resolved)).toEqual(['tvmaze', 'local'])
     expect(resolved.metadataProviders.find((row) => row.id === 'tmdb')?.apiKey).toBe(TMDB)
+  })
+
+  it('postpones everything while an old key cannot be read, and changes nothing', async () => {
+    const w = legacyWorld()
+    w.locked = true
+    const before = structuredClone(w.store)
+    await boot(w)
+    expect(w.store).toEqual(before)
+    expect(w.kc.has(legacyRef('tmdbToken'))).toBe(true)
+    w.locked = false
+    await boot(w)
+    expect(w.store).not.toHaveProperty('tmdbToken')
+    expect(rowOf(w, 'tmdb')).toBeDefined()
+  })
+
+  it('never releases an old key whose row holds none, and moves it into the empty row', async () => {
+    const w: World = {
+      store: {
+        tmdbToken: makeSecretMarker(legacyRef('tmdbToken')),
+        metadataProviders: [{ id: 'tmdb', name: 'TMDB', enabled: true, apiKey: '' }],
+      },
+      kc: new Map([[legacyRef('tmdbToken'), { value: TMDB, version: 1 }]]),
+    }
+    const addon = await boot(w)
+    const row = (await addon.settings()).metadataProviders.find((r) => r.id === 'tmdb')
+    expect(row?.apiKey).toBe(TMDB)
+    expect(isSecretMarker(rowOf(w, 'tmdb')?.['apiKey'])).toBe(true)
+    expect(w.store).not.toHaveProperty('tmdbToken')
+  })
+
+  it('keeps an old key when its row cannot take it', async () => {
+    const w: World = {
+      store: {
+        tmdbToken: makeSecretMarker(legacyRef('tmdbToken')),
+        metadataProviders: [{ id: 'local', name: 'Local files', enabled: true, apiKey: '' }],
+      },
+      kc: new Map([[legacyRef('tmdbToken'), { value: TMDB, version: 1 }]]),
+    }
+    await boot(w)
+    expect(w.kc.get(legacyRef('tmdbToken'))?.value).toBe(TMDB)
+    expect(w.store).toHaveProperty('tmdbToken')
+  })
+
+  it('a migration that throws leaves the boot standing and the old keys intact', async () => {
+    class Throwing extends SettingsOnlyAddon {
+      protected override async migrateLegacyProviderSettings(): Promise<void> {
+        throw new Error('boom')
+      }
+    }
+    const w = legacyWorld()
+    const addon = new Throwing()
+    await addon.initialize(contextFor(w))
+    expect(w.store).toHaveProperty('metadataOrder')
+  })
+
+  it('keeps id and name in the hydrated rows of the form', async () => {
+    const w = legacyWorld()
+    const addon = await boot(w)
+    const form = await addon.getScopedSettings('cluster', 'media-library')
+    const field = form?.sections
+      .flatMap((section) => section.fields)
+      .find((f) => 'key' in f && f.key === 'metadataProviders')
+    const value = field && 'value' in field ? field.value : undefined
+    expect(Array.isArray(value) ? value.map((r) => [r.id, r.name]).slice(0, 2) : null).toEqual([
+      ['fanart', 'Fanart.tv'],
+      ['tvdb', 'TheTVDB'],
+    ])
   })
 
   it('leaves a fresh installation alone', async () => {
