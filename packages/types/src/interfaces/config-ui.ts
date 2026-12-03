@@ -1088,7 +1088,9 @@ export interface ConfigEditableArrayField extends ConfigFieldBase {
   /**
    * Each row gets move-up / move-down buttons (the first row has no up, the
    * last no down). A move swaps two rows of the value; row identity stays by
-   * `itemIdKey`, so keychain refs survive. Default: false.
+   * `itemIdKey`, so keychain refs survive. Every row should carry an
+   * `itemIdKey` value: a row without one is keyed by position and its local UI
+   * state stays behind on a move. Default: false.
    */
   readonly reorderable?: boolean
   /**
