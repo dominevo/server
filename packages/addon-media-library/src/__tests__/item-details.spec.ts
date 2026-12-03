@@ -268,12 +268,12 @@ describe('item details: fetched with the match, stored with the item, served as 
   it('keeps a cached episode list that predates details when the re-ask fails', async () => {
     const cache = new MatchCache(() => 0)
     const provider: MetadataProvider = {
-      id: 'fake',
+      id: 'tmdb',
       kinds: ['series'],
       providesDetails: true,
       async identify() {
         return {
-          providerId: 'fake',
+          providerId: 'tmdb',
           remoteId: 'r1',
           title: 'Show',
           year: null,
@@ -290,7 +290,7 @@ describe('item details: fetched with the match, stored with the item, served as 
         throw new Error('HTTP 500')
       },
     }
-    cache.putEpisodes('fake:eps:r1', {
+    cache.putEpisodes('tmdb:eps:r1', {
       episodes: [
         { season: 1, episode: 1, title: 'Cached title', overview: 'Cached plot.', still: null },
       ],
@@ -317,7 +317,7 @@ describe('item details: fetched with the match, stored with the item, served as 
           titlePlaceholder: true,
         }),
       ],
-      ['fake'],
+      ['tmdb'],
       { reader, providers: [provider], cache, logger },
     )
     expect(items.find((item) => item.id === 'folder:e:1')?.overview).toBe('Cached plot.')
