@@ -5,7 +5,7 @@ Status: approved plan (operator, 2026-10-18; decisions at the end). Analysis dat
 scripts are deleted ([D900](../decisions/adr-0900-the-records-migration-is-closed-no-kind-adopts-and-the-product-carries-no-adoption-code.md) — `dropCollection` and the D870 drop list stay, see its Consequences).
 Built: phases 0 and 1 ([D881](../decisions/adr-0881-records-are-the-third-storage-api-and-a-secret-field-is-a-feature-of-the-kind.md), [records.md](../architecture/records.md)); deviations are listed there.
 Base: `main` = deployed 1.2.587. Live inventory: `storageAdmin.listTables` on the
-production hub (`https://<hub-ip>:4443`), 157 tables, 1 187 MiB in `camstack.db`.
+production hub (`https://<hub-ip>:4443`), 157 tables, 1 187 MiB in `dominevo.db`.
 Inputs: `AGENTS.md` (D3, D8/D11, D49, D447, D613, D679/D693, D865, no boot purges),
 `docs/architecture/storage-files.md`, `docs/reference/storage.md` (§3a classes,
 write triggers, retention), D850 (device-history), D851/D852 (per-file threads,
@@ -84,7 +84,7 @@ Three APIs over the same door (D44), one per kind of data:
 | API | Holds | Table(s) |
 | --- | --- | --- |
 | `ctx.settings.*` (D870) | operator intent: per-device, addon-level, sections | `addon-device-settings`, `addon-settings`, `system-settings` |
-| `ctx.records` (new) | an addon's own facts and documents: ledgers, audit rows, config documents, mirrors | `records` (one schema, one physical table per database file that hosts kinds: `camstack.db`, `events.db`) |
+| `ctx.records` (new) | an addon's own facts and documents: ledgers, audit rows, config documents, mirrors | `records` (one schema, one physical table per database file that hosts kinds: `dominevo.db`, `events.db`) |
 | device-history (D850) | numeric series over time, with rollups | `history.db` (its own data model) |
 
 Plus the tables that stay their own (§3), which keep `declareCollection`.
@@ -264,7 +264,7 @@ tag `kind`.
 ### 1.9 Relation to `history.db` and to vec0
 
 - **history.db (device-history)** stays the only home of numeric series (D850). The
-  four series tables in `camstack.db` (`pipeline-analytics:stats-5m-v2`,
+  four series tables in `dominevo.db` (`pipeline-analytics:stats-5m-v2`,
   `pipeline-orchestrator:stats-5m-v2`, `metrics:node-load-samples`,
   `metrics:node-memory-samples`; 80 MiB, 1.5 M rows) go there (LTS plan P4), **not**
   to records. Audio *level* rows also leave `audio-events` for a series in P4. That
@@ -485,15 +485,15 @@ last, under operator review, never by the automatic orphan drop.
 
 | # | Table | File | API |
 | --- | --- | --- | --- |
-| 1 | `system-settings` | camstack.db | `ctx.settings` (sections) |
-| 2 | `addon-settings` | camstack.db | `ctx.settings` |
-| 3 | `addon-device-settings` | camstack.db | `ctx.settings` |
-| 4 | `device-runtime-state` | camstack.db | runtimeState (candidate for records later) |
+| 1 | `system-settings` | dominevo.db | `ctx.settings` (sections) |
+| 2 | `addon-settings` | dominevo.db | `ctx.settings` |
+| 3 | `addon-device-settings` | dominevo.db | `ctx.settings` |
+| 4 | `device-runtime-state` | dominevo.db | runtimeState (candidate for records later) |
 | 5 | `_collection_declarations` (+ `_record_kinds`) | every file | engine catalog |
-| 6 | **`records`** | camstack.db **and** events.db (one schema, 2 physical) | `ctx.records` |
-| 7 | `device-manager:devices` | camstack.db | device-manager |
-| 8 | `keychain:secrets` | camstack.db | keychain |
-| 9 | `keychain:keys` | camstack.db | keychain |
+| 6 | **`records`** | dominevo.db **and** events.db (one schema, 2 physical) | `ctx.records` |
+| 7 | `device-manager:devices` | dominevo.db | device-manager |
+| 8 | `keychain:secrets` | dominevo.db | keychain |
+| 9 | `keychain:keys` | dominevo.db | keychain |
 | 10 | `pipeline-analytics:tracks` | events.db | declared table |
 | 11 | `pipeline-analytics:media` | events.db | declared table |
 | 12 | `pipeline-analytics:object-events` | events.db | declared table (borderline, Phase 7) |
@@ -592,7 +592,7 @@ thread.
    `kind_id = <literal>` as its first term by one function, no API exists without a
    kind, a property test runs random filters against two kinds, and the security
    roots (keychain, devices) are not in the table.
-3. **Settings-thread stalls (D447).** Large deletes in `camstack.db`'s records table
+3. **Settings-thread stalls (D447).** Large deletes in `dominevo.db`'s records table
    would hold every configuration read. Mitigation: high-volume kinds must declare
    `database: 'events'` (guard: a kind with `ttl`/`maxRows` > 50 000 or class
    `ledger` with `device: required` and a per-frame trigger is refused in `settings`),

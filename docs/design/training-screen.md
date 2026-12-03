@@ -55,8 +55,8 @@ Separated in full, because the rest of the document leans on it.
 | How many tracks in staging, across the fleet? | same | **0** |
 | How much would the export of the marked tracks weigh? | `pipelineAnalytics.getTrainingExportSummary {}` | `trackCount: 0, fileCount: 0, byteCount: 0` |
 | How many rows in the retrain dataset? | `pipelineAnalytics.countUnstampedEventMedia {}` | `retrainFrames: { present: false, rows: 0 }` |
-| Where does `eventMedia` point today? | `storage.listLocations {}` | `eventMedia:ssd` → `/media-fast/eventMedia` (host: `/mnt/mixed/camstack/media`) |
-| Do the retrain blobs exist on disk? | `ls /mnt/mixed/camstack/media/eventMedia/retrain` | **does not exist** — no `retrain/` prefix |
+| Where does `eventMedia` point today? | `storage.listLocations {}` | `eventMedia:ssd` → `/media-fast/eventMedia` (host: `/mnt/mixed/dominevo/media`) |
+| Do the retrain blobs exist on disk? | `ls /mnt/mixed/dominevo/media/eventMedia/retrain` | **does not exist** — no `retrain/` prefix |
 | Is the Retrain page really deployed? | grep on the bundle in `addons/@dominevo/addon-admin-ui/dist` | **yes** — `listRetrainStaging`, `proposeRetrainAnnotations`, `saveRetrainAnnotations` appear in the `Events-*.js` chunk |
 | Do registered custom models exist? | `customModelRegistry.listModels` | **`[]`** — no fine-tuned model has ever come back in |
 
@@ -254,7 +254,7 @@ imports from the plus catalog and the plugin catalog; it does not train. `torch`
 no image upload.
 
 **M2 — The consumer of the archive.** No script, no container, no
-doc says what to do with it. Zero occurrences of `camstack-training-`/`camstack-retrain-`
+doc says what to do with it. Zero occurrences of `dominevo-training-`/`dominevo-retrain-`
 outside the code that generates them. No occurrence of `ultralytics`, `roboflow`,
 `label-studio` in the whole repo.
 *Terminological trap to keep in mind when reading the roadmap: there "train"
@@ -477,7 +477,7 @@ declared there, not just aliased.)
 
 The viewer already owns a **web** app with dispatch on `?mode=` (`embed/src/EmbedApp.tsx`:
 grid / player / recording / events), served by the hub under
-`/viewer/camstack/embed/index.html`, loaded in a WebView on native and in an iframe on
+`/viewer/dominevo/embed/index.html`, loaded in a WebView on native and in an iframe on
 web. A `?mode=retrain` would give **a single implementation** reachable from
 both surfaces.
 

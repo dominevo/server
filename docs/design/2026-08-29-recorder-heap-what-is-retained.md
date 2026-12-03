@@ -354,7 +354,7 @@ must produce **the top 10 retainers by retained size, attributed to an owning
 class field**, via the reverse-edge attribution that named
 `RtspRestreamer.lastKeyframeRtpPackets` (1567 MB, 85%) in July — the procedure
 is in (planning repo: sessions/sessions.md) and in the `homelab-hosts` skill's <!-- drift-ok: moved to the private planning repo -->
-`references/camstack-ram-diagnosis.md`. Anything less will produce another
+`references/dominevo-ram-diagnosis.md`. Anything less will produce another
 observation and no name. Two specific questions it must answer:
 
 1. How many `SegmentRow` instances exist, and what is their total retained

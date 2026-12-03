@@ -71,7 +71,7 @@ Classifying all 44 empties the backlog and migrates nothing. See §4.
 ## 1. What the 148 tables actually are
 
 Measured with `sqlite_master` + `dbstat` on the live file
-(`/data/addons-data/sqlite-settings/camstack.db`, `mode=ro`).
+(`/data/addons-data/sqlite-settings/dominevo.db`, `mode=ro`).
 
 | Group | Tables | On-disk | What creates them |
 | --- | ---: | ---: | --- |
@@ -510,7 +510,7 @@ RAM cache without the primitive at all.
 
 ### 6.1 The census has drifted in two places. Both are good news.
 
-- **`camstack.db` is no longer on shfs.** `df` reports `/data` on
+- **`dominevo.db` is no longer on shfs.** `df` reports `/data` on
   `/dev/nvme1n1p1` (btrfs, NVMe, `/mnt/cache`), not `/mnt/user`. **D96's lever 1
   — ranked first in every write-volume argument in the 2026-08-13 census, and
   listed there as the one open item — appears to be DONE.** Every "commits
@@ -536,7 +536,7 @@ question.
 
 ### 6.3 WAL — healthy
 
-`camstack.db-wal` is **5,018,192 bytes (5.0 MB)** against
+`dominevo.db-wal` is **5,018,192 bytes (5.0 MB)** against
 `wal_autocheckpoint = 1000` pages (≈4.1 MB), `journal_mode = wal`. It is sitting
 just above one checkpoint threshold, which is the normal steady state. D96's
 pathological range was 15–33 MB. **No action.**
@@ -545,10 +545,10 @@ pathological range was 15–33 MB. **No action.**
 
 | File | Size | Date |
 | --- | ---: | --- |
-| `camstack.db-wal.preswap-1111` | 4.26 MB | 2026-06-30 |
-| `camstack.db.preswap-1111` | 1.64 MB | 2026-06-30 |
-| `camstack.db.preswap-1112` | 1.64 MB | 2026-07-01 |
-| `camstack.db.rekey-bak` | 1.55 MB | 2026-06-30 |
+| `dominevo.db-wal.preswap-1111` | 4.26 MB | 2026-06-30 |
+| `dominevo.db.preswap-1111` | 1.64 MB | 2026-06-30 |
+| `dominevo.db.preswap-1112` | 1.64 MB | 2026-07-01 |
+| `dominevo.db.rekey-bak` | 1.55 MB | 2026-06-30 |
 | **total** | **9.1 MB** | **45 days old** |
 
 Verified: each opens read-only and contains **135 objects** — full database
@@ -559,7 +559,7 @@ operator backups, not machine-managed state. They are pre-analytics-growth
 snapshots, so they cannot serve as a recent restore point.
 
 *Recommendation: delete all four.* 9.1 MB is not the reason — a stale
-`camstack.db.*` sibling next to a live SQLite file is a foot-gun during an
+`dominevo.db.*` sibling next to a live SQLite file is a foot-gun during an
 incident, when someone greps the directory at 2 a.m. Also present and harmless:
 `b2-device_settings_kv.json`, `b2-integration_settings.json` (2 B / 607 B) and
 `ns-migration-old-tables.json` (2.2 KB, the Aug-4 namespace migration's rollback
@@ -631,7 +631,7 @@ Batched, each with a recommendation.
    3, 4 and 0 rows. Fix `cluster-node-history`'s read-per-write with a small RAM
    cache instead — same win, no release train, no third copy of the primitive.
 
-6. **`camstack.db` is on NVMe, not shfs (§6.1). Is that deliberate and
+6. **`dominevo.db` is on NVMe, not shfs (§6.1). Is that deliberate and
    permanent?** If yes, D96's lever 1 is closed and the 2026-08-13 census's one
    remaining open item should be marked done.
    *Recommendation: confirm and record it in an ADR* — several documents still
@@ -642,7 +642,7 @@ Batched, each with a recommendation.
 
 7. **Delete the four June `preswap`/`rekey-bak` files (9.1 MB)?**
    *Recommendation: yes.* No code references them, they predate the analytics
-   growth so they are useless as a restore point, and a stale `camstack.db.*`
+   growth so they are useless as a restore point, and a stale `dominevo.db.*`
    sibling is a hazard during an incident.
 
 8. **The 244 legacy `__device-state:*` rows — drop them?**

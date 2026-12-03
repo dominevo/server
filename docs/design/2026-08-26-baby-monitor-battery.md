@@ -1,7 +1,7 @@
 # Baby monitor (device 106) — did we respect the battery?
 
 > Measurement on live data, window 2026-08-19 21:00 → 2026-08-26 21:00 UTC (7 days).
-> Source: Loki (`job="camstack"`), filter `tags.deviceId == 106`, plus read-only
+> Source: Loki (`job="dominevo"`), filter `tags.deviceId == 106`, plus read-only
 > tRPC reads against the hub. No stream, no snapshot, no
 > probe emitted by this investigation.
 > Companion: [D173](../decisions/adr-0173-a-battery-camera-is-woken-by-demand-only-and-asleep-is-not-gone.md),
@@ -487,16 +487,16 @@ returned 1001 lines and would have produced a wrong count.
 
 ```bash
 # attributed wake-ups, per day, 7 days
-python3 lq2.py count '{job="camstack"} |= "battery cam login while sleeping"' 7
+python3 lq2.py count '{job="dominevo"} |= "battery cam login while sleeping"' 7
 
 # real logins (the unambiguous marker), device 106
-python3 lq2.py count '{job="camstack"} |= "Connecting to Reolink" |~ "\"deviceId\":106[,}]"' 7
+python3 lq2.py count '{job="dominevo"} |= "Connecting to Reolink" |~ "\"deviceId\":106[,}]"' 7
 
 # direction of the sleep state changes (needs the META)
-python3 lq2.py daysplit '{job="camstack"} |~ "\"deviceId\":106[,}]" |= "battery sleep state committed"' 7
+python3 lq2.py daysplit '{job="dominevo"} |~ "\"deviceId\":106[,}]" |= "battery sleep state committed"' 7
 
 # passive contact: the only proof of reachability that costs no battery
-python3 lq2.py count '{job="camstack"} |~ "\"deviceId\":106[,}]" |= "Reolink simpleEvent received"' 7
+python3 lq2.py count '{job="dominevo"} |~ "\"deviceId\":106[,}]" |= "Reolink simpleEvent received"' 7
 ```
 
 `lq2.py` queries Grafana's Loki proxy with explicit bounds, `limit=5000`, and

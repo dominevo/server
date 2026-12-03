@@ -141,7 +141,7 @@ and link here through [notifications.md](../architecture/notifications.md#the-sc
 
 1. **No manifest declares the cap.** `docs/reference/capabilities.md` shows
    `scene-monitor` with an empty *Declared by* column; no
-   `camstack.addons[].capabilities[]` in the repo names it. `getSingleton
+   `dominevo.addons[].capabilities[]` in the repo names it. `getSingleton
    ('scene-monitor')` therefore resolves `null` on every call.
 2. **No provider implements `ISceneMonitorProvider`.** Every hit is a type or a
    generated router.

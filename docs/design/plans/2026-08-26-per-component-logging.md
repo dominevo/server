@@ -8,7 +8,7 @@
 **channel** (and, when needed, on a **camera**), armable both **before boot** and
 **at runtime**, that switches itself off, that **loudly rejects** a wrong value,
 and whose lines **reach Loki**. It replaces the current gesture — raising
-`CAMSTACK_LOG_LEVEL` on the whole process — which is the only general tool this
+`DOMINEVO_LOG_LEVEL` on the whole process — which is the only general tool this
 repo has today and is unusable on a hub with ~30 runners.
 
 **Architecture:** three tracks. **A** is the pure core (grammar, registry, gate)
@@ -53,13 +53,13 @@ want to see everything X does, only X, now".
 
 | # | Mechanism | Where | How it is armed | What it really solves | Covers boot? | Per camera? | Reaches Loki? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `CAMSTACK_LOG_LEVEL` + `nodes.setProcessLogLevel` | `process-service.ts:501`, `nodes.cap.ts:225`, `cap-providers.ts:704-720`, `uds-logger.ts:45-54,112` | env at fork **and** admin mutation at runtime | the only GENERAL knob. Granularity: the whole process | yes (env) | no | **no** at `debug` level — see § "The Loki constraint" |
-| 2 | `FleetReadCensus` | `packages/system/src/builtins/device-manager/fleet-read-census.ts`, built in `device-row-store.ts:469` | env `CAMSTACK_FLEET_READ_CENSUS_MS`, self-closing window, `MAX_WINDOW_MS = 10 min` (`:87`) | **attribution** of a fleet-read storm AT BOOT | **yes — it is its reason to be** | no | yes (report at `info`) |
+| 1 | `DOMINEVO_LOG_LEVEL` + `nodes.setProcessLogLevel` | `process-service.ts:501`, `nodes.cap.ts:225`, `cap-providers.ts:704-720`, `uds-logger.ts:45-54,112` | env at fork **and** admin mutation at runtime | the only GENERAL knob. Granularity: the whole process | yes (env) | no | **no** at `debug` level — see § "The Loki constraint" |
+| 2 | `FleetReadCensus` | `packages/system/src/builtins/device-manager/fleet-read-census.ts`, built in `device-row-store.ts:469` | env `DOMINEVO_FLEET_READ_CENSUS_MS`, self-closing window, `MAX_WINDOW_MS = 10 min` (`:87`) | **attribution** of a fleet-read storm AT BOOT | **yes — it is its reason to be** | no | yes (report at `info`) |
 | 3 | `StoreReadCensus` ×2 | `addon-post-analysis/.../store/read-census.ts` + twin `addon-pipeline/src/recorder/addon/store/read-census.ts`; action in `recorder/addon/debug-actions.ts:46-89`, `pipeline-analytics/index.ts:4295-4301` | custom action `debug.storeCensus` (admin), `CENSUS_MAX_WINDOW_MS = 10 min` | **attribution** of store reads at STEADY STATE | no (the action arrives after boot is over) | no | yes (`logCensus`, `read-census.ts:301`) |
 | 4 | `streamingDebug` / `webrtcDebug` | `stream-broker.ts:425` (field), `:1650,1678,1697,1717,1810,1823` (gate), `:2328` (setter); `stream-broker-manager.ts:4640,4650,5189,5199,5428,5445`; `device-scoped-providers.ts:263-273` | **per-camera switch in the device UI** | broker/WebRTC verbosity **for one camera** | no | **yes** | yes (`info`) |
 | 5 | Debug flags in providers | reolink `reolink-camera.ts:8269-8305` (`debugGeneral`, `debugSocketLogs`), read at `:9510-9511`, schema `schema.ts:507,513`; hikvision `hikvision-camera.ts:4052,4060,4161`; cloudflare `cloudflare-tunnel.addon.ts:1036` → argv at `cloudflare-tunnel.ts:290`; nodeav `nodeav-decoder-session.ts:324,412,1140-1163` | **per-device / per-addon switch in the UI** | **change what the process does**, not just how much it logs | no | yes | yes (`info`) |
 | 6 | `ALWAYS_SHIP_SCOPES` (viewer) | `viewer/src/lib/logger.ts:60-98`, `shouldShip` `:131-135`, `setLogVerbose` `:159-165`, `UNEVICTABLE_SCOPES` `:113` | **compiled** allowlist, plus `settings.advanced.debugMode` | which `info` lines **leave the phone** towards the hub | n/a | no | yes (via `/clientlog`) |
-| — | one-off debug envs (removed 2026-10-06) | `CAMSTACK_MOLECULER_DEBUG` (`broker-factory.ts:105-114`), `CAMSTACK_DECODE_COLOR_DEBUG` (`decode-worker-child.ts:712`), `CAMSTACK_SQLITE_STORAGE_REPORT=off` (`sqlite-settings-backend.ts:1324`), `CAMSTACK_APP_DEBUG` | env, each with its own grammar | each one thing only | yes | no | varies |
+| — | one-off debug envs (removed 2026-10-06) | `DOMINEVO_MOLECULER_DEBUG` (`broker-factory.ts:105-114`), `DOMINEVO_DECODE_COLOR_DEBUG` (`decode-worker-child.ts:712`), `DOMINEVO_SQLITE_STORAGE_REPORT=off` (`sqlite-settings-backend.ts:1324`), `DOMINEVO_APP_DEBUG` | env, each with its own grammar | each one thing only | yes | no | varies |
 
 ### The two mechanisms that contradict each other, and why
 
@@ -116,7 +116,7 @@ way; it only needs to be known.
 
 ### Two real defects found during the audit
 
-**D-1 — `CAMSTACK_LOG_LEVEL` does not reach the addons' logger.**
+**D-1 — `DOMINEVO_LOG_LEVEL` does not reach the addons' logger.**
 `process-service.ts:497-501` carefully sets the variable on the child and explains
 why (*"a hardcoded debug level force-forwarded every debug line to
 `$hub.log`"*). `addon-runner.ts:40` documents it. **Nobody reads it.** The
@@ -131,7 +131,7 @@ anyway, that is the cost the comment says it eliminated; (b)
 `addon-runner.ts:40` is a leftover that describes the right design and reads as
 verification — exactly the case `CLAUDE.md` says to delete.
 
-**D-2 — `CAMSTACK_FLEET_READ_CENSUS_MS=true` disarms silently.**
+**D-2 — `DOMINEVO_FLEET_READ_CENSUS_MS=true` disarms silently.**
 `fleet-read-census.ts:95-97`: `Number('true')` is `NaN`, `valid` is `false`,
 `windowMs` is `0`, `armed` is `false`, and **no line is emitted**. The operator
 lost a whole boot before noticing. The file correctly says *"A bad value
@@ -146,7 +146,7 @@ variable that contains it.
 ## The proposal, in one line
 
 **A named `TraceChannel` declared in a registry, armed by ONE grammar
-(`channel[@cameras][:window]`) that arrives either from the env `CAMSTACK_TRACE`
+(`channel[@cameras][:window]`) that arrives either from the env `DOMINEVO_TRACE`
 at boot or from the mutation `nodes.setNodeTrace` at runtime, that emits at `info`
 with `tags: { trace, deviceId }`, closes itself within 10 minutes, and rejects a
 malformed spec without arming anything and saying so.**
@@ -178,7 +178,7 @@ per-frame path **it is not**, and that is why a channel declares its cadence
 
 | Case | Road | Why exactly this one is needed |
 | --- | --- | --- |
-| **Startup storm** | `CAMSTACK_TRACE="device-manager.fleet-read:90s"` in the container's / process's env | when the process is alive enough to receive a mutation, the window is already closed (`fleet-read-census.ts:19-27`). The only possible read is at construction |
+| **Startup storm** | `DOMINEVO_TRACE="device-manager.fleet-read:90s"` in the container's / process's env | when the process is alive enough to receive a mutation, the window is already closed (`fleet-read-census.ts:19-27`). The only possible read is at construction |
 | **Steady-state mystery** | `nodes.setNodeTrace({ nodeId, spec, })` — admin | requires neither re-creating the container nor a redeploy (`read-census.ts:38-42`). The real advantage already argued for `debug.storeCensus` |
 
 **The same string** in both cases. That is the point: the grammar is one, the
@@ -187,7 +187,7 @@ channel list is one, and the documentation is generated from the registry.
 ### Propagation between processes — where it arrives and where it does not
 
 - **hub-main → forked runners:** `process-service.ts:487` copies
-  `...(process.env)` into the child's environment, so `CAMSTACK_TRACE` set on the
+  `...(process.env)` into the child's environment, so `DOMINEVO_TRACE` set on the
   container reaches **every runner forked afterwards**. It does not reach an
   already-live runner → for that the runtime road is needed.
 - **hub → runner at runtime:** UDS message `set-trace`, modelled on
@@ -229,7 +229,7 @@ that (4) and (5) offer. A non-`perDevice` channel (e.g. a boot census) ignores
 | `packages/system/src/kernel/transport/child-cap-protocol.ts` | `SetTraceMessage` in the `ParentToChildRequest` union | B |
 | `packages/system/src/kernel/transport/local-child-client.ts` | `onSetTrace` | B |
 | `packages/system/src/kernel/transport/local-child-registry.ts` | `setChildTrace(childId, spec)` | B |
-| `packages/system/src/kernel/moleculer/addon-runner.ts` | reads `CAMSTACK_TRACE` at boot, applies `set-trace` at runtime | B |
+| `packages/system/src/kernel/moleculer/addon-runner.ts` | reads `DOMINEVO_TRACE` at boot, applies `set-trace` at runtime | B |
 | `packages/types/src/capabilities/nodes.cap.ts` | `setNodeTrace` + `listNodeTraceChannels` | B |
 | `server/backend/src/api/core/cap-providers.ts` | provider of the two, UDS-first with Moleculer fallback | B |
 | `packages/system/src/builtins/device-manager/fleet-read-census.ts` | loses the env parsing, gains a `TraceChannel` | C |
@@ -282,7 +282,7 @@ describe('parseTraceSpec', () => {
   })
 
   it('REJECTS `true` instead of silently disarming — the 2026-08-25 defect', () => {
-    // `CAMSTACK_FLEET_READ_CENSUS_MS=true` did `Number("true") === NaN`,
+    // `DOMINEVO_FLEET_READ_CENSUS_MS=true` did `Number("true") === NaN`,
     // `armed === false`, and NOTHING was written. A whole boot lost.
     const r = parseTraceSpec('true', KNOWN)
     expect(r.ok).toBe(false)
@@ -341,7 +341,7 @@ describe('parseTraceSpec', () => {
  *
  * ## Why reject instead of disarm
  *
- * `CAMSTACK_FLEET_READ_CENSUS_MS=true` did `Number('true') === NaN` and
+ * `DOMINEVO_FLEET_READ_CENSUS_MS=true` did `Number('true') === NaN` and
  * disarmed SILENTLY (`fleet-read-census.ts:95-97`): the operator lost a whole
  * boot before understanding that nothing was being measured. The file said
  * correctly "a bad value disarms" — but disarming is not enough. Here the parser
@@ -778,7 +778,7 @@ it('two channels declared with the same name are a programming error, not a merg
 > **Do not start B before A is merged.** B is all plumbing: if the grammar
 > changes afterwards, every piece of B must be redone.
 
-### Task B1: arming at BOOT, from `CAMSTACK_TRACE`
+### Task B1: arming at BOOT, from `DOMINEVO_TRACE`
 
 This is the case that `fleet-read-census.ts:19-27` says — correctly — a custom
 action cannot cover.
@@ -789,17 +789,17 @@ action cannot cover.
       (`:455` — **after**, because before there is no transport and the rejection
       line would be lost: the `LocalChildClient` buffers, but the rejection of a
       malformed spec must be readable even if the connect fails), call
-      `registry.applySpec(process.env['CAMSTACK_TRACE'] ?? '', Date.now())`.
-- [ ] Test: `CAMSTACK_TRACE` unset → no line, no channel armed
+      `registry.applySpec(process.env['DOMINEVO_TRACE'] ?? '', Date.now())`.
+- [ ] Test: `DOMINEVO_TRACE` unset → no line, no channel armed
       (a diagnostic that is off must not produce startup noise).
-- [ ] Test: `CAMSTACK_TRACE` set to a broken value → the boot **proceeds**.
+- [ ] Test: `DOMINEVO_TRACE` set to a broken value → the boot **proceeds**.
       Repo rule: `check-inventory-never-fatal.ts` exists because *"we should never
       prevent boot"*. A broken spec disarms and logs; it does not refuse to start.
 - [ ] Propagation test: `spawnRunner` copies `...process.env`
-      (`process-service.ts:487`), so assert that `CAMSTACK_TRACE`
+      (`process-service.ts:487`), so assert that `DOMINEVO_TRACE`
       appears in `childEnv`. **Do not add it to the explicit list** near
-      `CAMSTACK_LOG_LEVEL` (`:501`): that list exists for the variables
-      REWRITTEN per child, and `CAMSTACK_TRACE` must arrive identical.
+      `DOMINEVO_LOG_LEVEL` (`:501`): that list exists for the variables
+      REWRITTEN per child, and `DOMINEVO_TRACE` must arrive identical.
 - [ ] Commit.
 
 ### Task B2: arming at RUNTIME, `nodes.setNodeTrace`
@@ -811,7 +811,7 @@ action cannot cover.
 /**
  * Arms verbose trace on ONE node, for a window that closes by itself.
  *
- * Runtime twin of `CAMSTACK_TRACE`: same grammar, same registry. The env road
+ * Runtime twin of `DOMINEVO_TRACE`: same grammar, same registry. The env road
  * exists because a STARTUP storm is already over when a process can receive a
  * mutation (`fleet-read-census.ts:19-27`); this one exists because a
  * STEADY-STATE mystery must cost neither a container re-creation nor a redeploy
@@ -868,7 +868,7 @@ listNodeTraceChannels: method(
 
 ## Track C — retirements, defects, guards
 
-### Task C1: `CAMSTACK_FLEET_READ_CENSUS_MS` is retired
+### Task C1: `DOMINEVO_FLEET_READ_CENSUS_MS` is retired
 
 `FleetReadCensus` **stays**: it is an accumulator with stack attribution, not a
 stream of lines, and its usefulness is orthogonal. Only **how it is armed**
@@ -879,13 +879,13 @@ changes.
       injected `TraceChannel`, declared `device-manager.fleet-read`,
       `perDevice: false`.
 - [ ] `device-row-store.ts:469`: pass the channel instead of
-      `process.env['CAMSTACK_FLEET_READ_CENSUS_MS']`.
+      `process.env['DOMINEVO_FLEET_READ_CENSUS_MS']`.
 - [ ] `siteOf()` (`:125`) becomes `if (!channel.on) return null` — the stack
       capture, which is the expensive part, stays behind the same guard as before.
-- [ ] Test: `CAMSTACK_TRACE="device-manager.fleet-read:90s"` produces the same
+- [ ] Test: `DOMINEVO_TRACE="device-manager.fleet-read:90s"` produces the same
       report the old env produced. **Do not change the report format**: there is
       a 2026-08-25 measurement in Loki to compare against.
-- [ ] Delete every mention of `CAMSTACK_FLEET_READ_CENSUS_MS` from
+- [ ] Delete every mention of `DOMINEVO_FLEET_READ_CENSUS_MS` from
       `scripts/deployment-templates.ts` and from the docs; <!-- drift-ok -->
       `check-deployment-templates.ts` rejects a file that tells the operator how
       to run the image while disagreeing with the image.
@@ -902,9 +902,9 @@ Two separate commits, so a bisect distinguishes them.
       through `createUdsLoggerWithControl` with the runner's shared state. Test:
       a `set-log-level` to `warn` makes the `debug` lines of `ctx.logger`
       disappear, not only those of `addon-runner`.
-- [ ] **D-1b.** Nobody reads `CAMSTACK_LOG_LEVEL` inside `addon-runner`, while
+- [ ] **D-1b.** Nobody reads `DOMINEVO_LOG_LEVEL` inside `addon-runner`, while
       `:40` documents it and `process-service.ts:497-501` explains why it sets it.
-      Initialise `levelState` from the env. Test: `CAMSTACK_LOG_LEVEL=warn`
+      Initialise `levelState` from the env. Test: `DOMINEVO_LOG_LEVEL=warn`
       at runner start discards the `debug` lines **before** `sendLog`.
 - [ ] Delete the doc line `addon-runner.ts:40` if after the fix it is still
       imprecise (it says "default debug"; afterwards it becomes "default `info`,
@@ -922,7 +922,7 @@ A rule nobody checks has already been broken somewhere.
       motivation).
 - [ ] `scripts/check-trace-channel-registered.ts` — every channel name that <!-- drift-ok: this plan creates it -->
       appears in a `TraceChannelSpec` is unique in the workspace, and every name
-      cited in a doc exists. It stops `CAMSTACK_TRACE` from becoming a minefield
+      cited in a doc exists. It stops `DOMINEVO_TRACE` from becoming a minefield
       of typos.
 - [ ] `scripts/check-trace-emits-at-info.ts` — no `TraceChannel` calls <!-- drift-ok: this plan creates it -->
       `logger.debug`. It is the rule everything else in the plan rests on:
@@ -947,7 +947,7 @@ A rule nobody checks has already been broken somewhere.
       difference was essential but did not require two mechanisms.
 - [ ] Append to (planning repo: sessions/sessions.md) the two defects D-1 and D-2 and the <!-- drift-ok: moved to the private planning repo -->
       Loki constraint, **even though C2 fixes them**: the next person who raises
-      `CAMSTACK_LOG_LEVEL` to `debug` and sees nothing in Loki must find the
+      `DOMINEVO_LOG_LEVEL` to `debug` and sees nothing in Loki must find the
       answer written down.
 - [ ] Invoke the `sync-docs` skill. `docs/reference/*` and
       `docs/decisions/index.md` are generated on commit.
@@ -979,7 +979,7 @@ A rule nobody checks has already been broken somewhere.
   (`addon-post-analysis/.../read-census.ts` and its "ported from" in
   `recorder/addon/store/read-census.ts:17-19`) into a shared primitive,
   exactly as track B of the storage plan does with `placement-planner`.
-- **Do not retire `CAMSTACK_LOG_LEVEL` nor `nodes.setProcessLogLevel`.** They remain
+- **Do not retire `DOMINEVO_LOG_LEVEL` nor `nodes.setProcessLogLevel`.** They remain
   the coarse production knob. Trace replaces their **diagnostic** use, not their
   operational use.
 - **Never emit trace at `debug`**, not even "since in debug mode the hub is already
@@ -1014,7 +1014,7 @@ A rule nobody checks has already been broken somewhere.
   number turns out to be real, the channel's closing line must report it — and it
   must be understood **whether an addon can read that state**, which has not been
   verified.
-- **Whether `process.env['CAMSTACK_TRACE']` set on hub-main really reaches a
+- **Whether `process.env['DOMINEVO_TRACE']` set on hub-main really reaches a
   runner forked afterwards.** The code says yes (`process-service.ts:487`), but
   nobody has done it, and this repo has already had a case where a test passed
   because the fake supplied the value that production forgot to read. The test of
@@ -1085,13 +1085,13 @@ readable. The options, to be decided when work resumes:
   reintroduces the environment variable under another name.
 
 Provisional recommendation: **(a)**. The boot storm is investigated with trace
-(`CAMSTACK_TRACE`), which is armed at construction exactly for that; raising the
+(`DOMINEVO_TRACE`), which is armed at construction exactly for that; raising the
 global level at boot was never the right way to investigate it, and it did not
 reach Loki anyway.
 
 ### What must be eliminated, and said explicitly
 
-- `CAMSTACK_LOG_LEVEL` — it does not reach any addon's code (D-1).
+- `DOMINEVO_LOG_LEVEL` — it does not reach any addon's code (D-1).
 - `nodes.setProcessLogLevel` — it answers `{ success: true }` without doing what it
   says (D-1). **Removing it is an API change**: it must be taken out of any UI
   that calls it as well, and the removal goes in the changelog. A method that lies

@@ -64,11 +64,11 @@ the NVIDIA Container Toolkit; Hailo is not supported by Dominevo today.
 
 ```yaml
 services:
-  camstack:
+  dominevo:
     image: ghcr.io/dominevo/dominevo:amd-latest   # intel-latest on Intel
     network_mode: host
     volumes:
-      - /opt/camstack/data:/data
+      - /opt/dominevo/data:/data
     devices:
       # iGPU (VAAPI decode, WebGPU / OpenVINO GPU)
       # - /dev/dri:/dev/dri
@@ -81,10 +81,10 @@ services:
       # - /dev/apex_1:/dev/apex_1
 ```
 
-The entrypoint makes every passed node openable by the `camstack` user, so no
+The entrypoint makes every passed node openable by the `dominevo` user, so no
 `group_add` is needed for Dominevo itself — for `/dev/apex_*` only from the
 first Docker release after v1.2.583. The validated CT ran v1.2.509 with a
-host-mounted entrypoint (`- /opt/camstack/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint.sh:ro`,
+host-mounted entrypoint (`- /opt/dominevo/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint.sh:ro`,
 added earlier for `/dev/dri/renderD*`); that copy had to gain `/dev/apex_*`
 in its device chown loop before the Corals opened. With a current image, do
 not mount an entrypoint at all; if you carry one from an older install,
@@ -93,7 +93,7 @@ remove the mount when you pull a newer image.
 ## 4. Coral runtime, then enable it
 
 ```sh
-docker exec -u root camstack sh /data/addons/@dominevo/addon-pipeline/python/edgetpu-install.sh
+docker exec -u root dominevo sh /data/addons/@dominevo/addon-pipeline/python/edgetpu-install.sh
 ```
 
 Then, per node, enable `Coral Edge TPU (PCIe)` and `(PCIe 2)` (device keys

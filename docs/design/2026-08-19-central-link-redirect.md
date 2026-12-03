@@ -17,7 +17,7 @@ last-verified: 2026-08-18
 > opens the app; without it, the same viewer runs in the browser and talks to
 > the user's hub directly (CORS allowlist, D707). Notification taps use it by
 > default through the Network page's notifications flag (D709). The standalone
-> redirector (`camstack-link`) was deleted.
+> redirector (`dominevo-link`) was deleted.
 
 
 # A central link domain — HA-style hub redirect + working Universal Links
@@ -178,10 +178,10 @@ are *not* copying, because nothing guards them.
 exist yet --> and its build step imports `buildAppLinkFiles` and writes both
 files into the publish directory. One change: the function grows a
 `components` parameter, because the two domains claim different paths — the
-hub claims `/viewer/camstack/*` (the viewer's mount under the hub), the
+hub claims `/viewer/dominevo/*` (the viewer's mount under the hub), the
 central domain claims the viewer's route families at root (§2.3). Same
 constants, same shapes, two call sites. Android fingerprints arrive the same
-way they do on the hub: `CAMSTACK_ANDROID_CERT_SHA256` as a build-time env
+way they do on the hub: `DOMINEVO_ANDROID_CERT_SHA256` as a build-time env
 var on the Pages project.
 
 ### 2.3 The link shape: direct viewer paths, no `/l/` prefix
@@ -208,7 +208,7 @@ the same way:
    domain's allowlist and the stash allowlist become the *same list*, one
    invariant instead of two.
 3. **The browser fallback is a suffix append.** The redirect page maps
-   `path + query` → `<storedHub>/viewer/camstack/<path>?<query minus hub>`
+   `path + query` → `<storedHub>/viewer/dominevo/<path>?<query minus hub>`
    mechanically. A prefix would need stripping in one place and not the
    other — a second derivation of the same string, which is the D52 failure
    shape in miniature.
@@ -239,7 +239,7 @@ A path outside the allowlist is a hard 404, never a redirect.
 | situation | what happens | interaction needed |
 | --- | --- | --- |
 | app installed (iOS/Android) | OS opens the app on the route; page never loads; cold start survives the auth gate via `pending-deep-link.ts` | none |
-| browser, hub already stored | page loads, `location.replace` to `<hub>/viewer/camstack/<path>?<query>` | none |
+| browser, hub already stored | page loads, `location.replace` to `<hub>/viewer/dominevo/<path>?<query>` | none |
 | browser, first visit, link carries `?hub=` | validate → store → redirect, with a one-line banner naming the hub host | none |
 | browser, first visit, no `?hub=` | configuration form (HA's `/redirect/_change/` equivalent): paste hub URL, validate, store, redirect | one form, once |
 
@@ -256,9 +256,9 @@ failure mode of the app path degrades to the web path, never to a dead end.
 
 ### 3.2 Browser with a stored hub — the automatic redirect
 
-The page reads `localStorage.camstackHubUrl`, validates it is still a
+The page reads `localStorage.dominevoHubUrl`, validates it is still a
 well-formed `https://` origin, strips `hub` from the query, and issues
-`location.replace(hub + '/viewer/camstack' + path + query)`. `replace`, not
+`location.replace(hub + '/viewer/dominevo' + path + query)`. `replace`, not
 `assign`: the interstitial must not pollute the back button. A tiny static
 frame ("Opening your Dominevo…" with the target host named, plus a "change
 hub" link) renders behind the redirect for the sub-second it is visible and
@@ -268,7 +268,7 @@ Unlike HA there is **no confirmation button** (§1.3 has the reasoning). The
 open-redirect analysis that makes this safe: the destination *host* never
 comes from the tapped URL — it comes from localStorage (user-established) or
 from a `?hub=` that is subject to §3.3's poisoning guard — and the *path* is
-a closed allowlist appended to a fixed `/viewer/camstack` mount. An attacker
+a closed allowlist appended to a fixed `/viewer/dominevo` mount. An attacker
 who controls the link controls, at most, which camera page of the victim's
 own hub opens.
 
@@ -295,7 +295,7 @@ HA's pencil-icon flow.
 The form: one input, client-side validation identical to §3.3's, store,
 redirect. A short "get the app" hint may sit under the form, but **decision:
 no store interstitial and no store auto-detection.** The web viewer under
-`/viewer/camstack/` is a complete PWA — redirecting an appless phone to it
+`/viewer/dominevo/` is a complete PWA — redirecting an appless phone to it
 is a working outcome, not a consolation page. A store-badge page is the
 classic place these flows go to die (wrong store links, region gaps, the
 "open in app" banner nobody asked for); if the operator wants badges later
@@ -339,7 +339,7 @@ URL already exposes strictly more.
 ## 5. What changes in the dispatcher
 
 Today (`default-tap-url.ts:31`, called at `dispatcher.ts:1016`): the default
-tap is `<base>/viewer/camstack/camera/<id>?at=<ts>`, base from the endpoint
+tap is `<base>/viewer/dominevo/camera/<id>?at=<ts>`, base from the endpoint
 ladder, no URL when the ladder has no answer.
 
 **Decision: the central link becomes the default for app-capable notifiers;
@@ -348,8 +348,8 @@ click-actions design already assigned per kind (§4.3 there):
 
 | kinds | default tap URL | why |
 | --- | --- | --- |
-| zentik, ntfy, homeassistant, pushover (phone-push kinds) | `https://viewer.dominevo.app/camera/<id>?at=<ts>&hub=<base>` | the tap may land on a phone with the app — only the central domain can open it. One https URL now serves *both* the app and the appless case, which quietly retires the `camstack://`-vs-https question (D2 of the click-actions design) for the default tap: the custom scheme is no longer needed on this path |
-| telegram, discord, whatsapp, gotify (chat/desktop kinds) | `<base>/viewer/camstack/camera/<id>?at=<ts>` — unchanged | the reader is a browser; the central hop buys nothing and adds a moving part. Also the privacy floor: these channels already receive the hub URL today, so keeping the direct form changes nothing |
+| zentik, ntfy, homeassistant, pushover (phone-push kinds) | `https://viewer.dominevo.app/camera/<id>?at=<ts>&hub=<base>` | the tap may land on a phone with the app — only the central domain can open it. One https URL now serves *both* the app and the appless case, which quietly retires the `dominevo://`-vs-https question (D2 of the click-actions design) for the default tap: the custom scheme is no longer needed on this path |
+| telegram, discord, whatsapp, gotify (chat/desktop kinds) | `<base>/viewer/dominevo/camera/<id>?at=<ts>` — unchanged | the reader is a browser; the central hop buys nothing and adds a moving part. Also the privacy floor: these channels already receive the hub URL today, so keeping the direct form changes nothing |
 | webhook | direct, unchanged | the consumer is a machine; give it the truth |
 
 Mechanically: `defaultTapUrl` stays the single owner and gains a
@@ -408,7 +408,7 @@ plan** — that constraint shaped §2.1 and it held.
 
 - **O1 — confirm the domain.** Everything above assumes
   `viewer.dominevo.app` because the shipped entitlement names it. If Dominevo
-  is ever to live on its own zone (`camstack.app`?), that is a store release
+  is ever to live on its own zone (`dominevo.app`?), that is a store release
   and a different plan — decide before phase 1, not after.
 - **O2 — the `hub=` default.** §6 argues include-by-default is
   privacy-neutral versus today. Veto here if the long-term intent is for

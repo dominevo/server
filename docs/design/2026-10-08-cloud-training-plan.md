@@ -2,7 +2,7 @@
 
 > **Status (2026-10-08):** implemented as described in [`docs/architecture/cloud-training.md`](../architecture/cloud-training.md) (D805–D808). Where the build differs from this plan — no GHCR image (Modal builds from the trainer's Dockerfile), the trainer in its own Hugging Face repo, dataset versions routed rather than moved, the detector as the first target — the decisions record why.
 
-Research only. No code, docs, hub state or workflows were touched. Repo state is `camstack-server` main on 2026-10-08. I re-measured no live hub counts; the analysis's Q0 census still applies.
+Research only. No code, docs, hub state or workflows were touched. Repo state is `dominevo-server` main on 2026-10-08. I re-measured no live hub counts; the analysis's Q0 census still applies.
 
 ## Summary (~25 lines)
 
@@ -24,7 +24,7 @@ Research only. No code, docs, hub state or workflows were touched. Repo state is
    - It trains a YOLOv9 detector or a timm classifier, evaluates on a split held out by camera and by day, and derives D739 floors against the current model.
    - It exports ONNX, OpenVINO fp16/int8 (int8 calibrated on the user's frames) and CoreML fp16. Edge TPU is an optional second image tag.
    - It writes `result.json`, which contains a ready `ModelCatalogEntry`.
-   - Progress is reported on stdout as `CAMSTACK_EVENT {json}` lines, so the protocol works on any provider.
+   - Progress is reported on stdout as `DOMINEVO_EVENT {json}` lines, so the protocol works on any provider.
 5. **Return flow:** artefacts are verified by sha256, then a new `importModelBundle` call places them in modelsDir. Model Studio's current upload path only takes `.onnx`/`.tflite`, so OpenVINO IR and `.mlpackage` need this new path. The bundle is then registered with its catalog revision, distributed, and evaluated by batch replay (D646) and a canary pin. Auto-tune must skip custom pins (D745).
 6. **Phases:**
    - **Phase 0:** prerequisites, about 6–8 days.
@@ -169,7 +169,7 @@ The schemas above are notes on the design:
 
   The dataset bytes are produced by the post-analysis export and written straight to the target.
 - **`fetchArtifacts`** downloads into a hub staging directory the orchestrator owns, `<training storage>/jobs/<jobKey>/`, and verifies every file against the sha256 recorded in `result.json`.
-- **No `streamLogs` subscription.** Polling `listJobEvents` with a cursor every 10 s is enough and survives hub restarts. The orchestrator parses `CAMSTACK_EVENT` lines out of the log, so providers never need to understand progress.
+- **No `streamLogs` subscription.** Polling `listJobEvents` with a cursor every 10 s is enough and survives hub restarts. The orchestrator parses `DOMINEVO_EVENT` lines out of the log, so providers never need to understand progress.
 - **No `.default()` in these inputs.** Defaults do not run on the addon cap path ([[project_zod_defaults_addon_path]]); the orchestrator fills every field.
 
 #### `training` (singleton, hub-only, `auth: 'admin'`)
@@ -215,7 +215,7 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
 
 **Progress.**
 
-- The container prints `CAMSTACK_EVENT {"type":"stage"|"epoch"|"metric"|"artifact"|"done"|"error", ...}`. For example, an epoch event carries `{epoch, epochs, box_loss, mAP50, mAP50_95, etaSec}`.
+- The container prints `DOMINEVO_EVENT {"type":"stage"|"epoch"|"metric"|"artifact"|"done"|"error", ...}`. For example, an epoch event carries `{epoch, epochs, box_loss, mAP50, mAP50_95, etaSec}`.
 - The orchestrator stores the last event and a short series of up to 300 points per job, which is enough for a sparkline.
 
 **Cost.**
@@ -230,7 +230,7 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
 
 ### 2. The training container
 
-**Repository.** A public repo `viewer/trainer`, AGPL-3.0, separate from camstack-server so the AGPL scope is visibly bounded.
+**Repository.** A public repo `viewer/trainer`, AGPL-3.0, separate from dominevo-server so the AGPL scope is visibly bounded.
 
 - It **vendors** `convert_lib.py` and the recipe logic from `scripts/build-dominevo-models.py` via a git subtree or a copy pinned by sha, plus `edgetpu_toolchain.py`.
 - It is built and pushed by GitHub Actions to `ghcr.io/dominevo/trainer:<semver>`.
@@ -239,8 +239,8 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
 **Layout.**
 
 ```
-/app/camstack_train/
-  spec.py        job.json schema (camstack.training/v1), validated with pydantic; unknown version → exit 64
+/app/dominevo_train/
+  spec.py        job.json schema (dominevo.training/v1), validated with pydantic; unknown version → exit 64
   dataset.py     annotations.json → YOLO layout (letterbox-free full frames + labels/*.txt, COCO-80 ids)
                  or classifier layout (crops via derived.subjectCrop @ padding 0.15, resized per model)
   split.py       honours the split in the manifest (never re-splits)
@@ -255,8 +255,8 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
   export.py      .pt → ONNX (opset 17) → OpenVINO fp16 + int8 (NNCF, calibrated on ≤300 TRAIN-split frames
                  of the user, letterboxed exactly like runtime) → CoreML fp16 (coremltools on Linux)
                  → optional tflite int8 + edgetpu_compiler (image tag :edgetpu)
-  manifest.py    result.json (camstack.training-result/v1)
-  events.py      CAMSTACK_EVENT emitter
+  manifest.py    result.json (dominevo.training-result/v1)
+  events.py      DOMINEVO_EVENT emitter
 ```
 
 **Inputs.**
@@ -265,9 +265,9 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
 - `/data/job.json`:
 
 ```json
-{ "schema":"camstack.training/v1", "jobKey":"…", "target":{"kind":"detector","step":"object-detection"},
-  "base":{"modelId":"camstack-yolov9m-640","weights":"yolov9m.pt","imgsz":640},
-  "baseline":{"modelId":"camstack-yolov9m-640","floors":{"person":0.55,…}},
+{ "schema":"dominevo.training/v1", "jobKey":"…", "target":{"kind":"detector","step":"object-detection"},
+  "base":{"modelId":"dominevo-yolov9m-640","weights":"yolov9m.pt","imgsz":640},
+  "baseline":{"modelId":"dominevo-yolov9m-640","floors":{"person":0.55,…}},
   "hyper":{"epochs":40,"batch":16,"lr0":0.002,"freeze":10,"seed":1},
   "replay":{"source":"coco2017","count":1500},
   "exports":["onnx","openvino-fp16","openvino-int8","coreml-fp16"],
@@ -281,7 +281,7 @@ any → failed{reason, stage}   any → cancelling → cancelled   lost (provide
   - every file with its sha256 and bytes;
   - metrics for baseline vs candidate, per class, per camera and for day vs night;
   - the floors;
-  - a `catalogEntry` draft: a `ModelCatalogEntry` with `labels`, `inputSize`, `postprocessor`, `defaultClassFloors`, `suppliedLabelFloors` copied from the base, and `formats` with **relative paths** that the hub rewrites to `camstack-local://`;
+  - a `catalogEntry` draft: a `ModelCatalogEntry` with `labels`, `inputSize`, `postprocessor`, `defaultClassFloors`, `suppliedLabelFloors` copied from the base, and `formats` with **relative paths** that the hub rewrites to `dominevo-local://`;
   - toolchain versions, the image digest, the dataset version id, and `licence: "AGPL-3.0 (Ultralytics derivative)"` or `"Apache-2.0"`.
 
 **Licensing.**
@@ -331,7 +331,7 @@ This avoids paying for an idle L4 during a slow home upload.
 |---|---|
 | Detector, 1080p–4K full frames | 150–600 KB each; 2–3k frames ≈ 0.5–1.8 GB |
 | Classifier | crops pre-cut on the hub (`layout:'crops'` export variant at padding 0.15 and 256 px): 200–2k crops ≈ 5–80 MB |
-| COCO replay | never uploaded; the container fetches it from the public source and caches it on a persistent `camstack-cache` Volume in the user's workspace |
+| COCO replay | never uploaded; the container fetches it from the public source and caches it on a persistent `dominevo-cache` Volume in the user's workspace |
 
 At 20–40 Mbit/s upstream, 1.5 GB takes 5–10 minutes. The UI shows that figure in the estimate.
 
@@ -352,7 +352,7 @@ At 20–40 Mbit/s upstream, 1.5 GB takes 5–10 minutes. The UI shows that figur
 3. **Register.** `training.registerResult` calls a **new `custom-model-registry.importModelBundle`** method (admin; the cap is hub-only and provided by Model Studio). The method:
    - validates the catalog draft against `ModelCatalogEntrySchema`;
    - moves the files into modelsDir under `<modelId>/` (directory formats included);
-   - rewrites the format URLs to `camstack-local://<modelId>/<file>`;
+   - rewrites the format URLs to `dominevo-local://<modelId>/<file>`;
    - sets `revision = sha256` on every format, so that D743/D744 stale-detection works when a later retrain replaces the artefact in place;
    - upserts the registry with `nameOrigin: 'operator'`;
    - marks hub availability;
@@ -406,8 +406,8 @@ This is a Module Federation page of `addon-training`, mounted at `/addon/trainin
 | P1 | Durable retrain storage: a dedicated `retrain` location instead of `eventMedia` (`retrain-frame-store.ts:54`) | Dataset versions point at frames that eviction can delete | 1–1.5 d |
 | P2 | Export padding fix, 0.2 → 0.15 (`retrain-export.ts:37` vs `types/src/pipeline/detail-crop.ts`) | Classifiers would be trained on crops they never see | 0.25 d |
 | P3 | Manifest fields `capturedAt`, a day/night flag and per-frame `complete` (operator ticks "all subjects boxed"); a `layout:'crops'` variant; a filter by version / frameIds; a `writeRetrainArchive` sink | Time-blocked split, day/night metrics, and honest detector evaluation (an unboxed person counts as a false positive) | 1.5–2 d |
-| P4 | "YOLO export" lives as `dataset.py` in the trainer, also runnable locally with `python -m camstack_train.dataset`. A hub-side YOLO/COCO adapter stays optional for users who train by hand | One converter, not two that drift | 1 d (inside A1) |
-| P5 | Evaluation harness checked in (`camstack_train/evaluate.py` + `floors.py`, mirrored as `scripts/eval/` for local use); the 409-frame harness moved out of the scratchpad | Floors and the comparison come from it | 2–3 d |
+| P4 | "YOLO export" lives as `dataset.py` in the trainer, also runnable locally with `python -m dominevo_train.dataset`. A hub-side YOLO/COCO adapter stays optional for users who train by hand | One converter, not two that drift | 1 d (inside A1) |
+| P5 | Evaluation harness checked in (`dominevo_train/evaluate.py` + `floors.py`, mirrored as `scripts/eval/` for local use); the 409-frame harness moved out of the scratchpad | Floors and the comparison come from it | 2–3 d |
 | P6 | `build-dominevo-models.py --checkpoint <path>`: the ad-hoc recipe takes a local `.pt` instead of appending `.pt` to an id (`:306-307`), plus `--calib-dir` pointing at the user's frames | The container's export path, and the local path for hand training | 0.5–1 d |
 | P7 | Auto-tune skips custom pins (§4.6) | A canary would be overwritten | 1 d |
 | P8 | A shared `secret-codec` (promote `addon-mqtt-broker/src/secret-codec.ts` AES-GCM `enc:v1` into `@dominevo/core` or a kernel helper) so provider keys are encrypted at rest | Today password fields are stored in plaintext in the settings store | 1 d |
@@ -462,7 +462,7 @@ This is a Module Federation page of `addon-training`, mounted at `/addon/trainin
 
 - **Fake provider (`training-fake`, test-only manifest entry or injected):**
   - an in-memory state machine with controllable transitions (`pending → running → succeeded|failed|lost`);
-  - it replays a canned `CAMSTACK_EVENT` log and serves a canned artefact bundle with a real small ONNX classifier.
+  - it replays a canned `DOMINEVO_EVENT` log and serves a canned artefact bundle with a real small ONNX classifier.
   - Orchestrator specs cover:
     - idempotent `startJob` and a retried `submitJob`;
     - reconcile after restart;
@@ -504,7 +504,7 @@ This is a Module Federation page of `addon-training`, mounted at `/addon/trainin
 
 1. **Q1: Modal first despite the beta SDK, or RunPod first despite no free tier?** Recommendation: Modal, with RunPod in Phase C. The free tier is the point of experimenting.
 2. **Q2: Data residency.** Require an EU region (1.15x+, if Starter allows it) or accept the provider default? Recommendation: default to "any", with an EU toggle shown in the confirm step. Frames stay in the user's account and are deleted after the job either way.
-3. **Q3: Where does the trainer live?** A separate public AGPL repo `viewer/trainer`, or `tools/trainer/` inside camstack-server? <!-- drift-ok: an option the plan weighed; the trainer lives in hf/dominevo-trainer --> Recommendation: a separate repo, which keeps the AGPL boundary visible and gives it its own CI.
+3. **Q3: Where does the trainer live?** A separate public AGPL repo `viewer/trainer`, or `tools/trainer/` inside dominevo-server? <!-- drift-ok: an option the plan weighed; the trainer lives in hf/dominevo-trainer --> Recommendation: a separate repo, which keeps the AGPL boundary visible and gives it its own CI.
 4. **Q4: Phase A target.** Which classifier? Recommendation: a vehicle-type fine-tune from the D711 Lite0 recipe if that model exists by then, otherwise the animal classifier on the user's crops. Use an OI smoke set if the Q0 census finds no annotations.
 5. **Q5: Edge TPU in scope for Phase A/B?** Recommendation: no. Classifiers only, in Phase C, as a separate `:edgetpu` image.
 6. **Q6: Retention of staged artefacts and of the provider-side dataset.** Recommendation: cloud dataset deleted immediately after a successful fetch (24 h after a failure); hub artefacts kept 14 days after registration.
@@ -517,7 +517,7 @@ This is a Module Federation page of `addon-training`, mounted at `/addon/trainin
 
 1. **Provider:** Modal first.
 2. **Region, GPU, cost cap, retention, …:** they depend on the user's provider account. Every one of these is a **per-provider setting** in the provider addon's settings schema (defaults sensible, all overridable), not a hard-coded choice.
-3. **Trainer source:** host it on Hugging Face (e.g. under a `source/` folder of the camstack HF org/repo) rather than a separate GitHub repo. The image still needs a registry Modal can pull from (GHCR), or Modal builds it from that source — decide in the A0 spike.
+3. **Trainer source:** host it on Hugging Face (e.g. under a `source/` folder of the dominevo HF org/repo) rather than a separate GitHub repo. The image still needs a registry Modal can pull from (GHCR), or Modal builds it from that source — decide in the A0 spike.
 4. **First target:** the **YOLOv9 root detector** (Phase B becomes the first real target). The classifier-first Phase A is dropped. The vehicle classifier stays `vehicle-type-v1` (NC is acceptable: Dominevo is free forever); no replacement, no zero-shot for now.
 5. **Edge TPU:** later.
 6. **Retention:** cloud dataset deleted right after a successful fetch (24 h after a failure); hub artefacts kept 14 days after registration.

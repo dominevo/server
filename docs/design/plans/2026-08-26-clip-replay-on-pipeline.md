@@ -10,7 +10,7 @@ configurations, and show the **delta** between two runs — without writing a si
 line into the production collections.
 
 The case that generated it: a package in front of the door on 2026-08-26 at 18:12.
-The reference NVR saw it, camstack did not; 101 has only two `person` tracks at 17:59.
+The reference NVR saw it, dominevo did not; 101 has only two `person` tracks at 17:59.
 The `package-detection` step is not active there, and it is not because **no
 `package` zone is drawn** — activation is zone-driven
 (`applyPackageZoneActivation`, `packages/addon-pipeline-orchestrator/src/pipeline-resolver.ts:62`).
@@ -475,7 +475,7 @@ export type ReplayPreflightVerdict =
 **does not need an upload**: 101 was recording at 18:12 on 2026-08-26, and
 `-c:v copy` means *the recorded frame IS the native frame*
 (`recorded-still.ts:11-16`). The high-value source is the recording; the uploaded
-clip serves for an input camstack does not own (an export of the reference NVR, a
+clip serves for an input dominevo does not own (an export of the reference NVR, a
 test video, the clip from another installation).
 
 Modelling them as ONE union from the start is what prevents building an uploader

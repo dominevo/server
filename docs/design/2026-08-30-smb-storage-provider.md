@@ -40,7 +40,7 @@ destroys the ratchet).
 > - **§2's duplicate-share refusal is implemented** as
 >   `SmbStorageProvider.findDuplicateShare`.
 
-First use: back the camstack server up onto the operator's Unraid backup share.
+First use: back the dominevo server up onto the operator's Unraid backup share.
 
 ---
 
@@ -145,11 +145,11 @@ it into the hub container, and creates a `backups:unraid` location with
   (`storage-orchestrator.addon.ts:588`) hangs `storage.listLocations`, which
   hangs the admin Data screen and `backup.listDestinations`. `soft,retrans=…`
   converts that into `EIO` instead, which the code paths handle far better.
-  This is the specific reason a CIFS mount for camstack should be `soft`, not
+  This is the specific reason a CIFS mount for dominevo should be `soft`, not
   the default.
-- **The lifecycle cost the prompt names is real:** camstack does not own the
+- **The lifecycle cost the prompt names is real:** dominevo does not own the
   mount. A host reboot ordering issue, an Unraid array stop, a `fstab` typo —
-  camstack finds a *local directory that exists and is empty*. On `backups`
+  dominevo finds a *local directory that exists and is empty*. On `backups`
   that writes an archive to the container's own disk under the impression it
   went to the NAS. On `recordings` it is worse: `locationOccupancy` reads
   `ENOENT` as `empty`, deliberately (`storage-orchestrator.addon.ts:687`), so a
@@ -161,7 +161,7 @@ it into the hub container, and creates a `backups:unraid` location with
 
 ### Option B — userspace SMB client in the provider process
 
-Self-contained, no host dependency, mount state is camstack's own.
+Self-contained, no host dependency, mount state is dominevo's own.
 
 - **Reaches only cap-mediated classes** — i.e. `backups`. `resolve` returns a
   remote path, per §0.3.
@@ -195,7 +195,7 @@ no code, by host-mounting the Unraid share `soft` and pointing a
 that works, and it is smaller than any code.
 
 Option B — a real `smb-storage` provider — is worth building because it removes
-the "camstack does not own its mount" class of failure and gives a
+the "dominevo does not own its mount" class of failure and gives a
 credential-carrying, testable-from-the-UI location. But it should be built
 knowing that (a) it buys nothing Option A cannot do for `backups`, and (b) its
 dependency is a 2023 fork. The honest framing is: **Option B is a robustness and
@@ -353,7 +353,7 @@ two), never MERGE two different disks".
 - **Option A, share NOT mounted:** realpath throws (`ENOENT`) → the lexical path
   string. Two locations under the same missing mount still share a string and
   still merge into one eviction domain. Correct-ish, and safely so.
-- **Option B:** `basePath` is a *remote* path like `/backups/camstack`. realpath
+- **Option B:** `basePath` is a *remote* path like `/backups/dominevo`. realpath
   throws → the lexical string. Two SMB locations on **different servers** with
   the same `basePath` collapse to **one** key. That is the merge direction the
   comment promises cannot happen — and the promise is true only because the
@@ -385,7 +385,7 @@ below shows it cannot read one for SMB. Harmless today, same latent shape.
 > **WRONG, measured 2026-09-13 and fixed by
 > [D488](../decisions/adr-0488-a-locations-capacity-is-a-measurement-of-its-own-volume-or-it-is-unknown.md).**
 > `localCapacityOf` did NOT return `null` for the shipped SMB location. Its
-> `basePath` is `"camstack"` — relative to the share — and the probe resolved
+> `basePath` is `"dominevo"` — relative to the share — and the probe resolved
 > it against the hub process's cwd, then walked up to the nearest existing
 > ancestor and `statfs`'d the container root. `storage.listLocations` handed
 > `backups:smb` byte-identical capacity to `backups:default`
@@ -400,7 +400,7 @@ For Option B the provider declares `shouldSaveDiskSpace: false` /
 `getAvailableSpace` returns `null` (`sftp-provider.ts:418`). That is the
 truthful answer and the schema is built for it
 (`storage-provider.cap.ts:37`). **The share's real free space is invisible to
-camstack**, so a full NAS surfaces as a write error, never as a pre-emptive
+dominevo**, so a full NAS surfaces as a write error, never as a pre-emptive
 refusal.
 
 > SMB2 *does* expose `FSCTL_QUERY_FS_FULL_SIZE_INFO`, so a real free-space
@@ -524,7 +524,7 @@ apply: **no `*.cap.ts` changes, therefore no `npm run codegen`.**
 
 | # | Place | Change |
 | --- | --- | --- |
-| 1 | `packages/addon-remote-storage/package.json` → `camstack.addons[]` | a fourth entry: `id: "smb-storage"`, `execution.group: "remote-storage"`, `category: "system"`, `instanceMode: "unique"`, `capabilities: [{ name: "storage-provider" }]`, a **non-optional `description`**, `icon`, `color` |
+| 1 | `packages/addon-remote-storage/package.json` → `dominevo.addons[]` | a fourth entry: `id: "smb-storage"`, `execution.group: "remote-storage"`, `category: "system"`, `instanceMode: "unique"`, `capabilities: [{ name: "storage-provider" }]`, a **non-optional `description`**, `icon`, `color` |
 | 2 | **`packages/addon-remote-storage/vite.config.ts` → `entries`** | `'smb.addon': 'src/smb.addon.ts'`. **This is the silent one** — a manifest `entry` is just a string, nothing resolves it at build time. |
 | 3 | `packages/addon-remote-storage/src/index.ts` | re-export `SmbStorageAddon` and `SmbStorageProvider` |
 | 4 | *(builtins only)* | n/a — this is a package addon |
@@ -532,7 +532,7 @@ apply: **no `*.cap.ts` changes, therefore no `npm run codegen`.**
 Also required:
 
 - `dependencies` in `package.json` for the SMB client, **plus** an entry in
-  `camstack.runtimeDependencies` alongside `@aws-sdk/client-s3` / `webdav`, and
+  `dominevo.runtimeDependencies` alongside `@aws-sdk/client-s3` / `webdav`, and
   `extraExternals` in `vite.config.ts` if the client is not already in
   `COMMON_NATIVE_DEPS`.
 - **A distinct `addonId`.** `smb-storage`, not a second provider registered from
@@ -686,7 +686,7 @@ Not a plan. A list of preconditions, each of which is its own piece of work:
   signing / encryption settings are.** Not inspected — the production hub is
   under a drain and out of bounds for this investigation.
 - **Whether the hub container can see a host CIFS mount without a compose
-  change.** `docker-compose.yml:62` maps `./camstack-data:/data` and grants no
+  change.** `docker-compose.yml:62` maps `./dominevo-data:/data` and grants no
   `cap_add`; a host mountpoint would need its own bind entry. Not tested.
 - **Whether `provider-settings` or any other read surface also returns storage
   `config`.** Only `storage.listLocations` and `getDefaultLocation` were traced.

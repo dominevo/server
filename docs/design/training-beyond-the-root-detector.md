@@ -63,7 +63,7 @@ The short answer, before the evidence:
 | …and on 102 / 636 / 637? | same | 102: 10 from **`animal-classifier`** (6 bird, 2 dog, 1 cat, 1 horse) + 3 dog from `detector:raw-class`; 636: 1 dog from `animal-classifier`; 637: 28 from `animal-classifier` (27 dog, 1 cat) |
 | Does 101 have a package zone? | `zoneRules.listRules {deviceId:101, stage:'package'}` | yes — rule "Pacchetti" [Packages], `include`, `classFilter:['package']`, `enabled:true` |
 | Where are the volumes? | `storage.listLocations {}` | `eventMedia:ssd`, `recordings:recordings-high-4tb`, `recordingsLow:ssd`, `artifacts:default`, 2 `backups`. **No `galleryMedia` row** in the response |
-| Does `rfdetr-package` have a training checkpoint? | HF `Dominevo/dominevo-models/packageDetection/rfdetr-package` | **yes**: `camstack-rfdetr-package.pth` (134,960,582 B) + `config.json`, next to onnx/coreml/openvino |
+| Does `rfdetr-package` have a training checkpoint? | HF `Dominevo/dominevo-models/packageDetection/rfdetr-package` | **yes**: `dominevo-rfdetr-package.pth` (134,960,582 B) + `config.json`, next to onnx/coreml/openvino |
 | `yolov8n-package`, `yolov8n-plate`? | HF, same folders | **only** `coreml/ onnx/ openvino/` (+ `tflite/` for the plate). No `.pt` |
 
 ### Read in the code and the history
@@ -102,7 +102,7 @@ Everything else, with the file alongside. The three readings that matter more th
 | RF-DETR fine-tuning: dataset format and API | the README says it trains; the details are on rfdetr.roboflow.com, not read | read the doc and try one epoch on the `.pth` with 10 frames |
 | fast-plate-ocr fine-tune from the `cct-s-v2-global` checkpoint | README: "*train models from scratch or fine-tune a pre-trained one*", notebook `examples/fine_tune_workflow.ipynb`; our ONNX has the uint8 head removed (`scripts/build-plate-ocr-model.py`), the keras checkpoint must be taken again from upstream | open the notebook, check that the data format is (crop image, text) |
 | SCRFD (face detection) can be retrained | InsightFace has the pipeline, but a non-commercial license and no checkpoint of ours | do not do it: see § 3 |
-| `galleryMedia` exists as a location even if `listLocations` does not list it | D197 declares it `defaultRoot:'data'`, `cardinality:'single'`; it may simply not be enumerated | `docker inspect` of the bind or `ls /mnt/mixed/camstack/addons-data/…/galleryMedia`; I did not do it |
+| `galleryMedia` exists as a location even if `listLocations` does not list it | D197 declares it `defaultRoot:'data'`, `cardinality:'single'`; it may simply not be enumerated | `docker inspect` of the bind or `ls /mnt/mixed/dominevo/addons-data/…/galleryMedia`; I did not do it |
 | the Retrain page works in a browser | same constraint as training-screen.md § 7 | UI session |
 
 ---

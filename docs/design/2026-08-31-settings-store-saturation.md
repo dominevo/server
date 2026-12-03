@@ -149,11 +149,11 @@ decodes ~6 400 rows/s of MsgPack, and inconsistent with it being the bottleneck.
 
 | | Measured |
 | --- | --- |
-| path in container | `/data/addons-data/sqlite-settings/camstack.db` |
-| bind mount | `/mnt/mixed/camstack/addons-data/sqlite-settings` → `/data/addons-data/sqlite-settings` (its **own** mount, created 2026-08-25 16:43) |
+| path in container | `/data/addons-data/sqlite-settings/dominevo.db` |
+| bind mount | `/mnt/mixed/dominevo/addons-data/sqlite-settings` → `/data/addons-data/sqlite-settings` (its **own** mount, created 2026-08-25 16:43) |
 | host filesystem | `/mnt/mixed` = **`/dev/sdb1`, xfs**, `rw,noatime,nouuid,inode64,logbufs=8,logbsize=32k,noquota` |
 | device | **Samsung SSD 870 QVO 2TB, SATA, `ROTA=0`** |
-| file sizes | `camstack.db` **1 222 311 936 B (1.222 GB)** · `-wal` **5 751 552 B** · `-shm` 32 768 B |
+| file sizes | `dominevo.db` **1 222 311 936 B (1.222 GB)** · `-wal` **5 751 552 B** · `-shm` 32 768 B |
 | `iostat -x` on `sdb`, two samples | `r/s` 56.9 / 186.0 · `r_await` **1.04 / 0.98 ms** · `w_await` 2.46 / 0.81 ms · `f_await` 8.66 / 0 · **`%util` 3.28 / 3.70** |
 
 For contrast, on the same host at the same instant:

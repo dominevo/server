@@ -41,7 +41,7 @@ which kills the process and cannot be intercepted by Python. Today that crash co
 **half** of the hub node's inference capacity; in a single pool it would cost
 **all of it**. And it would not avoid it: `MULTI:NPU,GPU` (and `AUTO` in
 `CUMULATIVE_THROUGHPUT`) **compile the model on every listed device at
-load** — the GPU compilation of `camstack-yolov9m-320-int8.xml`, which is
+load** — the GPU compilation of `dominevo-yolov9m-320-int8.xml`, which is
 exactly the line that aborts, would be executed anyway, every time, in the
 same process that hosts the NPU. Moreover `AUTO` **has already been tried and removed
 from this repo** after a failure experienced in production
@@ -62,7 +62,7 @@ an operator pin, it is an automatic rotation.**
 Before reasoning about the design, three facts read now, not cited by the incident
 document:
 
-**1.1 — The storm is still going on.** `{job="camstack"} |= "not initialized"`
+**1.1 — The storm is still going on.** `{job="dominevo"} |= "not initialized"`
 over a **10-minute** window returns 1000 lines (the tool's limit). The
 blackout is not over: it has lasted ~33 hours.
 
@@ -279,7 +279,7 @@ The decisive reasoning, in three steps:
 2. One pool = one process (`runtimes.ts:196`). Combining NPU and GPU puts the two
    accelerators in the **same** crash domain.
 3. `MULTI` and `AUTO:CUMULATIVE_THROUGHPUT` compile on **both** devices
-   at load. The GPU compilation of `camstack-yolov9m-320-int8.xml` — the line
+   at load. The GPU compilation of `dominevo-yolov9m-320-int8.xml` — the line
    that aborts — would be executed anyway.
 
 Result: today the crash costs **50%** of the hub's capacity (measured at

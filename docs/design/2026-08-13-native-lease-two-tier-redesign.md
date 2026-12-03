@@ -651,9 +651,9 @@ path fallback for exactly this reason for months; `getSharp()` had a bare import
 Two things were wrong and both are fixed:
 
 - **Resolution.** `shared/host-external-import.ts` now owns the fallback for BOTH
-  packages: bare specifier first, then `CAMSTACK_FRAMEWORK_DIR`, the Electron
+  packages: bare specifier first, then `DOMINEVO_FRAMEWORK_DIR`, the Electron
   bundle roots, and finally the process cwd — the last one because
-  `CAMSTACK_FRAMEWORK_DIR` is exported only on some boots while the launcher
+  `DOMINEVO_FRAMEWORK_DIR` is exported only on some boots while the launcher
   ALWAYS puts the framework on `NODE_PATH`, and a CJS-style
   `createRequire(...).resolve` honours `NODE_PATH` where an ESM bare import does
   not. Verified both routes independently against a `dist/` with no
@@ -910,7 +910,7 @@ Four decisions, each of which could have been made the other way:
    At p50 367 ms the newest tile is the likeliest to be asked for. Every drop is
    counted (`sceneEvicted`); a non-zero value is the signal that the budget, not
    the TTL, is what bounds the window.
-3. **Expiry is the store's TTL** (`CAMSTACK_SESSION_NATIVE_TILE_TTL_MS`, 30 s) —
+3. **Expiry is the store's TTL** (`DOMINEVO_SESSION_NATIVE_TILE_TTL_MS`, 30 s) —
    the existing constant, not a second one — plus `clear()` on every re-dial and
    teardown. A track that never closes therefore cannot pin anything.
 4. **The subject store is asked first.** Both rungs are native-resolution and

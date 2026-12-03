@@ -5,7 +5,7 @@ last-verified: 2026-08-29
 
 # How the reference NVR stores an archive
 
-This document describes a **third-party product**, not camstack code. It carries
+This document describes a **third-party product**, not dominevo code. It carries
 neither `covers:` nor `applies-to:` deliberately (D145): it claims no file in
 this tree and vouches for none, so it must not arm the staleness ratchet. Its
 subject is the recording, retention and detection-storage model of the
@@ -35,7 +35,7 @@ code, identifiers, type names, function names, file names, comments or
 constants from that product. Everything is a behavioural description in our own
 words and our own vocabulary. Where a magnitude matters to an argument it is
 given as an order ("about a minute", "a few seconds"), never transcribed as a
-value to adopt. Nothing here may be pasted into camstack source, and no
+value to adopt. Nothing here may be pasted into dominevo source, and no
 proposal in §5 depends on reproducing their implementation — each is a design
 position we would have to write from scratch, and several are things we should
 **not** write at all.
@@ -262,7 +262,7 @@ continuously to a multi-disk array runs its plugin with stock V8 settings.
 But the reason is structural. The absence of a ceiling is a *consequence* of
 holding nothing O(archive) and of exiling every unbounded walk to a process
 that dies; it is not an independent choice that could be copied on its own. A
-camstack runner that floats 1.4–1.8 GB with a 66 MB retained archive would not
+dominevo runner that floats 1.4–1.8 GB with a 66 MB retained archive would not
 become safe by deleting `--max-old-space-size=3072`; it would become
 unsurvivable sooner. The ceiling is the *symptom*; §5 says which of the
 structural causes we can actually remove.
@@ -352,13 +352,13 @@ event stream for the window being searched.
 consequence of where they are stored: they are inside the archive, so archive
 retention removes them, and §2.3c makes sure they never outlive it.
 
-## 3 · What camstack does, put beside it
+## 3 · What dominevo does, put beside it
 
 Only the differences that matter to the index question. Our side is documented
 in `docs/design/2026-08-29-recorder-index-at-scale.md`; nothing here restates
 its numbers.
 
-| Question | The reference NVR | camstack |
+| Question | The reference NVR | dominevo |
 | --- | --- | --- |
 | Resident archive description | none | every segment, whole archive, in `RecordingIndex` plus a full mirror in `packages/addon-pipeline/src/durable/durable-ledger.ts` |
 | Durable index | the directory tree, plus tiny sidecars and a per-hour rollup | the tree **and** an hour ledger in the settings-store SQLite (`packages/addon-pipeline/src/recorder/addon/segment-hour-ledger.ts`), each hour row carrying its full path list |
@@ -403,12 +403,12 @@ is *always* a walk; making the walk's memory disposable is the only bound
 available.
 
 **Does the reason hold for us?** Only partly, and that partial answer is the
-useful one. The right camstack version is not a disposable process — it is that
+useful one. The right dominevo version is not a disposable process — it is that
 **the walk should not happen**, which is exactly what stages 2–4 of the
 index-at-scale plan do by turning archive-wide questions into SQL. Where a walk
 genuinely remains (the operator-armed footprint rescan; the ledger reconcile
 after a trusted walk), the disposable-worker idea is worth having in reserve,
-and camstack already has the vehicle: `pipelineRunner.runStatelessStep` is
+and dominevo already has the vehicle: `pipelineRunner.runStatelessStep` is
 node-pinned, bounded work over stored media. **Verdict: adopt the principle
 (transient bulk memory must not accumulate in a long-lived runner), reject the
 mechanism (we should not spawn processes — D2 — when a query removes the need).**

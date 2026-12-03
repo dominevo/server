@@ -404,7 +404,7 @@ session and one of them was wrong.
   The `fanoutSent`/`fanoutSuppressed` series shows no step change across
   13:35–13:39, so the measurement did not move the thing being measured — but it
   is not zero-cost and should not be left running.
-- **`CAMSTACK_MOLECULER_EVENT_FANOUT=shadow`** remains a real latent defect and
+- **`DOMINEVO_MOLECULER_EVENT_FANOUT=shadow`** remains a real latent defect and
   is deliberately not costed here: §1c shows its counter cannot fire on the hub
   at all, so this data says nothing about it either way. It stays an
   operator-owned decision with its own evidence.

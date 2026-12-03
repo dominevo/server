@@ -72,7 +72,7 @@ No database access.
    rung's backing pixels live in `localFrameRegistry`, a **process-wide
    24-frame LRU** whose entries become evictable the instant the runner
    releases the frame — a ~0.4–0.7 s window on a busy node, shorter than the
-   ask. `CAMSTACK_CONTINUOUS_RETAIN` is the switch that would move hydration
+   ask. `DOMINEVO_CONTINUOUS_RETAIN` is the switch that would move hydration
    inside that window; it is **hydration, not admission** — and fixing it
    changes the thumbnail/zero-media defect, **not** the key frame.
 
@@ -378,7 +378,7 @@ unchanged**. This corrects Task 0.2's reading in two places:
 
 ### 4.2 It is hydration, not admission — and the pixels die in a third store
 
-With `CAMSTACK_CONTINUOUS_RETAIN` unset:
+With `DOMINEVO_CONTINUOUS_RETAIN` unset:
 
 1. `OnDemandRetentionSession.admitFrame` → `store.allocateHandle()` — mints a
    handle, writes **no content** (`noteAvoidedWrite`).
@@ -392,7 +392,7 @@ With `CAMSTACK_CONTINUOUS_RETAIN` unset:
    `releaseFrameRef(frame.frameRef, 'success')` → refs 2 → **1**.
 5. `LocalFrameRegistry.findOwnerOnlyVictim()` treats **`refs <= 1` as
    evictable**. The registry is a **process-wide singleton with
-   `maxFrames = 24`** (`CAMSTACK_LOCAL_FRAME_MAX_FRAMES`). At 5–7 concurrent
+   `maxFrames = 24`** (`DOMINEVO_LOCAL_FRAME_MAX_FRAMES`). At 5–7 concurrent
    cameras × 6–8 delivered fps = 35–56 frames/s, 24 slots turn over in
    **0.43–0.7 s.**
 6. The ask arrives at p50 1 084 ms. `resolveFromLease` returns
@@ -402,7 +402,7 @@ With `CAMSTACK_CONTINUOUS_RETAIN` unset:
 
 So the entry survives in `RetainedFrameStore` (160 MB budget, 16-frame
 per-device floor, 3 000 ms time floor — comfortably long enough) while the
-**pixels it points at** are gone in under a second. `CAMSTACK_CONTINUOUS_RETAIN=1`
+**pixels it points at** are gone in under a second. `DOMINEVO_CONTINUOUS_RETAIN=1`
 is exactly the switch that moves materialisation inside that window — and per
 §4.1 it would still not produce one more key frame.
 
@@ -439,7 +439,7 @@ both sides; strictly better than holding rasters, and it is the shape that makes
 the key frame independent of the ask latency altogether.
 
 **C. Make the last rung honest instead of dead.** Neither
-`CAMSTACK_CONTINUOUS_RETAIN=1` nor any change to `RetainedFrameStore` can
+`DOMINEVO_CONTINUOUS_RETAIN=1` nor any change to `RetainedFrameStore` can
 produce a key frame (§4.1). It *would* address the ROI/thumbnail zero-media
 defect, which is the other half of Task 0.2 and was explicitly left open there.
 Different fix, different ticket — do not let §4's mechanism be read as a
@@ -452,7 +452,7 @@ key-frame fix.
 - `nativeLeaseAdmission: 'all'`: admits *more* frames into a **count**-bounded
   store, so it shortens the orphan lifetime. Strictly harmful while
   `holdFrames` binds.
-- Raising `CAMSTACK_NATIVE_CROP_REGISTRY_CAP`: `no-registry-entry` is 7.5 % of
+- Raising `DOMINEVO_NATIVE_CROP_REGISTRY_CAP`: `no-registry-entry` is 7.5 % of
   key-frame misses (135 of 1 812 at `maxWidth=4096`). Confirms Task 0.2.
 
 ---
@@ -498,7 +498,7 @@ makes decision 2 safe. Detail in §7.
 window it races. Do not start here.
 
 **Explicitly not recommended:** raising `budgetMb`, changing
-`nativeLeaseAdmission`, setting `CAMSTACK_CONTINUOUS_RETAIN=1` *for the key
+`nativeLeaseAdmission`, setting `DOMINEVO_CONTINUOUS_RETAIN=1` *for the key
 frame*, and any "cleanup" of the orphan admission (§2).
 
 ---

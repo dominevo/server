@@ -28,9 +28,9 @@ Read these first; the rest of the document is their consequences.
 Measured against the live hub on 2026-08-22:
 
 ```
-subject = issuer = CN=camstack.local        RSA 2048 / sha256
+subject = issuer = CN=dominevo.local        RSA 2048 / sha256
 NotBefore 2026-06-28   NotAfter 2028-09-30   → 825 days exactly
-SAN: DNS:localhost, DNS:camstack.local, DNS:<hostname>,
+SAN: DNS:localhost, DNS:dominevo.local, DNS:<hostname>,
      IP:127.0.0.1, IP:::1, IP:<hub-ip>, + 2 IPv6, + fe80::/10
 BasicConstraints critical CA:TRUE
 extendedKeyUsage:  ABSENT
@@ -61,8 +61,8 @@ phone is on the same WiFi as the hub and we want the fast path". Every option
 below is judged only on that.
 
 **(3) One choice removes the LAN IP from the certificate entirely.** If the
-name is `192-168-1-9.<hash>.camstack.direct` and the certificate is the wildcard
-`*.<hash>.camstack.direct`, then the address lives in a label the wildcard
+name is `192-168-1-9.<hash>.dominevo.direct` and the certificate is the wildcard
+`*.<hash>.dominevo.direct`, then the address lives in a label the wildcard
 covers. The IP never appears in the certificate, never reaches Certificate
 Transparency, and **a DHCP move needs no reissuance**. This is the plex.direct
 trick and it is what makes the public-CA family cheap to operate rather than
@@ -210,8 +210,8 @@ broken desktop browser is a large debt for a partial result.
 ### 4.1 The shape
 
 ```
-name    192-168-1-9.<hash>.camstack.direct      A → <hub-ip>
-cert    *.<hash>.camstack.direct                 issued by a public CA
+name    192-168-1-9.<hash>.dominevo.direct      A → <hub-ip>
+cert    *.<hash>.dominevo.direct                 issued by a public CA
 ```
 
 `<hash>` is a high-entropy random per install, generated once, never derived from
@@ -222,7 +222,7 @@ tunnel) — all under one certificate, with no reissuance when DHCP moves.
 Why this is legal, since it is the question everyone asks: the CA/B prohibition
 binds the **name in the certificate**, never what DNS answers. BR §1.6.1 defines
 an Internal Name as one that *"does not end with a Top-Level Domain registered in
-IANA's Root Zone Database"*. `…​.camstack.direct` ends in a real TLD, is globally
+IANA's Root Zone Database"*. `…​.dominevo.direct` ends in a real TLD, is globally
 unique, and validates under §3.2.2.4. There is no requirement anywhere in the BRs
 conditioned on the resolved address. Let's Encrypt documents DNS-01 as the method
 *"to validate domain names whose webservers aren't exposed to the public
@@ -255,13 +255,13 @@ The hub generates its **own keypair**, builds a CSR, runs ACME itself
 (`acme-client`, MIT, pure JS) and writes the result where boot already
 serves a non-generated certificate: `<dataDir>/tls` under the `uploaded` mode
 marker, the same files the admin UI upload writes (the
-`CAMSTACK_TLS_CERT`/`CAMSTACK_TLS_KEY` branch this originally named was removed
+`DOMINEVO_TLS_CERT`/`DOMINEVO_TLS_KEY` branch this originally named was removed
 by D726). Renewal
 is the hub's, coordinated by ARI. The private key never leaves the appliance and
 the project never holds it.
 
 Then `local-network.getConnectionEndpoints` advertises
-`https://192-168-1-9.<hash>.camstack.direct:4443` as the LAN candidate, and:
+`https://192-168-1-9.<hash>.dominevo.direct:4443` as the LAN candidate, and:
 
 > **The viewer needs no change.** `viewer/src/connection/endpoint-discovery.ts`
 > and `candidate-probe.ts` race whatever the hub hands them. A named LAN endpoint

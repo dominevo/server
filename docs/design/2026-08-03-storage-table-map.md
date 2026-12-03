@@ -190,7 +190,7 @@ like this is worse than a hole, because it reads as fact.
 
 | Marker | Means |
 | --- | --- |
-| **[measured]** | Read off the live hub (`root@<hub-ip>`, container `Dominevo`, `/data/addons-data/sqlite-settings/camstack.db`) on 2026-08-03, read-only, via `better-sqlite3` opened with `readonly: true`. Row counts, `dbstat` byte sizes, `sqlite_master` DDL, `EXPLAIN QUERY PLAN` output, `AVG(LENGTH(blob))`, value distributions. |
+| **[measured]** | Read off the live hub (`root@<hub-ip>`, container `Dominevo`, `/data/addons-data/sqlite-settings/dominevo.db`) on 2026-08-03, read-only, via `better-sqlite3` opened with `readonly: true`. Row counts, `dbstat` byte sizes, `sqlite_master` DDL, `EXPLAIN QUERY PLAN` output, `AVG(LENGTH(blob))`, value distributions. |
 | **[source]** | Read out of a source file at the cited `file:line`. Zod schema, TS type, SQL string, call site. |
 | **[undetermined]** | Could not be established. Stated as a hole, never filled with something plausible. |
 
@@ -324,7 +324,7 @@ will ever read.** The real list is §7.4.
 
 | Fact | Value |
 | --- | --- |
-| File | `/data/addons-data/sqlite-settings/camstack.db`, 289,964,032 B (277 MiB) |
+| File | `/data/addons-data/sqlite-settings/dominevo.db`, 289,964,032 B (277 MiB) |
 | `journal_mode` | `wal` ✅ (set at `sqlite-settings-backend.ts:99`) |
 | `synchronous` | `1` (NORMAL) — SQLite's own WAL default, never set explicitly |
 | `page_size` | 4096 |
@@ -1347,7 +1347,7 @@ Two things wearing one name.
 manifest `packages/system/package.json:52`) registers exactly one capability and
 does four things beyond that:
 
-1. **Resolves the DB path itself**, `:28` — `<ctx.dataDir>/camstack.db`, fallback `camstack-data/addons-data/<addonId>/camstack.db`. It deliberately does **not** use the `storage` cap: a documented boot-order deadlock (`:18`), because the storage orchestrator initialises *after* sqlite-settings in order to read its own location table.
+1. **Resolves the DB path itself**, `:28` — `<ctx.dataDir>/dominevo.db`, fallback `dominevo-data/addons-data/<addonId>/dominevo.db`. It deliberately does **not** use the `storage` cap: a documented boot-order deadlock (`:18`), because the storage orchestrator initialises *after* sqlite-settings in order to read its own location table.
 2. **Creates the directory and logs boot diagnostics**, `:36`–`:45`.
 3. **Passes `RUNTIME_DEFAULTS` into the backend** (`:47`), which first-boot-seeds `system-settings` (`sqlite-settings-backend.ts:120` → `:650`). This is the last remaining addon-id special case in the kernel.
 4. **Registers the provider** (`:50`) and owns its lifecycle (`:53`).

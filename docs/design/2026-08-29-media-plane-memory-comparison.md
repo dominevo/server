@@ -11,7 +11,7 @@ covers:
 # The reference NVR media plane, second pass — where the 5× CPU gap lives
 
 > **The ask.** Same host, same 30 cameras, both stacks doing prebuffer and
-> detection (the reference NVR also records 10): camstack **16.6 %** CPU / **0.84 GB**
+> detection (the reference NVR also records 10): dominevo **16.6 %** CPU / **0.84 GB**
 > RAM per camera vs the reference NVR **3.5 %** / **0.34 GB**. On our side
 > (`metricsProvider.listNodeProcesses`, hub): **336.9 % total CPU, 121.6 % of
 > it garbage collection**; `stream-broker` alone 95.5 %, **68 % of that its
@@ -337,7 +337,7 @@ media plane's share. Ranking by measured weight and structural evidence:
    tracker (a feature they lack), recording (both stacks stream-copy; their
    raw-append is cheaper at write, paid back at playback).
 
-## 6 · What camstack should adopt
+## 6 · What dominevo should adopt
 
 ### (a) Apache-2.0 / ISC code we may take
 
@@ -349,7 +349,7 @@ timer (`the reference NVR sources`), the length-loop reader
 (`the reference NVR sources`).
 
 **Recommendation: take none of it verbatim.** Every valuable mechanism already
-has a camstack twin (wire-form ring, keyframe marks, paced replay, coarse
+has a dominevo twin (wire-form ring, keyframe marks, paced replay, coarse
 watchdog, backpressure kill) — what differs is discipline, not code, and
 grafting their files onto our broker would import their idioms without
 removing our accretions. Adopt patterns (below); if during implementation any
@@ -442,7 +442,7 @@ in-session decode — i.e. the honest residual is stage 5 plus physics.
   allocation sizes and pool semantics; proof needs a heap snapshot of a live
   broker (not taken against production).
 - **The 1.5× (25th) vs 5× (today) discrepancy** — different days, the reference NVR
-  bursts (its snapshot and third-party plugins), and two camstack fixes landed
+  bursts (its snapshot and third-party plugins), and two dominevo fixes landed
   in between; the per-process methodology today is the finer instrument, but
   the two baselines were not taken under identical load and cannot be
   force-reconciled.

@@ -45,7 +45,7 @@ A sweep every 6 h over four paths, and a check that throws is skipped without
 publishing — an empty snapshot would mean "everything is up to date".
 
 **The electron shell already identifies itself, via env.** `packages/desktop/src/main.ts`
-passes `CAMSTACK_AGENT_APP_VERSION: app.getVersion()` to the child process, and
+passes `DOMINEVO_AGENT_APP_VERSION: app.getVersion()` to the child process, and
 `agent-http.ts` reads it on `/api/agent/status` with the comment that matters:
 *"absent when the agent runs headless / in Docker"*.
 
@@ -71,8 +71,8 @@ the declaration be the only source.**
 This repo has already paid for the opposite case. On 2026-08-02
 `check-deployment-templates.ts` proved every day that the templates
 declared `ghcr.io/dominevo/dominevo:intel-latest`, while the hub was running
-`camstack-server:intel-1.1.74` from a renamed repository. **The declaration
-was right, reality was not, and nothing compared them.** A `CAMSTACK_WRAPPER=docker`
+`dominevo-server:intel-1.1.74` from a renamed repository. **The declaration
+was right, reality was not, and nothing compared them.** A `DOMINEVO_WRAPPER=docker`
 written in the template is exactly that same declaration.
 
 So, field by field:
@@ -80,11 +80,11 @@ So, field by field:
 | Fact | How it is obtained | Declared or observed |
 |---|---|---|
 | it is a container | `/.dockerenv`, or `docker`/`containerd` in `/proc/1/cgroup` | **observed** |
-| it is inside electron | `CAMSTACK_AGENT_APP_VERSION` present | **declared** — unavoidable: the server is a CHILD process of electron, so `process.versions.electron` is `undefined`; the env is the only channel |
+| it is inside electron | `DOMINEVO_AGENT_APP_VERSION` present | **declared** — unavoidable: the server is a CHILD process of electron, so `process.versions.electron` is `undefined`; the env is the only channel |
 | it is native | neither of the two | observed by exclusion |
 | electron shell version | `app.getVersion()` via the same env | declared by the shell about itself — the most authoritative source there is |
 | docker shell version | `seedVersion` (already computed) | **observed** |
-| image ref (`repo:tag`) | invisible from the inside | declarable via `CAMSTACK_IMAGE_REF`, but **for display only**, never as proof |
+| image ref (`repo:tag`) | invisible from the inside | declarable via `DOMINEVO_IMAGE_REF`, but **for display only**, never as proof |
 
 Two non-negotiable consequences:
 

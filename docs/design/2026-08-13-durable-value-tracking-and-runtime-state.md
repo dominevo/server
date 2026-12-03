@@ -57,7 +57,7 @@ covers:
 >   row cap per (subject, series, scope) rather than by an age sweep.
 >
 > **NOT built.** Nothing in §4.4. The open item is operator question 6 —
-> `camstack.db` off shfs (D96's lever 1) — which every write-volume argument here
+> `dominevo.db` off shfs (D96's lever 1) — which every write-volume argument here
 > sits on top of and which no phase of this design touched.
 >
 > Every number in §2 was measured on the live hub on 2026-08-13 (read-only:
@@ -421,7 +421,7 @@ Three corrections to the two-camera picture:
 | D96, 2026-08-09, same file | **1,118 rows** |
 | hub log, today | zero occurrences of `writeDeviceRuntimeState`, zero `settings write failed (device-runtime-state/...)` |
 | lifetimes covered | the count was 0 **before** and **after** a hub container restart that happened mid-measurement (uptime 15 min, `notification-center:liveness` visibly re-seeding 1 → 263 rows in the same window). So it is not a post-restart artefact, and the write path had 15 minutes of continuous 1 Hz slice churn to produce a row in |
-| deployed code | the running bundle's `writeDeviceRuntimeState`, `readDeviceRuntimeState` and `loadRuntimeState` were read out of `/opt/camstack-hub/.../@dominevo/system/dist` and are byte-for-byte the design described in §2.1 — the write is not missing from the build |
+| deployed code | the running bundle's `writeDeviceRuntimeState`, `readDeviceRuntimeState` and `loadRuntimeState` were read out of `/opt/dominevo-hub/.../@dominevo/system/dist` and are byte-for-byte the design described in §2.1 — the write is not missing from the build |
 
 Meanwhile the in-RAM mirror is fully populated and churning (§2.2), and
 `deviceManager.loadRuntimeState{101}` answers with eight live slices — i.e. the
@@ -480,8 +480,8 @@ Runtime state at full rate offers **12–19 commits/s** (measured, §2.3).
 pipeline-analytics offers ~1.13 rows/s but in far larger transactions. D96's
 ranked levers stand:
 
-1. get `camstack.db` off the FUSE share (operator change, removes the cause);
-2. treat write volume into `camstack.db` as a budget;
+1. get `dominevo.db` off the FUSE share (operator change, removes the cause);
+2. treat write volume into `dominevo.db` as a budget;
 3. do not move the checkpoint to another thread.
 
 ### 2.6 Two slices are genuinely durable; the rest are re-derivable
@@ -754,7 +754,7 @@ battery and per-zone occupancy, bounded per (subject, series, scope) —
 **Not recommended, and worth writing down**: a *global* retention policy over
 runtime state. There is one row per device and it is replaced in place; a
 retention policy would have nothing to delete. The thing that actually needs a
-global budget is total commits into `camstack.db`, and the lever for that is
+global budget is total commits into `dominevo.db`, and the lever for that is
 D96's lever 1 — get the file off shfs.
 
 **Also worth a separate look**: `cluster-node-history` at 8,640 upserts/day for
@@ -806,7 +806,7 @@ Each with a recommendation.
    an opt-in that nobody turns on produces no baseline — which is the failure
    mode `observe` is already in.
 
-6. **`camstack.db` off shfs — is this the session where we do it?** D96 ranked
+6. **`dominevo.db` off shfs — is this the session where we do it?** D96 ranked
    it as lever 1 and nothing since has changed that; every write-volume argument
    in this document is arithmetic on top of a 43× multiplier.
    *Recommendation: yes, and before Phase 4* — the backup story has to be

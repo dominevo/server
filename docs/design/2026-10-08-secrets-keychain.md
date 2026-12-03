@@ -21,7 +21,7 @@ where they changed it. Where the two differ, the decisions win.
 - Only mqtt-broker encrypted anything at rest (`enc:v1`), with its key file
   next to the ciphertext in every backup. Everything else — camera passwords,
   OIDC client secrets, Cloudflare / HA / Alexa / Wyze / notifier tokens — was
-  plaintext JSON in `camstack.db`, plus `config.yaml` and library-owned files.
+  plaintext JSON in `dominevo.db`, plus `config.yaml` and library-owned files.
 - Three secrets reached logs (cloudflared token on argv, Tailscale auth key in
   an error message, the magic-link login link) — fixed by D783 (P0).
 - Dominevo's system backups (which may go to S3 / SFTP) were the whole
@@ -32,7 +32,7 @@ where they changed it. Where the two differ, the decisions win.
 
 ## 1. Threat model
 
-**Protects against:** a copy of `camstack.db` (a stray `-wal`, a DB attached
+**Protects against:** a copy of `dominevo.db` (a stray `-wal`, a DB attached
 to a support issue, the inert copy on an agent); Dominevo's own backups (the
 master key is not in `DEFAULT_BACKUP_LOCATIONS`); the nightly appdata tar —
 **only** when the master key lives outside appdata; log leaks (central
@@ -66,9 +66,9 @@ dumps; library-owned files (v1); a secret typed into a non-secret field.
      whole-volume backup carries it next to the database.
   `keychain.previousKeyFile` is consulted only to unlock, so moving keys is:
   new file, old one as previous, restart, rotate, remove the previous entry.
-  The design's `CAMSTACK_KEYCHAIN_KEY_FILE` / `CAMSTACK_KEYCHAIN_KEY` env
+  The design's `DOMINEVO_KEYCHAIN_KEY_FILE` / `DOMINEVO_KEYCHAIN_KEY` env
   sources were **removed** by the operator.
-- **Fingerprint** `HMAC-SHA256(KEK, "camstack-keychain-v1")` is stored with
+- **Fingerprint** `HMAC-SHA256(KEK, "dominevo-keychain-v1")` is stored with
   the wrap; the page shows 16 hex chars.
 - **Locked states** `key-missing`, `wrong-key`, `key-file-unreadable`,
   `store-unavailable`: `put` refuses, `resolve` answers `unavailable` per ref,
@@ -158,7 +158,7 @@ write paths (`addonSettings.updateGlobalSettings`,
    the four addons with `secretStatePaths`, admin-ui).
 1. **Decide the key source first.** For the live hub: create a 32-byte key
    file outside appdata and off the flash drive (e.g.
-   `openssl rand -base64 32 > /mnt/user/system/camstack/keychain.key`,
+   `openssl rand -base64 32 > /mnt/user/system/dominevo/keychain.key`,
    `chmod 600`), bind-mount it read-only into the container, and set
    `keychain.keyFile` in `config.yaml`. If the hub already booted with the
    default file, also set `keychain.previousKeyFile:
@@ -243,7 +243,7 @@ type).
 ## 11. Follow-ups (not in this work)
 
 - ~~Secrets still read from the environment~~ — done in D797 (§12), except
-  the CLI's `CAMSTACK_TOKEN` (developer-side, handled separately).
+  the CLI's `DOMINEVO_TOKEN` (developer-side, handled separately).
 - Notifier targets and LLM profiles (business collections) need their own
   door; JSON blobs holding secrets need splitting into fields; HA / Homematic
   / Dreame broker connections (`brokers[].connection.*`) are not in a form
@@ -259,15 +259,15 @@ type).
 Operator rule: no secret travels through a server-side environment variable
 (hub, agents, addons at runtime). Developer variables on the operator's Mac
 (`HF_TOKEN` in `server/backend/.env` for the upload scripts, the CLI's <!-- drift-ok -->
-`CAMSTACK_TOKEN`) are out of scope.
+`DOMINEVO_TOKEN`) are out of scope.
 
 | Was | Now |
 | --- | --- |
-| `CAMSTACK_SECRET_KEY` + `.secret-key` — mqtt-broker's `enc:v1` codec | retired (no encryption, no env key); broker passwords are `password` fields in the keychain. Until migrated, an `enc:v1:` value is decrypted READ-ONLY with the existing `.secret-key` (no write); without it, an error naming the field — never "no password". The ops `mqtt` step moves the values into the keychain once. |
-| `CAMSTACK_CLUSTER_SECRET` on the hub (also the Moleculer namespace) | OPTIONAL `password` field in System → Cluster (`system-config`), keychain owner `system`; empty = gate off, never generated. Not a namespace any more (TCP never checked it; UDP broadcast it in clear). |
-| `CAMSTACK_CLUSTER_SECRET` on an agent / desktop agent | bootstrap credential in the agent's `agent.json` (0600), entered at first run (status page / desktop setup). |
-| `CAMSTACK_JWT_SECRET` / `auth.jwtSecret` | keychain `secret://system/global/jwtSigningKey`, generated only on `missing`; locked keychain → sessions unavailable, loudly, no fallback; replaced only by `keychainAdmin.setSystemSecret`. |
-| `CAMSTACK_ADMIN_USER` / `CAMSTACK_ADMIN_PASS` / `auth.admin*` | removed; a fresh hub seeds `admin` / `changeme` (first sign-in forces a change); an existing user is never overwritten (D728). |
+| `DOMINEVO_SECRET_KEY` + `.secret-key` — mqtt-broker's `enc:v1` codec | retired (no encryption, no env key); broker passwords are `password` fields in the keychain. Until migrated, an `enc:v1:` value is decrypted READ-ONLY with the existing `.secret-key` (no write); without it, an error naming the field — never "no password". The ops `mqtt` step moves the values into the keychain once. |
+| `DOMINEVO_CLUSTER_SECRET` on the hub (also the Moleculer namespace) | OPTIONAL `password` field in System → Cluster (`system-config`), keychain owner `system`; empty = gate off, never generated. Not a namespace any more (TCP never checked it; UDP broadcast it in clear). |
+| `DOMINEVO_CLUSTER_SECRET` on an agent / desktop agent | bootstrap credential in the agent's `agent.json` (0600), entered at first run (status page / desktop setup). |
+| `DOMINEVO_JWT_SECRET` / `auth.jwtSecret` | keychain `secret://system/global/jwtSigningKey`, generated only on `missing`; locked keychain → sessions unavailable, loudly, no fallback; replaced only by `keychainAdmin.setSystemSecret`. |
+| `DOMINEVO_ADMIN_USER` / `DOMINEVO_ADMIN_PASS` / `auth.admin*` | removed; a fresh hub seeds `admin` / `changeme` (first sign-in forces a change); an existing user is never overwritten (D728). |
 | `HF_TOKEN` / `HUGGING_FACE_HUB_TOKEN` | removed from product code; downloads are anonymous; no code path needs auth, so no field. |
 
 **Locked keychain at boot — chosen behaviour.** Session signing key: no
@@ -289,18 +289,18 @@ deployed (system force-published, server, admin-ui, desktop agent,
 mqtt-broker — which keeps reading its `enc:v1` values read-only, see step 5).
 
 1. Collect the hub's current env values into a 0600 file on the host, e.g.
-   `docker inspect camstack --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^CAMSTACK_(JWT_SECRET|CLUSTER_SECRET|SECRET_KEY)=' > /root/hub-secrets.env && chmod 600 /root/hub-secrets.env`
+   `docker inspect dominevo --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^DOMINEVO_(JWT_SECRET|CLUSTER_SECRET|SECRET_KEY)=' > /root/hub-secrets.env && chmod 600 /root/hub-secrets.env`
    (only the ones set). The first boot of this release generated a new
    signing key and logged everyone out once — expected. The operator signs in
    once (no pre-release token survives, and no `cst_` token is admin) and
    refreshes the token the script uses (`scripts/hub/hub.mjs login`).
-2. `node scripts/ops/keychain-migrate-hub.mjs import-system --values-file /root/hub-secrets.env --config-yaml /mnt/user/appdata/camstack/config.yaml`
+2. `node scripts/ops/keychain-migrate-hub.mjs import-system --values-file /root/hub-secrets.env --config-yaml /mnt/user/appdata/dominevo/config.yaml`
    — imports the session signing key (old tokens valid again) and the cluster
    secret (only if set; also from a plaintext `cluster.secret` settings row),
    and removes `auth.jwtSecret` / `auth.adminUsername` / `auth.adminPassword`
    from config.yaml.
-3. Remove `CAMSTACK_JWT_SECRET`, `CAMSTACK_CLUSTER_SECRET`,
-   `CAMSTACK_ADMIN_USER`, `CAMSTACK_ADMIN_PASS`, `CAMSTACK_SECRET_KEY`,
+3. Remove `DOMINEVO_JWT_SECRET`, `DOMINEVO_CLUSTER_SECRET`,
+   `DOMINEVO_ADMIN_USER`, `DOMINEVO_ADMIN_PASS`, `DOMINEVO_SECRET_KEY`,
    `HF_TOKEN` from the hub's and every agent's container template.
 4. Each agent: put the cluster secret (if the hub has one — Reveal it on
    System → Cluster) into its `agent.json` as `"secret"` (0600) — status page

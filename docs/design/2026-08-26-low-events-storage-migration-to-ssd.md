@@ -132,13 +132,13 @@ footage moves per camera and per profile, the event media at cluster level.
 The current mounts:
 
     /mnt/disks/recordings-2                        -> /recordings
-    /mnt/cache/appdata/camstack                    -> /data
-    /mnt/mixed/camstack/addons-data/sqlite-settings -> /data/addons-data/sqlite-settings
+    /mnt/cache/appdata/dominevo                    -> /data
+    /mnt/mixed/dominevo/addons-data/sqlite-settings -> /data/addons-data/sqlite-settings
 
 Of the SSD **only** the `sqlite-settings` subfolder gets in. A new location on
 `mixed` requires a new bind mount, hence **recreating the container** and
 modifying the Unraid template. Caution: the host's template contains
-`CAMSTACK_JWT_SECRET`, `CAMSTACK_ADMIN_PASS` and the media paths — it must be edited,
+`DOMINEVO_JWT_SECRET`, `DOMINEVO_ADMIN_PASS` and the media paths — it must be edited,
 not overwritten with the repo's one.
 
 ### 4. The three classes share the same `basePath` today

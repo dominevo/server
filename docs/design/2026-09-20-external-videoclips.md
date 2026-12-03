@@ -13,7 +13,7 @@ covers:
   - packages/types/src/ffmpeg/fmp4-fragment-plane.ts
 ---
 
-> Status: **plan, 2026-09-20.** Nothing in `camstack-server` is implemented.
+> Status: **plan, 2026-09-20.** Nothing in `dominevo-server` is implemented.
 > The library side (nodelink-js 0.7.8: fixes and fixtures) is done and awaits
 > the operator's publish. Decision record: [D549](../decisions/adr-0549-an-external-clip-catalog-is-another-videoclips-provider-served-by-the-devices-owner-and-listed-beside-the-others.md).
 > Required reading: [2026-08-17-videoclips-implementation.md](2026-08-17-videoclips-implementation.md)
@@ -460,7 +460,7 @@ invented here). Types with no home are said so above rather than forced.
   the catalog refresh (§ 4), so a sleeping camera's tiles are the ones minted
   while it was awake, labelled with `catalogAsOf`.
 - **Bounds**: the route keeps ≤ 8 pending per host and answers **204 +
-  `X-Camstack-Reason`** rather than waiting (the recorder still route's
+  `X-Dominevo-Reason`** rather than waiting (the recorder still route's
   contract: ≤ 3 concurrent, queue 8, 204 on overflow).
 - **Never blank**: a clip without a vouched JPEG carries `thumbnailMint` or
   `thumbnailUnavailable.reason`; the tile shows the glyph and the reason.
@@ -481,7 +481,7 @@ line 128–160) consumes the request and hands `StreamPanel`
 `Authorization: Bearer` and `withCredentials`; the only non-hls.js branch is
 Safari's native `video.src = url` when `canPlayType('application/vnd.apple.mpegurl')`.
 The other context, `recorded-playback.tsx` (`RecordedPlaybackProvider`), is
-the frame-push `camstack-control` datachannel on the LIVE WebRTC session —
+the frame-push `dominevo-control` datachannel on the LIVE WebRTC session —
 broker-backed, not a file player, not applicable to a stored clip.
 `EventDetailPanel.tsx` (line 522), today's only `videoclips` consumer, calls
 `videoclips.getClipPlayback` and `window.open(playback.playbackUrl)` — it too

@@ -31,7 +31,7 @@ They apply to **every** task, without repeating them:
 
 - **Never** open the production DB with `sqlite3` — not even `mode=ro`, not even
   a SELECT (corruption 2026-08-19). Only tRPC, or the tars in
-  `/mnt/cache/appdata/camstack/backups/`.
+  `/mnt/cache/appdata/dominevo/backups/`.
 - **Never** mint a token. The CLI token is only `scratchpad/.tok-cli`.
 - **Never** `git add -A`, **never** `git stash`, **never** `--no-verify`. The tree is
   shared: explicit pathspecs.
@@ -567,7 +567,7 @@ the 24 line or beyond**, and aligning the documentation that lies.
 
 ### Task 8.1 — Fix CLAUDE.md (free, do it anyway)
 
-- [ ] `camstack-server/CLAUDE.md` says "Node.js 22+" while `engines` requires
+- [ ] `dominevo-server/CLAUDE.md` says "Node.js 22+" while `engines` requires
       `>=24`. A wrong line in CLAUDE.md is worse than an absent one: it is the first
       thing every session reads, and I just copied it into a plan.
       Fix it to 24 and commit it on its own.

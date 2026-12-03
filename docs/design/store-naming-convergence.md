@@ -49,7 +49,7 @@ covers:
 >
 > Every row count, table name and schema in this document was measured on
 > 2026-08-19 against the **evidence copy** of the incident,
-> `/mnt/cache/appdata/camstack/db-incident-20260819/camstack-recovered.db`, in
+> `/mnt/cache/appdata/dominevo/db-incident-20260819/dominevo-recovered.db`, in
 > `mode=ro`. The production database was NOT opened — that is what caused
 > yesterday's corruption. **The copy was taken at 17:57, which is BEFORE the
 > device-manager flatten cutover the same evening**, so it still shows
@@ -642,7 +642,7 @@ a code change and the hole closes. A file with neither a resolvable call nor a
 conformant constant is genuinely unauditable and should say so.
 
 **(b) Check the prefix against the manifest, not just for a colon.** The guard
-today accepts any `x:y`. Read the `camstack.addons[].id` set out of each
+today accepts any `x:y`. Read the `dominevo.addons[].id` set out of each
 `packages/addon-*/package.json` (the same source `check-addon-entries.ts`
 already parses) and require the prefix to be one of the ids that package
 declares. This is what catches `addon-pipeline:addon-devices` and any future

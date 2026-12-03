@@ -339,7 +339,7 @@ moment a component's topic layout differs — and it already does, for `light`.
 <statePrefix>/device/<deviceId>/<entityKey>/set      # subscribed, HA → Dominevo
 ```
 
-`objectId` = `<idPrefix>_<deviceId>_<entityKey>`, e.g. `camstack_871_control`.
+`objectId` = `<idPrefix>_<deviceId>_<entityKey>`, e.g. `dominevo_871_control`.
 `entityKey` is the capability name with `/` and `.` normalised, plus a suffix
 for caps that fan out to more than one entity (`brightness` → the `light`
 entity's brightness topics, not its own entity).
