@@ -90,9 +90,11 @@ export interface TmdbDeps {
   readonly language?: string
 }
 
-/** TMDB's tag for a locale: English keeps the region it was always asked in, others are sent bare. */
-export function tmdbLanguageOf(locale: string): string {
-  return locale === 'en' ? DEFAULT_LANGUAGE : locale
+/** TMDB's tag for a content language: English keeps the region it was always asked in, Chinese is the simplified catalogue, others are sent bare. */
+export function tmdbLanguageOf(language: string): string {
+  if (language === 'en') return DEFAULT_LANGUAGE
+  if (language === 'zh') return 'zh-CN'
+  return language
 }
 
 function yearOf(date: string | null | undefined): number | null {

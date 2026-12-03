@@ -47,6 +47,11 @@ describe('system.info carries the default language', () => {
     expect(info.serverName).toEqual({ name: 'Casa', isDefault: false })
   })
 
+  it('a content language that is not a UI locale is kept', async () => {
+    const info = await providerWith({ 'server.defaultLanguage': 'de' }).info(undefined)
+    expect(info.defaultLanguage).toBe('de')
+  })
+
   it('an unsupported stored value reads as the default', async () => {
     const info = await providerWith({ 'server.defaultLanguage': 'xx' }).info(undefined)
     expect(info.defaultLanguage).toBe('en')

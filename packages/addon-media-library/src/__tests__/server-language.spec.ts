@@ -15,6 +15,16 @@ describe('ServerLanguage', () => {
     expect(language.current()).toBe('it')
   })
 
+  it('keeps a content language that is not a UI locale', async () => {
+    const language = new ServerLanguage(
+      async () => 'de',
+      () => 0,
+      recordingLogger(),
+    )
+    await language.refresh()
+    expect(language.current()).toBe('de')
+  })
+
   it('a failed read keeps English, says so, and is not asked again on every read', async () => {
     const logger = recordingLogger()
     let now = 0

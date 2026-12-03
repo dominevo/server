@@ -5128,7 +5128,7 @@
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| null }` |
+| info | `system.info` | query | protected | `void` | `{ streaming: boolean; notifications: boolean; objectDetection: boolean; remoteAccess: boolean; agentCluster: boolean; smartHome: boolean; recordings: boolean; backup: boolean; repl: boolean; serverName: { name: string; isDefault: boolean }; defaultLanguage: "en" \| "it" \| "de" \| "fr" \| "es" \| "pt" \| "nl" \| "sv" \| "da" \| "no" \| "fi" \| "pl" \| "cs" \| "sk" \| "hu" \| "ro" \| "bg" \| "el" \| "tr" \| "ru" \| "uk" \| "he" \| "ar" \| "fa" \| "hi" \| "th" \| "vi" \| "id" \| "ms" \| "ja" \| "ko" \| "zh" \| "ca" \| "hr" \| "sr" \| "sl" \| "lt" \| "lv" \| "et" \| null }` |
 | health | `system.health` | query | protected | `void` | `HealthStatusSchema` |
 | featureFlags | `system.featureFlags` | query | protected | `void` | `FeatureManifestSchema` |
 | networkAddresses | `system.networkAddresses` | query | protected | `void` | `NetworkAddressSchema[]` |

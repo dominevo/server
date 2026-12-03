@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The server default language can now be any language the library catalogue is translated into, not only the interface languages
+
 ## [0.1.35] - 2026-12-03
 
 ### Changed

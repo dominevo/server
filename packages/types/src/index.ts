@@ -2654,6 +2654,14 @@ export type {
   FreshTranslations,
 } from './i18n/catalog-freshness.js'
 export { freshTranslations } from './i18n/catalog-freshness.js'
+export type { ContentLanguage } from './i18n/content-languages.js'
+export {
+  CONTENT_LANGUAGES,
+  contentLanguageName,
+  ContentLanguageSchema,
+  isContentLanguage,
+  uiLocaleFor,
+} from './i18n/content-languages.js'
 export type { Locale, LocaleDescriptor, TextDirection } from './i18n/locales.js'
 export {
   DEFAULT_LOCALE,

@@ -88,7 +88,28 @@ describe('System -> Settings: default language', () => {
     await addon.shutdown()
   })
 
-  it('refuses a locale that is not shipped, writing nothing', async () => {
+  it('saves any content language, not only the UI locales', async () => {
+    for (const language of ['de', 'ja']) {
+      const { addon, sections } = await started()
+      await addon.saveBootstrapForm({ defaultLanguage: language })
+      expect(sections.get('server')).toEqual({ defaultLanguage: language })
+      await addon.shutdown()
+    }
+  })
+
+  it('offers every content language, labelled by its native name', async () => {
+    const { addon } = await started()
+    const form = await addon.getBootstrapForm()
+    const field = form.sections
+      .flatMap((s) => s.fields)
+      .find((f) => Reflect.get(f, 'key') === 'defaultLanguage')
+    const options: unknown = field === undefined ? undefined : Reflect.get(field, 'options')
+    expect(options).toContainEqual({ value: 'ja', label: '日本語' })
+    expect(options).toContainEqual({ value: 'de', label: 'Deutsch' })
+    await addon.shutdown()
+  })
+
+  it('refuses a language that is not a content language, writing nothing', async () => {
     const { addon, setSection } = await started()
     await expect(addon.saveBootstrapForm({ defaultLanguage: 'xx' })).rejects.toThrow(
       /default language/,

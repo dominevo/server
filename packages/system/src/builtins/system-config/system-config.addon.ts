@@ -2,20 +2,20 @@ import type {
   AddonInitResult,
   ConfigUISchema,
   ConfigUISchemaWithValues,
-  Locale,
+  ContentLanguage,
 } from '@dominevo/types'
 import {
   BaseAddon,
+  CONTENT_LANGUAGES,
+  ContentLanguageSchema,
+  contentLanguageName,
   DEFAULT_LOCALE,
   DEFAULT_TOKEN_EXPIRY,
   errMsg,
   hydrateSchema,
-  LOCALE_DESCRIPTORS,
-  LocaleSchema,
   SERVER_NAME_MAX_LENGTH,
   ServerNameSchema,
   shortHostname,
-  SUPPORTED_LOCALES,
 } from '@dominevo/types'
 import os from 'node:os'
 import { parseCidrList, readCidrSetting } from '../../auth/cidr.js'
@@ -458,13 +458,13 @@ export class SystemConfigAddon extends BaseAddon {
               labelKey:
                 'server:systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.label',
               description:
-                'The language server-provided texts (such as library titles and descriptions) use ' +
-                'when a viewer has not chosen one.',
+                'The language server-provided texts (such as library titles and descriptions) are shown in ' +
+                'when a viewer has not chosen one. Any language the library catalogue is translated into can be picked.',
               descriptionKey:
                 'server:systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description',
-              options: SUPPORTED_LOCALES.map((locale) => ({
-                value: locale,
-                label: LOCALE_DESCRIPTORS[locale].displayName,
+              options: CONTENT_LANGUAGES.map((language) => ({
+                value: language,
+                label: contentLanguageName(language),
               })),
               default: DEFAULT_LOCALE,
               span: 2,
@@ -691,13 +691,13 @@ export class SystemConfigAddon extends BaseAddon {
    * The language to store from a save, or `undefined` for "leave the row alone".
    * The whole form posts every field, so the untouched default on a hub that
    * never chose one writes nothing (a seed never overwrites). Anything that is
-   * not a shipped locale is refused whole.
+   * not a content language is refused whole.
    */
-  private async normalizeServerLanguage(value: unknown): Promise<Locale | undefined> {
+  private async normalizeServerLanguage(value: unknown): Promise<ContentLanguage | undefined> {
     if (value === undefined || value === null || value === '') return undefined
-    const parsed = LocaleSchema.safeParse(value)
+    const parsed = ContentLanguageSchema.safeParse(value)
     if (!parsed.success) {
-      throw new Error(`The default language must be one of: ${SUPPORTED_LOCALES.join(', ')}`)
+      throw new Error(`The default language must be one of: ${CONTENT_LANGUAGES.join(', ')}`)
     }
     const current = (await this.ctx.settings!.getSection('server'))[SERVER_LANGUAGE_FIELD]
     if (current === undefined && parsed.data === DEFAULT_LOCALE) return undefined

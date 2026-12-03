@@ -324,7 +324,7 @@
   "protectionSection.s_protection.maxUsedGb.label": "Usa al massimo (GB)",
   "location-instances.s_provider.providerId.label": "Provider",
   "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.label": "Lingua predefinita",
-  "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description": "La lingua dei testi forniti dal server (come titoli e descrizioni della libreria) quando uno spettatore non ne ha scelta una.",
+  "systemConfigAddon.bootstrap.s_system-config-server.defaultLanguage.description": "La lingua dei testi forniti dal server (come titoli e descrizioni della libreria) quando uno spettatore non ne ha scelta una. Si può scegliere qualsiasi lingua in cui è tradotto il catalogo della libreria.",
   "systemConfigAddon.bootstrap.s_system-config-server.name.label": "Nome del server",
   "systemConfigAddon.bootstrap.s_system-config-cluster.description": "Gli agent si uniscono a questo hub tramite abbinamento (Sistema → Cluster → Agent): l'hub firma un certificato per l'agent dopo che l'operatore conferma lo stesso codice di 6 cifre sull'hub e nella pagina dell'agent. Non esiste alcun segreto di cluster condiviso.",
   "stateSection.s_state.titlePlacement": "Posizionamento",

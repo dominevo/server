@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The default language setting now offers every content language (German, French, Japanese and more), shown by its native name
+
 ## [0.1.57] - 2026-12-03
 
 ### Changed

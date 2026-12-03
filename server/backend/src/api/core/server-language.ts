@@ -4,7 +4,7 @@
  * addon's form. Unset, damaged or unreadable all answer the shipped default
  * locale; a failed read answers `null` (unknown, never a made-up language) and says so in the log.
  */
-import type { IScopedLogger, Locale } from '@dominevo/types'
+import type { ContentLanguage, IScopedLogger } from '@dominevo/types'
 import { errMsg, resolveServerLanguage, SERVER_LANGUAGE_SETTING_KEY } from '@dominevo/types'
 import type { SettingsStoreGateway } from './site-location.js'
 
@@ -19,7 +19,7 @@ export class ServerLanguageReader {
   constructor(private readonly deps: ServerLanguageReaderDeps) {}
 
   /** The language, or `null` when the store could not be read. */
-  async read(): Promise<Locale | null> {
+  async read(): Promise<ContentLanguage | null> {
     try {
       const stored = await this.deps.store.get({
         collection: SYSTEM_SETTINGS_COLLECTION,

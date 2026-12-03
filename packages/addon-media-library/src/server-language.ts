@@ -1,4 +1,4 @@
-import type { IScopedLogger, Locale } from '@dominevo/types'
+import type { ContentLanguage, IScopedLogger } from '@dominevo/types'
 import { DEFAULT_LOCALE, errMsg } from '@dominevo/types'
 
 /** A refresh is started at most this often, by a read that finds the answer older. */
@@ -6,7 +6,7 @@ export const SERVER_LANGUAGE_REFRESH_MS = 60_000
 
 /** What the addon asks the system for: the server-wide default language (`system.info`). */
 /** `null` when the system could not read it: unknown, to be treated like a failed call. */
-export type ReadServerLanguage = () => Promise<Locale | null>
+export type ReadServerLanguage = () => Promise<ContentLanguage | null>
 
 /**
  * The server's default language, kept in memory so no catalogue read waits on the system call.
@@ -15,7 +15,7 @@ export type ReadServerLanguage = () => Promise<Locale | null>
  * stays, English when there never was one) and says so in the log.
  */
 export class ServerLanguage {
-  private value: Locale = DEFAULT_LOCALE
+  private value: ContentLanguage = DEFAULT_LOCALE
   private attemptedAt: number | null = null
   private inFlight: Promise<void> | null = null
 
@@ -53,7 +53,7 @@ export class ServerLanguage {
   }
 
   /** The held language; starts a background refresh when it is stale. Never throws, never waits. */
-  current(): Locale {
+  current(): ContentLanguage {
     if (this.attemptedAt === null || this.now() - this.attemptedAt >= SERVER_LANGUAGE_REFRESH_MS) {
       void this.refresh()
     }
