@@ -22,6 +22,7 @@ const VIEWER_KIT_V1_EXPORTS = [
   'useCapMutation',
   'useCapQuery',
   'useConfirm',
+  'useHostBack',
   'useHubUrl',
   'useKitTheme',
   'useT',

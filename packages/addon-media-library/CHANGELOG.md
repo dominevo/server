@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Media (plugin) app now lists your movies instead of always showing 'Nothing to watch yet', and shows an error when the library cannot be loaded
+- Media plugin app: the host strip now carries the title and Back (no own header); Back closes the player first, and older viewers without the Back hook still run it
 
 ## [0.1.11] - 2026-12-03
 

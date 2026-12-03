@@ -204,6 +204,12 @@ declare module '@dominevo/viewer-kit' {
   }
   export function ScreenHeader(props: ScreenHeaderProps): ReactElement
 
+  /**
+   * Optional (viewer 0.1.37+; absent on older hosts): answers the shell strip's Back. Return `true`
+   * when the plugin went back inside itself, `false` to let the host leave the app.
+   */
+  export const useHostBack: ((handler: () => boolean) => void) | undefined
+
   export function useT(): (key: string, fallback: string) => string
 
   export type KitLogFn = (scope: string, message: string, data?: unknown) => void
