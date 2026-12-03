@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.60] - 2026-12-03
+
 ### Changed
 
 - Internal: token mint and scope escalation ask authorize() for the admin scope
