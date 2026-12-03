@@ -129,6 +129,9 @@ const LocationsPage = lazy(() =>
   import('./pages/Locations').then((m) => ({ default: m.LocationsPage })),
 )
 // System pages
+const AddonSettingsPage = lazy(() =>
+  import('./pages/system/AddonSettings').then((m) => ({ default: m.AddonSettingsPage })),
+)
 const AddonsPage = lazy(() =>
   import('./pages/system/Addons').then((m) => ({ default: m.AddonsPage })),
 )
@@ -492,6 +495,14 @@ export function App() {
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <AddonsPage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                <Route
+                                  path="/system/addon-settings"
+                                  element={
+                                    <ProtectedRoute requireAdmin>
+                                      <AddonSettingsPage />
                                     </ProtectedRoute>
                                   }
                                 />

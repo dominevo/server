@@ -150,6 +150,14 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
+        labelKey: 'system.addonSettings.title',
+        fallback: 'Addon settings',
+        icon: 'settings',
+        path: '/system/addon-settings',
+        adminOnly: true,
+        keywords: ['addon', 'cluster', 'configuration', 'token'],
+      },
+      {
         labelKey: 'system.ai',
         fallback: 'AI',
         icon: 'sparkles',

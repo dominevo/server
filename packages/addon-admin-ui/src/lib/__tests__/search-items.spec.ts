@@ -76,6 +76,7 @@ describe('buildNavSections — cluster group routes', () => {
       '/system/history',
       '/system/pipeline',
       '/system/addons',
+      '/system/addon-settings',
       '/system/ai',
       '/system/jobs',
     ])

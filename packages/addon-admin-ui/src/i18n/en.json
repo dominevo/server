@@ -1460,6 +1460,18 @@
     },
     "notificationTimelapse": {
       "denseSeconds": "Seconds between frames"
+    },
+    "addonSettings": {
+      "title": "Addon settings",
+      "subtitle": "Cluster-wide settings — one value for every node. Per-node settings live under Cluster → the node → Settings.",
+      "loadFailed": "The settings index did not answer.",
+      "empty": "No addon has cluster-wide settings",
+      "pick": "Addon",
+      "addon": "Addon",
+      "search": "Search addons",
+      "clear": "Clear",
+      "noMatch": "No addon matches",
+      "facets": "Addon filters"
     }
   },
   "common": {

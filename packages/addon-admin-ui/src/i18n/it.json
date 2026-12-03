@@ -1460,6 +1460,18 @@
     },
     "notificationTimelapse": {
       "denseSeconds": "Secondi tra i fotogrammi"
+    },
+    "addonSettings": {
+      "title": "Impostazioni addon",
+      "subtitle": "Impostazioni valide per tutto il cluster — un valore per ogni nodo. Quelle per nodo sono in Cluster → il nodo → Impostazioni.",
+      "loadFailed": "L'indice delle impostazioni non ha risposto.",
+      "empty": "Nessun addon ha impostazioni a livello di cluster",
+      "pick": "Addon",
+      "addon": "Addon",
+      "search": "Cerca addon",
+      "clear": "Pulisci",
+      "noMatch": "Nessun addon corrisponde",
+      "facets": "Filtri addon"
     }
   },
   "common": {

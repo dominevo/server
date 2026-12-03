@@ -59,4 +59,13 @@ describe('AddonClusterSettings', () => {
     expect(screen.getByTestId('panel').dataset['omitCaps']).toBe('device-history')
     expect(screen.getByRole('button', { name: 'History' })).toBeTruthy()
   })
+
+  it('with showAll draws every cluster setting and no links to feature pages', () => {
+    render(<AddonClusterSettings addonId="pipeline-analytics" onOpen={vi.fn()} showAll />)
+    const panel = screen.getByTestId('panel')
+    expect(panel.dataset['omitCaps']).toBe('')
+    expect(panel.dataset['omitKeys']).toBe('')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(panel.textContent).not.toContain('on the page linked above')
+  })
 })

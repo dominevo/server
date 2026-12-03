@@ -123,16 +123,50 @@ describe('resolveSettingsSurface', () => {
   })
 
   it('uses the page the cluster claims name, and falls back to the addon dialog otherwise', () => {
+    // A cluster setting a feature page also draws lands on Addon settings, which draws them all.
     const claimed = resolveSettingsSurface(
       entry({ addonId: 'device-history', cap: 'device-history', scope: 'cluster' }),
     )
-    expect(claimed).toMatchObject({ page: 'history', fallback: false })
+    expect(claimed).toEqual({
+      page: 'addons',
+      path: '/system/addon-settings?addon=device-history',
+      fallback: true,
+    })
     const unclaimed = resolveSettingsSurface(entry({ addonId: 'mystery', scope: 'node' }))
     expect(unclaimed).toEqual({
       page: 'addons',
       path: '/system/addons?addon=mystery',
       fallback: true,
     })
+  })
+
+  it('routes an unclaimed cluster field to System -> Addon settings, scrolled to the field', () => {
+    const [item] = buildSettingsSearchItems(
+      [
+        entry({
+          addonId: 'media-library',
+          cap: 'media-library',
+          scope: 'cluster',
+          sectionId: 'tmdb',
+          fieldKey: 'tmdbAccessToken',
+          label: 'TMDB access token',
+        }),
+      ],
+      LABELS,
+    )
+    expect(item?.path).toBe(
+      '/system/addon-settings?addon=media-library&section=tmdb&field=tmdbAccessToken',
+    )
+  })
+
+  it('keeps local-network on Network -> Local access whatever its scope', () => {
+    for (const scope of ['node', 'cluster']) {
+      const s = resolveSettingsSurface(
+        entry({ addonId: 'local-network', cap: 'local-network', scope }),
+      )
+      expect(s.page).toBe('local-access')
+      expect(s.path).toBe('/system/network?tab=local-access')
+    }
   })
 
   it('draws local-network node settings on Network -> Local access', () => {

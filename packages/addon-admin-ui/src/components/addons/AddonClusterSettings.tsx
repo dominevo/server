@@ -17,15 +17,26 @@ export interface AddonClusterSettingsProps {
   readonly addonId: string
   /** Navigate to an admin route. */
   readonly onOpen: (href: string) => void
+  /**
+   * Draw every cluster setting, including what a feature page also draws (System -> Addon
+   * settings). The dialog leaves it off: it omits the claimed parts and links to their pages.
+   */
+  readonly showAll?: boolean
 }
 
-export function AddonClusterSettings({ addonId, onOpen }: AddonClusterSettingsProps) {
+const NO_OMISSIONS = { capabilities: [], fieldKeys: [] } as const
+
+export function AddonClusterSettings({
+  addonId,
+  onOpen,
+  showAll = false,
+}: AddonClusterSettingsProps) {
   const { t } = useTranslation()
-  const omissions = addonDialogOmissions(addonId)
-  const claimedElsewhere = featureClaimsOf(addonId).length > 0
+  const omissions = showAll ? NO_OMISSIONS : addonDialogOmissions(addonId)
+  const claimedElsewhere = !showAll && featureClaimsOf(addonId).length > 0
   return (
     <>
-      <ClaimedElsewhereLinks addonId={addonId} onOpen={onOpen} />
+      {!showAll && <ClaimedElsewhereLinks addonId={addonId} onOpen={onOpen} />}
       <NodeAddonsSettingsPanel
         nodeId={null}
         addonIds={[addonId]}

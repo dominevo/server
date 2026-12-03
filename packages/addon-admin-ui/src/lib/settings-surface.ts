@@ -6,16 +6,13 @@
  * field); this maps it to the route that draws it:
  *   - the system-config form: Identity -> Authentication for the sign-in policy section, else
  *     System -> Settings;
- *   - a CLUSTER-scope schema: the page `cluster-settings-claims.ts` claims it for (Cluster ->
- *     Settings, Roles & nodes, History, Notifications, Nodes);
- *   - the `local-network` node settings: Network -> Local access;
- *   - everything else, and every claim without a route of its own (`addon-card`,
- *     `provider-page`): the addon's settings dialog on the Addons page (`fallback: true`).
+ *   - the `local-network` settings, whatever their scope: Network -> Local access;
+ *   - a CLUSTER-scope schema, claimed by a feature page or not: System -> Addon settings, which
+ *     draws all of an addon's cluster settings (planning#897);
+ *   - any other scope: the addon's dialog on the Addons page (`fallback: true`).
  * Pure data and string building, no React.
  */
 import type { SettingsIndexEntry } from '@dominevo/types'
-import { CLUSTER_SETTINGS_CLAIMS, CLUSTER_SETTINGS_SURFACE_ROUTES } from './cluster-settings-claims'
-import type { ClusterSettingsClaim } from './cluster-settings-claims'
 import { SIGN_IN_POLICY_SECTION_ID } from './sign-in-policy-section'
 
 /** The page a setting is drawn on; names the `search.settingsPage.*` label. */
@@ -41,32 +38,18 @@ export interface SettingsSurface {
 const BOOTSTRAP_CAP = 'bootstrap'
 const LOCAL_NETWORK_ADDON = 'local-network'
 
-const PAGE_OF_CLUSTER_SURFACE: Readonly<Record<string, SettingsPage>> = {
-  pipeline: 'cluster',
-  'pipeline-roles': 'cluster-roles',
-  history: 'history',
-  notifications: 'notifications',
-  nodes: 'nodes',
-}
+/** System -> Addon settings: one addon's cluster settings form, picked with `?addon=`. */
+export const ADDON_SETTINGS_PATH = '/system/addon-settings' // hub-path-ok: react-router path
+export const ADDON_SETTINGS_PARAM = 'addon'
 
 /** The Addons page opened on one addon (the page reads `?addon=`). */
-export function addonSettingsPath(addonId: string): string {
+export function addonDialogPath(addonId: string): string {
   return `/system/addons?addon=${encodeURIComponent(addonId)}` // hub-path-ok: react-router path
 }
 
-/** The claim that draws this entry: a field claim first, then a section claim, then the whole cap. */
-function claimFor(entry: SettingsIndexEntry): ClusterSettingsClaim | undefined {
-  const own = CLUSTER_SETTINGS_CLAIMS.filter(
-    (c) => c.addonId === entry.addonId && c.cap === entry.cap,
-  )
-  const fieldKey = entry.fieldKey
-  const byField =
-    fieldKey === undefined ? undefined : own.find((c) => c.fieldKeys?.includes(fieldKey) === true)
-  return (
-    byField ??
-    own.find((c) => c.sectionIds?.includes(entry.sectionId) === true) ??
-    own.find((c) => c.sectionIds === undefined && c.fieldKeys === undefined)
-  )
+/** System -> Addon settings on one addon. */
+export function addonSettingsPath(addonId: string): string {
+  return `${ADDON_SETTINGS_PATH}?${ADDON_SETTINGS_PARAM}=${encodeURIComponent(addonId)}`
 }
 
 export function resolveSettingsSurface(entry: SettingsIndexEntry): SettingsSurface {
@@ -79,12 +62,9 @@ export function resolveSettingsSurface(entry: SettingsIndexEntry): SettingsSurfa
     return { page: 'local-access', path: '/system/network?tab=local-access', fallback: false }
   }
   if (entry.scope === 'cluster') {
-    const claim = claimFor(entry)
-    const route = claim === undefined ? undefined : CLUSTER_SETTINGS_SURFACE_ROUTES[claim.surface]
-    const page = claim === undefined ? undefined : PAGE_OF_CLUSTER_SURFACE[claim.surface]
-    if (route !== undefined && page !== undefined) return { page, path: route, fallback: false }
+    return { page: 'addons', path: addonSettingsPath(entry.addonId), fallback: true }
   }
-  return { page: 'addons', path: addonSettingsPath(entry.addonId), fallback: true }
+  return { page: 'addons', path: addonDialogPath(entry.addonId), fallback: true }
 }
 
 /** `path` with the deep-link params (`?section=` / `&field=`) added to its query. */

@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings lists an addon marks as ordered show move up / move down buttons
 - The sign-in screen offers to approve from another device when the passkey cannot run on this address
+- System → Addon settings: pick an addon that has cluster settings and edit them there; a global-search hit on such a setting now opens it, scrolled to and highlighting the field
+- Addon settings page lists every addon with cluster settings, including those a feature page also draws; a search hit for any of them opens it and highlights the field
+- Addon settings: switching addon clears the stale search target, and the filter bar has its own label
 
 ## [0.1.46] - 2026-12-03
 
