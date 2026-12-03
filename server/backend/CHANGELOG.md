@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A passkey that cannot run on a LAN address can be approved from the hub's public address with a QR code and a match code
+- OIDC sign-in connections and passkeys saved before 2026-11-02 reappear: records stranded under the old runner-group owner are moved to the addon that declares them.
 
 ## [0.1.54] - 2026-12-03
 

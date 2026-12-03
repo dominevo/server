@@ -232,6 +232,17 @@ export class MigrationEngine {
         tags,
         meta: { rowsChanged: outcome.rowsChanged, ...outcome.note },
       })
+      // A step that SKIPPED or clashed on some work is applied (it never reruns): say so loudly.
+      const left = ['skipped', 'clashes'].filter((key) => {
+        const value = outcome.note?.[key]
+        return Array.isArray(value) && value.length > 0
+      })
+      if (left.length > 0) {
+        log.warn('migration applied but left work undone (it will not rerun)', {
+          tags,
+          meta: Object.fromEntries(left.map((key) => [key, outcome.note?.[key]])),
+        })
+      }
     } else if (outcome.outcome === 'failed') {
       log.error('migration failed', { tags, meta: { error: outcome.error } })
     } else {
@@ -683,10 +694,19 @@ export class MigrationEngine {
     return { proceed: true, state: own, reason: null }
   }
 
-  /** `dependsOn` and the previous `seq` of the owner, across every owner's catalogue. */
+  /**
+   * `dependsOn` and the previous `seq` of the owner, across every owner's catalogue. The seq chain
+   * stays inside one file: a step on `events.db` must not gate a step on the settings file, whose
+   * pass runs first and cannot have seen it (it would stay blocked on every boot).
+   */
   private predecessorsOf(meta: MigrationMeta): readonly string[] {
     const previous = this.allMetas()
-      .filter((other) => other.owner === meta.owner && other.seq < meta.seq)
+      .filter(
+        (other) =>
+          other.owner === meta.owner &&
+          other.seq < meta.seq &&
+          ledgerFileOf(other) === ledgerFileOf(meta),
+      )
       .sort((a, b) => a.seq - b.seq)
       .at(-1)
     return [...meta.dependsOn, ...(previous === undefined ? [] : [previous.id])]

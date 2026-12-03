@@ -397,6 +397,47 @@ describe('AuthOidcAddon — initialization', () => {
 // buildLoginUrl + state / PKCE / nonce lifecycle
 // ---------------------------------------------------------------------------
 
+describe('AuthOidcAddon — provider secret re-home preconditions', () => {
+  const warnsOf = (logger: IScopedLogger): string[] =>
+    (logger.warn as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]))
+
+  it('no keychain on the context: warns, and the migration is not run', async () => {
+    const run = vi.spyOn(AuthOidcAddon.prototype as any, 'runMigrations').mockResolvedValue({})
+    const logger = makeLogger()
+    await bootAddon({ config: VIEWER_CONFIG, logger })
+    expect(warnsOf(logger).some((m) => m.includes('no keychain'))).toBe(true)
+    expect(run).not.toHaveBeenCalled()
+    run.mockRestore()
+  })
+
+  it('keychain not ready: warns with its state, and the migration is not run', async () => {
+    const run = vi.spyOn(AuthOidcAddon.prototype as any, 'runMigrations').mockResolvedValue({})
+    const logger = makeLogger()
+    const secrets = {
+      state: async () => ({ state: 'locked' }),
+      onChange: () => () => undefined,
+    } as unknown as SecretsAccess
+    await bootAddon({ config: VIEWER_CONFIG, logger, secrets })
+    const call = (logger.warn as ReturnType<typeof vi.fn>).mock.calls.find((c) =>
+      String(c[0]).includes('keychain is not ready'),
+    )
+    expect(call?.[1]).toEqual({ meta: { keychainState: 'locked' } })
+    expect(run).not.toHaveBeenCalled()
+    run.mockRestore()
+  })
+
+  it('keychain ready: the migration is run (so the two cases above prove the guard)', async () => {
+    const run = vi.spyOn(AuthOidcAddon.prototype as any, 'runMigrations').mockResolvedValue({})
+    const secrets = {
+      state: async () => ({ state: 'ready' }),
+      onChange: () => () => undefined,
+    } as unknown as SecretsAccess
+    await bootAddon({ config: VIEWER_CONFIG, secrets })
+    expect(run).toHaveBeenCalledTimes(1)
+    run.mockRestore()
+  })
+})
+
 describe('AuthOidcAddon — buildLoginUrl', () => {
   it('builds an authorize URL with response_type, client_id, scope, state, PKCE S256, and nonce', async () => {
     const { registrations } = await bootAddon({ config: VIEWER_CONFIG })

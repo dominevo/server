@@ -72,6 +72,8 @@ export interface OwnedSqliteFileSpec {
   readonly autoVacuum: 'none' | 'incremental'
   /** Load sqlite-vec and serve `vector` calls (`events` only). */
   readonly loadVectorExtension: boolean
+  /** `<dataDir>/addons`: the group authority a hub data migration reads (absent: it is skipped by name). */
+  readonly addonsDir?: string
 }
 
 /** `workerData` of one file-host thread. */

@@ -73,6 +73,8 @@ import {
   SSO_STATE_COOKIE_MAX_AGE_SEC,
 } from '@dominevo/types'
 import * as jose from 'jose'
+import { ADDON_MIGRATIONS } from './migrations/index.js'
+import { rehomePortsOver } from './migrations/rehome-ports.js'
 import { OIDC_CONNECTION_FORM_SCHEMA } from './oidc-connection-schema.js'
 import {
   connectionConfigured,
@@ -237,6 +239,7 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       throw new Error('auth-oidc: ctx.records is required (hub-only addon)')
     }
     await records.declare({ [OIDC_PROVIDER_KIND]: oidcProviderEntryKind })
+    await this.rehomeGroupSecrets()
     this.idps = this.buildInstances(records)
     await this.reloadProviders()
 
@@ -300,6 +303,39 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
       { capability: loginMethodCapability, provider: loginMethodProvider },
       { capability: integrationInstancesCapability, provider: this.instancesProvider() },
     ]
+  }
+
+  /**
+   * D987: provider rows saved under the runner group owner keep a secret filed in the keychain
+   * under that owner; re-file it under this addon (planning#896). Skipped while the keychain is
+   * not ready, so the next boot asks again; a refusal leaves the rows as they were.
+   */
+  private async rehomeGroupSecrets(): Promise<void> {
+    const secrets = this.ctx.secrets
+    if (secrets === undefined) {
+      this.ctx.logger.warn(
+        'OIDC: no keychain on this context - the provider secrets were not re-filed this boot',
+      )
+      return
+    }
+    try {
+      const { state } = await secrets.state()
+      if (state !== 'ready') {
+        this.ctx.logger.warn(
+          'OIDC: the keychain is not ready - the provider secrets were not re-filed this boot, the next boot asks again',
+          { meta: { keychainState: state } },
+        )
+        return
+      }
+      await this.runMigrations(ADDON_MIGRATIONS, (api) => rehomePortsOver(api))
+    } catch (err) {
+      this.ctx.logger.error(
+        'OIDC: the provider secrets were NOT re-filed; they stay where they were',
+        {
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+    }
   }
 
   /**

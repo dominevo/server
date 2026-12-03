@@ -19,6 +19,7 @@ import {
   DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION,
 } from './2026-11-12-drop-retired-storage-leftovers.js'
 import { DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION } from './2026-11-22-device-transitions-commands-only.js'
+import { RECORDS_GROUP_OWNER_REHOME_MIGRATION } from './2026-12-03-records-group-owner-rehome.js'
 
 export const HUB_MIGRATIONS: readonly HubMigration[] = [
   ADDON_SETTINGS_NODE_ID_MIGRATION,
@@ -31,4 +32,5 @@ export const HUB_MIGRATIONS: readonly HubMigration[] = [
   DROP_RETIRED_SETTINGS_SHELLS_MIGRATION,
   DROP_RETIRED_VEC_OBJECT_CLIP_MIGRATION,
   DEVICE_TRANSITIONS_COMMANDS_ONLY_MIGRATION,
+  RECORDS_GROUP_OWNER_REHOME_MIGRATION,
 ]

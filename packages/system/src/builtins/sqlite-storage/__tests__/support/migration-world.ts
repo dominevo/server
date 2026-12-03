@@ -135,6 +135,7 @@ export async function makeMigrationWorld(
   let rerun: () => Promise<void> = async () => undefined
   const file = await openOwnedSqliteFile(h.specOf('settings'), {
     ...h.deps,
+    addonsDir,
     migrationCatalogue: catalogue,
     afterOpen: async (opened) => {
       rerun = () =>

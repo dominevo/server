@@ -100,3 +100,24 @@ export function runnerResolverFor(
 ): (addonId: string) => string {
   return kernelResolver ?? installedRunnerResolver(addonsDir)
 }
+
+/**
+ * The addons each GROUPED runner hosts, from the installed manifests: runner id (the group) to the
+ * ids of its member addons, sorted. A solo addon (its runner is its own id) is not a group. A group
+ * id that is itself an installed addon id is left out: such an owner is an addon, not an orphan.
+ */
+export function installedGroupMembers(addonsDir: string): ReadonlyMap<string, readonly string[]> {
+  const declared: { id: string; runner: string }[] = []
+  for (const dir of packageDirs(addonsDir)) {
+    for (const { id, decl } of declarationsIn(dir)) {
+      declared.push({ id, runner: resolveRunnerId(decl, id) })
+    }
+  }
+  const addonIds = new Set(declared.map((entry) => entry.id))
+  const members = new Map<string, string[]>()
+  for (const { id, runner } of declared) {
+    if (runner === id || addonIds.has(runner)) continue
+    members.set(runner, [...(members.get(runner) ?? []), id])
+  }
+  return new Map([...members].map(([runner, ids]) => [runner, ids.toSorted()]))
+}

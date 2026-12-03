@@ -70,6 +70,8 @@ export const SPEC_CONFIG_OVERRIDES: Readonly<Record<string, Readonly<Record<stri
   // The MQTT broker and Alexa migration specs mount the same engine.
   '@dominevo/addon-mqtt-broker': { rootDir: '../..' },
   '@dominevo/addon-export-alexa': { rootDir: '../..' },
+  // The OIDC secret re-homing spec mounts the real records engine from the sibling package.
+  '@dominevo/addon-auth': { rootDir: '../..' },
   // The Google exposure-migration spec mounts the same engine.
   '@dominevo/addon-export-google': { rootDir: '../..' },
   // The Home Assistant flatten-migration spec mounts the real records and migration engines.

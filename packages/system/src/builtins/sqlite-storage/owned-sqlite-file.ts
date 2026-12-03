@@ -36,6 +36,7 @@ import type {
   MigrateOp,
   MigrateOutput,
 } from './migrations/migration-types.js'
+import { hubMigrationEnvOf } from './migrations/migration-types.js'
 import { HUB_MIGRATIONS } from '../../migrations/hub/index.js'
 import type {
   DataStoreInput,
@@ -118,6 +119,8 @@ export interface OwnedFileDeps {
   readonly afterOpen?: (file: OwnedSqliteFile) => Promise<void>
   /** The catalogue the main-thread file answers `migrate` from; specs substitute it. */
   readonly migrationCatalogue?: readonly HubMigration[]
+  /** The installed addons directory a hub `sql` migration may read manifests from. */
+  readonly addonsDir?: string
 }
 
 /** The loggers of one file: scope per sub-component, `tags.database` on every line. */
@@ -334,6 +337,7 @@ export class InlineOwnedFile extends OwnedFileBase {
       this.databaseId,
       this.deps.migrationCatalogue ?? HUB_MIGRATIONS,
       this.recordsEngine === null ? null : this.recordsEngine.migrationWriter(),
+      hubMigrationEnvOf(this.deps.addonsDir),
     )
     return callMigrate(target, op, input)
   }

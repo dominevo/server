@@ -38,6 +38,8 @@ import {
   databaseOfStore,
   HUB_OWNER,
   type HubMigration,
+  type HubMigrationEnv,
+  NO_MIGRATION_ENV,
   type MigrateInput,
   type MigrateOp,
   type MigrateOutput,
@@ -187,12 +189,13 @@ function executeBody(
   db: Database.Database,
   m: HubMigration,
   records: MigrationRecordWriter | null,
+  env: HubMigrationEnv,
 ): MigrationNote | undefined {
   if ('plan' in m) {
     applyEdits(db, m.plan(db), { owner: m.meta.owner, records, now: Date.now })
     return undefined
   }
-  return m.run(db)
+  return m.run(db, env)
 }
 
 /** The catalogue entries this file serves. */
@@ -219,7 +222,11 @@ function predecessorsOf(
   for (const list of byOwner.values()) {
     list.sort((a, b) => a.meta.seq - b.meta.seq)
     list.forEach((m, index) => {
-      const previous = index > 0 ? list[index - 1] : undefined
+      // The seq chain stays inside one file: another file's pass may not have run yet.
+      const previous = list
+        .slice(0, index)
+        .reverse()
+        .find((other) => databaseOfStore(other.meta.store) === databaseOfStore(m.meta.store))
       out.set(m.meta.id, [
         ...m.meta.dependsOn,
         ...(previous === undefined ? [] : [previous.meta.id]),
@@ -280,6 +287,7 @@ export function applyFile(
   catalogue: readonly HubMigration[],
   input: ApplyPassInput,
   records: MigrationRecordWriter | null,
+  env: HubMigrationEnv = NO_MIGRATION_ENV,
 ): AppliedPass {
   ensureLedger(db)
   const rows = readRows(db)
@@ -360,7 +368,7 @@ export function applyFile(
       let note: MigrationNote | undefined
       const rowsChanged = db.transaction((): number => {
         const before = totalChanges(db)
-        note = executeBody(db, m, records)
+        note = executeBody(db, m, records, env)
         const changed = totalChanges(db) - before
         writeRow(db, meta, {
           ...common,
@@ -444,6 +452,7 @@ export function dryRunOf(
   catalogue: readonly HubMigration[],
   id: string,
   records: MigrationRecordWriter | null,
+  env: HubMigrationEnv = NO_MIGRATION_ENV,
 ): MigrationDryRunResult {
   const m = ownEntries(catalogue, databaseId).find((candidate) => candidate.meta.id === id)
   if (m === undefined) throw new Error(`migration ${id} is not a ${databaseId} migration`)
@@ -452,7 +461,7 @@ export function dryRunOf(
     db.transaction(() => {
       const before = tableCounts(db)
       const changesBefore = totalChanges(db)
-      executeBody(db, m, records)
+      executeBody(db, m, records, env)
       const rowsChanged = totalChanges(db) - changesBefore
       const after = tableCounts(db)
       const tables = [...new Set([...before.keys(), ...after.keys()])]
@@ -606,12 +615,13 @@ export function migrateTargetOf(
    * a plan's record and tombstone edits go through it inside the migration's transaction.
    */
   records: MigrationRecordWriter | null,
+  env: HubMigrationEnv = NO_MIGRATION_ENV,
 ): MigrateTarget {
   return {
     prepare: (input) => prepareFile(db, databaseId, catalogue, input),
-    apply: (input) => applyFile(db, databaseId, catalogue, input, records),
+    apply: (input) => applyFile(db, databaseId, catalogue, input, records, env),
     ledger: () => ledgerOf(db, databaseId, catalogue),
-    dryRun: (input) => dryRunOf(db, databaseId, catalogue, input.id, records),
+    dryRun: (input) => dryRunOf(db, databaseId, catalogue, input.id, records, env),
     reset: (input) => resetRows(db, input.ids),
     markFailed: (input) => markFailedRow(db, databaseId, catalogue, input),
     applyPlan: (input) => applyPlanFile(db, input, records),

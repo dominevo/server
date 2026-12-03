@@ -176,6 +176,7 @@ export class SqliteSettingsAddon extends BaseAddon {
       // it (D5, D6). There is no in-process thread restart.
       onFatal: () => process.exit(1),
       runtimeDefaults: { ...RUNTIME_DEFAULTS },
+      addonsDir: installedAddonsDir,
       afterOpen: async (file) => {
         await engine.runFile(migrationAccessOf(file))
         await this.purgeBeforeServing(file)
@@ -202,7 +203,7 @@ export class SqliteSettingsAddon extends BaseAddon {
     // exist is created by the first declaration that names it — so a hub on
     // which nothing does grows no new file.
     const open = (databaseId: DataStoreDatabase): Promise<OwnedSqliteFile> =>
-      openOwnedSqliteFile(workerSpec(databaseId, livePathOf(databaseId)), deps)
+      openOwnedSqliteFile(workerSpec(databaseId, livePathOf(databaseId), installedAddonsDir), deps)
     const existing: OwnedSqliteFile[] = [settings]
     for (const databaseId of ['events', 'history'] as const) {
       if (existsSync(livePathOf(databaseId))) existing.push(await open(databaseId))
@@ -422,8 +423,13 @@ function systemPackageVersion(): string {
 }
 
 /** How a non-settings file is opened: its own worker; `events` loads sqlite-vec. */
-function workerSpec(databaseId: DataStoreDatabase, livePath: string): OwnedSqliteFileSpec {
+function workerSpec(
+  databaseId: DataStoreDatabase,
+  livePath: string,
+  addonsDir: string,
+): OwnedSqliteFileSpec {
   return {
+    addonsDir,
     databaseId,
     livePath,
     thread: 'worker',

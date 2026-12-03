@@ -47,11 +47,27 @@ export interface MigrationRecordWriter {
 /** The owner of every migration that ships with the hub itself. */
 export const HUB_OWNER = 'hub'
 
+/**
+ * What a hub `sql` body may know about the node besides its database: where the installed addon
+ * packages live, so a body can ask which addons a runner group hosts (the same manifests
+ * `resolveRunnerId` is applied to). `null` when the file has no such directory.
+ */
+export interface HubMigrationEnv {
+  readonly addonsDir: string | null
+}
+
+export const NO_MIGRATION_ENV: HubMigrationEnv = { addonsDir: null }
+
+/** The env a file's hub steps see: the one place a spec string becomes it (inline file and worker alike). */
+export function hubMigrationEnvOf(addonsDir: string | undefined): HubMigrationEnv {
+  return { addonsDir: addonsDir ?? null }
+}
+
 /** A hub-store `sql` migration: its identity plus the synchronous body that runs in its transaction. */
 export interface HubSqlMigration {
   readonly meta: MigrationMeta
   /** May answer a note (what it dropped or copied by name): kept in the ledger and logged at info. */
-  run(db: MigrationDatabase): MigrationNote | undefined
+  run(db: MigrationDatabase, env: HubMigrationEnv): MigrationNote | undefined
 }
 
 /** A `sql` body's account of what it did beyond a row count. */

@@ -38,6 +38,7 @@ import {
   trustInput,
 } from './file-host-protocol.js'
 import { callMigrate, migrateTargetOf, type MigrateTarget } from './migrations/migration-pass.js'
+import { hubMigrationEnvOf } from './migrations/migration-types.js'
 import { serializeError } from './placement-errors.js'
 import { HUB_MIGRATIONS } from '../../migrations/hub/index.js'
 import { RecordsEngine } from './records/records-engine.js'
@@ -131,6 +132,7 @@ async function main(): Promise<void> {
           spec.databaseId,
           HUB_MIGRATIONS,
           recordsEngine === null ? null : recordsEngine.migrationWriter(),
+          hubMigrationEnvOf(spec.addonsDir),
         )
 
   // Only a vector answer transfers its buffers; rows are cloned (see the client).
