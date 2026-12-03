@@ -211,6 +211,15 @@ interface AddonContextOptions {
    */
   readonly getParentCallOut?: () => ((input: CapCallInput) => Promise<unknown>) | null
   /**
+   * An addon running INSIDE an agent's main process (no UDS parent): a cap
+   * that no mesh service exposes is forwarded to the hub through
+   * `$hub-cap-fwd`, stamped with this addon's id — at once for a cap
+   * `isHubOwnedCap` names, after the discovery wait for any other. Ignored when
+   * the node is the hub. Forked children leave it unset — `ipcParentLink`
+   * already does this.
+   */
+  readonly forwardUnownedToHub?: { readonly isHubOwnedCap: (capName: string) => boolean }
+  /**
    * Where this context's `ctx.dataPlane` publishes its live HTTP data-plane
    * endpoints. The forked addon-runner passes a sink writing into a per-addonId
    * map the hub pulls (`target: 'data-planes'`); the hub passes a sink writing
@@ -473,7 +482,22 @@ async function buildAddonContext(
     if (parentCallOutGetter !== undefined) {
       links.push(ipcParentLink(parentCallOutGetter))
     }
-    links.push(brokerTransportLink(runtime.broker, undefined, observerOpts))
+    links.push(
+      brokerTransportLink(
+        runtime.broker,
+        undefined,
+        observerOpts,
+        options?.forwardUnownedToHub !== undefined
+          ? {
+              hubForward: {
+                localNodeId: nodeId,
+                callerAddonId: addonId,
+                isHubOwnedCap: options.forwardUnownedToHub.isHubOwnedCap,
+              },
+            }
+          : undefined,
+      ),
+    )
   }
   const client: unknown = createTRPCClient({ links })
   const api = client as AddonApi

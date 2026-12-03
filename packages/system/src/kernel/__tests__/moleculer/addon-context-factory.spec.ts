@@ -80,6 +80,45 @@ describe('createAddonContext', () => {
     expect(receivedEvents[0]!.category).toBe('detection.result')
   })
 
+  it('forwardUnownedToHub: an agent-main addon reaches a hub-only cap through $hub-cap-fwd, stamped with its id (planning#858)', async () => {
+    hubBroker = new ServiceBroker({ nodeID: 'hub', transporter: 'Fake', logger: false })
+    agentBroker = new ServiceBroker({ nodeID: 'agent', transporter: 'Fake', logger: false })
+    registerEventBusService(hubBroker)
+    registerEventBusService(agentBroker)
+    const forwarded: unknown[] = []
+    hubBroker.createService({
+      name: '$hub-cap-fwd',
+      actions: {
+        forward: (ctx: { params: unknown }) => {
+          forwarded.push(ctx.params)
+          return 'from-hub'
+        },
+      },
+    })
+    await hubBroker.start()
+    await agentBroker.start()
+
+    const ctx = await createAddonContext(
+      agentBroker,
+      { id: 'local-network', entry: './dist/index.js' },
+      tmpDir,
+      { forwardUnownedToHub: { isHubOwnedCap: (capName) => capName === 'integrations' } },
+    )
+    const procedure: unknown = Reflect.get(Reflect.get(ctx.api, 'integrations'), 'listByAddon')
+    const query: unknown = Reflect.get(procedure ?? {}, 'query')
+    if (typeof query !== 'function')
+      throw new Error('ctx.api.integrations.listByAddon.query missing')
+    await expect(Reflect.apply(query, procedure, [{ addonId: 'x' }])).resolves.toBe('from-hub')
+    expect(forwarded).toEqual([
+      {
+        capName: 'integrations',
+        method: 'listByAddon',
+        args: { addonId: 'x' },
+        callerAddonId: 'local-network',
+      },
+    ])
+  })
+
   it('creates AddonContext with correct id and logger', async () => {
     hubBroker = new ServiceBroker({ nodeID: 'hub', transporter: 'Fake', logger: false })
     agentBroker = new ServiceBroker({ nodeID: 'agent', transporter: 'Fake', logger: false })

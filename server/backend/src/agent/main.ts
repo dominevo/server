@@ -1,4 +1,5 @@
 import * as fs from 'node:fs'
+import { isHubOwnedCapName } from '../api/trpc/server-provided-caps.js'
 import {
   RunnerBootCheckService,
   type RunnerStateRow,
@@ -1542,6 +1543,10 @@ async function bootCoreAddons(
         addonConfig: { rootPath: config.dataDir },
         createLogger: loggerFactory,
         capabilityRegistry: registry,
+        // In-process on the agent: a hub-only cap is reached through
+        // `$hub-cap-fwd`, stamped with this addon (planning#858): at once for the
+        // hub-core namespaces, after the discovery wait for any other cap.
+        forwardUnownedToHub: { isHubOwnedCap: isHubOwnedCapName },
         // Feed the storage-orchestrator its first-boot seed declarations
         // (addons-data:default, models:default, …). Without this the agent's
         // sqlite-settings aborts boot: "No default storage location
