@@ -58,7 +58,7 @@ decide on this very table.
 **Six of the eight figures handed over were wrong, because they came from two
 different databases.** Measured by `dbstat`, per index, MB:
 
-| index | post-migration (`prova3.db`) | pre-migration (`dominevo.db.pre-d474`) | handed over |
+| index | post-migration (`prova3.db`) | pre-migration (the backup `*.pre-d474`) | handed over |
 | --- | ---: | ---: | ---: |
 | `sqlite_autoindex_…media_1` | 26.70 | 47.21 | 26 |
 | `idx_media_owner` | 17.32 | 33.79 | 20 |
