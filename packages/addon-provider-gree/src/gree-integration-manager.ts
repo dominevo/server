@@ -471,16 +471,11 @@ export class GreeIntegrationManager {
    * Read each bound AC once (the core schedules the rest, D1062). A failed read is counted and
    * logged in `refresh()` only; the library's own `error`/`offline` events come from its poll
    * timer, which is never started, so they are not listened to (that would count twice).
+   * `#consecutiveFailures` counts failed reads in a row: a successful `updateState()` resets it
+   * (the library's `stateChanged` fires only on a changed value, so an idle AC never would).
    */
   #watchHandles(handles: ReadonlyMap<string, AcDevice>): void {
-    for (const [mac, ac] of handles) {
-      const onState = (): void => {
-        this.#consecutiveFailures = 0
-      }
-      ac.on('stateChanged', onState)
-      this.#disposers.push(() => {
-        ac.off('stateChanged', onState)
-      })
+    for (const mac of handles.keys()) {
       void this.refresh(mac).catch(() => undefined)
     }
     this.#consecutiveFailures = 0
@@ -512,6 +507,7 @@ export class GreeIntegrationManager {
     if (ac === undefined) throw new Error(`gree: AC ${mac} is not bound — no refresh`)
     try {
       await ac.updateState()
+      this.#consecutiveFailures = 0
     } catch (err: unknown) {
       this.#noteReadError(mac, err)
       if (err instanceof Error && OFFLINE_ERRORS.has(err.name)) this.#noteOffline(mac)
