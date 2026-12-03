@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1203 shared schemas.**
+**1211 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -23,6 +23,15 @@ Enum: `"acknowledged" \| "not-active" \| "unsupported"`
 ### `AcknowledgeFaultResultSchema`
 
 - `outcome`: `AcknowledgeFaultOutcomeSchema`
+
+### `AcquireRefusalSchema`
+
+Enum: `"unknown-route" \| "wrong-node" \| "not-ready" \| "leak" \| "failed"`
+
+### `AcquireResultSchema`
+
+- `{ ok: true; socks5Url: string; httpUrl: string; routeId: string; epoch: number }`
+- `{ ok: false; reason: AcquireRefusalSchema; detail: string }`
 
 ### `ActionLinksSchema`
 
@@ -5610,6 +5619,17 @@ Enum: `"shared" \| "per-class"`
 
 - `counts`: `Record<string, number>`
 
+### `NordPresetSchema`
+
+- `hostname`: `string`
+- `endpoint`: `string`
+- `publicKey`: `string`
+
+### `NordTargetSchema`
+
+- `country?`: `string`
+- `server?`: `string`
+
 ### `NormalizedRectSchema`
 
 - `x`: `number`
@@ -7100,6 +7120,32 @@ Enum: `"none" \| "staging" \| "trained"`
 ### `RetrainVerdictValueSchema`
 
 Enum: `"correct" \| "wrong" \| "wrong-label"`
+
+### `RouteRuntimeSchema`
+
+- `state`: `RouteStateSchema`
+- `verdict`: `RouteVerdictSchema`
+- `exitIp`: `string \| null`
+- `directIp`: `string \| null`
+- `reason`: `string \| null`
+- `since`: `number`
+- `lastCheckedAt`: `number \| null`
+- `frontPort`: `number \| null`
+- `epoch`: `number`
+
+### `RouteStateSchema`
+
+Enum: `"unknown" \| "starting" \| "ready" \| "down" \| "failed"`
+
+### `RouteUserSchema`
+
+- `addonId`: `string`
+- `purpose`: `string`
+- `at`: `number`
+
+### `RouteVerdictSchema`
+
+Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 
 ### `RpIdChangePreviewSchema`
 

@@ -1009,6 +1009,46 @@ export {
   ManagedRuntimeConfigSchema,
 } from './llm-runtime.cap.js'
 export {
+  ACQUIRE_REFUSALS,
+  type AcquireRefusal,
+  AcquireRefusalSchema,
+  type AcquireResult,
+  AcquireResultSchema,
+  EGRESS_ROUTE_KINDS,
+  type EgressRouteKind,
+  EgressRouteKindSchema,
+  egressRoutesCapability,
+  type IEgressRoutesProvider,
+  type NordPreset,
+  NordPresetSchema,
+  type NordTarget,
+  NordTargetSchema,
+  type ProxyRouteConfig,
+  ProxyRouteConfigSchema,
+  ROUTE_STATES,
+  ROUTE_VERDICTS,
+  type Route,
+  type RouteInput,
+  RouteInputSchema,
+  type RouteKindConfig,
+  RouteKindConfigSchema,
+  type RouteRuntime,
+  RouteRuntimeSchema,
+  RouteSchema,
+  type RouteSecretsInput,
+  RouteSecretsInputSchema,
+  type RouteState,
+  type RouteUser,
+  RouteUserSchema,
+  RouteStateSchema,
+  type RouteVerdict,
+  RouteVerdictSchema,
+  type RouteView,
+  RouteViewSchema,
+  type WireguardRouteConfig,
+  WireguardRouteConfigSchema,
+} from './egress-routes.cap.js'
+export {
   type LlmErrorCode,
   LlmErrorCodeSchema,
   type LlmGenerateBaseInput,
@@ -4096,6 +4136,7 @@ import type { intercomCapability } from './intercom.cap.js'
 import type { lawnMowerControlCapability } from './lawn-mower-control.cap.js'
 import type { llmCapability } from './llm.cap.js'
 import type { llmRuntimeCapability } from './llm-runtime.cap.js'
+import type { egressRoutesCapability } from './egress-routes.cap.js'
 import type { loadContributionCapability } from './load-contribution.cap.js'
 import type { localNetworkCapability } from './local-network.cap.js'
 import type { lockControlCapability } from './lock-control.cap.js'
@@ -4286,6 +4327,7 @@ type AnyCapability =
   | typeof snapshotCapability
   | typeof llmCapability
   | typeof llmRuntimeCapability
+  | typeof egressRoutesCapability
   | typeof notificationOutputCapability
   | typeof composerCapability
   | typeof coreBlocksCapability

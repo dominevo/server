@@ -7,6 +7,7 @@ covers:
   - packages/types/src/capabilities/local-network.cap.ts
   - packages/types/src/capabilities/network-access.cap.ts
   - packages/types/src/capabilities/mesh-network.cap.ts
+  - packages/types/src/capabilities/egress-routes.cap.ts
   - packages/system/src/builtins/local-network/**
   - packages/addon-cloudflare/src/tunnel/**
   - packages/addon-tailscale/**
@@ -225,6 +226,47 @@ node scripts/hub/hub.mjs GET localNetwork.getAddresses
 The answer lists every palette row, the role flags and, per role, `flagged`,
 `resolved` and `source` (`flagged`, `auto` or `none`). Check `roles.publicEndpoint`
 first when a link points at a LAN address.
+
+## 9. Egress routes
+
+An egress route is a way OUT: a WireGuard tunnel, an upstream proxy, the node's own line
+(`home`) or `direct`. The `egress-routes` cap is provided by `local-network` (D1129), a
+`singleton` cap whose runtime methods are node-pinned: a route belongs to ONE node and only
+that node's `local-network` runs it.
+
+- **Storage.** Routes are rows of the record kind `egress-routes` (owner `local-network`),
+  readable from any node. `privateKey` and `password` are keychain-backed: the row holds a
+  marker, the ref is `secret://local-network/row/records:egress-routes/<routeId>/<field>`,
+  and the editor sends them write-only through `upsertRoute.secrets` (a value sets, `null`
+  clears, absence keeps).
+- **Who runs what.** The hub answers `listRoutes`/`upsertRoute`/`deleteRoute` and pushes a
+  node-pinned `refreshRoutes` to the node a saved route lives on (and the one it left). Every
+  node also reconciles the rows against what it runs at boot and every minute, so a missed
+  push heals. A failed read changes nothing (D49). A node the hub cannot reach reads as
+  `runtime: null` in `listRoutes`, never as "down" (D315).
+- **The tunnel.** A VPN route runs a pinned `wireproxy` (v1.1.3, sha256 verified before
+  unpacking, fetched once into `<nodeDataDir>/bin`). Linux x64 and arm64 only: any other
+  platform makes the route `failed` with a reason naming it. The config (with the key) is a
+  0600 file in a private directory, deleted once the tunnel answers; the child gets only the
+  environment it is handed; restarts are bounded and end in a terminal `failed`
+  (`restartRoute` clears it); a directory a crash left behind is swept at boot.
+- **The front.** Each route has a loopback front on `127.0.0.1:<port>` speaking SOCKS5 (remote
+  DNS) and HTTP CONNECT. It is where the route FAILS CLOSED: a connection is refused unless
+  the state is `ready` and the verdict allows it (`leak` never; `unknown` never on a VPN), so a
+  consumer holding an old URL cannot leak. When a route stops being allowed, open
+  connections are cut. The verdict is proven per tunnel instance: a bounce resets it to
+  `unknown`. The front keeps its port across a restart or edit, and cuts a client that never
+  completes the handshake. A `proxy` route forwards on `unknown` by design: the front only
+  dials the proxy.
+- **The leak guard.** Two independent echo services are asked through the route and directly.
+  They must agree; a failure or a disagreement is a `null` address, never a stale one (D393).
+  Equal exit and direct addresses is `leak`; a missing address is `unknown`, and `unknown`
+  never changes the state or the previous verdict.
+- **Acquiring.** `acquire({ routeId, purpose })` returns `socks5h://127.0.0.1:<port>` and
+  `http://127.0.0.1:<port>`, or a refusal (`unknown-route`, `wrong-node`, `not-ready`,
+  `leak`, `failed`). There is NO relay across nodes: call it pinned to the node that runs the
+  route (`nodePin(route.nodeId)`) or get `wrong-node`. The calling addon is stamped by the
+  transport and listed under `usedBy`.
 
 ## Device networks (one page per addon)
 

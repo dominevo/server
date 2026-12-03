@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1609 method paths across 225 capabilities.
+ * Coverage: 1620 method paths across 226 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/viewer-access.js'
@@ -518,6 +518,17 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'doNotDisturb.getStatus': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
   'doNotDisturb.setEnabled': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "create", role: "viewer" } as const,
   'doorbell.getStatus': { capName: "doorbell", capScope: "device", addonId: null, access: "view", role: "viewer" } as const,
+  'egressRoutes.acquire': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'egressRoutes.deleteRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "delete", role: "admin" } as const,
+  'egressRoutes.getRuntime': { capName: "egress-routes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'egressRoutes.importRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'egressRoutes.listRoutes': { capName: "egress-routes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'egressRoutes.listRuntimes': { capName: "egress-routes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'egressRoutes.refreshRoutes': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'egressRoutes.resolveNordPreset': { capName: "egress-routes", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
+  'egressRoutes.restartRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'egressRoutes.testRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
+  'egressRoutes.upsertRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin" } as const,
   'embeddingEncoder.encode': { capName: "embedding-encoder", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'embeddingEncoder.encodeText': { capName: "embedding-encoder", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
   'embeddingEncoder.getInfo': { capName: "embedding-encoder", capScope: "system", addonId: null, access: "view", role: "admin" } as const,
@@ -1710,6 +1721,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "display-palette",
   "do-not-disturb",
   "doorbell",
+  "egress-routes",
   "embedding-encoder",
   "energy-system",
   "enum-sensor",
@@ -2022,6 +2034,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "device-removal-hook",
   "device-state",
   "display-palette",
+  "egress-routes",
   "embedding-encoder",
   "face-gallery",
   "failure-contribution",

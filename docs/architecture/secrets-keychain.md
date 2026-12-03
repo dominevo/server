@@ -251,6 +251,7 @@ follow the same rule: the value is in the keychain, the row holds the marker.
 | Row | Owner | Ref | Marker stored as |
 | --- | --- | --- | --- |
 | `ai:llm-providers` `apiKey` | `ai` | `secret://ai/row/ai:llm-providers/<providerId>/apiKey` | JSON object in the row blob |
+| `egress-routes` `privateKey`, `password` | `local-network` | `secret://local-network/row/records:egress-routes/<routeId>/<field>` | `.meta({ secret: true })` marker in the record body |
 | `user_totp` `secret` | `system` | `secret://system/row/user_totp/<userId>/secret` | JSON text in the column |
 
 Reads resolve through the keychain. A key or seed the keychain cannot serve is never

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifier group: a member can be delivered only when an earlier member was not, and can be limited to event types and classes
 - The hub keeps the devices an automation is holding on, so a hold that ran out during a restart is turned off at once.
 - Shared credential usage recorder: login sessions and linked apps keep last use, address, client and count, persisted at most once a minute and on shutdown
+- Egress routes: the local-network addon provides the egress-routes capability (pinned wireproxy, loopback front, leak guard, keychain-backed secrets)
 
 ### Changed
 

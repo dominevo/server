@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1598 of 1609 methods.
+ * Coverage: 1608 of 1620 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -502,6 +502,16 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "doNotDisturb.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "doNotDisturb.setEnabled": "Turn Do Not Disturb on or off for the device.",
   "doorbell.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "egressRoutes.acquire": "Ask for the local proxy of a route. Call it pinned to YOUR node: the route must run there (wrong-node otherwise: there is no relay). The caller addon is stamped by the transport.",
+  "egressRoutes.getRuntime": "The runtime of one route on THIS node; null when the route is not run here.",
+  "egressRoutes.importRoute": "Idempotent by externalKey: a second call with the same key changes nothing and answers the same id. Addon callers only (the transport stamp), used by a consumer's migration.",
+  "egressRoutes.listRoutes": "Every route with its runtime, gathered per node. A node that did not answer gives runtime: null.",
+  "egressRoutes.listRuntimes": "The runtime of every route run on THIS node.",
+  "egressRoutes.refreshRoutes": "Make THIS node re-read the stored routes and start, restart or stop what changed.",
+  "egressRoutes.resolveNordPreset": "Resolve a NordVPN country or server to an endpoint and a public key (the editor's helper).",
+  "egressRoutes.restartRoute": "Clear a failed route and start it again. null when the route is not run here.",
+  "egressRoutes.testRoute": "Check the route now: a connection test plus a leak check. null when the route is not run here.",
+  "egressRoutes.upsertRoute": "Create or change a route. Secrets go through secrets (write-only).",
   "embeddingEncoder.encode": "internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider) — every method below was reachable on the AppRouter by ANY authenticated session at the default auth: 'protected'. Consumers reach the encoder via ctx.api from addon-post-analysis, never tRPC.",
   "embeddingEncoder.encodeText": "modelId (a CLIP IMAGE model id, whose catalog clip.textModelId names the text tower) encodes in that model's space; absent, the cluster row's clip-embedding model — the space every writer is in (D649).",
   "embeddingEncoder.getInfo": "Answers for ONE node — the nodeId selector's, else the hub's.",

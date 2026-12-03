@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**225 capabilities · 1609 methods.**
+**226 capabilities · 1620 methods.**
 
 ## Method index
 
@@ -509,6 +509,17 @@
 | `doNotDisturb.getStatus` | query | protected | do-not-disturb (auto) |
 | `doNotDisturb.setEnabled` | mutation | protected | do-not-disturb |
 | `doorbell.getStatus` | query | protected | doorbell (auto) |
+| `egressRoutes.listRoutes` | query | admin | egress-routes |
+| `egressRoutes.upsertRoute` | mutation | admin | egress-routes |
+| `egressRoutes.deleteRoute` | mutation | admin | egress-routes |
+| `egressRoutes.resolveNordPreset` | query | admin | egress-routes |
+| `egressRoutes.getRuntime` | query | admin | egress-routes |
+| `egressRoutes.listRuntimes` | query | admin | egress-routes |
+| `egressRoutes.refreshRoutes` | mutation | admin | egress-routes |
+| `egressRoutes.testRoute` | mutation | admin | egress-routes |
+| `egressRoutes.restartRoute` | mutation | admin | egress-routes |
+| `egressRoutes.acquire` | mutation | admin | egress-routes |
+| `egressRoutes.importRoute` | mutation | admin | egress-routes |
 | `embeddingEncoder.encode` | query | admin | embedding-encoder |
 | `embeddingEncoder.encodeText` | query | admin | embedding-encoder |
 | `embeddingEncoder.getInfo` | query | admin | embedding-encoder |
@@ -2904,6 +2915,27 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `doorbell.getStatus` | query | protected | `{ deviceId: number }` | `DoorbellStatusSchema` |
+
+### `egress-routes` → `egressRoutes.*`
+
+- **Source:** `packages/types/src/capabilities/egress-routes.cap.ts:177`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IEgressRoutesProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listRoutes | `egressRoutes.listRoutes` | query | admin | `{}` | `intersection[]` |
+| upsertRoute | `egressRoutes.upsertRoute` | mutation | admin | `intersection` | `{ id: string }` |
+| deleteRoute | `egressRoutes.deleteRoute` | mutation | admin | `{ id: string }` | `{ ok: true }` |
+| resolveNordPreset | `egressRoutes.resolveNordPreset` | query | admin | `NordTargetSchema` | `NordPresetSchema` |
+| getRuntime | `egressRoutes.getRuntime` | query | admin | `{ routeId: string }` | `RouteRuntimeSchema \| null` |
+| listRuntimes | `egressRoutes.listRuntimes` | query | admin | `{}` | `{ nodeId: string; runtimes: ({ routeId: string; runtime: RouteRuntimeSchema; usedBy: RouteUserSchema[] })[] }` |
+| refreshRoutes | `egressRoutes.refreshRoutes` | mutation | admin | `{}` | `{ running: number }` |
+| testRoute | `egressRoutes.testRoute` | mutation | admin | `{ routeId: string }` | `RouteRuntimeSchema \| null` |
+| restartRoute | `egressRoutes.restartRoute` | mutation | admin | `{ routeId: string }` | `RouteRuntimeSchema \| null` |
+| acquire | `egressRoutes.acquire` | mutation | admin | `{ routeId: string; purpose: string }` | `AcquireResultSchema` |
+| importRoute | `egressRoutes.importRoute` | mutation | admin | `{ externalKey: string; route: intersection }` | `{ id: string; created: boolean }` |
 
 ### `embedding-encoder` → `embeddingEncoder.*`
 

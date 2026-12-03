@@ -48,6 +48,13 @@ export const BACKED_ROWS: readonly BackedRow[] = [
     ownerNeeds: ['.meta({ secret: true })'],
   },
   {
+    collection: 'egress-routes',
+    names: ["egressRecordKinds['egress-routes']"],
+    // The kind declares the secrets; only the route store reads and writes the kind.
+    files: ['packages/system/src/builtins/local-network/egress/route-store.ts'],
+    ownerNeeds: ['.meta({ secret: true })'],
+  },
+  {
     collection: 'user_totp',
     names: ['USER_TOTP_COLLECTION', 'TOTP_COLLECTION', "'user_totp'", '"user_totp"'],
     files: [

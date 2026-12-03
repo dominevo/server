@@ -500,6 +500,9 @@
         "capabilities": [
           {
             "name": "local-network"
+          },
+          {
+            "name": "egress-routes"
           }
         ]
       },
