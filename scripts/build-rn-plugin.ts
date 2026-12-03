@@ -12,8 +12,9 @@
  *
  *   npx tsx scripts/build-rn-plugin.ts <entry> <outDir>
  */
+import { transformSync } from '@babel/core'
 import { build } from 'esbuild'
-import { mkdirSync, statSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -48,6 +49,27 @@ const hostModuleFilter = new RegExp(
   `^(${RN_PLUGIN_HOST_MODULES.map((id) => id.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(/.*)?$`,
 )
 
+/**
+ * The phone's JS runtime compiles the bundle at run time and does not implement ES6 block scoping:
+ * `let` behaves like `var`, so esbuild's `for (let key of ...) __defProp(to, key, { get: () => from[key] })`
+ * interop makes every getter read the LAST key (`exports.default` became `hostApi`). Lowering
+ * `let`/`const` to `var` with per-iteration closure wrappers makes the bundle independent of it.
+ */
+function lowerBlockScoping(file: string): void {
+  const result = transformSync(readFileSync(file, 'utf8'), {
+    babelrc: false,
+    configFile: false,
+    compact: false,
+    comments: false,
+    sourceType: 'script',
+    plugins: ['@babel/plugin-transform-block-scoping'],
+  })
+  if (result === null || result.code === null || result.code === undefined) {
+    throw new Error(`block-scoping transform produced no output for ${file}`)
+  }
+  writeFileSync(file, result.code)
+}
+
 export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly RnPluginOutput[]> {
   const outDir = resolve(input.outDir)
   mkdirSync(outDir, { recursive: true })
@@ -67,26 +89,37 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
       jsxFragment: 'React.Fragment',
       // The addon's own tsconfig says `react-jsx` for its typecheck, which would make esbuild emit a
       // `react/jsx-runtime` require the host does not provide: the classic transform is the contract.
-      tsconfigRaw: { compilerOptions: { jsx: 'react', jsxFactory: 'React.createElement', jsxFragmentFactory: 'React.Fragment' } },
+      tsconfigRaw: {
+        compilerOptions: {
+          jsx: 'react',
+          jsxFactory: 'React.createElement',
+          jsxFragmentFactory: 'React.Fragment',
+        },
+      },
       // A classic-JSX file reaches `React` through its own `import React`; each host module is a require.
       external: [...RN_PLUGIN_HOST_MODULES, ...RN_PLUGIN_HOST_MODULES.map((id) => `${id}/*`)],
       plugins: [
         {
           name: 'host-modules',
           setup(b) {
-            b.onResolve({ filter: hostModuleFilter }, (args) => ({ path: args.path, external: true }))
+            b.onResolve({ filter: hostModuleFilter }, (args) => ({
+              path: args.path,
+              external: true,
+            }))
           },
         },
       ],
       legalComments: 'none',
       logLevel: 'warning',
     })
+    lowerBlockScoping(file)
     outputs.push({ file, bytes: statSync(file).size })
   }
   return outputs
 }
 
-const invoked = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+const invoked =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 if (invoked) {
   const [entry, outDir] = process.argv.slice(2)
   if (entry === undefined || outDir === undefined) {

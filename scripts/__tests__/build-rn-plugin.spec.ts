@@ -16,7 +16,9 @@ describe('buildRnPlugin', () => {
   it('writes a native and a web bundle with the same source', async () => {
     const outputs = await buildRnPlugin({ entry: ENTRY, outDir })
     expect(outputs.map((o) => o.file.split('/').pop())).toEqual(['index.native.js', 'index.web.js'])
-    expect(readFileSync(join(outDir, 'index.native.js'), 'utf8')).toBe(readFileSync(join(outDir, 'index.web.js'), 'utf8'))
+    expect(readFileSync(join(outDir, 'index.native.js'), 'utf8')).toBe(
+      readFileSync(join(outDir, 'index.web.js'), 'utf8'),
+    )
   })
 
   it('turns shared modules into require calls and has no top-level import', async () => {
@@ -52,6 +54,30 @@ describe('buildRnPlugin', () => {
     new Function('require', 'module', 'exports', src)(host, mod, mod.exports)
     expect(typeof mod.exports.default).toBe('function')
     expect(mod.exports.hostApi).toBe(1)
-    expect(asked.every((id) => (RN_PLUGIN_HOST_MODULES as readonly string[]).includes(id))).toBe(true)
+    expect(asked.every((id) => (RN_PLUGIN_HOST_MODULES as readonly string[]).includes(id))).toBe(
+      true,
+    )
+  })
+  it('has no let/const declaration: the phone runtime does not implement block scoping', async () => {
+    await buildRnPlugin({ entry: ENTRY, outDir })
+    const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')
+    expect(src).not.toMatch(/\b(let|const)\s/)
+  })
+
+  it('keeps every loop closure bound to its own key when let/const behave like var', async () => {
+    await buildRnPlugin({ entry: ENTRY, outDir })
+    const src = readFileSync(join(outDir, 'index.native.js'), 'utf8').replace(
+      /\b(let|const)\s/g,
+      'var ',
+    )
+    const mod: { exports: { default?: unknown; hostApi?: unknown } } = { exports: {} }
+    const host = (id: string): unknown => {
+      if (id === 'react') return { createElement: (...a: unknown[]) => a, Fragment: 'F' }
+      if (id === 'react-native') return { View: 'View', Text: 'Text' }
+      return { useCapQuery: () => undefined }
+    }
+    new Function('require', 'module', 'exports', src)(host, mod, mod.exports)
+    expect(typeof mod.exports.default).toBe('function')
+    expect(mod.exports.hostApi).toBe(1)
   })
 })

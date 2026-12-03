@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Scrub thumbnails: the Media addon generates trickplay sprite sheets and a WebVTT index in the background, one ffmpeg at a time at low priority (setting Scrub thumbnails, on by default)
+- Media (plugin) starts on iPhone: the bundle no longer relies on block scoping the phone does not apply
 
 ## [0.1.10] - 2026-12-03
 
