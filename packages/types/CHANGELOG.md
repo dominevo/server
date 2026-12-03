@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An app can now be a React Native plugin (entry kind rn-plugin) that the viewer downloads from the addon and runs.
+
 ## [0.1.38] - 2026-12-03
 
 ### Changed

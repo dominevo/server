@@ -16,6 +16,12 @@ describe('AppEntrySchema', () => {
     )
     expect(AppEntrySchema.safeParse({ kind: 'addon-page', pageId: 'benchmark' }).success).toBe(true)
   })
+  it('accepts an rn-plugin entry and refuses a hostApi below 1 or a missing bundle', () => {
+    const entry = { kind: 'rn-plugin', native: 'dist/a.js', web: 'dist/b.js', hostApi: 1, version: '1+abc' }
+    expect(AppEntrySchema.safeParse(entry).success).toBe(true)
+    expect(AppEntrySchema.safeParse({ ...entry, hostApi: 0 }).success).toBe(false)
+    expect(AppEntrySchema.safeParse({ ...entry, web: '' }).success).toBe(false)
+  })
   it('rejects an unknown kind and a web entry with an unknown auth', () => {
     expect(AppEntrySchema.safeParse({ kind: 'iframe', path: '/' }).success).toBe(false)
     expect(AppEntrySchema.safeParse({ kind: 'web', path: '/a', auth: 'token' }).success).toBe(false)

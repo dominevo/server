@@ -2,6 +2,7 @@
   "manifest.media-library.name": "Libreria multimediale",
   "manifest.media-library.description": "Le serie e i film sui dischi dell'hub come catalogo (dalle app arr e da cartelle semplici), con avanzamento per utente, riproduzione diretta e un'app Media nativa nel viewer.",
   "apps.media": "Media",
+  "apps.mediaPlugin": "Media (plugin)",
   "mediaLibraryAddon.clusterSettings.s_series.title": "Sorgente serie",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrUrl.label": "URL di Sonarr",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrUrl.description": "Indirizzo dell'app delle serie, per esempio http://192.168.1.20:8989. Vuoto disattiva la sorgente.",

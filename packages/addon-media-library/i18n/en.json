@@ -2,6 +2,7 @@
   "manifest.media-library.name": "Media Library",
   "manifest.media-library.description": "The series and movies on the hub's disks as a catalogue (from the arr apps and plain folders), with per-user progress, direct play and a native Media app in the viewer.",
   "apps.media": "Media",
+  "apps.mediaPlugin": "Media (plugin)",
   "mediaLibraryAddon.clusterSettings.s_series.title": "Series source",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrUrl.label": "Sonarr URL",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrUrl.description": "Address of the series app, for example http://192.168.1.20:8989. Empty turns the source off.",

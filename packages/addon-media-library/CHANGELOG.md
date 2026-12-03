@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Adds an admin-only 'Media (plugin)' app, a React Native plugin spike the viewer loads from the addon.
+
 ## [0.1.9] - 2026-12-03
 
 ### Changed

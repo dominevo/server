@@ -23,6 +23,17 @@ export const AppEntrySchema = z.discriminatedUnion('kind', [
     auth: z.enum(['session-cookie', 'handoff']),
   }),
   z.object({ kind: z.literal('addon-page'), pageId: z.string() }),
+  z.object({
+    kind: z.literal('rn-plugin'),
+    /** Asset path of the bundle for iOS and Android, served at `/api/addon-assets/<addonId>/<path>`. */
+    native: z.string().min(1),
+    /** Asset path of the bundle for the web viewer (same source; `react-native` maps to react-native-web). */
+    web: z.string().min(1),
+    /** The host API the bundle was built against; the shell refuses a plugin newer than its own. */
+    hostApi: z.number().int().min(1),
+    /** Cache key of the bundle on the device: a new value fetches it again. */
+    version: z.string().min(1),
+  }),
 ])
 export type AppEntry = z.infer<typeof AppEntrySchema>
 

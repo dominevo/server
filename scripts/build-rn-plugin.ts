@@ -1,0 +1,105 @@
+/**
+ * build-rn-plugin — builds an addon's React Native plugin for the viewer shell.
+ *
+ * The viewer downloads the bundle and evaluates it as
+ * `new Function('require', 'module', 'exports', source)`: the output is a CommonJS body with no
+ * top-level `import`, and every module the host shares is `require('<id>')`, resolved from the
+ * host's registry. Any other bare import is bundled. The bundle must set `module.exports.default`
+ * (the root component) and `module.exports.hostApi`.
+ *
+ * Two files with the same source: `index.native.js` and `index.web.js`. `react-native` stays
+ * external in both; the web host maps it to react-native-web.
+ *
+ *   npx tsx scripts/build-rn-plugin.ts <entry> <outDir>
+ */
+import { build } from 'esbuild'
+import { mkdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+/** The modules the host registry provides (`HOST_API = 1`). Never bundled. */
+export const RN_PLUGIN_HOST_MODULES = [
+  'react',
+  'react-native',
+  'react-native-video',
+  'expo-image',
+  'react-native-safe-area-context',
+  'expo-linear-gradient',
+  '@tanstack/react-query',
+  '@react-navigation/native',
+  '@react-navigation/native-stack',
+  '@dominevo/viewer-kit',
+] as const
+
+export interface BuildRnPluginInput {
+  /** The plugin's entry module (TSX), absolute or relative to the cwd. */
+  readonly entry: string
+  /** Where `index.native.js` and `index.web.js` are written. */
+  readonly outDir: string
+}
+
+export interface RnPluginOutput {
+  readonly file: string
+  readonly bytes: number
+}
+
+/** Every host module and any subpath of it (`react-native/Libraries/...`). */
+const hostModuleFilter = new RegExp(
+  `^(${RN_PLUGIN_HOST_MODULES.map((id) => id.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(/.*)?$`,
+)
+
+export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly RnPluginOutput[]> {
+  const outDir = resolve(input.outDir)
+  mkdirSync(outDir, { recursive: true })
+  const outputs: RnPluginOutput[] = []
+  for (const target of ['native', 'web'] as const) {
+    const file = join(outDir, `index.${target}.js`)
+    await build({
+      entryPoints: [resolve(input.entry)],
+      outfile: file,
+      bundle: true,
+      format: 'cjs',
+      platform: 'neutral',
+      target: 'es2020',
+      mainFields: ['module', 'main'],
+      jsx: 'transform',
+      jsxFactory: 'React.createElement',
+      jsxFragment: 'React.Fragment',
+      // The addon's own tsconfig says `react-jsx` for its typecheck, which would make esbuild emit a
+      // `react/jsx-runtime` require the host does not provide: the classic transform is the contract.
+      tsconfigRaw: { compilerOptions: { jsx: 'react', jsxFactory: 'React.createElement', jsxFragmentFactory: 'React.Fragment' } },
+      // A classic-JSX file reaches `React` through its own `import React`; each host module is a require.
+      external: [...RN_PLUGIN_HOST_MODULES, ...RN_PLUGIN_HOST_MODULES.map((id) => `${id}/*`)],
+      plugins: [
+        {
+          name: 'host-modules',
+          setup(b) {
+            b.onResolve({ filter: hostModuleFilter }, (args) => ({ path: args.path, external: true }))
+          },
+        },
+      ],
+      legalComments: 'none',
+      logLevel: 'warning',
+    })
+    outputs.push({ file, bytes: statSync(file).size })
+  }
+  return outputs
+}
+
+const invoked = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
+if (invoked) {
+  const [entry, outDir] = process.argv.slice(2)
+  if (entry === undefined || outDir === undefined) {
+    process.stderr.write('usage: tsx scripts/build-rn-plugin.ts <entry> <outDir>\n')
+    process.exit(2)
+  }
+  buildRnPlugin({ entry, outDir }).then(
+    (outputs) => {
+      for (const o of outputs) process.stdout.write(`${o.file} ${o.bytes} bytes\n`)
+    },
+    (err: unknown) => {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`)
+      process.exit(1)
+    },
+  )
+}

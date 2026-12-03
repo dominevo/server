@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Addon assets now serve .js files with a JavaScript content type (React Native plugin bundles).
 - Egress routes placed on an agent now run on that agent.
 
 ## [0.1.63] - 2026-12-03

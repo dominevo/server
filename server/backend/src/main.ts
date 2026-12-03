@@ -1181,6 +1181,8 @@ async function bootstrap() {
           '.jpeg': 'image/jpeg',
           '.json': 'application/json',
           '.webp': 'image/webp',
+          // An addon's React Native plugin bundle (`rn-plugin` app entry) is evaluated by the viewer.
+          '.js': 'application/javascript; charset=utf-8',
         }
         const contentType = contentTypes[ext] ?? 'application/octet-stream'
 
