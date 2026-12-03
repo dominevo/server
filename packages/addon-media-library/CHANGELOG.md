@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-03
+
 ### Changed
 
 - The Media (plugin) app now lists your movies instead of always showing 'Nothing to watch yet', and shows an error when the library cannot be loaded
