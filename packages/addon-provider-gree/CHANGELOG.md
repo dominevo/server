@@ -144,7 +144,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.2.147] - 2026-10-31
 
@@ -174,5 +174,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Gree Provider: Gree air-conditioner device-provider addon for CamStack — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control.
+- Gree Provider: Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control.
 - Provides the addon Gree.

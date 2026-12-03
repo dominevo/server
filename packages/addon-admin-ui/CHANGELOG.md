@@ -294,7 +294,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Source comments now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
+- Source comments now cite the viewer checkout at viewer/ instead of its previous path (no behaviour change)
 
 ## [0.1.12] - 2026-11-29
 
@@ -375,7 +375,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 - Addon pages (Benchmark, Model Studio, ...) now appear in the Shell drawer under the Admin app
 
 ## [0.1.0] - 2026-11-28
@@ -461,7 +461,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The API explorer's generated curl now reads the API token from $CAMSTACK_API_TOKEN, so it cannot be mistaken for the removed client login variable.
+- The API explorer's generated curl now reads the API token from $DOMINEVO_API_TOKEN, so it cannot be mistaken for the removed client login variable.
 
 ## [1.2.754] - 2026-11-25
 
@@ -2027,7 +2027,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 - The hub sign-in policy (session and access token lifetimes, trusted proxies, trusted networks, allowed browser origins) moves from System > Settings to Identity > Authentication
 
 ## [1.2.541] - 2026-11-01

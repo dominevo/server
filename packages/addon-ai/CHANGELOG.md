@@ -105,7 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.4.174] - 2026-10-29
 
@@ -135,5 +135,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- AI: AI addon for CamStack — the `llm` collection provider (cloud, LAN, and camstack-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.
+- AI: AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.
 - Provides the addon AI.

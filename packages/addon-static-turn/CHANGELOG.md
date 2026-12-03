@@ -77,7 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [1.2.141] - 2026-10-27
 
@@ -89,5 +89,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- TURN Server: Static / self-hosted (coturn) TURN provider for CamStack.
+- TURN Server: Static / self-hosted (coturn) TURN provider for Dominevo.
 - Provides the addon TURN Server.

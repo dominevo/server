@@ -97,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The CCU page counts a key-event program written by hand on the CCU (a condition on a button's PRESS_SHORT / PRESS_LONG) like a CamStack one, and shows the Events badge as unknown when the CCU cannot be read instead of missing
+- The CCU page counts a key-event program written by hand on the CCU (a condition on a button's PRESS_SHORT / PRESS_LONG) like a Dominevo one, and shows the Events badge as unknown when the CCU cannot be read instead of missing
 
 ## [1.2.211] - 2026-11-21
 
@@ -181,7 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A read-only key-event diagnosis for a Homematic device: central link, direct links, the CCU's own last update of each key, the programs using it and what CamStack last received
+- A read-only key-event diagnosis for a Homematic device: central link, direct links, the CCU's own last update of each key, the programs using it and what Dominevo last received
 - Every press of a Homematic key reaches automations: a press after the first on the same key was dropped as an unchanged value
 - Deleting a CCU program removes exactly that program by id, never another program with the same name
 
@@ -195,22 +195,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Enabling button events on a HomematicIP key now also creates a CCU program per device (named "CamStack: <device> events") that uses the key, because the device sends presses only for a used key; a key shows events on only while that program covers it.
+- Enabling button events on a HomematicIP key now also creates a CCU program per device (named "Dominevo: <device> events") that uses the key, because the device sends presses only for a used key; a key shows events on only while that program covers it.
 
 ## [1.2.196] - 2026-11-13
 
 ### Changed
 
 - CCU page: button events stay open and show saved or the error on the row; the links list can be searched; tables sit in one frame instead of a card around a table.
-- CCU Devices: an adopted device's name and row menu open its CamStack device page.
-- A Homematic device's own page shows Button events — per key, whether presses reach CamStack, its direct links, and the switch — when the device has buttons. The Buttons child keeps the same section.
+- CCU Devices: an adopted device's name and row menu open its Dominevo device page.
+- A Homematic device's own page shows Button events — per key, whether presses reach Dominevo, its direct links, and the switch — when the device has buttons. The Buttons child keeps the same section.
 
 ## [1.2.195] - 2026-11-13
 
 ### Changed
 
 - Homematic: needs nodehomematic 0.6; the button-press (central link) switch now always reads and writes the CCU, and a failed read shows as unknown instead of unavailable
-- Homematic: a button device's page shows, per key, whether its presses reach CamStack, which channels it switches through direct links, and a confirmed switch to turn the presses on or off; the CCU page's button dialog lists the direct links too
+- Homematic: a button device's page shows, per key, whether its presses reach Dominevo, which channels it switches through direct links, and a confirmed switch to turn the presses on or off; the CCU page's button dialog lists the direct links too
 - CCU page: a Direct links tab lists the CCU's links with their profile, and creates, edits and deletes key → switch actuator links after a confirmation
 - CCU page: rename a device on the CCU (optionally its channels to <name>:<channel>) or a single channel, each after a confirmation
 - The CCU page has a Settings tab with the CCU's rooms: create, rename, delete a room and choose its channels, each after a confirmation
@@ -348,7 +348,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 - Integration reconcile no longer removes devices when the integration list or settings read fails or is empty; devices are removed only on an explicit Deleted/Disabled event
 
 ## [1.2.173] - 2026-10-31
@@ -443,5 +443,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Homematic Provider: Homematic / HomematicIP (CCU3 / RaspberryMatic) device-provider addon for CamStack — wraps the nodehomematic library.
+- Homematic Provider: Homematic / HomematicIP (CCU3 / RaspberryMatic) device-provider addon for Dominevo — wraps the nodehomematic library.
 - Provides the addon Homematic.

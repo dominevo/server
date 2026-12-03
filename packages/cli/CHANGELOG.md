@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- migrate_from_camstack now lists the addon copies still to redeploy (inventory, apply report and every later run), and its checklist names the host backup jobs, the host bind paths and the desktop app
+- migrate_from_dominevo now lists the addon copies still to redeploy (inventory, apply report and every later run), and its checklist names the host backup jobs, the host bind paths and the desktop app
 
 ## [0.1.6] - 2026-11-29
 
@@ -63,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- migrate_from_camstack: agents without a settings database, core-block sources and storage markers on other mounts are now migrated
+- migrate_from_dominevo: agents without a settings database, core-block sources and storage markers on other mounts are now migrated
 
 ## [0.1.3] - 2026-11-28
 
@@ -75,13 +75,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add the one-shot migrate_from_camstack MCP tool (setup toolset): inventory, apply and checklist for moving a node's persisted state to the Dominevo names
+- Add the one-shot migrate_from_dominevo MCP tool (setup toolset): inventory, apply and checklist for moving a node's persisted state to the Dominevo names
 
 ## [0.1.1] - 2026-11-28
 
 ### Changed
 
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 - The installer and onboarding manifest are fetched from dominevo.app
 
 ## [0.1.0] - 2026-11-28
@@ -106,7 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- camstack deploy, deploy-server, dev, watch, cluster-update, mcp and login no longer accept --token or --token-file; log in once with camstack login.
+- dominevo deploy, deploy-server, dev, watch, cluster-update, mcp and login no longer accept --token or --token-file; log in once with dominevo login.
 
 ### Changed
 
@@ -126,7 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- An addon installed from a newer dev build is no longer offered an older registry version as an update; every command answers --help; the MCP status and doctor say which saved session it uses; the installer warns when another camstack is on PATH; help names the real toolsets
+- An addon installed from a newer dev build is no longer offered an older registry version as an update; every command answers --help; the MCP status and doctor say which saved session it uses; the installer warns when another dominevo is on PATH; help names the real toolsets
 
 ### Fixed
 
@@ -156,7 +156,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- New `camstack host-check` (and the `setup_host_check` MCP tool): run it on the machine where CamStack will run to see its GPUs, NPU, Coral and NVIDIA (not supported yet), the image tag and the exact device flags for docker run, Compose, Unraid and Proxmox.
+- New `dominevo host-check` (and the `setup_host_check` MCP tool): run it on the machine where Dominevo will run to see its GPUs, NPU, Coral and NVIDIA (not supported yet), the image tag and the exact device flags for docker run, Compose, Unraid and Proxmox.
 - support_diagnose_accelerator reports an NVIDIA card and why it is not usable.
 
 ## [1.2.234] - 2026-11-17
@@ -169,7 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- ops_logs_export on camstack mcp: export the logs of chosen components and devices over a time range as an NDJSON file
+- ops_logs_export on dominevo mcp: export the logs of chosen components and devices over a time range as an NDJSON file
 
 ## [1.2.232] - 2026-11-12
 
@@ -192,7 +192,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- ops_update_apply and the new `camstack cluster-update` command run the hub-side cluster update job and follow it, instead of driving the hub, agents and addons from the client
+- ops_update_apply and the new `dominevo cluster-update` command run the hub-side cluster update job and follow it, instead of driving the hub, agents and addons from the client
 
 ## [1.2.229] - 2026-11-10
 
@@ -237,7 +237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- camstack develop scaffold addon accepts --kind device-integration, service-integration and exporter
+- dominevo develop scaffold addon accepts --kind device-integration, service-integration and exporter
 
 ## [1.2.222] - 2026-11-04
 
@@ -249,7 +249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- MCP: report_issue drafts a GitHub issue for camstack/server (typed environment, per-kind logs, every string scrubbed with redaction counts) and files it with your own gh only after you read the full text and confirm; without gh it returns a prefilled link
+- MCP: report_issue drafts a GitHub issue for dominevo/server (typed environment, per-kind logs, every string scrubbed with redaction counts) and files it with your own gh only after you read the full text and confirm; without gh it returns a prefilled link
 
 ## [1.2.220] - 2026-11-03
 
@@ -274,7 +274,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - MCP: new read-only setup_wizard tool lists what a fresh hub still lacks (admin 2FA, remote access, backups, cameras, notifiers, alert rules, calibration) and the tool to run next
-- Sign in without a TTY by approving in the admin UI (camstack login <host> --browser), assistant tools setup_login/setup_login_wait, Node 24 check, and camstack mcp update/rollback
+- Sign in without a TTY by approving in the admin UI (dominevo login <host> --browser), assistant tools setup_login/setup_login_wait, Node 24 check, and dominevo mcp update/rollback
 - mcp update installs without running scripts and checks the registry integrity; rollback checks its target and runs the doctor
 
 ## [1.2.216] - 2026-10-31
@@ -294,7 +294,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every failing MCP tool now reports isError, and hub calls trust only the CA pinned for that hub instead of skipping TLS verification
-- New `camstack mcp doctor` checks Node, hub, pinned CA, session, token scope and CLI version; `camstack login --token-file` logs in without a TTY from a 0600 file
+- New `dominevo mcp doctor` checks Node, hub, pinned CA, session, token scope and CLI version; `dominevo login --token-file` logs in without a TTY from a 0600 file
 
 ## [1.2.213] - 2026-10-30
 
@@ -313,17 +313,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- camstack mcp configure toolset adds addon store search/install/update/uninstall, camera provider listing/discovery/add and notification target management; secrets are never accepted as tool arguments and are pointed to the admin UI
-- camstack mcp configure toolset: automation and notification-rule interviews with gated saves, camera calibration report and apply, zones, alarm, remote access (secrets are never tool arguments), exports and the Home Assistant guide
-- camstack mcp: the support toolset (benchmark run and status, accelerator and camera diagnosis, gated issue and pull-request drafts through your own gh)
+- dominevo mcp configure toolset adds addon store search/install/update/uninstall, camera provider listing/discovery/add and notification target management; secrets are never accepted as tool arguments and are pointed to the admin UI
+- dominevo mcp configure toolset: automation and notification-rule interviews with gated saves, camera calibration report and apply, zones, alarm, remote access (secrets are never tool arguments), exports and the Home Assistant guide
+- dominevo mcp: the support toolset (benchmark run and status, accelerator and camera diagnosis, gated issue and pull-request drafts through your own gh)
 
 ## [1.2.210] - 2026-10-30
 
 ### Changed
 
-- New `camstack mcp` command: the public MCP server (stdio) with setup, ops, configure and develop toolsets, using your `camstack login` session
-- Added the setup tools to camstack mcp: an install guide that interviews you and returns the official template files, hub discovery, a connection check and the add-agent pairing guide.
-- camstack mcp: the ops toolset answers read-only questions about the hub (status, device, unhealthy devices, logs, events, track audit, accelerators)
+- New `dominevo mcp` command: the public MCP server (stdio) with setup, ops, configure and develop toolsets, using your `dominevo login` session
+- Added the setup tools to dominevo mcp: an install guide that interviews you and returns the official template files, hub discovery, a connection check and the add-agent pairing guide.
+- dominevo mcp: the ops toolset answers read-only questions about the hub (status, device, unhealthy devices, logs, events, track audit, accelerators)
 
 ## [1.2.209] - 2026-10-27
 
@@ -335,4 +335,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack CLI: CLI tool for managing and running CamStack server.
+- Dominevo CLI: CLI tool for managing and running Dominevo server.

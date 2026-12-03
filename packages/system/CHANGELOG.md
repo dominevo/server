@@ -31,14 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Two devices of different integrations are linked on the identifiers their providers declare; a PoE port's link adds power-source to the camera it powers, which the operator can switch off in Customize.
 - The log ring refuses debug lines unless that device is being watched.
-- HTTPS on or off is now the Serve HTTPS setting in Network > Local access (on by default, applies after a restart); CAMSTACK_TLS_ENABLED and the config.yaml keys mode, hub, agent, auth, tls and bootstrap.settingsStoreAddon/forceDisable are no longer read
+- HTTPS on or off is now the Serve HTTPS setting in Network > Local access (on by default, applies after a restart); DOMINEVO_TLS_ENABLED and the config.yaml keys mode, hub, agent, auth, tls and bootstrap.settingsStoreAddon/forceDisable are no longer read
 - The crash breaker retries a runner it parked as failed once when the package version it hosts changes (one retry per new version)
 - A washer or dryer helper with a power plug is restartable through the power-source link of its composed device
 - local-auth answers userManagement.getAdminBootstrapStatus from the stored password hashes
 - Customizing a device with an optional reading (power, energy) no longer fails validation; the composed reading is omitted when its source is lost
 - device-history now records appliance runs (start, finish, energy) and survives restarts.
 - Core blocks keeps a durable timed-run deadline per device, so a heater or pump left running is switched off even after a restart.
-- The hub RSS budget can be set per node and wins over CAMSTACK_HUB_RSS_BUDGET_MB
+- The hub RSS budget can be set per node and wins over DOMINEVO_HUB_RSS_BUDGET_MB
 - Node settings rows now carry their node id, forgetting a node removes its settings in one step, and a device's fleet-default settings resolve in one place for the hub and the runners
 - Addon migrations of a grouped addon (Home Assistant export, Google export) are no longer refused at boot: the engine accepts the runner that hosts the owner, like the keychain
 - The migration engine now accepts a grouped addon's catalogue from the runner that hosts it, read from the installed manifests, so Home Assistant export and Google export migrations are no longer refused at every boot
@@ -199,7 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The migration engine runs addon-owned catalogues and applies plan edits inside the per-migration transaction
-- The hub's extra browser origins are now the Allowed browser origins setting under System > Settings > Authentication, applied on the next request without a restart; server.corsOrigins in config.yaml and CAMSTACK_CORS_ORIGINS are no longer read and are named in the boot log
+- The hub's extra browser origins are now the Allowed browser origins setting under System > Settings > Authentication, applied on the next request without a restart; server.corsOrigins in config.yaml and DOMINEVO_CORS_ORIGINS are no longer read and are named in the boot log
 - Login sessions record the new cli-approval sign-in method.
 
 ## [1.2.536] - 2026-10-31
@@ -475,5 +475,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack System: Core addon for CamStack — builtins, pipeline, process management, auth, logging, events.
+- Dominevo System: Core addon for Dominevo — builtins, pipeline, process management, auth, logging, events.
 - Provides the addons Filesystem Storage, SQLite Settings, Winston Logging, Console Logging, Loki Logging, Hub Log Forwarder, Backup Orchestrator, Storage Orchestrator, Keychain, Record Entries, Native Metrics, Device History, Snapshot, PTZ Autotrack (emulated), Alert Center, Liveness Monitor, System Config, Calendars, Addon Pages Aggregator, Addon Widgets Aggregator, Device Manager, Local Auth, Platform Probe (Native), Local Network, Remote Access Orchestrator, Core Blocks, Composer, Camera Grids.

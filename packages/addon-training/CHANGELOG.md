@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Models, the trainer and the benchmark clips are now fetched from the Dominevo Hugging Face repos (Dominevo/dominevo-models, dominevo-trainer, dominevo-bench-clips)
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 
 ## [0.1.0] - 2026-11-28
 
@@ -61,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Training page dropdowns use the CamStack list (keyboard and screen-reader alike), no visible change otherwise
+- Training page dropdowns use the Dominevo list (keyboard and screen-reader alike), no visible change otherwise
 
 ## [0.1.137] - 2026-11-10
 
@@ -151,7 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.1.121] - 2026-10-31
 
@@ -325,5 +325,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Cloud Training: Cloud training for CamStack: fine-tune the root detector on your own frames, on your own GPU-cloud account.
+- Cloud Training: Cloud training for Dominevo: fine-tune the root detector on your own frames, on your own GPU-cloud account.
 - Provides the addons Training, Modal.

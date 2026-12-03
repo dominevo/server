@@ -249,7 +249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Source comments now cite the viewer checkout at viewer/ instead of camstack/ (no behaviour change)
+- Source comments now cite the viewer checkout at viewer/ instead of its previous path (no behaviour change)
 
 ## [0.1.8] - 2026-11-29
 
@@ -305,7 +305,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Models, the trainer and the benchmark clips are now fetched from the Dominevo Hugging Face repos (Dominevo/dominevo-models, dominevo-trainer, dominevo-bench-clips)
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 - The browser entry no longer pulls Node built-ins: egressTranscodeSharingKey, calendarRecordId, moveCalendarIdsToRecords and resolveModelsDir now come from @dominevo/types/node; the protected BaseAddon.resolveModelsDir() method is removed (call resolveModelsDir(ctx.nodeDataDir))
 
 ## [0.1.0] - 2026-11-28
@@ -379,7 +379,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - RtpSource.videoCodec is nullable: an unmeasured codec stays unknown
-- appSourceCapability is exported from the light @camstack/types/addon entry
+- appSourceCapability is exported from the light @dominevo/types/addon entry
 
 ## [1.2.634] - 2026-11-25
 
@@ -978,7 +978,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Automation templates: a template kind with typed inputs and bindings, an expansion that fills them in, and instance flagging when a template changes
-- Built-in automation templates ship with CamStack: Buttons → devices, and Motion → light with an off delay
+- Built-in automation templates ship with Dominevo: Buttons → devices, and Motion → light with an off delay
 
 ### Changed
 
@@ -1472,7 +1472,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Addon authors can import InstanceChange and statusInstanceOf, take fakeAddonContext from @camstack/types/testing (optional @trpc/client peer), and a device-export provider can omit the per-device settings methods.
+- Addon authors can import InstanceChange and statusInstanceOf, take fakeAddonContext from @dominevo/types/testing (optional @trpc/client peer), and a device-export provider can omit the per-device settings methods.
 
 ## [1.2.502] - 2026-11-05
 
@@ -1556,7 +1556,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Log tags gain source, user, platform, appVersion and clientSessionId; the data-plane gate names the authenticated caller in x-camstack-user
+- Log tags gain source, user, platform, appVersion and clientSessionId; the data-plane gate names the authenticated caller in x-dominevo-user
 - FFmpeg encode plans can name -fps_mode explicitly; callers that do not are unchanged
 
 ## [1.2.490] - 2026-11-03
@@ -1710,7 +1710,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Power and energy can now be added to a device that has no native power meter (the optional reading is simply left out while its source is unavailable)
 - A finished appliance cycle can name its duration and energy in a notification (new {{duration}} and {{energy}} variables)
-- Removed the addons.installFromWorkspace, isWorkspaceAvailable and listWorkspacePackages methods; a workspace build reaches a node through camstack deploy.
+- Removed the addons.installFromWorkspace, isWorkspaceAvailable and listWorkspacePackages methods; a workspace build reaches a node through dominevo deploy.
 - Keychain key source kinds config-file / previous-config-file are now mounted-file / previous-mounted-file
 - Added the device-runs capability: a durable record of each washer, dryer and dishwasher cycle.
 - Washer and dryer resolve to the new appliance control kind
@@ -1752,7 +1752,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Packages can declare the minimum versions they need (camstack.requires), with typed unmet-requirement reasons
+- Packages can declare the minimum versions they need (dominevo.requires), with typed unmet-requirement reasons
 - Rain-rate readings spelled mm/Hr or in/Hr by a weather station are now accepted instead of refused as an unknown unit
 - Removed the unread logging, retention, storage, ffmpeg, providers and eventBus runtime defaults
 
@@ -1992,7 +1992,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Addons can now offer a vendor sign-in that opens the vendor's login page through the hub and finishes on the CamStack result page.
+- Addons can now offer a vendor sign-in that opens the vendor's login page through the hub and finishes on the Dominevo result page.
 
 ## [1.2.430] - 2026-10-27
 
@@ -2018,4 +2018,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack Types: Shared types, interfaces, and model catalogs for the CamStack detection ecosystem.
+- Dominevo Types: Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem.

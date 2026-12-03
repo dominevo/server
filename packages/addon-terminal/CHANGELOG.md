@@ -122,7 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.1.157] - 2026-10-31
 
@@ -146,5 +146,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Terminal: Interactive terminal sessions (pty + xterm) as a CamStack addon.
+- Terminal: Interactive terminal sessions (pty + xterm) as a Dominevo addon.
 - Provides the addon Terminal.

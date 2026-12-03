@@ -263,14 +263,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.2.173] - 2026-11-01
 
 ### Changed
 
 - The Amazon device-code sign-in's refresh token and session cookie are declared secret
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [0.2.172] - 2026-10-31
 
@@ -313,7 +313,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Amazon sign-in now finishes when Amazon's final maplanding redirect passes through the hub login proxy, and ends on the CamStack result page
+- Amazon sign-in now finishes when Amazon's final maplanding redirect passes through the hub login proxy, and ends on the Dominevo result page
 
 ## [0.2.165] - 2026-10-28
 
