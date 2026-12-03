@@ -159,9 +159,15 @@ export class TrickplayService {
   private readonly queue: TrickplaySource[] = []
   private readonly queued = new Set<string>()
   private running = false
+  /** Files found outside the library roots: remembered (until restart) so they are not queued again. */
+  private readonly outsideRoots = new Set<string>()
   private idle: Promise<void> = Promise.resolve()
 
   constructor(private readonly deps: TrickplayDeps) {}
+
+  private keyOf(source: TrickplaySource): string {
+    return `${source.itemId}\u0000${fingerprintOf(source)}`
+  }
 
   private itemDir(source: TrickplaySource): string {
     return join(this.deps.cacheDir, folderOf(source.itemId))
@@ -208,6 +214,7 @@ export class TrickplayService {
     const tags = { itemId: source.itemId }
     if (!this.deps.enabled()) return { status: 'disabled', path: null }
     if (await this.isReady(source)) return { status: 'ready', path: `${basePath}/${INDEX_NAME}` }
+    if (this.outsideRoots.has(this.keyOf(source))) return { status: 'skipped', path: null }
     const skip = this.skipReason(source)
     if (skip !== null) {
       this.deps.logger.debug('trickplay not generated', {
@@ -247,14 +254,22 @@ export class TrickplayService {
   }
 
   private async drain(): Promise<void> {
-    for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
-      try {
-        await this.generateOne(next)
-      } finally {
-        this.queued.delete(`${next.itemId}\u0000${fingerprintOf(next)}`)
+    try {
+      for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
+        try {
+          await this.generateOne(next)
+        } catch (error) {
+          this.deps.logger.warn('trickplay run aborted', {
+            tags: { itemId: next.itemId },
+            meta: { reason: error instanceof Error ? error.message : String(error) },
+          })
+        } finally {
+          this.queued.delete(`${next.itemId}\u0000${fingerprintOf(next)}`)
+        }
       }
+    } finally {
+      this.running = false
     }
-    this.running = false
   }
 
   private async generateOne(source: TrickplaySource): Promise<void> {
@@ -281,6 +296,7 @@ export class TrickplayService {
     const prior = await this.readFailure(source)
     const attempts = (prior?.attempts ?? 0) + 1
     if (!(await this.deps.inRoots(source.path))) {
+      this.outsideRoots.add(this.keyOf(source))
       logger.warn('trickplay skipped', {
         tags,
         meta: { reason: 'outside-roots' },
@@ -320,13 +336,20 @@ export class TrickplayService {
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      await rm(workDir, { recursive: true, force: true })
-      await mkdir(this.itemDir(source), { recursive: true })
-      await writeFile(
-        this.failurePath(source),
-        JSON.stringify({ at: this.deps.now(), attempts, reason }),
-        'utf8',
-      )
+      try {
+        await rm(workDir, { recursive: true, force: true })
+        await mkdir(this.itemDir(source), { recursive: true })
+        await writeFile(
+          this.failurePath(source),
+          JSON.stringify({ at: this.deps.now(), attempts, reason }),
+          'utf8',
+        )
+      } catch (writeError) {
+        logger.warn('trickplay failure could not be recorded', {
+          tags,
+          meta: { error: writeError instanceof Error ? writeError.message : String(writeError) },
+        })
+      }
       logger.warn('trickplay failed', {
         tags,
         meta: { reason, attempts, retry: attempts < TRICKPLAY_MAX_ATTEMPTS },

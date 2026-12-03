@@ -230,6 +230,38 @@ describe('the trickplay cache', () => {
     ).toBe(true)
   })
 
+  it('a file outside the roots is skipped once and not queued again by later requests', async () => {
+    const outside = new TrickplayService({ ...deps(), inRoots: async () => false })
+    await outside.request(source(), BASE)
+    await outside.settled()
+    expect((await outside.request(source(), BASE)).status).toBe('skipped')
+    await outside.settled()
+    expect(logger.lines.filter((line) => line.message === 'trickplay skipped')).toHaveLength(1)
+  })
+
+  it('a failure record that cannot be written is logged and the queue keeps going', async () => {
+    failWith = 'ffmpeg exploded'
+    // The item folder is a plain file, so recording a failure under it throws.
+    writeFileSync(join(dir, 'arr-movies_m_7'), 'not a folder')
+    const cache = new TrickplayService(deps())
+    await cache.request(source(), BASE)
+    await cache.request(source({ itemId: 'arr-movies:m:8' }), BASE)
+    await cache.settled()
+    // Item 7 never reaches ffmpeg (its folder is a file); item 8 behind it still runs.
+    expect(calls).toHaveLength(1)
+    expect(
+      logger.lines.some(
+        (line) =>
+          line.message === 'trickplay failure could not be recorded' &&
+          line.tags['itemId'] === ITEM,
+      ),
+    ).toBe(true)
+    failWith = null
+    expect((await cache.request(source({ itemId: 'arr-movies:m:9' }), BASE)).status).toBe('pending')
+    await cache.settled()
+    expect(calls).toHaveLength(2)
+  })
+
   it('a run that writes no sprite sheet is a failure, not a ready cache', async () => {
     const empty = new TrickplayService({ ...deps(), generate: async () => {} })
     await empty.request(source(), BASE)
@@ -368,7 +400,7 @@ describe.skipIf(!HAS_FFMPEG)('the real ffmpeg', () => {
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-  it('turns a 125 s clip into two sprite sheets whose cues index real tiles', async () => {
+  it('turns a 1250 s clip into two sprite sheets whose cues index real tiles', async () => {
     const video = join(dir, 'clip.mp4')
     execFileSync(
       'ffmpeg',
