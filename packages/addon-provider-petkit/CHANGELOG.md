@@ -137,7 +137,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 - Integration reconcile no longer removes devices when the integration list or settings read fails or is empty; devices are removed only on an explicit Deleted/Disabled event
 
 ## [0.2.156] - 2026-10-30
@@ -197,5 +197,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- PetKit Provider: PetKit smart-feeder device-provider addon for CamStack — wraps the @apocaliss92/nodepetkit PetKit cloud client.
+- PetKit Provider: PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client.
 - Provides the addon PetKit.

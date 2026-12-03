@@ -92,7 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Siren: timed trigger with a countdown, and motion-triggered audio alarm (VMD beep linkage); a siren toggled outside CamStack is not tracked until the next trigger or stop
+- Siren: timed trigger with a countdown, and motion-triggered audio alarm (VMD beep linkage); a siren toggled outside Dominevo is not tracked until the next trigger or stop
 
 ## [1.2.187] - 2026-11-14
 
@@ -140,7 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [1.2.179] - 2026-10-30
 
@@ -164,5 +164,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Hikvision Provider: Hikvision camera device provider addon for CamStack — ISAPI over HTTP(S) with digest auth (snapshot, alarm stream, RTSP discovery).
+- Hikvision Provider: Hikvision camera device provider addon for Dominevo — ISAPI over HTTP(S) with digest auth (snapshot, alarm stream, RTSP discovery).
 - Provides the addon Hikvision.

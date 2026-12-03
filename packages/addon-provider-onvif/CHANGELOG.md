@@ -101,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [1.2.151] - 2026-10-30
 
@@ -119,5 +119,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- ONVIF: ONVIF camera device provider addon for CamStack.
+- ONVIF: ONVIF camera device provider addon for Dominevo.
 - Provides the addon ONVIF.

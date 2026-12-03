@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Environment variables are now named DOMINEVO_* (was CAMSTACK_*); the old names are no longer read, so rename them in your container template, compose file or shell.
+- Environment variables are now named DOMINEVO_* (from the previous prefix); the old names are no longer read, so rename them in your container template, compose file or shell.
 
 ## [0.1.0] - 2026-11-28
 
@@ -34,17 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Track review tools now use the saved camstack login session (hub address, credential, TLS) when no CAMSTACK_HUB_* variables are set, and refuse the write tools up front without an admin login.
+- Track review tools now use the saved dominevo login session (hub address, credential, TLS) when no DOMINEVO_HUB_* variables are set, and refuse the write tools up front without an admin login.
 
 ### Removed
 
-- Track review uses the camstack login session; CAMSTACK_HUB_TOKEN and CAMSTACK_HUB_TOKEN_FILE are no longer read.
+- Track review uses the dominevo login session; DOMINEVO_HUB_TOKEN and DOMINEVO_HUB_TOKEN_FILE are no longer read.
 
 ## [0.1.32] - 2026-11-20
 
 ### Changed
 
-- The standalone camstack-mcp-develop server binary is retired in favour of `camstack mcp --toolsets develop`; the package stays as the library behind that toolset, and registerDevelopTools takes options to register a subset
+- The standalone dominevo-mcp-develop server binary is retired in favour of `dominevo mcp --toolsets develop`; the package stays as the library behind that toolset, and registerDevelopTools takes options to register a subset
 
 ## [0.1.31] - 2026-11-06
 
@@ -68,7 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Deprecated: use `camstack mcp --toolsets develop`; the package stays as an alias for one release
+- Deprecated: use `dominevo mcp --toolsets develop`; the package stays as an alias for one release
 
 ## [0.1.27] - 2026-10-27
 
@@ -80,4 +80,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- CamStack Develop MCP: MCP server for CamStack plugin authors — catalogue, scaffold, validate, find_example, and track review (wraps @camstack/develop).
+- Dominevo Develop MCP: MCP server for Dominevo plugin authors — catalogue, scaffold, validate, find_example, and track review (wraps @dominevo/develop).

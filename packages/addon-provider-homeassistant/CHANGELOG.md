@@ -51,7 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The adoption list says which CamStack device an adopted Home Assistant device or entity is
+- The adoption list says which Dominevo device an adopted Home Assistant device or entity is
 
 ## [1.2.702] - 2026-11-24
 
@@ -378,7 +378,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Home Assistant can hand an ESPHome board's encryption key from its ESPHome Builder add-on to CamStack, over the existing access token (administrator only).
+- Home Assistant can hand an ESPHome board's encryption key from its ESPHome Builder add-on to Dominevo, over the existing access token (administrator only).
 - pump-cycle is classified as not exported to Home Assistant
 
 ## [1.2.651] - 2026-11-02
@@ -428,7 +428,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Declares the minimum CamStack server it needs; the Addons page shows a held update as requires server >= X
+- Declares the minimum Dominevo server it needs; the Addons page shows a held update as requires server >= X
 
 ## [1.2.643] - 2026-10-31
 
@@ -452,14 +452,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Home Assistant export: a failed push now states the reason in the log (missing CamStack component, rejected token, unreachable, too large), a missing component is no longer retried every tick, the integration status shows the last failure, and an oversized batch is split instead of dropped.
+- Home Assistant export: a failed push now states the reason in the log (missing Dominevo component, rejected token, unreachable, too large), a missing component is no longer retried every tick, the integration status shows the last failure, and an oversized batch is split instead of dropped.
 - Notification targets pick a broker and list their options inside the add/edit form; the page-wide Find devices dialog is gone
 
 ## [1.2.639] - 2026-10-29
 
 ### Changed
 
-- Home Assistant state changes reach CamStack once each, not once per listener.
+- Home Assistant state changes reach Dominevo once each, not once per listener.
 
 ## [1.2.638] - 2026-10-29
 
@@ -507,5 +507,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Home Assistant: Home Assistant device provider addon for CamStack.
+- Home Assistant: Home Assistant device provider addon for Dominevo.
 - Provides the addons Home Assistant, Home Assistant Export.
