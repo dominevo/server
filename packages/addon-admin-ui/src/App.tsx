@@ -32,6 +32,7 @@ import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'
 import { useBootGate } from './hooks/useBootGate'
 import { useSocketWatchdog } from './hooks/useSocketWatchdog'
 import { AddonPageLoader } from './layouts/AddonPageLoader'
+import { bareAppRoutes } from './layouts/BareAppLayout'
 import { PageRequiresCapability } from './components/PageRequiresCapability'
 import { AppLayout } from './layouts/AppLayout'
 import { ProtectedRoute } from './layouts/ProtectedRoute'
@@ -433,6 +434,9 @@ export function App() {
                                   </ProtectedRoute>
                                 }
                               />
+                              {/* An app opened from the viewer shell: the addon page alone,
+                        no sidebar and no top bar. Same admin guard as `/addon/:pagePath`. */}
+                              {bareAppRoutes}
                               <Route
                                 element={
                                   <ProtectedRoute>

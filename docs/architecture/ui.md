@@ -1878,3 +1878,10 @@ own origin, never `*`. The `app-source` nav manifest is built
 from the same table as the sidebar (`buildAdminNavManifest`, parity spec).
 Benchmark, Model Studio and Homematic CCU declare their app with `adminOnly: true`
 through the same `app-source` cap.
+
+An `addon-page` app is framed at `/app/<pageId>`, not `/addon/<pageId>`
+(`frameTargetOf` in `viewer/src/apps/admin-frame.ts`). That route
+(`bareAppRoutes`, `layouts/BareAppLayout.tsx`) renders the page alone. It has no
+sidebar, top bar or global search, and it keeps the admin guard, the display
+palette and the bridge. Inside the Admin app, `/addon/<pageId>` keeps its chrome.
+(planning#904)
