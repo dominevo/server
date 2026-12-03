@@ -324,7 +324,8 @@ export class LibraryStore {
       const local = localCoverPath(cover)
       if (local !== null) out.push({ kind: 'local', path: local })
       else if (isRemoteUrl(cover)) out.push({ kind: 'remote', url: cover })
-      else if (cover.startsWith('/')) {
+      else if (cover.startsWith('/') || cover.startsWith('http://')) {
+        // A path, or an absolute http URL: both go to the arr door, which fetches only on the arr's own origin.
         out.push({ kind: 'arr', path: cover, sourceId: item.sourceId })
       } else {
         this.logger.warn('image skipped: no usable source', {

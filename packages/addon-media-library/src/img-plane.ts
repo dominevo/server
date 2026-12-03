@@ -68,8 +68,22 @@ function typeOf(bytes: Buffer): string | null {
   return null
 }
 
-/** The remote URL of an arr cover: only a path on the arr's own origin, never another host. */
+/**
+ * The remote URL of an arr cover: a path on the arr's own origin, or an absolute URL that already
+ * IS on that origin (the arr app answers plain http on a LAN). Never another host, port or scheme,
+ * and never a URL that carries credentials.
+ */
 export function coverUrl(source: ArrSourceSettings, path: string): string | null {
+  if (/^https?:\/\//i.test(path)) {
+    const absolute = URL.canParse(path) ? new URL(path) : null
+    const own = new URL(source.baseUrl)
+    return absolute !== null &&
+      absolute.origin === own.origin &&
+      absolute.username === '' &&
+      absolute.password === ''
+      ? absolute.toString()
+      : null
+  }
   if (!path.startsWith('/') || path.startsWith('//')) return null
   const base = new URL(source.baseUrl)
   const url = new URL(`${source.baseUrl}${path}`)

@@ -49,6 +49,16 @@ describe('image plane', () => {
       switch (id) {
         case 'arr-series:s:1':
           return [{ kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }]
+        case 'arr-series:e:abs':
+          return [
+            {
+              kind: 'arr',
+              path: 'http://sonarr.test/MediaCover/1/abs-720.jpg',
+              sourceId: 'arr-series',
+            },
+          ]
+        case 'arr-series:e:evil':
+          return [{ kind: 'arr', path: 'http://evil.test/x.jpg', sourceId: 'arr-series' }]
         case 'arr-series:e:101':
           return [{ kind: 'arr', path: '/MediaCover/1/101-720.jpg', sourceId: 'arr-series' }]
         case 'dir:e:1':
@@ -219,12 +229,35 @@ describe('image plane', () => {
     await expect(httpRemoteFetch('file:///etc/passwd')).rejects.toThrow('https')
   })
 
+  it('fetches an absolute http cover on the arr origin through the arr, with the key', async () => {
+    const response = await fetch(`${base}/arr-series:e:abs/poster`)
+    expect(response.status).toBe(200)
+    expect(fetched).toEqual([
+      { url: 'http://sonarr.test/MediaCover/1/abs-720.jpg', key: 'SECRET-KEY' },
+    ])
+    expect(remoteFetched).toEqual([])
+  })
+
+  it('refuses an absolute http cover on another host: nothing fetched, no key sent, logged', async () => {
+    logger.lines.length = 0
+    expect((await fetch(`${base}/arr-series:e:evil/poster`)).status).toBe(404)
+    expect(fetched).toEqual([])
+    expect(remoteFetched).toEqual([])
+    const line = logger.lines.find((entry) => entry.message === 'image skipped: no usable source')
+    expect(line?.tags).toEqual({ itemId: 'arr-series:e:evil' })
+  })
+
   it('never follows a cover path to another host', () => {
     expect(coverUrl(ARR, '/MediaCover/1/poster.jpg')).toBe(
       'http://sonarr.test/MediaCover/1/poster.jpg',
     )
     expect(coverUrl(ARR, '//evil.test/x.jpg')).toBeNull()
     expect(coverUrl(ARR, 'http://evil.test/x.jpg')).toBeNull()
+    expect(coverUrl(ARR, 'http://sonarr.test:8080/x.jpg')).toBeNull()
+    expect(coverUrl(ARR, 'http://sonarr.test@evil.test/x.jpg')).toBeNull()
+    expect(coverUrl(ARR, 'http://sonarr.test/MediaCover/1/a.jpg')).toBe(
+      'http://sonarr.test/MediaCover/1/a.jpg',
+    )
   })
 
   it('drops a cached file that is not an image and fetches it again', async () => {

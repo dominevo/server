@@ -219,6 +219,11 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     if (uno === undefined) throw new Error('fixture episode missing')
     await real.db.upsertMany(ITEMS, ['id'], [{ ...uno, posterSource: 'http://x.test/a.jpg' }])
     logger.lines.length = 0
+    // an absolute http cover is handed to the arr door, which fetches it only on the arr's own origin
+    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([
+      { kind: 'arr', path: 'http://x.test/a.jpg', sourceId: 'arr-series' },
+    ])
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...uno, posterSource: 'ftp://x.test/a.jpg' }])
     expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([])
     expect(
       logger.lines.find((line) => line.message === 'image skipped: no usable source')?.tags,
