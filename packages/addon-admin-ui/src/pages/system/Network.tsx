@@ -15,6 +15,7 @@ import { navChromeForPath } from '../../lib/nav-items'
 import { RemoteAccessPage } from './RemoteAccess'
 import { TurnServersPage } from './TurnServers'
 import { NetworkAddressesPage } from './NetworkAddresses'
+import { EgressRoutesPage } from './EgressRoutes'
 import { MeshNetworksPage } from './MeshNetworks'
 import { HTTPS_CERTIFICATE_HREF, LocalAccessPage } from './LocalAccess'
 import { NetworkDiagnosticsPage } from './NetworkDiagnostics'
@@ -71,6 +72,11 @@ export function NetworkPage() {
           label: t('systemPage.network.turnServers', 'TURN Servers'),
           content: <TurnServersPage />,
           ownedParams: INTEGRATION_HUB_OWNED_PARAMS,
+        },
+        {
+          id: 'egress-routes',
+          label: t('systemPage.network.egressRoutes', 'Egress routes'),
+          content: <EgressRoutesPage />,
         },
         {
           id: 'diagnostics',

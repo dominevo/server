@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1211 shared schemas.**
+**1214 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4370,6 +4370,14 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaCastMemberSchema`
+
+- `id`: `number`
+- `name`: `string`
+- `photoPath`: `string \| null`
+- `character`: `string \| null`
+- `order`: `number`
+
 ### `MediaContinueEntrySchema`
 
 - `item`: `MediaItemSummarySchema`
@@ -4389,6 +4397,7 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `durationMs`: `number \| null`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
+- `watchlisted?`: `boolean`
 - `overview`: `string \| null`
 
 ### `MediaFileInfoSchema`
@@ -4426,11 +4435,24 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `durationMs`: `number \| null`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
+- `watchlisted?`: `boolean`
 - `overview`: `string \| null`
 - `ids`: `{ tvdb: number \| null; tmdb: number \| null; imdb: string \| null }`
 - `fanartPath`: `string \| null`
 - `playPath`: `string \| null`
 - `file`: `LibraryFileInfoSchema \| null`
+
+### `MediaItemDetailsSchema`
+
+- `itemId`: `string`
+- `genres`: `string[]`
+- `runtimeMinutes`: `number \| null`
+- `certification`: `string \| null`
+- `creators`: `MediaPersonSchema[]`
+- `directors`: `MediaPersonSchema[]`
+- `writers`: `MediaPersonSchema[]`
+- `cast`: `MediaCastMemberSchema[]`
+- `guestStars`: `MediaCastMemberSchema[]`
 
 ### `MediaItemKindSchema`
 
@@ -4455,6 +4477,13 @@ Enum: `"series" \| "movie" \| "episode"`
 - `durationMs`: `number \| null`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
+- `watchlisted?`: `boolean`
+
+### `MediaPersonSchema`
+
+- `id`: `number`
+- `name`: `string`
+- `photoPath`: `string \| null`
 
 ### `MediaPlayerAssumedFieldSchema`
 

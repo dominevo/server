@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Network page has an Egress routes tab: list, test, restart, add, edit and delete VPN, proxy and home-line routes, with each route's state, leak check and exit IP.
+
 ## [0.1.51] - 2026-12-03
 
 ### Changed

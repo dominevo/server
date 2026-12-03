@@ -63,6 +63,69 @@ const rows = [
   }),
 ]
 
+const RUNTIME = {
+  state: 'ready',
+  verdict: 'ok',
+  exitIp: '203.0.113.7',
+  directIp: '198.51.100.20',
+  reason: null,
+  since: 1_700_000_000_000,
+  lastCheckedAt: 1_700_000_000_000,
+  frontPort: 41080,
+  epoch: 1,
+}
+
+const ROUTE_BASE = {
+  createdAt: 1_700_000_000_000,
+  updatedAt: 1_700_000_000_000,
+  usedBy: [],
+}
+
+/** The Egress routes section: a ready VPN, a failed proxy, a route whose node did not answer. */
+const egressRoutes = [
+  {
+    ...ROUTE_BASE,
+    id: 'r-vpn',
+    name: 'Privacy VPN',
+    nodeId: 'hub',
+    kind: 'vpn-wireguard',
+    config: {
+      address: '10.5.0.2/32',
+      publicKey: 'cHVibGljLWtleS1leGFtcGxl',
+      endpoint: 'vpn.example.com:51820',
+      dns: '192.0.2.1',
+      mtu: 1420,
+    },
+    secretsSet: { privateKey: true, password: false },
+    runtime: RUNTIME,
+  },
+  {
+    ...ROUTE_BASE,
+    id: 'r-proxy',
+    name: 'Office proxy',
+    nodeId: 'hub',
+    kind: 'proxy',
+    config: {
+      scheme: 'socks5',
+      host: 'proxy.example.com',
+      port: 1080,
+      username: 'svc',
+    },
+    secretsSet: { privateKey: false, password: true },
+    runtime: { ...RUNTIME, state: 'failed', verdict: 'unknown', exitIp: null },
+  },
+  {
+    ...ROUTE_BASE,
+    id: 'r-garage',
+    name: 'Garage line',
+    nodeId: 'garage-nuc',
+    kind: 'home',
+    config: {},
+    secretsSet: { privateKey: false, password: false },
+    runtime: null,
+  },
+]
+
 export default defineFixtures({
   area: 'network',
   description: 'Network addresses: LAN over http and https, public tunnel, app link',
@@ -125,6 +188,7 @@ export default defineFixtures({
         },
       ],
     },
+    'egressRoutes.listRoutes': egressRoutes,
     'localNetwork.getAllowedAddresses': { addresses: ['192.0.2.10'] },
   },
 })

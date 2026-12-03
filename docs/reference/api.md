@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**226 capabilities · 1620 methods.**
+**226 capabilities · 1623 methods.**
 
 ## Method index
 
@@ -741,6 +741,9 @@
 | `mediaLibrary.getItem` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
 | `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
+| `mediaLibrary.listWatchlist` | query | protected | media-library |
+| `mediaLibrary.setWatchlisted` | mutation | protected | media-library |
+| `mediaLibrary.getItemDetails` | query | protected | media-library |
 | `mediaLibrary.getProgress` | query | protected | media-library |
 | `mediaLibrary.setProgress` | mutation | protected | media-library |
 | `mediaLibrary.markWatched` | mutation | protected | media-library |
@@ -3609,7 +3612,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:160`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:206`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3623,6 +3626,9 @@
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
+| listWatchlist | `mediaLibrary.listWatchlist` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| setWatchlisted | `mediaLibrary.setWatchlisted` | mutation | protected | `{ itemId: string; on: boolean }` | `{ on: boolean }` |
+| getItemDetails | `mediaLibrary.getItemDetails` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailsSchema \| null` |
 | getProgress | `mediaLibrary.getProgress` | query | protected | `{ itemId: string }` | `MediaProgressSchema \| null` |
 | setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number }` | `MediaProgressSchema` |
 | markWatched | `mediaLibrary.markWatched` | mutation | protected | `{ itemId: string; watched?: boolean; updatedAt: number }` | `MediaProgressSchema` |
