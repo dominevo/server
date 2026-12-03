@@ -6,14 +6,9 @@
  * prefix, a fallback read, an alias, a migration shim, a doc that still calls
  * the product by it. Each one keeps a retired path half alive, so none is kept.
  *
- * TEMPORARY EXCLUSIONS — phase B removes them (planning#910), one by one, until
- * `EXCLUDED` is empty:
- *  - `docs/decisions/` and `docs/design/` (records, renamed in phase B)
- *  - every `CHANGELOG.md` (history lines, phase B)
- *  - `viewer/` (its own repository, phase C) and the web/native bundles built
- *    from it under `packages/addon-pipeline-orchestrator/assets/`
- *  - `docs/reference/coverage.md` (generated; it lists decision file names that
- *    still carry the old name until phase B renames them)
+ * TEMPORARY EXCLUSIONS — phase C removes them (planning#910):
+ *  - `viewer/` (its own repository) and the web/native bundles built from it
+ *    under `packages/addon-pipeline-orchestrator/assets/`
  * A binary file is judged by its path only.
  *
  * The pattern is built from parts: this file never carries the name itself.
@@ -28,14 +23,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The previous name, from parts. */
 const LEGACY_NAME = new RegExp(['cam', 'stack'].join(''), 'i')
 
-/** Paths phase B / C will bring into scope; see the header. */
+/** Paths phase C will bring into scope; see the header. */
 const EXCLUDED: readonly RegExp[] = [
-  /^docs\/decisions\//,
-  /^docs\/design\//,
-  /(?:^|\/)CHANGELOG\.md$/,
   /^viewer\//,
   /^packages\/addon-pipeline-orchestrator\/assets\//,
-  /^docs\/reference\/coverage\.md$/,
 ]
 
 export interface NameFinding {
