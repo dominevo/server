@@ -53,6 +53,7 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { foldTitle } from './naming.js'
+import type { TrickplayService, TrickplaySource } from './trickplay.js'
 import { languageKey, resolveItemText, sortByShownTitle } from './item-text.js'
 
 /** A person who watched 90 % of an item has watched it. */
@@ -61,6 +62,7 @@ export const WATCHED_FRACTION = 0.9
 export const FILE_PLANE_PREFIX = 'file'
 export const IMG_PLANE_PREFIX = 'img'
 export const SUBTITLE_PLANE_PREFIX = 'subtitle'
+export const TRICKPLAY_PLANE_PREFIX = 'trickplay'
 const HUB_PLANE_BASE = '/addon/media-library'
 
 export const DEFAULT_PAGE_SIZE = 100
@@ -78,6 +80,11 @@ export function playPathOf(itemId: string): string {
 
 export function subtitlePathOf(itemId: string, sidecarId: string): string {
   return `${HUB_PLANE_BASE}/${SUBTITLE_PLANE_PREFIX}/${itemId}/${sidecarId}`
+}
+
+/** The base of one item's trickplay files: `<base>/index.vtt`, `<base>/sprite-<n>.jpg`. */
+export function trickplayBaseOf(itemId: string): string {
+  return `${HUB_PLANE_BASE}/${TRICKPLAY_PLANE_PREFIX}/${itemId}`
 }
 
 export function imagePathOf(itemId: string, which: ImageKind): string {
@@ -110,6 +117,8 @@ export class LibraryStore {
     private readonly now: () => number = Date.now,
     /** One folder's listing, read fresh: a subtitle dropped next to a video shows without a rescan. */
     private readonly listDir: (dir: string) => Promise<DirListing> = defaultListDir,
+    /** The scrub-thumbnail cache; `null` where there is none (the answer is then `disabled`). */
+    private readonly trickplay: Pick<TrickplayService, 'request'> | null = null,
   ) {}
 
   async init(): Promise<void> {
@@ -365,7 +374,33 @@ export class LibraryStore {
         label: sidecar.label,
         path: subtitlePathOf(row.id, sidecar.id),
       })),
+      trickplay:
+        file === undefined || this.trickplay === null
+          ? null
+          : await this.trickplay.request(trickplaySourceOf(row.id, file), trickplayBaseOf(row.id)),
     }
+  }
+
+  /** The catalogued file of `itemId` as the trickplay cache sees it; `null` when it has none. */
+  async trickplaySource(itemId: string): Promise<TrickplaySource | null> {
+    const catalogued = await this.playableFile(itemId)
+    return catalogued === null ? null : trickplaySourceOf(itemId, catalogued.row)
+  }
+
+  /** Every catalogued file, for the sweep after a scan. */
+  async trickplaySources(): Promise<TrickplaySource[]> {
+    const items = await this.queryAllItems()
+    const files = new Map(
+      parseRows(FileRowSchema, await queryAll(this.db, FILES, 'path', {}), this.invalid(FILES)).map(
+        (file) => [file.path, file] as const,
+      ),
+    )
+    const sources: TrickplaySource[] = []
+    for (const item of items) {
+      const file = item.filePath === null ? undefined : files.get(item.filePath)
+      if (file !== undefined) sources.push(trickplaySourceOf(item.id, file))
+    }
+    return sources
   }
 
   /** The subtitle files next to the video of `itemId`; empty when it has none or no file. */
@@ -687,6 +722,19 @@ export class LibraryStore {
       if (entries.length === wanted) break
     }
     return entries
+  }
+}
+
+function trickplaySourceOf(itemId: string, file: FileRow): TrickplaySource {
+  const video = file.streams.find((stream) => stream.kind === 'video')
+  return {
+    itemId,
+    path: file.path,
+    sizeBytes: file.sizeBytes,
+    mtimeMs: file.mtimeMs,
+    durationMs: file.probeOk ? file.durationMs : null,
+    width: video?.width ?? null,
+    height: video?.height ?? null,
   }
 }
 

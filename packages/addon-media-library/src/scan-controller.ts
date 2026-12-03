@@ -21,6 +21,8 @@ export class ScanController {
     private readonly deps: ScanDeps,
     private readonly sources: () => Promise<ResolvedSources>,
     private readonly logger: IScopedLogger,
+    /** Runs after every scan that finished, in the background; a failure is logged and changes nothing. */
+    private readonly afterScan: () => Promise<void> = async () => {},
   ) {}
 
   status(): MediaScanStatus {
@@ -49,6 +51,13 @@ export class ScanController {
       }
     } finally {
       this.running = false
+    }
+    try {
+      await this.afterScan()
+    } catch (error) {
+      this.logger.warn('after-scan work failed', {
+        meta: { error: String(error) },
+      })
     }
   }
 

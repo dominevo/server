@@ -30,8 +30,11 @@ import {
   rowHoldsKey,
   providerRowsFromLegacy,
 } from './settings-migration.js'
+import { resolveServable } from './servable.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
+import { createTrickplayPlaneHandler } from './trickplay-plane.js'
+import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
 import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { PlexClient } from './plex-client.js'
@@ -50,6 +53,8 @@ import {
   IMG_PLANE_PREFIX,
   LibraryStore,
   SUBTITLE_PLANE_PREFIX,
+  TRICKPLAY_PLANE_PREFIX,
+  trickplayBaseOf,
 } from './library-store.js'
 import { createFfmpegProber } from './probe.js'
 import { createMediaLibraryProvider } from './provider.js'
@@ -65,9 +70,12 @@ import {
 } from './settings.js'
 
 const IMG_CACHE_DIR = 'img-cache'
+const TRICKPLAY_CACHE_DIR = 'trickplay'
 
 export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private scans: ScanController | null = null
+  /** The trickplay switch, held in memory: the generator reads it off the settings path. */
+  private trickplayOn = true
 
   constructor() {
     super({})
@@ -87,6 +95,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
   protected override async onScopedSettingsChanged(): Promise<void> {
     const settings = await this.readSettings()
+    this.trickplayOn = settings.trickplay
     this.scans?.schedule(settings.rescanMinutes)
     this.scans?.start('settings')
   }
@@ -170,10 +179,35 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       logger,
     )
     await serverLanguage.refresh()
-    const store = new LibraryStore(db, logger, () => serverLanguage.current())
-    await store.init()
-
     const ffmpeg = await ctx.deps.ensureFfmpeg()
+    // Where a catalogued file may live: the folder roots and where each arr library is mounted.
+    const roots = async (): Promise<readonly string[]> => {
+      const settings = await this.readSettings()
+      return [
+        ...resolveSources(settings).folderRoots,
+        settings.seriesPathTo || settings.seriesPathFrom,
+        settings.moviesPathTo || settings.moviesPathFrom,
+      ].filter((root) => root !== '')
+    }
+
+    this.trickplayOn = (await this.readSettings()).trickplay
+    const trickplay = new TrickplayService({
+      cacheDir: join(ctx.dataDir, TRICKPLAY_CACHE_DIR),
+      generate: createFfmpegTrickplayGenerator(ffmpeg),
+      enabled: () => this.trickplayOn,
+      inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
+      logger,
+      now: () => Date.now(),
+    })
+    const store = new LibraryStore(
+      db,
+      logger,
+      () => serverLanguage.current(),
+      undefined,
+      undefined,
+      trickplay,
+    )
+    await store.init()
     const scans = new ScanController(
       {
         db,
@@ -208,6 +242,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
       async () => resolveSources(await this.readSettings()),
       logger,
+      async () => {
+        if (!this.trickplayOn) return
+        for (const source of await store.trickplaySources())
+          await trickplay.request(source, trickplayBaseOf(source.itemId))
+      },
     )
     this.scans = scans
 
@@ -241,16 +280,6 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
-    // Where a catalogued file may live: the folder roots and where each arr library is mounted.
-    const roots = async (): Promise<readonly string[]> => {
-      const settings = await this.readSettings()
-      return [
-        ...resolveSources(settings).folderRoots,
-        settings.seriesPathTo || settings.seriesPathFrom,
-        settings.moviesPathTo || settings.moviesPathFrom,
-      ].filter((root) => root !== '')
-    }
-
     await ctx.dataPlane?.serve({
       prefix: FILE_PLANE_PREFIX,
       access: 'viewer',
@@ -265,6 +294,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: createSubtitlePlaneHandler({
         sidecars: (itemId) => store.subtitleSidecars(itemId),
+        roots,
+        logger,
+      }),
+    })
+    await ctx.dataPlane?.serve({
+      prefix: TRICKPLAY_PLANE_PREFIX,
+      access: 'viewer',
+      handler: createTrickplayPlaneHandler({
+        source: (itemId) => store.trickplaySource(itemId),
+        cache: trickplay,
         roots,
         logger,
       }),
@@ -295,7 +334,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     scans.schedule(settings.rescanMinutes)
     scans.start('boot')
 
-    const apps: IAppSourceProvider = { listApps: async () => {
+    const apps: IAppSourceProvider = {
+      listApps: async () => {
         // dist/media-library.addon.js → the package root is one level up.
         const pluginVersion = readPluginVersion(join(__dirname, '..'))
         return pluginVersion === null ? [buildApp()] : [buildApp(), buildPluginApp(pluginVersion)]

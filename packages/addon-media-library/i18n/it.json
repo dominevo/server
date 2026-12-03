@@ -24,6 +24,8 @@
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description": "Un percorso assoluto per riga. I file che le app arr non conoscono vengono aggiunti da qui.",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Riscansiona ogni (minuti)",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scansiona solo su richiesta.",
+  "mediaLibraryAddon.clusterSettings.s_folders.trickplay.label": "Anteprime sulla barra",
+  "mediaLibraryAddon.clusterSettings.s_folders.trickplay.description": "Genera in background le anteprime per la barra di scorrimento, un ffmpeg alla volta a bassa priorita.",
   "addressRole.media-library.media": "Riproduzione media",
   "addressRole.media-library.mediaDescription": "L'indirizzo che le app usano per riprodurre i media della libreria. Lascia automatico per usare l'indirizzo a cui l'app è connessa.",
   "mediaLibraryAddon.clusterSettings.s_metadata.title": "Metadati",

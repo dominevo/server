@@ -143,6 +143,8 @@ export const MediaLibrarySettingsSchema = z.object({
   /** Plain folders walked for files the arr apps do not know, one absolute path per line. */
   folderRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
+  /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
+  trickplay: z.boolean().default(true),
   /** The metadata chain, one row per step in the order they answer; the first answer to a field wins (D1125). */
   metadataProviders: z.array(MetadataProviderRowSchema).default(defaultProviderRows),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
@@ -339,6 +341,16 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description',
           min: 0,
+        },
+        {
+          type: 'boolean',
+          key: 'trickplay',
+          label: 'Scrub thumbnails',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.trickplay.label',
+          description:
+            'Generate preview pictures for the seek bar in the background, one ffmpeg at a time at low priority.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.trickplay.description',
         },
       ],
     },

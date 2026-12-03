@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- MediaItemDetail carries trickplay (status and the WebVTT index path)
+
 ## [0.1.39] - 2026-12-03
 
 ### Changed

@@ -112,7 +112,22 @@ export function scanRig(
   const result: ProbeResult = {
     container: 'mkv',
     durationMs: 3_600_000,
-    streams: [],
+    streams: [
+      {
+        index: 0,
+        kind: 'video',
+        codec: 'h264',
+        profile: null,
+        language: null,
+        channels: null,
+        bitDepth: 8,
+        hdr: null,
+        width: 1920,
+        height: 1080,
+        isDefault: true,
+        isForced: false,
+      },
+    ],
     chapters: [
       { startSec: 0, endSec: 90, title: 'Intro' },
       { startSec: 90, endSec: 3600, title: null },

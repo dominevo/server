@@ -132,6 +132,26 @@ export const ExternalSubtitleSchema = z.object({
 })
 export type ExternalSubtitle = z.infer<typeof ExternalSubtitleSchema>
 
+export const MEDIA_TRICKPLAY_STATUSES = [
+  'ready',
+  'pending',
+  'failed',
+  'skipped',
+  'disabled',
+] as const
+
+/**
+ * Scrub thumbnails of the file. `path` is the relative hub path of the WebVTT index (cues point at
+ * `sprite-N.jpg#xywh=x,y,w,h` beside it), set only when `status` is `ready`. `pending`: being generated in the
+ * background, ask again later; `failed`: ffmpeg could not; `skipped`: the file has no duration or is too short;
+ * `disabled`: the installation turned generation off.
+ */
+export const MediaTrickplaySchema = z.object({
+  status: z.enum(MEDIA_TRICKPLAY_STATUSES),
+  path: z.string().nullable(),
+})
+export type MediaTrickplay = z.infer<typeof MediaTrickplaySchema>
+
 export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   overview: z.string().nullable(),
   ids: z.object({
@@ -147,6 +167,8 @@ export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   chapters: z.array(MediaChapterSchema).readonly(),
   /** Sidecar subtitle files found next to the video; empty when none. */
   externalSubtitles: z.array(ExternalSubtitleSchema).readonly(),
+  /** Scrub thumbnails of the file; `null` when the item has no file. */
+  trickplay: MediaTrickplaySchema.nullable(),
 })
 export type MediaItemDetail = z.infer<typeof MediaItemDetailSchema>
 
