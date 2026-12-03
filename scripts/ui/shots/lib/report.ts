@@ -66,7 +66,15 @@ function rowCell(s: ShotRecord): string {
   return over ? `**${tables.tallestRowPx}**` : String(tables.tallestRowPx)
 }
 
+/** The prefix `viewer-run` puts on a page error when the viewer showed its error screen. */
+export const CRASH_PREFIX = 'viewer error boundary'
+
+export function crashed(s: ShotRecord): boolean {
+  return s.pageErrors.some((e) => e.startsWith(CRASH_PREFIX))
+}
+
 function status(s: ShotRecord): string {
+  if (crashed(s)) return '**FAIL (error screen)**'
   const m = s.measurement
   const bad =
     m.overflowDoc > 0 ||

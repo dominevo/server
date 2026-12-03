@@ -17,6 +17,7 @@ import * as path from 'node:path'
 import { parseShotsArgs, USAGE } from './lib/args.js'
 import { HUB_USAGE, isHubMode, parseHubArgs } from './lib/hub-args.js'
 import { runHubShots } from './lib/hub-run.js'
+import { crashed } from './lib/report.js'
 import { commitOf, runShots } from './lib/run.js'
 import { isViewerMode, parseViewerArgs, VIEWER_USAGE } from './lib/viewer-args.js'
 import { runViewerShots } from './lib/viewer-run.js'
@@ -41,8 +42,15 @@ async function mainViewer(argv: readonly string[]): Promise<void> {
     process.exit(2)
   }
   console.log(`ui:shots → ${path.relative(ROOT, args.out)}`)
-  const { markdownPath } = await runViewerShots(args, ROOT, commitOf(ROOT), (l) => console.log(l))
+  const { report, markdownPath } = await runViewerShots(args, ROOT, commitOf(ROOT), (l) =>
+    console.log(l),
+  )
   console.log(`\nreport: ${path.relative(ROOT, markdownPath)}`)
+  const failed = report.shots.filter(crashed)
+  if (failed.length > 0) {
+    console.error(`ui:shots: FAIL: the viewer showed its error screen in ${failed.length} shot(s)`)
+    process.exitCode = 1
+  }
 }
 
 async function main(): Promise<void> {

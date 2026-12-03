@@ -23,6 +23,7 @@ import {
 } from './hub-trust.js'
 import { measureInPage, scrollForSticky, stickyProbe, summarizeMeasure } from './measure.js'
 import {
+  CRASH_PREFIX,
   imageName,
   parseShotsReport,
   renderReport,
@@ -213,7 +214,7 @@ async function shoot(
     const crashed = await page.getByText('Something went wrong while drawing the screen').count()
     if (crashed > 0) {
       const detail = await page.locator('text=/TypeError|Error:/').first().textContent()
-      pageErrors.push(`viewer error boundary: ${redact(detail ?? 'unknown', password)}`)
+      pageErrors.push(`${CRASH_PREFIX}: ${redact(detail ?? 'unknown', password)}`)
     }
     const image = imageName(route, viewport, theme)
     await page.screenshot({ path: path.join(args.out, image) })
