@@ -135,7 +135,7 @@ export function registerDevelopTools(
 
   reg(
     'validate_addon',
-    'Validate manifest + vite entries (+ known caps; refuses the legacy `camstack` manifest key; checks utilitiesCss of a standalone page). Query: addon id, name or an absolute package path. Omit for whole workspace.',
+    'Validate manifest + vite entries (+ known caps; checks utilitiesCss of a standalone page). Query: addon id, name or an absolute package path. Omit for whole workspace.',
     { query: z.string().optional() },
     async ({ query }) => text(validateAddon(root(), query)),
   )

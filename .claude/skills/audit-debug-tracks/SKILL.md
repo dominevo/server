@@ -36,7 +36,7 @@ Both are `addonId: 'pipeline-analytics'` (the MANIFEST id, **not**
 `@dominevo/addon-post-analysis` — that name is rejected), `auth: admin`.
 
 ```bash
-cd /Users/<local-user>/Documents/Git/camstack/camstack-server
+cd <your dominevo-server checkout>
 node scripts/hub/hub.mjs POST addons.custom \
   '{"addonId":"pipeline-analytics","action":"debug.listTracks","input":{}}'
 # → { tracks: [{trackId, deviceId, className, firstSeen, lastSeen, durationMs, active}], truncated }

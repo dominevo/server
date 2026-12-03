@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - new addon_gate tool runs the addon gate (links, manifest, secrets, casts, ui, format, i18n, changelog, requires.server) on an addon in its own repository
+- The validate_addon tool description no longer mentions the previous manifest key.
 
 ## [0.1.2] - 2026-12-01
 

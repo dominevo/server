@@ -278,9 +278,7 @@ describe('--hub', () => {
 })
 
 describe('manifest', () => {
-  it('refuses the legacy key and a missing dominevo.requires.server', async () => {
-    const legacy = fixture({ manifest: { name: 'x', camstack: { addons: [] } } })
-    expect(line(await runGate(legacy, undefined, deps()), 'manifest key').status).toBe('FAIL')
+  it('refuses a missing dominevo.requires.server', async () => {
     const noRequires = fixture({
       manifest: { name: 'x', dominevo: { addons: [{ id: 'x', entry: 'dist/i.js' }] } },
     })

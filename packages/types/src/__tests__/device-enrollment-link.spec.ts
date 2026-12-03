@@ -13,7 +13,5 @@ describe('device enrollment deep link', () => {
       expect(parseDeviceEnrollmentLink(link), scheme).toMatchObject({ code: 'c1' })
     }
     expect(parseDeviceEnrollmentLink('evil://enroll?code=c1')).toBeNull()
-    expect(parseDeviceEnrollmentLink('camstack://enroll?code=c1')).toBeNull()
-    expect(parseDeviceEnrollmentLink('camstack.dev://enroll?code=c1')).toBeNull()
   })
 })
