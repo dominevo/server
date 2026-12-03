@@ -4,10 +4,10 @@
  * One control for both list modes (the device table and the generic table),
  * so the two never drift in look or wording. `PAGE_SIZE_ALL` renders as "All".
  */
-import { Select } from '../../primitives/select'
+import { Select } from '../primitives/select'
 import { type ReactNode } from 'react'
-import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
-import { PAGE_SIZE_ALL } from '../../hooks/use-persisted-page-size'
+import { defaultUiText, useUiText, type UiTextFn } from '../contexts/ui-text'
+import { PAGE_SIZE_ALL } from '../hooks/use-persisted-page-size'
 
 export interface PageSizeSelectProps {
   readonly value: number

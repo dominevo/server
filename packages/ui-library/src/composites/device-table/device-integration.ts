@@ -70,7 +70,7 @@ export function resolveDeviceIntegration<I extends DeviceIntegrationRef>(
 /**
  * The rule itself, prepared once over a list for per-row use on a large
  * fleet (two map lookups per row, not two scans). `resolveDeviceIntegration`
- * is this, applied to one device; `<DeviceList integrationOf>` takes the
+ * is this, applied to one device; `<DeviceTable integrationOf>` takes the
  * returned resolver.
  */
 export function deviceIntegrationResolver<I extends DeviceIntegrationRef>(

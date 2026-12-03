@@ -169,7 +169,7 @@ describe('one entry shows device type, Name and export — and nothing else', ()
     }
   })
 
-  it('opens the device page from the row, and the name is a real link to it', () => {
+  it('the name is a real link to the device page, and a click on the row body is not navigation', () => {
     const onNavigate = vi.fn()
     renderPanel(onNavigate)
 
@@ -182,7 +182,7 @@ describe('one entry shows device type, Name and export — and nothing else', ()
     const row = screen.getByText('Hall light').closest('tr')
     expect(row).toBeInstanceOf(HTMLElement)
     if (row) fireEvent.click(row)
-    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/devices/3')
+    expect(onNavigate).not.toHaveBeenCalled()
   })
 })
 

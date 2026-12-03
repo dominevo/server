@@ -13,7 +13,7 @@ import { type JSX, type ReactNode, useState } from 'react'
 import { BottomSheet } from '../primitives/bottom-sheet'
 import { IconButton } from '../primitives/icon-button'
 import { Input } from '../primitives/input'
-import { fuzzyMatch } from './device-list/fuzzy-match'
+import { fuzzyMatch } from './fuzzy-match'
 
 export interface TilePickerTile {
   /** Unique within the picker; handed back to `onPick`. */

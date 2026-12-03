@@ -18,7 +18,7 @@ Its federated page lives under **Detection → OSD Manager**. The page shell
 matches the Notifications / Alarm revamp (`AdminPage` gutter, icon header,
 centered loading and empty states, content in a `Card`). Two tabs: **Cameras**
 (bindings) and **Templates** (named device templates). Cameras sit in the
-shared `DeviceList` (generic mode): search, capability filter, one accordion
+shared `DataTable`: search, capability filter, one accordion
 row at a time. Unsupported cameras remain visible and explain that they expose
 no writable OSD capability. An expanded row keeps the camera toolbar (render
 now, duplicate) and a horizontally scrollable slot tab strip — the active

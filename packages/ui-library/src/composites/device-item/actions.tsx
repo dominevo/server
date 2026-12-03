@@ -72,7 +72,7 @@ const SENSOR_VALUE_TYPES: ReadonlySet<string> = new Set<string>([
 /**
  * Which of a row's controls to draw. A wide row draws `all` of them inline. A
  * phone row draws `main` inline — the one control or live value the row is
- * about — and puts the others in its swipe tray: `lead` is the device's most
+ * about — and puts the others in its kebab menu and bottom sheet: `lead` is the device's most
  * important action after that (a timed run, a camera's PTZ), `rest` the
  * remaining ones (motion-trigger toggle, reboot). Each is derived from the
  * device's features and bound capabilities, as on the wide row.
@@ -158,7 +158,7 @@ export function DeviceItemActions({
   // presets (NO auto-track — that lives in the device-detail panel).
   const showPtz = (device.features ?? []).includes('pan-tilt-zoom')
   // A list row is ONE line with the kind's main control (D1106): the timed run is a
-  // secondary control, so it is never drawn inline. It is the phone swipe tray's `lead`
+  // secondary control, so it is never drawn inline. It is the phone bottom sheet's `lead`
   // action only; the device's own page and quick detail carry it.
   const timedRun =
     part === 'lead' && InlineControl !== null && !isModelRow ? (

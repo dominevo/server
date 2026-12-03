@@ -5,7 +5,7 @@
  * Management claiming a capability was "not installed" while its query was in
  * flight). Here the body read:
  *
- *     {hasSupportedKinds && candidateDevices.length > 0 ? <DeviceList/> :
+ *     {hasSupportedKinds && candidateDevices.length > 0 ? <DeviceTable/> :
  *       <EmptyState description={`"${addonId}" reports no exportable device
  *                                 kinds yet.`} />}
  *

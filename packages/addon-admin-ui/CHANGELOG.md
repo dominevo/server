@@ -7,11 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Integrations list, the alarm sensor table and the adopt-devices dialog use the shared data table with its search and type filter
+- Devices, integration devices and the nested lists use the shared device table: the name opens the device, a row click no longer navigates, and phones get the row sheet instead of the swipe tray
+- Devices and Integrations tables now use the shared device table; quick detail is not available on phones, where the bottom sheet opens instead
+
 ## [0.1.44] - 2026-12-02
 
 ### Added
 
 - Export dialog: labels for the per-device Pairing column.
+### Changed
 
 ## [0.1.43] - 2026-12-02
 

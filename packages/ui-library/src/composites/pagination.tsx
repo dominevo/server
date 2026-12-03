@@ -8,9 +8,9 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
-import { useUiText } from '../../contexts/ui-text'
-import { useIsPhone } from '../../hooks/use-is-mobile'
-import { cn } from '../../lib/cn'
+import { useUiText } from '../contexts/ui-text'
+import { useIsPhone } from '../hooks/use-is-mobile'
+import { cn } from '../lib/cn'
 
 export interface PaginationProps {
   readonly currentPage: number // 1-indexed

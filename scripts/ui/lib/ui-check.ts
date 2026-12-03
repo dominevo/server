@@ -155,7 +155,7 @@ const ELEMENT_RULES: readonly ElementRule[] = [
     rule: 'raw-table',
     pattern: /<table\b/g,
     message:
-      'raw <table> → `DataTable` (+ `maxBodyHeight={TABLE_SCROLL_MAX_H}`, `DataTableFilterBar`) or `DeviceList mode="generic"` for rows that expand',
+      'raw <table> → `DataTable` (+ `maxBodyHeight={TABLE_SCROLL_MAX_H}`, `DataTableFilterBar`) (`renderExpanded` for rows that expand; devices: `DeviceTable`)',
   },
   {
     rule: 'raw-select',

@@ -12,7 +12,7 @@
  * field required; this guard checks what a type cannot:
  *
  *   1. RAW TABLE   no `<table>` in an admin or addon page. `DataTable`,
- *                  `DeviceList` and the other library tables are the only
+ *                  `DeviceTable` and the other library tables are the only
  *                  ones, so the fold is implemented once. `packages/ui-library`
  *                  is out of scope by construction; there is no exception
  *                  marker and no baseline.
@@ -93,7 +93,7 @@ export function findRawTables(source: string): TableFinding[] {
     found.push({
       rule: 'raw-table',
       line: index + 1,
-      message: 'raw <table> — use DataTable (or DeviceList mode="generic" for rows that expand)',
+      message: 'raw <table> — use DataTable (`renderExpanded` for rows that expand)',
     })
   })
   return found

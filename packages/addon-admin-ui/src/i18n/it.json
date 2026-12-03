@@ -1146,7 +1146,12 @@
       "cellSkipped": "Saltato",
       "cellSkippedNote": "Blocca l'inserimento; notifiche saltate: {{why}}",
       "cellAllDevices": "Tutti i dispositivi",
-      "cellNeverBlocks": "Non blocca mai questa modalità"
+      "cellNeverBlocks": "Non blocca mai questa modalità",
+      "notSortable": "Uno stato con una nota non ha un ordine unico.",
+      "switchNotSortable": "Un interruttore è un comando, non un valore.",
+      "filters": "Filtri dei sensori",
+      "clearFilters": "Azzera i filtri",
+      "noMatch": "Nessun sensore corrisponde."
     },
     "notificationClassScopeField": {
       "addValue": "Aggiungi valore…"
@@ -1987,7 +1992,13 @@
       "title": "Trovati in background",
       "dismiss": "Ignora",
       "adopt": "Adotta"
-    }
+    },
+    "filters": "Filtri delle integrazioni",
+    "clearFilters": "Azzera i filtri",
+    "adoptFilters": "Filtri dei candidati",
+    "adoptClearFilters": "Azzera i filtri",
+    "adoptLoading": "Caricamento…",
+    "adoptTreeOrder": "I candidati sono elencati con i figli sotto di loro."
   },
   "serverManagement": {
     "title": "Gestione server",
@@ -11958,6 +11969,10 @@
     },
     "deviceTemplate": {
       "variable": "variabile"
+    },
+    "deviceFleet": {
+      "actions": "Azioni",
+      "delete": "Elimina"
     }
   },
   "helpers": {

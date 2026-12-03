@@ -121,7 +121,7 @@ import {
   densityRowsToBuckets,
   type DayWindow,
 } from '../cap-settings/recording-timeline-model.js'
-import { Pagination } from '../device-list/pagination.js'
+import { Pagination } from '../pagination.js'
 import { EmptyState } from '../empty-state.js'
 import { ErrorBox } from '../error-box.js'
 import { ClipBandBar } from './ClipBandBar.js'

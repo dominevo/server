@@ -294,7 +294,7 @@ interface ReadOnlyRuleActionsProps {
 
 /**
  * Delete, confirmed through the shared centered confirm dialog — the SAME
- * control Summaries / Timelapses and `DeviceDeleteAction` use (R4).
+ * control Summaries / Timelapses use (R4).
  */
 function RuleDeleteButton({ rule, deps }: ReadOnlyRuleActionsProps) {
   const { t } = useTranslation()

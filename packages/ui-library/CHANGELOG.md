@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Clip, thumbnail and snapshot fetches document the new viewer route tier (comments only).
+- DeviceFleetTable and DeviceTable replace DeviceList: device lists are the shared DataTable, with the device name as the link, a bottom sheet on phones and a Role filter; DataTable cells now honour a column's width class
+- Device tables: the quick-detail row action is not available on phones, where the row opens the bottom sheet instead; the hand-rolled DeviceList and its swipe tray are gone
 
 ## [0.1.21] - 2026-12-02
 

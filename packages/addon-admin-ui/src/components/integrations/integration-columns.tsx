@@ -1,7 +1,6 @@
 /**
- * integration-columns — the generic `DeviceListColumn<Integration>[]` that
- * drives the `/integrations` list through the unified
- * `<DeviceList mode="generic">`.
+ * integration-columns — the `DataColumn<Integration>[]` that drives the
+ * `/integrations` list through `IntegrationList` (a `DataTable`).
  *
  * Replaces the bespoke `integrations-table.tsx`. Each integration row renders:
  *   - `name`    — expand chevron + ProviderIcon + display name + addonId hint
@@ -9,15 +8,15 @@
  *   - `status`  — StatusBadge (running / stopped / disabled)
  *
  * The whole ROW is clickable (navigates to the integration detail, wired in the
- * page via the generic list's `onRowClick`) — there is no per-row Settings
- * button. Expansion is owned by generic-mode's `isExpanded`/`renderExpanded` (a
+ * page via the table's `onRowClick`) — there is no per-row Settings
+ * button. Expansion is the table's `isExpanded`/`renderExpanded` (a
  * full-width row under the integration); the chevron in the `name` cell drives
  * the page's single-open `onToggleExpand` and `stopPropagation`s so toggling
  * doesn't also navigate.
  */
 import { type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { StatusBadge, type DeviceListColumn, Button } from '@dominevo/ui-library'
+import { StatusBadge, type DataColumn, Button } from '@dominevo/ui-library'
 import { ProviderIcon } from '../shared/ProviderIcon'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
@@ -87,14 +86,16 @@ function NameCell({ integration, expanded, onToggleExpand }: NameCellProps): Rea
  */
 export function buildIntegrationColumns(
   options: IntegrationColumnsOptions,
-): readonly DeviceListColumn<Integration>[] {
+): readonly DataColumn<Integration>[] {
   const { isExpanded, onToggleExpand } = options
   return [
     {
       key: 'name',
       header: i18n.t('integrations.integrationColumns.integration', 'Integration'),
-      headerClassName: 'w-[55%]',
-      cell: (integration) => (
+      width: 'w-[55%]',
+      mobile: 'primary',
+      sortValue: (integration) => integration.name,
+      render: (integration) => (
         <NameCell
           integration={integration}
           expanded={isExpanded(integration)}
@@ -105,16 +106,24 @@ export function buildIntegrationColumns(
     {
       key: 'devices',
       header: i18n.t('integrations.integrationColumns.devices', 'Devices'),
-      headerClassName: 'w-[15%]',
-      cellClassName: 'text-[11px] text-foreground-subtle',
-      cell: (integration) =>
-        i18n.t('integrations.integrationColumns.deviceCount', { count: integration.deviceCount }),
+      width: 'w-[15%]',
+      mobile: 'detail',
+      sortValue: (integration) => integration.deviceCount,
+      render: (integration) => (
+        <span className="text-[11px] text-foreground-subtle">
+          {i18n.t('integrations.integrationColumns.deviceCount', {
+            count: integration.deviceCount,
+          })}
+        </span>
+      ),
     },
     {
       key: 'status',
       header: i18n.t('integrations.integrationColumns.status', 'Status'),
-      headerClassName: 'w-[15%]',
-      cell: (integration) => <StatusBadge status={integration.status} />,
+      width: 'w-[15%]',
+      mobile: 'keep',
+      sortValue: (integration) => integration.status,
+      render: (integration) => <StatusBadge status={integration.status} />,
     },
   ]
 }

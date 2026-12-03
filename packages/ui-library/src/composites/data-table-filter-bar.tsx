@@ -11,7 +11,7 @@
 import { Search, X } from 'lucide-react'
 import { useRef, type JSX, type ReactNode } from 'react'
 import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
-import { MultiSelectDropdown, type MultiSelectOption } from './device-list/multi-select'
+import { MultiSelectDropdown, type MultiSelectOption } from './multi-select'
 import {
   isDataTableFilterActive,
   type DataTableFacet,

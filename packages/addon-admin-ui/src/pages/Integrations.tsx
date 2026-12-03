@@ -8,7 +8,7 @@
  *     links to a specific integration's nested device list survive
  *     reload + back/forward navigation.
  *
- * Each expanded row renders a NESTED `<DeviceList>` filtered to that
+ * Each expanded row renders a NESTED `<DeviceFleetTable>` filtered to that
  * integration (`forceIntegrationId`, rows resolved by
  * `deviceIntegrationResolver` — `urlScope='nested'`,
  * `lsKey='integrations:nested:<addonId>'` so each integration's
@@ -16,7 +16,7 @@
  *
  * Page-level "New Integration" wizard is preserved; the legacy
  * "Add Device" + per-section accordion + global type/search filters
- * have moved INTO the nested `<DeviceList>` (Phase 2 Task 12).
+ * have moved INTO the nested `<DeviceFleetTable>` (Phase 2 Task 12).
  *
  * The toolbar switches the list between the table and a card grid. The
  * choice is remembered in this browser; the table stays the default.
@@ -30,7 +30,7 @@ import {
   deviceItemParentIndex,
   type DeviceItemDevice,
   type DeviceItemParent,
-  DeviceList,
+  DeviceFleetTable,
   ErrorBox,
   useAddonsList,
   useDeviceManagerListAll,
@@ -54,6 +54,7 @@ import {
 import { integrationDetailUrl } from '../lib/integration-instance-selection'
 import { splitIntegrationSections, systemAddonIdsOf } from '../lib/integration-sections'
 import { isTransientQueryError, transientRefetchInterval } from '../lib/transient-error'
+import { IntegrationList } from '../components/integrations/IntegrationList'
 import { IntegrationSection } from '../components/integrations/integration-section'
 import { IntegrationGrid } from '../components/integrations/integration-grid'
 import {
@@ -259,7 +260,7 @@ export function IntegrationsPage(): ReactNode {
 
   // URL-driven expand toggle. Use `history.replaceState` +
   // synthetic `popstate` to avoid a full route re-render — same
-  // pattern the spec calls for (keeps `<DeviceList>`'s nested
+  // pattern the spec calls for (keeps `<DeviceFleetTable>`'s nested
   // url-state hook in sync with the outer `?expand=` param).
   const setExpand = useCallback((addonId: string) => {
     const params = new URLSearchParams(window.location.search)
@@ -308,7 +309,7 @@ export function IntegrationsPage(): ReactNode {
 
   const renderExpanded = useCallback(
     (integration: Integration): ReactNode => (
-      <DeviceList
+      <DeviceFleetTable
         context="integration-detail"
         devices={deviceList}
         trpc={system.trpcClient}
@@ -325,7 +326,7 @@ export function IntegrationsPage(): ReactNode {
   )
 
   // Single-open expansion driven by the `?expand=<addonId>` URL param — the
-  // same behavior the bespoke table had. Generic-mode owns the colSpan
+  // same behavior the bespoke table had. The table owns the colSpan
   // expansion row; the chevron lives in the `name` cell wired to `setExpand`.
   const isExpanded = useCallback(
     (integration: Integration): boolean => expandedAddonId === integration.addonId,
@@ -341,25 +342,13 @@ export function IntegrationsPage(): ReactNode {
     [isExpanded, setExpand],
   )
 
-  const getSearchText = useCallback(
-    (integration: Integration): string => `${integration.name} ${integration.addonId}`,
-    [],
-  )
-
-  const getKey = useCallback((integration: Integration): string => integration.id, [])
-
   const renderTable = (rows: readonly Integration[]): ReactNode => (
-    <DeviceList
-      mode="generic"
-      items={rows}
-      getKey={getKey}
-      getSearchText={getSearchText}
+    <IntegrationList
+      rows={rows}
       columns={integrationColumns}
       onRowClick={onRowClick}
       isExpanded={isExpanded}
       renderExpanded={renderExpanded}
-      searchPlaceholder={t('integrations.search', { defaultValue: 'Search integrations…' })}
-      emptyLabel={t('integrations.empty', { defaultValue: 'No integrations found.' })}
     />
   )
 

@@ -1,12 +1,12 @@
-import { useUiText } from '../../contexts/ui-text'
+import { useUiText } from '../contexts/ui-text'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { TopLayerPortal } from '../../primitives/top-layer-portal'
+import { TopLayerPortal } from '../primitives/top-layer-portal'
 import {
   computeListboxCoords,
   listboxAnchorStyle,
   isScrollInside,
   type ListboxCoords,
-} from '../../lib/listbox-position'
+} from '../lib/listbox-position'
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 
 export interface MultiSelectOption {

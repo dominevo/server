@@ -217,7 +217,7 @@ export function AppLayout() {
    * `overflow-hidden` so the outer scrollbar can't duplicate the inner
    * one. All other pages use natural flow and need `<main>` to scroll.
    */
-  // /devices was on this list when DeviceList owned the entire viewport.
+  // /devices was on this list when the device table owned the entire viewport.
   // After the orphan-section split (Devices.tsx renders main list +
   // orphan list stacked) the page exceeds viewport on installs with
   // many devices and needs the outer <main> to scroll. /system/pipeline owns

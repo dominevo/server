@@ -1,16 +1,21 @@
 /**
- * integration-columns — the generic `DeviceListColumn<Integration>[]` that
- * drives the `/integrations` list via the unified `<DeviceList mode="generic">`.
+ * integration-columns — the generic `DataColumn<Integration>[]` that
+ * drives the `/integrations` list (`IntegrationList`, a `DataTable`).
  *
  * These render tests assert each column cell produces the integration-row
  * content: ProviderIcon + name + addonId, device count, and status badge —
  * plus the expand chevron wired to the toggle handler. There is no per-row
  * Settings button: the whole row is clickable (the page wires navigation via
- * the generic list's `onRowClick`), and the chevron `stopPropagation`s.
+ * the table's `onRowClick`), and the chevron `stopPropagation`s.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import type { DataTableRowApi } from '@dominevo/ui-library'
 import { buildIntegrationColumns, type Integration } from '../integration-columns'
+
+const ROW_API: DataTableRowApi<Integration> = {
+  destructive: async () => false,
+}
 
 const integration: Integration = {
   id: 'int_1',
@@ -34,7 +39,7 @@ describe('buildIntegrationColumns', () => {
       isExpanded: () => false,
       onToggleExpand,
     })
-    render(<>{findColumn(columns, 'name').cell(integration)}</>)
+    render(<>{findColumn(columns, 'name').render(integration, 0, ROW_API)}</>)
 
     expect(screen.getByText('Reolink')).toBeTruthy()
     expect(screen.getByText('provider-reolink')).toBeTruthy()
@@ -48,7 +53,7 @@ describe('buildIntegrationColumns', () => {
       isExpanded: () => true,
       onToggleExpand: vi.fn(),
     })
-    render(<>{findColumn(columns, 'name').cell(integration)}</>)
+    render(<>{findColumn(columns, 'name').render(integration, 0, ROW_API)}</>)
     expect(screen.getByRole('button', { name: /collapse/i })).toBeTruthy()
   })
 
@@ -57,10 +62,12 @@ describe('buildIntegrationColumns', () => {
       isExpanded: () => false,
       onToggleExpand: vi.fn(),
     })
-    render(<>{findColumn(columns, 'devices').cell(integration)}</>)
+    render(<>{findColumn(columns, 'devices').render(integration, 0, ROW_API)}</>)
     expect(screen.getByText('3 devices')).toBeTruthy()
 
-    render(<>{findColumn(columns, 'devices').cell({ ...integration, deviceCount: 1 })}</>)
+    render(
+      <>{findColumn(columns, 'devices').render({ ...integration, deviceCount: 1 }, 0, ROW_API)}</>,
+    )
     expect(screen.getByText('1 device')).toBeTruthy()
   })
 
@@ -69,7 +76,7 @@ describe('buildIntegrationColumns', () => {
       isExpanded: () => false,
       onToggleExpand: vi.fn(),
     })
-    render(<>{findColumn(columns, 'status').cell(integration)}</>)
+    render(<>{findColumn(columns, 'status').render(integration, 0, ROW_API)}</>)
     expect(screen.getByText('Running')).toBeTruthy()
   })
 

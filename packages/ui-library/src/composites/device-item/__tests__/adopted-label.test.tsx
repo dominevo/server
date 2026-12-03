@@ -30,7 +30,9 @@ beforeAll(() => {
 })
 
 const trpc = {
-  deviceManager: { getBindings: { query: async () => ({ deviceId: 0, entries: [] }) } },
+  deviceManager: {
+    getBindings: { query: async () => ({ deviceId: 0, entries: [] }) },
+  },
 } as unknown as UseDeviceProxyTrpc
 
 function row(
@@ -54,7 +56,9 @@ function row(
 }
 
 function withQuery(node: ReactNode): ReactNode {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
   return <QueryClientProvider client={client}>{node}</QueryClientProvider>
 }
 
@@ -70,7 +74,10 @@ describe('deriveDeviceKind', () => {
 
   it('names the container primary child primary and the other children parts', () => {
     expect(
-      deriveDeviceKind(child, { parentType: DeviceType.Container, primaryChildId: 5766 }),
+      deriveDeviceKind(child, {
+        parentType: DeviceType.Container,
+        primaryChildId: 5766,
+      }),
     ).toBe('primary')
     expect(
       deriveDeviceKind(row(5767, 'sensor', 5684), {
@@ -93,7 +100,10 @@ describe('container children are parts, hub children stay adopted', () => {
     name: 'Enpal system',
     primaryChildPreference: ['energy'],
   })
-  const grid = row(5767, 'sensor', 5684, { stableId: 'enpal-system-grid', name: 'Grid' })
+  const grid = row(5767, 'sensor', 5684, {
+    stableId: 'enpal-system-grid',
+    name: 'Grid',
+  })
 
   it('labels the expanded container Primary and Parts, never Adopted devices', () => {
     render(
@@ -101,7 +111,6 @@ describe('container children are parts, hub children stay adopted', () => {
         <DeviceItem
           trpc={trpc}
           device={container}
-          view="card"
           showChildrenAccordion
           expanded
           onToggleExpand={() => {}}
@@ -123,7 +132,6 @@ describe('container children are parts, hub children stay adopted', () => {
         <DeviceItem
           trpc={trpc}
           device={hub}
-          view="card"
           showChildrenAccordion
           expanded
           onToggleExpand={() => {}}
@@ -133,35 +141,5 @@ describe('container children are parts, hub children stay adopted', () => {
     )
     expect(screen.getByText('Adopted devices')).toBeTruthy()
     expect(screen.getByTitle('1 adopted')).toBeTruthy()
-  })
-
-  it('reads the primary child as primary of its container, and a hub camera as adopted by', () => {
-    render(
-      withQuery(
-        <table>
-          <tbody>
-            <DeviceItem
-              trpc={trpc}
-              device={child}
-              view="table"
-              parent={{
-                id: 5684,
-                name: 'Enpal system',
-                type: DeviceType.Container,
-                primaryChildId: 5766,
-              }}
-            />
-            <DeviceItem
-              trpc={trpc}
-              device={row(12, DeviceType.Camera, 3, { name: 'Porch' })}
-              view="table"
-              parent={{ id: 3, name: 'Home hub', type: DeviceType.Gateway }}
-            />
-          </tbody>
-        </table>,
-      ),
-    )
-    expect(screen.getByText('Primary · Enpal system')).toBeTruthy()
-    expect(screen.getByText('Adopted by Home hub')).toBeTruthy()
   })
 })

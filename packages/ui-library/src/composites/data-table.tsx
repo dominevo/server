@@ -72,7 +72,7 @@
  */
 import { Button } from '../primitives/button'
 import { BottomSheet } from '../primitives/bottom-sheet'
-import { Fragment, type JSX, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { Fragment, type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type RowOperationState, useRowOperations } from '../hooks/use-row-operations'
 import { useConfirmIfAvailable } from './confirm-dialog'
 import { useIsPhone } from '../hooks/use-is-mobile'
@@ -287,6 +287,12 @@ export interface DataTableProps<T> {
    * the rows do not fit on one page.
    */
   readonly pageSize?: number
+  /**
+   * Reports the rows the table actually draws (the current page after filter
+   * and sort), and `[]` when it unmounts. A caller that batches one query per
+   * visible row (row models) keys it on these, never on the whole list.
+   */
+  readonly onPageRowsChange?: (rows: readonly T[]) => void
   /** CONTROLLED 0-based page (with `onPageChange`). Absent = the table owns it. */
   readonly page?: number
   readonly onPageChange?: (page: number) => void
@@ -362,6 +368,7 @@ export function DataTable<T>({
   sort: sortProp,
   onSortChange,
   pageSize,
+  onPageRowsChange,
   page: pageProp,
   onPageChange,
   paginationLabels = DEFAULT_PAGINATION_LABELS,
@@ -430,9 +437,18 @@ export function DataTable<T>({
   // sortable, so no chevron ever points at a column the rows are not ordered by.
   const activeSort = sortedColumn === undefined ? null : sort
 
-  const paged =
-    pageSize === undefined ? null : paginateRows(displayRows, pageProp ?? innerPage, pageSize)
+  const currentPage = pageProp ?? innerPage
+  const paged = useMemo(
+    () => (pageSize === undefined ? null : paginateRows(displayRows, currentPage, pageSize)),
+    [displayRows, currentPage, pageSize],
+  )
   const pageRows = paged === null ? displayRows : paged.pageRows
+  const reportPageRows = useRef(onPageRowsChange)
+  reportPageRows.current = onPageRowsChange
+  useEffect(() => {
+    reportPageRows.current?.(pageRows)
+  }, [pageRows])
+  useEffect(() => () => reportPageRows.current?.([]), [])
   const pager =
     paged !== null && paged.pageCount > 1 ? (
       <DataTablePager page={paged} labels={paginationLabels} onPageChange={changePage} />
@@ -660,6 +676,7 @@ export function DataTable<T>({
                             'px-2 sm:px-3 py-2 text-foreground border-b border-border',
                             ALIGN_CLASS[align],
                             nowrap ? 'whitespace-nowrap' : '',
+                            col.width ?? '',
                             PHONE_CELL_CLASS[col.mobile],
                           ]
                             .filter(Boolean)

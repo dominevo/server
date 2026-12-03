@@ -36,6 +36,7 @@ import {
   parentRelationText,
   shortStableId,
 } from './helpers'
+import { isPlainPrimaryClick } from '../device-table/device-table-cells'
 import { useRoleDisplayDefaults } from './role-display-defaults-context'
 import { useContainerChildren } from './container-children-context'
 
@@ -87,6 +88,11 @@ export interface DeviceItemHeaderProps {
   /** Below `md` the name is shown in FULL and may wrap; from `md` up it is one
    *  truncated line. The table row sets it: a phone row never cuts a name. */
   readonly fullNameBelowMd?: boolean
+  /**
+   * Make the name a link (`href`, so open-in-new-tab works). A plain click goes
+   * through `onNavigate` (the host router) when given, else follows the href.
+   */
+  readonly nameLink?: { readonly href: string; readonly onNavigate?: (path: string) => void }
 }
 
 export function DeviceItemHeader({
@@ -104,6 +110,7 @@ export function DeviceItemHeader({
   nameForm = 'compact',
   below,
   fullNameBelowMd = false,
+  nameLink,
 }: DeviceItemHeaderProps): ReactNode {
   const t = useUiText()
   // A Container shows its primary child's icon; resolve that child set from the
@@ -130,6 +137,23 @@ export function DeviceItemHeader({
       ? { id: parent.id, name: parent.name, type: parent.type ?? 'unknown', stableId: '' }
       : undefined
   const parentLabel = useDeviceLabelById(parent?.id ?? 0, 'compact', parent?.name)
+  const nameNode = (
+    <DeviceName
+      device={device}
+      form={nameForm}
+      {...(nameParent !== undefined ? { parent: nameParent } : {})}
+      testId="device-name"
+      className={cn(
+        'font-semibold text-foreground',
+        stacked
+          ? 'text-[13px] leading-snug line-clamp-2 break-words'
+          : cn(
+              fullNameBelowMd ? 'max-md:break-words md:truncate' : lineClass,
+              variant === 'minimal' ? 'text-[10.5px]' : 'text-[11px]',
+            ),
+      )}
+    />
+  )
   return (
     <div
       className={cn(
@@ -176,21 +200,23 @@ export function DeviceItemHeader({
           {flags.showIntegrationIcon && integrationIcon && (
             <span className="flex-shrink-0">{integrationIcon}</span>
           )}
-          <DeviceName
-            device={device}
-            form={nameForm}
-            {...(nameParent !== undefined ? { parent: nameParent } : {})}
-            testId="device-name"
-            className={cn(
-              'font-semibold text-foreground',
-              stacked
-                ? 'text-[13px] leading-snug line-clamp-2 break-words'
-                : cn(
-                    fullNameBelowMd ? 'max-md:break-words md:truncate' : lineClass,
-                    variant === 'minimal' ? 'text-[10.5px]' : 'text-[11px]',
-                  ),
-            )}
-          />
+          {nameLink === undefined ? (
+            nameNode
+          ) : (
+            <a
+              href={nameLink.href}
+              className="min-w-0 hover:underline"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (nameLink.onNavigate !== undefined && isPlainPrimaryClick(e)) {
+                  e.preventDefault()
+                  nameLink.onNavigate(nameLink.href)
+                }
+              }}
+            >
+              {nameNode}
+            </a>
+          )}
         </div>
 
         {(flags.showId || flags.showStableId) && (

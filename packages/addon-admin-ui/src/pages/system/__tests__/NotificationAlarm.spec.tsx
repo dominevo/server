@@ -23,7 +23,7 @@
  */
 import { NC_ALARM_SENSORS_MAX, type NcAlarmConfig, type NcAlarmSensors } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type FleetListInput,
@@ -1153,7 +1153,7 @@ function setViewport(narrow: boolean): void {
     writable: true,
     configurable: true,
     value: (query: string) => ({
-      matches: narrow && query.includes('max-width: 767px'),
+      matches: narrow && (query.includes('max-width: 767px') || query.includes('max-width: 639px')),
       media: query,
       onchange: null,
       addListener: () => {},
@@ -1172,20 +1172,30 @@ describe('NotificationAlarm — the shared table, field and target components', 
     window.localStorage.clear()
   })
 
-  it('the sensors are the shared device list: one table, Type and coverage hidden on a phone', async () => {
+  it('the sensors are the shared data table: one table, Type and coverage folded away on a phone', async () => {
+    setViewport(false)
     renderPage()
     await waitFor(() => expect(rowIds('away')).toEqual(['42', '50']))
     const region = screen.getByTestId('alarm-sensors-away')
     expect(region.querySelectorAll('table').length).toBe(1)
-    const headers = within(region).getAllByRole('columnheader')
-    const header = (text: string): HTMLElement | undefined =>
-      headers.find((th) => th.textContent === text)
+    const headerTexts = (): string[] =>
+      within(region)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent ?? '')
+    expect(headerTexts()).toEqual(
+      expect.arrayContaining(['Name', 'Type', 'State', 'Checked when arming', 'Blocks arming']),
+    )
+    cleanup()
     // Name, State and the switch are the phone's columns; the others only from `sm` up.
-    expect(header('Type')?.className).toMatch(/\bhidden sm:table-cell\b/)
-    expect(header('Checked when arming')?.className).toMatch(/\bhidden sm:table-cell\b/)
-    expect(header('Name')?.className).not.toMatch(/\bhidden\b/)
-    expect(header('State')?.className).not.toMatch(/\bhidden\b/)
-    expect(header('Blocks arming')?.className).not.toMatch(/\bhidden\b/)
+    setViewport(true)
+    renderPage()
+    await waitFor(() => expect(rowIds('away')).toEqual(['42', '50']))
+    const phoneHeaders = within(screen.getByTestId('alarm-sensors-away'))
+      .getAllByRole('columnheader')
+      .map((th) => th.textContent ?? '')
+    expect(phoneHeaders).not.toContain('Type')
+    expect(phoneHeaders).not.toContain('Checked when arming')
+    expect(phoneHeaders).toEqual(expect.arrayContaining(['Name', 'State', 'Blocks arming']))
   })
 
   it('one list sorted by name, never split by zone or room; the zone is a line under the name', async () => {

@@ -1146,7 +1146,12 @@
       "cellSkipped": "Skipped",
       "cellSkippedNote": "Blocks arming; notifications skipped: {{why}}",
       "cellAllDevices": "All-devices",
-      "cellNeverBlocks": "Never blocks this mode"
+      "cellNeverBlocks": "Never blocks this mode",
+      "notSortable": "A state with a note has no single order.",
+      "switchNotSortable": "A switch is a control, not a value.",
+      "filters": "Sensor filters",
+      "clearFilters": "Clear filters",
+      "noMatch": "No sensor matches."
     },
     "notificationClassScopeField": {
       "addValue": "Add value…"
@@ -1987,7 +1992,13 @@
       "title": "Found in the background",
       "dismiss": "Dismiss",
       "adopt": "Adopt"
-    }
+    },
+    "filters": "Integration filters",
+    "clearFilters": "Clear filters",
+    "adoptFilters": "Candidate filters",
+    "adoptClearFilters": "Clear filters",
+    "adoptLoading": "Loading…",
+    "adoptTreeOrder": "Candidates are listed with their children under them."
   },
   "ai": {
     "addProfile": "Add profile",
@@ -11936,6 +11947,10 @@
     },
     "deviceTemplate": {
       "variable": "variable"
+    },
+    "deviceFleet": {
+      "actions": "Actions",
+      "delete": "Delete"
     }
   },
   "helpers": {

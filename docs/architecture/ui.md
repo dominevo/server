@@ -773,7 +773,7 @@ list, the Integration page's list, the device header, GlobalSearch and the
 orphan box.
 
 The rule is `resolveDeviceIntegration` / `deviceIntegrationResolver`
-(`packages/ui-library/src/composites/device-list/device-integration.ts`):
+(`packages/ui-library/src/composites/device-table/device-integration.ts`):
 
 - `integrationId`, when present, is matched against `integrations.list` by
   `id`, whatever the `addonId` says.
@@ -782,7 +782,7 @@ The rule is `resolveDeviceIntegration` / `deviceIntegrationResolver`
 It answers `resolved | orphan | unlinked | unknown`. `unknown` means the
 integrations query has not answered. It is never `orphan` (D315).
 
-`<DeviceList>` takes the resolver as `integrationOf`. Its chip ids and
+`<DeviceTable>` and `<DeviceFleetTable>` take the resolver as `integrationOf`. Its chip ids and
 `forceIntegrationId` are integration ids, never addonIds. An integration filter
 over `unknown` rows shows "Loading integrations…", not "no devices match". The
 device-detail breadcrumb says "Loading integration…" and draws no integration
@@ -883,7 +883,7 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   editable until the stored list was READ. `notForwarded` and `notEnforced`
   are warnings: a camera that cannot enforce a mode says so instead of looking
   suppressed.
-- **Linked devices** stays a separate `<DeviceList mode="generic">` and only on
+- **Linked devices** stays a separate `DataTable` and only on
   a camera (the same table, search and type filter as the collection pages);
   "Controls with the camera" is read-only text (there is no per-device backend
   switch), "Tracked events" writes `trackedDeviceIds`. A device the owner links
@@ -1468,7 +1468,7 @@ in `packages/addon-admin-ui/src/pages/system/` and
   leaves "Group by" untouched. A selected id that the filters hide is not
   dropped: the picker says "N selected hidden by filters". The Zone and Location
   facets are **confirmed by the operator (2026-10-02)**.
-- **The alarm's sensor list is the shared `DeviceList` (generic mode).** It is
+- **The alarm's sensor list is the shared `DataTable`.** It has
   the Devices page's chrome: a Type filter on the left, the search on the right,
   ONE table sorted by name, the zone and location a muted line under the name.
   It is never split by zone or room, and it has no Group by (operator,

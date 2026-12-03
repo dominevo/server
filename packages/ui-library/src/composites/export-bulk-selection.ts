@@ -6,11 +6,11 @@
  * device by default: an empty filter keeps every row (the operator's table is
  * the only filter, D869).
  */
-import type { MultiSelectOption } from './device-list/multi-select'
+import type { MultiSelectOption } from './multi-select'
 import {
   deviceIntegrationResolver,
   type DeviceIntegrationRef,
-} from './device-list/device-integration'
+} from './device-table/device-integration'
 
 /** The slice of a device row the bulk filters read. */
 export interface ExportFilterable {

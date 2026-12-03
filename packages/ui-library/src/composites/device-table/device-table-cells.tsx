@@ -20,6 +20,10 @@ export interface DeviceTableRow {
   readonly disabled?: boolean
   readonly addonId?: string
   readonly integrationId?: string | null
+  /** The container this row hangs under (the tree option groups on it). */
+  readonly parentDeviceId?: number | null
+  /** Operator `display.hidden`: a tree leaves a hidden row out. */
+  readonly display?: { readonly hidden?: boolean }
 }
 
 /** Which integration a row belongs to, as the Integration column and facet read it. */
@@ -54,7 +58,7 @@ const STATUS_RANK: Readonly<Record<StatusDotStatus, number>> = {
 }
 
 /** A plain primary click lets the host router navigate; a modified or middle click stays the browser's. */
-function isPlainPrimaryClick(e: MouseEvent<HTMLAnchorElement>): boolean {
+export function isPlainPrimaryClick(e: MouseEvent<HTMLAnchorElement>): boolean {
   return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 }
 

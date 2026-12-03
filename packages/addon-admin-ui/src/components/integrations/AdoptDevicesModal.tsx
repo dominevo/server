@@ -1,9 +1,13 @@
 import type { TFunction } from 'i18next'
 import { type AdoptionFilter, type DiscoveredChildDevice, DeviceType } from '@dominevo/types'
 import {
-  allDeviceTypeFilterOptions,
   Button,
-  DeviceList,
+  DataTable,
+  DataTableFilterBar,
+  type DataColumn,
+  TABLE_SCROLL_MAX_H,
+  useDataTableFilter,
+  deviceTypeLabel,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -51,8 +55,8 @@ function implicitDefaultFilter(t: TFunction): AdoptionFilter {
   }
 }
 
-// Pagination is CLIENT-side (the shared <DeviceList mode="generic"> paginates
-// locally at this page size). We fetch the whole candidate set in one request —
+// Pagination is CLIENT-side (the shared DataTable paginates locally at this
+// page size). We fetch the whole candidate set in one request —
 // the large case is the HA `entities` granularity (one device → many entities,
 // several thousand candidates); the cap allows up to 20000.
 const FETCH_ALL_PAGE_SIZE = 20000
@@ -116,6 +120,10 @@ function adoptedStateOf(item: ListItem, added: ReadonlySet<string>): AdoptedStat
 
 function itemKey(item: ListItem): string {
   return item.kind === 'candidate' ? item.candidate.childNativeId : item.row.key
+}
+
+function itemType(item: ListItem): string {
+  return item.kind === 'candidate' ? item.candidate.type : (item.row.hit?.type ?? DeviceType.Camera)
 }
 
 function itemSearchText(item: ListItem): string {
@@ -231,7 +239,7 @@ export function AdoptDevicesPanel({
   // Candidates are read from the integration's discovery CACHE and shown
   // immediately on open — warmed on broker-connect, so this renders instantly
   // with no blocking live HA round-trip. We fetch the WHOLE set in one request
-  // (no server pagination); the shared <DeviceList> paginates + filters
+  // (no server pagination); the shared DataTable paginates + the filter bar filters
   // client-side. A live re-query happens only on the Refresh button or the
   // one-shot cold-cache warm below.
   const listQuery = useDeviceManagerAdoptionListCandidates({
@@ -330,6 +338,13 @@ export function AdoptDevicesPanel({
       : []
     return [...fromAdoption, ...foundOnly]
   }, [treeRows, scan.rows, scanActive])
+  const itemFilter = useDataTableFilter<ListItem>(items, {
+    searchText: (item) => [itemSearchText(item)],
+    facetGroups: [{ id: 'type', value: itemType }],
+  })
+  const treeOrderReason = t('integrations.adoptTreeOrder', {
+    defaultValue: 'Candidates are listed with their children under them.',
+  })
   const depthById = useMemo(
     () => new Map(treeRows.map((r) => [r.candidate.childNativeId, r.depth])),
     [treeRows],
@@ -540,7 +555,7 @@ export function AdoptDevicesPanel({
         </label>
       )}
 
-      {/* Body — the shared <DeviceList> in generic mode owns search +
+      {/* Body — the shared <DeviceFleetTable> in generic mode owns search +
             pagination (client-side); the Refresh action sits in its toolbar.
             Selection + per-row controls live in CandidateRow (renderItem). */}
       <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
@@ -565,25 +580,28 @@ export function AdoptDevicesPanel({
           <FilterSelector filters={filters} activeFilter={activeFilter} onSelect={onSelectFilter} />
         )}
         <div className="flex-1 min-h-0">
-          <DeviceList
-            mode="generic"
-            items={items}
-            pageSize={CLIENT_PAGE_SIZE}
-            getKey={itemKey}
-            getSearchText={itemSearchText}
-            getFilterType={(item) =>
-              item.kind === 'candidate' ? item.candidate.type : (item.row.hit?.type ?? null)
-            }
-            filterOptions={allDeviceTypeFilterOptions(uiText)}
-            filterLabel={t('integrations.adoptColType', {
-              defaultValue: 'Type',
-            })}
-            isLoading={listQuery.isLoading || (isRefreshing && candidates.length === 0)}
-            searchPlaceholder={t('integrations.adoptSearch', {
-              defaultValue: 'Search candidates…',
-            })}
-            emptyLabel={emptyLabel}
-            toolbar={
+          <DataTableFilterBar
+            state={itemFilter.state}
+            facets={itemFilter.facets}
+            groups={itemFilter.groups.map((g) => ({
+              ...g,
+              label: t('integrations.adoptColType', { defaultValue: 'Type' }),
+              facetLabel: (value: string) => deviceTypeLabel(value, uiText),
+              display: 'menu' as const,
+            }))}
+            labels={{
+              searchPlaceholder: t('integrations.adoptSearch', {
+                defaultValue: 'Search candidates…',
+              }),
+              searchLabel: t('integrations.adoptSearch', { defaultValue: 'Search candidates…' }),
+              facetsLabel: t('integrations.adoptFilters', { defaultValue: 'Candidate filters' }),
+              clearLabel: t('integrations.adoptClearFilters', { defaultValue: 'Clear filters' }),
+            }}
+            onSearch={itemFilter.setSearch}
+            onToggleFacet={itemFilter.toggleFacet}
+            onToggleGroupFacet={itemFilter.toggleGroupFacet}
+            onClear={itemFilter.clear}
+            trailing={
               <Button
                 variant="unstyled"
                 type="button"
@@ -598,6 +616,17 @@ export function AdoptDevicesPanel({
                 {t('integrations.adoptRefresh', { defaultValue: 'Refresh' })}
               </Button>
             }
+          />
+          <DataTable<ListItem>
+            rows={itemFilter.rows}
+            rowKey={itemKey}
+            pageSize={CLIENT_PAGE_SIZE}
+            maxBodyHeight={TABLE_SCROLL_MAX_H}
+            emptyMessage={
+              listQuery.isLoading || (isRefreshing && candidates.length === 0)
+                ? t('integrations.adoptLoading', { defaultValue: 'Loading…' })
+                : emptyLabel
+            }
             columns={[
               {
                 // Name cell follows the unified generic convention: a
@@ -611,9 +640,10 @@ export function AdoptDevicesPanel({
                 }),
                 // `max-w-0` lets the cell shrink to its column so a long name
                 // truncates instead of pushing the selection column off-screen.
-                headerClassName: 'w-full sm:w-[55%]',
-                cellClassName: 'max-w-0',
-                cell: (item) => {
+                width: 'w-full sm:w-[55%]',
+                mobile: 'primary',
+                notSortableReason: treeOrderReason,
+                render: (item) => {
                   const state = adoptedStateOf(item, scan.added)
                   if (item.kind === 'found') {
                     return (
@@ -656,9 +686,10 @@ export function AdoptDevicesPanel({
                 header: t('integrations.adoptColType', {
                   defaultValue: 'Type',
                 }),
-                headerClassName: 'w-[30%] hidden sm:table-cell',
-                cellClassName: 'hidden sm:table-cell',
-                cell: (item) => {
+                width: 'w-[30%]',
+                mobile: 'hidden',
+                notSortableReason: treeOrderReason,
+                render: (item) => {
                   const type =
                     item.kind === 'candidate'
                       ? item.candidate.type
@@ -678,9 +709,11 @@ export function AdoptDevicesPanel({
                 // right-aligned actions cell (`justify-end`). An adopted row has none.
                 key: 'select',
                 header: '',
-                headerClassName: 'w-10 sm:w-[15%] text-right',
-                cellClassName: 'text-right',
-                cell: (item) => {
+                width: 'w-10 sm:w-[15%]',
+                align: 'right',
+                mobile: 'keep',
+                notSortableReason: treeOrderReason,
+                render: (item) => {
                   const state = adoptedStateOf(item, scan.added)
                   if (state.adopted) return null
                   const found = item.kind === 'found' ? item.row : item.found
@@ -987,7 +1020,7 @@ interface CandidateEntitiesProps {
 
 /**
  * Full-width expansion body for a candidate row: its entity-children, each
- * toggle-able to hide from the adopt. Rendered by <DeviceList>'s generic table
+ * toggle-able to hide from the adopt. Rendered by the candidate DataTable
  * mode under the candidate's row when expanded.
  */
 function CandidateEntities({

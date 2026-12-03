@@ -25,7 +25,7 @@
  * those is reachable on `/devices` and on the device's own page; none of
  * them existed only here, which is the ONLY reason they were removable.
  * The Expose toggle is the affordance this surface owns, so it stays —
- * and the row click still opens the device page.
+ * and the name is the link to the device page (a row click is not navigation).
  *
  * ── Multi-select, and why every run reports ──────────────────────────
  *
@@ -104,7 +104,7 @@ const ExportInstanceArraySchema = z.array(ExportInstanceSchema)
 
 // `deviceManager.listAll` rows are codegen'd with the loose collection
 // wire output. Parse each row into the exact `DeviceItemDevice` shape
-// `<DeviceList>` needs — this both validates the wire data and yields a
+// `<DeviceTable>` needs — this both validates the wire data and yields a
 // typed row without an `as` cast (matching the file's safeParse style).
 const DeviceItemRowSchema = z.object({
   id: z.number(),

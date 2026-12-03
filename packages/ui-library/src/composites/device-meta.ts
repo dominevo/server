@@ -88,7 +88,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { defaultUiText, type UiTextFn } from '../contexts/ui-text'
-import type { MultiSelectOption } from './device-list/multi-select'
+import type { MultiSelectOption } from './multi-select'
 
 /**
  * How the admin renders a device TYPE or ROLE: its icon + label.

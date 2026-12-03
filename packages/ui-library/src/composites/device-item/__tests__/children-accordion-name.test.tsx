@@ -30,7 +30,9 @@ beforeAll(() => {
 })
 
 const mockTrpc = {
-  deviceManager: { getBindings: { query: async () => ({ deviceId: 0, entries: [] }) } },
+  deviceManager: {
+    getBindings: { query: async () => ({ deviceId: 0, entries: [] }) },
+  },
 } as unknown as UseDeviceProxyTrpc
 
 const parent: DeviceItemDevice = {
@@ -58,7 +60,9 @@ const child = (id: number, name: string): DeviceItemDevice => ({
 })
 
 function withQuery(node: ReactNode): ReactNode {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
   return <QueryClientProvider client={qc}>{node}</QueryClientProvider>
 }
 
@@ -69,7 +73,6 @@ describe('DeviceItem card — ChildrenAccordion parent-prefix strip', () => {
         <DeviceItem
           trpc={mockTrpc}
           device={parent}
-          view="card"
           variant="compact"
           showChildrenAccordion
           expanded

@@ -1,11 +1,11 @@
 /**
- * Integrations page — renders the integrations list through the unified
- * `<DeviceList mode="generic">` (the bespoke `integrations-table.tsx` is
+ * Integrations page — renders the integrations list through a
+ * `DataTable` (the bespoke `integrations-table.tsx` is
  * retired). Asserts integration rows render and expand to the nested
  * per-integration device list.
  *
  * The integration + device queries are stubbed on `@dominevo/ui-library`; the
- * real `DeviceList` (generic + nested device mode) keeps its implementation so
+ * real `DataTable` and nested `DeviceFleetTable` keeps its implementation so
  * the row → expansion → nested list wiring is exercised end to end.
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -78,9 +78,21 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     ...actual,
-    useIntegrationsList: () => ({ data: integrations, isLoading: false, refetch: vi.fn() }),
-    useDeviceManagerListAll: () => ({ data: devices, isLoading: false, refetch: vi.fn() }),
-    useIntegrationsGetAvailableTypes: () => ({ data: [], isLoading: false, isError: false }),
+    useIntegrationsList: () => ({
+      data: integrations,
+      isLoading: false,
+      refetch: vi.fn(),
+    }),
+    useDeviceManagerListAll: () => ({
+      data: devices,
+      isLoading: false,
+      refetch: vi.fn(),
+    }),
+    useIntegrationsGetAvailableTypes: () => ({
+      data: [],
+      isLoading: false,
+      isError: false,
+    }),
     useAddonsList: () => ({ data: [] }),
     useSystem: () => ({ trpcClient: {} }),
   }
@@ -114,7 +126,9 @@ vi.mock('../../components/integrations/ScanNetworkModal', () => ({
 import { IntegrationsPage } from '../Integrations'
 
 function renderPage(initialEntry = '/'): ReactElement {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
@@ -147,7 +161,7 @@ describe('IntegrationsPage', () => {
   it('expands the integration named by the ?expand= param to its nested device list', () => {
     // Single-open expansion is URL-driven (`?expand=<addonId>`). Render with the
     // Reolink integration already expanded and assert the nested
-    // <DeviceList context="integration-detail"> shows that integration's devices.
+    // <DeviceFleetTable context="integration-detail"> shows that integration's devices.
     render(renderPage('/?expand=provider-reolink'))
     expect(screen.getByText('Front Door')).toBeTruthy()
     expect(screen.getByText('Backyard')).toBeTruthy()
@@ -158,7 +172,7 @@ describe('IntegrationsPage', () => {
   it('counts and lists a composer-served device under Blocks, the integration that created it', () => {
     render(renderPage('/?expand=core-blocks'))
     // Blocks owns Porch: one device, not zero.
-    expect(screen.getAllByText('1 device', { selector: 'td' }).length).toBe(1)
+    expect(screen.getAllByText('1 device', { selector: 'td > span' }).length).toBe(1)
     expect(screen.getByText('Porch (composto)')).toBeTruthy()
     expect(screen.queryByText('Front Door')).toBeNull()
   })

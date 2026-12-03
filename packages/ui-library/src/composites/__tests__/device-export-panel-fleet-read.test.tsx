@@ -27,7 +27,7 @@
  *    this surface reads — its only reader is `resolveContainerPrimary`, and a
  *    `container` row cannot reach this list (every `device-export` provider's
  *    `listSupportedDeviceKinds` is a set of leaf types). So the test renders
- *    the REAL `<DeviceList>` from a slim wire payload and requires the row, its
+ *    the REAL `<DeviceTable>` from a slim wire payload and requires the row, its
  *    type label and its Expose control to still be there.
  *  - **The parse is a real gate.** A row missing a required identity field is
  *    dropped, so "the slim row still renders" is a fact about slim and not a

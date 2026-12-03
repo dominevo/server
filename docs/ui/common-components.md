@@ -23,7 +23,7 @@ clients' tokens correspond.
 | Tree | What | Import |
 | --- | --- | --- |
 | `packages/ui-library/src/primitives/` | `Button`, `IconButton`, `Badge`, `Card`, `CollapsibleCard`, `Input`, `Select`, `Checkbox`, `Switch`, `PasswordInput`, `Dialog` (+ `DialogContent`, `DialogHeader`, `DialogBody`, `DialogFooter`, `DialogTitle`, `DialogDescription`), `Dropdown`, `Tooltip`, `Popover`, `Tabs`, `ScrollArea`, `Separator`, `Skeleton`, `FloatingPanel`, `MobileDrawer`, `BottomSheet` | `@dominevo/ui-library` |
-| `packages/ui-library/src/composites/` | everything built from those: `DataTable`, `DeviceList`, `SettingRow`, `SectionCard`, `ConfigFormBuilder`, `NodePicker`, `DeviceValuePicker`, `ConfirmActionButton`, `EmptyState`, `ErrorBox`, `StatusBadge`, `KebabMenu`, `CameraStreamPlayer`, … | `@dominevo/ui-library` |
+| `packages/ui-library/src/composites/` | everything built from those: `DataTable`, `DeviceTable`, `DeviceFleetTable`, `SettingRow`, `SectionCard`, `ConfigFormBuilder`, `NodePicker`, `DeviceValuePicker`, `ConfirmActionButton`, `EmptyState`, `ErrorBox`, `StatusBadge`, `KebabMenu`, `CameraStreamPlayer`, … | `@dominevo/ui-library` |
 | `packages/ui-library/src/hooks/` | data hooks: `useClusterNodes`, `useClusterTopology`, `useCapabilityPresence`, `useDeviceWebrtc`, `usePersistedPageSize`, … | `@dominevo/ui-library` |
 | `packages/ui-library/src/lib/` | `cn`, `hubPath` and the mount readers, the responsive tokens (`SECTION_CARD`, `SECTION_BODY`, `STACK_GAP`, `LIST_ROW`, …) | `@dominevo/ui-library` |
 | `packages/addon-admin-ui/src/components/` | admin-ui-LOCAL: `AdminPage`, `AdminTabs`, `StableTabPanel`, `instances/InstancesTable.tsx`, `IntercomPanel`, `TabbedSettingsForm` | relative import, admin-ui only |

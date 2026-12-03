@@ -2,7 +2,7 @@
  * Column sorting for {@link DataTable} — the ONE sort model in this library.
  *
  * The device list had the only column sort in the app
- * (`composites/device-list/sort.ts`), typed to `DeviceItemDevice` and to three
+ * (the former device-list sort), typed to `DeviceItemDevice` and to three
  * hard-coded column ids. Every other table in the admin UI was unsorted. This
  * module is that same behaviour, generic: `DataTable` owns the state, a column
  * opts in by declaring `sortValue`, and `device-list` keeps its domain

@@ -2,7 +2,7 @@
  * IconAction — icon-only action button for condensed table action cells.
  *
  * Absorbed from the (now-retired in Phase 5) `device-table/cells.tsx` so the
- * unified `device-list/` table owns its own condensation helpers and does not
+ * unified `device-table/` fleet table owns its own condensation helpers and does not
  * depend on the skeleton directory.
  *
  * The `label` is accessible via `aria-label` and `title` but is NOT rendered as
@@ -11,7 +11,7 @@
  * such as Delete, which keep their red treatment even when condensed to an icon.
  */
 import type { ComponentType, ReactNode } from 'react'
-import { cn } from '../../lib/cn'
+import { cn } from '../lib/cn'
 
 export interface IconActionProps {
   /** Lucide icon component (or any component accepting `className?: string`). */
