@@ -22,6 +22,18 @@
 // Needs the develop package built once: `npm run build -w packages/develop`.
 import { fileURLToPath } from 'node:url'
 
+// A removed flag is refused before anything loads, so the refusal does not
+// depend on the develop package being built.
+const argv = process.argv.slice(2)
+// removed-flag:begin
+if (argv.includes('--token-file') || argv.includes('--token')) {
+  console.error(
+    '--token / --token-file were removed: run `dominevo login <host>` once, interactively; every tool then uses that session and renews it.',
+  )
+  process.exit(1)
+}
+// removed-flag:end
+
 let develop
 try {
   develop = await import('@dominevo/develop')
@@ -61,15 +73,6 @@ function takeFlag(argv, name) {
   return value
 }
 
-const argv = process.argv.slice(2)
-// removed-flag:begin
-if (argv.includes('--token-file') || argv.includes('--token')) {
-  console.error(
-    '--token / --token-file were removed: run `dominevo login <host>` once, interactively; every tool then uses that session and renews it.',
-  )
-  process.exit(1)
-}
-// removed-flag:end
 const serverFlag = takeFlag(argv, '--server')
 const [method, route, rawInput] = argv
 
