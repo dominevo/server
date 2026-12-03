@@ -1,3 +1,4 @@
+import { sortKey } from './naming.js'
 import type { ItemRow } from './rows.js'
 
 /** The text of an item as one reader sees it. */
@@ -33,4 +34,24 @@ export function resolveItemText(
     overview ??= entry?.overview ?? null
   }
   return { title: title ?? row.title, overview: overview ?? row.overview }
+}
+
+/**
+ * `rows` in A–Z order of the title each reader sees (`resolveItemText`, minus a leading article), compared with the
+ * collator of the reader's language (`en` when none). A stable sort: equal titles keep the order
+ * the rows came in (the stored sort key).
+ */
+export function sortByShownTitle<T extends Pick<ItemRow, 'title' | 'overview' | 'translations'>>(
+  rows: readonly T[],
+  requested: string | undefined,
+  serverDefault: string,
+): T[] {
+  const collator = new Intl.Collator(languageKey(requested) ?? 'en', {
+    sensitivity: 'base',
+    numeric: true,
+  })
+  const keys = new Map(
+    rows.map((row) => [row, sortKey(resolveItemText(row, requested, serverDefault).title)]),
+  )
+  return rows.toSorted((a, b) => collator.compare(keys.get(a) ?? '', keys.get(b) ?? ''))
 }

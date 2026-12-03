@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Library titles and overviews follow any default language chosen in System settings (Chinese uses the simplified catalogue)
+- Series, movie and search lists are now sorted A-Z by the title shown in your language, not the stored title.
 
 ## [0.1.6] - 2026-12-03
 

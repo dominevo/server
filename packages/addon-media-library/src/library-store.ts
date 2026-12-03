@@ -33,7 +33,7 @@ import {
 import { type ImageSource, isRemoteUrl } from './image-source.js'
 import { localCoverPath } from './sidecars.js'
 import { foldTitle } from './naming.js'
-import { resolveItemText } from './item-text.js'
+import { resolveItemText, sortByShownTitle } from './item-text.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -153,16 +153,19 @@ export class LibraryStore {
     offset?: number,
     language?: string,
   ): Promise<MediaItemPage> => {
-    const rows = await this.queryItems({
-      where: { kind, topLevel: true },
-      orderBy: { field: 'sortTitle', direction: 'asc' },
-      limit: limit ?? DEFAULT_PAGE_SIZE,
-      offset: offset ?? 0,
-    })
-    const total = await this.db.count(ITEMS, {
-      where: { kind, topLevel: true },
-    })
-    return { items: await this.summaries(rows, userId, language), total }
+    // The order is the SHOWN title's, which SQL cannot see (translations are a JSON column): the
+    // whole kind is read (past the default row cap), sorted after text resolution, and only then
+    // cut to the page. One read of the kind, sorted in memory, per page request.
+    const all = await this.queryAllItems({ where: { kind, topLevel: true } })
+    const start = offset ?? 0
+    const page = sortByShownTitle(all, language, this.serverLanguage()).slice(
+      start,
+      start + (limit ?? DEFAULT_PAGE_SIZE),
+    )
+    return {
+      items: await this.summaries(page, userId, language),
+      total: all.length,
+    }
   }
 
   listSeries(
@@ -204,19 +207,18 @@ export class LibraryStore {
   ): Promise<MediaItemSummary[]> {
     const needle = foldTitle(query)
     if (needle === '') return []
-    const rows = await this.queryItems({
-      where: { topLevel: true },
-      orderBy: { field: 'sortTitle', direction: 'asc' },
-    })
+    const rows = await this.queryAllItems({ where: { topLevel: true } })
     const fallback = this.serverLanguage()
     // The title the reader sees is searched too, so a translated title is found by its own words.
-    const hits = rows
-      .filter(
+    const hits = sortByShownTitle(
+      rows.filter(
         (row) =>
           row.titleFold.includes(needle) ||
           foldTitle(resolveItemText(row, language, fallback).title).includes(needle),
-      )
-      .slice(0, limit ?? SEARCH_DEFAULT_LIMIT)
+      ),
+      language,
+      fallback,
+    ).slice(0, limit ?? SEARCH_DEFAULT_LIMIT)
     return this.summaries(hits, userId, language)
   }
 
