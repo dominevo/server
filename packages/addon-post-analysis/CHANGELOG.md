@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-04
+
 ### Changed
 
 - Parked-object diagnostics: one rate-limited debug line per entry says why a frame confirmed, struck or ignored it, and every TTL retirement now names its proof basis (planning#923).
