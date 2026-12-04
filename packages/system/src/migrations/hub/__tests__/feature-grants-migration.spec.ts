@@ -29,6 +29,7 @@ function seed(db: Database.Database): void {
   db.exec(RECORDS_SCHEMA_SQL)
   db.exec(KIND_SQL(1, 'local-auth', 'users'))
   db.exec(KIND_SQL(2, 'core-auth', 'credential-tokens'))
+  db.exec(KIND_SQL(3, 'local-auth', 'oauth-sessions'))
   const put = db.prepare(
     `INSERT INTO records(kind_id, id, updated_at, data) VALUES (?, ?, 1, jsonb(?))`,
   )
@@ -39,6 +40,9 @@ function seed(db: Database.Database): void {
   put.run(1, 'X', row(false, grants(dev(5), app('weird-addon')), 'm-X'))
   put.run(1, 'ADMIN', row(true, [], 'm-ADMIN'))
   put.run(2, 'T', row(false, grants(app('pipeline-analytics')), 'm-T'))
+  put.run(3, 'S', row(false, grants(dev(7), app('media-library')), 'm-S'))
+  put.run(1, 'Y', row(false, grants(app('ghost-a'), app('ghost-b')), 'm-Y'))
+  put.run(1, 'Z', row(false, grants({ kind: 'app' }), 'm-Z'))
 }
 
 function read(w: MigrationWorld, kindId: number, id: string): Record<string, unknown> {
@@ -112,5 +116,33 @@ describe('feature grants migration', () => {
     w.db.prepare('DELETE FROM _migrations WHERE id = ?').run(FEATURE_GRANTS_MIGRATION.meta.id)
     await w.rerunHubCatalogue()
     expect(rev()).toEqual(before)
+  })
+
+  it('an oauth-sessions row with an app item is converted', async () => {
+    const w = await migrated()
+    expect(read(w, 3, 'S')['scopes']).toEqual(
+      grants(dev(7), feat('media.library'), feat('app:media')),
+    )
+    expect(read(w, 3, 'S')['marker']).toBe('m-S')
+  })
+
+  it('a row holding only unknown apps ends as an empty grants list, and the note names the drops', async () => {
+    const w = await migrated()
+    expect(read(w, 1, 'Y')['scopes']).toEqual(grants())
+    const entry = (await w.engine.listLedger()).find(
+      (e) => e.id === FEATURE_GRANTS_MIGRATION.meta.id,
+    )
+    const note = JSON.stringify(entry?.planSummary)
+    expect(note).toContain('users/Y: dropped app ghost-a')
+    expect(note).toContain('users/Y: dropped app ghost-b')
+  })
+
+  it('an app item with no addonId is dropped and named', async () => {
+    const w = await migrated()
+    expect(read(w, 1, 'Z')['scopes']).toEqual(grants())
+    const entry = (await w.engine.listLedger()).find(
+      (e) => e.id === FEATURE_GRANTS_MIGRATION.meta.id,
+    )
+    expect(JSON.stringify(entry?.planSummary)).toContain('users/Z: dropped app')
   })
 })
